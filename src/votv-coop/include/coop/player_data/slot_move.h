@@ -41,6 +41,9 @@ struct MoveItem {
     bool folderOfSlots = false;      // each folder in it is one unit, named by its save; else the place is one file
     FileTest isContent = nullptr;    // folder of slots: the files that make a slot count
     FileTest readsWhole = nullptr;   // a content file reads as what it is
+    // Folder of slots: the files a slot is moved for, the content ones and those that go with them without
+    // making it count (a folder of these alone moves, and is never a set in use). Null: the content files.
+    FileTest travels = nullptr;
 };
 
 // A selftest's and a dev row's hooks into a move.
@@ -55,8 +58,8 @@ struct MoveSeams {
 // One write-through rename that replaces nothing and does not cross drives: 0, or the Win32 error.
 unsigned long RenameThrough(const std::filesystem::path& from, const std::filesystem::path& to);
 
-// Moves the unit at `oldUnit` to `newUnit`, if the old one holds content. The caller holds the unit's
-// lock. `quiet` keeps a selftest's moves out of the log.
+// Moves the unit at `oldUnit` to `newUnit`, if the old one holds a file that travels. The caller holds the
+// unit's lock. `quiet` keeps a selftest's moves out of the log.
 void MoveUnit(const MoveItem& item, const std::filesystem::path& oldUnit, const std::filesystem::path& newUnit,
               const MoveSeams& seams, bool quiet);
 

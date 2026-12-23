@@ -165,6 +165,22 @@ bool IsSetFile(const fs::path& file) {
     return IsGuidNamed(name, L".json") || IsKeptOriginal(file);
 }
 
+// A profile that did not read, set aside for a person to rescue: <32 hex>.json or its .bak, then
+// .unread-<digits>. It goes where the set goes, is never counted as one, written over or removed.
+bool IsUnreadAside(const fs::path& file) {
+    constexpr std::wstring_view kMark = L".unread-";
+    const std::wstring name = file.filename().wstring();
+    const size_t at = name.find(kMark);
+    if (at == std::wstring::npos) return false;
+    const std::wstring_view digits = std::wstring_view(name).substr(at + kMark.size());
+    if (digits.empty() || digits.find_first_not_of(L"0123456789") != std::wstring_view::npos) return false;
+    const std::wstring base = name.substr(0, at);
+    return IsGuidNamed(base, L".json") || IsGuidNamed(base, L".json.bak");
+}
+
+// The files that go with a set: its own, and the unreadable ones set aside.
+bool Travels(const fs::path& file) { return IsSetFile(file) || IsUnreadAside(file); }
+
 // The whole of `file`. A stream iterator stops at the first read error without setting badbit, so the bytes are checked
 // against the size the file system gave before the read.
 bool Slurp(const fs::path& file, std::string& bytes) {
@@ -176,8 +192,8 @@ bool Slurp(const fs::path& file, std::string& bytes) {
     return bytes.size() == size;
 }
 
-// The set's files in `dir`. False when the directory could not be read to its end: a listing cut
-// short is not the set, and a caller that removes what is "not in the set" must not act on one.
+// The files in `dir` that go with a set. False when the directory could not be read to its end: a listing
+// cut short is not the set, and a caller that removes what is "not in the set" must not act on one.
 bool ProfileFilesIn(const fs::path& dir, std::vector<fs::path>& out) {
     out.clear();
     bool everyEntryAnswered = true;
@@ -188,7 +204,7 @@ bool ProfileFilesIn(const fs::path& dir, std::vector<fs::path>& out) {
         std::error_code entryEc;
         const bool regular = it->is_regular_file(entryEc);
         if (entryEc) { everyEntryAnswered = false; continue; }
-        if (regular && IsSetFile(it->path())) out.push_back(it->path());
+        if (regular && Travels(it->path())) out.push_back(it->path());
     }
     return everyEntryAnswered && !ec;
 }
@@ -462,12 +478,20 @@ bool Follow(const Places& at, const std::wstring& setSlot, const std::wstring& w
                             ue_wrap::log::Text(file.wstring()).c_str(), ue_wrap::log::Text(setSlot).c_str(), why.c_str());
                 if (done != Keep::Failed) why.clear();
             } else {
-                const bool original = IsKeptOriginal(file);  // one that does not read: copied where nothing stands
+                // A kept original that does not read, or an unread one: copied where nothing stands.
+                const bool keeps = IsKeptOriginal(file) || IsUnreadAside(file);
                 const atomic_file::Result r = atomic_file::Write(
-                    to / file.filename(), bytes, original ? atomic_file::Mode::CreateOnly : atomic_file::Mode::Replace,
+                    to / file.filename(), bytes, keeps ? atomic_file::Mode::CreateOnly : atomic_file::Mode::Replace,
                     atomic_file::Sync::Cached);
-                if (!r.ok() && !(original && atomic_file::TargetExisted(r))) why = atomic_file::Describe(r);
+                if (!r.ok() && !(keeps && atomic_file::TargetExisted(r))) why = atomic_file::Describe(r);
             }
+        }
+        // An unread one that cannot be copied stays where it is: it holds back no set.
+        if (!why.empty() && IsUnreadAside(file)) {
+            if (!at.quiet)
+                UE_LOGW("player_profile: '%s' stays beside the slot '%s' only (%s)",
+                        ue_wrap::log::Text(file.wstring()).c_str(), ue_wrap::log::Text(setSlot).c_str(), why.c_str());
+            why.clear();
         }
         if (!why.empty()) {
             if (!at.quiet)
@@ -480,13 +504,14 @@ bool Follow(const Places& at, const std::wstring& setSlot, const std::wstring& w
     }
     size_t removed = 0;
     for (const fs::path& stale : there)
-        if (!names.count(folded(stale)) && !IsKeptOriginal(stale) && fs::remove(stale, ec)) ++removed;
+        if (!names.count(folded(stale)) && !IsKeptOriginal(stale) && !IsUnreadAside(stale) && fs::remove(stale, ec))
+            ++removed;
     if (haveOlder) {
         const fs::path kept = coop::player_data::PutAside(at.row, older, to, at.seams, at.quiet);
         if (kept.empty()) {
             // The set stands in the player data folder all the same. With nothing in it, the root rule
             // would answer the mod's folder again, so the name is marked.
-            const bool held = !set.empty() || coop::player_data::MarkSettled(to);
+            const bool held = std::any_of(set.begin(), set.end(), IsSetFile) || coop::player_data::MarkSettled(to);
             if (!at.quiet)
                 UE_LOGW("player_profile: what the mod's folder holds under '%s' could not be set aside -- %s",
                         ue_wrap::log::Text(written).c_str(),
@@ -543,11 +568,11 @@ size_t Forget(const Places& at, const std::wstring& slot, uint32_t waitMs) {
     // The name is cleared at both places a set may stand.
     for (const fs::path& dir : {old, there}) {
         // A listing cut short still names files that are there, and every one of them is a stranger
-        // to a save that was just created: what it did list goes.
+        // to a save that was just created: what it did list goes, but for an unread one, left for its rescue.
         std::vector<fs::path> files;
         if (!dir.empty() && fs::is_directory(dir, ec)) ProfileFilesIn(dir, files);
         for (const fs::path& file : files)
-            if (fs::remove(file, ec)) ++removed;
+            if (!IsUnreadAside(file) && fs::remove(file, ec)) ++removed;
     }
     // A mark goes with the folder it stands in.
     if (!there.empty() && fs::remove(there / coop::player_data::kSettledMark, ec)) fs::remove(there, ec);
@@ -704,7 +729,7 @@ void NoteLegacyFolder() {
 std::wstring ProfileDirOf(const std::wstring& slot) { return SlotDir(slot).wstring(); }
 
 coop::player_data::MoveItem MoveRow() {
-    return {kFolder, OldPlace(), NewPlace(), true, &IsSetFile, &ReadsAsProfile};
+    return {kFolder, OldPlace(), NewPlace(), true, &IsSetFile, &ReadsAsProfile, &Travels};
 }
 
 size_t ForgetSlot(const std::wstring& slot) {

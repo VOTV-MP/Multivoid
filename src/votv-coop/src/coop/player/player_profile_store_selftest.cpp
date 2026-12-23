@@ -180,6 +180,70 @@ bool RunSetSelftest() {
         check(ForgetHeld(both, L"s1") == 0 && both.NewTree() == Files{"s1/" + kName + "=newer"},
               "a set that could not leave the player data folder is marked over");
     }
+    // Profiles set aside as unreadable, both name forms: they go where the set goes and are no set.
+    const std::string unread = kName + ".unread-100", bak = kName + ".bak.unread-100";
+    const auto move = [](const Case& c) { PD::MoveUnit(c.at.row, c.Old(L"s1"), c.New(L"s1"), c.at.seams, true); };
+    {
+        Case c = Make(scratch, L"unread-only");
+        Put(c.Old(L"s1") / unread, "u");
+        Put(c.Old(L"s1") / bak, "b");
+        move(c);
+        check(c.OldTree().empty() && c.NewTree() == Files{"s1/" + bak + "=b", "s1/" + unread + "=u"},
+              "a folder of unread files alone does not move whole");
+    }
+    {
+        Case c = Make(scratch, L"unread-beside");
+        c.PutOld(L"s1", "live");
+        Put(c.Old(L"s1") / unread, "u");
+        move(c);
+        check(c.OldTree().empty() && c.NewTree() == Files{"s1/" + unread + "=u", "s1/" + kName + "=live"},
+              "a set and its unread file do not move together");
+    }
+    {
+        Case c = Make(scratch, L"unread-new");
+        c.PutOld(L"s1", "live");
+        Put(c.New(L"s1") / unread, "u");
+        const bool old = sets::Dir(c.at, L"s1") == c.Old(L"s1");
+        move(c);
+        check(old && c.NewTree() == Files{"s1.kept-/" + unread + "=u", "s1/" + kName + "=live"},
+              "unread files in the player data folder count as a set there");
+    }
+    {
+        Case c = Make(scratch, L"unread-old");
+        Put(c.Old(L"s1") / bak, "b");
+        c.PutNew(L"s1", "newer");
+        move(c);
+        check(c.OldTree().empty() && c.NewTree() == Files{"s1.kept-/" + bak + "=b", "s1/" + kName + "=newer"},
+              "an unread file beside a set in use does not leave the mod's folder");
+    }
+    {
+        Case c = Make(scratch, L"unread-follow");
+        c.PutNew(L"s1", "live");
+        Put(c.New(L"s1") / unread, "mine");
+        Put(c.New(L"s1") / bak, "mine-bak");
+        Put(c.New(L"s2") / unread, "theirs");
+        check(sets::Follow(c.at, L"s1", L"s2") &&
+                  c.NewTree() == Files{"s1/" + bak + "=mine-bak", "s1/" + unread + "=mine", "s1/" + kName + "=live",
+                                       "s2/" + bak + "=mine-bak", "s2/" + unread + "=theirs", "s2/" + kName + "=live"},
+              "a followed save loses an unread file, or writes over one");
+    }
+    {
+        Case c = Make(scratch, L"unread-marked");
+        Held(c);
+        Put(c.New(L"s1") / unread, "u");
+        c.PutOld(L"s2", "stranger");
+        check(sets::Follow(c.at, L"s1", L"s2") && sets::Dir(c.at, L"s2") == c.New(L"s2"),
+              "with only an unread file to copy the old set of the name comes back");
+    }
+    {
+        Case c = Make(scratch, L"unread-forget");
+        c.PutOld(L"s1", "older");
+        Put(c.Old(L"s1") / unread, "u");
+        c.PutNew(L"s1", "newer");
+        check(sets::Forget(c.at, L"s1", 0) == 2 && c.OldTree() == Files{"s1/" + unread + "=u"} &&
+                  c.NewTree().empty() && sets::Dir(c.at, L"s1") == c.New(L"s1"),
+              "a new save deletes an unread file, or reads it");
+    }
     fs::remove_all(scratch, ec);
     if (passed == total) UE_LOGI("player_profile selftest: ALL PASS (%d checks)", total);
     else UE_LOGE("player_profile selftest: %d/%d checks passed", passed, total);

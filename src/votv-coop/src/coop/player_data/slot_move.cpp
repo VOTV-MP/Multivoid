@@ -146,6 +146,7 @@ Holds HoldsNew(const fs::path& unit, FileTest isContent) {
 // new one lacks byte for byte is a moved copy not yet renamed; any other stays for good.
 void SetOldAside(const MoveItem& item, const fs::path& oldUnit, const fs::path& newUnit, const MoveSeams& seams,
                  bool quiet) {
+    const bool set = HoldsContent(oldUnit, item.isContent) != Holds::No;  // else only files that travel
     std::vector<fs::path> names;
     bool same = FileNames(oldUnit, item.folderOfSlots, names);
     for (const fs::path& name : names) same = same && SameBytes(At(oldUnit, name), At(newUnit, name));
@@ -159,9 +160,12 @@ void SetOldAside(const MoveItem& item, const fs::path& oldUnit, const fs::path& 
     if (aside.empty())
         UE_LOGW("player_data: %s is used; %s could not be renamed and stays, tried again at the next start",
                 Shown(newUnit).c_str(), Shown(oldUnit).c_str());
-    else
+    else if (set)
         UE_LOGW("player_data: two sets of saved data: %s is used, the other one is kept as %s",
                 Shown(newUnit).c_str(), Shown(aside).c_str());
+    else
+        UE_LOGW("player_data: %s is used; what was left beside it, no set, is kept as %s", Shown(newUnit).c_str(),
+                Shown(aside).c_str());
 }
 
 // The unit's files copied into `<target>.moving-<pid>`, compared with their source, and that renamed
@@ -269,7 +273,7 @@ unsigned long RenameThrough(const fs::path& from, const fs::path& to) {
 
 void MoveUnit(const MoveItem& item, const fs::path& oldUnit, const fs::path& newUnit, const MoveSeams& seams,
               bool quiet) {
-    const Holds old = HoldsContent(oldUnit, item.isContent);
+    const Holds old = HoldsContent(oldUnit, item.travels ? item.travels : item.isContent);
     if (old == Holds::No) return;
     const Holds there = HoldsNew(newUnit, item.isContent);
     if (old == Holds::Unknown || there == Holds::Unknown) {

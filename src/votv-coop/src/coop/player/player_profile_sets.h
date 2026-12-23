@@ -28,7 +28,8 @@ std::filesystem::path Dir(const Places& at, const std::wstring& slot);
 
 // The set that stands under `setSlot` ("" = the world has no known file) follows a save written to
 // `written`: copied into the player data folder under that name, whatever the mod's folder holds there,
-// which is set aside whole. False leaves the set where it was, for the next save.
+// which is set aside whole. A profile set aside as unreadable goes with it, over nothing and holding
+// nothing back. False leaves the set where it was, for the next save.
 bool Follow(const Places& at, const std::wstring& setSlot, const std::wstring& written);
 
 // The name `slot` is a new save's: the set files under it are removed at both places. When the name's
