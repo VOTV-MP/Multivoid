@@ -170,7 +170,9 @@ cheat menu: while the setting "Cheats" (`net.cheats`) is off, the key is the gam
 server list's opens the server browser, and the same key or Escape closes it, also when the Multiplayer line is hidden.
 Each is the game's in the other place, so the two may be one key. Anywhere else a press is left to the game: with the
 pause menu up, under a dialog or window of the mod, during a join. The free camera has a key of its own
-(`ui/camera_key`, Home), taken only with cheats on and the camera's right held. `[?]`
+(`ui/camera_key`, Home), taken only with cheats on and the camera's right held. A press that would start a flight is
+left to the game in those same places and where the game owns typed text; under the Tools window, and while the camera
+flies, only a text field takes it. `[?]`
 
 Each system line is of a kind, and each player chooses in Settings > Multiplayer: Messages (`ui.messages.*`) where each kind shows:
 as the game's own popup, in the chat, or not at all; the answers and warnings cannot be hidden. The host's server settings

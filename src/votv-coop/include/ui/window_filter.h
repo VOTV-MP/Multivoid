@@ -10,8 +10,8 @@
 //   5. the menu keys (ui/menu_key): in a world the cheat menu's opens and closes the Tools window and closes the typing
 //      bar, in the main menu the server list's opens and closes the browser; a press is taken only
 //      when it will act, then the repeats and characters too;
-//   6. the free camera's key (ui/camera_key), taken the same way and only with cheats on and the camera's right held. The
-//      ping key (ui/ping_key) looks at what 3 to 6 leave and takes nothing.
+//   6. the free camera's key (ui/camera_key), taken the same way and only with cheats on, the camera's right held and
+//      nothing holding the key from it. The ping key (ui/ping_key) looks at what 3 to 6 leave and takes nothing.
 // What none of these takes goes to the game.
 
 #pragma once

@@ -9,11 +9,26 @@
 #include "coop/session/local_grants.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ui/host_tools/host_tools_window.h"
 #include "ui/mod_keys.h"
+#include "ui/native_surface.h"
+#include "ui/pause_menu_state.h"
 
 #include <cstdint>
 
 namespace ui::camera_key {
+namespace {
+
+// Whether a press that would start a flight is the game's, in the places ui/menu_key leaves it in a world. The Tools
+// window is a modal of ours that holds the game's focus with no field being typed in, so under it only a field has the key.
+bool HeldFromCamera(unsigned vk) {
+    namespace IO = coop::input::input_owner;
+    if (ui::pause_menu_state::IsPauseMenuOpen()) return true;
+    if (ui::host_tools::window::IsOpen()) return IO::TextFieldTakes(vk);
+    return ui::native_surface::ModalShown() || !IO::KeyFreeOfTextOwner(vk);   // a join's cover holds every key
+}
+
+}  // namespace
 
 bool OnPress(unsigned vk) {
     namespace IO = coop::input::input_owner;
@@ -26,8 +41,8 @@ bool OnPress(unsigned vk) {
         return false;
     const auto key = static_cast<uint16_t>(MK::CameraVk());
     if (MK::FunctionOnKey(key, 0, MK::Function::Freecam) != MK::Function::Freecam) return false;
-    // Home moves the caret in a text field, the game's or ours.
-    if (IO::OverlayOwnsText() || IO::TextFieldTakes(vk)) return false;
+    // A flight under way ends from anywhere but a text field, where Home moves the caret.
+    if (coop::dev::freecam::IsActive() ? IO::TextFieldTakes(vk) : HeldFromCamera(vk)) return false;
     UE_LOGI("camera_key: %s -- the free camera turns %s", MK::KeyShortName(key).c_str(),
             coop::dev::freecam::IsActive() ? "off" : "on");
     coop::dev::freecam::SetActive(!coop::dev::freecam::IsActive());
