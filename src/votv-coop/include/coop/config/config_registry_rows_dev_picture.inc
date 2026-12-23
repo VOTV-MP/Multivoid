@@ -61,7 +61,7 @@ CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|fla
     "drill_cursor=1; run with --rejoin --rejoin-marker \"rig: MARK picture-kept\" --rejoin-env VOTVCOOP_PICTURE_DRILL_LIFE=2): a "
     "yes with Remember brings the fourth with no row, and the window opened again has the box ticked; Download there is clicked and "
     "keeps the yes; the window opened once more has its box unticked and Download clicked, which takes the kept yes back; the "
-    "next join's window then comes again with nothing asked before an answer. nothing: no window, one row. "
+    "next join's window then comes again with nothing asked before an answer, and a Forget narrows the new yes to the listed. nothing: no window, one row. "
     "kept (run with --rejoin --rejoin-marker \"rig: MARK picture-kept\" --rejoin-env VOTVCOOP_PICTURE_DRILL_LIFE=2): the "
     "second life's window says all three are here, its button reads Show and nothing is asked. no: Not now, then the fourth: "
     "nothing asked, held or said. Every one but kept runs the client with content.keep=off, so no earlier run's files count.")

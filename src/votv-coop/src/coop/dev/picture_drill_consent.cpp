@@ -43,7 +43,7 @@ namespace ND  = ui::native_dialog;
 namespace {
 
 enum class S { Start, Rows, Chance, Window, NewRow, Settle, FirstThree, Kept, Line, Reopened, Fourth,
-               Keep, Rechecked, Untick, Withdraw, Withdrawn, Done };
+               Keep, Rechecked, Untick, Withdraw, Withdrawn, Forget, Done };
 
 S             g_s = S::Start;
 uint64_t      g_at = 0;
@@ -186,8 +186,9 @@ void OnWindow(coop::net::Session& s) {
     if (Again()) {
         if (CP::DownloadsOf(CP::Kind::Pictures) != CP::Downloads::None || CPD::HeldCount() != 0)
             return Fail("a picture may be downloaded or is held before the window was answered");
-        return Pass("after a Download with Remember unticked the next join showed the window again, and nothing was asked or "
-                    "held before an answer");
+        g_agreed = fixture::kPerList + 1;
+        Answer(snap, SM::Answer::Yes, true);
+        return Go(S::Forget);
     }
     if (arm == Arm::Click) {
         g_snap = snap;
@@ -313,6 +314,19 @@ void OnWithdrawn(coop::net::Session& s) {
     Go(S::Done);
 }
 
+// The second life of remember: Forget while a yes to later files is in force leaves a yes to the listed ones.
+void OnForget() {
+    if (++g_ticks < 3) return;   // the answer is applied by a posted task
+    if (!CP::LastingYes(CP::Kind::Pictures) || CP::DownloadsOf(CP::Kind::Pictures) != CP::Downloads::All)
+        return Fail("a yes with Remember does not cover later files");
+    CP::ForgetRemembered();
+    if (SM::Remembered(CP::HostKey(), CP::Kind::Pictures) != SM::Answer::Unasked ||
+        CP::DownloadsOf(CP::Kind::Pictures) != CP::Downloads::Listed)
+        return Fail("after a Forget the yes still covers files named later");
+    Pass("after a Download with Remember unticked the next join showed the window again, nothing was asked or held before an "
+         "answer, and a Forget narrowed the new yes to the listed files");
+}
+
 // The first life of kept: the three files stand in the store and nothing is left to write.
 void OnKept(coop::net::Session& s) {
     CPD::Row r;
@@ -368,6 +382,7 @@ void ConsentClientTick(coop::net::Session& s) {
         if (ND::IsOpen("content_offer")) return Fail("a click on Download left the window open");
         return Go(S::Withdrawn);
     case S::Withdrawn: return OnWithdrawn(s);
+    case S::Forget: return OnForget();
     case S::Done: return;
     }
 }
