@@ -1723,6 +1723,9 @@ msgstr "[[Push to talk needs a key.]]"
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "[[Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds.]]"
 
+msgid "Radio interference"
+msgstr "[[Radio interference]]"
+
 msgid "Radio push to talk"
 msgstr "[[Radio push to talk]]"
 

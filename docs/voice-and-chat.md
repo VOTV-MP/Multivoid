@@ -127,7 +127,14 @@ so nobody hears a radio. Push-to-talk and whisper pass, and so does a burst's st
 own, read on the game thread at each place it can change: after `setEvent` (`coop/world/event_active_sync`), after
 the SAT console's `scrape`, which zeroes it without `setEvent` (`coop/interactables/sat_console_sync`), at a world
 change and when hosting starts (`coop/voice/jam`); the net thread reads the session's copy, and the log has one line at each end
-of a jam. A client's own event count is not the host's, so a client has no jam hint `[?]`.
+of a jam.
+
+A player in another level (`coop/player/level_visit`) has its radio jammed both ways: the host drops the radio frames
+that player sends and sends it none, its own or relayed. A client is in another level while its last pose is below the
+visit floor, the rule its copy is hidden by; the host while it stands in its own visit's map. The host tells each
+client its own jam, an event, another level or clear (`RadioJam`), on each change and as it joins
+(`coop/voice/jam_notice`). A player who holds the radio key while its radio is jammed hears static, on its own voice
+channel, and its line reads `Radio interference`; what it sends is still dropped by the host.
 
 ## Who owns what
 
@@ -138,7 +145,7 @@ of a jam. A client's own event count is not the host's, so a client has no jam h
 | the feed | each peer | its own view, two tiers |
 | a voice frame | the speaker | an unreliable stream through the host |
 | a frame's radio flag | the speaker | the radio key held; the host drops it, sent or relayed, while its game runs an event |
-| the radios' jam | the host | its game's own event count, read at each edge; no message carries it |
+| the radios' jam | the host | its game's own event count, read at each edge, and each player's level from its pose; each client is told its own |
 | voice presence | each peer | state edges, relayed and replayed to a joiner |
 
 ## Wire messages
@@ -151,6 +158,7 @@ of a jam. A client's own event count is not the host's, so a client has no jam h
 | `Ping` | the host to all | the pinging player's slot and the point |
 | `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop and radio |
 | `VoiceState` | each peer, relayed | muted, disabled, whispering |
+| `RadioJam` | the host to one client | that client's radio jammed (an event, another level) or clear |
 
 ## Late join
 
@@ -158,8 +166,9 @@ The joiner receives the lobby's record one line per message at its ready edge, l
 rather than replayed across the screen: the feed is clear on arrival and the history is there
 under T. Live chat toward a slot starts only after its seed has been sent, and the applied range
 is contiguous so a seed can never be discarded as old. Voice presence states are replayed. The radios' jam needs no
-answer for a joiner: it lives on the host, whose count is the game's own, so a joiner's radio is dropped like anyone's
+answer for a joiner to be enforced: it lives on the host, whose count is the game's own, so a joiner's radio is dropped like anyone's
 while an event runs, and a host that starts hosting during an event reads its count at its first tick (`coop/voice/jam`).
+A joiner is told its own jam as it reaches its world (`coop/voice/jam_notice`).
 A ping is transient: a joiner gets none of the live ones.
 
 ## Known limits
@@ -172,7 +181,6 @@ A ping is transient: a joiner gets none of the live ones.
 | A peer's own notices in the feed are that peer's alone; only the chat subsequence is identical across peers | `[V]` `coop/comms/chat_feed` |
 | A radio speaker is heard by radio or by proximity, never both at once; the newest frame's flag decides | `[V]` `coop/voice/voice_engine_play` |
 | The radio ignores `voice.distance_cm` and plays at the master and per-player volumes; a muted player stays at the volume floor | `[?]` `coop/voice/voice_engine_play` |
-| A client has no jam hint: its own event count is not the host's, so its radio key sends and nobody hears it | `[V]` `coop/voice/jam` |
 | The game's default input table binds no H | `[?]` the game's DefaultInput.ini |
 
 ## Code map
@@ -180,7 +188,7 @@ A ping is transient: a joiner gets none of the live ones.
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/voice/jam_notice`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |

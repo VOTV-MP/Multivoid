@@ -2234,6 +2234,10 @@ msgstr ""
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr ""
 
+#: src/ui/voice_lines.cpp
+msgid "Radio interference"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
 msgstr ""

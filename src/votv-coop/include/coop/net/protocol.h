@@ -1825,6 +1825,10 @@ enum class ReliableKind : uint16_t {
     // HOST->CLIENTS: a player's mark: the slot and the point (PingPayload). Every peer shows it for a few seconds; a joiner gets no
     // live one. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
     Ping = 448,
+    // HOST->CLIENT: this client's radio is jammed or clear (coop/voice/jam_notice): the host's game runs an event, or the client is
+    // in another level. Sent to that client alone, on each change and as it joins; host authored, never relayed; not pre-world.
+    // RadioJamPayload.
+    RadioJam = 552,
 };
 
 #pragma pack(push, 1)
@@ -2232,6 +2236,15 @@ struct VoiceStatePayload {
     uint8_t _pad[2];
 };
 static_assert(sizeof(VoiceStatePayload) == 4, "VoiceStatePayload must be 4 bytes");
+
+// One client's radio jammed or clear (ReliableKind::RadioJam): `why` is kRadioJamEvent and/or kRadioJamAway, 0 = clear.
+inline constexpr uint8_t kRadioJamEvent = 0x01;   // the host's game runs an event
+inline constexpr uint8_t kRadioJamAway  = 0x02;   // this player is in another level
+struct RadioJamPayload {
+    uint8_t why;
+    uint8_t _pad[3];
+};
+static_assert(sizeof(RadioJamPayload) == 4, "RadioJamPayload must be 4 bytes");
 
 // A wall-attach component's stick or unstick (PropStickState): the prop by key (eid as fallback)
 // and which field the Blueprint set (bit 0 frozen, bit 1 static), or 0 for an unstick. A stick

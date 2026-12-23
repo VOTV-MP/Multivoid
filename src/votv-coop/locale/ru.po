@@ -2679,6 +2679,10 @@ msgstr "Для режима «Нажми и говори» нужна клави
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. «Открытый микрофон»: когда вы говорите громче уровня активации. Клавиши: Настройки, «Управление»."
 
+#: src/ui/voice_lines.cpp
+msgid "Radio interference"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
 msgid "Radio push to talk"

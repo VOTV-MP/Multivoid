@@ -90,6 +90,8 @@ void Go(Phase p, double now) {
     Info("radio phase %s", PhaseName(p));
 }
 
+}  // namespace
+
 int32_t GameCount() {
     int32_t n = 0;
     return AE::EnsureResolved() && AE::ReadCount(n) ? n : -1;
@@ -108,6 +110,8 @@ bool RunScrape() {
     void* const term = SC::LocalTerminal();
     return term && SC::RunCommand(term, L"debug scrape");   // the game's debug row; the lane accepts only this form (sat_console_table)
 }
+
+namespace {
 
 // What the judge reads at the go, to subtract from every later reading.
 Base Snapshot(coop::net::Session& session, int slot) {
@@ -400,16 +404,19 @@ void RadioInit() {
     g.inited = true;
     DM::Enable();
     g.base = DM::Count(kTag);
+    if (IsOwnJamArm()) JamInit();
 }
 
 // The host's tick of a radio arm.
 void RadioHostTick(coop::net::Session& session) {
-    if (HostArm()) HostSpeakTick(session);
+    if (IsOwnJamArm()) JamHostTick(session);
+    else if (HostArm()) HostSpeakTick(session);
     else ListenHostTick(session);
 }
 
 // The first client's tick of a radio arm: the speaker, or in host_radio the judge, which says the one verdict.
 void RadioClientTick(coop::net::Session& session) {
+    if (IsOwnJamArm()) return JamClientTick(session);
     const double now = NowMs();
     if (!HostArm()) {
         SpeakerStart(session, true);
@@ -453,6 +460,7 @@ void RadioReset() {
     RadioRestore();
     g = State{};
     sp = Speaker{};
+    JamReset();
 }
 
 }  // namespace coop::dev::voice_engine_drill::detail

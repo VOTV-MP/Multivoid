@@ -74,6 +74,8 @@ VoiceIcon LocalHudIcon();          // local priority chain
 bool  Enabled();
 // Another player is heard here over the radio now; false for the own slot and with voice not started.
 bool  HeardOnRadio(int slot);
+// This player's radio key is held while its radio is jammed (coop/voice/jam_notice): it hears static, and nobody hears it.
+bool  RadioJammed();
 // Push-to-talk: a talk key is held and no microphone opened; false with voice not started.
 bool  TalkKeyHeldWithoutMicrophone();
 // The applied voice range (cm; 0 = unlimited): the session's, not a Resolve.

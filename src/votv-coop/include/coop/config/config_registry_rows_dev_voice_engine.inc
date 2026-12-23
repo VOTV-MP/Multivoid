@@ -38,8 +38,14 @@ CFG_FLAG(voice_jam_edge_off, "voice_jam_edge_off", "dev", false, "VOTVCOOP_VOICE
 CFG_FLAG(voice_jam_drops_all, "voice_jam_drops_all", "dev", false, "VOTVCOOP_VOICE_JAM_DROPS_ALL",
     "Developer red arm of the voice engine drill (the HOST): never set. A jam drops every voice frame, proximity voice too, not only radio; "
     "the drill's jam_proximity arm must say FAIL.")
+CFG_FLAG(voice_jam_tell_off, "voice_jam_tell_off", "dev", false, "VOTVCOOP_VOICE_JAM_TELL_OFF",
+    "Developer red arm of the voice engine drill (the HOST): never set. No client is told that its radio is jammed; the drill's "
+    "jam_notice arm must say FAIL.")
+CFG_FLAG(voice_radio_away_off, "voice_radio_away_off", "dev", false, "VOTVCOOP_VOICE_RADIO_AWAY_OFF",
+    "Developer red arm of the voice engine drill (the HOST): never set. A player in another level keeps its radio both ways; the "
+    "drill's radio_away arm must say FAIL.")
 CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
-    "off|near|latency|far|return|mute|switch|camcorder|radio|radio_far|radio_jam|jam_ends|jam_proximity|host_radio", "VOTVCOOP_VOICE_ENGINE_DRILL",
+    "off|near|latency|far|return|mute|switch|camcorder|radio|radio_far|radio_jam|jam_ends|jam_proximity|host_radio|jam_notice|radio_away", "VOTVCOOP_VOICE_ENGINE_DRILL",
     "Drill (BOTH peers, default off; mp.py smoke --clients 2 on a fresh game): voices played by the engine's own audio. The first client "
     "speaks a test tone in spurts through the real capture and send path (its voice.test_tone, voice.mode=activation and the "
     "voice_engine_tone_* rows: 3000 Hz, 2000 ms on, 1000 ms off), the second client mutes its microphone, and the host listens: it reads "
@@ -59,7 +65,10 @@ CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
     "(1500). radio_jam -- the host fires ventKnocker and the burst plays nothing while the host dropped all 50. jam_ends -- after a jam "
     "the host runs the console's `debug scrape`, waits for the count to read 0, and the radio verdict follows. jam_proximity -- jammed, the "
     "burst is positional, 50 frames in an attached spurt. host_radio -- the host speaks on the radio in a jam, the first client alone "
-    "judges: nothing of it played by the host's stop marker. Verdicts: 'rig: VERDICT voice-engine-<arm> PASS|FAIL|INVALID'. Reds, on the "
+    "judges: nothing of it played by the host's stop marker. jam_notice -- in the host's event the first client bursts on the radio key and "
+    "must hear static and read Radio interference, and after `debug scrape` the plain radio line; it alone judges. radio_away -- every peer "
+    "speaks on the radio (voice.test_tone, voice.mode=activation, voice_radio_hold): the first client visits the backrooms and neither hears "
+    "a radio nor is heard until it is back; it and the host each judge. Verdicts: 'rig: VERDICT voice-engine-<arm> PASS|FAIL|INVALID'. Reds, on the "
     "host: voice_engine_feed_off (near), voice_engine_gain_off (far), voice_engine_floor_off (return), voice_radio_jam_off (radio_jam, "
-    "host_radio), voice_jam_edge_off (jam_ends), voice_jam_drops_all (jam_proximity); on the speaker's peer: voice_radio_flag_off (radio, "
+    "host_radio), voice_jam_edge_off (jam_ends), voice_jam_drops_all (jam_proximity), voice_jam_tell_off (jam_notice), voice_radio_away_off (radio_away); on the speaker's peer: voice_radio_flag_off (radio, "
     "radio_far).")
