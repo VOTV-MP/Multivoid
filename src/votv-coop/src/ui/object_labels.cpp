@@ -48,7 +48,7 @@ using ue_wrap::FVector2D;
 // Under the ping marks and the plates (200) and every screen of ours.
 constexpr int     kViewportZ = 199;
 constexpr uint8_t kCollapsed = 1, kHidden = 2, kHitTestInvisible = 3;  // ESlateVisibility
-constexpr int     kBuildPerTick = 4;  // new label boxes a tick, so that switching on has no hitch
+constexpr int     kBuildPerTick = 4;  // new label boxes a tick: switching on is spread over several
 
 // Slate units.
 constexpr int32_t kNamePx = 13, kLinePx = 11, kTotalsPx = 13;
@@ -56,7 +56,7 @@ constexpr float   kShadowUnits = 2.f;
 constexpr float   kDotUnits = 5.f;
 constexpr float   kAnchorX = 2.5f, kAnchorY = 6.f;  // the dot's centre from the box's top-left: where the object is
 constexpr float   kTextGapUnits = 4.5f;             // from the dot to its lines
-constexpr float   kTotalsDownUnits = 26.f, kTotalsInUnits = 10.f;  // below the game's fps counter
+constexpr float   kTotalsDownUnits = 64.f, kTotalsInUnits = 10.f;  // below the game's fps counter and hotbar
 constexpr float   kCullUnits = 60.f;  // a label sliding off the edge stays this long, so that it does not pop
 
 // The distance sizing of the plates: full size up close, about 1/distance to a legible floor.
