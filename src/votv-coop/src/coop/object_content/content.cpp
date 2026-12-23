@@ -3,6 +3,7 @@
 
 #include "coop/object_content/content.h"
 
+#include "coop/content_budget/content_budget.h"  // its session, its world change, the drill's red
 #include "coop/interactables/device_occupancy.h"  // RegisterFreeRev, AnnounceRev: the claims base's revision seams
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
@@ -58,7 +59,7 @@ void OnBorn(void*, void*, void* cls, int32_t) { detail::join::NoteBirth(cls); }
 // The world the boards named is gone: every table of the lane drops what it holds of it.
 void OnWorldChange() noexcept {
     detail::state::Clear();
-    detail::budget::Clear();
+    coop::content_budget::Clear();
     detail::join::ClearHeld();
     dev::ClearHeldCopies();
     detail::send::Clear();
@@ -98,6 +99,8 @@ bool IsHost() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    coop::content_budget::SetSession(session);
+    coop::content_budget::SetOff(dev::Red().budgetOff);
     if (!detail::sink::Register()) UE_LOGE("object_content: the Picture type did not register -- no picture can cross");
     whiteboard::Install();
     paper_drawable::Install();

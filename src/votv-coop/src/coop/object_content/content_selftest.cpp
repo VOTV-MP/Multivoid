@@ -33,7 +33,6 @@ using Bytes = std::vector<uint8_t>;
 using detail::BoardKey;
 namespace S = detail::state;
 namespace J = detail::join;
-namespace Bg = detail::budget;
 
 struct Checker {
     int pass = 0;
@@ -510,20 +509,6 @@ void TestStrikeCounts(Checker& check) {
     K::ForgetStrikeCounts();
 }
 
-void TestBudgetFractions(Checker& check) {
-    constexpr int64_t kLink = 6 * 1024 * 1024;
-    check(Bg::CapBps(kLink, false) == kLink / 2, "the lane's cap is half the delivery while no Save streams");
-    check(Bg::CapBps(kLink, true) == kLink / 6, "the lane's cap is a sixth of the delivery while a joiner's Save streams");
-    check(Bg::FloorBps(false) == 256 * 1024 && Bg::FloorBps(true) == 256 * 1024 / 6,
-          "the floor is the thin link while idle and a sixth of it while a Save streams (the 1.2x promise holds at the floor)");
-    check(Bg::CapBps(0, true) == 0 && Bg::CapBps(0, false) == 0, "no measured delivery is no cap, either way");
-    // The joiner's promise: a Save that keeps the rest of the link takes at most 1.2 times as long (link / rest <= 1.2).
-    const int64_t kept = kLink - Bg::CapBps(kLink, true);
-    check(kLink * 10 <= kept * 12, "a sixth leaves the Save at most 20% slower");
-    const int64_t keptHalf = kLink - Bg::CapBps(kLink, false);
-    check(kLink * 10 > keptHalf * 12, "the idle half alone would break the 20% rule: the fraction narrows for the Save");
-}
-
 // A paper's facts are a constant, so a hostile picture is held to 210 x 128 whatever key it names (the walk is the kind's format).
 void TestPaperFacts(Checker& check) {
     const ObjectFacts facts = paper_drawable::ConstantFacts();
@@ -555,7 +540,7 @@ bool RunSelftestBody() {
     window_grime::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     TestPaperFacts(check);
     custom_picture::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
-    TestBudgetFractions(check);
+    coop::content_budget::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     if (check.pass == check.total) {
         UE_LOGI("object_content selftest: ALL PASS (%d checks)", check.total);
         return true;

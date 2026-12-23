@@ -293,6 +293,7 @@ set(VOTVCOOP_SOURCES
     src/coop/save/save_transfer_selftest.cpp
     src/coop/save/slot_file_read.cpp
     src/coop/save/save_indicator_suppress.cpp
+    src/coop/content_budget/content_budget.cpp
     src/coop/content_policy/host_offer.cpp
     src/coop/content_policy/offer.cpp
     src/coop/content_policy/offer_prompt.cpp

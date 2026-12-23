@@ -195,7 +195,7 @@ void TakeDue(uint64_t nowMs, int peers, std::vector<Due>& out) {
         Board& x = kv.second;
         if (!x.dirty) continue;
         const size_t bytes = x.cache ? x.cache->size() : 0;
-        if (x.lastFanoutMs != 0 && nowMs - x.lastFanoutMs < budget::FanoutIntervalMs(nowMs, bytes, peers)) continue;
+        if (x.lastFanoutMs != 0 && nowMs - x.lastFanoutMs < coop::content_budget::FanoutIntervalMs(nowMs, bytes, peers)) continue;
         x.dirty = false;
         x.lastFanoutMs = nowMs;
         out.push_back(Due{kv.first, x.author});

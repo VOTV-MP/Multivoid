@@ -439,7 +439,7 @@ void ServeTick(uint64_t nowMs) {
                 continue;
             }
             const D::BoardKey board{kKind, PrefixOf(id)};
-            if (!D::budget::Allows(nowMs, board, slot, bytes->size())) break;   // the lane's egress bound: the next tick asks again
+            if (!coop::content_budget::Allows(nowMs, D::ItemOf(board), slot, bytes->size())) break;   // the lane's egress bound: the next tick asks again
             const uint32_t epoch = s.epoch;
             const coop::net::bulk::Handle h = D::send::SendTo(
                 slot, board, 0, bytes, [slot, epoch, id](coop::net::bulk::Handle, const coop::net::bulk::SendStatus& status) {
@@ -459,7 +459,7 @@ void ServeTick(uint64_t nowMs) {
                 Deny(slot, id, coop::net::PictureDenyWhy::SendFailed);
                 continue;
             }
-            D::budget::Spend(nowMs, board, slot, bytes->size(), false);   // a repair to one peer: it does not mark the picture busy
+            coop::content_budget::Spend(nowMs, D::ItemOf(board), slot, bytes->size(), false);   // a repair to one peer: it does not mark the picture busy
             MarkStarted(s, id);
         }
     }

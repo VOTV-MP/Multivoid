@@ -4,13 +4,15 @@
 //
 //   content_state   the revisions the host numbers, the join snapshots, the host's cached capture and its pacing, and a
 //                   client's announced and applied revisions with the gate they make
-//   content_budget  the host's egress bound for the lane
 //   content_join    the host's per-peer send sets, and a client's held copies (parking)
 //   content_send    this peer's armed writes and the stream to the host
 //   content_sink    the Picture type's sink: admit, walk, judge, apply, and the strikes
+//
+// The host's egress bound for what the lane sends is coop/content_budget's, shared with the files asked for by hash.
 
 #pragma once
 
+#include "coop/content_budget/content_budget.h"
 #include "coop/net/bulk/bulk_send.h"
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/object_content/content.h"
@@ -37,6 +39,9 @@ struct BoardKeyHash {
         return static_cast<size_t>(b.key * 0x9E3779B97F4A7C15ull) ^ (static_cast<size_t>(b.kind) << 48);
     }
 };
+
+// The object as the host's egress account names it.
+inline coop::content_budget::ItemKey ItemOf(BoardKey b) { return coop::content_budget::ItemKey{b.kind, b.key}; }
 
 // One copy of an object's picture on its way to an object: the bytes the host sent (a client), or a client's picture the
 // host has judged (the host). `src` is the author's slot on the host, -1 on a client. `gen` is that slot's occupancy
@@ -124,30 +129,6 @@ bool GateBlocked(BoardKey b, uint64_t nowMs, int peers);
 void Clear();
 
 }  // namespace state
-
-// ---- content_budget ----
-namespace budget {
-
-// The lane's fraction of the links' delivery: half, or one sixth while a joiner's Save streams (a Save that keeps 5/6 of
-// the link takes 1 / (5/6) = 1.2 times as long: the joiner's 20%).
-inline constexpr int64_t kIdleDivisor = 2;
-inline constexpr int64_t kSaveStreamingDivisor = 6;
-int64_t CapBps(int64_t goodputSumBps, bool saveStreaming);
-// The floor under it, in the same proportion: a quiet session can start, and a Save in flight is not handed over to it.
-int64_t FloorBps(bool saveStreaming);
-// The lane's host egress bound, bytes a second: CapBps of what the host's links deliver together, less the lane's own
-// bytes of the last two seconds, floored so a quiet session can start.
-int64_t Bps(uint64_t nowMs);
-// Whether a picture of `bytes` of the board, from author `src`, may start now; and the charge once it has. A push-back (the
-// host's board sent to the one peer whose picture or claim it refused) is charged to that peer's own share and does not
-// mark the board busy: it is a repair to one peer, not a fan-out the board's other peers wait behind.
-bool Allows(uint64_t nowMs, BoardKey b, int src, size_t bytes);
-void Spend(uint64_t nowMs, BoardKey b, int src, size_t bytes, bool markBoard);
-// The least gap between two fan-outs of a board of `bytes` to `peers` peers.
-uint64_t FanoutIntervalMs(uint64_t nowMs, size_t bytes, int peers);
-void Clear();
-
-}  // namespace budget
 
 // ---- content_join ----
 namespace join {

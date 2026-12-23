@@ -156,7 +156,7 @@ void Pump(uint64_t nowMs) {
             // A kind that numbers its own stream is captured FRESH at each send (a flush and an encode on this thread): the budget is
             // asked first, with the size of its last picture, and a capture that is paid for is always sent.
             const bool streamed = a->streamRev != nullptr;
-            if (streamed && !budget::Allows(nowMs, it->board, it->src, state::StreamedBytes(it->board))) {
+            if (streamed && !coop::content_budget::Allows(nowMs, ItemOf(it->board), it->src, state::StreamedBytes(it->board))) {
                 ++it;
                 continue;
             }
@@ -166,7 +166,7 @@ void Pump(uint64_t nowMs) {
                 it = ps.queue.erase(it);
                 continue;
             }
-            if (got == state::Got::Soon || (!streamed && !budget::Allows(nowMs, it->board, it->src, pic.bytes->size()))) {
+            if (got == state::Got::Soon || (!streamed && !coop::content_budget::Allows(nowMs, ItemOf(it->board), it->src, pic.bytes->size()))) {
                 ++it;
                 continue;
             }
@@ -188,7 +188,7 @@ void Pump(uint64_t nowMs) {
                 }
                 break;
             }
-            budget::Spend(nowMs, it->board, it->src, pic.bytes->size(), !it->pushBack);
+            coop::content_budget::Spend(nowMs, ItemOf(it->board), it->src, pic.bytes->size(), !it->pushBack);
             dev::Event out(dev::Seen::StreamOut, it->board.kind, it->board.key, slot, pic.rev);
             out.bytes = pic.bytes->data();
             out.len = pic.bytes->size();
