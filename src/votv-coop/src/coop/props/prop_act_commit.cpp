@@ -148,7 +148,7 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     }
     // A conversion ends the host's copy itself, and the destroy seam sends that end to every peer; one that did not end
     // it is destroyed below, as the client's copy already is. The reservation goes first: the host's own watch on the
-    // four bodies refuses a call on a prop another slot holds.
+    // converting bodies refuses a call on a prop another slot holds.
     // The act drill's red arm: the conversion is skipped, so the drill's convert steps must fail.
     static const bool convertOff = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_convert_off);
     if (!convertOff && g_slots[senderSlot].grantedFamily == static_cast<uint8_t>(PropActFamily::Use) &&

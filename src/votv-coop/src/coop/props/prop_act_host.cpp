@@ -91,7 +91,7 @@ void* ResolveClass(ue_wrap::CachedObjRef& ref, const wchar_t* name) {
     return ref.Raw();
 }
 
-// The use family's classes: the ones whose eat the player is offered and whose use this lane carries (a snack's is
+// The use family's classes: the ones whose eat or use the player is offered and whose use this lane carries (a snack's is
 // applied by coop/props/snack_act, the others destroyed).
 // `foodBody` marks prop_food_C's own row, the one whose `notEdible` the game tests before it eats.
 struct UseClass {
@@ -101,7 +101,7 @@ struct UseClass {
 };
 UseClass g_useClasses[] = {{L"prop_food_C", true, {}}, {L"prop_food_mre_C", false, {}},
                            {L"prop_sleeppills_C", false, {}}, {L"prop_snack_C", false, {}},
-                           {L"prop_medkit_pack_C", false, {}}};
+                           {L"prop_medkit_pack_C", false, {}}, {L"prop_batts_C", false, {}}};
 
 // An MRE's open and a first aid kit's unpack roll their contents with the game's own `spawn`, which reads nothing of the
 // player. The host runs it on its copy before the destroy, so the contents are host-born and reach every peer; the
@@ -138,17 +138,21 @@ ue_wrap::script_gate::Verdict OnUnpackAchievementPre(const ue_wrap::script_gate:
 // and the client only removes its copy (prop_act_request's kConvert).
 // The lantern prank's notepad converts the same way, whatever the action: a plain notebook and the door-bashing Ariral
 // (arirSlapper_C, a follower the npc lane mirrors through its spawn source) are the host's. So does the Arirals' bomb box on
-// action 4: its explosion is the host's, which the explosion lane sends to every peer (Ghezra/Multivoid issue 64).
+// action 4: its explosion is the host's, which the explosion lane sends to every peer (Ghezra/Multivoid issue 64). A cookie
+// tray and a bread mold bread convert on action 4 as well, into what they hold; neither body reads a player.
 constexpr const wchar_t* kConverts[] = {L"prop_cookingFood_rawPatty_C", L"prop_cookingFood_rawSausage_C",
                                         L"prop_cookingFood_doughBurger_C", L"prop_cookingFood_doughHotdog_C",
-                                        L"prop_bombbox_C", L"prop_notebook_busterSpawner_C"};
+                                        L"prop_bombbox_C", L"prop_cookietray_C", L"prop_breadmold_bread_C",
+                                        L"prop_notebook_busterSpawner_C"};
 static_assert(std::size(kConverts) == coop::prop_act_request::kConvertCount, "one watch row per convertible class");
-// The order is the one of prop_act_request's PreConvert<I> rows (patty, sausage, burger dough, hotdog dough, bomb box, notepad), and the
-// notepad, whose row converts on any action, is the last: a reorder of either table fails the build here.
+// The order is the one of prop_act_request's PreConvert<I> rows (patty, sausage, burger dough, hotdog dough, bomb box,
+// cookie tray, bread mold bread, notepad), and the notepad, whose row converts on any action, is the last: a reorder of
+// either table fails the build here.
 constexpr bool ConvertIs(size_t i, std::wstring_view name) { return std::wstring_view(kConverts[i]) == name; }
 static_assert(ConvertIs(0, L"prop_cookingFood_rawPatty_C") && ConvertIs(1, L"prop_cookingFood_rawSausage_C") &&
                   ConvertIs(2, L"prop_cookingFood_doughBurger_C") && ConvertIs(3, L"prop_cookingFood_doughHotdog_C") &&
-                  ConvertIs(4, L"prop_bombbox_C") &&
+                  ConvertIs(4, L"prop_bombbox_C") && ConvertIs(5, L"prop_cookietray_C") &&
+                  ConvertIs(6, L"prop_breadmold_bread_C") &&
                   ConvertIs(coop::prop_act_request::kBusterNoteIndex, L"prop_notebook_busterSpawner_C"),
               "kConverts is in the order of prop_act_request's conversion rows");
 ue_wrap::CachedObjRef g_convertCls[std::size(kConverts)];
@@ -185,8 +189,7 @@ namespace {
 
 // Food-body classes that are not offered the use: the plush offers no option (its getActionOptions is empty), and
 // the others own their action 4, whose destroy is carried by another request.
-constexpr const wchar_t* kUseDenied[] = {L"prop_eriePlush_C", L"prop_food_shrimp_C", L"prop_dingus_C",
-                                         L"prop_cookietray_C", L"prop_breadmold_bread_C"};
+constexpr const wchar_t* kUseDenied[] = {L"prop_eriePlush_C", L"prop_food_shrimp_C", L"prop_dingus_C"};
 ue_wrap::CachedObjRef g_useDenied[std::size(kUseDenied)];
 
 // Classes whose act facts could not be read, said once each per session.

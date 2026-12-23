@@ -26,6 +26,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 
 #include <algorithm>
 #include <cstring>
@@ -187,6 +188,14 @@ void Replay() {
         return;
     }
     void* const local = coop::players::Registry::Get().Local();
+    bool ragdoll = false, dead = false;
+    if (E::ReadMainPlayerRagdollState(local, ragdoll, dead) && dead) {
+        UE_LOGI("prop_act: the local player is dead -- the granted verb of row %u is not replayed",
+                static_cast<unsigned>(g_rec.row));
+        SendCommit(0);
+        Close();
+        return;
+    }
     bool destroyed = false;
     bool ran = false;
     ue_wrap::FVector unpackAt{};   // an unpack's place, read while it stands: its opening is heard there after the destroy

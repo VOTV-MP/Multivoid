@@ -63,6 +63,8 @@ UE_FACT_FN(kRowHold,   "prop_act", L"mainPlayer_C",      L"Hold Object",        
 UE_FACT_FN(kRowFood,   "prop_act", L"prop_food_C",       L"actionOptionIndex",   Declared);
 UE_FACT_FN(kRowMre,    "prop_act", L"prop_food_mre_C",   L"actionOptionIndex",   Declared);
 UE_FACT_FN(kRowPills,  "prop_act", L"prop_sleeppills_C", L"actionOptionIndex",   Declared);
+// The batteries' action 4 puts them into the asker's flashlight: the pills row, its replay run on the asker's machine.
+UE_FACT_FN(kRowBatts,  "prop_act", L"prop_batts_C",      L"actionOptionIndex",   Declared);
 UE_FACT_FN(kRowSoap,   "prop_act", L"prop_food_soap_C",  L"playerUsedOn",        Declared);
 // The snack family: prop_snack_C's body is the candy, chips, milk, sushi and soda's; the beer's own body (the wine
 // inherits it) calls the parent's first.
@@ -75,18 +77,23 @@ UE_FACT_FN(kRowPatty,   "prop_act", L"prop_cookingFood_rawPatty_C",    L"actionO
 UE_FACT_FN(kRowSausage, "prop_act", L"prop_cookingFood_rawSausage_C",  L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowBurger,  "prop_act", L"prop_cookingFood_doughBurger_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowHotdog,  "prop_act", L"prop_cookingFood_doughHotdog_C", L"actionOptionIndex", Declared);
+// The cookie tray's and the bread mold bread's action 4 leaves what they hold (cookies and a tray; a bread and a mold) and
+// destroys them.
+UE_FACT_FN(kRowTray,  "prop_act", L"prop_cookietray_C",      L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowBread, "prop_act", L"prop_breadmold_bread_C", L"actionOptionIndex", Declared);
 // The lantern prank's notepad: any use of it leaves a plain notebook, sends an Ariral at the door and destroys it.
 // The Arirals' bomb box (a trigger_eventer gift): its action 4 spawns an explosion at its `exp` and destroys it. A client's
 // blast is its own world's and the explosion lane removes it there, so the open is the host's, as a conversion is.
 UE_FACT_FN(kRowBombBox, "prop_act", L"prop_bombbox_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowBusterNote, "prop_act", L"prop_notebook_busterSpawner_C", L"actionOptionIndex", Declared);
-constexpr int kTagConvert = 0x50414341;   // "PACA".."PACF", one per conversion row
+constexpr int kTagConvert = 0x50414341;   // "PACA".."PACH", one per conversion row
 constexpr int kBusterNote = static_cast<int>(kBusterNoteIndex);   // its conversion row, whatever the action
 constexpr int kTagPocket = 0x50414331, kTagHold = 0x50414332, kTagFood = 0x50414333,
               kTagMre = 0x50414334, kTagPills = 0x50414335, kTagSoap = 0x50414336,
               kTagSnack = 0x50414337, kTagBeer = 0x50414338, kTagKit = 0x50414339;   // "PAC1".."PAC9"
+constexpr int kTagBatts = 0x50414349;   // "PACI", past the conversion rows'
 
-// The action index of eating, opening a food or a first aid kit, and taking pills.
+// The action index of eating, opening a food or a first aid kit, taking pills and using batteries.
 constexpr uint8_t kEatAction = 4;
 
 // The trash lanes own the trash actors; a take or use of one is theirs.
@@ -110,7 +117,7 @@ struct ActionParams {
     R::ParamOffset action{L"action"};
     R::ParamOffset lookAt{L"lookAtComponent"};
 };
-ActionParams g_foodParams, g_mreParams, g_pillsParams, g_snackParams, g_beerParams, g_kitParams;
+ActionParams g_foodParams, g_mreParams, g_pillsParams, g_snackParams, g_beerParams, g_kitParams, g_battsParams;
 ActionParams g_convertParams[kConvertCount];
 
 struct SoapParams {
@@ -147,6 +154,8 @@ template <int I>
 bool ConvertDestroys(const sg::Call& c) { return I == kBusterNote || IsEat(g_convertParams[I], c); }
 bool KitDestroys(const sg::Call& c) { return IsEat(g_kitParams, c); }
 bool PillsDestroys(const sg::Call& c) { return IsEat(g_pillsParams, c); }
+// A press that ends in the game's hint instead aborts at the replay.
+bool BattsDestroys(const sg::Call& c) { return IsEat(g_battsParams, c); }
 // A snack is asked on every eat: a sip, an open and the last use all change the shared copy, whatever the client's copy
 // predicts.
 bool SnackAsks(const sg::Call& c) { return IsEat(g_snackParams, c); }
@@ -195,7 +204,7 @@ struct HitParam {
     ue_wrap::CachedObjRef sizeFn;
     int32_t size = -1;
 };
-HitParam g_foodHit, g_mreHit, g_pillsHit, g_soapHit, g_snackHit, g_beerHit, g_kitHit;
+HitParam g_foodHit, g_mreHit, g_pillsHit, g_soapHit, g_snackHit, g_beerHit, g_kitHit, g_battsHit;
 HitParam g_convertHit[kConvertCount];
 
 // The hit of a use, as the replay writes it back: only its component and place matter.
@@ -313,6 +322,14 @@ sg::Verdict PreConvert(const sg::Call& c) {
     return PreAction(c, kConvert, g_convertParams[I], g_convertHit[I], &ConvertDestroys<I>);
 }
 sg::Verdict PrePills(const sg::Call& c) { return PreAction(c, kPills, g_pillsParams, g_pillsHit, &PillsDestroys); }
+// Dev red arm (never set): the ported families' row, under which a client's use of batteries is not asked of the host.
+bool AskOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_port_ask_off);
+    return off;
+}
+sg::Verdict PreBatts(const sg::Call& c) {
+    return AskOff() ? sg::Verdict::Run : PreAction(c, kPills, g_battsParams, g_battsHit, &BattsDestroys);
+}
 // What a dead snack watch costs: the use runs on the client's copy alone, asked of nobody, and the copies diverge.
 constexpr const char* kSnackDead = "a client's use of a world snack runs on its own copy only, unasked, and the copies diverge";
 
@@ -381,13 +398,16 @@ std::vector<Watch> g_watches = {
     {kRowSnack,  kTagSnack,  &PreSnack,  "use",  WatchState::Pending, &PostSnack, kSnackDead},
     {kRowBeer,   kTagBeer,   &PreBeer,   "use",  WatchState::Pending, &PostBeer,  kSnackDead},
     {kRowKit,    kTagKit,    &PreKit,    "use",  WatchState::Pending},
+    {kRowBatts,  kTagBatts,  &PreBatts,  "use",  WatchState::Pending},
     // The conversion rows, in prop_act_host's kConverts order (which static_asserts it): the notepad is the last.
     {kRowPatty,   kTagConvert,     &PreConvert<0>, "use", WatchState::Pending},
     {kRowSausage, kTagConvert + 1, &PreConvert<1>, "use", WatchState::Pending},
     {kRowBurger,  kTagConvert + 2, &PreConvert<2>, "use", WatchState::Pending},
     {kRowHotdog,  kTagConvert + 3, &PreConvert<3>, "use", WatchState::Pending},
     {kRowBombBox, kTagConvert + 4, &PreConvert<4>, "use", WatchState::Pending},
-    {kRowBusterNote, kTagConvert + 5, &PreConvert<5>, "use", WatchState::Pending},
+    {kRowTray,    kTagConvert + 5, &PreConvert<5>, "use", WatchState::Pending},
+    {kRowBread,   kTagConvert + 6, &PreConvert<6>, "use", WatchState::Pending},
+    {kRowBusterNote, kTagConvert + 7, &PreConvert<7>, "use", WatchState::Pending},
 };
 bool g_watchesSettled = false;
 bool g_familyWatchesAdded = false;
