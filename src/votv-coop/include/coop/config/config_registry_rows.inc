@@ -666,8 +666,9 @@ CFG_ENUM_FAILCLOSED(content_keep, "content.keep", "content", "1024", "off|256|10
     "deletes what is kept; past the bound the oldest go first. Any other value, or a multivoid.ini that cannot be read, writes "
     "and deletes nothing until it is fixed.")
 CFG_SCOPE(content_keep, Machine)
-CFG_FILE_ONLY(content_keep, "how much of the drive the kept files may take")
+CFG_PLACE(content_keep, Settings)
 CFG_ROWFLAGS(content_keep, kRowLive)
+CFG_LABEL(content_keep, L10N_MARK("Keep downloads on this PC"))
 
 // The [dev] section, its own file: it grows with every drill, and the rows above are the product's. A row between this
 // line and CFG_DEV_END that says no scope is Dev; a row after CFG_DEV_END must say its scope.

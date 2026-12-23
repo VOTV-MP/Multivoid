@@ -74,6 +74,14 @@ MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers")
               OptionsContent)
 MS_ACTION(content_forget, kContent, L10N_MARK("Remembered servers"),
           L10N_MARK("Forgets your answers, so every server asks you again."), L10N_MARK("Forget"), content::AskForget)
+MS_FAILCLOSED(content_keep, kContent, L10N_MARK("Keep downloads on this PC"),
+              L10N_MARK("Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit "
+                        "the oldest go first. Nothing: deletes them all, and every join downloads again."),
+              OptionsContentKeep)
+MS_ACTION(content_clear, kContent, L10N_MARK("Downloaded files"),
+          L10N_MARK("Deletes what servers sent. A server can tell whether this PC already has a file it names, also one "
+                    "from another server; clearing takes that away."),
+          L10N_MARK("Clear..."), content::AskClear)
 
 MS_SECTION(kVoice, L10N_MARK_C("settings section", "Multiplayer: Voice chat"))
 MS_CHECK(voice_enabled, kVoice, L10N_MARK("Voice chat"),

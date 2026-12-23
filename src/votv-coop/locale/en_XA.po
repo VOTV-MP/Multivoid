@@ -17,6 +17,12 @@ msgid "%1$.1f of %2$.1f MB"
 msgstr "[[%1$.1f of %2$.1f MB]]"
 
 #, c-format
+msgid "%1$d file, %2$s. It is downloaded again when a server shows it."
+msgid_plural "%1$d files, %2$s. They are downloaded again when a server shows them."
+msgstr[0] "[[%1$d file, %2$s. It is downloaded again when a server shows it.]]"
+msgstr[1] "[[%1$d files, %2$s. They are downloaded again when a server shows them.]]"
+
+#, c-format
 msgid "%1$d/%2$d"
 msgstr "[[%1$d/%2$d]]"
 
@@ -794,6 +800,9 @@ msgstr "[[Classic bar]]"
 msgid "Clear"
 msgstr "[[Clear]]"
 
+msgid "Clear..."
+msgstr "[[Clear...]]"
+
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
 msgstr "[[Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination.]]"
 
@@ -983,6 +992,9 @@ msgstr "[[Day, hour, minute]]"
 msgid "Default"
 msgstr "[[Default]]"
 
+msgid "Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
+msgstr "[[Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away.]]"
+
 msgid "Description"
 msgstr "[[Description]]"
 
@@ -1006,6 +1018,9 @@ msgstr "[[Download]]"
 
 msgid "Download and show"
 msgstr "[[Download and show]]"
+
+msgid "Downloaded files"
+msgstr "[[Downloaded files]]"
 
 msgid "Downloading the world..."
 msgstr "[[Downloading the world...]]"
@@ -1045,6 +1060,9 @@ msgstr "[[Everyone asleep]]"
 
 msgid "Fallen players look like the plush Kel"
 msgstr "[[Fallen players look like the plush Kel]]"
+
+msgid "Files cannot be kept on this PC now. The log says why."
+msgstr "[[Files cannot be kept on this PC now. The log says why.]]"
 
 msgid "Files that will be included"
 msgstr "[[Files that will be included]]"
@@ -1282,6 +1300,9 @@ msgstr "[[Joining by code uses the server list, and Online services are off. Tur
 
 msgid "Jumping the day forward runs every event scheduled in between at once."
 msgstr "[[Jumping the day forward runs every event scheduled in between at once.]]"
+
+msgid "Keep downloads on this PC"
+msgstr "[[Keep downloads on this PC]]"
 
 msgid "Keep them"
 msgstr "[[Keep them]]"
@@ -1591,8 +1612,14 @@ msgstr "[[Not ready yet, try again in a moment.]]"
 msgid "Not removable right now"
 msgstr "[[Not removable right now]]"
 
+msgid "Nothing"
+msgstr "[[Nothing]]"
+
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr "[[Nothing is downloaded until you choose. These are the server's own files.]]"
+
+msgid "Nothing is kept."
+msgstr "[[Nothing is kept.]]"
 
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr "[[Nothing right away; a special dream is queued for a later sleep.]]"
@@ -1728,6 +1755,9 @@ msgstr "[[Pick an item from the list; a double-click spawns it.]]"
 
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
+
+msgid "Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
+msgstr "[[Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again.]]"
 
 msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
 msgstr "[[Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing.]]"
@@ -2843,6 +2873,18 @@ msgstr "[[Untested game version]]"
 msgid "Until someone lifts it"
 msgstr "[[Until someone lifts it]]"
 
+msgid "Up to 1 GB"
+msgstr "[[Up to 1 GB]]"
+
+msgid "Up to 16 GB"
+msgstr "[[Up to 16 GB]]"
+
+msgid "Up to 256 MB"
+msgstr "[[Up to 256 MB]]"
+
+msgid "Up to 4 GB"
+msgstr "[[Up to 4 GB]]"
+
 msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
 msgstr "[[Update check off (Settings > Multiplayer: Connection > Online services)]]"
 
@@ -3466,6 +3508,10 @@ msgstr "[[Mute]]"
 msgctxt "button"
 msgid "Open Settings"
 msgstr "[[Open Settings]]"
+
+msgctxt "downloaded files"
+msgid "Clear"
+msgstr "[[Clear]]"
 
 msgctxt "field hint"
 msgid "(none)"

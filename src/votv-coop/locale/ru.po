@@ -18,6 +18,14 @@ msgstr "  ... (%1$d/%2$d)"
 msgid "%1$.1f of %2$.1f MB"
 msgstr "%1$.1f из %2$.1f МБ"
 
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, c-format
+msgid "%1$d file, %2$s. It is downloaded again when a server shows it."
+msgid_plural "%1$d files, %2$s. They are downloaded again when a server shows them."
+msgstr[0] "%1$d файл, %2$s. Когда сервер покажет это снова, всё скачается заново."
+msgstr[1] "%1$d файла, %2$s. Когда сервер покажет это снова, всё скачается заново."
+msgstr[2] "%1$d файлов, %2$s. Когда сервер покажет это снова, всё скачается заново."
+
 #: src/ui/server_browser_table.cpp
 #, c-format
 msgid "%1$d/%2$d"
@@ -1025,6 +1033,10 @@ msgstr "Классика"
 msgid "Clear"
 msgstr "Сбросить"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Clear..."
+msgstr "Очистить..."
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
 msgstr "Нажмите «Назначить», затем клавишу (или Ctrl, Shift или Alt вместе с клавишей). Клавиша, которую уже использует игра (например, E) или сам Multivoid (например, T для чата), не принимается, так что управление у вас не отнимется. Ctrl, Shift или Alt с клавишей подходят, только если игра не использует это сочетание, а для события, способного испортить сохранение, годится только сочетание с Ctrl."
@@ -1275,6 +1287,10 @@ msgstr "День, час, минута"
 msgid "Default"
 msgstr "По умолчанию"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
+msgstr "Удаляет всё, что прислали серверы. Сервер может узнать, есть ли уже на этом ПК названный им файл, даже полученный с другого сервера; после очистки узнавать будет нечего."
+
 #: src/ui/server_browser_pane.cpp
 msgid "Description"
 msgstr "Описание"
@@ -1306,6 +1322,10 @@ msgstr "Скачать"
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Download and show"
 msgstr "Загружать и показывать"
+
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
+msgid "Downloaded files"
+msgstr "Скачанные файлы"
 
 #: src/ui/join_cover.cpp
 msgid "Downloading the world..."
@@ -1358,6 +1378,10 @@ msgstr "Спят все"
 #: include/coop/config/config_registry_rows.inc
 msgid "Fallen players look like the plush Kel"
 msgstr "Упавшие игроки выглядят как плюш Кела"
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+msgid "Files cannot be kept on this PC now. The log says why."
+msgstr "Сейчас файлы нельзя хранить на этом ПК. Причина записана в журнале."
 
 #: src/ui/bug_report_window.cpp
 msgid "Files that will be included"
@@ -1674,6 +1698,10 @@ msgstr "Для входа по коду нужен список серверов
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Jumping the day forward runs every event scheduled in between at once."
 msgstr "Если перевести день вперёд, все события за пропущенное время запустятся сразу."
+
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Keep downloads on this PC"
+msgstr "Хранить скачанное на этом ПК"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Keep them"
@@ -2084,9 +2112,17 @@ msgstr "Пока не готово, повторите через мгновен
 msgid "Not removable right now"
 msgstr "Сейчас нельзя удалить"
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Nothing"
+msgstr "Ничего"
+
 #: src/ui/content_offer_dialog.cpp
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr "Ничего не скачивается, пока вы не выберете. Это собственные файлы сервера."
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+msgid "Nothing is kept."
+msgstr "Ничего не хранится."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Nothing right away; a special dream is queued for a later sleep."
@@ -2263,6 +2299,10 @@ msgstr "Выберите предмет из списка; двойной щел
 #: src/ui/content_offer_dialog.cpp
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "Картинки (плакаты, ковры, флаги, картины)"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
+msgstr "Картинки и модели с серверов остаются на этом ПК, и их не приходится скачивать заново. Сверх лимита первыми удаляются самые старые. «Ничего»: всё удаляется, и при каждом подключении всё скачивается заново."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
@@ -3741,6 +3781,22 @@ msgstr "Непроверенная версия игры"
 msgid "Until someone lifts it"
 msgstr "Пока не снимут"
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Up to 1 GB"
+msgstr "До 1 ГБ"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Up to 16 GB"
+msgstr "До 16 ГБ"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Up to 256 MB"
+msgstr "До 256 МБ"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Up to 4 GB"
+msgstr "До 4 ГБ"
+
 #: src/ui/multiplayer_menu.cpp
 msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
 msgstr "Проверка обновлений выключена (Настройки > Мультиплеер: Подключение > Онлайн-сервисы)"
@@ -4560,6 +4616,11 @@ msgstr "Заглушить"
 msgctxt "button"
 msgid "Open Settings"
 msgstr "Настройки"
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+msgctxt "downloaded files"
+msgid "Clear"
+msgstr "Очистить"
 
 #: src/ui/host_session_settings_build.cpp
 msgctxt "field hint"

@@ -183,7 +183,7 @@ refused for the connection; a transfer that breaks is asked again after 30 s and
 of one host on one connection.
 
 A picture that passed is kept on this PC under its hash (`coop/content_store`, the `content` folder of the mod's data; the row
-`content.keep`, 1024 MB by default, bounds it). A client that holds the file reads it instead of asking, for any host, with
+`content.keep`, 1024 MB by default, bounds it, and Settings > Multiplayer: Custom content chooses it and deletes what is kept). A client that holds the file reads it instead of asking, for any host, with
 downloads on or off, whenever the kind may show; the bytes read pass the same hash and checks, and a read moves no number of
 the transfer line and nothing of the 256 MB. A kept file that is gone or damaged is asked for again. [?]
 

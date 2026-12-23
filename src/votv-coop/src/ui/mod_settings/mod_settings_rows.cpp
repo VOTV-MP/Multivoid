@@ -118,6 +118,15 @@ void OptionsContent(std::vector<Option>& out) {
     out.push_back({"off", Wide(l10n::T("Don't show custom content"))});
 }
 
+// The kept files' bound: the tokens are megabytes, the row's own.
+void OptionsContentKeep(std::vector<Option>& out) {
+    out.push_back({"off", Wide(l10n::T("Nothing"))});
+    out.push_back({"256", Wide(l10n::T("Up to 256 MB"))});
+    out.push_back({"1024", Wide(l10n::T("Up to 1 GB"))});
+    out.push_back({"4096", Wide(l10n::T("Up to 4 GB"))});
+    out.push_back({"16384", Wide(l10n::T("Up to 16 GB"))});
+}
+
 void OptionsRoute(std::vector<Option>& out) {
     out.push_back({"all", Wide(l10n::T("Connect directly when possible"))});
     out.push_back({"relay", Wide(l10n::T("Always use the relay"))});

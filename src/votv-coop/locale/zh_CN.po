@@ -21,6 +21,12 @@ msgstr "  ...（%1$d/%2$d）"
 msgid "%1$.1f of %2$.1f MB"
 msgstr "%1$.1f / %2$.1f MB"
 
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy, c-format
+msgid "%1$d file, %2$s. It is downloaded again when a server shows it."
+msgid_plural "%1$d files, %2$s. They are downloaded again when a server shows them."
+msgstr[0] "%1$d 个文件，%2$s。服务器再次显示它们时会重新下载。"
+
 #: src/ui/server_browser_table.cpp
 #, fuzzy, c-format
 msgid "%1$d/%2$d"
@@ -1117,6 +1123,11 @@ msgstr "经典条"
 msgid "Clear"
 msgstr "清除"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Clear..."
+msgstr "清除..."
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
@@ -1422,6 +1433,11 @@ msgstr "天、时、分"
 msgid "Default"
 msgstr "默认"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
+msgstr "删除服务器发来的内容。服务器可以得知这台电脑是否已有它点名的文件，包括来自其他服务器的文件；清除后便无从得知。"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Description"
@@ -1460,6 +1476,11 @@ msgstr "下载"
 #, fuzzy
 msgid "Download and show"
 msgstr "下载并显示"
+
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy
+msgid "Downloaded files"
+msgstr "已下载的文件"
 
 #: src/ui/join_cover.cpp
 #, fuzzy
@@ -1525,6 +1546,11 @@ msgstr "所有人都在睡觉"
 #| msgid "Fallen players fall as the plush Kel"
 msgid "Fallen players look like the plush Kel"
 msgstr "倒下的玩家看起来像毛绒 Kel"
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy
+msgid "Files cannot be kept on this PC now. The log says why."
+msgstr "现在无法在这台电脑上保存文件。日志中写明了原因。"
 
 #: src/ui/bug_report_window.cpp
 #, fuzzy
@@ -1915,6 +1941,11 @@ msgstr "通过加入码加入需要使用服务器列表，但在线服务已关
 #, fuzzy
 msgid "Jumping the day forward runs every event scheduled in between at once."
 msgstr "把日期往后跳，会立刻运行这期间安排的所有事件。"
+
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Keep downloads on this PC"
+msgstr "在这台电脑上保留下载内容"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
@@ -2419,10 +2450,20 @@ msgstr "还没准备好，请稍后再试。"
 msgid "Not removable right now"
 msgstr "目前无法移除"
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
+msgid "Nothing"
+msgstr "不保留"
+
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr "在你选择之前不会下载任何内容。这些是服务器自己的文件。"
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy
+msgid "Nothing is kept."
+msgstr "没有保存任何文件。"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -2637,6 +2678,11 @@ msgstr "从列表中选一件物品；双击即可生成。"
 #, fuzzy
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "图片（海报、地毯、旗帜、画作）"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
+msgstr "来自服务器的图片和模型会保留在这台电脑上，无需再次下载。超过上限时先删除最旧的。“不保留”：全部删除，每次加入都重新下载。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -4457,6 +4503,26 @@ msgstr "未测试的游戏版本"
 msgid "Until someone lifts it"
 msgstr "直到有人解除"
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
+msgid "Up to 1 GB"
+msgstr "最多 1 GB"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
+msgid "Up to 16 GB"
+msgstr "最多 16 GB"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
+msgid "Up to 256 MB"
+msgstr "最多 256 MB"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
+msgid "Up to 4 GB"
+msgstr "最多 4 GB"
+
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
 #| msgid "Update check off (Settings > Multiplayer: General > Online services)"
@@ -5447,6 +5513,12 @@ msgstr "禁言"
 msgctxt "button"
 msgid "Open Settings"
 msgstr "打开设置"
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy
+msgctxt "downloaded files"
+msgid "Clear"
+msgstr "清除"
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy

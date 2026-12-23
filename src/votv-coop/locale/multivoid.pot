@@ -17,6 +17,13 @@ msgstr ""
 msgid "%1$.1f of %2$.1f MB"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, c-format
+msgid "%1$d file, %2$s. It is downloaded again when a server shows it."
+msgid_plural "%1$d files, %2$s. They are downloaded again when a server shows them."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/server_browser_table.cpp
 #, c-format
 msgid "%1$d/%2$d"
@@ -1008,6 +1015,10 @@ msgstr ""
 msgid "Clear"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Clear..."
+msgstr ""
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
 msgstr ""
@@ -1258,6 +1269,10 @@ msgstr ""
 msgid "Default"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 msgid "Description"
 msgstr ""
@@ -1288,6 +1303,10 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Download and show"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
+msgid "Downloaded files"
 msgstr ""
 
 #: src/ui/join_cover.cpp
@@ -1340,6 +1359,10 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Fallen players look like the plush Kel"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+msgid "Files cannot be kept on this PC now. The log says why."
 msgstr ""
 
 #: src/ui/bug_report_window.cpp
@@ -1654,6 +1677,10 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Jumping the day forward runs every event scheduled in between at once."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Keep downloads on this PC"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_content.cpp
@@ -2064,8 +2091,16 @@ msgstr ""
 msgid "Not removable right now"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Nothing"
+msgstr ""
+
 #: src/ui/content_offer_dialog.cpp
 msgid "Nothing is downloaded until you choose. These are the server's own files."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+msgid "Nothing is kept."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -2237,6 +2272,10 @@ msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Pictures (posters, rugs, flags, paintings)"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3713,6 +3752,22 @@ msgstr ""
 msgid "Until someone lifts it"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Up to 1 GB"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Up to 16 GB"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Up to 256 MB"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Up to 4 GB"
+msgstr ""
+
 #: src/ui/multiplayer_menu.cpp
 msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
 msgstr ""
@@ -4527,6 +4582,11 @@ msgstr ""
 #: src/ui/server_browser_actions.cpp
 msgctxt "button"
 msgid "Open Settings"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+msgctxt "downloaded files"
+msgid "Clear"
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp
