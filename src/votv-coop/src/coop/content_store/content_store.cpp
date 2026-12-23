@@ -45,9 +45,10 @@ struct Job {
 }  // namespace
 
 struct Store::Shared {
-    explicit Shared(bool saysLines) : says(saysLines) {}
+    Shared(bool saysLines, uint64_t waitingLimit) : says(saysLines), waitingMax(waitingLimit) {}
 
-    const bool says;
+    const bool     says;
+    const uint64_t waitingMax;
     HashFn     hash = nullptr;   // set by Start, before the thread
     mutable std::mutex      mu;
     std::condition_variable wake, idle;
@@ -394,7 +395,7 @@ void Store::Shared::WriteKept(const Job& job) {
 
 // ---- one store ----
 
-Store::Store(bool says) : s_(std::make_shared<Shared>(says)) {}
+Store::Store(bool says, uint64_t waitingMax) : s_(std::make_shared<Shared>(says, waitingMax)) {}
 
 Store::~Store() { Stop(); }
 
@@ -474,7 +475,7 @@ void Store::Keep(const Id& id, std::vector<uint8_t> bytes) {
     {
         std::lock_guard<std::mutex> lk(s_->mu);
         if (s_->state == State::Off || s_->stop.load() || !s_->bound || *s_->bound == 0) return;
-        if (s_->waitingBytes + bytes.size() > kWaitingMax) {
+        if (s_->waitingBytes + bytes.size() > s_->waitingMax) {
             if (s_->dropped++ == 0 && s_->says) UE_LOGW("content_store: too much waits to be written -- not every file is kept");
             return;
         }

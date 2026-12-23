@@ -16,8 +16,8 @@ inline constexpr uint64_t kDriveFloor = 2ull << 30;
 
 class Store {
 public:
-    // A store that says nothing is the selftest's.
-    explicit Store(bool says);
+    // A store that says nothing is the selftest's. `waitingMax`: the most bytes of writes waiting or in hand.
+    explicit Store(bool says, uint64_t waitingMax = kWaitingMax);
     ~Store();   // Stop(): the thread ends by itself
     Store(const Store&) = delete;
     Store& operator=(const Store&) = delete;

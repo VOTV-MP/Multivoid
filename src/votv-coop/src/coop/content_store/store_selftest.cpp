@@ -30,6 +30,7 @@ namespace fs = std::filesystem;
 constexpr const wchar_t* kScratchPrefix = L"multivoid.selftest-store.";
 constexpr uint64_t kRow = 64u << 10;                  // what a tiny file counts against the bound
 constexpr uint64_t kWide = 1ull << 30;                // a bound nothing here fills
+constexpr uint64_t kSmallWaiting = 64u << 10;         // the queue case's limit of waiting writes, so it holds no 32 MB
 constexpr unsigned long kNoProcess = 0xFFFFFFF0ul;    // no process has this id
 // A safety net: a held read that never starts is a FAIL, not a hang. There are two holds, so 2 s in all at the worst.
 constexpr DWORD kHoldWaitMs = 1000;
@@ -396,17 +397,17 @@ void TestQueueAndTickets(Checker& check, const std::wstring& root) {
     const File a = Make(50);
     check(Place(dir, a.id, a.bytes), "a file to hold the thread on is written");
     {
-        Store s(false);
+        Store s(false, kSmallWaiting);
         s.Start(dir, kWide, g_hash);
         s.Settle();
         Hold hold;
         check(hold.Start(s, 10, a), "a read holds the store's thread");
-        const File big = Make(51, kWaitingMax / 2), over = Make(52, 1);
+        const File big = Make(51, kSmallWaiting / 2), over = Make(52, 1);
         s.Keep(big.id, big.bytes);
         s.Keep(a.id, big.bytes);
-        check(s.Current().writes == 2 && s.Current().dropped == 0, "32 MB of writes may wait");
+        check(s.Current().writes == 2 && s.Current().dropped == 0, "writes up to the limit may wait");
         s.Keep(over.id, over.bytes);
-        check(s.Current().writes == 2 && s.Current().dropped == 1, "past 32 MB waiting a file is dropped");
+        check(s.Current().writes == 2 && s.Current().dropped == 1, "past the limit a file is dropped");
         for (uint64_t ticket = 11; ticket <= 13; ++ticket) s.Read(ticket, a.id, a.Size(), Accept());
         s.Clear();
         check(s.Current().writes == 0, "Clear drops the waiting writes");
