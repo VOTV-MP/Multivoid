@@ -25,9 +25,6 @@ void Page(int direction);
 // The game window's size changed: the screen's size is read again on the next ticks.
 void OnViewportResized();
 
-// The lines' surface is held. For a drill that counts the held surfaces: this one comes and goes with the store.
-bool Held();
-
 // The most animated characters one effect step of the lines has written, since the process started. For a drill.
 unsigned EffectPeak();
 

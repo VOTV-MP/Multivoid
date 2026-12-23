@@ -551,8 +551,6 @@ void Tick() {
 
 void OnViewportResized() { g_resizeTicks = kResizeTicks; }
 
-bool Held() { return HaveTree(); }
-
 DrillView ReadForDrill(bool resetPeak) {
     if (resetPeak) CW::g_builtPeak = 0;
     DrillView view;

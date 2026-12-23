@@ -455,8 +455,6 @@ bool IsShown(Handle handle) {
     return false;
 }
 
-int HeldCount() { return static_cast<int>(g_entries.size()); }
-
 int ModalCount() {
     int n = 0;
     for (const Entry& e : g_entries)

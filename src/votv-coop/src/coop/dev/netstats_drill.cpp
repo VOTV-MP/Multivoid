@@ -18,10 +18,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
-#include "ui/chat/chat_lines.h"
 #include "ui/mod_settings/mod_settings_calls.h"
-#include "ui/native_dialog.h"
-#include "ui/native_surface.h"
 #include "ui/net_stats_panel.h"
 #include "ui/pause_menu_state.h"
 
@@ -41,7 +38,6 @@ namespace {
 namespace RV = coop::rig_verdict;
 namespace NT = coop::net::net_stats;
 namespace NP = ui::net_stats_panel;
-namespace SF = ui::native_surface;
 namespace PM = ui::pause_menu_state;
 namespace CR = ::coop::config_registry;
 namespace P  = ue_wrap::profile;
@@ -74,7 +70,8 @@ std::atomic<int> g_role{kNone};
 Step             g_step = Step::Start;
 uint64_t         g_stepMs = 0;
 uint32_t         g_stepSeq = 0;
-int              g_held = 0;          // HeldBesideChat with the lines off
+uint32_t         g_seqNow = 0;       // the newest publish at this tick; the net thread may have made it since the panel looked
+uint32_t         g_looked = 0;       // the newest publish at the last tick, so one the panel has looked at since
 uint32_t         g_linkSeq = 0;       // the publish the other player was first counted in; 0 = not yet
 std::wstring     g_shownText;         // the three lines as first seen
 bool             g_wasOn = false;     // ui.netstats as the drill found it
@@ -83,9 +80,6 @@ bool Armed() {
     static const bool s = coop::config::ResolveEnum(CR::rows::netstats_drill) != "off";
     return s;
 }
-
-// The held surfaces less the chat's lines, which come and go with the chat's store and are not the network stats'.
-int HeldBesideChat() { return SF::HeldCount() - (ui::chat_lines::Held() ? 1 : 0); }
 
 uint32_t Seq() {
     NT::Snapshot s;
@@ -174,28 +168,16 @@ const char* Missing(std::wstring& all, Rc (&rects)[3]) {
     return nullptr;
 }
 
-bool Gone() { return !NP::Look().shown && HeldBesideChat() == g_held; }
+bool Gone() { return !NP::Look().shown && !NP::Look().held; }
 
 // A step that waits for the panel: FAIL once the looks are spent, INVALID when the publishes stopped coming.
 void Owed(const char* what, const char* missing = nullptr) {
-    if (Seq() >= g_stepSeq + kLooks) {
-        Finish(RV::Outcome::Fail, "%s%s%s (shown %d, held %d, held before %d)", what, missing ? ": " : "", missing ? missing : "",
-               NP::Look().shown ? 1 : 0, HeldBesideChat(), g_held);
+    if (g_looked >= g_stepSeq + kLooks) {
+        Finish(RV::Outcome::Fail, "%s%s%s (shown %d, held %d; the lines first read: %ls)", what, missing ? ": " : "",
+               missing ? missing : "", NP::Look().shown ? 1 : 0, NP::Look().held ? 1 : 0, g_shownText.c_str());
     } else if (Past(kStepBoundMs)) {
         Finish(RV::Outcome::Invalid, "%s, and no two publishes came within the bound", what);
     }
-}
-
-// True when only the held count stands between the lines and gone, and a dialog of ours, held by the same owner, is up.
-bool DialogInTheCount() { return !NP::Look().shown && ui::native_dialog::IsOpen(); }
-
-// A step that waits for the lines to be gone.
-void OwedGone(const char* what) {
-    if (Seq() >= g_stepSeq + kLooks && DialogInTheCount()) {
-        Finish(RV::Outcome::Invalid, "%s: a dialog of ours is up, so the held count says nothing", what);
-        return;
-    }
-    Owed(what);
 }
 
 // The pause menu's own function by name (its Resume, its Main menu button's handler). False when the menu or the function
@@ -225,6 +207,8 @@ void OnMilestone(const char* milestone) {
 
 void Tick(const coop::net::Session* session) {
     if (!Armed() || g_step == Step::Done) return;
+    g_looked = g_seqNow;
+    g_seqNow = Seq();
     const int role = g_role.load(std::memory_order_acquire);
     if (role == kNone || !session || !coop::players::Registry::Get().Local()) return;
     const bool host = role == kHost;
@@ -233,10 +217,6 @@ void Tick(const coop::net::Session* session) {
     switch (g_step) {
     case Step::Start:
         g_wasOn = coop::config::ResolveFlag(CR::rows::ui_netstats);
-        if (ui::native_dialog::IsOpen()) {
-            Finish(RV::Outcome::Invalid, "a dialog of ours is up at the start, and the held count would hold it");
-            return;
-        }
         // The client records what the chat shows from here on, so the host's done line is not missed.
         if (!host) coop::dev::drill_chat::SeenHas(kHostDone);
         Turn("0");
@@ -244,7 +224,6 @@ void Tick(const coop::net::Session* session) {
         return;
     case Step::WaitOff:
         if (!NP::Look().enabled && !NP::Look().shown) {
-            g_held = HeldBesideChat();
             Turn("1");
             Go(host ? Step::Alone : Step::Appear);
         } else {
@@ -259,9 +238,8 @@ void Tick(const coop::net::Session* session) {
         if (session->connectedPeerCount() > 0) {
             Finish(RV::Outcome::Invalid, "a client was already there at the host's alone step");
         } else if (!Gone()) {
-            Finish(DialogInTheCount() ? RV::Outcome::Invalid : RV::Outcome::Fail,
-                   "not gone with no other player (shown %d, held %d, held before %d, a dialog of ours up %d)",
-                   NP::Look().shown ? 1 : 0, HeldBesideChat(), g_held, ui::native_dialog::IsOpen() ? 1 : 0);
+            Finish(RV::Outcome::Fail, "not gone with no other player (shown %d, held %d)", NP::Look().shown ? 1 : 0,
+                   NP::Look().held ? 1 : 0);
         } else {
             UE_LOGI("[NETSTATS-DRILL] host: alone with the switch on, nothing shows");
             Go(Step::Appear);
@@ -280,7 +258,7 @@ void Tick(const coop::net::Session* session) {
                         static_cast<double>(rects[i].l), static_cast<double>(rects[i].t), static_cast<double>(rects[i].r),
                         static_cast<double>(rects[i].b));
             Go(Step::Change);
-        } else if (g_linkSeq && s.publishSeq >= g_linkSeq + kFirstLooks) {
+        } else if (g_linkSeq && g_looked >= g_linkSeq + kFirstLooks) {
             Finish(RV::Outcome::Fail, "no standing lines %u publishes after the other player was counted: %s", kFirstLooks, missing);
         } else if (Past(kPeerBoundMs)) {
             Finish(RV::Outcome::Invalid, "the lines never came within the bound (%s), the other player counted %d", missing,
@@ -323,7 +301,7 @@ void Tick(const coop::net::Session* session) {
             }
             Go(Step::WaitClosed);
         } else {
-            OwedGone("the lines stayed under the pause menu");
+            Owed("the lines stayed under the pause menu");
         }
         return;
     case Step::WaitClosed:
@@ -350,7 +328,7 @@ void Tick(const coop::net::Session* session) {
             Turn("1");
             Go(Step::WaitOnAgain);
         } else {
-            OwedGone("the lines did not go with the switch off");
+            Owed("the lines did not go with the switch off");
         }
         return;
     case Step::WaitOnAgain:
@@ -403,7 +381,7 @@ void Tick(const coop::net::Session* session) {
             Finish(RV::Outcome::Pass, "nothing alone, the lines came with the client, changed, went under the pause menu and came "
                                       "back, and went when the client left");
         } else {
-            OwedGone("the lines stayed after the client left");
+            Owed("the lines stayed after the client left");
         }
         return;
     case Step::Done:

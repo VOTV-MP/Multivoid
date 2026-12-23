@@ -266,7 +266,8 @@ void Tick(const coop::net::Session* session) {
 
 View Look() {
     static_assert(kLines == 4, "View carries one pointer per line");
-    return View{SF::IsShown(g_surface), g_sawOn, g_ping, {g_block[kPing], g_block[kDown], g_block[kUp]}, g_block[kTransfer]};
+    return View{SF::IsShown(g_surface), g_surface.valid(), g_sawOn, g_ping,
+                {g_block[kPing], g_block[kDown], g_block[kUp]}, g_block[kTransfer]};
 }
 
 }  // namespace ui::net_stats_panel

@@ -31,10 +31,11 @@ void SubscribeRow();
 void Tick(const coop::net::Session* session);
 
 // What the last Tick left on the screen, for coop/dev/netstats_drill and coop/dev/picture_drill_line: whether the surface
-// is on the viewport, the switch as that Tick saw it, the ping it wrote (-1 none), the three stats blocks, top to bottom,
+// is on the viewport and whether it is held at all, the switch as that Tick saw it, the ping it wrote (-1 none), the three stats blocks, top to bottom,
 // and the download's block above them (null while nothing is held). Game thread.
 struct View {
     bool shown;
+    bool held;
     bool enabled;
     int pingMs;
     void* line[3];
