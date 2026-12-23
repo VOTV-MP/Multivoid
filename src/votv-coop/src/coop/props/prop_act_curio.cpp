@@ -510,6 +510,7 @@ const PF::Family kFamily = {
     .judge = &Judge,
     .onDisconnect = &OnDisconnect,
     .budget = {4.0f, 2.0f},
+    .serveBudget = {4.0f, 2.0f},   // the judge's own pace: a faster press waits in the queue and is not refused
     .applyHostRun = &ApplyHostRun,
     .reachUU = kPressReachUU,   // the presses at the use trace's length; the judge holds each to it (WithinReach)
     .ignoresHold = true,   // a verb on a curio does not move it, which the host may carry

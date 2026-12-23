@@ -442,6 +442,7 @@ const PF::Family kFamily = {
     .onPeerGone = &OnPeerGone,
     .onDisconnect = &OnDisconnect,
     .budget = {4.0f, 2.0f},
+    .serveBudget = {4.0f, 2.0f},   // the judge's own pace: a faster press waits in the queue and is not refused
     .applyHostRun = &ApplyHostRun,
     // The target is the asker's own body, at no distance from itself; the judge's check that the player named is the sender's own
     // is what refuses an ask naming another, wherever that one stands.

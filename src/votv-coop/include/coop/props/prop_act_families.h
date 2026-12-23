@@ -86,7 +86,8 @@ struct Family {
     // bounded by the hand lane's use count).
     coop::net::IntentBudget budget = {};
     // HOST: the pace this family's requests are served at, per slot: the burst and the rate of heads taken off the slot's queue. A
-    // family that names none shares the slot's ONE bucket at the lane's own {16, 8 a second}, as the three prop verbs do (MTA keeps
+    // family that names none shares the slot's ONE bucket at the lane's own {16, 8 a second}, as the three prop verbs do; one whose
+    // judge charges a slower `budget` names that here too, or a head served faster than it is refused (MTA keeps
     // one counter for a player, CGame.cpp:4932-4946); only a family that names its own owns a bucket.
     coop::net::IntentBudget serveBudget = {};
     // HOST: how many requests the slot's queue holds when one of this family's arrives: the cap it is refused past (QueueFull); the same bound
