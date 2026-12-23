@@ -1758,7 +1758,7 @@ msgstr "Оставить"
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
-msgstr "Ответ хранится в content_servers.txt в папке игры, под ключом этого сервера. Изменить его можно в любой момент: «Пользовательский контент» на странице «Игроки» или «Запомненные серверы» в настройках."
+msgstr "Ответ хранится в content_servers.txt в папке игры, под ключом этого сервера. Изменить его можно в любой момент: «Контент» на странице «Игроки» или «Запомненные серверы» в настройках."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "Kerfur commands are not available right now."

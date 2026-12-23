@@ -139,7 +139,7 @@
 #include "coop/save/save_transfer.h"
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/content_fetch/content_fetch.h"  // a file asked for by its hash
-#include "coop/content_policy/host_list.h"  // the end of a host.s list, owed to a joiner
+#include "coop/content_policy/host_list.h"  // the end of a host's list, owed to a joiner
 #include "coop/content_policy/policy.h"  // what this client takes of a host's custom content
 #include "coop/session/join_beacon.h"
 #include "coop/interactables/grime_decal_drain.h"

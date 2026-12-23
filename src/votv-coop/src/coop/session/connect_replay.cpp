@@ -190,7 +190,7 @@ void ConnectReplayForSlot(int slot) {
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
     coop::device_occupancy::QueueConnectBroadcastForSlot(slot);  // live device claims (busy table)
     coop::custom_picture::OnPeerWorldReady(slot);  // the host's picture table, behind its save
-    coop::content_policy::host_list::Owe(slot);  // then the word that the rows are every file: after the last kind.s rows
+    coop::content_policy::host_list::Owe(slot);  // then the word that the rows are every file: after the last kind's rows
     coop::object_content::OnPeerWorldReady(slot);  // the boards newer than its save: their revisions, then their pictures, after the claims they gate
     coop::download_arm_sync::QueueConnectResetForSlot(slot);  // a reset since the capture, ahead of the desk's seed: the game's order is reset, catch, arm
     coop::console_state_sync::QueueConnectBroadcastForSlot(slot);  // sky-signal snapshot + desk adopt
