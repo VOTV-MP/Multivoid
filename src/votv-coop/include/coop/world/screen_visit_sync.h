@@ -4,8 +4,8 @@
 // appears with its sound after its `delay` and leaves 10 s after anything enters its sphere; and a Mushroom Duende on the
 // base toilet (shitDuende_C), which fades once a camera sees its eyes. The save runs on the host alone, a client's press
 // included (coop/interactables/desk_verb_intent), so the visitors stood on the host alone. HOST: the TARDIS's appearing and
-// its leaving are sent at its place, and the Duende's birth. CLIENT: an appearing makes a TARDIS here that appears at once;
-// a leaving runs its own leave, and its own sphere is refused (coop/world/spawn_authority), as the host's sphere takes every
+// its leaving are sent at its place, and the Duende's birth. CLIENT: an appearing makes a TARDIS here and runs its appear in
+// the same call, its own wait never ending; a leaving runs its own leave, and its own sphere is refused (coop/world/spawn_authority), as the host's sphere takes every
 // player's body. The Duende is made on this machine's toilet and fades when this player sees it: a scare each player meets
 // on their own. Late join: at its world-ready a joiner is sent the TARDIS if it has appeared and not begun to leave, and the
 // Duende if it has not begun to fade. Nothing is kept: the actors themselves are the state. Game thread.

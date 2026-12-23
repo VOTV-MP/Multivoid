@@ -236,7 +236,9 @@ on matches its own desk; the profile stat it makes goes back to the presser, and
 and sounds go back as `RequesterFeedback`
 (`coop/interactables/desk_verb_intent`, `coop/requester_feedback`). Two signals' saves mint a visitor on the host, the TARDIS
 outside and a Duende on the base toilet; both are shown to every player, joiners included, and the TARDIS leaves everywhere
-once anyone enters it (`coop/world/screen_visit_sync`, `EventCue` 166-168). `[V]` (`screen_visit_drill`). The refiner has one
+once a player's body enters the host's sphere, a client's own sphere being refused (`coop/world/screen_visit_sync`,
+`EventCue` 166-168). `screen_visit_drill` mints the two itself, not by a desk save, and of the players sends only the guest
+in slot 1 into the sphere. `[?]` The refiner has one
 simulator, the host's machine: a client's own `comp_start`, its join's restore of a saved decode
 included, is refused, and a decode a client's start began is that client's, its completion gloss and
 processed signal sent to it. The host streams the refiner's state while decoding, on its edges and on

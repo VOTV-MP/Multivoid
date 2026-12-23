@@ -2,7 +2,8 @@
 //
 // 0.9.0n. tardis_C: begin play sets the event and, after `delay`, runs appear(true); appear writes `appeared` from its
 // `condition`, plays the spawn sound and timeline or the despawn sound and the timeline back; the spawn sound's end turns the
-// sphere on, the despawn sound's end destroys the actor. shitDuende_C: its tick traces from its `eyes` to camera 0 and, once
+// sphere on, the despawn sound's end destroys the actor. A client's copy gets a `delay` too long to end and its appear(true)
+// is called here, so it stands the moment the cue is handled. shitDuende_C: its tick traces from its `eyes` to camera 0 and, once
 // clear, sets `afdsfdgdgd` and fades, which destroys it.
 
 #include "coop/world/screen_visit_sync.h"
@@ -39,6 +40,7 @@ constexpr const wchar_t* kTardis = L"tardis_C";
 constexpr const wchar_t* kDuende = L"shitDuende_C";
 constexpr const wchar_t* kToilet = L"basebathroomtoilet1";
 constexpr float kTardisYaw = 35.01f;  // as the desk mints it
+constexpr float kNoOwnWaitS = 1.0e9f;  // a client copy's `delay`: its own appear(true) never comes due
 
 UE_FACT_FN(kRowAppear, "screen_visit_sync", L"tardis_C", L"appear", Declared);
 UE_FACT_FN(kRowDuendeBegin, "screen_visit_sync", L"shitDuende_C", L"ReceiveBeginPlay", Declared);
@@ -106,22 +108,25 @@ void OnDuendePost(const sg::Call& c) {
     if (c.object && Is(N::Role::Host)) Broadcast(c.object, kCueDuende, "Duende sits on the toilet");
 }
 
-bool Mint(const wchar_t* cls, const ue_wrap::FVector& at, const ue_wrap::FRotator& rot) {
-    const CR::Resolved r = CR::ResolveClass(cls, CR::AnyFamily(), CR::Load::Immediate);
-    void* const a = r.state == CR::ClassState::Found && r.cls ? E::BeginDeferredSpawn(r.cls, at, rot) : nullptr;
-    if (!a) return false;
-    if (cls == kTardis) {
-        // It appears now, as the host's did: its own wait is over.
-        const int32_t off = R::FindPropertyOffset(r.cls, L"delay");
-        const float now = 0.f;
-        if (off >= 0) std::memcpy(static_cast<uint8_t*>(a) + off, &now, sizeof(now));
-    }
-    return E::FinishDeferredSpawn(a, at, rot);
+// The TARDIS's own appear(condition): true shows it, false sends it off.
+bool Appear(void* tardis, bool shows) {
+    ue_wrap::ParamFrame f(tardis ? R::FindDispatchFunctionCached(R::ClassOf(tardis), L"appear") : nullptr);
+    return f.valid() && f.Set<bool>(L"condition", shows) && ue_wrap::Call(tardis, f);
 }
 
-bool Leave(void* tardis) {
-    ue_wrap::ParamFrame f(tardis ? R::FindDispatchFunctionCached(R::ClassOf(tardis), L"appear") : nullptr);
-    return f.valid() && f.Set<bool>(L"condition", false) && ue_wrap::Call(tardis, f);
+// A TARDIS appears before this returns. Its begin play hands `delay` to Delay and only then appears, so a Leave handled in
+// the same drain would find nothing standing and the copy would appear afterwards and stay: the wait is made too long to
+// end, and appear(true) is called here.
+bool Mint(const wchar_t* cls, const ue_wrap::FVector& at, const ue_wrap::FRotator& rot) {
+    const bool tardis = cls == kTardis;
+    const CR::Resolved r = CR::ResolveClass(cls, CR::AnyFamily(), CR::Load::Immediate);
+    if (r.state != CR::ClassState::Found || !r.cls) return false;
+    const int32_t delay = tardis ? R::FindPropertyOffset(r.cls, L"delay") : -1;
+    if (tardis && delay < 0) return false;
+    void* const a = E::BeginDeferredSpawn(r.cls, at, rot);
+    if (!a) return false;
+    if (tardis) std::memcpy(static_cast<uint8_t*>(a) + delay, &kNoOwnWaitS, sizeof(kNoOwnWaitS));
+    return E::FinishDeferredSpawn(a, at, rot) && (!tardis || Appear(a, true));
 }
 
 bool SeatDuende() {
@@ -153,7 +158,8 @@ bool OnCue(const N::EventCuePayload& p) {
     }
     if (p.cueId == kCueTardisLeave) {
         void* const t = Standing(kTardis);
-        UE_LOGI("screen_visit: the host's TARDIS leaves -- the one here leaves (stood=%d ran=%d)", t ? 1 : 0, Leave(t) ? 1 : 0);
+        UE_LOGI("screen_visit: the host's TARDIS leaves -- the one here leaves (stood=%d ran=%d)", t ? 1 : 0,
+                Appear(t, false) ? 1 : 0);
     } else if (p.cueId == kCueTardisShow) {
         const bool ok = Standing(kTardis) ||
                         Mint(kTardis, ue_wrap::FVector{p.x, p.y, p.z}, ue_wrap::FRotator{0.f, kTardisYaw, 0.f});
