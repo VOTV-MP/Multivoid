@@ -4,6 +4,8 @@
 
 #include "coop/cheats/cheat_request.h"
 #include "coop/cheats/world_cheats.h"
+#include "coop/dev/dev_gate.h"
+#include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/session_ended.h"
 #include "coop/text/utf8_codec.h"
@@ -187,7 +189,9 @@ void Follow() {
 }
 
 void OnRights(uint32_t, uint32_t) {
-    if (g_open && !g_noFollow && g_root.Alive()) Follow();
+    if (!g_open || g_noFollow || !g_root.Alive()) return;
+    if (HasContent()) Follow();
+    else Close("nothing in it for this player now");
 }
 
 void OnStatusChanged() { WriteStatus(); }
@@ -336,6 +340,12 @@ void Close(const char* why) {
 }
 
 bool IsOpen() { return g_open; }
+
+bool HasContent() {
+    namespace G = coop::permissions::grants;
+    return coop::dev_gate::Allowed() || LG::Has(G::Projected::Cheats) || LG::Has(G::Projected::Freecam) ||
+           DeveloperTab().Offered();
+}
 
 void Tick() {
     if (!g_open || g_current < 0 || !g_slots[g_current].built) return;

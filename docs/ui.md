@@ -166,7 +166,8 @@ named in one place (`ui/mod_keys`). A keystroke typed into a text field of ours 
 
 The mod has two menu keys (`ui/menu_key`), both F1 by default, and like the chat's (T) and the screenshot's (F12) each
 can be changed in the game's Binds screen. In a world the cheat menu's opens and closes the Tools window, which is the
-cheat menu: while the setting "Cheats" (`net.cheats`) is off, the key is the game's there. In the bare main menu the
+cheat menu: while the setting "Cheats" (`net.cheats`) is off, or for a player the window holds nothing for, the key is
+the game's there. In the bare main menu the
 server list's opens the server browser, and the same key or Escape closes it, also when the Multiplayer line is hidden.
 Each is the game's in the other place, so the two may be one key. Anywhere else a press is left to the game: with the
 pause menu up, under a dialog or window of the mod, during a join. The free camera has a key of its own
@@ -187,7 +188,9 @@ and so does every popup while the game's own popups setting is off. Chat itself 
 The Tools window is drawn with the game's widgets (`ui/host_tools`) and shows the tabs this player has by the rights as
 they stand, following a change while it is open. It stands only while `net.cheats` is on (`coop/cheats/world_cheats`):
 turning that off closes it, lets the spawn menu switch and the free camera go, hides the developer's readouts, and gives
-the event keys back to the game. `[?]` The host, and a solo player, have Items (every prop the game lists, from
+the event keys back to the game. It opens only for a player who has something in it (the host or a solo player, the cheats
+right, the free camera or a Developer tab), and closes when a change of right leaves him nothing. `[?]` The host, and a
+solo player, have Items (every prop the game lists, from
 its own prop renderer's name table, searchable, with a count, spawned in front of the host or at any player in the
 session), Events (the game's events by kind, searchable; the picked one's pane runs it, completes it, and puts it on a
 key; a Dangerous event, one that advances the story or moves players, asks in the pane first), Creatures (the game's

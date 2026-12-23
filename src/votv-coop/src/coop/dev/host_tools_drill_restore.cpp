@@ -83,6 +83,8 @@ void GiveBack() {
     }
     if (g.granted) coop::command_sync::Submit("reset net.allow_player_cheats");
     g.granted = false;
+    if (g.cameraGiven) coop::command_sync::Submit("mv group default permission unset multivoid.dev.local.freecam");
+    g.cameraGiven = false;
     if (g.menuFlipped) ui::host_tools::spawn_menu_tools::SetSwitch(g.menuWas);
     g.menuFlipped = false;
     if (g.walk && g.walk->state.load() == 0) coop::director::CancelBackgroundWalk(*g.walk);

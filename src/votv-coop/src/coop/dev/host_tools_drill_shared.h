@@ -91,6 +91,7 @@ struct State {
     bool        menuWas = false;    // the Sandbox switch before the click
     bool        menuFlipped = false;   // the host turned it and has to turn it back
     bool        granted = false;    // the host set net.allow_player_cheats and has to reset it
+    bool        cameraGiven = false;   // the host gave guests the free camera and has to take it back
     int         points = 0;         // the balance before the step's change
     Clock       clockWas;           // the clock before the host set it
     int         clockHour = 0;      // the hour the host sets

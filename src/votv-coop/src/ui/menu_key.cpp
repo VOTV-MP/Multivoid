@@ -73,6 +73,7 @@ Plan PlanNow() {
         const auto key = static_cast<uint16_t>(MK::CheatMenuVk());
         if (MK::FunctionOnKey(key, 0, MK::Function::CheatMenu) != MK::Function::CheatMenu)
             return Nothing("nothing: another function of the mod holds the cheat menu's key");
+        if (!HT::HasContent()) return Nothing(kAnswerNoContent);
     }
     if (ui::chat_bar::IsOpen()) return {Act::CloseBar};
     if (!g_skipDialog && (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp()))

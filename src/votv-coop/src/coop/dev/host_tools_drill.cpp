@@ -143,14 +143,23 @@ void OpenStep() {
     Next();
 }
 
-// The host starts once the guest stands away from it; the guest says so at the end of its walk.
+// The host starts once the guest stands away from it; the guest says so at the end of its walk. A guest's menu key acts
+// only where the window holds something of his, so the host first gives him the free camera, and he waits for it.
 void Ready() {
-    if (IsHost() && !DC::SeenHas(kGuestReady)) return;
     if (!coop::players::Registry::Get().Local() || !ue_wrap::ui_menu::GamemodeMenu() || SF::CoverStands() || SF::ModalShown())
         return;
-    if (!IsHost() && LG::Has(G::Projected::Cheats)) {
-        Finish(RV::Outcome::Invalid, "the guest starts with the cheats right; the drill starts without it (not Sandbox)");
-        return;
+    if (IsHost()) {
+        if (!g.cameraGiven) {
+            g.cameraGiven = true;
+            coop::command_sync::Submit("mv group default permission set multivoid.dev.local.freecam true");
+        }
+        if (!DC::SeenHas(kGuestReady)) return;
+    } else {
+        if (LG::Has(G::Projected::Cheats)) {
+            Finish(RV::Outcome::Invalid, "the guest starts with the cheats right; the drill starts without it (not Sandbox)");
+            return;
+        }
+        if (!LG::Has(G::Projected::Freecam)) return;
     }
     Next();
 }

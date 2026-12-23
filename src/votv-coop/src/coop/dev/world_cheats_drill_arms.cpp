@@ -36,6 +36,7 @@
 
 #include <windows.h>
 
+#include <cstring>
 #include <vector>
 
 namespace coop::dev::world_cheats_drill::detail {
@@ -275,6 +276,8 @@ void HostOn(coop::net::Session& s) {
         const std::string head = "mv user #" + std::to_string(coop::roster_ledger::Get(1).playerNo) + " permission ";
         g.userUnset = head + "unset " + node;
         coop::command_sync::Submit(head + "set " + node + " false");
+        // The free camera goes with it: the guest is left with nothing in the Tools window.
+        coop::command_sync::Submit("mv group default permission unset multivoid.dev.local.freecam");
         Next();
         return;
     }
@@ -282,6 +285,7 @@ void HostOn(coop::net::Session& s) {
         if (!Wait(DC::SeenHas("wcd s1 lost"), "the guest's line on losing its right")) return;
         coop::command_sync::Submit(g.userUnset);
         g.userUnset.clear();
+        coop::command_sync::Submit("mv group default permission set multivoid.dev.local.freecam true");
         Next();
         return;
     case 4:
@@ -294,8 +298,9 @@ void HostOn(coop::net::Session& s) {
         if (WC::On()) { Fail("cheats are still on on the host"); return; }
         if (CH::rights::SenderMayCheat(s, 1)) { Fail("the guest still holds the cheat tools"); return; }
         if (Rows(kSettingLine) != 2) { Fail("the host did not read one line for each change"); return; }
-        Pass("on for both, the guest was told its right, its loss and its return, points, /tp and the camera worked; off "
-             "ended the camera, the switch, the window and the bits with no word on the right");
+        Pass("on for both, the guest was told its right, its loss and its return, the loss closed its Tools window and left "
+             "it the key, points, /tp and the camera worked; off ended the camera, the switch, the window and the bits with "
+             "no word on the right");
         return;
     }
 }
@@ -322,46 +327,67 @@ void GuestOn() {
     case 3:
         if (!Wait(Rows(kRightLine) >= 1, "the line that this guest may use cheats")) return;
         if (Rows(kRightLine) > 1 || Rows(kLostLine) != 0) { Fail("the guest's right was said twice, or as lost"); return; }
-        DC::Say("wcd s1 got");
+        if (!ui::menu_key::OnPress(ui::mod_keys::CheatMenuVk(), true)) {
+            Fail("the menu key was not taken from a guest with the right");
+            return;
+        }
         Next();
         return;
     case 4:
-        if (!Wait(!LG::Has(Projected::Cheats) && Rows(kLostLine) >= 1, "the right taken and the line that says it")) return;
-        if (!WC::On()) { Fail("the switch went off where only this guest's right was taken"); return; }
-        if (Rows(kLostLine) > 1) { Fail("the lost right was said twice"); return; }
-        DC::Say("wcd s1 lost");
+        if (!Wait(W::IsOpen(), "the Tools window at the menu key")) return;
+        DC::Say("wcd s1 got");
         Next();
         return;
     case 5:
-        if (!Wait(LG::Has(Projected::Cheats) && Rows(kRightLine) >= 2, "the right given back and its line")) return;
+        if (!Wait(!LG::Has(Projected::Cheats) && !LG::Has(Projected::Freecam) && Rows(kLostLine) >= 1,
+                  "the right and the camera taken and the line that says it"))
+            return;
+        if (!WC::On()) { Fail("the switch went off where only this guest's right was taken"); return; }
+        if (Rows(kLostLine) > 1) { Fail("the lost right was said twice"); return; }
+        if (W::IsOpen()) { Fail("the Tools window stayed up with nothing of this guest's in it"); return; }
+        if (ui::menu_key::OnPress(ui::mod_keys::CheatMenuVk(), true)) {
+            Fail("the menu key was taken from a guest with no right");
+            return;
+        }
+        if (std::strcmp(ui::menu_key::DevAnswer(), ui::menu_key::kAnswerNoContent) != 0 || W::IsOpen()) {
+            Fail(std::string("a guest with no right pressed the menu key: ") + ui::menu_key::DevAnswer());
+            return;
+        }
+        DC::Say("wcd s1 lost");
+        Next();
+        return;
+    case 6:
+        if (!Wait(LG::Has(Projected::Cheats) && LG::Has(Projected::Freecam) && Rows(kRightLine) >= 2,
+                  "the right given back and its line"))
+            return;
         g.points = Points();
         CH::AddPoints(7);
         Next();
         return;
-    case 6:
+    case 7:
         if (g.offAnswers > 0) { Fail("the host refused a guest's points with cheats on"); return; }
         if (!Wait(g.okAnswers >= 1 && Points() == g.points + 7, "the points reaching this guest")) return;
         if (!LocalAt(g.at)) { Invalid("this guest's place is unread"); return; }
         coop::command_sync::Submit("tp " + NickOf(0));
         Next();
         return;
-    case 7:
+    case 8:
         if (!Wait(Moved(g.at), "/tp moving this guest")) return;
         coop::dev::freecam::SetActive(true);
         Next();
         return;
-    case 8:
+    case 9:
         if (!Wait(coop::dev::freecam::IsActive() && Tools::OfferedNow(), "the camera flying and the switch offered")) return;
         Tools::SetSwitch(true);
         W::Open();
         Next();
         return;
-    case 9:
+    case 10:
         if (!Wait(Tools::Read().on && W::IsOpen(), "the switch armed and the window up")) return;
         DC::Say("wcd s1 armed");
         Next();
         return;
-    case 10:
+    case 11:
         if (!Wait(!WC::On() && !LG::Has(Projected::Cheats), "cheats going off")) return;
         if (++g.ticks < 3) return;
         if (coop::dev::freecam::IsActive()) { Fail("the camera still flies"); return; }
@@ -375,7 +401,7 @@ void GuestOn() {
         DC::Say("wcd s1 quiet");
         Next();
         return;
-    case 11:
+    case 12:
         // The echo of its own line: every row said before it has been read, so a line not there was not said.
         if (!Wait(DC::SeenHas("wcd s1 quiet"), "this guest's own line")) return;
         if (Rows(kLostLine) != 1 || Rows(kRightLine) != 2) { Fail("the switch going off was told as a right lost or given"); return; }
