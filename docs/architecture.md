@@ -16,7 +16,7 @@ entities are named, and how a join works. Each subsystem has its own page for th
 
 ```
 coop/          gameplay and network: elements, sync lanes, sessions, players, the wire protocol
-ui/            what the player sees: the menus, the server browser, the HUD, the F1 overlay
+ui/            what the player sees: the menus, the server browser, the HUD, the Tools window
 harness/       boot glue and the scripted test scenarios
 -------------- the API boundary: headers in include/ ---------------------------------------
 ue_wrap/       the engine wrapper: reflection, signatures, hooks, the game-thread pump, and one

@@ -4,7 +4,7 @@
 
 Everything the mod draws: the Join a game button, the Host this game bar on the game's own Start game, and the native
 screens behind them (the server browser, the Host this game window, the address and name entry), the loading and failure surfaces,
-the version line on the main menu, the F1 overlay and its panels, the in-game HUD (nameplates,
+the version line on the main menu, the Tools window, the developer menu's overlay, the in-game HUD (nameplates,
 chat), the pause menu's Players page, and the game's own notifications and what the mod does about them. The
 game's widget style that the native screens must match is measured in
 [votv-ui-style.md](votv-ui-style.md).
@@ -174,30 +174,28 @@ captures input, suppresses the game's cursor recentring and hands the pointer ba
 (`coop/input/input_owner`, `ui/overlay_cursor`); a keystroke typed into a text field never also fires a
 game bind.
 
-F1 opens the menu: a category tree whose developer categories are hidden unless the developer
-switch is on (`ui/dev_menu`). Each entry carries a role gate beside that switch: for everyone, the host or a
-solo game (whoever writes the world), a client, or a client whose host lets players use cheats. What the host
-does to other players is on the pause menu's Players page `[?]`.
-A search box heads the tree: typing lists the controls whose label, help or player words match every word typed, in the
-player's language or in English, and a click opens that pane, scrolls to the control and flashes it once. Each pane
-declares its own entries beside its drawing code (`ui/f1_search`); nothing lists every control in one place `[?]`.
+F1 is the mod's one menu key (`ui/menu_key`). In a world it opens and closes the Tools window. In the bare main menu it
+opens the server browser, and F1 or Escape closes it, also when the Multiplayer line is hidden. Anywhere else it does
+nothing: with the pause menu up, under a dialog or window of the mod, during a join. `[?]` The developer menu is apart:
+`[dev] dev_menu_key` names its key (empty by default), and it holds the diagnostics under the developer switch and the
+graphics API the session runs on (`ui/dev_menu`). `[?]`
+
 The "changed skin" lines show while both the player's own `ui.chat.skin_changes` (Settings > Multiplayer: Interface, beside the peer
 action lines) and the host's `chat.skin_changes` (a server setting) are on (Ghezra/Multivoid issue 56).
 Joins, leaves, the host's notices, server-setting changes and the game's refusals of your own actions show as the game's own hint popups, a burst of joins as one row and at most three standing at once; `ui.events_as_popups` (Settings > Multiplayer: Interface, "Show player events as popups") off, or the game's own popups setting off, sends them to the chat instead. Chat itself stays in the chat. `[?]`
 
-The host, and a solo player, also see **Host tools**, with no developer switch: Items (every prop the
-game lists, from its own prop renderer's name table, searchable, with a count, spawned in front of the host
-or at any player in the session), Economy (the balance, preset steps and a custom amount, added or removed),
-Events (the game's events by kind; a Dangerous event, one that advances the story or moves players, needs a
-Ctrl+click), Entities (the game's creatures), Time and weather (snow and the clock) and Myself (restore vitals, the free
-camera and position readout the host grants itself).
-The Players page restores vitals and brings players here, one at a time or everyone, and takes the host to a player `[?]`.
-A client sees
-**Player tools** instead: Myself (unstuck onto the nearest safe floor, the free camera and position readout when
-the host grants them) and, only while the host gives that player the cheats right (the server setting "Let players use
-cheats", `net.allow_player_cheats`: `by_mode`, `yes` or `no`, also in Settings > Multiplayer: Co-op rules, or the host's
-answer for that player), Teleport to the host and the same Items,
-Economy and Events panes. `[?]` The panes call `coop/cheats/cheat_request`: the host's call runs at once; a client's
+The Tools window is drawn with the game's widgets (`ui/host_tools`) and shows the tabs this player has by the rights as
+they stand, following a change while it is open. The host, and a solo player, have Items (every prop the game lists, from
+its own prop renderer's name table, searchable, with a count, spawned in front of the host or at any player in the
+session), Events (the game's events by kind, searchable; the picked one's pane runs it, completes it, and puts it on a
+key; a Dangerous event, one that advances the story or moves players, asks in the pane first), Creatures (the game's
+creatures), World (the balance, preset steps and a custom amount, added or removed; the clock and the snow) and Myself
+(unstuck onto the nearest safe floor, restore vitals, the free camera and position readout the host grants itself). What
+acts on another player is on the pause menu's Players page. `[?]`
+A client sees Myself alone (unstuck, the free camera and position readout when the host grants them) and, only while the
+host gives that player the cheats right (the server setting "Let players use cheats", `net.allow_player_cheats`:
+`by_mode`, `yes` or `no`, also in Settings > Multiplayer: Co-op rules, or the host's answer for that player), Teleport to
+the host and the Items, Events and World tabs, World holding the points alone. `[?]` The tabs call `coop/cheats/cheat_request`: the host's call runs at once; a client's
 is a `CheatRequest` the host checks and runs ([players.md](players.md)), so a client never writes the world.
 The game's own Sandbox menu follows the same host's answer (`coop/cheats/sandbox_gate`): for a client without that
 right its key (where the game itself would open the menu), its click and the toolgun's use are refused (the Remover
@@ -207,8 +205,8 @@ every client. These are refusals in the player's own game, so a changed client i
 The host answers for one player on the pause menu's Players page: the picked player's row "Sandbox menu and cheats"
 cycles As in Settings, Allowed and Not allowed, written as that player's own `multivoid.dev.local.cheats` entry, and
 adds "(now: allowed)" or "(now: not allowed)" when what the player holds differs from what that entry gives. `[?]`
-The developer's diagnostics (the object and bone overlays, the stamina test) stay under Player in the developer
-switch.
+The developer's diagnostics (the object and bone overlays, the stamina test) are under Diagnostics in the developer
+menu. `[?]`
 
 ### In the game
 
@@ -429,7 +427,8 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
-| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search) |
+| F1 and the Tools window | `ui/menu_key`, the `ui/host_tools/` folder |
+| the developer menu | `ui/dev_menu`, `ui/dev_panes` |
 | the report window | `ui/bug_report_window`, `coop/bug_report` |
 | the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format` |
 | the video camera's hint row | `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |

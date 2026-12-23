@@ -501,14 +501,15 @@ host. A setting that holds a password is never set or shown by command.
 
 ### Cheats
 
-The host's F1 **Host tools** (Items, Economy, Events, Entities, Time and weather; see [ui.md](ui.md)) are the host's alone. The
+The host's Tools window, on F1 (Items, Events, Creatures, World and Myself; see [ui.md](ui.md)), is the host's alone to use
+in full. `[?]` The
 server setting "Let players use cheats", `net.allow_player_cheats`, rules players the host has said nothing about:
 `by_mode` (default) gives the Sandbox menu in a Sandbox game, `yes` the menu and the cheat tools in every mode, `no`
 neither; other values read as `no`, and the old on or off words are rewritten at the next start. `/set` or
 Settings > Multiplayer: Co-op rules changes it; every player is told. What the host set for one player on the node
 `multivoid.dev.local.cheats` wins over it either way. Each client is sent its own two answers as grant bits (Source's
-`sv_cheats` is a switch alone, MTA's per-right check answers one player). With the cheats right, a client's menu offers
-Player tools > Items, Economy and Events (and Teleport to the host, a client-local move), and each use is a
+`sv_cheats` is a switch alone, MTA's per-right check answers one player). With the cheats right, a client's Tools window gains
+the Items, Events and World tabs (and Teleport to the host, a client-local move), and each use is a
 `CheatRequest`: a prop name, a count and where (in front of the sender, or at a player), a signed amount of points, or an
 event name. The host judges everything and runs the cheat itself; the client writes nothing. It refuses a sender without
 the cheats right (an unproved id has none), a name that is not text, a count over 10 or an amount over 100000, an item
