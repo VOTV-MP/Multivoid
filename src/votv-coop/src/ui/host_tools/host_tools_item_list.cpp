@@ -101,6 +101,9 @@ void ItemList::SearchChanged() {
     list_.ScrollToRank(0);
 }
 
+void* ItemList::DevSearchBox() const { return TF::Box(search_); }
+bool ItemList::DevSearchFocused() const { return TF::Focused(search_); }
+
 void ItemList::Blur() { TF::Blur(search_); }
 
 void ItemList::Forget() {

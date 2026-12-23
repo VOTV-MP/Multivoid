@@ -81,8 +81,16 @@ public:
     void ReadMenu();
     void ReadPicture();
 
+    void CatalogListed() { if (built_) list_.Load(); }
+
     // ---- what the drill reads
-    ItemList list_;
+    bool Listed() const { return built_ && list_.Listed(); }
+    int ShownCount() { return built_ ? list_.Count() : 0; }
+    std::string NameAt(int rank) const { return list_.NameAt(rank); }
+    ui::native_row_list::List* BuiltList() { return built_ ? &list_.Rows() : nullptr; }
+    std::string Selected() const { return list_.Picked(); }
+    void* SearchBox() const { return list_.DevSearchBox(); }
+    bool SearchFocused() const { return built_ && list_.DevSearchFocused(); }
     TF::Field* count_ = nullptr;
     void* spawnButton_ = nullptr;
     void* picture_ = nullptr;
@@ -94,6 +102,7 @@ public:
 private:
     bool BuildDetail(void* column, void* buttonDonor);
 
+    ItemList list_;
     RK::Row countRow_, targetRow_, menuRow_;
     void* title_ = nullptr;
     void* pick_ = nullptr;
@@ -119,9 +128,7 @@ void OnMenuCheck(void*, void*) {
     if (menu.offered) SMT::SetSwitch(!menu.on);
 }
 
-void OnListed() {
-    if (g_items.Built()) g_items.list_.Load();
-}
+void OnListed() { g_items.CatalogListed(); }
 
 void OnSlotReplaced(int, const RL::Row& outgoing, const RL::Row&) {
     if (!g_items.Built()) return;
@@ -358,26 +365,26 @@ void Install() {
     RL::SubscribeNick(&OnNick);
 }
 
-bool DevListed() { return g_items.Built() && g_items.list_.Listed(); }
-int DevCount() { return g_items.Built() ? g_items.list_.Count() : 0; }
-std::string DevNameAt(int rank) { return g_items.list_.NameAt(rank); }
+bool DevListed() { return g_items.Listed(); }
+int DevCount() { return g_items.ShownCount(); }
+std::string DevNameAt(int rank) { return g_items.NameAt(rank); }
 
 int DevRankOf(const std::string& name) {
     for (int i = 0; i < DevCount(); ++i)
-        if (g_items.list_.NameAt(i) == name) return i;
+        if (g_items.NameAt(i) == name) return i;
     return -1;
 }
 
-ui::native_row_list::List* DevList() { return g_items.Built() ? &g_items.list_.Rows() : nullptr; }
-void* DevSearchBox() { return TF::Box(g_items.list_.Search()); }
+ui::native_row_list::List* DevList() { return g_items.BuiltList(); }
+void* DevSearchBox() { return g_items.SearchBox(); }
 void* DevCountBox() { return TF::Box(g_items.count_); }
 int DevCountValue() { return TF::Number(g_items.count_); }
 std::string DevCountText() { return TF::Text(g_items.count_); }
 void* DevSpawnButton() { return g_items.spawnButton_; }
-std::string DevSelected() { return g_items.list_.Picked(); }
+std::string DevSelected() { return g_items.Selected(); }
 void* DevPicture() { return g_items.picture_; }
 bool DevPictureShown() { return g_items.pictureShown_; }
-bool DevSearchFocused() { return g_items.Built() && TF::Focused(g_items.list_.Search()); }
+bool DevSearchFocused() { return g_items.SearchFocused(); }
 bool DevCountFocused() { return g_items.Built() && TF::Focused(g_items.count_); }
 void* DevTargetButton() { return g_items.targetButton_; }
 int DevTargetSlot() { return g_items.TargetSlot(); }

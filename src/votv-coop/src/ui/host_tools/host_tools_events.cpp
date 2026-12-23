@@ -4,10 +4,11 @@
 #include "ui/host_tools/host_tools_events.h"
 
 #include "coop/dev/dev_gate.h"
+#include "coop/dev/event_trigger.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
 #include "l10n/l10n.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/host_tools/host_tools_event_list.h"
 #include "ui/host_tools/host_tools_event_pane.h"
 #include "ui/host_tools/host_tools_tab.h"
@@ -36,24 +37,28 @@ public:
     void Tick() override;
     void Forget() override;
 
-    void Picked() { event_pane::Pick(list_.Picked()); Read(); }
+    void Picked(const coop::dev::event_trigger::EventInfo* event) { event_pane::Pick(event); Read(); }
+    void BindsChanged() { if (built_) event_pane::ShowBinds(); }
+
+    // ---- what the drill reads
+    int ShownCount() { return built_ ? list_.Count() : 0; }
+    int RankOf(const char* name) const { return built_ ? list_.RankOf(name) : -1; }
+    ui::native_row_list::List* BuiltList() { return built_ ? &list_.Rows() : nullptr; }
+
+private:
     void Read();
 
     EventList list_;
     bool built_ = false;
-
-private:
     void (*statusNote_)(const std::string&) = nullptr;   // the window's status line
     uint64_t readAt_ = 0;
 };
 
 Events g_events;
 
-void OnPicked() { g_events.Picked(); }
+void OnPicked(const coop::dev::event_trigger::EventInfo* event) { g_events.Picked(event); }
 
-void OnBinds() {
-    if (g_events.built_) event_pane::ShowBinds();
-}
+void OnBinds() { g_events.BindsChanged(); }
 
 void Events::Read() {
     readAt_ = ::GetTickCount64();
@@ -74,8 +79,6 @@ bool Events::Build(const TabParts& parts) {
 void Events::Show() {
     list_.Load(coop::dev_gate::Allowed());
     list_.Shown();
-    event_pane::Pick(list_.Picked());
-    Read();
 }
 
 void Events::Hide() {
@@ -108,9 +111,9 @@ void Install() {
     event_binds::bindsChanged.Add(&OnBinds);
 }
 
-int DevCount() { return g_events.built_ ? g_events.list_.Count() : 0; }
-int DevRankOf(const std::string& name) { return g_events.built_ ? g_events.list_.RankOf(name.c_str()) : -1; }
-ui::native_row_list::List* DevList() { return g_events.built_ ? &g_events.list_.Rows() : nullptr; }
+int DevCount() { return g_events.ShownCount(); }
+int DevRankOf(const std::string& name) { return g_events.RankOf(name.c_str()); }
+ui::native_row_list::List* DevList() { return g_events.BuiltList(); }
 
 }  // namespace events
 }  // namespace ui::host_tools

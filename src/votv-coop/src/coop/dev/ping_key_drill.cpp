@@ -18,7 +18,7 @@
 #include "ue_wrap/devices/laptop_widget.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ui/chat/chat_bar.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/native_dialog.h"
 #include "ui/pause_menu_state.h"
 #include "ui/ping_key.h"
@@ -269,9 +269,9 @@ bool Tick() {
         }
         g_before = ui::ping_key::Seen();
         // The filter counts the watched key as it meets it, the ping's or not: how a Right Alt that does nothing is waited for.
-        ui::host_tools::event_binds::WatchDrillPost(VK_MENU);
+        ui::event_binds::WatchDrillPost(VK_MENU);
         g_watching = true;
-        g_metBefore = ui::host_tools::event_binds::ReadEventBindStats().postMet;
+        g_metBefore = ui::event_binds::ReadEventBindStats().postMet;
         if (!PostAlt(true)) {
             detail::Finish(RV::Outcome::Invalid, "the game window was not found to post Right Alt to");
             return false;
@@ -279,7 +279,7 @@ bool Tick() {
         Go(Step::AltRight);
         return false;
     case Step::AltRight: {
-        if (ui::host_tools::event_binds::ReadEventBindStats().postMet == g_metBefore) {
+        if (ui::event_binds::ReadEventBindStats().postMet == g_metBefore) {
             Within("Right Alt was not handled");
             return false;
         }
@@ -326,7 +326,7 @@ void Restore() {
     }
     if (g_watching) {
         g_watching = false;
-        ui::host_tools::event_binds::WatchDrillPost(0);
+        ui::event_binds::WatchDrillPost(0);
     }
     WriteBack(g_voiceRow);
     WriteBack(g_pingRow);

@@ -15,7 +15,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/local_grants.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/host_tools/host_tools_myself.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ue_wrap/actors/vitals.h"
@@ -31,7 +31,7 @@
 namespace coop::dev::host_tools_drill {
 namespace {
 
-namespace EB = ui::host_tools::event_binds;
+namespace EB = ui::event_binds;
 namespace D  = coop::director;
 namespace DC = coop::dev::drill_chat;
 namespace E  = ue_wrap::engine;

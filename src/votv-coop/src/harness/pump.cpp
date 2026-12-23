@@ -63,7 +63,7 @@
 #include "coop/session/shutdown.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/chat/chat_lines.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/join_cover.h"
 #include "ui/mod_settings/mod_settings.h"
@@ -270,7 +270,7 @@ void TickFrameTail() {
     TickInputOwner();
     // The saved event keybinds judged against the game's own keys once it can be read (its key table has no signal for
     // that, so it is tried each second, ten times at most); a latched read when nothing is pending.
-    ui::host_tools::event_binds::TickEventBinds();
+    ui::event_binds::TickEventBinds();
     TickShutdownHooks();
 }
 

@@ -14,7 +14,7 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/coop/cheats/item_catalog.cpp
     src/coop/cheats/item_spawn.cpp
     src/coop/dispatch/event_dispatch_cheat.cpp
-    src/ui/host_tools/event_binds.cpp
+    src/ui/event_binds.cpp
     src/ui/host_tools/event_words.cpp
     src/ui/host_tools/spawn_menu_tools.cpp
     src/ui/host_tools/spawn_menu_guest.cpp

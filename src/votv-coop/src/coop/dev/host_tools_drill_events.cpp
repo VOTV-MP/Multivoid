@@ -11,7 +11,7 @@
 #include "coop/dev/event_force.h"
 #include "coop/dev/host_tools_drill_input.h"
 #include "coop/world/event_fire_sync.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/host_tools/host_tools_event_pane.h"
 #include "ui/host_tools/host_tools_events.h"
 #include "ui/native_row_list.h"
@@ -27,7 +27,7 @@ namespace {
 namespace CF = coop::config;
 namespace CH = coop::cheats;
 namespace CR = coop::config_registry;
-namespace EB = ui::host_tools::event_binds;
+namespace EB = ui::event_binds;
 namespace EF = coop::event_fire_sync;
 namespace EP = ui::host_tools::event_pane;
 namespace EV = ui::host_tools::events;

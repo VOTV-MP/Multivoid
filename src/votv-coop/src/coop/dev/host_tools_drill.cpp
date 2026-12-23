@@ -15,7 +15,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/rig_ready.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/native_surface.h"
 #include "ue_wrap/core/log.h"
@@ -36,7 +36,7 @@ namespace {
 
 namespace CF = coop::config;
 namespace CH = coop::cheats;
-namespace EB = ui::host_tools::event_binds;
+namespace EB = ui::event_binds;
 namespace CR = ::coop::config_registry;
 namespace DC = coop::dev::drill_chat;
 namespace G  = coop::permissions::grants;

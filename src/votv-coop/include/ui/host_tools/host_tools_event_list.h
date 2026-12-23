@@ -18,25 +18,23 @@ namespace ui::host_tools {
 
 class EventList final : public ui::native_row_list::Owner {
 public:
-    // A row was clicked: the picked event may be new.
-    using PickedFn = void (*)();
+    // The picked event, null for none: a row was clicked, or the pane came up. It may be the one told before.
+    using PickedFn = void (*)(const coop::dev::event_trigger::EventInfo* event);
 
     // The search box into `head` and the list into `column`, both VerticalBoxes; `barDonor` as ui/native_row_list takes it.
     bool Build(void* head, void* column, void* barDonor, PickedFn picked);
     // The rows for the host (every event) or a guest (those the host's judge allows a player), as the search and the folds
     // keep them.
     void Load(bool authority);
-    // The pane came up again, and it went away.
-    void Shown() { list_.OnShown(); }
+    // The pane came up again, which tells the owner the pick, and it went away.
+    void Shown();
     void Blur();
     // The widgets are going or gone: drops every pointer, the search and the pick, touching no widget. Idempotent.
     void Forget();
 
-    const coop::dev::event_trigger::EventInfo* Picked() const { return picked_; }
     // The rank of an event's row, -1 when it is not shown.
     int RankOf(const char* name) const;
     ui::native_row_list::List& Rows() { return list_; }
-    const ui::native_text_field::Field* Search() const { return search_; }
 
     int Count() override { return static_cast<int>(rows_.size()); }
     bool BuildEntry(int entry, void* btn) override;

@@ -5,7 +5,7 @@
 
 #include <string>
 
-namespace ui::host_tools::event_binds {
+namespace ui::event_binds {
 struct BindRefusal;
 }
 

@@ -33,7 +33,9 @@ public:
     bool Listed() const { return names_ != nullptr; }
     std::string NameAt(int rank) const;
     ui::native_row_list::List& Rows() { return list_; }
-    const ui::native_text_field::Field* Search() const { return search_; }
+    // [dev] The search box, and whether it has the keyboard.
+    void* DevSearchBox() const;
+    bool DevSearchFocused() const;
 
     int Count() override { return static_cast<int>(index_.size()); }
     bool BuildEntry(int entry, void* btn) override;

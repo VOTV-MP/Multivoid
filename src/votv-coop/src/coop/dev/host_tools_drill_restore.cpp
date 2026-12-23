@@ -12,7 +12,7 @@
 #include "coop/dev/set_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/world/weather_rain.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/host_tools/spawn_menu_tools.h"
 #include "ue_wrap/actors/vitals.h"
@@ -28,7 +28,7 @@ namespace {
 
 namespace A  = ue_wrap::atv;
 namespace CH = coop::cheats;
-namespace EB = ui::host_tools::event_binds;
+namespace EB = ui::event_binds;
 namespace FW = coop::dev::force_weather;
 namespace GT = ue_wrap::game_thread;
 namespace SC = coop::dev::set_clock;

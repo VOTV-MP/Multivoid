@@ -23,7 +23,7 @@
 #include "coop/world/event_fire_sync.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/input_settings.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/imgui_overlay.h"
 #include "ui/native_dialog.h"
 #include "ui/native_surface.h"
@@ -41,7 +41,7 @@ namespace {
 
 namespace DC = coop::dev::drill_chat;
 namespace CH = coop::cheats;
-namespace EB = ui::host_tools::event_binds;
+namespace EB = ui::event_binds;
 namespace GW = coop::dev::game_window;
 namespace ND = ui::native_dialog;
 using coop::net::CheatReason;

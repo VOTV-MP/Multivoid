@@ -1,10 +1,10 @@
-// ui/host_tools/event_binds.cpp -- the keys bound to events in the Events tab (see ui/host_tools/event_binds.h), saved in
+// ui/event_binds.cpp -- the keys bound to events in the Events tab (see ui/event_binds.h), saved in
 // multivoid.ini as ui.event_binds. The window procedure only records a press: it captures a key for a Bind click and
 // recognises a press of a bound key, and everything that touches the game -- judging a new bind against Multivoid's own
 // keys and the game's, and firing the event -- runs on the game thread, posted through ue_wrap/core/game_thread Post. A key
 // the game binds itself is refused (coop/input/game_key_use), so a bound key never takes the player's own control away.
 
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 
 #include "coop/cheats/cheat_request.h"
 #include "coop/cheats/cheat_run.h"
@@ -28,7 +28,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ui::host_tools::event_binds {
+namespace ui::event_binds {
 
 coop::subscription::SubscriberList<> bindsChanged{"event_binds::changed"};
 
@@ -686,4 +686,4 @@ BindView ReadBindView() {
     return v;
 }
 
-}  // namespace ui::host_tools::event_binds
+}  // namespace ui::event_binds

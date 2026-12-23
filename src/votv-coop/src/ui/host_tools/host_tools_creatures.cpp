@@ -69,10 +69,11 @@ public:
     int RankOf(const std::string& name) const;
     void Spawn();
 
-    ui::native_row_list::List list_;
-    std::string picked_;
+    // ---- what the drill reads
+    bool Built() const { return built_; }
+    ui::native_row_list::List* BuiltList() { return built_ ? &list_ : nullptr; }
+    const std::string& Picked() const { return picked_; }
     void* button_ = nullptr;
-    bool built_ = false;
 
 private:
     struct Entry {
@@ -84,8 +85,11 @@ private:
     void Fill();
     void ShowPicked();
 
+    ui::native_row_list::List list_;
     std::vector<Creature> rows_;
     std::vector<Entry> entries_;
+    std::string picked_;
+    bool built_ = false;
     void* pick_ = nullptr;     // the sentence shown with nothing picked
     void* body_ = nullptr;
     void* title_ = nullptr;
@@ -221,9 +225,9 @@ Tab& CreaturesTab() { return g_creatures; }
 
 namespace creatures {
 
-ui::native_row_list::List* DevList() { return g_creatures.built_ ? &g_creatures.list_ : nullptr; }
-int DevRankOf(const std::string& name) { return g_creatures.built_ ? g_creatures.RankOf(name) : -1; }
-std::string DevPicked() { return g_creatures.picked_; }
+ui::native_row_list::List* DevList() { return g_creatures.BuiltList(); }
+int DevRankOf(const std::string& name) { return g_creatures.Built() ? g_creatures.RankOf(name) : -1; }
+std::string DevPicked() { return g_creatures.Picked(); }
 void* DevSpawnButton() { return g_creatures.button_; }
 
 }  // namespace creatures

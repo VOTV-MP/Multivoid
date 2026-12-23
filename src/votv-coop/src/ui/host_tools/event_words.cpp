@@ -4,7 +4,7 @@
 
 #include "coop/input/game_key_use.h"
 #include "l10n/l10n.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/overlay_hotkeys.h"
 
 #include <cstdio>

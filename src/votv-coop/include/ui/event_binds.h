@@ -1,4 +1,4 @@
-// ui/host_tools/event_binds.h -- the keys bound to events in the Tools window's Events tab (ui/host_tools/
+// ui/event_binds.h -- the keys bound to events in the Tools window's Events tab (ui/host_tools/
 // host_tools_event_pane draws them; this is the half that stores, judges and fires the binds). The window procedure only
 // RECORDS a press, on whatever thread it runs: HandleEventBindCapture takes the key a Bind click waits for,
 // TryTriggerEventBind recognises a press of a bound key. True means the key is taken (not passed on). Judging a new key
@@ -15,7 +15,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace ui::host_tools::event_binds {
+namespace ui::event_binds {
 
 // What the binds show changed: a key bound, cleared or refused, a catch begun or ended, the saved binds judged or given
 // up. Raised on the game thread from a task of its own, so no writer's lock or thread is the subscriber's.
@@ -99,4 +99,4 @@ struct BindView {
 };
 BindView ReadBindView();
 
-}  // namespace ui::host_tools::event_binds
+}  // namespace ui::event_binds

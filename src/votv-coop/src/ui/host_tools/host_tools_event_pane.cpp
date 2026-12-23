@@ -7,7 +7,7 @@
 #include "coop/dev/event_force.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
-#include "ui/host_tools/event_binds.h"
+#include "ui/event_binds.h"
 #include "ui/host_tools/event_words.h"
 #include "ui/host_tools/host_tools_rows.h"
 #include "ui/native_keys.h"

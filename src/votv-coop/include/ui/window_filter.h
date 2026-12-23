@@ -2,9 +2,9 @@
 // coop/input/game_window_proc, run on the window procedure's thread. True means the message is consumed. The order:
 //   0. the overlay's diagnostics, then ui/native_pointer (a drill's posted pointer) and the chat's lines (a new window
 //      size); none of them consumes;
-//   1. the key a Bind click waits for (ui/host_tools/event_binds), ahead of the modal keys, so Escape cancels the catch;
+//   1. the key a Bind click waits for (ui/event_binds), ahead of the modal keys, so Escape cancels the catch;
 //   2. ui/native_keys: a modal surface takes its keys whole, so one Escape or Enter never also fires something below;
-//   3. a key bound to a game event (ui/host_tools/event_binds), while nothing of ours is up, the pause menu is closed and no text
+//   3. a key bound to a game event (ui/event_binds), while nothing of ours is up, the pause menu is closed and no text
 //      field would type it. The overlay's own keys cannot be bound;
 //   4. the chat key, which opens the typing bar (ui/chat/chat_bar) and takes the repeats and characters of that press;
 //   5. F1 (ui/menu_key), which opens and closes the Tools window and closes the typing bar; the ping key (ui/ping_key)

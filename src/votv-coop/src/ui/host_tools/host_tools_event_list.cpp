@@ -99,6 +99,11 @@ void EventList::SearchChanged() {
     list_.ScrollToRank(0);
 }
 
+void EventList::Shown() {
+    list_.OnShown();
+    if (onPicked_) onPicked_(picked_);
+}
+
 void EventList::Blur() { TF::Blur(search_); }
 
 void EventList::Forget() {
@@ -178,7 +183,7 @@ void EventList::OnClick(int rank, bool) {
         picked_ = row.event;
         list_.RepaintAll();
     }
-    if (onPicked_) onPicked_();
+    if (onPicked_) onPicked_(picked_);
 }
 
 }  // namespace ui::host_tools

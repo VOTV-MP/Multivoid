@@ -13,7 +13,7 @@ namespace ui::host_tools::event_pane {
 bool Build(void* column, void* buttonDonor);
 // The event the pane shows, null for none picked. Another event drops a pending question and a key being caught.
 void Pick(const coop::dev::event_trigger::EventInfo* event);
-// The Key row and the refusal as the binds are now (ui/host_tools/event_binds).
+// The Key row and the refusal as the binds are now (ui/event_binds).
 void ShowBinds();
 // The timed read of what nothing announces: whether a request may go and, for the host, the volume's state. Returns false
 // when a request may not go now, which the status line says.
