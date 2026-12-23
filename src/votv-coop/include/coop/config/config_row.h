@@ -31,6 +31,7 @@ inline constexpr const char* kSectionOrder[] = {
     "ui",      // fonts, scale, panels
     "voice",   // devices, gates, volumes
     "world",   // the session's world, the host's to set: the backrooms
+    "cheats",  // the cheat menu's and the free camera's keys
     "content", // what this client takes of the custom content a host offers
     "dev",    // dev/test flags -- deliberately last, out of casual sight
 };
