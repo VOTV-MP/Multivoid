@@ -44,6 +44,7 @@ constexpr int   kZOrder = 1000;        // beside the other windows of ours
 constexpr float kStripPadPx = 6.f;     // above and below the tab strip
 constexpr uint8_t kCollapsed = 1, kSelfHitTestInvisible = 4;
 
+// A tab's three places in the frame, SizeBoxes laid out with the window and empty until the tab is built.
 struct Slot {
     Tab& (*tab)();
     bool built = false;
@@ -63,7 +64,7 @@ bool                    g_open = false;
 SF::Handle              g_surface;
 ue_wrap::CachedObjRef   g_root;
 WF::Frame               g_frame;
-void*                   g_strip = nullptr;
+void*                   g_strip = nullptr;        // the SizeBox that holds the strip
 void*                   g_close = nullptr;
 void*                   g_barDonor = nullptr;
 void*                   g_buttonDonor = nullptr;
@@ -99,22 +100,21 @@ void ShowSlot(const Slot& s, bool on) {
         if (box) E::SetWidgetVisibility(box, on ? kSelfHitTestInvisible : kCollapsed);
 }
 
+// The window is on the screen by now, and a slot written there is not read again: the tab is built apart and goes into its
+// places whole.
 bool BuildSlot(Slot& s) {
-    s.head = NS::Spawn(L"VerticalBox", g_frame.head);
-    s.list = s.head ? NS::Spawn(L"VerticalBox", g_frame.listPane) : nullptr;
-    s.detail = s.list ? NS::Spawn(L"VerticalBox", g_frame.detailPane) : nullptr;
-    if (!s.detail) return false;
-    NS::AddVFill(g_frame.head, s.head, 0.f, NS::kFill, NS::kTop);
-    NS::AddVFill(g_frame.listPane, s.list, 1.f, NS::kFill, NS::kFill);
-    NS::AddVFill(g_frame.detailPane, s.detail, 1.f, NS::kFill, NS::kFill);
     TabParts parts;
-    parts.head = s.head;
-    parts.list = s.list;
-    parts.detail = s.detail;
+    parts.head = NS::Spawn(L"VerticalBox", s.head);
+    parts.list = parts.head ? NS::Spawn(L"VerticalBox", s.list) : nullptr;
+    parts.detail = parts.list ? NS::Spawn(L"VerticalBox", s.detail) : nullptr;
+    if (!parts.detail) return false;
     parts.barDonor = g_barDonor;
     parts.buttonDonor = g_buttonDonor;
     parts.statusNote = &SetStatusNote;
-    return s.tab().Build(parts);
+    const bool built = s.tab().Build(parts);
+    // Put in even when a part failed: what the tab bound stays alive until the window goes.
+    return U::SetContent(s.head, parts.head) && U::SetContent(s.list, parts.list) && U::SetContent(s.detail, parts.detail) &&
+           built;
 }
 
 // The tab of `slot` comes up, built at its first showing, and reads what it shows.
@@ -155,10 +155,10 @@ bool BuildStrip() {
     if (same) return true;
 
     g_tabs.Forget();
-    U::ClearChildren(g_strip);
+    void* const strip = NS::Spawn(L"HorizontalBox", g_strip);   // built apart, as a tab is
     std::vector<std::wstring> labels;
     for (int i = 0; i < places; ++i) labels.push_back(Wide(l10n::T(g_slots[offered[i]].tab().Name())));
-    if (!g_tabs.Build(g_strip, g_buttonDonor, labels)) return false;
+    if (!strip || !g_tabs.Build(strip, g_buttonDonor, labels) || !U::SetContent(g_strip, strip)) return false;
     for (int i = 0; i < places; ++i) {
         if (!WC::BindClicked(g_tabs.Button(i), &OnTabClicked)) return false;
         g_offered[i] = offered[i];
@@ -242,10 +242,20 @@ void* Build() {
     spec.twoPaneListWidth = kListW;
     spec.tag = kTag;
     if (!WF::Build(spec, g_frame)) return nullptr;
-    g_strip = NS::Spawn(L"HorizontalBox", g_frame.head);
+    g_strip = NS::Spawn(L"SizeBox", g_frame.head);
     if (!g_strip) return nullptr;
     void* const slot = NS::AddVFill(g_frame.head, g_strip, 0.f, NS::kFill, NS::kTop);
     NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, 0.f, kStripPadPx, 0.f, kStripPadPx);
+    for (Slot& s : g_slots) {
+        s.head = NS::Spawn(L"SizeBox", g_frame.head);
+        s.list = s.head ? NS::Spawn(L"SizeBox", g_frame.listPane) : nullptr;
+        s.detail = s.list ? NS::Spawn(L"SizeBox", g_frame.detailPane) : nullptr;
+        if (!s.detail) return nullptr;
+        NS::AddVFill(g_frame.head, s.head, 0.f, NS::kFill, NS::kTop);
+        NS::AddVFill(g_frame.listPane, s.list, 1.f, NS::kFill, NS::kFill);
+        NS::AddVFill(g_frame.detailPane, s.detail, 1.f, NS::kFill, NS::kFill);
+        ShowSlot(s, false);
+    }
     g_close = WF::AddButton(g_frame, l10n::T("Close"), 0.f);
     if (!g_close || !WC::BindClicked(g_close, &OnCloseClicked)) return nullptr;
     return g_frame.root;

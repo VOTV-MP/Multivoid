@@ -113,7 +113,9 @@ void SetVSlot(void* slot, float weight, uint8_t h, uint8_t v);
 void* SlotOf(void* widget);
 
 // A slot's FMargin padding {left, top, right, bottom}; padOff is the slot type's own Padding
-// offset, per box type for the reason above.
+// offset, per box type for the reason above. This and the slot writes above are plain field writes, read when Slate builds
+// the slot: on a box already on the screen they show nothing. What joins a shown screen is built apart, then put whole into a
+// SizeBox laid out with that screen (SetContent; its slot fills by default).
 void SetSlotPadding(void* slot, size_t padOff, float l, float t, float r, float b);
 
 // The frame: a fill and a border image in one overlay, since every panel, row, header strip and
