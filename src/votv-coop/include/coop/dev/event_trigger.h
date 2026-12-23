@@ -74,7 +74,7 @@ struct EventInfo {
     Category    cat;        // strict category (the menu groups by this)
     int         dayZ;       // unlock day (time.Z); -1 = story/trigger-only or rep-gated (no DataTable day)
     const char* time;       // native trigger time-of-day: "HH:MM" anchor / "trigger" (build/story) / "rep-gated" (prank pool)
-    const char* mechanism;  // what it natively spawns/does (one short clause)
+    const char* what;       // what a player sees when it runs: one sentence, at most 90 characters
     Risk        risk;
 };
 

@@ -199,9 +199,9 @@ void RenderEvents() {
         const bool danger = ev.risk == ET::Risk::Dangerous;
         if (!authority && !CH::OpenToPlayers(ev)) continue;
         const char* catName = l10n::T(ET::CategoryName(ev.cat));
-        const char* mech = l10n::T(ev.mechanism);
+        const char* what = l10n::T(ev.what);
         if (filter[0] && !ContainsI(ev.name, filter) && !ContainsI(catName, filter) && !ContainsI(ev.time, filter) &&
-            !ContainsI(mech, filter))
+            !ContainsI(what, filter))
             continue;
         if (!haveCat || ev.cat != lastCat) {
             if (inTable) {
@@ -331,15 +331,15 @@ void RenderEvents() {
         }
         ImGui::AlignTextToFramePadding();
         ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextDisabled("%s", mech);
+        ImGui::TextDisabled("%s", what);
         ImGui::PopTextWrapPos();
         if (hoveredBtn) {
             char tip[512];
             if (danger)
                 // deslop: allow hard-wrap -- a two-line structured tooltip: what the event is, then its warning
-                l10n::Fmt(tip, sizeof(tip), l10n::T("%1$s  |  %2$s\nCan wreck a save: Ctrl+click to trigger."), catName, mech);
+                l10n::Fmt(tip, sizeof(tip), l10n::T("%1$s  |  %2$s\nCan wreck a save: Ctrl+click to trigger."), catName, what);
             else
-                l10n::Fmt(tip, sizeof(tip), l10n::T("%1$s  |  %2$s"), catName, mech);
+                l10n::Fmt(tip, sizeof(tip), l10n::T("%1$s  |  %2$s"), catName, what);
             // The button is off when a client cannot ask yet; the tooltip says so, since a grey button gives no reason.
             ImGui::BeginTooltip();
             ImGui::TextUnformatted(tip);
