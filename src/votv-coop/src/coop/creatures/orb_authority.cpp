@@ -33,6 +33,7 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <random>
@@ -378,9 +379,16 @@ void Tick() {
     TickLaps();
 }
 
-void OnDisconnect() {
-    g_encounters.clear();
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_laps.clear();
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
+        // The orb a guest touched runs its timeline on in the host's world. With its row gone the verdict would take the
+        // host for the toucher; with it, a toucher who left has no view and is spared.
+        g_encounters.erase(std::remove_if(g_encounters.begin(), g_encounters.end(),
+                                          [](const Encounter& e) { return !e.orb.Alive(); }), g_encounters.end());
+        return;
+    }
+    g_encounters.clear();
     g_spawnerCls = nullptr;
     g_spawnerSet = ~0ull;
     g_saidNoRevive = false;

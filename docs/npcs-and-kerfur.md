@@ -102,7 +102,7 @@ victim a grab message, and the victim dies for real on its own machine after the
 delay (`coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_tear_mirror`). The bodies go
 where the native choreography puts them on every screen: the victim replays the capture against
 its own player and its wisp mirror, and the host and the third peers hold the victim's puppet at
-the wisp (`coop/creatures/wisp_grab_hold`). The tear plays on every peer's wisp mirror.
+the wisp (`coop/creatures/wisp_grab_hold`). The tear plays on every peer's wisp mirror. When the last guest leaves mid-grab, the host's wisp still goes at its deadline `[V]`.
 
 ### The black orb
 
@@ -122,7 +122,7 @@ that answer cannot run (its verbs, the dead flag's offset or the session missing
 log names the missing piece once, since the game's own end quits the whole process
 (`coop/creatures/orb_authority`). A joiner during an encounter is owed nothing: the encounter is about five seconds,
 the copy born inside it stands where the host's pose puts it, and the host's destroy takes it, as MTA replays no
-one-shot event to a joiner `[?]`. `[V]` on the rig (the probe `orb_drill` replaces): a client that walked into the host's orb with
+one-shot event to a joiner `[?]`. The last guest's leave keeps the encounter: a toucher who is gone is spared, never the host judged for him `[V]`. `[V]` on the rig (the probe `orb_drill` replaces): a client that walked into the host's orb with
 its view away from it was spared, and with its view toward it was caught and revived; the orb was
 gone on both peers either way.
 

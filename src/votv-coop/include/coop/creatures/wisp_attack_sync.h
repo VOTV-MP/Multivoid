@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 namespace coop::net { class Session; }
 
 namespace coop::wisp_attack_sync {
@@ -25,15 +27,16 @@ namespace coop::wisp_attack_sync {
 // this every net-pump tick like the other Install()s.
 void Install(coop::net::Session* session);
 
-// Host per-tick detect, neutralise and relay. A no-op off the host. On the host it walks the
-// tracked Npc set -- small, never GUObjectArray -- and runs the victim selector for every killer
+// Host per-tick detect, neutralise and relay. A no-op off the host; with no peer connected it only lifts and
+// despawns the wisps whose grab window still runs. On the host it walks the tracked Npc set -- small, never GUObjectArray -- and runs the victim selector for every killer
 // wisp in it, which is a range and line-of-sight test per candidate plus one Target write,
 // whether or not one is closing. Game thread.
 void Tick();
 
-// Clear per-session state -- the victim picks, closing windows, relayed edges, pending despawns
-// and the damage cancel -- and drop the ragdoll hold, so a teardown inside the window cannot
-// leave the local player permanently un-ragdollable.
-void OnDisconnect();
+// Clear per-session state -- the victim picks, closing windows, relayed edges, the damage cancel
+// and, at the session's end, the pending despawns -- and drop the ragdoll hold, so a teardown
+// inside the window cannot leave the local player permanently un-ragdollable. When the last
+// client left, the pending despawns stay and Tick completes them with the host alone.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::wisp_attack_sync

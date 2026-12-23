@@ -12,7 +12,8 @@
 // the client's streamed eye, by the spawner's own rule, minting that client's orb as the spawner would. Game thread.
 #pragma once
 
-#include "ue_wrap/core/types.h"  // FVector
+#include "coop/session/subsystems.h"  // DisconnectEdge
+#include "ue_wrap/core/types.h"       // FVector
 
 #include <cstdint>
 
@@ -30,8 +31,8 @@ void Install(coop::net::Session* session);
 // Settle the watches' registration (say once whether they are live). Per frame.
 void Tick();
 
-// Session end: the records are cleared.
-void OnDisconnect();
+// Session end: the records are cleared. When the last client left, the host keeps its running encounters.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // The orb's touch stub (puppet_identity's row for npc_orborb_C calls it): `orb` the stub's object, `toucher` its
 // OtherActor. A client cancels every touch. The host lets its own player's touch run, and begins the encounter

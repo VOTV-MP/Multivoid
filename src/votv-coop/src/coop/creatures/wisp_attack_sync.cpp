@@ -7,7 +7,6 @@
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
 #include "coop/element/npc.h"
 #include "coop/element/player.h"
-#include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/creatures/npc_sync.h"
@@ -18,6 +17,7 @@
 #include "coop/creatures/wisp_tear_mirror.h"
 
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/log.h"
@@ -81,7 +81,8 @@ std::unordered_set<uint32_t> g_relayed;  // wisp eids whose grab was already rel
 // The grab window: the wisp despawns at the deadline (breaking the re-grab loop), and until
 // then the host lifts it, the native kill's signature rise; the pose stream carries the lift
 // to every peer, and the attached victim and the held puppet ride.
-struct PendingDestroy { uint32_t eid; uint64_t deadlineMs; uint64_t lastLiftMs; };
+// The entry holds the actor, not only its eid: the last client's leave drains the elements, and the wisp still has to go.
+struct PendingDestroy { ue_wrap::CachedObjRef wisp; uint32_t eid; uint64_t deadlineMs; uint64_t lastLiftMs; };
 std::vector<PendingDestroy> g_pendingDestroy;
 
 // The aggro selector, the host-authoritative owner of the wisp's Target. While at least one
@@ -206,7 +207,9 @@ void RelayGrab(coop::net::Session* s, void* wispActor, uint32_t wispEid, void* v
     coop::wisp_grab_hold::EngagePuppet(wispEid, victimSlot);
 
     const uint64_t now = NowMs();
-    g_pendingDestroy.push_back({wispEid, now + kKillDelayMs, now});
+    ue_wrap::CachedObjRef wisp;
+    wisp.Set(wispActor);
+    g_pendingDestroy.push_back({wisp, wispEid, now + kKillDelayMs, now});
     UE_LOGI("wisp_attack: RELAYED grab -- wispEid=%u victimSlot=%u victimEid=%u (WispGrab->slot, "
             "WispTear->all, local tear+hold, lift armed, wisp despawn scheduled +%ums)",
             wispEid, victimSlot, victimEid, kKillDelayMs);
@@ -216,16 +219,7 @@ void DischargePendingDestroys() {
     if (g_pendingDestroy.empty()) return;
     const uint64_t now = NowMs();
     for (size_t i = 0; i < g_pendingDestroy.size();) {
-        // Resolve the wisp actor by eid, the host's own NPC Element, and re-check the class: the
-        // window could rarely see the wisp die and its eid recycle to a different NPC, and lifting
-        // or destroying that would be a wrong-actor hit; the class re-check makes the worst case an
-        // unrelated killer wisp, not an unrelated NPC. Liveness-gated before any dereference.
-        void* actor = nullptr;
-        if (auto* el = coop::element::Registry::Get().Get(
-                static_cast<coop::element::ElementId>(g_pendingDestroy[i].eid))) {
-            void* a = el->LiveActor();  // slot-validated
-            if (a && ue_wrap::wisp::IsKillerWisp(a)) actor = a;
-        }
+        void* const actor = g_pendingDestroy[i].wisp.Get();   // null once this wisp is gone
         if (now < g_pendingDestroy[i].deadlineMs) {
             // The grab window still open: lift the wisp, the native kill's signature rise. The pose
             // stream mirrors it everywhere; the attached victim and the held puppet ride the socket
@@ -310,6 +304,9 @@ void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) {
         if (!g_falseGrabWisps.empty()) g_falseGrabWisps.clear();
+        // A host alone: a wisp still in its grab window rises on and goes at its deadline. The picking and the redirects are for
+        // puppets, so the game's own wisp hunts the host as it always does.
+        DischargePendingDestroys();
         return;
     }
     // Walk the host's tracked NPC Elements, a small set, not the object array, and find the
@@ -532,7 +529,7 @@ void Tick() {
         it = liveWispEids.count(it->first) ? std::next(it) : g_lastNativeGrab.erase(it);
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_falseGrabWisps.clear();
     g_haveHostHp = false;
     if (g_canRagdollForced) {
@@ -546,7 +543,7 @@ void OnDisconnect() {
     g_closing.clear();
     g_relayed.clear();
     g_lastNativeGrab.clear();
-    g_pendingDestroy.clear();
+    if (edge == coop::subsystems::DisconnectEdge::SessionEnd) g_pendingDestroy.clear();
     g_npcKillWatch.clear();
 }
 
