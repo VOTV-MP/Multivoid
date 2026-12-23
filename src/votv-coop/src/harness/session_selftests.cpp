@@ -20,6 +20,7 @@
 #include "coop/element/portable_identity.h"
 #include "coop/element/quiescence_drain.h"
 #include "coop/items/inventory_wire.h"
+#include "coop/items/player_profile_stream.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/mute_list.h"
 #include "coop/net/apply_pause.h"
@@ -197,6 +198,7 @@ void RunAll() {
     // And the player profile's codec: its depth and record bounds meet only a crafted blob, and its old versions only
     // a file an older build wrote.
     coop::inventory_wire::RunSelftest();
+    coop::player_profile_stream::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }

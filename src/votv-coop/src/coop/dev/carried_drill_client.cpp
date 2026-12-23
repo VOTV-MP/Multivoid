@@ -42,9 +42,8 @@ namespace SR = ue_wrap::save_record;
 namespace RV = coop::rig_verdict;
 namespace DC = coop::dev::drill_chat;
 
-constexpr size_t kMaxRecords = 512;
 
-enum class Step : uint8_t { Settle, HandShown, HandGone, Find, Wear, Pocket, PocketWait, Read, Send, Flush, Back, Done };
+enum class Step : uint8_t { Settle, HandShown, HandGone, Find, Arm, Wear, Pocket, PocketWait, Read, Send, Flush, Back, Done };
 Step     g_step = Step::Settle;
 uint64_t g_stepMs = 0;
 uint64_t g_nextMs = 0;
@@ -63,16 +62,6 @@ bool Due() {
     if (now < g_nextMs) return false;
     g_nextMs = now + kCheckEveryMs;
     return true;
-}
-
-void End(RV::Outcome outcome, const char* fmt, ...) {
-    char why[384];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(why, sizeof(why), fmt, args);
-    va_end(args);
-    RV::Say(kTag, outcome, "%s", why);
-    g_step = Step::Done;
 }
 
 // The backpack's record in the equipment and the gem box's in the inventory, as ReadAll gave them; null when there is none.
@@ -261,6 +250,11 @@ void StepFind() {
         LogMirror("the backpack", found.worn);
         LogMirror("the gem box", found.pocket);
         LogStackLength("client", "the two containers filled");
+        if (TakeArm()) {
+            Next(Step::Arm);
+            TakeClientStart(found.pocket);
+            return;
+        }
         Next(Step::Wear);
         return;
     }
@@ -377,6 +371,16 @@ void StepBack() {
 
 }  // namespace
 
+void End(RV::Outcome outcome, const char* fmt, ...) {
+    char why[384];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(why, sizeof(why), fmt, args);
+    va_end(args);
+    RV::Say(kTag, outcome, "%s", why);
+    g_step = Step::Done;
+}
+
 void ClientTick(coop::net::Session* s) {
     if (g_step == Step::Done || !coop::players::Registry::Get().Local() || !Due()) return;
     switch (g_step) {
@@ -395,6 +399,7 @@ void ClientTick(coop::net::Session* s) {
     case Step::HandShown:  StepHandShown(); return;
     case Step::HandGone:   StepHandGone(); return;
     case Step::Find:       StepFind(); return;
+    case Step::Arm:        TakeClientTick(); return;
     case Step::Wear:       StepWear(); return;
     case Step::Pocket:     StepPocket(); return;
     case Step::PocketWait:
@@ -404,7 +409,10 @@ void ClientTick(coop::net::Session* s) {
     case Step::Read:       StepRead(); return;
     case Step::Send:       StepSend(s); return;
     case Step::Flush:      StepFlush(); return;
-    case Step::Back:       StepBack(); return;
+    case Step::Back:
+        if (OldArm()) OldClientTick();
+        else StepBack();
+        return;
     case Step::Done:       return;
     }
 }
@@ -415,6 +423,8 @@ void ClientReset() {
     g_profileEnded = g_profileTaken = false;
     g_worn.Reset();
     g_pocket.Reset();
+    TakeReset();
+    OldReset();
 }
 
 }  // namespace coop::dev::carried_drill::detail

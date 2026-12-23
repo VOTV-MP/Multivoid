@@ -79,6 +79,15 @@ void OnDisconnect();
 // profile stream ends, told whether the host applied it; a disconnect drops it. Game thread.
 bool SendProfileNow(coop::net::Session* s, std::function<void(bool)> ended = {});
 
+// CLIENT: what the stream has done, for a drill that waits on it: the polls decided on and the streams queued since this
+// process began, and whether the host has applied the items the last poll read. Game thread.
+struct StreamState {
+    uint32_t polls = 0;
+    uint32_t sends = 0;
+    bool current = false;
+};
+StreamState StreamReadout();
+
 // HOST: how many client profiles have been handed to the store so far: one per stream that came from a sender with a
 // GUID, an identical blob included (the store skips those, so its own state does not move). A reader waits on the count
 // rising. Game thread.

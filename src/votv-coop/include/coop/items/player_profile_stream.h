@@ -1,6 +1,6 @@
 // coop/items/player_profile_stream.h -- the player profile as a bulk type (coop/net/bulk): the sink that receives one in
-// either direction, and, per direction and per guest on the host, the newest stream and what it is owed. A private header
-// of coop/items/player_inventory_sync.cpp and its siblings (src tree, not include/). Game thread.
+// either direction, and, per direction and per guest on the host, the newest stream and what it is owed.
+// coop/items/player_inventory_sync.cpp drives it. Game thread.
 
 #pragma once
 
@@ -40,6 +40,9 @@ bool Due(uint64_t hash, std::chrono::steady_clock::duration cadence);
 // dropped. Else `ended`, when given, runs once, when the newest stream ends, told whether the host applied it.
 bool SendToHost(std::vector<uint8_t> blob, uint64_t hash, std::function<void(bool)> ended);
 
+// Whether the newest stream carried `hash` and the host applied it.
+bool Applied(uint64_t hash);
+
 // ---- host: a guest's profile, to that guest ----
 
 // Whether the slot is owed its push: none on its way, none applied, and past the wait after one that failed.
@@ -53,5 +56,8 @@ void OnDisconnectForSlot(int slot);
 
 // The session is over, or the last client left: nothing is on its way.
 void OnDisconnect();
+
+// The latch's rows, on a latch of their own. Any thread.
+bool RunSelftest();
 
 }  // namespace coop::player_profile_stream

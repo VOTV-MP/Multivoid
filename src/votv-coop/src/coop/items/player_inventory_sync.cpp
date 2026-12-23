@@ -3,7 +3,7 @@
 #include "coop/items/player_inventory_sync.h"
 
 #include "player_profile_convert.h"
-#include "player_profile_stream.h"
+#include "coop/items/player_profile_stream.h"
 
 #include "coop/net/blob_chunks.h"  // Fnv64, the identity of what a poll read
 #include "coop/notice/hint_feed.h"
@@ -58,6 +58,8 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // Client: the poll's state. What was sent and is owed again is the stream's (player_profile_stream).
 uint64_t          g_saidHash = 0;      // the items of the last profile said as streamed
 uint64_t          g_oversizeHash = 0;  // the state already reported as too large to send
+uint32_t          g_polls = 0, g_sends = 0;  // StreamReadout: the reads decided on, and the streams queued
+uint64_t          g_polledHash = 0;          // the items of the last read
 Clock::time_point g_lastPoll{};
 Clock::time_point g_lastHostTick{};
 
@@ -137,6 +139,21 @@ void Meet(CI::NestRead& met, CI::NestRead got) {
     if (met == CI::NestRead::Whole) met = got;
 }
 
+// The red arms of the carried drill (never set): the contents left where their index names them, and the hands' bags
+// hashed as they stand, ahead of their contents.
+bool RedContentsOff() {
+    static const bool off = coop::config::ResolveFlag(::coop::config_registry::rows::carried_contents_off);
+    return off;
+}
+bool RedHandFlat() {
+    static const bool flat = coop::config::ResolveFlag(::coop::config_registry::rows::carried_hand_off);
+    return flat;
+}
+
+CI::NestRead Attach(ue_wrap::save_record::SaveRecord& r) {
+    return RedContentsOff() ? CI::NestRead::Whole : CI::AttachNested(r);
+}
+
 // Client: one poll's read. The hands' containers are read whole, since a bag in the hand opens; for every other
 // container the record count of its slot stands for its contents (a nail taken out of a pocketed one changes it).
 // `hash` is the identity of what was read, `met` what the hands' bags met.
@@ -151,8 +168,10 @@ bool ReadPoll(ue_wrap::inventory::PlayerInventory& items, uint64_t& hash, CI::Ne
     };
     for (const auto& r : items.inventory) count(r);
     for (const auto& e : items.equipment) count(e.data);
-    for (auto& e : items.hold) Meet(met, CI::AttachNested(e.data));
-    std::vector<uint8_t> state = coop::inventory_wire::SerializeItems(items);
+    std::vector<uint8_t> state;
+    if (RedHandFlat()) state = coop::inventory_wire::SerializeItems(items);
+    for (auto& e : items.hold) Meet(met, Attach(e.data));
+    if (!RedHandFlat()) state = coop::inventory_wire::SerializeItems(items);
     state.insert(state.end(), counts.begin(), counts.end());
     hash = coop::blob_chunks::Fnv64(state);
     return true;
@@ -161,8 +180,8 @@ bool ReadPoll(ue_wrap::inventory::PlayerInventory& items, uint64_t& hash, CI::Ne
 // Client: the other containers of a poll's read, read whole for a send.
 void ReadWhole(ue_wrap::inventory::PlayerInventory& items, CI::NestRead& met) {
     const Clock::time_point t0 = Clock::now();
-    for (auto& r : items.inventory) Meet(met, CI::AttachNested(r));
-    for (auto& e : items.equipment) Meet(met, CI::AttachNested(e.data));
+    for (auto& r : items.inventory) Meet(met, Attach(r));
+    for (auto& e : items.equipment) Meet(met, Attach(e.data));
     const auto us = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count();
     if (us > 2000)
         UE_LOGI("player_inventory[client]: reading the containers for a send took %lld us", static_cast<long long>(us));
@@ -207,6 +226,7 @@ static bool SendProfile(ue_wrap::inventory::PlayerInventory& items, uint64_t ite
     const size_t bytes = blob.size();
     if (bytes > coop::inventory_wire::kMaxProfileBytes) return Refuse(itemsHash, "it is past the transfer's bound");
     if (!PST::SendToHost(std::move(blob), itemsHash, std::move(ended))) return false;
+    ++g_sends;
     // Logged for a change of the items only: the vitals cadence is steady state, not an event.
     if (itemsHash != g_saidHash)
         UE_LOGI("player_inventory[client]: streamed profile (%zu bytes, %zu carried) to host", bytes, carried);
@@ -243,6 +263,8 @@ void ClientStreamTick(coop::net::Session* s) {
     uint64_t itemsHash = 0;
     CI::NestRead met{};
     if (!ReadPoll(items, itemsHash, met)) return;  // world not up yet
+    ++g_polls;
+    g_polledHash = itemsHash;
     SampleStandingPose();
     if (itemsHash == g_oversizeHash) return;  // refused as it stands
     if (!PST::Due(itemsHash, kVitalsCadence)) return;
@@ -561,6 +583,8 @@ bool SendProfileNow(coop::net::Session* s, std::function<void(bool)> ended) {
 }
 
 uint32_t ProfilesReceived() { return g_profilesReceived; }
+
+StreamState StreamReadout() { return {g_polls, g_sends, PST::Applied(g_polledHash)}; }
 
 bool SubscribeProfileArrived(ProfileArrivedFn fn) {
     UE_ASSERT_GAME_THREAD("player_inventory::SubscribeProfileArrived");

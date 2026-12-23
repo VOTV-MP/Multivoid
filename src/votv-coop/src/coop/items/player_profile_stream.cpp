@@ -1,6 +1,6 @@
 // coop/items/player_profile_stream.cpp -- see player_profile_stream.h.
 
-#include "player_profile_stream.h"
+#include "coop/items/player_profile_stream.h"
 
 #include "coop/items/inventory_wire.h"
 #include "coop/net/bulk/bulk_send.h"
@@ -28,7 +28,8 @@ constexpr auto kPushAgain  = std::chrono::seconds(1);
 coop::net::Session* g_session = nullptr;
 Handlers g_handlers;
 
-// The client's newest stream. `epoch` rises with each forgetting: a handle's value restarts with the session.
+// The client's newest stream and what an end does to it. `epoch` rises with each forgetting: a handle's value restarts
+// with the session.
 struct Upload {
     B::Handle handle;
     uint64_t hash = 0;          // of the newest stream; 0 once it failed
@@ -39,6 +40,39 @@ struct Upload {
     std::chrono::seconds wait = kRetryFirst;
     std::vector<std::function<void(bool)>> ended;
     uint32_t epoch = 0;
+
+    bool Due(uint64_t of, Clock::time_point now, Clock::duration cadence) const {
+        if (alive && of == hash) return false;
+        if (of == failedHash) return now >= retryAt;
+        return of != hash || now - sentAt >= cadence;
+    }
+
+    void Began(B::Handle h, uint64_t of, Clock::time_point now) {
+        if (of != failedHash) wait = kRetryFirst;  // the same one retried keeps its wait
+        failedHash = 0;
+        handle = h;
+        hash = of;
+        alive = true;
+        sentAt = now;
+    }
+
+    // False for the end of a replaced stream, which changes nothing. `retryIn` is the wait before a failed hash goes
+    // again, zero when the host applied it.
+    bool Ended(B::Handle h, bool done, Clock::time_point now, std::chrono::seconds& retryIn) {
+        if (!(h == handle)) return false;
+        alive = false;
+        retryIn = std::chrono::seconds(0);
+        if (done) {
+            wait = kRetryFirst;
+            return true;
+        }
+        failedHash = hash;
+        hash = 0;
+        retryIn = wait;
+        retryAt = now + wait;
+        wait = (std::min)(wait * 2, std::chrono::seconds(kRetryMost));
+        return true;
+    }
 };
 Upload g_upload;
 
@@ -94,23 +128,16 @@ B::Handle Send(int slot, std::vector<uint8_t> blob, uint8_t emptied,
     return B::Send(slot, B::kTypeProfile, meta, std::make_shared<const B::Bytes>(std::move(blob)), opts);
 }
 
-// The end of any stream but the newest is a replaced one's: nothing.
 void OnUploadEnd(uint32_t epoch, B::Handle handle, const B::SendStatus& st) {
-    if (epoch != g_upload.epoch || !(handle == g_upload.handle)) return;
-    g_upload.alive = false;
-    if (st.state == B::SendState::Done) {
-        g_upload.wait = kRetryFirst;
-    } else {
-        g_upload.failedHash = g_upload.hash;
-        g_upload.hash = 0;
-        g_upload.retryAt = Clock::now() + g_upload.wait;
+    const bool done = st.state == B::SendState::Done;
+    std::chrono::seconds retryIn{};
+    if (epoch != g_upload.epoch || !g_upload.Ended(handle, done, Clock::now(), retryIn)) return;
+    if (!done)
         UE_LOGW("player_profile_stream: the profile did not reach the host (%s) -- the same one again in %lld s",
-                B::ReasonName(st.reason), static_cast<long long>(g_upload.wait.count()));
-        g_upload.wait = (std::min)(g_upload.wait * 2, std::chrono::seconds(kRetryMost));
-    }
+                B::ReasonName(st.reason), static_cast<long long>(retryIn.count()));
     std::vector<std::function<void(bool)>> ended;
     ended.swap(g_upload.ended);
-    for (const auto& fn : ended) fn(st.state == B::SendState::Done);
+    for (const auto& fn : ended) fn(done);
 }
 
 }  // namespace
@@ -131,12 +158,10 @@ void Install(coop::net::Session* session, const Handlers& handlers) {
     if (!B::RegisterType(spec)) UE_LOGE("player_profile_stream: the profile type did not register -- no profile can cross");
 }
 
-bool Due(uint64_t hash, Clock::duration cadence) {
-    const Clock::time_point now = Clock::now();
-    if (g_upload.alive && hash == g_upload.hash) return false;
-    if (hash == g_upload.failedHash) return now >= g_upload.retryAt;
-    return hash != g_upload.hash || now - g_upload.sentAt >= cadence;
-}
+bool Due(uint64_t hash, Clock::duration cadence) { return g_upload.Due(hash, Clock::now(), cadence); }
+
+// A failed stream clears the hash, so an ended stream that still names one was applied.
+bool Applied(uint64_t hash) { return !g_upload.alive && hash != 0 && g_upload.hash == hash; }
 
 bool SendToHost(std::vector<uint8_t> blob, uint64_t hash, std::function<void(bool)> ended) {
     const uint32_t epoch = g_upload.epoch;
@@ -144,12 +169,7 @@ bool SendToHost(std::vector<uint8_t> blob, uint64_t hash, std::function<void(boo
         OnUploadEnd(epoch, h, st);
     });
     if (!handle.Valid()) return false;
-    if (hash != g_upload.failedHash) g_upload.wait = kRetryFirst;  // the same one retried keeps its wait
-    g_upload.failedHash = 0;
-    g_upload.handle = handle;
-    g_upload.hash = hash;
-    g_upload.alive = true;
-    g_upload.sentAt = Clock::now();
+    g_upload.Began(handle, hash, Clock::now());
     if (ended) g_upload.ended.push_back(std::move(ended));
     return true;
 }
@@ -195,6 +215,37 @@ void OnDisconnect() {
     g_upload = Upload{};
     g_upload.epoch = epoch + 1;
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) OnDisconnectForSlot(slot);
+}
+
+bool RunSelftest() {
+    int fails = 0;
+    const auto check = [&fails](bool ok, const char* what) {
+        if (ok) return;
+        ++fails;
+        UE_LOGE("player_profile_stream[selftest]: FAIL: %s", what);
+    };
+    // A latch of its own: the live one is not touched.
+    const Clock::time_point t0{};
+    const auto cadence = std::chrono::seconds(30);
+    const B::Handle first{1}, second{2};
+    std::chrono::seconds retryIn{};
+    Upload u;
+    u.Began(first, 10, t0);
+    u.Began(second, 20, t0);
+    check(!u.Due(20, t0, cadence), "the one on its way is not sent again");
+    check(u.Due(30, t0, cadence), "a new one is due at once");
+    check(!u.Ended(first, false, t0, retryIn) && u.alive && u.hash == 20, "a replaced stream's end changes nothing");
+    check(u.Ended(second, false, t0, retryIn) && !u.alive && retryIn == std::chrono::seconds(1),
+          "the newest stream's failed end frees the latch");
+    check(!u.Due(20, t0, cadence) && u.Due(20, t0 + std::chrono::seconds(1), cadence), "a failed one waits a second");
+    u.Began(first, 20, t0);
+    check(u.Ended(first, false, t0, retryIn) && retryIn == std::chrono::seconds(2), "the wait doubles for the same one");
+    u.Began(second, 20, t0);
+    check(u.Ended(second, true, t0, retryIn) && !u.Due(20, t0 + std::chrono::seconds(29), cadence) &&
+              u.Due(20, t0 + cadence, cadence),
+          "an applied one goes again after the cadence");
+    if (fails == 0) UE_LOGI("player_profile_stream[selftest]: ALL PASS");
+    return fails == 0;
 }
 
 }  // namespace coop::player_profile_stream

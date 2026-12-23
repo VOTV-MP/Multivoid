@@ -1,15 +1,25 @@
-// coop/config/config_registry_rows_dev_carried.inc -- the [dev] rows of the carried drill (coop/dev/carried_drill): the drill
-// and which life of the client this process is. Included by config_registry_rows_dev_siblings.inc at its end. The entry forms
-// are config_registry_rows.inc's.
+// coop/config/config_registry_rows_dev_carried.inc -- the [dev] rows of the carried drill (coop/dev/carried_drill): the drill,
+// which life of the client this process is, and its red arms. Included by config_registry_rows_dev_siblings.inc at its end. The
+// entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(carried_drill, "carried_drill", "dev", "off", "off|run|drift|display", "VOTVCOOP_CARRIED_DRILL",
-    "Drill of the filled containers a guest carries across a rejoin (BOTH peers, a fresh host world, which it mutates; with "
-    "the rig's --rejoin): the host stands a filled backpack and gem box before the client, which wears one and pockets the other, "
-    "leaves and comes back, and each record must name a slot holding its own fill that no standing container shares. "
+CFG_ENUM(carried_drill, "carried_drill", "dev", "off", "off|run|drift|display|hand|old", "VOTVCOOP_CARRIED_DRILL",
+    "Drill of the filled containers a guest carries across a rejoin (BOTH peers, a fresh host world, which it mutates): the "
+    "host stands a filled backpack and gem box before the client, which wears one and pockets the other, leaves and comes back "
+    "(with the rig's --rejoin), and each record must name a slot holding its own fill that no standing container shares. "
     "'rig: VERDICT carried PASS|FAIL|INVALID', said by the client (the host only INVALID, for its own fixture). drift is "
     "run with one step first: the host holds a gem box in its hand until the client has seen it, then empties the hand; the client "
     "runs with hand_skip_init_off, or the arrays do not part (INVALID). display is that step alone, no rejoin: PASS when the "
-    "client's GObjStack is as long after it as before, FAIL when the display took a slot.")
+    "client's GObjStack is as long after it as before, FAIL when the display took a slot. hand (no rejoin): the client takes the "
+    "filled gem box into its hand and one record out of it; PASS when the next profile poll sends and the host's stored profile "
+    "then holds one less. old: after the client leaves, the host seeds its store with a profile of the old form whose two bags "
+    "name a slot nobody claims and a standing chest's; the rejoined client's first bag must hold its records, the second none, "
+    "the chest untouched.")
 CFG_ENUM(carried_drill_life, "carried_drill_life", "dev", "1", "1|2", "VOTVCOOP_CARRIED_DRILL_LIFE",
     "Which life of carried_drill's client this process is: the rig sets 2 when it restarts the client after the line "
     "'[CARRIED-DRILL] CLIENT LIFE DONE'.")
+CFG_FLAG(carried_contents_off, "carried_contents_off", "dev", false, "VOTVCOOP_CARRIED_CONTENTS_OFF",
+    "Developer red arm (the CLIENT) of carried_drill=drift: the profile keeps each container's index and leaves its contents "
+    "out, so the rejoined client's records name slots of another machine (FAIL).")
+CFG_FLAG(carried_hand_off, "carried_hand_off", "dev", false, "VOTVCOOP_CARRIED_HAND_OFF",
+    "Developer red arm (the CLIENT) of carried_drill=hand: the poll hashes the held records as they stand, so a take out of the "
+    "bag in the hand sends nothing (FAIL).")

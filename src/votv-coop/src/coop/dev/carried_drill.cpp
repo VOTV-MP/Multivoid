@@ -14,6 +14,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
+#include "coop/session/player_handshake.h"
 #include "coop/session/rig_verdict.h"
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/core/asset_load.h"
@@ -47,22 +48,19 @@ constexpr float    kAheadCm = 100.f;   // the containers before the puppet
 constexpr float    kSideCm  = 60.f;    // each to its own side of that point
 constexpr float    kDropCm  = 30.f;
 constexpr size_t   kMaxStanding = 512;
-constexpr size_t   kMaxRecords  = 512;
 constexpr size_t   kListChars   = 60;
 
-enum class Step : uint8_t { Arm, HandTake, HandShown, HandGone, Stand, Fill, Watch, Done };
+enum class Step : uint8_t { Arm, HandTake, HandShown, HandGone, Stand, Fill, Watch, Answer, Done };
 Step     g_step = Step::Arm;
 uint64_t g_stepMs = 0;
 uint64_t g_nextMs = 0;
 uint32_t g_firstGen = 0;   // the generation of the client's first life in slot 1
 ue_wrap::CachedObjRef g_worn, g_pocket;
+ue_wrap::CachedObjRef g_chest;   // carried_drill=old: the standing container an old bag names
+std::string g_guid;              // the client's, whose stored profile that arm seeds
+bool g_seeded = false;
 
 void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
-
-void Invalid(const char* why) {
-    coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid, "host: %s", why);
-    g_step = Step::Done;
-}
 
 // Every container standing here, one line each.
 void Census(const char* when) {
@@ -136,6 +134,12 @@ void StepStand(coop::net::Session* s) {
     if (!pocket) return;
     g_worn.Set(worn);
     g_pocket.Set(pocket);
+    if (OldArm()) {
+        void* chest = SpawnContainer(kBoxPath, Offset(at, fwd, 2.f * kSideCm));
+        if (!chest) return;
+        g_chest.Set(chest);
+    }
+    g_guid = coop::player_handshake::GuidForSlot(1);
     g_firstGen = s->peerGenerationForSlot(1);
     Next(Step::Fill);
 }
@@ -159,20 +163,39 @@ void StepFill() {
     void* worn = g_worn.Get();
     void* pocket = g_pocket.Get();
     if (!worn || !pocket) { Invalid("a container died before it was filled"); return; }
-    if (!CF::SlotBound(worn) || !CF::SlotBound(pocket)) {   // each one's own init binds its contents slot
+    void* chest = OldArm() ? g_chest.Get() : nullptr;
+    if (OldArm() && !chest) { Invalid("the chest died before it was filled"); return; }
+    if (!CF::SlotBound(worn) || !CF::SlotBound(pocket) || (chest && !CF::SlotBound(chest))) {   // each one's own init binds its contents slot
         if (::GetTickCount64() - g_stepMs > kStepBoundMs) Invalid("a container's inventory never bound its contents slot");
         return;
     }
     void* discCls = ue_wrap::asset_load::LoadObjectByPath(kDiscPath);
     if (!FillPack(worn, kWornFill, R::FindClass(kWornFill.cls)) || !FillPack(pocket, kPocketFill, discCls)) return;
+    if (chest && !FillPack(chest, kChestFill, R::FindClass(kChestFill.cls))) return;
     UE_LOGI("[CARRIED-DRILL] host: a backpack with %d x %ls and a gem box with %d x %ls stand before the client's puppet", kWornFill.count,
             kWornFill.cls, kPocketFill.count, kPocketFill.cls);
     Census("the fixture filled");
     LogStackLength("host", "the two containers filled");
-    Next(Step::Watch);
+    DC::SeenHas("CARRIED");   // the history records from the first read on: before the client's first ask
+    Next(TakeArm() ? Step::Answer : Step::Watch);
 }
 
 }  // namespace
+
+void Invalid(const char* why) {
+    coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid, "host: %s", why);
+    g_step = Step::Done;
+}
+
+bool TakeArm() {
+    static const bool take = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill) == "hand";
+    return take;
+}
+
+bool OldArm() {
+    static const bool old = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill) == "old";
+    return old;
+}
 
 bool HandArmOnly() {
     static const bool only = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill) == "display";
@@ -253,21 +276,35 @@ void HostTick(coop::net::Session* s) {
     case Step::Stand:     StepStand(s); return;
     case Step::Fill:      StepFill(); return;
     case Step::Watch:   // the rejoin: the world the client is handed is this one
-        if (s->IsSlotWorldReady(1) && s->peerGenerationForSlot(1) != g_firstGen) {
-            Census("the client is back");
-            g_step = Step::Done;
+        if (OldArm() && !g_seeded && !s->IsSlotConnected(1)) {
+            void* chest = g_chest.Get();
+            if (!chest) { Invalid("the chest died before the seed"); return; }
+            g_seeded = OldSeed(g_guid, chest);
+            return;
         }
+        if (s->IsSlotWorldReady(1) && s->peerGenerationForSlot(1) != g_firstGen) {
+            if (OldArm() && !g_seeded) { Invalid("the client came back before its profile was seeded"); return; }
+            Census("the client is back");
+            g_step = OldArm() ? Step::Answer : Step::Done;
+        }
+        return;
+    case Step::Answer:  // the client's asks, until the run ends
+        if (TakeArm()) TakeHostTick();
+        else OldHostTick(g_chest.Get());
         return;
     case Step::Done:  return;
     }
 }
 
 void HostReset() {
-    if (g_step == Step::Watch || g_step == Step::Done) return;   // the fixture stands: the rejoin meets it
+    if (g_step == Step::Watch || g_step == Step::Answer || g_step == Step::Done) return;   // the fixture stands: the rejoin meets it
     g_step = Step::Arm;
     g_stepMs = g_nextMs = 0;
     g_worn.Reset();
     g_pocket.Reset();
+    g_chest.Reset();
+    g_guid.clear();
+    g_seeded = false;
 }
 
 }  // namespace detail

@@ -308,6 +308,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/equip_drill.cpp
     src/coop/dev/carried_drill.cpp
     src/coop/dev/carried_drill_client.cpp
+    src/coop/dev/carried_drill_old.cpp
+    src/coop/dev/carried_drill_take.cpp
     src/coop/dev/carried_selftest.cpp
     src/coop/dev/hook_retrieve_drill.cpp
     src/coop/dev/nametag_drill.cpp

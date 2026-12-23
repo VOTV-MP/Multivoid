@@ -1,8 +1,10 @@
-// coop/dev/carried_drill_detail.h -- what the carried drill's two halves share: the two fills, the bounds, the chat lines of
-// the hand step, the read of GObjStack's length and of the containers standing on a peer. A private header of coop/dev/carried_drill*.cpp (src tree, not include/).
+// coop/dev/carried_drill_detail.h -- what the carried drill's files share: the two fills, the bounds, the chat lines of
+// the hand step, the read of GObjStack's length and of the containers standing on a peer. A private header of
+// coop/dev/carried_drill*.cpp (src tree, not include/).
 
 #pragma once
 
+#include "coop/session/rig_verdict.h"
 #include "ue_wrap/actors/save_record.h"
 
 #include <cstdint>
@@ -29,6 +31,9 @@ struct Fill {
 };
 inline constexpr Fill kWornFill{L"prop_drive_C", 2};              // the backpack, the one worn
 inline constexpr Fill kPocketFill{L"prop_floppyDisc_R_C", 3};     // the gem box, the one pocketed
+inline constexpr Fill kChestFill{L"prop_drive_C", 4};               // carried_drill=old: the standing chest, a gem box
+
+inline constexpr size_t kMaxRecords = 512;   // a slot read by the drill
 
 inline constexpr uint64_t kStepBoundMs  = 60000;    // each step of the drill: past it, INVALID
 inline constexpr uint64_t kSettleBoundMs = 300000;  // a client's world settling: past it, INVALID
@@ -42,6 +47,14 @@ inline constexpr const char* kClientGone   = "CARRIED c1 gone";     // the displ
 // The arm has the hand step (drift, display), and whether it is that step alone (display).
 bool HandArm();
 bool HandArmOnly();
+
+// The `hand` and `old` arms.
+bool TakeArm();
+bool OldArm();
+
+// The client's verdict, which ends its steps; the host's INVALID, which ends the host's.
+void End(coop::rig_verdict::Outcome outcome, const char* fmt, ...);
+void Invalid(const char* why);
 
 // One drill line with the length of this peer's GObjStack at `when`, which it returns; -1 when the array does not resolve.
 int32_t LogStackLength(const char* peer, const char* when);
@@ -66,5 +79,18 @@ void HostTick(coop::net::Session* s);
 void HostReset();
 void ClientTick(coop::net::Session* s);
 void ClientReset();
+
+// carried_drill=hand (carried_drill_take.cpp): the client's steps with the gem box's mirror, and the host's answers.
+void TakeClientStart(void* box);
+void TakeClientTick();
+void TakeHostTick();
+void TakeReset();
+
+// carried_drill=old (carried_drill_old.cpp): the host's seed once the client is gone, its answer about the standing
+// chest, and the rejoined client's read. OldSeed is false with the verdict said.
+bool OldSeed(const std::string& guid, void* chest);
+void OldHostTick(void* chest);
+void OldClientTick();
+void OldReset();
 
 }  // namespace coop::dev::carried_drill::detail
