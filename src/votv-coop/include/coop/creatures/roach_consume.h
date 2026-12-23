@@ -30,8 +30,8 @@ void Install(coop::net::Session* session);
 // CLIENT, after a snapshot is applied: the roaches `master` holds now, the array at `roachesOffset`, and the host's count.
 void Track(void* master, int32_t roachesOffset, std::vector<Mirrored>&& roaches, int hostTotal);
 
-// CLIENT, before a snapshot of `hostTotal` roaches is compared: an entry kept from an earlier total, or kept through
-// eight snapshots (the host refused the ask), is dropped.
+// CLIENT, before a snapshot of `hostTotal` roaches is compared: each roach the count fell by answers
+// the oldest entry kept; an entry kept through eight snapshots (the host refused the ask) is dropped.
 void NoteSnapshot(int hostTotal);
 
 // Is the host's entry at `ordinal` a roach already consumed here, to be left out of the snapshot?

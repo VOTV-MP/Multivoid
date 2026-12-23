@@ -116,7 +116,17 @@ void Track(void* master, int32_t roachesOffset, std::vector<Mirrored>&& roaches,
     g_mirrored = std::move(roaches);
 }
 
+// The host handles the asks in their order, so a count that fell by n answers the first n, and each roach past an answered one
+// moves up a place. A count that moved any other way (the host's own game) leaves nothing to go by, and all are forgotten.
 void NoteSnapshot(int hostTotal) {
+    while (!g_asked.empty() && g_asked.front().total > hostTotal) {
+        const int gone = g_asked.front().ordinal;
+        g_asked.erase(g_asked.begin());
+        for (Asked& a : g_asked) {
+            --a.total;
+            if (a.ordinal > gone) --a.ordinal;
+        }
+    }
     g_asked.erase(std::remove_if(g_asked.begin(), g_asked.end(),
                                  [hostTotal](const Asked& a) {
                                      return a.total != hostTotal || a.snapshots >= kRefusedAfter;
