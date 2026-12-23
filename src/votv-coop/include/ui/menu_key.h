@@ -1,6 +1,6 @@
 // ui/menu_key.h -- Multivoid's menu key (F1 unless the player gave another, ui/mod_keys): in a world it opens and
 // closes the Tools window (ui/host_tools), in the bare main menu it opens and closes the server browser. The window
-// procedure takes the press and posts the decision to the game thread.
+// procedure asks what a press would do, takes it only when it would act, and posts the act to the game thread.
 
 #pragma once
 
@@ -12,12 +12,13 @@ namespace ui::menu_key {
 inline constexpr const char* kAnswerDialog = "nothing: a dialog or window of the mod, or a join's cover, is up";
 inline constexpr const char* kAnswerPause = "nothing: the pause menu is open";
 
-// A fresh press of the menu key, `vk`, on the window procedure's thread (ui/window_filter). Takes it while the Tools window
-// is up, or while the key may be taken from the game (`ignoreForeground`: a drill's posted key reaches an unfocused window).
-// True: the press is taken.
+// A fresh press of the menu key, `vk`, on the window procedure's thread (ui/window_filter). It is taken only when it will act:
+// not while the key is being typed, and not where a press would do nothing (a dialog, the pause menu, a menu page other than
+// the bare main menu), where it goes on to the game, so the game's Binds screen can be given the key. `ignoreForeground`: a
+// drill's posted key reaches an unfocused window. True: the press is taken.
 bool OnPress(unsigned vk, bool ignoreForeground);
 
-// What one press of the menu key does where the player stands, said in one log line. Game thread.
+// Does what one press of the menu key does where the player stands, said in one log line. Game thread.
 void Judge();
 
 // [dev] For the drill: the presses answered so far and the last answer. Game thread.

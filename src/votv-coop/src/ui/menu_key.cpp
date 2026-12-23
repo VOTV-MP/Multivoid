@@ -29,35 +29,61 @@ int         g_presses = 0;      // answered, game thread
 const char* g_answer = "";      // the last answer
 bool        g_skipDialog = false;
 
+// What a press would do where the player stands, asked before the press is taken and again when it is acted on.
+enum class Act { CloseTools, CloseBrowser, CloseBar, OpenTools, OpenBrowser, Nothing };
+
+struct Plan {
+    Act         act = Act::Nothing;
+    const char* why = "";   // of Nothing: the answer, in words for the log
+};
+
+Plan Nothing(const char* why) { return {Act::Nothing, why}; }
+
 // The key with no world in play: from the bare main menu only, through the door the Join a game line uses
 // (ui/server_browser_surface), so what keeps that line away keeps the key away, except the player's setting that hides it.
-const char* MainMenu() {
+Plan PlanMainMenu() {
     void* const menu = ue_wrap::ui_menu::GamemodeMenu();
-    if (!menu) return "nothing: no menu stands yet";
-    if (!coop::multiplayer_menu::IsInjectedInto(menu)) return "nothing: not the main menu, or our part of it is not in yet";
-    if (coop::join_progress::Active()) return "nothing: a join is in progress";
+    if (!menu) return Nothing("nothing: no menu stands yet");
+    if (!coop::multiplayer_menu::IsInjectedInto(menu))
+        return Nothing("nothing: not the main menu, or our part of it is not in yet");
+    if (coop::join_progress::Active()) return Nothing("nothing: a join is in progress");
     if (const char* blocker = ue_wrap::ui_menu::MainPageBlocker(menu)) {
         UE_LOGI("menu_key: the main menu is not bare: %s", blocker);
-        return "nothing: the main menu is not bare";
+        return Nothing("nothing: the main menu is not bare");
     }
-    ui::server_browser_surface::Open();
-    return "the server browser opened";
+    return {Act::OpenBrowser};
 }
 
-// What the key does with no window of ours to close, in words for the log.
-const char* Outside() {
+Plan PlanNow() {
+    if (HT::IsOpen()) return {Act::CloseTools};
+    if (ui::server_browser_surface::IsOpen()) {
+        // A password box or a notice over the browser is answered first.
+        if (!g_skipDialog && ui::native_surface::ModalShown()) return Nothing(kAnswerDialog);
+        return {Act::CloseBrowser};
+    }
+    if (ui::chat_bar::IsOpen()) return {Act::CloseBar};
     if (!g_skipDialog && (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp()))
-        return kAnswerDialog;
-    if (ui::pause_menu_state::IsPauseMenuOpen()) return kAnswerPause;
+        return Nothing(kAnswerDialog);
+    if (ui::pause_menu_state::IsPauseMenuOpen()) return Nothing(kAnswerPause);
     switch (WI::CurrentWorldKind()) {
     case WI::WorldKind::Gameplay:
-        HT::Open();
-        return HT::IsOpen() ? "the Tools window opened" : "nothing: the Tools window did not open";
+        return {Act::OpenTools};
     case WI::WorldKind::Other:
-        return MainMenu();
+        return PlanMainMenu();
     default:
-        return "nothing: the world is not known yet";
+        return Nothing("nothing: the world is not known yet");
     }
+}
+
+// Whether the press is not ours to take: another window has the focus, or the key is being typed.
+bool Typed(unsigned vk, bool ignoreForeground) {
+    namespace IO = coop::input::input_owner;
+    if (!ignoreForeground && !IO::IsForeground()) return true;
+    // A window of ours, and any menu, holds the game's focus with no field being typed in: only a focused field has the key
+    // there.
+    if (HT::IsOpen() || ui::server_browser_surface::IsOpen() || WI::CurrentWorldKind() != WI::WorldKind::Gameplay)
+        return IO::TextFieldTakes(vk);
+    return !IO::KeyFreeOfTextOwner(vk);
 }
 
 void Say(const char* answer) {
@@ -70,34 +96,47 @@ void Say(const char* answer) {
 }  // namespace
 
 bool OnPress(unsigned vk, bool ignoreForeground) {
-    namespace IO = coop::input::input_owner;
-    if (!HT::IsOpen() && !(ignoreForeground ? IO::KeyFreeOfTextOwner(vk) : IO::MayTakeKey(vk))) return false;
+    // The questions below call into the game from the window procedure, between two dispatches: no task posted to the game
+    // thread may run inside one of them.
+    const ue_wrap::game_thread::DrainHold hold;
+    if (Typed(vk, ignoreForeground)) return false;
+    const Plan plan = PlanNow();
+    if (plan.act == Act::Nothing) {   // the press goes on to the game
+        Say(plan.why);
+        return false;
+    }
     ue_wrap::game_thread::Post([] { Judge(); });
     return true;
 }
 
 void Judge() {
-    if (HT::IsOpen()) {
+    const Plan plan = PlanNow();
+    switch (plan.act) {
+    case Act::CloseTools:
         HT::Close("the menu key");
         Say("the Tools window closed");
         return;
-    }
-    if (ui::server_browser_surface::IsOpen()) {
-        if (!g_skipDialog && ui::native_surface::ModalShown()) {   // a password box or a notice over the browser: it is answered first
-            Say(kAnswerDialog);
-            return;
-        }
+    case Act::CloseBrowser:
         ui::server_browser_native::Close();
         Say("the server browser closed");
         return;
-    }
-    if (ui::chat_bar::IsOpen()) {
+    case Act::CloseBar:
         // The bar's surface goes in a task posted before this one, so what stands now is judged after it.
         ui::chat_bar::Close();
         ue_wrap::game_thread::Post([] { Judge(); });
         return;
+    case Act::OpenTools:
+        HT::Open();
+        Say(HT::IsOpen() ? "the Tools window opened" : "nothing: the Tools window did not open");
+        return;
+    case Act::OpenBrowser:
+        ui::server_browser_surface::Open();
+        Say("the server browser opened");
+        return;
+    case Act::Nothing:
+        Say(plan.why);
+        return;
     }
-    Say(Outside());
 }
 
 int DevPresses() { return g_presses; }
