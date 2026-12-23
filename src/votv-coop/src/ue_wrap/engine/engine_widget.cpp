@@ -10,7 +10,6 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/umg_build.h"
 
@@ -117,7 +116,6 @@ void ConfigureTextBlock(void* txt, const wchar_t* text, const FLinearColor& colo
                         int32_t fontSize, uint8_t justification) {
     auto tU8 = reinterpret_cast<uint8_t*>(txt);
     if (g_npFont) *reinterpret_cast<void**>(tU8 + P::off::UTextBlock_Font) = g_npFont;
-    ue_wrap::font_fallback::WrapFontInfo(tU8 + P::off::UTextBlock_Font);
     *reinterpret_cast<int32_t*>(tU8 + P::off::UTextBlock_Font + P::off::FSlateFontInfo_Size) = fontSize;
     *reinterpret_cast<FLinearColor*>(tU8 + P::off::UTextBlock_ColorAndOpacity) = color;
     *reinterpret_cast<uint8_t*>(tU8 + P::off::UTextBlock_ColorAndOpacity + P::off::FSlateColor_ColorUseRule) = 0;
@@ -388,7 +386,6 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton,
         // readable.
         void* chosenFont = g_votvMenuFont ? g_votvMenuFont : g_npFont;
         if (chosenFont) *reinterpret_cast<void**>(font) = chosenFont;
-        ue_wrap::font_fallback::WrapFontInfo(font);
         *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_Size) = 16;
         // No outline; the native labels have none.
         *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_OutlineSettings +
@@ -491,7 +488,6 @@ bool InjectTextRowAbove(void* refText, const wchar_t* initial,
         auto* d = reinterpret_cast<uint8_t*>(txt);
         auto* s = reinterpret_cast<uint8_t*>(refText);
         std::memcpy(d + P::off::UTextBlock_Font, s + P::off::UTextBlock_Font, 0x50);
-        ue_wrap::font_fallback::WrapFontInfo(d + P::off::UTextBlock_Font);
         // The colour, a plain slate colour, safe to copy.
         std::memcpy(d + P::off::UTextBlock_ColorAndOpacity, s + P::off::UTextBlock_ColorAndOpacity, 0x18);
         if (outColor)

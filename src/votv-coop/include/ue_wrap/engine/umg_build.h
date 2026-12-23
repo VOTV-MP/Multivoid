@@ -132,9 +132,9 @@ bool SetSizeBoxWidth(void* sizeBox, float width);
 // that should hug what it holds and still never grow past a bound.
 bool SetSizeBoxMaxWidth(void* sizeBox, float width);
 
-// Style a freshly spawned UTextBlock as one of the game's own menu labels: its UI font (with the
-// system's faces behind it, font_fallback) at the given size, the colour with the slate colour
-// rule forced to specified, no outline, and no shadow: the game draws no shadow on text inside a
+// Style a freshly spawned UTextBlock as one of the game's own menu labels: its UI font at the
+// given size, the colour with the slate colour rule forced to specified, no outline, and no
+// shadow: the game draws no shadow on text inside a
 // window (a caller on the main menu clones the menu's own shadow after this call). `justify` is
 // ETextJustify: Left 0, Center 1, Right 2. Raw writes: before the block is attached, or follow
 // with a dispatch setter. `face` is the font: Ui the game's menu font, Terminal the HUD's stat font (FSEX300), taken from the

@@ -5,8 +5,7 @@
 // a spawned box member by member. A raw copy of the struct is wrong: its brushes hold an unreflected shared pointer and
 // its font a shared pointer to a cache, so brushes go through umg::CloneStyle (which zeroes that handle), plain members
 // are copied by size, a nested struct is walked, and anything that holds a refcount (text, string, array) is left as the
-// box built it and named in the stats. The donor's font object is written as font_fallback's font over it, so the box
-// draws the scripts the donor's font cannot. The write must come before the box is attached: UMG bakes WidgetStyle into the
+// box built it and named in the stats. The write must come before the box is attached: UMG bakes WidgetStyle into the
 // Slate widget when the box joins a live tree.
 //
 // Engine-wrapper layer (principle 7): no gameplay, no coop state. Game thread only.

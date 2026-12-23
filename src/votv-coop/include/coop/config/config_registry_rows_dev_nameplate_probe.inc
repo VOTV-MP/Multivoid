@@ -1,6 +1,7 @@
-// coop/config/config_registry_rows_dev_nameplate_probe.inc -- the [dev] row of the nameplate probe (coop/dev/nameplate_probe.h).
-// Included by config_registry_rows_dev_siblings.inc at its end, as _dev_browser_filter.inc is, so the row keeps its place in
-// every expansion of the list. The entry forms are config_registry_rows.inc's.
+// coop/config/config_registry_rows_dev_nameplate_probe.inc -- the [dev] rows of the nameplate probe (coop/dev/nameplate_probe.h)
+// and of the red arm of what it judges. Included by config_registry_rows_dev_siblings.inc at its end, as
+// _dev_browser_filter.inc is, so each row keeps its place in every expansion of the list. The entry forms are
+// config_registry_rows.inc's.
 
 CFG_ENUM(nameplate_probe, "nameplate_probe", "dev", "off", "off|glyphs|cost|fallback", "VOTVCOOP_NAMEPLATE_PROBE",
     "Measure probe, and it WRITES (widgets, spawned objects, the frame limit and vsync it gives back). glyphs: solo at the "
@@ -14,3 +15,6 @@ CFG_ENUM(nameplate_probe, "nameplate_probe", "dev", "off", "off|glyphs|cost|fall
     "at 60 fps with the cap lifted, or when a world plate did not draw. fallback: solo at the main menu, builds a UFont at run "
     "time (the game's font_ui faces plus one sub-typeface per script group, each pointing at a Windows font file by path) and "
     "draws the glyph rows in font_ui, that font and Roboto, with a screenshot. A measure: it judges nothing else.")
+CFG_FLAG(font_letters_off, "font_letters_off", "dev", false, "VOTVCOOP_FONT_LETTERS_OFF",
+    "Developer red arm: the letters the game's fonts lack are not written into them (ue_wrap/engine/font_letters), so they "
+    "draw as boxes.")

@@ -9,7 +9,6 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/engine/font_fallback.h"
 
 #include <cstring>
 
@@ -91,11 +90,9 @@ bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color
     auto* d = reinterpret_cast<uint8_t*>(textBlock);
     auto* font = d + P::off::UTextBlock_Font;
     // The menu font is loaded whenever the menu is up; if it is not, the block keeps the font it
-    // has (a wrong font is a visible defect, a default one a silent one). Whichever font the
-    // block carries then gets the system's faces behind it.
+    // has (a wrong font is a visible defect, a default one a silent one).
     if (faceFont) *reinterpret_cast<void**>(font) = faceFont;
     else if (sFont) *reinterpret_cast<void**>(font) = sFont;
-    ue_wrap::font_fallback::WrapFontInfo(font);
     *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_Size) = fontSize;
     *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_OutlineSettings +
                                 P::off::FFontOutlineSettings_OutlineSize) = 0;

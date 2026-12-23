@@ -13,7 +13,6 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_values.h"
@@ -247,12 +246,7 @@ void FallbackTick() {
                 return;
             }
             Fact("fallback: font_ui=%p Roboto=%p", fontUi, roboto);
-            void* const runtime = ue_wrap::font_fallback::WithSystemFallback(fontUi);
-            if (!runtime) {
-                g_phase = Phase::Done;
-                Invalid("the run-time font did not build (see the 'font_fallback' lines)");
-                return;
-            }
+            void* const runtime = fontUi;
             if (!BuildPanel(outer, fontUi, runtime, roboto, terminal)) {
                 Remove();
                 g_phase = Phase::Done;

@@ -17,7 +17,6 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
-#include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/engine/widget_state.h"
@@ -125,8 +124,6 @@ bool CloneSectionHeader(void* owner, const wchar_t* donorMember, void* area, voi
         *why = "the game's section header style could not be copied (a property missing from the class)";
         return false;
     }
-    // The clone wrote the donor's font object: the same font with the system's faces behind it.
-    ue_wrap::font_fallback::WrapFontInfo(static_cast<uint8_t*>(header) + P::off::UTextBlock_Font);
     return true;
 }
 

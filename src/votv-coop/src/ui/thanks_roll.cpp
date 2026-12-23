@@ -27,7 +27,6 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_state.h"
 
@@ -219,8 +218,6 @@ void* AddText(void* panel, const wchar_t* text, int32_t ptLess) {
                 std::memcpy(d + P::off::UTextBlock_Font + m.offset, g_style.font + m.offset,
                             static_cast<size_t>(m.size));
         *reinterpret_cast<int32_t*>(d + P::off::UTextBlock_Font + P::off::FSlateFontInfo_Size) = pt;
-        // The member copy wrote the credits block's own font object: the same font with the system's faces behind it.
-        ue_wrap::font_fallback::WrapFontInfo(d + P::off::UTextBlock_Font);
     }
     if (g_layout.lineHeightOff >= 0)
         *reinterpret_cast<float*>(d + g_layout.lineHeightOff) = g_style.lineHeight;

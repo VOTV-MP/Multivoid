@@ -4,6 +4,8 @@
 
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/ping.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/props/constraint_ties.h"
 #include "coop/props/prop_key_index.h"
@@ -25,6 +27,7 @@
 #include "coop/element/class_load_wait.h"
 #include "coop/session/world_load_episode.h"
 #include "ue_wrap/core/class_resolve.h"
+#include "ue_wrap/engine/font_letters.h"
 #include "coop/dev/init_seam_probe.h"
 #include "coop/dev/rig_asset_folder.h"
 #include "coop/dev/key_parity_probe.h"
@@ -151,6 +154,10 @@ void TickFrameTail() {
     (void)sReplayProbe;
     ue_wrap::class_resolve::Tick();
     coop::element::class_load_wait::Tick();
+    // The letters the game's fonts lack, written into each as it loads, before any widget of ours is built this tick. The
+    // object index was drained before this task, so a font born since the last tick is already listed.
+    static const bool sLettersOff = coop::config::ResolveFlag(coop::config_registry::rows::font_letters_off);  // [dev] red
+    if (!sLettersOff) ue_wrap::font_letters::Tick();
     // Self-clearing and cheap when idle: an empty nameplate snapshot takes the plates down at the menu.
     coop::ping::Update();   // before the plates, so the ui reads this tick's marks
     coop::nameplate::Update();
