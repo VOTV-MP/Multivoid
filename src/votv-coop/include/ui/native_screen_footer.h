@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 namespace ui::native_screen {
 
@@ -41,5 +42,8 @@ bool SetFooterButtonEnabled(void* button, bool enabled);
 // Shows or hides a footer button with the room it takes: the sized box that holds its width and the gap after it goes with it,
 // so a hidden button leaves no hole in the row. False when the box could not be found or the engine call was refused.
 bool SetFooterButtonShown(void* button, bool shown);
+
+// Whether that sized box is shown now, for a drill; nullopt when it cannot be read.
+std::optional<bool> FooterButtonShown(void* button);
 
 }  // namespace ui::native_screen

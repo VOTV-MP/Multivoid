@@ -71,4 +71,11 @@ bool SetFooterButtonShown(void* button, bool shown) {
     return box && ue_wrap::engine::SetWidgetVisibility(box, shown ? 4 : 1);
 }
 
+std::optional<bool> FooterButtonShown(void* button) {
+    void* const box = U::WidgetParent(U::WidgetParent(button));
+    const auto v = box ? U::WidgetVisibility(box) : std::nullopt;
+    if (!v) return std::nullopt;
+    return *v != 1 && *v != 2;   // neither Collapsed nor Hidden
+}
+
 }  // namespace ui::native_screen

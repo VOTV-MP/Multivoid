@@ -253,6 +253,9 @@ the game's own world rules in the game's own list (`ue_wrap/world/game_rules_lis
 which rules differ from the game's defaults. Hovering a line of either side says what it does. The window changes nothing;
 Back and Escape close it `[?]`.
 
+After World rules, a guest of a host that offers pictures or models also has a **Custom content** button while Custom
+content from servers is "Ask me"; it opens the choice window again (`coop/content_policy/offer`) `[?]`.
+
 The video camera's hint: the game shows a viewfinder overlay while a video camera is in hand or
 recording, and says nothing of how it goes. A dropped camera keeps recording, and a recording
 counts as a running event, so the pause menu's Save stays off until it stops; only the camera's

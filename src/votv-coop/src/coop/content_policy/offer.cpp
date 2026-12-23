@@ -60,9 +60,17 @@ struct Machine {
         open = false;
         answered = true;
     }
+    // The button's window: shown whatever was answered before, and leaving it is not an answer.
+    void Reopened() { open = true; }
+    void Left() { open = false; }
 };
 
+// Reopen()'s one condition, pure so that the selftest can walk it.
+constexpr bool Reopens(bool asking, uint32_t offered) { return asking && offered != 0; }
+
 Machine           g_machine;
+std::vector<CanReopenFn> g_canListeners;
+bool              g_canTold = false;   // the value the listeners were told last
 TallyFn           g_provider[kKindCount] = {};
 std::atomic<bool> g_more{false};
 uint64_t          g_token = 0;   // bumped at each Arm: a click carries the one of the window it was made in
@@ -81,6 +89,7 @@ std::vector<Entry> EntriesOf(uint32_t mask) {
         Entry e;
         e.kind = static_cast<Kind>(i);
         if (g_provider[i]) e.tally = g_provider[i]();
+        e.inForce = AnswerInForce(e.kind);
         entries.push_back(e);
     }
     return entries;
@@ -108,6 +117,15 @@ void Run() {
     }
 }
 
+// Reads CanReopen() again and tells the listeners when it is not what they were told last.
+void TellCanReopen() {
+    const bool can = CanReopen();
+    if (can == g_canTold) return;
+    g_canTold = can;
+    // By index: a listener that registers another one must not invalidate this walk.
+    for (size_t i = 0; i < g_canListeners.size(); ++i) g_canListeners[i](can);
+}
+
 }  // namespace
 
 std::string BytesText(uint64_t bytes) {
@@ -124,6 +142,7 @@ void RegisterProvider(Kind kind, TallyFn tally) { g_provider[static_cast<size_t>
 void NoteOffered(Kind kind) {
     g_machine.offered |= 1u << static_cast<size_t>(kind);
     Run();
+    TellCanReopen();
 }
 
 void OnWorldReady() {
@@ -148,15 +167,25 @@ void OnDisconnect() {
     g_machine = Machine{};
     g_more.store(false, std::memory_order_relaxed);
     offer_prompt::Clear();
+    TellCanReopen();
 }
 
+bool CanReopen() { return Reopens(Asking(), g_machine.offered); }
+
+void OnCanReopen(CanReopenFn fn) { g_canListeners.push_back(fn); }
+
+void PolicyMoved() { TellCanReopen(); }
+
 bool Reopen() {
-    if (!Asking() || g_machine.offered == 0) return false;
+    if (!CanReopen()) return false;
     const std::vector<Entry> entries = EntriesOf(g_machine.offered);
-    g_more.store(false, std::memory_order_relaxed);
-    g_machine.open = true;
-    offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size());
+    g_machine.Reopened();
+    offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size(), /*reopened=*/true);
     return true;
+}
+
+void LeaveReopened(uint64_t token) {
+    if (token == g_token) g_machine.Left();
 }
 
 void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
@@ -178,6 +207,7 @@ void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string&
             UE_LOGW("content_policy: an answer for a host that is no longer connected was dropped");
             return;
         }
+        g_more.store(false, std::memory_order_relaxed);
         g_machine.Closed();
     });
 }
@@ -261,6 +291,32 @@ bool RunSelftest() {
             m.Closed();
             check(m.Evaluate(true, k0).act == Act::None && !m.open, "after the answer the same kind opens nothing");
         }
+        // A reopened window left with Back answers nothing: what was answered stays answered, and what was not stays open.
+        {
+            Machine m;
+            m.worldReady = m.joined = true;
+            m.offered = k0;
+            m.Evaluate(true, k0);
+            m.Closed();
+            m.Reopened();
+            m.Left();
+            check(!m.open && m.answered, "reopened and left over an answered window leaves it answered");
+        }
+        {
+            Machine m;
+            m.worldReady = m.joined = true;
+            m.offered = k0;   // this host's answer is remembered: nothing to ask
+            m.Evaluate(true, 0);
+            m.Reopened();
+            m.Left();
+            check(!m.open && !m.answered, "reopened and left with nothing answered leaves the session unanswered");
+            m.offered |= k1;
+            check(m.Evaluate(true, k1).act == Act::Arm, "and a kind offered later still gets its window");
+        }
+        // The window can be reopened only by a process that asks and has been offered a kind.
+        check(Reopens(true, k0), "a client under ask with a kind offered can reopen the window");
+        check(!Reopens(true, 0), "with nothing offered there is no window to reopen");
+        check(!Reopens(false, k0), "a process that does not ask cannot reopen it");
         if (pass == total)
             UE_LOGI("offer selftest: ALL PASS (%d checks)", total);
         else

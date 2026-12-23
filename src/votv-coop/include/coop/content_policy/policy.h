@@ -42,12 +42,12 @@ void OnClientConnected();
 void OnDisconnect();
 
 // content.custom as the policy reads it. Closed is a value the row refused or an ini it could not read: nothing is
-// fetched and nothing shown, which is what a fail-closed row governs. Any thread (the settings pane draws it).
+// fetched and nothing shown, which is what a fail-closed row governs. Any thread.
 enum class Mode : uint8_t { Ask, All, Cached, Off, Closed };
 Mode CurrentMode();
 
-// Forget every remembered server (the settings pane's button, posted to the game thread): the file is rewritten empty
-// and the gates recomputed, so a remembered yes stops applying at once.
+// Forget every remembered server (Settings > Multiplayer: Custom content, Remembered servers; game thread): the file is
+// rewritten empty and the gates recomputed, so a remembered yes stops applying at once.
 void ForgetRemembered();
 
 // What the offer asks: this process is a client and content.custom is `ask` (any thread); the host's proved key ("" when
@@ -55,6 +55,10 @@ void ForgetRemembered();
 bool Asking();
 std::string HostKey();
 bool Unasked(Kind kind);
+
+// The answer in force for this host and kind: this session's, else the remembered one; Unasked when there is neither.
+// Game thread.
+server_memory::Answer AnswerInForce(Kind kind);
 
 // The window's answer (game thread): `choices` holds Yes or No for each kind the window offered and Unasked for the
 // rest, and `remember` also writes them to server_memory under the host's key. False, and nothing changed, when

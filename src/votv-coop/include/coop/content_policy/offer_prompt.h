@@ -26,13 +26,16 @@ struct Snapshot {
     std::string         hostKey;
     std::string         nick;
     uint64_t            token = 0;
+    bool                reopened = false;  // the button's window: its left button is Back and answers nothing
 };
 
 // Opens the window for `hostKey` / `nick` with the offered kinds as they stand now. Replaces a window already up. `token`
 // is the arming counter's value (it moves on at each Arm): a click is submitted with the token of the window it was made in.
-void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const offer::Entry* entries, size_t count);
+// `reopened`: the Players page's button opened it (offer::Reopen).
+void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const offer::Entry* entries, size_t count,
+         bool reopened = false);
 
-// A kind that first showed up while the window is open: added, the others kept.
+// A kind that first showed up while the window is open: added, the others kept, a reopened window still a reopened one.
 void Merge(const offer::Entry* entries, size_t count);
 
 bool IsOpen();
@@ -55,5 +58,8 @@ void SetAnswerObserver(AnswerObserver observer);
 // The click, from the dialog: closes the window, then hands `choices` to offer::SubmitAnswer with the snapshot the window was
 // built from. The listener is not told: the dialog that answered is already shut.
 void PostAnswer(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember);
+
+// Back on a reopened window: closes it with no answer (offer::LeaveReopened). The listener is not told, as above.
+void Leave(const Snapshot& snap);
 
 }  // namespace coop::content_policy::offer_prompt

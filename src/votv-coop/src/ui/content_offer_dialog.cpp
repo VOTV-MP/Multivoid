@@ -24,8 +24,8 @@ namespace {
 
 const std::string kTag = "content_offer";
 
-// The ticks and the Remember box, game thread: reset when a new Arm's token is seen, kept across a Merge (which ticks a kind
-// that first shows up in it) and across a dialog the game took away unanswered.
+// The ticks and the Remember box, game thread: reset when a new Arm's token is seen, kept across a Merge and across a dialog
+// the game took away unanswered. A kind's tick starts set unless the answer in force for it is No.
 struct Choices {
     uint64_t token = 0;
     bool     seen[kKindCount] = {};
@@ -70,7 +70,7 @@ std::string IdentityHelp(const offer_prompt::Snapshot& snap) {
     return tip;
 }
 
-// The click: Download answers Yes for each ticked kind and No for the rest, Not now answers No for all. Both carry the
+// An answer: Download says Yes for each ticked kind and No for the rest, Not now says No for all. Both carry the
 // Remember box, and the snapshot the dialog was built from, whose token the policy checks.
 void PostChoices(const offer_prompt::Snapshot& snap, bool download) {
     Answer choices[kKindCount] = {};
@@ -91,8 +91,8 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
     ND::Spec spec;
     spec.tag = kTag;
     spec.title = l10n::T("This server has custom content");
-    // A download is consent: a stray Enter must not give it. Escape is Not now. The native_dialog_drill's red arm leaves
-    // Enter on, as the kit's default has it, so the drill's Enter check must fail.
+    // A download is consent: a stray Enter must not give it. Escape is the left button. The native_dialog_drill's red arm
+    // leaves Enter on, as the kit's default has it, so the drill's Enter check must fail.
     spec.enterAnswers = coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::OfferEnter);
     // The nick is a stranger's text, and the kit shows it as a literal (an FText), so a `%` or markup in it means nothing.
     spec.body.push_back({std::string(l10n::T("Server:")) + " " + snap.nick, ND::Tone::Body, IdentityHelp(snap)});
@@ -115,22 +115,28 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
     }
     ND::Check remember;
     remember.label = l10n::T("Remember for this server");
-    remember.help = l10n::T("Kept in content_servers.txt in the game folder, under this server's key. Change it any time in "
-                            "F1 > Custom content > From servers.");
+    remember.help = l10n::T("Kept in content_servers.txt in the game folder, under this server's key. Change it any time: "
+                            "Custom content on the Players page, or Remembered servers in Settings.");
     remember.on = g_choices.remember;
     remember.bar = true;    // the game's check row: one framed band at the window's bottom
     remember.onToggle = [](bool on) { g_choices.remember = on; };
     spec.checks.push_back(std::move(remember));
 
-    ND::Button notNow;
-    notNow.label = l10n::T("Not now");
-    notNow.role = ND::Role::Back;
-    notNow.onClick = [snap] { PostChoices(snap, false); };
+    // The first window's left button answers No; a reopened window's only leaves it.
+    ND::Button left;
+    left.role = ND::Role::Back;
+    if (snap.reopened) {
+        left.label = l10n::T("Back");
+        left.onClick = [snap] { offer_prompt::Leave(snap); };
+    } else {
+        left.label = l10n::T("Not now");
+        left.onClick = [snap] { PostChoices(snap, false); };
+    }
     ND::Button download;
     download.label = l10n::T("Download");
     download.role = ND::Role::Confirm;
     download.onClick = [snap] { PostChoices(snap, true); };
-    spec.buttons.push_back(std::move(notNow));
+    spec.buttons.push_back(std::move(left));
     spec.buttons.push_back(std::move(download));
     spec.onDropped = &OnDropped;
     return spec;
@@ -144,7 +150,7 @@ void Sync() {
         ND::Close(kTag);
         return;
     }
-    // A new Arm is a new window: the ticks and the Remember box start over. A kind first seen now is ticked.
+    // A new Arm is a new window: the ticks and the Remember box start over.
     if (g_choices.token != snap.token) {
         g_choices = Choices{};
         g_choices.token = snap.token;
@@ -152,7 +158,7 @@ void Sync() {
     for (size_t i = 0; i < kKindCount; ++i) {
         if (snap.present[i] && !g_choices.seen[i]) {
             g_choices.seen[i] = true;
-            g_choices.ticked[i] = true;
+            g_choices.ticked[i] = snap.entry[i].inForce != Answer::No;
         }
     }
     ND::Open(Compose(snap));

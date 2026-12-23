@@ -27,10 +27,11 @@ struct Tally {
 };
 using TallyFn = Tally (*)();
 
-// One offered kind as the window shows it, its numbers read when the window is armed or merged.
+// One offered kind as the window shows it, its numbers and the answer in force read when the window is armed or merged.
 struct Entry {
     Kind  kind = Kind::Pictures;
     Tally tally;
+    server_memory::Answer inForce = server_memory::Answer::Unasked;  // a No starts the tick unticked
 };
 
 // A byte count as the window and the HUD line show it: "640 KB", "8.4 MB". Pure.
@@ -47,9 +48,26 @@ void OnWorldReady();
 void OnJoined();
 void OnDisconnect();
 
-// The settings menu's "Custom content from this server...": the window again, for every offered kind. False when there
-// is nothing to show it for: not a client under `ask`, or no kind offered yet.
+// The Players page's Custom content button: the window again, for every offered kind, as a REOPENED one: its ticks start
+// from the answers in force and leaving it answers nothing. False when there is nothing to show it for (CanReopen is
+// false).
 bool Reopen();
+
+// A reopened window left with Back, from the dialog: no answer, and whether the session was answered stays as it was.
+// `token` as SubmitAnswer's. Game thread.
+void LeaveReopened(uint64_t token);
+
+// Whether Reopen() would show the window: a client under `ask` with a kind offered. Game thread.
+bool CanReopen();
+
+// Told on the game thread, in registration order, the new value when CanReopen() changes. The list only grows, and a
+// function registers once: at boot, before a session can start, or on the game thread.
+using CanReopenFn = void (*)(bool);
+void OnCanReopen(CanReopenFn fn);
+
+// The mode or the client side changed (coop/content_policy/policy): CanReopen() is read again and a change told. Game
+// thread.
+void PolicyMoved();
 
 // The player asked to be asked again (the settings' Forget, or `ask` chosen while connected): the kinds offered that this host
 // has no answer for open the window, even when one was armed or answered before. Game thread.

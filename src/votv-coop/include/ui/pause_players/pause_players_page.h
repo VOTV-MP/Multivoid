@@ -12,6 +12,7 @@ namespace ui::pause_players::detail {
 struct PageHandlers {
     ue_wrap::widget_click::Handler back = nullptr;
     ue_wrap::widget_click::Handler rules = nullptr;   // the World rules button
+    ue_wrap::widget_click::Handler content = nullptr; // the Custom content button
     ue_wrap::widget_click::Handler cardClicked = nullptr;
     ue_wrap::widget_click::Handler cardHovered = nullptr;
     ue_wrap::widget_click::Handler cardUnhovered = nullptr;
@@ -24,6 +25,7 @@ struct Page {
     void* column = nullptr;         // the list panel's vertical box, under the list
     void* backButton = nullptr;
     void* rulesButton = nullptr;
+    void* contentButton = nullptr;  // built shown; the edges collapse it while there is no window to reopen
     void* details = nullptr;        // the details column's box, collapsed until a pick
     void* detailsColumn = nullptr;  // its vertical box
 };

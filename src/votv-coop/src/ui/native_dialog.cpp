@@ -1,6 +1,6 @@
 // ui/native_dialog.cpp -- see ui/native_dialog.h. The window is ui/native_window_frame's (the game's "Attention" window: its
 // scrim, frame, title band and hanging buttons); this file puts the message in font_ui 16 into the frame's column, the checks
-// under it, and the two buttons into its row. A click on the window's bottom, over a text or a check's label, would reach a
+// under it, and the buttons into its row. A click on the window's bottom, over a text or a check's label, would reach a
 // button (which can be Download) were the frame's fill not Visible. Above the fill only the check buttons, the (?) marks and the
 // scroll box take the pointer; every other part of the window is Passive or Inert. A check with `bar` is drawn last, in one
 // framed band at the window's bottom, as the game's check row is; the others stand under the message.
@@ -161,16 +161,27 @@ void OnClicked(void* widget, void*) {
         if (g_cur.checks[k].button == widget) { Toggle(k); return; }
 }
 
-// Escape answers the Back button, Enter the Confirm button; a lone button answers both. A dialog that turned Enter off
-// answers nothing to it: the key is consumed by the surface all the same.
+// The button that stands for `want`: its own, except that a lone keyed button stands for Back and for Confirm alike.
+// b.size() when there is none.
+size_t ButtonOf(const std::vector<Button>& b, Role want) {
+    size_t own = b.size(), keyed = 0, lone = b.size();
+    for (size_t i = 0; i < b.size(); ++i) {
+        if (b[i].role == want && own == b.size()) own = i;
+        if (b[i].role != Role::Aside) {
+            ++keyed;
+            lone = i;
+        }
+    }
+    return want != Role::Aside && keyed == 1 ? lone : own;
+}
+
+// Escape answers the Back button, Enter the Confirm button, a lone keyed button both, and no key an Aside one. A dialog that
+// turned Enter off answers nothing to it: the key is consumed by the surface all the same.
 void OnKey(SF::Key key) {
     if (!g_active) return;
     if (key == SF::Key::Confirm && !g_cur.spec.enterAnswers) return;
-    const std::vector<Button>& b = g_cur.spec.buttons;
-    if (b.size() == 1) { Answer(0); return; }
-    const Role want = key == SF::Key::Back ? Role::Back : Role::Confirm;
-    for (size_t i = 0; i < b.size(); ++i)
-        if (b[i].role == want) { Answer(i); return; }
+    const size_t i = ButtonOf(g_cur.spec.buttons, key == SF::Key::Back ? Role::Back : Role::Confirm);
+    if (i < g_cur.spec.buttons.size()) Answer(i);
 }
 
 void UnbindAll() {
@@ -337,11 +348,12 @@ bool Build(Shown& out) {
         }
     }
 
-    // The buttons, into the row the stack holds first: Back at the left, Confirm at the right, kButtonGapPx apart.
+    // The buttons, into the row the stack holds first: Back, Aside, Confirm from the left, kButtonGapPx apart.
     std::vector<size_t> order(spec.buttons.size());
     for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+    const auto rank = [](Role r) { return r == Role::Back ? 0 : r == Role::Aside ? 1 : 2; };
     std::stable_sort(order.begin(), order.end(),
-                     [&](size_t a, size_t b) { return spec.buttons[a].role == Role::Back && spec.buttons[b].role != Role::Back; });
+                     [&](size_t a, size_t b) { return rank(spec.buttons[a].role) < rank(spec.buttons[b].role); });
     for (size_t k = 0; k < order.size(); ++k) {
         const size_t i = order[k];
         void* btn = WF::AddButton(frame, spec.buttons[i].label, k + 1 < order.size() ? kButtonGapPx : 0.f);
@@ -359,7 +371,7 @@ void Pump() {
         Shown s;
         s.spec = std::move(g_queue.front());
         g_queue.pop_front();
-        if (s.spec.buttons.empty() || s.spec.buttons.size() > 2 || !Build(s)) {
+        if (s.spec.buttons.empty() || s.spec.buttons.size() > 3 || !Build(s)) {
             UE_LOGE("native_dialog: could not build dialog '%s' (%zu buttons) -- dropped", s.spec.tag.c_str(),
                     s.spec.buttons.size());
             Recount();
@@ -444,12 +456,15 @@ bool IsShown() { return g_active && SF::IsShown(g_cur.surface); }
 
 void* ButtonWidget(Role role) {
     if (!g_active) return nullptr;
+    const size_t want = ButtonOf(g_cur.spec.buttons, role);
     for (size_t k = 0; k < g_cur.buttons.size(); ++k)
-        if (g_cur.spec.buttons.size() == 1 || g_cur.spec.buttons[g_cur.specIndex[k]].role == role) return g_cur.buttons[k];
+        if (g_cur.specIndex[k] == want) return g_cur.buttons[k];
     return nullptr;
 }
 
 void* CheckWidget(size_t index) { return g_active && index < g_cur.checks.size() ? g_cur.checks[index].button : nullptr; }
+
+bool CheckOn(size_t index) { return g_active && index < g_cur.spec.checks.size() && g_cur.spec.checks[index].on; }
 
 void* WindowWidget() { return g_active ? g_cur.window : nullptr; }
 

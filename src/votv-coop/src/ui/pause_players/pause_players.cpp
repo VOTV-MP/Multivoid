@@ -4,6 +4,7 @@
 
 #include "ui/pause_players/pause_players_dev.h"
 
+#include "coop/content_policy/offer.h"
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/host_code.h"
@@ -15,6 +16,7 @@
 #include "l10n/l10n.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
+#include "ui/native_screen_footer.h"
 #include "ui/native_screen_page.h"
 #include "ui/pause_players/pause_players_model.h"
 #include "ui/pause_players/pause_players_page.h"
@@ -100,6 +102,11 @@ bool WatchesLive() {
 
 void Validate();   // identity, below: every entry starts with it
 
+// The Custom content button is on screen only while there is a window to reopen (coop/content_policy/offer.h).
+void ShowContentButton(bool can) {
+    if (g_pageBuilt) NS::SetFooterButtonShown(g_page.contentButton, can);
+}
+
 // What the page shows beyond the list, which follows the pick, the rows and the viewer's bits. The band first: the details'
 // description asks whether a button is on screen.
 void RefreshWidgets() {
@@ -137,6 +144,12 @@ void OnBits(uint32_t, uint32_t) {
     if (dev::Red("perm") || !g_owner.Shown() || !g_pageBuilt) return;   // the drill's red: the bits are not read
     detail::BandRefresh();
     detail::DetailsRefresh();
+}
+
+// Always registered: that answer changed, whether or not the page is shown.
+void OnCanReopenChanged(bool can) {
+    Validate();
+    ShowContentButton(can);
 }
 
 void OnRow(int slot) {
@@ -199,6 +212,7 @@ void OpenWork() {
     pool::Refresh();
     pool::RepaintAll();
     RefreshWidgets();
+    ShowContentButton(coop::content_policy::offer::CanReopen());
     coop::roster::SetRowObserver(&OnRow);
     coop::voice_chat::SetMicObserver(&OnMic);
     detail::ReplyOpen();
@@ -278,6 +292,11 @@ void OnRulesClicked(void*, void*) {
     if (g_owner.Shown()) ui::world_rules_window::Open();
 }
 
+void OnContentClicked(void*, void*) {
+    Validate();
+    if (g_owner.Shown()) coop::content_policy::offer::Reopen();
+}
+
 void OnCardClicked(void* widget, void*) {
     Validate();
     if (!g_owner.Shown()) return;
@@ -314,6 +333,7 @@ bool BuildAndAttach(void* menu) {
     detail::PageHandlers h;
     h.back = &OnBackClicked;
     h.rules = &OnRulesClicked;
+    h.content = &OnContentClicked;
     h.cardClicked = &OnCardClicked;
     h.cardHovered = &OnCardHovered;
     h.cardUnhovered = &OnCardUnhovered;
@@ -333,6 +353,7 @@ bool BuildAndAttach(void* menu) {
     g_pageIndex = idx;
     g_pageRoot.Set(page.root);
     g_owner.SetOurIndex(idx);
+    ShowContentButton(coop::content_policy::offer::CanReopen());
     ++g_seen.built;
     UE_LOGI("%s: page built (switcher index %d)", kTag, idx);
     return true;
@@ -496,6 +517,7 @@ void Install() {
     page_state::SetPageProbes(&PageLive, &PageShown);
     coop::roster_ledger::SubscribeSkin(&OnSkin);
     coop::session::local_grants::AddBitsObserver(&OnBits);
+    coop::content_policy::offer::OnCanReopen(&OnCanReopenChanged);
     coop::session_ended::surfaces.Add(&OnSessionEnd);
     coop::multiplayer_menu::pauseFrame.Add(&OnPauseFrame);
     coop::rig_ready::milestones.Add(&OnMilestone);
@@ -514,6 +536,7 @@ void* BandButton(int which) { return detail::BandButtonOf(which); }
 void* ListedButton() { return detail::ListedButtonNow(); }
 void* CopyButton() { return detail::CopyButtonNow(); }
 void* WorldRulesButton() { return g_pageBuilt ? g_page.rulesButton : nullptr; }
+void* ContentButton() { return g_pageBuilt ? g_page.contentButton : nullptr; }
 bool JoinCodeIs(const std::string& code) { return detail::JoinCodeIsNow(code); }
 std::wstring CountLine() { return detail::CountTextNow(); }
 uint16_t OpenPort() { return detail::OpenPortNow(); }

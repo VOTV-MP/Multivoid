@@ -33,13 +33,15 @@ void TellChanged() {
 
 }  // namespace
 
-void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const offer::Entry* entries, size_t count) {
+void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const offer::Entry* entries, size_t count,
+         bool reopened) {
     {
         std::lock_guard<std::mutex> lk(g_mu);
         g_shared = Snapshot{};
         g_shared.hostKey = hostKey;
         g_shared.nick = nick;
         g_shared.token = token;
+        g_shared.reopened = reopened;
         for (size_t i = 0; i < count; ++i) Put(entries[i]);
         g_open.store(true, std::memory_order_release);
     }
@@ -77,6 +79,11 @@ void PostAnswer(const Snapshot& snap, const server_memory::Answer (&choices)[kKi
     g_open.store(false, std::memory_order_release);
     if (const AnswerObserver observe = g_observer.load(std::memory_order_acquire)) observe(snap, choices, remember);
     offer::SubmitAnswer(snap.token, snap.hostKey, snap.nick, choices, remember);
+}
+
+void Leave(const Snapshot& snap) {
+    g_open.store(false, std::memory_order_release);
+    offer::LeaveReopened(snap.token);
 }
 
 }  // namespace coop::content_policy::offer_prompt

@@ -77,8 +77,8 @@ uint32_t Store(std::atomic<uint8_t>* cells, const Gates* next) {
     return changed;
 }
 
-// Written on the game thread only; the mode and the role are atomics because the settings pane reads them on the render
-// thread (CurrentMode, Asking).
+// Written on the game thread only; the mode and the role are atomics so that CurrentMode and Asking may be asked from
+// any thread.
 std::atomic<Mode>                 g_mode{Mode::Closed};
 std::atomic<bool>                 g_client{false};
 std::string                       g_hostKey;  // the proved host's, "" while not a client
@@ -114,6 +114,7 @@ void OnRowChanged() {
     const config::FailClosedRead read = config::ResolveFailClosed(config_registry::rows::content_custom, token);
     g_mode = read == config::FailClosedRead::Value ? ModeFromToken(token) : Mode::Closed;
     Publish();
+    offer::PolicyMoved();
     // A switch to `ask` while connected: the kinds already offered that this host has no answer for open the window (E7).
     if (g_client && g_mode == Mode::Ask && before != Mode::Ask) offer::Recheck();
 }
@@ -142,6 +143,7 @@ void OnClientConnected() {
     if (g_hostKey.empty())
         UE_LOGW("content_policy: the host's key is not proved yet -- no remembered answer applies to this session");
     Publish();
+    offer::PolicyMoved();
 }
 
 Mode CurrentMode() { return g_mode; }
@@ -156,10 +158,12 @@ void ForgetRemembered() {
 
 std::string HostKey() { return g_hostKey; }
 
-bool Unasked(Kind kind) {
-    const size_t i = static_cast<size_t>(kind);
-    return server_memory::Remembered(g_hostKey, kind) == Answer::Unasked && SessionAnswer(i) == Answer::Unasked;
+server_memory::Answer AnswerInForce(Kind kind) {
+    const Answer session = SessionAnswer(static_cast<size_t>(kind));
+    return session != Answer::Unasked ? session : server_memory::Remembered(g_hostKey, kind);
 }
+
+bool Unasked(Kind kind) { return AnswerInForce(kind) == Answer::Unasked; }
 
 bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
                  bool remember) {
@@ -180,6 +184,7 @@ void OnDisconnect() {
     g_sessionKey.clear();
     for (Answer& a : g_session) a = Answer::Unasked;
     Publish();
+    offer::PolicyMoved();
 }
 
 // ---- the boot selftest ----

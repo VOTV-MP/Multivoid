@@ -2,6 +2,7 @@
 // a native one (ui/native_dialog). One tick box per offered kind, ticked by default, "Remember for this server" unticked, and
 // two buttons: Download (the ticked kinds become yes, the unticked no) and Not now (every offered kind no). Nothing is
 // fetched before an answer. Enter answers nothing: a download is consent, and a stray key must not give it; Escape is Not now.
+// Opened again from the Players page, the left button is Back and answers nothing, and a kind answered No starts unticked.
 //
 // The server is shown by its nick, as a literal (a `%` in it is inert), with a (?) that gives the first 8 hex of its key,
 // since a nick can be claimed and the key cannot. The dialog keeps the host key it was armed for: a click after a reconnect
@@ -11,7 +12,7 @@
 //
 // The dialog holds no state of the offer: what is on offer and whether it is open are
 // coop::content_policy::offer_prompt's, which the policy writes and whose change listener this registers; the click goes
-// back through offer_prompt::PostAnswer. Game thread.
+// back through offer_prompt::PostAnswer or Leave. Game thread.
 
 #pragma once
 
