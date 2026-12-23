@@ -2092,7 +2092,7 @@ msgstr "模式：%s。房主在世界加载前于 Start game 中更改这些规�
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "模式：%s。你在世界加载前于 Start game 中更改这些规则。"
 
-#: src/ui/hud.cpp
+#: src/coop/content_policy/offer.cpp
 #, fuzzy
 #| msgid "More custom content is offered -- F1 > Custom content > From servers"
 msgid "More custom content is offered: pause menu > Players > Custom content"

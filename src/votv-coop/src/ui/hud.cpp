@@ -2,14 +2,12 @@
 
 #include "ui/hud.h"
 
-#include "coop/content_policy/offer.h"
 #include "coop/content_policy/transfer_hud.h"
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
-#include "l10n/l10n.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -107,30 +105,21 @@ void DrawObjectOverlay() {
 bool IsActive() {
     return coop::dev::object_overlay::IsEnabled() ||
            coop::dev::ragdoll_bone_overlay::IsEnabled() ||
-           coop::content_policy::offer::MoreOffered() || coop::content_policy::transfer_hud::Active();
+           coop::content_policy::transfer_hud::Active();
 }
 
-// The custom-content line: a kind the host offered after this session's answer. Passive, never a second window; it
-// names the way back (coop/content_policy/offer.h).
-// And, while any kind has Wants in flight, the one transfer line (coop/content_policy/transfer_hud.h).
+// While any kind of custom content has Wants in flight, the one transfer line
+// (coop/content_policy/transfer_hud.h).
 void DrawContentLines() {
+    char line[256];
+    if (coop::content_policy::transfer_hud::Line(line, sizeof(line)) == 0) return;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     ImFont* font = ImGui::GetFont();
     const ImGuiIO& io = ImGui::GetIO();
     const float px = S(15.f);
-    float y = io.DisplaySize.y * 0.12f;
-    char transfer[256];
-    const char* lines[2] = {nullptr, nullptr};
-    if (coop::content_policy::offer::MoreOffered())
-        lines[0] = l10n::T("More custom content is offered: pause menu > Players > Custom content");
-    if (coop::content_policy::transfer_hud::Line(transfer, sizeof(transfer)) > 0) lines[1] = transfer;
-    for (const char* line : lines) {
-        if (!line) continue;
-        const ImVec2 sz = font->CalcTextSizeA(px, FLT_MAX, 0.f, line);
-        TextOutlined(dl, font, px, ImVec2((io.DisplaySize.x - sz.x) * 0.5f, y), IM_COL32(255, 255, 255, 235),
-                     IM_COL32(0, 0, 0, 210), line);
-        y += px + S(4.f);
-    }
+    const ImVec2 sz = font->CalcTextSizeA(px, FLT_MAX, 0.f, line);
+    TextOutlined(dl, font, px, ImVec2((io.DisplaySize.x - sz.x) * 0.5f, io.DisplaySize.y * 0.12f),
+                 IM_COL32(255, 255, 255, 235), IM_COL32(0, 0, 0, 210), line);
 }
 
 // The dev ragdoll skeleton overlay: bone-to-parent lines and joint dots for every active

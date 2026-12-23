@@ -2106,7 +2106,7 @@ msgstr "Режим: %s. Хост меняет эти правила в Start gam
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "Режим: %s. Вы меняете эти правила в Start game, до загрузки мира."
 
-#: src/ui/hud.cpp
+#: src/coop/content_policy/offer.cpp
 #, fuzzy
 #| msgid "More custom content is offered -- F1 > Custom content > From servers"
 msgid "More custom content is offered: pause menu > Players > Custom content"

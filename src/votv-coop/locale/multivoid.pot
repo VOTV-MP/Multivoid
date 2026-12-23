@@ -1780,7 +1780,7 @@ msgstr ""
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr ""
 
-#: src/ui/hud.cpp
+#: src/coop/content_policy/offer.cpp
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr ""
 

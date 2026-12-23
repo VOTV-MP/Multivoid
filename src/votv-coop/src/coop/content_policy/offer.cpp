@@ -3,14 +3,15 @@
 #include "coop/content_policy/offer.h"
 
 #include "coop/content_policy/policy.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "coop/content_policy/offer_prompt.h"
+#include "l10n/l10n.h"
 
 #include <array>
-#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -35,7 +36,7 @@ struct Machine {
     bool     answered = false;  // this session's window was answered: no second window
     bool     open = false;
     uint32_t offered = 0;       // a provider said the host offers this kind
-    uint32_t listed = 0;        // the window or the HUD line has named this kind once
+    uint32_t listed = 0;        // the window or the hint row has named this kind once
 
     // `asking`: the policy is `ask` for a client. `unasked`: the kinds this host has no answer for. `shown`: the window is on
     // screen: a kind that first shows up after the player clicked (the answer not applied yet) is not merged into a window that
@@ -72,7 +73,6 @@ Machine           g_machine;
 std::vector<CanReopenFn> g_canListeners;
 bool              g_canTold = false;   // the value the listeners were told last
 TallyFn           g_provider[kKindCount] = {};
-std::atomic<bool> g_more{false};
 uint64_t          g_token = 0;   // bumped at each Arm: a click carries the one of the window it was made in
 
 uint32_t UnaskedMask() {
@@ -103,16 +103,19 @@ void Run() {
     const std::vector<Entry> entries = EntriesOf(step.kinds);
     switch (step.act) {
         case Machine::Act::Arm:
-            g_more.store(false, std::memory_order_relaxed);
             offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size());
             break;
         case Machine::Act::Merge:
             offer_prompt::Merge(entries.data(), entries.size());
             break;
-        case Machine::Act::Passive:
-            g_more.store(true, std::memory_order_relaxed);
-            UE_LOGI("content_policy: more custom content is offered after the answer -- a HUD line, no second window");
+        case Machine::Act::Passive: {
+            // No second window: one hint row that names the way back.
+            coop::hint_feed::Style style;
+            style.keep = coop::hint_feed::Keep::Transient;  // this peer's own notice
+            coop::hint_feed::Say(l10n::T("More custom content is offered: pause menu > Players > Custom content"),
+                                 coop::hint_feed::Kind::Presence, style);
             break;
+        }
         case Machine::Act::None: break;
     }
 }
@@ -165,7 +168,6 @@ void Recheck() {
 
 void OnDisconnect() {
     g_machine = Machine{};
-    g_more.store(false, std::memory_order_relaxed);
     offer_prompt::Clear();
     TellCanReopen();
 }
@@ -207,12 +209,9 @@ void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string&
             UE_LOGW("content_policy: an answer for a host that is no longer connected was dropped");
             return;
         }
-        g_more.store(false, std::memory_order_relaxed);
         g_machine.Closed();
     });
 }
-
-bool MoreOffered() { return g_more.load(std::memory_order_relaxed); }
 
 // ---- the boot selftest ----
 
@@ -266,7 +265,7 @@ bool RunSelftest() {
             check(m.Evaluate(true, 0).act == Act::None, "a kind this host has an answer for opens nothing");
             check(m.Evaluate(true, k0).act == Act::Arm, "the same kind, unasked, opens it once the gate lets it");
         }
-        // A kind offered while the window is open is merged; one offered after the answer is a HUD line, once.
+        // A kind offered while the window is open is merged; one offered after the answer is a hint row, once.
         {
             Machine m;
             m.worldReady = m.joined = true;
@@ -279,7 +278,7 @@ bool RunSelftest() {
             m.offered |= k2;
             const Machine::Step passive = m.Evaluate(true, k2);
             check(passive.act == Act::Passive && passive.kinds == k2,
-                  "a kind offered after the answer is a passive line, not a second window");
+                  "a kind offered after the answer is a hint row, not a second window");
             check(m.Evaluate(true, k2).act == Act::None, "and it is said once");
         }
         // "Not now" ends this session's window and nothing opens it again.

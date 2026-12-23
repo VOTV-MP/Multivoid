@@ -4,12 +4,11 @@
 // the wire (pictures' provider sums the PictureId rows the host already sends). The window is ONE per session, armed
 // by events and never polled: the world-ready announce, the join cover lifting, and a provider's first offer. It opens
 // when the last of the three has happened, the policy is `ask`, and a kind is offered that this host has no answer for;
-// a kind that first shows up while it is open is merged into it, and one that shows up after the session's answer is a
-// passive HUD line, never a second window. The consent is per kind for this host and session: rows that arrive after
+// a kind that first shows up while it is open is merged into it, and one that shows up after the session's answer is one
+// row of the game's hint feed, never a second window. The consent is per kind for this host and session: rows that arrive after
 // the click ride the same answer. Minecraft's server resource pack is the precedent for the prompt after joining.
 //
-// THREAD: the game thread (the dialog's click too: SubmitAnswer posts the answer to the next game-thread task), except
-// MoreOffered (an atomic read by the HUD).
+// THREAD: the game thread (the dialog's click too: SubmitAnswer posts the answer to the next game-thread task).
 
 #pragma once
 
@@ -78,9 +77,6 @@ void Recheck();
 // thread, and discarded when a different host is connected by then or a newer window was armed since.
 void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick,
                   const server_memory::Answer (&choices)[kKindCount], bool remember);
-
-// True while a kind was offered after the session's answer: the passive HUD line. Any thread.
-bool MoreOffered();
 
 bool RunSelftest();
 
