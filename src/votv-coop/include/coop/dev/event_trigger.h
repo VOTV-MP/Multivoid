@@ -1,5 +1,5 @@
 // coop/dev/event_trigger.h -- trigger any game event from the F1 menu (Host tools > Events), and for a player's request the
-// host runs. The full event list, in strict categories, each row carrying its native trigger time of day.
+// host runs. The event list, in strict categories, each row carrying its native trigger time of day.
 //
 // The event system funnels through TWO FName dispatchers on the single placed trigger_eventer_C.
 // runEvent(event, special) carries the bulk; runSpecialEvent(name)->bool is a FLAT per-name switch
@@ -24,7 +24,8 @@ enum class Risk : uint8_t {
     Safe = 0,       // cosmetic/prop/self-terminating -- the only risk a player may fire on the host
                     // (coop/cheats/cheat_run OpenToPlayers: Safe and not a Story category)
     Caution = 1,    // spawns hostiles / touches a synced subsystem -- the host's alone
-    Dangerous = 2,  // story/save progression or player relocation -- the host's alone, Ctrl+click
+    Dangerous = 2,  // story/save progression, player relocation, broken equipment, destroyed items or a
+                    // quit of the game -- the host's alone, Ctrl+click
 };
 
 // STRICT, CLOSED category set. Every event maps to exactly one; the menu groups by this.
@@ -63,6 +64,8 @@ enum class Dispatch : uint8_t {
                    // the jellyfish path's spawn are driven by the world roll drill
                    // (coop/dev/world_roll_drill) instead. fleshRain is not in this table either: the
                    // dev knob flesh_rain_now (coop/dev/clump_probe_rain) spawns the event as the game does.
+                   // mainGamemode.flowerSpawner spawns nothing and can quit the game, and
+                   // trySpawnInsomniac only returns a spawn point: neither is an event.
 };
 
 struct EventInfo {
