@@ -282,9 +282,8 @@ void TickFrameTail() {
 }
 
 void TickWatchdogs() {
-    // The join watchdog runs on the thread that drives the join, never on the render thread: harness.cpp
-    // treats a failed overlay install as non-fatal and boots on, so a budget reachable only through the
-    // Present hook would be dead in that session.
+    // The join watchdog runs on the thread that drives the join, never on the present: a player's game has no
+    // present hook, so a budget reachable only through it would be dead.
     coop::join_progress::MaybeTimeout();
     coop::death_revive::Watchdog();
 }

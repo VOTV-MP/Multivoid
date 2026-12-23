@@ -12,8 +12,8 @@ namespace {
 
 struct Run { uint32_t begin, end; int32_t delta; };
 
-// GENERATED from a frozen Unicode 14.0.0 table, over the letters ImGui's atlas or the game's
-// fonts draw. Sorted and disjoint -- the binary search below is only correct on that shape,
+// GENERATED from a frozen Unicode 14.0.0 table, over the letters of the repertoire and those the
+// game's fonts draw. Sorted and disjoint -- the binary search below is only correct on that shape,
 // and the generator emits it in codepoint order.
 constexpr Run kRuns[] = {
 #include "coop/text/case_fold.inc"

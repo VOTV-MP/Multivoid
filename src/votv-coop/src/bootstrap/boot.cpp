@@ -6,7 +6,7 @@
 
 #include "bootstrap/boot.h"
 
-#include "bootstrap/refuse_dialog.h"  // the stand-down modal (never the overlay's dialog)
+#include "bootstrap/refuse_dialog.h"  // the stand-down modal (never a dialog of ours)
 // Per-developer local boot hook: a gitignored header on this box, found only when its include
 // root is on the build; the public build has none and the seam below compiles to nothing.
 #if defined(__has_include)
@@ -305,7 +305,7 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
         return 0;
     }
     // The boot passed: the world checks are owed, and the report says so until they write. The popup that names
-    // a game this Multivoid was not made for is armed now, so it shows on the overlay's first frame.
+    // a game this Multivoid was not made for is armed now, so it shows with the first native screen.
     harness::compat_boot::WritePassed();
     ui::game_build_dialog::Arm();
 

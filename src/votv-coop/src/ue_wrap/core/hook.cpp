@@ -15,18 +15,17 @@ namespace {
 // The facade's armed state, not whether MinHook is initialised: Shutdown clears this and
 // deliberately leaves MinHook initialised, because uninitialising frees trampolines the
 // process is still calling through (see hook.h). One flag, not two: a second could disagree
-// with this one, and then neither is authority. The ordering is load-bearing: Shutdown
-// clears it before lifting patches, so Enable's post-enable re-read cannot miss a teardown
-// that started mid-call.
+// with this one, and then neither is authority.
 std::atomic<bool> g_live{false};
 
 // The retirement latch, one-way, never cleared. The live flag answers two questions that
 // diverge after a teardown: whether MinHook initialised and whether a new patch may arm.
 // Shutdown never uninitialises MinHook, so Init would answer the first with yes, and an
 // install after the teardown would resurrect the facade and arm a fresh patch nothing would
-// ever lift, since the shutdown latch never runs a second time; the live path is the capture
-// hook thread, un-joined, which calls Install from outside the shutdown ordering. Two flags
-// that cannot disagree harmfully: this is a monotonic latch, not a mirror of the live flag.
+// ever lift, since the shutdown latch never runs a second time. Install is reachable from
+// threads outside the shutdown ordering, and Shutdown sets this latch before it lifts the
+// patches. Two flags that cannot disagree harmfully: this is a monotonic latch, not a mirror of
+// the live flag.
 std::atomic<bool> g_retired{false};
 
 const char* StatusName(MH_STATUS s) { return MH_StatusToString(s); }
@@ -241,10 +240,13 @@ bool Install(void* target, void* detour, void** trampoline, bool followJmpImmune
         MH_RemoveHook(target);
         return false;
     }
-    // Compare after act, the same contract Enable documents below, and the reason this exists:
-    // the entry guard is check-then-act, Install is reachable from threads that never
-    // synchronise with the game thread, and an arm that lands after Shutdown's blanket disable
-    // would survive with no second teardown to lift it. Teardown wins in every interleaving.
+    // Compare after act: the entry guard is check-then-act, Install is reachable from threads that
+    // never synchronise with the game thread, and an arm that lands after Shutdown's blanket disable
+    // would survive with no second teardown to lift it. Shutdown sets the latch before its blanket
+    // disable, so re-reading it here catches every interleaving: either this sees the latch and lifts
+    // its own patch, or the blanket runs after the enable and lifts it. Teardown wins in both. The
+    // re-read settles the race without a mutex of the facade's own; only the MinHook call holds the
+    // loader lock.
     if (g_retired) {
         DisableLocked(target);
         UE_LOGW("hook: install of %p raced Shutdown -- lifted again (teardown wins)", target);
@@ -302,37 +304,13 @@ bool Disable(void* target) {
     return true;
 }
 
-bool Enable(void* target) {
-    if (!g_live || !target) return false;
-    const MH_STATUS s = EnableLocked(target);
-    if (s != MH_OK) {
-        UE_LOGW("hook: MH_EnableHook(%p) re-arm (%s)", target, StatusName(s));
-        return false;
-    }
-    // Compare after act. The guard above is check-then-act on its own: this is reachable from
-    // the render thread (the capture re-arm) while the game thread is inside Shutdown, so a
-    // teardown can begin between the guard and the enable and we would re-arm a patch Shutdown
-    // had just lifted. Shutdown sets the latch before its blanket disable, so re-reading it here
-    // catches every interleaving: either we see the latch and lift our own patch, or Shutdown's
-    // blanket runs after our enable and lifts it; both orders end disabled, as they do in
-    // Install. The latch re-read settles the race without a mutex of the facade's own; only the
-    // MinHook call holds the loader lock.
-    if (g_retired) {
-        DisableLocked(target);
-        UE_LOGW("hook: re-arm of %p raced Shutdown -- lifted again (teardown wins)", target);
-        return false;
-    }
-    UE_LOGI("hook: re-enabled %p", target);
-    return true;
-}
-
 void Shutdown() {
     // The latch goes first and unconditionally: before the early return, so a Shutdown that
     // arrives before anything was installed still retires the facade, and before the blanket
     // disable, so a concurrent arm re-reads it.
     g_retired = true;
     if (!g_live.exchange(false)) return;   // one-way; also the double-Shutdown guard
-    // Latching retirement first is the whole ordering contract (see Enable and Install): an arm
+    // Latching retirement first is the whole ordering contract (see Install): an arm
     // that slips past its own entry guard re-reads the latch after MinHook returns and undoes
     // itself. Lift every patch, free nothing: removing a hook or uninitialising both free
     // trampoline slots, and MinHook writes a free-list pointer over a slot's first bytes as it

@@ -433,11 +433,6 @@ set(VOTVCOOP_SOURCES
     src/coop/input/key_token.cpp
     src/coop/session/teleport_client.cpp
     src/coop/text/novelty_ledger.cpp
-    src/ui/fonts.cpp
-    src/ui/atlas_watch.cpp
-    src/ui/overlay_texture_probe.cpp
-    src/ui/scale.cpp
-    resources/fonts.rc
     src/coop/thanks/thanks_list.cpp
     src/ui/thanks_roll.cpp
     resources/thanks.rc

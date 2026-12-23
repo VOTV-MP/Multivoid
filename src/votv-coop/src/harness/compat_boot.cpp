@@ -24,7 +24,8 @@ namespace CR = harness::compat_report;
 namespace GB = coop::game_build;
 namespace SL = ue_wrap::scan_ledger;
 
-// What a missed scan costs, by row: the report's knowledge, kept out of the engine layer (principle 7).
+// What a missed scan costs, by row: the report's knowledge, kept out of the engine layer (principle 7). A row with an
+// empty missTakes costs a player nothing: it goes to the log and is left out of the report.
 struct ScanCost {
     const char*  token;     // the row's name for the red arm: [dev] scan_ledger_red=<token>
     CR::Severity severity;  // of a miss
@@ -49,21 +50,10 @@ constexpr ScanCost kCosts[] = {
     {"SaveGameToSlot", CR::Severity::Important,
      "the world-save gate: a client in a session can save the host's world over its own",
      "tried when a multiplayer session starts"},
-    {"OverlayDraw", CR::Severity::Important, "the overlay: no Multivoid menu, HUD or dialogs",
-     "tried when the overlay starts"},
-    {"OverlayResize", CR::Severity::Important,
-     "a window resize or a fullscreen switch can end the game in an engine Fatal (the overlay still holds the "
-     "back buffer)",
-     "tried when the overlay starts"},
     {"ActorEndPlay", CR::Severity::Important,
      "actors ending play go unseen: synced entities the world destroyed stay registered", "not tried yet"},
-    {"VulkanPresent", CR::Severity::Important,
-     "under the Vulkan renderer the overlay has no draw seam: no Multivoid menu, HUD or dialogs",
-     "tried when the overlay starts"},
-    {"VulkanPixelFormats", CR::Severity::Important,
-     "under the Vulkan renderer the overlay cannot learn the back buffer's format: no Multivoid menu, HUD "
-     "or dialogs",
-     "tried when the overlay starts"},
+    {"VulkanPresent", CR::Severity::Cosmetic, "", "tried when a developer's frame reader hooks the present"},
+    {"VulkanPixelFormats", CR::Severity::Cosmetic, "", "not tried"},
 };
 static_assert(sizeof kCosts / sizeof kCosts[0] == static_cast<size_t>(SL::Scan::kCount), "a cost per Scan");
 
@@ -121,6 +111,11 @@ void EngineSection() {
             redSeen = true;
             static std::atomic<bool> s_said{false};
             if (!s_said.exchange(true)) UE_LOGW("scan-ledger: RED ARM %s reported missed", cost.token);
+        }
+        if (!cost.missTakes[0]) {
+            UE_LOGI("scan-ledger: %s -- %s", SL::Name(scan),
+                    state == SL::State::Found ? "found" : state == SL::State::Missed ? "MISSED" : "not tried");
+            continue;
         }
         switch (state) {
         case SL::State::Found:

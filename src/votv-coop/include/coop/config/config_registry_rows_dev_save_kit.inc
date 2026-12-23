@@ -1,5 +1,5 @@
 // coop/config/config_registry_rows_dev_save_kit.inc -- the [dev] rows of the save kit's selftest
-// (coop/dev/save_kit_selftest.h). Included by config_registry_rows_dev_siblings.inc at its end, as _dev_vulkan.inc
+// (coop/dev/save_kit_selftest.h). Included by config_registry_rows_dev_siblings.inc at its end, as _dev_nb.inc
 // is, so the rows keep their place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_FLAG(save_kit_selftest, "save_kit_selftest", "dev", false, "VOTVCOOP_SAVE_KIT_SELFTEST",

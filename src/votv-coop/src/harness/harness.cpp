@@ -21,7 +21,6 @@
 #include "coop/dev/freecam.h"
 #include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
 #include "coop/dev/join_minimized_drill.h"  // [dev] minimizes the window at boot, before its first frame
-#include "coop/dev/presented_frame.h"  // [dev] the frame instruments' listener on the engine's present
 #include "coop/dev/chat_drill.h"  // [dev] OnBoot: the readers of presented frames ask for them at boot
 #include "coop/dev/input_focus_probe.h"
 #include "coop/dev/join_abort_drill.h"
@@ -84,7 +83,6 @@
 #include "l10n/l10n.h"
 #include "l10n/sink_log.h"
 #include "coop/dev/dev_gate.h"
-#include "ui/imgui_overlay.h"
 #include "ui/window_filter.h"
 #include "ui/chat/chat_bar.h"
 #include "coop/session/session_ended.h"
@@ -547,9 +545,9 @@ void Start() {
     screenshot::StartHotkeyWatcher();
 
     // Who owns a typed key. Only the input-mode seam installs here, and it installs HERE rather
-    // than on the module's own first tick because that tick rides the overlay's present, which
-    // begins after the game has already entered a world and spoken the verb this seam listens
-    // for; a host that missed it scanned every UObject once a second for the whole session.
+    // than on the module's own first tick because that tick begins after the game has already
+    // entered a world and spoken the verb this seam listens for; a host that missed it scanned
+    // every UObject once a second for the whole session.
     coop::input::input_owner::Init();
 
     // The dev free camera: HOME toggles it under [dev] freecam=1, and the Tools window's Myself tab
@@ -639,24 +637,20 @@ void Start() {
     GT::Post([] { harness::hint_feed_wiring::Install(); });   // the hint feed's chat sink, world context and switches: game-thread state, wired before its first line
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();
-    // The interface language, chosen before the overlay's first frame and fixed for the process: the
-    // selftest first, pure, then the catalogue built once from the ui.language row.
+    // The interface language, chosen before the first native screen is built and fixed for the process:
+    // the selftest first, pure, then the catalogue built once from the ui.language row.
     l10n::RunSelftest(cfg::ResolveFlag(coop::config_registry::rows::l10n_selftest_red));
     l10n::Init(cfg::ResolveString(coop::config_registry::rows::ui_language).c_str());
     if (cfg::ResolveFlag(coop::config_registry::rows::l10n_sink_log)) {
         l10n::sink_log::Enable();
         ue_wrap::engine::SetTextSinkObserver(&l10n::sink_log::ObserveWide);
     }
-    // Before the first subclass of the window, and not behind the overlay: the native screens' keys do not need it.
+    // Before the first subclass of the window: the native screens' keys and the chat key go through this filter.
     ui::window_filter::Init();
     // The chat's typing bar holds a session's text, so it closes when the session ends (coop::session_ended).
     coop::session_ended::surfaces.Add(&ui::chat_bar::Close);
     if (coop::config::ResolveFlag(::coop::config_registry::rows::voice_nomic_drill))
         coop::voice_chat::DrillNoMicrophone(true);   // [dev] before the voice devices first start
-    coop::dev::presented_frame::Install();  // the frame instruments' listener, before anything hooks the present
-    if (!ui::imgui_overlay::Init()) {
-        UE_LOGW("harness: imgui_overlay::Init failed -- the overlay is unavailable this run");
-    }
     // [dev] Each reader of presented frames that is on asks for them; the first ask hooks the engine's present, so a
     // run with no reader on has no present hook.
     coop::dev::perf_probe::OnBoot();

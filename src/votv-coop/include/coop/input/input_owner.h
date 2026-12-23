@@ -4,7 +4,7 @@
 // game text surfaces an allowlist would be a site list; this is the invariant instead. Three
 // independent terms, not one enum: which of our surfaces is up, whether the game owns typed
 // text, and whether we are the foreground window vary independently, and each consumer reads
-// the term it means. Staleness and the fail direction are per term: the overlay and foreground
+// the term it means. Staleness and the fail direction are per term: the surface and foreground
 // terms are our own state, read synchronously, so a consumer may fail closed on them; the game
 // term is republished by a game-thread tick and read as a relaxed atomic, so consumers fail
 // open on it, a stale answer costing a hotkey rather than a character. The game term has two

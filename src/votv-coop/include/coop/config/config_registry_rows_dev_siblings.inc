@@ -29,11 +29,10 @@
 #include "coop/config/config_registry_rows_dev_pi.inc"
 // The NPC-spawner arc's native-spawn probe (NB): the same shape, the last rows of the list.
 #include "coop/config/config_registry_rows_dev_nb.inc"
-// The Vulkan overlay arc's probes and the ambient drills' red arms: a file each, one concept each, as _dev_nb.inc is above.
-#include "coop/config/config_registry_rows_dev_vulkan.inc"
+// The ambient drills' red arms: their own file, one concept, included as _dev_nb.inc is above.
 #include "coop/config/config_registry_rows_dev_ambient.inc"
 
-// The cremator probe's and lever lane's rows: their own file, one concept, included as _dev_vulkan.inc is above.
+// The cremator probe's and lever lane's rows: their own file, one concept, included as _dev_nb.inc is above.
 #include "coop/config/config_registry_rows_dev_cremator.inc"
 // The cremator's fuel lane: its red arms, their own file, one concept.
 #include "coop/config/config_registry_rows_dev_cremator_fuel.inc"
@@ -130,8 +129,6 @@
 #include "coop/config/config_registry_rows_dev_prop_health.inc"
 // The families ported from the prop verb lane onto prop_act, their drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_prop_act_port.inc"
-// The overlay texture probe and its red arm: its own file, one concept.
-#include "coop/config/config_registry_rows_dev_overlay_texture.inc"
 // The save kit selftest and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_save_kit.inc"
 // The save backups selftest and its red arm: their own file, one concept.

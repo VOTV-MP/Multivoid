@@ -344,9 +344,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     }
 
     // While the server browser is open, our buttons are made hit-test-invisible, and restored to visible the moment it
-    // closes (edge-applied). The reason once written here, that the overlay's input hook swallowed the mouse release
-    // while the browser was up and left a clicked button stuck down, no longer holds: the hook has no browser branch.
-    // Whether the block is still needed is unmeasured: the browser-state drill's `block` leg proves the block works,
+    // closes (edge-applied). Whether the block is still needed is unmeasured: the browser-state drill's `block` leg proves the block works,
     // and only a click on a button under the open browser, with the block off, decides whether it is still wanted.
     {
         // Dev red arm of the browser-state drill (a probe, exempt from RULE 2): it never blocks, as the native browser

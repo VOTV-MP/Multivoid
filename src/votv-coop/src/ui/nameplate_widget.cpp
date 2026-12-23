@@ -233,7 +233,7 @@ NC::PlateData DataOf(const coop::nameplate::Plate& pl) {
 bool Apply(Plate& p, const coop::nameplate::Plate& pl) {
     bool changed = NC::Update(p.composed, DataOf(pl));
 
-    // The distance fade and the occlusion halving ride the whole plate as one opacity, the way the overlay's alpha did.
+    // The distance fade and the occlusion halving ride the whole plate as one opacity.
     const float scale = std::clamp(pl.scale, 0.2f, 1.f);
     if (std::fabs(scale - p.scale) > 0.004f) {
         p.scale = scale;
@@ -254,7 +254,7 @@ bool Apply(Plate& p, const coop::nameplate::Plate& pl) {
     return changed;
 }
 
-// Keeps the whole plate on the screen, as the overlay's did: a peer whose head sits past an edge still shows its label at
+// Keeps the whole plate on the screen: a peer whose head sits past an edge still shows its label at
 // the edge. The plate's size is Slate's last arranged one, asked only when the head is near an edge and the content changed
 // since it was last read (after a couple of ticks, for Slate to arrange the change); between, the size read is kept.
 void Clamp(Plate& p, float& x, float& y, const FVector2D& viewport) {
@@ -347,7 +347,7 @@ void Tick() {
         return;
     }
 
-    // Nothing shows while the pause menu is up (the overlay's own rule). A slot hidden by its own pref is not in the snapshot.
+    // Nothing shows while the pause menu is up. A slot hidden by its own pref is not in the snapshot.
     const bool suppressed = ui::pause_menu_state::IsPauseMenuOpen();
     FVector2D viewport{};
     bool haveViewport = false;

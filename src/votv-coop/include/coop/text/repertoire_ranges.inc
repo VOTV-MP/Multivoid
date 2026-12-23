@@ -1,18 +1,9 @@
-// coop/text/repertoire_ranges.inc -- GENERATED from the fonts on disk, never hand-edited. Re-mint
-// when a face or the donor changes, or this and the atlas fall out of step with nothing to say so.
+// coop/text/repertoire_ranges.inc -- generated data, never hand-edited.
 //
-// THE FOLD SET: every codepoint this build can DRAW, as inclusive (begin, end) runs. It is
-// `render - exclude`, which is exactly what the lazy atlas bakes, because exclude_ranges.inc --
-// minted from the same source set in the same run -- forbids the rest. coop::text::InRepertoire
-// folds names against this table; ui::fonts hands the complement to ImGui. What a name folds by
-// is what a name renders as.
-//
-// 7593 codepoints, 453 ranges, max U+1FBF9. The render set is the 9478-codepoint UNION -- not the
-// sum -- of the embedded faces (8148) and the donor TwemojiMozilla-Subset.ttf (1418). It loses
-// 1885 to the fold: 1778 private-use, 19 Default_Ignorable, the rest blank. Combining marks are
-// IN, 335 of the render set's 337, which is how Thaana, Tamil, Thai, Arabic and Hebrew are
-// written; the two held out are Default_Ignorable. The generator re-derives the base-ask gap and
-// fails if it moves: U+0378, U+0379, U+0380..U+0383, U+038B, U+038D, U+03A2 and U+A69E have none.
+// The repertoire, as inclusive (begin, end) runs: what coop::text::InRepertoire answers from. 7593 codepoints,
+// 453 ranges, max U+1FBF9. Private-use, Default_Ignorable and blank codepoints are left out; combining marks are in,
+// which is how Thaana, Tamil, Thai, Arabic and Hebrew are written. U+0378, U+0379, U+0380..U+0383, U+038B,
+// U+038D, U+03A2 and U+A69E are holes.
 
     { 0x00020, 0x0007E },
     { 0x000A1, 0x000AC },

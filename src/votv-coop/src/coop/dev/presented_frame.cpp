@@ -83,6 +83,7 @@ void OnMilestone(const char* milestone) {
 }
 
 void Hook() {
+    present::AddListener({&Before, nullptr});  // before the hooks go in, so no present finds them without it
     coop::rig_ready::milestones.Add(&OnMilestone);
     if (coop::config::ResolveFlag(::coop::config_registry::rows::presented_frame_red)) {
         UE_LOGW("presented_frame: [dev] presented_frame_red=1 -- the present is left unhooked (red)");
@@ -96,8 +97,6 @@ void Hook() {
 }
 
 }  // namespace
-
-void Install() { present::AddListener({&Before, nullptr}); }
 
 void Need(const char* reader) {
     if (g_readerCount >= kMaxReaders) {

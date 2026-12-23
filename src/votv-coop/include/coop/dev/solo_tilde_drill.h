@@ -1,11 +1,11 @@
-// coop/dev/solo_tilde_drill.h -- [dev] DOES THE OVERLAY PASS THE TILDE KEY TO THE GAME?
-// The key is the game's: the overlay keeps no surface on it, so a console-enabling mod that binds it sees every press.
+// coop/dev/solo_tilde_drill.h -- [dev] DOES THE WINDOW FILTER PASS THE TILDE KEY TO THE GAME?
+// The key is the game's: the mod keeps no surface on it, so a console-enabling mod that binds it sees every press.
 // Run on one peer in a world (`rig: READY solo-world`, or `world-ready` on a client), `solo_tilde_drill` on. Once the
-// overlay is up, the drill posts one tilde press to the game window and reads the window filter's own count of it: met,
+// game's window is subclassed, the drill posts one tilde press to the game window and reads the window filter's own count of it: met,
 // and kept from the game or not. That is the whole measurement: whether the game acts on a key posted into a window
 // nobody has focused is the rig's limit, so what the game does with the key (the console opening) is proven by hands-on.
 // PASS: met and passed on. FAIL: met and kept (red: `solo_tilde_red`, which keeps the posted key before the filter's body
-// runs, so the green is shown able to fail). INVALID: no overlay, or the message never arrived.
+// runs, so the green is shown able to fail). INVALID: no subclassed window, or the message never arrived.
 // Says `rig: VERDICT solo-tilde PASS|FAIL|INVALID`, then releases the key.
 
 #pragma once

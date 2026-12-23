@@ -90,7 +90,7 @@ bool SlotExists(const std::wstring& slot);
 // (per-file GVAS metadata reads, mtime-cached) on a worker thread; the result is
 // cached for CopySaves. Non-blocking, safe from the render thread. Coalesces (no
 // overlapping scans). Call on picker-open / explicit refresh / after
-// CreateNamedSave -- not from the per-frame ImGui draw (the coalesce prevents
+// CreateNamedSave -- not from a per-frame path (the coalesce prevents
 // OVERLAP, not a re-post-every-frame churn). True when THIS call started the scan, false when one was already
 // in flight and this call did nothing.
 bool RefreshAsync();

@@ -42,14 +42,6 @@ void SetSession(coop::net::Session* session);
 void OnWindowMessage(void* hwnd, unsigned msg, uintptr_t wp);
 void OnWindowMessageForwarded(unsigned msg, intptr_t result);
 
-// What a layer above restores while the hooks are still lifted, before the last of them goes. DoShutdown calls it
-// between the listener uninstall and hook::Shutdown, so what it restores is put back with the detours off.
-// Thread: the window-procedure thread DoShutdown runs on, once (the CAS and the slow mutex). Order: the order
-// added, at that line: game_thread::Uninstall, uobject_listeners::Uninstall, this list, hook::Shutdown.
-// Add sites: ui::overlay_backend::InstallCreationProbe, which imgui_overlay::Init runs at boot, before any window
-// message can reach DoShutdown (the window is subclassed after that Init). No replay is owed.
-extern subscription::SubscriberList<> restoreBeforeHooksGo;
-
 // Set the window title to the host or client form depending on the session role.
 // Idempotent, and it fires only once the session has started (the role is the default before
 // the start, so it defers until running). Called per tick from the boot loop; a no-op until

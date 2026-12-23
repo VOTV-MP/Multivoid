@@ -181,7 +181,7 @@ bool ScanLivePredecessors(std::wstring& outList) {
 }
 
 // The refusal dialog lives in bootstrap/refuse_dialog.h: it has a second caller, boot's
-// SDK-health refusal, which needs the same property (the overlay must never come up, so a
+// SDK-health refusal, which needs the same property (no screen of ours may come up, so a
 // Win32 modal is the only surface); the title is the caller's to name.
 
 // The dispatch census watcher: 1 Hz, prints the census line when the set of nonzero slots

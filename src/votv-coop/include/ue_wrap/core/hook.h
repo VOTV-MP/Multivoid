@@ -60,20 +60,8 @@ bool VerifyEntries(const char* when);
 // docs/architecture.md.
 
 // Disable the hook on `target`: the patch is lifted (the detour stops firing)
-// but the trampoline slot stays allocated and intact. Pair with Enable to
-// re-arm later.
+// but the trampoline slot stays allocated and intact.
 bool Disable(void* target);
-
-// Re-enable a previously Disabled hook on `target`.
-//
-// Re-reads the facade's live flag AFTER MinHook has re-armed the patch and
-// lifts it again if Shutdown ran in between -- a check before the enable would
-// be check-then-act, and this is reachable from the render thread
-// (overlay_backend_dx12 -> dx12_capture::Rearm) while the game thread is in
-// Shutdown, which runs from its window procedure. The facade takes no mutex of
-// its own; the enable and the disable each hold the process loader lock around
-// the MinHook call (hook.cpp says why).
-bool Enable(void* target);
 
 // Lift every patch this process installed. Call once at process exit.
 //

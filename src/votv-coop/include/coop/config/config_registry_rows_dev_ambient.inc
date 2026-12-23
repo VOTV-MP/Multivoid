@@ -1,5 +1,5 @@
 // coop/config/config_registry_rows_dev_ambient.inc -- the [dev] rows of the ambient creatures' and fixtures' drills: one red
-// arm each. Included by config_registry_rows_dev.inc after its last row, as _dev_vulkan.inc is, so each row keeps its place
+// arm each. Included by config_registry_rows_dev.inc after its last row, as _dev_nb.inc is, so each row keeps its place
 // in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(ambient_creature_red, "ambient_creature_red", "dev", "off", "off|no_rows|no_tree_state|no_deer_end|no_deer_floor", "VOTVCOOP_AMBIENT_CREATURE_RED",

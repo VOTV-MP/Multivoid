@@ -377,7 +377,7 @@ void RunEffects(Built& built, float px, Budget& budget) {
                 }
                 break;
             case AnimPiece::Kind::EmoteShake: {
-                // A phase from the emote's place in the line: the overlay's came from its screen position.
+                // A phase from the emote's place in the line.
                 const float size = built.emotePx * 0.08f;
                 U::SetRenderTranslation(a.widget, FVector2D{std::sin(t * 34.f + idx * 2.1f) * size, std::cos(t * 41.f + idx * 1.3f) * size});
                 break;

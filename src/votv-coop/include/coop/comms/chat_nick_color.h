@@ -11,8 +11,7 @@
 // two-hour-old message when the peer whose slot has since been recycled picks a new colour. That
 // also means the render half needs no palette at all.
 //
-// Returns ARGB (0xFFRRGGBB), the same packing coop::nick_color uses -- NOT ImGui's ImU32, which is
-// ABGR. The render half converts.
+// Returns ARGB (0xFFRRGGBB), the same packing coop::nick_color uses. The render half converts.
 
 #pragma once
 

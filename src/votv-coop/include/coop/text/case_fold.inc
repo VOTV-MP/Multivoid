@@ -1,18 +1,11 @@
-// coop/text/case_fold.inc -- GENERATED from Unicode's case data, never hand-edited. Re-mint when
-// a face changes, or this and the atlas fall out of step with nothing to say so.
+// coop/text/case_fold.inc -- generated from Unicode's case data, never hand-edited.
 //
-// SIMPLE LOWERCASE, restricted to pairs this build can DRAW.
+// SIMPLE LOWERCASE, restricted to pairs of the repertoire and of the drawn set (coop/text/drawn_set.h).
 // { begin, end, delta }: lower(cp) == cp + delta for begin <= cp <= end.
 //
-// It replaces a hand table that went stale in silence: that one covered ASCII, Latin-1 and
-// Cyrillic and called those "exactly the cased scripts the repertoire draws", which stopped
-// being true when Latin-Ext and Greek were added and the lazy atlas brought in another 4,741
-// codepoints, with no edit to the function and nothing to notice. Measured before this file
-// existed: 649 of 890 cased-and-drawable codepoints folded to THEMSELVES; none folded wrong.
-//
-// Minted from Unicode 14.0.0 against a frozen table, so the emission is reproducible, and the
-// generator re-checks it against a live unicodedata census: any cased-and-drawable codepoint
-// this table leaves unfolded fails that run. 917 codepoints in 577 runs.
+// Minted from Unicode 14.0.0 against a frozen table, so the emission is reproducible; the generator re-checks it
+// against a live unicodedata census, and any such cased codepoint this table leaves unfolded fails that run.
+// 917 codepoints in 577 runs.
 
     { 0x00041, 0x0005A, 32 },
     { 0x000C0, 0x000D6, 32 },

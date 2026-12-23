@@ -5,7 +5,7 @@
 // donor widget of the game's, which is the point: it is the one thing that must still be shown when the donors are missing.
 //
 // A DUPLICATE install does not come here: the loader's predecessor scan and boot's per-process mutex refuse the second
-// instance outright, through a plain MessageBox, because a refused instance must never install the overlay.
+// instance outright, through a plain MessageBox, because a refused instance must never install anything.
 
 #pragma once
 

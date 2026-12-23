@@ -121,8 +121,8 @@ bool UiInputModeUp() {
 
 // The seam has to exist BEFORE the game enters a world, or the game-only verb that world entry
 // issues is spoken to nobody and the latch stays armed for the session -- measured: a host whose
-// level came up three seconds before the overlay's first present scanned for the whole run while
-// the client, which joined later, parked immediately. So it installs from Init on the first
+// level came up before the seam was in scanned for the whole run while the client, which joined
+// later, parked immediately. So it installs from Init on the first
 // posted task, and the 1 Hz tick retries a BOUNDED number of times.
 //
 // Bounded, and on the slow cadence: a seam that has not taken in ten tries is not going to, and a

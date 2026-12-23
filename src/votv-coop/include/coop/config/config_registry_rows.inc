@@ -211,13 +211,11 @@ CFG_ENUM_FAILCLOSED(net_ice, "net.ice", "net", "all", "all|relay", nullptr, "VOT
 CFG_SCOPE(net_ice, Machine)
 CFG_PLACE(net_ice, Settings)
 
-// The receive-boundary novelty cap (coop/text/novelty_ledger.h). Every codepoint in the
-// repertoire is rasterisable on demand from chat text, the one attacker-controlled string in
-// the process, so a few hundred bytes of diverse UTF-8 can force thousands of rasterisations
-// on every receiving peer inside one frame. These bound the burst, not the total (the ledger
-// is monotone by design); pack exhaustion is answered by capacity, in the fonts module. Filed
-// under [net] because what they police is an inbound peer field: the refusal happens beside
-// the strict UTF-8 decode, not at any draw call.
+// The receive-boundary novelty cap (coop/text/novelty_ledger.h). A letter the process has not drawn before is
+// rasterised when it is first drawn, and chat text is the one attacker-controlled string in the process. These
+// bound how fast new letters may enter, not the total (the ledger is monotone by design). Filed under [net]
+// because what they police is an inbound peer field: the refusal happens beside the strict UTF-8 decode, not at
+// any draw call.
 CFG_INT(net_novelty_budget, "net.novelty_budget", "net", 512, 0, 100000, nullptr,
     "Never-before-seen codepoints one peer may introduce per window (0 = no cap). "
     "A text field that would exceed it is refused whole.")

@@ -40,7 +40,6 @@ enum class Bucket {
     PingDraw,       // ping_marks::Tick while a mark lives (harness post)
     Roster,         // roster::Refresh (harness post)
     ObjectLabels,   // ui::object_labels::Tick on a new snapshot (harness post)
-    OverlayPresent, // the overlay's part of a present: its frame's body, without the engine's own present (presenting thread)
     Count
 };
 
@@ -84,7 +83,7 @@ void OnBoot();
 void Init();
 
 // Count one presented frame. Called by coop/dev/presented_frame before the engine's present, so it counts
-// every present, whatever the overlay does. A minimized window presents nothing: fps=0 says "not shown",
+// every present the hook sees. A minimized window presents nothing: fps=0 says "not shown",
 // never "hung" (the pump's counters in the same report say whether the game runs).
 void NoteFrame();
 

@@ -113,8 +113,7 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
     // in a hash map and emits its values, so two fetches of the same lobbies can arrive in
     // different orders, and both browsers render by position, so the rows would permute under the
     // reader every refresh. Here, not in the browser: this is the one place the list is produced,
-    // and both surfaces (the native browser and the overlay fallback) read the rows, so sorting in
-    // one would leave the other with the defect; it also costs once per fetch on this worker
+    // so every reader of the rows gets the one order; it also costs once per fetch on this worker
     // rather than once per sync on the game thread. The key is proof, then the name, then the lobby
     // id, and may not be anything else that moves: sorting by player count reorders the list every
     // time somebody joins or leaves a server the player is not even looking at, the same defect

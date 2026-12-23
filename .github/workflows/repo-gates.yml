@@ -145,10 +145,6 @@ jobs:
         shell: pwsh
         run: ./.github/ci/gc_pin_gate.ps1
 
-      - name: Atlas regime gate (the ImGui lazy atlas is on, watched, and bounded)
-        shell: pwsh
-        run: ./.github/ci/atlas_regime_gate.ps1
-
       - name: MinHook free-call gate (nothing may free a trampoline the process still calls)
         shell: pwsh
         run: ./.github/ci/minhook_free_gate.ps1
@@ -194,12 +190,6 @@ jobs:
 
       - name: Plural vectors gate (the l10n selftest's expected forms are the independent evaluator's)
         run: python3 .github/ci/l10n_vectors.py --check
-
-      - name: ImGui submodule (the template gate reads the pinned imgui.h for the calls that take a label)
-        # Last of the gates' inputs, so no earlier gate reads a submodule it does not read elsewhere. Shallow,
-        # with a full fetch when a direct fetch of the pinned commit is refused.
-        run: |
-          git submodule update --init --depth 1 src/votv-coop/third_party/imgui             || git submodule update --init src/votv-coop/third_party/imgui
 
       - name: Pack merge drill (a pack merges against the template, the counts are said, a placeholder mismatch in a draft fails)
         run: python3 .github/ci/l10n_merge_drill.py

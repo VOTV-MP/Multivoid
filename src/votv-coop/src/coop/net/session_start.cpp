@@ -231,7 +231,7 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
 
     // The repertoire table's self-test: the table is generated, and a generated table is a claim
     // about a build step nobody watches. It asserts the shape the binary search needs (sorted,
-    // disjoint) and the membership facts the atlas depends on.
+    // disjoint) and the membership facts its readers depend on.
     static const bool kRepertoireOk = coop::text::RunRepertoireSelftest();
     (void)kRepertoireOk;
 

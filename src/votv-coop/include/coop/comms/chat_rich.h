@@ -1,6 +1,6 @@
 // coop/comms/chat_rich.h -- inline tag and emote parser for chat lines.
 //
-// Engine-free (no ue_wrap or ImGui includes). Splits a UTF-8 line into styled text runs and
+// Engine-free (no ue_wrap includes). Splits a UTF-8 line into styled text runs and
 // emote tokens while preserving the speaker nick byte span.
 //
 // The line is a peer's: it arrives as typed, so the parser trusts nothing in it. Tags and emotes are

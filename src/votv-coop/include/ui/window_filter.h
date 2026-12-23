@@ -17,8 +17,7 @@
 
 namespace ui::window_filter {
 
-// Sets the filter. Once at boot, before the window is first subclassed and before the overlay's Init, on which it does not
-// depend: the native screens' keys and the chat key work whether or not the overlay comes up.
+// Sets the filter. Once at boot, before the window is first subclassed.
 void Init();
 
 // What keeps the key `vk` of ours from acting this moment, in words, or null when nothing does: the chat

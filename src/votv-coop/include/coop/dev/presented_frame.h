@@ -7,9 +7,6 @@
 
 namespace coop::dev::presented_frame {
 
-// Adds the listener. At boot, before anything hooks the present.
-void Install();
-
 // A reader that is on this run asks for presented frames; `reader` is a literal that names it. The first ask hooks the
 // present. At boot, on the harness's boot thread, before the thread that drives the pump and any session exist. At the
 // first gameplay world where the game's window could present, a game that has presented no frame to the hook says so

@@ -39,7 +39,7 @@ coop::roster_ledger::PerSlotState<Window> g_window;
 uint64_t NowMs() { return ::GetTickCount64(); }
 
 bool SeenAndMark(uint32_t cp) {
-    if (cp >= kMaxTracked) return true;    // cannot be baked; not novelty
+    if (cp >= kMaxTracked) return true;    // past the repertoire; not novelty
     if (g_seen.empty()) g_seen.assign(kMaxTracked / 64, 0);
     const size_t w = cp >> 6;
     const uint64_t bit = 1ull << (cp & 63);
@@ -79,14 +79,13 @@ bool AdmitRemoteText(uint8_t peerSlot, const std::wstring& text) {
 
     // COUNT BEFORE MARKING. The whole field is refused or admitted as a unit, so
     // marking as we go would leave the seen-set holding codepoints from a message
-    // that was then dropped -- the peer would have widened everyone's atlas
-    // budget with a message nobody read.
+    // that was then dropped -- the peer would have marked letters as seen with a
+    // message nobody read.
     int novel = 0;
     for (size_t i = 0; i < text.size();) {
         uint32_t cp = 0;
         i += DecodeCodepoint(text, i, &cp);
-        // Only what the atlas could actually rasterise counts. An excluded or
-        // absent codepoint draws the fallback box, which is already baked.
+        // Only codepoints of the repertoire count as new letters.
         if (!InRepertoire(cp)) continue;
         if (!WouldBeSeen(cp)) ++novel;
     }
@@ -95,9 +94,8 @@ bool AdmitRemoteText(uint8_t peerSlot, const std::wstring& text) {
     if (w.spent + novel > budget) {
         UE_LOGW("novelty ledger: REFUSED a text field from slot %u -- it would introduce %d "
                 "never-before-seen codepoints and %d of this peer's %d are already spent in "
-                "this window. Rasterising a large first-sight alphabet inside one frame is a "
-                "stutter every receiving peer pays for. Raise "
-                "net.novelty_budget if a legitimate multilingual lobby trips this.",
+                "this window. Raise net.novelty_budget if a legitimate multilingual lobby trips "
+                "this.",
                 static_cast<unsigned>(peerSlot), novel, w.spent, budget);
         return false;
     }
@@ -171,11 +169,10 @@ bool RunNoveltyLedgerSelftest() {
     // PER PEER. Slot 2's window is its own, so slot 1 cannot spend it.
     ok(AdmitRemoteText(2, word), "another slot is not charged for slot 1's alphabet");
 
-    // Codepoints the atlas cannot bake are not novelty -- they draw the fallback
-    // box, which is already resident. Hanzi is absent from every shipped face.
+    // Codepoints outside the repertoire are not counted. Hanzi is outside it.
     const std::wstring hanzi(64, static_cast<wchar_t>(0x4E00));
     ok(AdmitRemoteText(3, hanzi),
-       "out-of-repertoire text costs no budget (it renders the fallback, not a new glyph)");
+       "out-of-repertoire text costs no budget");
 
     UE_LOGI("novelty ledger selftest: %s (%d/%d) -- budget %d per %llu ms per peer",
             pass == total ? "PASS" : "FAIL", pass, total, budget,

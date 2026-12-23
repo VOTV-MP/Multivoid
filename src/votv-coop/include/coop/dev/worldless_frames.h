@@ -6,11 +6,9 @@
 // (render, not game), a different call site (the engine's present, not the ui_menu
 // Tick observer), and no state in common but the arming flag.
 //
-// WHY THE NUMBER MATTERS. A UMG surface needs a world to draw into; an ImGui
-// Present hook does not. So whether UMG could serve the ImGui surfaces that remain
-// (the boot warning and the join cover are native already) -- that is, whether the
-// overlay substrate is retirable -- reduces to whether the game ever presents a
-// frame with no world.
+// WHY THE NUMBER MATTERS. A UMG surface needs a world to draw into, so whether the game
+// ever presents a frame with no world says whether anything of ours could be shown in
+// such a window.
 //
 // Armed by the SAME row as the census: `[dev] native_ui_probe=1`.
 

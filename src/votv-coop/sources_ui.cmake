@@ -2,19 +2,8 @@
 # split from sources.cmake when that list reached the 800-line cap, as the dev, cheats, props, world, items and
 # object-content lists were before it. A few src/ui/ lines that sit beside their coop owner stay in sources.cmake.
 set(VOTVCOOP_UI_SOURCES
-    src/ui/imgui_overlay.cpp
-    src/ui/overlay_seams.cpp
     src/ui/overlay_diag.cpp
     src/ui/overlay_hotkeys.cpp
-    src/ui/style.cpp
-    src/ui/overlay_backend.cpp
-    src/ui/overlay_backend_dx11.cpp
-    src/ui/overlay_backend_dx12.cpp
-    src/ui/overlay_backend_dx12_textures.cpp
-    src/ui/overlay_backend_handles.cpp
-    src/ui/overlay_backend_dx12_capture.cpp
-    src/ui/overlay_backend_vk.cpp
-    src/ui/overlay_backend_vk_frame.cpp
     src/ui/moderation_window.cpp
     src/ui/bug_report_window.cpp
     src/ui/world_rules_window.cpp

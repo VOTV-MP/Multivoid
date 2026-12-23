@@ -2,7 +2,7 @@
 //
 // Owned here, beside repertoire.h and drawn_set.h, because it answers the same kind of question --
 // something about the set of codepoints this build can put on screen. Its table is generated over
-// the cased pairs ImGui's atlas or the game's fonts draw, so what FOLDS cannot fall behind what
+// the cased pairs of the repertoire and of the drawn set, so what FOLDS cannot fall behind what
 // RENDERS.
 //
 // That coupling is the whole point. A hand-written table covering ASCII, Latin-1 and Cyrillic is
@@ -16,8 +16,8 @@
 
 namespace coop::text {
 
-// Simple 1:1 lowercase, restricted to pairs where BOTH codepoints are drawn by
-// ImGui's atlas or the game's fonts. Returns `cp` unchanged when it is uncased or
+// Simple 1:1 lowercase, restricted to pairs where BOTH codepoints are in the
+// repertoire or the drawn set. Returns `cp` unchanged when it is uncased or
 // the pair is not in the table.
 //
 // Deliberately a compiled table and not LCMapStringW: this feeds an AUTHORITY

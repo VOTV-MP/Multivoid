@@ -3,7 +3,7 @@
 // through the change listener, reads it, shows it and posts the click back through PostAnswer, so the policy never names a UI
 // header.
 //
-// Threading: with no ImGui window left, everything runs on the game thread: Arm and Merge from the policy, Clear at the
+// Threading: everything runs on the game thread: Arm and Merge from the policy, Clear at the
 // session's end, Read and PostAnswer from the dialog; IsOpen is an atomic read, any thread. One mutex holds the snapshot and is
 // taken for a copy only. The change listener is told after the mutex is released, on the game thread: at once when the caller
 // is on it, posted to it otherwise.

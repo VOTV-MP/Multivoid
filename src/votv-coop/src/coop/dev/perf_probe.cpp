@@ -34,8 +34,8 @@ namespace {
 namespace GT = ue_wrap::game_thread;
 namespace R = ue_wrap::reflection;
 
-// Atomic because the readers are on two threads: Scope/AddTicks run on the game thread and
-// from the overlay's present listener on the thread that presents.
+// Atomic because the readers are on two threads: Scope/AddTicks run on the game thread, and NoteFrame reads the arm
+// on the thread that presents.
 std::atomic<bool> g_armed{false};  // set by Init() from the ini; read by Armed()
 bool  g_selfTime  = false;
 bool  g_initDone  = false;
@@ -51,7 +51,7 @@ std::array<std::atomic<unsigned long long>, static_cast<size_t>(Bucket::Count)> 
 const char* kBucketNames[static_cast<size_t>(Bucket::Count)] = {
     "netPumpTick", "reaper", "localSend", "installObs", "interactable", "weatherConn",
     "itemConn", "trashWatch", "balance", "snapshotDrain", "remoteProp", "puppets",
-    "eventFeed", "inputOwner", "nameplate", "ping", "pingDraw", "roster", "objectLabels", "overlayPresent",
+    "eventFeed", "inputOwner", "nameplate", "ping", "pingDraw", "roster", "objectLabels",
 };
 
 long long QpcFreq() {
@@ -491,11 +491,9 @@ void Sample() {
         const double ms = TicksToMs(d);
         const double msFr = dFr > 0 ? ms / dFr : 0.0;
         const double msSec = ms / elapsed;
-        // Only print buckets that cost something, so the line stays readable; the pump tick and the
-        // overlay present always print, since they are the two per-frame passives the attribution
-        // needs even when near zero.
-        if (msSec < 0.05 && i != static_cast<size_t>(Bucket::NetPumpTick) &&
-            i != static_cast<size_t>(Bucket::OverlayPresent)) continue;
+        // Only print buckets that cost something, so the line stays readable; the pump tick always prints,
+        // since it is the per-frame passive the attribution needs even when near zero.
+        if (msSec < 0.05 && i != static_cast<size_t>(Bucket::NetPumpTick)) continue;
         std::swprintf(cell, sizeof(cell) / sizeof(cell[0]), L" %hs=%.2f/fr(%.1f/s)",
                       kBucketNames[i], msFr, msSec);
         line += cell;

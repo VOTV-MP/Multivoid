@@ -35,7 +35,7 @@ void WriteStandDown(const std::string& why);
 bool RedArm(const char* token);
 
 // After a passing boot, every runtime tick (at the menu and in a world): when a scan was decided since the
-// engine section was written -- the overlay's after the boot, the save hook's with a session -- rewrite the
+// engine section was written -- the save hook's with a session, say -- rewrite the
 // section and the file. One atomic load when nothing moved. Game thread.
 void RefreshIfScansMoved();
 

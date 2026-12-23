@@ -1,5 +1,5 @@
 // coop/config/config_registry_rows_dev_cremator.inc -- the [dev] rows of the cremator probe and the lever lane.
-// Included by config_registry_rows_dev.inc after its last row, as _dev_vulkan.inc is, so the rows keep their place in
+// Included by config_registry_rows_dev.inc after its last row, as _dev_nb.inc is, so the rows keep their place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(cremator_probe, "cremator_probe", "dev", "off", "off|1|host|placeonly", "VOTVCOOP_CREMATOR_PROBE",

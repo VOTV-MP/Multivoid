@@ -6,10 +6,10 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/command_drill.h"
 #include "coop/dev/game_window.h"
+#include "coop/input/game_window_proc.h"
 #include "coop/net/session.h"
 #include "coop/session/rig_verdict.h"
 #include "ue_wrap/core/log.h"
-#include "ui/imgui_overlay.h"
 
 #include <windows.h>
 
@@ -79,9 +79,9 @@ void Tick(coop::net::Session* session) {
     const uint64_t waited = ::GetTickCount64() - g_stepMs;
     switch (g_step) {
     case Step::WaitReady: {
-        // Without the overlay up the press would pass whatever the filter says: not a measurement.
-        if (!ui::imgui_overlay::ImguiReady()) {
-            if (waited > kBoundMs) Finish(RV::Outcome::Invalid, "the overlay never came up");
+        // The window filter meets a press only once the game's window is subclassed.
+        if (!coop::input::game_window_proc::Hwnd()) {
+            if (waited > kBoundMs) Finish(RV::Outcome::Invalid, "the game window was never subclassed");
             return;
         }
         // A client's join owns input until it is over (its cover): the press is posted once the join is idle, as the
@@ -102,11 +102,11 @@ void Tick(coop::net::Session* session) {
             return;
         }
         if (g_kept.load(std::memory_order_relaxed) != 0) {
-            Finish(RV::Outcome::Fail, "the key was kept by the overlay and never reached the game");
+            Finish(RV::Outcome::Fail, "the key was kept by the window filter and never reached the game");
             return;
         }
         Finish(RV::Outcome::Pass,
-               "the overlay passed the key to the game's window procedure; what the game does with it is the game's");
+               "the window filter passed the key to the game's window procedure; what the game does with it is the game's");
         return;
     }
     default: return;

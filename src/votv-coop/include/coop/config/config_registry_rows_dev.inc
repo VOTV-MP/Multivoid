@@ -634,15 +634,6 @@ CFG_FLAG(force_kerfur_unmap, "force_kerfur_unmap", "dev", false, nullptr,
 CFG_FLAG(force_save_churn, "force_save_churn", "dev", false, nullptr,
     "Test driver: force save churn (identity stress).")
 
-// The two atlas drill knobs. The atlas watch ships two silent-degradation detectors, and a
-// detector nobody has watched go red is decoration; each of these forces the exact condition
-// one detector exists to catch, so the drill is a launch away instead of a source edit plus a
-// rebuild, the difference between a drill that gets re-run after the next refactor and one
-// that does not. Both default off; neither is reachable from any UI.
-CFG_INT(atlas_texmax_drill, "atlas_texmax_drill", "dev", 0, 0, 8192,
-    "VOTVCOOP_ATLAS_TEXMAX",
-    "Override the font atlas size ceiling (0 = the shipped one: 2048, 4096 under a script face). Set 256 to starve "
-    "the packer and prove the pack-failure detector fires.")
 // The receive boundary's drills (admission forgery, the hostile-peer drill): their own file, one
 // concept, included as _dev_port.inc is above.
 #include "coop/config/config_registry_rows_dev_boundary.inc"
@@ -653,11 +644,6 @@ CFG_FLAG(l10n_sink_log, "l10n_sink_log", "dev", false, "VOTVCOOP_L10N_SINK_LOG",
     "Log each interface text a native screen or the feed drew that did not come through the catalogue "
     "(`l10n-sink: RAW ...`, once per distinct text). Reads only under ui.language=en_XA, where every looked-up "
     "line is wrapped in [[ ]]. Changes nothing else.")
-CFG_FLAG(atlas_no_exclude_drill, "atlas_no_exclude_drill", "dev", false,
-    "VOTVCOOP_ATLAS_NO_EXCLUDE",
-    "Drop GlyphExcludeRanges from every font source, so the faces bake their whole "
-    "cmaps. Proves the superset invariant fires. Breaks name folding -- drill only.")
-
 // The native-UI probe, two knobs on purpose: the read half answers the questions the native
 // server browser's design left unmeasured and touches nothing, while the write rung, the one
 // that decides the screen's placement, writes into the live shipped widget switcher, and a
@@ -666,7 +652,7 @@ CFG_FLAG(atlas_no_exclude_drill, "atlas_no_exclude_drill", "dev", false,
 CFG_FLAG(native_ui_probe, "native_ui_probe", "dev", false, "VOTVCOOP_NATIVE_UI_PROBE",
     "Diagnostic probe (READ-ONLY): UMG class/function resolution census, donor "
     "residency, the ui_menu switcher child map, and the count of frames presented "
-    "while no world exists (decides whether the ImGui overlay substrate is retirable).")
+    "while no world exists.")
 CFG_ENUM(native_text_probe, "native_text_probe", "dev", "off", "off|ladder|look", "VOTVCOOP_NATIVE_TEXT_PROBE",
     "Diagnostic probe, and it WRITES. ladder: adds a UEditableTextBox to the live native "
     "browser panel once per rung, each time focused a different way (same tick, after "

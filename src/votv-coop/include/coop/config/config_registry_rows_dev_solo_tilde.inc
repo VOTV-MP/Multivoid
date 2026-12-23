@@ -3,12 +3,12 @@
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_FLAG(solo_tilde_drill, "solo_tilde_drill", "dev", false, "VOTVCOOP_SOLO_TILDE_DRILL",
-    "Drill, on one peer that loaded a world with no session (menu_autoload, `rig: READY solo-world`): once the overlay is up, "
+    "Drill, on one peer that loaded a world with no session (menu_autoload, `rig: READY solo-world`): once the game's window is subclassed, "
     "posts one tilde press to the game window and judges that the mod's window filter passed it on to the game (its "
     "own count of the press: met, and kept or not). What the game then does with the key is not measured, since a key posted "
     "into a window nobody has focused does not reliably reach the game's input; the console opening is proven by hands-on. "
-    "Says `rig: VERDICT solo-tilde PASS` then, FAIL when the filter kept the key from the game, INVALID when the overlay "
-    "never came up or the press never arrived. Writes nothing.")
+    "Says `rig: VERDICT solo-tilde PASS` then, FAIL when the filter kept the key from the game, INVALID when the window was "
+    "never subclassed or the press never arrived. Writes nothing.")
 CFG_FLAG(solo_tilde_red, "solo_tilde_red", "dev", false, "VOTVCOOP_SOLO_TILDE_RED",
     "The solo tilde drill's red arm (developer red arm, never set): the mod's window filter keeps the tilde key from the "
     "game, so the press never reaches it and the drill says FAIL.")
