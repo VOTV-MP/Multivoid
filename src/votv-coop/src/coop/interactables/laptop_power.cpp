@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/session/net_pump.h"  // IsInAnnouncedWorld: no press into a world still loading
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -108,12 +109,11 @@ void Publish(const Level& level) {
 // CLIENT: the computer against the host's level. A chain of its own, or an unknown target, waits: a resume or the
 // host's next level marks again. Settled on the other value, the computer's own button is pressed: the chain then runs
 // as the game's, shortened and silenced when the host's is already over.
-void Converge() {
+void Converge(void* computer) {
     // [dev] the drill's red: the client ignores the host's level.
     static const bool s_redFollow =
         coop::config::ResolveEnum(::coop::config_registry::rows::laptop_power_red) == "follow";
     if (s_redFollow) return;
-    void* const computer = L::Instance();
     if (!computer) {
         if (!g_saidNoComputer) {
             g_saidNoComputer = true;
@@ -391,8 +391,12 @@ void Tick(coop::net::Session& session) {
         return;
     }
     if (!L::EnsureResolved()) return;  // the mark waits for the class
+    // And for this client's own world: a computer of a world not announced in is still loading the host's save.
+    // With no computer to ask about, the announce itself is asked.
+    void* const computer = L::Instance();
+    if (computer ? !coop::net_pump::IsInAnnouncedWorld(computer) : !coop::net_pump::IsWorldSettled()) return;
     g_mark = false;
-    Converge();
+    Converge(computer);
 }
 
 void OnDisconnect(coop::subsystems::DisconnectEdge) {

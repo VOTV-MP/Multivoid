@@ -112,8 +112,8 @@ void QueueConnectBroadcastForSlot(int slot);
 // CLIENT: the host's level from the wire, its values already checked by the dispatcher.
 void OnState(const coop::net::LaptopPowerStatePayload& p);
 
-// CLIENT: compares the computer with the host's level when an edge asked for it. Once per pump tick; one bool read
-// otherwise.
+// CLIENT: compares the computer with the host's level when an edge asked for it; the ask is kept while this client's
+// own world is not announced. Once per pump tick; one bool read otherwise.
 void Tick(coop::net::Session& session);
 
 // Both edges: the last level sent, the host's level held and the pending comparison go. The tracker stays: a chain in

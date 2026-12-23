@@ -215,18 +215,18 @@ void Tick(coop::net::Session& session) {
 }
 
 void OnReliable(coop::net::Session& session, const void* payload, size_t len, int senderSlot) {
-    if (session.role() != coop::net::Role::Host || senderSlot < 1 || senderSlot >= coop::net::kMaxPeers ||
-        len < sizeof(coop::net::LaptopPowerIntentPayload)) {
-        UE_LOGW("[LAPTOP-INTENT] a power press dropped (sender slot %d, length %zu)", senderSlot, len);
+    if (session.role() != coop::net::Role::Host || senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) {
+        UE_LOGW("[LAPTOP-INTENT] a power press dropped (sender slot %d)", senderSlot);
         return;
     }
     const uint8_t slot = static_cast<uint8_t>(senderSlot);
-    coop::net::LaptopPowerIntentPayload p{};
-    std::memcpy(&p, payload, sizeof(p));
     ++g_counts.asked;
-    if (p.desired > 1) {
+    coop::net::LaptopPowerIntentPayload p{};
+    const bool whole = len >= sizeof(p);
+    if (whole) std::memcpy(&p, payload, sizeof(p));
+    if (!whole || p.desired > 1) {
         ++g_counts.badValue;
-        SayHostRefusal(slot, "a value past 1");
+        SayHostRefusal(slot, whole ? "a value past 1" : "a short message");
         return;
     }
     Slot& sl = g_slots[slot];

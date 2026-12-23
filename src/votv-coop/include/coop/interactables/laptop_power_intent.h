@@ -3,8 +3,8 @@
 //
 // On a client the press (laptop_C::actionOptionIndex, the power action) is refused at the script gate and sent as the
 // value that client wants, the opposite of its own settled isOpened. The host presses its own computer for it, from a
-// bounded queue at a bounded rate, once nobody else holds the computer and the sender is within reach; whatever it
-// does not run it answers with its level, to that client alone. The level itself crosses in
+// bounded queue at a bounded rate, once nobody else holds the computer and the sender is within reach; a request it
+// serves and does not run it answers with its level, to that client alone. The level itself crosses in
 // coop/interactables/laptop_power, which a client's computer then follows. The shape is the camera's
 // (coop/interactables/camera_toggle_intent). MTA precedent: SetVehicleEngineState, a server-held state
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp:7260). Game thread throughout.

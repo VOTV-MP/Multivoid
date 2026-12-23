@@ -1858,8 +1858,8 @@ enum class ReliableKind : uint16_t {
     LaptopPowerState = 610,
     // CLIENT->HOST: a client's player pressed the base computer's power button; the client's own press is refused. The
     // host presses its own computer once the sender is within reach and nobody else holds the computer, and answers
-    // what it does not run with its level. Never relayed; not pre-world. Late join: none, a request is an act.
-    // LaptopPowerIntentPayload.
+    // a request it serves and does not run with its level. Never relayed; not pre-world. Late join: none, a request
+    // is an act. LaptopPowerIntentPayload.
     LaptopPowerIntent = 611,
     // A portable PC's lid as its own `open` left it, named by the PC's element id. A client sends its edge to the host;
     // the host applies it and sends every line, its own and a client's, to every client, the author included, so all
