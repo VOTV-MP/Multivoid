@@ -224,7 +224,7 @@ bool RightsOff() {
 }
 
 // Whether the caller may still send the target.
-bool MayStill(const Trip& t) { return RightsOff() || !t.stillMay || t.stillMay(t.caller); }
+bool MayStill(const Trip& t) { return RightsOff() || (t.stillMay && t.stillMay(t.caller)); }
 
 // Ends a trip with its one line: to the caller, then to the told seats; for a cremation, then the kick (the order is the
 // death edge, the line, the kick, so the kick lands well before the game's own revive). The trip is cleared first, so

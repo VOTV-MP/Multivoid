@@ -43,7 +43,7 @@ struct Order {
     std::vector<ReplySeat> told;        // the other admins, told the same outcome lines
     coop::permissions::Action kickRecord;  // written to the action log when the trip ends in the kick
     // Whether the caller may still do this. Asked where the trip acts, never per tick: before the machine is started
-    // and before the kick. Null answers yes.
+    // and before the kick. Null answers no: a trip nobody vouches for ends without the fire.
     bool (*stillMay)(const ReplySeat& caller) = nullptr;
 };
 

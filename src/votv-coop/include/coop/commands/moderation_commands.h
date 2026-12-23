@@ -36,7 +36,7 @@ struct Ports {
     // Starts the trip to the crematorium; the later lines of the trip reach the order's seats through the port's own
     // reply function. CrematorBusy fills `holder`.
     mod::cremate::Result (*cremate)(const mod::cremate::Order& order, mod::cremate::Holder& holder) = nullptr;
-    // Whether a trip's caller may still send its target: the handler puts it on the order. Null answers yes.
+    // Whether a trip's caller may still send its target: the handler puts it on the order. Null answers no.
     bool (*stillMay)(const mod::cremate::ReplySeat& caller) = nullptr;
     // A running hosted session: the verbs act only inside one.
     bool (*hosted)() = nullptr;
