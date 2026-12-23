@@ -42,6 +42,17 @@ namespace R   = coop::permissions::rights;
 namespace RT  = coop::permissions::rights_told;
 namespace RV  = coop::rig_verdict;
 
+// The page's own words, which the drill compares; each is a msgid the product code extracts.
+constexpr const char* kLetsYou = "The host lets you: %s.";
+constexpr const char* kMayNow = "You may now: %s.";
+constexpr const char* kAsksConfirm = "Ban and the crematorium ask to confirm.";
+constexpr const char* kConfirmCremate = "Confirm crematorium";
+constexpr const char* kMayNoLonger = "You may no longer: %s.";
+constexpr const char* kDoesNotLetYou = "The host does not let you: %s.";
+constexpr const char* kMay = "You may: %s.";
+constexpr const char* kMayNot = "You may not: %s.";
+constexpr const char* kKickedWords = "You were kicked.";
+
 enum Band : int { kBandTp, kBandTphere, kBandRestore, kBandCremate, kBandKick, kBandBan, kBandStuck };
 constexpr float kBroughtWithinCm = 600.f;
 
@@ -113,7 +124,7 @@ Res HelperArm() {
 // The second guest's row picked, before the host gave anything.
 Res HelperClean() {
     if (!Buttons("before any right is given, on a guest's row", false, false, false)) return Res::Wait;
-    if (Holds(Dev::DescLine(), Before(l10n::T("The host lets you: %s."))) || !Dev::OwnRightsLine().empty() ||
+    if (Holds(Dev::DescLine(), Before(l10n::T(kLetsYou))) || !Dev::OwnRightsLine().empty() ||
         RT::DevSaidCount() != 0) {
         FinishF(RV::Outcome::Fail, "before any right is given: the pane, the own row or %u told line(s) speak of one",
                 RT::DevSaidCount());
@@ -125,7 +136,7 @@ Res HelperClean() {
 // Arg() is the line just given. The bit and its told line arrive in one write, so the line is judged as the bit reads.
 Res Told() {
     if (!Has(Arg())) return Res::Wait;
-    const std::string want = Said(l10n::T("You may now: %s."), Phrase(Arg()));
+    const std::string want = Said(l10n::T(kMayNow), Phrase(Arg()));
     if (RT::DevSaidCount() == 0 || RT::DevLastSaid().find(want) == std::string::npos) {
         FinishF(RV::Outcome::Fail, "%s was given and the guest was not told (%u line(s) said)", Arg(), RT::DevSaidCount());
         return Res::Wait;
@@ -136,7 +147,7 @@ Res Told() {
 Res ButtonsOnOther() {
     if (!Buttons("with kick, bring and the crematorium, on a guest's row", true, true, true)) return Res::Wait;
     if (!Holds(Dev::DescLine(), Phrase("kick")) ||
-        !Holds(Dev::DescLine(), l10n::T("Ban and the crematorium ask to confirm."))) {
+        !Holds(Dev::DescLine(), l10n::T(kAsksConfirm))) {
         Fail("the pane does not name the acts this guest has");
         return Res::Wait;
     }
@@ -162,7 +173,7 @@ Res PressCremate() { return Press(Dev::BandButton(kBandCremate), "the crematoriu
 Res PressKick() { return Press(Dev::BandButton(kBandKick), "Kick"); }
 
 Res Armed() {
-    if (Dev::BandLabel(kBandCremate) != Wide(l10n::T("Confirm crematorium"))) {
+    if (Dev::BandLabel(kBandCremate) != Wide(l10n::T(kConfirmCremate))) {
         Fail("the first press of the crematorium's button did not ask to confirm");
         return Res::Wait;
     }
@@ -174,7 +185,7 @@ Res OtherBack() { return RowOfSlot(kOtherSlot) ? Res::Done : Res::Wait; }
 
 Res PrintTold() {
     if (Has("print")) return Res::Wait;
-    if (RT::DevLastSaid().find(Said(l10n::T("You may no longer: %s."), Phrase("print"))) == std::string::npos) {
+    if (RT::DevLastSaid().find(Said(l10n::T(kMayNoLonger), Phrase("print"))) == std::string::npos) {
         Fail("the printer was taken and the guest was not told");
         return Res::Wait;
     }
@@ -182,7 +193,7 @@ Res PrintTold() {
 }
 
 Res OwnRowTaken() {
-    if (!Holds(Dev::OwnRightsLine(), Said(l10n::T("The host does not let you: %s."), Phrase("print")))) {
+    if (!Holds(Dev::OwnRightsLine(), Said(l10n::T(kDoesNotLetYou), Phrase("print")))) {
         FinishF(RV::Outcome::Fail, "the guest's own row reads '%ls' and does not say what was taken",
                 Dev::OwnRightsLine().c_str());
         return Res::Wait;
@@ -198,7 +209,7 @@ Res RunHeld() { return AllRun() ? Res::Done : Res::Wait; }
 Res TakenBackTold() {
     if (!NoneRun()) return Res::Wait;
     const std::string said = RT::DevLastSaid();
-    if (Has("print") || said.find(Before(l10n::T("You may no longer: %s."))) == std::string::npos) {
+    if (Has("print") || said.find(Before(l10n::T(kMayNoLonger))) == std::string::npos) {
         Fail("the rights were taken back and the guest was not told, or the printer's no did not stay");
         return Res::Wait;
     }
@@ -234,8 +245,8 @@ Res Rejoin() {
 Res ReturnedTold() {
     if (RT::DevSaidCount() == g_said0 || !AllRun()) return Res::Wait;
     const std::string said = RT::DevLastSaid();
-    const std::string given = Before(l10n::T("You may: %s."));
-    const std::string taken = Said(l10n::T("You may not: %s."), Phrase("print"));
+    const std::string given = Before(l10n::T(kMay));
+    const std::string taken = Said(l10n::T(kMayNot), Phrase("print"));
     if (RT::DevSaidCount() != g_said0 + 1 || said.find(given) == std::string::npos ||
         said.find(taken) == std::string::npos) {
         FinishF(RV::Outcome::Fail, "at the return %u line(s) were said, the last one '%s'", RT::DevSaidCount() - g_said0,
@@ -281,7 +292,7 @@ Res ThrownOut() {
     bool sentence = false, maker = false;
     for (const std::string& line : ND::BodyTexts()) {
         all += " | " + line;
-        sentence = sentence || (kick && line == l10n::T("You were kicked."));
+        sentence = sentence || (kick && line == l10n::T(kKickedWords));
         maker = maker || (kick ? line == "By " + g_helperNick : line.find(g_helperNick) != std::string::npos);
     }
     UE_LOGI("pause_players_drill: rights: the end notice reads%s", ue_wrap::log::Text(all).c_str());

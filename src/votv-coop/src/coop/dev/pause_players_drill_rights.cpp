@@ -43,6 +43,15 @@ namespace PH  = coop::permissions::host;
 namespace R   = coop::permissions::rights;
 namespace RV  = coop::rig_verdict;
 
+// The page's own words, which the drill compares; each is a msgid the product code extracts.
+constexpr const char* kLetSaid = "You let %s use the Sandbox menu and cheats.";
+constexpr const char* kNotLetSaid = "You do not let %s use the Sandbox menu and cheats.";
+constexpr const char* kDefaultSaid = "Your setting for players' cheats now decides for %s.";
+constexpr const char* kGivesWords =
+    "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. "
+    "Press again to give.";
+constexpr const char* kModeratorWord = "Moderator";
+
 constexpr const char* kFixtureId = "feedfacefeedfacefeedfacefeedface";  // no player's id
 constexpr const char* kFixtureNick = "PPR fixture";
 
@@ -168,9 +177,9 @@ Res JudgeCheats() {
         return Res::Wait;
     }
     const char* const format =
-        press == 1   ? l10n::T("You let %s use the Sandbox menu and cheats.")
-        : press == 2 ? l10n::T("You do not let %s use the Sandbox menu and cheats.")
-                     : l10n::T("Your setting for players' cheats now decides for %s.");
+        press == 1   ? l10n::T(kLetSaid)
+        : press == 2 ? l10n::T(kNotLetSaid)
+                     : l10n::T(kDefaultSaid);
     char said[320];
     if (l10n::Fmt(said, sizeof(said), format, coop::text::ToUtf8(Nick()).c_str()) < 0 || Dev::ReplyLine() != Wide(said)) {
         FinishF(RV::Outcome::Fail, "cheats press %d: the page answers '%ls', not in its own words", press,
@@ -188,8 +197,7 @@ Res PressClear() { return Press(Dev::RightsClearButton(g_records), "Take back wh
 Res JudgeArmed() {
     if (!PageFramePassed()) return Res::Wait;
     if (!StoreReads({"ban", "mute"}, false) ||
-        Dev::DescLine().find(Wide(l10n::T("Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their "
-                                          "reach. Press again to give."))) == std::wstring::npos) {
+        Dev::DescLine().find(Wide(l10n::T(kGivesWords))) == std::wstring::npos) {
         Fail("the first press of Let them run the game gave a right, or the pane does not say what it gives");
         return Res::Wait;
     }
@@ -201,7 +209,7 @@ Res JudgeArmed() {
 Res JudgeRun() {
     if (!StoreReads(PPR_RUN_LINES, true) || !PageFramePassed() || !ChecksShow(PPR_RUN_LINES, true)) return Res::Wait;
     const std::wstring mark = Dev::CardMark(M::RankOfSlot(kHelperSlot));
-    if (mark != Wide(l10n::T("Moderator"))) {
+    if (mark != Wide(l10n::T(kModeratorWord))) {
         FinishF(RV::Outcome::Fail, "the helper's card reads '%ls' beside the name, not Moderator", mark.c_str());
         return Res::Wait;
     }
