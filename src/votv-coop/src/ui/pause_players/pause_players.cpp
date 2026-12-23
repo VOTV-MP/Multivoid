@@ -322,7 +322,6 @@ bool BuildAndAttach(void* menu) {
     h.content = &OnContentClicked;
     h.cardClicked = &OnCardClicked;
     detail::Page page;
-    pool::RowList().DevSetUnpooled(dev::Red("perf"));   // the drill's red: a card per row
     if (!detail::BuildPage(menu, sw, h, page)) return false;
     U::AddChild(sw, page.root);
     const int32_t idx = U::IndexOfChild(sw, page.root);

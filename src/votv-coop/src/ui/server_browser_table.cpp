@@ -336,7 +336,7 @@ Table g_owner;
 }  // namespace
 
 bool Build(void* column, void* donorBtn, void* barDonor, float listH, RowClickHandler onRowClicked,
-           WC::Handler onHeaderClicked) {
+           WC::Handler onHeaderClicked, bool ignoreScroll) {
     Forget();
     (void)donorBtn;   // the header wears the card body brush the screen set from the same donor
     g_onRowClicked = onRowClicked;
@@ -364,6 +364,7 @@ bool Build(void* column, void* donorBtn, void* barDonor, float listH, RowClickHa
     spec.rowH = kRowH;
     spec.listH = listH;
     spec.owner = &g_owner;
+    spec.ignoreScroll = ignoreScroll;
     if (!g_list.Build(column, barDonor, spec)) return false;
 
     if (onHeaderClicked) {

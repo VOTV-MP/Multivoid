@@ -260,6 +260,7 @@ bool Build(void* column, void* barDonor, ClickHandler onClick) {
     spec.rowH = kCardH;
     spec.listH = kListH;
     spec.owner = &g_owner;
+    spec.unpooled = dev::Red("perf");   // the drill's red: a card per row
     return g_list.Build(column, barDonor, spec);
 }
 

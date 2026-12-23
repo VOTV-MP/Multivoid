@@ -128,6 +128,8 @@ bool List::Build(void* column, void* barDonor, const Spec& spec) {
     owner_ = spec.owner;
     rowH_ = spec.rowH;
     listH_ = spec.listH;
+    unpooled_ = spec.unpooled;
+    ignoreScroll_ = spec.ignoreScroll;
     overlay_ = listOvl;
     scroll_ = scroll;
     sizer_ = sizer;

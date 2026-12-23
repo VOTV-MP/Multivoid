@@ -357,9 +357,8 @@ bool BuildScreen(void* switcher) {
     if (void* s = NS::AddVFill(col, bodyBox, 0.f, kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
     NS::AddHFill(body, tableCol, 1.f, kFill, kFill);
-    ui::server_browser_table::RowList().DevIgnoreScrollEvent(ScrollRed());
     if (!ui::server_browser_table::Build(tableCol, backDonor, barDonor, kListH, &OnRowClicked,
-                                         TableRed() ? nullptr : &OnHeaderClicked))
+                                         TableRed() ? nullptr : &OnHeaderClicked, ScrollRed()))
         return false;
     if (!panels::BuildListNotice(ui::server_browser_table::ListOverlay())) return false;
     if (!ui::server_browser_pane::Build(body, barDonor, kBodyH,

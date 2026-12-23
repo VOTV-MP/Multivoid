@@ -41,6 +41,12 @@ struct Spec {
     float  rowH = 0.f;
     float  listH = 0.f;       // the list's height: entries = ceil(listH / rowH) + 2
     Owner* owner = nullptr;
+    // [dev] The unpooled red arm: every row is given its own entry instead of the window's few, so the count of live
+    // entries reads the rows', which is what a drill's structural check must catch.
+    bool   unpooled = false;
+    // [dev] The scroll red arm: the box's OnUserScrolled is caught and dropped, so a wheel moves the box and not the rows,
+    // which is what a rows-follow check must catch.
+    bool   ignoreScroll = false;
 };
 
 class List {
@@ -84,14 +90,8 @@ public:
     int   FirstRank() const { return first_; }
     int   LiveEntries() const { return static_cast<int>(entries_.size()); }
 
-    // [dev] The unpooled red arm: every row is given its own entry instead of the window's few, so the count of live
-    // entries reads the rows', which is what a drill's structural check must catch. Set before Build.
-    void DevSetUnpooled(bool on) { unpooled_ = on; }
     // [dev] The list scrolled as a wheel step does: the box's offset set and the window rebound. True when the window moved.
     bool DevScrollTo(float offset);
-    // [dev] The scroll red arm: the box's OnUserScrolled is caught and dropped, so a wheel moves the box and not the rows,
-    // which is what a rows-follow check must catch. Set before Build.
-    void DevIgnoreScrollEvent(bool on) { ignoreScroll_ = on; }
 
 private:
     struct Entry {

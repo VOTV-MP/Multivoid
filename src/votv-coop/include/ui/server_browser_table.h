@@ -25,10 +25,10 @@ using RowClickHandler = void (*)(int rank, bool doubled);
 
 // Builds the header and the list into `column`, a VerticalBox: the header strip, then the list in its overlay, `listH` high.
 // `donorBtn` styles the header buttons and `barDonor` the list's scrollbar. `onRowClicked` hears a row's click and
-// `onHeaderClicked` is the click handler each sortable header is bound with (null builds them catching none: a red arm). False
-// if a widget could not be built or a bind was refused.
+// `onHeaderClicked` is the click handler each sortable header is bound with (null builds them catching none: a red arm).
+// `ignoreScroll` is the scroll red arm's (native_row_list's Spec). False if a widget could not be built or a bind was refused.
 bool Build(void* column, void* donorBtn, void* barDonor, float listH, RowClickHandler onRowClicked,
-           ue_wrap::widget_click::Handler onHeaderClicked);
+           ue_wrap::widget_click::Handler onHeaderClicked, bool ignoreScroll);
 
 // The widgets died with their menu: their event rows are dropped too.
 void Forget();
