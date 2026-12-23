@@ -47,13 +47,6 @@ enum class Landed : uint8_t { Kept, NoRoom, Refuse };
 // How an ask ended without landing, or a stream nobody asked for.
 enum class Told : uint8_t { Retried, Denied, Refused, Unasked };
 
-// What the host's kind gives out for an id.
-enum class Source : uint8_t { Bytes, NeverAnnounced, NoLongerKept };
-struct Given {
-    Source                   source = Source::NeverAnnounced;
-    coop::net::bulk::BytesPtr bytes;   // set with Source::Bytes
-};
-
 // What a kind registers.
 struct KindRow {
     uint8_t  number = 0;    // the content policy kind's number, also on the wire
@@ -64,8 +57,11 @@ struct KindRow {
     Landed (*land)(const Id& id, void* product) = nullptr;
     // Game thread: the kind's tally and its drill. `rule` is a static string.
     void (*told)(Told what, const Id& id, const char* rule) = nullptr;
-    // Game thread, on the host.
-    Given (*bytesOf)(const Id& id) = nullptr;
+    // Game thread, on the host: the size of the file the kind gives out for the id, 0 when it does not give it out. Cheap:
+    // asked at each ask, at each try to start a stream and when the repeat memory is pruned.
+    uint32_t (*sizeOf)(const Id& id) = nullptr;
+    // Game thread, on the host: the file's bytes, asked for once, when its stream may go. Null: gone since.
+    coop::net::bulk::BytesPtr (*bytesOf)(const Id& id) = nullptr;
 };
 
 // Why the host will not answer an ask.

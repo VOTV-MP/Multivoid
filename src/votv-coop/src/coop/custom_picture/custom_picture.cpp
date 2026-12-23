@@ -119,11 +119,10 @@ void Told(CF::Told what, const Id&, const char* rule) {
     dev::Emit(dev::Event::Failed, rule);
 }
 
-CF::Given BytesOfPicture(const Id& id) {
-    CF::Given given;
-    given.bytes = host::BytesOf(id);
-    if (given.bytes) given.source = CF::Source::Bytes;
-    return given;
+// The host gives out what its announce cache holds.
+uint32_t SizeOfPicture(const Id& id) {
+    const coop::net::bulk::BytesPtr bytes = host::BytesOf(id);
+    return bytes ? static_cast<uint32_t>(bytes->size()) : 0;
 }
 
 // ---- the content policy ----
@@ -176,7 +175,8 @@ void Install() {
     row.check = &Check;
     row.land = &Land;
     row.told = &Told;
-    row.bytesOf = &BytesOfPicture;
+    row.sizeOf = &SizeOfPicture;
+    row.bytesOf = &host::BytesOf;
     CF::Register(row);
     coop::content_policy::offer::RegisterProvider(coop::content_policy::Kind::Pictures, &OfferedTally);
     coop::content_policy::host_offer::RegisterHostOffer(coop::content_policy::Kind::Pictures, &host::HasOffer);

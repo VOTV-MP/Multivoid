@@ -32,9 +32,8 @@ FetchServe::Answer FetchServe::OnWant(int slot, uint8_t kind, const Id& id) {
     const bool queued = std::any_of(s.queue.begin(), s.queue.end(), [&file](const Waiting& w) { return w.file == file; });
     if (queued) return Answer::Duplicate;
     if (s.queue.size() >= kQueuePerSlot) return Answer::QueueFull;
-    const Given given = calls_.bytesOf(kind, id);
-    if (!given.bytes) {
-        Deny_(slot, file, given.source == Source::NoLongerKept ? DenyWhy::NoLongerKept : DenyWhy::NeverAnnounced);
+    if (calls_.sizeOf(kind, id) == 0) {
+        Deny_(slot, file, DenyWhy::NeverAnnounced);
         return Answer::Denied;
     }
     s.queue.push_back(Waiting{file, s.sent.count(file) != 0});
@@ -53,7 +52,7 @@ void FetchServe::Refill_(Slot& s, uint64_t nowMs) {
 void FetchServe::Remember_(Slot& s, const FileKey& file) {
     if (s.sent.size() >= kSentMax) {
         for (auto it = s.sent.begin(); it != s.sent.end();)
-            it = calls_.bytesOf(it->kind, it->id).bytes ? std::next(it) : s.sent.erase(it);
+            it = calls_.sizeOf(it->kind, it->id) != 0 ? std::next(it) : s.sent.erase(it);
     }
     s.sent.insert(file);
 }
@@ -67,21 +66,21 @@ void FetchServe::Serve_(int slot, uint64_t nowMs) {
             pick = s.queue.begin();
         }
         const Waiting next = *pick;
-        const Given given = calls_.bytesOf(next.file.kind, next.file.id);
-        if (!given.bytes) {   // it was queued because the kind had bytes for it
-            s.queue.erase(pick);
+        const uint32_t size = calls_.sizeOf(next.file.kind, next.file.id);
+        if (size != 0 && !calls_.allows(nowMs, slot, next.file.kind, next.file.id, size)) return;
+        const coop::net::bulk::BytesPtr bytes = size != 0 ? calls_.bytesOf(next.file.kind, next.file.id) : nullptr;
+        s.queue.erase(pick);
+        if (!bytes) {   // it was queued because the kind gave it out
             Deny_(slot, next.file, DenyWhy::NoLongerKept);
             continue;
         }
-        if (!calls_.allows(nowMs, slot, next.file.kind, next.file.id, given.bytes->size())) return;
-        s.queue.erase(pick);
         s.flying.push_back(Flight{next.file});
-        if (!calls_.start(slot, s.epoch, next.file.kind, next.file.id, given.bytes)) {
+        if (!calls_.start(slot, s.epoch, next.file.kind, next.file.id, bytes)) {
             s.flying.pop_back();
             Deny_(slot, next.file, DenyWhy::SendFailed);
             continue;
         }
-        calls_.spend(nowMs, slot, next.file.kind, next.file.id, given.bytes->size());
+        calls_.spend(nowMs, slot, next.file.kind, next.file.id, bytes->size());
         Remember_(s, next.file);
         if (next.repeat) {
             --s.tokens;

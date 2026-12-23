@@ -134,9 +134,13 @@ bool StartStream(int slot, uint32_t epoch, uint8_t kind, const Id& id, const B::
 FetchServe::Calls HostCalls() {
     FetchServe::Calls calls;
     calls.known = [](uint8_t kind) { return g_kinds.Find(kind) != nullptr; };
+    calls.sizeOf = [](uint8_t kind, const Id& id) -> uint32_t {
+        const KindRow* const row = g_kinds.Find(kind);
+        return row ? row->sizeOf(id) : 0;
+    };
     calls.bytesOf = [](uint8_t kind, const Id& id) {
         const KindRow* const row = g_kinds.Find(kind);
-        return row ? row->bytesOf(id) : Given{};
+        return row ? row->bytesOf(id) : B::BytesPtr{};
     };
     calls.deny = &SendDeny;
     calls.allows = [](uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes) {
@@ -179,7 +183,8 @@ void OnWorldChange() noexcept {
 
 void Register(const KindRow& row) {
     if (!g_kinds.Set(row)) {
-        UE_LOGE("content_fetch: kind %u did not register (taken, out of range or incomplete)", static_cast<unsigned>(row.number));
+        UE_LOGE("content_fetch: kind %u did not register (taken, out of range, too large or incomplete)",
+                static_cast<unsigned>(row.number));
         return;
     }
     g_table.SetKind(row.number, row.largest);

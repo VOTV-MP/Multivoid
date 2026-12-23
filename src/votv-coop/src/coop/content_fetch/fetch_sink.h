@@ -14,7 +14,8 @@ namespace coop::content_fetch {
 // The registered kinds. Written at boot, read from any thread: a row is published once filled and never changes after.
 class KindRows {
 public:
-    // False when the number is out of range or taken, the largest is 0, or check, land or bytesOf is missing.
+    // False when the number is out of range or taken, the largest is 0 or past what the File type carries (said in the log:
+    // such a kind would ask and never be answered), or check, land, sizeOf or bytesOf is missing.
     bool Set(const KindRow& row);
     const KindRow* Find(uint8_t kind) const;
 

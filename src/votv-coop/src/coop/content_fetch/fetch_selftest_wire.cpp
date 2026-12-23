@@ -21,7 +21,8 @@ Checked CheckMade(const Id&, const uint8_t* bytes, size_t len) {
     return Checked{Product(), nullptr};
 }
 Landed LandMade(const Id&, void*) { return Landed::Kept; }
-Given BytesOfMade(const Id&) { return Given{}; }
+uint32_t SizeOfMade(const Id&) { return 0; }
+B::BytesPtr BytesOfMade(const Id&) { return nullptr; }
 
 B::StreamRef RefOf(uint32_t stream, const Id& id, const B::Bytes& raw) {
     B::StreamRef ref;
@@ -41,8 +42,18 @@ B::StreamRef RefOf(uint32_t stream, const Id& id, const B::Bytes& raw) {
 void TestSink(Checker& check) {
     Client c;
     KindRows kinds;
-    KindRow row{kA, 1u << 20, &CheckMade, &LandMade, nullptr, &BytesOfMade};
+    KindRow row{kA, 1u << 20, &CheckMade, &LandMade, nullptr, &SizeOfMade, &BytesOfMade};
     check(kinds.Set(row) && !kinds.Set(row) && kinds.Find(kA) && !kinds.Find(kB), "a kind registers once");
+    {
+        ue_wrap::log::Capture held;   // the refusal says its line on purpose
+        KindRow big = row;
+        big.number = kB;
+        big.largest = B::kFileMaxBytes + 1;
+        check(!kinds.Set(big) && !kinds.Find(kB) && held.Count(ue_wrap::log::Level::Error) == 1,
+              "a kind whose largest file the wire cannot carry is said and does not register");
+        big.largest = B::kFileMaxBytes;
+        check(kinds.Set(big) && kinds.Find(kB), "one of the File type's own ceiling registers");
+    }
     FileSink sink(c.t, kinds);
     const B::Bytes good(kSize, 'g'), bad(kSize, 'x');
     Id goodId{}, badId{};
@@ -112,13 +123,15 @@ struct Host {
     std::vector<Stream> started;
     std::vector<std::pair<FileKey, DenyWhy>> denies;
     bool has = true, sends = true, room = true;
+    uint32_t reads = 0;   // how often the bytes were taken
 
     Host() {
         FetchServe::Calls calls;
         calls.known = [](uint8_t kind) { return kind == kA || kind == kB; };
-        calls.bytesOf = [this](uint8_t, const Id&) {
-            if (!has) return Given{Source::NeverAnnounced, nullptr};
-            return Given{Source::Bytes, std::make_shared<const B::Bytes>(kSize, 'g')};
+        calls.sizeOf = [this](uint8_t, const Id&) { return has ? kSize : 0u; };
+        calls.bytesOf = [this](uint8_t, const Id&) -> B::BytesPtr {
+            ++reads;
+            return std::make_shared<const B::Bytes>(kSize, 'g');
         };
         calls.deny = [this](int, uint8_t kind, const Id& id, DenyWhy why) { denies.emplace_back(FileKey{kind, id}, why); };
         calls.allows = [this](uint64_t, int, uint8_t, const Id&, size_t) { return room; };
@@ -155,16 +168,18 @@ void TestHost(Checker& check) {
           "a second ask for a queued id is dropped");
     h.has = false;
     h.s.Tick(100);
-    check(h.denies.size() == 2 && h.s.Queued(1) == 0, "an id gone while queued is denied when its turn comes");
+    check(h.denies.size() == 2 && h.denies.back().second == DenyWhy::NoLongerKept && h.s.Queued(1) == 0,
+          "an id gone while queued is denied when its turn comes");
     h.has = true;
     for (uint16_t n = 0; n < FetchServe::kQueuePerSlot; ++n) h.s.OnWant(1, kA, Mk(n));
     check(h.s.OnWant(1, kA, Mk(500)) == Answer::QueueFull && h.denies.size() == 2, "an ask past the queue is dropped");
     h.room = false;
     h.s.Tick(100);
-    check(h.s.InFlight(1) == 0, "nothing starts past the upload share");
+    h.s.Tick(101);
+    check(h.s.InFlight(1) == 0 && h.reads == 0, "nothing starts past the upload share, and no bytes are taken while it holds");
     h.room = true;
     h.s.Tick(100);
-    check(h.s.InFlight(1) == 2 && h.started.size() == 2, "two are in the sender");
+    check(h.s.InFlight(1) == 2 && h.started.size() == 2 && h.reads == 2, "two are in the sender, their bytes taken once each");
     check(h.s.OnWant(1, kA, Mk(0)) == Answer::Queued && h.s.OnWant(1, kA, Mk(0)) == Answer::Duplicate &&
               h.s.OnWant(1, kA, Mk(1)) == Answer::Queued,
           "an ask for one on its way is marked on its flight, a second such ask is dropped");

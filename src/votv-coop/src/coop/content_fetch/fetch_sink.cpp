@@ -5,6 +5,7 @@
 #include "coop/net/bulk/file_type.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/sha256.h"
+#include "ue_wrap/core/log.h"
 
 #include <cstring>
 
@@ -22,7 +23,12 @@ uint64_t StreamKey(const B::StreamRef& ref) { return (static_cast<uint64_t>(ref.
 }  // namespace
 
 bool KindRows::Set(const KindRow& row) {
-    if (row.number >= kMaxKinds || row.largest == 0 || !row.check || !row.land || !row.bytesOf) return false;
+    if (row.number >= kMaxKinds || row.largest == 0 || !row.check || !row.land || !row.sizeOf || !row.bytesOf) return false;
+    if (row.largest > B::kFileMaxBytes) {
+        UE_LOGE("content_fetch: kind %u names files of up to %u bytes, the File type carries at most %u",
+                static_cast<unsigned>(row.number), row.largest, B::kFileMaxBytes);
+        return false;
+    }
     if (set_[row.number].load(std::memory_order_acquire)) return false;
     rows_[row.number] = row;
     set_[row.number].store(true, std::memory_order_release);
