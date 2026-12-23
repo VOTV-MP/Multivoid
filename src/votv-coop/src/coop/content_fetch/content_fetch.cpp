@@ -122,7 +122,8 @@ bool SendWant(uint8_t kind, const Id& id) {
 
 // ---- the book of what the host named (offer_book.h) ----
 
-bool MayDownload(const FileKey& file, uint32_t bytes) { return g_book.MayDownload(file.kind, file.id, bytes); }
+bool g_allowAll = false;   // [dev] the picture drill's red: the book says yes to every file
+bool MayDownload(const FileKey& file, uint32_t bytes) { return g_allowAll || g_book.MayDownload(file.kind, file.id, bytes); }
 
 OfferBook::Standing StandingOf(const FileKey& file, uint32_t bytes) {
     if (g_table.Refused(file.kind, file.id)) return OfferBook::Standing::Refused;
@@ -329,6 +330,7 @@ void Init() {
     // The store drill's reds (never set in play).
     Store::DevBlind(coop::config::ResolveFlag(coop::config_registry::rows::content_red_store_blind));
     Store::DevSkipHash(coop::config::ResolveFlag(coop::config_registry::rows::content_red_store_hash_off));
+    g_allowAll = coop::config::ResolveFlag(coop::config_registry::rows::content_allow_all);
     coop::config::Subscribe(coop::config_registry::rows::content_keep, &OnKeepChanged);
     Store::Start(ue_wrap::paths::ModDataDir(), KeepBound(), &coop::net::Sha256);
     CP::offer::RegisterBook(

@@ -105,6 +105,15 @@ void Recheck();
 void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick,
                   const server_memory::Answer (&choices)[kKindCount], bool remember, uint32_t upTo);
 
+// [dev] What the picture drill reads of the window: whether this connection's chance is spent, and how many windows were armed
+// and hint rows said since the process began. Game thread.
+struct Counts {
+    bool     chanceSpent = false;
+    uint32_t armed = 0;
+    uint32_t lines = 0;
+};
+Counts ReadCounts();
+
 bool RunSelftest();
 
 }  // namespace coop::content_policy::offer

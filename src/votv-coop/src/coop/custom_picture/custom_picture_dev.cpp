@@ -58,10 +58,15 @@ static_assert(kRowBound == names::kMaxRows && kHeldBound == store::kMaxHeld, "th
 void Arm(bool on) {
     g_drillArmed = on;
     g_haveEvicted = false;
-    if (!on) g_watcher = nullptr;
+    if (!on) {
+        g_watcher = nullptr;
+        host::HoldReadbacks(SIZE_MAX);
+    }
 }
 
 void Watch(EventFn fn) { g_watcher = fn; }
+
+void HoldReadbacks(size_t readbacks) { host::HoldReadbacks(readbacks); }
 
 void Emit(Event event, const char* what) {
     if (g_drillArmed && g_watcher) g_watcher(event, what);

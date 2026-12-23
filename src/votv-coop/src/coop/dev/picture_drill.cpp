@@ -79,6 +79,13 @@ std::string TagOf() {
     case Arm::Rejoin: return "picture-rejoin";
     case Arm::Cached: return "picture-cached";
     case Arm::Damaged: return "picture-damaged";
+    case Arm::Several: return "picture-several";
+    case Arm::Later: return "picture-later";
+    case Arm::Click: return "picture-click";
+    case Arm::Remember: return "picture-remember";
+    case Arm::Nothing: return "picture-nothing";
+    case Arm::Kept: return "picture-kept";
+    case Arm::No: return "picture-no";
     case Arm::Off: break;
     }
     return "picture";
@@ -91,6 +98,7 @@ void End(RV::Outcome outcome, const std::string& text) {
     coop::custom_picture::dev::Arm(false);
     if (g_isHost) HostEnd();   // the host's pieces, then its picture files, on every verdict path
     else if (IsTwoLifeArm()) TwoLifeEnd();
+    else if (IsConsentArm()) ConsentEnd();
 }
 
 // A frame's size is its class: h is dim 0, s 1, v 2, t 3 (each subclass carries its `dim` as the class default).
@@ -157,6 +165,13 @@ Arm CurrentArm() {
                : v == "rejoin" ? Arm::Rejoin
                : v == "cached" ? Arm::Cached
                : v == "damaged" ? Arm::Damaged
+               : v == "several" ? Arm::Several
+               : v == "later" ? Arm::Later
+               : v == "click" ? Arm::Click
+               : v == "remember" ? Arm::Remember
+               : v == "nothing" ? Arm::Nothing
+               : v == "kept" ? Arm::Kept
+               : v == "no" ? Arm::No
                                : Arm::Off;
     }();
     return arm;
@@ -170,6 +185,12 @@ bool IsPickArm() {
 bool UsesTwoPictures() { return IsPickArm() || CurrentArm() == Arm::Forged; }
 
 bool IsRefreshArm() { return CurrentArm() == Arm::Hostrefresh || CurrentArm() == Arm::Clientrefresh; }
+
+bool IsConsentArm() {
+    const Arm a = CurrentArm();
+    return a == Arm::Several || a == Arm::Later || a == Arm::Click || a == Arm::Remember || a == Arm::Nothing || a == Arm::Kept ||
+           a == Arm::No;
+}
 
 bool IsTwoLifeArm() {
     const Arm a = CurrentArm();
@@ -329,6 +350,7 @@ void Tick(coop::net::Session* session) {
         coop::custom_picture::dev::Arm(false);
         if (g_isHost) HostEnd();
         else if (IsTwoLifeArm()) TwoLifeEnd();
+        else if (IsConsentArm()) ConsentEnd();
         return;
     }
     if (g_isHost) HostTick(*session);

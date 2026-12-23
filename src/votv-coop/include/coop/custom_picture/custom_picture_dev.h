@@ -1,6 +1,7 @@
 // coop/custom_picture/custom_picture_dev.h -- what the [dev] picture drill reads of the custom picture kind: the host's
-// table as a client holds it, what the store holds, and what the host has announced. Reads only, game thread; nothing here
-// changes the kind's state. The drill (coop/dev/picture_drill*.cpp) is the only reader.
+// table as a client holds it, what the store holds, and what the host has announced. Reads, game thread; nothing here
+// changes the kind's state but HoldReadbacks, the drill's one hand on the host. The drill (coop/dev/picture_drill*.cpp) is the
+// only reader.
 //
 // A list is the `ue_wrap::main_gamemode_pictures::List` value as a byte (0 posters, 1 rugs, 2 flags, 3..6 the frames H, S, V, T).
 
@@ -81,6 +82,10 @@ uint32_t WantsSent();
 uint32_t DenialsTaken();
 
 // ---- HOST ----
+
+// The host begins at most `readbacks` more pictures until it is called again (SIZE_MAX: no limit, the value at boot and after
+// Arm(false)). Game thread.
+void HoldReadbacks(size_t readbacks);
 
 // Whether the host has a row for (list, name): the picture it shows, or showed and still keeps; and the id it announced for it.
 bool Announced(uint8_t list, const std::wstring& name);

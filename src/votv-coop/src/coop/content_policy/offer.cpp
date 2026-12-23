@@ -2,6 +2,8 @@
 
 #include "coop/content_policy/offer.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/content_policy/policy.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/roster_ledger.h"
@@ -65,6 +67,9 @@ Book              g_book;            // the file module's, registered at boot
 uint64_t          g_seenRevision = 0;
 bool              g_moved = false;   // the policy or a window moved since the last Tick
 uint64_t          g_token = 0;       // bumped at each Arm: a click carries the one of the window it was made in
+uint32_t          g_armed = 0;       // windows armed and hint rows said, for the drill's read
+uint32_t          g_lines = 0;
+bool              g_noWait = false;  // [dev] the drill's red: the first named file counts as the end of the host's list
 
 uint32_t UnaskedMask() {
     uint32_t mask = 0;
@@ -113,9 +118,11 @@ std::string HostNick() { return coop::text::ToUtf8(coop::roster_ledger::DisplayN
 void Arm(uint32_t mask, bool reopened) {
     const std::vector<Entry> entries = EntriesOf(mask);
     offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size(), reopened, Mark());
+    ++g_armed;
 }
 
 void Run() {
+    if (g_noWait && NamedMask() != 0) g_machine.listEnd = true;
     uint32_t files = 0;
     const uint32_t waiting = WaitingMask(files);
     const Machine::Step step = g_machine.Evaluate(Asking(), g_book.scanned && g_book.scanned(), offer_prompt::IsOpen(),
@@ -125,6 +132,7 @@ void Run() {
             Arm(step.kinds, /*reopened=*/false);
             break;
         case Machine::Act::Line: {
+            ++g_lines;
             // No second window: one hint row that names the way back.
             coop::hint_feed::Style style;
             style.keep = coop::hint_feed::Keep::Transient;  // this peer's own notice
@@ -161,7 +169,12 @@ std::string BytesText(uint64_t bytes) {
     return buf;
 }
 
-void RegisterBook(const Book& book) { g_book = book; }
+void RegisterBook(const Book& book) {
+    g_book = book;
+    g_noWait = coop::config::ResolveFlag(coop::config_registry::rows::content_no_wait);
+}
+
+Counts ReadCounts() { return Counts{g_machine.chanceSpent, g_armed, g_lines}; }
 Listing List(Kind kind) { return g_book.list ? g_book.list(kind) : Listing{}; }
 uint32_t Mark() { return g_book.mark ? g_book.mark() : 0; }
 void Answered(Kind kind, bool yes, uint32_t upTo) {

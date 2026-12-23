@@ -239,6 +239,7 @@ bool FixtureRow(uint8_t list, int n, CPD::Row& out) {
 
 void ClientTick(N::Session& s) {
     if (coop::players::Registry::Get().LocalPeerId() != 1) return;  // slot 1 is the drill's client; a second one only watches
+    if (IsConsentArm()) return ConsentClientTick(s);
     if (IsTwoLifeArm()) TwoLifeSeeRows();
     switch (g_c) {
     case CSt::WaitStart:

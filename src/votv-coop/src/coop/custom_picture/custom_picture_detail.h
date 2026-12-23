@@ -190,6 +190,8 @@ bool HasOffer();
 // Whether every picture the host's pieces name has been announced: the world swept and nothing left to encode. A peer that
 // is not a running host announces none, so it is true there.
 bool AllAnnounced();
+// [dev] The picture drill's hold: at most this many more readbacks begin (SIZE_MAX: no limit, the value at boot). Game thread.
+void HoldReadbacks(size_t readbacks);
 
 // Whether the host has a row for (list, name), warm or cold: a picture the host shows, or showed and still keeps. A string
 // compare on the name (without regard to case); no FName is made for a name the host does not have. Game thread.

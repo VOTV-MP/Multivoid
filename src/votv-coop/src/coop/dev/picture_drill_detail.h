@@ -3,6 +3,7 @@
 // states and judgements; picture_drill_client.cpp the client's walk, pick and judgements; picture_drill_shown.cpp the client's
 // reading of what its copies show, decided at the POST of each copy's paint; picture_drill_twolife.cpp the client's half of the
 // arms that come back to a server; picture_drill_clear.cpp the cached arm's press of Settings' Clear;
+// picture_drill_consent.cpp the client's half of the consent arms;
 // picture_drill_fixtures.cpp the host's picture files.
 // content_button_drill.cpp makes its host offer a picture with the same files, frame spawn and pick.
 // Game thread only.
@@ -23,7 +24,7 @@ namespace coop::net { class Session; }
 namespace coop::dev::picture_drill::detail {
 
 enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Cross, Join, Deny, Policyoff, Forged, Record, Hostrefresh, Clientrefresh, Hostile,
-                           RecordClient, Birth, Rejoin, Cached, Damaged };
+                           RecordClient, Birth, Rejoin, Cached, Damaged, Several, Later, Click, Remember, Nothing, Kept, No };
 
 // The words of the DevDrillMarker lane (tag kPicture). Control words are below kControlMax; a data word has the high bit set
 // and carries a piece: its host element id (16 bits) and a 15-bit hash of the name its host holds (0 for none). An id word has
@@ -33,15 +34,16 @@ inline constexpr uint32_t kReady = 2;    // client to host: this client's join i
 inline constexpr uint32_t kPicked = 3;   // client to host: the pick ran on the copy (its ask, if any, went before this)
 inline constexpr uint32_t kForged = 4;   // client to host: the forged ask, or the forged record, is sent
 inline constexpr uint32_t kAllSent = 5;  // host to client: the pieces are all named
-inline constexpr uint32_t kRowSeen = 6;  // client to host (deny): picture 0's row is in the table and its Want is parked
+inline constexpr uint32_t kRowSeen = 6;  // client to host (deny; several, later): picture 0's row is in the table
 inline constexpr uint32_t kRetired = 7;  // host to client (deny): picture 1 is shown, picture 0 is no longer kept
 inline constexpr uint32_t kServed = 8;   // host to client (deny): the host decided its answer to picture 0's Want
 inline constexpr uint32_t kShown = 9;      // client to host (the refresh arms): the copy shows the held texture of picture 0
-inline constexpr uint32_t kKept = 10;      // client to host (the two-life arms): its first life's pictures are kept, it is to be killed
+inline constexpr uint32_t kKept = 10;      // client to host (the two-life arms, kept): its first life's pictures are kept, kill it
 inline constexpr uint32_t kRefreshed = 11; // host to client (the refresh arms): the piece word and the id word of the refreshed picture are sent
 inline constexpr uint32_t kPiecesIn = 12;  // client to host (hostile, ids): every forged-name piece's copy has been through the gate
 inline constexpr uint32_t kBound = 13;     // client to host (birth): its copy of the host's new piece is here
 inline constexpr uint32_t kRecordSent = 14;  // host to client (record_client): the blank record is sent to the client's copy
+inline constexpr uint32_t kHang = 15;       // client to host (the consent arms): hang the fourth picture now
 inline constexpr uint32_t kControlMax = 16;
 inline constexpr uint32_t kData = 0x80000000u;
 inline constexpr uint32_t kIdWord = 0x40000000u;
@@ -81,6 +83,8 @@ bool IsRefreshArm();
 // The arms that come back to a server (rejoin, cached, damaged): the client is killed once its store keeps the host's three
 // pictures and a new process joins the same host.
 bool IsTwoLifeArm();
+// The consent arms (several..no, picture_drill_consent.cpp): three pieces painted before the client joins, a fourth on kHang.
+bool IsConsentArm();
 // 1, or 2 for the client that came back (the row picture_drill_life).
 int Life();
 bool On();
@@ -129,6 +133,12 @@ void HostOnDisconnect();
 void HostEnd();
 void ClientTick(coop::net::Session& s);
 void ClientOnDisconnect();
+
+// ---- the consent arms, the client's half (picture_drill_consent.cpp) ----
+
+// The client's tick in a consent arm, and its end on every verdict path (what the arm remembered of the host is forgotten).
+void ConsentClientTick(coop::net::Session& s);
+void ConsentEnd();
 
 // ---- the hostile arm (picture_drill_hostile.cpp): the host forges the one thing the picture_forge knob names ----
 

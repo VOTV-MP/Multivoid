@@ -49,7 +49,7 @@ enum class HSt {
     Begin, FixtureWatch, FixtureImport, WaitReady, Spawned, Painted, JoinWait, WaitPick, WaitServe, WaitForge, WaitForgeServe,
     JoinAnnounce, RecordClientWait, BirthHold, BirthDrop, BirthFind, BirthBound,
     WaitRecord, DenyRow, DenyRepainted, DenyGone, DenyServed, RefreshWait, RefreshImport, RefreshAnnounce, HostileIn, HostileTrigger,
-    KeptWait, Rejoin, RejoinImport, RejoinPick, Finished
+    KeptWait, Rejoin, RejoinImport, RejoinPick, Consent, Finished
 };
 HSt g_h = HSt::Begin;
 uint64_t g_stepAt = 0;
@@ -66,6 +66,8 @@ uint32_t g_owedBase = 0;       // the deny arm: the denials the host owed before
 std::wstring g_root;           // the rig's asset folder: the only place the fixtures are written
 CPD::Id g_oldId{};             // the refresh arms: the id the host announced for the piece before its refresh
 bool g_rejoined = false;       // the two-life arms: the client left after its first life, as the arm has it
+bool g_released = false;       // several and later: the held encodes were let go
+bool g_hung = false;           // the consent arms: the fourth piece is hung
 
 // One piece the arm spawns: its kind, a frame's size (0..3, else -1; the size picks the frame's class), the list its kind reads and,
 // for a poster, whether it is the WALL piece (poster_c_C) placed the way the game's own placement makes it.
@@ -128,7 +130,14 @@ std::vector<Spec> SpecsOf(Arm cur) {
     // the two-life arms: three pictures of one list (cached paints its fourth when the client has left)
     case Arm::Rejoin:
     case Arm::Cached:
-    case Arm::Damaged: return std::vector<Spec>(fixture::kPerList, Spec{Arm::Frame, 0, L::PicsH});
+    case Arm::Damaged:
+    case Arm::Several:
+    case Arm::Later:
+    case Arm::Click:
+    case Arm::Remember:
+    case Arm::Kept:
+    case Arm::No: return std::vector<Spec>(fixture::kPerList, Spec{Arm::Frame, 0, L::PicsH});
+    case Arm::Nothing: return {};
     case Arm::Frame: return {{cur, 0, L::PicsH}, {cur, 0, L::PicsH}};
     case Arm::Poster: return {{cur, -1, L::Posters}, {cur, -1, L::Posters}};
     case Arm::Rug: return {{cur, -1, L::Rugs}, {cur, -1, L::Rugs}};
@@ -139,6 +148,7 @@ std::vector<Spec> SpecsOf(Arm cur) {
 
 // The lists the arm's pieces read, each once.
 std::vector<MGP::List> ListsOfArm() {
+    if (CurrentArm() == Arm::Nothing) return {MGP::List::PicsH};   // no piece before the fourth, which goes in this list
     std::vector<MGP::List> lists;
     for (const Spec& spec : SpecsOf(CurrentArm()))
         if (std::find(lists.begin(), lists.end(), spec.list) == lists.end()) lists.push_back(spec.list);
@@ -148,9 +158,12 @@ std::vector<MGP::List> ListsOfArm() {
 // The arms whose pieces the host paints with its own pictures.
 bool PaintsFixtures(Arm cur) { return cur != Arm::Off && cur != Arm::Ownpick && cur != Arm::Record; }
 
-// The picture a piece is painted with: a pick arm's two pieces take picture 0 and 1, a two-life arm's take a picture each, every
-// other arm's take picture 0.
-int PictureOf(size_t piece) { return UsesTwoPictures() || IsTwoLifeArm() ? static_cast<int>(piece) : 0; }
+// The picture a piece is painted with: a pick arm's two pieces take picture 0 and 1, a two-life or consent arm's take a picture
+// each, every other arm's take picture 0.
+int PictureOf(size_t piece) { return UsesTwoPictures() || IsTwoLifeArm() || IsConsentArm() ? static_cast<int>(piece) : 0; }
+
+// The arms whose pieces stand painted before the client joins, so the host's readiness for them is its own player's.
+bool PaintsBeforeJoin() { return CurrentArm() == Arm::Join || IsConsentArm(); }
 
 // A custom piece: its `custom` flag set before its begin play, where it has one.
 void PreBegin(void*, void* actor) {
@@ -210,6 +223,20 @@ bool SpawnPieces(float dist) {
     const std::vector<Spec> specs = SpecsOf(CurrentArm());
     for (size_t n = 0; n < specs.size(); ++n)
         if (!SpawnOne(specs[n], n, specs.size(), dist)) return false;
+    return true;
+}
+
+// The fourth picture, written and imported; the piece that shows it is spawned once the import posted.
+bool AddFourth() {
+    if (!fixture::Add(g_root, MGP::List::PicsH, fixture::kPerList)) {
+        Invalid("the fourth picture could not be written");
+        return false;
+    }
+    g_importBase = fixture::Posts();
+    if (!fixture::Import()) {
+        Invalid("the game's importAssets did not run");
+        return false;
+    }
     return true;
 }
 
@@ -281,6 +308,8 @@ void HostTick(coop::net::Session& s) {
         if (!RuleOn()) return;
         if (CurrentArm() == Arm::Hostile && CurrentForge() == Forge::Off)
             return Invalid("the hostile arm needs picture_forge (begin, wrongid, ihdr, bomb, filter, rows or ids) on both peers");
+        // several and later: one picture is encoded and announced, the other two wait for the client's first row.
+        if (CurrentArm() == Arm::Several || CurrentArm() == Arm::Later) CPD::HoldReadbacks(1);
         if (!PaintsFixtures(CurrentArm())) return Go(HSt::WaitReady);
         std::string dir, why;
         if (!coop::dev::rig_asset_folder::Check(&dir, &why)) return Invalid("fixtures need rig_asset_folder: %s", why.c_str());
@@ -310,8 +339,8 @@ void HostTick(coop::net::Session& s) {
         Fact("the game imported the drill's pictures");
         return Go(HSt::WaitReady);
     case HSt::WaitReady:
-        // The join arm's pieces stand and are painted before the client joins; the others wait for its join to end.
-        if (CurrentArm() == Arm::Join ? coop::players::Registry::Get().Local() == nullptr : !PeerSaid(kReady)) return;
+        // The join and consent arms' pieces stand and are painted before the client joins; the others wait for its join to end.
+        if (PaintsBeforeJoin() ? coop::players::Registry::Get().Local() == nullptr : !PeerSaid(kReady)) return;
         if (!SpawnPieces(CurrentArm() == Arm::Forged ? -kForgedAwayCm : kSpawnAheadCm)) return Invalid("the pieces did not spawn");
         Go(HSt::Spawned);
         return;
@@ -345,7 +374,7 @@ void HostTick(coop::net::Session& s) {
                 if (!CallPick(g_pieces[i].ref.Get(), fixture::Name(PictureOf(i)))) return Invalid("the host's own pick did not run");
                 // The pick's POST tells the clients inside the call; past the join a pick that told none is the defect itself
                 // (prop_act_state_off is its red), and the client's FAIL, anchored on its family write, could never arm.
-                if (CurrentArm() != Arm::Join && coop::prop_act_state::dev::ToldOf(g_pieces[i].eid, kNameKind) == told)
+                if (!PaintsBeforeJoin() && coop::prop_act_state::dev::ToldOf(g_pieces[i].eid, kNameKind) == told)
                     return Fail("the host ran the pick and told no client");
             }
             return Go(HSt::Painted);
@@ -365,11 +394,12 @@ void HostTick(coop::net::Session& s) {
         // Every picture is encoded and announced: the client's table can hold it before it is told what to judge. The join arm's pieces
         // are painted before any client exists, and the host encodes only for a peer, so its readiness is the paint: the encodes and
         // the announces follow the joiner's world-ready, and the names reach its copies before their rows (the family's snapshot).
-        if (CurrentArm() == Arm::Join ? !AllPainted() : !AllAnnounced()) {
-            Late(CurrentArm() == Arm::Join ? "a piece the host painted does not hold its picture's name" : "a picture the host painted was never announced",
+        if (PaintsBeforeJoin() ? !AllPainted() : !AllAnnounced()) {
+            Late(PaintsBeforeJoin() ? "a piece the host painted does not hold its picture's name" : "a picture the host painted was never announced",
                  kBoundMs);
             return;
         }
+        if (IsConsentArm()) return Go(HSt::Consent);   // the client judges; the host releases its hold and hangs on its words
         switch (CurrentArm()) {
         case Arm::Cross: SendBatch(s); return Go(HSt::Finished);
         case Arm::Join:
@@ -651,9 +681,7 @@ void HostTick(coop::net::Session& s) {
     case HSt::Rejoin:
         // The host is alone. cached paints a fourth piece with a picture the client's store has never held.
         if (CurrentArm() != Arm::Cached) return Go(HSt::JoinWait);
-        if (!fixture::Add(g_root, MGP::List::PicsH, fixture::kPerList)) return Invalid("the fourth picture could not be written");
-        g_importBase = fixture::Posts();
-        if (!fixture::Import()) return Invalid("the game's importAssets did not run");
+        if (!AddFourth()) return;
         return Go(HSt::RejoinImport);
     case HSt::RejoinImport: {
         if (fixture::Posts() == g_importBase) {
@@ -661,13 +689,27 @@ void HostTick(coop::net::Session& s) {
             return;
         }
         if (!fixture::Listed(MGP::List::PicsH, fixture::kPerList)) return Invalid("the game's list does not hold the fourth picture");
-        const size_t n = fixture::kPerList;
-        if (!SpawnOne(Spec{Arm::Frame, 0, MGP::List::PicsH}, n, n, kSpawnAheadCm)) return Invalid("the fourth piece did not spawn");
+        const size_t n = g_pieces.size();
+        if (!SpawnOne(Spec{Arm::Frame, 0, MGP::List::PicsH}, n, std::max<size_t>(n, 1), kSpawnAheadCm))
+            return Invalid("the fourth piece did not spawn");
         return Go(HSt::RejoinPick);
     }
     case HSt::RejoinPick:
         if (!CallPick(g_pieces.back().ref.Get(), fixture::Name(fixture::kPerList))) return Invalid("the host's own pick did not run");
-        return Go(HSt::JoinWait);
+        return Go(IsConsentArm() ? HSt::Consent : HSt::JoinWait);
+    case HSt::Consent:
+        // The client's words: its first row is in (several, later), and it wants the fourth picture hung.
+        if (!g_released && PeerSaid(kRowSeen)) {
+            CPD::HoldReadbacks(SIZE_MAX);
+            g_released = true;
+            Fact("the client's first row is in: the held encodes go");
+        }
+        if (!g_hung && PeerSaid(kHang)) {
+            g_hung = true;
+            if (!AddFourth()) return;
+            return Go(HSt::RejoinImport);
+        }
+        return;
     case HSt::Finished:
         return;
     }
@@ -684,17 +726,17 @@ void HostEnd() {
 // the verdict: the pieces destroyed, the files deleted, importAssets once more. Before it, the disconnect is a boot relaunch (the
 // client died before its world was ready): the host keeps its state, its pieces and its fixtures, and waits for the relaunched
 // client's kReady. A verdict already said (here, or by the client: its kEnded) leaves no second one, and the end runs.
-// In a two-life arm the first leave after the client's kKept is the arm's own: the host keeps pieces and files, takes its marker
+// In a two-life arm, or kept, the first leave after the client's kKept is the arm's own: the host keeps pieces and files, takes its marker
 // base anew, so the first life's words are gone, and waits for the next.
 void HostOnDisconnect() {
     if (Ended() || PeerSaid(kEnded)) return HostEnd();
     if (!PeerSaid(kReady)) return;
-    if (IsTwoLifeArm() && !g_rejoined && PeerSaid(kKept)) {
+    if ((IsTwoLifeArm() || CurrentArm() == Arm::Kept) && !g_rejoined && PeerSaid(kKept)) {
         g_rejoined = true;
         MarkBase();
         for (Piece& p : g_pieces) p.eid = 0;
         Fact("the client left with its pictures kept -- waiting for it to come back");
-        return Go(HSt::Rejoin);
+        return Go(IsConsentArm() ? HSt::Consent : HSt::Rejoin);
     }
     Invalid("the client left mid-arm");
 }

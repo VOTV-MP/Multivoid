@@ -13,6 +13,8 @@
 //   rejoin, cached, damaged -- the client is killed once its store keeps the pictures and comes back: nothing is asked for (cached
 //     shows them with downloads off and no other, then presses Clear), and a damaged kept file is asked for once. Lives: picture_drill_life.
 //   hostile -- the host forges one thing (the picture_forge knob); the client says PASS at the refusal it meets, FAIL where it applies.
+//   several, later, click, remember, nothing, kept, no (content.custom ask) -- what a yes to the offer window lets be downloaded:
+//     the files it listed, later ones only with Remember, none after Not now (picture_drill_consent.cpp).
 
 #pragma once
 
@@ -25,7 +27,7 @@ void Tick(coop::net::Session* session);
 
 // A session's end: the client's walk is cancelled. The host's drill end (its pieces, its picture files) runs when its client left
 // after its kReady (the arm says INVALID); a client that left before it is a boot relaunch and the host waits for the next, as a
-// two-life arm does after its first life.
+// two-life arm (and kept) does after its first life.
 void OnDisconnect();
 
 }  // namespace coop::dev::picture_drill

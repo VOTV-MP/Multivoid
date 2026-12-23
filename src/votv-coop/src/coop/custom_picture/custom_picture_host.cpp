@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <deque>
 #include <iterator>
 #include <memory>
@@ -80,6 +81,7 @@ struct Flight {
 } g_flight;
 uint64_t g_nextTag = 1;
 bool     g_swept = false;
+size_t   g_readbacksLeft = SIZE_MAX;   // [dev] the picture drill's hold
 bool     g_installed = false;
 int64_t  g_lastReadMs = 0;    // steady-clock ms of the last readback's start
 int      g_dropped = 0;       // the drops said at WARN
@@ -368,7 +370,7 @@ void* TargetFor(void* world, int32_t w, int32_t h) {
 // comes); a pending peer counts, so a joiner's pictures warm while it downloads the save. A floor of kReadGapMs between two
 // readbacks bounds the hitch density whatever the encode takes.
 void StartNext() {
-    if (g_flight.on || g_queue.empty()) return;
+    if (g_flight.on || g_queue.empty() || g_readbacksLeft == 0) return;
     coop::net::Session* const s = D::Sess();
     if (!s || s->connectedPeerCount() + s->pendingPeerCount() == 0) return;
     const int64_t nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -377,6 +379,7 @@ void StartNext() {
     if (!world) return;   // no body of the host's to name the world by yet: the queue waits
     Job job = std::move(g_queue.front());
     g_queue.pop_front();
+    if (g_readbacksLeft != SIZE_MAX) --g_readbacksLeft;
     void* const texture = MGP::TextureOf(job.list, job.fname);
     int32_t sw = 0, sh = 0, w = 0, h = 0;
     if (!texture) {
@@ -510,6 +513,8 @@ void Clear() {
 }
 
 bool AllAnnounced() { return !ActiveHost() || (g_swept && g_queue.empty() && !g_flight.on); }
+
+void HoldReadbacks(size_t readbacks) { g_readbacksLeft = readbacks; }
 
 void Tick() {
     if (!ActiveHost()) return;
