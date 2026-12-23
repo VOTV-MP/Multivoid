@@ -72,6 +72,12 @@ void EventsListed() {
     Next();
 }
 
+// A question that goes away by itself fails; one that takes no click yet is waited for, within the step's own bound.
+bool QuestionTakesClicks(const char* event) {
+    if (!Await(EP::DevAsking(), "the question on '%s' went away by itself", event)) return false;
+    return EP::DevQuestionTakesClicks();
+}
+
 // ---- running, and the question ----------------------------------------------------------------------------------------------
 
 void RunSteps(Step step) {
@@ -124,7 +130,7 @@ void RunSteps(Step step) {
         return;
     case Step::AskBack:
         if (g.sub == 0) {
-            if (!AwaitSlow(EP::DevQuestionTakesClicks(), "the question on '%s' takes no click", kAskEvent)) return;
+            if (!QuestionTakesClicks(kAskEvent)) return;
             g.sub = 1;
         }
         if (Press(EP::DevBackButton(), "the Back button")) Next();
@@ -274,16 +280,16 @@ bool EarlyRunItHeld() {
     if (g.sub == 2) {
         if (g.statusEvents != g.statusBase || !EP::DevAsking()) {
             const bool late = EP::DevRunItAgeMs() >= static_cast<int>(::GetDoubleClickTime());
-            Finish(late ? RV::Outcome::Invalid : RV::Outcome::Fail, "a press on Run it %d ms after the question ran '%s'%s",
+            Finish(late ? RV::Outcome::Invalid : RV::Outcome::Fail, "a press on Run it, its click begun %d ms after the question, ran '%s'%s",
                    EP::DevRunItAgeMs(), kRunItEvent, late ? ", too late to be judged as a double click's" : "");
             return false;
         }
         if (!Await(EP::DevEarlyClicks() != g_earlyBase, "the press on Run it did not reach the question")) return false;
-        UE_LOGI("host_tools_drill: host: a press on Run it %d ms after the question ran nothing", EP::DevRunItAgeMs());
+        UE_LOGI("host_tools_drill: host: a press on Run it, its click begun %d ms after the question, ran nothing", EP::DevRunItAgeMs());
         g.sub = 3;
     }
     if (g.sub == 3) {
-        if (!AwaitSlow(EP::DevQuestionTakesClicks(), "the question on '%s' takes no click", kRunItEvent)) return false;
+        if (!QuestionTakesClicks(kRunItEvent)) return false;
         Hands::Forget();   // the next press is a new one
         g.sub = 4;
     }
@@ -302,6 +308,7 @@ void RunItSteps(Step step) {
                        readable, armed);
                 return;
             }
+            g.saved.trap = true;   // from here on a press may arm it
             g.statusBase = g.statusEvents;
             g.sub = 1;
         }
@@ -316,7 +323,6 @@ void RunItSteps(Step step) {
         Next();
         return;
     case Step::DangerRunIt:
-        g.saved.trap = true;
         if (!EarlyRunItHeld()) return;
         if (Press(EP::DevRunItButton(), "the Run it button")) Next();
         return;

@@ -306,8 +306,8 @@ std::unordered_map<std::string, KeyBind> ParseBinds(const std::string& raw, unsi
 
 // What Multivoid's own keys, the event's own rules and the game's say of `b` for `eventName`, in that order, the game's
 // from `table` (read once by the caller). Multivoid's keys ignore modifiers, so no combination on one is free, and Alt+F4 is
-// Windows'. A dangerous event's button asks for Ctrl+click, so its key must be a Ctrl combination (a press of it then
-// holds Ctrl: the same rule). The ping's key is the one that gives way: a saved bind on it is kept, and its press is the
+// Windows'. A dangerous event's button asks before it runs, and a key asks nothing, so its key must be a Ctrl combination,
+// which is not pressed by accident. The ping's key is the one that gives way: a saved bind on it is kept, and its press is the
 // event's. The dev row skips the game's question (the cheat drill's red arm).
 Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved, const GK::Table& table) {
     Refusal r;

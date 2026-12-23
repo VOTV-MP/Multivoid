@@ -80,7 +80,7 @@ struct BindRefusal {
     bool Active() const {
         return kind != coop::input::game_key_use::Kind::Free || ours != ui::overlay_hotkeys::Function::None || needsCtrl;
     }
-    bool needsCtrl = false;  // a dangerous event, bound without Ctrl held (the event's button asks for Ctrl+click)
+    bool needsCtrl = false;  // a dangerous event, bound without Ctrl held (its button asks first, its key cannot)
     bool wasSaved = false;   // a saved bind removed at load, not a key just pressed
     std::string eventName;
     std::string keyText;

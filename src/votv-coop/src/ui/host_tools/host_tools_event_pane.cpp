@@ -79,7 +79,7 @@ const ET::EventInfo* g_picked = nullptr;
 Ask g_ask = Ask::None;
 uint32_t g_askedMs = 0;         // GetTickCount() as the question took the place of the run buttons
 unsigned g_earlyClicks = 0;     // clicks on the question ignored as a part of the click that raised it
-int32_t g_runItAgeMs = 0;       // [dev] how long after the question the last press on Run it began
+int32_t g_runItAgeMs = 0;       // [dev] when the click of the last press on Run it began, from the question; below 0 before it
 bool g_answerEarly = false;     // [dev] the drill's red: an early click is answered
 std::string g_state;            // what the state text holds
 int g_enabled = -1;             // the run buttons' enabled state, -1 never written

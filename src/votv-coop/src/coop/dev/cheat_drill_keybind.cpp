@@ -56,7 +56,7 @@ constexpr uint16_t kGameKey = 'E';
 constexpr uint16_t kOurKey = 'T';   // Multivoid's chat key
 constexpr uint16_t kFreeKey = VK_F8;
 constexpr uint16_t kStoryKey = VK_F7;
-constexpr const char* kDangerEvent = "begos";   // Risk::Dangerous: its button asks for Ctrl+click
+constexpr const char* kDangerEvent = "begos";   // Risk::Dangerous: its key needs Ctrl
 constexpr uint16_t kDangerKey = VK_F9;
 constexpr const char* kModalTag = "cheat_drill_modal";   // the dialog the posted key is pressed behind
 

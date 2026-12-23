@@ -25,7 +25,7 @@ void Forget();
 
 // [dev] For the drill: the picked event's name, the buttons, whether the dangerous question is up, the clicks on it
 // ignored as a part of the click that raised it, whether a click made now would be answered, how long after the question
-// the last press on Run it began, and the red that answers an early click.
+// the click of the last press on Run it began (below 0: before it), and the red that answers an early click.
 const char* DevPicked();
 void* DevRunButton();
 void* DevForceButton();

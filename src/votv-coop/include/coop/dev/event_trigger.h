@@ -25,7 +25,7 @@ enum class Risk : uint8_t {
                     // (coop/cheats/cheat_run OpenToPlayers: Safe and not a Story category)
     Caution = 1,    // spawns hostiles / touches a synced subsystem -- the host's alone
     Dangerous = 2,  // story/save progression, player relocation, broken equipment, destroyed items or a
-                    // quit of the game -- the host's alone, Ctrl+click
+                    // quit of the game -- the host's alone, and its button asks first
 };
 
 // STRICT, CLOSED category set. Every event maps to exactly one; the menu groups by this.
