@@ -1384,6 +1384,10 @@ msgstr "无法启动多人游戏：[%1$s] %2$s"
 msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
 msgstr "开房失败 [%1$s]：%2$s（%3$s）"
 
+#: src/coop/session/host_state.cpp
+msgid "Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save."
+msgstr ""
+
 #: src/coop/session/host_start.cpp
 #, fuzzy
 msgid "Could not start multiplayer: another host action is still running."

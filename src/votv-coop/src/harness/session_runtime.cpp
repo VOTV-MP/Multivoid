@@ -6,6 +6,7 @@
 
 #include "harness/compat_boot.h"
 #include "harness/fingerprint_census.h"
+#include "harness/host_slot_gate.h"
 #include "harness/sdk_check.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/walk_timer.h"
@@ -174,6 +175,9 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
         if (why) *why = r;
         return false;
     }
+    // A host waits for the players' files to have moved and holds its save before anything reads or backs them up.
+    if (netCfg.role == coop::net::Role::Host && !g_session.running() && !harness::host_slot_gate::Admit(why))
+        return false;
     // The nickname's source of truth is session_manager (config at boot, the browser after).
     {
         // session_manager holds UTF-8 (the ini and the browser's input both emit it); a per-byte
@@ -601,6 +605,8 @@ void RunPlayLoop(bool bootedIntoGameplay) {
             }
         }
         const bool running = g_session.running();
+        // The hosted save is held for as long as its session runs, and let go by the thread that took it.
+        if (!running) harness::host_slot_gate::Release();
         // A host session ends only through a flee (a local death the revive gave up on, or a quit),
         // which stops it, tears the coop state down and travels to the menu on its own. What remains is
         // the lobby: its lifetime is the host session's, so delist it now or the heartbeat keeps a dead

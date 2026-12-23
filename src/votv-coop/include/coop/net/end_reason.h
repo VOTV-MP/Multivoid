@@ -192,6 +192,10 @@ bool ReadMaxPlayersDetail(const std::string& detail, int& n);
 std::string UdpPortDetail(int port, bool sameProgram, const std::string& program);
 bool ReadUdpPortDetail(const std::string& detail, int& port, bool& sameProgram, std::string& program);
 
+// The detail of CouldNotStart when another game on this PC hosts the same save: a token, the sentence written where it is
+// shown.
+inline constexpr const char* kSaveHostedElsewhereDetail = "save_hosted_elsewhere";
+
 namespace end_reason {
 // The table's own check, run once per session start beside the identity ones: every row has a
 // non-empty id and sentence, ids are unique, the family letter matches the value range, and a

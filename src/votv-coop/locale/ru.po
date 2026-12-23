@@ -1251,6 +1251,10 @@ msgstr "Не удалось запустить мультиплеер: [%1$s] %2
 msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
 msgstr "Не удалось запустить мультиплеер: [%1$s] %2$s (%3$s)"
 
+#: src/coop/session/host_state.cpp
+msgid "Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save."
+msgstr "Не удалось запустить мультиплеер: это сохранение уже хостит другая копия игры. Две игры не могут хостить одно сохранение."
+
 #: src/coop/session/host_start.cpp
 msgid "Could not start multiplayer: another host action is still running."
 msgstr "Не удалось запустить мультиплеер: другое действие хоста ещё выполняется."

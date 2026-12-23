@@ -965,6 +965,9 @@ msgstr "[[Could not start multiplayer: [%1$s] %2$s]]"
 msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
 msgstr "[[Could not start multiplayer: [%1$s] %2$s (%3$s)]]"
 
+msgid "Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save."
+msgstr "[[Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save.]]"
+
 msgid "Could not start multiplayer: another host action is still running."
 msgstr "[[Could not start multiplayer: another host action is still running.]]"
 

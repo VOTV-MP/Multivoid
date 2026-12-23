@@ -418,7 +418,7 @@ game under an old name clears its profiles. A profile reaches the host up to a s
 start moves what an earlier build left in `Mods\Multivoid\coop_players` there, for each save that exists (the rest stays); one that cannot be moved is used where it is
 and tried again; across drives the source waits as `<save>.moved` for a later start. Where both places hold a set the new one is used and the old is renamed `<save>.kept-<time>`
 in `Mods\Multivoid\coop_players`: to use it, close the game, rename the save's new folder to `<save>.old` and the kept one to `<save>`.
-Two Windows accounts sharing one mod folder share the old folder `[?]` (`coop/player_data`). That identity is a key in the game's `SaveGames\multivoid`, sealed to the
+Two games cannot host one save, and two Windows accounts sharing one mod folder share the old folder `[?]` (`coop/player_data`). That identity is a key in the game's `SaveGames\multivoid`, sealed to the
 Windows install: a sent folder is useless on another PC (a running program is not stopped), and one account is one player, two installs included, the first started
 bringing its key `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a drop is on the props lane.
 

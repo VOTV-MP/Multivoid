@@ -289,6 +289,9 @@ std::string CouldNotStartText(const net::Refusal& r) {
                   static_cast<unsigned>(port), who);
         return text;
     }
+    // A save another game hosts is said by its own sentence, in place of a connection code.
+    if (r.code == net::EndReason::CouldNotStart && r.detail == net::kSaveHostedElsewhereDetail)
+        return l10n::T("Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save.");
     if (r.detail.empty())
         l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: [%1$s] %2$s"), info.id, l10n::T(info.text));
     else
