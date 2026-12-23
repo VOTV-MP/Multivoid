@@ -146,7 +146,6 @@ const PF::Family kFamily = {
     .watchCount = sizeof(kWatches) / sizeof(kWatches[0]),
     .judge = &Judge,
     .budget = {4.0f, 2.0f},
-    .serveBudget = {4.0f, 2.0f},   // the judge's own pace: a faster press waits in the queue and is not refused
     .applyHostRun = &ApplyHostRun,
     .reachUU = 400.0f,   // a press at the use trace's length past the prop's bounds
     .onReply = &K::OnReply,

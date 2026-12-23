@@ -495,12 +495,14 @@ void Tick() {
         Slot& sl = g_slots[slot];
         const Queued* const head = sl.queue.Front();
         if (!head) continue;
-        // A family that paces itself serves from its own bucket of this slot, at its own budget; every other head, the prop verbs
-        // and the families that name none, shares the slot's one (the last).
+        // A family that names a pace, or that its judge charges a budget, serves from its own bucket of this slot at that pace: a
+        // press faster than the judge allows waits here instead of being refused there. Every other head shares the slot's one (the last).
         const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(head->req.family);
-        const bool paced = fam && (fam->serveBudget.burst > 0.0f || fam->serveBudget.perSecond > 0.0f);
+        const auto named = [](const coop::net::IntentBudget& b) { return b.burst > 0.0f || b.perSecond > 0.0f; };
+        const coop::net::IntentBudget pace = !fam ? coop::net::IntentBudget{} : named(fam->serveBudget) ? fam->serveBudget : fam->budget;
+        const bool paced = named(pace);
         sl.queue.Serve(sl.serve[paced ? coop::prop_act_families::IndexOf(head->req.family) : coop::prop_act_families::kMaxFamilies],
-                       paced ? fam->serveBudget : kBudget, coop::net::NowMs,
+                       paced ? pace : kBudget, coop::net::NowMs,
                        [&](const Queued& q) { return ServeHead(slot, q); });
     }
     g_refusals.Flush(Now());

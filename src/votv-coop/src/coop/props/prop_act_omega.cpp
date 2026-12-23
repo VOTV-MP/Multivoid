@@ -298,7 +298,8 @@ const PF::Family kPutOn = {
     &OnDisconnect};
 const PF::Family kTakeOff = {
     static_cast<uint8_t>(N::PropActFamily::OmegaTakeOff), "omega take-off", EL::ElementType::Npc, PF::Apply::AtGrant,
-    kTakeOffWatch, 1, nullptr, nullptr, &Judge, &ApplyTakeOff, nullptr, nullptr, nullptr, nullptr, nullptr, kDropBudget};
+    kTakeOffWatch, 1, nullptr, nullptr, &Judge, &ApplyTakeOff, nullptr, nullptr, nullptr, nullptr, nullptr, kDropBudget,
+    {16.0f, 8.0f}};   // served at the lane's pace: past the drop budget a take-off is refused, not kept waiting for half a minute
 const PF::Registrar kRegisterPutOn(kPutOn);
 const PF::Registrar kRegisterTakeOff(kTakeOff);
 
