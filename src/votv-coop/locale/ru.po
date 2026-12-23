@@ -3399,6 +3399,14 @@ msgstr "Подключиться не удалось ещё на старте. �
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "Язык текстов мода. «Автоматически» — как в игре. Изменение применяется сразу."
 
+#: src/coop/items/player_inventory_sync.cpp
+#, c-format
+msgid "The mod was updated: %u of your bags came back empty."
+msgid_plural "The mod was updated: %u of your bags came back empty."
+msgstr[0] "Мод обновился: %u ваша сумка вернулась пустой."
+msgstr[1] "Мод обновился: %u ваши сумки вернулись пустыми."
+msgstr[2] "Мод обновился: %u ваших сумок вернулись пустыми."
+
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four."
 msgstr "Чем больше игроков, тем медленнее все голодают: вдвоём — примерно три четверти обычной скорости, вчетвером — чуть больше половины."

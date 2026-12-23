@@ -4,7 +4,7 @@
 // its own process. Game thread throughout.
 //
 // An order sets one row of the stat table, adds a status effect or removes one. On a row the host
-// stores, the owner sends its fresh profile BEFORE its answer, on the lane the profile rides, so
+// stores, the owner sends its fresh profile BEFORE its answer, which it holds until the profile's stream ends, so
 // the host's stored profile follows the owner's own and the host checks it before saying so. The
 // host's own player (slot 0) is ordered and read in place by the same apply and the same read.
 

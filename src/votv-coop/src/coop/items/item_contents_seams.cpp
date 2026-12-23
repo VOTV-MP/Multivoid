@@ -166,13 +166,12 @@ bool SeedRecords(const std::string& guid, uint8_t slot, const coop::player_profi
     return added;
 }
 
-void OnProfileArrived(uint8_t slot, const std::string& guid, PS::PutOutcome outcome, const std::vector<uint8_t>& blob) {
+void OnProfileArrived(uint8_t slot, const std::string& guid, PS::PutOutcome outcome, const coop::player_profile::Profile& p,
+                      const std::vector<uint8_t>&) {
     if (!IsHost()) return;
     const bool seeds = outcome == PS::PutOutcome::Stored || outcome == PS::PutOutcome::Same;
     SetUnseedable(slot, !seeds);
     if (!seeds) return;
-    coop::player_profile::Profile p;
-    if (!coop::inventory_wire::Deserialize(blob, p)) return;
     // The wire holds no class index to read ahead of the parse: the scan follows it. A profile with no counted record and a
     // GUID with no entry has nothing to seed and nothing to end.
     const bool any = AnyTableRecord(p);

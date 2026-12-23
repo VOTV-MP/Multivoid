@@ -4027,6 +4027,12 @@ msgstr "加入在开始之前就失败了。日志里有错误信息。"
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "模组文字的语言。“自动”跟随游戏语言。更改立即生效。"
 
+#: src/coop/items/player_inventory_sync.cpp
+#, c-format
+msgid "The mod was updated: %u of your bags came back empty."
+msgid_plural "The mod was updated: %u of your bags came back empty."
+msgstr[0] ""
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four."

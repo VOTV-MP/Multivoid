@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cwchar>
+#include <deque>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,6 +54,31 @@ bool FirstTime(bool* flag) {
     if (*flag) return false;
     *flag = true;
     return true;
+}
+
+// Client: the answers not yet sent, oldest first. An answer whose order changed a number the profile carries waits for
+// the profile's stream to end, so the host holds the new profile when it reads the answer.
+struct Reply {
+    coop::net::StatOrderReplyPayload payload;
+    uint32_t serial = 0;
+    bool ready = false;
+};
+std::deque<Reply> g_replies;
+uint32_t g_replySerial = 0;
+
+void FlushReplies() {
+    while (!g_replies.empty() && g_replies.front().ready) {
+        const coop::net::StatOrderReplyPayload& p = g_replies.front().payload;
+        if (!g_session || !g_session->SendReliable(ReliableKind::StatOrderReply, &p, sizeof p))
+            UE_LOGW("[STAT-ORDER] the answer to order %u was not sent", p.token);
+        g_replies.pop_front();
+    }
+}
+
+void ReplyReady(uint32_t serial) {
+    for (Reply& r : g_replies)
+        if (r.serial == serial) r.ready = true;
+    FlushReplies();
 }
 
 std::wstring Widen(const std::string& ascii) { return std::wstring(ascii.begin(), ascii.end()); }
@@ -293,6 +319,7 @@ void OnDisconnect() {
         for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) g_saidMalformed[slot][k] = g_saidUnmatched[slot][k] = false;
     }
     g_unmatched = 0;
+    g_replies.clear();
     for (Pending& p : held) AnswerLeft(p);
 }
 
@@ -308,17 +335,15 @@ void HandleOrder(Session& s, const Session::ReliableMessage& m) {
     Result r = Result::NotReady;
     float now = 0.f;
     bool profileSent = false;
-    if (coop::net_pump::IsWorldSettled()) {
-        r = ApplyOrder(w, &now);
-        // The profile goes before the answer, on the lane the answer rides, so the host has stored it
-        // when it handles the answer.
-        if (r == Result::Applied && w.op == Op::SetStat && InProfile(w.field))
-            profileSent = coop::player_inventory_sync::SendProfileNow(&s);
-    }
-    const coop::net::StatOrderReplyPayload p = PackOrderReply(w.token, r, w.op, now);
+    const bool settled = coop::net_pump::IsWorldSettled();
+    if (settled) r = ApplyOrder(w, &now);
+    const uint32_t serial = ++g_replySerial;
+    g_replies.push_back(Reply{PackOrderReply(w.token, r, w.op, now), serial, false});
+    // The profile goes before the answer: the answer is held until the profile's stream ends.
+    if (r == Result::Applied && w.op == Op::SetStat && InProfile(w.field))
+        profileSent = coop::player_inventory_sync::SendProfileNow(&s, [serial](bool) { ReplyReady(serial); });
     LogClientApplied(w, r, r == Result::Applied ? now : 0.f, profileSent);
-    if (!s.SendReliable(ReliableKind::StatOrderReply, &p, sizeof p))
-        UE_LOGW("[STAT-ORDER] the answer to order %u was not sent", w.token);
+    if (!profileSent) ReplyReady(serial);
 }
 
 void HandleQuery(Session& s, const Session::ReliableMessage& m) {

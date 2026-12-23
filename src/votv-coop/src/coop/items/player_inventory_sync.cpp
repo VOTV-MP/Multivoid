@@ -3,8 +3,12 @@
 #include "coop/items/player_inventory_sync.h"
 
 #include "player_profile_convert.h"
+#include "player_profile_stream.h"
 
-#include "coop/net/blob_chunks.h"
+#include "coop/net/blob_chunks.h"  // Fnv64, the identity of what a poll read
+#include "coop/notice/hint_feed.h"
+#include "l10n/l10n.h"
+#include "coop/session/net_pump.h"  // IsWorldSettled
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"   // the seams drill's red arm
 #include "coop/items/inventory_wire.h"
@@ -30,12 +34,12 @@
 #include "ue_wrap/engine/save_capture.h"  // the moment the world is gathered into the save object
 #include "ue_wrap/engine/save_to_slot_hook.h"  // the moment the host's world is saved
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cwchar>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -47,19 +51,15 @@ namespace CI = ue_wrap::container_inventory;
 
 using Clock = std::chrono::steady_clock;
 
+namespace PST = coop::player_profile_stream;
+
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// Host: the reassembler of the clients' streams. What it completes goes to
-// coop/player/player_profile_store, which holds it by GUID.
-coop::blob_chunks::Assembler g_assembler;
-
-// Client: the send-dedup state.
-uint64_t          g_lastItemsHash = 0;  // the items half of the last profile sent
-Clock::time_point g_lastSend{};
+// Client: the poll's state. What was sent and is owed again is the stream's (player_profile_stream).
+uint64_t          g_saidHash = 0;      // the items of the last profile said as streamed
 uint64_t          g_oversizeHash = 0;  // the state already reported as too large to send
-uint32_t          g_sendSeq = 0;
 Clock::time_point g_lastPoll{};
-Clock::time_point g_lastSweep{};
+Clock::time_point g_lastHostTick{};
 
 // Host: the two counts a reader waits on rising (ProfilesReceived, WorldSavesWritten). Game thread.
 uint32_t g_profilesReceived  = 0;
@@ -75,7 +75,6 @@ constexpr auto kClientPoll  = std::chrono::seconds(1);
 // at the poll rate. They ride a change of the items at once, and on their own at this cadence,
 // which is the most a crash or a kill of the client can cost them.
 constexpr auto kVitalsCadence = std::chrono::seconds(30);
-constexpr auto kAsmTtl      = std::chrono::seconds(30);
 
 // The live per-player apply on join. The host pushes each joiner its profile (the one the store
 // holds, else <mod data dir>/coop_players/<slot>/<guid>.json); the client buffers it and the
@@ -84,10 +83,10 @@ constexpr auto kAsmTtl      = std::chrono::seconds(30);
 // is a capture of the HOST's, so what it carries is never this player's: with no blob the hook
 // empties it rather than keep it.
 
-// Client: the host's on-join apply blob, reassembled here (a separate assembler from the
-// host's receive path, since host-to-client is a distinct stream direction).
-coop::blob_chunks::Assembler g_clientAssembler;
+// Client: the host's on-join apply blob, and how many of its containers the host's conversion left empty, said once
+// this player is in the world.
 coop::player_profile::Profile g_pendingApply;
+uint8_t g_bagsEmptied = 0;
 // Client: where the join's world appearance puts this player, and the pose for a ProfilePose; the
 // placement reads both once (TakeJoinPlacement).
 coop::player_profile::Pose g_joinPose;
@@ -114,15 +113,6 @@ bool g_profileApplied = false;
 // any other load in this process: the session's role outlives a stopped session, so "I am a
 // client" stayed true through a later Host-with-save, whose load the hook would then have emptied.
 std::atomic<bool> g_joinApplyArmed{false};
-
-// Host: the per-slot send sequence for the on-join push (independent of the client stream's
-// sequence space; assembler keys are per sender and sequence, so they never collide).
-std::array<uint32_t, coop::net::kMaxPeers> g_hostSendSeq{};
-// Host: the per-slot pushed-this-connection latch. The push must land in the joiner's
-// pre-world window (the connect-replay edge fires at world-ready, too late), so it is driven
-// from the host tick the instant the slot is connected and its join GUID has arrived, well
-// before the client finishes its save transfer and load. Reset on disconnect.
-std::array<bool, coop::net::kMaxPeers> g_applySentToSlot{};
 
 // Client: the last place the local player was standing (see player_profile::Pose). Sampled at
 // the poll, kept while the player drives, falls or lies ragdolled.
@@ -189,10 +179,10 @@ bool Refuse(uint64_t itemsHash, const char* why) {
 }
 
 // Client: send one poll's read -- its containers read whole, then the vitals and the pose -- to the host. True when
-// the transport took it. The caller owns the poll and the dedup; this owns the bounds, the send and the dedup state a
-// send leaves behind.
-static bool SendProfile(coop::net::Session* s, ue_wrap::inventory::PlayerInventory& items, uint64_t itemsHash,
-                        CI::NestRead met, Clock::time_point now) {
+// a stream took it, and `ended`, when given, then runs once that stream ends. The caller owns the poll and whether the
+// state is due; this owns the bounds.
+static bool SendProfile(ue_wrap::inventory::PlayerInventory& items, uint64_t itemsHash, CI::NestRead met,
+                        std::function<void(bool)> ended) {
     ReadWhole(items, met);
     if (met == CI::NestRead::TooMany) return Refuse(itemsHash, "a container holds more records than a profile carries");
     if (met == CI::NestRead::TooDeep) return Refuse(itemsHash, "containers lie inside one another too deep");
@@ -213,18 +203,31 @@ static bool SendProfile(coop::net::Session* s, ue_wrap::inventory::PlayerInvento
         }
     }
     coop::inventory_wire::AppendState(blob, haveVitals ? &vitals : nullptr, g_standingPose);
-    // The transport cannot carry it, and a profile is not a list whose tail may be dropped.
-    if (blob.size() > coop::blob_chunks::MaxBlobBytes()) return Refuse(itemsHash, "it is past the transport's ceiling");
-    if (coop::blob_chunks::SendBlob(s, coop::net::ReliableKind::PlayerInventoryBlob, ++g_sendSeq, blob)) {
-        // Logged for a change of the items only: the vitals cadence is steady state, not an event.
-        if (itemsHash != g_lastItemsHash)
-            UE_LOGI("player_inventory[client]: streamed profile (%zu bytes, %zu carried) to host",
-                    blob.size(), carried);
-        g_lastItemsHash = itemsHash;
-        g_lastSend = now;
-        return true;
-    }
-    return false;  // refused -> retry next poll under a fresh seq
+    // Past the transfer's bound it cannot cross, and a profile is not a list whose tail may be dropped.
+    const size_t bytes = blob.size();
+    if (bytes > coop::inventory_wire::kMaxProfileBytes) return Refuse(itemsHash, "it is past the transfer's bound");
+    if (!PST::SendToHost(std::move(blob), itemsHash, std::move(ended))) return false;
+    // Logged for a change of the items only: the vitals cadence is steady state, not an event.
+    if (itemsHash != g_saidHash)
+        UE_LOGI("player_inventory[client]: streamed profile (%zu bytes, %zu carried) to host", bytes, carried);
+    g_saidHash = itemsHash;
+    return true;
+}
+
+// Client: what the host's conversion left empty, said once this player is in the world.
+void SayBagsEmptied() {
+    if (g_bagsEmptied == 0 || !coop::net_pump::IsWorldSettled()) return;
+    const unsigned n = g_bagsEmptied;
+    g_bagsEmptied = 0;
+    char line[256];
+    if (l10n::Fmt(line, sizeof(line),
+                  l10n::Tn("The mod was updated: %u of your bags came back empty.",
+                           "The mod was updated: %u of your bags came back empty.", n), n) < 0)
+        return;
+    coop::hint_feed::Style st;
+    st.delayMs = 5000;  // behind the join's cover, as the own-join line is
+    st.keep = coop::hint_feed::Keep::History;
+    coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Notice, st);
 }
 
 // Client: poll the carried, worn and held items at 1 Hz and stream the profile to the host. A
@@ -235,38 +238,34 @@ void ClientStreamTick(coop::net::Session* s) {
     if (now - g_lastPoll < kClientPoll) return;
     g_lastPoll = now;
     if (!g_profileApplied) return;  // this world holds no profile of ours to report
+    SayBagsEmptied();
     ue_wrap::inventory::PlayerInventory items;
     uint64_t itemsHash = 0;
     CI::NestRead met{};
     if (!ReadPoll(items, itemsHash, met)) return;  // world not up yet
     SampleStandingPose();
     if (itemsHash == g_oversizeHash) return;  // refused as it stands
-    if (itemsHash == g_lastItemsHash && now - g_lastSend < kVitalsCadence) return;
-    SendProfile(s, items, itemsHash, met, now);
+    if (!PST::Due(itemsHash, kVitalsCadence)) return;
+    SendProfile(items, itemsHash, met, {});
 }
 
-// Host: sweep stale half-assemblies and push each newly connected joiner its per-player apply
-// blob once (the pre-world connect edge). Nothing is written to disk from here: the store is cut
-// when the host's world is saved, and only then.
+// Host: push each newly connected joiner its per-player apply blob once (the pre-world connect edge). Nothing is
+// written to disk from here: the store is cut when the host's world is saved, and only then.
 void HostPersistTick(coop::net::Session* s) {
     const Clock::time_point now = Clock::now();
-    if (now - g_lastSweep < std::chrono::seconds(1)) return;
-    g_lastSweep = now;
-    g_assembler.Sweep(now, kAsmTtl);
+    if (now - g_lastHostTick < std::chrono::seconds(1)) return;
+    g_lastHostTick = now;
     // Added here, on the game thread, ahead of the first conversion.
     static const bool s_worlds =
         coop::player_profile_store::SubscribeWorldChanged(&coop::player_profile_convert::ForgetWorld);
     (void)s_worlds;
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) {
-        // The connect-edge push: once a slot is connected and its GUID has arrived (carried in the
-        // join), send it its persisted inventory once, latching on a successful enqueue only, so a
-        // channel-busy refusal or a not-yet-arrived GUID retries on the next 1 Hz tick. Reliable
-        // delivery carries the single blob to the joiner during its pre-world wait, where the
-        // receiver, installed before any world, buffers it for the save-object hook.
-        if (!g_applySentToSlot[slot] && s->IsSlotConnected(slot) &&
-            !coop::player_handshake::GuidForSlot(slot).empty()) {
-            if (SendInventoryToSlot(slot)) g_applySentToSlot[slot] = true;
-        }
+        // The connect-edge push: once a slot is connected and its GUID has arrived (carried in the join), send it its
+        // persisted inventory. The stream holds it until the joiner applies it, and owes it again when it fails; it
+        // reaches the joiner during its pre-world wait, where the sink, installed before any world, keeps it for the
+        // save-object hook.
+        if (PST::PushOwed(slot) && s->IsSlotConnected(slot) && !coop::player_handshake::GuidForSlot(slot).empty())
+            SendInventoryToSlot(slot);
     }
 }
 
@@ -416,10 +415,49 @@ void OnWorldSaveWritten(void* saveObject, const wchar_t* slotName) {
     ++g_worldSavesWritten;
 }
 
+// Host: a guest's profile arrived.
+bool FromGuest(uint8_t slot, PST::Arrived& arrived) {
+    const std::string& guid = coop::player_handshake::GuidForSlot(slot);
+    if (guid.empty()) {
+        UE_LOGW("player_inventory: a profile from slot %u but no GUID -- dropping", slot);
+        return false;
+    }
+    // Held in memory, by GUID; the disk copy is cut with the host's world save (the store's header
+    // says why no other moment will do).
+    // The store takes the bytes by value: moved in, unless a subscriber is registered, whose announce below reads them after
+    // the Put (a copy of about 2 KB, once per received profile, whenever a subscriber is registered).
+    const std::string nickJson =
+        coop::player_profile_store::NickForJson(coop::player_handshake::NicknameForSlot(slot));
+    const coop::player_profile_store::PutOutcome outcome =
+        !g_arrivedSubs.empty()
+            ? coop::player_profile_store::Put(guid, std::vector<uint8_t>(arrived.bytes), nickJson)
+            : coop::player_profile_store::Put(guid, std::move(arrived.bytes), nickJson);
+    ++g_profilesReceived;
+    // The seams drill's red arm (never set): the arrival is not announced.
+    static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "profile";
+    if (redSkips) return true;
+    for (size_t i = 0; i < g_arrivedSubs.size(); ++i)
+        g_arrivedSubs[i](slot, guid, outcome, arrived.profile, arrived.bytes);
+    return true;
+}
+
+// Client: the host's apply blob arrived.
+bool FromHost(PST::Arrived& arrived, uint8_t emptied) {
+    g_pendingApply = std::move(arrived.profile);
+    g_bagsEmptied = emptied;
+    g_hasPendingApply.store(true, std::memory_order_release);
+    UE_LOGI("player_inventory[client]: received per-player apply blob from host (%zu bytes, "
+            "inventory=%zu equip=%zu hold=%zu, containers left empty=%u)", arrived.bytes.size(),
+            g_pendingApply.items.inventory.size(), g_pendingApply.items.equipment.size(),
+            g_pendingApply.items.hold.size(), static_cast<unsigned>(emptied));
+    return true;
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    PST::Install(session, PST::Handlers{&FromGuest, &FromHost});
     ue_wrap::save_to_slot_hook::AddWritten(&OnWorldSaveWritten);
     ue_wrap::save_capture::SetWorldGatherHook(&OnWorldGather);
     // Arm the engine's pre-materialise apply point (a no-op until a client join has a pending
@@ -511,66 +549,15 @@ void Tick() {
     }
 }
 
-bool SendProfileNow(coop::net::Session* s) {
+bool SendProfileNow(coop::net::Session* s, std::function<void(bool)> ended) {
     if (!s || !s->connected() || !g_profileApplied) return false;
     ue_wrap::inventory::PlayerInventory items;
     uint64_t itemsHash = 0;
     CI::NestRead met{};
     if (!ReadPoll(items, itemsHash, met)) return false;
     SampleStandingPose();
-    // No hash or cadence check: the caller has just changed the vitals the profile carries.
-    return SendProfile(s, items, itemsHash, met, Clock::now());
-}
-
-void OnReliable(const coop::net::BlobChunkPayload& p, uint8_t senderPeerSlot) {
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s) return;
-
-    // The client direction: the host pushed this client its per-player apply blob.
-    if (s->role() == coop::net::Role::Client) {
-        if (senderPeerSlot != 0) return;  // only the host pushes the apply blob
-        std::vector<uint8_t> blob;
-        if (!g_clientAssembler.OnChunk(p, senderPeerSlot, blob)) return;  // not complete yet
-        coop::player_profile::Profile inv;
-        if (!coop::inventory_wire::Deserialize(blob, inv)) {
-            UE_LOGW("player_inventory[client]: host apply blob (%zu bytes) failed to deserialize "
-                    "-- ignoring (will keep waiting / fall back)", blob.size());
-            return;
-        }
-        g_pendingApply = std::move(inv);
-        g_hasPendingApply.store(true, std::memory_order_release);
-        UE_LOGI("player_inventory[client]: received per-player apply blob from host (%zu bytes, "
-                "inventory=%zu equip=%zu hold=%zu)", blob.size(),
-                g_pendingApply.items.inventory.size(), g_pendingApply.items.equipment.size(),
-                g_pendingApply.items.hold.size());
-        return;
-    }
-
-    // The host direction: a client slot streamed its live inventory to persist.
-    if (s->role() != coop::net::Role::Host) return;
-    if (senderPeerSlot < 1 || senderPeerSlot >= coop::net::kMaxPeers) return;  // a CLIENT slot
-    std::vector<uint8_t> blob;
-    if (!g_assembler.OnChunk(p, senderPeerSlot, blob)) return;  // not complete yet
-    const std::string& guid = coop::player_handshake::GuidForSlot(senderPeerSlot);
-    if (guid.empty()) {
-        UE_LOGW("player_inventory: inventory blob from slot %u but no GUID -- dropping",
-                senderPeerSlot);
-        return;
-    }
-    // Held in memory, by GUID; the disk copy is cut with the host's world save (the store's header
-    // says why no other moment will do).
-    // The store takes the bytes by value: moved in, unless a subscriber is registered, whose announce below reads them after
-    // the Put (a copy of about 2 KB, once per received profile, whenever a subscriber is registered).
-    const std::string nickJson =
-        coop::player_profile_store::NickForJson(coop::player_handshake::NicknameForSlot(senderPeerSlot));
-    const coop::player_profile_store::PutOutcome outcome =
-        !g_arrivedSubs.empty() ? coop::player_profile_store::Put(guid, std::vector<uint8_t>(blob), nickJson)
-                         : coop::player_profile_store::Put(guid, std::move(blob), nickJson);
-    ++g_profilesReceived;
-    // The seams drill's red arm (never set): the arrival is not announced.
-    static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "profile";
-    if (redSkips) return;
-    for (size_t i = 0; i < g_arrivedSubs.size(); ++i) g_arrivedSubs[i](senderPeerSlot, guid, outcome, blob);
+    // Not asked whether it is due: the caller has just changed the vitals the profile carries.
+    return SendProfile(items, itemsHash, met, std::move(ended));
 }
 
 uint32_t ProfilesReceived() { return g_profilesReceived; }
@@ -660,7 +647,7 @@ bool SendInventoryToSlot(int peerSlot) {
     bool usable = false;
     if (found == PS::Found::Yes) {
         int emptied = 0;
-        switch (PC::BringUp(blob, emptied)) {
+        switch (PC::BringUp(guid, blob, emptied)) {
         case PC::Stored::NotYet:
             return false;  // the world is not up: asked again next tick
         case PC::Stored::Current:
@@ -701,14 +688,14 @@ bool SendInventoryToSlot(int peerSlot) {
         // The bytes the joiner is handed are the host's own (the store's, amended): what they count is the host's to start from.
         coop::item_contents::SeedFromStoredProfile(static_cast<uint8_t>(peerSlot), guid, blob);
     }
-    if (coop::blob_chunks::SendBlobToSlot(s, peerSlot, coop::net::ReliableKind::PlayerInventoryBlob,
-                                          ++g_hostSendSeq[peerSlot], blob)) {
+    const size_t bytes = blob.size();
+    // The count of emptied containers stays owed until a push of it is applied.
+    if (PST::PushToSlot(peerSlot, std::move(blob), PC::Untold(guid), [guid = std::string(guid)] { PC::Told(guid); })) {
         UE_LOGI("player_inventory: sent slot %d guid=%s its per-player inventory (%zu-byte blob)",
-                peerSlot, guid.c_str(), blob.size());
+                peerSlot, guid.c_str(), bytes);
         return true;
     }
-    UE_LOGW("player_inventory: send to slot %d refused (channel busy) -- will RETRY next tick "
-            "(NOT latched as sent)", peerSlot);
+    UE_LOGW("player_inventory: no stream for slot %d's inventory -- will RETRY next tick", peerSlot);
     return false;
 }
 
@@ -732,19 +719,18 @@ void OnDisconnectForSlot(int peerSlot) {
     if (!s || s->role() != coop::net::Role::Host) return;
     // The leaver's profile stays held by GUID: a rejoin gets it back, and the next save of the
     // host's world cuts it to disk with everyone else's.
-    if (peerSlot >= 0 && peerSlot < coop::net::kMaxPeers)
-        g_applySentToSlot[peerSlot] = false;  // a rejoin re-pushes the apply blob
+    PST::OnDisconnectForSlot(peerSlot);  // a rejoin is pushed the apply blob again
 }
 
 void OnDisconnect() {
     // Host: nothing to do. This edge is "the last client left", not "the hosted world ended": what
     // is held stays for a rejoin and for the next save (the store drops it when another world is
     // loaded to host).
-    // Client: reset the send dedup so a reconnect re-streams, and drop any pending apply blob and
-    // its assembler, so a rejoin waits for a fresh host push and never applies a stale inventory
-    // to a new world.
-    g_lastItemsHash = 0;
-    g_lastSend = Clock::time_point{};
+    // Client: forget what was sent so a reconnect re-streams, and drop any pending apply blob, so a rejoin waits for a
+    // fresh host push and never applies a stale inventory to a new world.
+    PST::OnDisconnect();
+    g_saidHash = 0;
+    g_bagsEmptied = 0;
     g_joinPose = {};
     g_joinPlacement = JoinPlacement::StartPoint;
     g_standingPose = {};
@@ -754,7 +740,6 @@ void OnDisconnect() {
     g_joinApplyArmed.store(false, std::memory_order_release);
     g_profileApplied = false;
     g_pendingApply = coop::player_profile::Profile{};
-    g_clientAssembler.Clear();
 }
 
 }  // namespace coop::player_inventory_sync

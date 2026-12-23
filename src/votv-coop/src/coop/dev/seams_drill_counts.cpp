@@ -73,7 +73,8 @@ void OnJudgedDestroy(int slot, PropActFamily family, coop::element::ElementId ei
             static_cast<unsigned>(eid), destroyed ? 1 : 0);
 }
 
-void OnProfileArrived(uint8_t slot, const std::string& guid, PS::PutOutcome outcome, const std::vector<uint8_t>& blob) {
+void OnProfileArrived(uint8_t slot, const std::string& guid, PS::PutOutcome outcome, const coop::player_profile::Profile&,
+                      const std::vector<uint8_t>& blob) {
     Counts& c = g_counts;
     ++c.arrived;
     switch (outcome) {

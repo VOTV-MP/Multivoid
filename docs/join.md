@@ -484,7 +484,7 @@ and it is the reason the relay's own silence stays.
 | `Join` | each peer | element id, nickname, skin, preferences, game target, build claim, game build |
 | `RosterRow` | host to all | who occupies a slot, zero meaning empty, and the host's number for that occupancy; re-sent as state |
 | `SaveTransferRequest`, `BulkBegin`, `BulkChunk`, `BulkEnd` | client, then host | the request; then the world as one bulk stream of the Save type (its Begin names the stream, its meta the game mode and the sidecar bytes; the receiver answers with one End) |
-| `PlayerInventoryBlob` | both | the per-player profile, pre-world |
+| `BulkBegin`, `BulkChunk`, `BulkEnd` (the Profile type) | both | the per-player profile, one bulk stream, pre-world |
 | `ClientWorldReady` | client to host | once per world, after its save replay, at quiescence |
 | `JoinPhaseNote` | host to one client | once a second while the host is working a phase of this join, or its link is delivering the bracket (`Draining`, `done` = KiB delivered): which phase, and how far in |
 | `SnapshotBegin`, `PropSpawn`, `PropSnapPos`, `PropDestroy`, `SnapshotComplete` | host to one client | the bracket; a `PropSnapPos` carries the host's drive context for its prop, and the client drops one older than a drive END still on its copy `[?]` |

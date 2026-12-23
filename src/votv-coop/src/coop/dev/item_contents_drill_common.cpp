@@ -158,13 +158,12 @@ namespace {
 std::vector<uint8_t> g_rawBlob;
 std::string g_rawGuid;
 
-void OnRawProfile(uint8_t, const std::string& guid, coop::player_profile_store::PutOutcome outcome, const std::vector<uint8_t>& blob) {
+void OnRawProfile(uint8_t, const std::string& guid, coop::player_profile_store::PutOutcome outcome,
+                  const coop::player_profile::Profile& p, const std::vector<uint8_t>& blob) {
     if (outcome != coop::player_profile_store::PutOutcome::Stored && outcome != coop::player_profile_store::PutOutcome::Same) return;
     g_rawGuid = guid;
     g_rawBlob = blob;
     // The key path: the gas can records of the profile as it arrived (the hand's hold and the pockets), said when they change.
-    coop::player_profile::Profile p;
-    if (!coop::inventory_wire::Deserialize(blob, p)) return;
     std::string cans;
     char amount[32];
     const auto note = [&](const char* where, const ue_wrap::save_record::SaveRecord& r) {

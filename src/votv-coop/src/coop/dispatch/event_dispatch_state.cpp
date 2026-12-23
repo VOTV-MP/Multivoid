@@ -1,7 +1,7 @@
 // coop/dispatch/event_dispatch_state.cpp -- the keyed device-state reliable-kind case bodies:
 // the keyed toggle family, the keypad, the power panel, the ATV, the drone, the window and
 // grime scalars, the trash pile counters, the kerfur convert, the device claim, the PC user's tab, sleep, email,
-// inventory, voice, the host's server-scope settings, a machine's local dev grants, and an admin's stat orders and queries. The client-to-host intent cases live in
+// voice, the host's server-scope settings, a machine's local dev grants, and an admin's stat orders and queries. The client-to-host intent cases live in
 // event_dispatch_intent.cpp and the signal-pipeline cases in event_dispatch_signal.cpp; see
 // coop/dispatch/event_dispatch.h.
 
@@ -13,7 +13,6 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/world/email_sync.h"
 #include "coop/world/decal_inbox.h"
-#include "coop/items/player_inventory_sync.h"  // the inventory blob receiver
 #include "coop/voice/voice_chat.h"
 #include "coop/interactables/drone_sync.h"
 #include "coop/interactables/grime_decal_wire.h"  // the grime decal wire's receive boundary
@@ -529,24 +528,6 @@ bool HandleStateEvent(net::Session& session,
                 ? static_cast<uint8_t>(msg.senderPeerSlot)
                 : static_cast<uint8_t>(0xFF);
         coop::email_sync::OnReliable(ep, eslot);
-        break;
-    }
-    case net::ReliableKind::PlayerInventoryBlob: {
-        // A client streams its serialised inventory to the host, chunked. Assembly and persistence
-        // (the per-guid file, with a magic, a checksum and a backup, rate-limited) live in the
-        // module. Host-terminal; never relayed.
-        if (msg.payloadLen < sizeof(net::BlobChunkPayload)) {
-            UE_LOGW("event_feed: PlayerInventoryBlob payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::BlobChunkPayload));
-            break;
-        }
-        net::BlobChunkPayload ip{};
-        std::memcpy(&ip, msg.payload, sizeof(ip));
-        const uint8_t islot =
-            (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
-                ? static_cast<uint8_t>(msg.senderPeerSlot)
-                : static_cast<uint8_t>(0xFF);
-        coop::player_inventory_sync::OnReliable(ip, islot);
         break;
     }
     case net::ReliableKind::ContainerContents: {

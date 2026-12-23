@@ -231,10 +231,6 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     case ReliableKind::BulkBegin:
     case ReliableKind::BulkChunk:
     case ReliableKind::BulkEnd:
-    // The per-player inventory blob is pre-world by design: the joiner must hold it before the save
-    // object is ready, the one window to substitute the inventory. The receiver only deserialises
-    // and stores it.
-    case ReliableKind::PlayerInventoryBlob:
     // EventFire's receiver is engine-free pre-world: it policy-checks and queues until the eventer
     // resolves, so a story row fired during a joiner's load window is replayed rather than
     // swallowed; the client's dedupe makes the overlap with the snapshot idempotent.

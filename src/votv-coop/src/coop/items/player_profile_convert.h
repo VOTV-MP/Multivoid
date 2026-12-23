@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace coop::player_profile_convert {
@@ -18,9 +19,13 @@ enum class Stored {
     Unreadable,  // no version this build reads, or more than a profile carries once converted
 };
 
-// `blob` as the store gave it, brought to the current version. `emptied` is the number of containers that came back
-// empty.
-Stored BringUp(std::vector<uint8_t>& blob, int& emptied);
+// The stored `blob` of `guid`, as the store gave it, brought to the current version. `emptied` is the number of
+// containers that came back empty, which the guest is owed the word of.
+Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied);
+
+// The containers emptied for `guid` that no push has carried to them yet, at most 255; Told when one has.
+uint8_t Untold(const std::string& guid);
+void Told(const std::string& guid);
 
 // Another world is hosted: the slots the profiles converted in the last one took are no claim in it.
 void ForgetWorld(uint32_t serial);

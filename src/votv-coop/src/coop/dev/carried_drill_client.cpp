@@ -49,6 +49,7 @@ Step     g_step = Step::Settle;
 uint64_t g_stepMs = 0;
 uint64_t g_nextMs = 0;
 ue_wrap::CachedObjRef g_worn, g_pocket;   // the mirrors of the two packs, in the first life
+bool g_profileEnded = false, g_profileTaken = false;   // the stream of the profile with both records
 
 bool SecondLife() {
     static const bool second = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill_life) == "2";
@@ -324,13 +325,19 @@ void StepRead() {
 }
 
 void StepSend(coop::net::Session* s) {
-    if (coop::player_inventory_sync::SendProfileNow(s)) { Next(Step::Flush); return; }
+    g_profileEnded = g_profileTaken = false;
+    const auto ended = [](bool applied) { g_profileEnded = true; g_profileTaken = applied; };
+    if (coop::player_inventory_sync::SendProfileNow(s, ended)) { Next(Step::Flush); return; }
     if (Expired(kStepBoundMs)) End(RV::Outcome::Invalid, "the profile with both records was never sent");
 }
 
-void StepFlush(coop::net::Session* s) {
-    if (!s->SlotReliableIdle(0)) {
-        if (Expired(kStepBoundMs)) End(RV::Outcome::Invalid, "the host never acknowledged the profile with both records");
+void StepFlush() {
+    if (!g_profileEnded) {
+        if (Expired(kStepBoundMs)) End(RV::Outcome::Invalid, "the stream of the profile with both records never ended");
+        return;
+    }
+    if (!g_profileTaken) {
+        End(RV::Outcome::Invalid, "the host did not apply the profile with both records");
         return;
     }
     UE_LOGI("[CARRIED-DRILL] CLIENT LIFE DONE: the host has the profile with both records");
@@ -396,7 +403,7 @@ void ClientTick(coop::net::Session* s) {
         return;
     case Step::Read:       StepRead(); return;
     case Step::Send:       StepSend(s); return;
-    case Step::Flush:      StepFlush(s); return;
+    case Step::Flush:      StepFlush(); return;
     case Step::Back:       StepBack(); return;
     case Step::Done:       return;
     }
@@ -405,6 +412,7 @@ void ClientTick(coop::net::Session* s) {
 void ClientReset() {
     g_step = Step::Settle;
     g_stepMs = g_nextMs = 0;
+    g_profileEnded = g_profileTaken = false;
     g_worn.Reset();
     g_pocket.Reset();
 }

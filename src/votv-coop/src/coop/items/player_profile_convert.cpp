@@ -12,6 +12,8 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/world/world_singleton.h"
 
+#include <algorithm>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -27,6 +29,8 @@ constexpr size_t kSlotCarried = 512;     // records of one slot a container carr
 
 // The slots the profiles converted in this hosted world took.
 std::unordered_set<int32_t> g_converted;
+// Per guid, the containers emptied that its guest has not been told of.
+std::unordered_map<std::string, int> g_untold;
 
 // The GObjStack index a container's record names, or -1.
 int32_t NamedBy(const SR::SaveRecord& r) {
@@ -107,7 +111,7 @@ void LiftProjection(coop::player_profile::Profile& p) {
 
 }  // namespace
 
-Stored BringUp(std::vector<uint8_t>& blob, int& emptied) {
+Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied) {
     emptied = 0;
     coop::player_profile::Profile p;
     uint8_t version = 0;
@@ -127,9 +131,20 @@ Stored BringUp(std::vector<uint8_t>& blob, int& emptied) {
     std::vector<uint8_t> out = W::Serialize(p);
     if (out.size() > W::kMaxProfileBytes) return Stored::Unreadable;
     blob = std::move(out);
+    if (emptied > 0) g_untold[guid] = emptied;
     return Stored::Converted;
 }
 
-void ForgetWorld(uint32_t) { g_converted.clear(); }
+uint8_t Untold(const std::string& guid) {
+    const auto it = g_untold.find(guid);
+    return it == g_untold.end() ? 0 : static_cast<uint8_t>((std::min)(it->second, 255));
+}
+
+void Told(const std::string& guid) { g_untold.erase(guid); }
+
+void ForgetWorld(uint32_t) {
+    g_converted.clear();
+    g_untold.clear();
+}
 
 }  // namespace coop::player_profile_convert

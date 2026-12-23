@@ -136,7 +136,7 @@ enum class MsgType : uint8_t {
 inline constexpr size_t kReliableKindSpace = 1024;
 
 // Payload kinds carried inside a Reliable message. A retired value is never reused: 16, 17, 21,
-// 22, 24, 26, 29, 43, 44, 71, 138, 188, 306, 307, 308, 309, 317 and 318 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
+// 22, 24, 26, 29, 43, 44, 69, 71, 138, 188, 306, 307, 308, 309, 317 and 318 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
 // (ReliableHeader::kind), so a kind may take any value below kReliableKindSpace. The first kind at or past 256
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
@@ -419,10 +419,6 @@ enum class ReliableKind : uint16_t {
     // Host to all: play the wisp's fatality tear on its mirror and attach the victim's puppet to it.
     // WispTearPayload.
     WispTear = 68,
-
-    // Client to host: the peer's serialized inventory, on change; the host persists it under the
-    // peer's guid. Host to client on join with the stored inventory. BlobChunkPayload; never relayed.
-    PlayerInventoryBlob = 69,
 
     // Client to host: a kerfur radial-menu verb for this kerfur. The host runs it; Follow follows
     // the requesting player's puppet, which the Blueprint cannot do for a remote player. A chunked blob

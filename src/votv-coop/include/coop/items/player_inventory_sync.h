@@ -16,42 +16,31 @@
 
 #pragma once
 
+#include "coop/items/player_profile.h"
 #include "coop/player/player_profile_store.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
-namespace coop::net { class Session; struct BlobChunkPayload; }
+namespace coop::net { class Session; }
 
 namespace coop::player_inventory_sync {
 
-// Cache the session pointer and register the two save seams. Called at every session start.
+// Cache the session pointer, register the profile's bulk type and the two save seams. Called at every session start.
 void Install(coop::net::Session* session);
-
-// ---- transport and host persistence ----
-
-// Bidirectional PlayerInventoryBlob receiver (event_feed -> here); branches by role:
-//   * HOST receiving from a CLIENT slot (1..): one chunk of that client's inventory STREAM.
-//     Reassembles (per-sender) and hands a complete blob to the profile store, which holds
-//     the newest one per GUID.
-//   * CLIENT receiving from the HOST (slot 0): one chunk of the host's ON-JOIN apply blob.
-//     Reassembles and, on completion, deserializes + stashes it as the pending
-//     per-player inventory (HasPendingApply()), to be written into the save object by the
-//     SaveObjectReadyHook before the world materializes.
-// Game thread.
-void OnReliable(const coop::net::BlobChunkPayload& p, uint8_t senderPeerSlot);
 
 // ---- the live apply on join: host to client, then the save-object-ready hook ----
 
 // HOST: send peer `peerSlot` its per-player profile (the one the store holds, else its file,
-// FNV-verified with a .bak fallback; the starter kit when there is neither -- never another
-// player's inventory). Chunked to that ONE slot over PlayerInventoryBlob. Called from the host tick the
-// moment the slot is connected and its GUID has arrived, so the blob lands in the joiner's
-// pre-world window. No-op off the host or when the peer's GUID hasn't arrived. Returns true iff
-// the blob was actually enqueued -- the caller (HostPersistTick) latches "sent" ONLY on true, and retries next tick on a channel-busy refusal
-// (else the connect-edge refusal was never retried -> the client never got its inventory). Game thread.
+// FNV-verified with a .bak fallback, converted when an older build wrote it; the starter kit when there is neither --
+// never another player's inventory), as one bulk stream to that ONE slot (coop/items/player_profile_stream). Called
+// from the host tick while the slot is connected, its GUID has arrived and the push is owed, so the blob lands in the
+// joiner's pre-world window. No-op off the host, when the peer's GUID hasn't arrived, or while the hosted world cannot
+// yet convert an old profile. True when a stream was queued; a stream that does not end applied is owed again. Game
+// thread.
 bool SendInventoryToSlot(int peerSlot);
 
 // CLIENT: true once the host's on-join apply blob has arrived + deserialized (the join boot waits
@@ -83,27 +72,27 @@ void OnDisconnectForSlot(int peerSlot);
 // what the store holds -- on a host this edge is the last client leaving. Game thread.
 void OnDisconnect();
 
-// CLIENT: send this client's profile now, on the stream's path, past the stream's hash and cadence
-// checks; a send restarts the stream's 30 s cadence. False when the stream is shut (not connected,
-// or this world was not built from a host profile, so the host keeps the one it holds), when the
-// items do not read, when a container holds more than the profile carries, or when the transport refused or the
-// profile is too large. Game thread.
-bool SendProfileNow(coop::net::Session* s);
+// CLIENT: send this client's profile now, on the stream's path, without asking whether it is due; a send restarts the
+// stream's 30 s cadence. False when the stream is shut (not connected, or this world was not built from a host
+// profile, so the host keeps the one it holds), when the items do not read, when a container holds more than the
+// profile carries, or when no stream took it. True: `ended`, when given, runs once on the game thread when the newest
+// profile stream ends, told whether the host applied it; a disconnect drops it. Game thread.
+bool SendProfileNow(coop::net::Session* s, std::function<void(bool)> ended = {});
 
-// HOST: how many client profile blobs have been assembled and handed to the store so far: one per complete stream
-// that came from a sender with a GUID (a complete stream dropped for want of one is not counted), an identical blob
-// included (the store skips those, so its own state does not move). A reader waits on the count rising. Game thread.
+// HOST: how many client profiles have been handed to the store so far: one per stream that came from a sender with a
+// GUID, an identical blob included (the store skips those, so its own state does not move). A reader waits on the count
+// rising. Game thread.
 uint32_t ProfilesReceived();
 
 // HOST: a consumer of the client profiles the stream completed. Called on the game thread, once per received profile, right
-// after the store's Put and its count above, with the sender's slot and GUID, what the store did with the blob, and the
-// received bytes (`blob` is valid only during the call; a subscriber copies what it keeps and parses it itself). The
-// announce carries what is true at that point and no policy: Same, Quarantined and InvalidGuid are announced as they came.
+// after the store's Put and its count above, with the sender's slot and GUID, what the store did with the blob, the
+// profile as it was parsed and the received bytes (both valid only during the call; a subscriber copies what it keeps).
+// The announce carries what is true at that point and no policy: Same, Quarantined and InvalidGuid are announced as they came.
 // The list is called in registration order; a subscriber is added once at install
 // and never removed, and a second Subscribe of the same function is a no-op. A subscriber only reads: it must not
 // subscribe or unsubscribe inside a call, and must not call the profile store's mutators. False only for a null function.
 using ProfileArrivedFn = void (*)(uint8_t slot, const std::string& guid, coop::player_profile_store::PutOutcome outcome,
-                                  const std::vector<uint8_t>& blob);
+                                  const coop::player_profile::Profile& profile, const std::vector<uint8_t>& blob);
 bool SubscribeProfileArrived(ProfileArrivedFn fn);
 
 // HOST: how many writes of the hosted world's save object have been seen and had their profiles cut to disk (the
