@@ -80,6 +80,7 @@ int g_selfCheckStep     = -1;  // -1 = idle; the dev scrim self-check's phase co
 enum class Press { Idle, Aim, Down, Up, Released };
 Press    g_press          = Press::Idle;
 PC::Aim  g_aim;
+void*    g_target         = nullptr;   // the widget the click in hand began on
 uint64_t g_pressUntilMs   = 0;
 uint64_t g_releaseMs      = 0;
 bool     g_pointerUsed    = false;   // this run took the pointer, so this run gives it back
@@ -91,6 +92,7 @@ uint64_t g_inputSerial    = 0;       // ...and the drain count at that moment
 void Finish() {
     UE_LOGW("server_browser_native: SELFTEST END -- ended at phase %d", g_selfCheckStep);
     g_selfCheckStep = -1;
+    if (g_press == Press::Up) PC::PostUp(g_aim);   // stood down in mid-press: the game is not left holding the button
     g_press = Press::Idle;
     if (g_pointerUsed) ui::native_pointer::Release();
     g_pointerUsed = false;
@@ -151,11 +153,15 @@ Click ClickStep(void* widget, const char* verdict, const char* what, const ue_wr
     const uint64_t now = ::GetTickCount64();
     if (g_press == Press::Idle) {
         if (!point && !Usable(widget)) return Click::NoRect;
-        PC::Forget(g_aim);
+        g_aim = PC::Aim{};
+        g_target = widget;
         g_press = Press::Aim;
         g_pressUntilMs = now + kWaitMs;
         g_pointerUsed = true;
     }
+    // Until the release the target must stand; after it the click may be what took it away.
+    if (g_press != Press::Released && widget != g_target)
+        return Missed(verdict, what, "the target went away or was replaced before the release");
     switch (g_press) {
         case Press::Aim:
             switch (point ? PC::AimAtPoint(g_aim, point->X, point->Y) : PC::AimAtWidget(g_aim, widget)) {

@@ -90,12 +90,12 @@ Move Run(int step, const Frame& f) {
                 holdUntilMs = nowMs + kWaitMs;
             }
             const bool open = ui::server_browser_native::IsOpen();
-            // A box laid out past the bound is left to the click phase, which says it has no rect.
-            if (!(open && Usable(F::Box(F::Include::Locked))) && nowMs < holdUntilMs) return Hold();
+            const bool laid = open && Usable(F::Box(F::Include::Locked));
+            if (!laid && nowMs < holdUntilMs) return Hold();
             g_reopened = false;   // the wait is over: the next run of the self-check opens and waits anew
-            if (!open) {
-                UE_LOGE("server_browser_native: INCLUDE INVALID -- the browser did not re-open for the include phases "
-                        "within the wait, so what a box does is UNMEASURED -- not passing.");
+            if (!laid) {
+                UE_LOGE("server_browser_native: INCLUDE INVALID -- %s within the wait, so what a box does is UNMEASURED "
+                        "-- not passing.", open ? "the include boxes were not laid out" : "the browser did not re-open");
                 return Jump(kDblFind);   // the ladder ends on the DOUBLE CLICK JOIN verdict, whatever came before
             }
             if (!PickBox()) return Jump(kDblFind);
@@ -150,10 +150,12 @@ Move Run(int step, const Frame& f) {
             break;
         }
         case kDblLaid:
-            // The list lays the scrolled-to row out before it can be clicked; past the bound the click phase says it
-            // has no rect.
-            if (!Usable(ui::server_browser_table::RowList().ButtonOfRank(g_dblIndex)) && nowMs < holdUntilMs) return Hold();
-            break;
+            // The list lays the scrolled-to row out before it can be clicked.
+            if (Usable(ui::server_browser_table::RowList().ButtonOfRank(g_dblIndex))) break;
+            if (nowMs < holdUntilMs) return Hold();
+            UE_LOGE("server_browser_native: DOUBLE CLICK JOIN INVALID -- the full server's row was not laid out within the "
+                    "wait, so whether a double click joins is UNMEASURED -- not passing.");
+            return End();
         case kDblClick1:
         case kDblClick2: {
             void* const btn = ui::server_browser_table::RowList().ButtonOfRank(g_dblIndex);

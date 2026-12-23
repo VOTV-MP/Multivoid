@@ -154,8 +154,6 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
             break;
         }
         case kRowVerify: {
-            // A row read unhovered before the click is read once more now that Slate has handled a press there.
-            if (g_rowHovered < 0) g_rowHovered = ui::server_browser_native::HoveredRow();
             const char* sel = ui::server_browser_native::SelectedRowId();
             const bool picked = sel && *sel;
             if (!picked) PC::LostClick();
