@@ -27,9 +27,10 @@ namespace R  = ue_wrap::reflection;
 namespace GT = ue_wrap::game_thread;
 namespace EN = ue_wrap::engine;
 
-// The bounds on an ignite's fuel are the widest range a sender's Blueprint draws from, the burning wisp's [1, 60]; the
-// cremator's [20, 30] lies inside it. The cremator Blueprint's own numbers for damage: a hit on a player under 10 health
-// is the lethal one (9999 damage, the cremator achievement), any other is 10 damage.
+// The bounds on an ignite's fuel: what the burning wisp (1 to 60) and the cremator (20 to 30) ask for. A flammable
+// thing burns with its own fuel, which has no upper bound in the game; more than 60 arrives as 60. The cremator
+// Blueprint's own numbers for damage: a hit on a player under 10 health is the lethal one (9999 damage, the cremator
+// achievement), any other is 10 damage.
 constexpr float kIgniteMinS     = 1.f;
 constexpr float kIgniteMaxS     = 60.f;
 constexpr float kLethalBelow    = 10.f;

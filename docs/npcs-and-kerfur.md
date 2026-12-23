@@ -252,7 +252,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `EntitySpawn`, `EntityDestroy` | the host to all | class, id, transform, scale, whether save-persisted; the id |
 | `EntityPose` (stream) | the host to all | a pose batch, fair-share rotated |
 | `OwnerEntitySpawn`, `OwnerEntityPose`, `OwnerEntityDestroy` | the owner to all | a stalker's birth, pose and death |
-| `WispGrab`, `WispTear`, `WispTouch` | the host to the victim; `WispTear` to all | the grab and its delay; the tear to play on the mirror; a touching wisp's eid |
+| `WispGrab`, `WispTear`, `WispTouch`, `WispTouchAnswer` | the host to the victim; `WispTear` to all; the answer to the host | the grab and its delay; the tear to play on the mirror; a touching wisp's eid; whether its scene began |
 | `OrbEvent` | the host to all; the host to the toucher | the orb's id and its encounter's begin; the orb's id and that it caught this player |
 | `RoachState`, `RoachConsumed` | the host to all; a client to the host | a page of the infestation; a stomped or eaten roach |
 | `KerfurConvertRequest`, `KerfurConvert` | a client to the host; the host to all | a turn-on or turn-off to perform; the form transition with both ids, the form, the class and the pose |

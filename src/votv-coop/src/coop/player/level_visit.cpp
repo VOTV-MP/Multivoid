@@ -411,12 +411,17 @@ sg::Verdict OnEndPre(const sg::Call& call) {
 
 QuitListener g_quitListener = nullptr;
 
-sg::Verdict OnQuitGamePre(void* context, void* sourceObject, const uint8_t* parms) {
+// A quit that goes on, its caller offered to the listener first.
+sg::Verdict LetQuit(void* sourceObject) {
     if (g_quitListener) g_quitListener(sourceObject);
-    if (g_phase == Phase::None) return sg::Verdict::Run;
+    return sg::Verdict::Run;
+}
+
+sg::Verdict OnQuitGamePre(void* context, void* sourceObject, const uint8_t* parms) {
+    if (g_phase == Phase::None) return LetQuit(sourceObject);
     void* worldContext = (parms && g_quitCtxOff >= 0) ? *reinterpret_cast<void* const*>(parms + g_quitCtxOff) : nullptr;
     if (!FromVisitedMap(sourceObject) && !FromVisitedMap(context) && !FromVisitedMap(worldContext))
-        return sg::Verdict::Run;
+        return LetQuit(sourceObject);
     if (g_hookCheckQuit) {
         g_hookCheckQuit = false;
         return sg::Verdict::Cancel;

@@ -9,9 +9,10 @@
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CPickup.cpp:428-435; its on-foot test is CanUse's, :379).
 //
 // The orange, purple and green wisps are spent by a served touch, as the game spends them. The white and black wisps
-// end the guest's game: the guest goes to the menu where the game would have quit, and the wisp stays on the host,
-// touching no other guest, until that guest has left. A wisp that would end the HOST's game ends the session first,
-// with its own reason. Coop layer; game thread.
+// end the guest's game: the guest answers whether the scene began and goes to the menu where the game would have quit.
+// The wisp stays on the host, touching no other guest, until the answer says no scene is on, or until the guest whose
+// scene began has left, and then it goes too. A wisp that would end the HOST's game ends the session first, with its
+// own reason. Coop layer; game thread.
 
 #pragma once
 
@@ -31,6 +32,10 @@ void OnDisconnect();
 
 // GUEST: the host's word that the wisp `wispEid` touched this player. Game thread.
 void OnTouch(uint32_t wispEid);
+
+// HOST: the answer of the guest in `senderSlot` to a white or black wisp's touch. One that no record waits for is
+// dropped. Game thread.
+void OnAnswer(int senderSlot, uint32_t wispEid, bool begun);
 
 // True while this machine runs a copy's touch stub on the host's word, as player_hit::InApply is for a hit.
 bool InReplay();

@@ -1,8 +1,8 @@
 // coop/creatures/npc_mirror_families.cpp -- the rows of coop/creatures/npc_mirror_families.h: each family's graph, the
 // entries of it that run on a marked mirror, what is set up for the mirror and what its install parks. An entry is a
 // cooked byte offset into the class's ubergraph, so a game update moves it; every other entry of the graph is refused,
-// and an entry the loaded graph lacks is refused with them. Each list says what its entries do and why they are
-// presentation only.
+// and an entry the loaded graph lacks is refused with them. Each list says what its entries do and why this machine may
+// run them: they show the creature, or act on this machine's own player.
 
 #include "npc_mirror_families.h"  // src-local: the row type and the lookups
 
@@ -68,7 +68,7 @@ constexpr int32_t kZombie[] = {
 // reverse) and the fade timeline's update, which the pose drive's landing replay starts. Refused everywhere: the
 // contact of the Sphere with this machine's player (it moves, turns, quits or saves), the wander and its waits, the
 // door opener, the water and the sight of a pawn, the timeline's finish (it destroys the actor, the host's to do) and
-// BeginPlay. A mirror's copy runs its own graph only for the listed entries, so one that is named stays refused.
+// BeginPlay. A mirror's copy runs its own graph only for the listed entries; every other one stays refused.
 
 // wisp_w_C, the white wisp: the fade, its scene timeline's update (the view, the post-process and the camera turned
 // to the light; only the contact starts it) and the tick, which after the landing only turns the player's head while

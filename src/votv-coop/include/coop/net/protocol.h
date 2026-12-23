@@ -1839,6 +1839,11 @@ enum class ReliableKind : uint16_t {
     // served only once its world is ready. Host authored: a client's copy is refused at the host's receive edge; never
     // relayed; not pre-world.
     WispTouch = 452,
+    // CLIENT->HOST: whether the scene of the white or black wisp that touched this player is on (WispTouchAnswerPayload);
+    // sent for each such touch, and again when a begun scene ends without the leave. The host keeps the wisp for this
+    // player until a "no", its end or this player's leave, which takes the wisp when the last word was "yes"; an answer
+    // still queued as the link closes is lost, and the wisp stays. Never relayed; not pre-world.
+    WispTouchAnswer = 454,
 };
 
 #pragma pack(push, 1)
@@ -5086,6 +5091,14 @@ struct WispTouchPayload {
     uint32_t wispEid;
 };
 static_assert(sizeof(WispTouchPayload) == 4, "WispTouchPayload must be exactly 4 bytes");
+
+// The touched player's answer (WispTouchAnswer), client to host: the eid it was told, and whether its scene is on.
+struct WispTouchAnswerPayload {
+    uint32_t wispEid;
+    uint8_t  begun;   // 0 or 1; anything else is malformed
+    uint8_t  pad[3];  // zero
+};
+static_assert(sizeof(WispTouchAnswerPayload) == 8, "WispTouchAnswerPayload must be exactly 8 bytes");
 
 // A cremator's hit on a player (CrematorHit), host to the victim's own machine. `key` is the cremator's lane key as
 // KeyedTogglePayload carries it; `verb` is kCrematorHitVerb*; `igniteSeconds` is read for the ignite verb alone.

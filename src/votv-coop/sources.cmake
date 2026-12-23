@@ -88,6 +88,7 @@ set(VOTVCOOP_SOURCES
     src/coop/dispatch/event_dispatch_dev.cpp
     src/coop/dispatch/event_dispatch_requester_feedback.cpp
     src/coop/dispatch/event_dispatch_atv_part.cpp
+    src/coop/dispatch/event_dispatch_wisp.cpp
     src/coop/dispatch/event_dispatch_kerfur_command.cpp
     src/coop/dispatch/event_dispatch_signal.cpp
     src/coop/dispatch/event_dispatch_state.cpp

@@ -1,6 +1,6 @@
 // coop/dispatch/event_dispatch_entity.cpp -- the entity-lifecycle and held-item reliable kinds:
 // PropStickState, PropRelease, PropSpawn, PropDestroy, PropConvert, PropSnapPos, the
-// owner-entity lane, EntitySpawn and EntityDestroy, GeomOctaEvent, WispTouch, the world-actor pair, PyramidGather and
+// owner-entity lane, EntitySpawn and EntityDestroy, GeomOctaEvent, the world-actor pair, PyramidGather and
 // ItemActivate. Each case validates at the trust boundary and hands off to its module. The driven
 // prop's kinds are in event_dispatch_prop_drive.cpp. See coop/dispatch/event_dispatch.h.
 
@@ -28,7 +28,6 @@
 #include "coop/world/world_actor_sync.h"  // the world-actor mirror receivers
 #include "coop/creatures/piramid_sync.h"      // the PyramidGather receiver
 #include "coop/creatures/geom_octa_relay.h"   // the Geom Octa's decisions replayed on a client
-#include "coop/creatures/wisp_touch.h"       // the WispTouch receiver
 #include "coop/props/prop_nametag.h"      // a prop's nametag, the host's
 #include "coop/creatures/orb_authority.h"     // the black orb's encounter, judged by the host
 #include "coop/world/ufo_sync.h"              // the ambient UFOs' paths and the Midas run, the host's
@@ -536,17 +535,6 @@ bool HandleEntityEvent(net::Session& session,
         ue_wrap::game_thread::Post([pCopy] {
             ::coop::npc_mirror::OnEntityDestroy(pCopy);
         });
-        break;
-    }
-    case net::ReliableKind::WispTouch: {
-        // A wisp's touch of this player. Exact length; wisp_touch judges the rest on the game thread.
-        if (msg.payloadLen != sizeof(net::WispTouchPayload)) {
-            UE_LOGW("event_feed: WispTouch payload is %zu bytes -- dropping", static_cast<size_t>(msg.payloadLen));
-            break;
-        }
-        net::WispTouchPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        ue_wrap::game_thread::Post([p] { ::coop::wisp_touch::OnTouch(p.wispEid); });
         break;
     }
     case net::ReliableKind::GeomOctaEvent: {

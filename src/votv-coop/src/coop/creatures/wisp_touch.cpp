@@ -26,6 +26,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine_pawn.h"  // DestroyActor
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/daynightcycle.h"
 #include "ue_wrap/world/profile.h"
@@ -92,15 +93,13 @@ constexpr int kTagStub = 0x57540100;   // 'WT' and the row
 constexpr int kTagRewind = 0x57540200;
 constexpr int kTagSave = 0x57540300;
 
-// How long a sent white or black touch can still end: the capture and the trip to the menu, with room. Past it the
-// record is as if it were never made, so a guest that could not run the touch and leaves later takes no wisp.
-constexpr uint64_t kSceneBoundMs = 60000;
-
 // HOST: a sent white or black touch per guest slot, and the wisps a touch has spent but not yet destroyed (a second
-// overlap of the same frame still finds them alive).
+// overlap of the same frame still finds them alive). A record ends with its wisp, with the guest's word that no scene
+// began, or with the guest's leave, which takes the wisp only when the scene had begun.
 struct Pending {
     ue_wrap::CachedObjRef wisp;
-    uint64_t sentMs = 0;
+    uint32_t eid = 0;
+    bool     begun = false;  // the guest said its scene began
 };
 Pending g_pending[PL::kMaxPeers];
 constexpr size_t kSpent = 8;
@@ -117,6 +116,7 @@ struct Scene {
     int32_t               index = -1;  // the copy's slot and serial, what its end is told by
     int32_t               serial = 0;
     int32_t               endEntry = 0;
+    uint32_t              eid = 0;  // the wisp's, for the word that takes "began" back
 };
 Scene g_scene;
 
@@ -154,7 +154,7 @@ void Refuse(Why why) {
 // ---- the host ----
 
 bool SceneStands(const Pending& p) {
-    return p.wisp.Get() && coop::net::NowMs() - p.sentMs < kSceneBoundMs;
+    return p.wisp.Get() != nullptr;
 }
 
 bool Taken(void* wisp) {
@@ -203,8 +203,9 @@ void Serve(coop::net::Session& s, const TouchRow& row, void* wisp, void* puppet)
         g_spentNext = (g_spentNext + 1) % kSpent;
         PostDespawn(s, wisp, row.rewinds);
     } else {
+        pending = Pending{};
         pending.wisp.Set(wisp);
-        pending.sentMs = coop::net::NowMs();
+        pending.eid = payload.wispEid;
     }
 }
 
@@ -233,11 +234,12 @@ sg::Verdict OnStubPre(const sg::Call& call) {
     return sg::Verdict::Cancel;
 }
 
-// A guest that left in the scene takes the wisp with it: joining again, it does not meet it at the same spot.
+// A guest that left in the scene takes the wisp with it: joining again, it does not meet it at the same spot. One that
+// left before it said the scene began leaves the wisp where it is.
 void OnSlotDeparted(int slot, const std::string&) {
     if (slot < 0 || slot >= PL::kMaxPeers) return;
     Pending& pending = g_pending[slot];
-    void* const wisp = SceneStands(pending) ? pending.wisp.Get() : nullptr;
+    void* const wisp = pending.begun ? pending.wisp.Get() : nullptr;
     pending = Pending{};
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (wisp && s) PostDespawn(*s, wisp, /*rewind=*/false);
@@ -259,6 +261,26 @@ void OnQuit(void* caller) {
 
 // ---- the guest ----
 
+// The guest's word on a white or black wisp's touch: whether a scene began, or that a begun one is off.
+void Answer(coop::net::Session& s, uint32_t wispEid, bool begun) {
+    coop::net::WispTouchAnswerPayload payload{};
+    payload.wispEid = wispEid;
+    payload.begun = begun ? 1 : 0;
+    if (!s.SendReliable(coop::net::ReliableKind::WispTouchAnswer, &payload, sizeof(payload)))
+        UE_LOGW("wisp_touch: the answer to a touch could not be sent (eid %u, begun %d)", wispEid, begun ? 1 : 0);
+}
+
+// A scene that will not end in the leave: its world is gone, and its copy with it. The host has its wisp back.
+void DropScene() {
+    if (!g_scene.on) return;
+    const uint32_t eid = g_scene.eid;
+    g_scene = Scene{};
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    if (s && s->running()) Answer(*s, eid, false);
+}
+
+void OnWorldChange() noexcept { DropScene(); }
+
 // The scene's end, from the two places that can see it: only posted, since both stand inside engine calls. The
 // session and the world are asked again when the task runs, and a session's end has cleared the scene by then.
 void PostLeave() {
@@ -268,8 +290,8 @@ void PostLeave() {
     const uint64_t stops = s->StopCount();
     GT::Post([s, stops] {
         if (!g_scene.on || !g_scene.leaving) return;
+        if (!s->running() || s->StopCount() != stops || !coop::net_pump::IsWorldSettled()) return DropScene();
         g_scene = Scene{};
-        if (!s->running() || s->StopCount() != stops || !coop::net_pump::IsWorldSettled()) return;
         ++g_counts.scenesEnded;
         UE_LOGI("wisp_touch: the wisp's scene ended -- leaving for the menu");
         coop::join_progress::NoteDisconnect(coop::net::EndReason::WispThrewYouOut, std::string(), /*afterJoin=*/true);
@@ -329,32 +351,28 @@ bool RunTouch(const TouchRow& row, void* copy, void* me) {
     return called;
 }
 
-void BeginScene(const TouchRow& row, void* copy) {
+void BeginScene(const TouchRow& row, void* copy, uint32_t eid) {
     g_scene = Scene{};
     g_scene.on = true;
     g_scene.copy.Set(copy);
     g_scene.index = R::InternalIndexOf(copy);
     g_scene.serial = R::AllocateSlotSerial(g_scene.index);
     g_scene.endEntry = row.sceneEndEntry;
+    g_scene.eid = eid;
     ++g_counts.scenesBegun;
     UE_LOGI("wisp_touch: a %ls has this player", row.cls);
 }
 
-}  // namespace
-
-void OnTouch(uint32_t wispEid) {
-    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->running() || s->role() != coop::net::Role::Client) return;
-    void* const copy = EL::LiveActorOfType(static_cast<EL::ElementId>(wispEid), EL::ElementType::Npc);
-    const TouchRow* const row = RowOfCopy(copy);
-    if (!row || !NB::IsMarkedMirror(copy)) return Refuse(Why::NoCopy);
-    if (g_scene.on) return Refuse(Why::OwnSceneOn);
+// The touch run on this player. True when a white or black wisp's scene began with it.
+bool Take(uint32_t wispEid, const TouchRow* row, void* copy) {
+    if (!row || !NB::IsMarkedMirror(copy)) return Refuse(Why::NoCopy), false;
+    if (g_scene.on) return Refuse(Why::OwnSceneOn), false;
     void* const me = PL::Registry::Get().Local();
     float dead = 0.f;
     if (!me || !R::IsLive(me) || !ue_wrap::vitals::Read(ue_wrap::vitals::Field::Dead, &dead) || dead != 0.f)
-        return Refuse(Why::OwnNotAlive);
+        return Refuse(Why::OwnNotAlive), false;
     if (row->movesVictim) coop::atv_passenger::Leave("a wisp touched this player");
-    if (!RunTouch(*row, copy, me)) return Refuse(Why::NoStub);
+    if (!RunTouch(*row, copy, me)) return Refuse(Why::NoStub), false;
     ++g_counts.ran;
     UE_LOGI("wisp_touch: a %ls's touch ran on this player (eid %u)", row->cls, wispEid);
     bool begun = false;
@@ -364,7 +382,31 @@ void OnTouch(uint32_t wispEid) {
     } else if (row->begins == Begins::Save) {
         begun = g_replaySaved;
     }
-    if (begun) BeginScene(*row, copy);
+    if (begun) BeginScene(*row, copy, wispEid);
+    return begun;
+}
+
+}  // namespace
+
+void OnTouch(uint32_t wispEid) {
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || s->role() != coop::net::Role::Client) return;
+    void* const copy = EL::LiveActorOfType(static_cast<EL::ElementId>(wispEid), EL::ElementType::Npc);
+    const TouchRow* const row = RowOfCopy(copy);
+    const bool begun = Take(wispEid, row, copy);
+    // A touch that spends the wisp is over with it. Without the copy its class is unknown here: the host drops an
+    // answer it does not wait for.
+    if (!row || row->begins != Begins::None) Answer(*s, wispEid, begun);
+}
+
+void OnAnswer(int senderSlot, uint32_t wispEid, bool begun) {
+    if (senderSlot < 1 || senderSlot >= PL::kMaxPeers) return;
+    Pending& pending = g_pending[senderSlot];
+    if (!pending.wisp.Get() || pending.eid != wispEid || (begun && pending.begun)) return;
+    if (begun) pending.begun = true;
+    else pending = Pending{};
+    UE_LOGI("wisp_touch: slot %d says the scene of wisp eid %u %s", senderSlot, wispEid,
+            begun ? "began" : "is not on -- the wisp is free again");
 }
 
 bool InReplay() { return g_replaying != nullptr; }
@@ -388,6 +430,7 @@ void Install(coop::net::Session* session) {
         NB::SetRefusedListener(&OnRefused);
         coop::level_visit::SetQuitListener(&OnQuit);
         coop::net_pump::SubscribeSlotDeparted(&OnSlotDeparted);
+        ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     }
     static bool s_deaths = false;
     static uint64_t s_retryAtMs = 0;

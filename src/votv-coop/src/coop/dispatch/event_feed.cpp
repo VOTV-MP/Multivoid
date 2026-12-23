@@ -37,7 +37,6 @@
 #include "coop/player/sleep_sync.h"          // PayOwed: a client's rest state at its pace
 #include "coop/world/alarm_sync.h"           // PayOwed: a client's alarm request at its pace
 #include "coop/player/player_hit.h"
-#include "coop/creatures/wisp_tear_mirror.h"  // WispGrab and WispTear receivers
 #include "coop/player/local_body.h"     // the host's own skin belongs in its own roster row
 #include "coop/player/nick_color.h"  // ResetSlots() at bringup -- a colour lands before its row
 #include "coop/player/nameplate.h"   // ResetSlots() at bringup -- so does a hidden-plate pref
@@ -228,33 +227,6 @@ void Update(net::Session& session, void* localPlayer) {
             // owner to apply to its own player. Host-only origin (only the host runs creatures); not in
             // the relay whitelist. The bounds, the target id check and the apply live in player_hit.
             coop::player_hit::OnReceived(msg.payload, msg.payloadLen);
-            break;
-        }
-        case net::ReliableKind::WispGrab: {
-            // The host's killer wisp grabbed this peer's puppet; the host neutralised its own death
-            // and tells the owner to ragdoll-die after a fixed delay. Host-only origin;
-            // wisp_tear_mirror verifies the addressed element id. Not relayed.
-            if (msg.payloadLen < sizeof(net::WispGrabPayload)) {
-                UE_LOGW("event_feed: WispGrab payload too short (%zu < %zu)",
-                        static_cast<size_t>(msg.payloadLen), sizeof(net::WispGrabPayload));
-                break;
-            }
-            net::WispGrabPayload p{};
-            std::memcpy(&p, msg.payload, sizeof(p));
-            ue_wrap::game_thread::Post([p] { coop::wisp_tear_mirror::OnWispGrab(p); });
-            break;
-        }
-        case net::ReliableKind::WispTear: {
-            // The fatality tear on the local wisp mirror, then the deferred hold of the victim's
-            // puppet. Host-only origin; the wisp is resolved by element id; not relayed.
-            if (msg.payloadLen < sizeof(net::WispTearPayload)) {
-                UE_LOGW("event_feed: WispTear payload too short (%zu < %zu)",
-                        static_cast<size_t>(msg.payloadLen), sizeof(net::WispTearPayload));
-                break;
-            }
-            net::WispTearPayload p{};
-            std::memcpy(&p, msg.payload, sizeof(p));
-            ue_wrap::game_thread::Post([p] { coop::wisp_tear_mirror::OnWispTear(p); });
             break;
         }
         case net::ReliableKind::UpgradeLevels: {
@@ -485,6 +457,7 @@ void Update(net::Session& session, void* localPlayer) {
             if (HandleRequesterFeedbackEvent(session, msg)) break;
             if (HandleCheatEvent(session, msg)) break;
             if (HandleAtvPartEvent(session, msg)) break;
+            if (HandleWispEvent(session, msg)) break;
             if (HandleKerfurCommandEvent(session, msg)) break;
             if (HandleShotsEvent(session, msg)) break;
             if (HandleBuryEvent(session, msg)) break;

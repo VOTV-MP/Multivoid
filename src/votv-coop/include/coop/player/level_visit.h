@@ -70,8 +70,8 @@ void OnPeerLeft(uint8_t slot);
 // on the same state lives by the same rule.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
-// One listener offered the caller of each QuitGame before this module judges it (a lane that must act before the game
-// ends); it refuses nothing. Game thread.
+// One listener offered the caller of each QuitGame this module lets through, before it runs (a lane that must act
+// before the game ends); it refuses nothing. Game thread.
 using QuitListener = void (*)(void* caller);
 void SetQuitListener(QuitListener listener);
 
