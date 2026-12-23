@@ -79,9 +79,18 @@ std::vector<ProfileArrivedFn> g_arrivedSubs;
 
 constexpr auto kClientPoll  = std::chrono::seconds(1);
 // The vitals drain every second and the player walks, so they would re-send the whole profile
-// at the poll rate. They ride a change of the items at once, and on their own at this cadence,
-// which is the most a crash or a kill of the client can cost them.
+// at the poll rate. They ride a change of the items at once, and on their own at VitalsCadence,
+// never more often than this; that cadence is the most a crash or a kill of the client can cost them.
 constexpr auto kVitalsCadence = std::chrono::seconds(30);
+constexpr size_t kVitalsBytesPerSecond = 16 * 1024;
+size_t g_sentBytes = 0;  // client: the size of the last profile queued
+
+// Client: how long a send for the vitals or the pose alone waits. Each one re-sends the whole profile, so a large one
+// goes less often: a second for each 16 KiB of the last one sent.
+std::chrono::seconds VitalsCadence() {
+    const std::chrono::seconds bySize((g_sentBytes + kVitalsBytesPerSecond - 1) / kVitalsBytesPerSecond);
+    return bySize > kVitalsCadence ? bySize : kVitalsCadence;
+}
 
 // The live per-player apply on join. The host pushes each joiner its profile (the one the store
 // holds, else <mod data dir>/coop_players/<slot>/<guid>.json); the client buffers it and the
@@ -231,6 +240,7 @@ static bool SendProfile(ue_wrap::inventory::PlayerInventory& items, uint64_t ite
     if (bytes > coop::inventory_wire::kMaxProfileBytes) return Refuse(itemsHash, "it is past the transfer's bound");
     if (!PST::SendToHost(std::move(blob), itemsHash, std::move(ended))) return false;
     ++g_sends;
+    g_sentBytes = bytes;
     PN::SaveTaken();
     g_oversizeHash = 0;  // a return to the refused state is refused, and said, again
     // Logged for a change of the items only: the vitals cadence is steady state, not an event.
@@ -241,7 +251,7 @@ static bool SendProfile(ue_wrap::inventory::PlayerInventory& items, uint64_t ite
 }
 
 // Client: poll the carried, worn and held items at 1 Hz and stream the profile to the host. A
-// change of the items goes at once; the vitals and the pose alone go at kVitalsCadence, and are
+// change of the items goes at once; the vitals and the pose alone go at VitalsCadence, and are
 // not even read on a poll that will not send.
 void ClientStreamTick(coop::net::Session* s) {
     const Clock::time_point now = Clock::now();
@@ -257,7 +267,7 @@ void ClientStreamTick(coop::net::Session* s) {
     g_polledHash = itemsHash;
     SampleStandingPose();
     if (itemsHash == g_oversizeHash) return;  // refused as it stands
-    if (!PST::Due(itemsHash, kVitalsCadence)) return;
+    if (!PST::Due(itemsHash, VitalsCadence())) return;
     SendProfile(items, itemsHash, met, {});
 }
 
@@ -765,6 +775,7 @@ void OnDisconnect() {
     // fresh host push and never applies a stale inventory to a new world.
     PST::OnDisconnect();
     g_saidHash = 0;
+    g_sentBytes = 0;
     PN::Reset();
     g_joinPose = {};
     g_joinPlacement = JoinPlacement::StartPoint;

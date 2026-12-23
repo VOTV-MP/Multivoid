@@ -17,6 +17,7 @@
 #include "ue_wrap/world/world_singleton.h"
 
 #include <algorithm>
+#include <chrono>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -36,6 +37,9 @@ constexpr size_t kSlotCarried = 512;     // records of one slot a container carr
 std::unordered_set<int32_t> g_converted;
 // Per guid, the containers emptied that its guest has not been told of.
 std::unordered_map<std::string, int> g_untold;
+// Per guid whose old profile could not be kept, when its conversion is asked again.
+std::unordered_map<std::string, std::chrono::steady_clock::time_point> g_keepRetry;
+constexpr auto kKeepRetry = std::chrono::seconds(5);
 
 // The red arm of carried_drill=old (never set): the conversion takes no slot as claimed.
 bool RedClaimOff() {
@@ -84,9 +88,9 @@ bool Claimed(std::unordered_set<int32_t>& out) {
 
 // One record of a version 3 profile. A container that names a slot nothing claims gets that slot's records; else, or when
 // it lies at the depth limit with records in it, it is carried with none, so its own init does not fill it anew. One that
-// names none was never set up and stays as it is.
+// names none was never set up and stays as it is. A container that comes back empty is added to `lost`.
 void Convert(SR::SaveRecord& r, int depth, std::unordered_set<int32_t>& claimed, Taken& taken, size_t& records,
-             int& emptied) {
+             std::vector<Lost>& lost) {
     if (!CI::CarriesInventoryIndex(r) || !CI::ResolveContainerRecord(r)) return;
     const int32_t index = r.ints[0][0];
     CI::ClearInventoryIndex(r);
@@ -95,16 +99,14 @@ void Convert(SR::SaveRecord& r, int depth, std::unordered_set<int32_t>& claimed,
     int32_t length = 0;
     if (index < CI::kPersonalSlots || claimed.count(index) != 0 || !CI::ReadStack(index, inside, kSlotCarried, length) ||
         (depth >= CI::kMaxNestDepth && !inside.empty()) || records + inside.size() > W::kMaxNestedRecords) {
-        ++emptied;
-        UE_LOGW("player_inventory: a stored '%ls' comes back empty: its slot %d is not this player's to take",
-                r.className.c_str(), index);
+        lost.push_back({r.className, index, false});
         return;
     }
     claimed.insert(index);
     taken[&r] = index;
     records += inside.size();
     r.nested = std::move(inside);
-    for (auto& child : r.nested) Convert(child, depth + 1, claimed, taken, records, emptied);
+    for (auto& child : r.nested) Convert(child, depth + 1, claimed, taken, records, lost);
 }
 
 // The slots of `r` and of everything inside it.
@@ -130,7 +132,7 @@ void LiftProjection(coop::player_profile::Profile& p) {
 
 }  // namespace
 
-bool FitBytes(coop::player_profile::Profile& p, size_t bound, Taken& taken, int& emptied) {
+bool FitBytes(coop::player_profile::Profile& p, size_t bound, Taken& taken, std::vector<Lost>& lost) {
     std::vector<uint8_t> bytes;
     while (W::Serialize(p).size() > bound) {
         SR::SaveRecord* largest = nullptr;
@@ -145,8 +147,7 @@ bool FitBytes(coop::player_profile::Profile& p, size_t bound, Taken& taken, int&
             }
         });
         if (!largest) return false;
-        ++emptied;
-        UE_LOGW("player_inventory: a stored '%ls' comes back empty: it did not fit", largest->className.c_str());
+        lost.push_back({largest->className, -1, true});
         GiveBack(*largest, taken);
         largest->nested.clear();
     }
@@ -155,11 +156,14 @@ bool FitBytes(coop::player_profile::Profile& p, size_t bound, Taken& taken, int&
 
 Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied) {
     emptied = 0;
+    const auto retry = g_keepRetry.find(guid);
+    if (retry != g_keepRetry.end() && std::chrono::steady_clock::now() < retry->second) return Stored::NotYet;
     coop::player_profile::Profile p;
     uint8_t version = 0;
     if (!W::Deserialize(blob, p, &version)) return Stored::Unreadable;
     if (version == W::kVersion) return Stored::Current;
     Taken taken;
+    std::vector<Lost> lost;  // said once the old profile is kept
     if (version == W::kVersionProjection) {
         LiftProjection(p);
     } else {
@@ -168,14 +172,26 @@ Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied
         if (!coop::host_world_settle::Settled() || !Claimed(claimed)) return Stored::NotYet;
         if (RedClaimOff()) claimed.clear();
         size_t records = 0;
-        for (auto& r : p.items.inventory) Convert(r, 0, claimed, taken, records, emptied);
-        for (auto& e : p.items.equipment) Convert(e.data, 0, claimed, taken, records, emptied);
-        for (auto& e : p.items.hold) Convert(e.data, 0, claimed, taken, records, emptied);
+        for (auto& r : p.items.inventory) Convert(r, 0, claimed, taken, records, lost);
+        for (auto& e : p.items.equipment) Convert(e.data, 0, claimed, taken, records, lost);
+        for (auto& e : p.items.hold) Convert(e.data, 0, claimed, taken, records, lost);
     }
-    if (!FitBytes(p, W::kMaxProfileBytes, taken, emptied)) return Stored::Unreadable;
+    if (!FitBytes(p, W::kMaxProfileBytes, taken, lost)) return Stored::Unreadable;
     // Nothing of the player's is thrown away: the old profile is kept whole before one with an empty container can
     // replace it.
-    if (emptied > 0 && !PS::KeepOriginal(guid)) return Stored::NotYet;
+    if (!lost.empty() && !PS::KeepOriginal(guid)) {
+        g_keepRetry[guid] = std::chrono::steady_clock::now() + kKeepRetry;
+        return Stored::NotYet;
+    }
+    g_keepRetry.erase(guid);
+    for (const Lost& l : lost) {
+        if (l.didNotFit)
+            UE_LOGW("player_inventory: a stored '%ls' comes back empty: it did not fit", l.className.c_str());
+        else
+            UE_LOGW("player_inventory: a stored '%ls' comes back empty: its slot %d is not this player's to take",
+                    l.className.c_str(), l.slot);
+    }
+    emptied = static_cast<int>(lost.size());
     for (const auto& t : taken) g_converted.insert(t.second);
     blob = W::Serialize(p);
     if (emptied > 0) g_untold[guid] = emptied;
@@ -192,6 +208,7 @@ void Told(const std::string& guid) { g_untold.erase(guid); }
 void ForgetWorld(uint32_t) {
     g_converted.clear();
     g_untold.clear();
+    g_keepRetry.clear();
 }
 
 }  // namespace coop::player_profile_convert

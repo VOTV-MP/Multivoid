@@ -8,6 +8,7 @@
 #include "coop/config/config.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/items/player_inventory_sync.h"
+#include "coop/net/bulk/bulk_receive.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/session.h"
 #include "coop/save/save_transfer.h"
@@ -23,6 +24,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <utility>
@@ -248,8 +250,10 @@ void DriveMenuModeJoinWorldBoot() {
     // process is shutting down.
     auto waitForApplyBlob = []() -> bool {
         namespace PIS = coop::player_inventory_sync;
+        namespace BK = coop::net::bulk;
         if (PIS::HasPendingApply()) return true;
-        const ULONGLONG w0 = ::GetTickCount64();
+        ULONGLONG heardAt = ::GetTickCount64();  // the wait's start, then each look that found the profile grown
+        uint64_t lastBytes = 0, sawBytes = 0, sawTotal = 0;
         const bool deaf = coop::dev::join_abort_drill::WaitIgnoresAbort();  // [dev] the drill's red
         while (!PIS::HasPendingApply()) {
             if (coop::shutdown::IsShuttingDown()) return false;
@@ -264,15 +268,27 @@ void DriveMenuModeJoinWorldBoot() {
             // The host sends this the moment the slot's guid arrives and retries every tick on a
             // refusal, and it always has something to send -- the stored profile, its file, or the
             // starter kit, never another player's. So a blob that never arrives is a host that is
-            // not doing what it owes, and the bound says so by name. It used to load ANYWAY and let
+            // not doing what it owes, and the bound says so by name. The bound is on silence: a
+            // profile that is still arriving is waited for. It used to load ANYWAY and let
             // the apply hook empty the host's items out of the save object: the player walked into
             // the world with someone else's emptied inventory and was told nothing, and this
             // session then reported no inventory back.
-            if (::GetTickCount64() - w0 > 20000) {
+            uint64_t bytes = 0, total = 0;  // both zero with no profile stream open
+            if (BK::ReceiveProgress(BK::kTypeProfile, bytes, total)) {
+                if (bytes > lastBytes) heardAt = ::GetTickCount64();
+                sawBytes = bytes;
+                sawTotal = total;
+            }
+            lastBytes = bytes;
+            if (::GetTickCount64() - heardAt > 20000) {
                 coop::dev::join_abort_drill::OnInventoryBoundExpired();  // [dev] the drill's failure
-                FailJoinNoWorld_(coop::net::EndReason::ProfileNotSent,
-                                 "no inventory arrived in 20s, and loading without one would put "
-                                 "you in the world with an emptied inventory");
+                char came[96] = "no inventory arrived in 20s";
+                if (sawTotal != 0)
+                    std::snprintf(came, sizeof(came), "%llu of %llu bytes of the inventory came, then nothing for 20s",
+                                  static_cast<unsigned long long>(sawBytes), static_cast<unsigned long long>(sawTotal));
+                const std::string detail = std::string(came) +
+                    ", and loading without it would put you in the world with an emptied inventory";
+                FailJoinNoWorld_(coop::net::EndReason::ProfileNotSent, detail.c_str());
                 return false;
             }
             harness::pump::PostMenuTick();

@@ -396,7 +396,7 @@ zeroed transform was never free, and a joiner could wear only as many new items 
 profile that stored such blanks is healed at its next join (`ue_wrap/actors/inventory`). `[?]` on the rig (`coop/dev/equip_drill`): measured on the first version of the fix, which typed
 the identity transform, every empty slot of a fresh joiner and of a returning one took an item, as the host's do, and without the empty blank none of the client's five did; the version that reads the game's own blank is not yet re-proved.
 A bag worn, pocketed or held travels as what it holds, not as its slot number, up to 512 records a bag, three deep and 4096 in all; a profile an older build stored is converted once at the join, copying the bags nobody else names while it fits in 4 MiB,
-and the guest is told how many came back empty: the old profile is then kept beside the new as `<guid>.v3.json` `[?]` (`coop/dev/carried_drill`). The
+and the guest is told how many came back empty: the old profile is then kept beside the new as `<guid>.v3.json`, a later, different one as `<guid>.v3-<hash>.json`, never over a kept one `[?]` (`coop/dev/carried_drill`). The
 same profile carries the player's vitals (health, food, sleep, the flashlight charge, the food
 tolerances and the buffs), which the game keeps in place on that same save object, and where
 the player stood: a first join starts from the game's own defaults at the start point (the KPP gate in a fresh game, day 0 to 2; beside the
@@ -404,7 +404,7 @@ base's bed from day 3), a
 returning player gets their numbers back and appears at the last spot they were standing on
 (on the ground, not ragdolled, not seated: a position read while driving the ATV is not a place
 a body can be put back), and one who left dead starts a fresh life. The vitals and the position ride a change of the items at once and otherwise go every
-30 seconds. The host holds the newest profile of every player in memory for as long as the hosted
+30 seconds, or for a large profile every second per 16 KiB of it `[?]`. The host holds the newest profile of every player in memory for as long as the hosted
 world lives, so a rejoin gets back what the player left with, and writes the profiles to disk
 only with its own world save (`coop/player/player_profile_store`): a pocketed item has left the
 world and entered the profile, so a stored profile newer than the saved world would hold that

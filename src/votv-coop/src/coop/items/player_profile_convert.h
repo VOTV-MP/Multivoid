@@ -26,14 +26,21 @@ enum class Stored {
 // The GObjStack slot each converted container of a profile took.
 using Taken = std::unordered_map<const ue_wrap::save_record::SaveRecord*, int32_t>;
 
+// A container that came back empty: the slot it named, or that the profile did not fit with its records.
+struct Lost {
+    std::wstring className;
+    int32_t slot = -1;
+    bool didNotFit = false;
+};
+
 // The last resort for a profile past `bound` bytes: the container whose records serialize largest comes back empty, then
-// the next, its slots and those inside it given back out of `taken`, each counted in `emptied`. False when it is past the
+// the next, its slots and those inside it given back out of `taken`, each added to `lost`. False when it is past the
 // bound with every one empty. Reads nothing but its arguments.
-bool FitBytes(coop::player_profile::Profile& p, size_t bound, Taken& taken, int& emptied);
+bool FitBytes(coop::player_profile::Profile& p, size_t bound, Taken& taken, std::vector<Lost>& lost);
 
 // The stored `blob` of `guid`, as the store gave it, brought to the current version. `emptied` is the number of
 // containers that came back empty, which the guest is owed the word of; when any did, the store keeps the old profile
-// beside the new one.
+// beside the new one. While it cannot, the answer is NotYet, the conversion run again 5 s later at the earliest.
 Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied);
 
 // The containers emptied for `guid` that no push has carried to them yet, at most 255; Told when one has.

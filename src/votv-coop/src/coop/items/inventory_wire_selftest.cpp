@@ -74,12 +74,12 @@ void FitRow() {
     p.items.inventory.push_back(HeavyBag(500 * 1024));
     p.items.inventory.push_back(SaveRecord{});
     PC::Taken taken{{&p.items.inventory[0], 7}, {&p.items.inventory[1], 8}};
-    int emptied = 0;
-    Check(PC::FitBytes(p, 1000 * 1000, taken, emptied) && emptied == 1 && p.items.inventory.size() == 3 &&
+    std::vector<PC::Lost> lost;
+    Check(PC::FitBytes(p, 1000 * 1000, taken, lost) && lost.size() == 1 && p.items.inventory.size() == 3 &&
               p.items.inventory[0].nested.empty() && p.items.inventory[0].nestedCarried &&
               p.items.inventory[1].nested.size() == 1 && taken.size() == 1 && taken.count(&p.items.inventory[1]) == 1,
           "the largest bag alone comes back empty past the bound");
-    Check(!PC::FitBytes(p, 16, taken, emptied) && emptied == 2 && taken.empty(),
+    Check(!PC::FitBytes(p, 16, taken, lost) && lost.size() == 2 && taken.empty(),
           "a profile past the bound with every bag empty was said to fit");
 }
 

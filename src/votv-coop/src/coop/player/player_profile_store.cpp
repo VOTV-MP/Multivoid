@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -110,7 +111,9 @@ fs::path PlayerFilePath(const std::string& guid) {
     return dir / (std::wstring(guid.begin(), guid.end()) + L".json");
 }
 
+// The names of a kept original: <guid>.v3.json, and for a later, different profile <guid>.v3-<8 hex>.json.
 constexpr std::wstring_view kKeptSuffix = L".v3.json";
+constexpr std::wstring_view kKeptHashMark = L".v3-";
 
 // Whether `name` is <32 hex> followed by `suffix`.
 bool IsGuidNamed(const std::wstring& name, std::wstring_view suffix) {
@@ -124,7 +127,17 @@ bool IsGuidNamed(const std::wstring& name, std::wstring_view suffix) {
 }
 
 // A profile of an older version kept beside its conversion (KeepOriginal). Never read as anyone's profile.
-bool IsKeptOriginal(const fs::path& file) { return IsGuidNamed(file.filename().wstring(), kKeptSuffix); }
+bool IsKeptOriginal(const fs::path& file) {
+    const std::wstring name = file.filename().wstring();
+    if (IsGuidNamed(name, kKeptSuffix)) return true;
+    constexpr size_t kHashAt = 32 + kKeptHashMark.size(), kExtAt = kHashAt + 8;
+    if (name.size() != kExtAt + 5 || name.compare(32, kKeptHashMark.size(), kKeptHashMark) != 0 ||
+        name.compare(kExtAt, 5, L".json") != 0)
+        return false;
+    for (size_t i = kHashAt; i < kExtAt; ++i)
+        if (!std::iswxdigit(name[i])) return false;
+    return IsGuidNamed(name.substr(0, 32), L"");
+}
 
 // Is this one of the set's files: <32 hex>.json, the .bak of one, or a kept original?
 bool IsSetFile(const fs::path& file) {
@@ -281,6 +294,24 @@ bool WriteFile(const std::string& guid, const std::vector<uint8_t>& blob, const 
         return false;
     }
     return true;
+}
+
+enum class Keep { Written, Already, Other, Failed };
+
+// Writes `text`, a profile file holding `blob`, as `kept`, never over a file that is there. Already: the file there holds
+// that blob. Other: it holds another, or does not read. Failed: the write failed. `why` says the last two.
+Keep KeepAs(const fs::path& kept, const std::string& text, const std::vector<uint8_t>& blob, std::string& why) {
+    const atomic_file::Result r =
+        atomic_file::Write(kept, text, atomic_file::Mode::CreateOnly, atomic_file::Sync::ToDisk);
+    if (r.ok()) return Keep::Written;
+    if (!atomic_file::TargetExisted(r)) {
+        why = atomic_file::Describe(r);
+        return Keep::Failed;
+    }
+    std::vector<uint8_t> there;
+    if (ParseBlobFile(kept, there) && there == blob) return Keep::Already;
+    why = "its name holds another profile, or a file that does not read";
+    return Keep::Other;
 }
 
 // A save of this world was written to `written`, which is not where the set stands: a quicksave
@@ -454,30 +485,36 @@ bool KeepOriginal(const std::string& guid) {
     DropHeldOfAnotherWorld();
     if (g_setSlot.empty()) return true;  // a world with no file (a New Game not saved yet) has no profile file
     const fs::path file = PlayerFilePath(guid);
-    fs::path kept;
+    std::vector<uint8_t> blob;
     std::string text, why = "no profile file that reads";
     const auto held = g_held.find(guid);
     if (held != g_held.end()) {
-        text = FileText(held->second.blob, held->second.nick);
+        blob = held->second.blob;
+        text = FileText(blob, held->second.nick);
     } else {
         // The file that reads, as it stands: the primary, else its .bak.
-        std::vector<uint8_t> blob;
         fs::path source = file;
         if (!ParseBlobFile(source, blob) && !ParseBlobFile(source.concat(L".bak"), blob)) source.clear();
         if (!source.empty() && !Slurp(source, text)) text.clear();
     }
     if (!file.empty() && !text.empty()) {
-        kept = file.parent_path() / (std::wstring(guid.begin(), guid.end()) + std::wstring(kKeptSuffix));
+        const std::wstring stem(guid.begin(), guid.end());
+        fs::path kept = file.parent_path() / (stem + std::wstring(kKeptSuffix));
         std::error_code ec;
         fs::create_directories(file.parent_path(), ec);
-        const atomic_file::Result r =
-            atomic_file::Write(kept, text, atomic_file::Mode::CreateOnly, atomic_file::Sync::ToDisk);
-        if (r.ok() || atomic_file::TargetExisted(r)) {
+        Keep done = KeepAs(kept, text, blob, why);
+        if (done == Keep::Other) {
+            char hex[9] = {};
+            std::snprintf(hex, sizeof(hex), "%08x", static_cast<unsigned>(coop::blob_chunks::Fnv64(blob) >> 32));
+            kept = file.parent_path() /
+                   (stem + std::wstring(kKeptHashMark) + std::wstring(hex, hex + 8) + L".json");
+            done = KeepAs(kept, text, blob, why);
+        }
+        if (done == Keep::Written || done == Keep::Already) {
             UE_LOGI("player_profile: the old profile of guid=%s is kept as '%s'%s", guid.c_str(),
-                    ue_wrap::log::Text(kept.wstring()).c_str(), r.ok() ? "" : " (it was already there)");
+                    ue_wrap::log::Text(kept.wstring()).c_str(), done == Keep::Written ? "" : " (it was already there)");
             return true;
         }
-        why = atomic_file::Describe(r);
     }
     if (g_keepSaid.insert(guid).second)
         UE_LOGW("player_profile: the old profile of guid=%s could NOT be kept (%s) -- it is not replaced, tried again",
