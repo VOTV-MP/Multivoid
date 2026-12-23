@@ -618,7 +618,13 @@ void OnPeerGone(uint8_t slot) {
     g_saidRefused[slot] = g_saidMalformed[slot] = g_saidNoTerminal[slot] = g_saidNoContext[slot] = g_saidNotHeld[slot] = false;
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    // A host whose last client left lives on: its consoles and what they run, their lines, its own waiting lines, its
+    // screen and its counts stay. What a client's presence held went with OnPeerGone, which this edge's departures run
+    // first, slot by slot.
+    // [dev] sat_console_last_leave_off, the rejoin drill's red: the last leave takes everything, as the session's end does.
+    static const bool s_keepOff = coop::config::ResolveFlag(coop::config_registry::rows::sat_console_last_leave_off);
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft && !s_keepOff) return;
     coop::sat_console_screen::ReleaseLocal();
     g_hostLines.clear();
     g_rootLines.clear();
@@ -648,13 +654,6 @@ std::wstring LastConflictPanel() {
 
 Counts LaneCounts() {
     return g_counts;
-}
-
-size_t KeptTerminals(void** out, size_t cap) {
-    size_t n = 0;
-    for (const Terminal& t : TM::All())
-        if (n < cap) out[n++] = t.pin.Raw();
-    return n;
 }
 
 }  // namespace coop::sat_console_sync

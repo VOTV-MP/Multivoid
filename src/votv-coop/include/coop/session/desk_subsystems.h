@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 namespace coop::net { class Session; }
 
 namespace coop::subsystems::desk {
@@ -18,7 +20,8 @@ void Install(coop::net::Session& session);
 // The family's per-tick Tick calls, in the fan-out's order. Game thread only.
 void Tick();
 
-// The family's session teardown calls, in the fan-out's order. Game thread only.
-void OnDisconnect();
+// The family's session teardown calls, in the fan-out's order. The edge goes to the SAT console, whose terminals
+// are the host's and stay when its last client leaves. Game thread only.
+void OnDisconnect(DisconnectEdge edge);
 
 }  // namespace coop::subsystems::desk

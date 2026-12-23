@@ -417,8 +417,8 @@ arrive as canonical rows from the host, and so do the refiner's state and loaded
 joiner's own restore of a saved decode is refused; the desk's two loops are re-sent from component
 truth; a short circuit under way on the host's desk is sent again, and the joiner's desk shorts from the start.
 A joiner never sees a running ping's stage visuals, only its outcome. A joiner gets every SAT console's printed lines and busy state at its world-ready; a
-console's command runs on whoever leaves, and the session's end discards every console's terminal,
-its command stopping there. An eraser press's
+console's command runs on whoever leaves, the last client included, and only the end of the
+host's session discards every console's terminal, its command stopping there. An eraser press's
 show lasts its 3 s and is not replayed; its wipe arrives as the drive's row. The upgrade levels
 arrive with the save and never again.
 

@@ -7,12 +7,12 @@
 //             "sd.cal", waiting for the host's echo then "Completed" and the dish at full precision here;
 //             "sauce.get", one gift box more here; "sv.hash", the host's answer. calibratteDish running
 //             here is the RED.
-// sat_console_drill=rejoin: the host zeroes five dishes and the client in slot 1 types "sd.calall"; its first
-// life leaves once the run is busy and printing ("[SAT-DRILL] client: leaving mid-command", the
-// --rejoin-marker), its second must be told "The terminal is busy" and get the run's lines; run it with
-// --observer, since the last client's leave ends the session and every terminal. "[SAT-DRILL] FAIL" is the
-// lane failing a step (--fail-marker), "[SAT-DRILL] ABANDONED" the drill unable to do its part
-// (--dead-marker). Run with sat_console_drill=run|rejoin|discard|holds|conflict|conflict_red.
+// sat_console_drill=rejoin: the host zeroes five dishes, the only client types "sd.calall" and its first life leaves
+// once the run is busy and printing ("[SAT-DRILL] client: leaving mid-command", the --rejoin-marker); the host's run
+// goes on alone, and the second life (--rejoin-env VOTVCOOP_SAT_CONSOLE_DRILL_LIFE=2) must be told "The terminal is
+// busy" and get the run's lines. Red, sat_console_last_leave_off=1 on the host: its line starts a new run, FAIL.
+// "[SAT-DRILL] FAIL" is a failed step (--fail-marker), "[SAT-DRILL] ABANDONED" a drill that could not do its part
+// (--dead-marker). Run with sat_console_drill=run|rejoin|holds|conflict|conflict_red.
 
 #pragma once
 

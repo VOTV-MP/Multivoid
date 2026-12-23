@@ -11,6 +11,8 @@
 // The world's broken-device alerts are the ROOT console's alone.
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -29,11 +31,13 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 // chunks, owed blobs and pace are forgotten; the consoles it used keep running what it started.
 void OnPeerWorldReady(int slot);
 void OnPeerGone(uint8_t slot);
-void OnDisconnect();
+// The session's end discards every terminal and forgets the lines. A host whose last client left keeps them: its
+// consoles run on, each client's own part having gone with OnPeerGone.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // [dev] What the lane did, for the drill: the lines this client sent to run on the host, and on the host
 // the lines it ran for clients, the consoles' lines it sent, the consoles sent to a joiner at its
-// world-ready, and those of them that were busy then; and the terminals the host keeps.
+// world-ready, and those of them that were busy then.
 struct Counts {
     uint64_t linesSent = 0;
     uint64_t linesRun = 0;
@@ -46,7 +50,6 @@ struct Counts {
     uint64_t conflicts = 0;    // lines (anyone's) held back because another console runs what they write
 };
 Counts LaneCounts();
-size_t KeptTerminals(void** out, size_t cap);
 // The panel's name of the console whose running command last held a line back; empty until one did.
 std::wstring LastConflictPanel();
 

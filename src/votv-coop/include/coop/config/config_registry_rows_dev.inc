@@ -532,13 +532,19 @@ CFG_FLAG(drone_call_drill, "drone_call_drill", "dev", false, "VOTVCOOP_DRONE_CAL
 CFG_FLAG(sat_console_solo_off, "sat_console_solo_off", "dev", false, "VOTVCOOP_SAT_CONSOLE_SOLO_OFF",
     "Developer red arm of the SAT console drill (solo, the host): never set. The host drains its consoles' lines only while a "
     "peer is connected, as before, so with no one joined its tw.check never shows and the drill must say FAIL.")
+CFG_FLAG(sat_console_last_leave_off, "sat_console_last_leave_off", "dev", false, "VOTVCOOP_SAT_CONSOLE_LAST_LEAVE_OFF",
+    "Developer red arm of the SAT console drill (rejoin, the host): never set. The last client's leave discards every "
+    "console's terminal and forgets its lines, as the session's end does, so the returning client's sd.calall starts a "
+    "run of its own and the drill must say FAIL.")
+CFG_ENUM(sat_console_drill_life, "sat_console_drill_life", "dev", "1", "1|2", "VOTVCOOP_SAT_CONSOLE_DRILL_LIFE",
+    "Which life of the SAT console drill's rejoining client this process is: the rig sets 2 when it restarts that client "
+    "after the line '[SAT-DRILL] client: leaving mid-command'.")
 CFG_STRING(sat_console_drill, "sat_console_drill", "dev", "", "VOTVCOOP_SAT_CONSOLE_DRILL", false,
     "Drill (BOTH peers): run -- a client types sd.cal, sauce.get and sv.hash at its SAT console; the host runs "
-    "them on the terminal it keeps for that console and sends the lines back. rejoin -- the client leaves in the "
-    "middle of an sd.calall (run with --rejoin-marker) and, back, is told its terminal is busy and gets the "
-    "run's lines again. discard -- the only client leaves in the middle (run with --rejoin-marker and no observer): the "
-    "session ends and the host checks, in the next one, that the discarded terminal's run stopped and it went at a "
-    "GC. holds -- the host enters one SAT console and the client another: both must be held, then the client entering "
+    "them on the terminal it keeps for that console and sends the lines back. rejoin -- the only client leaves in the "
+    "middle of an sd.calall (run with --rejoin-marker and --rejoin-env VOTVCOOP_SAT_CONSOLE_DRILL_LIFE=2), the host's "
+    "run goes on, and the client, back, is told its terminal is busy and gets the run's lines again (red: "
+    "sat_console_last_leave_off=1 on the host). holds -- the host enters one SAT console and the client another: both must be held, then the client entering "
     "the host's console must be refused with the host's hold kept (red: sat_console_one_key=1 on both). conflict -- "
     "the host zeroes five dishes, the client types sd.calall at its console, and the host's own sd.calall at another "
     "console must be refused with the running console's name; conflict_red -- the client types a line that ends at "

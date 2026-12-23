@@ -12,14 +12,12 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 
-#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/desk/dish.h"
 #include "ue_wrap/desk/sat_console.h"
 #include "ue_wrap/devices/serverbox.h"
-#include "ue_wrap/engine/engine.h"  // ForceGarbageCollection
 #include "ue_wrap/facts/function_row.h"
 
 #include <windows.h>
@@ -44,8 +42,7 @@ constexpr int      kRejoinDishes  = 5;       // rejoin: dishes lowered to nothin
 constexpr float    kFull          = 0.999f;
 constexpr uint64_t kArmBoundMs    = 60000;   // the fixture crosses by the calibration lane's poll
 constexpr uint64_t kCalBoundMs    = 120000;  // a ramp from 0.4242 takes 35 s; a round trip and the lane's poll on top
-constexpr float    kZeroed        = 0.01f;   // rejoin, discard: a dish the host zeroed has reached this client
-constexpr float    kRise          = 0.02f;   // discard: a zeroed dish that rose more ran on after the discard
+constexpr float    kZeroed        = 0.01f;   // rejoin, conflict: a dish the host zeroed has reached this client
 constexpr uint64_t kAnswerBoundMs = 30000;
 constexpr int      kDishes        = 64;
 constexpr uint64_t kCheckEveryMs  = 250;     // a wait reads the log and counts gift boxes (an object walk) 4 a second
@@ -72,28 +69,18 @@ uint64_t g_baseConflicts = 0, g_baseHostRan = 0, g_baseHostRefused = 0;  // HOST
 bool     g_hostDone = false;
 int      g_hostBoxesBefore = 0;  // HOST: gift boxes when it armed
 
-// HOST, discard: what the session's end left, read as it ended -- the terminals it kept, and the zeroed dishes'
-// precision -- to be judged in the next session, after a forced GC.
-struct Left {
-    int32_t index;
-    float   cal;
-};
-std::vector<ue_wrap::CachedObjRef> g_discarded;
-std::vector<Left> g_leftDishes;
-bool     g_discardPending = false;
-bool     g_gcForced = false;  // discard: the GC was forced, scheduled for the end of this pump tick
-uint64_t g_gcTick = 0;
-int      g_rose = 0;  // zeroed dishes that rose while the typist was away, read as the next session opened
-
 const std::string& Mode() {
     static const std::string s = coop::config::ResolveString(::coop::config_registry::rows::sat_console_drill);
     return s;
 }
 bool Rejoin() { return Mode() == "rejoin"; }
-bool Discard() { return Mode() == "discard"; }
-bool Leaves() { return Rejoin() || Discard(); }  // the arms whose typist leaves mid-command
+// rejoin: this process is the second life of the typist, which the rig restarted.
+bool Returned() {
+    static const bool s = coop::config::ResolveEnum(::coop::config_registry::rows::sat_console_drill_life) == "2";
+    return Rejoin() && s;
+}
 bool Conflict() { return Mode() == "conflict" || Mode() == "conflict_red"; }
-bool Zeroes() { return Leaves() || Conflict(); }  // the arms that need an sd.calall that outlasts the moment: dishes lowered to nothing
+bool Zeroes() { return Rejoin() || Conflict(); }  // the arms that need an sd.calall that outlasts the moment: dishes lowered to nothing
 bool Solo() { return Mode() == "solo"; }
 bool Enabled() { return Mode() == "run" || Zeroes() || Mode() == "holds" || Solo(); }
 
@@ -176,8 +163,8 @@ float CalibrationOf(int32_t index) {
 }
 
 void ClientTick() {
-    // The typist is the client in slot 1; an --observer keeping the session alive through a rejoin runs the
-    // same rows and only watches.
+    // The typist is the client in slot 1, which a rejoin gives back to it; another client runs the same rows and
+    // only watches.
     if (g_step == Step::Done || coop::players::Registry::Get().LocalPeerId() != 1) return;
     const uint64_t now = ::GetTickCount64();
     if (g_step != Step::Arm && now < g_nextCheckMs) return;
@@ -319,9 +306,8 @@ void ClientTick() {
         return;
     }
     case Step::AllWait: {
-        // The first life sees its own run start and leaves. Rejoin: the second finds the host's terminal still
-        // busy with it, is told so, and gets its lines again. Discard: the session ended with the first life, so
-        // the second starts a run of its own, as the first did -- the host judges what the discard left.
+        // The first life sees its own run start and leaves. The second finds the host's terminal still busy with it,
+        // is told so, and gets its lines again; its line answered by a run of its own is the first life's run lost.
         bool busy = false;
         SC::ReadProcessing(term, busy);
         const std::wstring log = Log(term);
@@ -337,6 +323,19 @@ void ClientTick() {
             UE_LOGI("[SAT-DRILL] client DONE in session %d (rejoin): back at a terminal still busy with the command "
                     "left running, told so, and its lines came again -- PASS", g_session);
             g_step = Step::Done;
+            return;
+        }
+        if (Returned()) {
+            // Its first answer decides: a run's line after this line's echo, with no "busy" before it, is a new run.
+            const size_t echo = log.find(L"sd.calall");
+            if (echo != std::wstring::npos && log.find(L"recision", echo) != std::wstring::npos) {
+                Fail("the sd.calall the first life left running is lost: this life's was answered by a run of its own, "
+                     "not \"The terminal is busy\"");
+                return;
+            }
+            if (Expired(kAnswerBoundMs))
+                Abandon("back at the terminal, its sd.calall got neither \"The terminal is busy\" nor a run within 30 s "
+                        "(a bound, not a verdict)");
             return;
         }
         if (busy && log.find(L"Precision") != std::wstring::npos) {
@@ -379,11 +378,10 @@ void ClientTick() {
 }
 
 // The fixture: the first dish whose server works lowered to a value no dish rests at; for the rejoin and the
-// discard, the first five lowered to nothing, so an sd.calall outlasts the client's absence. One attempt: a
-// world with no such dish abandons the drill rather than search every frame. A discard judged in this session
-// arms nothing: its dishes are the evidence.
+// conflict, the first five lowered to nothing, so an sd.calall outlasts the client's absence. One attempt: a
+// world with no such dish abandons the drill rather than search every frame.
 void HostArm(coop::net::Session* s) {
-    if (g_hostArmed || g_hostDone || g_discardPending || !s->AnyWorldReadyPeer()) return;
+    if (g_hostArmed || g_hostDone || !s->AnyWorldReadyPeer()) return;
     if (!D::EnsureResolved() || !SB::EnsureResolved() || !SB::EnsureBreakResolved()) return;
     g_hostArmed = true;
     std::vector<void*> servers;
@@ -407,40 +405,6 @@ void HostArm(coop::net::Session* s) {
         return;
     }
     g_hostBoxesBefore = GiftBoxes();
-}
-
-// Discard, the next session. Its first tick, before the returning typist can type a run of its own, reads the
-// dishes the discarded terminal was calibrating: a run that went on through the absence, a minute or more, would
-// have raised them. Then a GC is forced, and the discarded terminals must be gone after it.
-void HostJudgeDiscard() {
-    if (!g_gcForced) {
-        D::DishCalibration rows[kDishes];
-        const int32_t n = D::ReadCalibrations(rows, kDishes);
-        g_rose = 0;
-        for (const Left& l : g_leftDishes)
-            for (int32_t i = 0; i < n; ++i)
-                if (rows[i].index == l.index && rows[i].value > l.cal + kRise) ++g_rose;
-        ue_wrap::engine::ForceGarbageCollection();
-        g_gcForced = true;
-        g_gcTick = coop::net_pump::TickSerial();
-        return;
-    }
-    // The purge the call scheduled runs at the end of that pump tick: once a later tick has begun, it has run.
-    if (coop::net_pump::TickSerial() <= g_gcTick) return;
-    g_discardPending = false;
-    g_hostDone = true;
-    int alive = 0;
-    for (const ue_wrap::CachedObjRef& r : g_discarded)
-        if (r.Get()) ++alive;
-    const int rose = g_rose;
-    if (g_discarded.empty() || g_leftDishes.empty() || alive > 0 || rose > 0) {
-        UE_LOGW("[SAT-DRILL] FAIL in session %d (discard): %zu terminal(s) discarded, %d still alive after a GC; %zu "
-                "dish(es) left mid-ramp, %d rose since", g_session, g_discarded.size(), alive, g_leftDishes.size(), rose);
-        return;
-    }
-    UE_LOGI("[SAT-DRILL] host DONE in session %d (discard): %zu terminal(s) discarded as the session ended, gone after "
-            "a GC, and none of %zu dish(es) left mid-ramp rose since", g_session, g_discarded.size(),
-            g_leftDishes.size());
 }
 
 // Conflict, the host: once the client's run is live on the host (its calibration begun; in the red, its line run), the
@@ -508,10 +472,6 @@ void HostConflict() {
 }
 
 void HostTick(coop::net::Session* s) {
-    if (g_discardPending) {
-        HostJudgeDiscard();
-        return;
-    }
     HostArm(s);
     if (Conflict()) {
         if (!g_hostDone) HostConflict();
@@ -519,7 +479,6 @@ void HostTick(coop::net::Session* s) {
     }
     if (g_hostDone || g_calForClients < 1) return;
     const SU::Counts c = SU::LaneCounts();
-    if (Discard()) return;  // judged in the next session, from what this one leaves
     if (Rejoin()) {
         // The returning typist is bound to its terminal as its world is ready, still busy with sd.calall.
         if (c.busyRebinds < 1) return;
@@ -647,26 +606,9 @@ void OnDisconnect() {
         holds::OnDisconnect();
         return;
     }
-    // Discard, the host: this runs as the session ends, before the lane discards its terminals.
-    if (Discard() && g_hostArmed && !g_discardPending) {
-        void* kept[16];
-        const size_t n = SU::KeptTerminals(kept, 16);
-        g_discarded.clear();
-        for (size_t i = 0; i < n; ++i) {
-            ue_wrap::CachedObjRef r;
-            r.Set(kept[i]);
-            g_discarded.push_back(r);
-        }
-        D::DishCalibration rows[kDishes];
-        const int32_t m = D::ReadCalibrations(rows, kDishes);
-        g_leftDishes.clear();
-        for (int32_t i = 0; i < m; ++i)
-            if (rows[i].value < 0.99f) g_leftDishes.push_back({rows[i].index, rows[i].value});
-        g_discardPending = true;
-        g_gcForced = false;
-        UE_LOGI("[SAT-DRILL] host: the session ends with %zu terminal(s) kept and %zu dish(es) below full precision",
-                n, g_leftDishes.size());
-    }
+    // rejoin, the host: the only client's leave runs this while the session lives on, and the run it watches goes on,
+    // so its arm stays: a second arm would zero the dishes under the run.
+    if (Rejoin() && g_hostArmed) return;
     ++g_session;
     g_step = Step::Arm;
     g_stepMs = 0;
