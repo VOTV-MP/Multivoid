@@ -2200,6 +2200,10 @@ msgid ""
 "A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends."
 msgstr ""
 
+#: src/coop/items/player_profile_notices.cpp
+msgid "One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "One random gift or prank by the arirals, picked by your standing with them."
 msgstr ""

@@ -12,6 +12,7 @@ namespace coop::player_profile_notices {
 namespace {
 
 unsigned g_emptied = 0;        // bags left empty, not yet said
+bool g_unfilledOwed = false;   // a bag the join could not fill, not yet said
 bool g_stoppedOwed = false;    // the refusal's line, not yet said
 bool g_stoppedLatched = false; // a refusal since the last send that was taken
 
@@ -26,6 +27,8 @@ void Say(const std::string& line) {
 
 void OweBagsEmptied(unsigned n) { g_emptied = n; }
 
+void OweBagUnfilled() { g_unfilledOwed = true; }
+
 void OweSaveStopped() {
     if (g_stoppedLatched) return;
     g_stoppedLatched = true;
@@ -38,7 +41,7 @@ void SaveTaken() {
 }
 
 void Tick() {
-    if ((g_emptied == 0 && !g_stoppedOwed) || !coop::net_pump::IsWorldSettled()) return;
+    if ((g_emptied == 0 && !g_unfilledOwed && !g_stoppedOwed) || !coop::net_pump::IsWorldSettled()) return;
     if (g_emptied != 0) {
         const unsigned n = g_emptied;
         g_emptied = 0;
@@ -49,6 +52,11 @@ void Tick() {
                       n) >= 0)
             Say(line);
     }
+    if (g_unfilledOwed) {
+        g_unfilledOwed = false;
+        Say(l10n::T("One of your bags could not be filled when you joined, so what you carry is not being saved this "
+                    "session. The host still has it all: rejoin to try again."));
+    }
     if (g_stoppedOwed) {
         g_stoppedOwed = false;
         Say(l10n::T("Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it "
@@ -58,6 +66,7 @@ void Tick() {
 
 void Reset() {
     g_emptied = 0;
+    g_unfilledOwed = false;
     SaveTaken();
 }
 

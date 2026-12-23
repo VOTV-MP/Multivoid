@@ -381,9 +381,11 @@ void OnSaveObjectReady(void* saveSlotObject) {
                                                        N::kKPPSpawnZ, 0.f);
     // A bag that could not be filled must not be reported back empty: the stream stays shut and the stored one stays.
     g_profileApplied = whole;
-    if (!whole)
+    if (!whole) {
+        PN::OweBagUnfilled();
         UE_LOGE("player_inventory[client]: a container's contents are missing from this world -- this session reports "
                 "nothing back, the profile on the host is untouched");
+    }
     UE_LOGI("player_inventory[client]: applied per-player profile to save object %p (carried=%zu "
             "equip=%zu hold=%zu | vitals %s: hp=%.0f/%.0f food=%.0f sleep=%.0f | pose %s%s)",
             saveSlotObject, g_pendingApply.items.inventory.size(),

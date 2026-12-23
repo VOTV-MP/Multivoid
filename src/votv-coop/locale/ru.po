@@ -2225,6 +2225,10 @@ msgstr ""
 "\n"
 "Ваша игра регистрируется там с адресом, названием, версией и числом игроков. Скрытая игра тоже регистрируется, чтобы работал её код, но не попадает в список и не отправляет имён игроков. Если выключить во время игры, это подействует после её окончания."
 
+#: src/coop/items/player_profile_notices.cpp
+msgid "One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again."
+msgstr "Одну из ваших сумок не удалось заполнить при подключении, поэтому то, что вы несёте, в этой сессии не сохраняется. У хоста всё осталось: зайдите снова, чтобы попробовать ещё раз."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "One random gift or prank by the arirals, picked by your standing with them."
 msgstr "Один случайный подарок или розыгрыш от ариралов — в зависимости от вашей репутации у них."

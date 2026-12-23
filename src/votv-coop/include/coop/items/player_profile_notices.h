@@ -1,5 +1,5 @@
 // coop/items/player_profile_notices.h -- what a client is told about its own profile: the bags the host's conversion left
-// empty, and that what it carries is not being saved. Each is a notice kept in the chat history, said once the world has
+// empty, a bag the join could not fill, and that what it carries is not being saved. Each is a notice kept in the chat history, said once the world has
 // settled. coop/items/player_inventory_sync drives it. Game thread.
 
 #pragma once
@@ -8,6 +8,9 @@ namespace coop::player_profile_notices {
 
 // The host's push: `n` bags came back empty (0 owes nothing).
 void OweBagsEmptied(unsigned n);
+
+// The join's apply left a container's contents out of this world, so this session's profile is not sent.
+void OweBagUnfilled();
 
 // The profile was refused as it stands: owed once until a send is taken.
 void OweSaveStopped();

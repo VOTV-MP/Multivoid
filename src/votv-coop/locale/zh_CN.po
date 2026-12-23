@@ -2581,6 +2581,10 @@ msgstr ""
 "\n"
 "你创建的游戏会连同地址、名称、版本和玩家人数在那里登记。隐藏的游戏也会登记，以便其加入码可用，但不会列出，也不发送玩家名字。在游戏进行中关闭，会在该游戏结束后生效。"
 
+#: src/coop/items/player_profile_notices.cpp
+msgid "One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "One random gift or prank by the arirals, picked by your standing with them."
