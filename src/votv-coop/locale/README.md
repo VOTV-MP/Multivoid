@@ -60,7 +60,7 @@ case.
 | `de.po` | German | | `fr.po` | French |
 | `es.po` | Spanish | | `it.po` | Italian |
 | `pt_BR.po` | Brazilian Portuguese | | `pt.po` | Portuguese |
-| `ru.po` | Russian | | `uk.po` | Ukrainian |
+| `ru.po` | Russian (ships with the mod) | | `uk.po` | Ukrainian |
 | `pl.po` | Polish | | `cs.po` | Czech |
 | `nl.po` | Dutch | | `sv.po` | Swedish |
 | `tr.po` | Turkish | | `hu.po` | Hungarian |
