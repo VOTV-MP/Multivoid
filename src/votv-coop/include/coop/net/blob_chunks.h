@@ -61,8 +61,8 @@ bool SendBlobSlice(coop::net::Session* s, coop::net::ReliableKind kind, uint32_t
                    size_t count);
 
 // Slot-targeted variant: ship the blob's chunks to ONE peer (peerSlot) via
-// Session::SendReliableToSlot instead of the default route. Used by the HOST to send a specific
-// client its per-player inventory. Same all-or-nothing semantics as SendBlob: true only if every
+// Session::SendReliableToSlot instead of the default route. Used where one peer alone is owed the
+// blob. Same all-or-nothing semantics as SendBlob: true only if every
 // chunk was accepted by that slot.
 bool SendBlobToSlot(coop::net::Session* s, int peerSlot, coop::net::ReliableKind kind,
                     uint32_t seq, const std::vector<uint8_t>& blob);
