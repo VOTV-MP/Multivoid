@@ -82,7 +82,7 @@ struct Form {
 };
 inline constexpr size_t kHappenedMinChars = 20, kFieldMaxBytes = 4000, kContactMaxBytes = 128;
 
-// nullptr = the form is fine; else the sentence the pane shows.
+// nullptr = the form is fine; else the sentence the window shows.
 const char* ValidateForm(const Form& f);
 
 // The report.txt body.

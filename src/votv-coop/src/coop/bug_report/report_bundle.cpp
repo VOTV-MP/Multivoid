@@ -1,10 +1,11 @@
 // coop/bug_report/report_bundle.cpp -- the request, the status and the worker; see
 // coop/bug_report/report_bundle.h. The files and the chunked reader are report_files.cpp.
 //
-// Thread map: Request, GetStatus and ListEntries run on any thread; the capture closure on the
-// game thread (the role, slot, player count, game mode and ids live there); the worker on its own
-// detached thread, touching no UObject. A Building status is the report in flight; the worker's
-// final Publish (Done or Failed) is its release.
+// Thread map: Request, RequestEntries, GetStatus and ListEntries run on any thread; the capture
+// closure and the listeners on the game thread (the role, slot, player count, game mode and ids
+// live there); the report's worker and the list's on their own detached threads, touching no
+// UObject. A Building status is the report in flight; the worker's final Publish (Done or Failed)
+// is its release.
 
 #include "coop/bug_report/report_bundle.h"
 
@@ -38,6 +39,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -58,9 +60,24 @@ using Json = nlohmann::json;
 std::mutex g_statusMu;
 Status g_status;
 
+std::vector<ChangedFn> g_listeners;   // game thread
+std::atomic<bool> g_listing{false};   // a list of the files is being read
+
+// Tells the listeners on the game thread. Nothing is posted once the game is closing: the pump may be gone.
+void TellChanged() {
+    if (coop::shutdown::IsShuttingDown()) return;
+    ue_wrap::game_thread::Post([] {
+        // By index: a listener that registers another one must not invalidate this walk.
+        for (size_t i = 0; i < g_listeners.size(); ++i) g_listeners[i]();
+    });
+}
+
 void Publish(Status s) {
-    std::lock_guard<std::mutex> lk(g_statusMu);
-    g_status = std::move(s);
+    {
+        std::lock_guard<std::mutex> lk(g_statusMu);
+        g_status = std::move(s);
+    }
+    TellChanged();
 }
 
 // The check and the claim are one step: a Building status is the report in flight, and the final
@@ -358,7 +375,7 @@ std::wstring MoveToFreeName(const std::wstring& part, const std::wstring& base, 
 }
 
 Status Build(const Form& form, const Capture& cap) {
-    // The status sentences are marked for translation and drawn translated by the pane (l10n::T on
+    // The status sentences are marked for translation and drawn translated by the window (l10n::T on
     // Status::error); the log keeps them English.
     constexpr const char* kWriteFailed = L10N_MARK("Could not write the report file.");
     constexpr const char* kReadLog = L10N_MARK("Could not read the log.");
@@ -513,12 +530,38 @@ void WorkerMain(const Form& form, const Capture& cap) {
     }
 }
 
+// The list's worker: the files are read off the game thread, and nothing escapes the thread.
+void EntriesMain(void (*done)(const std::vector<Entry>&)) {
+    if (!::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL))
+        UE_LOGW("bug_report: the list's worker keeps normal priority (SetThreadPriority error %lu)",
+                ::GetLastError());
+    try {
+        std::vector<Entry> entries;
+        try {
+            entries = ListEntries();
+        } catch (const std::exception& e) {
+            UE_LOGW("bug_report: the file list could not be read (exception: %s)", e.what());
+        } catch (...) {
+            UE_LOGW("bug_report: the file list could not be read (a non-standard exception)");
+        }
+        if (coop::shutdown::IsShuttingDown()) return;
+        ue_wrap::game_thread::Post([done, entries = std::move(entries)] {
+            g_listing.store(false);   // released first, so `done` may ask again
+            done(entries);
+        });
+    } catch (...) {
+        g_listing.store(false);
+        UE_LOGW("bug_report: the file list could not be handed to the game thread");
+    }
+}
+
 }  // namespace
 
 bool Request(Form form, bool controlRun) {
     if (ValidateForm(form) != nullptr) return false;
     try {
         if (!ClaimBuilding()) return false;
+        TellChanged();
         ue_wrap::game_thread::Post([form = std::move(form), controlRun]() mutable {
             try {
                 Capture cap = CaptureOnGameThread();
@@ -543,6 +586,18 @@ bool Request(Form form, bool controlRun) {
 Status GetStatus() {
     std::lock_guard<std::mutex> lk(g_statusMu);
     return g_status;
+}
+
+void OnStatusChanged(ChangedFn fn) { g_listeners.push_back(fn); }
+
+void RequestEntries(void (*done)(const std::vector<Entry>&)) {
+    if (!done || g_listing.exchange(true)) return;
+    try {
+        std::thread([done] { EntriesMain(done); }).detach();
+    } catch (...) {
+        g_listing.store(false);
+        UE_LOGW("bug_report: the file list's worker could not be started");
+    }
 }
 
 }  // namespace coop::bug_report

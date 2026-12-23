@@ -3,7 +3,8 @@
 // <game folder>\multivoid_reports\report-<UTC yyyymmdd-hhmmss>.zip. Nothing is sent.
 //
 // Request is called from any thread; the part that reads game state runs on the game thread, the
-// part that reads, redacts and zips files on ONE detached worker that touches no UObject. Each
+// part that reads, redacts and zips files on ONE detached worker that touches no UObject. A change
+// of the status is told on the game thread, and the file list is read on a worker too. Each
 // entry streams in kChunkBytes chunks, twice: a first pass teaches the Redactor every player id,
 // a second applies it line by line into a temporary file that miniz deflates. Memory is a chunk,
 // the longest line (a line is carried whole, so a file with no '\n' is read whole), the
@@ -25,7 +26,7 @@ enum class Phase { Idle, Building, Done, Failed };
 struct Status {
     Phase phase = Phase::Idle;
     std::wstring zipPath;  // Done: the finished zip
-    std::string error;     // Failed: the sentence the pane shows
+    std::string error;     // Failed: the sentence the window shows
     uint64_t zipBytes = 0;
     RedactCounts counts;
 };
@@ -36,7 +37,7 @@ struct Entry {
     std::wstring path;
     bool tailOnly;              // UE4SS.log: its last kUe4ssTailBytes (the whole file when smaller)
     std::string leftOut;        // empty = included; else why not
-    uint64_t bytesOnDisk = 0;   // for the pane
+    uint64_t bytesOnDisk = 0;   // for the window
 };
 
 // Entries the bundle makes, not files it copies.
@@ -53,6 +54,16 @@ bool Request(Form form, bool controlRun = false);
 
 // A copy of the latest status. Any thread.
 Status GetStatus();
+
+// Told on the game thread after a status changes: a request claimed Building, and each Done or Failed. The
+// listener reads GetStatus. The list only grows, and a function registers once, before the first change can
+// come (at boot, before the harness thread starts anything), or on the game thread.
+using ChangedFn = void (*)();
+void OnStatusChanged(ChangedFn fn);
+
+// ListEntries on a detached below-normal worker, then `done` with the list on the game thread. One at a time:
+// an ask while one runs is dropped. Any thread.
+void RequestEntries(void (*done)(const std::vector<Entry>&));
 
 // This machine's folders and the reporter's own ids, as the Redactor takes them. Any thread.
 RedactContext ReadThisMachine(std::string selfPlayerId, std::string selfKey);
