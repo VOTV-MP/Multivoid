@@ -130,16 +130,27 @@ gone on both peers either way.
 
 Roaches are not actors: they are mesh components of one world-anchored master, and their
 simulation mutates shared props, eating food and destroying what it empties. A client running its
-own would diverge the shared food, so the host runs it and clients mirror a paged snapshot; a
-roach a client stomps or eats is a consumed intent to the host (`coop/creatures/roach_sync`). The
-game's `addRoach` adds none past 100 m of the local camera or past the peer's own roach cap, so a
-client mirrors only the host's roaches within 95 m of it, up to that cap. The snapshot carries
-each roach's rotation as well, since roaches walk walls and ceilings, and a client walks its copies
-to each snapshot frame by frame rather than setting them there (`coop/creatures/roach_glide`).
+own would diverge the shared food, so the host runs it and clients mirror a paged snapshot
+(`coop/creatures/roach_sync`). The game's `addRoach` adds none past 100 m of the local camera or
+past the peer's own roach cap, so a client mirrors only the host's roaches within 95 m of it, up to
+that cap. The snapshot carries each roach's rotation as well, since roaches walk walls and
+ceilings, and a client walks its copies to each snapshot frame by frame rather than setting them
+there (`coop/creatures/roach_glide`).
 The host reads its roaches at the snapshot pace, four a second and slower past two and a half
-pages, since nothing announces a roach's step, and sends nothing while no client is world-ready.
+pages, since nothing announces a roach's step, and reads nothing while no client is world-ready.
+It sends per client: one whose reliable backlog is not clear is skipped, and gets the population
+as it then is once the backlog clears, so old snapshots never queue behind one another `[?]`.
 A full infestation (126 roaches, 15 pages) measured 2.3 KB/s on the reliable channel with no
-failed send and no send behind a backlog `[V]` (`roach_drill` glide, `roach_drill_count` 128).
+failed send and no send behind a backlog `[V]` (`roach_drill` glide, `roach_drill_count` 128);
+one page at four a second is 0.9 KB/s.
+
+The one thing a client asks of the host is a roach's removal. A stomp or an eat stays the game's
+own on the client, and it removes the roach through the master's `deleteRoach`, which the client
+watches: at that body's entry it sends `RoachConsumed` with where the last snapshot had the roach,
+and the host deletes its nearest roach within 2 m. Until the host has handled the ask its snapshots
+still list the roach, so the client leaves that entry out while the host's count is unchanged, for
+8 snapshots at most; a refused ask then brings the roach back with a rebuild
+(`coop/creatures/roach_consume`, `roach_drill` stomp) `[?]`.
 
 A roach's burger look is the hungry player's own. The summon the host runs also re-rolls each
 roach's mesh from the local food: below 15 a roach shows as a burger, with the chance 1 - food/15.
@@ -302,7 +313,7 @@ wisp in flight is transient and owes nothing. Every Omega's outfit is sent to th
 | per-peer creatures | `coop/creatures/owner_entity_sync` |
 | the killer wisp | `coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_grab_hold`, `coop/creatures/wisp_tear_mirror`, `coop/player/ragdoll_gate` |
 | the black orb | `coop/creatures/orb_authority`, `coop/player/puppet_identity` (its touch row); `harness/autotest/autotest_orb.cpp` (`orb_drill` `1`), `harness/autotest/autotest_orb_leave.cpp` (`orb_drill` `leave`) |
-| roaches | `coop/creatures/roach_sync` |
+| roaches | `coop/creatures/roach_sync`, `roach_glide`, `roach_consume` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
