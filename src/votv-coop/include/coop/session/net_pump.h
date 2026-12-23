@@ -87,13 +87,13 @@ bool IsFleeing();
 // announce covers it). No-op on the host. Game thread.
 void MaybeRequestReAnnounce(coop::net::Session& session, void* reapWorld);
 
-// The session's end for a quit to the menu whose travel the game itself runs: the session ends (the
-// stop, then TearDownSession), then the no-travel flee (VOTV's own menu transition is in flight or
-// about to be). Reached from the quit decision (run_end_travel posts it as its own task, before the
-// travel runs) and from registry_reaper's world scan, which is the fallback for a menu arrival that
-// did not pass the decision. `why` names the route in the log. Idempotent via the flee latch. Game
+// The session's end for a travel the game itself runs, to the menu or to another map: the session ends
+// (the stop, then TearDownSession), then the no-travel flee (VOTV's own transition is in flight or
+// about to be). Reached from the travel decision (run_end_travel posts it as its own task, before the
+// travel runs) and from registry_reaper's world scan, which is the fallback for a departure that did
+// not pass the decision. `why` names the route in the log. Idempotent via the flee latch. Game
 // thread.
-void FleeAfterNativeMenuTravel(coop::net::Session& session, const char* why);
+void FleeAfterGameTravel(coop::net::Session& session, const char* why);
 
 // True once THIS client has announced ClientWorldReady for the current connection (false on the
 // host, which never announces; latched false again at disconnect). The meadow lane's client send

@@ -257,7 +257,7 @@ void LeaveForRejoin() {
     if (!D::AwaitMark("host_ack", word, D::kBoundSec)) return;
     OnGameThread([] {
         auto& s = harness::session_runtime::Session();
-        if (s.running()) coop::net_pump::FleeAfterNativeMenuTravel(s, "ground-hose: life 1 leaves for the rejoin");
+        if (s.running()) coop::net_pump::FleeAfterGameTravel(s, "ground-hose: life 1 leaves for the rejoin");
     });
     PS::WaitFor("this life's session stopped", 15, [] { return !harness::session_runtime::Session().running(); }, false);
     UE_LOGI("ground-hose: LIFE 1 DONE");

@@ -525,7 +525,7 @@ void RunClient() {
     Await("host_ack", 60);
     OnGameThread([] {
         auto& s = harness::session_runtime::Session();
-        if (s.running()) coop::net_pump::FleeAfterNativeMenuTravel(s, "crawler drill: life 1 leaves for the rejoin");
+        if (s.running()) coop::net_pump::FleeAfterGameTravel(s, "crawler drill: life 1 leaves for the rejoin");
     });
     PS::WaitFor("this life's session stopped", 15, [] { return !harness::session_runtime::Session().running(); }, false);
     UE_LOGI("crawler-drill: DONE on client fails=%d", g_fails);

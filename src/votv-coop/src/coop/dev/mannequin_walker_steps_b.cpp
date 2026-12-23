@@ -192,7 +192,7 @@ bool ClientLeave() {
     if (!PS::Await("loss_go", 120)) return false;
     OnGameThread([] {
         auto& s = harness::session_runtime::Session();
-        if (s.running()) coop::net_pump::FleeAfterNativeMenuTravel(s, "mannequin drill: life 1 leaves for the rejoin");
+        if (s.running()) coop::net_pump::FleeAfterGameTravel(s, "mannequin drill: life 1 leaves for the rejoin");
     });
     PS::WaitFor("this life's session stopped", kLeaveBoundS, [] { return !harness::session_runtime::Session().running(); }, false);
     PS::Mark("left");

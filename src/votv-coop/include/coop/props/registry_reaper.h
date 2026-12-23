@@ -10,7 +10,7 @@
 //
 // Two axes deliberately keep an owner elsewhere. The RAM-balloon guard's world scan lives here,
 // the world scan being this module's core competency, while the flee ACTION stays session-owned
-// (net_pump::FleeAfterNativeMenuTravel); and the announce axis is reached only through
+// (net_pump::FleeAfterGameTravel); and the announce axis is reached only through
 // net_pump::MaybeRequestReAnnounce. Game thread only (called from net_pump::Tick).
 
 #pragma once

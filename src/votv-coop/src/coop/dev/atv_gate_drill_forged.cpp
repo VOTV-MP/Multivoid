@@ -52,7 +52,7 @@ bool IsRejoinedLife() { return coop::config::ReadEnv(kRejoinEnv) == "1"; }
 void LeaveForRejoin() {
     OnGt([] {
         auto& s = harness::session_runtime::Session();
-        if (s.running()) coop::net_pump::FleeAfterNativeMenuTravel(s, "atv drill: the client leaves for the rejoin");
+        if (s.running()) coop::net_pump::FleeAfterGameTravel(s, "atv drill: the client leaves for the rejoin");
     });
     PS::WaitFor("this life's session stopped", kLeaveS, [] { return !harness::session_runtime::Session().running(); }, false);
     PS::Mark("client_left");

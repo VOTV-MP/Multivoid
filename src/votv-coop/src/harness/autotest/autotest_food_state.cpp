@@ -556,7 +556,7 @@ bool ClientReady() {
 void LeaveForRejoin() {
     OnGameThread([] {
         auto& s = harness::session_runtime::Session();
-        if (s.running()) coop::net_pump::FleeAfterNativeMenuTravel(s, "food drill: life 1 leaves for the rejoin");
+        if (s.running()) coop::net_pump::FleeAfterGameTravel(s, "food drill: life 1 leaves for the rejoin");
     });
     WaitFor("this life's session stopped", 15, [] { return !harness::session_runtime::Session().running(); }, false);
 }

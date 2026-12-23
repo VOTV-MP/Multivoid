@@ -199,7 +199,7 @@ void RunClientLeave() {
     }
     OnGameThread([] {
         auto& s = harness::session_runtime::Session();
-        if (s.running()) coop::net_pump::FleeAfterNativeMenuTravel(s, "orb drill: the last guest leaves mid-encounter");
+        if (s.running()) coop::net_pump::FleeAfterGameTravel(s, "orb drill: the last guest leaves mid-encounter");
     });
     UE_LOGI("orb-leave: DONE on client -- its copy ran the begin, and it has left the session");
 }

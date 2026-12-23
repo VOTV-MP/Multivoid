@@ -339,7 +339,7 @@ void StepFlush() {
     // As a rejoin drill leaves: its own task, since the flee tears the session down under this tick.
     ue_wrap::game_thread::Post([] {
         auto& session = harness::session_runtime::Session();
-        if (session.running()) coop::net_pump::FleeAfterNativeMenuTravel(session, "carried drill: life 1 leaves for the rejoin");
+        if (session.running()) coop::net_pump::FleeAfterGameTravel(session, "carried drill: life 1 leaves for the rejoin");
     });
 }
 

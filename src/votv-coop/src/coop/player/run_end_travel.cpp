@@ -18,6 +18,7 @@
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/host_alone.h"
 #include "coop/net/session.h"
 #include "coop/player/death_revive.h"
 #include "coop/player/level_visit.h"
@@ -137,28 +138,32 @@ bool IsTripAuthor(void* author) {
     return false;
 }
 
-// A menu travel this seam lets through ends the session at the decision, before the travel runs:
-// the network first, then the world, so the menu world's own start-up (its gamemode rebuilds the
-// player's carried items and destroys the spawns) never reaches the wire. The decision is recorded
-// here and the work is posted as this seam's own task, which runs at the next outermost
-// ProcessEvent of the same frame: the call is inside the VM's body loop, where a teardown would
-// run ~200 ms of Stop under the gate's firewall, and a pump-rate flag could lose the race with
-// the travel, one or two frames after a click. `what` names the verdict in the log.
+// A travel this seam lets through with a live session ends the session at the decision, before the travel
+// runs: the network first, then the world, so the next world's own start-up (the menu's gamemode rebuilds the
+// player's carried items and destroys the spawns) never reaches the wire. The decision is recorded here and
+// the work is posted as this seam's own task, which runs at the next outermost ProcessEvent: the call is
+// inside the VM's body loop, where a teardown would run ~200 ms of Stop under the gate's firewall, and the
+// game's transition opens the level a latent step later, so the stop comes first. `what` names the verdict
+// in the log.
 void EndSessionAtDecision(const char* what) {
-    static const bool sRed = coop::config::ResolveFlag(::coop::config_registry::rows::quit_decision_red);
-    if (sRed) return;
     UE_LOGI("run_end_travel: the session ends before the travel (%s)", what);
     ue_wrap::game_thread::Post([] {
         auto* s = g_session.load(std::memory_order_acquire);
         if (s && s->running())
-            coop::net_pump::FleeAfterNativeMenuTravel(
-                *s, "left at the quit decision -- the session stops before the menu travel");
+            coop::net_pump::FleeAfterGameTravel(
+                *s, "left at the travel decision -- the session stops before the game's travel");
     });
 }
 
+// The menu travel's end, under its dev red (quit_decision_red), which leaves the end to registry_reaper's scan.
+void EndAtMenuDecision(const char* what) {
+    static const bool sRed = coop::config::ResolveFlag(::coop::config_registry::rows::quit_decision_red);
+    if (!sRed) EndSessionAtDecision(what);
+}
+
 // A session holds one world, and a peer that leaves it stops being in the session: the client's own
-// session ended and the host's ended everyone's (measured on the rig, both at the reaper's flee). So
-// the trip is refused and the player stays. The site has already run up to its travel: what it left is
+// session ended and the host's ended everyone's (measured on the rig, both at the reaper's flee). So,
+// unless the host is alone, the trip is refused and the player stays. The site has already run up to its travel: what it left is
 // a black screen, on skullzone_C a pause, and on two of them the blank slot name. A save and a teleport
 // it may also have made stand, as a sleep's would. prop_shake_C's ragdoll is a death, whose own menu
 // travel the revive answers. The slot name's repair runs as this seam's own task, out of the VM's body
@@ -233,9 +238,10 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
     void* author = *reinterpret_cast<void* const*>(call.locals + sAuthorOff);
 
     if (!R::NameEquals(level, kMenuLevel)) {
-        // A sub-level travel (sl_*, the map transitions). From the main world in a live session it
-        // is refused; a load into the main world (a join's, a return with no session) runs. A world
-        // still unknown mid-travel is never a refusal.
+        // A sub-level travel (sl_*, the map transitions). From the main world in a live session a host
+        // alone takes it, and his session ends first; with anyone seated or knocking, and on a client, it
+        // is refused. A load into the main world (a join's, a return with no session) runs. A world still
+        // unknown mid-travel is never a refusal.
         coop::net::Session* s = g_session.load(std::memory_order_acquire);
         // Dev red arm of the a1 drill (travel), never set: the refusal is skipped, as before it existed.
         static const bool refuseOff = coop::config::ResolveFlag(coop::config_registry::rows::sub_level_refuse_off);
@@ -243,6 +249,13 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
         if (s && s->running() && !refuseOff && !R::NameEquals(level, kMainMap) &&
             !coop::level_visit::IsVisitMap(R::ToString(level)) &&
             ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay) {
+            // Source ends a listen server with its map change too (server shapes only, no line copied).
+            if (coop::net::HostAlone(*s)) {
+                UE_LOGI("run_end_travel: lib_C::loadLevel(\"%ls\") authored by %ls with the host alone -- the trip "
+                        "runs", R::ToString(level).c_str(), R::ClassNameOf(author).c_str());
+                EndSessionAtDecision("a host alone leaves for another map");
+                return sg::Verdict::Run;
+            }
             RefuseSubLevelTravel(level, author);
             return sg::Verdict::Cancel;
         }
@@ -278,8 +291,8 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
                     "player. net_pump's flee handles a death; a catch ending ends the run as it "
                     "did before this seam.", R::ClassNameOf(author).c_str());
         }
-        if (v == Judgement::RunPlayerAsked) EndSessionAtDecision("player asked");
-        else if (v == Judgement::RunNoRevive) EndSessionAtDecision("no revive");
+        if (v == Judgement::RunPlayerAsked) EndAtMenuDecision("player asked");
+        else if (v == Judgement::RunNoRevive) EndAtMenuDecision("no revive");
         return sg::Verdict::Run;
     }
 

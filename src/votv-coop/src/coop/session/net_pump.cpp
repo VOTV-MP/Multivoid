@@ -178,8 +178,8 @@ bool g_fleeing = false;
 std::atomic<uint64_t> g_tornDownBegun{0};
 std::atomic<uint64_t> g_tornDownFinished{0};
 
-// `travel` is false when the game's own quit-to-menu transition is already in flight (a second
-// transition would load the menu twice); the rest of the tail is identical.
+// `travel` is false when the game's own transition is already in flight (a second one would load
+// the menu twice, or replace the map the game is opening); the rest of the tail is identical.
 void FleeToMainMenu(coop::net::Session& session, const char* why, bool travel = true) {
     if (g_fleeing) return;  // already travelling to the menu for this session
     g_fleeing = true;
@@ -196,8 +196,8 @@ void FleeToMainMenu(coop::net::Session& session, const char* why, bool travel = 
     ue_wrap::game_thread::SetTransparentBypassUntil(ue_wrap::ui_menu::TickFn(),
                                                     kDeathMenuBypassMs);
     if (!travel) {
-        UE_LOGI("net: %s -- native menu travel already in flight; session stopped + "
-                "held dormant (no second transition)", why);
+        UE_LOGI("net: %s -- the game's own travel is under way; session stopped + "
+                "held dormant (no transition of ours)", why);
         return;
     }
     if (ue_wrap::engine::ReturnToMainMenu()) {
@@ -267,7 +267,7 @@ bool IsFleeing() {
     return g_fleeing;
 }
 
-void FleeAfterNativeMenuTravel(coop::net::Session& session, const char* why) {
+void FleeAfterGameTravel(coop::net::Session& session, const char* why) {
     FleeToMainMenu(session, why, /*travel=*/false);
 }
 

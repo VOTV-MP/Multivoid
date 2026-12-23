@@ -46,7 +46,7 @@ bool AwaitNextLifeReady(uint32_t firstGen, Fn&& atEdge) {
 inline void LeaveForRejoin(const char* why) {
     ue_wrap::game_thread::RunAndWait([&](std::atomic<int>& d) {
         auto& s = harness::session_runtime::Session();
-        if (s.running()) coop::net_pump::FleeAfterNativeMenuTravel(s, why);
+        if (s.running()) coop::net_pump::FleeAfterGameTravel(s, why);
         d.store(1);
     });
     peer_signal::WaitFor("this life's session stopped", 15, [] { return !harness::session_runtime::Session().running(); }, false);

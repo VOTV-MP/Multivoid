@@ -327,7 +327,7 @@ void ClientResting(coop::net::Session* s) {
         UE_LOGI("[SLEEP-SPEEDUP] %s client: the host has read; leaving the session", Label());
         g_hold = false;
         g_step = Step::Done;
-        if (s->running()) coop::net_pump::FleeAfterNativeMenuTravel(*s, "sleep speed-up drill: the client leaves asleep");
+        if (s->running()) coop::net_pump::FleeAfterGameTravel(*s, "sleep speed-up drill: the client leaves asleep");
         return;
     }
     UE_LOGI("[SLEEP-SPEEDUP] %s client: the host has read; waking", Label());

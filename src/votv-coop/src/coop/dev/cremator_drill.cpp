@@ -286,7 +286,7 @@ void RunClient() {
     // player's quit does (network first), so the host sees slot 1 empty at once.
     OnGameThread([] {
         auto& s = harness::session_runtime::Session();
-        if (s.running()) coop::net_pump::FleeAfterNativeMenuTravel(s, "cremator drill: life 1 leaves for the rejoin");
+        if (s.running()) coop::net_pump::FleeAfterGameTravel(s, "cremator drill: life 1 leaves for the rejoin");
     });
     PS::WaitFor("this life's session stopped", 15, [] { return !harness::session_runtime::Session().running(); }, false);
     UE_LOGI("cremator-drill: DONE on client");
