@@ -62,6 +62,30 @@ bool     g_fullSaid = false;
 
 uint64_t Now() { return ::GetTickCount64(); }
 
+// Every deferred spawn, whatever its class: the calls a hook on this native pays for. One line per 20 s that saw one.
+constexpr uint64_t kRateWindowMs = 20000;
+uint64_t g_windowAt = 0, g_secondAt = 0;
+uint32_t g_inWindow = 0, g_inSecond = 0, g_peakSecond = 0;
+
+void CountCall() {
+    const uint64_t now = Now();
+    if (now - g_secondAt >= 1000) {
+        g_secondAt = now;
+        g_inSecond = 0;
+    }
+    if (g_windowAt && now - g_windowAt >= kRateWindowMs) {
+        UE_LOGI("[NB-0] rate: %u deferred spawns in %.1f s, at most %u in one second", g_inWindow,
+                static_cast<double>(now - g_windowAt) / 1000.0, g_peakSecond);
+        g_windowAt = 0;
+    }
+    if (!g_windowAt) {
+        g_windowAt = now;
+        g_inWindow = g_peakSecond = 0;
+    }
+    ++g_inWindow;
+    if (++g_inSecond > g_peakSecond) g_peakSecond = g_inSecond;
+}
+
 bool IsHost() { return g_session && g_session->role() == coop::net::Role::Host; }
 
 bool SameName(const R::FName& a, const R::FName& b) {
@@ -88,6 +112,7 @@ void SayKey(const char* verb, const Key& k, bool counted) {
 void OnSpawnPost(void*, void* source, void* result) {
     if (!GT::IsGameThread()) return;
     if (!g_session || !g_session->running()) return;  // no session: not a measurement
+    CountCall();
     if (!result || !source || source == g_gsCdo) return;  // a ProcessEvent-dispatched spawn: the interceptor's or ours
     void* const cls = R::ClassOf(result);
     void* const srcCls = R::ClassOf(source);
