@@ -1,20 +1,17 @@
 // coop/notice/hint_feed.h -- our system lines in the game's own hint feed (lib_C::addHint), the feed the game uses for its own
 // notices. Player chat stays in our chat feed (everything that enters through chat_feed::PushWireChat, and the replies to what the
-// player typed); what other players do and what happens in the world, and the refusals of the player's own game actions, come
-// through here. One module owns the hint feed: a caller says a line and its Kind, and the pacing (coop/notice/hint_queue.h) and the
-// route are decided here. The route is the Kind's Place, which the player's choice and the host's rule give: the game's hint, our
-// chat feed, or nowhere. A popup also goes to the chat when the game's own popups setting is off, since the game would drop the row
-// silently. A hint row is plain text: no nick colour, one style; the sound and icon come from the level.
+// player typed); what other players do, what happens in the world and the refusals of the player's own actions come through here.
+// One module owns the hint feed: a caller says a line and its Kind, and the pacing (coop/notice/hint_queue.h) and the route are
+// decided here. The route is the Kind's Place, which the player's choice and the host's rule give: the game's hint, our chat feed,
+// or nowhere (logged with its reason). A popup also goes to the chat when the game's own popups setting is off, since the game would
+// drop the row silently. A hint row is plain text: no nick colour, one style; the sound and icon come from the level.
 //
-// This module includes nothing of coop/ outside notice/: what it needs from the rest of the mod is registered once at boot with
-// Wire (harness/hint_feed_wiring.cpp): the chat feed's sink, the hint's world context, the hint call, the reds' switches and the
-// place of each Kind.
-// Until then every Say is logged and answers false. A line that has no hint context (no player and no menu, at Say or at its
-// turn), and a row that waited past its bound for a place, goes to the chat sink as the chat line it would have been, so a line
-// the player did not ask to have hidden is never lost. A line whose Place hides it is logged with its reason and goes nowhere.
-//
-// A hint raised inside a requester_feedback::Scope is the exception, and does not come through here: the scope sends that call to
-// the asker, and a paced row would leave the scope before it is made.
+// This module includes nothing of coop/ outside notice/: what it needs from the rest of the mod is registered once at boot with Wire
+// (harness/hint_feed_wiring.cpp): the chat feed's sink, the hint's world context, the hint call, the reds' switches and the place of
+// each Kind. Until then every Say is logged and answers false. A line with no hint context (no player and no menu, at Say or at its
+// turn), and a row that waited past its bound for a place, goes to the chat sink, so a line the player did not ask to have hidden is
+// never lost. A hint raised inside a requester_feedback::Scope is the exception and does not come through here: the scope sends that
+// call to the asker, and a paced row would leave the scope before it is made.
 
 #pragma once
 

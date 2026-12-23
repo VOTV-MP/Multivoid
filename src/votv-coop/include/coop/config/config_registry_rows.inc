@@ -510,13 +510,30 @@ CFG_PLACE(voice_distance_cm, Settings)
 CFG_ROWFLAGS(voice_distance_cm, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(voice_distance_cm, L10N_MARK("Voice range"))
 CFG_FILE_NOTE(voice_distance_cm, "In centimetres; 0 is unlimited.")
+CFG_FLAG(chat_joins, "chat.joins", "ui", true, nullptr,
+    L10N_MARK("When other players connect, join and leave. Off: nobody in your game sees them, you included."))
+CFG_SCOPE(chat_joins, Server)
+CFG_PLACE(chat_joins, Settings)
+CFG_ROWFLAGS(chat_joins, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(chat_joins, L10N_MARK("Joining and leaving messages"))
 CFG_FLAG(chat_skin_changes, "chat.skin_changes", "ui", true, nullptr,
-    L10N_MARK("Show every player a chat line when someone changes their skin. Off, nobody in this session sees "
-    "them, whatever their own setting."))
+    L10N_MARK("Off: nobody in your game sees them, you included."))
 CFG_SCOPE(chat_skin_changes, Server)
-CFG_FILE_ONLY(chat_skin_changes, "each player has his own switch; the host keeps /set")
+CFG_PLACE(chat_skin_changes, Settings)
 CFG_ROWFLAGS(chat_skin_changes, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(chat_skin_changes, L10N_MARK("Skin change messages"))
+CFG_FLAG(chat_shared_work, "chat.shared_work", "ui", true, nullptr,
+    L10N_MARK("Off: nobody in your game sees them, you included."))
+CFG_SCOPE(chat_shared_work, Server)
+CFG_PLACE(chat_shared_work, Settings)
+CFG_ROWFLAGS(chat_shared_work, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(chat_shared_work, L10N_MARK("Email and signal messages"))
+CFG_FLAG(chat_host_rest, "chat.host_rest", "ui", true, nullptr,
+    L10N_MARK("Off: nobody in your game sees them, you included. A save that failed is always told."))
+CFG_SCOPE(chat_host_rest, Server)
+CFG_PLACE(chat_host_rest, Settings)
+CFG_ROWFLAGS(chat_host_rest, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(chat_host_rest, L10N_MARK("Sleeping and saving messages"))
 CFG_FLAG(net_allow_other_builds, "net.allow_other_builds", "net", false, "VOTVCOOP_NET_ALLOW_OTHER_BUILDS",
     L10N_MARK("Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game "
               "version and build number must still match."))

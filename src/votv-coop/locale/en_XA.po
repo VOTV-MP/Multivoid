@@ -1009,6 +1009,9 @@ msgstr "[[Dream]]"
 msgid "Easter"
 msgstr "[[Easter]]"
 
+msgid "Email and signal messages"
+msgstr "[[Email and signal messages]]"
+
 msgid "Emails and signals"
 msgstr "[[Emails and signals]]"
 
@@ -1263,6 +1266,9 @@ msgstr "[[Joining a game]]"
 
 msgid "Joining and leaving"
 msgstr "[[Joining and leaving]]"
+
+msgid "Joining and leaving messages"
+msgstr "[[Joining and leaving messages]]"
 
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
 msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP.]]"
@@ -1592,6 +1598,12 @@ msgstr "[[Number]]"
 
 msgid "Off"
 msgstr "[[Off]]"
+
+msgid "Off: nobody in your game sees them, you included."
+msgstr "[[Off: nobody in your game sees them, you included.]]"
+
+msgid "Off: nobody in your game sees them, you included. A save that failed is always told."
+msgstr "[[Off: nobody in your game sees them, you included. A save that failed is always told.]]"
 
 msgid "Off: other players see no plate over you, neither name nor health."
 msgstr "[[Off: other players see no plate over you, neither name nor health.]]"
@@ -1973,9 +1985,6 @@ msgstr "[[Settings file]]"
 msgid "Show"
 msgstr "[[Show]]"
 
-msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
-msgstr "[[Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting.]]"
-
 msgid "Show hunger"
 msgstr "[[Show hunger]]"
 
@@ -2053,6 +2062,9 @@ msgstr "[[Skin change messages]]"
 
 msgid "Skin changes"
 msgstr "[[Skin changes]]"
+
+msgid "Sleeping and saving messages"
+msgstr "[[Sleeping and saving messages]]"
 
 msgid "Slower hunger in larger groups"
 msgstr "[[Slower hunger in larger groups]]"
@@ -2913,20 +2925,23 @@ msgstr "[[When hurt]]"
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "[[When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends.]]"
 
+msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
+msgstr "[[When other players connect, join and leave. Off: nobody in your game sees them, you included.]]"
+
 msgid "When somebody changes their skin. The host can turn these off for everyone."
 msgstr "[[When somebody changes their skin. The host can turn these off for everyone.]]"
 
-msgid "When somebody comes into the game or leaves it."
-msgstr "[[When somebody comes into the game or leaves it.]]"
+msgid "When somebody comes into the game or leaves it. The host can turn these off for everyone."
+msgstr "[[When somebody comes into the game or leaves it. The host can turn these off for everyone.]]"
 
-msgid "When somebody deletes an email or catches a signal."
-msgstr "[[When somebody deletes an email or catches a signal.]]"
+msgid "When somebody deletes an email or catches a signal. The host can turn these off for everyone."
+msgstr "[[When somebody deletes an email or catches a signal. The host can turn these off for everyone.]]"
 
 msgid "When the host changes a rule of the game."
 msgstr "[[When the host changes a rule of the game.]]"
 
-msgid "When the host sleeps or saves the game. A save that failed always shows."
-msgstr "[[When the host sleeps or saves the game. A save that failed always shows.]]"
+msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
+msgstr "[[When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone.]]"
 
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
 msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host.]]"

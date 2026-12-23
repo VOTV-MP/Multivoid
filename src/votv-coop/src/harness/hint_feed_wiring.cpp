@@ -68,18 +68,18 @@ struct KindRows {
     const CR::FlagRow* host;
 };
 constexpr KindRows kKinds[] = {
-    {&CR::rows::ui_messages_joins, nullptr},                        // Join
-    {&CR::rows::ui_messages_joins, nullptr},                        // Leave
-    {&CR::rows::ui_messages_connecting, nullptr},                   // Connecting
-    {&CR::rows::ui_messages_skins, &CR::rows::chat_skin_changes},   // Skin
-    {&CR::rows::ui_messages_shared_work, nullptr},                  // SharedWork
-    {&CR::rows::ui_messages_host_rest, nullptr},                    // HostRest
-    {&CR::rows::ui_messages_rules, nullptr},                        // RuleChange
-    {&CR::rows::ui_messages_cheats, nullptr},                       // PlayerCheat
-    {&CR::rows::ui_messages_answers, nullptr},                      // Refusal
-    {&CR::rows::ui_messages_answers, nullptr},                      // HostNotice
-    {&CR::rows::ui_messages_answers, nullptr},                      // Confirm
-    {&CR::rows::ui_messages_answers, nullptr},                      // Notice
+    {&CR::rows::ui_messages_joins, &CR::rows::chat_joins},              // Join
+    {&CR::rows::ui_messages_joins, &CR::rows::chat_joins},              // Leave
+    {&CR::rows::ui_messages_connecting, &CR::rows::chat_joins},         // Connecting
+    {&CR::rows::ui_messages_skins, &CR::rows::chat_skin_changes},       // Skin
+    {&CR::rows::ui_messages_shared_work, &CR::rows::chat_shared_work},  // SharedWork
+    {&CR::rows::ui_messages_host_rest, &CR::rows::chat_host_rest},      // HostRest
+    {&CR::rows::ui_messages_rules, nullptr},                            // RuleChange
+    {&CR::rows::ui_messages_cheats, nullptr},                           // PlayerCheat
+    {&CR::rows::ui_messages_answers, nullptr},                          // Refusal
+    {&CR::rows::ui_messages_answers, nullptr},                          // HostNotice
+    {&CR::rows::ui_messages_answers, nullptr},                          // Confirm
+    {&CR::rows::ui_messages_answers, nullptr},                          // Notice
 };
 static_assert(std::size(kKinds) == kKindCount, "one entry per Kind, in its order");
 
@@ -140,6 +140,9 @@ bool RunSelftest() {
                 ok(p == hf::Place::Popup || p == hf::Place::Chat, "an answer kind is never hidden or silenced");
             }
         }
+        // No rule of the host silences the line of a changed rule or of a cheat.
+        ok(!kKinds[static_cast<size_t>(hf::Kind::RuleChange)].host && !kKinds[static_cast<size_t>(hf::Kind::PlayerCheat)].host,
+           "no host's rule silences a changed rule or a cheat");
         const KindRows& join = kKinds[static_cast<size_t>(hf::Kind::Join)];
         ok(PlaceFrom(true, coop::config::ResolvedText(*join.player->row, "off")) == hf::Place::Hidden, "off hides");
         ok(PlaceFrom(true, coop::config::ResolvedText(*join.player->row, "chat")) == hf::Place::Chat, "chat is the chat");

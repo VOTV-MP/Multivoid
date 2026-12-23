@@ -1,18 +1,18 @@
 // coop/dev/mod_settings_drill_server.cpp -- the mod-settings drill's server arm: the host's rows in the pause menu's Settings,
-// judged at both peers of one run. A hosting row (server or host scope) stands in Multiplayer: Hosting, in Multiplayer: Co-op
-// rules, or is Voice range in Multiplayer: Voice chat. See coop/dev/mod_settings_drill.h.
+// judged at both peers of one run. A hosting row (server or host scope) stands in Multiplayer: Hosting, Co-op rules or Messages, or
+// is Voice range in Multiplayer: Voice chat. See coop/dev/mod_settings_drill.h.
 // The pause arm opens the pause menu's Settings (posted clicks) and hands over here once the sections stand in the shown screen. The
 // judges count the screen's own list of every row (MS::DevRows), the hidden ones too, never the list of rows a person may change.
-// HOST: every hosting row is shown and enabled, the Hosting and Co-op rules areas stand with their head lines; the voice range
-// put to 3000 shows as 30 m; the holidays row shows the host's own choice while the session layer holds the set the game
-// resolved; the open screen follows a change of the sleep row by the server-row path, not while the subscriber is switched off
-// (the instrument's control), and again once it is on; Reset all leaves every hosting row and sets a row of ours back to its
-// default. CLIENT: no hosting row is shown, the Hosting and Co-op rules areas are collapsed and Voice range alone is hidden in
-// the Voice chat area, which stands, while a row of the client's own is shown and enabled; with the state function off (the
-// control) Voice range and both areas are found shown; the row's own writer and a ServerSetting sent to the host leave the
-// session's value; the search finds our rows by their words and never a hidden one, a cleared box brings the shown rows back,
-// and "I'm feeling lucky" changes no value of ours. The run's PASS is the client's; the host ends on `server: HOST HALF DONE`.
-// The red arm (mod_settings_drill_red=server) keeps the state function off for the whole run: the client's first judgment FAILs.
+// HOST: every hosting row is shown and enabled, the Hosting and Co-op rules areas stand with their head lines; the voice range put
+// to 3000 shows as 30 m; the holidays row shows the host's own choice while the session layer holds the set the game resolved; the
+// open screen follows a change of the sleep row by the server-row path, not while the subscriber is switched off (the instrument's
+// control), and again once it is on; Reset all leaves every hosting row and sets a row of ours back to its default. CLIENT: no
+// hosting row is shown, the Hosting and Co-op rules areas are collapsed and Voice range alone is hidden in the Voice chat area,
+// which stands, while a row of the client's own is shown and enabled; with the state function off (the control) Voice range and both
+// areas are found shown; the row's own writer and a ServerSetting sent to the host leave the session's value; the search finds our
+// rows by their words and never a hidden one, a cleared box brings the shown rows back, and "I'm feeling lucky" changes no value of
+// ours. The run's PASS is the client's; the host ends on `server: HOST HALF DONE`. The red arm (mod_settings_drill_red=server) keeps
+// the state function off for the whole run: the client's first judgment FAILs.
 
 #include "mod_settings_drill_detail.h"
 

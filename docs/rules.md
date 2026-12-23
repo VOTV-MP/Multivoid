@@ -25,7 +25,10 @@ player.
 | Setting | ini key | What it does |
 |---|---|---|
 | Voice range | `voice.distance_cm` | How far a voice carries, in centimetres (4800 is 48 m). 0 means no limit. |
+| Joining and leaving messages | `chat.joins` | Whether players see the lines of others connecting, joining and leaving. Off, nobody sees them, the host included. |
 | Skin change messages | `chat.skin_changes` | Whether the game announces when a player changes their skin. Off, nobody sees those lines. |
+| Email and signal messages | `chat.shared_work` | Whether players see the lines of a deleted email or a caught signal. Off, nobody sees them, the host included. |
+| Sleeping and saving messages | `chat.host_rest` | Whether players see the lines of the host sleeping or saving. Off, nobody sees them, the host included; a save that failed is always told. |
 | Allow the backrooms | `world.backrooms` | Whether a clip through the world takes a player to the backrooms and the two secret maps. Off, the clip does nothing for anyone. |
 | Holidays | `world.holidays` | The holidays the world is in: `auto` (by the host's date), `none`, or a list of `halloween`, `christmas`, `easter`, `april1st`. Joiners take the host's set whatever their own date is. |
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |
@@ -112,7 +115,8 @@ rows are not listed one by one here.
   - Voice chat: voice chat on or off, the other players' volume, talk mode, activation level, the microphone and its
     boost, the speakers, Voice range (the host's), and voices through the game's sound.
   - Interface: network stats, language, the two Hide rows and the chat's text size.
-  - Messages: where each kind of system line shows (popup, chat or not at all).
+  - Messages: where each kind of system line shows (popup, chat or not at all), and the host's switches for
+    joining, skins, emails and signals, and sleeping and saving.
   - Nameplates: the style of the plate over another player (or none at all), its parts and size, and
     whether your own name shows above your head. `[?]`
   - Help: the other mods running beside Multivoid, and a button that opens the folder with the

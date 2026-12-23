@@ -1293,6 +1293,10 @@ msgstr ""
 msgid "Easter"
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Email and signal messages"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr ""
@@ -1629,6 +1633,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Joining and leaving"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Joining and leaving messages"
 msgstr ""
 
 #: include/ui/browser_code_window.h
@@ -2065,6 +2073,14 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Off"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: nobody in your game sees them, you included."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: nobody in your game sees them, you included. A save that failed is always told."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2562,10 +2578,6 @@ msgstr ""
 msgid "Show"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show hunger"
 msgstr ""
@@ -2667,6 +2679,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Skin changes"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Sleeping and saving messages"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -3806,16 +3822,20 @@ msgstr ""
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When somebody changes their skin. The host can turn these off for everyone."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When somebody comes into the game or leaves it."
+msgid "When somebody comes into the game or leaves it. The host can turn these off for everyone."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When somebody deletes an email or catches a signal."
+msgid "When somebody deletes an email or catches a signal. The host can turn these off for everyone."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3823,7 +3843,7 @@ msgid "When the host changes a rule of the game."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When the host sleeps or saves the game. A save that failed always shows."
+msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc

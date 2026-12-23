@@ -1467,6 +1467,10 @@ msgstr "梦境"
 msgid "Easter"
 msgstr "复活节"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Email and signal messages"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr ""
@@ -1887,6 +1891,10 @@ msgstr "正在加入游戏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Joining and leaving"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Joining and leaving messages"
 msgstr ""
 
 #: include/ui/browser_code_window.h
@@ -2427,6 +2435,14 @@ msgstr "数字"
 #, fuzzy
 msgid "Off"
 msgstr "关闭"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: nobody in your game sees them, you included."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: nobody in your game sees them, you included. A save that failed is always told."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3042,11 +3058,6 @@ msgstr "设置文件"
 msgid "Show"
 msgstr "显示"
 
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
-msgstr "有人更换皮肤时，向每个玩家显示一条聊天消息。关闭后，无论各自的设置如何，会话中没有人能看到这些消息。"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Show hunger"
@@ -3170,6 +3181,10 @@ msgstr "皮肤更换消息"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Skin changes"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Sleeping and saving messages"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -4583,6 +4598,10 @@ msgstr "受伤时"
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "开启时，Multivoid 会联系它的服务器列表（获取公开游戏，以及更新和鸣谢检查），并使用它的中继，让你无需端口转发即可通过互联网加入。你创建的游戏会列在其中；你隐藏的游戏仍会登记你的地址、游戏名称和版本以及正在游玩的人数（不含玩家名）。关闭时，不会建立任何新的连接：在你自己的网络中游玩，使用通过 IP 加入，或使用像 Radmin 这样的 VPN 组网。正在进行的游戏会保持连接直到结束。"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "Tells you when somebody changes their skin, if the host allows these messages."
@@ -4590,11 +4609,11 @@ msgid "When somebody changes their skin. The host can turn these off for everyon
 msgstr "当有人更换皮肤时通知你，前提是房主允许这类消息。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When somebody comes into the game or leaves it."
+msgid "When somebody comes into the game or leaves it. The host can turn these off for everyone."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When somebody deletes an email or catches a signal."
+msgid "When somebody deletes an email or catches a signal. The host can turn these off for everyone."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4602,7 +4621,7 @@ msgid "When the host changes a rule of the game."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When the host sleeps or saves the game. A save that failed always shows."
+msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc

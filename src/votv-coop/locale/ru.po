@@ -1310,6 +1310,10 @@ msgstr "Сон"
 msgid "Easter"
 msgstr "Пасха"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Email and signal messages"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr ""
@@ -1648,6 +1652,10 @@ msgstr "Подключение к игре"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Joining and leaving"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Joining and leaving messages"
 msgstr ""
 
 #: include/ui/browser_code_window.h
@@ -2086,6 +2094,14 @@ msgstr "Число"
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Off"
 msgstr "Выкл."
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: nobody in your game sees them, you included."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: nobody in your game sees them, you included. A save that failed is always told."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Off: other players see no plate over you, neither name nor health."
@@ -2590,10 +2606,6 @@ msgstr "Файл настроек"
 msgid "Show"
 msgstr "Показать"
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
-msgstr "Показывать всем игрокам строку в чате, когда кто-то меняет скин. Если выключено, этих сообщений не увидит никто в этой сессии, что бы ни было выбрано у него самого."
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show hunger"
 msgstr "Показывать сытость"
@@ -2695,6 +2707,10 @@ msgstr "Сообщения о смене скина"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Skin changes"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Sleeping and saving messages"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -3836,6 +3852,10 @@ msgstr "При ранении"
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "Когда включено, Multivoid связывается со своим списком серверов (открытые игры, проверка обновлений, список благодарностей) и со своим ретранслятором (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш адрес, название и версию игры и число играющих (без имён игроков). Когда выключено, новые соединения не открываются: играйте в своей сети, через «По IP» или через VPN-сеть вроде Radmin. Уже идущая игра сохраняет соединения до конца."
 
+#: include/coop/config/config_registry_rows.inc
+msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "Tells you when somebody changes their skin, if the host allows these messages."
@@ -3843,11 +3863,11 @@ msgid "When somebody changes their skin. The host can turn these off for everyon
 msgstr "Сообщает, когда кто-то меняет скин, если хост разрешает такие сообщения."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When somebody comes into the game or leaves it."
+msgid "When somebody comes into the game or leaves it. The host can turn these off for everyone."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When somebody deletes an email or catches a signal."
+msgid "When somebody deletes an email or catches a signal. The host can turn these off for everyone."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3855,7 +3875,7 @@ msgid "When the host changes a rule of the game."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When the host sleeps or saves the game. A save that failed always shows."
+msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc

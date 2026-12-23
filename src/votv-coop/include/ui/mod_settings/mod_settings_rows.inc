@@ -126,16 +126,16 @@ MS_ENUM(ui_messages_connecting, kMessages, L10N_MARK("Somebody is connecting"),
                   "chat."),
         OptionsMessage)
 MS_ENUM(ui_messages_joins, kMessages, L10N_MARK("Joining and leaving"),
-        L10N_MARK("When somebody comes into the game or leaves it."),
+        L10N_MARK("When somebody comes into the game or leaves it. The host can turn these off for everyone."),
         OptionsMessage)
 MS_ENUM(ui_messages_skins, kMessages, L10N_MARK("Skin changes"),
         L10N_MARK("When somebody changes their skin. The host can turn these off for everyone."),
         OptionsMessage)
 MS_ENUM(ui_messages_shared_work, kMessages, L10N_MARK("Emails and signals"),
-        L10N_MARK("When somebody deletes an email or catches a signal."),
+        L10N_MARK("When somebody deletes an email or catches a signal. The host can turn these off for everyone."),
         OptionsMessage)
 MS_ENUM(ui_messages_host_rest, kMessages, L10N_MARK("Host sleeping or saving"),
-        L10N_MARK("When the host sleeps or saves the game. A save that failed always shows."),
+        L10N_MARK("When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."),
         OptionsMessage)
 MS_ENUM(ui_messages_rules, kMessages, L10N_MARK("Changed co-op rules"),
         L10N_MARK("When the host changes a rule of the game."),
@@ -147,6 +147,10 @@ MS_ENUM(ui_messages_cheats, kMessages, L10N_MARK("Cheats players use"),
 MS_ENUM(ui_messages_answers, kMessages, L10N_MARK("Answers and warnings"),
         L10N_MARK("Why something you did was refused, and what you need to know. These always show."),
         OptionsAnswer)
+MS_SERVER_CHECK(chat_joins, kMessages)
+MS_SERVER_CHECK(chat_skin_changes, kMessages)
+MS_SERVER_CHECK(chat_shared_work, kMessages)
+MS_SERVER_CHECK(chat_host_rest, kMessages)
 
 MS_SECTION(kNameplates, L10N_MARK_C("settings section", "Multiplayer: Nameplates"))
 MS_FAILCLOSED(ui_plate_preset, kNameplates, L10N_MARK("Style"),
