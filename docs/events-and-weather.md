@@ -307,6 +307,18 @@ it while the host's skeleton stands. The skeleton is a plain actor the game does
 `[?]`. The drill is `coop/dev/event_cue_drill` (arms `fridge`, `fridge_quiet`, `skeleton`, `join_fridge`, `join_skeleton`;
 red: the client's `event_cue_send_off`); its rig proof is owed `[?]`.
 
+### The blood skeleton, the steppers and the Rozital ship
+
+Three level objects wait for one call each: the desk's save of a certain signal runs `trigger_bloodSkeleton_C`, which leaves
+a skeleton's blood on the floor; a level box runs a `stepper_C`, footsteps on a path; a refiner's completion runs the Rozital
+ship (`roz_anim_C`), which winds up and, when a player comes into its sphere, attacks and vanishes. The host runs the desk
+and the refiner, and its boxes see a client's puppet, so the host's run is the one (`coop/world/story_trigger_sync`): it is
+sent at the object's place (`EventCue` 169 the blood, 170 a stepper, 171 the ship's trigger, 172 its sphere), a client's
+own run is refused, and the cue runs the client's own object, unless the blood stands or the ship is gone there. A joiner is sent the
+blood while it stands (its save brings it, and the level places the trigger again), and the ship wound up or gone; a stepper's walk under way is not sent. When the ship shows itself
+after its wind-up is still each machine's own reading of the hour and of who stands in its box `[RD]`. The drill is
+`coop/dev/story_trigger_drill`.
+
 ### The ambient UFOs
 
 The gamemode arms five timers at begin play, each rolling and re-arming itself: the ball (high over player 0's

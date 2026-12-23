@@ -11,6 +11,11 @@ CFG_FLAG(event_refusal_off, "event_refusal_off", "dev", false, "VOTVCOOP_EVENT_R
 CFG_FLAG(photo_flash_ask_off, "photo_flash_ask_off", "dev", false, "VOTVCOOP_PHOTO_FLASH_ASK_OFF",
     "Developer red arm of the event cue drill's shutter_ask arm: never set; set on the CLIENT. The client's lane sends "
     "no PhotoFlashAsk for the photo its player took, so the drill says FAIL at the photo (no ask was sent).")
+CFG_ENUM(story_trigger_drill, "story_trigger_drill", "dev", "off", "off|on|look", "VOTVCOOP_STORY_TRIGGER_DRILL",
+    "Drill, the level's story triggers; set `on` on the host and ONE client, and VOTVCOOP_CAN_DIR on both. The host runs the "
+    "blood skeleton, a stepper, the Rozital ship and the ship's sphere in turn, and the client's must do the same; the client's "
+    "own stepper run between them must be refused. look -- on a later joiner: logs what its world holds, judges nothing. Ends on "
+    "'rig: VERDICT story-trigger'. Red arms: event_cue_send_off and event_refusal_off on the client. It MUTATES the world.")
 CFG_ENUM(event_cue_drill, "event_cue_drill", "dev", "off",
     "off|host_event|tower_ship|obelisk|borg|sirenpost|wanderer|ghost|ufo_show|saucer|wisp|trifo|box|wanderer_refuse|"
     "saucer_refuse|fridge|fridge_quiet|skeleton|chipper|shutter|shutter_ask|join|join_tower_ship|join_host_event|"
