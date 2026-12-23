@@ -104,6 +104,7 @@
 #include "coop/dev/shots_drill.h"  // [dev] a client's shot judged by the host and shown to a watcher, three peers
 #include "coop/dev/bug_report_drill.h"  // [dev] a bug report is saved and its zip judged in memory
 #include "coop/dev/grants_drill.h"  // [dev] this machine's local grants judged against an arm
+#include "coop/dev/helper_drill.h"  // [dev] what a helper of the host may do to another, on three peers
 #include "coop/dev/rights_drill.h"  // [dev] who may use the Sandbox menu and the cheats, on two peers
 #include "coop/dev/spawn_menu_drill.h"  // [dev] the spawn menu's switch, strip and guest trim, on two peers
 #include "coop/dev/world_cheats_drill.h"  // [dev] net.cheats, every door, on two and three peers
@@ -396,6 +397,7 @@ void EndSession() {
     coop::dev::l10n_drill::OnDisconnect();  // [dev] the drill starts over, a menu it opened is closed
     coop::dev::cheat_drill::OnDisconnect();  // [dev] the drill starts over, a menu it opened is closed
     coop::dev::rights_drill::OnDisconnect();  // [dev] the drill starts over
+    coop::dev::helper_drill::OnDisconnect();  // [dev] the script starts over
     coop::dev::spawn_menu_drill::OnDisconnect();  // [dev] the drill starts over
     coop::dev::world_cheats_drill::OnDisconnect();  // [dev] the drill starts over, what it set is put back
     coop::dev::ban_drill::OnSessionEnd();  // [dev] empty by design: its one state, the step, stands
@@ -606,6 +608,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::l10n_drill::Tick(&session);  // [dev] the l10n drill (a latched read when off)
     coop::dev::cheat_drill::Tick(&session);  // [dev] the cheat tools drill (a latched read when off)
     coop::dev::rights_drill::Tick(&session);  // [dev] the rights drill (a latched read when off)
+    coop::dev::helper_drill::Tick(&session);  // [dev] the helper drill (a latched read when off)
     coop::dev::spawn_menu_drill::Tick(&session);  // [dev] the spawn menu drill (a latched read when off)
     coop::dev::ban_drill::Tick(&session);  // [dev] the host ban drill (a latched read when off)
     coop::dev::message_places_drill::Tick(&session);  // [dev] the message places drill (a latched read when off)

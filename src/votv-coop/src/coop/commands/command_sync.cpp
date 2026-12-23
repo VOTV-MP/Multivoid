@@ -129,6 +129,14 @@ int Pick(int count) {
     return std::uniform_int_distribution<int>(0, count - 1)(rng);
 }
 
+// Who the dispatcher holds to be a moderator. [dev] helper_guard_off, the red of coop/dev/helper_drill: nobody, and
+// only in a process the test rig started, which carries the run's epoch.
+bool Guarded(std::string_view playerId) {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::helper_guard_off) &&
+                            !coop::config::ReadEnv("VOTVCOOP_CAN_EPOCH").empty();
+    return !off && coop::permissions::host::ModeratesOf(playerId);
+}
+
 // Whether a seen-players record exists for the id, whatever nick it holds.
 bool SeenBefore(std::string_view id) {
     coop::seen_players::Entry e;
@@ -137,7 +145,7 @@ bool SeenBefore(std::string_view id) {
 
 const coop::commands::Policy g_policy{&PermissionCheck, &Pick, &HoldsNode,
                                       &coop::permissions::host::HoldsExplicitly, &SeenBefore,
-                                      &coop::permissions::host::NowSeconds, &coop::permissions::host::ModeratesOf};
+                                      &coop::permissions::host::NowSeconds, &Guarded};
 
 // The nick a seen-players record holds for an id; empty when there is none.
 std::string RecordNick(std::string_view id) {
