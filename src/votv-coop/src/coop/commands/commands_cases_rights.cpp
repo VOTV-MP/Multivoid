@@ -175,6 +175,18 @@ void TableCases(Checker& check) {
     }
     check(declared, "rights: every line of the table names a declared node");
     check(usual, "rights: every line's usual answer is its node's declared default");
+    namespace grants = perm::grants;
+    bool bits = true, worded = true;
+    for (const perm::rights::Line& line : perm::rights::kLines) {
+        const grants::Entry& e = grants::kProjected[static_cast<size_t>(line.bit)];
+        bits = bits && std::string_view(e.node) == line.node &&
+               (e.origin != grants::Origin::Gameplay ||
+                e.defaultGranted == (line.usual == perm::rights::Usual::Yes));
+        const bool cheats = line.part == perm::rights::Part::Cheats;
+        worded = worded && line.label != nullptr && *line.label != '\0' && (line.phrase == nullptr) == cheats;
+    }
+    check(bits, "rights: every line's bit is its node's, with the line's usual answer");
+    check(worded, "rights: every line has a label, and every line but the cheats has what a guest is told");
     const NodeDecl* own = reg.FindNode("multivoid.mv.user.rights");
     check(own != nullptr && !own->defaultGranted &&
               own->description == "Giving this does nothing: only the host gives and takes rights.",

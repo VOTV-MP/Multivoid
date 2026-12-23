@@ -761,6 +761,10 @@ msgstr ""
 msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "Against a griefer use Ban."
+msgstr ""
+
 #: src/ui/world_rules_window.cpp
 msgid "All of them are the game's defaults."
 msgstr ""
@@ -906,6 +910,10 @@ msgstr ""
 msgid "Ban %s?"
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "Ban players"
+msgstr ""
+
 #: src/ui/moderation_window.cpp
 msgid "Ban this player?"
 msgstr ""
@@ -948,6 +956,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Bring everyone here"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "Bring players to them"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
@@ -1000,6 +1012,10 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "Change with tool gun"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1445,6 +1461,10 @@ msgstr ""
 msgid "For Open port games: the host's address, or address:port."
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "For a friend who is stuck. Everyone is told."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For everyone in the games you host. Reset all does not change these."
 msgstr ""
@@ -1486,6 +1506,10 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Free camera"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "Freeze, make static, put to sleep."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -1763,6 +1787,10 @@ msgstr ""
 msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "Kick players"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Last seen"
 msgstr ""
@@ -1927,6 +1955,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute my microphone"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "Mute players"
 msgstr ""
 
 #: src/ui/moderation_window.cpp
@@ -2094,6 +2126,10 @@ msgstr ""
 msgid "Nobody has been here before."
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "Nobody hears a muted player. They cannot lift your own mutes."
+msgstr ""
+
 #: src/ui/moderation_window.cpp
 msgid "Nobody hears them or reads their chat."
 msgstr ""
@@ -2252,6 +2288,10 @@ msgstr ""
 
 #: src/coop/cheats/creature_press.cpp
 msgid "Only the host's game can make creatures here."
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "Only you can lift a ban."
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp
@@ -2516,6 +2556,10 @@ msgstr ""
 msgid "Remove"
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "Remove with tool gun"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
 msgid "Report a bug"
 msgstr ""
@@ -2576,7 +2620,7 @@ msgstr ""
 msgid "Sandbox"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_right.cpp
 msgid "Sandbox menu and cheats"
 msgstr ""
 
@@ -2655,6 +2699,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Seen before"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "Send to crematorium"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
@@ -3476,6 +3524,10 @@ msgstr ""
 msgid "The player is unbanned."
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "The player sent there is out of the game when it burns. They can come back."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The player's ping after the name."
 msgstr ""
@@ -3617,6 +3669,10 @@ msgstr ""
 
 #: src/ui/moderation_window.cpp
 msgid "They are refused whenever they come back, until you unban them."
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "They can come back."
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp
@@ -3878,6 +3934,10 @@ msgstr ""
 #: src/ui/game_build_dialog.cpp
 #, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "Use the 3D printer"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4438,6 +4498,18 @@ msgstr ""
 msgid "any day"
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "ban players"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "bring players to you"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "change things with the tool gun"
+msgstr ""
+
 #: src/ui/host_tools/event_words.cpp
 msgid "chat"
 msgstr ""
@@ -4511,6 +4583,10 @@ msgstr ""
 msgid "joining..."
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "kick players"
+msgstr ""
+
 #: src/ui/net_stats_panel.cpp
 #, c-format
 msgid "loss %d%%"
@@ -4550,6 +4626,10 @@ msgstr ""
 
 #: src/ui/settings_check_dialog.cpp
 msgid "multivoid.ini was not changed: writing it failed."
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "mute players"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp
@@ -4638,12 +4718,20 @@ msgstr ""
 msgid "refused too"
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "remove things with the tool gun"
+msgstr ""
+
 #: src/ui/host_tools/event_words.cpp
 msgid "rep-gated"
 msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
 msgid "screenshots"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "send players to the crematorium"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp
@@ -4694,6 +4782,10 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 msgid "updated just now"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "use the 3D printer"
 msgstr ""
 
 #: src/ui/host_session_settings.cpp

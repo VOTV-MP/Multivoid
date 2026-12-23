@@ -1,11 +1,11 @@
 // coop/permissions/grants_core.h -- the local grants' engine-free core: the table of nodes the host
 // projects to a machine (the dev features it shows locally, a player's rights to the Sandbox menu and
-// the host's cheat tools and to hide their own nameplate, and the five moderation actions its UI may offer), their packing into one
-// 64-bit word, the rule that reads a bit, the rule that decides the two cheats rights, and the rule
-// that says when the host computes them again. A bit is display only: the host's own check stays
-// the authority. Time and the session's serial are
-// parameters; nothing here logs, reads a clock or includes the engine layer, so the selftest drives
-// it whole and the future arbiter links it as it is. The session glue is coop/session/local_grants
+// the host's cheat tools and to hide their own nameplate, the moderation actions its UI may offer and what a
+// player may do in the shared world), their packing into one 64-bit word, the rule that reads a bit, the rule
+// that decides the two cheats rights, and the rule that says when the host computes them again. A bit is
+// display only: the host's own check stays the authority. Time and the session's serial are parameters;
+// nothing here logs, reads a clock or includes the engine layer, so the selftest drives it whole and the
+// future arbiter links it as it is. The session glue is coop/session/local_grants
 // (the lock-free answer) and coop/session/grants_sync (the host's tick and kind 168).
 #pragma once
 
@@ -18,7 +18,8 @@ namespace coop::permissions::grants {
 // A node the host projects to a machine, in wire order: kind 168 carries one bit per entry, entry 0
 // the lowest bit.
 enum class Projected : uint8_t {
-    Freecam, Hud, Overlay, Cheats, Tp, Tphere, Kick, Ban, SandboxMenu, Mute, PlateHide, Count
+    Freecam, Hud, Overlay, Cheats, Tp, Tphere, Kick, Ban, SandboxMenu, Mute, PlateHide, Cremate, Print, ToolRemove,
+    ToolChange, Count
 };
 
 static_assert(static_cast<size_t>(Projected::Count) <= 32, "the bits travel in a uint32_t");
@@ -26,13 +27,14 @@ static_assert(static_cast<size_t>(Projected::Count) <= 32, "the bits travel in a
 // Who declares an entry's node. A developer tool (DevLocal) and a player's right (Right) are declared
 // from this table by RegisterBuiltins. A Command's node is declared by its command, the one owner: the
 // entry carries the node name alone, and the registered node holds its default and description. A
-// SharedNode entry is a second bit of a node another entry declares, so it declares none.
-enum class Origin : uint8_t { DevLocal, Right, Command, SharedNode };
+// SharedNode entry is a second bit of a node another entry declares, so it declares none. A Gameplay
+// entry's node is declared by coop/permissions/gameplay_nodes, whose name and default it carries.
+enum class Origin : uint8_t { DevLocal, Right, Command, SharedNode, Gameplay };
 
 struct Entry {
     const char* node;
-    const char* description;  // DevLocal and Right; nullptr for a Command and a SharedNode
-    bool defaultGranted;      // DevLocal and Right; false and never read for a Command and a SharedNode
+    const char* description;  // DevLocal and Right; nullptr otherwise
+    bool defaultGranted;      // DevLocal, Right and Gameplay; false and never read for a Command and a SharedNode
     Origin origin;
 };
 

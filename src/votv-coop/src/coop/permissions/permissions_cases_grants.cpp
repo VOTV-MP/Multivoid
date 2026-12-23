@@ -106,11 +106,13 @@ void RunGrantsCases(CheckSink& sink) {
     sink.Check(G::MergeEarliest(5, 0) == 5, "grants: merging 5 with none is 5");
 
     bool defaultsRight = true;
-    for (size_t i = 0; i < static_cast<size_t>(G::Projected::Count); ++i)
-        if (G::kProjected[i].defaultGranted != (std::string_view(G::kProjected[i].node) == "multivoid.plate.hide"))
-            defaultsRight = false;
+    for (size_t i = 0; i < static_cast<size_t>(G::Projected::Count); ++i) {
+        const G::Entry& e = G::kProjected[i];
+        const bool granted = e.origin == G::Origin::Gameplay || std::string_view(e.node) == "multivoid.plate.hide";
+        if (e.defaultGranted != granted) defaultsRight = false;
+    }
     sink.Check(defaultsRight,
-               "grants: every projected node but multivoid.plate.hide is denied by default, and that one is granted");
+               "grants: granted by default are multivoid.plate.hide and the gameplay nodes, and no other bit's node");
 
     RunCheatRightsCases(sink);
 }

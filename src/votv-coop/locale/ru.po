@@ -777,6 +777,10 @@ msgstr "Адрес"
 msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
 msgstr "Когда вы войдёте в радиовышку, на радаре появится корабль и пришлёт искажённое письмо."
 
+#: include/coop/permissions/rights_lines.h
+msgid "Against a griefer use Ban."
+msgstr "Против вредителя пользуйтесь «Забанить»."
+
 #: src/ui/world_rules_window.cpp
 msgid "All of them are the game's defaults."
 msgstr "У всех правил значения игры по умолчанию."
@@ -922,6 +926,10 @@ msgstr "Забанить"
 msgid "Ban %s?"
 msgstr "Забанить %s?"
 
+#: include/coop/permissions/rights_lines.h
+msgid "Ban players"
+msgstr "Банить игроков"
+
 #: src/ui/moderation_window.cpp
 msgid "Ban this player?"
 msgstr "Забанить этого игрока?"
@@ -965,6 +973,10 @@ msgstr "Ломает тот же сервер тарелки Victor, что и b
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Bring everyone here"
 msgstr "Перенести всех ко мне"
+
+#: include/coop/permissions/rights_lines.h
+msgid "Bring players to them"
+msgstr "Переносить игроков к себе"
 
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Bring them here"
@@ -1020,6 +1032,10 @@ msgstr "Нельзя сесть"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr "Осторожно"
+
+#: include/coop/permissions/rights_lines.h
+msgid "Change with tool gun"
+msgstr "Менять тулганом"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Changed co-op rules"
@@ -1464,6 +1480,10 @@ msgstr "Вам подбрасывают еду."
 msgid "For Open port games: the host's address, or address:port."
 msgstr "Для игр в режиме «Открытый порт»: адрес хоста или адрес:порт."
 
+#: include/coop/permissions/rights_lines.h
+msgid "For a friend who is stuck. Everyone is told."
+msgstr "Для друга, который застрял. Об этом сообщат всем."
+
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For everyone in the games you host. Reset all does not change these."
 msgstr "Для всех в играх, которые вы открываете. Кнопка «Сбросить» эти настройки не меняет."
@@ -1507,6 +1527,10 @@ msgstr "Забывает ваши ответы, и каждый сервер с�
 #: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Free camera"
 msgstr "Свободная камера"
+
+#: include/coop/permissions/rights_lines.h
+msgid "Freeze, make static, put to sleep."
+msgstr "Замораживать, делать статичными, усыплять."
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."
@@ -1785,6 +1809,10 @@ msgstr "Исключить"
 msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "«Исключить» и «Забанить» видны в зависимости от ваших прав. Бан и крематорий требуют подтверждения."
 
+#: include/coop/permissions/rights_lines.h
+msgid "Kick players"
+msgstr "Исключать игроков"
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Last seen"
 msgstr "Последний раз в сети"
@@ -1951,6 +1979,10 @@ msgstr "Выключить микрофон"
 msgid "Mute my microphone"
 msgstr "Выключить мой микрофон"
 
+#: include/coop/permissions/rights_lines.h
+msgid "Mute players"
+msgstr "Заглушать игроков"
+
 #: src/ui/moderation_window.cpp
 msgid "Mute this player?"
 msgstr "Заглушить этого игрока?"
@@ -2116,6 +2148,10 @@ msgstr "Звуковое устройство не найдено: вы не с�
 msgid "Nobody has been here before."
 msgstr "Здесь ещё никого не было."
 
+#: include/coop/permissions/rights_lines.h
+msgid "Nobody hears a muted player. They cannot lift your own mutes."
+msgstr "Заглушённого игрока никто не слышит. Снять то, что заглушили вы, этот игрок не сможет."
+
 #: src/ui/moderation_window.cpp
 msgid "Nobody hears them or reads their chat."
 msgstr "Никто не услышит этого игрока и не увидит его сообщений в чате."
@@ -2278,6 +2314,10 @@ msgstr "Спит только хост"
 #: src/coop/cheats/creature_press.cpp
 msgid "Only the host's game can make creatures here."
 msgstr "Существ здесь может создавать только игра хоста."
+
+#: include/coop/permissions/rights_lines.h
+msgid "Only you can lift a ban."
+msgstr "Снять бан можете только вы."
 
 #: src/ui/browser_input_screens.cpp
 msgid "Open Settings"
@@ -2543,6 +2583,10 @@ msgstr "Удалённый игрок"
 msgid "Remove"
 msgstr "Удалить"
 
+#: include/coop/permissions/rights_lines.h
+msgid "Remove with tool gun"
+msgstr "Удалять тулганом"
+
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
 msgid "Report a bug"
 msgstr "Сообщить об ошибке"
@@ -2603,7 +2647,7 @@ msgstr "Безопасно: только зрелище, звуки или не�
 msgid "Sandbox"
 msgstr "Песочница"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_right.cpp
 msgid "Sandbox menu and cheats"
 msgstr "Меню песочницы и читы"
 
@@ -2683,6 +2727,10 @@ msgstr "Поиск игроков..."
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Seen before"
 msgstr "Были раньше"
+
+#: include/coop/permissions/rights_lines.h
+msgid "Send to crematorium"
+msgstr "Отправлять в крематорий"
 
 # draft before the English changed: "Send %s to the crematorium?" -> "Отправить %s в крематорий?"
 #: src/ui/pause_players/pause_players_band.cpp
@@ -3505,6 +3553,10 @@ msgstr "Игрок забанен."
 msgid "The player is unbanned."
 msgstr "Игрок разбанен."
 
+#: include/coop/permissions/rights_lines.h
+msgid "The player sent there is out of the game when it burns. They can come back."
+msgstr "Отправленный туда игрок выходит из игры, когда сгорает. Он сможет вернуться."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The player's ping after the name."
 msgstr "Пинг игрока после имени."
@@ -3647,6 +3699,10 @@ msgstr "Они не проверялись в кооперативе."
 #: src/ui/moderation_window.cpp
 msgid "They are refused whenever they come back, until you unban them."
 msgstr "Этого игрока не пустят, когда бы он ни вернулся, пока вы его не разбаните."
+
+#: include/coop/permissions/rights_lines.h
+msgid "They can come back."
+msgstr "Исключённые смогут вернуться."
 
 #: src/ui/game_build_dialog.cpp
 #, c-format
@@ -3910,6 +3966,10 @@ msgstr "Обновите игру до VOTV %1$s."
 #, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "Обновите игру или используйте Multivoid b%1$s -- последнюю сборку для VOTV %2$s."
+
+#: include/coop/permissions/rights_lines.h
+msgid "Use the 3D printer"
+msgstr "Пользоваться 3D-принтером"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice activation level"
@@ -4473,6 +4533,18 @@ msgstr "другая программа"
 msgid "any day"
 msgstr "любой день"
 
+#: include/coop/permissions/rights_lines.h
+msgid "ban players"
+msgstr "банить игроков"
+
+#: include/coop/permissions/rights_lines.h
+msgid "bring players to you"
+msgstr "переносить игроков к себе"
+
+#: include/coop/permissions/rights_lines.h
+msgid "change things with the tool gun"
+msgstr "менять предметы тулганом"
+
 #: src/ui/host_tools/event_words.cpp
 msgid "chat"
 msgstr "чат"
@@ -4546,6 +4618,10 @@ msgstr "хост"
 msgid "joining..."
 msgstr "подключается..."
 
+#: include/coop/permissions/rights_lines.h
+msgid "kick players"
+msgstr "исключать игроков"
+
 #: src/ui/net_stats_panel.cpp
 #, c-format
 msgid "loss %d%%"
@@ -4586,6 +4662,10 @@ msgstr "Файл multivoid.ini не изменён. Сначала сохран�
 #: src/ui/settings_check_dialog.cpp
 msgid "multivoid.ini was not changed: writing it failed."
 msgstr "Файл multivoid.ini не изменён: записать его не удалось."
+
+#: include/coop/permissions/rights_lines.h
+msgid "mute players"
+msgstr "заглушать игроков"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "muted for you"
@@ -4673,6 +4753,10 @@ msgstr "случайный игрок"
 msgid "refused too"
 msgstr "тоже заблокирован"
 
+#: include/coop/permissions/rights_lines.h
+msgid "remove things with the tool gun"
+msgstr "удалять предметы тулганом"
+
 #: src/ui/host_tools/event_words.cpp
 msgid "rep-gated"
 msgstr "по репутации"
@@ -4680,6 +4764,10 @@ msgstr "по репутации"
 #: src/ui/host_tools/event_words.cpp
 msgid "screenshots"
 msgstr "снимки экрана"
+
+#: include/coop/permissions/rights_lines.h
+msgid "send players to the crematorium"
+msgstr "отправлять игроков в крематорий"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
@@ -4730,6 +4818,10 @@ msgstr "обновлено %d с назад"
 #: src/ui/server_browser_panels.cpp
 msgid "updated just now"
 msgstr "только что обновлено"
+
+#: include/coop/permissions/rights_lines.h
+msgid "use the 3D printer"
+msgstr "пользоваться 3D-принтером"
 
 #: src/ui/host_session_settings.cpp
 msgid "usually not needed"

@@ -807,6 +807,11 @@ msgstr "地址"
 msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
 msgstr "你进入无线电塔后，雷达上会出现一艘飞船并发来一封乱码邮件。"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Against a griefer use Ban."
+msgstr "对付捣乱者请用封禁。"
+
 #: src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "All of them are the game's defaults."
@@ -986,6 +991,11 @@ msgstr "封禁"
 msgid "Ban %s?"
 msgstr "封禁 %s？"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Ban players"
+msgstr "封禁玩家"
+
 #: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "Ban this player?"
@@ -1040,6 +1050,11 @@ msgstr "让 Victor 卫星天线服务器发生故障，与 break_Victor 是同�
 #, fuzzy
 msgid "Bring everyone here"
 msgstr "把所有人传送到我这里"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Bring players to them"
+msgstr "把玩家传送到自己身边"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
@@ -1105,6 +1120,11 @@ msgstr ""
 #, fuzzy
 msgid "Careful"
 msgstr "小心"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Change with tool gun"
+msgstr "用工具枪修改"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Changed co-op rules"
@@ -1646,6 +1666,11 @@ msgstr "有食物扔给你。"
 msgid "For Open port games: the host's address, or address:port."
 msgstr "用于开放端口的游戏：房主的地址，或 地址:端口。"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "For a friend who is stuck. Everyone is told."
+msgstr "给被困住的朋友用。所有人都会收到通知。"
+
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 #, fuzzy
 #| msgid "Used when you host a game. Reset all does not change these."
@@ -1699,6 +1724,11 @@ msgstr "忘记你的选择，每个服务器都会再次询问你。"
 #, fuzzy
 msgid "Free camera"
 msgstr "自由相机"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Freeze, make static, put to sleep."
+msgstr "冻结、设为静态、使其休眠。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -2043,6 +2073,11 @@ msgstr "踢出"
 msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "「踢出」「封禁」按你的权限显示。封禁和焚化炉需要确认。"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Kick players"
+msgstr "踢出玩家"
+
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Last seen"
@@ -2243,6 +2278,11 @@ msgstr "静音麦克风"
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute my microphone"
 msgstr "静音我的麦克风"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Mute players"
+msgstr "禁言玩家"
 
 #: src/ui/moderation_window.cpp
 #, fuzzy
@@ -2449,6 +2489,11 @@ msgstr "未找到音频输出设备：你听不到其他玩家的声音。"
 msgid "Nobody has been here before."
 msgstr "还没有人来过。"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Nobody hears a muted player. They cannot lift your own mutes."
+msgstr "被禁言的玩家没有人能听到。对方无法解除你下的禁言。"
+
 #: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "Nobody hears them or reads their chat."
@@ -2646,6 +2691,11 @@ msgstr "仅房主睡觉"
 #: src/coop/cheats/creature_press.cpp
 msgid "Only the host's game can make creatures here."
 msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Only you can lift a ban."
+msgstr "只有你能解除封禁。"
 
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
@@ -2969,6 +3019,11 @@ msgstr "远程玩家"
 msgid "Remove"
 msgstr "移除"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Remove with tool gun"
+msgstr "用工具枪移除"
+
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
 #, fuzzy
 msgid "Report a bug"
@@ -3045,7 +3100,7 @@ msgstr "安全：只有画面、声音或一件小礼物。小心：可能引来
 msgid "Sandbox"
 msgstr "沙盒"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_right.cpp
 #, fuzzy
 msgid "Sandbox menu and cheats"
 msgstr "沙盒菜单和作弊"
@@ -3138,6 +3193,11 @@ msgstr "正在搜索玩家..."
 #, fuzzy
 msgid "Seen before"
 msgstr "来过"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Send to crematorium"
+msgstr "送进焚化炉"
 
 # draft before the English changed: "Send %s to the crematorium?" -> "把 %s 送进焚化炉？"
 #: src/ui/pause_players/pause_players_band.cpp
@@ -4151,6 +4211,11 @@ msgstr "该玩家已被封禁。"
 msgid "The player is unbanned."
 msgstr "该玩家已解除封禁。"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "The player sent there is out of the game when it burns. They can come back."
+msgstr "被送进去的玩家烧起来后会离开游戏。之后可以重新加入。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "Shows the player's ping after the name. Open while the style is Custom."
@@ -4323,6 +4388,11 @@ msgstr "它们未在联机中测试过。"
 #, fuzzy
 msgid "They are refused whenever they come back, until you unban them."
 msgstr "在你解除封禁之前，该玩家每次回来都会被拒绝。"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "They can come back."
+msgstr "他们可以重新加入。"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format
@@ -4642,6 +4712,11 @@ msgstr "请把游戏更新到 VOTV %1$s。"
 #, fuzzy, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的最后一个版本。"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Use the 3D printer"
+msgstr "使用3D打印机"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -5322,6 +5397,21 @@ msgstr "另一个程序"
 msgid "any day"
 msgstr "任意一天"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "ban players"
+msgstr "封禁玩家"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "bring players to you"
+msgstr "把玩家传送到你身边"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "change things with the tool gun"
+msgstr "用工具枪修改物品"
+
 #: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "chat"
@@ -5402,6 +5492,11 @@ msgstr "房主"
 msgid "joining..."
 msgstr "加入中..."
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "kick players"
+msgstr "踢出玩家"
+
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format
 msgid "loss %d%%"
@@ -5453,6 +5548,11 @@ msgstr "multivoid.ini 未被修改。请先将其另存为 UTF-8。"
 #, fuzzy
 msgid "multivoid.ini was not changed: writing it failed."
 msgstr "multivoid.ini 未被修改：写入失败。"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "mute players"
+msgstr "禁言玩家"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
@@ -5559,6 +5659,11 @@ msgstr "随机玩家"
 msgid "refused too"
 msgstr "同样拒绝"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "remove things with the tool gun"
+msgstr "用工具枪移除物品"
+
 #: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "rep-gated"
@@ -5567,6 +5672,11 @@ msgstr "受声望限制"
 #: src/ui/host_tools/event_words.cpp
 msgid "screenshots"
 msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "send players to the crematorium"
+msgstr "把玩家送进焚化炉"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
@@ -5627,6 +5737,11 @@ msgstr "%d 秒前更新"
 #, fuzzy
 msgid "updated just now"
 msgstr "刚刚更新"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "use the 3D printer"
+msgstr "使用3D打印机"
 
 #: src/ui/host_session_settings.cpp
 #, fuzzy

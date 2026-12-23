@@ -1,9 +1,16 @@
 // coop/permissions/rights_lines.h -- the rights the host gives a friend by name: one table, in the order a screen
-// shows them, read by `/mv user <who> rights`. Engine-free.
+// shows them, read by `/mv user <who> rights` and by whatever draws a right. A row carries all that is said of it,
+// so a new right is one row. Engine-free.
+//
+// Two wordings. The host's own page draws `label`, the name of the control. Whatever a guest reads of a right --
+// the line that tells him of a change, his own row, the note beside the buttons, a refusal -- draws `phrase`, which
+// reads after "you may". The words are marked for the templates and translated where they are drawn.
 
 #pragma once
 
 #include "coop/permissions/gameplay_nodes.h"
+#include "coop/permissions/grants_core.h"
+#include "l10n/mark.h"
 
 #include <cstdint>
 #include <string>
@@ -23,19 +30,37 @@ struct Line {
     const char* node;
     Part        part;
     Usual       usual;
-    bool        inRun;  // `run` gives it
+    bool        inRun;      // `run` gives it
+    grants::Projected bit;  // the bit its holder is sent (coop/permissions/grants_core.h)
+    const char* label;      // the host's page's name of it
+    const char* phrase;     // what a guest is told of it; null for the cheats, which have their own lines
+    const char* hover;      // what the host's page's "(?)" says of it, or null
+    const char* offHover;   // said there too while the player does not hold it, or null
 };
 
 inline constexpr Line kLines[] = {
-    {"kick", "multivoid.kick", Part::Moderation, Usual::No, true},
-    {"ban", "multivoid.ban", Part::Moderation, Usual::No, true},
-    {"mute", "multivoid.mute", Part::Moderation, Usual::No, true},
-    {"cremate", "multivoid.cremate", Part::Moderation, Usual::No, true},
-    {"bring", "multivoid.tphere", Part::Together, Usual::No, true},
-    {"print", gameplay_nodes::kPrinterUse.node, Part::World, Usual::Yes, false},
-    {"tool-remove", gameplay_nodes::kToolgunRemove.node, Part::World, Usual::Yes, false},
-    {"tool-change", gameplay_nodes::kToolgunPropProps.node, Part::World, Usual::Yes, false},
-    {"cheats", "multivoid.dev.local.cheats", Part::Cheats, Usual::Settings, false},
+    {"kick", "multivoid.kick", Part::Moderation, Usual::No, true, grants::Projected::Kick, L10N_MARK("Kick players"),
+     L10N_MARK("kick players"), L10N_MARK("They can come back."), nullptr},
+    {"ban", "multivoid.ban", Part::Moderation, Usual::No, true, grants::Projected::Ban, L10N_MARK("Ban players"),
+     L10N_MARK("ban players"), L10N_MARK("Only you can lift a ban."), nullptr},
+    {"mute", "multivoid.mute", Part::Moderation, Usual::No, true, grants::Projected::Mute, L10N_MARK("Mute players"),
+     L10N_MARK("mute players"), L10N_MARK("Nobody hears a muted player. They cannot lift your own mutes."), nullptr},
+    {"cremate", "multivoid.cremate", Part::Moderation, Usual::No, true, grants::Projected::Cremate,
+     L10N_MARK("Send to crematorium"), L10N_MARK("send players to the crematorium"),
+     L10N_MARK("The player sent there is out of the game when it burns. They can come back."), nullptr},
+    {"bring", "multivoid.tphere", Part::Together, Usual::No, true, grants::Projected::Tphere,
+     L10N_MARK("Bring players to them"), L10N_MARK("bring players to you"),
+     L10N_MARK("For a friend who is stuck. Everyone is told."), nullptr},
+    {"print", gameplay_nodes::kPrinterUse.node, Part::World, Usual::Yes, false, grants::Projected::Print,
+     L10N_MARK("Use the 3D printer"), L10N_MARK("use the 3D printer"), nullptr, nullptr},
+    {"tool-remove", gameplay_nodes::kToolgunRemove.node, Part::World, Usual::Yes, false, grants::Projected::ToolRemove,
+     L10N_MARK("Remove with tool gun"), L10N_MARK("remove things with the tool gun"), nullptr,
+     L10N_MARK("Against a griefer use Ban.")},
+    {"tool-change", gameplay_nodes::kToolgunPropProps.node, Part::World, Usual::Yes, false,
+     grants::Projected::ToolChange, L10N_MARK("Change with tool gun"), L10N_MARK("change things with the tool gun"),
+     L10N_MARK("Freeze, make static, put to sleep."), L10N_MARK("Against a griefer use Ban.")},
+    {"cheats", "multivoid.dev.local.cheats", Part::Cheats, Usual::Settings, false, grants::Projected::Cheats,
+     L10N_MARK("Sandbox menu and cheats"), nullptr, nullptr, nullptr},
 };
 
 // The line a word names, or null. The word is lower-case.

@@ -606,6 +606,9 @@ msgstr "[[Address]]"
 msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
 msgstr "[[After you enter the radio tower, a ship shows on radar and sends a garbled email.]]"
 
+msgid "Against a griefer use Ban."
+msgstr "[[Against a griefer use Ban.]]"
+
 msgid "All of them are the game's defaults."
 msgstr "[[All of them are the game's defaults.]]"
 
@@ -715,6 +718,9 @@ msgstr "[[Ban]]"
 msgid "Ban %s?"
 msgstr "[[Ban %s?]]"
 
+msgid "Ban players"
+msgstr "[[Ban players]]"
+
 msgid "Ban this player?"
 msgstr "[[Ban this player?]]"
 
@@ -747,6 +753,9 @@ msgstr "[[Breaks the same Victor satellite dish server as break_Victor.]]"
 
 msgid "Bring everyone here"
 msgstr "[[Bring everyone here]]"
+
+msgid "Bring players to them"
+msgstr "[[Bring players to them]]"
 
 msgid "Bring them here"
 msgstr "[[Bring them here]]"
@@ -790,6 +799,9 @@ msgstr "[[Cannot sit]]"
 
 msgid "Careful"
 msgstr "[[Careful]]"
+
+msgid "Change with tool gun"
+msgstr "[[Change with tool gun]]"
 
 msgid "Changed co-op rules"
 msgstr "[[Changed co-op rules]]"
@@ -1125,6 +1137,9 @@ msgstr "[[Food is thrown to you.]]"
 msgid "For Open port games: the host's address, or address:port."
 msgstr "[[For Open port games: the host's address, or address:port.]]"
 
+msgid "For a friend who is stuck. Everyone is told."
+msgstr "[[For a friend who is stuck. Everyone is told.]]"
+
 msgid "For everyone in the games you host. Reset all does not change these."
 msgstr "[[For everyone in the games you host. Reset all does not change these.]]"
 
@@ -1157,6 +1172,9 @@ msgstr "[[Forgets your answers, so every server asks you again.]]"
 
 msgid "Free camera"
 msgstr "[[Free camera]]"
+
+msgid "Freeze, make static, put to sleep."
+msgstr "[[Freeze, make static, put to sleep.]]"
 
 msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."
 msgstr "[[Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing.]]"
@@ -1365,6 +1383,9 @@ msgstr "[[Kick]]"
 msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "[[Kick and Ban show by your permission. Ban and the crematorium ask to confirm.]]"
 
+msgid "Kick players"
+msgstr "[[Kick players]]"
+
 msgid "Last seen"
 msgstr "[[Last seen]]"
 
@@ -1491,6 +1512,9 @@ msgstr "[[Mute microphone]]"
 msgid "Mute my microphone"
 msgstr "[[Mute my microphone]]"
 
+msgid "Mute players"
+msgstr "[[Mute players]]"
+
 msgid "Mute this player?"
 msgstr "[[Mute this player?]]"
 
@@ -1615,6 +1639,9 @@ msgstr "[[No sound output found: you can't hear other players' voices.]]"
 msgid "Nobody has been here before."
 msgstr "[[Nobody has been here before.]]"
 
+msgid "Nobody hears a muted player. They cannot lift your own mutes."
+msgstr "[[Nobody hears a muted player. They cannot lift your own mutes.]]"
+
 msgid "Nobody hears them or reads their chat."
 msgstr "[[Nobody hears them or reads their chat.]]"
 
@@ -1738,6 +1765,9 @@ msgstr "[[Only the host sleeping]]"
 
 msgid "Only the host's game can make creatures here."
 msgstr "[[Only the host's game can make creatures here.]]"
+
+msgid "Only you can lift a ban."
+msgstr "[[Only you can lift a ban.]]"
 
 msgid "Open Settings"
 msgstr "[[Open Settings]]"
@@ -1939,6 +1969,9 @@ msgstr "[[Remote player]]"
 msgid "Remove"
 msgstr "[[Remove]]"
 
+msgid "Remove with tool gun"
+msgstr "[[Remove with tool gun]]"
+
 msgid "Report a bug"
 msgstr "[[Report a bug]]"
 
@@ -2045,6 +2078,9 @@ msgstr "[[Searching players...]]"
 
 msgid "Seen before"
 msgstr "[[Seen before]]"
+
+msgid "Send to crematorium"
+msgstr "[[Send to crematorium]]"
 
 msgid "Send to the crematorium..."
 msgstr "[[Send to the crematorium...]]"
@@ -2663,6 +2699,9 @@ msgstr "[[The player is banned.]]"
 msgid "The player is unbanned."
 msgstr "[[The player is unbanned.]]"
 
+msgid "The player sent there is out of the game when it burns. They can come back."
+msgstr "[[The player sent there is out of the game when it burns. They can come back.]]"
+
 msgid "The player's ping after the name."
 msgstr "[[The player's ping after the name.]]"
 
@@ -2771,6 +2810,9 @@ msgstr "[[They are not tested in co-op.]]"
 
 msgid "They are refused whenever they come back, until you unban them."
 msgstr "[[They are refused whenever they come back, until you unban them.]]"
+
+msgid "They can come back."
+msgstr "[[They can come back.]]"
 
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
@@ -2971,6 +3013,9 @@ msgstr "[[Update the game to VOTV %1$s.]]"
 #, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "[[Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s.]]"
+
+msgid "Use the 3D printer"
+msgstr "[[Use the 3D printer]]"
 
 msgid "Voice activation level"
 msgstr "[[Voice activation level]]"
@@ -3398,6 +3443,15 @@ msgstr "[[another program]]"
 msgid "any day"
 msgstr "[[any day]]"
 
+msgid "ban players"
+msgstr "[[ban players]]"
+
+msgid "bring players to you"
+msgstr "[[bring players to you]]"
+
+msgid "change things with the tool gun"
+msgstr "[[change things with the tool gun]]"
+
 msgid "chat"
 msgstr "[[chat]]"
 
@@ -3455,6 +3509,9 @@ msgstr "[[host]]"
 msgid "joining..."
 msgstr "[[joining...]]"
 
+msgid "kick players"
+msgstr "[[kick players]]"
+
 #, c-format
 msgid "loss %d%%"
 msgstr "[[loss %d%%]]"
@@ -3485,6 +3542,9 @@ msgstr "[[multivoid.ini was not changed. Save it as UTF-8 first.]]"
 
 msgid "multivoid.ini was not changed: writing it failed."
 msgstr "[[multivoid.ini was not changed: writing it failed.]]"
+
+msgid "mute players"
+msgstr "[[mute players]]"
 
 msgid "muted for you"
 msgstr "[[muted for you]]"
@@ -3551,11 +3611,17 @@ msgstr "[[random player]]"
 msgid "refused too"
 msgstr "[[refused too]]"
 
+msgid "remove things with the tool gun"
+msgstr "[[remove things with the tool gun]]"
+
 msgid "rep-gated"
 msgstr "[[rep-gated]]"
 
 msgid "screenshots"
 msgstr "[[screenshots]]"
+
+msgid "send players to the crematorium"
+msgstr "[[send players to the crematorium]]"
 
 msgid "talking"
 msgstr "[[talking]]"
@@ -3594,6 +3660,9 @@ msgstr "[[updated %ds ago]]"
 
 msgid "updated just now"
 msgstr "[[updated just now]]"
+
+msgid "use the 3D printer"
+msgstr "[[use the 3D printer]]"
 
 msgid "usually not needed"
 msgstr "[[usually not needed]]"
