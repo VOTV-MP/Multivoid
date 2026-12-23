@@ -71,7 +71,7 @@ void ObserveDamageOnHost() {
         }
         if (phase == 1 && s == 1) {
             UE_LOGI("damage_test[host]: observed HURT FLASH ON -- puppet nameplate red, driven by the wire-streamed health drop (the flash lane works)");
-            // Confirm the BODY material swap took (slot-0 should be the gore hurt material) +
+            // Log the BODY's slot-0 material (under the tint a MaterialInstanceDynamic) +
             // capture a screenshot for the visual check.
             {
                 auto d2 = std::make_shared<std::atomic<int>>(0);
@@ -85,7 +85,7 @@ void ObserveDamageOnHost() {
                         return;
                     }
                     // Frame the puppet DYNAMICALLY: teleport the host 2.8 m along +X from the
-                    // puppet, yawed 180 to look back at it, so the swapped body is in the
+                    // puppet, yawed 180 to look back at it, so the tinted body is in the
                     // screenshot wherever the puppet stands (a fixed test-pose teleport desyncs the
                     // puppet on a big jump).
                     coop::teleport_client::ApplyLocally({P.X + 280.f, P.Y, P.Z + 20.f,
@@ -99,7 +99,7 @@ void ObserveDamageOnHost() {
                                 if (m) matName = R::ToString(R::NameOf(m)); }
                         }
                     }
-                    UE_LOGI("damage_test[host]: framed puppet@(%.0f,%.0f,%.0f); body slot-0 material = '%ls' (expect the gore hurt skin)",
+                    UE_LOGI("damage_test[host]: framed puppet@(%.0f,%.0f,%.0f); body slot-0 material = '%ls' (expect a MaterialInstanceDynamic, the tint)",
                             P.X, P.Y, P.Z, matName.c_str());
                     d2->store(1);
                 });
@@ -117,7 +117,7 @@ void ObserveDamageOnHost() {
                                 if (void* gm = R::FindFunction(R::FindClass(L"PrimitiveComponent"), L"GetMaterial")) {
                                     ue_wrap::ParamFrame f(gm); f.Set<int32_t>(L"ElementIndex", 0);
                                     if (ue_wrap::Call(mesh, f)) { void* m = f.Get<void*>(L"ReturnValue");
-                                        UE_LOGI("damage_test[host]: AT CAPTURE body slot-0 = '%ls' (must still be the gore hurt skin)",
+                                        UE_LOGI("damage_test[host]: AT CAPTURE body slot-0 = '%ls' (must still be the tint's instance)",
                                                 m ? R::ToString(R::NameOf(m)).c_str() : L"<null>"); }
                                 }
                             }
@@ -146,7 +146,7 @@ void ObserveDamageOnHost() {
                             ue_wrap::ParamFrame f(gm); f.Set<int32_t>(L"ElementIndex", 0);
                             if (ue_wrap::Call(mesh, f)) {
                                 void* m = f.Get<void*>(L"ReturnValue");
-                                UE_LOGI("damage_test[host]: puppet body slot-0 material after flash = '%ls' (expect the kel skin, NOT the gore hurt skin)",
+                                UE_LOGI("damage_test[host]: puppet body slot-0 material after flash = '%ls' (expect the kel skin, NOT the tint's instance)",
                                         m ? R::ToString(R::NameOf(m)).c_str() : L"<null>");
                             }
                         }

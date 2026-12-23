@@ -13,6 +13,7 @@
 #pragma once
 
 #include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/types.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -75,6 +76,11 @@ bool BeginCanvasOn(void* worldContext, void* rt, Canvas& out);
 // A render target made as the board's own makeRT makes its one (KismetRenderingLibrary::CreateRenderTarget2D, format 3,
 // opaque black, no mips); null when the call is absent or refused. The engine owns it: the caller keeps no pointer.
 void* CreateTarget(void* worldContext, int32_t width, int32_t height);
+// KismetRenderingLibrary::ReleaseRenderTarget2D: a target's GPU side freed now, the object left to the collector. False
+// when `rt` is not live or the call is absent or refused.
+bool ReleaseTarget(void* rt);
+// The canvas, target and size calls resolved ahead of a first use, so that use walks no object array.
+bool ResolveCalls();
 bool DrawTris(const Canvas& canvas, void* material, const ue_wrap::field_io::TArrayView& tris);
 bool EndCanvas(void* surface, const Canvas& canvas);
 
@@ -109,8 +115,8 @@ bool EncodeTarget(void* rt, uint8_t format, int32_t quality, std::vector<uint8_t
 enum class DrawResult : uint8_t { Drawn, Unavailable, NoCanvas, NoDecode, DrawFailed };
 
 // K2_DrawTexture's blend byte: Opaque (0) replaces what the target held; Masked (1) is the blend the game's paper redraws its saved
-// picture with.
-enum class Blend : uint8_t { Opaque = 0, Masked = 1 };
+// picture with; Translucent (2) lays the colour over what is there by its alpha.
+enum class Blend : uint8_t { Opaque = 0, Masked = 1, Translucent = 2 };
 
 // Decodes a PNG with LowEntry's BytesToImage and draws it over the whole render target of `surface`, `width` x `height`
 // pixels, in one canvas (K2_DrawTexture, opaque blend: the picture replaces what the target held). The decoded texture is
@@ -126,6 +132,9 @@ DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t wi
 // none needs a whiteboard class loaded (the board's own members do).
 void* DecodeImage(const uint8_t* bytes, size_t len);
 DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, Blend blend);
+// DrawTexture, opaque, with a flat `layer` over the whole of it in the same canvas: a translucent K2_DrawTexture of no
+// texture, which the engine draws white in the given colour.
+DrawResult DrawTextureTinted(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, const FLinearColor& layer);
 
 // A texture's size in pixels by whichever accessor the live class exposes (UTexture2D's Blueprint_GetSizeX and Y, else UTexture's
 // GetSurfaceWidth and Height). False when the texture is not live or no accessor resolved and ran. Game thread.

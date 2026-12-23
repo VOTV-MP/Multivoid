@@ -1,7 +1,6 @@
-// ue_wrap/engine/engine_hurt_flash.h -- the puppet's hurt flash: its two body meshes' materials swapped to a gore
-// skin and put back. Engine-wrapper layer (principle 7): each call marshals reflected UFunction calls on the
-// primitive components, with no gameplay, network or coop state. Game thread. Implementation:
-// src/ue_wrap/engine/engine_hurt_flash.cpp.
+// ue_wrap/engine/engine_hurt_flash.h -- the puppet's hurt flash: its two body meshes' own pictures repainted under a
+// dark red layer, and put back. Engine-wrapper layer (principle 7): each call marshals reflected UFunction calls, with no
+// gameplay, network or coop state. Game thread. Implementation: src/ue_wrap/engine/engine_hurt_flash.cpp.
 
 #pragma once
 
@@ -12,25 +11,30 @@
 
 namespace ue_wrap::engine {
 
-// SavedMaterial (types.h) is (component, slot, original, and a pin on a run-time original); the
-// puppet renders two body meshes, the native ACharacter slot and mesh_playerVisible, so the saved
-// set spans both. The caller owns the vector, and clearing it releases the pins.
+// SavedMaterial (types.h) is what the tint changed on one slot; the puppet renders two body meshes, the native
+// ACharacter slot and mesh_playerVisible, so the saved set spans both. The caller owns the vector and ends it with
+// RestoreHurtTint or DiscardHurtTint.
 using ue_wrap::SavedMaterial;
 
-// Swap both body meshes' materials to the hurt-flash material (a skeletal gore skin, so it renders
-// red), caching the originals into `saved`; Restore puts them back. False, with no effect, when
-// anything does not resolve. Game thread.
-bool ApplyHurtFlashMaterial(void* puppet, std::vector<SavedMaterial>& saved);
+// Tint every slot of both body meshes that has a picture parameter (`tex`, else `diffuse`): the picture is drawn into a
+// render target under the red layer and set in its place, on the slot's own dynamic instance or on one made of its
+// material. A slot with no picture stays as it is. False when nothing was tinted, and when `saved` is not empty (a
+// flash is on: a second apply would take the target for the original). Game thread.
+bool ApplyHurtTint(void* puppet, std::vector<SavedMaterial>& saved);
 
-bool RestoreHurtFlashMaterial(void* puppet, std::vector<SavedMaterial>& saved);
+// Put every slot back as `saved` has it, then discard. Game thread.
+void RestoreHurtTint(std::vector<SavedMaterial>& saved);
+
+// Release the targets and pins with no write to any slot, for a body that is gone. Game thread.
+void DiscardHurtTint(std::vector<SavedMaterial>& saved);
 
 // The material in `slot` of one of the puppet's two visible body meshes (the native character mesh when
 // `playerVisible` is false, mesh_playerVisible when true) -- the override when one is set, else the mesh's own --
 // or null. Game thread.
 void* PuppetBodyMaterial(void* puppet, bool playerVisible, int32_t slot);
 
-// Eager-resolve the hurt material and the material UFunctions once per puppet spawn. Game thread.
-void WarmupHurtFlashCache();
+// Resolve the tint's functions and names once per puppet spawn, so the first flash walks no object array. Game thread.
+void ResolveHurtTintCalls();
 
 // A loaded UMaterialInterface by object name; nullptr if not loaded. Game thread.
 void* ResolveMaterialByName(const wchar_t* name);

@@ -100,6 +100,10 @@ void* CreateDynamicMaterialInstance(void* component, int32_t elementIndex, void*
 // as 'tex'. Game thread.
 bool SetTextureParameterValue(void* materialInstanceDynamic, const wchar_t* paramName, void* texture);
 
+// UMaterialInstanceDynamic::K2_GetTextureParameterValue: the texture the material holds under this name; null when it
+// has no parameter of that name, or the call does not dispatch. Game thread.
+void* GetTextureParameterValue(void* materialInstanceDynamic, const reflection::FName& param);
+
 // UMaterialInstanceDynamic::SetScalarParameterValue. The name overload takes the parameter that
 // is already an FName on the actor holding the material (grime's cleanParameter, which differs
 // per subclass), so callers with one pass it through rather than re-interning a literal.

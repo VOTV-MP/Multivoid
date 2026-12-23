@@ -533,13 +533,6 @@ inline constexpr const wchar_t* MainPlayerForceWakeupFn = L"forceWakeup";
 // spaces.
 inline constexpr const wchar_t* MainPlayerAddPlayerDamageFn = L"Add Player Damage";
 
-// The damage body pulse: the puppet's skin exposes no drivable tint parameter, so the hurt flash
-// swaps the body mesh materials to an existing pak material and restores them. It must be a
-// skeletal-character material: a static-mesh or particle material has no GPUSkinVertexFactory
-// permutation and UE substitutes its default grey. inst_goregibs_organsSK is a gore skin material
-// and renders its bloody-red texture on the kerfur; swapped onto both visible body meshes
-// (Mesh@0x280 and mesh_playerVisible).
-inline constexpr const wchar_t* PlayerHurtFlashMaterialName = L"inst_goregibs_organsSK";
 inline constexpr const wchar_t* MaterialInstanceConstantClassName = L"MaterialInstanceConstant";
 
 // A fresh USpotLightComponent is spawned on the puppet through AddComponentByClass +

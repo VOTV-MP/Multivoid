@@ -187,8 +187,8 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
     appliedSkin_.clear();
     ApplySkin(skinName);
 
-    // Eager-resolve the hurt-flash material and functions, so the first flash does no name walks.
-    E::WarmupHurtFlashCache();
+    // Resolve the hurt tint's functions and names now, so the first flash walks no object array.
+    E::ResolveHurtTintCalls();
 
     // A chain diagnostic, not a measurement in use: a settled puppet chain is -halfH, and a
     // world-fresh spawn may log ~0 while the BP composes; a future game version that changes the
@@ -423,9 +423,9 @@ void RemotePlayer::Tick() {
     const bool wantFlash = (hurtFlashEndMs_ != 0 && NowMs() < hurtFlashEndMs_);
     if (wantFlash != hurtFlashActive_) {
         hurtFlashActive_ = wantFlash;
-        // The nameplate reads IsHurtFlashing() and flashes red; the body swaps to the hurt material
-        // on the rising edge and restores on the falling one. Under a body fall the Mesh is the fallen
-        // body and shows the swap; under the plush the kel meshes are hidden, so only the nameplate flashes.
+        // The nameplate reads IsHurtFlashing() and flashes red; the body's own skin is tinted on the
+        // rising edge and put back on the falling one. Under a body fall the Mesh is the fallen body
+        // and shows the tint; under the plush the kel meshes are hidden, so only the nameplate flashes.
         // PROBE (hurt_flash_gc_probe): slot 0's material class before the flash, a collection forced inside
         // it, and the class after the restore -- a skin material the collection took shows as a changed class.
         static const bool sHfg = coop::config::ResolveFlag(::coop::config_registry::rows::hurt_flash_gc_probe);
@@ -437,10 +437,10 @@ void RemotePlayer::Tick() {
         };
         if (wantFlash) {
             if (sHfg) hfgClasses("before flash");
-            E::ApplyHurtFlashMaterial(actor_, hurtSavedMaterials_);
+            E::ApplyHurtTint(actor_, hurtSavedMaterials_);
             if (sHfg) UE_LOGI("[HFG] flash on, collection forced ran=%d", E::ForceGarbageCollection() ? 1 : 0);
         } else {
-            E::RestoreHurtFlashMaterial(actor_, hurtSavedMaterials_);
+            E::RestoreHurtTint(hurtSavedMaterials_);
             if (sHfg) hfgClasses("after restore");
         }
         if (!wantFlash) hurtFlashEndMs_ = 0;
@@ -475,7 +475,7 @@ void RemotePlayer::ShowBurning(bool burning) {
 void RemotePlayer::ReleaseHurtFlash() {
     hurtFlashEndMs_ = 0;
     hurtFlashActive_ = false;
-    hurtSavedMaterials_.clear();  // the destructors release the pins
+    E::DiscardHurtTint(hurtSavedMaterials_);
 }
 
 void RemotePlayer::Destroy() {
@@ -505,11 +505,11 @@ void RemotePlayer::Destroy() {
 void RemotePlayer::ApplySkin(const std::string& skinName) {
     if (!valid()) return;  // per-slot skin state lives in player_handshake; next Spawn reads it
     if (appliedSkin_ == skinName) return;
-    // End an active hurt flash before the swap: its saved materials belong to the old rig, and
-    // restoring them after the swap would write stale slot pointers (a torn-down face MID among
-    // them) onto the new mesh.
+    // End an active hurt flash before the swap: its saved materials belong to the old rig, and a tint
+    // left on an instance a slot keeps would live on as the new skin's, which CreateDynamicMaterialInstance
+    // hands back as it finds it.
     if (hurtFlashActive_) {
-        E::RestoreHurtFlashMaterial(actor_, hurtSavedMaterials_);
+        E::RestoreHurtTint(hurtSavedMaterials_);
         hurtFlashActive_ = false;
         hurtFlashEndMs_ = 0;
     }

@@ -72,8 +72,8 @@ public:
     // Tear down the puppet (DestroyActor on the engine actor) and its nameplate. Called on peer
     // disconnect; the next remote pose re-spawns a fresh puppet through the pump's auto-spawn path.
     void Destroy();
-    // Ends a hurt flash without a restore, its saved originals let go (their pins released). Destroy runs it, and the
-    // drive runs it for a slot whose puppet is no longer valid, so a body gone mid-flash never keeps a material rooted.
+    // Ends a hurt flash without a restore, its render targets and pins released. Destroy runs it, and the drive runs
+    // it for a slot whose puppet is no longer valid, so a body gone mid-flash keeps nothing of the flash rooted.
     void ReleaseHurtFlash();
 
     // An absolute position only (a teleport, no sweep), for the harness; the network path is
@@ -276,15 +276,14 @@ private:
     float sleep_ = 1.f;
     // The hurt flash: a deadline in ms rather than a frame count, so its length is FPS-independent.
     // Armed on a detected health drop in SetVitals (the latest hit wins); Tick toggles the
-    // nameplate colour and the body material on the edge of the deadline, one repaint per
+    // nameplate colour and the body tint on the edge of the deadline, one repaint per
     // transition. Both reset in Destroy.
     uint64_t hurtFlashEndMs_ = 0;
     bool     hurtFlashActive_ = false;
     static constexpr uint64_t kHurtFlashMs = 500;     // red for about half a second per hit
     static constexpr float    kHurtEpsilon = 0.006f;  // over one wire quantisation step (1/255), so dequantisation jitter is ignored
-    // The puppet's original materials on both visible meshes, saved on the flash's rising edge
-    // (the engine's hurt material replaces them) and restored on the falling edge; a run-time one
-    // is pinned against collection while it is here (ue_wrap/core/types.h SavedMaterial).
+    // What the hurt tint changed on both visible meshes, saved on the flash's rising edge and put
+    // back on the falling one, with its render targets (ue_wrap/core/types.h SavedMaterial).
     std::vector<ue_wrap::SavedMaterial> hurtSavedMaterials_;
 
     // The interpolation state, game thread only. cur* is what was last applied to the engine,

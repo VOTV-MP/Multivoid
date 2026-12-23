@@ -316,6 +316,20 @@ bool SetTextureParameterValue(void* materialInstanceDynamic, const wchar_t* para
     return Call(materialInstanceDynamic, f);
 }
 
+void* GetTextureParameterValue(void* materialInstanceDynamic, const R::FName& param) {
+    static void* fn = nullptr;
+    if (!materialInstanceDynamic) return nullptr;
+    if (!fn) {
+        if (!g_midClass) g_midClass = R::FindClass(L"MaterialInstanceDynamic");
+        if (g_midClass) fn = R::FindFunction(g_midClass, L"K2_GetTextureParameterValue");
+    }
+    ParamFrame f(fn);
+    if (!f.valid() || f.ParamOffset(L"ReturnValue") < 0) return nullptr;
+    f.Set<R::FName>(L"ParameterName", param);
+    if (!Call(materialInstanceDynamic, f)) return nullptr;
+    return f.Get<void*>(L"ReturnValue");
+}
+
 bool SetScalarParameterValue(void* materialInstanceDynamic, const R::FName& param, float value) {
     if (!materialInstanceDynamic || !ResolveMidScalarFn()) return false;
     ParamFrame f(g_setScalarParamFn);
