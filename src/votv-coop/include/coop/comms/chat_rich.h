@@ -22,8 +22,9 @@ namespace coop::chat_rich {
 // bytes and a feed row 255, and nothing a player types needs effects past the first sentence.
 inline constexpr size_t kMaxEffectBytes = 160;
 
-// The segments the tags and emotes of one line may make; the plain text after them is one more.
-inline constexpr size_t kMaxSegments = 24;
+// The segments the tags and emotes of one line may make; the plain text after them is one more. A line of emoji alone makes
+// two for each, the emoji and the space after it, and this holds as many as kMaxEffectBytes does.
+inline constexpr size_t kMaxSegments = 48;
 
 enum class EmoteEffect : uint8_t { None, Spin, Shake, Pulse };
 

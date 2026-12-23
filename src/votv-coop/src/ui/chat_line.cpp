@@ -296,7 +296,7 @@ bool Build(void* tree, void* holder, std::string_view line, size_t nickBegin, si
 
     Builder b{out, style};
     b.tree = tree;
-    b.emotePx = static_cast<float>(style.px) * (OnlyEmotes(segs) ? kEmoteAlone : kEmoteInText);
+    b.emotePx = out.emotePx = static_cast<float>(style.px) * (OnlyEmotes(segs) ? kEmoteAlone : kEmoteInText);
     b.stage = NS::Spawn(L"HorizontalBox", tree);
     if (!b.stage || !U::AddChild(holder, b.stage)) { out.fault = Fault::Stage; return false; }
     E::SetWidgetVisibility(b.stage, kCollapsed);
@@ -378,7 +378,7 @@ void RunEffects(Built& built, float px, Budget& budget) {
                 break;
             case AnimPiece::Kind::EmoteShake: {
                 // A phase from the emote's place in the line: the overlay's came from its screen position.
-                const float size = px * 0.08f;
+                const float size = built.emotePx * 0.08f;
                 U::SetRenderTranslation(a.widget, FVector2D{std::sin(t * 34.f + idx * 2.1f) * size, std::cos(t * 41.f + idx * 1.3f) * size});
                 break;
             }

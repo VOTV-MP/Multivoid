@@ -51,6 +51,7 @@ struct Built {
     std::vector<AnimPiece> anims;
     unsigned rows = 0, emotes = 0, effectEmotes = 0, animatedRuns = 0;
     unsigned animChars = 0;            // the Char pieces among `anims`: what one effect step costs of the budget
+    float    emotePx = 0.f;            // an emote's square in this line
     int64_t  effectStep = -1;          // the 30 Hz step the effects were last written in; a rebuild keeps it
     Fault    fault = Fault::None;
 };

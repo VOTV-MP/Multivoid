@@ -36,7 +36,7 @@ A line may carry the game's own emoji as `:name:` shortcodes (a `:spin`, `:shake
 one) and the `[shake]` and `[rainbow]` text effects. They are drawn by the receiver and never travel as anything
 but text: the emoji are drawn from the running game's own sheet through its brushes (`ue_wrap/chat/emoji_brush`),
 none are bundled, and a game without the sheet shows the shortcodes as typed. The text is a
-peer's, so `coop/comms/chat_rich` reads tags and emotes only in the first 160 bytes of a line and makes at most 24
+peer's, so `coop/comms/chat_rich` reads tags and emotes only in the first 160 bytes of a line and makes at most 48
 segments, and the chat animates at most 96 characters a step, thirty steps a second, across its lines. A failed load
 of the emoji table is tried again after a second, and after three attempts emoji stay off for the run. The bar offers
 the emoji as a list after `:` and as a picker button beside the field; the picker stays open after a pick. An emoji
