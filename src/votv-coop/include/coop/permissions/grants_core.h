@@ -17,11 +17,11 @@ namespace coop::permissions::grants {
 
 // A node the host projects to a machine, in wire order: kind 168 carries one bit per entry, entry 0
 // the lowest bit.
-enum class Projected : uint8_t { Freecam, Hud, Overlay, Stamina, Cheats, Tp, Tphere, Kick, Ban, SandboxMenu, Count };
+enum class Projected : uint8_t { Freecam, Hud, Overlay, Cheats, Tp, Tphere, Kick, Ban, SandboxMenu, Count };
 
 static_assert(static_cast<size_t>(Projected::Count) <= 32, "the bits travel in a uint32_t");
 
-// Who declares an entry's node. A dev pane's tool (DevLocal) and a player's right (Right) are declared
+// Who declares an entry's node. A developer tool (DevLocal) and a player's right (Right) are declared
 // from this table by RegisterBuiltins. A Command's node is declared by its command, the one owner: the
 // entry carries the node name alone, and the registered node holds its default and description. A
 // SharedNode entry is a second bit of a node another entry declares, so it declares none.

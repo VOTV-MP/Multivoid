@@ -7,8 +7,7 @@ namespace coop::permissions::grants {
 const Entry kProjected[static_cast<size_t>(Projected::Count)] = {
     {"multivoid.dev.local.freecam", "The free camera (without its teleport).", false, Origin::DevLocal},
     {"multivoid.dev.local.hud", "The position readout.", false, Origin::DevLocal},
-    {"multivoid.dev.local.overlay", "The object and ragdoll overlays.", false, Origin::DevLocal},
-    {"multivoid.dev.local.stamina", "Set your own stamina low.", false, Origin::DevLocal},
+    {"multivoid.dev.local.overlay", "Labels over objects.", false, Origin::DevLocal},
     // A product right, not a developer tool: it sits under the dev.local prefix because that prefix names this table,
     // the rights the host projects to a machine as one bit each. It has no registered default: unset for a player, the
     // host's net.allow_player_cheats decides (DecideCheatRights), and the bit carries the final answer.
