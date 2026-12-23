@@ -130,7 +130,8 @@ bool Retype(void* box, const std::string& now, const char* text, const char* wha
 void GiveBack();
 // The window's tabs by their msgids, in order, and the open one ("none" while closed).
 std::string Strip();
-// What Strip() reads for the tabs of the rights in `base`: the Developer tab follows them while the developer's switch is on.
+// What Strip() reads for the tabs of the rights in `base`: the Developer tab follows them while the developer's switch is
+// on, on a guest only with the right to one of its two tools.
 std::string Tabs(const char* base);
 std::string CurrentTab();
 void* TabButton(const char* name);

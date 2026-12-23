@@ -44,6 +44,7 @@ struct State {
     unsigned landingRefused = 0;
     uint32_t refusals = 0;
     ue_wrap::FVector at{};
+    bool placed = false;    // the first guest: put at the base's bed, away from the host
     int okAnswers = 0;      // a guest: the host's answers to his requests
     int offAnswers = 0;
     int told = -1;          // alone: the reason the request path gave the ask made with cheats off

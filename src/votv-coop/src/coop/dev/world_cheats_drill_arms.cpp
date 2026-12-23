@@ -20,9 +20,11 @@
 #include "coop/permissions/grants_core.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/player/shelter_spot.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
+#include "coop/session/teleport_client.h"
 #include "coop/world/event_fire_sync.h"
 #include "ue_wrap/engine/spawn_menu.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -36,6 +38,7 @@
 
 #include <windows.h>
 
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -87,10 +90,29 @@ bool InWorld() {
     return OwnJoinOver() && LocalAt(at);
 }
 
+// A new game puts the host and a guest on one spot at the gate, where a /tp between them moves nobody. The first guest of
+// the arms that judge a move goes to the base's bed first, by the game's own teleport.
+bool StandsApart() {
+    const Arm arm = ArmNow();
+    if ((arm != Arm::On && arm != Arm::Off) || coop::players::Registry::Get().LocalPeerId() != 1) return true;
+    if (!g.placed) {
+        g.placed = true;
+        const auto bed = coop::shelter_spot::Choose(coop::players::Registry::Get().Local());
+        if (bed.kind != coop::shelter_spot::Kind::Bed) { Invalid("no bed spot to put this guest at"); return false; }
+        g.at = {bed.x, bed.y, bed.z};
+        if (!coop::teleport_client::ApplyLocally({bed.x, bed.y, bed.z, 0.f, 0.f, 0.f}))
+            Invalid("this guest was not put at the bed");
+        return false;
+    }
+    ue_wrap::FVector at{};
+    return Wait(LocalAt(at) && std::fabs(at.X - g.at.X) + std::fabs(at.Y - g.at.Y) < 500.f, "this guest at the bed");
+}
+
 // True once this guest's join is over, and said to the host as "wcd s<slot> in": a switch moved before that reaches the
 // guest as the state it joined with, with no line.
 bool ComeIn() {
     if (!Wait(InWorld() && WC::SayChangeLine(), "this guest's join")) return false;
+    if (!StandsApart()) return false;
     DC::Say("wcd s" + std::to_string(coop::players::Registry::Get().LocalPeerId()) + " in");
     return true;
 }

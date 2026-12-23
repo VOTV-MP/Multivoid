@@ -171,7 +171,10 @@ bool LocalHalf(bool host) {
     }
     case kCaptureOurKey:
         Rebase();
-        if (!Capture(ev, static_cast<uint16_t>(ui::mod_keys::ChatVk())))   // Multivoid's own key { Fail(host, "the capture did not take the key it was handed"); return false; }
+        if (!Capture(ev, static_cast<uint16_t>(ui::mod_keys::ChatVk()))) {   // Multivoid's own key
+            Fail(host, "the capture did not take the key it was handed");
+            return false;
+        }
         g.stage = kWaitOurRefused;
         g.stepAt = Now();
         return false;

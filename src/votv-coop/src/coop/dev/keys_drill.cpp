@@ -694,7 +694,12 @@ bool MenuCheatKey() { return MenuPress(true, true); }
 bool OpenMainSettings() {
     if (!g_posted) {
         void* const menu = BareMenu();
-        g_fill = MS::Seen().fill;
+        // Read once, before the click: the screen fills within the frame the click lands in.
+        static int sFillStep = -1;
+        if (sFillStep != g_step) {
+            sFillStep = g_step;
+            g_fill = MS::Seen().fill;
+        }
         if (!Click(menu ? NS::DonorField(menu, L"button_Settings") : nullptr, "the main menu's Settings button")) return false;
         g_posted = true;
     }

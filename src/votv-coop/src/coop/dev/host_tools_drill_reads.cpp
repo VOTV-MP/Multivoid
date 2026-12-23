@@ -6,6 +6,8 @@
 
 #include "coop/cheats/world_cheats.h"
 #include "coop/dev/host_tools_drill_input.h"
+#include "coop/permissions/grants_core.h"
+#include "coop/session/local_grants.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/native_tabs.h"
 #include "ue_wrap/core/log.h"
@@ -31,7 +33,11 @@ std::string Strip() {
 }
 
 std::string Tabs(const char* base) {
-    return coop::cheats::world_cheats::Developer() ? std::string(base) + " Developer" : std::string(base);
+    namespace G = coop::permissions::grants;
+    namespace LG = coop::session::local_grants;
+    const bool has = coop::cheats::world_cheats::Developer() &&
+                     (IsHost() || LG::Has(G::Projected::Hud) || LG::Has(G::Projected::Overlay));
+    return has ? std::string(base) + " Developer" : std::string(base);
 }
 
 std::string CurrentTab() { return W::DevCurrent() ? W::DevCurrent() : "none"; }
