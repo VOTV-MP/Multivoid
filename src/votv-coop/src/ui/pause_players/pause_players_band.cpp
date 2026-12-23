@@ -146,6 +146,14 @@ void SetLabel(Btn b, bool armed) {
     if (void* t = U::ChildAt(g_cell[b].btn, 0)) E::SetWidgetText(t, Wide(LabelOf(b, armed)).c_str());
 }
 
+// The crematorium's button says whether its next press confirms; written only when that changes.
+void PaintCremateLabel() {
+    const int armed = g_armCremate != 0 ? 1 : 0;
+    if (!g_cell[kCremate].btn || g_armedLabel == armed) return;
+    SetLabel(kCremate, armed != 0);
+    g_armedLabel = armed;
+}
+
 bool MakeCell(void* row, void* donorBtn, Btn b, bool danger, bool second) {
     g_cell[b].btn = kit::HalfButton(row, donorBtn, Wide(LabelOf(b, false)).c_str(), second, &g_cell[b].box);
     if (!g_cell[b].btn) return false;
@@ -375,11 +383,7 @@ void BandRefresh() {
     for (int i = 0; i < kEveryoneCount; ++i)
         if (g_everyone[i] && g_everyoneOn[i] != (others ? 1 : 0) && U::SetWidgetEnabled(g_everyone[i], others))
             g_everyoneOn[i] = others ? 1 : 0;
-    const int armed = g_armCremate != 0 ? 1 : 0;
-    if (g_cell[kCremate].btn && g_armedLabel != armed) {
-        SetLabel(kCremate, armed != 0);
-        g_armedLabel = armed;
-    }
+    PaintCremateLabel();
     for (int r = 0; r < kRows; ++r) {
         bool some = false;
         for (const Btn b : kLayout[r]) some = some || (b != kBtnCount && shown[b]);
@@ -389,6 +393,7 @@ void BandRefresh() {
 
 void BandClearArms() {
     g_armCremate = 0;
+    PaintCremateLabel();   // a press on the rights block repaints no band, so the label is written here
     rights_block::ClearArms();
 }
 

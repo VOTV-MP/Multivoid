@@ -358,6 +358,7 @@ void OnActionClicked(void* widget, void*) {
     if (!page_state::PageShown()) return;
     const Record* const r = Picked();
     if (!r) return;
+    detail::BandClearArms();   // another press
     if (widget == g_w.ban && g_tab == Tab::Seen && !r->banned) {
         ui::moderation_window::Target t;
         t.who = r->id;
