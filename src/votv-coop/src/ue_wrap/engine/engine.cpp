@@ -89,6 +89,7 @@ void* g_pauseGsCdo   = nullptr;
 void* g_isPausedFn   = nullptr;  // UGameplayStatics::IsGamePaused(WorldContextObject)
 void* g_setPausedFn  = nullptr;  // UGameplayStatics::SetGamePaused(WorldContextObject, bPaused)
 void* g_getTimeFn    = nullptr;  // UGameplayStatics::GetTimeSeconds(WorldContextObject)
+void* g_getDeltaFn   = nullptr;  // UGameplayStatics::GetWorldDeltaSeconds(WorldContextObject)
 
 bool ResolvePauseFns() {
     if (g_pauseGsCdo && g_isPausedFn && g_setPausedFn) return true;
@@ -137,6 +138,24 @@ bool TryGetWorldTimeSeconds(float& seconds) {
     }
     if (!g_getTimeFn) return false;
     ParamFrame f(g_getTimeFn);
+    if (!f.valid()) return false;
+    f.Set<void*>(L"WorldContextObject", ctx);
+    if (!Call(g_pauseGsCdo, f)) return false;
+    seconds = f.Get<float>(L"ReturnValue");
+    return true;
+}
+
+bool TryGetWorldDeltaSeconds(float& seconds) {
+    seconds = 0.f;
+    void* const ctx = GetWorldContext();
+    if (!ctx) return false;
+    if (!g_pauseGsCdo) g_pauseGsCdo = R::FindClassDefaultObject(P::name::GameplayStaticsClass);
+    if (!g_pauseGsCdo) return false;
+    if (!g_getDeltaFn) {
+        if (void* cls = R::ClassOf(g_pauseGsCdo)) g_getDeltaFn = R::FindFunction(cls, L"GetWorldDeltaSeconds");
+    }
+    if (!g_getDeltaFn) return false;
+    ParamFrame f(g_getDeltaFn);
     if (!f.valid()) return false;
     f.Set<void*>(L"WorldContextObject", ctx);
     if (!Call(g_pauseGsCdo, f)) return false;

@@ -434,16 +434,14 @@ registry recycled that id. `[V]`
   world-ready client, and each spawns its own copy natively at the host's place inside the lane's own spawn
   scope, which the birth seam leaves alone. What a copy may still move is
   listed in `coop/world/explosion_parking`: its own player's damage and knock-back, the scorch. `[V]`
-- **A client's request.** An explosion a client's own player is responsible for is requested, not made:
-  its dissolved birth sends `ExplosionRequest`, and the host judges it and spawns the blast with its own
-  parameters for the source (`coop/world/explosion_request`, `explosion_recipe`); the capture above then
-  carries it to every peer, the requester included. Three kinds, told apart at the dissolved birth by
-  its source: PROJECTILE (a rocket or sticky bomb the client fired, named by the `ShotReport` its
-  launcher's fire body sent, the point read from the projectile), HAND (an armed grenade or pipe bomb that
-  is the client's hand view, the point read from the hand item) and SELF (the client's gasoline-pilled
-  body: no point on the wire, the host blasts at the sender's puppet with the pill level). A request has
-  no identity of its own: a shot is the shots judge's record (its ring of 128) until its blast spends it,
-  its life ends or the ring's cap evicts it. `[V]`
+- **A client's request.** An explosion a client's own player is responsible for is requested, not made: its dissolved birth
+  sends `ExplosionRequest`, and the host judges it and spawns the blast with its own parameters for the source
+  (`coop/world/explosion_request`, `explosion_recipe`); the capture above then carries it to every peer, the requester included.
+  Three kinds, told apart at the dissolved birth by its source: PROJECTILE (a rocket or sticky bomb the client fired, named by
+  the `ShotReport` its launcher's fire body sent, the point read from the projectile), HAND (an armed grenade or pipe bomb that
+  is the client's hand view, the point read from the hand item) and SELF (the client's gasoline-pilled body: no point on the
+  wire, the host blasts at the sender's puppet with the pill level). A request has no identity of its own: a shot is the shots
+  judge's record (its ring of 128) until its blast spends it, its life ends or the ring's cap evicts it. `[V]`
 - **An ATV a client syncs.** The ATV's own `explode` runs on its syncer's copy, which ejects the driver and
   spawns a blast that the client's birth seam dissolves; the client sends `AtvExplodeRequest` (the ATV's key and
   whether the story event's trap fell in that frame), and the host judges that the sender is the ATV's syncer
@@ -573,6 +571,7 @@ Every place two seams can express one actor, and what deduplicates it:
 | a joiner's save-loaded Bad Sun copy and the seed's present, or the host's live present | the apply counts the live copies first: one copy is left alone, none is spawned, two are logged and not repaired `[V]` (the drill's rejoin) |
 | a client's menu-spawned prop and the host's copy of it, spawned from the intent | the client's own actor IS the mirror: the host sets the client's key, and the echo resolves it back to that actor and converges its pose instead of minting a second `[V]` |
 | a client's own rocket, sticky bomb, held grenade or pipe bomb, or pilled burn: the client's birth of its explosion and the host's blast its request makes | one blast: the client's birth is dissolved and never spawns; the host's blast reaches every peer as `ExplosionSpawn`, the requester included `[V]` (the request drill's arms) |
+| a grenade, lemonade or pipe bomb a client threw: the two copies' fuses, each counted on its own machine | one blast, the host's copy's: a client's copy is held one step short of its end until the host's destroy (`coop/props/prop_act_touch`, PRE watches on the counting bodies); a throw the host has not answered by then ends on the client without the host being told `[V]` (`explosion_drill=fuse_client`: grenade and pipe bomb) |
 | a joiner's save-loaded ATV and the host's announce of the same ATV | the joiner resolves the announce by key (the lane's row, else the game's key map) and adopts the copy it holds; it spawns a mirror only for a key it holds none under, and the host's set edge (`AtvSetComplete`) removes the save's ATVs the host has dropped `[V]` (`atv_spawn_drill`) |
 | a rocket or crossbow bolt fired by one peer, and the show copy every watcher within 40000 cm makes of it | one shot actor: the shooter's own is the game's; a watcher's copy is a mirror spawn with its tick, physics and collision off (a copy that will not turn off is destroyed), moved by the lane and stopped by world geometry, ended by the blast ask's SPENT cue (refused asks too), its impact or its life; the host's own rocket is never expressed as a world prop (`host_spawn_watcher`, `prop_census`), and no census, sweep or snapshot counts a copy `[?]` until the drill's arms |
 | a client's light on a salt rocket and the host's | one fuse: a client's copy never runs `fire()` (its gate refuses the light and asks); the host lights its copy and drives its flight `[V]` (`fire_ignite_drill`) |

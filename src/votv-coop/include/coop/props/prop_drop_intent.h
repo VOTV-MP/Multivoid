@@ -37,6 +37,12 @@ void Install(coop::net::Session* session);
 // thread. No-op on the host, or on empty pending.
 void Tick(coop::net::Session* session);
 
+// CLIENT: how far a place or player spawn of this client's has got toward the host's answer: Queued while it waits here
+// for the drain, Sent once its drop intent went out and until it has an element id. None for any other actor, for a fresh
+// birth once it is sent, and on the host. Game thread.
+enum class ThrowState { None, Queued, Sent };
+ThrowState StateOf(void* actor);
+
 // Called from prop_lifecycle::DestroySeamBody right AFTER a CLIENT's own keyed-prop DESTROY broadcast, or after the
 // destroy of a granted take's replay (which broadcasts nothing; its commit follows on the Default lane), or after the
 // destroy of the local hand-view actor (also not broadcast; the drop that follows authors from it): park the key

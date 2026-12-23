@@ -112,6 +112,14 @@ ue_wrap::CachedObjRef g_lastPlace;           // GT-only; the most recent pending
 constexpr size_t kMaxPending  = 32;          // runaway backstop (a settled client rarely has >1 in flight)
 constexpr int    kMaxKeyTries = 8;           // ~8 net-pump ticks (~64 ms) for the Key to restore, then give up
 
+// The actors whose drop intent was sent and that have no element id yet; the oldest is overwritten. GT-only.
+ue_wrap::CachedObjRef g_sent[kMaxPending];
+size_t g_sentNext = 0;
+void ForgetSent() {
+    for (ue_wrap::CachedObjRef& ref : g_sent) ref.Reset();
+    g_sentNext = 0;
+}
+
 // The park set: keys the client locally destroyed (a pickup) and may re-place. A bounded FIFO
 // set: the keyed-destroy note inserts, a matching place consumes, overflow evicts the oldest.
 // The invariant it guards: only author a drop intent for a key whose pickup destroy already
@@ -417,6 +425,7 @@ void Tick(coop::net::Session* session) {
             coop::dev::prop_birth_key_probe::NoteDrainExit(e.actor, "session-gone", e.tries,
                                                            std::wstring());
         g_pending.clear();
+        ForgetSent();
         return;
     }
     std::vector<PendingPlace> keep;
@@ -571,7 +580,11 @@ void Tick(coop::net::Session* session) {
         const bool sent = session->SendReliable(freshBirth ? coop::net::ReliableKind::ReelEjectIntent
                                                            : coop::net::ReliableKind::PropDropIntent,
                                                 &p, sizeof(p));
-        if (sent && !freshBirth) ++g_intentsSent;   // only an intent the session took: a refused send is no announce to wait for
+        if (sent && !freshBirth) {
+            ++g_intentsSent;   // only an intent the session took: a refused send is no announce to wait for
+            g_sent[g_sentNext].Set(e.actor);
+            g_sentNext = (g_sentNext + 1) % kMaxPending;
+        }
         // The prop's own save record behind the intent, same lane, same FIFO: the host respawns
         // this prop from the intent and would otherwise author a class-default copy -- a blank
         // tape, an empty disc -- and broadcast that as truth.
@@ -615,6 +628,20 @@ void NoteClientKeyedDestroy(const std::wstring& key) {
             g_parkFifo.pop_front();
         }
     }
+}
+
+ThrowState StateOf(void* actor) {
+    UE_ASSERT_GAME_THREAD("prop_drop_intent::StateOf");
+    if (!actor) return ThrowState::None;
+    for (const PendingPlace& e : g_pending)
+        if (e.actor == actor && R::IsLiveByIndex(e.actor, e.idx)) return ThrowState::Queued;
+    for (ue_wrap::CachedObjRef& ref : g_sent) {
+        if (!ref.Is(actor)) continue;   // a dead actor's entry matches nothing
+        if (coop::element::Registry::Get().EidForActor(actor) == coop::element::kInvalidId) return ThrowState::Sent;
+        ref.Reset();
+        break;
+    }
+    return ThrowState::None;
 }
 
 bool SubscribeBirthAccepted(BirthAcceptedFn fn) {
@@ -729,6 +756,7 @@ void Reset() {
         coop::dev::prop_birth_key_probe::NoteDrainExit(e.actor, "reset-dropped", e.tries,
                                                        std::wstring());
     g_pending.clear();
+    ForgetSent();
     g_parkedKeys.clear();
     g_parkFifo.clear();
     g_lastPlace.Reset();

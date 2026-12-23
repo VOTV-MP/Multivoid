@@ -46,6 +46,10 @@ bool SetGamePaused(bool paused);
 // failed call. Game thread.
 bool TryGetWorldTimeSeconds(float& seconds);
 
+// UGameplayStatics::GetWorldDeltaSeconds on the cached world context: the step, in seconds at the world's time dilation, that a
+// Blueprint's per-frame countdown takes off this frame. False on a resolution miss or a failed call. Game thread.
+bool TryGetWorldDeltaSeconds(float& seconds);
+
 // Spawn `actorClass` at `location` through the deferred GameplayStatics pair (AlwaysSpawn); the
 // AActor* or nullptr. `inertPawn` runs MakePawnInert (engine_pawn.h) on the deferred actor, so the pawn
 // never takes a PlayerController or the local input. `beforeFinish`, when set, runs once on the deferred
