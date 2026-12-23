@@ -284,7 +284,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::puppet_identity::OnDisconnect();  // the resolved classes and stubs, the grunt and wisp_p windows
     coop::chip_scrap_sync::OnDisconnect();
     coop::roach_sync::OnDisconnect();  // drop snapshot assembly + tracked set + baselines
-    coop::owner_entity_sync::OnDisconnect();  // destroy ALL owner-entity mirrors (our spawned actors must not linger into SP)
+    coop::owner_entity_sync::OnDisconnect(edge);  // destroy ALL owner-entity mirrors (our spawned actors must not linger into SP)
     coop::hook_sync::OnDisconnect();  // same, for every hook mirror, anchored included
     coop::skin_preview::OnDisconnect();  // despawn the skin-picture mannequin
     coop::inventory_pickup_sync::OnDisconnect();

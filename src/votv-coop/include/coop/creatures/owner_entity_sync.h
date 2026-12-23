@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstdint>
 
 namespace coop::net {
@@ -36,8 +38,8 @@ void Install(coop::net::Session* session);
 // 4 Hz driver (TickGameplay), the OWNER side of the lane: stream OwnerEntityPose while the entity
 // moves, re-announce Spawn about every 10 s, and death-watch the actor through IsLiveByIndex to
 // send OwnerEntityDestroy. The keepalive re-announce IS the late-joiner delivery, since a receiver
-// treats a known key as a pose refresh. Also prunes dead mirrors on the receiver side. Cheap
-// early-outs.
+// treats a known key as a pose refresh. A host alone records and death-watches its entities and
+// sends nothing, so a later joiner hears of them. Also prunes dead mirrors on the receiver side.
 void Tick();
 
 // Receivers (event_feed drain, game thread); senderPeerSlot keys the mirror. A spawn materializes
@@ -53,9 +55,10 @@ void OnDestroyMsg(const coop::net::OwnerEntityDestroyPayload& p, int senderPeerS
 // A peer left: destroy every mirror keyed to its slot (DisconnectSlot fanout).
 void OnPeerLeftSlot(int slot);
 
-// Session end: destroy ALL mirrors (they are OUR spawned actors -- they must
-// not linger into SP) + clear owned tracking. Full-teardown fanout.
-void OnDisconnect();
+// Teardown fanout. Both edges destroy ALL mirrors (they are OUR spawned actors -- they must not
+// linger into SP). SessionEnd also forgets the owned entities; LastPeerLeft keeps them, they are
+// this host's own and still stand.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 namespace dev {   // the host-keeps drill reads both tables
 // The sequence number of this peer's own entity on `actor`, 0 when the owned list holds no row for it. Compares the
