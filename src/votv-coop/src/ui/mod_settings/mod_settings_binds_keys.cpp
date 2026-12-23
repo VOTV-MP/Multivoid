@@ -1,15 +1,13 @@
 // ui/mod_settings/mod_settings_binds_keys.cpp -- the one table between the engine's key names (what the game's Binds screen holds
 // and shows) and the Windows key codes the mod's voice rows hold. See mod_settings_binds_detail.h.
 //
-// A voice row spells its key as coop/voice/voice_chat reads it: a single letter or digit as itself, anything else as a virtual-key
-// number. The table holds the keys a keyboard or a mouse sends; a key it does not hold (a wheel step, a gamepad button) is not a
-// voice key.
+// A voice row spells its key as coop/input/key_token reads it. The table holds the keys a keyboard or a mouse sends; a key it
+// does not hold (a wheel step, a gamepad button) is not a voice key.
 
 #include "mod_settings_binds_detail.h"
 
-#include "coop/voice/voice_chat.h"
+#include "coop/input/key_token.h"
 
-#include <cstdio>
 #include <cstring>
 
 namespace ui::mod_settings::detail::binds {
@@ -48,8 +46,6 @@ const KeyName kKeys[] = {
 
 constexpr const char* kNone = "None";   // the engine's name for no key: a row that holds no key
 
-bool IsLetterOrDigit(int vk) { return (vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9'); }
-
 }  // namespace
 
 int VkOfKeyName(const std::string& keyName) {
@@ -64,16 +60,9 @@ const char* KeyNameOfVk(int vk) {
     return nullptr;
 }
 
-std::string TokenOfVk(int vk) {
-    if (IsLetterOrDigit(vk)) return std::string(1, static_cast<char>(vk));
-    char hex[16];
-    std::snprintf(hex, sizeof(hex), "0x%02X", vk);
-    return hex;
-}
-
 const char* KeyNameOfToken(const std::string& token) {
     if (token.empty()) return kNone;
-    return KeyNameOfVk(coop::voice_chat::KeyOfToken(token));
+    return KeyNameOfVk(coop::input::key_token::KeyOfToken(token));
 }
 
 size_t KeyTableSize() { return sizeof(kKeys) / sizeof(kKeys[0]); }

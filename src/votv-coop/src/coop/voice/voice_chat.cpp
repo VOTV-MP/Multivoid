@@ -3,6 +3,7 @@
 #include "coop/voice/voice_chat.h"
 
 #include "coop/input/input_owner.h"  // IsForeground, OverlayOwnsText -- the cross-process key gate
+#include "coop/input/key_token.h"
 #include "coop/net/session.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
@@ -23,9 +24,7 @@
 #include <Windows.h>
 
 #include <atomic>
-#include <cctype>
 #include <chrono>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -33,6 +32,7 @@ namespace coop::voice_chat {
 namespace {
 
 namespace CFG = coop::config;
+using coop::input::key_token::KeyOfToken;
 using Clock = std::chrono::steady_clock;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
@@ -114,12 +114,6 @@ std::atomic<bool> g_restartRequested{false};
 std::atomic<bool> g_throughGameChanged{false};
 // Device reopens Tick has performed since boot; any thread reads it (the settings drill's readiness).
 std::atomic<uint32_t> g_reopens{0};
-
-int ParseKey(const std::string& s, int def) {
-    if (s.empty()) return def;
-    if (s.size() == 1) return std::toupper(static_cast<unsigned char>(s[0]));
-    return static_cast<int>(std::strtol(s.c_str(), nullptr, 0));
-}
 
 // The typed registry reads own the env twin and the garbage-to-default rule. A hand-rolled
 // pair took any non-"0" env as true and atof'd garbage to 0.0, so voice.volume=abc meant
@@ -251,11 +245,10 @@ void OnVoiceRangeRowChanged() {
 
 // The voice keys as the config rows say now. Default push-to-talk is G; X clashes with the game's own binds. An explicit
 // voice.ptt_key in the ini still wins.
-int PttKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_ptt_key), 'G'); }
-int RadioKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_radio_ptt_key), 0); }
-int WhisperKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_whisper_key), 0); }
-int MuteKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_mute_key), 0); }
-int KeyOfToken(const std::string& token) { return ParseKey(token, 0); }
+int PttKey() { return KeyOfToken(CFG::ResolveString(coop::config_registry::rows::voice_ptt_key), 'G'); }
+int RadioKey() { return KeyOfToken(CFG::ResolveString(coop::config_registry::rows::voice_radio_ptt_key)); }
+int WhisperKey() { return KeyOfToken(CFG::ResolveString(coop::config_registry::rows::voice_whisper_key)); }
+int MuteKey() { return KeyOfToken(CFG::ResolveString(coop::config_registry::rows::voice_mute_key)); }
 
 void SubscribeRows() {
     CFG::Subscribe(::coop::config_registry::rows::voice_mode, &OnVoiceDeviceRowChanged);

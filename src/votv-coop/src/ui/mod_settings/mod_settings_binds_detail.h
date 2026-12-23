@@ -22,8 +22,6 @@ inline constexpr size_t kRowCount = 4;
 int VkOfKeyName(const std::string& keyName);
 // The engine key name of a key code, null when the table does not hold it.
 const char* KeyNameOfVk(int vk);
-// A key code as a row spells it: a letter or digit as itself, anything else as 0x and two hex digits.
-std::string TokenOfVk(int vk);
 // A row's token as the engine key name its widget shows: "None" for an empty token, null when the token names no key of the table.
 const char* KeyNameOfToken(const std::string& token);
 size_t KeyTableSize();

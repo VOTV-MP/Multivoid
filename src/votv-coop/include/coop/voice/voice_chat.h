@@ -88,9 +88,6 @@ int PttKey();
 int RadioKey();
 int WhisperKey();
 int MuteKey();
-// A key row's own spelling (a single letter or digit, or a virtual-key number such as 0x14) as a Windows key code; 0 when the
-// text is empty. The one parser of the four rows. Any thread.
-int KeyOfToken(const std::string& token);
 
 bool  Muted();
 void  SetMuted(bool m);

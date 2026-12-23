@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/input/key_token.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "l10n/mark.h"
@@ -220,7 +221,7 @@ void ApplyKey(size_t i, const std::string& keyName, bool fromCapture) {
             UE_LOGI("%s: binds: the key '%s' given to %s is the mod's %s: refused", kTag, keyName.c_str(), d.row->row->key,
                     OH::Name(taken));
         } else {
-            token = TokenOfVk(vk);
+            token = coop::input::key_token::TokenOfVk(vk);
         }
     }
     if (!note) {
