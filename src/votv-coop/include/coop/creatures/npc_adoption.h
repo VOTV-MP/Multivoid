@@ -74,4 +74,8 @@ bool GhostSweepDone();
 // Net disconnect (all peers gone): wipe all per-session state.
 void OnSessionEnd();
 
+// Whether this world's adoption bound `eid` to the client's own save twin, rather than a fresh mirror: the creature
+// birth drill's read. Game thread.
+bool BoundTwin(uint32_t eid);
+
 }  // namespace coop::npc_adoption

@@ -13,11 +13,9 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/net_pump.h"
-#include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"
-#include "ue_wrap/engine/engine_player_verbs.h"
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -100,6 +98,7 @@ void Install(coop::net::Session* session) {
 
 DWORD WINAPI Thread(LPVOID) {
     const std::string steps = coop::config::ResolveString(coop::config_registry::rows::wisp_drill);
+    drill_turns::Open(detail::kTag, "wisp");
     if (harness::autotest::IsClientRole())
         detail::RunGuest();
     else
@@ -149,15 +148,6 @@ bool DataSavHash(uint64_t& out) {
     if (!file.eof()) return false;
     out = hash;
     return true;
-}
-
-void Heal() {
-    namespace V = ue_wrap::vitals;
-    void* const me = coop::players::Registry::Get().Local();
-    if (!me) return;
-    ue_wrap::engine::InvokeMainPlayerExtinguishFire(me);
-    float max = 0.f;
-    if (V::Read(V::Field::MaxHealth, &max) && max > 0.f) V::Write(V::Field::Health, max);
 }
 
 }  // namespace detail

@@ -29,7 +29,6 @@
 #include "ue_wrap/world/daynightcycle.h"
 
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -46,6 +45,16 @@ namespace DM = coop::dev::drill_marker;
 namespace W = ue_wrap::wisp;
 namespace DC = ue_wrap::daynightcycle;
 namespace PL = coop::players;
+namespace TU = coop::dev::drill_turns;
+using TU::Abort;
+using TU::Answer;
+using TU::Ask;
+using TU::Asked;
+using TU::Await;
+using TU::Fail;
+using TU::Heal;
+using TU::Invalid;
+using TU::Send;
 using ue_wrap::FVector;
 
 struct Kind {
@@ -74,87 +83,10 @@ struct Wisp {
     uint32_t eid = 0;
 };
 
-int g_seq = 0;           // the last command sent
-bool g_over = false;     // the verdict is said
 bool g_staged = false;   // the guest stands 60 m off
-std::string g_step = "stage";
-std::string g_passed;
 
-std::string Format(const char* fmt, va_list args) {
-    char text[384];
-    std::vsnprintf(text, sizeof text, fmt, args);
-    return text;
-}
-void Verdict(RV::Outcome outcome, const std::string& why) {
-    if (g_over) return;
-    g_over = true;
-    RV::Say(kTag, outcome, "step %hs: %hs (passed: %hs)", g_step.c_str(), why.c_str(),
-            g_passed.empty() ? "none" : g_passed.c_str());
-}
-void Fail(const char* fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
-    Verdict(RV::Outcome::Fail, Format(fmt, args));
-    va_end(args);
-}
-void Invalid(const char* fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
-    Verdict(RV::Outcome::Invalid, Format(fmt, args));
-    va_end(args);
-}
-
-// ---- the commands ----
-
-enum class Answer { Ok, Gone, Over };
-
-int Send(const std::string& command) {
-    PS::Mark(CmdName(++g_seq).c_str(), command);
-    return g_seq;
-}
-
-// The guest's answer to command `n`. `stop` true once says the wisp is gone (the guest then answers GONE); `hold` runs
-// each 100 ms while the answer is awaited. A FAIL or an INVALID answer is the verdict at once.
-template <class Stop, class Hold>
-Answer Await(int n, int seconds, std::string& text, Stop stop, Hold hold) {
-    bool aborted = false;
-    for (int i = 0; i < seconds * 10; ++i) {
-        std::string raw;
-        if (g_over) return Answer::Over;
-        if (PS::Peek(AckName(n).c_str(), raw)) {
-            if (raw.compare(0, 2, "ok") == 0) {
-                text = raw.size() > 3 ? raw.substr(3) : std::string();
-                return Answer::Ok;
-            }
-            if (raw == "GONE") return Answer::Gone;
-            if (raw.compare(0, 5, "FAIL ") == 0) Fail("%s", raw.c_str() + 5);
-            else Invalid("the guest: %s", raw.compare(0, 8, "INVALID ") == 0 ? raw.c_str() + 8 : raw.c_str());
-            return Answer::Over;
-        }
-        if (!aborted && stop()) {
-            aborted = true;
-            PS::Mark(AbortName(n).c_str());
-        }
-        hold();
-        if (g_over) return Answer::Over;
-        if (i % 200 == 199) UE_LOGI("wisps: waiting for the guest's answer %d", n);
-        ::Sleep(100);
-    }
-    Invalid("the guest never answered command %d", n);
-    return Answer::Over;
-}
 const auto kNever = [] { return false; };
 const auto kNothing = [] {};
-
-Answer Ask(const std::string& command, int seconds, std::string& text) {
-    return Await(Send(command), seconds, text, kNever, kNothing);
-}
-bool Asked(const std::string& command, int seconds) {
-    std::string text;
-    if (Ask(command, seconds, text) == Answer::Ok) return true;
-    Invalid("'%s' was answered GONE", command.c_str());
-    return false;
-}
 
 // ---- reads ----
 
@@ -393,7 +325,7 @@ bool Served(const Kind& kind, const Wisp& w, bool twice, bool scene) {
         Invalid("the second set onto the puppet reached no touch");
         return false;
     }
-    const uint32_t token = static_cast<uint32_t>(g_seq) + 1;
+    const uint32_t token = static_cast<uint32_t>(TU::Sent()) + 1;
     bool sent = false;
     OnGT([&] { sent = DM::Send(harness::session_runtime::Session(), DM::Tag::kWisps, token); });
     if (!sent) {
@@ -481,7 +413,7 @@ bool Blue(const Wisp& w, const Kind& kind) {
     Destroy(w);
     if (!Asked("gravity base", 90) || !Asked(Named("gone", kind, w), 60)) return false;
     OnGT([&] { untouched(); });
-    return !g_over;
+    return !TU::Over();
 }
 
 bool Burning(const Wisp& w, const Kind& kind, const Counts& before) {
@@ -493,7 +425,7 @@ bool Burning(const Wisp& w, const Kind& kind, const Counts& before) {
         Invalid("the burning wisp held on the puppet never lit it");
         return false;
     }
-    const uint32_t token = static_cast<uint32_t>(g_seq) + 1;
+    const uint32_t token = static_cast<uint32_t>(TU::Sent()) + 1;
     OnGT([&] { DM::Send(harness::session_runtime::Session(), DM::Tag::kWisps, token); });
     if (!Asked("burn " + std::to_string(token), 90)) return false;
     Destroy(w);
@@ -705,20 +637,6 @@ bool Alone() {
     return true;
 }
 
-std::vector<std::string> Split(const std::string& list) {
-    std::vector<std::string> out;
-    std::string word;
-    for (const char c : list + ",") {
-        if (c == ',' || c == '+') {
-            if (!word.empty()) out.push_back(word);
-            word.clear();
-        } else if (c != ' ') {
-            word += c;
-        }
-    }
-    return out;
-}
-
 bool Known(const std::vector<std::string>& steps) {
     for (size_t i = 0; i < steps.size(); ++i) {
         if (steps[i] == "alone" ? steps.size() != 1 : steps[i] == "hostbl" ? i + 1 != steps.size() : !KindOf(steps[i]))
@@ -730,29 +648,28 @@ bool Known(const std::vector<std::string>& steps) {
 }  // namespace
 
 void RunHost(const std::string& list) {
-    const std::vector<std::string> steps = Split(list);
+    const std::vector<std::string> steps = TU::Split(list);
     if (!Known(steps)) {
         RV::Say(kTag, RV::Outcome::Invalid,
                 "wisp_drill '%hs' is not a list of red,blu,b,p,g,o,w,bl with hostbl last, or alone", list.c_str());
         return;
     }
     if (steps[0] == "alone") {
-        g_step = "alone";
+        TU::StepIs("alone");
         if (Alone()) RV::Say(kTag, RV::Outcome::Pass, "steps passed: alone");
         return;
     }
     if (!PS::Begin(kTag) || !HostUp() || !PS::Await("wisp_hello", 900)) return;
     for (size_t i = 0; i < steps.size(); ++i) {
-        g_step = steps[i];
+        TU::StepIs(steps[i]);
         const bool ok = steps[i] == "hostbl" ? HostBlack() : Colour(*KindOf(steps[i]), i + 1 < steps.size());
         if (!ok) {
             Invalid("the step stopped with no reason said");
             return;
         }
-        UE_LOGI("wisps: step %hs passed", steps[i].c_str());
-        g_passed += (g_passed.empty() ? "" : " ") + steps[i];
+        TU::StepPassed();
     }
-    RV::Say(kTag, RV::Outcome::Pass, "steps passed: %hs", g_passed.c_str());
+    TU::PassAll();
 }
 
 }  // namespace coop::dev::wisp_drill::detail

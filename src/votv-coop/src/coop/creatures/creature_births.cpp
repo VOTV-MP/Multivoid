@@ -4,11 +4,13 @@
 
 #include "coop/cheats/creature_press.h"
 #include "coop/creatures/creature_class.h"  // IsCreature
+#include "coop/dev/births_red.h"            // [dev] the drill's red arms
 #include "coop/dev/rng_roll_census.h"       // channel (a): the guest's deferred spawns the rule leaves alone
 #include "coop/player/level_visit.h"        // InVisitedMap
 #include "coop/props/prop_echo_suppress.h"  // InMirrorSpawnScope
 #include "coop/world/spawn_authority.h"     // IsActiveClientSession
 #include "ue_wrap/core/class_ready.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -50,6 +52,7 @@ bool    g_hooked = false;
 
 // The guest's refusals by the creature's class name, packed; each is said at its 1st, 2nd, 4th, 8th... Game thread.
 std::unordered_map<uint64_t, uint32_t> g_refused;
+uint32_t g_refusedTotal = 0;  // every refusal, game thread
 
 // The save load bears the saved followers from these two functions of the gamemode, and the join adopts them.
 bool IsSaveLoad(void* function) {
@@ -71,18 +74,22 @@ bool SourceIsVisited(void* source) {
     return coop::level_visit::InVisitedMap(actor);
 }
 
+uint64_t KeyOf(const R::FName& name) {
+    return (static_cast<uint64_t>(static_cast<uint32_t>(name.ComparisonIndex)) << 32) |
+           static_cast<uint32_t>(name.Number);
+}
+
 void CountRefusal(void* creatureClass, void* source) {
     const R::FName& name = R::NameOf(creatureClass);
-    const uint64_t key = (static_cast<uint64_t>(static_cast<uint32_t>(name.ComparisonIndex)) << 32) |
-                         static_cast<uint32_t>(name.Number);
-    const uint32_t n = ++g_refused[key];
+    const uint32_t n = ++g_refused[KeyOf(name)];
+    ++g_refusedTotal;
     if ((n & (n - 1)) != 0) return;
     UE_LOGI("creature-births: client-refuse '%ls' (source '%ls', call #%u)", R::ToString(name).c_str(),
             source ? R::ToString(R::NameOf(R::ClassOf(source))).c_str() : L"none", n);
 }
 
 SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
-    if (!coop::spawn_authority::IsActiveClientSession()) return SG::Verdict::Run;
+    if (!coop::spawn_authority::IsActiveClientSession() || coop::dev::births_red::GuestBears()) return SG::Verdict::Run;
     void* const cls = *reinterpret_cast<void* const*>(parms + g_classOff);
     const bool mirror = coop::prop_echo_suppress::InMirrorSpawnScope();
     if (!cls || !coop::creature_class::IsCreature(cls)) {
@@ -92,7 +99,8 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     }
     if (mirror) return SG::Verdict::Run;
     const UH::CallerFrame frame = UH::CurrentCallerFrame();
-    if (IsSaveLoad(frame.function) || SourceIsVisited(source) || OwnOf(source, cls, frame) != Own::Hosts)
+    const bool saveLoad = !coop::dev::births_red::LoadStruck() && IsSaveLoad(frame.function);
+    if (saveLoad || SourceIsVisited(source) || OwnOf(source, cls, frame) != Own::Hosts)
         return SG::Verdict::Run;
     CountRefusal(cls, source);
     coop::cheats::creature_press::Refused(cls, source, frame);
@@ -135,6 +143,13 @@ void Install() {
     static ue_wrap::class_ready::Group* s_group = nullptr;
     static const wchar_t* const kNames[] = {L"GameplayStatics"};
     if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnStaticsReady, nullptr, nullptr);
+}
+
+uint32_t RefusalTotal() { return g_refusedTotal; }
+
+uint32_t RefusalsOf(const wchar_t* className) {
+    const auto it = g_refused.find(KeyOf(ue_wrap::fname_utils::StringToFName(className)));
+    return it == g_refused.end() ? 0 : it->second;
 }
 
 }  // namespace coop::creature_births

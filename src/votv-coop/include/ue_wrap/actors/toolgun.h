@@ -1,5 +1,5 @@
-// ue_wrap/actors/toolgun.h -- which tools a toolgun's next press runs, read from the gun and its menu. Engine reads
-// only (principle 7). Game thread.
+// ue_wrap/actors/toolgun.h -- which tools a toolgun's next press runs, read from the gun and its menu, and the pick a
+// dev drill writes there. Engine access only (principle 7). Game thread.
 
 #pragma once
 
@@ -16,5 +16,10 @@ struct PressTools {
 
 // False, with `out` untouched, when a member of the gun or of its menu does not read.
 bool ReadPressTools(void* toolgun, PressTools& out);
+
+// Picks `toolClass` as the tool the next press spawns, and `spawnName` (a list_props row) as what the spawn tool
+// spawns, in the gun's menu. False when a member does not read or the gun has no menu yet (it takes one as it is
+// held).
+bool WritePick(void* toolgun, void* toolClass, const wchar_t* spawnName);
 
 }  // namespace ue_wrap::toolgun

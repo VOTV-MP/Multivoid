@@ -58,6 +58,7 @@ std::vector<Pending> g_pending;
 std::chrono::steady_clock::time_point g_lastScan{};
 bool g_snapshotDelivered = false;
 bool g_ghostSwept        = false;
+std::unordered_set<uint32_t> g_boundTwins;  // this world's eids bound to the client's own save twin
 
 constexpr int kPollIntervalMs = 200;    // 5 Hz scan WHILE pending; zero cost otherwise
 // LAST-RESORT backstop only. The primary gate is HasLoadTailQuiesced() -- the prop+NPC load-tail
@@ -99,6 +100,7 @@ bool BindAsMirror(uint32_t eid, void* obj, const std::wstring& classW) {
     // An adopted twin is never hidden: a ride the stamp stored before this bind is applied now.
     coop::npc_ride::OnMirrorBound(static_cast<coop::element::ElementId>(eid));
     coop::kerfur_dress_sync::OnMirrorBound(static_cast<uint32_t>(eid));   // an Omega's outfit the host said before this bind
+    g_boundTwins.insert(eid);
     return true;
 }
 
@@ -341,6 +343,7 @@ void OnClientWorldReady() {
     // re-sweeps.
     coop::npc_mirror::PruneDeadClientMirrors();
     g_pending.clear();
+    g_boundTwins.clear();
     g_snapshotDelivered = false;
     g_ghostSwept = false;
     coop::kerfur_census::Reset();  // DIAGNOSTIC: re-census the new world
@@ -351,7 +354,10 @@ void OnSessionEnd() {
     g_pending.clear();
     g_snapshotDelivered = false;
     g_ghostSwept = false;
+    g_boundTwins.clear();
     coop::kerfur_census::Reset();  // DIAGNOSTIC
 }
+
+bool BoundTwin(uint32_t eid) { return g_boundTwins.count(eid) != 0; }
 
 }  // namespace coop::npc_adoption

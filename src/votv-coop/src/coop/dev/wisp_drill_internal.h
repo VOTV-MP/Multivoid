@@ -1,12 +1,11 @@
 // coop/dev/wisp_drill_internal.h -- what the wisp drill's halves share. See coop/dev/wisp_drill.h.
 //
-// The host's command and the guest's answer are peer signals numbered in order (`wisp_cmd<n>`, `wisp_ack<n>`), so a guest
-// relaunched for a rejoin takes up where its first life stopped. An answer begins with `ok`, `FAIL <why>`,
-// `INVALID <why>` or `GONE` (the host said its wisp is no longer there, `wisp_abort<n>`).
+// The turns (numbered commands, the guest's answers, the host's one verdict) are drill_turns.h's, under the tag
+// `wisps` and the signal stem `wisp`.
 
 #pragma once
 
-#include "harness/autotest/peer_signal.h"
+#include "drill_turns.h"  // the two-peer turns (src-local)
 
 #include "coop/creatures/wisp_touch.h"
 #include "ue_wrap/core/game_thread.h"
@@ -22,32 +21,8 @@
 namespace coop::dev::wisp_drill::detail {
 
 constexpr const char* kTag = "wisps";
-
-inline std::string CmdName(int n) { return "wisp_cmd" + std::to_string(n); }
-inline std::string AckName(int n) { return "wisp_ack" + std::to_string(n); }
-inline std::string AbortName(int n) { return "wisp_abort" + std::to_string(n); }
-
-// `fn` on the game thread, waited for. False, and said, when the task faulted: what it was to read stays unread.
-template <class Fn>
-bool OnGT(Fn&& fn) {
-    if (ue_wrap::game_thread::RunAndWait([&fn](std::atomic<int>& d) { fn(); d.store(1); }) == 1) return true;
-    UE_LOGE("wisps: a game-thread task faulted -- what it was to read stays unread");
-    return false;
-}
-
-// `pred` on the game thread every 100 ms until it holds, at most `seconds`, saying what it waits for every 20 s. The
-// bound only ends a wait whose event never came.
-template <class Pred>
-bool Poll(const char* what, int seconds, Pred pred) {
-    for (int i = 0; i < seconds * 10; ++i) {
-        bool held = false;
-        OnGT([&] { held = pred(); });
-        if (held) return true;
-        if (i % 200 == 199) UE_LOGI("wisps: waiting for %s", what);
-        ::Sleep(100);
-    }
-    return false;
-}
+using drill_turns::OnGT;
+using drill_turns::Poll;
 
 // How often a watched event happened on this machine since the drill's watches went in.
 struct Watched {
@@ -87,9 +62,6 @@ struct Base {
 // A hash of this machine's data.sav (0 for a file that does not exist). False when it exists and does not read. Any
 // thread once the save folder is known.
 bool DataSavHash(uint64_t& out);
-
-// This machine's own player: health full, any fire out. Game thread.
-void Heal();
 
 // The guest's command loop, and the host's steps (the comma list).
 void RunGuest();

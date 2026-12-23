@@ -45,7 +45,8 @@ enum class Tag : uint16_t {
     kMute = 26,          // the mute drill: the legs the host announces and ends, the clients' ready, done and failed words
     kRadioRule = 28,     // the radio rule drill: the legs the host announces, the clients' ready, done and failed words
     kWisps = 29,        // the wisp drill: the host's marker behind a touch or an ignite
-    kCount = 30,
+    kBirths = 30,       // the creature births' drill: the class and count the host's game bore
+    kCount = 31,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

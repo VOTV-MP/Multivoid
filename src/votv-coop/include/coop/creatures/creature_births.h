@@ -13,6 +13,8 @@
 
 #include "ue_wrap/core/ufunction_hook.h"  // CallerFrame
 
+#include <cstdint>
+
 namespace coop::creature_births {
 
 // Whose a birth is. A guest's game refuses the host's and keeps the two others.
@@ -28,5 +30,9 @@ Own OwnOf(void* source, void* creatureClass, const ue_wrap::ufunction_hook::Call
 
 // The refusal's hook, once for the process, installed when GameplayStatics is listed. Safe every tick. Game thread.
 void Install();
+
+// How many births this process has refused, for the drill. Game thread.
+uint32_t RefusalTotal();
+uint32_t RefusalsOf(const wchar_t* className);  // of one class
 
 }  // namespace coop::creature_births

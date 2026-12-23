@@ -11,6 +11,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/creatures/creature_class.h"
 #include "coop/creatures/creature_births.h"  // OwnOf: the births each player's game makes for itself
+#include "coop/dev/births_red.h"             // [dev] the drill's red arm
 #include "coop/dev/rng_roll_census.h"        // channel (a): the spawns the lane does not enrol
 #include "coop/player/level_visit.h"         // InVisitedMap: a visitor's creature is its own
 #include "coop/element/element_deleter.h"
@@ -242,8 +243,10 @@ bool IsSourcedWorldActor(void* srcObj, void* cls) {
 }
 
 // Two drills' red arms leave one creature class out of the enrolment: [dev] octa_red=no_source the Geom Octa,
-// [dev] prop_act_ariral_off the Arir Slapper.
+// [dev] prop_act_ariral_off the Arir Slapper. A third, [dev] births_red=host, leaves out every creature born while a
+// drill step's body runs.
 bool LeftOutByRed(void* cls) {
+    if (coop::dev::births_red::HostLeavesOut()) return true;
     static const bool s_noOcta = coop::config::ResolveEnum(::coop::config_registry::rows::octa_red) == "no_source";
     static const bool s_noAriral = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_ariral_off);
     const R::FName& name = R::NameOf(cls);

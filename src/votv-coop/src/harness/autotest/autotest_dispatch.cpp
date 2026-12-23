@@ -21,6 +21,7 @@
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
 #include "coop/dev/a1_drill.h"
+#include "coop/dev/births_drill.h"
 #include "coop/dev/wisp_drill.h"
 #include "coop/dev/lobby_facts_drill.h"
 #include "coop/dev/native_dialog_drill.h"
@@ -339,6 +340,12 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     if (!cfg::ResolveString(coop::config_registry::rows::wisp_drill).empty()) {
         UE_LOGI("harness: wisp_drill set (%s) -- spawning wisp drill thread", RoleStr(role));
         if (HANDLE h = ::CreateThread(nullptr, 0, &coop::dev::wisp_drill::Thread, nullptr, 0, nullptr)) ::CloseHandle(h);
+    }
+    // Who bears a creature in a two-player game: both peers, or the host alone.
+    const std::string births = cfg::ResolveString(coop::config_registry::rows::births_drill);
+    if (!births.empty() && births != "off") {
+        UE_LOGI("harness: births_drill set (%s) -- spawning births drill thread", RoleStr(role));
+        if (HANDLE h = ::CreateThread(nullptr, 0, &coop::dev::births_drill::Thread, nullptr, 0, nullptr)) ::CloseHandle(h);
     }
     // The earth teleport: the host's black hole reaches a client's sky, and a joiner's at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::sky_tp_drill, "sky tp drill", &SkyTpDrillThread, role);

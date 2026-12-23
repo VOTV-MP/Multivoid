@@ -70,6 +70,8 @@
 #include "coop/config/config_registry_rows_dev_ufo.inc"
 // The coloured wisps' drill and red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_wisp.inc"
+// The creature births' drill and red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_births.inc"
 // The black orb's drill and red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_orb.inc"
 // The earth teleport's sky drill and red arm: their own file, one concept.

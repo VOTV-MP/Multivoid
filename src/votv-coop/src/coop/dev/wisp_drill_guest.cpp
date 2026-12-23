@@ -27,7 +27,6 @@
 #include "ue_wrap/world/profile.h"
 
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -44,22 +43,17 @@ namespace NB = coop::npc_mirror_brain;
 namespace DM = coop::dev::drill_marker;
 namespace W = ue_wrap::wisp;
 namespace V = ue_wrap::vitals;
+namespace TU = coop::dev::drill_turns;
+using TU::Heal;
 
 Base g_base;
 int g_cmd = 0;  // the command being run
 
-std::string Say(const char* fmt, ...) {
-    char text[384];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(text, sizeof text, fmt, args);
-    va_end(args);
-    return text;
-}
+const auto Say = TU::Text;
 
 bool Aborted() {
     std::string ignored;
-    return PS::Peek(AbortName(g_cmd).c_str(), ignored);
+    return PS::Peek(TU::AbortName(g_cmd).c_str(), ignored);
 }
 
 void* Me() { return coop::players::Registry::Get().Local(); }
@@ -368,33 +362,17 @@ std::string Run(const std::string& text) {
 }  // namespace
 
 void RunGuest() {
-    if (!PS::Begin(kTag)) return;
-    if (!PS::WaitFor("this guest's join complete", 600, [] {
-            bool done = false;
-            OnGT([&] {
-                done = harness::session_runtime::Session().connected() && coop::net_pump::HasAnnouncedWorldReady() &&
-                       coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
-            });
-            return done;
-        }))
-        return;
-    std::string done;
-    g_cmd = 1;
-    while (PS::Peek(AckName(g_cmd).c_str(), done)) ++g_cmd;  // a relaunched guest takes up where its first life stopped
-    PS::Mark("wisp_hello");
-    UE_LOGI("wisps: the guest takes commands from %d", g_cmd);
-    for (;; ++g_cmd) {
-        std::string command;
-        if (!PS::WaitFor("the host's next command", 1800, [&] { return PS::Peek(CmdName(g_cmd).c_str(), command); },
-                         /*abortOnTimeout=*/false))
-            return;
-        const std::string answer = Run(command);
-        UE_LOGI("wisps: guest %d '%hs' -> %hs", g_cmd, command.c_str(), answer.c_str());
-        PS::Mark(AckName(g_cmd).c_str(), answer);
+    TU::RunGuest(
+        [] {
+            return harness::session_runtime::Session().connected() && coop::net_pump::HasAnnouncedWorldReady() &&
+                   coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
+        },
         // The rig kills this guest and relaunches it at this line (--rejoin-marker).
-        if (command == "menu rejoin" && answer.compare(0, 2, "ok") == 0)
-            UE_LOGI("wisps: the guest is at the menu, ready to rejoin");
-    }
+        "menu rejoin", [] { UE_LOGI("wisps: the guest is at the menu, ready to rejoin"); },
+        [](int n, const std::string& command) {
+            g_cmd = n;
+            return Run(command);
+        });
 }
 
 }  // namespace coop::dev::wisp_drill::detail
