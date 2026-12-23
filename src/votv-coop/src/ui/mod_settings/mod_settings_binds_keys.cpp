@@ -1,8 +1,8 @@
 // ui/mod_settings/mod_settings_binds_keys.cpp -- the one table between the engine's key names (what the game's Binds screen holds
-// and shows) and the Windows key codes the mod's voice rows hold. See mod_settings_binds_detail.h.
+// and shows) and the Windows key codes the mod's key rows hold. See mod_settings_binds_detail.h.
 //
-// A voice row spells its key as coop/input/key_token reads it. The table holds the keys a keyboard or a mouse sends; a key it
-// does not hold (a wheel step, a gamepad button) is not a voice key.
+// A key row spells its key as coop/input/key_token reads it. The table holds the keys a keyboard or a mouse sends; a key it
+// does not hold (a wheel step, a gamepad button) is no key of ours.
 
 #include "mod_settings_binds_detail.h"
 

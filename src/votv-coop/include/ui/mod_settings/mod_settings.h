@@ -8,7 +8,7 @@
 // The sections are added when the player presses Settings; the press, the rows and Apply, Back and Reset are followed by
 // process-event post observers on their widget-delegate handlers, with no script-gate hold. The one thing read on a clock is a
 // meter row (the microphone's level), which nothing announces (mod_settings_watch).
-// The one exception to the hold is the game's Binds screen, which lists the mod's four voice keys (mod_settings_binds_*): the
+// The one exception to the hold is the game's Binds screen, which lists the mod's keys (mod_settings_binds_*): the
 // game's setBind and gen are called by name inside its graphs, so the gate is held from the Binds button until the screen is left
 // (its Back, the game's Escape, the pause menu closing, a world change). Principle 7: the engine only through ue_wrap, the config
 // only through the rows' own writers. The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
@@ -158,7 +158,7 @@ size_t      SkinListRows();                  // how many rows it lists (0 when i
 std::string SkinListName(size_t row);        // the skin a row picks, empty out of range
 void*       SkinListButton(size_t row);      // the row's button, for a posted click; null when not open or out of range
 
-// ---- the Binds screen's voice rows, for the drill ----
+// ---- the Binds screen's key rows, for the drill ----
 
 // How many times each event has run: the Binds button pressed, the screen's Back pressed, the script-gate hold taken and given
 // back, the game's gen() rebuilding its list, a key given to one of our rows by a capture, a row's own reset, and the game's own

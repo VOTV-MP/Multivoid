@@ -1332,7 +1332,7 @@ msgid "Entities"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
-msgid "Escape cannot be a voice key."
+msgid "Escape cannot be used here."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1807,7 +1807,7 @@ msgid "Multiplayer may not work: you may not see other players, and some feature
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
-msgid "Multiplayer: Voice chat"
+msgid "Multiplayer: Keys"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -2898,7 +2898,7 @@ msgid "That kerfur will not take orders."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
-msgid "That key cannot be used for voice."
+msgid "That key cannot be used here."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
@@ -4263,6 +4263,10 @@ msgid "ping %d ms"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
+msgid "pinging"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
 msgid "push-to-talk"
 msgstr ""
 
@@ -4388,6 +4392,11 @@ msgstr ""
 #: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
 msgctxt "hud"
 msgid "OK"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgctxt "key"
+msgid "Ping"
 msgstr ""
 
 #: src/ui/world_rules_window.cpp

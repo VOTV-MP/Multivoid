@@ -1,5 +1,5 @@
 // ui/mod_settings/mod_settings_binds_detail.h -- what the files of the Binds screen's rows share (a private header: src tree, not
-// include/). The mod's four voice keys as rows of the game's own Binds screen: the key table, the rows built into the screen's
+// include/). The mod's keys (voice and ping) as rows of the game's own Binds screen: the key table, the rows built into the screen's
 // list, and the script-gate hold and watches that exist only while that screen is shown. Game thread.
 
 #pragma once
@@ -14,9 +14,9 @@
 
 namespace ui::mod_settings::detail::binds {
 
-inline constexpr size_t kRowCount = 4;
+inline constexpr size_t kRowCount = 5;
 
-// The key table (mod_settings_binds_keys.cpp): the engine's key names against the Windows key codes the voice rows hold, one
+// The key table (mod_settings_binds_keys.cpp): the engine's key names against the Windows key codes the key rows hold, one
 // table read both ways.
 // The key code of an engine key name ("LeftMouseButton", "SpaceBar", "G"), 0 when the table does not hold it.
 int VkOfKeyName(const std::string& keyName);
@@ -38,7 +38,7 @@ int IndexOfConfigRow(const coop::config_registry::Row* row);
 // The engine key name of a row's default, and the row's config key (for logs).
 std::string DefaultKeyNameOf(size_t row);
 const char* RowKeyOf(size_t row);
-// A key given to a row: the row's config row is written when the key can be a voice key, and the row shows what the config holds
+// A key given to a row: the row's config row is written when the key can be held, and the row shows what the config holds
 // afterwards. `fromCapture` says a player pressed it, which refuses a key the mod owns and Escape, with the reason beside the
 // row's name.
 void ApplyKey(size_t row, const std::string& keyName, bool fromCapture);

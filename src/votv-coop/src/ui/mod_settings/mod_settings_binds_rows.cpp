@@ -1,7 +1,8 @@
-// ui/mod_settings/mod_settings_binds_rows.cpp -- the mod's four voice keys as rows of the game's own Binds screen: one area of ours in
-// the screen's list, headed like the game's own categories, over the game's own key rows (uicomp_keybindSlot_C). Our rows never
-// enter the game's save arrays (an index past them would grow the arrays and add a bogus input mapping); each is a widget the
-// screen owns and the voice row's config value is what it shows. See mod_settings_binds_detail.h.
+// ui/mod_settings/mod_settings_binds_rows.cpp -- the mod's keys (the four voice keys and the ping) as rows of the game's own
+// Binds screen: one area of ours in the screen's list, headed like the game's own categories, over the game's own key rows
+// (uicomp_keybindSlot_C). Our rows never enter the game's save arrays (an index past them would grow the arrays and add a bogus
+// input mapping); each is a widget the screen owns and the key row's config value is what it shows. See
+// mod_settings_binds_detail.h.
 
 #include "mod_settings_binds_detail.h"
 
@@ -11,6 +12,7 @@
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "l10n/mark.h"
+#include "ui/cheat_event_binds.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ui/overlay_hotkeys.h"
@@ -34,12 +36,13 @@ namespace CR  = coop::config_registry;
 namespace CF  = coop::config;
 namespace OH  = ui::overlay_hotkeys;
 
-constexpr const char* kHeader = L10N_MARK("Multiplayer: Voice chat");
+constexpr const char* kHeader = L10N_MARK("Multiplayer: Keys");
 
-// A key the player pressed that a voice key cannot be: the row says so beside its name until the next key is given.
+// A key the player pressed that a row cannot hold: the row says so beside its name until the next key is given. The owned
+// note also stands on the ping's row while another function or an event holds its key.
 constexpr const char* kNoteOwned    = L10N_MARK("That key is one Multivoid already uses.");
-constexpr const char* kNoteEscape   = L10N_MARK("Escape cannot be a voice key.");
-constexpr const char* kNoteUnusable = L10N_MARK("That key cannot be used for voice.");
+constexpr const char* kNoteEscape   = L10N_MARK("Escape cannot be used here.");
+constexpr const char* kNoteUnusable = L10N_MARK("That key cannot be used here.");
 constexpr const char* kNoteNeedsKey = L10N_MARK("Push to talk needs a key.");
 
 constexpr uint8_t kCollapsed = 1, kSelfHitTestInvisible = 4;   // ESlateVisibility, as the game's own setBind sets them
@@ -52,6 +55,7 @@ struct Def {
     const char*          label;
     OH::Function         owner;
     bool                 mayBeEmpty;
+    const char*          context = nullptr;   // the label's message context, when the word alone means something else
 };
 
 const Def* Defs() {
@@ -60,8 +64,14 @@ const Def* Defs() {
         {&CR::rows::voice_radio_ptt_key, L10N_MARK("Radio push to talk"), OH::Function::Radio,      true},
         {&CR::rows::voice_whisper_key,   L10N_MARK("Whisper"),            OH::Function::Whisper,    true},
         {&CR::rows::voice_mute_key,      L10N_MARK("Mute microphone"),    OH::Function::MicMute,    true},
+        {&CR::rows::ping_key,            L10N_MARK_C("key", "Ping"),      OH::Function::Ping,       true, "key"},
     };
     return kDefs;
+}
+
+const char* LabelOf(size_t i) {
+    const Def& d = Defs()[i];
+    return d.context ? l10n::Tc(d.context, d.label) : l10n::T(d.label);
 }
 
 // The objects of the area, held across ticks by slot and serial.
@@ -106,9 +116,24 @@ void ShowName(size_t i, const char* note) {
     void* const slot = St().row[i].Get();
     void* const text = slot ? NS::DonorField(slot, L"text_name") : nullptr;
     if (!text) return;
-    std::wstring s = Wide(l10n::T(Defs()[i].label));
+    std::wstring s = Wide(LabelOf(i));
     if (note) s += L" -- " + Wide(l10n::T(note));
     calls::SetText(text, L"TextBlock", L"SetText", L"InText", s.c_str());  // deslop: allow raw-string -- the label's and the note's translations from the catalogue
+}
+
+// What stands beside a row's name with no key just refused. The ping's key gives way to any other function of ours and to an
+// event bound to it, and its row says so.
+const char* StandingNote(size_t i) {
+    if (Defs()[i].owner != OH::Function::Ping) return nullptr;
+    const int vk = coop::input::key_token::KeyOfToken(TokenOf(i));
+    if (vk == 0) return nullptr;
+    const auto code = static_cast<uint16_t>(vk);
+    const bool held = OH::FunctionOnKey(code, 0) != OH::Function::Ping || ui::cheat_panes::EventBindOnKey(code);
+    return held ? kNoteOwned : nullptr;
+}
+
+void ShowStandingNotes() {
+    for (size_t i = 0; i < kRowCount; ++i) ShowName(i, StandingNote(i));
 }
 
 // The row shows the key its config row holds: its widget's key is written and the row's own upd() puts the name on its button and
@@ -142,7 +167,7 @@ bool MakeRow(size_t i, void* keybinds, void* body, const char** why) {
     const bool ok = FIO::WriteObjectProperty(slot, L"owner", keybinds) &&
                     FIO::WriteKeyProperty(slot, L"defaultKey", nullptr, FKeyOfToken(DefaultTokenOf(i), key)) &&
                     FIO::WriteKeyProperty(slot, L"data", L"key_", FKeyOfToken(TokenOf(i), key)) &&
-                    FIO::WriteTextMember(slot, L"data", L"displayName_", Wide(l10n::T(Defs()[i].label)).c_str()) &&
+                    FIO::WriteTextMember(slot, L"data", L"displayName_", Wide(LabelOf(i)).c_str()) &&
                     U::AddChild(body, slot);
     if (!ok) {
         *why = "a Binds row's fields could not be set or the row could not be attached";
@@ -167,6 +192,7 @@ bool EnsureRows(void* keybinds, const char** why) {
     if (!ExpectClass(scroll, L"ScrollBox", L"ScrollBox_slots", why)) return false;
     if (s.screen.Is(keybinds) && IsListedIn(scroll)) {
         for (size_t i = 0; i < kRowCount; ++i) ShowKey(i);   // listed already: only the values may have moved
+        ShowStandingNotes();
         return true;
     }
     if (void* const old = s.area.Get()) U::RemoveChild(scroll, old);   // a half-listed area of this screen goes first
@@ -186,11 +212,9 @@ bool EnsureRows(void* keybinds, const char** why) {
     s.scroll.Set(scroll);
     s.area.Set(a.area);
     s.body.Set(a.body);
-    for (size_t i = 0; i < kRowCount; ++i) {
-        ShowName(i, nullptr);
-        ShowKey(i);
-    }
-    UE_LOGI("%s: binds: BUILT %zu voice rows in the Binds screen %p", kTag, kRowCount, keybinds);
+    for (size_t i = 0; i < kRowCount; ++i) ShowKey(i);
+    ShowStandingNotes();
+    UE_LOGI("%s: binds: BUILT %zu key rows in the Binds screen %p", kTag, kRowCount, keybinds);
     return true;
 }
 
@@ -232,7 +256,8 @@ void ApplyKey(size_t i, const std::string& keyName, bool fromCapture) {
             UE_LOGI("%s: binds: %s is '%s' now (the game's key %s)", kTag, d.row->row->key, token.c_str(), keyName.c_str());
         }
     }
-    ShowName(i, note);
+    ShowStandingNotes();   // a key that moved may free or take the ping's
+    if (note) ShowName(i, note);
     ShowKey(i);
 }
 
@@ -243,7 +268,7 @@ void ResetKey(size_t i) {
         CF::ResetValue(*d.row);
         UE_LOGI("%s: binds: %s is back to its default '%s'", kTag, d.row->row->key, TokenOf(i).c_str());
     }
-    ShowName(i, nullptr);
+    ShowStandingNotes();
     ShowKey(i);
 }
 
@@ -263,7 +288,7 @@ int IndexOfConfigRow(const coop::config_registry::Row* row) {
 
 void OnListRebuilt(void* keybinds) {
     const char* why = "";
-    if (!EnsureRows(keybinds, &why)) UE_LOGE("%s: binds: the voice rows were not listed again after the game's gen(): %s", kTag, why);
+    if (!EnsureRows(keybinds, &why)) UE_LOGE("%s: binds: the key rows were not listed again after the game's gen(): %s", kTag, why);
 }
 
 void* BindButton(size_t row) { return NS::DonorField(St().row[row].Get(), L"button_bind"); }

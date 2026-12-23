@@ -1038,8 +1038,8 @@ msgstr "[[Enter = send, Esc = close, Up/Down = history]]"
 msgid "Entities"
 msgstr "[[Entities]]"
 
-msgid "Escape cannot be a voice key."
-msgstr "[[Escape cannot be a voice key.]]"
+msgid "Escape cannot be used here."
+msgstr "[[Escape cannot be used here.]]"
 
 msgid "Events"
 msgstr "[[Events]]"
@@ -1396,8 +1396,8 @@ msgstr "[[Multiplayer may not work: you may not see other players, and some feat
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Look for a Multivoid build made for VOTV %1$s."
 msgstr "[[Multiplayer may not work: you may not see other players, and some features may be off. Look for a Multivoid build made for VOTV %1$s.]]"
 
-msgid "Multiplayer: Voice chat"
-msgstr "[[Multiplayer: Voice chat]]"
+msgid "Multiplayer: Keys"
+msgstr "[[Multiplayer: Keys]]"
 
 msgid "Multivoid"
 msgstr "[[Multivoid]]"
@@ -2229,8 +2229,8 @@ msgstr "[[That kerfur is no longer there.]]"
 msgid "That kerfur will not take orders."
 msgstr "[[That kerfur will not take orders.]]"
 
-msgid "That key cannot be used for voice."
-msgstr "[[That key cannot be used for voice.]]"
+msgid "That key cannot be used here."
+msgstr "[[That key cannot be used here.]]"
 
 msgid "That key is one Multivoid already uses."
 msgstr "[[That key is one Multivoid already uses.]]"
@@ -3265,6 +3265,9 @@ msgstr "[[ping %1$d ms  loss %2$d%%]]"
 msgid "ping %d ms"
 msgstr "[[ping %d ms]]"
 
+msgid "pinging"
+msgstr "[[pinging]]"
+
 msgid "push-to-talk"
 msgstr "[[push-to-talk]]"
 
@@ -3363,6 +3366,10 @@ msgstr "[[Cancel]]"
 msgctxt "hud"
 msgid "OK"
 msgstr "[[OK]]"
+
+msgctxt "key"
+msgid "Ping"
+msgstr "[[Ping]]"
 
 msgctxt "list separator"
 msgid ", "

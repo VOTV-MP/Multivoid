@@ -10,5 +10,8 @@ CFG_FLAG(ping_judge_off, "ping_judge_off", "dev", false, "VOTVCOOP_PING_JUDGE_OF
     "raises a mark and the drill must FAIL.")
 CFG_FLAG(ping_marks_off, "ping_marks_off", "dev", false, "VOTVCOOP_PING_MARKS_OFF",
     "[dev] The ping drill's red: the view builds no widget for a mark, so the first mark has none and the drill must FAIL.")
+CFG_FLAG(ping_gate_off, "ping_gate_off", "dev", false, "VOTVCOOP_PING_GATE_OFF",
+    "[dev] The ping drill's red: the key pings without asking its gates, so a press under one of them raises a mark and the "
+    "drill must FAIL.")
 CFG_FLAG(ping_leave_off, "ping_leave_off", "dev", false, "VOTVCOOP_PING_LEAVE_OFF",
     "[dev] The ping drill's red: a leaver's mark is not ended by the leave, so it ends by another cause and the drill must FAIL.")

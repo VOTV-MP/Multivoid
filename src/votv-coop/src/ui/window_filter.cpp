@@ -19,6 +19,7 @@
 #include "ui/overlay_diag.h"
 #include "ui/overlay_hotkeys.h"
 #include "ui/pause_menu_state.h"
+#include "ui/ping_key.h"
 #include "ue_wrap/core/game_thread.h"
 
 #include <windows.h>
@@ -28,6 +29,24 @@
 #include <cstdint>
 
 namespace ui::window_filter {
+namespace {
+
+std::atomic<bool> g_drillForeground{false};   // a drill's: a key does not ask for the foreground window
+
+}  // namespace
+
+const char* OpenGate(unsigned vk, bool ignoreForeground) {
+    if (ui::imgui_overlay::HoldsInput()) return "a surface holds input";
+    if (ui::chat_bar::IsOpen()) return "the chat bar is already open";
+    if (ui::native_surface::ModalShown()) return "a dialog or window of the mod is up";
+    if (ui::pause_menu_state::IsPauseMenuOpen()) return "the pause menu is open";
+    if (!ignoreForeground && !g_drillForeground.load() && !coop::input::input_owner::IsForeground())
+        return "this process's window is not the foreground window";
+    if (!coop::input::input_owner::KeyFreeOfTextOwner(vk)) return "the game or a menu owns text input";
+    if (!coop::chat_sync::SessionActive()) return "no coop session is active";
+    return nullptr;
+}
+
 namespace {
 
 // lParam of a key and character message: bit 30 says the key was already down (an auto-repeat), bits 16-23 are the key's
@@ -60,22 +79,6 @@ bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     return taken;
 }
 
-std::atomic<bool> g_drillForeground{false};   // a drill's: the chat key does not ask for the foreground window
-
-// The gate that keeps the chat key from opening the typing bar, in the order the key asks them; null when none does. The
-// key opens the bar on exactly this answer, so a name it gives is the gate in the way.
-const char* ChatOpenGate(bool ignoreForeground) {
-    if (ui::imgui_overlay::HoldsInput()) return "a surface holds input";
-    if (ui::chat_bar::IsOpen()) return "the chat bar is already open";
-    if (ui::native_surface::ModalShown()) return "a dialog or window of the mod is up";
-    if (ui::pause_menu_state::IsPauseMenuOpen()) return "the pause menu is open";
-    if (!ignoreForeground && !g_drillForeground.load() && !coop::input::input_owner::IsForeground())
-        return "this process's window is not the foreground window";
-    if (!coop::input::input_owner::KeyFreeOfTextOwner(ui::overlay_hotkeys::kChatVk)) return "the game or a menu owns text input";
-    if (!coop::chat_sync::SessionActive()) return "no coop session is active";
-    return nullptr;
-}
-
 // The chat key opens the typing bar. While the press that opened it is held, its auto-repeats and the characters it types
 // are taken too, so the bar does not start with a "t". A character is told by the key's scan code, whatever letter the
 // keyboard layout gives the key. Window procedure's thread, as all below.
@@ -102,7 +105,7 @@ bool TakeChatKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (wParam != kVk) return false;
     if ((lParam & kWasDown) == 0) g_chatKeyHeld = false;   // a new press
     if (g_chatKeyHeld) return true;
-    if (ChatOpenGate(false) != nullptr) return false;
+    if (OpenGate(ui::overlay_hotkeys::kChatVk, false) != nullptr) return false;
     if (coop::dev::input_focus_probe::IsArmed())
         ui::overlay_diag::NoteKeyMsg(msg, wParam, "SWALLOWED by the T-chat hotkey",
                                      {ui::imgui_overlay::HoldsInput(), ui::chat_bar::IsOpen(),
@@ -118,11 +121,22 @@ bool Body(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t&
     ui::overlay_diag::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);
     if (msg == WM_SIZE) ue_wrap::game_thread::Post([] { ui::chat_lines::OnViewportResized(); });
-    if (ui::native_keys::OnWindowMessage(msg, wParam, lParam) || TakeEventKey(msg, wParam, lParam) ||
-        TakeChatKey(msg, wParam, lParam)) {
+    if (ui::native_keys::OnWindowMessage(msg, wParam, lParam)) {
         result = 0;
         return true;
     }
+    // A key bound to an event and the chat key go first; the ping only looks at what they leave, and takes nothing.
+    if (TakeEventKey(msg, wParam, lParam)) {
+        ui::ping_key::OnKeyTaken(msg, wParam, lParam, "an event");
+        result = 0;
+        return true;
+    }
+    if (TakeChatKey(msg, wParam, lParam)) {
+        ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::overlay_hotkeys::Name(ui::overlay_hotkeys::Function::Chat));
+        result = 0;
+        return true;
+    }
+    ui::ping_key::OnWindowMessage(msg, wParam, lParam);
     // F1 closes the typing bar and goes on to the overlay, which opens its menu.
     if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kMenuVk && (lParam & kWasDown) == 0 && ui::chat_bar::IsOpen())
         ui::chat_bar::Close();
@@ -146,7 +160,7 @@ bool OnMessage(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intp
 void SetDrillForeground(bool on) { g_drillForeground.store(on); }
 
 std::string ChatOpenBlocker(bool ignoreForeground) {
-    const char* gate = ChatOpenGate(ignoreForeground);
+    const char* gate = OpenGate(ui::overlay_hotkeys::kChatVk, ignoreForeground);
     if (!gate) return std::string();
     std::string out = gate;
     if (ui::imgui_overlay::HoldsInput()) out += " (" + ui::imgui_overlay::CaptureOwners() + ")";

@@ -55,6 +55,8 @@ uint16_t DrillPost();
 void CountDrillPost(bool taken);
 std::string EventBindText(const char* eventName);
 std::string EventBindRefusedActions();
+// Whether an event is bound to the key `vk` alone, with no modifier: its press is then that event's.
+bool EventBindOnKey(uint16_t vk);
 
 // Why the last key was not bound, as data for the pane to word (the pane's language is the render thread's).
 struct BindRefusal {

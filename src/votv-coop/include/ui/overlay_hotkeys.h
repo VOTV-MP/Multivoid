@@ -1,8 +1,8 @@
 // ui/overlay_hotkeys.h -- the keys Multivoid itself takes, and what each does. The window's filter takes two of them
 // with no config row (the menu in ui/imgui_overlay, the chat in ui/window_filter), which are named here once and read by
-// those two and by the question below; the four voice keys have rows (voice.ptt_key, voice.radio_ptt_key,
-// voice.whisper_key, voice.mute_key) and are read from them. A key bound to an event may be none of these: the pane asks
-// which Multivoid function holds a key, and refuses it.
+// those two and by the question below; the voice keys and the ping key have rows (voice.ptt_key, voice.radio_ptt_key,
+// voice.whisper_key, voice.mute_key, ping.key) and are read from them. A key bound to an event may be none of these: the
+// pane asks which Multivoid function holds a key, and refuses it; a bind saved before the ping took the key is kept.
 
 #pragma once
 
@@ -14,12 +14,12 @@ namespace ui::overlay_hotkeys {
 constexpr unsigned kMenuVk = 0x70;        // VK_F1: toggles the menu
 constexpr unsigned kChatVk = 'T';         // opens the chat's typing bar
 
-enum class Function : uint8_t { None, Menu, Chat, PushToTalk, Whisper, MicMute, CloseWindow, Radio };
+enum class Function : uint8_t { None, Menu, Chat, PushToTalk, Whisper, MicMute, CloseWindow, Radio, Ping };
 
 // The Multivoid function `vk` is, with `mods` held (coop/input/game_key_use kCtrl | kShift | kAlt): the overlay's keys
 // ignore the modifiers, and Alt+F4 is the window's own close, which Windows takes and a swallowed press would stop; None
-// when it is free.
-// Reads the voice rows, so game thread or any thread that may read config.
+// when it is free. The ping's key is asked last: a key another function holds is that function's.
+// Reads the voice and ping rows, so game thread or any thread that may read config.
 Function FunctionOnKey(uint16_t vk, uint8_t mods);
 
 // The function's plain English name, for logs and the drill ("chat", "radio").

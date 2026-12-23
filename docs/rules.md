@@ -79,7 +79,7 @@ These are yours, because they are about you. They reach other people, so some ar
 
 Only you see the effect. Examples: Mod interface size, the fonts, Mod language, Volume of other players,
 Microphone, Speakers, Voice activation level, Custom content from servers, Your address, Tell me
-about skin changes, and the voice keys in the game's own key bindings. The rest of this kind changes
+about skin changes, and the voice keys and the ping key in the game's own key bindings. The rest of this kind changes
 only your own screen, sound, input or connection; some of it lives only in `multivoid.ini`. These
 rows are not listed one by one here.
 

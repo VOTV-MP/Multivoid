@@ -434,7 +434,7 @@ CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "separated by commas (mods 1 Ctrl, 2 Shift, 4 Alt; vk a Windows key code). Read with bounds: a value past 8192 "
     "characters, an item past 96, an unknown event, F1, a bare modifier, or a key two events claim is ignored, and a key "
     "the game binds itself or one of Multivoid's own (the menu, chat and voice keys) is "
-    "removed. Empty: no event is bound.")
+    "removed; the ping's key gives way to a saved bind. Empty: no event is bound.")
 CFG_SCOPE(ui_event_binds, Machine)
 CFG_PLACE(ui_event_binds, HostTools)
 // The composed font family, per-role enum rows. The default family per role: the menus
@@ -471,6 +471,11 @@ CFG_STRING(voice_mute_key, "voice.mute_key", "voice", "", nullptr, false,
     "Microphone mute toggle key. Empty = disabled.")
 CFG_SCOPE(voice_mute_key, Machine)
 CFG_PLACE(voice_mute_key, Binds)
+CFG_STRING(ping_key, "ping.key", "voice", "B", nullptr, false,
+    "The ping key, which marks the spot you look at: a single letter or digit, or a virtual-key number (0x05 is the first "
+    "side mouse button). Empty = no ping key.")
+CFG_SCOPE(ping_key, Machine)
+CFG_PLACE(ping_key, Binds)
 CFG_FLOAT(voice_threshold_db, "voice.threshold_db", "voice", -50.0f, -120, 20, "VOTVCOOP_VOICE_THRESHOLD_DB",
     "Voice-activation threshold in dB: speech louder than this transmits (activation mode).")
 CFG_SCOPE(voice_threshold_db, Machine)

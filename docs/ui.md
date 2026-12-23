@@ -297,16 +297,17 @@ row's description says when it applies at the next launch. The game's own settin
 drill is `mod_settings_drill` (`menu`, `pause`, `binds`, `binds_pause`, `profile` and `headers`, which judges that every header
 starts with "Multiplayer: ", or in a translation with one shared prefix, and is not cut).
 
-The four voice keys (push to talk, radio push to talk, whisper, mute microphone) are rows of the game's Binds screen, under a
-header "Multiplayer: Voice chat" cloned from the game's own categories, each a `uicomp_keybindSlot_C` of ours that never enters the
+The mod's keys (push to talk, radio push to talk, whisper, mute microphone and the ping) are rows of the game's Binds
+screen, under a header "Multiplayer: Keys" cloned from the game's own categories, each a `uicomp_keybindSlot_C` of ours that never enters the
 game's key arrays. The game's `setBind` and `gen` are called by name inside its graphs, so the script gate is held from the
 Settings screen's Binds button until the Binds screen's Back, the game's Escape (the settings screen's `resume` and the menu's
 own `resume`, each watched by name: the pause menu's closes it, the main menu's leaves the Binds page shown and the hold taken;
 and a check that the screen is still the menu's shown page at each event the watches see), the settings screen's own Back
 or Settings, or a world change; with any of the screen's watches not live no row is listed and no hold is taken
 (`ui/mod_settings/mod_settings_binds_*`): a key given to one of our rows is refused to the game's `setBind`, converted through
-one table of engine key names and voice tokens, written through the row's config writer, and Escape or a key the mod owns is
-refused with the reason beside the row `[?]`. The row's reset sends it to its registry default.
+one table of engine key names and key tokens, written through the row's config writer, and Escape or a key the mod owns is
+refused with the reason beside the row `[?]`. The row's reset sends it to its registry default. The ping's row also says so
+while another function of the mod or a bound event holds its key, since the ping gives way to both `[?]`.
 
 ### The game's notifications
 

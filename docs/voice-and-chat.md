@@ -43,13 +43,18 @@ the emoji as a list after `:` and as a picker button beside the field.
 
 ### Pings
 
-A ping marks a spot for every player for four seconds (`coop/comms/ping`). The pinging peer traces its view ray from the
-camera to its first hit on the world, a prop or another player, leaving its own body, what it holds and the vehicle it
-sits in out of the way; a miss pings nothing, and the map's invisible bounds (`borders_C`) count as a miss. A client
-sends the point to the host (`PingAsk`). The host takes it only from a player whose world is up, only for a point inside
-the wire's coordinate bound, one per player per 4.5 s, and sends `Ping` to every client, the asker included, which is
-when the asker sees its own mark. The host's own ping goes the same way without the judging, and each peer waits five
-seconds between its own pings. A player has one live mark: a new one replaces it, and it ends when it expires, when its
+A ping marks a spot for every player for four seconds (`coop/comms/ping`). The key is B by default (`ping.key`, set in
+the game's Binds screen; empty turns it off) and pings on its press, which also reaches the game (`ui/ping_key`). It
+does not ping while a surface of the mod or a screen of the game holds input, with the chat bar open, under a dialog of
+the mod or the pause menu, in a window in the background or with no session; the log names which. The ping gives way:
+a voice key on the same key stays the voice key, and an event bound to it keeps the press `[?]`.
+
+The pinging peer traces its view ray from the camera to its first hit on the world, a prop or another player, leaving its
+own body, what it holds and the vehicle it sits in out of the way; a miss pings nothing, and the map's invisible bounds
+(`borders_C`) count as a miss. A client sends the point to the host (`PingAsk`). The host takes it only from a player
+whose world is up, only for a point inside the wire's coordinate bound, one per player per 4.5 s, and sends `Ping` to
+every client, the asker included, which is when the asker sees its own mark. The host's own ping goes the same way
+without the judging, and each peer waits five seconds between its own pings. A player has one live mark: a new one replaces it, and it ends when it expires, when its
 player leaves, on a world change or with the session. A mark across the floor under which a visited map lies is not
 shown to a viewer on the other side of it `[?]`.
 
@@ -99,7 +104,7 @@ heard in 2D at full gain, as before. The Players page's details set each other p
 ### The radio
 
 A third push-to-talk key, the radio (`voice.radio_ptt_key`, H by default; empty turns it off; set in the game's Binds screen,
-where the four voice keys have rows under Multiplayer: Voice chat and a key Multivoid already uses is refused), sends the voice
+where the voice keys have rows under Multiplayer: Keys and a key Multivoid already uses is refused), sends the voice
 marked as radio. Every other player hears it at any distance and from no side, at the volume of the master and per-player
 settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): a band-pass of 350 Hz to 3.2 kHz,
 heavy compression (6:1 over -24 dB) and a light saturation, a slight pitch warble, pink noise and a rare crackle under
@@ -173,6 +178,6 @@ A ping is transient: a joiner gets none of the live ones.
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
-| pings | `coop/comms/ping`, `ui/ping_marks` |
+| pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included) |

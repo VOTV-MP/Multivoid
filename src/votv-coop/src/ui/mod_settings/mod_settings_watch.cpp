@@ -4,7 +4,7 @@
 //
 // Every handler below is the target of a widget delegate, which the engine dispatches through ProcessEvent: the always-on detour
 // calls a post observer after the Blueprint body, so the script gate is never held for the settings section (a hold taxes every
-// Blueprint call of every player, in a session or not). The Binds screen's voice rows are the one exception, and have their own
+// Blueprint call of every player, in a session or not). the Binds screen's key rows are the one exception, and have their own
 // hold (mod_settings_binds_gate): its button and Back are observed here, as these are. Every callback runs on the game thread, so
 // the section, the stage and the events are touched with no lock.
 

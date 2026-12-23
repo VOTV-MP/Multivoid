@@ -1528,8 +1528,9 @@ msgstr "实体"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
-msgid "Escape cannot be a voice key."
-msgstr "Escape 不能用作语音按键。"
+#| msgid "Escape cannot be a voice key."
+msgid "Escape cannot be used here."
+msgstr "这里不能使用 Escape。"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2126,8 +2127,9 @@ msgstr "多人游戏可能无法正常工作：你可能看不到其他玩家，
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
-msgid "Multiplayer: Voice chat"
-msgstr "多人游戏：语音聊天"
+#| msgid "Multiplayer: Voice chat"
+msgid "Multiplayer: Keys"
+msgstr "多人游戏：按键"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -3464,8 +3466,9 @@ msgstr "那个 Kerfur 不接受指令。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
-msgid "That key cannot be used for voice."
-msgstr "这个按键不能用于语音。"
+#| msgid "That key cannot be used for voice."
+msgid "That key cannot be used here."
+msgstr "这里不能使用这个按键。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
@@ -5162,6 +5165,11 @@ msgstr "延迟 %d 毫秒"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
+msgid "pinging"
+msgstr "标记"
+
+#: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "push-to-talk"
 msgstr "按键说话"
 
@@ -5311,6 +5319,12 @@ msgstr "取消"
 msgctxt "hud"
 msgid "OK"
 msgstr "确定"
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
+msgctxt "key"
+msgid "Ping"
+msgstr "标记"
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy

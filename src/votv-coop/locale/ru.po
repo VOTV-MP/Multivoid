@@ -1540,8 +1540,9 @@ msgstr "Сущности"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
-msgid "Escape cannot be a voice key."
-msgstr "Escape не может быть клавишей голоса."
+#| msgid "Escape cannot be a voice key."
+msgid "Escape cannot be used here."
+msgstr "Escape здесь использовать нельзя."
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2138,8 +2139,9 @@ msgstr "Мультиплеер может не работать: вы может
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
-msgid "Multiplayer: Voice chat"
-msgstr "Мультиплеер: Голосовой чат"
+#| msgid "Multiplayer: Voice chat"
+msgid "Multiplayer: Keys"
+msgstr "Мультиплеер: Клавиши"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -3486,8 +3488,9 @@ msgstr "Этот керфур не принимает приказы."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
-msgid "That key cannot be used for voice."
-msgstr "Эту клавишу нельзя использовать для голоса."
+#| msgid "That key cannot be used for voice."
+msgid "That key cannot be used here."
+msgstr "Эту клавишу здесь использовать нельзя."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
@@ -5188,6 +5191,11 @@ msgstr "пинг %d мс"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
+msgid "pinging"
+msgstr "пинг"
+
+#: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "push-to-talk"
 msgstr "нажми и говори"
 
@@ -5340,6 +5348,12 @@ msgstr "Отмена"
 msgctxt "hud"
 msgid "OK"
 msgstr "OK"
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
+msgctxt "key"
+msgid "Ping"
+msgstr "Пинг"
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy

@@ -294,7 +294,8 @@ std::unordered_map<std::string, KeyBind> ParseBinds(const std::string& raw, unsi
 // What Multivoid's own keys, the event's own rules and the game's say of `b` for `eventName`, in that order, the game's
 // from `table` (read once by the caller). Multivoid's keys ignore modifiers, so no combination on one is free, and Alt+F4 is
 // Windows'. A dangerous event's button asks for Ctrl+click, so its key must be a Ctrl combination (a press of it then
-// holds Ctrl: the same rule). The dev row skips the game's question (the cheat drill's red arm).
+// holds Ctrl: the same rule). The ping's key is the one that gives way: a saved bind on it is kept, and its press is the
+// event's. The dev row skips the game's question (the cheat drill's red arm).
 Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved, const GK::Table& table) {
     Refusal r;
     r.eventName = eventName;
@@ -302,6 +303,7 @@ Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved, con
     r.keyText = FormatBind(b);
     r.baseKeyText = VkShortName(b.vk);
     r.ours = ui::overlay_hotkeys::FunctionOnKey(b.vk, b.mods);
+    if (wasSaved && r.ours == ui::overlay_hotkeys::Function::Ping) r.ours = ui::overlay_hotkeys::Function::None;
     if (r.ours != ui::overlay_hotkeys::Function::None) return r;
     const ET::EventInfo* const ev = FindEventByName(eventName);
     if (ev && ev->risk == ET::Risk::Dangerous && (b.mods & kModCtrl) == 0) {
@@ -609,6 +611,15 @@ std::string EventBindText(const char* eventName) {
     std::lock_guard<std::mutex> lk(g_bindMutex);
     const auto it = g_binds.find(eventName);
     return it == g_binds.end() ? std::string() : FormatBind(it->second);
+}
+
+bool EventBindOnKey(uint16_t vk) {
+    EnsureBindsLoaded();
+    const KeyBind plain{vk, 0};
+    std::lock_guard<std::mutex> lk(g_bindMutex);
+    for (const auto& [name, b] : g_binds)
+        if (b == plain) return true;
+    return false;
 }
 
 std::string EventBindRefusedActions() {

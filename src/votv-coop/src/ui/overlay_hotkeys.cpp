@@ -4,6 +4,7 @@
 
 #include "coop/input/game_key_use.h"
 #include "coop/voice/voice_chat.h"
+#include "ui/ping_key.h"
 
 #include <windows.h>
 
@@ -22,6 +23,7 @@ Function FunctionOnKey(uint16_t vk, uint8_t mods) {
     if (vk == coop::voice_chat::RadioKey()) return Function::Radio;
     if (vk == coop::voice_chat::WhisperKey()) return Function::Whisper;
     if (vk == coop::voice_chat::MuteKey()) return Function::MicMute;
+    if (vk != 0 && vk == ui::ping_key::KeyVk()) return Function::Ping;
     return Function::None;
 }
 
@@ -34,6 +36,7 @@ const char* Name(Function f) {
         case Function::Whisper: return "whisper";
         case Function::MicMute: return "microphone mute";
         case Function::CloseWindow: return "closing the window";
+        case Function::Ping: return "ping";
         default: return "";
     }
 }

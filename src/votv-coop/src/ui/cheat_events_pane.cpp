@@ -96,6 +96,7 @@ std::string RefusalText(const Refusal& r) {
             case ui::overlay_hotkeys::Function::Radio: what = l10n::T("the radio"); break;
             case ui::overlay_hotkeys::Function::Whisper: what = l10n::T("whispering"); break;
             case ui::overlay_hotkeys::Function::MicMute: what = l10n::T("muting the microphone"); break;
+            case ui::overlay_hotkeys::Function::Ping: what = l10n::T("pinging"); break;
             default: break;
         }
         l10n::Fmt(body, sizeof(body), l10n::T("%1$s is Multivoid's own key for %2$s."), r.baseKeyText.c_str(), what);

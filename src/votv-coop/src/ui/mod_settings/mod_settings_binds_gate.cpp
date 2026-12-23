@@ -1,4 +1,4 @@
-// ui/mod_settings/mod_settings_binds_gate.cpp -- the script-gate hold and watches of the Binds screen's voice rows. The game's own
+// ui/mod_settings/mod_settings_binds_gate.cpp -- the script-gate hold and watches of the Binds screen's key rows. The game's own
 // setBind, gen and saveKeybinds are called by name inside Blueprint graphs, which no process-event hook sees, so the rows need the
 // gate; and a hold taxes every Blueprint call of the game, so it is taken when the Binds button is pressed and given back on every
 // way out of the screen. See mod_settings_binds_detail.h.
@@ -117,7 +117,7 @@ View CheckView(const char* where) {
 void NoteUnread(View v) {
     if (v != View::Unread || g_unreadSaid) return;
     g_unreadSaid = true;
-    UE_LOGW("%s: binds: the menu's page could not be read at a call on a voice row: the call is refused and the hold stays", kTag);
+    UE_LOGW("%s: binds: the menu's page could not be read at a call on a key row: the call is refused and the hold stays", kTag);
 }
 
 // A world that goes takes its screens with it, whatever way the player left them.
@@ -134,7 +134,7 @@ std::string KeyParam(const sg::Call& c, ue_wrap::reflection::ParamOffset& param)
 
 // ui_keybinds::setBind(key, sender), the one write the game makes for a capture: when the row is one of ours, its body would grow
 // the game's key arrays at our row's index and have saveKeybinds add an input mapping for it, so the body is refused and the key
-// goes to the voice row instead; then the steps the body takes after its writes are taken here.
+// goes to the key row instead; then the steps the body takes after its writes are taken here.
 sg::Verdict OnSetBindPre(const sg::Call& c) {
     static ue_wrap::reflection::ParamOffset keyParam{L"key"}, senderParam{L"sender"};
     const int32_t senderAt = c.locals ? senderParam.Of(c.function) : -1;
@@ -280,7 +280,7 @@ void OnBindsOpened(const char* observerMissing) {
     void* const menu = ue_wrap::ui_menu::GamemodeMenu();
     void* const keybinds = menu ? NS::DonorField(menu, L"umg_keybinds") : nullptr;
     if (!keybinds) {
-        UE_LOGW("%s: binds: the menu %p that opened Binds holds no umg_keybinds: no voice rows", kTag, menu);
+        UE_LOGW("%s: binds: the menu %p that opened Binds holds no umg_keybinds: no key rows", kTag, menu);
         return;
     }
     // Every watch and every observer that takes or gives the hold back is live, or there is no hold to give back: no rows, no hold.
@@ -292,7 +292,7 @@ void OnBindsOpened(const char* observerMissing) {
         g_failure = failure;
         if (!g_refusedSaid) {
             g_refusedSaid = true;
-            UE_LOGW("%s: binds: %s: no voice rows are listed and no hold is taken", kTag, g_failure);
+            UE_LOGW("%s: binds: %s: no key rows are listed and no hold is taken", kTag, g_failure);
         }
         return;
     }
@@ -301,7 +301,7 @@ void OnBindsOpened(const char* observerMissing) {
     const char* why = "";
     if (!EnsureRows(keybinds, &why)) {
         g_failure = why;
-        UE_LOGE("%s: binds: the voice rows were not built: %s", kTag, why);
+        UE_LOGE("%s: binds: the key rows were not built: %s", kTag, why);
         return;
     }
     g_failure = nullptr;
