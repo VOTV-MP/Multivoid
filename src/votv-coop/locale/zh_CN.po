@@ -487,22 +487,22 @@ msgid "%u (UDP)"
 msgstr "%u (UDP)"
 
 #: src/coop/comms/mute_notice.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%u day"
 msgid_plural "%u days"
-msgstr[0] ""
+msgstr[0] "%u 天"
 
 #: src/coop/comms/mute_notice.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%u hour"
 msgid_plural "%u hours"
-msgstr[0] ""
+msgstr[0] "%u 小时"
 
 #: src/coop/comms/mute_notice.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%u min"
 msgid_plural "%u min"
-msgstr[0] ""
+msgstr[0] "%u 分钟"
 
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
@@ -534,12 +534,14 @@ msgid "(your server)"
 msgstr "（你的服务器）"
 
 #: src/ui/moderation_window.cpp
+#, fuzzy
 msgid "1 day"
-msgstr ""
+msgstr "1 天"
 
 #: src/ui/moderation_window.cpp
+#, fuzzy
 msgid "1 hour"
-msgstr ""
+msgstr "1 小时"
 
 #: src/ui/host_tools/host_tools_items.cpp
 #, fuzzy, c-format
@@ -547,8 +549,9 @@ msgid "1 to %d"
 msgstr "1 到 %d"
 
 #: src/ui/moderation_window.cpp
+#, fuzzy
 msgid "10 minutes"
-msgstr ""
+msgstr "10 分钟"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -1528,8 +1531,9 @@ msgid "For everyone in the games you host. Reset all does not change these."
 msgstr "对你创建的游戏中的所有人生效。「全部重置」不会更改这些设置。"
 
 #: src/ui/moderation_window.cpp
+#, fuzzy
 msgid "For how long"
-msgstr ""
+msgstr "时长"
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 #, fuzzy
@@ -2081,13 +2085,14 @@ msgid "Multivoid: the multiplayer screen could not be built."
 msgstr "Multivoid:无法构建多人游戏界面。"
 
 #: src/ui/moderation_window.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Mute %s?"
-msgstr ""
+msgstr "禁言 %s？"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Mute for everyone"
-msgstr ""
+msgstr "对所有人禁言"
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute for me"
@@ -2103,8 +2108,9 @@ msgid "Mute my microphone"
 msgstr "静音我的麦克风"
 
 #: src/ui/moderation_window.cpp
+#, fuzzy
 msgid "Mute this player?"
-msgstr ""
+msgstr "禁言该玩家？"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2307,8 +2313,9 @@ msgid "Nobody has been here before."
 msgstr "还没有人来过。"
 
 #: src/ui/moderation_window.cpp
+#, fuzzy
 msgid "Nobody hears them or reads their chat."
-msgstr ""
+msgstr "没有人能听到该玩家的语音，也看不到其聊天消息。"
 
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3086,8 +3093,9 @@ msgid "Shown to them and in the Banned list."
 msgstr "会显示给该玩家，也会显示在封禁列表中。"
 
 #: src/ui/moderation_window.cpp
+#, fuzzy
 msgid "Shown to them."
-msgstr ""
+msgstr "会显示给该玩家。"
 
 #: src/ui/server_browser_filter.cpp
 #, fuzzy
@@ -4053,9 +4061,9 @@ msgid "The treehouse in the far forest jumps to building stage 6 of 6."
 msgstr "远处森林里的树屋直接进到建造阶段 6（共 6 个）。"
 
 #: src/ui/pause_players/pause_players_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "The volume and \"Mute for me\" are yours alone: %s and the others hear no change."
-msgstr ""
+msgstr "音量和“为我静音”只对你生效：%s 和其他人听不到任何变化。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy, c-format
@@ -4188,8 +4196,9 @@ msgid "This server admits only the official Multivoid build. Install the officia
 msgstr "这个服务器只接受官方 Multivoid 版本。请安装官方发布版（整个压缩包）。"
 
 #: src/coop/player/plate_right.cpp
+#, fuzzy
 msgid "This server does not let you hide your nameplate."
-msgstr ""
+msgstr "此服务器不允许你隐藏自己的名牌。"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
@@ -4376,8 +4385,9 @@ msgid "Untested game version"
 msgstr "未测试的游戏版本"
 
 #: src/ui/moderation_window.cpp
+#, fuzzy
 msgid "Until someone lifts it"
-msgstr ""
+msgstr "直到有人解除"
 
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
@@ -4700,27 +4710,29 @@ msgid "You are digging too fast."
 msgstr "你挖得太快了。"
 
 #: src/coop/comms/mute_notice.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "You are muted for %1$s: %2$s"
-msgstr ""
+msgstr "你已被禁言 %1$s：%2$s"
 
 #: src/coop/comms/mute_notice.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "You are muted for %s."
-msgstr ""
+msgstr "你已被禁言 %s。"
 
 #: src/coop/comms/mute_notice.cpp
+#, fuzzy
 msgid "You are muted until someone lifts it."
-msgstr ""
+msgstr "你已被禁言，直到有人解除。"
 
 #: src/coop/comms/mute_notice.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "You are muted until someone lifts it: %s"
-msgstr ""
+msgstr "你已被禁言，直到有人解除：%s"
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "You are muted: nobody hears you"
-msgstr ""
+msgstr "你已被禁言：没有人能听到你"
 
 #: src/coop/props/prop_tool_flags.cpp
 #, fuzzy
@@ -4763,8 +4775,9 @@ msgid "You can play anyway. This message will not show again for this game versi
 msgstr "你仍然可以继续玩。这个游戏版本不会再显示此消息。"
 
 #: src/coop/comms/mute_notice.cpp
+#, fuzzy
 msgid "You can talk again."
-msgstr ""
+msgstr "你可以重新说话和聊天了。"
 
 #: src/coop/props/prop_act_lines.cpp
 #, fuzzy
@@ -4893,13 +4906,14 @@ msgid "Your last print is still running."
 msgstr "你上一次打印还在进行。"
 
 #: src/coop/comms/mute_notice.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Your message was not sent: you are muted for another %s."
-msgstr ""
+msgstr "消息未发送：你还将被禁言 %s。"
 
 #: src/coop/comms/mute_notice.cpp
+#, fuzzy
 msgid "Your message was not sent: you are muted."
-msgstr ""
+msgstr "消息未发送：你已被禁言。"
 
 #: src/ui/voice_lines.cpp
 #, fuzzy
@@ -5109,8 +5123,9 @@ msgid "muted for you"
 msgstr "已为你静音"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "muted on this server"
-msgstr ""
+msgstr "在此服务器被禁言"
 
 #: src/ui/host_tools/event_words.cpp
 #, fuzzy
@@ -5316,9 +5331,10 @@ msgid "Join by code"
 msgstr "通过加入码加入"
 
 #: src/ui/moderation_window.cpp
+#, fuzzy
 msgctxt "button"
 msgid "Mute"
-msgstr ""
+msgstr "禁言"
 
 #: src/ui/server_browser_actions.cpp
 #, fuzzy

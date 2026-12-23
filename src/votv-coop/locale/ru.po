@@ -505,25 +505,25 @@ msgstr "%u (UDP)"
 #, c-format
 msgid "%u day"
 msgid_plural "%u days"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%u день"
+msgstr[1] "%u дня"
+msgstr[2] "%u дней"
 
 #: src/coop/comms/mute_notice.cpp
 #, c-format
 msgid "%u hour"
 msgid_plural "%u hours"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%u час"
+msgstr[1] "%u часа"
+msgstr[2] "%u часов"
 
 #: src/coop/comms/mute_notice.cpp
 #, c-format
 msgid "%u min"
 msgid_plural "%u min"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%u мин"
+msgstr[1] "%u мин"
+msgstr[2] "%u мин"
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "(no nick)"
@@ -551,11 +551,11 @@ msgstr "(ваш сервер)"
 
 #: src/ui/moderation_window.cpp
 msgid "1 day"
-msgstr ""
+msgstr "1 день"
 
 #: src/ui/moderation_window.cpp
 msgid "1 hour"
-msgstr ""
+msgstr "1 час"
 
 #: src/ui/host_tools/host_tools_items.cpp
 #, c-format
@@ -564,7 +564,7 @@ msgstr "от 1 до %d"
 
 #: src/ui/moderation_window.cpp
 msgid "10 minutes"
-msgstr ""
+msgstr "10 минут"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
@@ -1356,7 +1356,7 @@ msgstr "Для всех в играх, которые вы открываете.
 
 #: src/ui/moderation_window.cpp
 msgid "For how long"
-msgstr ""
+msgstr "На сколько"
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
@@ -1803,11 +1803,11 @@ msgstr "Multivoid: не удалось построить экран мульт�
 #: src/ui/moderation_window.cpp
 #, c-format
 msgid "Mute %s?"
-msgstr ""
+msgstr "Заглушить %s?"
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute for everyone"
-msgstr ""
+msgstr "Заглушить для всех"
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute for me"
@@ -1823,7 +1823,7 @@ msgstr "Выключить мой микрофон"
 
 #: src/ui/moderation_window.cpp
 msgid "Mute this player?"
-msgstr ""
+msgstr "Заглушить этого игрока?"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "My microphone boost"
@@ -1988,7 +1988,7 @@ msgstr "Здесь ещё никого не было."
 
 #: src/ui/moderation_window.cpp
 msgid "Nobody hears them or reads their chat."
-msgstr ""
+msgstr "Никто не услышит этого игрока и не увидит его сообщений в чате."
 
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "None"
@@ -2624,7 +2624,7 @@ msgstr "Показывается этому игроку и в списке за
 
 #: src/ui/moderation_window.cpp
 msgid "Shown to them."
-msgstr ""
+msgstr "Показывается этому игроку."
 
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers that ask for a password."
@@ -3398,7 +3398,7 @@ msgstr "Домик на дереве в дальнем лесу: сразу ст
 #: src/ui/pause_players/pause_players_details.cpp
 #, c-format
 msgid "The volume and \"Mute for me\" are yours alone: %s and the others hear no change."
-msgstr ""
+msgstr "Громкость и «Заглушить для меня» меняют только то, что слышите вы: %s и остальные ничего не заметят."
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, c-format
@@ -3511,7 +3511,7 @@ msgstr "Этот сервер допускает только официальн
 
 #: src/coop/player/plate_right.cpp
 msgid "This server does not let you hide your nameplate."
-msgstr ""
+msgstr "Этот сервер не разрешает вам скрывать табличку с именем."
 
 #: src/ui/content_offer_dialog.cpp
 msgid "This server has custom content"
@@ -3665,7 +3665,7 @@ msgstr "Непроверенная версия игры"
 
 #: src/ui/moderation_window.cpp
 msgid "Until someone lifts it"
-msgstr ""
+msgstr "Пока не снимут"
 
 #: src/ui/multiplayer_menu.cpp
 msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
@@ -3923,25 +3923,25 @@ msgstr "Вы копаете слишком быстро."
 #: src/coop/comms/mute_notice.cpp
 #, c-format
 msgid "You are muted for %1$s: %2$s"
-msgstr ""
+msgstr "Вас заглушили на %1$s: %2$s"
 
 #: src/coop/comms/mute_notice.cpp
 #, c-format
 msgid "You are muted for %s."
-msgstr ""
+msgstr "Вас заглушили на %s."
 
 #: src/coop/comms/mute_notice.cpp
 msgid "You are muted until someone lifts it."
-msgstr ""
+msgstr "Вы заглушены, пока запрет не снимут."
 
 #: src/coop/comms/mute_notice.cpp
 #, c-format
 msgid "You are muted until someone lifts it: %s"
-msgstr ""
+msgstr "Вы заглушены, пока запрет не снимут: %s"
 
 #: src/ui/voice_lines.cpp
 msgid "You are muted: nobody hears you"
-msgstr ""
+msgstr "Вас заглушили: никто вас не слышит"
 
 #: src/coop/props/prop_tool_flags.cpp
 msgid "You are not holding a toolgun"
@@ -3978,7 +3978,7 @@ msgstr "Играть всё равно можно. Это сообщение б�
 
 #: src/coop/comms/mute_notice.cpp
 msgid "You can talk again."
-msgstr ""
+msgstr "Вы снова можете говорить и писать в чат."
 
 #: src/coop/props/prop_act_lines.cpp
 msgid "You can't do that while you are down."
@@ -4086,11 +4086,11 @@ msgstr "Ваша прошлая печать ещё не закончилась.
 #: src/coop/comms/mute_notice.cpp
 #, c-format
 msgid "Your message was not sent: you are muted for another %s."
-msgstr ""
+msgstr "Сообщение не отправлено: вы заглушены ещё на %s."
 
 #: src/coop/comms/mute_notice.cpp
 msgid "Your message was not sent: you are muted."
-msgstr ""
+msgstr "Сообщение не отправлено: вы заглушены."
 
 #: src/ui/voice_lines.cpp
 msgid "Your microphone is muted"
@@ -4272,7 +4272,7 @@ msgstr "заглушён для вас"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "muted on this server"
-msgstr ""
+msgstr "заглушён на этом сервере"
 
 #: src/ui/host_tools/event_words.cpp
 msgid "muting the microphone"
@@ -4444,7 +4444,7 @@ msgstr "По коду"
 #: src/ui/moderation_window.cpp
 msgctxt "button"
 msgid "Mute"
-msgstr ""
+msgstr "Заглушить"
 
 #: src/ui/server_browser_actions.cpp
 msgctxt "button"
