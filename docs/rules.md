@@ -89,14 +89,14 @@ rows are not listed one by one here.
   file says. Your own value comes back when you leave. You cannot change a server rule from a joined
   game: Settings > Multiplayer: Hosting, Multiplayer: Co-op rules and Voice range are not shown to you
   while you are joined, and come back when you leave. The World rules button on the pause
-  menu's Players page lists the server rules with the host's values, Voice range among them `[?]`. The cheat tools show up as the Items, Economy and Events pages under Player
+  menu's Players page lists the server rules with the host's values, Voice range among them `[V]`. The cheat tools show up as the Items, Economy and Events pages under Player
   tools for a player the host gives them to.
 - **Host settings.** They are the host's alone and joiners do not see them, except Allow other mod versions
   and Player limit.
 - **Player choices.** They are yours. The host checks a name and a skin when you join, and can remove
   a player; the table above says which rows have a limit today.
 - **The game's own rules.** The rules in the save's game settings travel with the save, so you play
-  under the host's. The World rules button on the pause menu's Players page shows them, read only `[?]`.
+  under the host's. The World rules button on the pause menu's Players page shows them, read only `[V]`.
 
 ## Where they live
 
@@ -126,7 +126,7 @@ rows are not listed one by one here.
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
   picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
   before the game's own Play runs.
-- **World rules**, on the pause menu's Players page: every server rule with a label, at the host's value, read only `[?]`.
+- **World rules**, on the pause menu's Players page: every server rule with a label, at the host's value, read only `[V]`.
 
 ## Example: voice range
 

@@ -239,8 +239,8 @@ and the loss counts a packet that arrived out of order too.
 
 While pictures of the host's are coming down, a fourth line stands above those three, whatever the switch says: how many of
 the asked-for pictures have arrived, how many failed if any did, and the bytes (`coop/content_policy/transfer_hud`,
-`ui/net_stats_panel`) `[?]`. A rig drill (`picture_drill_line`, `rig: VERDICT picture-line`; its red
-`picture_drill_line_off` leaves the download out and must FAIL) reads it on the client of a picture drill `[?]`.
+`ui/net_stats_panel`) `[V]` with the switch off, `[?]` with it on. A rig drill (`picture_drill_line`, `rig: VERDICT picture-line`; its red
+`picture_drill_line_off` leaves the download out and must FAIL) reads it on the client of a picture drill `[V]`.
 
 The Players page is where the roster is read and acted on: the pause menu's own **Players** button opens it (`ui/pause_players/`).
 A card per player (nickname in its colour, skin picture, link and ping) lists the rows, host first; a row is picked by player
@@ -269,12 +269,12 @@ menu's Save stays off until it stops. A player stops it with the record button o
 with the camera in hand), or on a camera that is put down by looking at it: hold Alt, hold use until the action menu
 opens, let use go (a click or a held use without Alt only pauses it). Its 720 s limit and a flat battery stop it too.
 The first recording of a run of the game says the first way as one row of the game's hint feed, with the key the player
-has on the `rotate` action, as the game displays it `[?]`. The overlay's state is read from the game's one camera manager
+has on the `rotate` action, as the game displays it `[V]`. The overlay's state is read from the game's one camera manager
 when the manager rewrites it: a watch on its `updUI`, the one function that sets the overlay's visibility
-(`ue_wrap/devices/video_camera`, `coop/player/vidcam_hint`) `[?]`. A rig drill (`vidcam_hint_drill`,
+(`ue_wrap/devices/video_camera`, `coop/player/vidcam_hint`) `[V]`. A rig drill (`vidcam_hint_drill`,
 `rig: VERDICT vidcam-hint`; its red `vidcam_hint_red` leaves the watch out and must FAIL) starts a recording with a
 click, counts the row, opens the camera's screen, stops the take and starts a second one with its record button, and
-closes the screen `[?]`.
+closes the screen `[V]`.
 
 ### The mod's settings, in the game's Settings screen
 
