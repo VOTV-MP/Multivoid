@@ -43,8 +43,8 @@ namespace R  = ue_wrap::reflection;
 namespace RV = coop::rig_verdict;
 namespace U  = ue_wrap::umg;
 
+// The log tag and the verdict's: a bare "language" would count every line about a language as the drill speaking.
 constexpr const char* kTag = "language-drill";
-constexpr const char* kVerdictTag = "language";
 // The menu's boot and each later wait; a bound ends INVALID only.
 constexpr uint64_t kReadyBoundMs = 240000, kBoundMs = 60000;
 // ui_menu_C::switcher_widgets: the main page, the settings screen and the language menu (ui_settings' button_lang opens it).
@@ -82,7 +82,7 @@ void Finish(RV::Outcome o, const char* fmt, ...) {
     ui::native_pointer::Release();
     const char* word = o == RV::Outcome::Pass ? "PASS" : o == RV::Outcome::Fail ? "FAIL" : "INVALID";
     UE_LOGI("%s: VERDICT %s %s", kTag, word, what);
-    RV::Say(kVerdictTag, o, "%s", what);
+    RV::Say(kTag, o, "%s", what);
     Go(Step::Done);
 }
 
