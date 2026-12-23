@@ -4850,10 +4850,20 @@ msgstr "Отсюда нельзя рисовать на этой доске."
 msgid "You change these in Start game, before the world is loaded."
 msgstr "Вы меняете эти правила в Start game, до загрузки мира."
 
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "You do not let %s use the Sandbox menu and cheats."
+msgstr "Вы запретили игроку %s меню песочницы и читы."
+
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
 msgid "You have dug too many holes already."
 msgstr "Вы уже выкопали слишком много ям."
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "You let %s use the Sandbox menu and cheats."
+msgstr "Вы разрешили игроку %s меню песочницы и читы."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4965,6 +4975,11 @@ msgstr "Ваши собственные картинки не передаютс
 #, fuzzy
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "Ваши сохранённые назначения клавиш сбиты: не удалось прочитать список клавиш самой игры."
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "Your setting for players' cheats now decides for %s."
+msgstr "Для игрока %s снова действует ваша общая настройка читов."
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 #, fuzzy

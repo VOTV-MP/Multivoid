@@ -4826,10 +4826,20 @@ msgstr "你在这里不能在这块板子上画画。"
 msgid "You change these in Start game, before the world is loaded."
 msgstr "你在世界加载前于 Start game 中更改这些规则。"
 
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "You do not let %s use the Sandbox menu and cheats."
+msgstr "你已禁止 %s 使用沙盒菜单和作弊。"
+
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
 msgid "You have dug too many holes already."
 msgstr "你已经挖了太多坑了。"
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "You let %s use the Sandbox menu and cheats."
+msgstr "你已允许 %s 使用沙盒菜单和作弊。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4940,6 +4950,11 @@ msgstr "你自己的图片不会被共享：请从房主的图片中选一张。
 #, fuzzy
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "你保存的按键绑定已失效：无法读取游戏自带的按键列表。"
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "Your setting for players' cheats now decides for %s."
+msgstr "%s 现在按你的玩家作弊设置处理。"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 #, fuzzy

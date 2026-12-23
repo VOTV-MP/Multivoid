@@ -525,6 +525,7 @@ uint16_t OpenPort() { return detail::OpenPortNow(); }
 std::wstring PortLine() { return detail::PortTextNow(); }
 void* PortCopyButton() { return detail::PortCopyButtonNow(); }
 std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }
+std::wstring ReplyLine() { return detail::ReplyNow(); }
 void* RightButton() { return detail::RightButtonNow(); }
 std::wstring RightLabel() { return detail::RightLabelNow(); }
 std::wstring RightAnswer(coop::permissions::grants::OwnAnswer answer) { return detail::RightAnswerNow(answer); }

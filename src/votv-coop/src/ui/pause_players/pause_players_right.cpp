@@ -5,7 +5,8 @@
 // -- "As in Settings" with none, "Allowed", "Not allowed" -- and, when what the player holds differs from what that
 // entry would give (a group, a wildcard, a bound or temporary entry, an unreadable permission file), what is in force:
 // "(now: allowed)" or "(now: not allowed)". A press writes the next entry through the permission command a person types
-// (/mv user ... permission set | unset), so it is stored, logged and told the same way.
+// (/mv user ... permission set | unset), so it is stored and logged the same way; the page's reply line says the outcome
+// in words, and a refusal as the command words it.
 
 #include "ui/pause_players/pause_players.h"
 
@@ -29,6 +30,8 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace ui::pause_players::detail {
 namespace {
@@ -92,6 +95,32 @@ const M::Entry* Target(CR::PlayerRight& right) {
     return CR::ReadPlayerRight(e->slot, right) ? e : nullptr;
 }
 
+// The press whose command is on its way: the player, and the entry it asks for.
+struct Pressed {
+    unsigned short playerNo = 0;
+    G::OwnAnswer want = G::OwnAnswer::Unset;
+};
+Pressed g_pressed;
+
+// The command's answer to that press. The entry is read, not the line: it holds what was asked for, or the line says why not.
+void OnAnswer(std::string_view line) {
+    const M::Entry* e = M::ByPlayerNo(g_pressed.playerNo);
+    CR::PlayerRight right;
+    if (!e || !CR::ReadPlayerRight(e->slot, right) || right.entry != g_pressed.want) {
+        ShowReply(Wide(std::string(line).c_str()));
+        return;
+    }
+    char said[256];
+    const char* const nick = e->nick.c_str();
+    int n = -1;
+    switch (right.entry) {
+    case G::OwnAnswer::Allowed: n = l10n::Fmt(said, sizeof(said), l10n::T("You let %s use the Sandbox menu and cheats."), nick); break;
+    case G::OwnAnswer::Denied:  n = l10n::Fmt(said, sizeof(said), l10n::T("You do not let %s use the Sandbox menu and cheats."), nick); break;
+    default:                    n = l10n::Fmt(said, sizeof(said), l10n::T("Your setting for players' cheats now decides for %s."), nick); break;
+    }
+    ShowReply(n < 0 ? std::wstring() : Wide(said));
+}
+
 void OnClicked(void*, void*) {
     if (dev::Red("right")) return;   // the drill's red: the press writes nothing
     if (!page_state::PageShown()) return;
@@ -101,9 +130,20 @@ void OnClicked(void*, void*) {
     const std::string head = "mv user #" + std::to_string(e->playerNo) + " permission ";
     const std::string node = G::kProjected[static_cast<size_t>(G::Projected::Cheats)].node;
     // As in Settings -> Allowed -> Not allowed -> As in Settings.
-    if (right.entry == G::OwnAnswer::Unset) coop::command_sync::Submit(head + "set " + node + " true");
-    else if (right.entry == G::OwnAnswer::Allowed) coop::command_sync::Submit(head + "set " + node + " false");
-    else coop::command_sync::Submit(head + "unset " + node);
+    std::string line;
+    G::OwnAnswer want = G::OwnAnswer::Unset;
+    if (right.entry == G::OwnAnswer::Unset) {
+        want = G::OwnAnswer::Allowed;
+        line = head + "set " + node + " true";
+    } else if (right.entry == G::OwnAnswer::Allowed) {
+        want = G::OwnAnswer::Denied;
+        line = head + "set " + node + " false";
+    } else {
+        line = head + "unset " + node;
+    }
+    g_pressed = Pressed{e->playerNo, want};
+    ShowReply(L"");
+    coop::command_sync::Submit(std::move(line), dev::Red("rightsaid") ? nullptr : &OnAnswer);
 }
 
 }  // namespace

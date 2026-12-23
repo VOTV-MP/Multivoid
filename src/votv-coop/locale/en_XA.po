@@ -3052,8 +3052,16 @@ msgstr "[[You cannot draw on this board from here.]]"
 msgid "You change these in Start game, before the world is loaded."
 msgstr "[[You change these in Start game, before the world is loaded.]]"
 
+#, c-format
+msgid "You do not let %s use the Sandbox menu and cheats."
+msgstr "[[You do not let %s use the Sandbox menu and cheats.]]"
+
 msgid "You have dug too many holes already."
 msgstr "[[You have dug too many holes already.]]"
+
+#, c-format
+msgid "You let %s use the Sandbox menu and cheats."
+msgstr "[[You let %s use the Sandbox menu and cheats.]]"
 
 msgid "You were sent to the crematorium."
 msgstr "[[You were sent to the crematorium.]]"
@@ -3120,6 +3128,10 @@ msgstr "[[Your own pictures are not shared: pick one from the host's.]]"
 
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "[[Your saved keybinds are off: the game's own key list could not be read.]]"
+
+#, c-format
+msgid "Your setting for players' cheats now decides for %s."
+msgstr "[[Your setting for players' cheats now decides for %s.]]"
 
 msgid "Your turn on this board has ended."
 msgstr "[[Your turn on this board has ended.]]"

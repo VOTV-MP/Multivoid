@@ -64,6 +64,8 @@ void SetBlinkObserver(BlinkObserver observer);
 // The count line's text and a band button's label (0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban), read back from the widgets.
 std::wstring CountLine();
 std::wstring BandLabel(int which);
+// The reply line under the buttons, read back from its widget.
+std::wstring ReplyLine();
 
 // The button of the row for one player's cheats, null while the row is not built or not shown, and its text read back.
 void* RightButton();

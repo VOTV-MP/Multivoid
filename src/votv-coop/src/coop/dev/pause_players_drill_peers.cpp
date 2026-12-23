@@ -8,7 +8,8 @@
 //              and the card says "muted for you" and the row's value box stays collapsed (valuebox: the same script, its red leaves
 //              the box as the game's own row shows it)
 //   perm       client: a Teleport grant made mid-session shows the action buttons at the bits event
-//   right      host: three presses of the client's cheats row give Allowed, Not allowed and unset; the red writes nothing
+//   right      host: three presses of the client's cheats row give Allowed, Not allowed and unset, each answered in words; the red writes nothing
+//   rightsaid  right's script; its red leaves the page the command's own reply
 //   sessionend client (run with --rehost): the host's loss collapses the button, hands the switcher back, clears the code
 //   identity   client (run with --rehost): the second life drops the old menu; its rows resolve
 //   look       client: the host's row picked and a picture of the window; no judge
@@ -22,6 +23,7 @@
 #include "coop/permissions/grants_core.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/local_grants.h"
+#include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
 #include "ui/native_screen.h"
 #include "ui/pause_players/pause_players.h"
@@ -520,8 +522,16 @@ Res RightJudge() {
                 EntryName(r.entry), label.c_str(), EntryName(wantEntry), wantText.c_str());
         return Res::Wait;
     }
+    const std::wstring said = Dev::ReplyLine();
+    const std::wstring nick = coop::roster_ledger::DisplayName(1);
+    if (nick.empty() || said.find(nick) == std::wstring::npos || said.find(L"/mv") != std::wstring::npos) {
+        FinishF(RV::Outcome::Fail, "press %d: the page answers '%ls', not in words about '%ls'", press, said.c_str(), nick.c_str());
+        return Res::Wait;
+    }
+    UE_LOGI("pause_players_drill: right: press %d is answered '%s'", press, ue_wrap::log::Text(coop::text::ToUtf8(said)).c_str());
     if (press < 3) return Res::Done;
-    Finish(RV::Outcome::Pass, "three presses took the client's cheats entry to Allowed, Denied and Unset, and the button said each");
+    Finish(RV::Outcome::Pass, "three presses took the client's cheats entry to Allowed, Denied and Unset, the button said each and "
+                              "the page answered each in words");
     return Res::Wait;
 }
 
@@ -654,7 +664,7 @@ Script Of(const Step (&steps)[N]) {
 Script PeerScript(const std::string& arm, bool host) {
     if (arm == "restore") return host ? Of(kRestoreHost) : Of(kRestoreClient);
     if (arm == "perm") return host ? Of(kPermHost) : Of(kPermClient);
-    if (arm == "right") return host ? Of(kRightHost) : Of(kRightClient);
+    if (arm == "right" || arm == "rightsaid") return host ? Of(kRightHost) : Of(kRightClient);
     if (host) return {};
     if (arm == "volume" || arm == "valuebox") return Of(kVolumeClient);
     if (arm == "look") return Of(kLookClient);

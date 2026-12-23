@@ -129,8 +129,7 @@ Btn ButtonOf(void* widget) {
 }
 
 void OnReply(std::string_view line) {
-    if (!g_reply) return;
-    E::SetWidgetText(g_reply, Wide(std::string(line).c_str()).c_str());
+    ShowReply(Wide(std::string(line).c_str()));
 }
 
 void OnBandClicked(void* widget, void*) {
@@ -140,7 +139,7 @@ void OnBandClicked(void* widget, void*) {
     // The drill's stale-index red resolves the target by the first row of the window instead of by the pick.
     const M::Entry* e = dev::Red("stale") ? M::At(pool::RowList().FirstRank()) : M::ByPlayerNo(M::PickedNo());
     if (!e || !Offered(b, *e, M::ViewerIsHost())) return;
-    if (g_reply) E::SetWidgetText(g_reply, L"");
+    ShowReply(L"");
     const std::string target = "#" + std::to_string(e->playerNo);
     const bool wasBan = g_armBan == e->playerNo;
     const bool wasCremate = g_armCremate == e->playerNo;
@@ -242,7 +241,17 @@ void BandClearArms() {
 
 void BandClose() {
     BandClearArms();
-    if (g_reply) E::SetWidgetText(g_reply, L"");
+    ShowReply(L"");
+}
+
+void ShowReply(const std::wstring& text) {
+    if (g_reply) E::SetWidgetText(g_reply, text.c_str());
+}
+
+std::wstring ReplyNow() {
+    std::wstring out;
+    if (g_reply) ui::mod_settings::calls::GetText(g_reply, L"TextBlock", L"GetText", out);
+    return out;
 }
 
 void ForgetBand() {

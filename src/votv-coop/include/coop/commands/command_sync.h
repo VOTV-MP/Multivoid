@@ -45,7 +45,12 @@ std::shared_ptr<const coop::commands::CompletionCatalog> CompletionSnapshot();
 // with no running session or a host runs the line itself and a client in a running session sends it
 // to the host as a CommandRequest. A client never dispatches: its bare `/` shows the help hint
 // itself, with nothing sent.
-void Submit(std::string line);
+//
+// `answer`, when given, is a page of ours that says the outcome in its own words: each reply this process makes while the
+// line runs goes to it and to the log, and neither to the feed nor to the reply observers. A client's line is answered
+// later by the host, so there the reply takes its usual way and `answer` is not called.
+using AnswerSink = void (*)(std::string_view line);
+void Submit(std::string line, AnswerSink answer = nullptr);
 
 // HOST: a client's CommandRequest, called by the world dispatcher for the transport slot `slot`.
 // Takes the slot's rate first and only then judges the bytes, so a flood of malformed lines is

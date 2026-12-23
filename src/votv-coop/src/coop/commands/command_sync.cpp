@@ -255,10 +255,16 @@ struct RegistryHolder {
     }
 };
 
-// A reply line on this peer's own feed: private, never in the history.
+AnswerSink g_answer = nullptr;   // who takes the replies of the line running now; game thread
+
+// A reply line on this peer's own feed: private, never in the history. Or to the page that sent the line.
 void Deliver(std::string_view utf8, const std::wstring& wide) {
-    coop::chat_feed::Push(wide, coop::chat_feed::Keep::Transient);
     UE_LOGI("command_sync: reply '%s'", ue_wrap::log::Text(utf8).c_str());
+    if (g_answer) {
+        g_answer(utf8);
+        return;
+    }
+    coop::chat_feed::Push(wide, coop::chat_feed::Keep::Transient);
     for (const ReplyObserver fn : g_observers)
         if (fn) fn(utf8);
 }
@@ -403,8 +409,12 @@ std::shared_ptr<const coop::commands::CompletionCatalog> CompletionSnapshot() {
     return nullptr;
 }
 
-void Submit(std::string line) {
-    GT::Post([line = std::move(line)] {
+void Submit(std::string line, AnswerSink answer) {
+    GT::Post([line = std::move(line), answer] {
+        struct AnswerScope {
+            explicit AnswerScope(AnswerSink to) { g_answer = to; }
+            ~AnswerScope() { g_answer = nullptr; }
+        } const scope(answer);
         coop::net::Session* s = g_session.load(std::memory_order_acquire);
         const bool inSession = s && s->running();
         // A line the request cannot carry whole is refused on every peer, before the role decides

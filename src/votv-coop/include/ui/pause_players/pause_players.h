@@ -60,6 +60,8 @@ bool BuildReplyLine(void* column);
 void BandRefresh();           // re-evaluates every button from the pick, the viewer's bits and the role
 void BandClearArms();         // a Ban or crematorium arm is dropped (another press, or the pick changed)
 void BandClose();             // the close work: arms off, the reply line empty
+void ShowReply(const std::wstring& text);   // the reply line reads `text`
+std::wstring ReplyNow();      // [dev] the reply line as the widget holds it
 void ForgetBand();
 void* BandButtonOf(int which);        // [dev] 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban
 std::wstring BandLabelNow(int which);  // [dev] a band button's label as the widget holds it (the numbers of BandButtonOf)
