@@ -63,6 +63,8 @@ struct KindRow {
     uint32_t (*sizeOf)(const Id& id) = nullptr;
     // Game thread, on the host: the file's bytes, asked for once, when its stream may go. Null: gone since.
     coop::net::bulk::BytesPtr (*bytesOf)(const Id& id) = nullptr;
+    // Game thread, on a client: the kind has the file. Null: only the store of kept files knows.
+    bool (*holds)(const Id& id) = nullptr;
 };
 
 // Why the host will not answer an ask.

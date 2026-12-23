@@ -296,12 +296,14 @@ set(VOTVCOOP_SOURCES
     src/coop/content_budget/content_budget.cpp
     src/coop/content_fetch/content_fetch.cpp
     src/coop/content_fetch/fetch_selftest.cpp
+    src/coop/content_fetch/fetch_selftest_book.cpp
     src/coop/content_fetch/fetch_selftest_store.cpp
     src/coop/content_fetch/fetch_selftest_wire.cpp
     src/coop/content_fetch/fetch_serve.cpp
     src/coop/content_fetch/fetch_sink.cpp
     src/coop/content_fetch/fetch_table.cpp
     src/coop/content_fetch/fetch_table_streams.cpp
+    src/coop/content_fetch/offer_book.cpp
     src/coop/content_store/content_store.cpp
     src/coop/content_store/store.cpp
     src/coop/content_store/store_files.cpp

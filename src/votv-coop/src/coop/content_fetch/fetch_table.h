@@ -35,12 +35,13 @@ struct StoreGate {
     std::function<void(uint64_t ticket, uint8_t kind, const Id& id, uint32_t bytes)> read;
 };
 
-// What a kind may do now, one bit per kind number.
+// What a kind may do now, one bit per kind number. A kind in `all` may download any of its files, one in `listed` alone only
+// those Pump's `allowed` says yes to.
 struct Gates {
-    uint8_t show = 0;    // may show
-    uint8_t fetch = 0;   // may download
+    uint8_t show = 0;     // may show
+    uint8_t all = 0;      // may download every file
+    uint8_t listed = 0;   // may download the files a window listed
     bool Shows(uint8_t kind) const { return (show >> kind) & 1u; }
-    bool Fetches(uint8_t kind) const { return (fetch >> kind) & 1u; }
 };
 
 // The rules an ask ends on, told to the kind (its drill reads them).
@@ -74,12 +75,14 @@ public:
     static constexpr uint64_t kRetryMs = 30'000;
     static constexpr uint8_t  kFaultsMax = 3;
     static constexpr size_t   kFaultIdsMax = 512;
+    static constexpr size_t   kMissedMax = 1024;
     static constexpr uint64_t kChargeBound = 256ull << 20;
     static constexpr uint32_t kChargeLeast = 64u << 10;
     static constexpr uint64_t kSendRetryMs = 250;
     static constexpr uint32_t kNotesPerTick = 64;
 
     using SendWant = std::function<bool(uint8_t kind, const Id& id)>;
+    using AllowedFn = std::function<bool(const FileKey& file, uint32_t bytes)>;
     using LandFn = std::function<Landed(uint8_t kind, const Id& id, void* product)>;
 
     void SetKind(uint8_t kind, uint32_t largest);
@@ -93,13 +96,20 @@ public:
     void Forget(uint8_t kind, const Id& id);
     void RoomCame(uint8_t kind);
     bool Refused(uint8_t kind, const Id& id) const;
+    // A read of the kept file missed it, and no whole stream has arrived since.
+    bool Missed(uint8_t kind, const Id& id) const;
+    // Moves when Refused or Missed may answer differently.
+    uint32_t StandingRevision() const;
 
     // ---- the asks and the reads (game thread) ----
     // While a slot is free, takes the oldest waiting id of a kind that may show and can move: a kept file is read, whether or
-    // not the kind may download, and else it is asked for. What may be downloaded is kept for Admit. When nothing can move
-    // it sleeps: it looks again after an entry, the gates or the store's answers changed, or a wait is over. A kind that
-    // may not download has only the disk: a file a read missed is read again after kRetryMs.
-    void Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const SendWant& send);
+    // not it may be downloaded, and else it is asked for where the kind's gates and `allowed` let it. Which kinds may download
+    // is kept for Admit. When nothing can move it sleeps: it looks again after an entry, the gates or the store's answers
+    // changed, a wait is over, or Wake. A file that may not be downloaded has only the disk: one a read missed is read again
+    // after kRetryMs.
+    void Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const AllowedFn& allowed, const SendWant& send);
+    // What `allowed` answers may have changed: the next Pump looks again.
+    void Wake();
     // Asleep and no slot held: nothing will move until something changes.
     bool Quiet() const;
     // A read's answer, by the ticket Pump gave `read`; one no entry holds is thrown away.
@@ -201,6 +211,8 @@ private:
     Entries_                                      entries_;
     std::unordered_map<uint64_t, Rec>             records_;
     std::unordered_set<FileKey, FileKeyHash>      refused_;
+    std::unordered_set<FileKey, FileKeyHash>      missed_;   // what a read did not find, for the connection
+    uint32_t                                      standingRevision_ = 0;
     std::vector<std::pair<FileKey, uint8_t>>      faults_;   // oldest first
     std::vector<Event>                            events_;
     Unasked                                       unasked_[kMaxKinds + 1];   // the last: a kind nobody registered
@@ -210,7 +222,7 @@ private:
     uint8_t  stopped_ = 0;
     uint8_t  newlyStopped_ = 0;
     bool     wantcheckOff_ = false;
-    uint8_t  fetch_ = 0;   // the gates' download bits as of the last Pump
+    uint8_t  downloads_ = 0;   // the kinds that may download something, as of the last Pump
     bool     anyMisSized_ = false;
     bool     boundHit_ = false;
     bool     boundSaid_ = false;

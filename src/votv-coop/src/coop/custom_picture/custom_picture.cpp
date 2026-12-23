@@ -177,6 +177,7 @@ void Install() {
     row.told = &Told;
     row.sizeOf = &SizeOfPicture;
     row.bytesOf = &host::BytesOf;
+    row.holds = &store::Has;
     CF::Register(row);
     coop::content_policy::offer::RegisterProvider(coop::content_policy::Kind::Pictures, &OfferedTally);
     coop::content_policy::host_offer::RegisterHostOffer(coop::content_policy::Kind::Pictures, &host::HasOffer);

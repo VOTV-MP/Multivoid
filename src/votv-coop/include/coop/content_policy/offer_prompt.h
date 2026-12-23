@@ -26,17 +26,18 @@ struct Snapshot {
     std::string         hostKey;
     std::string         nick;
     uint64_t            token = 0;
+    uint32_t            upTo = 0;          // the mark of the lists shown (offer::Mark): a yes covers what they counted
     bool                reopened = false;  // the button's window: its left button is Back and answers nothing
 };
 
 // Opens the window for `hostKey` / `nick` with the offered kinds as they stand now. Replaces a window already up. `token`
 // is the arming counter's value (it moves on at each Arm): a click is submitted with the token of the window it was made in.
-// `reopened`: the Players page's button opened it (offer::Reopen).
+// `reopened`: the Players page's button opened it (offer::Reopen). `upTo`: the mark of the lists the entries carry.
 void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const offer::Entry* entries, size_t count,
-         bool reopened = false);
+         bool reopened = false, uint32_t upTo = 0);
 
 // A kind that first showed up while the window is open: added, the others kept, a reopened window still a reopened one.
-void Merge(const offer::Entry* entries, size_t count);
+void Merge(const offer::Entry* entries, size_t count, uint32_t upTo = 0);
 
 bool IsOpen();
 

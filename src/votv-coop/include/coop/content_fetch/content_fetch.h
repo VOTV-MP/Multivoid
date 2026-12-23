@@ -44,9 +44,12 @@ void OnDisconnect();
 
 // I want this. Free to repeat: on a living entry it does nothing.
 void Need(uint8_t kind, const Id& id, uint32_t bytes);
-// The host named it (again): Need, and a denied entry is opened.
+// The host named it (again): Need, and a denied entry is opened. The file joins the book of what the host named, which
+// decides what a yes given to a window's list lets be downloaded.
 void Announced(uint8_t kind, const Id& id, uint32_t bytes);
-// Nobody here wants it.
+// The host named a file this peer holds already: it joins the book, and nothing is asked.
+void Named(uint8_t kind, const Id& id, uint32_t bytes);
+// Nobody here wants it, and no row names it.
 void Forget(uint8_t kind, const Id& id);
 // One thing of the kind was let go: the oldest entry that found no room may try again.
 void RoomCame(uint8_t kind);

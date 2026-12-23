@@ -7,6 +7,7 @@
 
 #include "picture_drill_detail.h"
 
+#include "coop/content_policy/offer.h"
 #include "coop/content_policy/policy.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_marker.h"
@@ -444,7 +445,9 @@ void ClientTick(N::Session& s) {
             return;
         }
         const CPO::server_memory::Answer choices[CPO::kKindCount] = {CPO::server_memory::Answer::Yes};
-        if (!CPO::ApplyAnswer(CPO::HostKey(), "picture drill", choices, false)) return Invalid("the answer was not taken (no host key)");
+        CPO::offer::List(CPO::Kind::Pictures);   // the answer covers what is listed now: both pictures
+        if (!CPO::ApplyAnswer(CPO::HostKey(), "picture drill", choices, false, CPO::offer::Mark()))
+            return Invalid("the answer was not taken (no host key)");
         Fact("answered all at the prompt: %zu Want(s) waiting", CPD::Waiting());
         return Go(CSt::DenyJudge);
     }

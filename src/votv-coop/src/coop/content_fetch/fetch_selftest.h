@@ -30,7 +30,8 @@ struct Checker {
 
 inline constexpr uint8_t  kA = 1, kB = 2;
 inline constexpr uint32_t kSize = 100;
-inline constexpr Gates    kOpen{0x06, 0x06}, kShut{0, 0}, kShowOnly{0x06, 0}, kFetchOnly{0, 0x06};
+inline constexpr Gates    kShowAll{0x06, 0x06, 0}, kShut{0, 0, 0}, kShowNone{0x06, 0, 0}, kAllUnshown{0, 0x06, 0},
+                          kShowListed{0x06, 0, 0x06};
 
 inline Id Mk(uint16_t n) {
     Id id{};
@@ -56,6 +57,7 @@ struct Client {
     }
     // The made-up disk: what it holds, and the reads it was asked for and has not answered yet.
     std::vector<Id>                           kept;
+    std::vector<Id>                           allowed;   // what a listed kind may download
     std::vector<std::pair<uint64_t, FileKey>> reads;
     uint32_t                                  revision = 0;
     bool                                      diskReady = true;
@@ -66,7 +68,7 @@ struct Client {
         kept.push_back(id);
         ++revision;
     }
-    void Pump(Gates g = kOpen) {
+    void Pump(Gates g = kShowAll) {
         StoreGate disk;
         disk.ready = diskReady;
         disk.revision = revision;
@@ -77,7 +79,10 @@ struct Client {
         disk.read = [this](uint64_t ticket, uint8_t kind, const Id& id, uint32_t) {
             reads.emplace_back(ticket, FileKey{kind, id});
         };
-        t.Pump(now, g, disk, [this](uint8_t kind, const Id& id) {
+        const auto may = [this](const FileKey& file, uint32_t) {
+            return std::find(allowed.begin(), allowed.end(), file.id) != allowed.end();
+        };
+        t.Pump(now, g, disk, may, [this](uint8_t kind, const Id& id) {
             wants.push_back(FileKey{kind, id});
             return sends;
         });
@@ -90,7 +95,7 @@ struct Client {
         t.ReadDone(ticket, end, end == FetchTable::ReadEnd::Product ? selftest::Product() : nullptr, refusal, now);
         return true;
     }
-    void Land(Gates g = kOpen) {
+    void Land(Gates g = kShowAll) {
         t.Land(g, [this](uint8_t kind, const Id& id, void*) {
             landed.push_back(FileKey{kind, id});
             return answer;
@@ -114,6 +119,8 @@ struct Client {
     }
 };
 
+// The cases of the book of what the host named, and of a kind that may download listed files alone (fetch_selftest_book.cpp).
+void TestBook(Checker& check);
 // The cases of a kept file (fetch_selftest_store.cpp).
 void TestKept(Checker& check);
 // The cases of the sink, the host and the two wired to each other (fetch_selftest_wire.cpp).

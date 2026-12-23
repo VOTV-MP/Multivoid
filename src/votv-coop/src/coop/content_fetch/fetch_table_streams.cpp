@@ -25,7 +25,7 @@ bool FetchTable::Admit(uint64_t stream, uint8_t kind, const Id& id, uint32_t tot
                     ownEnds_.Note(key);
                     return false;
                 }
-                if (((fetch_ >> kind) & 1u) == 0) {
+                if (((downloads_ >> kind) & 1u) == 0) {
                     e.streaming = false;   // nothing runs: the host's denial of this stream ends the ask
                     e.switchedOff = true;
                     ownEnds_.Note(key);
@@ -86,6 +86,7 @@ bool FetchTable::Arrived(uint64_t stream, std::shared_ptr<void> product) {
     const auto it = entries_.find(r.file);
     if (it == entries_.end() || it->second.state != State::Asked || it->second.stream != stream) return true;
     it->second.notOnDisk = false;   // the whole file was here: read it, if it was kept, the next time it is wanted
+    if (missed_.erase(r.file) != 0) ++standingRevision_;
     it->second.fromDisk = false;
     SetState_(it->second, State::Ready);
     it->second.product = std::move(product);

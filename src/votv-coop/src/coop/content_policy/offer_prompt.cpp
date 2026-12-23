@@ -34,13 +34,14 @@ void TellChanged() {
 }  // namespace
 
 void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const offer::Entry* entries, size_t count,
-         bool reopened) {
+         bool reopened, uint32_t upTo) {
     {
         std::lock_guard<std::mutex> lk(g_mu);
         g_shared = Snapshot{};
         g_shared.hostKey = hostKey;
         g_shared.nick = nick;
         g_shared.token = token;
+        g_shared.upTo = upTo;
         g_shared.reopened = reopened;
         for (size_t i = 0; i < count; ++i) Put(entries[i]);
         g_open.store(true, std::memory_order_release);
@@ -48,9 +49,10 @@ void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, co
     TellChanged();
 }
 
-void Merge(const offer::Entry* entries, size_t count) {
+void Merge(const offer::Entry* entries, size_t count, uint32_t upTo) {
     {
         std::lock_guard<std::mutex> lk(g_mu);
+        g_shared.upTo = upTo;
         for (size_t i = 0; i < count; ++i) Put(entries[i]);
     }
     TellChanged();
@@ -78,7 +80,7 @@ void SetAnswerObserver(AnswerObserver observer) { g_observer.store(observer, std
 void PostAnswer(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember) {
     g_open.store(false, std::memory_order_release);
     if (const AnswerObserver observe = g_observer.load(std::memory_order_acquire)) observe(snap, choices, remember);
-    offer::SubmitAnswer(snap.token, snap.hostKey, snap.nick, choices, remember);
+    offer::SubmitAnswer(snap.token, snap.hostKey, snap.nick, choices, remember, snap.upTo);
 }
 
 void Leave(const Snapshot& snap) {

@@ -24,8 +24,8 @@ void TestStates(Checker& check) {
     c.t.Need(kA, a, kSize);
     check(c.t.Need(kA, a, kSize) == FetchTable::Needed::Known && c.t.Waiting() == 1, "a second Need of a living entry does nothing");
     c.Pump(kShut);
-    c.Pump(kShowOnly);
-    c.Pump(kFetchOnly);
+    c.Pump(kShowNone);
+    c.Pump(kAllUnshown);
     check(c.wants.empty(), "Waiting stays while the kind may not both show and download");
     c.Pump();
     c.Pump();
@@ -245,6 +245,7 @@ bool RunSelftestBody() {
     TestStates(check);
     TestFailures(check);
     TestBounds(check);
+    TestBook(check);
     TestKept(check);
     TestSink(check);
     TestHost(check);

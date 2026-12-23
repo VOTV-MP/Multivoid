@@ -21,24 +21,25 @@ namespace {
 using server_memory::Answer;
 
 struct Gates {
-    bool fetch = false;
-    bool show = false;
+    bool      show = false;
+    Downloads downloads = Downloads::None;
 };
 
 // The truth table. Only a client that has read its host's key (the connect edge) has gates that open: before that, and
 // after a disconnect, both are shut (a host or a solo player never asks them, so nothing is lost). For a client: `all`
-// fetches and shows; `cached` shows what is held and fetches nothing; `off` and Closed do neither; `ask` follows this
-// host's answer: this session's first (a click made in this session, remembered or not), else the remembered one, and an
-// unasked host is a no.
-Gates Compute(Mode mode, bool client, Answer remembered, Answer session) {
+// shows and downloads all; `cached` shows what is held and downloads nothing; `off` and Closed do neither; `ask` follows
+// this host's answer: this session's first (a click made in this session, remembered or not), else the remembered one, and
+// an unasked host is a no. A session yes covers every file when its Remember box was ticked (`lasting`), else the files the
+// window listed; a remembered yes covers every file.
+Gates Compute(Mode mode, bool client, Answer remembered, Answer session, bool lasting) {
     if (!client) return {};
     switch (mode) {
-        case Mode::All: return {true, true};
-        case Mode::Cached: return {false, true};
-        case Mode::Ask: {
-            const Answer a = session != Answer::Unasked ? session : remembered;
-            return {a == Answer::Yes, a == Answer::Yes};
-        }
+        case Mode::All: return {true, Downloads::All};
+        case Mode::Cached: return {true, Downloads::None};
+        case Mode::Ask:
+            if (session != Answer::Unasked)
+                return session == Answer::Yes ? Gates{true, lasting ? Downloads::All : Downloads::Listed} : Gates{};
+            return remembered == Answer::Yes ? Gates{true, Downloads::All} : Gates{};
         case Mode::Off:
         case Mode::Closed: break;
     }
@@ -64,9 +65,13 @@ const char* ModeName(Mode mode) {
     return "closed (the row is not readable)";
 }
 
-uint8_t Bits(const Gates& g) { return static_cast<uint8_t>((g.fetch ? 1 : 0) | (g.show ? 2 : 0)); }
+const char* DownloadsName(Downloads d) {
+    return d == Downloads::All ? "all" : d == Downloads::Listed ? "listed" : "none";
+}
 
-// The one atomic cell per kind both gates read: bit 0 fetch, bit 1 show. Zero until the first resolve.
+uint8_t Bits(const Gates& g) { return static_cast<uint8_t>((g.show ? 1 : 0) | (static_cast<uint8_t>(g.downloads) << 1)); }
+
+// The one atomic cell per kind both gates read: bit 0 show, bits 1-2 the downloads. Zero until the first resolve.
 std::atomic<uint8_t> g_published[kKindCount];
 
 // Stores `next` into `cells` and returns the mask of the kinds whose bits changed.
@@ -83,6 +88,7 @@ std::atomic<Mode>                 g_mode{Mode::Closed};
 std::atomic<bool>                 g_client{false};
 std::string                       g_hostKey;  // the proved host's, "" while not a client
 Answer                            g_session[kKindCount] = {};
+bool                              g_lasting[kKindCount] = {};   // that session answer came with Remember ticked
 std::string                       g_sessionKey;   // the host key g_session was answered for
 std::vector<void (*)(Kind)>       g_listeners;
 
@@ -92,15 +98,22 @@ Answer KeyedAnswer(const std::string& answeredFor, const std::string& host, Answ
 }
 Answer SessionAnswer(size_t kind) { return KeyedAnswer(g_sessionKey, g_hostKey, g_session[kind]); }
 
+void ForgetSessionAnswers() {
+    for (Answer& a : g_session) a = Answer::Unasked;
+    for (bool& lasting : g_lasting) lasting = false;
+    g_sessionKey.clear();
+}
+
 void Publish() {
     Gates next[kKindCount];
     for (size_t i = 0; i < kKindCount; ++i)
-        next[i] = Compute(g_mode, g_client, server_memory::Remembered(g_hostKey, static_cast<Kind>(i)), SessionAnswer(i));
+        next[i] = Compute(g_mode, g_client, server_memory::Remembered(g_hostKey, static_cast<Kind>(i)), SessionAnswer(i),
+                          g_lasting[i]);
     const uint32_t changed = Store(g_published, next);
     for (size_t i = 0; i < kKindCount; ++i) {
         if (!(changed & (1u << i))) continue;
-        UE_LOGI("content_policy: %s fetch=%s show=%s (content.custom %s, %s)", kKindTokens[i],
-                next[i].fetch ? "yes" : "no", next[i].show ? "yes" : "no", ModeName(g_mode),
+        UE_LOGI("content_policy: %s download=%s show=%s (content.custom %s, %s)", kKindTokens[i],
+                DownloadsName(next[i].downloads), next[i].show ? "yes" : "no", ModeName(g_mode),
                 g_client ? "a client" : "serving its own");
         // By index: a listener that registers another one must not invalidate this walk.
         for (size_t l = 0; l < g_listeners.size(); ++l) g_listeners[l](static_cast<Kind>(i));
@@ -121,8 +134,10 @@ void OnRowChanged() {
 
 }  // namespace
 
-bool MayFetch(Kind kind) { return g_published[static_cast<size_t>(kind)].load(std::memory_order_relaxed) & 1; }
-bool MayShow(Kind kind) { return (g_published[static_cast<size_t>(kind)].load(std::memory_order_relaxed) & 2) != 0; }
+Downloads DownloadsOf(Kind kind) {
+    return static_cast<Downloads>(g_published[static_cast<size_t>(kind)].load(std::memory_order_relaxed) >> 1);
+}
+bool MayShow(Kind kind) { return (g_published[static_cast<size_t>(kind)].load(std::memory_order_relaxed) & 1) != 0; }
 
 void OnChange(void (*onChange)(Kind)) { g_listeners.push_back(onChange); }
 
@@ -137,8 +152,7 @@ void Init() {
 
 void OnClientConnected() {
     g_client = true;
-    for (Answer& a : g_session) a = Answer::Unasked;   // an answer of an earlier connection never carries over
-    g_sessionKey.clear();
+    ForgetSessionAnswers();   // an answer of an earlier connection never carries over
     g_hostKey = net::peer_admission::ProvedHostKey();
     if (g_hostKey.empty())
         UE_LOGW("content_policy: the host's key is not proved yet -- no remembered answer applies to this session");
@@ -152,6 +166,7 @@ bool Asking() { return g_client && g_mode == Mode::Ask; }
 
 void ForgetRemembered() {
     if (!server_memory::ForgetAll()) UE_LOGW("content_policy: the remembered servers are forgotten for this run only");
+    for (bool& lasting : g_lasting) lasting = false;
     Publish();
     offer::Recheck();   // a kind this host was remembered for is unasked again: the window may open for it (E7)
 }
@@ -165,24 +180,28 @@ server_memory::Answer AnswerInForce(Kind kind) {
 
 bool Unasked(Kind kind) { return AnswerInForce(kind) == Answer::Unasked; }
 
-bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
-                 bool remember) {
+bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount], bool remember,
+                 uint32_t upTo) {
     if (!g_client || hostKey != g_hostKey) return false;
     g_sessionKey = hostKey;
-    for (size_t i = 0; i < kKindCount; ++i)
-        if (choices[i] != Answer::Unasked) g_session[i] = choices[i];
+    for (size_t i = 0; i < kKindCount; ++i) {
+        if (choices[i] == Answer::Unasked) continue;
+        g_session[i] = choices[i];
+        g_lasting[i] = remember;
+    }
     // An empty key is no memory: Remember refuses it, and the answer still holds for this session.
     if (remember && !server_memory::Remember(hostKey, nick, choices))
         UE_LOGW("content_policy: the answer is kept for this session only");
     Publish();
+    for (size_t i = 0; i < kKindCount; ++i)
+        if (choices[i] != Answer::Unasked) offer::Answered(static_cast<Kind>(i), choices[i] == Answer::Yes, upTo);
     return true;
 }
 
 void OnDisconnect() {
     g_client = false;
     g_hostKey.clear();
-    g_sessionKey.clear();
-    for (Answer& a : g_session) a = Answer::Unasked;
+    ForgetSessionAnswers();
     Publish();
     offer::PolicyMoved();
 }
@@ -202,30 +221,39 @@ bool RunSelftest() {
 
         // Before the first resolve both gates are closed, so a fetch or a paint that runs ahead of the row's read
         // finds nothing allowed. (The selftest runs at the start of Init.)
-        check(!MayFetch(Kind::Pictures) && !MayShow(Kind::Pictures), "the gates are open before the row was resolved");
+        check(DownloadsOf(Kind::Pictures) == Downloads::None && !MayShow(Kind::Pictures),
+              "the gates are open before the row was resolved");
 
-        // `ask`: this session's answer wins, else the remembered one, and an unasked host is a no.
-        struct AskCase { Answer remembered, session; bool open; };
+        // `ask`: this session's answer wins, else the remembered one, and an unasked host is a no. A session yes covers what
+        // the window listed, unless it came with Remember ticked. The last rows are a lasting yes after a Forget.
+        struct AskCase { Answer remembered, session; bool lasting, shows; Downloads downloads; };
         const AskCase ask[] = {
-            {Answer::Unasked, Answer::Unasked, false}, {Answer::Unasked, Answer::Yes, true},
-            {Answer::Unasked, Answer::No, false},      {Answer::Yes, Answer::Unasked, true},
-            {Answer::Yes, Answer::Yes, true},          {Answer::Yes, Answer::No, false},
-            {Answer::No, Answer::Unasked, false},      {Answer::No, Answer::Yes, true},
-            {Answer::No, Answer::No, false},
+            {Answer::Unasked, Answer::Unasked, false, false, Downloads::None},
+            {Answer::Unasked, Answer::Yes, false, true, Downloads::Listed},
+            {Answer::Unasked, Answer::Yes, true, true, Downloads::All},
+            {Answer::Unasked, Answer::No, false, false, Downloads::None},
+            {Answer::Yes, Answer::Unasked, false, true, Downloads::All},
+            {Answer::Yes, Answer::Yes, false, true, Downloads::Listed},
+            {Answer::Yes, Answer::Yes, true, true, Downloads::All},
+            {Answer::Yes, Answer::No, false, false, Downloads::None},
+            {Answer::No, Answer::Unasked, false, false, Downloads::None},
+            {Answer::No, Answer::Yes, true, true, Downloads::All},
+            {Answer::No, Answer::No, true, false, Downloads::None},
+            {Answer::Unasked, Answer::Yes, false, true, Downloads::Listed},
         };
         for (const AskCase& c : ask) {
-            const Gates g = Compute(Mode::Ask, true, c.remembered, c.session);
-            check(g.fetch == c.open && g.show == c.open, "ask: an answer decides both gates, this session's first");
+            const Gates g = Compute(Mode::Ask, true, c.remembered, c.session, c.lasting);
+            check(g.show == c.shows && g.downloads == c.downloads, "ask: the answers decide what shows and what is downloaded");
         }
         // The other values do not look at an answer at all.
         for (const Answer r : kAnswers) {
             for (const Answer s : kAnswers) {
-                const Gates all = Compute(Mode::All, true, r, s), cached = Compute(Mode::Cached, true, r, s);
-                const Gates off = Compute(Mode::Off, true, r, s), closed = Compute(Mode::Closed, true, r, s);
-                check(all.fetch && all.show, "all fetches and shows whatever was answered");
-                check(!cached.fetch && cached.show, "cached shows what is held and fetches nothing");
-                check(!off.fetch && !off.show, "off fetches and shows nothing");
-                check(!closed.fetch && !closed.show, "a row that cannot be read fetches and shows nothing");
+                const Gates all = Compute(Mode::All, true, r, s, false), cached = Compute(Mode::Cached, true, r, s, true);
+                const Gates off = Compute(Mode::Off, true, r, s, true), closed = Compute(Mode::Closed, true, r, s, true);
+                check(all.show && all.downloads == Downloads::All, "all shows and downloads all whatever was answered");
+                check(cached.show && cached.downloads == Downloads::None, "cached shows what is held and downloads nothing");
+                check(!off.show && off.downloads == Downloads::None, "off shows and downloads nothing");
+                check(!closed.show && closed.downloads == Downloads::None, "a row that cannot be read does neither");
             }
         }
         // A process that is not a connected client (booting, joining, a host, a solo player) has both gates shut under every
@@ -233,8 +261,8 @@ bool RunSelftest() {
         bool allShut = true;
         for (const Mode m : kModes)
             for (const Answer a : kAnswers) {
-                const Gates g = Compute(m, false, a, a);
-                allShut = allShut && !g.fetch && !g.show;
+                const Gates g = Compute(m, false, a, a, true);
+                allShut = allShut && !g.show && g.downloads == Downloads::None;
             }
         check(allShut, "a process that is not a connected client has its gates shut");
 
@@ -252,14 +280,16 @@ bool RunSelftest() {
 
         // The publish step: a change returns its kind, the same value returns nothing.
         std::atomic<uint8_t> cells[kKindCount];
-        Gates open[kKindCount], shut[kKindCount];
+        Gates open[kKindCount], listed[kKindCount], shut[kKindCount];
         for (size_t i = 0; i < kKindCount; ++i) {
             cells[i].store(0);
-            open[i] = {true, true};
+            open[i] = {true, Downloads::All};
+            listed[i] = {true, Downloads::Listed};
         }
         const uint32_t every = (1u << kKindCount) - 1;
         check(Store(cells, shut) == 0, "a closed gate stored over a closed one changes nothing");
         check(Store(cells, open) == every && Store(cells, open) == 0, "an opened gate is announced once");
+        check(Store(cells, listed) == every, "a narrower download is announced");
         check(Store(cells, shut) == every, "a closed gate after an open one is announced");
 
         if (pass == total)

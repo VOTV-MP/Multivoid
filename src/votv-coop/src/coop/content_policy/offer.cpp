@@ -73,6 +73,7 @@ Machine           g_machine;
 std::vector<CanReopenFn> g_canListeners;
 bool              g_canTold = false;   // the value the listeners were told last
 TallyFn           g_provider[kKindCount] = {};
+Book              g_book;   // the file module's, registered at boot
 uint64_t          g_token = 0;   // bumped at each Arm: a click carries the one of the window it was made in
 
 uint32_t UnaskedMask() {
@@ -89,6 +90,7 @@ std::vector<Entry> EntriesOf(uint32_t mask) {
         Entry e;
         e.kind = static_cast<Kind>(i);
         if (g_provider[i]) e.tally = g_provider[i]();
+        List(e.kind);   // marks what this window covers: a yes to it lets those files alone be downloaded
         e.inForce = AnswerInForce(e.kind);
         entries.push_back(e);
     }
@@ -103,10 +105,10 @@ void Run() {
     const std::vector<Entry> entries = EntriesOf(step.kinds);
     switch (step.act) {
         case Machine::Act::Arm:
-            offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size());
+            offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size(), /*reopened=*/false, Mark());
             break;
         case Machine::Act::Merge:
-            offer_prompt::Merge(entries.data(), entries.size());
+            offer_prompt::Merge(entries.data(), entries.size(), Mark());
             break;
         case Machine::Act::Passive: {
             // No second window: one hint row that names the way back.
@@ -141,6 +143,13 @@ std::string BytesText(uint64_t bytes) {
 }
 
 void RegisterProvider(Kind kind, TallyFn tally) { g_provider[static_cast<size_t>(kind)] = tally; }
+
+void RegisterBook(const Book& book) { g_book = book; }
+Listing List(Kind kind) { return g_book.list ? g_book.list(kind) : Listing{}; }
+uint32_t Mark() { return g_book.mark ? g_book.mark() : 0; }
+void Answered(Kind kind, bool yes, uint32_t upTo) {
+    if (g_book.answered) g_book.answered(kind, yes, upTo);
+}
 
 void NoteOffered(Kind kind) {
     g_machine.offered |= 1u << static_cast<size_t>(kind);
@@ -182,7 +191,7 @@ bool Reopen() {
     if (!CanReopen()) return false;
     const std::vector<Entry> entries = EntriesOf(g_machine.offered);
     g_machine.Reopened();
-    offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size(), /*reopened=*/true);
+    offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size(), /*reopened=*/true, Mark());
     return true;
 }
 
@@ -191,10 +200,10 @@ void LeaveReopened(uint64_t token) {
 }
 
 void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
-                  bool remember) {
+                  bool remember, uint32_t upTo) {
     std::array<Answer, kKindCount> copy{};
     for (size_t i = 0; i < kKindCount; ++i) copy[i] = choices[i];
-    ue_wrap::game_thread::Post([token, hostKey, nick, copy, remember] {
+    ue_wrap::game_thread::Post([token, hostKey, nick, copy, remember, upTo] {
         // A click of a window that is gone (a newer one was armed since): its answers were for the kinds that window listed,
         // and the newer window lists every kind still unasked.
         if (token != g_token) {
@@ -205,7 +214,7 @@ void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string&
         for (size_t i = 0; i < kKindCount; ++i) local[i] = copy[i];
         // A reconnect between the window's arming and the click: another host is connected, and the answer was given
         // for the one that is gone, so it is dropped and the window of the new session stands as it is.
-        if (!ApplyAnswer(hostKey, nick, local, remember)) {
+        if (!ApplyAnswer(hostKey, nick, local, remember, upTo)) {
             UE_LOGW("content_policy: an answer for a host that is no longer connected was dropped");
             return;
         }

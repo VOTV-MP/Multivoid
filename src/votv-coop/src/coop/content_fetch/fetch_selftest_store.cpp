@@ -25,7 +25,7 @@ void TestRead(Checker& check) {
     c.Pump();
     check(c.wants.empty() && c.reads.empty() && !c.t.Quiet(), "nothing moves before the disk has been looked through");
     c.diskReady = true;
-    c.Pump(kFetchOnly);
+    c.Pump(kAllUnshown);
     check(c.reads.empty(), "a kind that may not show reads nothing");
     c.Pump();
     check(c.reads.size() == 1 && c.wants.empty() && c.t.Outstanding() == 1 && c.t.Waiting() == 0,
@@ -57,15 +57,15 @@ void TestRead(Checker& check) {
     Client p;
     p.Keep(a);
     p.t.Need(kA, a, kSize);
-    p.Pump(kShowOnly);
+    p.Pump(kShowNone);
     check(p.reads.size() == 1 && p.Done(End::Miss), "a miss with downloads off");
-    p.Pump(kShowOnly);
+    p.Pump(kShowNone);
     check(p.reads.empty() && p.wants.empty() && p.t.Waiting() == 1, "waits");
     p.now += FetchTable::kRetryMs - 1;
-    p.Pump(kShowOnly);
+    p.Pump(kShowNone);
     check(p.reads.empty(), "not before its wait is over");
     p.now += 1;
-    p.Pump(kShowOnly);
+    p.Pump(kShowNone);
     check(p.reads.size() == 1 && p.wants.empty(), "and is read again after a wait of its own, the disk's answers unmoved");
 
     Client r;
@@ -80,7 +80,7 @@ void TestRead(Checker& check) {
     off.Keep(b);
     off.t.Need(kA, a, kSize);
     off.t.Need(kA, b, kSize);
-    off.Pump(kShowOnly);
+    off.Pump(kShowNone);
     check(off.wants.empty() && off.reads.size() == 1 && off.reads[0].second.id == b && off.t.Waiting() == 1,
           "with downloads off the kept file behind one that is not is read");
     Client on;
@@ -246,20 +246,20 @@ void TestSleep(Checker& check) {
     const Id a = Mk(1), b = Mk(2);
     Client c;
     c.t.Need(kA, a, kSize);
-    c.Pump(kShowOnly);
+    c.Pump(kShowNone);
     const int first = c.looked;
     check(first > 0 && c.t.Quiet(), "with nothing able to move it sleeps");
     c.now += 100'000;
-    c.Pump(kShowOnly);
-    c.Pump(kShowOnly);
+    c.Pump(kShowNone);
+    c.Pump(kShowNone);
     check(c.looked == first, "asleep it asks the disk nothing");
     c.t.Need(kA, b, kSize);
     check(!c.t.Quiet(), "a new entry ends the quiet");
-    c.Pump(kShowOnly);
+    c.Pump(kShowNone);
     const int second = c.looked;
     check(second > first, "and it looks again");
     c.Keep(a);
-    c.Pump(kShowOnly);
+    c.Pump(kShowNone);
     check(c.looked > second && c.reads.size() == 1, "as after a change of what the disk holds");
     check(c.Done(End::Miss), "a miss");
     c.Pump();

@@ -36,6 +36,27 @@ struct Entry {
 // A byte count as the window and the transfer line show it: "640 KB", "8.4 MB". Pure.
 std::string BytesText(uint64_t bytes);
 
+// A kind's named files as a window lists them: how many, the size of those not on this PC, how many are on it.
+struct Listing {
+    uint32_t count = 0;
+    uint64_t bytes = 0;
+    uint32_t onDisk = 0;
+};
+
+// The book of what the host named, kept by the module that fetches the files, which registers it here at boot. Game thread.
+struct Book {
+    Listing (*list)(Kind kind) = nullptr;   // marks what it counts: an answer to this list covers those files alone
+    uint32_t (*mark)() = nullptr;           // the newest naming; a window keeps it with its list
+    // An answer given to the window of `upTo`: yes lets what it listed be downloaded, no lets nothing of the kind.
+    void (*answered)(Kind kind, bool yes, uint32_t upTo) = nullptr;
+};
+void RegisterBook(const Book& book);
+
+// Through the registered book; empty, 0 and nothing before one is registered.
+Listing List(Kind kind);
+uint32_t Mark();
+void Answered(Kind kind, bool yes, uint32_t upTo);
+
 // One provider per kind, at boot. Its tally is read at the moment the window is armed or merged, never on a paint.
 void RegisterProvider(Kind kind, TallyFn tally);
 
@@ -73,10 +94,11 @@ void PolicyMoved();
 void Recheck();
 
 // The window's click, from the dialog: `choices` is Yes or No for each kind the window offered and Unasked for
-// the rest, `token` the arming token of the window it was made in (the one Arm was given). The answer is applied on the game
-// thread, and discarded when a different host is connected by then or a newer window was armed since.
+// the rest, `token` the arming token of the window it was made in (the one Arm was given) and `upTo` that window's mark. The
+// answer is applied on the game thread, and discarded when a different host is connected by then or a newer window was armed
+// since.
 void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick,
-                  const server_memory::Answer (&choices)[kKindCount], bool remember);
+                  const server_memory::Answer (&choices)[kKindCount], bool remember, uint32_t upTo);
 
 bool RunSelftest();
 

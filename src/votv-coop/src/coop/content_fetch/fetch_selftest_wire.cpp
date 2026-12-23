@@ -406,14 +406,14 @@ void TestPair(Checker& check) {
         for (size_t n = 1; n <= FetchTable::kFaultsMax; ++n) {
             p.c.Pump();
             p.Wants();
-            p.c.Pump(kShowOnly);
+            p.c.Pump(kShowNone);
             p.h.s.Tick(p.c.now);
             p.Begin();
             p.c.Pump();   // on again before the host's denial is here: the ask is still out
             stopped = stopped && p.c.wants.size() == n && p.c.t.Outstanding() == 1 && p.c.t.Records() == 0;
-            p.c.Pump(kShowOnly);
+            p.c.Pump(kShowNone);
             p.Denies();
-            p.c.Pump(kShowOnly);
+            p.c.Pump(kShowNone);
             stopped = stopped && p.c.wants.size() == n && p.c.t.Waiting() == 1 && p.c.t.Outstanding() == 0 &&
                       p.c.Said(Told::Denied, rule::kSwitchedOff) == 1;
         }

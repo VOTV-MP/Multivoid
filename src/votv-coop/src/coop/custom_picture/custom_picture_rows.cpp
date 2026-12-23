@@ -50,11 +50,12 @@ names::Row* FindRow(names::List list, const std::wstring& name) {
     return nullptr;
 }
 
-// The host names a picture: asked of it when the store neither holds the id nor has it collide.
+// The host names a picture: asked of it when the store neither holds the id nor has it collide. A held one is still told to
+// the file module, which lists it with the rest.
 void Announce(const names::Row& row) {
     switch (store::StandingOf(row.id)) {
     case store::Standing::Free: coop::content_fetch::Announced(kFileKind, row.id, row.bytes); break;
-    case store::Standing::Held: break;
+    case store::Standing::Held: coop::content_fetch::Named(kFileKind, row.id, row.bytes); break;
     case store::Standing::Collides:
         NoteRefusal(0, "a picture whose id shares its first 8 bytes with one this client holds");
         break;
@@ -320,8 +321,8 @@ void OnPictureId(const PictureIdPayload& p) {
     case names::Took::Added:
         UE_LOGI("custom_picture: the host's table now holds '%s' (list %u, %u bytes)", ue_wrap::log::Text(row.name).c_str(),
                 static_cast<unsigned>(row.list), row.bytes);
-        coop::content_policy::offer::NoteOffered(coop::content_policy::Kind::Pictures);
         Announce(row);
+        coop::content_policy::offer::NoteOffered(coop::content_policy::Kind::Pictures);
         // A picture already held under another name (the same bytes, one id) never lands again, so the pieces that painted before
         // this row came, and kept their material (the gate's Cancel), are repainted now.
         if (store::Has(row.id)) gate::OnLanded(row.id);

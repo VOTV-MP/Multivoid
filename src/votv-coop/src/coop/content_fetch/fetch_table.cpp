@@ -58,6 +58,7 @@ void FetchTable::Refuse_(Entries_::iterator it) {
     const FileKey key = it->first;
     Erase_(it);
     if (refusedCount_[key.kind] >= kRefusedPerKind || !refused_.insert(key).second) return;
+    ++standingRevision_;
     if (++refusedCount_[key.kind] < kRefusedPerKind) return;
     stopped_ |= static_cast<uint8_t>(1u << key.kind);
     newlyStopped_ |= static_cast<uint8_t>(1u << key.kind);
@@ -187,13 +188,28 @@ bool FetchTable::Refused(uint8_t kind, const Id& id) const {
     return refused_.count(FileKey{kind, id}) != 0;
 }
 
+bool FetchTable::Missed(uint8_t kind, const Id& id) const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return missed_.count(FileKey{kind, id}) != 0;
+}
+
+uint32_t FetchTable::StandingRevision() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return standingRevision_;
+}
+
+void FetchTable::Wake() {
+    std::lock_guard<std::mutex> lk(mu_);
+    dirty_ = true;
+}
+
 // ---- the asks and the reads ----
 
-void FetchTable::Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const SendWant& send) {
+void FetchTable::Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const AllowedFn& allowed, const SendWant& send) {
     std::unique_lock<std::mutex> lk(mu_);
-    fetch_ = gates.fetch;
-    if (gates.show != seenGates_.show || gates.fetch != seenGates_.fetch || store.ready != seenReady_ ||
-        store.revision != seenRevision_)
+    downloads_ = static_cast<uint8_t>(gates.all | gates.listed);
+    if (gates.show != seenGates_.show || gates.all != seenGates_.all || gates.listed != seenGates_.listed ||
+        store.ready != seenReady_ || store.revision != seenRevision_)
         dirty_ = true;
     seenGates_ = gates;
     seenReady_ = store.ready;
@@ -212,13 +228,15 @@ void FetchTable::Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const
             if (((stopped_ >> k.kind) & 1u) || !gates.Shows(k.kind)) return false;
             // A missed file is asked for. Where it may not be, the disk is all there is, and a miss can be for a moment
             // (another program held the file, a job threw): it is read again after a wait.
-            const bool readable = !e.notOnDisk || (!gates.Fetches(k.kind) && nowMs >= e.diskAgainMs);
+            const bool downloads = ((gates.all >> k.kind) & 1u) != 0 ||
+                                   (((gates.listed >> k.kind) & 1u) != 0 && allowed && allowed(k, e.bytes));
+            const bool readable = !e.notOnDisk || (!downloads && nowMs >= e.diskAgainMs);
             if (readable && store.has && store.has(k.id, e.bytes)) {
                 read = true;
                 return true;
             }
             // The waits and the charge are the download's: a kept file is read whatever they say.
-            if (!gates.Fetches(k.kind) || nowMs < e.notBeforeMs || nowMs < sendRetryAtMs_) return false;
+            if (!downloads || nowMs < e.notBeforeMs || nowMs < sendRetryAtMs_) return false;
             if (charged_ + reserved + CostOf(e.bytes) <= kChargeBound) {
                 read = false;
                 return true;
@@ -303,6 +321,7 @@ void FetchTable::ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> pr
         return;
     }
     if (end == ReadEnd::Miss) {
+        if (missed_.size() < kMissedMax && missed_.insert(it->first).second) ++standingRevision_;
         e.notOnDisk = true;
         e.diskAgainMs = nowMs + kRetryMs;
         SetState_(e, State::Waiting);
@@ -465,6 +484,8 @@ void FetchTable::Disconnect() {
     ClearWorld_();
     records_.clear();
     refused_.clear();
+    missed_.clear();
+    ++standingRevision_;
     events_.clear();
     for (Unasked& u : unasked_) u = Unasked{};
     ownEnds_.Clear();

@@ -7,10 +7,12 @@
 #include "fetch_serve.h"
 #include "fetch_sink.h"
 #include "fetch_table.h"
+#include "offer_book.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"   // the picture drill's reds
 #include "coop/content_budget/content_budget.h"
+#include "coop/content_policy/offer.h"
 #include "coop/content_policy/policy.h"
 #include "coop/content_policy/transfer_hud.h"
 #include "coop/content_store/content_store.h"
@@ -45,6 +47,7 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 KindRows   g_kinds;
 FetchTable g_table;
 FetchServe g_serve;
+OfferBook  g_book;   // game thread: what the host named, and what of it may be downloaded
 FileSink   g_sink{g_table, g_kinds, &Store::Keep};
 coop::net::RefusalTally g_tally{"content_fetch"};   // game thread
 uint32_t   g_published = 0;               // the counts' revision the transfer line was last told
@@ -71,7 +74,9 @@ Gates GatesNow() {
     for (uint8_t k = 0; k < std::min<size_t>(CP::kKindCount, kMaxKinds); ++k) {
         const CP::Kind kind = static_cast<CP::Kind>(k);
         if (CP::MayShow(kind)) gates.show |= static_cast<uint8_t>(1u << k);
-        if (CP::MayFetch(kind)) gates.fetch |= static_cast<uint8_t>(1u << k);
+        const CP::Downloads downloads = CP::DownloadsOf(kind);
+        if (downloads == CP::Downloads::All) gates.all |= static_cast<uint8_t>(1u << k);
+        if (downloads == CP::Downloads::Listed) gates.listed |= static_cast<uint8_t>(1u << k);
     }
     return gates;
 }
@@ -110,7 +115,42 @@ bool SendWant(uint8_t kind, const Id& id) {
     static_assert(sizeof(p.id) == kIdBytes);
     p.kind = kind;
     std::memcpy(p.id, id.data(), id.size());
-    return s->SendReliable(coop::net::ReliableKind::FileWant, &p, sizeof(p));
+    if (!s->SendReliable(coop::net::ReliableKind::FileWant, &p, sizeof(p))) return false;
+    g_book.Asked(kind, id);
+    return true;
+}
+
+// ---- the book of what the host named (offer_book.h) ----
+
+bool MayDownload(const FileKey& file, uint32_t bytes) { return g_book.MayDownload(file.kind, file.id, bytes); }
+
+OfferBook::Standing StandingOf(const FileKey& file, uint32_t bytes) {
+    if (g_table.Refused(file.kind, file.id)) return OfferBook::Standing::Refused;
+    const KindRow* const row = g_kinds.Find(file.kind);
+    if (row && row->holds && row->holds(file.id)) return OfferBook::Standing::Here;
+    return Store::Has(file.id, bytes) && !g_table.Missed(file.kind, file.id) ? OfferBook::Standing::Here
+                                                                           : OfferBook::Standing::Absent;
+}
+
+// A named file joins the book when its kind could take it: an empty one, or one past the kind's largest, is never asked for.
+void Book(uint8_t kind, const Id& id, uint32_t bytes) {
+    const KindRow* const row = g_kinds.Find(kind);
+    if (!row || bytes == 0 || bytes > row->largest) return;
+    if (!g_book.Announced(kind, id, bytes)) Note(0, "a file named past the book's size");
+}
+
+// What the offer reads of the book and tells it (coop/content_policy/offer).
+CP::offer::Listing ListNow(CP::Kind kind) {
+    const OfferBook::Listing l = g_book.List(static_cast<uint8_t>(kind), &StandingOf);
+    return CP::offer::Listing{l.count, l.bytes, l.onDisk};
+}
+
+uint32_t MarkNow() { return g_book.Mark(); }
+
+void Answered(CP::Kind kind, bool yes, uint32_t upTo) {
+    if (yes) g_book.Allow(static_cast<uint8_t>(kind), upTo);
+    else g_book.Deny(static_cast<uint8_t>(kind));
+    g_table.Wake();
 }
 
 // The host will not answer this slot's ask: it is told, so the ask ends (Source's INetChannel::DenyFile, inetchannel.h:48).
@@ -256,6 +296,7 @@ void TellEnds() {
 void OnWorldChange() noexcept {
     g_table.WorldChange();
     g_serve.WorldChange();
+    g_book.WorldChange();
     if (!g_join.said) g_join = {};   // the counts begin again, so the line's times do
     Publish();
 }
@@ -280,6 +321,7 @@ void Init() {
     Store::DevSkipHash(coop::config::ResolveFlag(coop::config_registry::rows::content_red_store_hash_off));
     coop::config::Subscribe(coop::config_registry::rows::content_keep, &OnKeepChanged);
     Store::Start(ue_wrap::paths::ModDataDir(), KeepBound(), &coop::net::Sha256);
+    CP::offer::RegisterBook(CP::offer::Book{&ListNow, &MarkNow, &Answered});
 }
 
 void Install(coop::net::Session* session) {
@@ -304,7 +346,7 @@ void Tick() {
     TakeReads();
     TellEnds();
     if (s->role() == coop::net::Role::Host) g_serve.Tick(now);
-    else if (s->connected()) g_table.Pump(now, GatesNow(), StoreNow(), &SendWant);
+    else if (s->connected()) g_table.Pump(now, GatesNow(), StoreNow(), &MayDownload, &SendWant);
     g_table.Land(GatesNow(), &LandProduct);
     TellJoin();
     Publish();
@@ -316,6 +358,7 @@ void OnPeerLeft(int slot) { g_serve.PeerLeft(slot); }
 void OnDisconnect() {
     g_table.Disconnect();
     g_serve.Disconnect();
+    g_book.Clear();
     g_join = {};
     Publish();
 }
@@ -327,14 +370,20 @@ void Need(uint8_t kind, const Id& id, uint32_t bytes) {
     if (needed == FetchTable::Needed::Oversize) Note(0, "a file announced empty or past its kind's largest");
 }
 
+void Named(uint8_t kind, const Id& id, uint32_t bytes) { Book(kind, id, bytes); }
+
 void Announced(uint8_t kind, const Id& id, uint32_t bytes) {
+    Book(kind, id, bytes);
     const FetchTable::Needed needed = g_table.Announced(kind, id, bytes);
     NoteWanted(needed);
     if (needed == FetchTable::Needed::Full) Note(0, "a file wanted past the table's size");
     if (needed == FetchTable::Needed::Oversize) Note(0, "a file announced empty or past its kind's largest");
 }
 
-void Forget(uint8_t kind, const Id& id) { g_table.Forget(kind, id); }
+void Forget(uint8_t kind, const Id& id) {
+    g_book.Unnamed(kind, id);
+    g_table.Forget(kind, id);
+}
 void RoomCame(uint8_t kind) { g_table.RoomCame(kind); }
 bool Refused(uint8_t kind, const Id& id) { return g_table.Refused(kind, id); }
 Counts CountsOf(uint8_t kind) { return g_table.CountsOf(kind); }

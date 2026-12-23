@@ -60,7 +60,7 @@ bool ReopenLeg(int base) {
         Q([&] {
             SM::Answer choices[CP::kKindCount] = {};
             choices[static_cast<size_t>(CP::Kind::Pictures)] = answer;
-            applied = CP::ApplyAnswer(CP::HostKey(), "Drill server", choices, false);
+            applied = CP::ApplyAnswer(CP::HostKey(), "Drill server", choices, false, OF::Mark());
             opened = applied && OF::Reopen();
             return true;
         });
