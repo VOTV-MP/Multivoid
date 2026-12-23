@@ -18,8 +18,6 @@
 
 #include <cstdint>
 
-#include "coop/subscription/subscriber_list.h"
-
 namespace coop::net { class Session; }
 
 namespace coop::shutdown {

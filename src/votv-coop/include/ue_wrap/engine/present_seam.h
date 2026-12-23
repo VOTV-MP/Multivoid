@@ -1,7 +1,7 @@
 // ue_wrap/engine/present_seam.h -- the engine's three present functions, one per RHI: FD3D11Viewport::PresentChecked,
 // FD3D12Viewport::PresentInternal and FVulkanViewport::Present, each hooked once, and the listeners told of every call.
-// The exe holds all three RHIs, so every one resolves and arms on every run; only the one the game renders with ever
-// fires.
+// Install is called when something reads frames (coop/dev/presented_frame); a game with no such reader has none of them.
+// The exe holds all three RHIs, so each resolves and arms then; only the one the game renders with ever fires.
 
 #pragma once
 

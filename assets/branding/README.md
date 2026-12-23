@@ -2,7 +2,7 @@
 
 The project's visual identity: the icon the Thunderstore package carries, also available to the
 GitHub social preview and the site. Not a build input for the DLL, whose own embedded resources
-live in `src/votv-coop/resources/` and `src/votv-coop/assets/fonts/`.
+live in `src/votv-coop/resources/`.
 
 | file | tracked | what it is |
 |---|---|---|

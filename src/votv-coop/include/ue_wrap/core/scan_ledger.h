@@ -1,6 +1,7 @@
 // ue_wrap/core/scan_ledger.h -- what the mod finds in the game's code by searching it, and whether it was
 // found: one row per REQUIREMENT, not per signature. The AOB signatures of sdk_profile.h, the script loop's inline
-// one and its code walk, and AActor::EndPlay's code walk are all here.
+// one and its code walk, and AActor::EndPlay's code walk are here; the two DirectX present signatures are not: they serve
+// developer runs only, and engine/present_seam logs them.
 //
 // Each site records its outcome once, where it decides today; nothing here searches, and nothing here says
 // what a miss costs -- that is the report writer's (harness/compat_boot), so the engine layer holds no
