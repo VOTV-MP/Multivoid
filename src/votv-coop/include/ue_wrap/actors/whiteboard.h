@@ -132,10 +132,11 @@ DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t wi
 // none needs a whiteboard class loaded (the board's own members do).
 void* DecodeImage(const uint8_t* bytes, size_t len);
 DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, Blend blend);
-// The texture mixed with `layer`'s colour by its alpha a, in one canvas: DrawTexture, opaque, scaled by 1 - a, then an
-// additive K2_DrawTexture of no texture (which the engine draws white) in the colour scaled by a. No translucent draw: its
-// blend writes the target's alpha, which a cut-out material reads.
-DrawResult DrawTextureTinted(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, const FLinearColor& layer);
+// The texture times `keep` plus `add`, per channel, in one canvas: DrawTexture, opaque, in the colour `keep`, then an additive
+// K2_DrawTexture of no texture (which the engine draws white) in the colour `add`. Both alphas are 1. No translucent draw:
+// its blend writes the target's alpha, which a cut-out material reads.
+DrawResult DrawTextureTinted(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, const FLinearColor& keep,
+                             const FLinearColor& add);
 
 // A texture's size in pixels: a render target's own SizeX and SizeY, else whichever accessor the live class exposes
 // (UTexture2D's Blueprint_GetSizeX and Y, else UTexture's GetSurfaceWidth and Height). False when the texture is not live or

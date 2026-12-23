@@ -549,11 +549,10 @@ DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t widt
     return DrawInOneCanvas(worldContext, rt, texture, width, height, blend, {1.f, 1.f, 1.f, 1.f}, nullptr);
 }
 
-DrawResult DrawTextureTinted(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, const FLinearColor& layer) {
+DrawResult DrawTextureTinted(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, const FLinearColor& keep,
+                             const FLinearColor& add) {
     // Opaque keeps the picture's alpha, which a cut-out material reads; the additive draw changes its colour alone.
-    const float a = layer.A, keep = 1.f - a;
-    const FLinearColor add{layer.R * a, layer.G * a, layer.B * a, 1.f};
-    return DrawInOneCanvas(worldContext, rt, texture, width, height, Blend::Opaque, {keep, keep, keep, 1.f}, &add);
+    return DrawInOneCanvas(worldContext, rt, texture, width, height, Blend::Opaque, keep, &add);
 }
 
 DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t width, int32_t height) {

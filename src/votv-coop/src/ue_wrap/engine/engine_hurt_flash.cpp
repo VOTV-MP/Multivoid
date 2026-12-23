@@ -27,7 +27,9 @@ namespace P = profile;
 namespace R = reflection;
 namespace WB = ue_wrap::whiteboard_draw;
 
-constexpr FLinearColor kLayer{0.35f, 0.f, 0.f, 0.5f};  // dark red at half strength: the picture reads through it
+// Half red, the picture still readable: a light picture turns red by losing green and blue, a dark one by the red added.
+constexpr FLinearColor kKeep{0.65f, 0.3f, 0.3f, 1.f};
+constexpr FLinearColor kAdd{0.15f, 0.f, 0.f, 1.f};
 constexpr int32_t kTargetSide = 512;                  // a half-second flash needs no more, and caps the memory and draw
 constexpr long long kSlowApplyUs = 1000;              // an apply over this is logged: a hit must not cost a frame
 
@@ -112,7 +114,7 @@ std::shared_ptr<GcPin> PicturePin(void* picture) {
 
 enum class Tinted { Done, NoPicture, NoTarget };
 
-// Paint `instance`'s picture under the red layer into a target of ours and set it in the picture's place; `entry` takes
+// Paint `instance`'s picture, reddened, into a target of ours and set it in the picture's place; `entry` takes
 // the target and, for an instance the slot keeps, the picture to put back. The instance is unchanged unless Done.
 Tinted TintInstance(void* instance, void* world, bool kept, SavedMaterial& entry) {
     void* picture = nullptr;
@@ -136,7 +138,7 @@ Tinted TintInstance(void* instance, void* world, bool kept, SavedMaterial& entry
         entry.picture.Set(picture);
         entry.picturePin = PicturePin(picture);
     }
-    if (WB::DrawTextureTinted(world, target, picture, width, height, kLayer) != WB::DrawResult::Drawn ||
+    if (WB::DrawTextureTinted(world, target, picture, width, height, kKeep, kAdd) != WB::DrawResult::Drawn ||
         !SetTextureParameterValue(instance, param, target)) {
         WB::ReleaseTarget(target);
         return Tinted::NoTarget;

@@ -1,5 +1,5 @@
-// ue_wrap/engine/engine_hurt_flash.h -- the puppet's hurt flash: its two body meshes' own pictures repainted under a
-// dark red layer, and put back. Engine-wrapper layer (principle 7): each call marshals reflected UFunction calls, with no
+// ue_wrap/engine/engine_hurt_flash.h -- the puppet's hurt flash: its two body meshes' own pictures repainted in
+// red, and put back. Engine-wrapper layer (principle 7): each call marshals reflected UFunction calls, with no
 // gameplay, network or coop state. Game thread. Implementation: src/ue_wrap/engine/engine_hurt_flash.cpp.
 
 #pragma once
@@ -17,7 +17,7 @@ namespace ue_wrap::engine {
 using ue_wrap::SavedMaterial;
 
 // Tint every slot of both body meshes that has a picture parameter (`tex`, else `diffuse`): the picture is drawn into a
-// render target under the red layer and set in its place, on the slot's own dynamic instance or on one made of its
+// render target reddened and set in its place, on the slot's own dynamic instance or on one made of its
 // material. A slot with no picture stays as it is. False when nothing was tinted, and when `saved` is not empty (a
 // flash is on: a second apply would take the target for the original). Game thread.
 bool ApplyHurtTint(void* puppet, std::vector<SavedMaterial>& saved);
