@@ -4,12 +4,6 @@
 [submodule "src/votv-coop/third_party/GameNetworkingSockets"]
 	path = src/votv-coop/third_party/GameNetworkingSockets
 	url = https://github.com/ValveSoftware/GameNetworkingSockets.git
-[submodule "src/votv-coop/third_party/imgui"]
-	path = src/votv-coop/third_party/imgui
-	url = https://github.com/ocornut/imgui.git
 [submodule "src/votv-coop/third_party/opus"]
 	path = src/votv-coop/third_party/opus
 	url = https://github.com/xiph/opus.git
-[submodule "src/votv-coop/third_party/Vulkan-Headers"]
-	path = src/votv-coop/third_party/Vulkan-Headers
-	url = https://github.com/KhronosGroup/Vulkan-Headers.git
