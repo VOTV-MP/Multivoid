@@ -16,6 +16,7 @@
 #include "coop/element/portable_identity.h"
 #include "coop/element/quiescence_drain.h"
 #include "coop/moderation/ban_list.h"
+#include "coop/moderation/mute_list.h"
 #include "coop/net/apply_pause.h"
 #include "coop/net/bulk/bulk_selftest.h"
 #include "coop/net/connect_history.h"
@@ -167,6 +168,9 @@ void RunAll() {
     // And the ban file's codec, the address rule and the address index: a record read wrong is a
     // player let in or a file never rewritten, and neither shows until someone rejoins.
     coop::ban_list::RunSelftest();
+    // And the mute store: an end read wrong leaves a player silenced for good or not at all, and a file it
+    // cannot read must stay as it is.
+    coop::mute_list::RunSelftest();
     // And the one file writer: a write that is not whole is a lost ini, ban or key.
     coop::atomic_file::RunSelftest();
     // And the pacing of our rows in the game's hint feed: a burst is one row, a standing text is not repeated, three stand at once

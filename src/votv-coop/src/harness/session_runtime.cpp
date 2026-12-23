@@ -28,6 +28,7 @@
 #include "coop/items/hotbar_icon_edge.h"
 #include "coop/items/player_inventory_sync.h"
 #include "coop/moderation/ban_list.h"
+#include "coop/moderation/mute_list.h"
 #include "coop/moderation/moderation.h"
 #include "coop/moderation/seen_players.h"
 #include "coop/net/announce_facts.h"  // the lobby's facts: wired to the heartbeat, begun with a host session
@@ -244,6 +245,8 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
         // The ban list, on every topology: read from the hosted server's folder, and asked at the
         // identity proof, which both transports pass.
         coop::ban_list::Load(serverDir);
+        // The mute list, from the same folder: asked at every chat line and voice frame.
+        coop::mute_list::Load(serverDir);
         // The server's permission store, read here and published to the game thread before
         // Start spawns the net thread, so every check a client's line causes sees it.
         coop::permissions::host::OnHostStart(
