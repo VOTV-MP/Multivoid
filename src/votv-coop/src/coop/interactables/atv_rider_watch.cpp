@@ -119,9 +119,11 @@ void OnSitOnCarPost(const sg::Call& c) {
     if (!e) return;
     const uint32_t eid = coop::element::Registry::Get().EidForActor(c.object);
     if (eid == coop::element::kInvalidId) {
+        // A host alone gives a creature no id until a player joins: the entry waits and is seeded once there is one.
         if (!g_saidNoEid.exchange(true))
-            UE_LOGW("atv_rider_watch: a '%ls' sat on ATV %p and has no element id -- no rider is named (said once per session)",
+            UE_LOGI("atv_rider_watch: a '%ls' sat on ATV %p and has no element id yet (said once per session)",
                     R::ClassNameOf(c.object).c_str(), car);
+        SeedRider(*e);
         return;
     }
     const float seatCm = SaidSeating(eid, c.object, car, e->key);

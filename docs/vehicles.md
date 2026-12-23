@@ -252,8 +252,9 @@ fall into a ragdoll it sees of the rider's puppet; the ATV's end frees every row
 again. A client takes a host block's three rows only when each is free or a peer slot, no slot twice and none the driver's.
 A rider whose row a host stamp clears stands up; a rider whose own index loses the ATV, or whose world changes, stands up and tells the
 host it left. When the last client leaves, the host's session lives on and keeps the ATV index and the seat rows, so the host's
-own player stays seated, whoever drove; the leaver's rows go with its departure, and a riding
-kerfur's row is seeded again under its new element id (`[?]` not run in the game). A rider stays when
+own player stays seated, whoever drove; the leaver's rows go with its departure. A kerfur
+the leaver's drive called gets off; one riding with the host, or getting on while it is alone, is named again when a player
+joins and it has an element id (`[?]` not run in the game). A rider stays when
 the driver leaves. An ATV with a rider is not carried: the host refuses the takeover, and a
 carry already held is let go. The drill `coop/dev/atv_seat_drill` judges it on two
 peers and on three: a boarding, every way off, a driver who leaves, a kerfur beside a rider, the ATV's end, and a client that joins
