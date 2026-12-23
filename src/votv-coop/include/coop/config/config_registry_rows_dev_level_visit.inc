@@ -15,7 +15,7 @@ CFG_ENUM(level_visit_drill, "level_visit_drill", "dev", "off", "off|client|host|
     "holds inside the map, by class (level-visit: MEASURE; run it with --client-after 'level-visit: ARM arrived host "
     "PASS' and the clip start, the one start this arm needs no camera for). alone -- the host takes the trip, the client "
     "judges its copy hidden and leaves for good to the main menu; ten ticks past the teardown the host must still be in "
-    "the map (else FAIL, the expected answer today), and then level_visit_end ends the visit and it must come back. "
+    "the map (else FAIL), and then level_visit_end ends the visit and it must come back. "
     "The host prints 'rig: VERDICT level-visit "
     "PASS|FAIL|INVALID' and 'level-visit: DONE <role>'; each peer prints 'level-visit: ARM <step> <role> "
     "PASS|FAIL|INVALID'. Red arms: level_visit_hide_off, backrooms_close_off and visit_sky_all (the visitor's sky check). It "

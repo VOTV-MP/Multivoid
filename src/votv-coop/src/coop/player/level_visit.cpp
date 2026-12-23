@@ -736,7 +736,8 @@ void Tick() {
     }
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;  // the host alone keeps its visit
     if (g_phase != Phase::None) {
         void* me = Local();
         Finish(false, L"the session ended");

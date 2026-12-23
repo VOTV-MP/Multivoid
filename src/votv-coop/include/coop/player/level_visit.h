@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstdint>
 #include <string>
 
@@ -62,8 +64,11 @@ void Tick();
 // A slot's occupant left: what its poses recorded is forgotten.
 void OnPeerLeft(uint8_t slot);
 
-// The session ended: a visit in progress is undone and the player put back where it clipped.
-void OnDisconnect();
+// SessionEnd: a visit in progress is undone and the player put back where it clipped. LastPeerLeft: everything is kept,
+// the trip is this machine's own and goes on. No world change needs a listener of its own: a travel out of the gameplay
+// world ends the session (the registry reaper's end of a travel), so SessionEnd finishes the visit then, and with guests
+// on the same state lives by the same rule.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // One of the maps a clip sends a player to (the case of the name does not matter): the visit's, which no other
 // seam refuses. Any thread.
