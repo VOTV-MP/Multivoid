@@ -13,6 +13,7 @@
 #include "coop/commands/command_dispatcher.h"
 #include "coop/commands/command_line.h"
 #include "coop/commands/moderation_commands.h"
+#include "coop/commands/mute_commands.h"
 #include "coop/commands/mv_commands.h"
 #include "coop/commands/settings_commands.h"
 
@@ -22,6 +23,8 @@
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/cremate.h"
 #include "coop/moderation/moderation.h"
+#include "coop/moderation/mute.h"
+#include "coop/moderation/mute_list.h"
 #include "coop/moderation/seen_players.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/peer_identity.h"
@@ -180,6 +183,22 @@ coop::commands::moderation::Ports RealModerationPorts() {
     return p;
 }
 
+// The mute commands' ports: the verbs of coop/moderation/mute and the store they write.
+coop::commands::mute::Ports RealMutePorts() {
+    coop::commands::mute::Ports p;
+    p.mute = &coop::moderation::mute::Mute;
+    p.muteOffline = &coop::moderation::mute::MuteOffline;
+    p.unmute = &coop::moderation::mute::Unmute;
+    p.muted = &coop::mute_list::List;
+    p.storeReadOnly = &coop::mute_list::IsReadOnly;
+    p.now = &coop::permissions::host::NowSeconds;
+    p.hosted = &coop::moderation::HostedSessionRunning;
+    p.recordNick = &RecordNick;
+    p.notify = &ReplyTo;
+    p.log = &LogAction;
+    return p;
+}
+
 // The settings commands' ports. A word names a row by its key; only a server-scope row that is not
 // a credential can be set or reset by name, so a local row is never reachable from a command line.
 const coop::config_registry::Row* RowNamed(std::string_view word) {
@@ -248,6 +267,8 @@ struct RegistryHolder {
             UE_LOGE("command_sync: builtin registration refused");
         if (!coop::commands::moderation::Register(registry, RealModerationPorts()))
             UE_LOGE("commands: the moderation commands did not register");
+        if (!coop::commands::mute::Register(registry, RealMutePorts()))
+            UE_LOGE("commands: the mute commands did not register");
         if (!coop::commands::settings::Register(registry, RealSettingsPorts()))
             UE_LOGE("commands: the settings commands did not register");
         if (!coop::commands::mv::Register(registry, RealMvPorts()))

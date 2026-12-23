@@ -288,6 +288,8 @@ DispatchResult Dispatch(const Registry& reg, const Caller& caller, std::string_v
                 return false;
             }
             ctx.booleans[i] = value;
+        } else if (a.kind == ArgKind::Duration && a.allowForever && EqualsAsciiNoCase(word, "forever")) {
+            ctx.integers[i] = 0;  // no end: the clock is not asked
         } else if (a.kind == ArgKind::Duration) {
             if (policy.nowSeconds == nullptr) {
                 refusal = "The clock is not available.";

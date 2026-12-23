@@ -6,10 +6,9 @@
 
 #include "coop/commands/moderation_commands.h"
 
-#include "coop/commands/action_source.h"
 #include "coop/commands/command_dispatcher.h"
+#include "moderation_command_parts.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -18,114 +17,15 @@ namespace coop::commands::moderation {
 namespace {
 
 using coop::moderation::ModResult;
-using coop::moderation::PlayerToken;
 using coop::moderation::TeleportEnd;
-using coop::moderation::TokenFor;
-
-std::string ShortId(const std::string& id) { return id.substr(0, 8); }
-
-const char* ResultName(ModResult r) {
-    switch (r) {
-        case ModResult::Done: return "Done";
-        case ModResult::NoSession: return "NoSession";
-        case ModResult::Gone: return "Gone";
-        case ModResult::NoId: return "NoId";
-        case ModResult::NotBanned: return "NotBanned";
-        case ModResult::Failed: return "Failed";
-        case ModResult::Same: return "Same";
-        case ModResult::NoPosition: return "NoPosition";
-        case ModResult::Seated: return "Seated";
-        case ModResult::NotMuted: return "NotMuted";
-    }
-    return "?";
-}
-
-std::string Unmapped(const char* verb, const std::string& who, ModResult r) {
-    return std::string("Could not ") + verb + " " + who + " (" + ResultName(r) + ").";
-}
-
-const PlayerView* ViewOf(const std::vector<PlayerView>& players, int slot) {
-    for (const PlayerView& v : players)
-        if (v.slot == slot) return &v;
-    return nullptr;
-}
-
-PlayerToken TokenOf(const PlayerView& v) {
-    return TokenFor(v.slot, static_cast<uint16_t>(v.playerNo), v.generation);
-}
 
 TeleportEnd EndOf(const PlayerView& v) {
     return {v.slot, static_cast<uint16_t>(v.playerNo), v.generation};
 }
 
-// The player the argument at `arg` resolved to (the dispatcher resolved it against the same
-// list), or null.
-const PlayerView* TargetView(const Context& ctx, size_t arg) {
-    const TargetResult& t = ctx.targets[arg];
-    return t.slots.empty() ? nullptr : ViewOf(ctx.players, t.slots[0]);
-}
-
-// The typed reason, empty when none was given.
-std::string ReasonText(const Context& ctx, size_t arg) {
-    return ctx.given[arg] ? ctx.texts[arg] : std::string();
-}
-
-// MTA's verbs log a prose line each
-// (reference/mtasa-blue/Server/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp:11915-11919,
-// 12050-12054: target, actor, reason; UNBAN the actor only, :12238); ours keeps LuckPerms' action
-// record, the description being the command line, so the one log reads in one grammar with `/mv`'s.
-// Called after the verb's outcome is known, only for the outcomes that acted.
-coop::permissions::Action ActionOf(const Context& ctx, const std::string& targetId, const std::string& targetName,
-                                   const std::string& description) {
-    coop::permissions::Action a;
-    FillSource(ctx, a);
-    a.targetType = "user";
-    a.targetId = targetId;
-    a.targetName = targetName;
-    a.description = description;
-    return a;
-}
-
-void Record(const Ports& p, const Context& ctx, const std::string& targetId, const std::string& targetName,
-            const std::string& description) {
-    if (!p.log) return;
-    p.log(ActionOf(ctx, targetId, targetName, description));
-}
-
-std::string IdOrUnproved(const std::string& id) { return id.empty() ? "unproved" : id; }
-
 // The typed reason, else the verb's default: the text the command line names in the record.
 std::string ReasonOrDefault(const std::string& reason, const char* fallback) {
     return reason.empty() ? std::string(fallback) : reason;
-}
-
-// "<caller> kicked|banned <target>[: <reason>]" to every player the dispatcher listed as holding
-// the notify node, and to the host's own feed when a client acted (the host's reply is its own).
-std::vector<Caller> NotifyRecipients(const Context& ctx) {
-    std::vector<Caller> out;
-    for (const PlayerView& v : ctx.players) {
-        if (std::find(ctx.notifySlots.begin(), ctx.notifySlots.end(), v.slot) == ctx.notifySlots.end())
-            continue;
-        Caller to;
-        to.slot = v.slot;
-        to.generation = v.generation;
-        out.push_back(to);
-    }
-    if (ctx.caller.slot > 0) {
-        Caller host;
-        host.slot = 0;
-        host.isOperator = true;
-        out.push_back(host);
-    }
-    return out;
-}
-
-void NotifyOthers(const Ports& p, const Context& ctx, const char* verb, const std::string& target,
-                  const std::string& reason) {
-    const PlayerView* caller = ViewOf(ctx.players, ctx.caller.slot);
-    std::string line = (caller != nullptr ? caller->nick : std::string("Someone")) + " " + verb + " " + target;
-    if (!reason.empty()) line += ": " + reason;
-    for (const Caller& to : NotifyRecipients(ctx)) p.notify(to, line);
 }
 
 Handler KickHandler(const Ports& p) {
@@ -138,8 +38,8 @@ Handler KickHandler(const Ports& p) {
         switch (r) {
             case ModResult::Done:
                 ctx.Reply("Kicked " + v->nick + ".");
-                NotifyOthers(p, ctx, "kicked", v->nick, reason);
-                Record(p, ctx, v->playerId, v->nick,
+                NotifyOthers(p.notify, ctx, "kicked", v->nick, reason);
+                Record(p.log, ctx, v->playerId, v->nick,
                        "/kick " + IdOrUnproved(v->playerId) + " " +
                            ReasonOrDefault(reason, coop::moderation::kKickDefaultReason));
                 break;
@@ -163,8 +63,8 @@ Handler BanHandler(const Ports& p, bool byAddress) {
             switch (r) {
                 case ModResult::Done:
                     ctx.Reply("Banned " + who + " (offline).");
-                    NotifyOthers(p, ctx, "banned", who, reason);
-                    Record(p, ctx, t.offlineId, recorded,
+                    NotifyOthers(p.notify, ctx, "banned", who, reason);
+                    Record(p.log, ctx, t.offlineId, recorded,
                            std::string(byAddress ? "/ban " : "/banid ") + t.offlineId + " " +
                                ReasonOrDefault(reason, coop::moderation::kBanDefaultReason));
                     break;
@@ -179,8 +79,8 @@ Handler BanHandler(const Ports& p, bool byAddress) {
         switch (r) {
             case ModResult::Done:
                 ctx.Reply("Banned " + v->nick + " (" + ShortId(v->playerId) + ").");
-                NotifyOthers(p, ctx, "banned", v->nick, reason);
-                Record(p, ctx, v->playerId, v->nick,
+                NotifyOthers(p.notify, ctx, "banned", v->nick, reason);
+                Record(p.log, ctx, v->playerId, v->nick,
                        std::string(byAddress ? "/ban " : "/banid ") + v->playerId + " " +
                            ReasonOrDefault(reason, coop::moderation::kBanDefaultReason));
                 break;
@@ -190,13 +90,6 @@ Handler BanHandler(const Ports& p, bool byAddress) {
             default: ctx.Reply(Unmapped("ban", v->nick, r)); break;
         }
     };
-}
-
-bool IsHexPrefix(const std::string& s) {
-    if (s.size() < 8 || s.size() > 32) return false;
-    return std::all_of(s.begin(), s.end(), [](char c) {
-        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-    });
 }
 
 Handler UnbanHandler(const Ports& p) {
@@ -217,7 +110,7 @@ Handler UnbanHandler(const Ports& p) {
         switch (r) {
             case ModResult::Done:
                 ctx.Reply("Unbanned " + id8 + ".");
-                Record(p, ctx, ids[0], std::string(), "/unban " + ids[0]);
+                Record(p.log, ctx, ids[0], std::string(), "/unban " + ids[0]);
                 break;
             case ModResult::NotBanned: ctx.Reply(id8 + " is not banned."); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;
@@ -248,7 +141,7 @@ Handler TpHandler(const Ports& p) {
         switch (r) {
             case ModResult::Done:
                 ctx.Reply("Teleported you to " + v->nick + ".");
-                Record(p, ctx, v->playerId, v->nick, "/tp " + IdOrUnproved(v->playerId));
+                Record(p.log, ctx, v->playerId, v->nick, "/tp " + IdOrUnproved(v->playerId));
                 break;
             case ModResult::Same: ctx.Reply("You are already there."); break;
             case ModResult::Seated: ctx.Reply("You are seated: get out first."); break;
@@ -274,7 +167,7 @@ Handler TphereHandler(const Ports& p) {
                 to.slot = v->slot;
                 to.generation = v->generation;
                 p.notify(to, caller->nick + " brought you to them.");
-                Record(p, ctx, v->playerId, v->nick, "/tphere " + IdOrUnproved(v->playerId));
+                Record(p.log, ctx, v->playerId, v->nick, "/tphere " + IdOrUnproved(v->playerId));
                 break;
             }
             case ModResult::Same: ctx.Reply(v->nick + " is already here."); break;
@@ -316,8 +209,8 @@ Handler CremateHandler(const Ports& p) {
         switch (p.cremate(order)) {
             case Result::Started:
                 ctx.Reply("Sending " + v->nick + " to the crematorium.");
-                NotifyOthers(p, ctx, "is sending", v->nick + " to the crematorium.", std::string());
-                Record(p, ctx, v->playerId, v->nick, "/cremate " + IdOrUnproved(v->playerId));
+                NotifyOthers(p.notify, ctx, "is sending", v->nick + " to the crematorium.", std::string());
+                Record(p.log, ctx, v->playerId, v->nick, "/cremate " + IdOrUnproved(v->playerId));
                 break;
             case Result::Gone: ctx.Reply(v->nick + " already left."); break;
             case Result::NoSession: ctx.Reply(kNoSession); break;

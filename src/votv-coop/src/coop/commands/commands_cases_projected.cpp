@@ -6,6 +6,7 @@
 #include "coop/commands/command_registry.h"
 #include "coop/commands/commands_selftest.h"
 #include "coop/commands/moderation_commands.h"
+#include "coop/commands/mute_commands.h"
 #include "coop/permissions/grants_core.h"
 
 #include <cstddef>
@@ -28,12 +29,13 @@ const char* UndeclaredCommandNode(const Registry& reg, const grants::Entry* tabl
 
 }  // namespace
 
-// The projected table against the registry the host builds: the builtins first, then the moderation
-// commands, which derive the four nodes the table names. The ports are empty: nothing runs a handler.
+// The projected table against the registry the host builds: the builtins first, then the moderation and mute
+// commands, which derive the five nodes the table names. The ports are empty: nothing runs a handler.
 void ProjectedCases(Checker& check) {
     Registry reg;
-    check(RegisterBuiltins(reg) && moderation::Register(reg, moderation::Ports{}),
-          "projected: the builtins and the moderation commands register together");
+    check(RegisterBuiltins(reg) && moderation::Register(reg, moderation::Ports{}) &&
+              mute::Register(reg, mute::Ports{}),
+          "projected: the builtins and the moderation and mute commands register together");
     check(UndeclaredCommandNode(reg, grants::kProjected, static_cast<size_t>(grants::Projected::Count)) == nullptr,
           "projected: every Command entry's node is declared by a registered command");
 

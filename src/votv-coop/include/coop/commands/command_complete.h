@@ -39,9 +39,14 @@ struct CompletionCatalog {
     std::vector<SettingHint> settings;  // server-scope, non-credential rows sorted by key
 };
 
+// A player completion may offer. An `away` one holds no seat: a muted player who left, offered to a Muted
+// argument alone, by the nick on the record or by `shortId` when the record has none.
 struct PlayerHint {
     std::string nick;
     unsigned short playerNo = 0;
+    bool muted = false;
+    bool away = false;
+    std::string shortId;  // the first eight characters of the id, of an `away` one
 };
 
 struct CompletionCandidate {

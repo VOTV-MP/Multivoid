@@ -13,14 +13,17 @@ const Entry kProjected[static_cast<size_t>(Projected::Count)] = {
     // host's net.allow_player_cheats decides (DecideCheatRights), and the bit carries the final answer.
     {"multivoid.dev.local.cheats", "Use the Sandbox menu and the cheat tools; unset, the server setting decides.", false,
      Origin::Right},
-    // The four moderation actions: each node is declared by its command (coop/commands/moderation_commands),
-    // which holds its default and description; the bit tells a client's UI whether to offer the action.
+    // The moderation actions, this and the last entry: each node is declared by its command
+    // (coop/commands/moderation_commands, mute_commands), which holds its default and description; the bit tells a
+    // client's UI whether to offer the action.
     {"multivoid.tp", nullptr, false, Origin::Command},
     {"multivoid.tphere", nullptr, false, Origin::Command},
     {"multivoid.kick", nullptr, false, Origin::Command},
     {"multivoid.ban", nullptr, false, Origin::Command},
     // The Sandbox menu's bit, of the cheats node above: one answer of the host's covers both.
     {"multivoid.dev.local.cheats", nullptr, false, Origin::SharedNode},
+    // The mute, after the others: the table is in wire order, and it grows at its end.
+    {"multivoid.mute", nullptr, false, Origin::Command},
 };
 
 CheatRow CheatRowOfToken(std::string_view token) {

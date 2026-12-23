@@ -449,14 +449,14 @@ connections one address may open in a window (sixteen per thirty seconds by defa
 setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
 
 The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` --
-which the Players page runs for the host. A friend can be given
-`/kick`, `/ban`, `/banid`, `/unban`, `/tp` or `/tphere` by a line in the server's permission files
-(`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`, LuckPerms' format, e.g.
-`{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the Players page's
-Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither
-works on a player still joining or sitting in a seat, and each trusts the position the other game reports. The host can allow everyone
-`/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in a file named by its own
-id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`) is safe from a friend.
+which the Players page runs for the host -- and `/mute` and `/unmute` ([voice-and-chat.md](voice-and-chat.md#the-mute)).
+A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere` or the two mute commands by a line in the
+server's permission files (`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`,
+LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the Players
+page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to
+you; neither works on a player still joining or sitting in a seat, and each trusts the position the other game reports.
+The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in
+a file named by its own id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend.
 
 `/cremate <who>` sends a player to the crematorium; the Players page has it as **Send to the crematorium...** (it asks again before it acts). The host opens the nearest cremator's door and orders the
 player to its firebox, the way `/tphere` moves a player. The cremator's burn volume taking the player
@@ -596,5 +596,5 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | sleep | `coop/player/sleep_sync`, `coop/player/sleep_rest`, `coop/player/nightmare_roll`, `harness/autotest/autotest_nightmare.cpp` (the drill) |
 | another map (the backrooms) | `coop/player/level_visit`, `ue_wrap/world/level_instance`, `harness/autotest/autotest_level_visit.cpp` (the drill) |
 | inventory | `coop/items/player_inventory_sync` |
-| moderation | `coop/moderation/moderation`, `coop/moderation/ban_list`, `coop/moderation/seen_players` |
+| moderation | `coop/moderation/moderation`, `coop/moderation/ban_list`, `coop/moderation/seen_players`, `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/commands/moderation_commands`, `coop/commands/mute_commands` |
 | tests | `harness/autotest/autotest_death.cpp` (the drill) + `death_state_probe.cpp` (the reads it and `autotest_runend.cpp` share), `autotest_damage.cpp`, `autotest_playerdmg.cpp`, `autotest_ragdoll.cpp`, `autotest_puppetframe.cpp`; the hurt tint drill (`coop/dev/hurt_tint_drill`, two players, red arm) |

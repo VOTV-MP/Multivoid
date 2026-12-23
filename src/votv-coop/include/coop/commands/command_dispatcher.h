@@ -51,8 +51,9 @@ struct Policy {
 // each vector has one entry per `args` index. `given[i]` is false for an absent optional
 // argument; `targets[i]` is filled for Player / PlayerOrId / Players (an offline PlayerOrId target
 // has `offline` set, `offlineId`, and no slots), `integers[i]` for Integer and Duration (an
-// absolute expiry in epoch seconds), `booleans[i]` for Boolean, `contexts` for the Contexts
-// argument; `texts[i]` is the word (the raw remainder for Rest and Contexts) for every kind.
+// absolute expiry in epoch seconds; 0 for the word `forever` where the argument takes it),
+// `booleans[i]` for Boolean, `contexts` for the Contexts argument; `texts[i]` is the word (the raw
+// remainder for Rest and Contexts) for every kind.
 // `notifySlots` is filled for a spec with a Notify qualifier: the seated slots, other than the
 // caller's and the host's, that hold its node (`<the spec's node>.<name>`, or the qualifier's own
 // `node` when it names one).

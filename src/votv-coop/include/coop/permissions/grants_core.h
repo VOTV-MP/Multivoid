@@ -1,6 +1,6 @@
 // coop/permissions/grants_core.h -- the local grants' engine-free core: the table of nodes the host
 // projects to a machine (the dev features it shows locally, a player's rights to the Sandbox menu and
-// the host's cheat tools, and the four moderation actions its UI may offer), their packing into one
+// the host's cheat tools, and the five moderation actions its UI may offer), their packing into one
 // 64-bit word, the rule that reads a bit, the rule that decides the two cheats rights, and the rule
 // that says when the host computes them again. A bit is display only: the host's own check stays
 // the authority. Time and the session's serial are
@@ -17,7 +17,9 @@ namespace coop::permissions::grants {
 
 // A node the host projects to a machine, in wire order: kind 168 carries one bit per entry, entry 0
 // the lowest bit.
-enum class Projected : uint8_t { Freecam, Hud, Overlay, Cheats, Tp, Tphere, Kick, Ban, SandboxMenu, Count };
+enum class Projected : uint8_t {
+    Freecam, Hud, Overlay, Cheats, Tp, Tphere, Kick, Ban, SandboxMenu, Mute, Count
+};
 
 static_assert(static_cast<size_t>(Projected::Count) <= 32, "the bits travel in a uint32_t");
 

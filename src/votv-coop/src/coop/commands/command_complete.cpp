@@ -191,8 +191,11 @@ void SuggestRoots(const CompletionCatalog& cat,
     for (auto& it : items) out.push_back(std::move(it.c));
 }
 
+// `mutedOnly` is a Muted argument: the muted players alone, seated or away. Every other argument names a
+// seated player, so an away one is not offered.
 void SuggestPlayers(std::string_view prefix,
                     bool allowSelectors,
+                    bool mutedOnly,
                     const std::vector<PlayerHint>& players,
                     std::vector<CompletionCandidate>& out) {
     const std::u32string needle = coop::text::FoldForMatch(prefix);
@@ -204,6 +207,7 @@ void SuggestPlayers(std::string_view prefix,
     };
     std::vector<Item> items;
     for (const auto& p : players) {
+        if (mutedOnly ? !p.muted : p.away) continue;
         if (hashMode) {
             if (p.playerNo == 0) continue;
             char num[16];
@@ -217,13 +221,14 @@ void SuggestPlayers(std::string_view prefix,
             }
             continue;
         }
-        const std::u32string fn = coop::text::FoldForMatch(p.nick);
+        const std::string& name = p.away && p.nick.empty() ? p.shortId : p.nick;
+        const std::u32string fn = coop::text::FoldForMatch(name);
         if (ContainsFold(fn, needle)) {
             char idBuf[24] = {};
             if (p.playerNo != 0)
                 std::snprintf(idBuf, sizeof(idBuf), "#%u", static_cast<unsigned>(p.playerNo));
             items.push_back(Item{
-                CompletionCandidate{QuoteIfNeeded(p.nick), p.nick, idBuf, true},
+                CompletionCandidate{QuoteIfNeeded(name), name, p.away ? p.shortId : std::string(idBuf), true},
                 StartsWithFold(fn, needle),
             });
         }
@@ -344,7 +349,7 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
                 res.usageDesc = node->description;
                 const ArgSpec& targetArg = node->args[0];
                 if (targetArg.kind == ArgKind::Player || targetArg.kind == ArgKind::PlayerOrId)
-                    SuggestPlayers(activeWord, false, players, res.candidates);
+                    SuggestPlayers(activeWord, false, false, players, res.candidates);
                 return res;
             }
             const size_t verbAt = next + 1;
@@ -422,14 +427,20 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
         case ArgKind::Player:
         case ArgKind::PlayerOrId:
         case ArgKind::Players:
-            SuggestPlayers(activeWord, true, players, res.candidates);
+            SuggestPlayers(activeWord, true, false, players, res.candidates);
+            break;
+        case ArgKind::Muted:
+            SuggestPlayers(activeWord, false, true, players, res.candidates);
             break;
         case ArgKind::Boolean:
             SuggestChoices({"true", "false"}, activeWord, arg.name, res.candidates);
             break;
-        case ArgKind::Duration:
-            SuggestChoices({"5m", "30m", "1h", "1d"}, activeWord, L10N_MARK("duration"), res.candidates);
+        case ArgKind::Duration: {
+            std::vector<std::string> choices{"5m", "30m", "1h", "1d"};
+            if (arg.allowForever) choices.emplace_back("forever");
+            SuggestChoices(choices, activeWord, L10N_MARK("duration"), res.candidates);
             break;
+        }
         default:
             break;
     }

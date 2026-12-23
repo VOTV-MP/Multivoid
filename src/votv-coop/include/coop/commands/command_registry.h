@@ -41,6 +41,8 @@ enum class ArgKind : uint8_t {
     Duration,  // a LuckPerms duration or an epoch second, as an absolute expiry (integers[i]); an
                // optional one is taken when the word has a duration's shape, then its value is judged
     Contexts,  // every remaining word, each `key=value` (Context::contexts); last and optional
+    Muted,     // one word naming a muted player: parsed as a Word, the handler matches it against the mute
+               // records; completion offers the muted players, those who are away too
 };
 
 struct ArgSpec {
@@ -50,6 +52,8 @@ struct ArgSpec {
     // A Player / PlayerOrId target that is slot 0 is refused: the host is the server, it cannot be
     // acted on ("That is the host -- it cannot be <pastTense>.").
     bool notHost = false;
+    // A Duration that also takes the word `forever`: an expiry of 0, which is no end.
+    bool allowForever = false;
 };
 
 // What a command checks about its target before the handler runs, each a node

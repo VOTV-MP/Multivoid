@@ -12,6 +12,7 @@
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/moderation/mute_list.h"
 #include "coop/player/roster.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -264,6 +265,33 @@ void RefreshEmoji(const std::string& line, size_t caret) {
     g_emojiLen = caret - static_cast<size_t>(colon);
 }
 
+// The players completion may name: everyone seated, and on the host, which holds the mute records, the muted
+// players who are away, so /unmute can offer them.
+std::vector<coop::commands::PlayerHint> PlayersOf(const coop::roster::Snapshot& snapshot) {
+    std::vector<coop::commands::PlayerHint> players;
+    players.reserve(static_cast<size_t>(std::max(0, snapshot.count)));
+    for (int i = 0; i < snapshot.count; ++i) {
+        const auto& row = snapshot.rows[i];
+        if (!row.connected) continue;
+        coop::commands::PlayerHint hint{row.nick, row.playerNo};
+        hint.muted = row.muted;
+        players.push_back(std::move(hint));
+    }
+    if (!snapshot.localIsHost) return players;
+    for (const coop::mute_list::Entry& e : coop::mute_list::List()) {
+        bool seated = false;
+        for (int i = 0; i < snapshot.count && !seated; ++i)
+            seated = snapshot.rows[i].connected && std::string_view(snapshot.rows[i].playerId) == e.id;
+        if (seated) continue;
+        coop::commands::PlayerHint hint{e.nick, 0};
+        hint.muted = true;
+        hint.away = true;
+        hint.shortId = std::string(e.id).substr(0, 8);
+        players.push_back(std::move(hint));
+    }
+    return players;
+}
+
 void RefreshCommand(const std::string& line, size_t caret) {
     const size_t clamped = std::clamp<size_t>(caret, 1, line.size());
     const std::string_view afterSlash(line.data() + 1, clamped - 1);
@@ -286,13 +314,7 @@ void RefreshCommand(const std::string& line, size_t caret) {
     }
     coop::roster::Snapshot snapshot;
     coop::roster::GetSnapshot(snapshot);
-    std::vector<coop::commands::PlayerHint> players;
-    players.reserve(static_cast<size_t>(std::max(0, snapshot.count)));
-    for (int i = 0; i < snapshot.count; ++i) {
-        if (!snapshot.rows[i].connected) continue;
-        players.push_back(coop::commands::PlayerHint{snapshot.rows[i].nick, snapshot.rows[i].playerNo});
-    }
-    g_comp = coop::commands::CompleteCommandLine(*catalog, afterSlash, players);
+    g_comp = coop::commands::CompleteCommandLine(*catalog, afterSlash, PlayersOf(snapshot));
 }
 
 }  // namespace

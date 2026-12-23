@@ -137,9 +137,18 @@ included; voice already on its way, some tens of milliseconds, still plays. The 
 language, for how long and why. A line they still type is answered that it was not sent, and when the time runs out
 or the mute is lifted they are told at once. Everyone's roster says the player is muted on this server.
 
+Two commands run it, for the host and for a friend who holds `multivoid.mute`.
+`/mute <who> [duration] [reason...]` takes a name, a number or a player id; a full 32-character id reaches a player who
+is away, which a friend may do only with `multivoid.mute.offline` and only for a player the host has seen. With no
+duration, or `forever`, the mute holds until someone lifts it. `/unmute <who>` lifts one by name, number or the first
+8 characters of the id, whether the player is here or away, and `/unmute` alone lists who is muted. Nobody can mute or
+unmute themselves, the host cannot be muted, and `multivoid.mute.exempt` protects a player from a friend
+(`coop/commands/mute_commands`).
+
 The mute is the host's. It is kept in the hosted server's folder as `mutes.json`, by the player's proved id and with
 its end, so leaving and joining again does not lift it and it survives a restart of the host
-(`coop/moderation/mute_list`). If that file cannot be read, it mutes nobody and the host does not rewrite it.
+(`coop/moderation/mute_list`). If that file cannot be read, it mutes nobody and the host does not rewrite it, and
+`/mute` then says that its mute holds for this session only.
 
 Both gates are on the host and ask the store each time (`coop/moderation/mute`). A muted client's chat line is
 refused after the rate check and before the text is read, so it enters no record. The net thread drops a muted
@@ -212,7 +221,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
-| mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice` |
+| mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |

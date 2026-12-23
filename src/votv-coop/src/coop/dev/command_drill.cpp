@@ -100,6 +100,7 @@ constexpr const char* kHostLines[] = {
     "protects, kick.exempt does not.",
     kHelpLine,
     "/kick <who> [reason...] -- Disconnects a player.",
+    "/mute <who> [duration] [reason...] -- Silences a player's chat and voice for everyone.",
     "/mv user <who> permission set <node> [value] [contexts...] -- Sets a permission on a player.",
     "/mv user <who> permission unset <node> [contexts...] -- Removes a permission from a player.",
     "/mv user <who> permission settemp <node> [value] <for> [contexts...] -- Sets a permission on a player for a "
@@ -126,6 +127,7 @@ constexpr const char* kHostLines[] = {
     "/tp <who> -- Takes you to a player.",
     "/tphere <who> -- Brings a player to you.",
     "/unban <id> -- Lifts a ban.",
+    "/unmute [who] -- Lifts a mute, or lists who is muted.",
     kUnknownLine};
 constexpr const char* kClientLines[] = {kHelpLine, kUnknownLine};
 

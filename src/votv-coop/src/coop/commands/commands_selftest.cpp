@@ -726,6 +726,7 @@ bool RunSelftest() {
     QualifierCases(check);
     ProjectedCases(check);
     ModerationCases(check);
+    MuteCases(check);
     SettingsCases(check);
     GrammarCases(check);
     MvCases(check);
