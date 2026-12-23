@@ -8,19 +8,11 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace coop::net { class Session; }
-
 namespace coop::dev::pi3_drill::detail {
 
 constexpr int kMaxVerbs = 6;
 
-enum class ArmId : uint8_t { Off, Kelura, Orborb, OrbBirth, Grunt, Control, Mirror };
-
-// The mirror arm's words (DevDrillMarker, tag kPi3Mirror). Client to host: the number of the leg the client is armed
-// for, which also says every earlier leg is over, and kMirrorLegs + 1 once the last one is. Host to client:
-// kMirrorAbandoned.
-constexpr int      kMirrorLegs = 2;
-constexpr uint32_t kMirrorAbandoned = 100;
+enum class ArmId : uint8_t { Off, Kelura, Orborb, OrbBirth, Grunt, Control };
 
 // The spawner's steps: Wait for the session and the observer, Apart (walk away from the still body), Face it, Rest
 // (the body comes to a stand), Spawn the site with the observer armed, Observe until the horizon. Hold is the
@@ -41,18 +33,14 @@ struct Spec {
     int            horizonMs;   // how long the arm watches after its anchor, measured from its red (pi3_arms.cpp)
 };
 
-// The table's rows, in the order the arms use them: a row arm's own, the control's and the mirror arm's two.
-enum SpecId : int {
-    kSpecKelura, kSpecOrborb, kSpecOrbBirth, kSpecGrunt, kSpecControl, kSpecMirrorW, kSpecMirrorBl,
-    kSpecCount
-};
+// The table's rows, in the order the arms use them: a row arm's own, then the control's.
+enum SpecId : int { kSpecKelura, kSpecOrborb, kSpecOrbBirth, kSpecGrunt, kSpecControl, kSpecCount };
 const Spec& SpecOf(int id);
 
-// The arm a config value names (Off for anything else), the config value of an arm, and the row an arm's leg uses
-// (the leg only matters to Mirror, 1..2).
+// The arm a config value names (Off for anything else), the config value of an arm, and the row an arm uses.
 ArmId       ArmFromName(const char* name);
 const char* ArmName(ArmId arm);
-int         SpecIdOf(ArmId arm, int leg);
+int         SpecIdOf(ArmId arm);
 
 // The spec's class: from the index, else loaded by its path; null when neither finds it.
 void* ResolveClass(const Spec& spec);
@@ -85,9 +73,5 @@ const char* Unmet(const Spec& spec, const Seen* seen, int n, bool counterOk);
 void FormatVerbs(char* out, size_t cap, const Seen* seen, int n);
 void LogSeen(const char* label, bool complete, const Seen* seen, int n, int puppet, int own);
 void LogStill(const char* arm, const Seen* seen, int n, int own);
-
-// The mirror arm's client half (pi3_mirror_arm.cpp): its pump tick, and the session's end.
-void MirrorClientTick(coop::net::Session& session);
-void MirrorClientDisconnect();
 
 }  // namespace coop::dev::pi3_drill::detail

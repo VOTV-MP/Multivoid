@@ -324,17 +324,6 @@ void SetUpPresentation(void* actor, Origin origin) {
     UE_LOGI("npc_mirror_brain: %ls mirror brain off, presentation %s", R::ClassNameOf(actor).c_str(), presentation);
 }
 
-bool GraphWatchLive(void* cls) {
-    bool covered = false;
-    for (size_t i = 0; i < kFamilyCount; ++i) {
-        const Family& f = kFamilies[i];
-        if (!f.graph || !ChainHasFamily(cls, f)) continue;
-        if (!sg::NameWatchLive(*f.graph, kTagBase + static_cast<int>(i))) return false;
-        covered = true;
-    }
-    return covered;
-}
-
 void Install() {
     ResolveClassNames();   // a latch; the lookups also ask for it
     static bool s_watchesTried = false, s_watchesTaken = true;

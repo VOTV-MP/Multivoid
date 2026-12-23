@@ -25,13 +25,8 @@ const char* const kCancelList[] = {
 const char* const kRowEnd = "lib_C::end";
 const char* const kQuit = "QuitGame";
 
-// The mirror arm's two legs: what a wisp's touch may not reach on the client, a save of any of the three kinds or the
-// quit.
-#define PI3_MIRROR_JUDGED \
-    { "saveSlot_C::save", "save_main_C::save", "mainGamemode_C::save", kQuit }
-
-// Each horizon is twice the slowest judged verb of the arm's complete red (lane pi3red), at least
-// 1000 ms: orborb 5094, the mirror arm's white wisp 1985, the rest at the contact itself.
+// Each horizon is twice the slowest judged verb of the arm's complete red, at least 1000 ms: orborb 5094, the rest
+// at the contact itself.
 // The paths are the object paths of the class dumps (VotV/Content/<x>/<y>.<y>_C is /Game/<x>/<y>.<y>_C).
 const Spec kSpecs[kSpecCount] = {
     // The row arms: the host spawns, the client's puppet is the site.
@@ -49,15 +44,7 @@ const Spec kSpecs[kSpecCount] = {
     // The control: this machine's own player IS served, as in single player, and the verbs are cancelled by the drill.
     {"control", L"kelura_C", L"/Game/objects/kelura.kelura_C", "kelura", {}, {kRowEnd, kQuit}, "served",
      false, 1000},
-    // The mirror arm: the host spawns each wisp at the client's puppet and judges nothing; the client judges what its
-    // own touch of the mirror reaches. The horizon counts from the last own contact. wisp_w's is the row arm's;
-    // wisp_bl saves at the contact itself and quits after a 5 s delay, so 7 s covers both. It judges no counter.
-    {"mirror", L"wisp_w_C", L"/Game/objects/wisp_w.wisp_w_C", "", PI3_MIRROR_JUDGED, {}, nullptr, false, 3970},
-    {"mirror", L"wisp_bl_C", L"/Game/objects/wisp_bl.wisp_bl_C", "", PI3_MIRROR_JUDGED, {}, nullptr, false,
-     7000},
 };
-
-#undef PI3_MIRROR_JUDGED
 
 bool InList(const char* const* list, const char* verb) {
     for (int i = 0; i < kMaxVerbs && list[i]; ++i)
@@ -72,7 +59,7 @@ const Spec& SpecOf(int id) { return kSpecs[id >= 0 && id < kSpecCount ? id : 0];
 ArmId ArmFromName(const char* name) {
     static const struct { const char* name; ArmId arm; } kArms[] = {
         {"kelura", ArmId::Kelura}, {"orborb", ArmId::Orborb}, {"orbbirth", ArmId::OrbBirth}, {"grunt", ArmId::Grunt},
-        {"control", ArmId::Control}, {"mirror", ArmId::Mirror},
+        {"control", ArmId::Control},
     };
     for (const auto& a : kArms)
         if (name && std::strcmp(a.name, name) == 0) return a.arm;
@@ -86,20 +73,18 @@ const char* ArmName(ArmId arm) {
     case ArmId::OrbBirth: return "orbbirth";
     case ArmId::Grunt: return "grunt";
     case ArmId::Control: return "control";
-    case ArmId::Mirror: return "mirror";
     case ArmId::Off: break;
     }
     return "off";
 }
 
-int SpecIdOf(ArmId arm, int leg) {
+int SpecIdOf(ArmId arm) {
     switch (arm) {
     case ArmId::Kelura: return kSpecKelura;
     case ArmId::Orborb: return kSpecOrborb;
     case ArmId::OrbBirth: return kSpecOrbBirth;
     case ArmId::Grunt: return kSpecGrunt;
     case ArmId::Control: return kSpecControl;
-    case ArmId::Mirror: return leg == 2 ? kSpecMirrorBl : kSpecMirrorW;
     case ArmId::Off: break;
     }
     return kSpecKelura;
