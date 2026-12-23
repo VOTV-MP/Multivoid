@@ -149,8 +149,8 @@ bool PressSeat(const std::string& step, uint8_t ask) {
     return true;
 }
 
-// A seated body has no controller of its own, so a plate asked of the body's is not made. The plates are made anew every tick and the
-// seat took several to settle: these are the seat's. The driver at least is in the session.
+// A passenger's body keeps its own controller (the driver's has none while it drives), so its plates are projected as on foot. They are
+// made anew every tick and the seat took several to settle: these are the seat's. The driver at least is in the session.
 bool SeesOthers(const std::string& step) {
     static coop::nameplate::Snapshot snap;
     int inView = 0;
