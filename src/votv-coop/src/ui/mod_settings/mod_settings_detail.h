@@ -311,6 +311,9 @@ void FillMeter(size_t index, bool always);
 void FillToken(size_t index, const std::string& token);
 // What a row's widget holds, as the row's token (the stage's value); false when the widget cannot be read.
 bool WidgetToken(size_t index, std::string& out);
+// The standing sections' words written again after the mod's language changed: headers, rows and the part's own. The widgets
+// stay, so folded areas, the scroll offset, what is staged and the click bindings do too.
+void Relabel();
 // Which row owns this slot object, or -1.
 int RowOfSlot(void* slot);
 // The label a row shows: its msgid's translation.

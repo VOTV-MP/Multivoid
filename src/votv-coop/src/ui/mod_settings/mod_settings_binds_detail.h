@@ -32,6 +32,8 @@ size_t KeyTableSize();
 bool EnsureRows(void* keybinds, const char** why);
 // The game's gen() has run in this screen: the rows are found in its list, and made again when they are not.
 void OnListRebuilt(void* keybinds);
+// The mod's language changed: the standing area's heading and the rows' names are written again. Nothing without an area.
+void Relabel();
 // Which of our rows this slot widget is, or -1; and which row of the table a config row is, or -1.
 int RowOfSlot(void* slot);
 int IndexOfConfigRow(const coop::config_registry::Row* row);

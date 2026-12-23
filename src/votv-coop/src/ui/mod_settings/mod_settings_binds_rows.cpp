@@ -22,6 +22,7 @@
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 
 #include <string>
@@ -239,6 +240,16 @@ bool EnsureRows(void* keybinds, const char** why) {
     ShowStandingNotes();
     UE_LOGI("%s: binds: BUILT %zu key rows in the Binds screen %p", kTag, kRowCount, keybinds);
     return true;
+}
+
+void Relabel() {
+    State& s = St();
+    void* const area = s.area.Get();
+    if (!area) return;
+    if (void* const header = AreaHeader(area)) ue_wrap::engine::SetWidgetText(header, Wide(l10n::T(kHeader)).c_str());
+    for (size_t i = 0; i < kRowCount; ++i)
+        if (void* const slot = s.row[i].Get()) FIO::WriteTextMember(slot, L"data", L"displayName_", Wide(LabelOf(i)).c_str());
+    ShowStandingNotes();   // each row's name, with the note that stands beside it
 }
 
 int RowOfSlot(void* slot) {

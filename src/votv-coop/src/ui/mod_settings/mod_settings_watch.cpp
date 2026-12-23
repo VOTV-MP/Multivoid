@@ -324,6 +324,15 @@ const char* BindsObserverMissing() {
 
 bool PressSettings(void* menu) { return ue_wrap::engine::CallBoundEvent(menu, detail::kMsOpen.Name()); }
 
+void OnLanguageChanged() {
+    if (Built()) {
+        detail::Relabel();
+        detail::ForgetApplied();   // the head lines are written again by the pass
+        detail::ApplyStates();
+    }
+    detail::binds::Relabel();
+}
+
 void OnFrameTail() {
     if (!detail::g_installed) detail::TryInstall();
     detail::FollowMeters();

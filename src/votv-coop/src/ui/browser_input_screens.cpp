@@ -203,8 +203,7 @@ void ReleaseScreen(Screen& s) {
     ue_wrap::widget_click::Unbind(s.settingsBtn);
 }
 
-// Every window's handles and the page latch, dropped, so that the next menu tick builds the windows. Release, not Destroy: a
-// tree that died with its menu must not be sent RemoveChild.
+// Every window's handles and the page latch, dropped. Release, not Destroy: a tree that died with its menu takes no call.
 void DropScreens() {
     for (Screen& s : g_screen) {
         ReleaseScreen(s);

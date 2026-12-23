@@ -39,6 +39,10 @@ bool PressSettings(void* menu);
 // mannequin runs and the thumbnails take a world change; the rest is a few flag reads while no screen is up.
 void TickProfile();
 
+// The mod's language changed (coop/language): the standing sections and the Binds screen's rows are relabelled on the widgets
+// that stand, so folded areas, the scroll offset, staged values and click bindings stay. Game thread.
+void OnLanguageChanged();
+
 // ---- for the opener (ui/mod_settings/settings_opener) ----
 
 // A callback with no arguments, on the game thread.

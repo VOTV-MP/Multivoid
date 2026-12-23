@@ -212,6 +212,28 @@ void EnableCopy() {
 
 void OnCopyClick(void* /*widget*/, void*) { Copy(); }
 
+std::wstring CopyLabel() { return coop::text::FromUtf8Lossy(l10n::T("Copy to Custom")); }
+
+// The Copy to Custom row's three texts. The row's beginCalc writes them into its widgets, now and at every later call of the
+// game's.
+bool WriteCopyWords(void* row) {
+    const std::wstring desc = coop::text::FromUtf8Lossy(
+        l10n::T("Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you "
+                "press Apply."));
+    return FIO::WriteTextProperty(row, L"name", CopyLabel().c_str()) && FIO::WriteTextProperty(row, L"description", desc.c_str()) &&
+           FIO::WriteTextProperty(row, L"buttonText", coop::text::FromUtf8Lossy(l10n::T("Copy")).c_str());
+}
+
+void OnRelabel() {
+    if (void* const row = g_copyRow.Get()) {
+        if (!WriteCopyWords(row) || !calls::Void(row, nullptr, L"beginCalc"))
+            UE_LOGW("%s: the Copy to Custom row could not be relabelled", kTag);
+    }
+    if (void* const caption = g_caption.Get())
+        E::SetWidgetText(caption, coop::text::FromUtf8Lossy(CaptionText(g_captionNone)).c_str());
+    g_copyQuery.clear();   // the next pass asks the search about the new label
+}
+
 }  // namespace
 
 bool AfterRow(size_t index, void* settings, void* body, const char** why) {
@@ -221,15 +243,9 @@ bool AfterRow(size_t index, void* settings, void* body, const char** why) {
     if (!ExpectClass(row, L"uicomp_settingsSlot_C", L"the Copy to Custom row", why)) return false;
     void* const button = NS::DonorField(row, L"Button_button");
     if (!ExpectClass(button, L"Button", L"Button_button", why)) return false;
-    const std::wstring label = coop::text::FromUtf8Lossy(l10n::T("Copy to Custom"));
-    const std::wstring desc = coop::text::FromUtf8Lossy(
-        l10n::T("Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you "
-                "press Apply."));
     const bool ok = FIO::WriteIntProperty(row, L"variableIndex", kFreeIndex) && FIO::WriteIntProperty(row, L"variableType", kButtonPage) &&
                     FIO::WriteNameProperty(row, L"specialCase", kSpecialCase) && FIO::WriteObjectProperty(row, L"parent", settings) &&
-                    FIO::WriteTextProperty(row, L"name", label.c_str()) && FIO::WriteTextProperty(row, L"description", desc.c_str()) &&
-                    // beginCalc writes it into the button, now and at every later call of the game's.
-                    FIO::WriteTextProperty(row, L"buttonText", coop::text::FromUtf8Lossy(l10n::T("Copy")).c_str());
+                    WriteCopyWords(row);
     if (!ok || !calls::Void(row, nullptr, L"beginCalc") || !U::AddChild(body, row)) {
         *why = "the Copy to Custom row's fields could not be set or the row could not be attached";
         return false;
@@ -322,8 +338,7 @@ static void ApplyAlong(bool* shows) {
         if (sec.filterQuery != g_copyQuery) {
             g_copyQuery = sec.filterQuery;
             g_copyMatch = true;
-            const std::wstring label = coop::text::FromUtf8Lossy(l10n::T("Copy to Custom"));
-            calls::FilterWidget(settings, label.c_str(), g_copyQuery.c_str(), g_copyMatch);
+            calls::FilterWidget(settings, CopyLabel().c_str(), g_copyQuery.c_str(), g_copyMatch);
         }
         copyShown = g_copyMatch;
     } else {
@@ -371,6 +386,7 @@ void Register() {
     h.unmade = &OnUnmade;
     h.state = &ElementState;
     h.pass = &OnPass;
+    h.relabel = &OnRelabel;
     part::Register(h);
 }
 

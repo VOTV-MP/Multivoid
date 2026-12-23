@@ -27,6 +27,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
@@ -305,6 +306,26 @@ void FillCombo(size_t i, const Entry& e, void* ctl, const std::string& token) {
     if (known || !token.empty()) calls::SetString(ctl, L"ComboBoxString", L"SetSelectedOption", L"Option", current.c_str());
 }
 
+// One standing row's words written again: its name and description, an act's button, a combo's choices, a fact's value and the
+// skin's label. What the widget holds stays.
+void RelabelRow(size_t i, const Entry& e) {
+    Section& sec = Sec();
+    void* const row = sec.row[i].Get();
+    void* const ctl = sec.ctl[i].Get();
+    if (!row || !ctl) return;
+    std::string token;   // a combo's selection, read while its choices still read as they were filled
+    const bool combo = e.kind == Kind::Combo && WidgetToken(i, token);
+    bool ok = FIO::WriteTextProperty(row, L"name", LabelOf(e).c_str()) &&
+              FIO::WriteTextProperty(row, L"description", Wide(l10n::T(e.desc)).c_str());
+    if (e.kind == Kind::Action) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
+    if (!ok || !calls::Void(row, nullptr, L"beginCalc")) UE_LOGW("%s: the row %s could not be relabelled", kTag, NameOf(e));
+    // beginCalc shows a slider row's value box again, which a meter keeps closed to the pointer.
+    if (e.kind == Kind::Meter) E::SetWidgetVisibility(NS::DonorField(row, L"textbox_value"), kHitTestInvisible);
+    if (combo) FillCombo(i, e, ctl, token);
+    if (e.kind == Kind::Info) FillInfo(i, e, row);
+    if (e.kind == Kind::Picture) profile::FillPicture(profile::PictureToken());   // beginCalc wrote over the skin's label
+}
+
 }  // namespace
 
 std::wstring LabelOf(const Entry& e) {
@@ -364,6 +385,20 @@ bool Make(void* settings, ChangedFn changed, const char** why) {
     UE_LOGI("%s: BUILT %d sections, %zu rows in %p", kTag, static_cast<int>(kSectionCount), static_cast<size_t>(kEntryCount),
             settings);
     return true;
+}
+
+void Relabel() {
+    Section& sec = Sec();
+    if (!sec.built || !sec.settings.Get()) return;
+    size_t n = 0, nSections = 0;
+    const Entry* entries = Entries(n);
+    const SectionInfo* sections = Sections(nSections);
+    for (int s = 0; s < kSectionCount; ++s)
+        if (void* const header = AreaHeader(sec.area[s].Get()))
+            E::SetWidgetText(header, Wide(l10n::Tc(kSectionCtx, sections[s].header)).c_str());
+    for (size_t i = 0; i < n; ++i) RelabelRow(i, entries[i]);
+    part::Relabel();
+    std::fill(std::begin(sec.filterKnown), std::end(sec.filterKnown), false);   // the search matches on the labels
 }
 
 void Fill(size_t i) {

@@ -22,6 +22,7 @@ struct Hooks {
     // A state pass begins (`shows` null): what it reads once it keeps until the end. It ends: `shows` says, by section, whether
     // one of the table's rows is shown, and a section whose own extra row is shown sets its entry, so its area stays.
     void (*pass)(bool* shows) = nullptr;
+    void (*relabel)() = nullptr;                   // the mod's language changed: the part's own words are written again
 };
 
 inline Hooks g_hooks;
@@ -49,6 +50,9 @@ inline void PassEnds(bool* shows) {
 }
 inline void Unmade() {
     if (g_hooks.unmade) g_hooks.unmade();
+}
+inline void Relabel() {
+    if (g_hooks.relabel) g_hooks.relabel();
 }
 
 }  // namespace ui::mod_settings::detail::part
