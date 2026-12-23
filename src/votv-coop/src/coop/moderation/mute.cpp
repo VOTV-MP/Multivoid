@@ -8,6 +8,8 @@
 #include "coop/moderation/mute.h"
 
 #include "coop/comms/mute_notice.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/moderation/mute_list.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -46,6 +48,13 @@ struct Tally {
 std::array<Tally, coop::net::kMaxPeers> g_tally;
 
 bool ValidSlot(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers; }
+
+// [dev] The red arm of coop/dev/mute_drill: both gates pass everything. Read once; the voice path asks it only with
+// somebody muted.
+bool GateRed() {
+    static const bool red = coop::config::ResolveEnum(coop::config_registry::rows::mute_drill_red) == "gate";
+    return red;
+}
 
 // The clock a command's duration was read against (Policy::nowSeconds).
 long long Now() { return coop::permissions::host::NowSeconds(); }
@@ -160,7 +169,7 @@ void HostTick() {
 
 bool RefuseLine(coop::net::Session& s, int slot) {
     UE_ASSERT_GAME_THREAD("moderation::mute::RefuseLine");
-    if (!coop::mute_list::AnyMuted()) return false;
+    if (!coop::mute_list::AnyMuted() || GateRed()) return false;
     const std::string id = s.ProvedGuidForSlotWithToken(slot, coop::roster_ledger::Get(slot).bornGeneration);
     const long long now = Now();
     coop::mute_list::Entry m;
@@ -172,7 +181,7 @@ bool RefuseLine(coop::net::Session& s, int slot) {
 }
 
 bool VoiceMuted(coop::net::Session& s, int slot, bool stopMarker) {
-    if (!coop::mute_list::AnyMuted()) return false;
+    if (!coop::mute_list::AnyMuted() || GateRed()) return false;
     const std::string id = s.ProvedGuidForSlot(slot);
     if (!id.empty() && !coop::mute_list::Find(id, Now(), nullptr)) return false;
     if (ValidSlot(slot))

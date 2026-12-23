@@ -4,6 +4,8 @@
 // written. Game thread only.
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::plate_right {
@@ -22,5 +24,9 @@ const char* DeniedLine();
 
 // Says the line in the hint feed.
 void SayDenied();
+
+// [dev] How many times this process has said the line, whatever the feed made of it: the feed folds a repeat of a
+// refusal into the row that stands, so its rows do not count the sayings (coop/dev/mute_drill).
+uint32_t DevSaidCount();
 
 }  // namespace coop::plate_right

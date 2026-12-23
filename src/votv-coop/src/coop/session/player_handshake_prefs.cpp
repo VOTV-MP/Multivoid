@@ -219,7 +219,9 @@ void ConformPlate(net::Session& session, int slot) {
     UE_ASSERT_GAME_THREAD("ConformPlate");
     if (session.role() != net::Role::Host || slot < 1 || slot >= net::kMaxPeers) return;
     bool visible = coop::nameplate::AskedVisibleForSlot(slot);
-    if (!visible) {
+    // [dev] The red arm of coop/dev/mute_drill: the plate is drawn as asked, whatever the permission says.
+    static const bool red = coop::config::ResolveEnum(coop::config_registry::rows::mute_drill_red) == "plate";
+    if (!visible && !red) {
         namespace grants = coop::permissions::grants;
         const grants::Entry& right = grants::kProjected[static_cast<size_t>(grants::Projected::PlateHide)];
         const std::string id = session.ProvedGuidForSlot(slot);

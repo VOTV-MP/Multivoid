@@ -44,6 +44,12 @@ chat in a two-player smoke: keys, Escape, focus, scrolling, fading, cost and a d
 join seed and its missing microphone. Four must-fail switches run after the checks, in the same launch: the paging keys, the
 bar giving way to a dialog, the two-rows-a-tick limit, and the open bar holding the lines' time.
 
+`smoke --observer --rejoin --rejoin-marker "mute-drill: REJOIN A" --rejoin-env VOTVCOOP_MUTE_DRILL_LIFE=2` with
+`mute_drill=on`, `drill_cursor=1` and push-to-talk on the test tone runs the mute drill on three games: a client muted,
+judged at both gates and on its own screen, a late joiner, the muted client's rejoin, the commands and the Players page
+lifting and setting mutes, and the permission to hide one's nameplate. `mute_drill_red=gate` and `=plate` (two games)
+must fail in its first leg; `mute_drill=picture` shoots its screens. Its verdict is `rig: VERDICT mute-drill`.
+
 `ctakerace` is the shape a concurrency test takes here: the host and a client both walk to the
 same container and take the same item at one GO barrier (a future-timestamp sentinel file, which
 gives sub-millisecond simultaneity on one machine); each peer counts the item afterwards and the

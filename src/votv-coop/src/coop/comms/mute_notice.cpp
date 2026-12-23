@@ -18,6 +18,13 @@ namespace {
 using coop::net::MuteNoticePayload;
 using coop::net::MuteNoticeWhat;
 
+// [dev] What was taken, by `what`. Game thread.
+struct Taken {
+    uint32_t count = 0;
+    Notice   last;
+};
+Taken g_taken[static_cast<size_t>(MuteNoticeWhat::Lifted) + 1];
+
 std::string Words(TimeSpan span) {
     char text[64];
     const char* fmt = span.unit == Unit::Minutes ? l10n::Tn("%u min", "%u min", span.count)
@@ -166,7 +173,16 @@ void OnNotice(const uint8_t* p, size_t n) {
     }
     UE_LOGI("mute_notice: what=%u seconds=%u reason='%s'", static_cast<unsigned>(notice.what), notice.secondsLeft,
             ue_wrap::log::Text(notice.reason).c_str());
+    Taken& taken = g_taken[static_cast<size_t>(notice.what)];
+    ++taken.count;
+    taken.last = notice;
     coop::chat_feed::Push(LineFor(notice), coop::chat_feed::Keep::Transient);
+}
+
+uint32_t DevReceived(MuteNoticeWhat what, Notice* last) {
+    const Taken& taken = g_taken[static_cast<size_t>(what)];
+    if (last && taken.count) *last = taken.last;
+    return taken.count;
 }
 
 bool RunSelftest() {

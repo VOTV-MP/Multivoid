@@ -42,7 +42,8 @@ enum class Tag : uint16_t {
     kVoiceTone = 23,    // the voice engine drill's other arms: the speaker's tone, in Hz, as the token
     kPropHealth = 24,   // the prop health drill: the bottle the host names, the health words, the judge and the ended words
     kPropTape = 25,     // the tape drill: the bottle the host names, the health words, the judge, the hand-gone and the ended words
-    kCount = 26,
+    kMute = 26,          // the mute drill: the legs the host announces and ends, the clients' ready, done and failed words
+    kCount = 27,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

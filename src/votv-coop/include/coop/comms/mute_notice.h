@@ -45,6 +45,10 @@ TimeSpan RoundUpSpan(uint32_t seconds);
 // is dropped whole.
 void OnNotice(const uint8_t* p, size_t n);
 
+// [dev] For coop/dev/mute_drill: how many notices of `what` this process has taken, and the newest of them copied
+// into `last` when one is given. Game thread.
+uint32_t DevReceived(coop::net::MuteNoticeWhat what, Notice* last = nullptr);
+
 // The bytes and the edges of the time words. Runs once per process; prints `mute_notice selftest: ALL PASS
 // (%d checks)` or `mute_notice selftest FAIL: %s`.
 bool RunSelftest();

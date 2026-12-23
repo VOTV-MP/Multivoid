@@ -69,6 +69,7 @@
 #include "coop/dev/host_tools_drill.h"  // [dev] the Tools window drill
 #include "coop/dev/mods_drill.h"  // [dev] the other-mods drill
 #include "coop/dev/object_labels_drill.h"  // [dev] the object labels drill
+#include "coop/dev/mute_drill.h"  // [dev] the mute drill
 #include "coop/session/host_intent.h"
 #include "coop/session/server_settings_sync.h"
 #include "coop/session/shutdown.h"
@@ -670,6 +671,7 @@ void Start() {
     ui::host_tools::window::Install();   // the Tools window: its watches, before any session
     coop::dev::host_tools_drill::Install();   // [dev] host_tools_drill: listens for the role lines
     coop::dev::object_labels_drill::Install();   // [dev] object_labels_drill: listens for the hosting line
+    coop::dev::mute_drill::Install();   // [dev] mute_drill: its rows, and the second life's choice to hide its plate
     // A client the server denies hiding its plate is told: its rights arrive at the menu, before its world.
     coop::plate_right::Install(&session_runtime::Session());
 

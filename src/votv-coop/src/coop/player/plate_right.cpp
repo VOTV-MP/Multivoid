@@ -34,6 +34,7 @@ uint32_t g_serial = 0;
 // the session's serial, so a session that ends takes what it owed with it.
 uint32_t g_worldSerial = 0;
 uint32_t g_owedSerial = 0;
+uint32_t g_devSaid = 0;   // [dev] the mute drill's read
 
 // The stored choice is read when the line is said: it concerns a player who chose to hide.
 void SayIfHiding() {
@@ -79,7 +80,10 @@ bool DeniedHere() {
 const char* DeniedLine() { return L10N_MARK("This server does not let you hide your nameplate."); }
 
 void SayDenied() {
+    ++g_devSaid;
     coop::hint_feed::Say(std::string(l10n::T(DeniedLine())), coop::hint_feed::Kind::Refusal);
 }
+
+uint32_t DevSaidCount() { return g_devSaid; }
 
 }  // namespace coop::plate_right

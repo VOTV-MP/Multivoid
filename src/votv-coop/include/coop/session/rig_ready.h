@@ -24,6 +24,7 @@
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/join_resend_drill.h"
 #include "coop/dev/mod_settings_drill.h"
+#include "coop/dev/mute_drill.h"
 #include "coop/dev/netstats_drill.h"
 #include "coop/dev/voice_lines_drill.h"
 #include "coop/dev/voice_key_drill.h"
@@ -76,6 +77,7 @@ inline void Say(const char* milestone) {
     coop::dev::ping_perf::OnMilestone(milestone);
     coop::dev::content_button_drill::OnMilestone(milestone);
     coop::dev::voice_key_drill::OnMilestone(milestone);
+    coop::dev::mute_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 inline void Say(const char* milestone, int slot) {
@@ -100,6 +102,7 @@ inline void Say(const char* milestone, int slot) {
     coop::dev::ping_perf::OnMilestone(milestone);
     coop::dev::content_button_drill::OnMilestone(milestone);
     coop::dev::voice_key_drill::OnMilestone(milestone);
+    coop::dev::mute_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 

@@ -211,3 +211,5 @@
 #include "coop/config/config_registry_rows_dev_hurt_tint.inc"
 // The object labels' layer rows, drill and red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_object_labels.inc"
+// The mute drill, its reds and its second life: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_mute.inc"
