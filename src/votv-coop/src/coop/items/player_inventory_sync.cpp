@@ -2,6 +2,8 @@
 
 #include "coop/items/player_inventory_sync.h"
 
+#include "player_profile_convert.h"
+
 #include "coop/net/blob_chunks.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"   // the seams drill's red arm
@@ -251,6 +253,10 @@ void HostPersistTick(coop::net::Session* s) {
     if (now - g_lastSweep < std::chrono::seconds(1)) return;
     g_lastSweep = now;
     g_assembler.Sweep(now, kAsmTtl);
+    // Added here, on the game thread, ahead of the first conversion.
+    static const bool s_worlds =
+        coop::player_profile_store::SubscribeWorldChanged(&coop::player_profile_convert::ForgetWorld);
+    (void)s_worlds;
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         // The connect-edge push: once a slot is connected and its GUID has arrived (carried in the
         // join), send it its persisted inventory once, latching on a successful enqueue only, so a
@@ -628,32 +634,6 @@ bool BuildFirstJoinStarterKit(ue_wrap::inventory::PlayerInventory& out) {
     return got[0] || got[1] || got[2];
 }
 
-// A stored profile from before the lane moved onto the carried store. Its equipment and hold are
-// the player's own; its inventory third is the projection, so it goes, and the vitals it never
-// held start from the game's defaults. What stays is re-keyed: those files' starter items were
-// copied under the HOST's keys. False if the blob does not parse.
-bool LiftProjectionProfile(std::vector<uint8_t>& blob) {
-    coop::player_profile::Profile p;
-    uint8_t ver = 0;
-    if (!coop::inventory_wire::Deserialize(blob, p, &ver)) return false;
-    if (ver == coop::inventory_wire::kVersion) return true;
-    if (ver == coop::inventory_wire::kVersionIndexed) {
-        blob = coop::inventory_wire::Serialize(p);
-        return true;
-    }
-    auto& inv = p.items;
-    inv.inventory.clear();
-    p.hasVitals = ue_wrap::vitals::ReadDefaults(p.vitals);  // those files held none, and no pose
-    for (auto* arr : {&inv.equipment, &inv.hold})
-        for (auto& e : *arr)
-            if (!e.data.className.empty()) {
-                e.propKey = coop::prop_synth_key::RandomKeyString();
-                e.data.key = e.propKey;
-            }
-    blob = coop::inventory_wire::Serialize(p);
-    return true;
-}
-
 bool SendInventoryToSlot(int peerSlot) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host) return false;  // host pushes; clients receive
@@ -675,11 +655,32 @@ bool SendInventoryToSlot(int peerSlot) {
     }
     std::vector<uint8_t> blob;
     namespace PS = coop::player_profile_store;
+    namespace PC = coop::player_profile_convert;
     const PS::Found found = PS::Get(guid, blob);
+    bool usable = false;
+    if (found == PS::Found::Yes) {
+        int emptied = 0;
+        switch (PC::BringUp(blob, emptied)) {
+        case PC::Stored::NotYet:
+            return false;  // the world is not up: asked again next tick
+        case PC::Stored::Current:
+            usable = true;
+            break;
+        case PC::Stored::Converted:
+            // Stored, then read back, so the amender rewrites the version it can read.
+            PS::Put(guid, std::move(blob),
+                    PS::NickForJson(coop::player_handshake::NicknameForSlot(peerSlot)));
+            usable = PS::Get(guid, blob) == PS::Found::Yes;
+            UE_LOGI("player_inventory: slot %d guid=%s -- its stored profile converted, %d container(s) empty",
+                    peerSlot, guid.c_str(), emptied);
+            break;
+        case PC::Stored::Unreadable:
+            break;
+        }
+    }
     // A profile that is there and does not read (a corrupt or locked file, a blob of a build this
     // one cannot parse) is a RETURNING player: they get the kit for this session, and nothing they
     // stream back may be written over what is on disk.
-    const bool usable = found == PS::Found::Yes && LiftProjectionProfile(blob);
     if (!usable && found != PS::Found::Absent) PS::Quarantine(guid);
     if (!usable) {
         // First join (nothing held and no stored file), or the quarantined case above: seed the starter kit so the
