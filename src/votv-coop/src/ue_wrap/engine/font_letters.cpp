@@ -3,7 +3,6 @@
 #include "ue_wrap/engine/font_letters.h"
 
 #include "ue_wrap/actors/save_record.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/fstring_utils.h"
 #include "ue_wrap/core/hot_path_guard.h"
@@ -12,6 +11,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/game_language.h"
 
 #include <windows.h>
 
@@ -264,47 +264,25 @@ bool Write(void* obj, const wchar_t* name) {
 
 // ---- the font cache reset ------------------------------------------------------------------------------------------------------
 
-std::wstring CurrentLocale(void* lib, void* fn) {
-    ue_wrap::ParamFrame f(fn);
-    R::FString s{};
-    if (!ue_wrap::Call(lib, f) || !f.GetRaw(L"ReturnValue", &s, sizeof(s)) || !s.Data) return {};
-    std::wstring name(s.Data, s.Num > 0 ? static_cast<size_t>(s.Num - 1) : 0);
-    R::EngineFree(s.Data);   // the engine allocated the returned string into our frame
-    return name;
-}
-
-void SetLocale(void* lib, void* fn, const std::wstring& name) {
-    ue_wrap::ParamFrame f(fn);
-    const int32_t num = static_cast<int32_t>(name.size() + 1);
-    const R::FString s{const_cast<wchar_t*>(name.c_str()), num, num};
-    f.SetRaw(L"Culture", &s, sizeof(s));
-    f.Set<bool>(L"SaveToConfig", false);
-    ue_wrap::Call(lib, f);
-}
-
 // Slate keeps what it read of a composite font until its font cache is emptied, and a change of culture is what the engine
 // itself empties it on (FSlateFontCache's handler). So the locale is changed and put back through the engine's
 // KismetInternationalizationLibrary: only the locale (number and date forms) moves, for the length of this call, never the
 // language, and SaveToConfig false keeps it out of the player's settings.
 void ResetFontCache() {
-    void* const cls = OI::ClassByName(L"KismetInternationalizationLibrary");
-    void* const lib = cls ? OI::DefaultObjectOf(cls) : nullptr;
-    void* const get = cls ? R::FindFunction(cls, L"GetCurrentLocale") : nullptr;
-    void* const set = cls ? R::FindFunction(cls, L"SetCurrentLocale") : nullptr;
     const auto t0 = std::chrono::steady_clock::now();
-    const std::wstring was = lib && get && set ? CurrentLocale(lib, get) : std::wstring{};
+    const std::string was = game_language::Locale();
     if (was.empty()) {
         UE_LOGW("[font_letters] the letters stay boxes until the engine empties its font cache");
         return;
     }
-    const std::wstring other = was == L"en-GB" ? L"en-US" : L"en-GB";
-    SetLocale(lib, set, other);
-    const bool there = CurrentLocale(lib, get) == other;
+    const std::string other = was == "en-GB" ? "en-US" : "en-GB";
+    game_language::SetLocale(other);
+    const bool there = game_language::Locale() == other;
     if (!there) UE_LOGW("[font_letters] the letters stay boxes until the engine empties its font cache");
-    SetLocale(lib, set, was);
-    const std::wstring now = CurrentLocale(lib, get);
+    game_language::SetLocale(was);
+    const std::string now = game_language::Locale();
     if (now != was) {
-        UE_LOGE("[font_letters] the locale was '%ls' and is now '%ls'", was.c_str(), now.c_str());
+        UE_LOGE("[font_letters] the locale was '%s' and is now '%s'", was.c_str(), now.c_str());
         return;
     }
     if (there)
