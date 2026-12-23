@@ -11,8 +11,8 @@
 //   MS_INFO(ident, section, label, desc, read) / MS_METER(ident, section, label, desc, lo, hi, read, shown)   no row: a short
 //                                           text read at the screen's opening / a live reading on a slider that takes no pointer
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. Reset
-// sends every row to its default EXCEPT the text rows, Profile's skin and colour, the nameplate Custom rows (MS_CHECK_KEPT,
-// MS_FAILCLOSED_KEPT) and the host's rules: Reset asks no confirmation, so what was chosen stays.
+// sends every row to its default EXCEPT the text rows, Profile's skin and colour, the nameplate Custom rows and how much is
+// kept on this PC (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT) and the host's rules: Reset asks no confirmation, so what was chosen stays.
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Multiplayer: Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
@@ -74,7 +74,7 @@ MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers")
               OptionsContent)
 MS_ACTION(content_forget, kContent, L10N_MARK("Remembered servers"),
           L10N_MARK("Forgets your answers, so every server asks you again."), L10N_MARK("Forget"), content::AskForget)
-MS_FAILCLOSED(content_keep, kContent, L10N_MARK("Keep downloads on this PC"),
+MS_FAILCLOSED_KEPT(content_keep, kContent, L10N_MARK("Keep downloads on this PC"),
               L10N_MARK("Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit "
                         "the oldest go first. Nothing: deletes them all, and every join downloads again."),
               OptionsContentKeep)
