@@ -64,7 +64,7 @@ bool RunBuilderRoundTripSelftest() {
                 const std::vector<uint8_t> p = BuildNickColorChangePayload(slot, packed);
                 t.Expect(pw::CheckNickColor(p.data(), p.size()) == nullptr, "NickColorChange builder passes CheckNickColor");
                 const std::vector<uint8_t> row = BuildRosterRowPayload(slot, 7, 0x01020304u, coop::net::LinkKind::Unknown, 12,
-                                                                       3, L"Ann", "kerfur_omega", 0x03, packed);
+                                                                       3, L"Ann", "kerfur_omega", pw::kRowPrefsBits, packed);
                 t.Expect(RowTailOf(row) == nullptr, "an occupied row passes CheckRosterTail");
             }
             // The row a client reads to learn of a departure, and a row whose nick and skin are past their caps.
@@ -80,7 +80,7 @@ bool RunBuilderRoundTripSelftest() {
             f.eid = 0x01020304u;
             f.nick = "Ann";
             f.skin = "kerfur_omega";
-            f.prefsFlags = pw::kPrefKnownBits;
+            f.prefsFlags = pw::kJoinPrefsBits;
             f.colorCustom = custom;
             f.colorR = 9;
             f.game = "0.9.0n";
@@ -93,7 +93,7 @@ bool RunBuilderRoundTripSelftest() {
             const bool walked = coop::net::ExtractJoinVersionFields(bytes.data(), bytes.size(), &game, &nick, &nickGiven, &sha,
                                                                     &official, &build, &prefs, &has);
             t.Expect(walked, "a Join from EncodeJoin walks");
-            t.Expect(pw::CheckPrefsByte(prefs) == nullptr, "the Join's prefs byte passes CheckPrefsByte");
+            t.Expect(pw::CheckJoinPrefsByte(prefs) == nullptr, "the Join's prefs byte passes CheckJoinPrefsByte");
             t.Expect(pw::CheckColorHas(has) == nullptr && has == (custom ? 1 : 0), "the Join's colour flag passes CheckColorHas");
         }
         verdict = t.firstFail == nullptr;

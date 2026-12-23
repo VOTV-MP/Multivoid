@@ -171,7 +171,7 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
         verdict = "malformed join (version field missing)";
         feedLine.kind = RefuseKind::Malformed;
         unreadable = true;
-    } else if (coop::player_prefs_wire::CheckPrefsByte(peerPrefs, PrefsCheckMode()) != nullptr ||
+    } else if (coop::player_prefs_wire::CheckJoinPrefsByte(peerPrefs, PrefsCheckMode()) != nullptr ||
                coop::player_prefs_wire::CheckColorHas(peerColorHas, PrefsCheckMode()) != nullptr) {
         // A flags byte with a bit this build does not know, or a colour flag over 1, is a malformed Join, refused with the
         // chain's other malformed cases (the same close code), not read with its unknown values ignored. A Join from

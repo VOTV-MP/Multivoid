@@ -78,6 +78,7 @@ ALLOWLIST = [
     "src/coop/cheats/self_teleport.cpp",
     "src/coop/commands/command_complete.cpp",
     "src/coop/commands/command_sync.cpp",
+    "src/coop/comms/mute_notice.cpp",
     "src/coop/comms/peer_action_feed.cpp",
     "src/coop/config/setting_words.cpp",
     "src/coop/content_policy/offer.cpp",

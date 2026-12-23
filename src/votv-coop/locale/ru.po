@@ -501,6 +501,30 @@ msgstr "Адрес списка серверов %s недействителен
 msgid "%u (UDP)"
 msgstr "%u (UDP)"
 
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "%u day"
+msgid_plural "%u days"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "%u hour"
+msgid_plural "%u hours"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "%u min"
+msgid_plural "%u min"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "(no nick)"
 msgstr "(без ника)"
@@ -3846,6 +3870,25 @@ msgstr "Вы забанены на этом сервере."
 msgid "You are digging too fast."
 msgstr "Вы копаете слишком быстро."
 
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "You are muted for %1$s: %2$s"
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "You are muted for %s."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+msgid "You are muted until someone lifts it."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "You are muted until someone lifts it: %s"
+msgstr ""
+
 #: src/coop/props/prop_tool_flags.cpp
 msgid "You are not holding a toolgun"
 msgstr "У вас в руках нет тулгана"
@@ -3878,6 +3921,10 @@ msgstr "Вы можете менять их в Настройках в любо�
 #: src/ui/game_build_dialog.cpp
 msgid "You can play anyway. This message will not show again for this game version."
 msgstr "Играть всё равно можно. Это сообщение больше не появится для этой версии игры."
+
+#: src/coop/comms/mute_notice.cpp
+msgid "You can talk again."
+msgstr ""
 
 #: src/coop/props/prop_act_lines.cpp
 msgid "You can't do that while you are down."
@@ -3981,6 +4028,15 @@ msgstr "Ваш код для входа: в меню паузы («Игроки�
 #: src/coop/props/printer_job_client.cpp
 msgid "Your last print is still running."
 msgstr "Ваша прошлая печать ещё не закончилась."
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "Your message was not sent: you are muted for another %s."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+msgid "Your message was not sent: you are muted."
+msgstr ""
 
 #: src/ui/voice_lines.cpp
 msgid "Your microphone is muted"

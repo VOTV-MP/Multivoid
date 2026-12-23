@@ -24,7 +24,8 @@ struct Case {
     const char* want;
 };
 
-const char* PrefsByteOf(const uint8_t* p, size_t n, Mode mode) { return n == 1 ? CheckPrefsByte(p[0], mode) : "size"; }
+const char* PrefsByteOf(const uint8_t* p, size_t n, Mode mode) { return n == 1 ? CheckJoinPrefsByte(p[0], mode) : "size"; }
+const char* RowPrefsByteOf(const uint8_t* p, size_t n, Mode) { return n == 1 ? CheckRowPrefsByte(p[0]) : "size"; }
 const char* ColorHasOf(const uint8_t* p, size_t n, Mode mode) { return n == 1 ? CheckColorHas(p[0], mode) : "size"; }
 // The row's tail has no Legacy mode, so the table's mode column does not reach it.
 const char* RosterTailOf(const uint8_t* p, size_t n, Mode) { return CheckRosterTail(p, n); }
@@ -98,6 +99,11 @@ bool RunSelftest() {
             {"prefs byte: 0x81", PrefsByteOf, E, {0x81}, "unknown bits"},
             {"prefs byte: legacy takes 0x80", PrefsByteOf, L, {0x80}, nullptr},
 
+            {"row prefs byte: visible and muted", RowPrefsByteOf, E, {0x05}, nullptr},
+            {"row prefs byte: muted, plate hidden", RowPrefsByteOf, E, {0x04}, nullptr},
+            {"row prefs byte: the Join's hide-name", RowPrefsByteOf, E, {0x02}, "unknown bits"},
+            {"row prefs byte: 0x08", RowPrefsByteOf, E, {0x08}, "unknown bits"},
+
             {"colour has: 0", ColorHasOf, E, {0}, nullptr},
             {"colour has: 1", ColorHasOf, E, {1}, nullptr},
             {"colour has: 2", ColorHasOf, E, {2}, "flag"},
@@ -105,12 +111,12 @@ bool RunSelftest() {
             {"colour has: legacy takes 2", ColorHasOf, L, {2}, nullptr},
 
             {"row tail: empty nick and skin", RosterTailOf, E, Tail(0, 0, 1), nullptr},
-            {"row tail: a nick and a skin", RosterTailOf, E, Tail(5, 12, 3), nullptr},
-            {"row tail: a custom colour", RosterTailOf, E, Tail(5, 12, 3, 1), nullptr},
+            {"row tail: a nick and a skin", RosterTailOf, E, Tail(5, 12, 5), nullptr},
+            {"row tail: a custom colour", RosterTailOf, E, Tail(5, 12, 5, 1), nullptr},
             {"row tail: one byte long", RosterTailOf, E, [] { Bytes b = Tail(5, 12, 1); b.push_back(0); return b; }(), "size"},
             {"row tail: one byte short", RosterTailOf, E, [] { Bytes b = Tail(5, 12, 1); b.pop_back(); return b; }(), "size"},
             {"row tail: a nick length past the row", RosterTailOf, E, {200, 'a'}, "size"},
-            {"row tail: prefs 0x04", RosterTailOf, E, Tail(5, 12, 0x04), "unknown bits"},
+            {"row tail: prefs hide-name", RosterTailOf, E, Tail(5, 12, 0x02), "unknown bits"},
             {"row tail: colour flag 2", RosterTailOf, E, Tail(5, 12, 1, 2), "flag"},
             {"row tail: colour flag 255", RosterTailOf, E, Tail(0, 0, 1, 255), "flag"},
         };

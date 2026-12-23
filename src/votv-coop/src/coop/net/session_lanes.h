@@ -262,6 +262,7 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     // of a world that is not there yet). PictureWant needs the rows, so it is gated the same way, and PictureDeny answers it.
     // WindowDraw stays gated: a draw lands on a window the joiner has only once its world is up, and the window's picture, which
     // carries the stream position the draws are held against, is sent to the slot at its world-ready edge.
+    // MuteNotice stays gated: a muted joiner is told once its world is up.
         return true;
     default:
         return false;

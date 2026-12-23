@@ -17,10 +17,13 @@ namespace coop::player_prefs_wire {
 
 // The prefs flags byte after the skin field of the Join and the roster row: the bit layout is the wire contract,
 // extended with new bits, never re-ordered. Bit 1 rides the Join alone (the sender keeps its name out of the server list;
-// set means HIDE, so a client from before the bit reads as showing its name).
+// set means HIDE, so a client from before the bit reads as showing its name). Bit 2 rides the row alone: the host
+// muted this player, which only the host may say.
 inline constexpr uint8_t kPrefNameplateVisible = 0x01;
 inline constexpr uint8_t kPrefHideName = 0x02;
-inline constexpr uint8_t kPrefKnownBits = kPrefNameplateVisible | kPrefHideName;
+inline constexpr uint8_t kRowMuted = 0x04;
+inline constexpr uint8_t kJoinPrefsBits = kPrefNameplateVisible | kPrefHideName;
+inline constexpr uint8_t kRowPrefsBits = kPrefNameplateVisible | kRowMuted;
 
 // A skin name's wire cap: the builders cap at it, the check refuses past it.
 inline constexpr size_t kMaxSkinNameBytes = 48;
@@ -46,8 +49,11 @@ const char* CheckNickColor(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 // Reasons: "size", "slot", "name length".
 const char* CheckSkin(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 
-// The prefs flags byte: no bit past kPrefKnownBits. Reason: "unknown bits".
-const char* CheckPrefsByte(uint8_t b, Mode mode = Mode::Exact);
+// The Join's prefs flags byte: no bit past kJoinPrefsBits. Reason: "unknown bits".
+const char* CheckJoinPrefsByte(uint8_t b, Mode mode = Mode::Exact);
+
+// A roster row's prefs flags byte: no bit past kRowPrefsBits, always exact. Reason: "unknown bits".
+const char* CheckRowPrefsByte(uint8_t b);
 
 // The colour field's `has` byte, in the Join and the roster row (kind 88 checks its own through CheckNickColor): 0 or 1.
 // Reason: "flag".

@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 371;
+inline constexpr uint16_t kProtocolVersion = 372;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -221,7 +221,8 @@ enum class ReliableKind : uint16_t {
 
     // Host to all: the current occupant of one slot, as state, re-sent by a repair pulse; it may
     // describe slot 0 and the receiver's own slot. Parsed field by field: the slot, the player number,
-    // the element id, the link kind and ping, the nick, the skin, the display flags and the colour. A
+    // the element id, the link kind and ping, the nick, the skin, the display flags (with the host's mute of
+    // the player) and the colour. A
     // player number of 0 means the slot is empty (that is how a departure arrives); a changed number
     // is a replacement, and the receiver drains the outgoing occupant first.
     RosterRow = 19,
@@ -1825,6 +1826,10 @@ enum class ReliableKind : uint16_t {
     // HOST->CLIENTS: a player's mark: the slot and the point (PingPayload). Every peer shows it for a few seconds; a joiner gets no
     // live one. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
     Ping = 448,
+    // HOST->ONE CLIENT: a word to a player about their own mute on this server (MuteNoticePayload): muted, a line
+    // of theirs refused, or lifted. Stateless, one feed line: who is muted is the roster row's. Host authored: a
+    // client's copy is refused at the host's receive edge; never relayed; not pre-world.
+    MuteNotice = 450,
 };
 
 #pragma pack(push, 1)
@@ -5232,6 +5237,21 @@ struct CommandReplyPayload {
 static_assert(sizeof(CommandReplyPayload) == 204, "CommandReplyPayload must be 204 bytes");
 static_assert(sizeof(CommandReplyPayload) <= 256 - 20 - 8,
               "CommandReplyPayload must fit in one reliable datagram");
+
+// What a MuteNotice says: the player is muted, a chat line of theirs was refused, or the mute is lifted.
+enum class MuteNoticeWhat : uint8_t { Muted = 0, LineRefused = 1, Lifted = 2 };
+
+// MuteNoticePayload -- the receiving player's own mute (MuteNotice). Host to one client. `secondsLeft` 0 means
+// no end; the reason is UTF-8, length-prefixed, not NUL-terminated (coop/comms/mute_notice).
+struct MuteNoticePayload {
+    uint8_t  what;          // MuteNoticeWhat
+    uint32_t secondsLeft;
+    uint8_t  reasonLen;     // bytes used in reason[] (<= sizeof(reason))
+    char     reason[95];
+};
+static_assert(sizeof(MuteNoticePayload) == 101, "MuteNoticePayload must be 101 bytes");
+static_assert(sizeof(MuteNoticePayload) <= 256 - 20 - 8,
+              "MuteNoticePayload must fit in one reliable datagram");
 
 // PermissionGrantsPayload -- the receiving machine's own projected grants (PermissionGrants). Host to one
 // client. `count` is the number of projected nodes the host's table holds, `bits` one bit per node in table

@@ -44,6 +44,7 @@ struct Row {
     bool        joinAnnounced = false;  // their "joined the game" line already fired
     bool        otherBuild = false;     // host: admitted under net.allow_other_builds (another build)
     bool        showName = true;        // host: this player lets the server list show their name (set at the Join)
+    bool        mutedOnServer = false;  // the host muted this player: the host's fact, republished on the roster row
 
     // The two connection facts, host-measured and host-published (see RefreshLinkFacts). In the
     // Row rather than a PerSlotState because the Row is what the roster row serialises: a
@@ -130,6 +131,9 @@ void SetOtherBuild(int slot);
 void SetShowName(int slot, bool show);
 void SetSkin(int slot, std::string skin);
 void SetJoinAnnounced(int slot, bool announced);
+// Whether this slot's occupant is muted on this server: the host's mute gate sets it, a client takes it from the
+// roster row. A change tells the SubscribeMutedOnServer subscribers.
+void SetMutedOnServer(int slot, bool muted);
 void SetLinkFacts(int slot, coop::net::LinkKind kind, int16_t pingMs);
 
 // Host: conform every occupied row's connection facts to what the net layer measures. Row 0 is
@@ -172,6 +176,11 @@ void SubscribeSkin(SkinChangedFn fn);
 // A slot's showName changed while its occupant stayed (SetShowName), told the same way.
 using ShowNameChangedFn = void (*)(int slot, bool show);
 void SubscribeShowName(ShowNameChangedFn fn);
+
+// A slot's mutedOnServer changed while its occupant stayed (SetMutedOnServer), told the same way; on the host the
+// roster's pulse is re-armed by it.
+using MutedChangedFn = void (*)(int slot, bool muted);
+void SubscribeMutedOnServer(MutedChangedFn fn);
 
 // Per-slot state that cannot be forgotten at teardown: declaring state through this type
 // registers its own clear in the constructor, so coverage is by construction. Which container:

@@ -47,7 +47,7 @@ void SampleColors(uint32_t (&out)[coop::players::kMaxPeers]) {
 bool SameRow(const Row& a, const Row& b) {
     return std::strcmp(a.nick, b.nick) == 0 && a.playerNo == b.playerNo && a.isHost == b.isHost &&
            a.isLocal == b.isLocal && a.linkKind == b.linkKind && a.ping == b.ping &&
-           a.worldReady == b.worldReady;
+           a.worldReady == b.worldReady && a.muted == b.muted;
 }
 
 // Compares `cur` with the previous sample, makes `cur` the sample, and calls the observer for each slot
@@ -156,6 +156,7 @@ void Refresh() {
         r.isLocal = rowIsLocal;
         r.isHost = (slot == 0);
         r.connected = true;  // an occupied row IS the presence fact now
+        r.muted = led.mutedOnServer;
         // ONE DERIVATION for the connection facts too. Both come from the ledger, that is from the
         // HOST's measurement, on BOTH roles, so the same player reads the same on every board.
         // There is deliberately no role branch here: asking "what can I measure about you" makes

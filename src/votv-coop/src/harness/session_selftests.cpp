@@ -10,6 +10,7 @@
 #include "coop/commands/config_scope_selftest.h"
 #include "coop/comms/chat_rate.h"
 #include "coop/comms/chat_sync.h"
+#include "coop/comms/mute_notice.h"
 #include "coop/creatures/kerfur_command_wire.h"
 #include "coop/creatures/walker_target_rule.h"
 #include "coop/element/intent_authority.h"
@@ -171,6 +172,9 @@ void RunAll() {
     // And the mute store: an end read wrong leaves a player silenced for good or not at all, and a file it
     // cannot read must stay as it is.
     coop::mute_list::RunSelftest();
+    // And the words a muted player is told: the message's bytes, and the edges where seconds become minutes,
+    // hours and days.
+    coop::mute_notice::RunSelftest();
     // And the one file writer: a write that is not whole is a lost ini, ban or key.
     coop::atomic_file::RunSelftest();
     // And the pacing of our rows in the game's hint feed: a burst is one row, a standing text is not repeated, three stand at once

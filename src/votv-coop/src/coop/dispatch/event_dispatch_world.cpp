@@ -10,6 +10,7 @@
 #include "coop/building/building_snapshot.h"  // the host's building pieces, to a joiner
 #include "coop/building/building_state.h"     // the host's walls and posters, born, changed and ended
 #include "coop/comms/chat_sync.h"
+#include "coop/comms/mute_notice.h"
 #include "coop/commands/command_sync.h"
 #include "coop/world/alarm_sync.h"
 #include "coop/interactables/serverbox_sync.h"  // the host-authoritative signal-server state
@@ -355,6 +356,10 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         coop::command_sync::OnReply(rp);
         break;
     }
+    case net::ReliableKind::MuteNotice:
+        // The host's word to this player about their own mute: one feed line, checked whole where it is read.
+        coop::mute_notice::OnNotice(msg.payload, msg.payloadLen);
+        break;
     case net::ReliableKind::SkyState: {
         // The host-authoritative night-sky orientation, moon phase and eye, host to client, refused from a client
         // at the host's receive edge like the clock. The client writes the sky mesh's world rotation and the moon

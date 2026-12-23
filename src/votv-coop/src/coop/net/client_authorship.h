@@ -265,6 +265,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::DishHashcodes:
     case ReliableKind::ServerSetting:
     case ReliableKind::CommandReply:
+    case ReliableKind::MuteNotice:    // the host's word to a player about their own mute
     case ReliableKind::PermissionGrants:
     case ReliableKind::CoinGunResult:
     case ReliableKind::OrderRefused:

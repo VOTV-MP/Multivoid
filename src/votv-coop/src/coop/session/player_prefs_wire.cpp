@@ -33,9 +33,13 @@ const char* CheckSkin(const uint8_t* p, size_t n, Mode mode) {
     return nullptr;
 }
 
-const char* CheckPrefsByte(uint8_t b, Mode mode) {
-    if (mode == Mode::Exact && (b & static_cast<uint8_t>(~kPrefKnownBits)) != 0) return "unknown bits";
+const char* CheckJoinPrefsByte(uint8_t b, Mode mode) {
+    if (mode == Mode::Exact && (b & static_cast<uint8_t>(~kJoinPrefsBits)) != 0) return "unknown bits";
     return nullptr;
+}
+
+const char* CheckRowPrefsByte(uint8_t b) {
+    return (b & static_cast<uint8_t>(~kRowPrefsBits)) != 0 ? "unknown bits" : nullptr;
 }
 
 const char* CheckColorHas(uint8_t b, Mode mode) {
@@ -53,7 +57,7 @@ const char* CheckRosterTail(const uint8_t* p, size_t n) {
     // [u8 prefs][u8 has][r][g][b]
     constexpr size_t kTail = 1 + 4;
     if (off + kTail != n) return "size";
-    if (const char* why = CheckPrefsByte(p[off])) return why;
+    if (const char* why = CheckRowPrefsByte(p[off])) return why;
     return CheckColorHas(p[off + 1]);
 }
 

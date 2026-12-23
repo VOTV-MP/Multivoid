@@ -486,6 +486,24 @@ msgstr "%s 服务器列表的地址无效"
 msgid "%u (UDP)"
 msgstr "%u (UDP)"
 
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "%u day"
+msgid_plural "%u days"
+msgstr[0] ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "%u hour"
+msgid_plural "%u hours"
+msgstr[0] ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "%u min"
+msgid_plural "%u min"
+msgstr[0] ""
+
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "(no nick)"
@@ -4631,6 +4649,25 @@ msgstr "你已被这个服务器封禁。"
 msgid "You are digging too fast."
 msgstr "你挖得太快了。"
 
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "You are muted for %1$s: %2$s"
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "You are muted for %s."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+msgid "You are muted until someone lifts it."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "You are muted until someone lifts it: %s"
+msgstr ""
+
 #: src/coop/props/prop_tool_flags.cpp
 #, fuzzy
 msgid "You are not holding a toolgun"
@@ -4670,6 +4707,10 @@ msgstr "你可以随时在设置中更改这些。"
 #, fuzzy
 msgid "You can play anyway. This message will not show again for this game version."
 msgstr "你仍然可以继续玩。这个游戏版本不会再显示此消息。"
+
+#: src/coop/comms/mute_notice.cpp
+msgid "You can talk again."
+msgstr ""
 
 #: src/coop/props/prop_act_lines.cpp
 #, fuzzy
@@ -4796,6 +4837,15 @@ msgstr "你的加入代码在暂停菜单中（玩家）"
 #, fuzzy
 msgid "Your last print is still running."
 msgstr "你上一次打印还在进行。"
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "Your message was not sent: you are muted for another %s."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+msgid "Your message was not sent: you are muted."
+msgstr ""
 
 #: src/ui/voice_lines.cpp
 #, fuzzy

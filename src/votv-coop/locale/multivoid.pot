@@ -490,6 +490,27 @@ msgstr ""
 msgid "%u (UDP)"
 msgstr ""
 
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "%u day"
+msgid_plural "%u days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "%u hour"
+msgid_plural "%u hours"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "%u min"
+msgid_plural "%u min"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "(no nick)"
 msgstr ""
@@ -3818,6 +3839,25 @@ msgstr ""
 msgid "You are digging too fast."
 msgstr ""
 
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "You are muted for %1$s: %2$s"
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "You are muted for %s."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+msgid "You are muted until someone lifts it."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "You are muted until someone lifts it: %s"
+msgstr ""
+
 #: src/coop/props/prop_tool_flags.cpp
 msgid "You are not holding a toolgun"
 msgstr ""
@@ -3849,6 +3889,10 @@ msgstr ""
 
 #: src/ui/game_build_dialog.cpp
 msgid "You can play anyway. This message will not show again for this game version."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+msgid "You can talk again."
 msgstr ""
 
 #: src/coop/props/prop_act_lines.cpp
@@ -3952,6 +3996,15 @@ msgstr ""
 
 #: src/coop/props/printer_job_client.cpp
 msgid "Your last print is still running."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+#, c-format
+msgid "Your message was not sent: you are muted for another %s."
+msgstr ""
+
+#: src/coop/comms/mute_notice.cpp
+msgid "Your message was not sent: you are muted."
 msgstr ""
 
 #: src/ui/voice_lines.cpp
