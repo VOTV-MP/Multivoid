@@ -1,8 +1,8 @@
 // ui/server_browser_selftest.cpp -- the native browser's driven self-check: the phase ladder (the counter, the clock, the
 // harness guards), the posted input every phase presses with, and the phases that click the action bar, the tabs and Back.
 // The scroll, scrim, Escape, table, row, pane, include and input phases are the _scroll, _scrim, _esc, _table, _rows,
-// _pane, _include and _input files'; each verdict is a log line the test rig asserts on. Runs only under the dev browser
-// auto-open.
+// _pane, _include and _input files'; each verdict is a log line the test rig asserts on. Runs only under
+// browser_selftest.
 
 #include "ui/server_browser_selftest.h"
 
@@ -233,7 +233,7 @@ int CursorInside(void* w) {
     return ui::native_screen::CursorInWidgetSpace(hx, hy) && ui::native_screen::WidgetContains(w, hx, hy) ? 1 : 0;
 }
 
-// Runs only under the dev browser auto-open, once. Every press is a posted window message and the
+// Runs only under browser_selftest, once. Every press is a posted window message and the
 // pointer is a held one, so the run needs no focus and leaves the person's mouse alone.
 void Tick(void* scrim, void* list, void* exitBtn) {
     if (g_selfCheckStep < 0 || !scrim) return;

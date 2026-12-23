@@ -700,8 +700,10 @@ CFG_FLAG(native_ui_probe_write, "native_ui_probe_write", "dev", false,
     "native_ui_probe=1.")
 CFG_FLAG(browser_autoopen, "browser_autoopen", "dev", false, "VOTVCOOP_BROWSER_AUTOOPEN",
     "Show the native browser as soon as it is built, without a click -- an autonomous "
-    "run cannot press the Join a game button. The browser's selftest runs then too: it presses with posted window "
-    "messages and needs drill_cursor on.")
+    "run cannot press the Join a game button.")
+CFG_FLAG(browser_selftest, "browser_selftest", "dev", false, "VOTVCOOP_BROWSER_SELFTEST",
+    "Drill (solo, at the main menu, browser_autoopen and drill_cursor on): the native browser checks itself once it is "
+    "shown -- scroll, tabs, table, rows, keys, Back -- with posted window messages.")
 CFG_ENUM(browser_state_drill, "browser_state_drill", "dev", "off", "off|green|red_prior|red_block|red_hold|red_hide|red_bound",
     "VOTVCOOP_BROWSER_STATE_DRILL",
     "Drill (solo, at the main menu, browser_autoopen off): opens the native browser, then "

@@ -72,7 +72,7 @@ void OnMenuTick() {
         // Through the door, as the Join a game button opens it: the requests that ride an open (the update check, the
         // thanks list) are then part of the lab's run too.
         Open();
-        ui::server_browser_selftest::Arm();
+        if (coop::config::ResolveFlag(::coop::config_registry::rows::browser_selftest)) ui::server_browser_selftest::Arm();
     }
 }
 
