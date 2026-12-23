@@ -139,11 +139,10 @@ public:
     // root or named as its root; two sub-verbs of one name under a parent; a root named printer,
     // content, admin, command or dev; a Rest argument not last; a required argument after an
     // optional one; a spec with neither handler nor sub-verbs; a spec with a notHost argument or an
-    // Exempt qualifier and no pastTense; a Player or PlayerOrId argument that is notHost on a spec with no
-    // Exempt qualifier (a verb that acts on a person must pass the moderator step); a qualifier name not 1..32 of [a-z0-9]; two qualifiers of
-    // one kind or name; a GateOffline or Exempt qualifier on a spec whose target arguments are not
-    // exactly one Player or PlayerOrId; a GateOffline qualifier whose target is not a PlayerOrId; a
-    // PlayerOrId argument with no GateOffline qualifier; a qualifier node already declared as a
+    // Exempt qualifier and no pastTense; a notHost Player or PlayerOrId argument on a spec with no Exempt
+    // qualifier; a qualifier name not 1..32 of [a-z0-9]; two qualifiers of one kind or name; a
+    // GateOffline or Exempt qualifier on a spec whose target arguments are not exactly one Player or
+    // PlayerOrId; a GateOffline qualifier whose target is not a PlayerOrId; a PlayerOrId argument with no GateOffline qualifier; a qualifier node already declared as a
     // non-qualifier node or by a qualifier of another kind; a node on a qualifier that is not
     // Notify, or a Notify node DeclareNode did not declare. On success every spec WITH a handler
     // and no nodeOf declares its node, and every qualifier node `<node>.<name>` not declared yet

@@ -8,8 +8,6 @@
 // established; our IP is the connection's own address, stored only on a direct path
 // (IsBannableAddress, moderation::EnforceableAddress).
 //
-// Each record keeps its maker (coop/moderation/record_maker): a guest replaces or lifts only what a guest made.
-//
 // HOST-ONLY, permanent, in the hosted server's folder as bans.json: the host's start hands that
 // folder to Load, and the store keeps it for its writes. A file the load could not read whole is
 // never rewritten that session. Locks: a WRITE mutex (outer) guards the disk write, the folder and

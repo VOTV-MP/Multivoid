@@ -12,9 +12,6 @@
 // Ban keys: the PROVED player id and an enforceable address (when one was stored: a direct path,
 // never loopback or a relay), both checked at the identity proof through the injected
 // NetHooks::banCheck. Principle 7: policy over a policy-free net layer, which never calls us.
-//
-// A ban and an unban take their maker: the guest's proved id, or "" for the host. A guest changes nothing on a
-// record the host made, and a guest's ban holds the id alone, never an address (coop/moderation/record_maker).
 
 #pragma once
 
@@ -147,7 +144,8 @@ ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress
 // verb's.
 ModResult BanOffline(const char* id, const char* reason, bool byAddress, const char* by);
 
-// Remove a ban. NotBanned for an id that was not banned.
+// Remove a ban. NotBanned for an id that was not banned. `by`, here and on the two bans, is the maker's proved id,
+// "" for the host; a guest's ban holds the id alone, never an address (coop/moderation/record_maker).
 ModResult Unban(const char* playerId, const char* by);
 
 // One end of a teleport: slot 0 is the host (playerNo and generation unused); a slot from 1 is a

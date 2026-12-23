@@ -448,69 +448,48 @@ The kicked or banned player lands at the menu with a modal saying which, under a
 connections one address may open in a window (sixteen per thirty seconds by default, a host
 setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
 
-The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` --
-which the Players page runs for the host, as it does `/mute` and `/unmute` ([voice-and-chat.md](voice-and-chat.md#the-mute)).
-A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere` or the two mute commands by a line in the
-server's permission files (`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`,
-LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the Players
-page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to
-you; neither works on a player still joining or sitting in a seat, and each trusts the position the other game reports. `/tp` needs the setting "Cheats"; `/tphere` does not, and tells everyone `[?]`.
-Friends can bring one player once in 30 seconds between them ("<name> was brought to somebody 12 s ago. Wait 18 s.");
-the host has no limit. A command's reason keeps the characters a nickname may hold: invisible and direction-changing
-ones are dropped, letters written right to left stay.
-A player who has the cheats right (below) has `/tp` and the free camera with it. The host can allow everyone `/tp` with
-`/mv group default permission set multivoid.tp true`, keep it from one player who has the cheats with the same line set
-`false` on that player, or deny itself a command in
-a file named by its own id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend.
-Nobody but the host acts on a moderator: a player whose own file, or a group other than `default`, gives kick, ban,
-mute or the crematorium, when a player the host said nothing about has none of it. A friend's kick, ban, mute, bring
-or crematorium against such a player, here or not, is refused: "<name> helps the host run this game: only the host can
-do that." A right that the `default` group gives to everyone protects nobody.
+The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` -- which the Players page runs for the host, as it does `/mute` and `/unmute`
+([voice-and-chat.md](voice-and-chat.md#the-mute)). A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere` or the two mute commands by a line in the server's permission files
+(`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`, LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the
+Players page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither works on a player still joining or sitting in a seat, and
+each trusts the position the other game reports. `/tp` needs the setting "Cheats"; `/tphere` does not, and tells everyone `[?]`. Friends can bring one player once in 30 seconds between them ("<name>
+was brought to somebody 12 s ago. Wait 18 s."); the host has no limit. A command's reason keeps the characters a nickname may hold: invisible and direction-changing ones are dropped, letters written
+right to left stay. A player who has the cheats right (below) has `/tp` and the free camera with it. The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, keep
+it from one player who has the cheats with the same line set `false` on that player, or deny itself a command in a file named by its own id. A player whose file sets `multivoid.kick.exempt`
+(`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend. Nobody but the host acts on a moderator: a player whose own file, or a group other than `default`, gives kick, ban, mute or the
+crematorium, when a player the host said nothing about has none of it. A friend's kick, ban, mute, bring or crematorium against such a player, here or not, is refused: "<name> helps the host run this
+game: only the host can do that." A right that the `default` group gives to everyone protects nobody.
 
-Every mute and ban keeps who made it, and one the host made stays the host's. A friend can neither lift, replace nor
-shorten it ("The host did this: only the host can change it."); a friend can do all of that to what a friend made, and
-the host to everything. A mute that has ended stands in nobody's way. A friend's ban holds the player's id only, never
-an address, so it cannot lock out somebody else who plays behind the same one.
+Every mute and ban keeps who made it, and one the host made stays the host's. A friend can neither lift, replace nor shorten it ("The host did this: only the host can change it."); a friend can do all
+of that to what a friend made, and the host to everything. A mute that has ended stands in nobody's way. A friend's ban holds the player's id only, never an address, so it cannot lock out somebody
+else who plays behind the same one.
 
-`/cremate <who>` sends a player to the crematorium; the Players page has it as **Send to the crematorium...** (it asks
-again before it acts). The host opens the nearest cremator's door and orders the player to its firebox, the way `/tphere`
-moves a player. The cremator's burn volume taking the player in is the landing: the host then shuts the door and pulls
-the lever, unless the machine is already running. From there the game's own cremator does the rest, on the player's own
-screen, and the host reads the death from the player's health in the pose stream. A death counts as a cremation only when
-the player's pose showed it burning first; it tells whoever ran the command "<name> was cremated.", then ends the
-player's session with the code MV-H35, "You were sent to the crematorium." and the name of whoever sent them, and writes
-that kick to the moderation action log. The right is asked again as the player lands and before the kick: when the one
-who sent them has left, was kicked or banned, or lost `multivoid.cremate`, the player is let go with the door left open,
-or, after a burn that already ran, is not kicked. A friend's trip also ends this way when the player has become a
-moderator meanwhile ("<name> now helps the host run this game, and stays."); the host's own trip does not ask. **`/cremate` ends in a kick, and `multivoid.kick.exempt` is not
-consulted**: the command's own node protects, a player holding `multivoid.cremate.exempt` cannot be sent by a friend.
-Nothing is locked: no movement lock and no position lock, since the closed door and the game's burn replace them; the
-waits are bounded by counts of the player's own poses, not by a clock. The other outcomes are one line each and no kick:
-the player survived (the run ended while the player lived and had stopped burning, or kept burning past the bound), left,
-died before landing, died in the cremator but not by its fire, did not land (the order did not apply, or the burn volume
-never took them in; the door is left open and the order is never repeated), the cremator would not start, the cremator is
-gone, or the sender's right was lost. The command needs the node `multivoid.cremate` for anyone but the host. It refuses
-the host, the caller itself, a player who is still joining or not alive, one already on the way, a cremator another trip
-holds (the refusal names whom it waits for or is busy with), and a cremator whose burn volume cannot be watched yet.
-Other admins holding `multivoid.cremate.notify` are told what was done and how it ended.
+`/cremate <who>` sends a player to the crematorium; the Players page has it as **Send to the crematorium...** (it asks again before it acts). The host opens the nearest cremator's door and orders the
+player to its firebox, the way `/tphere` moves a player. The cremator's burn volume taking the player in is the landing: the host then shuts the door and pulls the lever, unless the machine is already
+running. From there the game's own cremator does the rest, on the player's own screen, and the host reads the death from the player's health in the pose stream. A death counts as a cremation only when
+the player's pose showed it burning first; it tells whoever ran the command "<name> was cremated.", then ends the player's session with the code MV-H35, "You were sent to the crematorium." and the
+name of whoever sent them, and writes that kick to the moderation action log. The right is asked again as the player lands and before the kick: when the one who sent them has left, was kicked or
+banned, or lost `multivoid.cremate`, the player is let go with the door left open, or, after a burn that already ran, is not kicked. A friend's trip also ends this way when the player has become a
+moderator meanwhile ("<name> now helps the host run this game, and stays."); the host's own trip does not ask. **`/cremate` ends in a kick, and `multivoid.kick.exempt` is not consulted**: the
+command's own node protects, a player holding `multivoid.cremate.exempt` cannot be sent by a friend. Nothing is locked: no movement lock and no position lock, since the closed door and the game's burn
+replace them; the waits are bounded by counts of the player's own poses, not by a clock. The other outcomes are one line each and no kick: the player survived (the run ended while the player lived and
+had stopped burning, or kept burning past the bound), left, died before landing, died in the cremator but not by its fire, did not land (the order did not apply, or the burn volume never took them in;
+the door is left open and the order is never repeated), the cremator would not start, the cremator is gone, or the sender's right was lost. The command needs the node `multivoid.cremate` for anyone
+but the host. It refuses the host, the caller itself, a player who is still joining or not alive, one already on the way, a cremator another trip holds (the refusal names whom it waits for or is busy
+with), and a cremator whose burn volume cannot be watched yet. Other admins holding `multivoid.cremate.notify` are told what was done and how it ended.
 
-The same files can be edited in game with `/mv`, in LuckPerms' `/lp` shape: `/mv user <who> permission set
-<node> [true|false]`, `/mv user <who> parent add <group>`, `/mv group <name> permission set ...`, `/mv creategroup
-<name>`, `/mv user <who> info`, `/mv listgroups`, and `/mv reload` after editing a file by hand; `/help` lists them
-all. The host can run every one; a friend runs the ones the host granted (`multivoid.mv.user.permission.set` and its
-siblings; editing a player who is not online also needs that node's `.offline`), and no friend can take one of the mod's permissions away from the host. **Any** `/mv` node that changes a player or a group makes its holder a full admin,
-moderators included: with it they can give themselves every right. Each change is written to the files at once. Every admin action that changes something -- a kick, a ban or unban, a teleport, a
-server setting changed, a permission edited -- is recorded in `permissions\actions.jsonl` in the server's folder (at 4 MB it becomes `actions.old.jsonl` and a new one starts); a
-player holding `multivoid.admin.log` is told of every permission change.
-A command rewrites the one file it changes in its own layout, so keep notes elsewhere, not as extra keys in a
-permission file.
+The same files can be edited in game with `/mv`, in LuckPerms' `/lp` shape: `/mv user <who> permission set <node> [true|false]`, `/mv user <who> parent add <group>`,
+`/mv group <name> permission set ...`, `/mv creategroup <name>`, `/mv user <who> info`, `/mv listgroups`, and `/mv reload` after editing a file by hand; `/help` lists them all. The host can run every
+one; a friend runs the ones the host granted (`multivoid.mv.user.permission.set` and its siblings; editing a player who is not online also needs that node's `.offline`), and no friend can take one of
+the mod's permissions away from the host. **Any** `/mv` node that changes a player or a group makes its holder a full admin, moderators included: with it they can give themselves every right. Each
+change is written to the files at once. Every admin action that changes something -- a kick, a ban or unban, a teleport, a server setting changed, a permission edited -- is recorded in
+`permissions\actions.jsonl` in the server's folder (at 4 MB it becomes `actions.old.jsonl` and a new one starts); a player holding `multivoid.admin.log` is told of every permission change. A command rewrites the one file it changes in its own layout, so keep
+notes elsewhere, not as extra keys in a permission file.
 
-For the rights a host usually hands a friend there is one shorter command: `/mv user <who> rights <line> yes|no|default`,
-with the lines `kick`, `ban`, `mute`, `cremate`, `bring`, `print`, `tool-remove`, `tool-change` and `cheats`; `rights
-run` gives the first five, which help run the game, and `rights clear` removes the permanent yes entries of all of them.
-Only the host can use it, whatever nodes anyone holds. `<who>` is a number (`#2`), a full id or a whole name, never a
-part of one; a name that another player has also carried here needs the number. The reply says when a timed, group,
-context or wildcard entry still decides otherwise.
+For the rights a host usually hands a friend there is one shorter command: `/mv user <who> rights <line> yes|no|default`, with the lines `kick`, `ban`, `mute`, `cremate`, `bring`, `print`,
+`tool-remove`, `tool-change` and `cheats`; `rights run` gives the first five, which help run the game, and `rights clear` removes the permanent yes entries of all of them. Only the host can use it,
+whatever nodes anyone holds. `<who>` is a number (`#2`), a full id or a whole name, never a part of one; a name that another player has also carried here needs the number. The reply says when a timed,
+group, context or wildcard entry still decides otherwise.
 
 The host's server settings -- today the voice range, `voice.distance_cm`, in centimetres, and
 "Allow other mod versions", `net.allow_other_builds`, which admits players on another Multivoid build
@@ -524,25 +503,18 @@ host settings. A setting that holds a password is never set or shown by command.
 
 ### Cheats
 
-With "Cheats" on ([rules.md](rules.md)), the host's Tools window (F1 unless rebound; Items, Events, Creatures, World, Myself, Developer; [ui.md](ui.md)) is the host's in full. `[?]` The
-server setting "Let players use cheats", `net.allow_player_cheats`, rules players the host has said nothing about:
-`by_mode` (default) gives the Sandbox menu in a Sandbox game, `yes` the menu and the cheat tools in every mode, `no`
-neither; other values read as `no`, and the old on or off words are rewritten at the next start. `/set` or
-Settings > Multiplayer: Co-op rules changes it; every player is told. What the host set for one player on the node
-`multivoid.dev.local.cheats` wins over it either way. The cheats right also gives the teleport (`multivoid.tp`) and the
-free camera (`multivoid.dev.local.freecam`), unless an entry on that node says otherwise. Each client is sent its own two answers as grant bits (Source's
-`sv_cheats` is a switch alone, MTA's per-right check answers one player). With the cheats right, a client's Tools window gains
-the Items, Events and World tabs (and Teleport to the host, a client-local move), and each use is a
-`CheatRequest`: a prop name, a count and where (in front of the sender, or at a player), a signed amount of points, or an
-event name. The host judges everything and runs the cheat itself; the client writes nothing. It refuses a sender without
-the cheats right (an unproved id has none), a name that is not text, a count over 10 or an amount over 100000, an item
-the game's own list lacks or whose class does not load, an unknown event, an event that is not Safe or is a story event,
-a prop that explodes, and a sender past its budget `[?]` (ten tokens refilled three a second, a request costing one and
-a spawn one per prop; a client keeps the same bucket and offers nothing past it, and a request from a world not yet
-announced is dropped unanswered). A removal of points stops at zero, and one that would change nothing fails. Each request is
-logged on the host with the player's name and what came of it, and the host's chat says what each player did;
-the player is told the result (`CheatResult`). A spawned prop is an ordinary host spawn, expressed to every client by the prop lane; a credit
-is mirrored by the balance lane; an event is broadcast by the event watch.
+With "Cheats" on ([rules.md](rules.md)), the host's Tools window (F1 unless rebound; Items, Events, Creatures, World, Myself, Developer; [ui.md](ui.md)) is the host's in full. `[?]` The server setting
+"Let players use cheats", `net.allow_player_cheats`, rules players the host has said nothing about: `by_mode` (default) gives the Sandbox menu in a Sandbox game, `yes` the menu and the cheat tools in
+every mode, `no` neither; other values read as `no`, and the old on or off words are rewritten at the next start. `/set` or Settings > Multiplayer: Co-op rules changes it; every player is told. What
+the host set for one player on the node `multivoid.dev.local.cheats` wins over it either way. The cheats right also gives the teleport (`multivoid.tp`) and the free camera
+(`multivoid.dev.local.freecam`), unless an entry on that node says otherwise. Each client is sent its own two answers as grant bits (Source's `sv_cheats` is a switch alone, MTA's per-right check
+answers one player). With the cheats right, a client's Tools window gains the Items, Events and World tabs (and Teleport to the host, a client-local move), and each use is a `CheatRequest`: a prop
+name, a count and where (in front of the sender, or at a player), a signed amount of points, or an event name. The host judges everything and runs the cheat itself; the client writes nothing. It
+refuses a sender without the cheats right (an unproved id has none), a name that is not text, a count over 10 or an amount over 100000, an item the game's own list lacks or whose class does not load,
+an unknown event, an event that is not Safe or is a story event, a prop that explodes, and a sender past its budget `[?]` (ten tokens refilled three a second, a request costing one and a spawn one per
+prop; a client keeps the same bucket and offers nothing past it, and a request from a world not yet announced is dropped unanswered). A removal of points stops at zero, and one that would change
+nothing fails. Each request is logged on the host with the player's name and what came of it, and the host's chat says what each player did; the player is told the result (`CheatResult`). A spawned
+prop is an ordinary host spawn, expressed to every client by the prop lane; a credit is mirrored by the balance lane; an event is broadcast by the event watch.
 
 ## Who owns what
 
