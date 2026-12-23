@@ -154,6 +154,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"charactermovementcomponent", L"k2_findfloor", L"charactermovementcomponent.k2_findfloor", 0x24fb76a4c0d427a0ull, 0xcbf29ce484222325ull},
     {L"cockroachmaster_c", L"addroachtimer", L"cockroachmaster_c.addroachtimer", 0x6a2d5d90ab51fa2dull, 0x3b5c683d881da498ull},
     {L"cockroachmaster_c", L"customevent", L"cockroachmaster_c.customevent", 0x6a2d5d90ab51fa2dull, 0xdaa8e32134df56b7ull},
+    {L"cockroachmaster_c", L"deleteroach", L"cockroachmaster_c.deleteroach", 0xf9ed3e88b4601ac6ull, 0x0b137a0d13fa7ddaull},
     {L"cockroachmaster_c", L"receivetick", L"cockroachmaster_c.receivetick", 0x6082ffdfa2cda429ull, 0xe84b73b6f48cab0eull},
     {L"cockroachmaster_c", L"spawnnesttimer", L"cockroachmaster_c.spawnnesttimer", 0x6a2d5d90ab51fa2dull, 0xf9ed5577abed607dull},
     {L"cockroachmaster_c", L"summonroach", L"cockroachmaster_c.summonroach", 0x6a2d5d90ab51fa2dull, 0x9156ff7627b01b0eull},

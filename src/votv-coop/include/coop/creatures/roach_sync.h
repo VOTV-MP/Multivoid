@@ -35,11 +35,10 @@ void Install(coop::net::Session* session);
 //
 // CLIENT, every frame: walk the roaches toward the last snapshot's poses (coop/creatures/roach_glide).
 //
-// CLIENT, once a second: liveness-scan the tracked mirror set and send a RoachConsumed intent for a roach eaten or
-// stomped locally. Client SUPPRESSION itself lives in coop/world/spawn_authority: it refuses the
-// cockroachMaster_C and ticker_roachSummoner_C ticks, summonRoach, and the three looping timer
-// delegates, which fire independently of the tick. Interaction events, an eat or a stomp, are not
-// tick-driven and stay native.
+// CLIENT: an eat or a stomp is not tick-driven and stays native; the roach it removes is asked of the host as it goes
+// (coop/creatures/roach_consume). Client SUPPRESSION itself lives in coop/world/spawn_authority: it refuses the
+// cockroachMaster_C and ticker_roachSummoner_C ticks, summonRoach, and the three looping timer delegates, which fire
+// independently of the tick.
 void Tick();
 
 // CLIENT receive: assemble the pages of one snapshot seq and apply when complete, checked to have

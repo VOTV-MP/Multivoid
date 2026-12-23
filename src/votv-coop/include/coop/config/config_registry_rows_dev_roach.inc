@@ -16,6 +16,9 @@ CFG_ENUM(roach_drill, "roach_drill", "dev", "off", "off|take|look|interval|glide
 CFG_INT(roach_drill_count, "roach_drill_count", "dev", 8, 1, 128, "VOTVCOOP_ROACH_DRILL_COUNT",
     "The roaches the host adds on the roach drill's glide arm; set on BOTH peers. Over 8, both peers' roach caps are raised "
     "to it so every one is taken; 128 is a full infestation, and the host logs the lane's pages, bytes and failed sends.")
+CFG_FLAG(roach_ask_off, "roach_ask_off", "dev", false, "VOTVCOOP_ROACH_ASK_OFF",
+    "Developer red arm of the roach drill (stomp): never set; the client. A roach the client's game removes is asked of the "
+    "host no more, so the host keeps it and the drill must FAIL at the stomp, no RoachConsumed sent.")
 CFG_FLAG(roach_interval_off, "roach_interval_off", "dev", false, "VOTVCOOP_ROACH_INTERVAL_OFF",
     "Developer red arm of the roach drill (interval): never set; the client. The summoner's tick interval is not looked up, "
     "so its read fails as it did when the lookup asked the summoner's own class alone, no later roll of the look ever runs, "

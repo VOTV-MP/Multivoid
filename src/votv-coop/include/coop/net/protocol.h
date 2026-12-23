@@ -520,8 +520,8 @@ enum class ReliableKind : uint16_t {
     // RoachStatePayload.
     RoachState = 92,
 
-    // Client to host: a roach was eaten or stomped locally at this position; the host deletes its
-    // nearest roach. RoachConsumedPayload.
+    // Client to host: a roach was eaten or stomped locally, the one the last snapshot had at this position;
+    // the host deletes its nearest roach. RoachConsumedPayload.
     RoachConsumed = 93,
 
     // From the owning peer, relayed: my own stalker entity exists at this pose, keyed by (sender
@@ -3934,9 +3934,9 @@ static_assert(sizeof(RoachStatePayload) == 224, "RoachStatePayload must be 224 b
 static_assert(sizeof(RoachStatePayload) <= 256 - 20 - 8,
               "RoachStatePayload must fit in one reliable datagram");
 
-// A local roach consumption (RoachConsumed): the component's last known location.
+// A local roach consumption (RoachConsumed): where the last snapshot had the roach.
 struct RoachConsumedPayload {
-    float x, y, z;        // last known world location of the consumed roach's component
+    float x, y, z;        // the consumed roach's location in the last snapshot applied
 };
 static_assert(sizeof(RoachConsumedPayload) == 12, "RoachConsumedPayload must be 12 bytes");
 
