@@ -492,6 +492,11 @@ msgstr "%s 米"
 msgid "%s server list address is not valid"
 msgstr "%s 服务器列表的地址无效"
 
+#: src/ui/multiplayer_menu.cpp
+#, fuzzy, c-format
+msgid "%s, updates not checked"
+msgstr "%s，未检查更新"
+
 #: src/ui/host_session_settings.cpp src/ui/pause_players/pause_players_status.cpp
 #, fuzzy, c-format
 msgid "%u (UDP)"
@@ -4532,12 +4537,6 @@ msgstr "最多 256 MB"
 #, fuzzy
 msgid "Up to 4 GB"
 msgstr "最多 4 GB"
-
-#: src/ui/multiplayer_menu.cpp
-#, fuzzy
-#| msgid "Update check off (Settings > Multiplayer: General > Online services)"
-msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
-msgstr "更新检查已关闭（设置 > 多人游戏：连接 > 在线服务）"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format

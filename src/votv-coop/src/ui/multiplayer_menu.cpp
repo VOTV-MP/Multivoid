@@ -9,7 +9,7 @@
 
 #include "coop/config/config.h"
 #include "coop/game_build/game_build.h"
-#include "coop/net/master_slots.h"      // Reason -- the line shown while the chosen slot is off with the switch
+#include "coop/net/master_slots.h"      // Reason -- the version line says when online services are off
 #include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"  // LatestVersionLine, DisplayVersion
 #include "coop/text/utf8_codec.h"
@@ -91,14 +91,7 @@ void* g_versionMenu = nullptr;          // the menu instance we injected it into
 // The label's normal colour, white as the game's own build labels beside it; amber while an update
 // is available.
 constexpr ue_wrap::FLinearColor kVersionWhite{1.f, 1.f, 1.f, 1.f};
-// The second line, shown while online services are off: a text block injected the same way, only once there is
-// something to say, then edge-applied (its text and its visibility change only when the switch does).
-ue_wrap::CachedObjRef g_offText;
-void* g_offMenu = nullptr;              // the menu instance it was injected into
-void* g_offFailedMenu = nullptr;        // the menu instance whose inject failed: not tried again until the menu is another
-bool g_offShown = false;                // true while the block carries the line, false while it is empty and collapsed
-constexpr ue_wrap::FLinearColor kOffDim{0.6f, 0.6f, 0.6f, 1.f};
-std::string g_versionLastLine;          // last string pushed to the block (edge-apply SetText)
+std::string g_versionLastLine;         // last string pushed to the block (edge-apply SetText)
 bool g_versionLastOutdated = false;     // last colour state pushed (edge-apply SetColor)
 uint64_t g_lastMainTickMs = 0;          // the main-menu tick timestamp
 // The client loading state: the menu instance and the hidden state last applied for a join in
@@ -170,16 +163,24 @@ bool DoInject(void* menu) {
 }
 
 // The current version line: the verdict if the check landed, else the plain identity, so the
-// label is never empty. `outdated` selects the amber tint. Game thread.
+// label is never empty. With online services off no check runs, and the line says so, unless an
+// earlier check had already found a newer build. `outdated` selects the amber tint. Game thread.
 std::string VersionLine(bool* outdated) {
-    std::string line = coop::session_manager::LatestVersionLine(outdated);
-    if (line.empty()) {
-        if (outdated) *outdated = false;
+    bool newer = false;
+    std::string line = coop::session_manager::LatestVersionLine(&newer);
+    // Asked of the chosen server list: a Custom one is still asked for its latest build.
+    if (!newer && coop::net::master_slots::Reason(coop::net::master_slots::SelectedIndex()) ==
+                      coop::net::master_slots::OffReason::OnlineServicesOff) {
+        char unchecked[256];
+        l10n::Fmt(unchecked, sizeof(unchecked), l10n::T("%s, updates not checked"),
+                  coop::session_manager::DisplayVersion().c_str());
+        line = unchecked;
+    } else if (line.empty()) {
         // The plain identity: the display version composite.
         line = coop::session_manager::DisplayVersion();
     }
     // A game this Multivoid was not made for is the label's attention too, beside an outdated build.
-    if (outdated && coop::game_build::Running().kind != coop::game_build::Kind::Target) *outdated = true;
+    if (outdated) *outdated = newer || coop::game_build::Running().kind != coop::game_build::Kind::Target;
     return line;
 }
 
@@ -230,45 +231,6 @@ void UpdateVersionLabel(void* menu) {
     }
 }
 
-std::string OfflineLine() { return l10n::T("Update check off (Settings > Multiplayer: Connection > Online services)"); }
-
-// The update-check-off line while online services are off; empty, and collapsed, while they are on. The inject API puts a
-// block at the top of the label rows, so it sits above the version label, not under it. Game thread only.
-void UpdateOfflineLabel(void* menu) {
-    if (g_txtVersionOff < 0) return;
-    // Only when no update check would run: a Custom master chosen is still asked for its latest build.
-    const bool off = coop::net::master_slots::Reason(coop::net::master_slots::SelectedIndex()) ==
-                     coop::net::master_slots::OffReason::OnlineServicesOff;
-    if (menu != g_offMenu || !g_offText.Alive()) {
-        if (!off) return;   // nothing to say: nothing is injected
-        if (menu == g_offFailedMenu) return;   // this instance's inject failed once: not retried every tick
-        void* txtVersion = ReadPtr(menu, g_txtVersionOff);
-        if (!txtVersion || !R::IsLive(txtVersion)) return;
-        g_offText.Reset();
-        const std::string line = OfflineLine();
-        const std::wstring wline = coop::text::FromUtf8Lossy(line.c_str(), line.size());
-        void* block = nullptr;
-        if (E::InjectTextRowAbove(txtVersion, wline.c_str(), &block, /*outColor=*/nullptr)) {
-            g_offText.Set(block);
-            g_offMenu = menu;
-            g_offShown = true;
-            // The colour that must be a dispatch: the block is already attached to Slate.
-            E::SetTextBlockColorDispatch(block, kOffDim);
-            UE_LOGI("multiplayer_menu: update-check-off line injected (text=%p) above txt_version=%p", block, txtVersion);
-        } else {
-            g_offFailedMenu = menu;
-            UE_LOGW("multiplayer_menu: update-check-off line could not be injected above txt_version=%p", txtVersion);
-        }
-        return;
-    }
-    if (off == g_offShown) return;
-    const std::string line = off ? OfflineLine() : std::string();
-    const std::wstring wline = coop::text::FromUtf8Lossy(line.c_str(), line.size());
-    E::SetWidgetText(g_offText.Raw(), wline.c_str());
-    E::SetWidgetVisibility(g_offText.Raw(), off ? 0 : 1);   // collapsed: an empty text block still holds a line's height
-    g_offShown = off;
-}
-
 // The POST observer on the menu's Tick; self is the menu, with no scan. Game thread.
 void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     if (!self) return;
@@ -286,7 +248,6 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // local identity until a check has landed. Inject and drive the version label, a child of the
     // menu, so it shows and hides with it.
     UpdateVersionLabel(self);
-    UpdateOfflineLabel(self);
     // The thanks roll joins the same rows container as its last row, under the game's own lines;
     // the game's label is its anchor.
     ui::thanks_roll::OnMenuTick(self, ReadPtr(self, g_txtVersionOff));

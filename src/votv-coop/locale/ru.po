@@ -509,6 +509,11 @@ msgstr "%s м"
 msgid "%s server list address is not valid"
 msgstr "Адрес списка серверов %s недействителен"
 
+#: src/ui/multiplayer_menu.cpp
+#, c-format
+msgid "%s, updates not checked"
+msgstr "%s, обновления не проверяются"
+
 #: src/ui/host_session_settings.cpp src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "%u (UDP)"
@@ -3804,10 +3809,6 @@ msgstr "До 256 МБ"
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Up to 4 GB"
 msgstr "До 4 ГБ"
-
-#: src/ui/multiplayer_menu.cpp
-msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
-msgstr "Проверка обновлений выключена (Настройки > Мультиплеер: Подключение > Онлайн-сервисы)"
 
 #: src/ui/game_build_dialog.cpp
 #, c-format

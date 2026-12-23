@@ -405,6 +405,10 @@ msgid "%s server list address is not valid"
 msgstr "[[%s server list address is not valid]]"
 
 #, c-format
+msgid "%s, updates not checked"
+msgstr "[[%s, updates not checked]]"
+
+#, c-format
 msgid "%u (UDP)"
 msgstr "[[%u (UDP)]]"
 
@@ -2890,9 +2894,6 @@ msgstr "[[Up to 256 MB]]"
 
 msgid "Up to 4 GB"
 msgstr "[[Up to 4 GB]]"
-
-msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
-msgstr "[[Update check off (Settings > Multiplayer: Connection > Online services)]]"
 
 #, c-format
 msgid "Update the game to VOTV %1$s."
