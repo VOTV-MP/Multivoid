@@ -36,7 +36,6 @@ struct Store {
     int applies = 0;
     std::string description;
     std::vector<std::pair<int, std::string>> told;
-    std::vector<mv::SeenName> seen;
 };
 
 Store& S() {
@@ -90,8 +89,6 @@ bool FakeAllows(std::string_view playerId, std::string_view node, bool defaultGr
     return d.value == perm::Tristate::Undefined ? defaultGranted : d.value == perm::Tristate::True;
 }
 
-std::vector<mv::SeenName> Seen() { return S().seen; }
-
 mv::Ports MakePorts() {
     mv::Ports p;
     p.hosted = [] { return true; };
@@ -99,7 +96,6 @@ mv::Ports MakePorts() {
     p.live = []() -> const perm::Model& { return S().live; };
     p.storeBroken = [] { return false; };
     p.recordNick = [](std::string_view id) { return id == Id('e') ? std::string("Eve") : std::string(); };
-    p.seenNames = &Seen;
     p.allows = &FakeAllows;
     p.hostHoldsLog = [] { return false; };
     p.now = [] { return kNow; };
@@ -188,7 +184,7 @@ void TableCases(Checker& check) {
 void WriteCases(Checker& check, const Registry& reg) {
     S() = Store{};
     const std::string cy = Id('c');
-    DispatchResult r = Run(reg, "mv user Cy rights kick yes");
+    DispatchResult r = Run(reg, "mv user #5 rights kick yes");
     check(Has(r, "Done: /mv user " + cy + " rights kick yes") && Has(r, kWhoCy + "kick yes.") &&
               r.replies.size() == 2 && Given("multivoid.kick") && !Given("multivoid.ban") &&
               S().told.size() == 1 && S().told[0].first == 3 &&
@@ -198,29 +194,29 @@ void WriteCases(Checker& check, const Registry& reg) {
     check(Has(r, kWhoCy + "run.") && Given("multivoid.kick") && Given("multivoid.ban") && Given("multivoid.mute") &&
               Given("multivoid.cremate") && Given("multivoid.tphere") && r.replies.size() == 2,
           "rights: run gives every line that runs the session");
-    check(Run(reg, "mv user Cy rights run").replies.size() == 2 && S().told.empty(),
+    check(Run(reg, "mv user #5 rights run").replies.size() == 2 && S().told.empty(),
           "rights: run again changes nothing and still says so");
-    r = Run(reg, "mv user Cy rights print no");
+    r = Run(reg, "mv user #5 rights print no");
     check(Has(r, kWhoCy + "print no.") && !Kept("multivoid.printer.use") && r.replies.size() == 2,
           "rights: a line no writes a no");
-    r = Run(reg, "mv user Cy rights print default");
+    r = Run(reg, "mv user #5 rights print default");
     check(Kept("multivoid.printer.use") && r.replies.size() == 2, "rights: default removes the entry");
-    r = Run(reg, "mv user Cy rights kick default");
+    r = Run(reg, "mv user #5 rights kick default");
     check(!Given("multivoid.kick") && r.replies.size() == 2, "rights: default takes a moderation yes away");
 
     // A timed yes over a permanent no, and clear's limits.
     Run(reg, "mv user Cy permission settemp multivoid.kick true 1h");
-    r = Run(reg, "mv user Cy rights kick no");
+    r = Run(reg, "mv user #5 rights kick no");
     check(Has(r, Still("may", "kick")) && r.replies.size() == 3, "rights: a timed yes under kick no is said");
-    r = Run(reg, "mv user Cy rights kick default");
+    r = Run(reg, "mv user #5 rights kick default");
     check(Has(r, Still("may", "kick")), "rights: and under kick default");
 
     S() = Store{};
-    Run(reg, "mv user Cy rights run");
-    Run(reg, "mv user Cy rights kick no");
+    Run(reg, "mv user #5 rights run");
+    Run(reg, "mv user #5 rights kick no");
     Run(reg, "mv user Cy permission settemp multivoid.ban true 1h");
     Run(reg, "mv user Cy permission set multivoid.mute true mode=listen");
-    r = Run(reg, "mv user Cy rights clear");
+    r = Run(reg, "mv user #5 rights clear");
     const bool cleared = !Given("multivoid.cremate") && !Given("multivoid.tphere") && !Given("multivoid.kick") &&
                          Given("multivoid.ban") && Given("multivoid.mute");
     check(cleared && Has(r, kWhoCy + "clear.") && Has(r, Still("may", "ban")) && Has(r, Still("may", "mute")) &&
@@ -235,7 +231,7 @@ void WriteCases(Checker& check, const Registry& reg) {
 
     S() = Store{};
     Run(reg, "mv user Cy permission set multivoid.kick false mode=listen");
-    check(Has(Run(reg, "mv user Cy rights kick yes"), Still("may not", "kick")),
+    check(Has(Run(reg, "mv user #5 rights kick yes"), Still("may not", "kick")),
           "rights: a context no over kick yes is said");
 
     S() = Store{};
@@ -245,30 +241,25 @@ void WriteCases(Checker& check, const Registry& reg) {
 }
 
 void WhoCases(Checker& check, const Registry& reg) {
-    const std::string whole = "Give the whole name, #number or the full id.";
+    const std::string bobby = "Rights are given by number: Bobby is #2 (bbbbbbbb).";
     const std::string host = "The host holds every right.";
     S() = Store{};
-    for (const std::string& who : {std::string("Bob"), std::string("bbbbbbbb")})
-        check(Only(Run(reg, "mv user " + who + " rights run"), whole) && S().applies == 0,
-              "rights: a part of a name and a part of an id name nobody");
+    for (const std::string& who : {std::string("Bobby"), std::string("bobby"), std::string("Bob"),
+                                   std::string("bbbbbbbb")})
+        check(Only(Run(reg, "mv user " + who + " rights run"), bobby) && S().applies == 0,
+              "rights: a name or a part of one gives nothing, and the answer is the number to use");
+    check(Only(Run(reg, "mv user Zed rights run"), "No player matches 'Zed'.") && S().applies == 0,
+          "rights: a name nobody carries is answered as `mv user` answers it");
+    check(Only(Run(reg, "mv user y rights run"), "'y' matches several players: Bobby (#2), Cy (#5).") &&
+              S().applies == 0,
+          "rights: a name several carry is answered as `mv user` answers it");
     check(!Run(reg, "mv user @s rights run").ran && S().applies == 0, "rights: a selector names nobody");
     for (const std::string& who : {std::string("Host"), std::string("#1"), Id('a')})
         check(Only(Run(reg, "mv user " + who + " rights run"), host) && S().applies == 0,
               "rights: the host is not given rights");
-    check(Run(reg, "mv user bobby rights run").replies.size() == 2 && FakeAllows(Id('b'), "multivoid.kick", false, false),
-          "rights: a whole name in any case names its player");
-
-    S() = Store{};
-    S().seen = {{Id('c'), "Cy"}, {Id('f'), "cy"}};
-    const std::string other =
-        "Another Cy has played here (ffffffff). The one here now is #5 (cccccccc): use #5 only if you mean them.";
-    check(Only(Run(reg, "mv user Cy rights run"), other) && S().applies == 0,
-          "rights: a name another id has carried is refused");
-    check(Run(reg, "mv user #5 rights run").replies.size() == 2, "rights: the number still names the one here");
-    S().seen = {{Id('c'), "Cy"}};
-    Run(reg, "mv user Cy rights run");
-    check(S().applies == 1,
-          "rights: the player's own record is no other player");
+    check(Run(reg, "mv user " + Id('b') + " rights run").replies.size() == 2 &&
+              FakeAllows(Id('b'), "multivoid.kick", false, false),
+          "rights: a full id names its player");
 }
 
 void WordCases(Checker& check, const Registry& reg) {
@@ -277,7 +268,7 @@ void WordCases(Checker& check, const Registry& reg) {
         "cremate, bring, print, tool-remove, tool-change, cheats.";
     S() = Store{};
     for (const char* words : {"kik yes", "kick", "kick maybe", "run yes", "clear no"})
-        check(Only(Run(reg, std::string("mv user Cy rights ") + words), usage) && S().applies == 0,
+        check(Only(Run(reg, std::string("mv user #5 rights ") + words), usage) && S().applies == 0,
               "rights: words that are no edit list the lines and write nothing");
 }
 
@@ -286,7 +277,7 @@ void GuestCases(Checker& check, const Registry& reg) {
     Caller bob{1, 5, false};
     bob.playerId = Id('b');
     for (const char* words : {"kick yes", "run", "clear"})
-        check(Only(Run(reg, std::string("mv user Cy rights ") + words, bob),
+        check(Only(Run(reg, std::string("mv user #5 rights ") + words, bob),
                    "Only the host gives and takes rights.") &&
                   S().applies == 0 && S().texts.empty(),
               "rights: a guest holding every node gives nothing");

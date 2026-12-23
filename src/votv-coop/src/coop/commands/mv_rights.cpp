@@ -4,14 +4,13 @@
 // is in force afterwards, since a timed, group, context or wildcard entry may decide against the entry written.
 //
 // Only the host gives and takes rights: the leaf has a node as every leaf does, and the handler refuses a caller
-// who is not the operator whatever it holds. The player is named by number, full id or whole name, never by part of
-// one: a right given to the wrong person is not noticed for a long time. Private to the folder.
+// who is not the operator whatever it holds. The player is named by number or full id, never by name, which a stranger
+// can take: a right given to the wrong person is not noticed for a long time. Private to the folder.
 
 #include "mv_edit.h"
 
 #include "coop/commands/command_dispatcher.h"
 #include "coop/permissions/rights_lines.h"
-#include "coop/text/name_filter.h"
 
 #include <algorithm>
 #include <string>
@@ -31,10 +30,6 @@ bool IsFullId(const std::string& word) {
     return word.size() == 32 && std::all_of(word.begin(), word.end(), [](char c) {
                return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
            });
-}
-
-bool SameName(const std::string& a, const std::string& b) {
-    return coop::text::FoldForMatch(a) == coop::text::FoldForMatch(b);
 }
 
 // The player the leaf acts on, as a reply names him.
@@ -58,11 +53,6 @@ bool FindWho(const Ports& p, const Context& ctx, Who* out, std::string* refusal)
     out->nick = seat != nullptr ? seat->nick
                                 : (p.recordNick != nullptr ? p.recordNick(out->id) : std::string());
 
-    const bool byName = !out->nick.empty() && SameName(word, out->nick);
-    if (!(word.size() > 1 && word[0] == '#') && !IsFullId(word) && !byName) {
-        *refusal = "Give the whole name, #number or the full id.";
-        return false;
-    }
     if ((seat != nullptr && seat->slot == 0) || (!hostId.empty() && out->id == hostId)) {
         *refusal = "The host holds every right.";
         return false;
@@ -71,21 +61,16 @@ bool FindWho(const Ports& p, const Context& ctx, Who* out, std::string* refusal)
         *refusal = out->nick + "'s identity is not proved yet.";
         return false;
     }
+    // A name, whole or in part, gives nothing: the answer is the number of the one seated player it matched. A word
+    // that matches nobody or several never reaches here.
+    if (seat != nullptr && !(word.size() > 1 && word[0] == '#') && !IsFullId(word)) {
+        *refusal = "Rights are given by number: " + seat->nick + " is #" + std::to_string(seat->playerNo) + " (" +
+                   ShortId(out->id) + ").";
+        return false;
+    }
     out->label = out->nick.empty() ? ShortId(out->id) : out->nick;
     if (seat != nullptr) out->label += " #" + std::to_string(seat->playerNo);
     if (!out->nick.empty()) out->label += " (" + ShortId(out->id) + ")";
-
-    // A name alone says which of those who have carried it only while one has: an old friend who is away and a
-    // stranger who took the name look the same in the list of who is here.
-    if (byName && seat != nullptr && p.seenNames != nullptr) {
-        for (const SeenName& seen : p.seenNames()) {
-            if (seen.id == out->id || !SameName(seen.nick, word)) continue;
-            const std::string number = "#" + std::to_string(seat->playerNo);
-            *refusal = "Another " + out->nick + " has played here (" + ShortId(seen.id) + "). The one here now is " +
-                       number + " (" + ShortId(out->id) + "): use " + number + " only if you mean them.";
-            return false;
-        }
-    }
     return true;
 }
 

@@ -274,15 +274,6 @@ bool HostHoldsLog() {
                                            false, /*owner=*/true);
 }
 
-std::vector<coop::commands::mv::SeenName> SeenNames() {
-    std::vector<coop::seen_players::Entry> records;
-    coop::seen_players::GetSnapshot(records);
-    std::vector<coop::commands::mv::SeenName> out;
-    out.reserve(records.size());
-    for (const coop::seen_players::Entry& e : records) out.push_back({e.guid, e.nick});
-    return out;
-}
-
 // The /mv commands' ports: the permission host's edit, reload and live model, and this transport's
 // ReplyTo.
 coop::commands::mv::Ports RealMvPorts() {
@@ -293,7 +284,6 @@ coop::commands::mv::Ports RealMvPorts() {
     p.live = &coop::permissions::host::Live;
     p.storeBroken = &coop::permissions::host::StoreBroken;
     p.recordNick = &RecordNick;
-    p.seenNames = &SeenNames;
     p.allows = &coop::permissions::host::Allows;
     p.hostHoldsLog = &HostHoldsLog;
     p.now = &coop::permissions::host::NowSeconds;

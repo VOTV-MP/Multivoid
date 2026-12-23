@@ -29,11 +29,6 @@
 
 namespace coop::commands::mv {
 
-// A seen-players record's id and last nick.
-struct SeenName {
-    std::string id, nick;
-};
-
 struct Ports {
     // A running hosted session: every leaf acts only inside one.
     bool (*hosted)() = nullptr;
@@ -49,8 +44,6 @@ struct Ports {
     bool (*storeBroken)() = nullptr;
     // The nick a seen-players record holds for an id, to name an offline player; empty when none.
     std::string (*recordNick)(std::string_view id) = nullptr;
-    // Every seen-players record, so `rights` can tell two players of one name apart. Null: none.
-    std::vector<SeenName> (*seenNames)() = nullptr;
     // The answer in force for a player on a node (`host::Allows`), which `rights` asks again after its edit.
     // Null: nothing is asked.
     bool (*allows)(std::string_view playerId, std::string_view node, bool defaultGranted, bool owner) = nullptr;
