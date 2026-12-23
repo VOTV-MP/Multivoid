@@ -112,8 +112,8 @@ bool ChatKeyIsText() {
     if (!OpenBar()) return false;
     const size_t before = BarLine().size();
     bool owned = false;
-    Q([&] { owned = !coop::input::input_owner::KeyFreeOfTextOwner(ui::mod_keys::kChatVk); return true; });
-    if (!Press(ui::mod_keys::kChatVk)) return false;
+    Q([&] { owned = !coop::input::input_owner::KeyFreeOfTextOwner(ui::mod_keys::ChatVk()); return true; });
+    if (!Press(ui::mod_keys::ChatVk())) return false;
     const bool typed = WithinFrames(60, [&] { return std::string(ui::chat_bar::ReadForDrill().line).size() > before; });
     if (!typed) return Failed("t_not_typed", "the chat key did not reach the typing bar");
     if (!owned) return Failed("t_not_owned", "the chat key is free while the typing bar holds the keyboard");

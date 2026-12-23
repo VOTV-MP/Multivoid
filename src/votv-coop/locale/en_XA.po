@@ -1805,9 +1805,6 @@ msgstr "[[Purple]]"
 msgid "Push to talk"
 msgstr "[[Push to talk]]"
 
-msgid "Push to talk needs a key."
-msgstr "[[Push to talk needs a key.]]"
-
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "[[Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds.]]"
 
@@ -1934,6 +1931,9 @@ msgstr "[[Saving the report...]]"
 
 msgid "Scare"
 msgstr "[[Scare]]"
+
+msgid "Screenshot"
+msgstr "[[Screenshot]]"
 
 msgid "Scripted hacker text appears on the computer console."
 msgstr "[[Scripted hacker text appears on the computer console.]]"
@@ -2698,6 +2698,9 @@ msgstr "[[This machine sent the host pictures an honest sender never makes.]]"
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "[[This machine told the host its world was ready far more often than a join does.]]"
 
+msgid "This needs a key."
+msgstr "[[This needs a key.]]"
+
 msgid "This one spawns one at a time, in front of you."
 msgstr "[[This one spawns one at a time, in front of you.]]"
 
@@ -2785,6 +2788,9 @@ msgstr "[[Too many tries. Wait a minute, then try again.]]"
 
 msgid "Tools"
 msgstr "[[Tools]]"
+
+msgid "Tools window and server list"
+msgstr "[[Tools window and server list]]"
 
 msgid "Try again"
 msgstr "[[Try again]]"
@@ -3377,6 +3383,9 @@ msgstr "[[refused too]]"
 
 msgid "rep-gated"
 msgstr "[[rep-gated]]"
+
+msgid "screenshots"
+msgstr "[[screenshots]]"
 
 msgid "talking"
 msgstr "[[talking]]"

@@ -989,7 +989,7 @@ msgstr "Изменение правил коопа"
 msgid "Changed from the game's defaults: %s."
 msgstr "Изменено относительно значений игры по умолчанию: %s."
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Chat"
 msgstr "В чате"
 
@@ -2365,10 +2365,6 @@ msgstr "Фиолетовый"
 msgid "Push to talk"
 msgstr "Нажми и говори"
 
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp
-msgid "Push to talk needs a key."
-msgstr "Для режима «Нажми и говори» нужна клавиша."
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. «Открытый микрофон»: вас слышно, когда вы говорите громче уровня активации. Клавиши назначаются в настройках, вкладка «Клавиши»."
@@ -2536,6 +2532,10 @@ msgstr "Сохранение отчёта..."
 #: src/coop/dev/event_trigger.cpp
 msgid "Scare"
 msgstr "Испуг"
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Screenshot"
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Scripted hacker text appears on the computer console."
@@ -3550,6 +3550,12 @@ msgstr "Этот компьютер отправил хосту картинки
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "Этот компьютер сообщал хосту о готовности своего мира гораздо чаще, чем бывает при входе."
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
+#| msgid "Push to talk needs a key."
+msgid "This needs a key."
+msgstr "Для режима «Нажми и говори» нужна клавиша."
+
 #: src/ui/host_tools/spawn_menu_strip.cpp
 msgid "This one spawns one at a time, in front of you."
 msgstr "Этот предмет появляется по одному, перед вами."
@@ -3666,6 +3672,10 @@ msgstr "Слишком много попыток. Подождите минут�
 #: src/ui/host_tools/host_tools_window.cpp
 msgid "Tools"
 msgstr "Инструменты"
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Tools window and server list"
+msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Try again"
@@ -4444,6 +4454,10 @@ msgstr "тоже заблокирован"
 #: src/ui/host_tools/event_words.cpp
 msgid "rep-gated"
 msgstr "по репутации"
+
+#: src/ui/host_tools/event_words.cpp
+msgid "screenshots"
+msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"

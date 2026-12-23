@@ -9,6 +9,7 @@
 #include "coop/dev/solo_tilde_drill.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
+#include "coop/input/key_message.h"
 #include "coop/voice/voice_keys.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/chat/chat_lines.h"
@@ -48,10 +49,55 @@ const char* OpenGate(unsigned vk, bool ignoreForeground) {
 
 namespace {
 
-// lParam of a key and character message: bit 30 says the key was already down (an auto-repeat), bits 16-23 are the key's
-// scan code.
+// lParam of a key and character message: bit 29 of a system key says Alt is down, bit 30 that the key was already down (an
+// auto-repeat), bits 16-23 are the key's scan code.
+constexpr intptr_t kAltHeld = 1 << 29;
 constexpr intptr_t kWasDown = 1 << 30;
 uint32_t ScanOf(intptr_t lParam) { return static_cast<uint32_t>((lParam >> 16) & 0xFF); }
+
+// The press of a key taken from the game: its auto-repeats and the characters it types are taken with it, until its
+// release. Told by the scan code, whatever letter the keyboard layout gives the key. Window procedure's thread, as all below.
+struct TakenPress {
+    bool held = false;
+    uint32_t scan = 0;
+
+    void Take(intptr_t lParam) {
+        held = true;
+        scan = ScanOf(lParam);
+    }
+
+    // Whether this message is a repeat or a character of the taken press.
+    bool Owns(unsigned msg, intptr_t lParam) {
+        if (msg == WM_KILLFOCUS) held = false;   // the release goes to another window
+        if (!held || ScanOf(lParam) != scan) return false;
+        switch (msg) {
+            case WM_KEYUP:
+            case WM_SYSKEYUP:
+                held = false;
+                return false;
+            case WM_KEYDOWN:
+            case WM_SYSKEYDOWN:
+                if ((lParam & kWasDown) == 0) held = false;   // a new press
+                return held;
+            case WM_CHAR:
+            case WM_SYSCHAR:
+                return true;
+            default:
+                return false;
+        }
+    }
+};
+
+// The key a fresh press of the key `code` names (which side of Shift, Ctrl or Alt), or 0 when the message is none. A press with
+// Alt held is the system's (Alt+F4, Alt+Tab) and no key of ours, unless Alt is the key.
+int PressOf(unsigned code, unsigned msg, uintptr_t wParam, intptr_t lParam) {
+    namespace keys = coop::input::key_message;
+    if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return 0;
+    const int vk = keys::EdgeOf(msg, wParam, lParam).vk;   // 0 for a repeat
+    if (!keys::Names(static_cast<int>(code), vk)) return 0;
+    if (msg == WM_SYSKEYDOWN && (lParam & kAltHeld) != 0 && vk != VK_LMENU && vk != VK_RMENU) return 0;
+    return vk;
+}
 
 // Developer red arm: the filter lets the drill's posted event key go by.
 bool EventKeysOff() {
@@ -85,71 +131,41 @@ bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
 }
 
 // The key a Bind click waits for (ui/event_binds). It is asked before everything that takes a key: a Modal's sink
-// takes Escape and Enter, so asked after it, Escape would close the window instead of cancelling the catch. The press it
-// took keeps its auto-repeats and the characters it types until its release. Window procedure's thread.
-bool g_caughtKeyHeld = false;
-uint32_t g_caughtKeyScan = 0;
+// takes Escape and Enter, so asked after it, Escape would close the window instead of cancelling the catch.
+TakenPress g_caughtPress;
 
 bool TakeCaughtKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
-    switch (msg) {
-        case WM_KILLFOCUS:   // the key would be pressed in another window: the catch ends
-            g_caughtKeyHeld = false;
-            ui::event_binds::CancelEventBindCapture();
-            return false;
-        case WM_KEYUP:
-        case WM_SYSKEYUP:
-            if (ScanOf(lParam) == g_caughtKeyScan) g_caughtKeyHeld = false;
-            return false;
-        case WM_CHAR:
-        case WM_SYSCHAR:
-            return g_caughtKeyHeld && ScanOf(lParam) == g_caughtKeyScan;
-        case WM_KEYDOWN:
-        case WM_SYSKEYDOWN:
-            break;
-        default:
-            return false;
-    }
-    if ((lParam & kWasDown) == 0) g_caughtKeyHeld = false;   // a new press
-    if (g_caughtKeyHeld && ScanOf(lParam) == g_caughtKeyScan) return true;
+    if (msg == WM_KILLFOCUS) ui::event_binds::CancelEventBindCapture();   // the key would be pressed in another window
+    if (g_caughtPress.Owns(msg, lParam)) return true;
+    if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
     if (!ui::event_binds::HandleEventBindCapture(msg, wParam, lParam)) return false;
-    g_caughtKeyHeld = true;
-    g_caughtKeyScan = ScanOf(lParam);
+    g_caughtPress.Take(lParam);
     return true;
 }
 
-// The chat key opens the typing bar. While the press that opened it is held, its auto-repeats and the characters it types
-// are taken too, so the bar does not start with a "t". A character is told by the key's scan code, whatever letter the
-// keyboard layout gives the key. Window procedure's thread, as all below.
-bool g_chatKeyHeld = false;
-uint32_t g_chatKeyScan = 0;
+// The chat key opens the typing bar. Its press is taken whole, so the bar does not start with the letter it types.
+TakenPress g_chatPress;
 
 bool TakeChatKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
-    constexpr unsigned kVk = ui::mod_keys::kChatVk;
-    switch (msg) {
-        case WM_KILLFOCUS:   // the release of a held key goes to another window
-            g_chatKeyHeld = false;
-            return false;
-        case WM_KEYUP:
-        case WM_SYSKEYUP:
-            if (wParam == kVk) g_chatKeyHeld = false;
-            return false;
-        case WM_CHAR:
-            return g_chatKeyHeld && ScanOf(lParam) == g_chatKeyScan;
-        case WM_KEYDOWN:
-            break;
-        default:
-            return false;
-    }
-    if (wParam != kVk) return false;
-    if ((lParam & kWasDown) == 0) g_chatKeyHeld = false;   // a new press
-    if (g_chatKeyHeld) return true;
-    if (OpenGate(ui::mod_keys::kChatVk, false) != nullptr) return false;
+    if (g_chatPress.Owns(msg, lParam)) return true;
+    const int vk = PressOf(ui::mod_keys::ChatVk(), msg, wParam, lParam);
+    if (vk == 0 || OpenGate(static_cast<unsigned>(vk), false) != nullptr) return false;
     if (coop::dev::input_focus_probe::IsArmed())
-        coop::dev::input_focus_probe::NoteKeyMsg(msg, wParam, "SWALLOWED by the T-chat hotkey",
-                                                 {ui::chat_bar::IsOpen(), ui::pause_menu_state::IsPauseMenuOpen()});
+        coop::dev::input_focus_probe::NoteKeyMsg(msg, wParam, "SWALLOWED by the chat key",
+                                     {ui::chat_bar::IsOpen(), ui::pause_menu_state::IsPauseMenuOpen()});
     ui::chat_bar::Open();
-    g_chatKeyHeld = true;
-    g_chatKeyScan = ScanOf(lParam);
+    g_chatPress.Take(lParam);
+    return true;
+}
+
+// The menu key (ui/menu_key). A press it takes is taken whole, as the chat key's is.
+TakenPress g_menuPress;
+
+bool TakeMenuKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
+    if (g_menuPress.Owns(msg, lParam)) return true;
+    const int vk = PressOf(ui::mod_keys::MenuVk(), msg, wParam, lParam);
+    if (vk == 0 || !ui::menu_key::OnPress(static_cast<unsigned>(vk), g_drillForeground.load())) return false;
+    g_menuPress.Take(lParam);
     return true;
 }
 
@@ -173,7 +189,7 @@ bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
         result = 0;
         return true;
     }
-    if (ui::menu_key::OnWindowMessage(msg, wParam, lParam, g_drillForeground.load())) {
+    if (TakeMenuKey(msg, wParam, lParam)) {
         ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::mod_keys::Name(ui::mod_keys::Function::Menu));
         result = 0;
         return true;
@@ -202,7 +218,7 @@ bool OnMessage(void* /*hwnd*/, unsigned msg, uintptr_t wParam, intptr_t lParam, 
 void SetDrillForeground(bool on) { g_drillForeground.store(on); }
 
 std::string ChatOpenBlocker(bool ignoreForeground) {
-    const char* gate = OpenGate(ui::mod_keys::kChatVk, ignoreForeground);
+    const char* gate = OpenGate(ui::mod_keys::ChatVk(), ignoreForeground);
     return gate ? std::string(gate) : std::string();
 }
 

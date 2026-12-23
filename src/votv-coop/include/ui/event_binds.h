@@ -21,8 +21,8 @@ namespace ui::event_binds {
 // up. Raised on the game thread from a task of its own, so no writer's lock or thread is the subscriber's.
 extern coop::subscription::SubscriberList<> bindsChanged;
 
-// A key message while a catch runs: every key-down is the catch's (Escape and F1 cancel it). False when none runs or the
-// message is no key-down.
+// A key message while a catch runs: every key-down is the catch's (Escape and the menu key cancel it). False when none
+// runs or the message is no key-down.
 bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam);
 // Ends the running catch.
 void CancelEventBindCapture();
@@ -67,6 +67,9 @@ std::string EventBindRefusedActions();
 // Whether a press of the key `vk` alone, with no modifier, is an event bind's on this peer: a live bind of an event this
 // player may fire, which PressEventBindKey then takes.
 bool EventBindOnKey(uint16_t vk);
+// Whether a saved bind sits on the key `vk`, whatever its modifiers, this player's rights or whether the binds are
+// judged yet: what a key row asks before it takes a key, so that taking it can remove no bind.
+bool SavedBindOnKey(uint16_t vk);
 
 // [dev] Every bind as ui.event_binds writes it, and that text put back whole: a drill that binds leaves the player's own
 // binds as it found them.

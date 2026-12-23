@@ -138,67 +138,13 @@ bool IsBareModifierVk(uint16_t vk) {
     }
 }
 
-std::string VkShortName(uint16_t vk) {
-    if (vk >= 'A' && vk <= 'Z') return std::string(1, static_cast<char>(vk));
-    if (vk >= '0' && vk <= '9') return std::string(1, static_cast<char>(vk));
-    if (vk >= VK_F1 && vk <= VK_F24) {
-        char b[8];
-        std::snprintf(b, sizeof(b), "F%u", static_cast<unsigned>(vk - VK_F1 + 1));
-        return b;
-    }
-    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) {
-        char b[12];
-        std::snprintf(b, sizeof(b), "Num%u", static_cast<unsigned>(vk - VK_NUMPAD0));
-        return b;
-    }
-    switch (vk) {
-        case VK_BACK:       return "Back";
-        case VK_TAB:        return "Tab";
-        case VK_RETURN:     return "Enter";
-        case VK_SPACE:      return "Space";
-        case VK_PRIOR:      return "PgUp";
-        case VK_NEXT:       return "PgDn";
-        case VK_END:        return "End";
-        case VK_HOME:       return "Home";
-        case VK_LEFT:       return "Left";
-        case VK_UP:         return "Up";
-        case VK_RIGHT:      return "Right";
-        case VK_DOWN:       return "Down";
-        case VK_INSERT:     return "Ins";
-        case VK_DELETE:     return "Del";
-        case VK_MULTIPLY:   return "Num*";
-        case VK_ADD:        return "Num+";
-        case VK_SUBTRACT:   return "Num-";
-        case VK_DECIMAL:    return "Num.";
-        case VK_DIVIDE:     return "Num/";
-        case VK_OEM_1:      return ";";
-        case VK_OEM_PLUS:   return "=";
-        case VK_OEM_COMMA:  return ",";
-        case VK_OEM_MINUS:  return "-";
-        case VK_OEM_PERIOD: return ".";
-        case VK_OEM_2:      return "/";
-        case VK_OEM_3:      return "~";
-        case VK_OEM_4:      return "[";
-        case VK_OEM_5:      return "\\";
-        case VK_OEM_6:      return "]";
-        case VK_OEM_7:      return "'";
-        case VK_PAUSE:      return "Pause";
-        case VK_SNAPSHOT:   return "PrtSc";
-        default: {
-            char b[16];
-            std::snprintf(b, sizeof(b), "VK_%02X", static_cast<unsigned>(vk));
-            return b;
-        }
-    }
-}
-
 std::string FormatBind(const KeyBind& b) {
     if (b.vk == 0) return {};
     std::string out;
     if (b.mods & kModCtrl)  out += "Ctrl+";
     if (b.mods & kModShift) out += "Shift+";
     if (b.mods & kModAlt)   out += "Alt+";
-    out += VkShortName(b.vk);
+    out += ui::mod_keys::KeyShortName(b.vk);
     return out;
 }
 
@@ -250,7 +196,8 @@ bool ParseDigits(const std::string& s, size_t maxDigits, unsigned& out) {
 }
 
 // One saved item, "name=vk" or "name=mods:vk" (mods 1..7, vk 1..254). False for anything this build cannot hold: a name
-// that is not an event, a number out of range, F1 (the menu's own key) or a bare modifier.
+// that is not an event, a number out of range or a bare modifier. A key one of Multivoid's functions holds is judged with
+// the game's keys (Judge).
 bool ParseBindItem(const std::string& item, std::string& name, KeyBind& b) {
     const size_t eq = item.find('=');
     if (eq == std::string::npos || eq == 0) return false;
@@ -266,7 +213,7 @@ bool ParseBindItem(const std::string& item, std::string& name, KeyBind& b) {
     } else if (!ParseDigits(val, 3, vk)) {
         return false;
     }
-    if (vk == 0 || vk > 0xFEu || vk == VK_F1 || IsBareModifierVk(static_cast<uint16_t>(vk))) return false;
+    if (vk == 0 || vk > 0xFEu || IsBareModifierVk(static_cast<uint16_t>(vk))) return false;
     b.vk = static_cast<uint16_t>(vk);
     b.mods = static_cast<uint8_t>(mods);
     return true;
@@ -307,16 +254,17 @@ std::unordered_map<std::string, KeyBind> ParseBinds(const std::string& raw, unsi
 // What Multivoid's own keys, the event's own rules and the game's say of `b` for `eventName`, in that order, the game's
 // from `table` (read once by the caller). Multivoid's keys ignore modifiers, so no combination on one is free, and Alt+F4 is
 // Windows'. A dangerous event's button asks before it runs, and a key asks nothing, so its key must be a Ctrl combination,
-// which is not pressed by accident. The ping's key is the one that gives way: a saved bind on it is kept, and its press is the
-// event's. The dev row skips the game's question (the cheat drill's red arm).
+// which is not pressed by accident. The ping's and the screenshot's keys give way: neither takes its press, so a saved bind
+// on either is kept, and its press is the event's. The dev row skips the game's question (the cheat drill's red arm).
 Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved, const GK::Table& table) {
     Refusal r;
     r.eventName = eventName;
     r.wasSaved = wasSaved;
     r.keyText = FormatBind(b);
-    r.baseKeyText = VkShortName(b.vk);
+    r.baseKeyText = ui::mod_keys::KeyShortName(b.vk);
     r.ours = ui::mod_keys::FunctionOnKey(b.vk, b.mods);
-    if (wasSaved && r.ours == ui::mod_keys::Function::Ping) r.ours = ui::mod_keys::Function::None;
+    if (wasSaved && (r.ours == ui::mod_keys::Function::Ping || r.ours == ui::mod_keys::Function::Screenshot))
+        r.ours = ui::mod_keys::Function::None;
     if (r.ours != ui::mod_keys::Function::None) return r;
     const ET::EventInfo* const ev = FindEventByName(eventName);
     if (ev && ev->risk == ET::Risk::Dangerous && (b.mods & kModCtrl) == 0) {
@@ -397,11 +345,11 @@ void RestartValidation() {
     Changed();
 }
 
-// A voice key row changed (voice.ptt_key, voice.whisper_key, voice.mute_key): the saved binds are judged again, so a bind on
-// the key voice now takes is removed rather than both firing on one press. The config notifier calls this on the game
-// thread, where a SetValue made synchronously from a subscriber is refused (config.h, Subscribe), and the judgement saves,
-// so it is posted. When the game's key table does not read, the binds are off until the retry has judged them.
-void OnVoiceKeyRowChanged() {
+// A row of one of Multivoid's keys changed: the saved binds are judged again, so a bind on the key a function now takes is
+// removed rather than both firing on one press. The config notifier calls this on the game thread, where a SetValue made
+// synchronously from a subscriber is refused (config.h, Subscribe), and the judgement saves, so it is posted. When the
+// game's key table does not read, the binds are off until the retry has judged them.
+void OnKeyRowChanged() {
     GT::Post([] {
         if (!g_hasBinds.load(std::memory_order_acquire) || ValidateLoadedBinds()) return;
         g_validated.store(false, std::memory_order_release);
@@ -422,12 +370,12 @@ void EnsureBindsLoaded() {
             g_binds = std::move(parsed);
             g_hasBinds.store(any, std::memory_order_release);
         }
-        // A voice key that changes under a saved bind judges the binds again (OnVoiceKeyRowChanged).
+        // A key row that changes under a saved bind judges the binds again (OnKeyRowChanged).
         namespace CR = coop::config_registry;
-        coop::config::Subscribe(CR::rows::voice_ptt_key, &OnVoiceKeyRowChanged);
-        coop::config::Subscribe(CR::rows::voice_radio_ptt_key, &OnVoiceKeyRowChanged);
-        coop::config::Subscribe(CR::rows::voice_whisper_key, &OnVoiceKeyRowChanged);
-        coop::config::Subscribe(CR::rows::voice_mute_key, &OnVoiceKeyRowChanged);
+        for (const CR::StringRow* row : {&CR::rows::voice_ptt_key, &CR::rows::voice_radio_ptt_key, &CR::rows::voice_whisper_key,
+                                         &CR::rows::voice_mute_key, &CR::rows::ping_key, &CR::rows::chat_key,
+                                         &CR::rows::ui_menu_key, &CR::rows::ui_screenshot_key})
+            coop::config::Subscribe(*row, &OnKeyRowChanged);
         // Nothing saved is nothing to judge; saved binds wait for the frame tail's read of the game's keys.
         if (any) g_validatePending.store(true, std::memory_order_release);
         else g_validated.store(true, std::memory_order_release);
@@ -488,7 +436,7 @@ void FireBoundEvent(const std::string& eventName) {
 // player may fire. A player is offered only the events OpenToPlayers allows (the host judges the request again); the dev
 // row (red arm) skips this client-side question.
 bool TakenByEventBind(const KeyBind& pressed, std::string& eventName) {
-    if (pressed.vk == 0 || pressed.vk == VK_F1 || IsBareModifierVk(pressed.vk)) return false;
+    if (pressed.vk == 0 || IsBareModifierVk(pressed.vk)) return false;
     if (!EventBindsLive()) return false;
 
     {
@@ -501,6 +449,12 @@ bool TakenByEventBind(const KeyBind& pressed, std::string& eventName) {
         }
     }
     if (eventName.empty()) return false;
+    // A key a function holds is that function's, from the moment its row holds it: the binds are judged again only a task
+    // later. The ping's and the screenshot's keys give way.
+    const auto held = ui::mod_keys::FunctionOnKey(pressed.vk, pressed.mods);
+    if (held != ui::mod_keys::Function::None && held != ui::mod_keys::Function::Ping &&
+        held != ui::mod_keys::Function::Screenshot)
+        return false;
 
     const ET::EventInfo* ev = FindEventByName(eventName);
     if (!ev) return false;
@@ -553,7 +507,7 @@ void CancelEventBindCapture() {
 
 bool RecordEventBindKey(uint16_t vk, uint8_t mods) {
     if (!g_capturing.load(std::memory_order_acquire)) return false;
-    if (vk == VK_F1 || vk == VK_ESCAPE) {
+    if (vk == ui::mod_keys::MenuVk() || vk == VK_ESCAPE) {
         CancelEventBindCapture();
         return true;
     }
@@ -576,7 +530,7 @@ bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (!g_capturing.load(std::memory_order_acquire)) return false;
     if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
     const uint16_t vk = static_cast<uint16_t>(wParam);
-    if (vk != VK_F1 && (lParam & (1 << 30)) != 0) return true;   // a held key repeating
+    if (vk != ui::mod_keys::MenuVk() && (lParam & (1 << 30)) != 0) return true;   // a held key repeating
     return RecordEventBindKey(vk, ReadCurrentMods());
 }
 
@@ -644,6 +598,14 @@ std::string EventBindText(const char* eventName) {
 bool EventBindOnKey(uint16_t vk) {
     std::string eventName;
     return TakenByEventBind(KeyBind{vk, 0}, eventName);
+}
+
+bool SavedBindOnKey(uint16_t vk) {
+    EnsureBindsLoaded();
+    std::lock_guard<std::mutex> lk(g_bindMutex);
+    for (const auto& [name, b] : g_binds)
+        if (b.vk == vk) return true;
+    return false;
 }
 
 std::string DevSaveBinds() {

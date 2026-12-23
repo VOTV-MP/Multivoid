@@ -972,7 +972,7 @@ msgstr ""
 msgid "Changed from the game's defaults: %s."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Chat"
 msgstr ""
 
@@ -2340,10 +2340,6 @@ msgstr ""
 msgid "Push to talk"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp
-msgid "Push to talk needs a key."
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr ""
@@ -2510,6 +2506,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Scare"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Screenshot"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -3524,6 +3524,10 @@ msgstr ""
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "This needs a key."
+msgstr ""
+
 #: src/ui/host_tools/spawn_menu_strip.cpp
 msgid "This one spawns one at a time, in front of you."
 msgstr ""
@@ -3639,6 +3643,10 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_window.cpp
 msgid "Tools"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Tools window and server list"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -4411,6 +4419,10 @@ msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
 msgid "rep-gated"
+msgstr ""
+
+#: src/ui/host_tools/event_words.cpp
+msgid "screenshots"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp

@@ -88,6 +88,7 @@
 #include "coop/session/session_ended.h"
 #include "ui/mod_settings/settings_opener.h"
 #include "ui/multiplayer_menu.h"
+#include "ui/mod_keys.h"
 #include "ui/pause_players/pause_players.h"
 #include "ui/native_surface.h"
 #include "ui/content_offer_dialog.h"
@@ -627,6 +628,7 @@ void Start() {
     ui::net_stats_panel::SubscribeRow();
     coop::voice_chat::SubscribeRows();
     coop::ping::SubscribeRows();  // before the window filter, which asks for the ping's key on every press
+    ui::mod_keys::SubscribeRows();  // and for the chat and menu keys
     coop::net::player_limit::Init();
     coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master
     coop::dev::join_code_handoff::Install();  // [dev] the host's held code to the rig's file, a code join's end to its verdict

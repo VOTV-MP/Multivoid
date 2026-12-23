@@ -7,8 +7,8 @@
 //   3. a key bound to a game event (ui/event_binds), while nothing of ours is up, the pause menu is closed and no text
 //      field would type it. The keys Multivoid takes itself cannot be bound;
 //   4. the chat key, which opens the typing bar (ui/chat/chat_bar) and takes the repeats and characters of that press;
-//   5. F1 (ui/menu_key), which opens and closes the Tools window and closes the typing bar; the ping key (ui/ping_key)
-//      then looks at what 3 and 4 leave and takes nothing.
+//   5. the menu key (ui/menu_key), which opens and closes the Tools window and closes the typing bar, and takes the repeats
+//      and characters of a press it takes; the ping key (ui/ping_key) then looks at what 3, 4 and 5 leave and takes nothing.
 // What none of these takes goes to the game.
 
 #pragma once

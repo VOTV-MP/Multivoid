@@ -26,7 +26,7 @@ const char* RetiredKeyNote(const char* key) {
           "Multiplayer: Messages (ui.messages.skins). This line does nothing now and is safe to "
           "remove." },
         { "dev_menu_key",
-          "retired together with the developer's menu it opened; the Tools window (F1) has the developer "
+          "retired together with the developer's menu it opened; the Tools window (F1 by default) has the developer "
           "switches. This line does nothing now and is safe to remove." },
         { "ragdoll_bone_overlay",
           "retired together with the ragdoll bone lines it switched on. This line does nothing now and is "

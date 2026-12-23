@@ -242,9 +242,12 @@ void OnVoiceRangeRowChanged() {
 
 }  // namespace
 
-// The voice keys as the config rows say now. Default push-to-talk is G; X clashes with the game's own binds. An explicit
-// voice.ptt_key in the ini still wins.
-int PttKey() { return KeyOfToken(CFG::ResolveString(coop::config_registry::rows::voice_ptt_key), 'G'); }
+// The voice keys as the config rows say now. Push to talk cannot be without a key: a value that names none, empty or not,
+// is the default, G (X clashes with the game's own binds).
+int PttKey() {
+    const int key = KeyOfToken(CFG::ResolveString(coop::config_registry::rows::voice_ptt_key));
+    return key != 0 ? key : 'G';
+}
 int RadioKey() { return KeyOfToken(CFG::ResolveString(coop::config_registry::rows::voice_radio_ptt_key)); }
 int WhisperKey() { return KeyOfToken(CFG::ResolveString(coop::config_registry::rows::voice_whisper_key)); }
 int MuteKey() { return KeyOfToken(CFG::ResolveString(coop::config_registry::rows::voice_mute_key)); }

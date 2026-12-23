@@ -1074,7 +1074,7 @@ msgstr ""
 msgid "Changed from the game's defaults: %s."
 msgstr "与游戏默认值不同：%s。"
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Chat"
 msgstr ""
 
@@ -2764,11 +2764,6 @@ msgstr "紫色"
 msgid "Push to talk"
 msgstr "按键说话"
 
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp
-#, fuzzy
-msgid "Push to talk needs a key."
-msgstr "按键说话需要设置一个按键。"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
@@ -2975,6 +2970,10 @@ msgstr "正在保存报告..."
 #, fuzzy
 msgid "Scare"
 msgstr "惊吓"
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Screenshot"
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -4225,6 +4224,12 @@ msgstr "这台电脑向房主发送了诚实的发送者绝不会产生的图片
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "这台电脑告知房主它的世界已就绪的次数，远多于一次加入应有的次数。"
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
+#| msgid "Push to talk needs a key."
+msgid "This needs a key."
+msgstr "按键说话需要设置一个按键。"
+
 #: src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "This one spawns one at a time, in front of you."
@@ -4369,6 +4374,10 @@ msgstr "尝试次数过多。请等待一分钟后再试。"
 #, fuzzy
 msgid "Tools"
 msgstr "工具"
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Tools window and server list"
+msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -5310,6 +5319,10 @@ msgstr "同样拒绝"
 #, fuzzy
 msgid "rep-gated"
 msgstr "受声望限制"
+
+#: src/ui/host_tools/event_words.cpp
+msgid "screenshots"
+msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy

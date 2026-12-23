@@ -1,5 +1,5 @@
 // ui/mod_settings/mod_settings_binds_detail.h -- what the files of the Binds screen's rows share (a private header: src tree, not
-// include/). The mod's keys (voice and ping) as rows of the game's own Binds screen: the key table, the rows built into the screen's
+// include/). The mod's keys as rows of the game's own Binds screen: the key table, the rows built into the screen's
 // list, and the script-gate hold and watches that exist only while that screen is shown. Game thread.
 
 #pragma once
@@ -14,7 +14,7 @@
 
 namespace ui::mod_settings::detail::binds {
 
-inline constexpr size_t kRowCount = 5;
+inline constexpr size_t kRowCount = 8;
 
 // The key table (mod_settings_binds_keys.cpp): the engine's key names against the Windows key codes the key rows hold, one
 // table read both ways.

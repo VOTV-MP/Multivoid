@@ -17,7 +17,7 @@
 #include "ui/server_browser_native.h"
 #include "ui/server_browser_surface.h"
 
-#include <windows.h>
+#include <cstdint>
 
 namespace ui::menu_key {
 namespace {
@@ -25,14 +25,12 @@ namespace {
 namespace HT = ui::host_tools::window;
 namespace WI = ue_wrap::world_identity;
 
-constexpr intptr_t kWasDown = 1 << 30;   // lParam bit 30: the key was already down (an auto-repeat)
-
 int         g_presses = 0;      // answered, game thread
 const char* g_answer = "";      // the last answer
 bool        g_skipDialog = false;
 
-// F1 with no world in play: from the bare main menu only, through the door the Join a game line uses
-// (ui/server_browser_surface), so what keeps that line away keeps F1 away, except the player's setting that hides it.
+// The key with no world in play: from the bare main menu only, through the door the Join a game line uses
+// (ui/server_browser_surface), so what keeps that line away keeps the key away, except the player's setting that hides it.
 const char* MainMenu() {
     void* const menu = ue_wrap::ui_menu::GamemodeMenu();
     if (!menu) return "nothing: no menu stands yet";
@@ -46,7 +44,7 @@ const char* MainMenu() {
     return "the server browser opened";
 }
 
-// What F1 does with no window of ours to close, in words for the log.
+// What the key does with no window of ours to close, in words for the log.
 const char* Outside() {
     if (!g_skipDialog && (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp()))
         return kAnswerDialog;
@@ -65,23 +63,22 @@ const char* Outside() {
 void Say(const char* answer) {
     ++g_presses;
     g_answer = answer;
-    UE_LOGI("menu_key: F1 -- %s", answer);
+    UE_LOGI("menu_key: %s -- %s", ui::mod_keys::KeyShortName(static_cast<uint16_t>(ui::mod_keys::MenuVk())).c_str(),
+            answer);
 }
 
 }  // namespace
 
-bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam, bool ignoreForeground) {
-    constexpr unsigned kVk = ui::mod_keys::kMenuVk;
-    if (msg != WM_KEYDOWN || wParam != kVk) return false;
+bool OnPress(unsigned vk, bool ignoreForeground) {
     namespace IO = coop::input::input_owner;
-    if (!HT::IsOpen() && !(ignoreForeground ? IO::KeyFreeOfTextOwner(kVk) : IO::MayTakeKey(kVk))) return false;
-    if ((lParam & kWasDown) == 0) ue_wrap::game_thread::Post([] { Judge(); });
+    if (!HT::IsOpen() && !(ignoreForeground ? IO::KeyFreeOfTextOwner(vk) : IO::MayTakeKey(vk))) return false;
+    ue_wrap::game_thread::Post([] { Judge(); });
     return true;
 }
 
 void Judge() {
     if (HT::IsOpen()) {
-        HT::Close("F1");
+        HT::Close("the menu key");
         Say("the Tools window closed");
         return;
     }

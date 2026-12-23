@@ -19,9 +19,9 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
-#include "coop/input/key_token.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
+#include "coop/voice/voice_chat.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/pause_menu_state.h"
@@ -621,8 +621,7 @@ void Tick() {
         // The game's own handler of the row's button names the row the screen waits on: the key goes to it.
         void* active = NS::DonorField(MS::BindsScreen(), L"activeBind");
         if (!active || NS::DonorField(active, L"button_bind") != g_target) return;
-        const unsigned vk = g_press == Press::PingOwned ? static_cast<unsigned>(coop::input::key_token::KeyOfToken(
-                                                          CF::ResolveString(CR::rows::voice_ptt_key), 'G'))
+        const unsigned vk = g_press == Press::PingOwned ? static_cast<unsigned>(coop::voice_chat::PttKey())
                             : g_press == Press::Ping ? g_pingVk
                                                      : g_vk;
         if (!GW::PostKeyPress(vk)) {

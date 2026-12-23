@@ -1,6 +1,6 @@
-// ui/mod_settings/mod_settings_binds_rows.cpp -- the mod's keys (the four voice keys and the ping) as rows of the game's own
-// Binds screen: one area of ours in the screen's list, headed like the game's own categories, over the game's own key rows
-// (uicomp_keybindSlot_C). Our rows never enter the game's save arrays (an index past them would grow the arrays and add a bogus
+// ui/mod_settings/mod_settings_binds_rows.cpp -- the mod's keys (voice, ping, chat, the Tools window, the screenshot) as rows
+// of the game's own Binds screen: one area of ours in the screen's list, headed like the game's own categories, over the
+// game's own key rows (uicomp_keybindSlot_C). Our rows never enter the game's save arrays (an index past them would grow the arrays and add a bogus
 // input mapping); each is a widget the screen owns and the key row's config value is what it shows. See
 // mod_settings_binds_detail.h.
 
@@ -44,15 +44,15 @@ constexpr const char* kHeader = L10N_MARK("Multiplayer: Keys");
 constexpr const char* kNoteOwned    = L10N_MARK("That key is one Multivoid already uses.");
 constexpr const char* kNoteEscape   = L10N_MARK("Escape cannot be used here.");
 constexpr const char* kNoteUnusable = L10N_MARK("That key cannot be used here.");
-constexpr const char* kNoteNeedsKey = L10N_MARK("Push to talk needs a key.");
+constexpr const char* kNoteNeedsKey = L10N_MARK("This needs a key.");
 
 constexpr uint8_t kCollapsed = 1, kSelfHitTestInvisible = 4;   // ESlateVisibility, as the game's own setBind sets them
 
 bool g_noOwnedRefusal = false;   // dev red arm: a key the mod uses is taken by a row all the same
 
 // What each row is: its config row, the label's msgid, the mod function the key it holds is, and whether an empty key is allowed
-// (whisper, radio and mute are off without one; push to talk falls back to its default key, so an empty token would show None while
-// the default still transmits).
+// (whisper, radio, mute, ping and the screenshot are off without one; push to talk, chat and the Tools window fall back to their
+// default key, since an empty token would show None while the default still acts).
 struct Def {
     const CR::StringRow* row;
     const char*          label;
@@ -68,8 +68,25 @@ const Def* Defs() {
         {&CR::rows::voice_whisper_key,   L10N_MARK("Whisper"),            OH::Function::Whisper,    true},
         {&CR::rows::voice_mute_key,      L10N_MARK("Mute microphone"),    OH::Function::MicMute,    true},
         {&CR::rows::ping_key,            L10N_MARK_C("key", "Ping"),      OH::Function::Ping,       true, "key"},
+        {&CR::rows::chat_key,            L10N_MARK("Chat"),               OH::Function::Chat,       false},
+        {&CR::rows::ui_menu_key,         L10N_MARK("Tools window and server list"), OH::Function::Menu, false},
+        {&CR::rows::ui_screenshot_key,   L10N_MARK("Screenshot"),         OH::Function::Screenshot, true},
     };
     return kDefs;
+}
+
+// Chat and the Tools window swallow the press they take, so a mouse button, which would swallow a click, is no key of
+// theirs. A code of the key table: the mouse buttons come first in it.
+bool NotForMouse(OH::Function owner, int vk) {
+    return (owner == OH::Function::Chat || owner == OH::Function::Menu) && vk <= 0x06;
+}
+
+// Who holds `vk` against a row of `owner`, in words for the log, or null: another function of the mod's, or an event bound to
+// it. The ping's row alone gives way to an event, and says so beside its name.
+const char* HolderOf(uint16_t vk, OH::Function owner) {
+    const OH::Function other = OH::FunctionOnKey(vk, 0);
+    if (other != OH::Function::None && other != owner) return OH::Name(other);
+    return owner != OH::Function::Ping && ui::event_binds::SavedBindOnKey(vk) ? "event" : nullptr;
 }
 
 const char* LabelOf(size_t i) {
@@ -96,10 +113,11 @@ std::string DefaultTokenOf(size_t i) {
     const char* d = Defs()[i].row->row->defS;
     return d ? d : "";
 }
-// The key the row's config holds in effect: an empty token on a row that may not be empty is the default key, as voice_chat reads it.
+// The key the row's config holds in effect: on a row that may not be empty a token that names no key is the default key, as
+// the key's own reader takes it (voice_chat, mod_keys).
 std::string TokenOf(size_t i) {
     std::string t = CF::ResolveString(*Defs()[i].row);
-    if (t.empty() && !Defs()[i].mayBeEmpty) t = DefaultTokenOf(i);
+    if (!Defs()[i].mayBeEmpty && coop::input::key_token::KeyOfToken(t) == 0) t = DefaultTokenOf(i);
     return t;
 }
 
@@ -244,12 +262,15 @@ void ApplyKey(size_t i, const std::string& keyName, bool fromCapture) {
             UE_LOGW("%s: binds: the key '%s' given to %s is not in the key table: refused", kTag, keyName.c_str(), d.row->row->key);
         } else if (fromCapture && vk == 0x1B) {
             note = kNoteEscape;
-        } else if (const OH::Function taken = fromCapture && !g_noOwnedRefusal ? OH::FunctionOnKey(static_cast<uint16_t>(vk), 0)
-                                                                              : OH::Function::None;
-                   taken != OH::Function::None && taken != d.owner) {
+        } else if (NotForMouse(d.owner, vk)) {
+            note = kNoteUnusable;
+            UE_LOGI("%s: binds: the mouse button '%s' given to %s is refused: it takes keyboard keys", kTag, keyName.c_str(),
+                    d.row->row->key);
+        } else if (const char* holder = fromCapture && !g_noOwnedRefusal ? HolderOf(static_cast<uint16_t>(vk), d.owner)
+                                                                          : nullptr) {
             note = kNoteOwned;
             UE_LOGI("%s: binds: the key '%s' given to %s is the mod's %s: refused", kTag, keyName.c_str(), d.row->row->key,
-                    OH::Name(taken));
+                    holder);
         } else {
             token = coop::input::key_token::TokenOfVk(vk);
         }

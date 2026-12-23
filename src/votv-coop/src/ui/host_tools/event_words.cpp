@@ -35,6 +35,7 @@ std::string EventRefusalText(const event_binds::BindRefusal& r) {
             case ui::mod_keys::Function::Whisper: what = l10n::T("whispering"); break;
             case ui::mod_keys::Function::MicMute: what = l10n::T("muting the microphone"); break;
             case ui::mod_keys::Function::Ping: what = l10n::T("pinging"); break;
+            case ui::mod_keys::Function::Screenshot: what = l10n::T("screenshots"); break;
             default: break;
         }
         l10n::Fmt(body, sizeof(body), l10n::T("%1$s is Multivoid's own key for %2$s."), r.baseKeyText.c_str(), what);

@@ -7,8 +7,8 @@
 
 namespace coop::input::key_token {
 
-// A token as a Windows key code; `whenEmpty` for an empty token, which is a row that holds no key.
-int KeyOfToken(const std::string& token, int whenEmpty = 0);
+// A token as a Windows key code, 0 when it names none: an empty one is a row that holds no key.
+int KeyOfToken(const std::string& token);
 
 // A key code as a row spells it: a letter or digit as itself, anything else as 0x and two hex digits.
 std::string TokenOfVk(int vk);

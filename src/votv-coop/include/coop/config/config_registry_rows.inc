@@ -442,11 +442,25 @@ CFG_FILE_ONLY(settings_told, "the mod writes it itself")
 CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "The keys bound to events in the Tools window (Events), written by its Bind buttons: name=vk or name=mods:vk items "
     "separated by commas (mods 1 Ctrl, 2 Shift, 4 Alt; vk a Windows key code). Read with bounds: a value past 8192 "
-    "characters, an item past 96, an unknown event, F1, a bare modifier, or a key two events claim is ignored, and a key "
-    "the game binds itself or one of Multivoid's own (the menu, chat and voice keys) is "
-    "removed; the ping's key gives way to a saved bind. Empty: no event is bound.")
+    "characters, an item past 96, an unknown event, a bare modifier, or a key two events claim is ignored, and a key "
+    "the game binds itself or one of Multivoid's own (the keys of the Binds screen) is "
+    "removed; the ping's and the screenshot's keys give way to a saved bind. Empty: no event is bound.")
 CFG_SCOPE(ui_event_binds, Machine)
 CFG_PLACE(ui_event_binds, HostTools)
+CFG_STRING(chat_key, "chat.key", "ui", "T", nullptr, false,
+    "The chat key, which opens the typing bar: a single letter or digit, or a virtual-key number. Empty = the default, T.")
+CFG_SCOPE(chat_key, Machine)
+CFG_PLACE(chat_key, Binds)
+CFG_STRING(ui_menu_key, "ui.menu_key", "ui", "0x70", nullptr, false,
+    "The key that opens the Tools window in a world and the server list in the main menu: a single letter or digit, or a "
+    "virtual-key number (0x70 is F1). Empty = the default, F1.")
+CFG_SCOPE(ui_menu_key, Machine)
+CFG_PLACE(ui_menu_key, Binds)
+CFG_STRING(ui_screenshot_key, "ui.screenshot_key", "ui", "0x7B", nullptr, false,
+    "The screenshot key, which saves a picture of the game's window into coop-screenshots beside the game: a single letter "
+    "or digit, or a virtual-key number (0x7B is F12). Empty = no screenshot key.")
+CFG_SCOPE(ui_screenshot_key, Machine)
+CFG_PLACE(ui_screenshot_key, Binds)
 
 // The [voice] section.
 CFG_FLAG(voice_enabled, "voice.enabled", "voice", true, "VOTVCOOP_VOICE_ENABLED",

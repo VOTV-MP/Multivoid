@@ -8,8 +8,8 @@
 
 namespace coop::input::key_token {
 
-int KeyOfToken(const std::string& token, int whenEmpty) {
-    if (token.empty()) return whenEmpty;
+int KeyOfToken(const std::string& token) {
+    if (token.empty()) return 0;
     if (token.size() == 1) return std::toupper(static_cast<unsigned char>(token[0]));
     return static_cast<int>(std::strtol(token.c_str(), nullptr, 0));
 }
