@@ -66,6 +66,7 @@
 #include "coop/player/plate_right.h"
 #include "coop/comms/ping.h"
 #include "coop/content_policy/policy.h"
+#include "coop/content_store/content_store.h"
 #include "coop/player/roster.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/net/session.h"
@@ -200,6 +201,8 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // The binding that decides whether a key file is this machine's, checked on pinned vectors before
     // the key is read (coop/net/peer_identity.h): pure, microseconds, impossible to switch off.
     coop::net::peer_identity::RunBindingSelftest();
+    // The store of downloaded files, on a store of its own in a scratch folder.
+    coop::content_store::RunSelftest();
     // Which data layout these bytes keep and where the mod's data folder is: the line a rig run reads
     // to know the bytes it is measuring (dl2: everything the mod keeps for itself is in the mod folder;
     // beside the exe stay the logs, the reports and what a player authors).

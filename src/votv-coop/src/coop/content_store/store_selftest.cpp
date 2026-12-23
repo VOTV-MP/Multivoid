@@ -1,0 +1,490 @@
+// coop/content_store/store_selftest.cpp -- the boot selftest of the store, on stores of its own in a scratch folder of this
+// process: the bound, what deletes a file and what does not, a link, Clear, leftovers, the line of waiting writes, a long
+// path, and one Done for every ticket. What this PC does not let be set up is skipped with a line, never a FAIL.
+
+#include "store.h"
+
+#include "store_files.h"
+
+#include "coop/atomic_file/atomic_file.h"
+#include "coop/net/sha256.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/paths.h"
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <winioctl.h>
+
+#include <cstddef>
+#include <cstring>
+#include <cwchar>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <system_error>
+
+namespace coop::content_store {
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr const wchar_t* kScratchPrefix = L"multivoid.selftest-store.";
+constexpr uint64_t kRow = 64u << 10;                  // what a tiny file counts against the bound
+constexpr uint64_t kWide = 1ull << 30;                // a bound nothing here fills
+constexpr unsigned long kNoProcess = 0xFFFFFFF0ul;    // no process has this id
+constexpr DWORD kHoldWaitMs = 10000;                  // a safety net: a held read that never starts is a FAIL, not a hang
+
+struct Checker {
+    int pass = 0;
+    int total = 0;
+    void operator()(bool ok, const char* what) {
+        ++total;
+        if (ok) {
+            ++pass;
+            return;
+        }
+        UE_LOGE("content_store selftest FAIL: %s", what);
+    }
+};
+
+struct File {
+    std::vector<uint8_t> bytes;
+    Id                   id{};
+    uint32_t Size() const { return static_cast<uint32_t>(bytes.size()); }
+};
+
+File Make(uint8_t n, size_t size = 10) {
+    File file;
+    file.bytes.assign(size, n);
+    coop::net::Sha256(file.bytes.data(), file.bytes.size(), file.id.data());
+    return file;
+}
+
+// ---- the disk, by hand ----
+
+std::wstring KeptAt(const std::wstring& dir, const Id& id) {
+    return dir + L"\\content\\" + files::FolderOf(id) + L"\\" + files::NameOf(id);
+}
+
+bool Stands(const std::wstring& path) {
+    files::Listed entry;
+    return files::Stat(path, entry);
+}
+
+uint64_t SizeAt(const std::wstring& path) {
+    files::Listed entry;
+    return files::Stat(path, entry) ? entry.size : 0;
+}
+
+// A file written by hand, last written `daysAgo`.
+bool Put(const std::wstring& path, const std::vector<uint8_t>& bytes, unsigned daysAgo = 0) {
+    const HANDLE h = ::CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    DWORD wrote = 0;
+    bool ok = ::WriteFile(h, bytes.data(), static_cast<DWORD>(bytes.size()), &wrote, nullptr) && wrote == bytes.size();
+    const uint64_t date = files::NowDate() - daysAgo * files::kDay;
+    const FILETIME time{static_cast<DWORD>(date), static_cast<DWORD>(date >> 32)};
+    ok = ::SetFileTime(h, nullptr, nullptr, &time) && ok;
+    ::CloseHandle(h);
+    return ok;
+}
+
+bool MakeFolders(const std::wstring& dir, const Id& id) {
+    const std::wstring content = dir + L"\\content";
+    return files::MakeFolder(dir).ok() && files::MakeFolder(content).ok() &&
+           files::MakeFolder(content + L"\\" + files::FolderOf(id)).ok();
+}
+
+// `bytes` as the kept file of `id` under `dir`.
+bool Place(const std::wstring& dir, const Id& id, const std::vector<uint8_t>& bytes, unsigned daysAgo = 0) {
+    return MakeFolders(dir, id) && Put(KeptAt(dir, id), bytes, daysAgo);
+}
+
+// A junction `link` onto the folder `target`, both in the long form. False where this PC does not let one be made.
+bool MakeJunction(const std::wstring& link, const std::wstring& target) {
+    struct MountPoint {
+        DWORD tag;
+        WORD  length, reserved, substituteOffset, substituteLength, printOffset, printLength;
+        WCHAR path[1];
+    };
+    if (target.compare(0, 4, L"\\\\?\\") != 0 || target.compare(0, 8, L"\\\\?\\UNC\\") == 0) return false;
+    const std::wstring print = target.substr(4), substitute = L"\\??\\" + print;
+    if (!::CreateDirectoryW(link.c_str(), nullptr)) return false;
+    const HANDLE h = ::CreateFileW(link.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                   FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    const size_t substituteBytes = substitute.size() * sizeof(WCHAR), printBytes = print.size() * sizeof(WCHAR);
+    std::vector<uint8_t> raw(offsetof(MountPoint, path) + substituteBytes + printBytes + 2 * sizeof(WCHAR), 0);
+    auto* const data = reinterpret_cast<MountPoint*>(raw.data());
+    data->tag = IO_REPARSE_TAG_MOUNT_POINT;
+    data->length = static_cast<WORD>(raw.size() - offsetof(MountPoint, substituteOffset));
+    data->substituteLength = static_cast<WORD>(substituteBytes);
+    data->printOffset = static_cast<WORD>(substituteBytes + sizeof(WCHAR));
+    data->printLength = static_cast<WORD>(printBytes);
+    uint8_t* const names = raw.data() + offsetof(MountPoint, path);
+    std::memcpy(names, substitute.data(), substituteBytes);
+    std::memcpy(names + data->printOffset, print.data(), printBytes);
+    DWORD returned = 0;
+    const BOOL ok = ::DeviceIoControl(h, FSCTL_SET_REPARSE_POINT, raw.data(), static_cast<DWORD>(raw.size()), nullptr, 0,
+                                      &returned, nullptr);
+    ::CloseHandle(h);
+    return ok != 0;
+}
+
+// ---- reading ----
+
+CheckFn Accept() {
+    return [](const Id&, const uint8_t*, size_t) { return Product{std::make_shared<int>(1), nullptr}; };
+}
+
+std::vector<Done> Drain(Store& store) {
+    store.Settle();
+    std::vector<Done> out;
+    for (Done done; store.TakeDone(done);) out.push_back(std::move(done));
+    return out;
+}
+
+int Answers(const std::vector<Done>& done, uint64_t ticket, Answer answer) {
+    int n = 0, any = 0;
+    for (const Done& d : done) {
+        any += d.ticket == ticket;
+        n += d.ticket == ticket && d.answer == answer;
+    }
+    return any == 1 ? n : 0;
+}
+
+// Whether the read got exactly one Done, and it was `answer`.
+bool Reads(Store& store, uint64_t ticket, const Id& id, uint32_t bytes, Answer answer, CheckFn check = Accept()) {
+    store.Read(ticket, id, bytes, std::move(check));
+    return Answers(Drain(store), ticket, answer) == 1;
+}
+
+// A read whose check holds the store's thread until Release.
+struct Hold {
+    HANDLE entered = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE release = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    ~Hold() {
+        ::SetEvent(release);
+        ::CloseHandle(entered);
+        ::CloseHandle(release);
+    }
+    bool Start(Store& store, uint64_t ticket, const File& file) {
+        const HANDLE in = entered, out = release;
+        store.Read(ticket, file.id, file.Size(), [in, out](const Id&, const uint8_t*, size_t) {
+            ::SetEvent(in);
+            ::WaitForSingleObject(out, INFINITE);
+            return Product{std::make_shared<int>(1), nullptr};
+        });
+        return ::WaitForSingleObject(entered, kHoldWaitMs) == WAIT_OBJECT_0;
+    }
+    void Release() { ::SetEvent(release); }
+};
+
+// ---- the cases ----
+
+void TestBound(Checker& check, const std::wstring& root) {
+    const std::wstring dir = root + L"\\bound";
+    const File a = Make(1), b = Make(2), c = Make(3), d = Make(4), e = Make(5);
+    check(Place(dir, a.id, a.bytes, 30) && Place(dir, b.id, b.bytes, 20) && Place(dir, c.id, c.bytes, 10),
+          "the files to be indexed are written");
+    {
+        Store s(false);
+        s.Start(dir, 3 * kRow);
+        s.Settle();
+        check(s.Ready() && s.Current().files == 3 && s.Has(a.id, 10) && s.Has(b.id, 10) && !s.Has(b.id, 11),
+              "the scan indexes the kept files by id and size");
+        check(Reads(s, 1, a.id, a.Size(), Answer::Product), "a kept file is read");
+        s.Keep(d.id, d.bytes);
+        s.Settle();
+        check(s.Has(d.id, 10) && s.Has(a.id, 10) && !s.Has(b.id, 10) && s.Has(c.id, 10) && !Stands(KeptAt(dir, b.id)),
+              "a tiny file counts as 64 KB, and a new one pushes out the oldest not used");
+        s.Keep(d.id, d.bytes);
+        s.Settle();
+        check(s.Current().files == 3, "a file already kept pushes nothing out");
+        s.SetBound(kRow);
+        s.Settle();
+        check(s.Current().files == 1 && s.Has(d.id, 10) && !Stands(KeptAt(dir, a.id)),
+              "a smaller bound takes used files too, the oldest first");
+        s.Keep(e.id, e.bytes);
+        s.Settle();
+        check(!s.Has(e.id, 10) && s.Has(d.id, 10), "where files used since the game started fill the bound, a new one is not kept");
+        s.SetBound(0);
+        s.Settle();
+        check(s.Current().files == 0 && !s.Has(d.id, 10) && !Stands(KeptAt(dir, d.id)), "a bound of 0 deletes every file");
+        check(Reads(s, 2, d.id, d.Size(), Answer::Miss), "a read at 0 gets one Miss");
+        s.Keep(e.id, e.bytes);
+        s.Settle();
+        check(!Stands(KeptAt(dir, e.id)), "nothing is written at 0");
+    }
+    check(Place(dir, a.id, a.bytes, 30) && Place(dir, b.id, b.bytes, 20), "two more files are written");
+    {
+        Store s(false);
+        s.Start(dir, std::nullopt);
+        s.Keep(c.id, c.bytes);
+        s.Settle();
+        check(s.Current().files == 2 && s.Has(a.id, 10) && !Stands(KeptAt(dir, c.id)) && Reads(s, 3, a.id, a.Size(), Answer::Product),
+              "with no bound the store reads, writes nothing and trims nothing");
+    }
+    Store s(false);
+    s.Start(dir, kRow);
+    s.Settle();
+    check(s.Current().files == 1 && s.Has(a.id, 10) && !Stands(KeptAt(dir, b.id)), "the end of the scan trims to the bound");
+}
+
+void TestWhatDeletes(Checker& check, const std::wstring& root) {
+    const std::wstring dir = root + L"\\reads";
+    const File wrong = Make(10), other = Make(11), cut = Make(12, 1000), good = Make(13), thrown = Make(14);
+    const std::vector<uint8_t> half(cut.bytes.begin(), cut.bytes.begin() + 500);
+    check(Place(dir, wrong.id, other.bytes) && Place(dir, cut.id, half) && Place(dir, good.id, good.bytes) &&
+              Place(dir, thrown.id, thrown.bytes),
+          "the files to be read are written");
+    Store s(false);
+    s.Start(dir, kWide);
+    s.Settle();
+    check(s.Has(wrong.id, 10) && Reads(s, 1, wrong.id, 10, Answer::Miss) && !Stands(KeptAt(dir, wrong.id)) && !s.Has(wrong.id, 10),
+          "a wrong hash of a whole file deletes it");
+    check(!s.Has(cut.id, cut.Size()) && Reads(s, 2, cut.id, cut.Size(), Answer::Miss) && SizeAt(KeptAt(dir, cut.id)) == 500,
+          "a file of another size is a Miss that deletes nothing");
+    s.Keep(cut.id, cut.bytes);
+    s.Settle();
+    check(s.Has(cut.id, cut.Size()) && SizeAt(KeptAt(dir, cut.id)) == 1000 && Reads(s, 3, cut.id, cut.Size(), Answer::Product),
+          "and Keep then writes it anew");
+
+    s.Read(4, good.id, good.Size(), [](const Id&, const uint8_t*, size_t) { return Product{nullptr, "the made-up rule"}; });
+    const std::vector<Done> refused = Drain(s);
+    check(Answers(refused, 4, Answer::Refused) == 1 && std::strcmp(refused[0].product.refusal, "the made-up rule") == 0 &&
+              Stands(KeptAt(dir, good.id)),
+          "a refusal keeps the file and says its rule");
+    check(Reads(s, 5, thrown.id, thrown.Size(), Answer::Miss,
+                [](const Id&, const uint8_t*, size_t) -> Product { throw std::runtime_error("made up"); }) &&
+              Stands(KeptAt(dir, thrown.id)),
+          "a check that throws is a Miss that deletes nothing");
+
+    s.DevBlind(true);
+    check(!s.Has(good.id, 10) && !s.KeptFile(good.id).empty() && Reads(s, 6, good.id, 10, Answer::Miss),
+          "with the blind red the store holds nothing, and still names its files");
+    s.DevBlind(false);
+    check(Place(dir, wrong.id, other.bytes), "a damaged file is written");
+    s.DevSkipHash(true);
+    check(Reads(s, 7, wrong.id, 10, Answer::Product) && Stands(KeptAt(dir, wrong.id)),
+          "with the hash red a damaged file reaches the check");
+
+    // A second copy of the game keeps what this one then finds standing.
+    Store second(false);
+    second.Start(dir, kWide);
+    second.Settle();
+    const File late = Make(15);
+    s.Keep(late.id, late.bytes);
+    s.Settle();
+    second.Keep(late.id, late.bytes);
+    second.Settle();
+    check(second.Has(late.id, late.Size()) && SizeAt(KeptAt(dir, late.id)) == late.Size(),
+          "a file another store wrote is kept, not written twice");
+}
+
+void TestClear(Checker& check, const std::wstring& root) {
+    const std::wstring dir = root + L"\\clear";
+    const File a = Make(20);
+    check(Place(dir, a.id, a.bytes), "a file to clear is written");
+    const std::wstring folder = dir + L"\\content\\" + files::FolderOf(a.id);
+    const std::wstring named = folder + L"\\" + files::NameOf(a.id);
+    const std::wstring dead = named + L"." + std::to_wstring(kNoProcess) + L".tmp";
+    const std::wstring own = named + L"." + std::to_wstring(::GetCurrentProcessId()) + L".tmp";
+    const std::wstring foreign = folder + L"\\note.txt", shortTemp = folder + L"\\x.123.tmp";
+    const std::wstring above = dir + L"\\content\\" + files::NameOf(a.id);
+    check(!atomic_file::ProcessRunning(kNoProcess), "the made-up process is not running");
+    check(Put(dead, a.bytes) && Put(own, a.bytes) && Put(foreign, a.bytes) && Put(shortTemp, a.bytes),
+          "the leftovers and the foreign files are written");
+    Store s(false);
+    s.Start(dir, kWide);
+    s.Settle();
+    check(!Stands(dead) && Stands(own) && Stands(foreign) && Stands(shortTemp),
+          "the scan takes a gone process's leftover and no other file");
+    check(Put(dead, a.bytes) && Put(above, a.bytes), "files to leave and to take are written");
+    s.Clear();
+    s.Settle();
+    check(!Stands(named) && !Stands(dead) && !Stands(own) && s.Current().files == 0 && !s.Has(a.id, 10),
+          "Clear deletes every kept file and temporary, and the index empties");
+    check(Stands(foreign) && Stands(shortTemp) && Stands(above), "Clear leaves foreign files, and what is in no two-hex folder");
+}
+
+void TestLinks(Checker& check, const std::wstring& root) {
+    const File a = Make(30), b = Make(31);
+    const std::wstring target = root + L"\\linked";
+    check(files::MakeFolder(target).ok() && files::MakeFolder(target + L"\\" + files::FolderOf(a.id)).ok() &&
+              Put(target + L"\\" + files::FolderOf(a.id) + L"\\" + files::NameOf(a.id), a.bytes),
+          "the folder a link would lead to is written");
+    const std::wstring inTarget = target + L"\\" + files::FolderOf(a.id) + L"\\" + files::NameOf(a.id);
+    const std::wstring whole = root + L"\\link-content", part = root + L"\\link-folder", late = root + L"\\link-late";
+    std::vector<std::wstring> links = {whole + L"\\content", part + L"\\content\\" + files::FolderOf(a.id)};
+    if (!files::MakeFolder(whole).ok() || !MakeJunction(links[0], target)) {
+        UE_LOGI("content_store selftest: the link cases are skipped, this PC does not let a junction be made");
+        return;
+    }
+    {
+        Store s(false);
+        s.Start(whole, kWide);
+        s.Settle();
+        s.Keep(b.id, b.bytes);
+        check(s.Current().state == State::Off && !s.Has(a.id, 10) && Reads(s, 1, a.id, 10, Answer::Miss) && Stands(inTarget),
+              "a link as the content folder turns the store off");
+    }
+    check(files::MakeFolder(part).ok() && files::MakeFolder(part + L"\\content").ok() &&
+              MakeJunction(links[1], target + L"\\" + files::FolderOf(a.id)),
+          "a link is made as a two-hex folder");
+    {
+        Store s(false);
+        s.Start(part, kWide);
+        s.Settle();
+        s.SetBound(0);
+        s.Settle();
+        check(s.Current().state == State::Off && Stands(inTarget), "a link as a two-hex folder turns the store off, and nothing goes");
+    }
+    Store s(false);
+    check(files::MakeFolder(late).ok() && files::MakeFolder(late + L"\\content").ok(), "an empty store folder is made");
+    s.Start(late, kWide);
+    s.Settle();
+    links.push_back(late + L"\\content\\" + files::FolderOf(b.id));
+    check(MakeJunction(links[2], target), "a link appears after the scan");
+    s.Keep(b.id, b.bytes);
+    s.Settle();
+    check(s.Current().state == State::Off && !Stands(target + L"\\" + files::NameOf(b.id)),
+          "a link met before a write turns the store off and nothing is written through it");
+    for (const std::wstring& link : links) ::RemoveDirectoryW(link.c_str());
+}
+
+void TestLongPath(Checker& check, const std::wstring& root) {
+    std::wstring dir = root;
+    bool made = true;
+    for (const wchar_t letter : {L'a', L'b', L'c'}) {
+        dir += L"\\" + std::wstring(110, letter);
+        made = made && files::MakeFolder(dir).ok();
+    }
+    if (!made) {
+        UE_LOGI("content_store selftest: the long path case is skipped, this drive does not take one");
+        return;
+    }
+    const File a = Make(40);
+    Store s(false);
+    s.Start(dir, kWide);
+    s.Keep(a.id, a.bytes);
+    s.Settle();
+    check(s.KeptFile(a.id).native().size() > 300 && s.Has(a.id, 10) && Reads(s, 1, a.id, 10, Answer::Product),
+          "a file is kept and read under a path past 300 characters");
+}
+
+void TestQueueAndTickets(Checker& check, const std::wstring& root) {
+    const std::wstring dir = root + L"\\queue";
+    const File a = Make(50);
+    check(Place(dir, a.id, a.bytes), "a file to hold the thread on is written");
+    {
+        Store s(false);
+        s.Start(dir, kWide);
+        s.Settle();
+        Hold hold;
+        check(hold.Start(s, 10, a), "a read holds the store's thread");
+        const File big = Make(51, kWaitingMax / 2), over = Make(52, 1);
+        s.Keep(big.id, big.bytes);
+        s.Keep(a.id, big.bytes);
+        check(s.Current().writes == 2 && s.Current().dropped == 0, "32 MB of writes may wait");
+        s.Keep(over.id, over.bytes);
+        check(s.Current().writes == 2 && s.Current().dropped == 1, "past 32 MB waiting a file is dropped");
+        for (uint64_t ticket = 11; ticket <= 13; ++ticket) s.Read(ticket, a.id, a.Size(), Accept());
+        s.Clear();
+        check(s.Current().writes == 0, "Clear drops the waiting writes");
+        hold.Release();
+        const std::vector<Done> done = Drain(s);
+        check(done.size() == 4 && Answers(done, 10, Answer::Product) == 1 && Answers(done, 11, Answer::Miss) == 1 &&
+                  Answers(done, 12, Answer::Miss) == 1 && Answers(done, 13, Answer::Miss) == 1,
+              "Clear answers each waiting read once, and the one in hand ends");
+        check(!Stands(KeptAt(dir, a.id)) && !Stands(KeptAt(dir, big.id)), "and nothing waiting was written");
+    }
+    check(Place(dir, a.id, a.bytes), "the file is written again");
+    Store s(false);
+    s.Start(dir, kWide);
+    s.Settle();
+    Hold hold;
+    check(hold.Start(s, 20, a), "a read holds the thread again");
+    s.Read(21, a.id, a.Size(), Accept());
+    s.Read(22, a.id, a.Size(), Accept());
+    s.Stop();
+    hold.Release();
+    const std::vector<Done> done = Drain(s);
+    check(done.size() == 3 && Answers(done, 20, Answer::Product) == 1 && Answers(done, 21, Answer::Miss) == 1 &&
+              Answers(done, 22, Answer::Miss) == 1,
+          "Stop answers each waiting read once");
+    check(Reads(s, 23, a.id, a.Size(), Answer::Miss) && !s.Has(a.id, a.Size()), "a stopped store answers Miss");
+}
+
+void TestOff(Checker& check) {
+    const File a = Make(60);
+    Store never(false), empty(false);
+    empty.Start(fs::path(), kWide);
+    check(never.Ready() && !never.Has(a.id, 10) && Reads(never, 1, a.id, 10, Answer::Miss),
+          "a store not started answers Miss");
+    empty.Keep(a.id, a.bytes);
+    empty.Clear();
+    check(empty.Ready() && empty.Current().state == State::Off && empty.Current().writes == 0 && Reads(empty, 2, a.id, 10, Answer::Miss),
+          "with no folder the store is off");
+}
+
+// ---- the scratch folder ----
+
+void Remove(const std::wstring& dir) {
+    std::error_code ec;
+    fs::remove_all(fs::path(dir), ec);
+}
+
+// Scratch folders of runs that are gone are removed whole.
+void SweepDead(const std::wstring& parent) {
+    std::vector<files::Listed> entries;
+    files::List(parent, entries);
+    const std::wstring prefix = kScratchPrefix;
+    for (const files::Listed& entry : entries) {
+        if (!entry.folder || entry.name.size() <= prefix.size() || entry.name.compare(0, prefix.size(), prefix) != 0) continue;
+        const unsigned long long pid = std::wcstoull(entry.name.c_str() + prefix.size(), nullptr, 10);
+        if (pid != 0 && pid <= 0xFFFFFFFFull && !atomic_file::ProcessRunning(static_cast<unsigned long>(pid)))
+            Remove(parent + L"\\" + entry.name);
+    }
+}
+
+bool Body() {
+    Checker check;
+    TestOff(check);
+    const std::wstring data = files::LongPath(ue_wrap::paths::ModDataDir());
+    uint64_t free = 0;
+    if (data.empty()) {
+        UE_LOGI("content_store selftest: the disk cases are skipped, the mod has no data folder");
+    } else if (!files::FreeBytes(data, free).ok() || free < kDriveFloor + kWaitingMax) {
+        UE_LOGI("content_store selftest: the disk cases are skipped, under 2 GB free nothing is written");
+    } else {
+        SweepDead(data);
+        const std::wstring root = data + L"\\" + kScratchPrefix + std::to_wstring(::GetCurrentProcessId());
+        Remove(root);
+        check(files::MakeFolder(root).ok(), "the scratch folder is made");
+        TestBound(check, root);
+        TestWhatDeletes(check, root);
+        TestClear(check, root);
+        TestLinks(check, root);
+        TestLongPath(check, root);
+        TestQueueAndTickets(check, root);
+        Remove(root);
+    }
+    if (check.pass == check.total) {
+        UE_LOGI("content_store selftest: ALL PASS (%d checks)", check.total);
+        return true;
+    }
+    UE_LOGE("content_store selftest FAIL: %d of %d checks passed", check.pass, check.total);
+    return false;
+}
+
+}  // namespace
+
+bool RunSelftest() {
+    static std::once_flag ran;
+    static bool verdict = false;
+    std::call_once(ran, [] { verdict = Body(); });
+    return verdict;
+}
+
+}  // namespace coop::content_store
