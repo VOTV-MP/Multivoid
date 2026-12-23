@@ -11,6 +11,7 @@
 #pragma once
 
 #include "coop/content_fetch/fetch_types.h"
+#include "own_ends.h"
 
 #include <functional>
 #include <mutex>
@@ -65,7 +66,6 @@ public:
     static constexpr uint32_t kChargeLeast = 64u << 10;
     static constexpr uint64_t kSendRetryMs = 250;
     static constexpr uint32_t kNotesPerTick = 64;
-    static constexpr size_t   kOwnEndsKept = 16;       // streams this peer ended whose denial is still to come
 
     using SendWant = std::function<bool(uint8_t kind, const Id& id)>;
     using LandFn = std::function<Landed(uint8_t kind, const Id& id, void* product)>;
@@ -159,8 +159,6 @@ private:
     uint8_t* FaultsOf_(const FileKey& key);
     void Event_(const FileKey& key, Told what, const char* why);
     void NoteUnasked_(uint8_t kind, const Id& id, const char* why);
-    void NoteOwnEnd_(const FileKey& key);
-    bool TakeOwnEnd_(const FileKey& key);
     void Settle_();
     void ClearWorld_();
     Entries_::iterator Oldest_(State state, const std::function<bool(const FileKey&, const Entry&)>& fits);
@@ -188,8 +186,7 @@ private:
     uint32_t wantsSent_ = 0;
     uint32_t denialsTaken_ = 0;
     uint32_t ownEndDenials_ = 0;
-    std::pair<FileKey, bool> ownEnds_[kOwnEndsKept];   // a ring; true while the denial is still to come
-    size_t   ownEndAt_ = 0;
+    OwnEnds  ownEnds_;
     size_t   waiting_ = 0;
     size_t   held_ = 0;    // Asked and Ready
     size_t   ready_ = 0;

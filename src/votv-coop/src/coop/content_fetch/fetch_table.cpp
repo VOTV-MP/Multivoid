@@ -103,21 +103,6 @@ void FetchTable::NoteUnasked_(uint8_t kind, const Id& id, const char* why) {
     u.rule = why;
 }
 
-// The net thread comes here from Admit: a fixed ring, nothing allocated.
-void FetchTable::NoteOwnEnd_(const FileKey& key) {
-    ownEnds_[ownEndAt_] = {key, true};
-    ownEndAt_ = (ownEndAt_ + 1) % kOwnEndsKept;
-}
-
-bool FetchTable::TakeOwnEnd_(const FileKey& key) {
-    for (auto& end : ownEnds_) {
-        if (!end.second || !(end.first == key)) continue;
-        end.second = false;
-        return true;
-    }
-    return false;
-}
-
 // The streams refused at Admit for their size: the net thread only marked them.
 void FetchTable::Settle_() {
     if (!anyMisSized_) return;
@@ -249,7 +234,7 @@ void FetchTable::Pump(uint64_t nowMs, Gates gates, const SendWant& send) {
 bool FetchTable::Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs) {
     std::lock_guard<std::mutex> lk(mu_);
     const FileKey key{kind, id};
-    const bool ownEnd = why == DenyWhy::SendFailed && TakeOwnEnd_(key);
+    const bool ownEnd = why == DenyWhy::SendFailed && ownEnds_.Take(key);
     const auto it = entries_.find(key);
     if (it == entries_.end() || it->second.state != State::Asked || it->second.streaming) {
         if (ownEnd) ++ownEndDenials_;
@@ -289,7 +274,7 @@ bool FetchTable::Admit(uint64_t stream, uint8_t kind, const Id& id, uint32_t tot
                 if (totalBytes != e.asked) {
                     e.misSized = true;
                     anyMisSized_ = true;
-                    NoteOwnEnd_(key);
+                    ownEnds_.Note(key);
                     return false;
                 }
                 e.stream = stream;
@@ -305,7 +290,7 @@ bool FetchTable::Admit(uint64_t stream, uint8_t kind, const Id& id, uint32_t tot
         return true;
     }
     NoteUnasked_(kind, id, why);
-    NoteOwnEnd_(key);
+    ownEnds_.Note(key);
     return false;
 }
 
@@ -339,7 +324,7 @@ bool FetchTable::Arrived(uint64_t stream, std::shared_ptr<void> product) {
         return true;
     }
     if (r.generation != generation_) {
-        NoteOwnEnd_(r.file);
+        ownEnds_.Note(r.file);
         return false;
     }
     const auto it = entries_.find(r.file);
@@ -355,7 +340,7 @@ void FetchTable::Aborted(uint64_t stream, bool gone, uint64_t nowMs) {
     if (rec == records_.end()) return;
     const Rec r = rec->second;
     records_.erase(rec);
-    NoteOwnEnd_(r.file);
+    ownEnds_.Note(r.file);
     if (r.unasked) {
         Event_(r.file, Told::Refused, rule::kAdmittedUnasked);
         return;
@@ -487,7 +472,7 @@ void FetchTable::Disconnect() {
     refused_.clear();
     events_.clear();
     for (Unasked& u : unasked_) u = Unasked{};
-    for (auto& end : ownEnds_) end.second = false;
+    ownEnds_.Clear();
     std::fill(std::begin(refusedCount_), std::end(refusedCount_), uint16_t{0});
     stopped_ = newlyStopped_ = 0;
     boundHit_ = boundSaid_ = false;
