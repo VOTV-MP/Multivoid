@@ -37,7 +37,8 @@ Arm ArmOf() {
         return v == "near" ? Arm::Near : v == "latency" ? Arm::Latency : v == "far" ? Arm::Far : v == "return" ? Arm::Return
              : v == "mute" ? Arm::Mute : v == "switch" ? Arm::Switch : v == "camcorder" ? Arm::Camcorder
              : v == "radio" ? Arm::Radio : v == "radio_far" ? Arm::RadioFar : v == "radio_jam" ? Arm::RadioJam
-             : v == "jam_ends" ? Arm::JamEnds : v == "jam_proximity" ? Arm::JamProximity : v == "host_radio" ? Arm::HostRadio : Arm::Off;
+             : v == "jam_ends" ? Arm::JamEnds : v == "jam_proximity" ? Arm::JamProximity : v == "host_radio" ? Arm::HostRadio
+             : v == "jam_notice" ? Arm::JamNotice : v == "radio_away" ? Arm::RadioAway : Arm::Off;
     }();
     return a;
 }
@@ -57,6 +58,8 @@ const char* ArmName() {
     case Arm::JamEnds:      return "jam_ends";
     case Arm::JamProximity: return "jam_proximity";
     case Arm::HostRadio:    return "host_radio";
+    case Arm::JamNotice:    return "jam_notice";
+    case Arm::RadioAway:    return "radio_away";
     default:             return "off";
     }
 }
@@ -165,7 +168,7 @@ void Tick(coop::net::Session* session) {
         }
         if (detail::IsRadioArm()) detail::RadioClientTick(*session);
         else detail::ToneSend(*session);
-    } else if (!g_bystanderMuted && coop::voice_chat::Enabled()) {
+    } else if (!g_bystanderMuted && detail::ArmOf() != detail::Arm::RadioAway && coop::voice_chat::Enabled()) {
         g_bystanderMuted = true;
         coop::voice_chat::SetMuted(true);
         detail::Info("bystander (slot %u): microphone muted", static_cast<unsigned>(me));

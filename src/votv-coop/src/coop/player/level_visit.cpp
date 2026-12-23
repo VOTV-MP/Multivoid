@@ -11,6 +11,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_events.h"
 #include "coop/player/puppet_hide.h"
+#include "coop/voice/jam_notice.h"
 
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/call.h"
@@ -518,6 +519,7 @@ void Finish(bool revive, const wchar_t* why) {
     g_streaming = nullptr;
     g_level = nullptr;
     g_endAsked.store(false);
+    coop::voice::jam_notice::OnOwnVisit(false);
 }
 
 // The copies of the world's own systems a map may carry: untitled_untitled's ATV and its map board are gone, so the
@@ -724,6 +726,7 @@ void Tick() {
         coop::level_visit_sky::Hide(g_level);
         if (me) Teleport(me, {start.X, start.Y, start.Z + 50.f});
         g_phase = Phase::In;
+        coop::voice::jam_notice::OnOwnVisit(true);
         UE_LOGI("level_visit: %ls loaded below the world; the player is in it at (%.0f,%.0f,%.0f)", g_map.c_str(),
                 start.X, start.Y, start.Z);
         return;

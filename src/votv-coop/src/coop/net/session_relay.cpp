@@ -31,7 +31,7 @@
 
 namespace coop::net {
 
-void Session::RelayUnreliableToOtherClients(int originSlot, const void* data, int len) {
+void Session::RelayUnreliableToOtherClients(int originSlot, const void* data, int len, coop::players::SlotMask skipSlots) {
     // Forward an unreliable datagram -- a pose, a prop pose, a voice frame -- that the host just
     // received from `originSlot` to every OTHER connected client, with the origin's seq, so a receiver
     // judges order per origin (coop/net/stream_slot.h). MTA's server re-sends a relayed puresync as a
@@ -49,7 +49,7 @@ void Session::RelayUnreliableToOtherClients(int originSlot, const void* data, in
     h->originContext = originContext_.Stamp(originSlot);
     coop::net::WriteStateTimeMs24(*h, 0);  // the origin's state time is not the relayer's -- scrub (no client-side reader)
     for (int i = 1; i < kMaxPeers; ++i) {
-        if (i == originSlot) continue;
+        if (i == originSlot || skipSlots.Has(i)) continue;   // skipSlots: whose radio is jammed (voice_jam)
         const uint32_t hConn = peerConns_[i].load();
         if (hConn == 0) continue;
         // Pre-world gate: no pose relays to a joiner still at the menu.

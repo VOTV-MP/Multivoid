@@ -495,7 +495,7 @@ private:
     // Host relay of an unreliable datagram from `originSlot` to every other client: the header's
     // senderEpoch rewritten to the host's (the receiver's epoch latch is per connection) and
     // senderSlot to `originSlot`; seq and body kept. Net thread, from HandleMessage.
-    void RelayUnreliableToOtherClients(int originSlot, const void* data, int len);
+    void RelayUnreliableToOtherClients(int originSlot, const void* data, int len, coop::players::SlotMask skipSlots = {});
 
     // The same relay on the reliable channel and the kind's lane. The caller has checked the kind
     // is client-relayable; handshake and host-authoritative kinds never relay. Net thread.

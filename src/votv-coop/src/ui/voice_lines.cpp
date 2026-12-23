@@ -49,7 +49,7 @@ constexpr int kMaxRows = coop::players::kMaxPeers;         // every other player
 static_assert(kMaxRows <= 32, "Key::radio holds a bit per slot");
 
 // The player's own line, none while there is nothing to say about his voice.
-enum class Own : uint8_t { None, Muted, NoMic, Whisper, Radio, Talk };
+enum class Own : uint8_t { None, Muted, NoMic, Whisper, Jammed, Radio, Talk };
 
 // What a look reduces the voice to. The screen is written only when it changes.
 struct Key {
@@ -177,6 +177,7 @@ const char* OwnText(Own own) {
         case Own::Muted:   return l10n::T("Your microphone is muted");
         case Own::NoMic:   return l10n::T("No microphone");
         case Own::Whisper: return l10n::T("You (whisper)");
+        case Own::Jammed:  return l10n::T("Radio interference");
         case Own::Radio:   return l10n::T("You (radio)");
         case Own::Talk:    return l10n::T("You");
         case Own::None:    break;
@@ -206,8 +207,8 @@ bool Write(const Key& key) {
             if (!Put(n++, line, GI::Icon::Speaking)) return false;
         }
     }
-    if (key.own != Own::None &&
-        !Put(n++, OwnText(key.own), key.own == Own::Muted || key.own == Own::NoMic ? GI::Icon::Muted : GI::Icon::Speaking))
+    const bool unheard = key.own == Own::Muted || key.own == Own::NoMic || key.own == Own::Jammed;
+    if (key.own != Own::None && !Put(n++, OwnText(key.own), unheard ? GI::Icon::Muted : GI::Icon::Speaking))
         return false;
     for (int i = n; i < g_built; ++i) {
         if (!g_rows[i].up) continue;
@@ -223,7 +224,7 @@ Own OwnNow() {
     if (VC::TalkKeyHeldWithoutMicrophone()) return Own::NoMic;
     switch (VC::LocalHudIcon()) {
         case VC::VoiceIcon::Whispering: return Own::Whisper;
-        case VC::VoiceIcon::Radio:      return Own::Radio;
+        case VC::VoiceIcon::Radio:      return VC::RadioJammed() ? Own::Jammed : Own::Radio;
         case VC::VoiceIcon::Talking:    return Own::Talk;
         default:                        return Own::None;
     }

@@ -1,6 +1,7 @@
 // coop/voice/jam.cpp -- see coop/voice/jam.h.
 
 #include "coop/voice/jam.h"
+#include "coop/voice/jam_notice.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -49,6 +50,7 @@ void OnCountEdge() {
         UE_LOGI("voice_jam: the radios are clear (activeEvents %d); %u radio frame(s) were dropped in the jam", n,
                 s->VoiceJamState().Dropped() - g_droppedAtStart);
     }
+    if ((was > 0) != (n > 0)) coop::voice::jam_notice::OnJamEdge();
 }
 
 void OnConsoleEdge() {

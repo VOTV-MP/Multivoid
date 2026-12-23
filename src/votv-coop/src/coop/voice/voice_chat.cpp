@@ -9,6 +9,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/session/join_progress.h"  // Active: the join's cover is up
 #include "coop/voice/jam.h"
+#include "coop/voice/jam_notice.h"
 #include "coop/voice/voice_capture.h"
 #include "coop/voice/voice_engine_play.h"
 #include "coop/voice/voice_keys.h"
@@ -169,6 +170,34 @@ void StartDevices() {
             g_loopback ? 1 : 0, cc.testTone ? 1 : 0);
 }
 
+// The radio key held while this player's radio is jammed: the jam's static on its own voice channel (idle for it but under the
+// developer loopback, which keeps it), as much as the clock says is due. What it sends is still sent; the host drops it.
+bool g_jamStaticOn = false;
+Clock::time_point g_staticAt{};
+
+void TickJamStatic(uint8_t localSlot) {
+    const bool on = localSlot < coop::net::kMaxPeers && !g_loopback && RadioJammed();
+    const auto now = Clock::now();
+    if (on != g_jamStaticOn) {
+        g_jamStaticOn = on;
+        UE_LOGI("voice_chat: the radio key %s", on ? "is held in a jam: static here, nobody hears it" : "let go of the jam");
+        if (!on) g_playback.EndLocal(localSlot);
+        g_staticAt = now - std::chrono::milliseconds(100);   // a first 100 ms to start the stream
+    }
+    if (!on) return;
+    int16_t pcm[4800];
+    int64_t due = std::chrono::duration_cast<std::chrono::microseconds>(now - g_staticAt).count() * 48 / 1000;
+    if (due <= 0) return;
+    if (due > 4800) {   // a long hitch drops the backlog
+        due = 4800;
+        g_staticAt = now;
+    } else {
+        g_staticAt += std::chrono::microseconds(due * 1000 / 48);
+    }
+    coop::voice::jam_notice::MakeStatic(pcm, static_cast<int>(due));
+    g_playback.PlayLocal(localSlot, pcm, static_cast<int>(due));
+}
+
 // Each said once the player stands in a world he can see: a joiner has a player long before the join's cover lifts, and a row
 // of the hint feed lives 10 s, so one raised behind the screen would be gone unread. Playback fails only on our own output
 // device (voice.through_game off).
@@ -268,6 +297,7 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     // The radios' jam is the host's session's, whether or not this host's own voice is on: it drops the others' radio frames.
     coop::voice::jam::Install(session);
+    coop::voice::jam_notice::Install(session);
     // The session pointer is re-published every call (it can move); everything below is
     // session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
@@ -341,6 +371,7 @@ void Tick() {
     }
     g_playback.TickDecode();
     coop::voice::engine_play::Tick(g_playback);
+    TickJamStatic(localSlot);
 
     // Listener and speaker positions for the spatial mixer, throttled to about 20 Hz: the block
     // costs two reflected dispatches plus a head read per other peer, and position freshness
@@ -420,6 +451,7 @@ void ReplayPeerStatesToSlot(int peerSlot) {
         s->SendReliableToSlot(peerSlot, coop::net::ReliableKind::VoiceState, &p, sizeof(p),
                               static_cast<uint8_t>(slot));
     }
+    coop::voice::jam_notice::ReplayToSlot(peerSlot);
     // Our own current state too (the host is slot 0).
     if (g_started && g_enabled) {
         coop::net::VoiceStatePayload p{};
@@ -436,11 +468,14 @@ void OnDisconnectSlot(int slot) {
     // which also runs at a device reopen (Tick) for people who stay.
     g_playback.SetSlotVolume(slot, 1.0f);
     g_peerState[slot] = WireState{};
+    coop::voice::jam_notice::OnPeerLeft(slot);
     NotifyMic(slot);
 }
 
 void OnDisconnect() {
     coop::voice::jam::OnDisconnect();
+    coop::voice::jam_notice::OnDisconnect();
+    g_jamStaticOn = false;
     coop::voice_keys::SetKeys(0, 0, 0, 0);   // no key is judged with no session
     g_capture.Stop();
     g_playback.Stop();
@@ -495,6 +530,7 @@ bool Enabled() { return g_enabled && g_started; }
 bool HeardOnRadio(int slot) {
     return g_started && slot != coop::players::Registry::Get().LocalPeerId() && g_playback.IsOnRadio(slot);
 }
+bool RadioJammed() { return g_started && g_capture.IsOnRadio() && coop::voice::jam_notice::LocalWhy() != 0; }
 bool TalkKeyHeldWithoutMicrophone() {
     // With no device the capture has no thread to read the talk keys, so they are read here.
     return g_started && !g_captureOk && !g_capture.ActivationMode() && g_capture.TalkKeyHeld();
