@@ -5,7 +5,6 @@
 # appends VOTVCOOP_CHEATS_SOURCES to VOTVCOOP_SOURCES.
 
 set(VOTVCOOP_CHEATS_SOURCES
-    src/coop/cheats/balance_readout.cpp
     src/coop/cheats/cheat_request.cpp
     src/coop/cheats/cheat_rights.cpp
     src/coop/cheats/sandbox_gate.cpp

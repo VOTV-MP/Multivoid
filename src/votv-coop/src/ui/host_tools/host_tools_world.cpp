@@ -3,7 +3,6 @@
 
 #include "ui/host_tools/host_tools_world.h"
 
-#include "coop/cheats/balance_readout.h"
 #include "coop/cheats/cheat_request.h"
 #include "coop/dev/dev_gate.h"
 #include "coop/dev/force_weather.h"
@@ -22,6 +21,7 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/world/economy.h"
 
 #define NOMINMAX
 #include <windows.h>   // GetTickCount64
@@ -246,9 +246,8 @@ bool BuildWeather() {
 // ---- what it shows ---------------------------------------------------------------------------------------------------------
 
 void ReadMoney() {
-    CH::balance_readout::RequestRefresh();
     int32_t balance = 0;
-    if (CH::balance_readout::Latest(&balance) && (!g_shown.pointsKnown || balance != g_shown.points)) {
+    if (ue_wrap::economy::ReadPoints(&balance) && (!g_shown.pointsKnown || balance != g_shown.points)) {
         g_shown.pointsKnown = true;
         g_shown.points = balance;
         RK::SetText(g_w.pointsText, Grouped(balance));
