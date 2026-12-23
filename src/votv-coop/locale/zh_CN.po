@@ -415,6 +415,11 @@ msgstr "%d 个直连"
 msgid "%d items"
 msgstr "%d 个物品"
 
+#: src/ui/ping_marks.cpp
+#, fuzzy, c-format
+msgid "%d m"
+msgstr "%d 米"
+
 #: src/ui/settings_check_dialog.cpp
 #, fuzzy, c-format
 msgid "%d more is in the log."

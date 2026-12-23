@@ -37,6 +37,7 @@ enum class Bucket {
     InputOwner,     // input_owner::TickGameThread -- the 10 Hz fast path and the 1 Hz widget scan
     Nameplate,      // nameplate::Update (harness post)
     Ping,           // ping::Update (harness post)
+    PingDraw,       // ping_marks::Tick while a mark lives (harness post)
     Roster,         // roster::Refresh (harness post)
     OverlayPresent, // our WHOLE Present-detour body (render thread; excludes the engine's own Present) -- the R-3 passive
     Count

@@ -106,6 +106,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/nameplate_heart.cpp
     src/ui/net_stats_panel.cpp
     src/ui/voice_lines.cpp
+    src/ui/ping_marks.cpp
     src/ui/server_browser_pane.cpp
     src/ui/server_browser_page.cpp
     src/ui/server_browser_selftest_esc.cpp

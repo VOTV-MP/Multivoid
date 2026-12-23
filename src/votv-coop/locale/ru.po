@@ -422,6 +422,11 @@ msgstr "%d напрямую"
 msgid "%d items"
 msgstr "предметов: %d"
 
+#: src/ui/ping_marks.cpp
+#, fuzzy, c-format
+msgid "%d m"
+msgstr "%d м"
+
 #: src/ui/settings_check_dialog.cpp
 #, fuzzy, c-format
 msgid "%d more is in the log."

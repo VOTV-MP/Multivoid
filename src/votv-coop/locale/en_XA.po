@@ -339,6 +339,10 @@ msgid "%d items"
 msgstr "[[%d items]]"
 
 #, c-format
+msgid "%d m"
+msgstr "[[%d m]]"
+
+#, c-format
 msgid "%d more is in the log."
 msgid_plural "%d more are in the log."
 msgstr[0] "[[%d more is in the log.]]"

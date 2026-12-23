@@ -155,6 +155,7 @@ ALLOWLIST = [
     "src/ui/mod_settings/mod_settings_rows.cpp",
     "src/ui/multiplayer_menu.cpp",
     "src/ui/net_stats_panel.cpp",
+    "src/ui/ping_marks.cpp",
     "src/ui/pause_players/pause_players.cpp",
     "src/ui/pause_players/pause_players_band.cpp",
     "src/ui/pause_players/pause_players_button.cpp",

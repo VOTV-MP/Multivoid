@@ -414,6 +414,11 @@ msgstr ""
 msgid "%d items"
 msgstr ""
 
+#: src/ui/ping_marks.cpp
+#, c-format
+msgid "%d m"
+msgstr ""
+
 #: src/ui/settings_check_dialog.cpp
 #, c-format
 msgid "%d more is in the log."

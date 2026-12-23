@@ -8,5 +8,7 @@ CFG_FLAG(ping_broadcast_off, "ping_broadcast_off", "dev", false, "VOTVCOOP_PING_
 CFG_FLAG(ping_judge_off, "ping_judge_off", "dev", false, "VOTVCOOP_PING_JUDGE_OFF",
     "[dev] The ping drill's red: the host takes a client's ask without judging its point or its rate, so a bad or repeated ask "
     "raises a mark and the drill must FAIL.")
+CFG_FLAG(ping_marks_off, "ping_marks_off", "dev", false, "VOTVCOOP_PING_MARKS_OFF",
+    "[dev] The ping drill's red: the view builds no widget for a mark, so the first mark has none and the drill must FAIL.")
 CFG_FLAG(ping_leave_off, "ping_leave_off", "dev", false, "VOTVCOOP_PING_LEAVE_OFF",
     "[dev] The ping drill's red: a leaver's mark is not ended by the leave, so it ends by another cause and the drill must FAIL.")

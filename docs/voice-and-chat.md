@@ -53,6 +53,11 @@ seconds between its own pings. A player has one live mark: a new one replaces it
 player leaves, on a world change or with the session. A mark across the floor under which a visited map lies is not
 shown to a viewer on the other side of it `[?]`.
 
+A live mark is drawn in the game's own widgets (`ui/ping_marks`): three ripples spreading from the spot in the player's
+nickname colour (white when he set none), a dot and the distance in metres, the ripples shrinking with distance to a
+floor. A spot out of view or behind the camera is an arrow at the screen's edge. The marks are drawn on the screen, so no
+wall hides them, and they go under the pause menu `[?]`.
+
 ### Voice
 
 Voice multiplexes over the session, with no second port. The shape is Simple Voice Chat's,
@@ -168,6 +173,6 @@ A ping is transient: a joiner gets none of the live ones.
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
-| pings | `coop/comms/ping` |
+| pings | `coop/comms/ping`, `ui/ping_marks` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included) |
