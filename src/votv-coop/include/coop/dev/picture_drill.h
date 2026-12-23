@@ -3,8 +3,7 @@
 // where the answer is applied or judged, never on a clock, and a bound only says INVALID. The host writes three pictures per list
 // the arm needs into the rig's asset folder (rig_asset_folder; INVALID where it is not set; mvdrill_<pid>_<n>.png), has the game import
 // them and paints its pieces with them; the files and the folders it made are removed at its end, on every verdict.
-//   frame, poster, rug, flag -- the client walks to its copy, and once two pictures are held picks the second's `mv_` entry.
-//   ownpick -- the client picks a picture of its own folder: refused here, nothing asked.
+//   frame, poster, rug, flag -- the client walks to its copy and picks the second held picture; ownpick: its own, refused.
 //   cross, join -- every copy of the host's pieces shows the texture the store holds for its row, judged at the POST of its paint.
 //   deny, policyoff -- an unanswered prompt ends every ask; content.custom off sends no Want and shows the class default.
 //   hostrefresh -- the host writes picture 0's file again and imports: the copy shows the texture of the new id.
@@ -13,8 +12,7 @@
 //   rejoin, cached, damaged -- the client is killed once its store keeps the pictures and comes back: nothing is asked for (cached
 //     shows them with downloads off and no other, then presses Clear), and a damaged kept file is asked for once. Lives: picture_drill_life.
 //   hostile -- the host forges one thing (the picture_forge knob); the client says PASS at the refusal it meets, FAIL where it applies.
-//   several, later, click, remember, nothing, kept, no (content.custom ask) -- what a yes to the offer window lets be downloaded:
-//     the files it listed, later ones only with Remember, none after Not now (picture_drill_consent.cpp).
+//   several, later, click, remember, nothing, kept, no (content.custom ask) -- what a yes to the window lets be downloaded.
 
 #pragma once
 
