@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "coop/session/subsystems.h"  // DisconnectEdge
+#include "coop/session/disconnect_edge.h"
 
 #include <cstdint>
 #include <string>

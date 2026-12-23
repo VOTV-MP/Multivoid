@@ -17,7 +17,7 @@
 #pragma once
 
 #include "ue_wrap/core/class_resolve.h"  // Family (WorldActorFamily)
-#include "coop/session/subsystems.h"       // DisconnectEdge
+#include "coop/session/disconnect_edge.h"
 
 namespace coop::net {
 class Session;
