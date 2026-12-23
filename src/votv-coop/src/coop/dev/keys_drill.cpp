@@ -135,9 +135,9 @@ void RestoreKeys() {
         else CF::SetValue(*h.row, h.token.c_str());
     }
     if (EB::DevSaveBinds() != g_heldBinds) EB::DevRestoreBinds(g_heldBinds);
-    if (CF::ResolveFlag(CR::rows::net_cheats) == g_heldCheats) return;
-    if (g_heldCheats) SetCheats(true);
-    else CF::ResetValue(CR::rows::net_cheats);   // off is the default
+    // With the drill's own line gone the launch's value answers again; one the ini held is written back.
+    CF::ResetValue(CR::rows::net_cheats);
+    if (CF::ResolveFlag(CR::rows::net_cheats) != g_heldCheats) SetCheats(g_heldCheats);
 }
 
 // The verdict, once: the mod's keys are put back first, then it is said and everything else the drill holds is given back.
