@@ -639,7 +639,10 @@ void* BareMenu() {
 
 bool MenuReady() {
     void* const menu = BareMenu();
-    if (!menu || BS::IsOpen() || UM::MainPageBlocker(menu) || ui::native_surface::ModalShown()) return false;
+    const char* dead = "";
+    if (!menu || BS::IsOpen() || UM::MainPageBlocker(menu) || ui::native_surface::ModalShown() ||
+        MS::Watches(&dead) != MS::WatchState::Live)
+        return false;
     ui::window_filter::SetDrillForeground(true);
     SaveKeys();
     CF::ResetValue(CR::rows::ui_menu_key);
