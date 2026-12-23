@@ -13,7 +13,7 @@ CFG_FLAG(prop_act_port_tell_off, "prop_act_port_tell_off", "dev", false, "VOTVCO
     "drill must say FAIL (the witness's copy did not take the host's state).")
 CFG_FLAG(prop_act_port_gate_off, "prop_act_port_gate_off", "dev", false, "VOTVCOOP_PROP_ACT_PORT_GATE_OFF",
     "Developer red arm of the ported families' drill's gate arms (the CLIENT): never set. A body that is the host's alone (a "
-    "varg's water entry) runs on a client's copy too, so its copy moves on its own and the drill must say FAIL (the client's "
+    "varg's water entry, a dirty jar's wash) runs on a client's copy too, so its copy moves on its own and the drill must say FAIL (the client's "
     "copy moved without the host).")
 CFG_FLAG(prop_act_touch_proof_off, "prop_act_touch_proof_off", "dev", false, "VOTVCOOP_PROP_ACT_TOUCH_PROOF_OFF",
     "Developer red arm of the touch arm's wrong-code step (the HOST): never set. The host's judge of a safe's opening skips the "
@@ -31,7 +31,7 @@ CFG_STRING(prop_act_port_drill, "prop_act_port_drill", "dev", "off", "VOTVCOOP_P
     "the game's own verb, the second (the witness) is the copy that is judged. A family's arm runs its verbs in a row, each "
     "judged at the host's own event (the verb it ran, the commit it took) and on the witness's copy: rig: VERDICT "
     "actport-<arm>. tell: the host's own player works a prop and the witness's copy takes it. gate: the asker runs a host-only "
-    "body on its copy and its copy does not move. join: the host seeds every family's join props before the joiner's cut and "
+    "body on its copy and its copy does not move (jargate: a dirty jar's wash, whose copy must stand). join: the host seeds every family's join props before the joiner's cut and "
     "its snapshot takes them. Reds: prop_act_port_ask_off (a family's arm), prop_act_port_tell_off (tell), "
-    "prop_act_port_gate_off (gate), prop_act_snapshot_off (join), prop_act_self_any (forged: the asker's Self ask names the "
+    "prop_act_port_gate_off (gate, jargate), prop_act_snapshot_off (join), prop_act_self_any (forged: the asker's Self ask names the "
     "witness's player and must be refused), prop_act_touch_proof_off (touch: a safe's wrong code must be refused).")

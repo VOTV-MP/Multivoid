@@ -7,8 +7,8 @@
 // machine that did it: the flip moved one copy the host's drive put back, the pieces and the loot stood there alone. Now a client's
 // press is cancelled and asked (Apply::HostRun): the host runs it on its copy for the asker's body, inside its feedback scope, and
 // what it makes is its birth. A client's swing at a Tio is the hit lane's (coop/player/hit_intent), not asked here. A client's
-// copy of a shared prop also runs none of the host's bodies below (a dirty jar's wash, a soft physgun's tick and charge, an IGP's
-// and a gravity gun's microwave, a gray boar's drive and punch, a popcorn bag's pops): the host's result crosses as its births,
+// copy of a shared prop also runs none of the host's bodies below (a dirty jar's wash by either water entry, a soft physgun's tick and
+// charge, an IGP's and a gravity gun's microwave, a gray boar's drive and punch, a popcorn bag's pops): the host's result crosses as its births,
 // destroys and poses, and a copy of the client's own keeps its body. The host asks of a press what the game's own body asks of its caller: a flip's asker holds a
 // spatula, a safe is locked and its typed code is the safe's `password` (a hack types none: the asker holds a hacksaw).
 // Ported from Ghezra/Multivoid's prop verb lane.
@@ -70,6 +70,7 @@ UE_FACT_FN(kRowSliceGib, "prop_act_touch", L"prop_bloodGib_C", L"slice", Declare
 UE_FACT_FN(kRowSafeOpened, "prop_act_touch", L"prop_safe_C", L"opened", Declared);
 // The bodies of the host's alone.
 UE_FACT_FN(kRowJarWater, "prop_act_touch", L"prop_dirtyjar_C", L"enteredTheWater", Declared);
+UE_FACT_FN(kRowJarWaterOrigin, "prop_act_touch", L"prop_dirtyjar_C", L"enterWaterOrigin", Declared);
 UE_FACT_FN(kRowSoftTick, "prop_act_touch", L"prop_physgun_soft_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowSoftCharge, "prop_act_touch", L"prop_physgun_soft_C", L"microwaveElec", Declared);
 UE_FACT_FN(kRowIgpMicrowave, "prop_act_touch", L"prop_igp_C", L"microwave", Declared);
@@ -331,6 +332,7 @@ const PF::WatchDef kWatches[] = {
     {kRowSliceGib, kTagBase + 10, &PreSlice, "blood gib slice", kDead},
     {kRowSafeOpened, kTagBase + 11, &PreSafe, "safe opening", kDead, &PostSafe},
     {kRowJarWater, kTagBase + 12, &PreHostOnly, "dirty jar wash", kGateDead},
+    {kRowJarWaterOrigin, kTagBase + 20, &PreHostOnly, "dirty jar wash (its origin in water)", kGateDead},
     {kRowSoftTick, kTagBase + 13, &PreHostOnly, "soft physgun tick", kGateDead},
     {kRowSoftCharge, kTagBase + 14, &PreHostOnly, "soft physgun charge", kGateDead},
     {kRowIgpMicrowave, kTagBase + 15, &PreHostOnly, "IGP blast", kGateDead},
