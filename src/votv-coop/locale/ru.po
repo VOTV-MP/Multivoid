@@ -89,7 +89,7 @@ msgstr "%1$s -- последняя: %2$s для VOTV %3$s"
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
 msgstr "%1$s -- последняя сборка: %2$s, для VOTV %3$s"
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, c-format
 msgid "%1$s added %2$d points"
 msgstr "%1$s: добавлено очков: %2$d"
@@ -252,7 +252,7 @@ msgstr "Игрок %1$s присоединился к игре"
 msgid "%1$s left the game"
 msgstr "Игрок %1$s вышел из игры"
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, c-format
 msgid "%1$s removed %2$d points"
 msgstr "%1$s: убрано очков: %2$d"
@@ -275,7 +275,7 @@ msgstr[0] "Игрок %1$s продал это за %2$lld очко (цена х
 msgstr[1] "Игрок %1$s продал это за %2$lld очка (цена хоста)"
 msgstr[2] "Игрок %1$s продал это за %2$lld очков (цена хоста)"
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, c-format
 msgid "%1$s spawned %2$d x %3$s"
 msgstr "Игрок %1$s заспавнил %2$d x %3$s"
@@ -285,7 +285,7 @@ msgstr "Игрок %1$s заспавнил %2$d x %3$s"
 msgid "%1$s tried to save the game, but it cannot be saved during an event"
 msgstr "Игрок %1$s попытался сохранить игру, но во время события её нельзя сохранить"
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, c-format
 msgid "%1$s triggered the event %2$s"
 msgstr "Игрок %1$s запустил событие %2$s"
@@ -2426,7 +2426,7 @@ msgstr "Запомнить для этого сервера"
 msgid "Remembered servers"
 msgstr "Запомненные серверы"
 
-#: src/coop/dispatch/event_feed.cpp
+#: src/coop/cheats/cheat_told.cpp src/coop/dispatch/event_feed.cpp
 msgid "Remote player"
 msgstr "Удалённый игрок"
 
