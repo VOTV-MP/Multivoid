@@ -153,7 +153,7 @@ struct Resolved {
     Outcome outcome = Outcome::Temporary;
     std::wstring at;          // the file read, written, or that failed
     unsigned long error = 0;  // the OS error of a refused write
-    bool inModFolder = false; // Temporary, Unsaved: the folder that failed is the mod's own, not the new place
+    peer_identity::KeyPlace where = peer_identity::KeyPlace::SavesFolder;  // Temporary, Unsaved: what failed
     bool provisional = false; // the key stands in for one that may be this account's: nothing old is removed
 };
 

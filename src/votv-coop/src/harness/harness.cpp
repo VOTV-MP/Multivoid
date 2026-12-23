@@ -233,7 +233,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
                 "will refuse to start (see the peer_identity log line above)");
     } else if (const auto key = coop::net::peer_identity::LocalKeyHealth();
                key.trouble != coop::net::peer_identity::KeyTrouble::None) {
-        ui::identity_notice::Tell(key.trouble == coop::net::peer_identity::KeyTrouble::Unsaved, key.inModFolder);
+        ui::identity_notice::Tell(key.trouble == coop::net::peer_identity::KeyTrouble::Unsaved, key.where);
     }
     // The persisted body skin; local_body owns it and the Join reads it from there.
     coop::local_body::SetInitialSkin(cfg::ReadPlayerSkin());

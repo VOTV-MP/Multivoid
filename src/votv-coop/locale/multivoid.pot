@@ -829,6 +829,10 @@ msgstr ""
 msgid "Another amount"
 msgstr ""
 
+#: src/ui/identity_notice.cpp
+msgid "Another game was starting with the same player key at that moment, so hosts see you as a new player this time. Restart the game. Nothing is wrong with your key file."
+msgstr ""
+
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "Another player is using that item."
 msgstr ""
@@ -4366,6 +4370,10 @@ msgstr ""
 
 #: src/ui/identity_notice.cpp
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player."
+msgstr ""
+
+#: src/ui/identity_notice.cpp
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is your player."
 msgstr ""
 
 #: src/ui/identity_notice.cpp

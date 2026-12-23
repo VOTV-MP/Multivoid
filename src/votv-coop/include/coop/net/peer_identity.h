@@ -40,12 +40,14 @@ using Sig    = std::array<uint8_t, kSigBytes>;
 bool Load(bool (*stopping)());
 
 // What the player is told after Load (ui/identity_notice): the key is this session's only because a
-// file that may hold the player's could not be read, or because a new one could not be saved; and
-// whether the folder that failed is the mod's own rather than the one beside the saves.
+// file that may hold the player's could not be read, or because a new one could not be saved; and what
+// it was that failed: the key file beside the saves, the one in the mod's own folder, this account's own
+// key file in that folder, or the turn over the key that another game held.
 enum class KeyTrouble : uint8_t { None, Unread, Unsaved };
+enum class KeyPlace : uint8_t { SavesFolder, ModFolder, AccountFile, Lock };
 struct KeyHealth {
     KeyTrouble trouble = KeyTrouble::None;
-    bool inModFolder = false;
+    KeyPlace where = KeyPlace::SavesFolder;
 };
 KeyHealth LocalKeyHealth();
 

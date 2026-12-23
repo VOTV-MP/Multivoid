@@ -29,6 +29,7 @@ using identity_crypto::KeyFileAcl;
 using identity_crypto::PrivateAcl;
 using identity_crypto::Sha256;
 using identity_crypto::ToHex;
+using peer_identity::KeyPlace;
 
 const char* kKeyFileName = "multivoid_identity.key";
 
@@ -233,10 +234,16 @@ const char* Why(ReadResult r) {
     return "";
 }
 
-// A key for this session only: nothing is written. `inModFolder` names the folder that failed.
-void SessionOnly(uint8_t priv[kPrivKeyBytes], Resolved& r, bool inModFolder) {
+// What `path` is to the player, for the notice of a key file that failed.
+KeyPlace PlaceOf(const Places& p, const std::wstring& path) {
+    if (path == p.account) return KeyPlace::AccountFile;
+    return p.same || path != p.newFile ? KeyPlace::ModFolder : KeyPlace::SavesFolder;
+}
+
+// A key for this session only: nothing is written. `where` names what failed.
+void SessionOnly(uint8_t priv[kPrivKeyBytes], Resolved& r, KeyPlace where) {
     r.outcome = Outcome::Temporary;
-    r.inModFolder = inModFolder;
+    r.where = where;
     r.keyed = peer_identity::RandomBytes(priv, kPrivKeyBytes);
 }
 
@@ -246,7 +253,7 @@ void Locked(const Places& p, const std::wstring& path, const KeyRead& read, uint
         UE_LOGW("peer_identity: the key file %ls: %s (error %lu) -- a TEMPORARY identity for this session, "
                 "the file left untouched: your stored inventory will be found again once it reads",
                 path.c_str(), Why(read.result), read.error);
-    SessionOnly(priv, r, p.same || path != p.newFile);
+    SessionOnly(priv, r, PlaceOf(p, path));
 }
 
 // A new key, sealed at the new place; plain at the old one when the seal cannot be made, which lasts
@@ -269,7 +276,7 @@ bool Mint(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:758-762); a client of a
     // single-player game still plays, on a key that does not outlast the session.
     r.outcome = Outcome::Unsaved;
-    r.inModFolder = p.same || r.at == p.oldFile;
+    r.where = PlaceOf(p, r.at);
     r.error = err;
     return err != ERROR_ALREADY_EXISTS && err != ERROR_FILE_EXISTS;
 }
@@ -374,7 +381,7 @@ bool Provisional(const Places& p, const std::string& machine, uint8_t priv[kPriv
     if (loaded) {
         r.at = p.account;
     } else if (err == ERROR_ENCRYPTION_FAILED) {
-        SessionOnly(priv, r, true);  // no seal, and a plain file may not carry the line
+        SessionOnly(priv, r, KeyPlace::ModFolder);  // no seal, and a plain file may not carry the line
     } else {
         r.outcome = Outcome::Unsaved;
         r.error = err;
@@ -450,7 +457,7 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
             if (!p.quiet)
                 UE_LOGW("peer_identity: there is no player data folder to use and no key to read in the mod's "
                         "folder -- a TEMPORARY identity for this session, nothing written");
-            SessionOnly(priv, r, old.read.result != ReadResult::Missing);
+            SessionOnly(priv, r, old.read.result == ReadResult::Missing ? KeyPlace::SavesFolder : PlaceOf(p, old.path));
         }
         return true;
     }
@@ -488,7 +495,7 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
             if (!p.quiet)
                 UE_LOGW("identity: %ls holds %s and could not be set aside (error %lu) -- a TEMPORARY identity "
                         "for this session, the file left untouched", p.newFile.c_str(), Why(now.result), err);
-            SessionOnly(priv, r, p.same);
+            SessionOnly(priv, r, PlaceOf(p, p.newFile));
             return true;
         }
         if (!p.quiet)
@@ -504,7 +511,7 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
         if (!p.quiet)
             UE_LOGW("peer_identity: the mod has no folder this session (see the paths line above), so a key "
                     "there cannot be ruled out -- a TEMPORARY identity, nothing is written");
-        SessionOnly(priv, r, true);
+        SessionOnly(priv, r, KeyPlace::ModFolder);
         return true;
     }
     const OldKey old = ReadOld(p, machine, priv);
@@ -749,7 +756,7 @@ Resolved Resolve(uint8_t priv[kPrivKeyBytes], const std::wstring& dataDir) {
     if (lock && !lock->held()) {
         UE_LOGW("identity: another game holds the lock of the key in %ls -- a TEMPORARY identity for this "
                 "session, nothing written", dataDir.c_str());
-        SessionOnly(priv, r, p.same);
+        SessionOnly(priv, r, KeyPlace::Lock);
     } else {
         r = ResolveAt(p, machine, priv);
     }

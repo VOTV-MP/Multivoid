@@ -657,6 +657,9 @@ msgstr "[[An ariral comes with a toolbox to work on your ATV.]]"
 msgid "Another amount"
 msgstr "[[Another amount]]"
 
+msgid "Another game was starting with the same player key at that moment, so hosts see you as a new player this time. Restart the game. Nothing is wrong with your key file."
+msgstr "[[Another game was starting with the same player key at that moment, so hosts see you as a new player this time. Restart the game. Nothing is wrong with your key file.]]"
+
 msgid "Another player is using that item."
 msgstr "[[Another player is using that item.]]"
 
@@ -3343,6 +3346,9 @@ msgstr "[[Your player key could not be read, so hosts see you as a new player th
 
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player."
 msgstr "[[Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player.]]"
+
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is your player."
+msgstr "[[Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is your player.]]"
 
 msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that SaveGames\\multivoid can be written."
 msgstr "[[Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that SaveGames\\multivoid can be written.]]"

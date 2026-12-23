@@ -215,8 +215,9 @@ bool RunPlacesSelftestBody() {
         const bool seeded = Seed(c.at.oldFile, theirs);
         *c.folder = ReadResult::Denied;
         c.Load();
-        check(seeded && c.last.outcome == Outcome::Temporary && !There(c.at.newFile),
-              "a blocked key of our own is not temporary, or something was written");
+        check(seeded && c.last.outcome == Outcome::Temporary && c.last.where == peer_identity::KeyPlace::ModFolder &&
+                  !There(c.at.newFile),
+              "a blocked key of our own is not temporary under the mod's folder, or something was written");
         *c.folder = ReadResult::Others;
         c.Load();
         check(c.last.outcome == Outcome::Minted && !c.last.provisional && There(c.at.newFile) &&
@@ -232,8 +233,20 @@ bool RunPlacesSelftestBody() {
             return std::nullopt;
         };
         c.Load();
-        check(seeded && c.last.outcome == Outcome::Temporary && !There(c.at.newFile),
-              "a new key is made while this account's own cannot be read");
+        check(seeded && c.last.outcome == Outcome::Temporary &&
+                  c.last.where == peer_identity::KeyPlace::AccountFile && !There(c.at.newFile),
+              "a new key is made while this account's own cannot be read, or its file is not named");
+    }
+    {
+        Case c = Make(scratch, L"saves");
+        const bool seeded = Seed(c.at.newFile, own);
+        c.at.refused = [mine = c.at.newFile](const std::wstring& path) -> std::optional<ReadResult> {
+            if (path == mine) return ReadResult::Unreadable;
+            return std::nullopt;
+        };
+        c.Load();
+        check(seeded && c.last.outcome == Outcome::Temporary && c.last.where == peer_identity::KeyPlace::SavesFolder,
+              "a locked key beside the saves is not named as that one");
     }
     std::error_code ec;
     fs::remove_all(scratch, ec);

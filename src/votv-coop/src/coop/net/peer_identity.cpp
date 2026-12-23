@@ -118,7 +118,7 @@ bool Load(bool (*stopping)()) {
     identity_key_file::Report(found, g_guid, g_identityString);
     if (found.outcome == identity_key_file::Outcome::Temporary) g_health.trouble = KeyTrouble::Unread;
     if (found.outcome == identity_key_file::Outcome::Unsaved) g_health.trouble = KeyTrouble::Unsaved;
-    g_health.inModFolder = found.inModFolder;
+    g_health.where = found.where;
     g_loaded.store(true, std::memory_order_release);  // publishes g_pub and g_identityString
     return true;
 }
