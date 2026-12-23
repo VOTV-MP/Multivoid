@@ -131,6 +131,19 @@ void WrongEnd(const std::string& what, const std::string& end) {
     End(rule ? RV::Outcome::Fail : RV::Outcome::Invalid, what + end);
 }
 
+// The machine runs until its lever is pulled again, and a running one burns whoever comes: the second trip needs it off.
+// Pulls the lever once the handle is still; true when the run is over.
+bool SwitchedOff() {
+    void* const cremator = g.cremator.Get();
+    bool active = false, anim = false;
+    if (!cremator || !Cr::ReadActive(cremator, active) || !Cr::ReadAnim(cremator, anim)) {
+        Invalid("the cremator did not read after the first trip");
+        return false;
+    }
+    if (active && !anim && !Cr::CallUseLever(cremator)) Invalid("the cremator's lever did not answer");
+    return !active && !anim;
+}
+
 // Whether the trip had already taken its landing when the right came back: the flags the landing reads, or a run
 // since the order. A right that late asks nothing of the rule.
 void JudgeGrant() {
@@ -231,6 +244,7 @@ void HostTick(coop::net::Session& s) {
         if (rest.find("was cremated.") == std::string::npos) { WrongEnd("the helper's trip ended: ", rest); return; }
         if (Generation(kTarget) == g.g2Generation) return;  // the kick is on its way
         if (!g.ran) { Fail("the trip ended with the cremator never run"); return; }
+        if (!SwitchedOff()) return;
         UE_LOGI("%s: REJOIN G2", kTag);
         Next();
         return;
@@ -239,11 +253,14 @@ void HostTick(coop::net::Session& s) {
         if (s.ProvedGuidForSlotWithToken(kTarget, Generation(kTarget)) != g.g2) return;
         g.g2Generation = Generation(kTarget);
         g.ran = false;
+        g_replies.clear();
         Order("go burn-second");
         Next();
         return;
     case 8:  // the trip is under way: the right comes back
-        if (!Said("burn2-sent")) return;
+        // Read off the host's own feed, told as the order goes out: the helper's word for it comes a round trip later,
+        // when the player may already lie in the firebox.
+        if (!Replied(" to the crematorium.")) return;
         g.granting = true;
         Submit("mv user " + Number(kTarget) + " rights kick yes");
         Next();
@@ -308,7 +325,6 @@ void Judge(const std::string& reply) {
         const bool second = g.job == "burn-second";
         if (g.answers++ == 0) {
             if (reply.rfind("Sending ", 0) != 0) Report("odd " + Short(reply));
-            else if (second) Report("burn2-sent");
         } else {
             Report((second ? "burn2-end " : "burn-end ") + Short(reply));
         }

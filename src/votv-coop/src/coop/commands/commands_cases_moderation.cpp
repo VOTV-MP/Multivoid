@@ -219,6 +219,10 @@ void KickCases(Checker& check, const Registry& reg, const Caller& console, const
     {
         Caller stranger;
         stranger.slot = 9;
+        check(Said(Run<1>(reg, stranger, "kick Cy"), "Your identity is not proved yet.") && F::R().calls == 0 &&
+                  F::R().told.empty(),
+              "moderation: a guest with no proved id kicks nobody");
+        stranger.playerId = Repeat("e", 32);
         check(Said(Run<1>(reg, stranger, "kick Cy"), "Kicked Cy.") &&
                   F::R().told == std::vector<Told>{{3, "Someone kicked Cy"}, {0, "Someone kicked Cy"}},
               "moderation: a caller absent from the players is named Someone");
@@ -601,7 +605,10 @@ void LogCases(Checker& check, const Registry& reg, const Caller& console, const 
         Caller stranger;
         stranger.slot = 9;
         Run<1>(reg, stranger, "kick Cy");
-        check(OneRecord(F::R().logged, "", "Someone", c, "Cy", "/kick " + c + " kicked by host"),
+        check(F::R().logged.empty(), "moderation action log: a guest with no proved id leaves no record of a kick");
+        stranger.playerId = Repeat("e", 32);
+        Run<1>(reg, stranger, "kick Cy");
+        check(OneRecord(F::R().logged, stranger.playerId, "Someone", c, "Cy", "/kick " + c + " kicked by host"),
               "moderation action log: a caller absent from the players is recorded as Someone");
     }
     {
