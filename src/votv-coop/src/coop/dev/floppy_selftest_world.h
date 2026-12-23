@@ -26,9 +26,9 @@ namespace coop::dev::floppy_selftest::world {
 constexpr int kTargets = 3;
 constexpr int kDiscs   = 11;
 
-// Discs 8 and 9 carry this many rows of this width, which puts the laptop's slot content past the
-// 4 KB laptop_sync used to cut a slot blob at (the rows ride twice, in the save JSON and in
-// floppyData): a live run lost a disc's content through that cut (#39's report). 31 is the laptop's own
+// Discs 8 and 9 carry this many rows of this width, which puts the laptop's slot content past
+// 4 KB (the rows ride twice, in the save JSON and in floppyData): a live run lost a disc's content
+// through a cut of a slot blob at that size (#39's report). 31 is the laptop's own
 // ceiling -- ui_laptop.updFloppy resizes floppyData to at most 31 rows -- so a bigger disc would
 // measure the game's trim, which is what 64 rows did on the first run. Every other disc has one row.
 constexpr int kBigFirst = 8;

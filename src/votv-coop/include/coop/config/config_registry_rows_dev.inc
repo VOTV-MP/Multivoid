@@ -67,8 +67,6 @@ CFG_FLAG(meadow_selftest, "meadow_selftest", "dev", false, "VOTVCOOP_MEADOW_SELF
     "Autonomous selftest: the laptop signal database lane, every writer on the host and a client's row.")
 CFG_FLAG(lid_drill, "lid_drill", "dev", false, "VOTVCOOP_LID_DRILL",
     "Autonomous drill: the portable PC's lid, opened on the host and closed on the client.")
-CFG_FLAG(laptop_power_drill, "laptop_power_drill", "dev", false, "VOTVCOOP_LAPTOP_POWER_DRILL",
-    "Autonomous drill: the stationary laptop's power, pressed on each peer; a replay must not come back as an edge.")
 CFG_FLAG(laptop_power_measure, "laptop_power_measure", "dev", false, "VOTVCOOP_LAPTOP_POWER_MEASURE",
     "Measure (BOTH peers, one client): the base computer's power chain. Each peer logs every followed entry of its "
     "graph; the host presses it on and off, reads the graph's idle call rate, and throws the light breaker in each "

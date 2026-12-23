@@ -26,7 +26,7 @@
 #include "coop/custom_picture/custom_picture.h"
 #include "coop/object_content/content.h"
 #include "coop/world/email_sync.h"
-#include "coop/interactables/laptop_sync.h"  // the stationary PC lane
+#include "coop/interactables/laptop_power.h"  // the base computer's power level
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
 #include "coop/interactables/floppy_slot_sync.h"
@@ -212,7 +212,7 @@ void ConnectReplayForSlot(int slot) {
     coop::signal_sync::QueueConnectBroadcastForSlot(slot);  // the join-window saved-signal seed, both signs
     coop::email_sync::QueueConnectBroadcastForSlot(slot);  // the join-window email seed, both signs
     coop::signal_catch_sync::QueueConnectBroadcastForSlot(slot);  // the in-flight catch replay (the identity half) and the kind-2 state seed
-    coop::laptop_sync::QueueConnectBroadcastForSlot(slot);  // the PC's power (its disc slot is floppy_slot_sync's)
+    coop::laptop_power::QueueConnectBroadcastForSlot(slot);  // the PC's power level, behind the wall power
     coop::laptop_tab::QueueConnectBroadcastForSlot(slot);  // the tab the PC's user is on
     coop::portable_pc_lid::QueueConnectBroadcastForSlot(slot);  // every open portable PC lid
     coop::floppybox_sync::QueueConnectBroadcastForSlot(slot);  // one canonical per live box

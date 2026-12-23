@@ -2,7 +2,7 @@
 // resolved live via reflection (version-portable); the Alpha 0.9.0-n values are logged fallbacks.
 //
 // What the wrapper reaches:
-//   - the power and boot axis: isOpened, powered, anim, beginplayTurnOn and the native power-button press
+//   - the power and boot axis: isOpened, powered, anim, beginplayTurnOn and the chain's own shortener
 //   - the file-buffer quad (floppyData, floppyBuffer, floppyBufferUIDs, floppyReadwrites), and the
 //     widget rebuild a write to it must be followed by
 //
@@ -44,11 +44,10 @@ bool ReadPower(PowerState& out);  // the placed laptop
 // A laptop_C instance the caller holds (a call's own object). False when null or unresolved. Game thread.
 bool ReadPowerOf(void* laptop, PowerState& out);
 
-// Reflected actionOptionIndex(player=null, hit={}, action=b8, lookAt=null) -- the native
-// power-button press. The hit frame is never read on this path: the game's own self-call
-// passes a default-initialised FHitResult with the same action byte, and the ubergraph
-// stores that parameter without ever reading it.
-bool CallPowerToggle();
+// The game's own shortener of a chain its button press has just started: `instantHit` set makes the second delay a
+// tenth of a second, and the start-up sound component is deactivated. Written after the press, which clears the flag.
+// False when the class or the fields did not resolve. Game thread.
+bool SkipChainWait(void* laptop);
 
 // [dev] The laptop's own insert, as the game's overlap runs it with no player: processFloppy through its floppy
 // hitbox with `disc` as the manual actor, which casts it to a disc and runs insertFloppy (the disc destroyed, the

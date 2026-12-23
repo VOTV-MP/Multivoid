@@ -335,6 +335,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"kismetsystemlibrary", L"retriggerabledelay", L"kismetsystemlibrary.retriggerabledelay", 0xf4afbccca1b842dcull, 0xcbf29ce484222325ull},
     {L"kismetsystemlibrary", L"sphereoverlapactors", L"kismetsystemlibrary.sphereoverlapactors", 0xf5c4ca513728c460ull, 0xcbf29ce484222325ull},
     {L"kitchen_c", L"receivebeginplay", L"kitchen_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xf701ea49e6e07f7dull},
+    {L"laptop_c", L"actionoptionindex", L"laptop_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x90a965bc70bdff4bull},
     {L"laptop_c", L"bndevt__laptop_floppyhitbox_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", L"laptop_c.bndevt__laptop_floppyhitbox_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xb75b1c609493ae17ull},
     {L"laptop_c", L"bndevt__laptop_ziphitbox_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"laptop_c.bndevt__laptop_ziphitbox_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x99ce19d9a335049bull},
     {L"laptop_c", L"executeubergraph_laptop", L"laptop_c.executeubergraph_laptop", 0xd3c93c9d2749b427ull, 0xd8e63e7a1e927977ull},

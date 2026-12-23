@@ -29,7 +29,7 @@ using Clock = std::chrono::steady_clock;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-constexpr uint64_t kPollMs = 250;  // 4 Hz (the laptop_sync cadence)
+constexpr uint64_t kPollMs = 250;  // 4 Hz
 
 uint64_t NowMs() { return static_cast<uint64_t>(::GetTickCount64()); }
 

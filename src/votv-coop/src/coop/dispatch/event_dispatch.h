@@ -37,8 +37,9 @@ bool HandleEntityEvent(net::Session& session,
 
 // Keyed device-state family: the mirrored state of doors, lights, lockers, containers, appliances,
 // keypads, power, the ATV, drones, turbines, cleanliness and grime, plus the per-device claim,
-// sleep, email, inventory and voice rows, the PC user's tab, a portable PC's lid, and the host's server-scope
-// settings. `localPlayer` threads into the KerfurConvert client apply (prop teardown and materialize).
+// sleep, email, inventory and voice rows, the base computer's power level, the PC user's tab, a portable PC's lid, and
+// the host's server-scope settings. `localPlayer` threads into the KerfurConvert client apply (prop teardown and
+// materialize).
 bool HandleStateEvent(net::Session& session,
                       const net::Session::ReliableMessage& msg,
                       void* localPlayer);
@@ -57,7 +58,8 @@ bool HandleSignalEvent(net::Session& session, const net::Session::ReliableMessag
 // sender slot; KerfurConvertRequest checks the role only, mapping an out-of-range
 // slot to the 0xFF sentinel and handing it on; RoachConsumed defers both gates to
 // roach_sync::OnConsumedIntent. PropPropsIntent (a press of the toolgun's prop-properties tool) and its answer
-// PropPropsState sit beside the remover's pair and hand their bytes to the lane, which checks the role and the format.
+// PropPropsState sit beside the remover's pair and hand their bytes to the lane, which checks the role and the format,
+// as LaptopPowerIntent (a press of the base computer's power button) does.
 bool HandleIntentEvent(net::Session& session,
                        const net::Session::ReliableMessage& msg);
 

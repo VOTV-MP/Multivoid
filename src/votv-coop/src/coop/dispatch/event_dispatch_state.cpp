@@ -24,6 +24,7 @@
 #include "coop/creatures/kerfur_convert_client.h"
 #include "coop/creatures/kerfus_state.h"  // HOST->CLIENT a Kerfus's on, charging and energy
 #include "coop/interactables/keypad_sync.h"
+#include "coop/interactables/laptop_power.h"  // HOST->CLIENT the base computer's power level
 #include "coop/interactables/laptop_tab.h"  // HOST->CLIENT the PC user's tab
 #include "coop/interactables/portable_pc_lid.h"  // a portable PC's lid, both directions
 #include "coop/world/power_panel.h"
@@ -466,6 +467,28 @@ bool HandleStateEvent(net::Session& session,
         coop::laptop_tab::OnState(session, p, tslot);
         break;
     }
+    case net::ReliableKind::LaptopPowerState: {
+        // HOST->CLIENT: the base computer's power level. Host authored: the host's receive edge refuses a client's copy
+        // (client_authorship.h) and the host relays none. The values are checked here; coop::laptop_power::OnState.
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0) {
+            UE_LOGW("event_feed: LaptopPowerState dropped (role or sender slot %d)", msg.senderPeerSlot);
+            break;
+        }
+        if (msg.payloadLen < sizeof(net::LaptopPowerStatePayload)) {
+            UE_LOGW("event_feed: LaptopPowerState payload too short (%zu < %zu)",
+                    static_cast<size_t>(msg.payloadLen), sizeof(net::LaptopPowerStatePayload));
+            break;
+        }
+        net::LaptopPowerStatePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.chain > 1 || p.target > coop::laptop_power::kTargetUnknown) {
+            UE_LOGW("event_feed: LaptopPowerState chain=%u target=%u out of range -- dropping",
+                    static_cast<unsigned>(p.chain), static_cast<unsigned>(p.target));
+            break;
+        }
+        coop::laptop_power::OnState(p);
+        break;
+    }
     case net::ReliableKind::PortablePcLidState: {
         // A portable PC's lid: a client's edge to the host, and the host's lines to every client. The held line, the
         // apply and the host's send on live in coop::portable_pc_lid::OnLid.
@@ -516,7 +539,7 @@ bool HandleStateEvent(net::Session& session,
         coop::swinger_join_pose::OnReliable(rp);
         break;
     }
-    // The signal-pipeline kinds (the sky signals, the desk, the dish, the laptop, the saved
+    // The signal-pipeline kinds (the sky signals, the desk, the dish, the laptop's files, the saved
     // signals, the refiner) are in event_dispatch_signal.cpp.
     case net::ReliableKind::SleepState: {
         // A client's rest state to the host, the host's sleeping flag and one peer's rest state to

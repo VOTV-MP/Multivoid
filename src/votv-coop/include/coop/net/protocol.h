@@ -136,7 +136,7 @@ enum class MsgType : uint8_t {
 inline constexpr size_t kReliableKindSpace = 1024;
 
 // Payload kinds carried inside a Reliable message. A retired value is never reused: 16, 17, 21,
-// 22, 24, 26, 29, 43, 44, 69, 71, 138, 188, 306, 307, 308, 309, 317 and 318 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
+// 22, 24, 26, 29, 43, 44, 69, 71, 106, 138, 188, 306, 307, 308, 309, 317 and 318 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
 // (ReliableHeader::kind), so a kind may take any value below kReliableKindSpace. The first kind at or past 256
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
@@ -570,10 +570,6 @@ enum class ReliableKind : uint16_t {
     // From the presser, relayed: play a desk one-shot cue, or switch a desk loop on or off, on this
     // component. DeskSndFxPayload.
     DeskSndFx = 105,
-
-    // From the presser, relayed: the laptop's power edge and its connect state. LaptopStatePayload. The laptop's
-    // disc slot is FloppySlotState's.
-    LaptopState = 106,
 
     // From the presser, relayed: deck playback play or stop, generation-guarded. PlayDeckEventPayload.
     PlayDeckEvent = 107,
@@ -1854,6 +1850,17 @@ enum class ReliableKind : uint16_t {
     // coop/player/hit_judge as any swing, and run through the prop's own addDamage. Never relayed; not pre-world.
     // ChildPropHitAskPayload.
     ChildPropHitAsk = 544,
+    // HOST->CLIENTS: the base computer's power as a level: whether a chain is in flight and what the computer is on its
+    // way to. Sent to every ready client when it changes, and to one client alone as the answer to its
+    // LaptopPowerIntent. A client compares its own computer with it and presses its own button. Host authored: a
+    // client's copy is refused at the host's receive edge; never relayed; not pre-world. Late join: the level at the
+    // joiner's world-ready, behind the wall power. LaptopPowerStatePayload.
+    LaptopPowerState = 610,
+    // CLIENT->HOST: a client's player pressed the base computer's power button; the client's own press is refused. The
+    // host presses its own computer once the sender is within reach and nobody else holds the computer, and answers
+    // what it does not run with its level. Never relayed; not pre-world. Late join: none, a request is an act.
+    // LaptopPowerIntentPayload.
+    LaptopPowerIntent = 611,
     // A portable PC's lid as its own `open` left it, named by the PC's element id. A client sends its edge to the host;
     // the host applies it and sends every line, its own and a client's, to every client, the author included, so all
     // end at the host's order. A line for a PC this peer has not bound yet is held for the bind. Not transport-relayed
@@ -3525,15 +3532,22 @@ struct SkySignalCatchPayload {
 };
 static_assert(sizeof(SkySignalCatchPayload) == 68, "SkySignalCatchPayload must be 68 bytes");
 
-// The laptop's power (LaptopState). op: 0 power, 3 connect state.
-struct LaptopStatePayload {
-    uint8_t  op;          // 0=power, 3=state
-    uint8_t  isOpened;    // laptop power
-    uint8_t  _pad[2];     // 2 -- zeroed
-    uint32_t eid;         // 4 -- zeroed
+// The base computer's power level (LaptopPowerState).
+struct LaptopPowerStatePayload {
+    uint8_t chain;    // 1 -- 0 = none, 1 = in flight
+    uint8_t target;   // 1 -- what the computer is on its way to: 0 off, 1 on, 2 unknown (both delays pending)
+    uint8_t pad[2];   // 2 -- zero
 };
-static_assert(sizeof(LaptopStatePayload) == 8, "LaptopStatePayload must be 8 bytes");
-static_assert(sizeof(LaptopStatePayload) <= 228, "LaptopStatePayload must fit the inline reliable buffer");
+static_assert(sizeof(LaptopPowerStatePayload) == 4, "LaptopPowerStatePayload must be 4 bytes");
+static_assert(sizeof(LaptopPowerStatePayload) <= 256 - 20 - 8, "LaptopPowerStatePayload must fit one datagram");
+
+// A client's press of the base computer's power button (LaptopPowerIntent).
+struct LaptopPowerIntentPayload {
+    uint8_t desired;  // 1 -- the value the client wants isOpened to take: 0 or 1
+    uint8_t pad;      // 1 -- zero
+};
+static_assert(sizeof(LaptopPowerIntentPayload) == 2, "LaptopPowerIntentPayload must be 2 bytes");
+static_assert(sizeof(LaptopPowerIntentPayload) <= 256 - 20 - 8, "LaptopPowerIntentPayload must fit one datagram");
 
 // A portable PC's lid (PortablePcLidState).
 struct PortablePcLidPayload {

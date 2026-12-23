@@ -22,7 +22,8 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/interactables/notebook_sync.h"
 #include "coop/world/email_sync.h"
-#include "coop/interactables/laptop_sync.h"  // the stationary PC lane
+#include "coop/interactables/laptop_power.h"  // the base computer's power level
+#include "coop/interactables/laptop_power_intent.h"  // a client's press of its power button
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
 #include "coop/interactables/laptop_buffer_sync.h"  // the PC buffer quad lane
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
@@ -313,7 +314,8 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::notebook_sync::OnDisconnect();  // and its last-published text
     coop::console_state_sync::OnDisconnect();
     coop::signal_catch_sync::OnDisconnect();
-    coop::laptop_sync::OnDisconnect();
+    coop::laptop_power::OnDisconnect(edge);  // the last level said and held; the chain tracker stays
+    coop::laptop_power_intent::OnDisconnect(edge);
     coop::laptop_tab::OnDisconnect();
     coop::portable_pc_lid::OnDisconnect();
     coop::laptop_buffer_sync::OnDisconnect();  // quad shadow + assembler

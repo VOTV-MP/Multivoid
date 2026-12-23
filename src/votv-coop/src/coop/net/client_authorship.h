@@ -110,8 +110,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::ReelSlot:
     case ReliableKind::ReelEjectIntent:
     case ReliableKind::DeskSndFx:
-    case ReliableKind::LaptopState:
     case ReliableKind::PortablePcLidState:
+    case ReliableKind::LaptopPowerIntent:
     case ReliableKind::PlayDeckEvent:
     case ReliableKind::PhysModsState:
     case ReliableKind::DriveSlotState:
@@ -292,6 +292,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::CameraActiveState:
     case ReliableKind::CameraLightState:
     case ReliableKind::LaptopTabState:
+    case ReliableKind::LaptopPowerState:  // the computer's level is the host's: a client asks with LaptopPowerIntent
     case ReliableKind::AtvSetComplete:
     case ReliableKind::PropSyncAnswer:
     case ReliableKind::WorldSaved:

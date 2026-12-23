@@ -1,17 +1,30 @@
-// coop/interactables/laptop_power.h -- the base computer's power chain, observed on every peer.
+// coop/interactables/laptop_power.h -- the base computer's power: the host's, said as a level, and followed by every
+// other computer with the game's own press.
 //
 // A press of the computer's button does not switch it: laptop_C's ubergraph runs two latent delays and the second one
-// writes isOpened. This lane follows those two nodes at the script gate, by the graph's entry numbers, and says the
-// level they give: whether a chain is in flight and what the computer is on its way to. It observes only: nothing is
-// sent, refused or changed.
+// writes isOpened. This lane follows those two nodes at the script gate, by the graph's entry numbers, on every peer,
+// and says the level they give: whether a chain is in flight and what the computer is on its way to. The host sends
+// its level to every client when it changes and to a joiner at its world-ready. A client compares its own computer
+// with it on edges (a level from the host, the end of a delay of its own, a change of its wall power) and, settled on
+// the other value, presses its own button. A player's own press on a client is coop/interactables/laptop_power_intent's.
+// Game thread throughout.
 
 #pragma once
 
+#include "coop/session/disconnect_edge.h"
 #include "ue_wrap/devices/laptop.h"
 
 #include <cstdint>
 
+namespace coop::net {
+class Session;
+struct LaptopPowerStatePayload;
+}  // namespace coop::net
+
 namespace coop::laptop_power {
+
+// actionOptionIndex's power button.
+inline constexpr uint8_t kPowerAction = 8;
 
 // The entries of ExecuteUbergraph_laptop the lane follows.
 inline constexpr int32_t kEntryFirstResume  = 15;    // the first delay ended
@@ -66,8 +79,35 @@ struct View {
 // The placed computer as the lane holds it now. Game thread.
 View Read();
 
-// Register the watch. Idempotent: one attempt, its outcome said once. Game thread.
-void Install();
+// Keep the session and register the watch. Idempotent: one attempt, its outcome said once. Game thread.
+void Install(coop::net::Session* session);
+
+// The watch is live. While it is not, nothing is sent, refused or pressed.
+bool Watching();
+
+// Whether `computer`'s chain is in flight, by the tracker.
+bool InFlight(void* computer);
+
+// Whether this lane's own press on a client is running, which the press gate lets pass.
+bool Applying();
+
+// HOST: the placed computer's level to one slot. False without a computer or a live watch, or when the send was
+// refused.
+bool SendLevelTo(coop::net::Session& session, uint8_t slot);
+
+// HOST: the level in a joiner's connect snapshot, queued behind the wall power's state.
+void QueueConnectBroadcastForSlot(int slot);
+
+// CLIENT: the host's level from the wire, its values already checked by the dispatcher.
+void OnState(const coop::net::LaptopPowerStatePayload& p);
+
+// CLIENT: compares the computer with the host's level when an edge asked for it. Once per pump tick; one bool read
+// otherwise.
+void Tick(coop::net::Session& session);
+
+// Both edges: the last level sent, the host's level held and the pending comparison go. The tracker stays: a chain in
+// flight is still in flight whatever the session does.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // The tracker's and the level's table on pinned states, run on the first call and kept. Pure; true when all passed.
 bool RunSelftest();

@@ -2,10 +2,16 @@
 
 #include "coop/interactables/laptop_power.h"
 
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/devices/appliance.h"  // CallAction: a player's interaction dispatch
 #include "ue_wrap/facts/function_row.h"
+
+#include <atomic>
 
 namespace coop::laptop_power {
 namespace {
@@ -16,9 +22,27 @@ namespace sg = ue_wrap::script_gate;
 UE_FACT_FN(kRowUbergraph, "laptop_power", L"laptop_C", L"ExecuteUbergraph_laptop", Declared);
 constexpr int kTagUbergraph = 0x4C505730;  // 'LPW0'
 
+std::atomic<coop::net::Session*> g_session{nullptr};
 bool     g_tried = false;
 Counts   g_counts;
 Observer g_observer = nullptr;
+
+// The session's half, cleared at both disconnect edges.
+bool  g_sentValid = false;  // HOST: g_sent is the level last said to the clients
+Level g_sent;
+bool  g_hostValid = false;  // CLIENT: g_host is the host's level
+Level g_host;
+bool  g_mark = false;       // an edge asks a client to compare its computer with the host's level
+bool  g_saidNoComputer = false, g_saidNoPower = false, g_saidNoChain = false;
+
+// This lane's own press in progress, unwound on every path.
+int g_applyDepth = 0;
+struct ApplyScope {
+    ApplyScope() { ++g_applyDepth; }
+    ~ApplyScope() { --g_applyDepth; }
+    ApplyScope(const ApplyScope&) = delete;
+    ApplyScope& operator=(const ApplyScope&) = delete;
+};
 
 // The tracker belongs to one computer and is reset only when another is met: a chain in flight stays in flight
 // whatever the session does.
@@ -48,6 +72,75 @@ sg::Verdict OnPre(const sg::Call& c) {
     const int32_t entry = g_entry.Of(c);
     b.entry = Followable(entry) && L::ReadPowerOf(c.object, b.power) ? entry : -1;
     return sg::Verdict::Run;
+}
+
+coop::net::LaptopPowerStatePayload PayloadOf(const Level& level) {
+    coop::net::LaptopPowerStatePayload p{};
+    p.chain = level.chain;
+    p.target = level.target;
+    return p;
+}
+
+// HOST: the level to every ready client, when it is not the one last said. Said from the watch's exit, so the last
+// said level is never behind the computer a joiner's snapshot reads.
+void Publish(const Level& level) {
+    coop::net::Session* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
+    if (g_sentValid && g_sent.chain == level.chain && g_sent.target == level.target) return;
+    g_sent = level;
+    g_sentValid = true;
+    const coop::net::LaptopPowerStatePayload p = PayloadOf(level);
+    int sent = 0;
+    for (int slot = 1; slot < static_cast<int>(coop::net::kMaxPeers); ++slot) {
+        if (!s->IsSlotReady(slot)) continue;
+        if (s->SendReliableToSlot(slot, coop::net::ReliableKind::LaptopPowerState, &p, sizeof(p))) ++sent;
+    }
+    if (sent)
+        UE_LOGI("[LAPTOP-POWER] level chain=%u target=%u sent to %d client(s)", static_cast<unsigned>(level.chain),
+                static_cast<unsigned>(level.target), sent);
+}
+
+// CLIENT: the computer against the host's level. A chain of its own, or an unknown target, waits: a resume or the
+// host's next level marks again. Settled on the other value, the computer's own button is pressed: the chain then runs
+// as the game's, shortened and silenced when the host's is already over.
+void Converge() {
+    void* const computer = L::Instance();
+    if (!computer) {
+        if (!g_saidNoComputer) {
+            g_saidNoComputer = true;
+            UE_LOGI("[LAPTOP-POWER] this world has no base computer to follow the host's");
+        }
+        return;
+    }
+    if (InFlight(computer) || g_host.target == kTargetUnknown) return;
+    L::PowerState power;
+    if (!L::ReadPowerOf(computer, power)) return;
+    const bool want = g_host.target != 0;
+    if (power.isOpened == want) return;
+    if (want && !power.powered) {
+        if (!g_saidNoPower) {
+            g_saidNoPower = true;
+            UE_LOGW("[LAPTOP-POWER] the computer cannot follow: this peer's wall power is off while the host's "
+                    "computer is on");
+        }
+        return;
+    }
+    const uint32_t armed = g_counts.armed;
+    {
+        ApplyScope scope;
+        ue_wrap::appliance::CallAction(computer, nullptr, kPowerAction);
+    }
+    if (g_counts.armed == armed) {
+        if (!g_saidNoChain) {
+            g_saidNoChain = true;
+            UE_LOGW("[LAPTOP-POWER] this computer's own press started no chain (target=%d) -- tried again at the next "
+                    "edge", want ? 1 : 0);
+        }
+        return;
+    }
+    const bool fast = g_host.chain == 0 && L::SkipChainWait(computer);
+    UE_LOGI("[LAPTOP-POWER] pressed this computer to follow the host (target=%d, %s)", want ? 1 : 0,
+            fast ? "shortened" : "as the game runs it");
 }
 
 void OnPost(const sg::Call& c) {
@@ -85,6 +178,10 @@ void OnPost(const sg::Call& c) {
         g_tracker.Hit(b.power.anim);  // read at the PRE: the hit runs nested in the game's damage entry
         break;
     }
+    const Level level = LevelOf(g_tracker, after.powered, after.isOpened);
+    Publish(level);
+    // A client's own edges. Not its press: that would answer the press with a press.
+    if (entry == kEntryFirstResume || entry == kEntrySecondResume || entry == kEntryPowerChanged) g_mark = true;
     if (!g_observer) return;
     Followed f;
     f.entry = entry;
@@ -93,7 +190,7 @@ void OnPost(const sg::Call& c) {
     f.before = b.power;
     f.after = after;
     f.tracker = g_tracker;
-    f.level = LevelOf(g_tracker, after.powered, after.isOpened);
+    f.level = level;
     g_observer(f);
 }
 
@@ -218,7 +315,7 @@ Level LevelOf(const Tracker& tracker, bool powered, bool isOpened) {
 
 View Read() {
     View v;
-    v.watching = g_tried && sg::NameWatchLive(kRowUbergraph, kTagUbergraph);
+    v.watching = Watching();
     void* const computer = L::Instance();
     v.computer = L::ReadPowerOf(computer, v.power);
     if (g_computer.Is(computer)) v.tracker = g_tracker;
@@ -227,8 +324,9 @@ View Read() {
     return v;
 }
 
-// The install pump calls this every tick; past the first call it is one compare.
-void Install() {
+// The install pump calls this every tick; past the first call it is a store and one compare.
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
     if (g_tried) return;
     g_tried = true;
     const bool placed = L::EnsureResolved() && L::Instance() != nullptr;
@@ -240,6 +338,51 @@ void Install() {
     }
     UE_LOGE("[LAPTOP-POWER] the script-body gate refused the watch on the computer's graph -- its power chain is not "
             "followed for the rest of this process");
+}
+
+bool Watching() { return g_tried && sg::NameWatchLive(kRowUbergraph, kTagUbergraph); }
+
+bool InFlight(void* computer) { return g_computer.Is(computer) && g_tracker.InFlight(); }
+
+bool Applying() { return g_applyDepth > 0; }
+
+bool SendLevelTo(coop::net::Session& session, uint8_t slot) {
+    const View v = Read();
+    if (!v.watching || !v.computer) return false;
+    const coop::net::LaptopPowerStatePayload p = PayloadOf(v.level);
+    return session.SendReliableToSlot(slot, coop::net::ReliableKind::LaptopPowerState, &p, sizeof(p));
+}
+
+void QueueConnectBroadcastForSlot(int slot) {
+    coop::net::Session* s = g_session.load(std::memory_order_acquire);
+    if (!s || s->role() != coop::net::Role::Host || !L::EnsureResolved()) return;
+    if (SendLevelTo(*s, static_cast<uint8_t>(slot)))
+        UE_LOGI("[LAPTOP-POWER] connect state -> slot %d", slot);
+}
+
+void OnState(const coop::net::LaptopPowerStatePayload& p) {
+    g_host.chain = p.chain;
+    g_host.target = p.target;
+    g_hostValid = true;
+    g_mark = true;
+}
+
+void Tick(coop::net::Session& session) {
+    if (!g_mark) return;
+    if (session.role() != coop::net::Role::Client || !session.connected() || !g_hostValid || !Watching()) {
+        g_mark = false;
+        return;
+    }
+    if (!L::EnsureResolved()) return;  // the mark waits for the class
+    g_mark = false;
+    Converge();
+}
+
+void OnDisconnect(coop::subsystems::DisconnectEdge) {
+    g_sentValid = false;
+    g_hostValid = false;
+    g_mark = false;
+    g_saidNoComputer = g_saidNoPower = g_saidNoChain = false;
 }
 
 // Its caller is the install pump too: run once and kept.

@@ -17,7 +17,6 @@
 #include "coop/interactables/dish_hashcode_sync.h"
 #include "coop/interactables/dish_sync.h"
 #include "coop/interactables/download_arm_sync.h"
-#include "coop/interactables/laptop_sync.h"      // LaptopState
 #include "coop/interactables/laptop_buffer_sync.h"  // LaptopQuad
 #include "coop/interactables/floppy_slot_sync.h"
 #include "coop/interactables/floppybox_sync.h"   // FloppyBoxState
@@ -71,24 +70,6 @@ bool HandleSignalEvent(net::Session& session, const net::Session::ReliableMessag
                 ? static_cast<uint8_t>(msg.senderPeerSlot)
                 : static_cast<uint8_t>(0xFF);
         coop::signal_catch_sync::OnReliable(cp, cslot);
-        break;
-    }
-    case net::ReliableKind::LaptopState: {
-        // The stationary PC's power; its disc slot is FloppySlotState's.
-        // HOST applies a client's newest power edge at a pace and re-fans it (origin excluded); the gates live in
-        // laptop_sync::OnLaptopState.
-        if (msg.payloadLen < sizeof(net::LaptopStatePayload)) {
-            UE_LOGW("event_feed: LaptopState payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::LaptopStatePayload));
-            break;
-        }
-        net::LaptopStatePayload lp{};
-        std::memcpy(&lp, msg.payload, sizeof(lp));
-        const uint8_t lslot =
-            (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
-                ? static_cast<uint8_t>(msg.senderPeerSlot)
-                : static_cast<uint8_t>(0xFF);
-        coop::laptop_sync::OnLaptopState(lp, lslot);
         break;
     }
     case net::ReliableKind::PlayDeckEvent: {

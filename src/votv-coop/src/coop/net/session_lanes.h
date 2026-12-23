@@ -201,6 +201,8 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // WindowDraw likewise: the host's numbered draw of its window, refused at a client's receive edge as an authored kind.
     // WindowWant likewise: it is addressed to the host, which answers the sender's slot alone.
     // PortablePcLidState is not relayable: the host applies a client's lid line and sends it on itself, the author included.
+    // Nor is LaptopPowerIntent (a request to the host alone) or LaptopPowerState (the host's own). Both ride Default, and
+    // the state is not pre-world: a joiner gets it at its world-ready.
     case ReliableKind::DeskLogLine:     // producer-symmetric
     case ReliableKind::ReelSlot:          // presser-authored
     case ReliableKind::MeadowAppend:      // presser-symmetric
