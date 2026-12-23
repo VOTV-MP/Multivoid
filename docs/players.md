@@ -456,9 +456,9 @@ each trusts the position the other game reports. `/tp` needs the setting "Cheats
 was brought to somebody 12 s ago. Wait 18 s."); the host has no limit. A command's reason keeps the characters a nickname may hold: invisible and direction-changing ones are dropped, letters written
 right to left stay. A player who has the cheats right (below) has `/tp` and the free camera with it. The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, keep
 it from one player who has the cheats with the same line set `false` on that player, or deny itself a command in a file named by its own id. A player whose file sets `multivoid.kick.exempt`
-(`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend. Nobody but the host acts on a moderator: a player whose own file, or a group other than `default`, gives kick, ban, mute or the
-crematorium, when a player the host said nothing about has none of it. A friend's kick, ban, mute, bring or crematorium against such a player, here or not, is refused: "<name> helps the host run this
-game: only the host can do that." A right that the `default` group gives to everyone protects nobody.
+(`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend. Nobody but the host acts on a moderator: a player whose own file gives kick, ban, mute or the crematorium,
+whatever `default` gives, or to whom another group gives one of these that a player the host said nothing about lacks. A friend's kick, ban, mute, bring or crematorium against such a player, here or
+not, is refused: "<name> helps the host run this game: only the host can do that." A right that comes from the `default` group alone protects nobody.
 
 Every mute and ban keeps who made it, and one the host made stays the host's. A friend can neither lift, replace nor shorten it ("The host did this: only the host can change it."); a friend can do all
 of that to what a friend made, and the host to everything. A mute that has ended stands in nobody's way. A friend's ban holds the player's id only, never an address, so it cannot lock out somebody

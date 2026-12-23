@@ -155,7 +155,8 @@ duration, or `forever`, the mute holds until someone lifts it. `/unmute <who>` l
 or the first 8 characters of the id, whether the player is here or away; a name somebody here has now means that player
 alone, so one who left with the same name is lifted by id. A word that names several muted players lifts
 none, and `/unmute` alone lists who is muted. Nobody can mute or unmute themselves, the host cannot be muted, and
-`multivoid.mute.exempt` protects a player from a friend (`coop/commands/mute_commands`).
+`multivoid.mute.exempt` protects a player from a friend. A friend cannot lift, replace or shorten a mute the host made,
+and cannot mute a moderator ([players.md](players.md#roster-and-moderation)) (`coop/commands/mute_commands`).
 
 The mute is the host's. It is kept in the hosted server's folder as `mutes.json`, by the player's proved id and with
 its end, so leaving and joining again does not lift it and it survives a restart of the host

@@ -200,8 +200,8 @@ creatures), World (the balance, preset steps and a custom amount, added or remov
 the position readout, and "Object labels", labels over nearby objects with their class, net identity, physics and health
 (`coop/dev/object_overlay`, `ui/object_labels`), each when the host grants it. What acts on another player is on the pause
 menu's Players page. `[?]`
-A client sees Myself alone (the free camera when the host grants it), the Developer tab with it while its own developer
-switch is on and the host grants one of its two tools, and, only while the
+A client sees Myself alone (the free camera when the host grants it or gives that player the cheats right), the
+Developer tab with it while its own developer switch is on and the host grants one of its two tools, and, only while the
 host gives that player the cheats right (the server setting "Let players use cheats", `net.allow_player_cheats`:
 `by_mode`, `yes` or `no`, also in Settings > Multiplayer: Co-op rules, or the host's answer for that player), Teleport to
 the host and the Items, Events and World tabs, World holding the points alone. `[?]` The tabs call `coop/cheats/cheat_request`: the host's call runs at once; a client's
