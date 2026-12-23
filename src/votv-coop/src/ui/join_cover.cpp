@@ -281,7 +281,7 @@ void* Build() {
     g_parts.window = frame.window;
     g_parts.title = frame.title;
     g_parts.row = frame.buttonRow;
-    // A long label is cut at the window's edge by the band: the text's own box is shorter than its letters.
+    // The title wraps between words; a word wider than the window (a host's name) is cut at the window's edge by the band.
     if (frame.titleBand) U::SetClipping(frame.titleBand, 1);
     g_parts.status = Line(frame.column, kLinePx, FR::kBodyPx + 2, NS::Text());
     g_parts.bar = Bar(frame.column);

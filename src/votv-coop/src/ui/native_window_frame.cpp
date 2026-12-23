@@ -26,8 +26,8 @@ namespace U  = ue_wrap::umg;
 namespace E  = ue_wrap::engine;
 namespace P  = ue_wrap::profile;
 
-constexpr float kTitleBandPx = 60.f;   // Attention: the title band's height
-constexpr float kTitleMarginPx = 10.f; // the title's margin
+constexpr float kTitleBandPx = 60.f;   // Attention: the title band's height, and the least ours takes
+constexpr float kTitleMarginPx = 10.f; // the title's margin at its sides
 constexpr float kStatusSidePx = 10.f;  // the status line's padding left and right
 constexpr float kButtonW = 200.f;      // Attention: the button is 200 x 100 ...
 constexpr float kButtonH = 100.f;
@@ -335,12 +335,14 @@ bool Build(const Spec& spec, Frame& out) {
     CenterSlot(col, NS::kFill, NS::kFill);
     NS::SetSlotPadding(NS::SlotOf(col), P::off::UOverlaySlot_Padding, kFrameInsetPx, 0.f, kFrameInsetPx, 0.f);
 
-    // The title band: 60 high at the window's top, the title centred with its margin, an inner frame inset 4 from the left,
-    // top and right over it. The window's own fill shows through; the band has none.
+    // The title band: at least 60 high at the window's top, the title centred with its margin and wrapped at the band's width,
+    // so the band grows by the title's further lines; an inner frame inset 4 from the left, top and right over it. The window's
+    // own fill shows through; the band has none.
     void* band = Spawn(L"SizeBox", col);
     void* bandOvl = band ? Spawn(L"Overlay", band) : nullptr;
     if (!band || !bandOvl) return false;
-    U::SetSizeBoxHeight(band, kTitleBandPx);
+    if (!U::SetSizeBoxMinHeight(band, kTitleBandPx))
+        UE_LOGW("native_window_frame: a title band did not take its least height -- it is as high as its title");
     U::SetContent(band, bandOvl);
     Passive(bandOvl);
     out.titleBand = bandOvl;
@@ -353,9 +355,11 @@ bool Build(const Spec& spec, Frame& out) {
         out.title = title;
         Face(title);
         Inert(title);
+        U::SetAutoWrapText(title, true);
         CenterSlot(title, NS::kFill, NS::kCenter);
-        NS::SetSlotPadding(NS::SlotOf(title), P::off::UOverlaySlot_Padding, kTitleMarginPx, kTitleMarginPx, kTitleMarginPx,
-                           kTitleMarginPx);
+        // Above and below only the frame's inset, so one line of the title fits the band's least height.
+        NS::SetSlotPadding(NS::SlotOf(title), P::off::UOverlaySlot_Padding, kTitleMarginPx, kFrameInsetPx, kTitleMarginPx,
+                           kFrameInsetPx);
     }
     NS::AddVFill(col, band, 0.f, NS::kFill, NS::kTop);
     Passive(band);

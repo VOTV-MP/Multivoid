@@ -163,7 +163,8 @@ line height 1.2, in a ScrollBox with the 16 px scrollbar.
 a button 200x100 with its label 24 in linear (1,0.2,0), its upper half behind the window. Our native
 dialogs and the Host this game window take this shape (`ui/native_window_frame`), 800 wide with the
 height of their content; a check about the dialog itself (Remember for this server) is the framed bar at
-the bottom, as the game's is.
+the bottom, as the game's is. A title too long for one line wraps inside the window and the title band grows
+with it, in every window of this shape `[?]`.
 Join by IP, Join by code and the password prompt are small windows (620 wide, one label and one field, a
 second pair for the password box) under the one Footer below. With Online services off the Join by code window drops its boxes for one
 sentence and two secondary buttons, Join by IP and Open Settings (the game's Settings at Online services, its Back or Escape returning to the window) `[?]`. A window that takes text uses the Settings search box

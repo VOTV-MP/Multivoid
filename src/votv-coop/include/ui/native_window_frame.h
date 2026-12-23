@@ -1,7 +1,7 @@
 // ui/native_window_frame.h -- the window of the game's "Attention" screen (the save screen's canvas_saveMessage in ui_saveSlots_C),
 // as a frame any native window of ours is built in: a black scrim (half see-through unless the owner asks), a window filled
-// with inst_uiBackground and framed by inst_uiBorder, a 60-high title band (font_ui 32, white, centred, its own inner
-// frame), a content column under it, and plain
+// with inst_uiBackground and framed by inst_uiBorder, a title band at least 60 high (font_ui 32, white, centred, wrapped at
+// the window's width, its own inner frame), a content column under it, and plain
 // 200x100 buttons whose tops sit 50 above the window's bottom edge, so only their lower half shows, hanging 50 below the frame.
 // The window and the button row are two slots of one overlay: the row is the first slot, bottom-aligned, so the window paints
 // over its upper half. The window's fill image is Visible, so it takes the pointer everywhere inside the window and the hidden
@@ -53,7 +53,7 @@ struct Frame {
     void* fill = nullptr;               // the window's fill image: its rect is the window's, and it takes every click inside it
     void* window = nullptr;             // the SizeBox around the window and its buttons: collapsed, only the scrim stays
     void* title = nullptr;              // the title's TextBlock, null when it did not spawn
-    void* titleBand = nullptr;          // the band around it, as wide as the window: what a long title is cut by
+    void* titleBand = nullptr;          // the band around it, as wide as the window: clipped, it cuts a word wider than itself
     // The two-pane body's parts, all null without Spec::twoPaneListWidth.
     void* head = nullptr;               // the VerticalBox above the panes, for the owner's tabs and search
     void* listPane = nullptr;           // the VerticalBox inside the left pane's frame

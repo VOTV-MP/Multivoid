@@ -32,11 +32,13 @@ bool Set(Setter& s, void* box, float value) {
 }
 
 Setter g_minWidth{L"SetMinDesiredWidth", L"InMinDesiredWidth", nullptr, false};
+Setter g_minHeight{L"SetMinDesiredHeight", L"InMinDesiredHeight", nullptr, false};
 Setter g_maxHeight{L"SetMaxDesiredHeight", L"InMaxDesiredHeight", nullptr, false};
 
 }  // namespace
 
 bool SetSizeBoxMinWidth(void* sizeBox, float width) { return Set(g_minWidth, sizeBox, width); }
+bool SetSizeBoxMinHeight(void* sizeBox, float height) { return Set(g_minHeight, sizeBox, height); }
 bool SetSizeBoxMaxHeight(void* sizeBox, float height) { return Set(g_maxHeight, sizeBox, height); }
 
 }  // namespace ue_wrap::umg
