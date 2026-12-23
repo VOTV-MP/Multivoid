@@ -207,7 +207,8 @@ Handler CremateHandler(const Ports& p) {
         order.kickRecord = ActionOf(ctx, v->playerId, v->nick, "/cremate " + IdOrUnproved(v->playerId) + " (kicked)");
         for (const Caller& to : NotifyRecipients(ctx)) order.told.push_back(SeatOf(to));
         using mod::cremate::Result;
-        switch (p.cremate(order)) {
+        mod::cremate::Holder holder;
+        switch (p.cremate(order, holder)) {
             case Result::Started:
                 ctx.Reply("Sending " + v->nick + " to the crematorium.");
                 NotifyOthers(p.notify, ctx, "is sending", v->nick + " to the crematorium.", std::string());
@@ -218,7 +219,10 @@ Handler CremateHandler(const Ports& p) {
             case Result::NotAlive: ctx.Reply(v->nick + " is not alive."); break;
             case Result::Busy: ctx.Reply(v->nick + " is already on the way to the crematorium."); break;
             case Result::NoCremator: ctx.Reply("No crematorium is loaded."); break;
-            case Result::CrematorBusy: ctx.Reply("The crematorium is busy."); break;
+            case Result::CrematorBusy:
+                ctx.Reply((holder.landed ? "The crematorium is busy with " : "The crematorium is waiting for ") +
+                          holder.nick + ".");
+                break;
             case Result::NotWatched: ctx.Reply("The cremator cannot be watched yet."); break;
             case Result::DoorStuck: ctx.Reply("The cremator's door would not open."); break;
             case Result::NotSent: ctx.Reply("Could not send " + v->nick + " to the crematorium."); break;

@@ -54,6 +54,7 @@ struct Rec {
     std::vector<coop::permissions::Action> logged;  // what the log port received
     coop::moderation::cremate::Result cremateResult = coop::moderation::cremate::Result::Started;
     coop::moderation::cremate::Order order;  // what the cremate port received
+    coop::moderation::cremate::Holder holder;  // what the cremate port answers beside CrematorBusy
 };
 
 // Two sets of ports with separate records: `Id` is only a name for the statics.
@@ -83,8 +84,10 @@ struct Fakes {
         R().calls++; R().verb = "teleport"; R().subject = subject; R().dest = dest;
         return R().result;
     }
-    static coop::moderation::cremate::Result Cremate(const coop::moderation::cremate::Order& o) {
+    static coop::moderation::cremate::Result Cremate(const coop::moderation::cremate::Order& o,
+                                                     coop::moderation::cremate::Holder& holder) {
         R().calls++; R().verb = "cremate"; R().token = o.target; R().order = o;
+        holder = R().holder;
         return R().cremateResult;
     }
     static bool StillMay(const coop::moderation::cremate::ReplySeat&) { return true; }
@@ -421,7 +424,6 @@ void CremateCases(Checker& check, const Registry& reg, const Caller& console, co
         {Result::NotAlive, "Dee is not alive."},
         {Result::Busy, "Dee is already on the way to the crematorium."},
         {Result::NoCremator, "No crematorium is loaded."},
-        {Result::CrematorBusy, "The crematorium is busy."},
         {Result::NotWatched, "The cremator cannot be watched yet."},
         {Result::DoorStuck, "The cremator's door would not open."},
         {Result::NotSent, "Could not send Dee to the crematorium."},
@@ -429,6 +431,18 @@ void CremateCases(Checker& check, const Registry& reg, const Caller& console, co
     for (const auto& r : refusals) {
         check(Said(runWith(console, "cremate Dee", r.result), r.reply) && F::R().told.empty() && F::R().logged.empty(),
               "moderation: /cremate answers each refusal, tells nobody and records nothing");
+    }
+    const struct { bool landed; const char* reply; } busy[] = {
+        {false, "The crematorium is waiting for Bob."},
+        {true, "The crematorium is busy with Bob."},
+    };
+    for (const auto& b : busy) {
+        F::R() = Rec{};
+        F::R().cremateResult = Result::CrematorBusy;
+        F::R().holder = {"Bob", b.landed};
+        check(Said(Dispatch(reg, console, "cremate Dee", Seated(), MakePolicy()), b.reply) && F::R().told.empty() &&
+                  F::R().logged.empty(),
+              "moderation: /cremate of a taken crematorium names its holder, before and after the landing");
     }
 }
 

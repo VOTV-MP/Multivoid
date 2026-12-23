@@ -57,9 +57,15 @@ enum class Result : uint8_t {
     Started, NoSession, Gone, NotAlive, Busy, NoCremator, CrematorBusy, NotWatched, DoorStuck, NotSent
 };
 
+// Who holds the cremator a CrematorBusy refusal found taken, and whether that trip's target has landed in it.
+struct Holder {
+    std::string nick;
+    bool        landed = false;
+};
+
 // Sends `order.target` to the nearest cremator. `reply` carries every later line; `log` receives `order.kickRecord`
-// when the trip ends in the kick (null records nothing).
-Result Start(const Order& order, ReplyFn reply, LogFn log);
+// when the trip ends in the kick (null records nothing). `holder` is filled with CrematorBusy, when given.
+Result Start(const Order& order, ReplyFn reply, LogFn log, Holder* holder = nullptr);
 
 // Registers the listeners (the pose receive's life edge and fresh pose, the burn volume's begin-overlap, the host's
 // lever run), once per session start. Game thread.

@@ -403,7 +403,7 @@ void Handle(const Event& e) {
 
 }  // namespace
 
-Result Start(const Order& order, ReplyFn reply, LogFn log) {
+Result Start(const Order& order, ReplyFn reply, LogFn log, Holder* holder) {
     UE_ASSERT_GAME_THREAD("moderation::cremate::Start");
     coop::net::Session* s = HostedSession();
     if (!s) return Result::NoSession;
@@ -430,8 +430,11 @@ Result Start(const Order& order, ReplyFn reply, LogFn log) {
         return Result::NotSent;
     }
     // A second order would open the door of a machine another player is burning behind.
-    for (const Trip& other : g_trips)
-        if (other.active && other.cremator.Get() == move.actor) return Result::CrematorBusy;
+    for (const Trip& other : g_trips) {
+        if (!other.active || other.cremator.Get() != move.actor) continue;
+        if (holder) *holder = Holder{other.nick, other.state != State::Ordered && other.state != State::Arrived};
+        return Result::CrematorBusy;
+    }
     // Without the burn volume's begin-overlap watch the landing could never be seen: the player would be moved into an
     // open cremator and then reported as not landed.
     if (!coop::cremator_occupancy::WatchLive()) {
