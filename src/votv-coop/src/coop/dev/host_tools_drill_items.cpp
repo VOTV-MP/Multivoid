@@ -8,6 +8,8 @@
 #include "coop/dev/host_tools_drill_input.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/voice/voice_chat.h"
+#include "coop/voice/voice_keys.h"
 #include "ui/host_tools/host_tools_items.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/host_tools/spawn_menu_tools.h"
@@ -38,6 +40,7 @@ namespace R  = ue_wrap::reflection;
 namespace RV = coop::rig_verdict;
 namespace SMT = ui::host_tools::spawn_menu_tools;
 namespace U  = ue_wrap::umg;
+namespace VK = coop::voice_keys;
 namespace W  = ui::host_tools::window;
 
 constexpr int kHostMax = 50, kGuestMax = 10;
@@ -82,6 +85,37 @@ void Narrowed() {
 
 void Restored() {
     if (!Await(IT::DevCount() == g.allRows, "the search was emptied and %d of %d rows show", IT::DevCount(), g.allRows)) return;
+    const int talk = coop::voice_chat::PttKey();
+    if (talk < 'A' || talk > 'Z') {
+        Finish(RV::Outcome::Invalid, "the talk key is 0x%X, not a letter: it types nothing in a box", talk);
+        return;
+    }
+    const VK::Seen seen = VK::SeenOf(VK::Key::Talk);
+    g.talkTaken = seen.taken;
+    g.talkRefused = seen.refused;
+    Posted(Hands::Key(static_cast<unsigned>(talk)));
+    Next();
+}
+
+// The talk key typed in the search box is a letter of the search and opens no microphone; the letter goes, and the
+// item's name is typed.
+void TalkSteps(Step step) {
+    if (Hands::Pending()) return;
+    if (step == Step::TalkTyped) {
+        const VK::Seen seen = VK::SeenOf(VK::Key::Talk);
+        if (seen.taken != g.talkTaken) {
+            Finish(RV::Outcome::Fail, "the talk key typed in the search box opened the microphone");
+            return;
+        }
+        if (!Await(seen.refused != g.talkRefused && IT::DevCount() < g.allRows,
+                   "the talk key typed in the search box: %u presses left to the box, %d of %d rows show",
+                   seen.refused - g.talkRefused, IT::DevCount(), g.allRows))
+            return;
+        Posted(Hands::Erase(1));
+        Next();
+        return;
+    }
+    if (!Await(IT::DevCount() == g.allRows, "the letter was erased and %d of %d rows show", IT::DevCount(), g.allRows)) return;
     Posted(Hands::Type(kItem));
     Next();
 }
@@ -371,6 +405,8 @@ bool ItemsStep(Step step) {
         return true;
     case Step::Narrowed: Narrowed(); return true;
     case Step::Restored: Restored(); return true;
+    case Step::TalkTyped:
+    case Step::TalkErased: TalkSteps(step); return true;
     case Step::SearchEscape:
     case Step::SearchLeft:
     case Step::CountEscape:

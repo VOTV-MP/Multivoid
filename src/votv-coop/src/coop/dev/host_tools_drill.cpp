@@ -58,7 +58,7 @@ constexpr uint64_t kPeerBoundMs = 300000;
 // The host's script and the guest's.
 constexpr Step kHostScript[] = {
     Step::Ready, Step::Open, Step::TabsAtOpen, Step::Listed, Step::SearchFocus, Step::Narrowed, Step::Restored,
-    Step::SearchEscape, Step::SearchLeft, Step::PickRow, Step::Picked, Step::CountFocus, Step::CountLetter, Step::CountDigit,
+    Step::TalkTyped, Step::TalkErased, Step::SearchEscape, Step::SearchLeft, Step::PickRow, Step::Picked, Step::CountFocus, Step::CountLetter, Step::CountDigit,
     Step::CountOver, Step::CountLeave, Step::CountHeld, Step::CountOne, Step::CountEscape, Step::CountLeft, Step::SpawnReady,
     Step::Spawn, Step::Spawned, Step::MenuOffered, Step::MenuClick, Step::MenuFollowed, Step::MenuBack, Step::MenuRestored,
     Step::TargetStep, Step::TargetSet, Step::DoubleClick, Step::DoubleSpawned,
@@ -188,7 +188,7 @@ void ClosedAgain() {
     if (!ClosedHolds()) return;
     End();
     if (IsHost()) {
-        RV::Say(kTag, RV::Outcome::Pass, "host and guest: all tabs, Escape out of boxes, spawns, the Sandbox switch, events "
+        RV::Say(kTag, RV::Outcome::Pass, "host and guest: all tabs, Escape out of boxes, the talk key typed, spawns, the Sandbox switch, events "
                                          "(run, ask, Run it, Complete now, header, Bind, Clear, close under a catch), a "
                                          "creature, points, the clock, snow, Unstuck, Restore, free camera, readout, "
                                          "Teleport, key catch, rights followed, closes");

@@ -325,8 +325,8 @@ DWORD WINAPI InputDriverThread(LPVOID) {
         const bool home = focused && KeyDown(VK_HOME);
         if (home && !prevHome) {
             GT::Post([] {
-                // HOME moves the caret in a native text box of ours; only the game thread can ask whether one has it.
-                if (::coop::input::input_owner::BoxHoldsKeyboard()) return;
+                // HOME moves the caret in a text field, the game's or ours; only the game thread can ask whether one has it.
+                if (::coop::input::input_owner::TextFieldTakes(VK_HOME)) return;
                 g_active.load() ? Disable() : Enable();
             });
         }

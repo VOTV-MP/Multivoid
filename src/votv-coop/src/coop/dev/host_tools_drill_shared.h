@@ -20,7 +20,7 @@ namespace coop::dev::host_tools_drill {
 enum class Step {
     Ready, WalkAway, Open, TabsAtOpen, DrawnMyself, AwaitClock, WaitGrant, Followed,
     Teleport, Teleported,
-    PressItems, Listed, SearchFocus, Narrowed, Restored, SearchEscape, SearchLeft, PickRow, Picked, CountFocus, CountLetter,
+    PressItems, Listed, SearchFocus, Narrowed, Restored, TalkTyped, TalkErased, SearchEscape, SearchLeft, PickRow, Picked, CountFocus, CountLetter,
     CountDigit, CountOver, CountLeave, CountHeld, CountOne, CountEscape, CountLeft, SpawnReady, Spawn, Spawned,
     MenuOffered, MenuClick, MenuFollowed, MenuBack, MenuRestored, TargetStep, TargetSet, DoubleClick, DoubleSpawned,
     PressEvents, DrawnEvents, EventsListed, EventPick, EventPicked, EventRun, EventRan, AskPick, AskPicked, AskRun, AskShown,
@@ -99,6 +99,8 @@ struct State {
     std::vector<void*> before;      // the items standing before a double click
     unsigned    landed = 0;         // the self-teleport's outcomes before a press
     unsigned    refused = 0;
+    uint32_t    talkTaken = 0;      // presses of the talk key the voice took, before one typed in a box
+    uint32_t    talkRefused = 0;    // and those it left to a text field
     std::shared_ptr<coop::director::BackgroundWalk> walk;   // the guest's walk away from the host
     Saved       saved;
 };
