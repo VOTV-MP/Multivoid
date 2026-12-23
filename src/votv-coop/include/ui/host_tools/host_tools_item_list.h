@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ui/host_tools/host_tools_list_entry.h"
 #include "ui/native_row_list.h"
 
 #include <memory>
@@ -46,8 +47,7 @@ public:
 
 private:
     struct Entry {
-        void* face = nullptr;
-        void* text = nullptr;
+        list_entry::Widgets widgets;
         std::string name;   // what the text holds
         int look = -1;      // 0 plain, 1 hovered, 2 picked; -1 never painted
     };

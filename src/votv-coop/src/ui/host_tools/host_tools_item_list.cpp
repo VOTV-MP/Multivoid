@@ -14,7 +14,6 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 
-#include <cctype>
 #include <cstdint>
 #include <utility>
 
@@ -31,25 +30,11 @@ namespace WF = ui::native_window_frame;
 
 constexpr float kRowH = 26.f;
 constexpr float kListH = 612.f;          // what the two-pane body leaves under the strip and the search box
-constexpr float kRowTextPadPx = 22.f;
 constexpr float kSearchW = 520.f, kSearchH = 30.f;
 constexpr int kSearchMax = 64;
 constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3;
 
 std::wstring Wide(const std::string& s) { return coop::text::FromUtf8Lossy(s.data(), s.size()); }
-
-// The case-insensitive substring of the search box in a prop name, which is ASCII.
-bool Contains(const std::string& name, const std::string& part) {
-    if (part.empty()) return true;
-    for (size_t i = 0; i + part.size() <= name.size(); ++i) {
-        size_t k = 0;
-        while (k < part.size() && std::tolower(static_cast<unsigned char>(name[i + k])) ==
-                                      std::tolower(static_cast<unsigned char>(part[k])))
-            ++k;
-        if (k == part.size()) return true;
-    }
-    return false;
-}
 
 // The one list of this file: a field's change carries the context it was given.
 void OnSearchChanged(void* list) { static_cast<ItemList*>(list)->SearchChanged(); }
@@ -104,7 +89,7 @@ void ItemList::Filter() {
     index_.clear();
     if (names_)
         for (const int i : offered_)
-            if (Contains((*names_)[static_cast<size_t>(i)], filter_)) index_.push_back(i);
+            if (list_entry::ContainsNoCase((*names_)[static_cast<size_t>(i)].c_str(), filter_)) index_.push_back(i);
     list_.Refresh();
 }
 
@@ -141,24 +126,7 @@ std::string ItemList::NameAt(int rank) const {
 bool ItemList::BuildEntry(int entry, void* btn) {
     if (entry == 0) entries_.clear();
     Entry e;
-    void* const ovl = NS::Spawn(L"Overlay", btn);
-    if (!ovl) return false;
-    e.face = WF::FillImage(ovl, nullptr, ue_wrap::FLinearColor{1.f, 1.f, 1.f, 1.f});
-    e.text = NS::AddText(ovl, L"", WF::kBodyPx, NS::Text(), NS::kJustLeft, 0.f);
-    void* const ruleBox = NS::Spawn(L"SizeBox", ovl);
-    void* const rule = ruleBox ? NS::Spawn(L"Image", ruleBox) : nullptr;
-    if (!e.face || !e.text || !rule) return false;
-    WF::Face(e.text);
-    WF::Inert(e.text);
-    U::SetSlotAlign(NS::SlotOf(e.text), P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kLeft, NS::kCenter);
-    NS::SetSlotPadding(NS::SlotOf(e.text), P::off::UOverlaySlot_Padding, kRowTextPadPx, 0.f, 0.f, 0.f);
-    U::SetImageTintRaw(rule, NS::RowBg());
-    U::SetContent(ruleBox, rule);
-    U::SetSizeBoxHeight(ruleBox, 1.f);
-    U::AddChild(ovl, ruleBox);
-    U::SetSlotAlign(NS::SlotOf(ruleBox), P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kBottom);
-    WF::Passive(ovl);
-    if (!U::WrapFlat(btn, ovl)) return false;
+    if (!list_entry::Build(btn, false, false, e.widgets)) return false;
     entries_.push_back(e);
     return true;
 }
@@ -168,7 +136,7 @@ void ItemList::Bind(int entry, int rank) {
     std::string name = NameAt(rank);
     if (name == e.name) return;
     e.name = std::move(name);
-    E::SetWidgetText(e.text, Wide(e.name).c_str());
+    E::SetWidgetText(e.widgets.name, Wide(e.name).c_str());
 }
 
 void ItemList::Paint(int entry, int rank, bool hovered) {
@@ -176,8 +144,8 @@ void ItemList::Paint(int entry, int rank, bool hovered) {
     const int look = NameAt(rank) == picked_ ? 2 : (hovered ? 1 : 0);
     if (look == e.look) return;
     e.look = look;
-    U::SetImageTint(e.face, look == 2 ? NS::RowBg() : ue_wrap::FLinearColor{0.f, 0.f, 0.f, 0.f});
-    E::SetTextBlockColorDispatch(e.text, look ? NS::Hover() : NS::Text());
+    list_entry::Paint(e.widgets, look == 2 ? list_entry::Look::Picked
+                                           : look == 1 ? list_entry::Look::Hovered : list_entry::Look::Plain);
 }
 
 void ItemList::OnClick(int rank, bool doubled) {
