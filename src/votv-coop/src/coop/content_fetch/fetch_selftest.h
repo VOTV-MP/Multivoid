@@ -87,7 +87,7 @@ struct Client {
         if (reads.empty()) return false;
         const uint64_t ticket = reads.front().first;
         reads.erase(reads.begin());
-        t.ReadDone(ticket, end, end == FetchTable::ReadEnd::Product ? selftest::Product() : nullptr, refusal);
+        t.ReadDone(ticket, end, end == FetchTable::ReadEnd::Product ? selftest::Product() : nullptr, refusal, now);
         return true;
     }
     void Land(Gates g = kOpen) {

@@ -194,11 +194,6 @@ void FetchTable::Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const
     if (gates.show != seenGates_.show || gates.fetch != seenGates_.fetch || store.ready != seenReady_ ||
         store.revision != seenRevision_)
         dirty_ = true;
-    // A read can miss for a moment (another program held the file, a job threw). A kind that may not download has only the
-    // disk, so once the store's answers have moved it tries the disk again.
-    if (store.revision != seenRevision_)
-        for (auto& kv : entries_)
-            if (kv.second.state == State::Waiting && !gates.Fetches(kv.first.kind)) kv.second.notOnDisk = false;
     seenGates_ = gates;
     seenReady_ = store.ready;
     seenRevision_ = store.revision;
@@ -214,7 +209,10 @@ void FetchTable::Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const
         bool read = false;   // how the oldest that can move moves: the last yes is the oldest's
         const auto it = Oldest_(State::Waiting, [&](const FileKey& k, const Entry& e) {
             if (((stopped_ >> k.kind) & 1u) || !gates.Shows(k.kind)) return false;
-            if (!e.notOnDisk && store.has && store.has(k.id, e.bytes)) {
+            // A missed file is asked for. Where it may not be, the disk is all there is, and a miss can be for a moment
+            // (another program held the file, a job threw): it is read again after a wait.
+            const bool readable = !e.notOnDisk || (!gates.Fetches(k.kind) && nowMs >= e.diskAgainMs);
+            if (readable && store.has && store.has(k.id, e.bytes)) {
                 read = true;
                 return true;
             }
@@ -273,9 +271,11 @@ void FetchTable::Sleep_(uint64_t nowMs) {
     asleep_ = true;
     dirty_ = false;
     wakeAtMs_ = sendRetryAtMs_ > nowMs ? sendRetryAtMs_ : UINT64_MAX;
-    for (const auto& kv : entries_)
-        if (kv.second.state == State::Waiting && kv.second.notBeforeMs > nowMs)
-            wakeAtMs_ = std::min(wakeAtMs_, kv.second.notBeforeMs);
+    for (const auto& kv : entries_) {
+        if (kv.second.state != State::Waiting) continue;
+        for (const uint64_t at : {kv.second.notBeforeMs, kv.second.diskAgainMs})
+            if (at > nowMs) wakeAtMs_ = std::min(wakeAtMs_, at);
+    }
 }
 
 bool FetchTable::Quiet() const {
@@ -283,7 +283,8 @@ bool FetchTable::Quiet() const {
     return asleep_ && !dirty_ && held_ == 0;
 }
 
-void FetchTable::ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> product, const char* refusal) {
+void FetchTable::ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> product, const char* refusal,
+                          uint64_t nowMs) {
     std::lock_guard<std::mutex> lk(mu_);
     const auto it = std::find_if(entries_.begin(), entries_.end(), [ticket](const auto& kv) {
         return kv.second.state == State::Reading && kv.second.ticket == ticket;
@@ -302,6 +303,7 @@ void FetchTable::ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> pr
     }
     if (end == ReadEnd::Miss) {
         e.notOnDisk = true;
+        e.diskAgainMs = nowMs + kRetryMs;
         SetState_(e, State::Waiting);
         return;
     }

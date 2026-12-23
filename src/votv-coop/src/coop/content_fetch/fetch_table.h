@@ -96,13 +96,14 @@ public:
     // ---- the asks and the reads (game thread) ----
     // While a slot is free, takes the oldest waiting id of a kind that may show and can move: a kept file is read, whether or
     // not the kind may download, and else it is asked for. What may be downloaded is kept for Admit. When nothing can move
-    // it sleeps: it looks again after an entry, the gates or the store's answers changed, or a wait is over.
+    // it sleeps: it looks again after an entry, the gates or the store's answers changed, or a wait is over. A kind that
+    // may not download has only the disk: a file a read missed is read again after kRetryMs.
     void Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const SendWant& send);
     // Asleep and no slot held: nothing will move until something changes.
     bool Quiet() const;
     // A read's answer, by the ticket Pump gave `read`; one no entry holds is thrown away.
     enum class ReadEnd : uint8_t { Product, Miss, Refused };
-    void ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> product, const char* refusal);
+    void ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> product, const char* refusal, uint64_t nowMs);
     // False: no ask of that id was out (its stream had begun, or a world change) and this peer ended no stream of it. The
     // host answers a stream this peer refused or broke with "could not send": that one is expected, and only counted.
     bool Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs);
@@ -157,7 +158,8 @@ private:
         uint64_t              ticket = 0;        // the read's, while Reading
         uint64_t              stream = 0;
         uint64_t              order = 0;         // when it entered its state's line
-        uint64_t              notBeforeMs = 0;
+        uint64_t              notBeforeMs = 0;   // of the next ask
+        uint64_t              diskAgainMs = 0;   // of the next read of a missed file that may not be asked for
         std::shared_ptr<void> product;
     };
     struct Rec {

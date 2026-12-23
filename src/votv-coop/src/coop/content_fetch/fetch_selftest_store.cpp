@@ -34,7 +34,7 @@ void TestRead(Checker& check) {
     c.t.Announced(kA, a, kSize);
     c.Pump();
     check(c.reads.size() == 1 && c.wants.empty(), "Need and Announced on a read that is out start nothing");
-    c.t.ReadDone(c.reads[0].first + 100, End::Product, Product(), nullptr);
+    c.t.ReadDone(c.reads[0].first + 100, End::Product, Product(), nullptr, c.now);
     check(c.t.Outstanding() == 1, "a ticket no entry holds is thrown away");
     c.Land();
     check(c.landed.empty(), "and nothing lands before the read's own answer");
@@ -61,9 +61,12 @@ void TestRead(Checker& check) {
     check(p.reads.size() == 1 && p.Done(End::Miss), "a miss with downloads off");
     p.Pump(kShowOnly);
     check(p.reads.empty() && p.wants.empty() && p.t.Waiting() == 1, "waits");
-    ++p.revision;
+    p.now += FetchTable::kRetryMs - 1;
     p.Pump(kShowOnly);
-    check(p.reads.size() == 1 && p.wants.empty(), "and is read again once the disk's answers have moved");
+    check(p.reads.empty(), "not before its wait is over");
+    p.now += 1;
+    p.Pump(kShowOnly);
+    check(p.reads.size() == 1 && p.wants.empty(), "and is read again after a wait of its own, the disk's answers unmoved");
 
     Client r;
     r.Keep(a);

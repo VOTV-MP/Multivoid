@@ -173,7 +173,7 @@ void TakeReads() {
         g_join.lastDoneMs = coop::net::NowMs();
         if (done.answer == Store::Answer::Product) ++g_join.read;
         g_table.ReadDone(done.ticket, static_cast<FetchTable::ReadEnd>(done.answer), std::move(done.product.product),
-                         done.product.refusal);
+                         done.product.refusal, g_join.lastDoneMs);
     }
 }
 
