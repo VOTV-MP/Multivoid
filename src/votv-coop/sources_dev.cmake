@@ -354,6 +354,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/download_drill.cpp
     src/coop/dev/laptop_drill.cpp
     src/coop/dev/laptop_power_measure.cpp
+    src/coop/dev/laptop_power_walk.cpp
     src/coop/dev/explosion_drill.cpp
     src/coop/dev/explosion_drill_client.cpp
     src/coop/dev/explosion_drill_fixture.cpp

@@ -2,6 +2,7 @@
 
 #include "coop/dev/hostile_drill_world.h"
 
+#include "coop/dev/laptop_power_walk.h"  // the sender stands at the computer before it asks
 #include "coop/dispatch/event_feed.h"
 #include "coop/interactables/laptop_power.h"
 #include "coop/interactables/laptop_power_intent.h"  // the computer's queue, judged by its own counters
@@ -62,6 +63,7 @@ constexpr uint32_t kQueueCap     = 8;                                     // the
 constexpr uint32_t kMinApplies   = 2;
 constexpr auto     kLatestWindow = std::chrono::milliseconds(11000);      // one per 1 s, + 10 s
 constexpr auto     kFailBound    = std::chrono::seconds(180);             // a failure bound, never a wait
+constexpr auto     kWalkBound    = std::chrono::seconds(600);             // the same, before a first message drained
 
 constexpr Kind        kKinds[3]     = {Kind::AlarmState, Kind::SleepState, Kind::LaptopPowerIntent};
 constexpr const char* kKindNames[3] = {"alarm", "bed", "laptop"};
@@ -69,6 +71,7 @@ constexpr int         kLevels       = 2;  // the first two kinds are levels; the
 
 // ---- client (sender) ----
 bool g_sent = false;
+coop::dev::laptop_power_walk::Walk g_walk;  // to the computer: the host refuses a press from afar
 
 bool OwnJoinOver() {
     return coop::net_pump::HasAnnouncedWorldReady() &&
@@ -142,7 +145,7 @@ bool Read(int i, bool& out) {
 
 // The computer's queue since arm. `served` is everything that left it: performed, left unchanged or refused.
 struct Queue {
-    uint32_t asked, bad, full, served, pending, performed, armed, high;
+    uint32_t asked, bad, full, served, pending, performed, unchanged, armed, high;
 };
 Queue QueueNow() {
     const PI::Counts c = PI::CountsNow();
@@ -152,7 +155,8 @@ Queue QueueNow() {
     q.bad = since(c.badValue, g_queueBase.badValue);
     q.full = since(c.queueFull, g_queueBase.queueFull);
     q.performed = since(c.performed, g_queueBase.performed);
-    q.served = q.performed + since(c.unchanged, g_queueBase.unchanged) + since(c.claimed, g_queueBase.claimed) +
+    q.unchanged = since(c.unchanged, g_queueBase.unchanged);
+    q.served = q.performed + q.unchanged + since(c.claimed, g_queueBase.claimed) +
                since(c.outOfReach, g_queueBase.outOfReach) + since(c.noComputer, g_queueBase.noComputer) +
                since(c.noChain, g_queueBase.noChain);
     q.pending = q.asked - q.bad - q.full - q.served;
@@ -164,8 +168,8 @@ Queue QueueNow() {
 std::string QueueText(const Queue& q) {
     return "asked " + std::to_string(q.asked) + ", past the queue " + std::to_string(q.full) + ", served " +
            std::to_string(q.served) + ", waiting " + std::to_string(q.pending) + ", pressed " +
-           std::to_string(q.performed) + ", chains " + std::to_string(q.armed) + ", queue high " +
-           std::to_string(q.high);
+           std::to_string(q.performed) + ", left unchanged " + std::to_string(q.unchanged) + ", chains " +
+           std::to_string(q.armed) + ", queue high " + std::to_string(q.high);
 }
 
 void Verdict(Arm a, const char* what, const std::string& detail) {
@@ -217,7 +221,9 @@ void WaitDrained(Arm a) {
         all = all && drained[i] >= Expected(i);
     }
     if (!all) {
-        if (now - g_armAt > kFailBound)
+        // The sender walks to the computer first: the bound runs from the first drained message.
+        const bool drainedAny = g_firstDrainAt != Clock::time_point{};
+        if (drainedAny ? now - g_firstDrainAt > kFailBound : now - g_armAt > kWalkBound)
             Fail(a, "timeout (drained alarm " + std::to_string(drained[0]) + ", bed " + std::to_string(drained[1]) +
                         ", laptop " + std::to_string(drained[2]) + " of " + std::to_string(kPerKind) + ")");
         return;
@@ -326,12 +332,17 @@ void WaitLatest(Arm a) {
 void WaitSettle(Arm a) {
     const Queue q = QueueNow();
     if (q.pending != 0 || LP::Read().tracker.InFlight()) {
-        if (Clock::now() - g_armAt > kFailBound)
+        if (Clock::now() - g_firstDrainAt > kFailBound)
             Verdict(a, "INCONCLUSIVE", "the host's computer did not settle (" + QueueText(q) + ")");
         return;
     }
     if (q.performed > 1 || q.armed > 1 || q.high > kQueueCap) {
         Fail(a, "pressed-a-second-time (" + QueueText(q) + ")");
+        return;
+    }
+    // "At most one press" says nothing when no request got as far as the computer: the sender stood out of reach.
+    if (q.performed + q.unchanged == 0) {
+        Verdict(a, "INCONCLUSIVE", "no request reached a press or an answer at the computer (" + QueueText(q) + ")");
         return;
     }
     Verdict(a, "PASS",
@@ -348,7 +359,13 @@ void TickClient(coop::net::Session* s, Arm a) {
     if (g_sent || !OwnJoinOver()) return;
     const uint8_t self = coop::players::Registry::Get().LocalPeerId();
     if (self == 0 || self >= coop::players::kMaxPeers) return;  // no slot yet; wait
+    const auto walked = g_walk.Poll();
+    if (walked == coop::dev::laptop_power_walk::Walk::State::Working) return;
     g_sent = true;
+    if (walked == coop::dev::laptop_power_walk::Walk::State::Failed) {
+        UE_LOGW("[HOSTILE-DRILL] %s INCONCLUSIVE: this peer did not reach the computer: %s", ArmName(a), g_walk.Why());
+        return;
+    }
     bool own[3] = {};
     if (!coop::alarm_sync::ReadLocalActive(own[0])) {
         UE_LOGW("[HOSTILE-DRILL] %s INCONCLUSIVE: this peer's alarm trigger is not bound", ArmName(a));
@@ -391,6 +408,7 @@ void TickHostJudge(coop::net::Session* s, Arm a) {
 
 void OnDisconnect() {
     g_sent = false;
+    g_walk.Reset();
     g_step = Step::WaitArm;
     g_slot = -1;
     g_armAt = {};

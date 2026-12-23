@@ -1,7 +1,8 @@
 // coop/dev/hostile_drill_world.h -- the world_latest drill arm, proving a client's alarm, bed and computer press cost
 // the host at most their budgets however fast the client sends them, and that the newest value of the two levels still
-// lands. A joined client sends, in one tick, 121 AlarmState, SleepState and LaptopPowerIntent messages each alternating
-// its own value and the other, then the other; the HOST judges by its own counts: once it has drained all of them, how
+// lands. A joined client walks to the computer, then sends, in one tick, 121 AlarmState, SleepState and
+// LaptopPowerIntent messages each alternating its own value and the other, then the other; the HOST judges by its own
+// counts (a run in which no request reached the computer is INCONCLUSIVE): once it has drained all of them, how
 // many of each level it applied, and that the computer's queue kept its cap, refused and counted the rest and pressed
 // at most once; then whether each last level still owed was applied by a later payment (a kind the burst already left
 // holding it owes nothing and is not judged), then, once the queue is empty and the computer settled, that it still
