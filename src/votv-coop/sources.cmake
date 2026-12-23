@@ -300,6 +300,7 @@ set(VOTVCOOP_SOURCES
     src/coop/content_fetch/fetch_serve.cpp
     src/coop/content_fetch/fetch_sink.cpp
     src/coop/content_fetch/fetch_table.cpp
+    src/coop/content_fetch/fetch_table_streams.cpp
     src/coop/custom_picture/custom_picture.cpp
     src/coop/custom_picture/custom_picture_cache.cpp
     src/coop/custom_picture/custom_picture_dev.cpp

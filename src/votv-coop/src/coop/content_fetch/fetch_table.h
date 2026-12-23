@@ -13,6 +13,7 @@
 #include "coop/content_fetch/fetch_types.h"
 #include "own_ends.h"
 
+#include <algorithm>
 #include <functional>
 #include <mutex>
 #include <unordered_map>
@@ -150,6 +151,10 @@ private:
         const char* rule = "";
     };
     using Entries_ = std::unordered_map<FileKey, Entry, FileKeyHash>;
+
+    // What a file of `bytes` is charged in all, and past what its ask cost.
+    static uint64_t CostOf(uint32_t bytes) { return std::max(bytes, kChargeLeast); }
+    static uint64_t RestOf(uint32_t bytes) { return CostOf(bytes) - kChargeLeast; }
 
     Needed Need_(const FileKey& key, uint32_t bytes);
     void SetState_(Entry& e, State state);
