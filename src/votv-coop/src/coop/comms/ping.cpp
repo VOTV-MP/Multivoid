@@ -115,7 +115,7 @@ void HostSend(int slot, const FVector& at) {
 }
 
 // The view ray's first hit, from the camera along its facing: the world, a prop or a player. The local body, what it holds and
-// the vehicle it sits in are not in the way.
+// what it sits on (the ATV it drives, the one it rides behind the driver, a chair) are not in the way.
 bool TraceView(FVector& out) {
     auto& reg = coop::players::Registry::Get();
     void* const me = reg.Local();
@@ -126,13 +126,15 @@ bool TraceView(FVector& out) {
     const FVector dir{std::cos(p) * std::cos(y), std::cos(p) * std::sin(y), std::sin(p)};
     const FVector to{from.X + dir.X * N::kMaxCoord, from.Y + dir.Y * N::kMaxCoord, from.Z + dir.Z * N::kMaxCoord};
 
-    void* ignore[4];
+    void* ignore[5];
     int n = 0;
     ignore[n++] = me;
     if (void* held = coop::hand_carry::LocalHeld()) ignore[n++] = held;
     E::MainPlayerGrabState grab{};
     if (E::ReadMainPlayerGrabState(me, grab) && grab.grabbingActor) ignore[n++] = grab.grabbingActor;
     if (void* seat = coop::atv_sync::ActorSeatedBy(reg.LocalPeerId())) ignore[n++] = seat;
+    void* on = nullptr;
+    if (E::ReadMainPlayerSittingOn(me, on) && on) ignore[n++] = on;
 
     const uint8_t types[] = {0, 1, 2, 3};  // WorldStatic, WorldDynamic, Pawn, PhysicsBody
     ue_wrap::trace::Hit hit{};

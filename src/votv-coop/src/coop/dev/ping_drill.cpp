@@ -318,6 +318,7 @@ void TickClient(N::Session& session) {
         return;
     case Step::CViewArrow:
         if (ViewStands(true, "no arrow with the mark behind the camera")) {
+            if (g_ticks < detail::kAimTicks) return;   // the picture shows the frame before this one, the turn's own
             UE_LOGI("[PING-DRILL] client: looking away, an arrow");
             const bool shot = harness::screenshot::CaptureNamed(L"ping-client-arrow.png");
             UE_LOGW("rig: SHOT-READY ping-client-arrow -> coop-screenshots/ping-client-arrow.png saved=%d", shot ? 1 : 0);

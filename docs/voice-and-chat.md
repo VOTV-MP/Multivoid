@@ -51,7 +51,7 @@ changes. The ping gives way: a voice key on the same key stays the voice key, an
 where the player may fire that event `[?]`.
 
 The pinging peer traces its view ray from the camera to its first hit on the world, a prop or another player, leaving its
-own body, what it holds and the vehicle it sits in out of the way; a miss pings nothing, and the map's invisible bounds
+own body, what it holds and what it sits on out of the way; a miss pings nothing, and the map's invisible bounds
 (`borders_C`) count as a miss. A client sends the point to the host (`PingAsk`). The host takes it only from a player
 whose world is up, only for a point inside the wire's coordinate bound, one per player per 4.5 s, and sends `Ping` to
 every client, the asker included, which is when the asker sees its own mark. The host's own ping goes the same way

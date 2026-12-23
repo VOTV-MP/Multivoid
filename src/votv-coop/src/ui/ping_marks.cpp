@@ -62,8 +62,9 @@ constexpr float kDotUnits = 5.f, kDotFloorUnits = 2.5f;
 constexpr float kEdgeUnits = 48.f;       // the arrow's inset from the screen's edge
 constexpr float kBoxUnits = 128.f;       // the widget's own square, centred on the mark
 constexpr float kFontUnits = 14.f;
-constexpr float kShadowUnits = 1.5f;
-constexpr float kArrowToTip = 10.5f, kArrowToLabel = 32.f;  // from the arrow's tip back to its picture's centre and its label
+constexpr float kShadowUnits = 2.f;      // a whole pixel at half scale: less falls under the letters at some places
+constexpr float kArrowToTip = 10.5f, kArrowToLabel = 24.f;  // from the arrow's tip back to its centre and to its label
+constexpr float kLabelGap = 4.f;         // from the widest ripple down to the label
 
 // The pictures' own pixels. A picture is white inside a black edge, so one tint colours the white and keeps the edge black.
 constexpr int   kRingSide = 128;
@@ -294,7 +295,7 @@ void Label(View& v, float distM) {
     E::SetWidgetText(v.label, coop::text::FromUtf8Lossy(text).c_str());
 }
 
-// The mark on screen: ripples spreading from the spot, a dot, the distance under them.
+// The mark on screen: ripples spreading from the spot, a dot, the distance under the widest of them.
 void DrawSpot(View& v, const coop::ping::Mark& m, float life, float pref) {
     for (int i = 0; i < kRipples; ++i) {
         const float t = (m.ageSec - i * kRippleGapSec) / kRippleLifeSec;
@@ -310,7 +311,7 @@ void DrawSpot(View& v, const coop::ping::Mark& m, float life, float pref) {
     Scale(v.dot, v.dots, dot / kDotUnits);
     Opacity(v.dot, v.dots, life);
     Opacity(v.arrow, v.arrows, 0.f);
-    Move(v.label, v.labels, 0.f, (kBoxUnits * 0.5f + dot + 6.f) * pref);
+    Move(v.label, v.labels, 0.f, (kBoxUnits * 0.5f + kRingUnits * m.scale + kLabelGap) * pref);
 }
 
 // The mark out of view: an arrow at the screen's edge, pointing the way, the distance behind it.
@@ -324,8 +325,11 @@ void DrawArrow(View& v, const coop::ping::Mark& m, float life, float pref) {
         U::SetRenderTransformAngle(v.arrow, angle);
     }
     Move(v.arrow, v.arrows, -m.dirX * kArrowToTip * pref, -m.dirY * kArrowToTip * pref);
-    Move(v.label, v.labels, -m.dirX * kArrowToLabel * pref,
-         (kBoxUnits * 0.5f - m.dirY * kArrowToLabel - 8.f) * pref);
+    // The label's own half is added along the way back, so a wide distance beside a sideways arrow does not cover it.
+    FVector2D size{};
+    if (!U::WidgetDesiredSize(v.label, size)) size = FVector2D{};
+    const float back = kArrowToLabel * pref + (std::fabs(m.dirX) * size.X + std::fabs(m.dirY) * size.Y) * 0.5f;
+    Move(v.label, v.labels, -m.dirX * back, kBoxUnits * 0.5f * pref - m.dirY * back - size.Y * 0.5f);
 }
 
 // Where the ray from the screen's centre along the mark's direction meets the inset rectangle.
