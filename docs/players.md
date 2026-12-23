@@ -253,8 +253,8 @@ count holds the host world's events (a creature's, a story event's) beside its o
 could not leave until all of them ended. A video camera recording counts as an event too, and a
 dropped camera keeps recording ([ui.md](ui.md), the camera's hint). In a running session the
 question those two buttons ask is answered "no event" at the script-body gate, so they act; Save,
-the blur and the pause keep the game's answer, and solo nothing changes
-(`coop/player/leave_in_event`). `[V]` for a client's Main Menu press during a recording (a
+the blur and the pause keep the game's answer. Solo, and for a host with nobody seated or
+knocking, nothing changes (`coop/player/leave_in_event`). `[V]` for a client's Main Menu press during a recording (a
 two-peer run: the press reached the travel and the session ended). The rig drill presses it during
 an event the drill starts itself (`pause_quit_drill` with `pause_quit_event`, `rig: VERDICT
 pause-quit`; its red `leave_in_event_red` switches the answer off and must FAIL) `[?]` until run.

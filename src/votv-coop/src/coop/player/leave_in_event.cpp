@@ -9,6 +9,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/host_alone.h"
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/class_ready.h"
@@ -42,6 +43,8 @@ ue_wrap::class_ready::Group* g_menuGroup = nullptr;  // game thread: the group o
 ue_wrap::class_ready::Group* g_libGroup = nullptr;   // game thread: the group on lib_C
 bool g_watchTried = false;
 uint32_t g_let = 0;                           // game thread: presses let through, for the log
+uint32_t g_kept = 0;                          // game thread: asks a host alone left to the game
+uint64_t g_keptSaidStops = ~uint64_t{0};      // game thread: the session (its stop count) that line was said in
 
 sg::Verdict OnGetEventPre(const sg::Call& c) {
     // Drill red (leave_in_event_red, off by default): the game's answer stands, as before this watch.
@@ -53,6 +56,16 @@ sg::Verdict OnGetEventPre(const sg::Call& c) {
     if (!s || !s->running()) return sg::Verdict::Run;
     if (ue_wrap::world_identity::CurrentWorldKind() != ue_wrap::world_identity::WorldKind::Gameplay)
         return sg::Verdict::Run;
+    // A host with nobody seated or knocking keeps the game's answer: single player blocks these buttons in an event.
+    if (coop::net::HostAlone(*s)) {
+        ++g_kept;
+        if (g_keptSaidStops != s->StopCount()) {
+            g_keptSaidStops = s->StopCount();
+            UE_LOGI("leave_in_event: the pause menu asked whether an event runs and the host is alone -- the game's "
+                    "own answer stands");
+        }
+        return sg::Verdict::Run;
+    }
     const int32_t off = g_offIsEventActive.load(std::memory_order_acquire);
     uint8_t* out = off >= 0 ? sg::OutParamPtr(c, off) : nullptr;
     if (!out) return sg::Verdict::Run;
@@ -94,6 +107,8 @@ bool OnLibReady(void* /*ctx*/, void* const* classes) {
 void OnLibGone(void* /*ctx*/) { g_offIsEventActive.store(-1, std::memory_order_release); }
 
 }  // namespace
+
+unsigned GameAnswersKept() { return g_kept; }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
