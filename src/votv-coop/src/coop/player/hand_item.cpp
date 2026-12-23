@@ -17,6 +17,7 @@
 #include "coop/props/trash_collect_sync.h"  // EnsureHeldItemBroadcast (hand-edge world release)
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"  // the copy attached to its puppet (HoldCopy)
+#include "ue_wrap/actors/container_inventory.h"  // a container's copy takes no slot in the save (MakeDisplay)
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -298,7 +299,9 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
 bool MakeDisplay(void* mirror) {
     const bool still = E::SetActorSimulatePhysics(mirror, false);
     const bool open = E::SetActorEnableCollision(mirror, false);
-    return still && open;
+    static const bool slotRed = coop::config::ResolveFlag(::coop::config_registry::rows::hand_skip_init_off);  // [dev] red arm
+    const bool noSlot = slotRed || ue_wrap::container_inventory::SkipInit(mirror);
+    return still && open && noSlot;
 }
 
 void HoldCopy(void* copy, void* puppet) {
@@ -314,7 +317,7 @@ void HoldCopy(void* copy, void* puppet) {
         if (m.actor != copy || m.holdSaid) continue;
         m.holdSaid = true;
         UE_LOGW("hand_item: the copy of '%ls' is not held as the game holds its item (%s%s%s) -- it stays a display",
-                m.cls.c_str(), display ? "" : "physics or collision left on; ", unsaved ? "" : "not kept out of the save; ",
+                m.cls.c_str(), display ? "" : "physics, collision or a container's own slot left on; ", unsaved ? "" : "not kept out of the save; ",
                 attached ? "" : "not attached to the puppet");
     }
 }

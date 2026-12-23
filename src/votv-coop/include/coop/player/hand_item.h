@@ -57,8 +57,9 @@ void AnnounceHeldNow(coop::net::Session& session, void* local, void* holdingProp
 // the puppet changes.
 void TickMirrors();
 
-// The one definition of a display: physics simulation off and collision off, so the copy never falls nor collides.
-// False when either call did not take. Game thread only.
+// The one definition of a display: physics simulation off and collision off, so the copy never falls nor collides, and a
+// container's copy takes no slot in this peer's save (container_inventory::SkipInit), so the item arrays of the peers do not
+// part by one for each container a player holds. False when one of them did not take. Game thread only.
 bool MakeDisplay(void* mirror);
 
 // A hand mirror held as the game holds its item (mainPlayer.updateHold): a display, its ignoreSave on so no world save

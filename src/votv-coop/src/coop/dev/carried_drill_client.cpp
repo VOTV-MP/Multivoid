@@ -187,11 +187,19 @@ void LogMirror(const char* name, void* pack) {
     UE_LOGI("[CARRIED-DRILL] client: the mirror of %s: index %d, holds %s", name, index, ClassList(recs).c_str());
 }
 
-// drift: the display of the gem box the host holds is a container actor of this peer, whose BeginPlay runs its
-// inventory's init with no index, so it appends a slot here. The wait is for the init, not for a bound index: the held
-// item's record, written into the display after it, sets the index back to -1.
+// drift, display: the display of the gem box the host holds is a container actor of this peer. The game runs its inventory's
+// init a frame after the begin play, and an init with no index appends a slot here, unless the display skips it. A skipped
+// init leaves the same `obj` as a run one, so the step looks at the display kShownChecks times, each many frames after
+// the last, before it says the display has had its frame. The index says nothing: the held item's record, written into
+// the display later, sets it back to -1.
+constexpr int kShownChecks = 4;
+int     g_shownChecks = 0;
+int32_t g_lengthBefore = -1;
+
 void StartHandStep() {
-    LogStackLength("client", "before the hand step");
+    g_shownChecks = 0;
+    g_lengthBefore = LogStackLength("client", "before the hand step");
+    if (g_lengthBefore < 0) { End(RV::Outcome::Invalid, "the client's GObjStack does not read"); return; }
     DC::Say(kClientBefore);
     Next(Step::HandShown);
 }
@@ -207,9 +215,10 @@ void StepHandShown() {
                 box ? "the display is there" : "no display of a gem box");
         return;
     }
+    if (++g_shownChecks < kShownChecks) return;
     int32_t index = -1;
     if (void* inv = ci::InventoryOf(shown)) ci::StackIndexOf(inv, index);
-    UE_LOGI("[CARRIED-DRILL] client: the display of the host's hand gem box ran its inventory's init, its index now %d", index);
+    UE_LOGI("[CARRIED-DRILL] client: the display of the host's hand gem box has stood %d checks, its index now %d", g_shownChecks, index);
     DC::Say(kClientShown);
     Next(Step::HandGone);
 }
@@ -219,8 +228,17 @@ void StepHandGone() {
         if (Expired(kStepBoundMs)) End(RV::Outcome::Invalid, "the display of the host's hand gem box never went away");
         return;
     }
-    LogStackLength("client", "after the hand step");
+    const int32_t after = LogStackLength("client", "after the hand step");
     DC::Say(kClientGone);
+    if (HandArmOnly()) {
+        End(after == g_lengthBefore ? RV::Outcome::Pass : RV::Outcome::Fail,
+            "the client's GObjStack held %d before the host's hand took a gem box and %d after it", g_lengthBefore, after);
+        return;
+    }
+    if (after == g_lengthBefore) {
+        End(RV::Outcome::Invalid, "the arrays did not part, GObjStack holds %d still: the client needs hand_skip_init_off", after);
+        return;
+    }
     Next(Step::Find);
 }
 
@@ -361,7 +379,7 @@ void ClientTick(coop::net::Session* s) {
             if (Expired(kSettleBoundMs)) End(RV::Outcome::Invalid, "this peer's world never settled");
         } else if (SecondLife()) {
             Next(Step::Back);
-        } else if (Drift()) {
+        } else if (HandArm()) {
             StartHandStep();
         } else {
             Next(Step::Find);

@@ -118,6 +118,12 @@ bool SetMaxVolume(void* inventory, float value);
 // line and never cleared, is live. False when the component or the field does not resolve.
 bool InventoryInitialized(void* container);
 
+// Keeps a container that only stands for a look from taking a slot in the save. prop_container.spawned runs a frame after
+// the begin play and calls the inventory's init only while its `obj` is not live, and that init appends a slot to GObjStack
+// for an index below 0. This writes `obj` as the init's first line does. Call it in the call that finished the spawn. True
+// for an actor that is no container; false when the component, its mesh or the field does not resolve. Game thread.
+bool SkipInit(void* actor);
+
 // Whether the gamemode's allContainers field resolves, which AllContainers cannot say: it reads an
 // empty registry and an unresolved field both as zero entries.
 bool AllContainersResolved(void* gamemode);

@@ -355,6 +355,18 @@ void RederiveShownState(void* container, void* inventory) {
     if (updateVol)   ue_wrap::component_calls::CallParamless(container, updateVol);
 }
 
+bool SkipInit(void* actor) {
+    if (!IsContainer(actor)) return true;
+    void* const inv = InventoryOf(actor);
+    if (!inv || CachedOffset(g_offInvObj, R::ClassOf(inv), L"obj") < 0) return false;
+    void* const have = ReadAt<void*>(inv, g_offInvObj);
+    if (have && R::IsLive(have)) return true;
+    void* const mesh = ue_wrap::prop::GetStaticMesh(actor);
+    if (!mesh || !R::IsLive(mesh)) return false;
+    std::memcpy(reinterpret_cast<uint8_t*>(inv) + g_offInvObj, &mesh, sizeof(mesh));
+    return true;
+}
+
 bool CurrentVolume(void* inventory, float& out) {
     out = 0.f;
     if (!inventory || CachedOffset(g_offCurrVol, R::ClassOf(inventory), L"currVol") < 0) return false;

@@ -88,7 +88,7 @@ void* SpawnContainer(const wchar_t* path, const ue_wrap::FVector& at) {
     return pack;
 }
 
-// drift: once the client has logged its array's length, the host's hand takes a gem box, as a player's hand item.
+// drift, display: once the client has logged its array's length, the host's hand takes a gem box, as a player's hand item.
 void StepHandTake() {
     if (!DC::SeenHas(kClientBefore)) {
         if (::GetTickCount64() - g_stepMs > kSettleBoundMs) Invalid("the client never said its world had settled");
@@ -121,7 +121,7 @@ void StepHandGone() {
         return;
     }
     LogStackLength("host", "after the hand step");
-    Next(Step::Stand);
+    Next(HandArmOnly() ? Step::Done : Step::Stand);
 }
 
 void StepStand(coop::net::Session* s) {
@@ -174,16 +174,22 @@ void StepFill() {
 
 }  // namespace
 
-bool Drift() {
-    static const bool drift = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill) == "drift";
-    return drift;
+bool HandArmOnly() {
+    static const bool only = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill) == "display";
+    return only;
 }
 
-void LogStackLength(const char* peer, const char* when) {
+bool HandArm() {
+    static const bool drift = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill) == "drift";
+    return drift || HandArmOnly();
+}
+
+int32_t LogStackLength(const char* peer, const char* when) {
     std::vector<ue_wrap::save_record::SaveRecord> none;
     int32_t length = -1;
     ci::ReadStack(-1, none, 0, length);   // no slot is asked for: the length is read either way
     UE_LOGI("[CARRIED-DRILL] %s (%s): GObjStack holds %d", peer, when, length);
+    return length;
 }
 
 bool Holds(const std::vector<ue_wrap::save_record::SaveRecord>& recs, const Fill& fill) {
@@ -237,7 +243,7 @@ void HostTick(coop::net::Session* s) {
     g_nextMs = now + kCheckEveryMs;
     switch (g_step) {
     case Step::Arm:
-        if (!Drift()) { StepStand(s); return; }
+        if (!HandArm()) { StepStand(s); return; }
         DC::SeenHas(kClientBefore);   // the history records from the first read on: before the client's first line
         if (s->IsSlotWorldReady(1)) Next(Step::HandTake);
         return;

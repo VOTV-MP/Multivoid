@@ -34,15 +34,17 @@ inline constexpr uint64_t kStepBoundMs  = 60000;    // each step of the drill: p
 inline constexpr uint64_t kSettleBoundMs = 300000;  // a client's world settling: past it, INVALID
 inline constexpr uint64_t kCheckEveryMs = 250;
 
-// carried_drill=drift: the client's lines the host waits for around the gem box it holds in its hand.
+// carried_drill=drift or display: the client's lines the host waits for around the gem box it holds in its hand.
 inline constexpr const char* kClientBefore = "CARRIED c1 before";   // settled, its array's length logged
 inline constexpr const char* kClientShown  = "CARRIED c1 shown";    // its display of the box ran its inventory's init
 inline constexpr const char* kClientGone   = "CARRIED c1 gone";     // the display is gone
 
-bool Drift();
+// The arm has the hand step (drift, display), and whether it is that step alone (display).
+bool HandArm();
+bool HandArmOnly();
 
-// One drill line with the length of this peer's GObjStack at `when`; -1 when the array does not resolve.
-void LogStackLength(const char* peer, const char* when);
+// One drill line with the length of this peer's GObjStack at `when`, which it returns; -1 when the array does not resolve.
+int32_t LogStackLength(const char* peer, const char* when);
 
 // Whether the records are exactly the fill.
 bool Holds(const std::vector<ue_wrap::save_record::SaveRecord>& recs, const Fill& fill);

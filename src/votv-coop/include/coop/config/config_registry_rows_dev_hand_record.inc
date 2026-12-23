@@ -40,3 +40,7 @@ CFG_FLAG(can_adopt_off, "can_adopt_off", "dev", false, "VOTVCOOP_CAN_ADOPT_OFF",
 CFG_FLAG(hand_display_redo_off, "hand_display_redo_off", "dev", false, "VOTVCOOP_HAND_DISPLAY_REDO_OFF",
     "Developer red arm (the peer that holds the mirror) of the display arm: a record written into a hand mirror is not "
     "followed by the display setup, so the item's own loadData leaves its physics on (FAIL at the display read).")
+CFG_FLAG(hand_skip_init_off, "hand_skip_init_off", "dev", false, "VOTVCOOP_HAND_SKIP_INIT_OFF",
+    "Developer red arm (the peer that holds the mirror) of carried_drill=display: the copy of a container another player holds "
+    "runs its inventory's init, which appends a slot to this peer's GObjStack alone (FAIL at the length read). carried_drill=drift "
+    "needs it on the client: it is how the drill parts the two arrays.")
