@@ -83,7 +83,7 @@ Got CaptureStreamed(const Adapter& a, BoardKey b, uint64_t nowMs, Picture& out) 
     if (!obj) return Got::Soon;   // not scanned yet: the entry waits for it
     if (a.captureBusy && a.captureBusy(obj)) return Got::Soon;
     B::Bytes bytes;
-    if (!a.capture || !a.capture(obj, bytes) || bytes.empty()) {
+    if (!a.capture(obj, bytes) || bytes.empty()) {
         g_boards[b].lastCaptureMs = nowMs;   // a failed capture costs what a good one does: not tried again before the interval
         return Got::Soon;
     }
@@ -159,7 +159,7 @@ Got Capture(BoardKey b, uint64_t nowMs, Picture& out) {
         return Got::Soon;
     void* const obj = a->resolve(b.key);
     B::Bytes bytes;
-    if (!obj || !a->capture || !a->capture(obj, bytes) || bytes.empty()) return Got::NoObject;
+    if (!obj || !a->capture(obj, bytes) || bytes.empty()) return Got::NoObject;
     Board& x = g_boards[b];  // an entry exists only for an object that resolved
     x.cache = std::make_shared<const B::Bytes>(std::move(bytes));
     x.cacheRev = x.rev;

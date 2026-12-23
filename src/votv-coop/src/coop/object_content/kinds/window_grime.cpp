@@ -51,7 +51,7 @@ bool Facts(Key, ObjectFacts& out) {
     return true;
 }
 
-FormatResult Format(Key, const uint8_t* bytes, size_t len, const ObjectFacts& facts, const Expected&, DecodedPtr&) {
+FormatResult Format(const uint8_t* bytes, size_t len, const ObjectFacts& facts) {
     return formats::WalkJpeg(bytes, len, facts);
 }
 

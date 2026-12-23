@@ -49,9 +49,7 @@ inline coop::content_budget::ItemKey ItemOf(BoardKey b) { return coop::content_b
 struct Copy {
     BoardKey      board;
     uint32_t      rev = 0;
-    B::BytesPtr   bytes;     // the wire bytes; null when the kind's format decoded them (then `decoded` is all the apply reads)
-    DecodedPtr    decoded;  // what the kind's format decoded off the game thread (null for a kind that decodes at the apply)
-    Expected      expected;  // what the stream was admitted for (unset for a kind with no content name)
+    B::BytesPtr   bytes;     // the wire bytes
     int           src = -1;
     uint32_t      gen = 0;
     ObjectFacts   admitted;  // the object's facts when the stream was admitted (the host judges the object against them)

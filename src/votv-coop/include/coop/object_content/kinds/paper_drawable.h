@@ -18,7 +18,6 @@
 //   reaches                  SET (HoldsClaim): the admit refuses a client that does not hold the paper's `draw_` claim in the host's
 //                            table (a mutex-guarded read); the reach itself is judged on the game thread, in mayWrite and in the
 //                            claim's validate, from the paper's own location, which the net thread cannot read.
-//   admit                    null: no stream answers an ask of this peer's; every stream is held by its bound and direction.
 //   format                   SET: the PNG walk (formats::WalkPng) under the constant facts.
 //   resolve                  SET: the paper by its key, the class checked, and only once its BeginPlay draw is behind it.
 //   mayWrite                 SET: the claim's holder and, for a client, 800 cm 3-D from its puppet to the paper.
@@ -38,7 +37,6 @@
 //   claimKeyOf, parseClaimKey  SET: `draw_` and the 16 hex digits of the key; the kind is announced (host numbers revisions).
 //   hooks.onSendEnd          SET: the lane's drop of its claim once the picture's end is reached.
 //   hooks.unchangedSinceOpen SET: the capture equals the paper as its screen opened, so a read with no stroke sends nothing.
-//   hooks.onStreamFailed     null: no ask to end.
 // The kind's Tick holds the index's wake and the lane's baseline latch; OnWorldChange clears the index and the lane.
 
 namespace coop::object_content::paper_drawable {

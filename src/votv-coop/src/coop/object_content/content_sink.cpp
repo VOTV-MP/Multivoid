@@ -107,7 +107,6 @@ struct Rec {
     BoardKey    board;
     uint32_t    rev = 0;
     ObjectFacts facts;
-    Expected    expected;
 };
 std::mutex                          g_recMu;
 std::unordered_map<uint64_t, Rec>   g_recs;  // by (connection, id): one per admitted stream, gone at its Apply or Aborted
@@ -154,7 +153,6 @@ bool TakeBuckets(int slot, uint32_t gen, uint32_t bytes) {
 
 struct Validated {
     B::BytesPtr bytes;
-    DecodedPtr  decoded;
 };
 
 // What a refused or failed picture of a client's is answered with: the host's own picture of the object, in the sender's
@@ -217,30 +215,23 @@ public:
         if (!AdmitFacts(host, *a, m.key, facts)) return B::Reason::SinkRefused;  // an object this host has none of
         const uint32_t bound = host && facts.boundBytes > kCeilingBytes ? kCeilingBytes : facts.boundBytes;
         if (ref.totalBytes > bound) return B::Reason::Bound;
-        // A kind this peer is only sent what it asked for decides here which ask the stream answers; nobody earns a strike.
-        Expected expected;
-        if (a->admit && !a->admit(m.key, ref.totalBytes, expected)) return B::Reason::SinkRefused;
         if (host) {
             if (!TakeBuckets(ref.slot, gen, ref.totalBytes)) return B::Reason::Busy;
             if (a->reaches && !a->reaches(ref.slot, m.key)) return B::Reason::SinkRefused;
         }
         std::lock_guard<std::mutex> lk(g_recMu);
-        g_recs[RecKey(ref)] = Rec{gen, BoardKey{m.kind, m.key}, m.revision, facts, expected};
+        g_recs[RecKey(ref)] = Rec{gen, BoardKey{m.kind, m.key}, m.revision, facts};
         return B::kAdmitted;
     }
 
-    // Worker thread, no game state: the kind's walk of the bytes, before anything decodes them (a kind that decodes off the
-    // game thread does it here, and its picture rides to the apply).
+    // Worker thread, no game state: the kind's walk of the bytes, before anything decodes them.
     B::Result Validate(const B::StreamRef& ref, const B::Bytes& raw) override {
         Rec rec;
         if (!TakeRec(ref, rec, false)) return {};
         const Adapter* const a = Find(rec.board.kind);
         if (!a) return {};
         // The drill's red (never set in play): the walk passes every picture.
-        DecodedPtr decoded;
-        const FormatResult fr = dev::Red().structureOff
-                                    ? FormatResult::Ok
-                                    : a->format(rec.board.key, raw.data(), raw.size(), rec.facts, rec.expected, decoded);
+        const FormatResult fr = dev::Red().structureOff ? FormatResult::Ok : a->format(raw.data(), raw.size(), rec.facts);
         if (fr != FormatResult::Ok) {
             // On a client the walk is a crash guard on the host's own bytes, never a policy bound.
             if (IsHost()) PushStrike(ref.slot, rec.gen, StrikeOf(fr));
@@ -249,13 +240,8 @@ public:
             return {};
         }
         auto v = std::make_shared<Validated>();
-        // A kind that decoded off the game thread reads its pixels and never these bytes: no second copy of them rides along.
-        if (!decoded) v->bytes = std::make_shared<const B::Bytes>(raw);
-        v->decoded = std::move(decoded);
-        // Its apply makes a texture (a picture the format decoded, or a kind that decodes inside its apply): the drain lands one such
-        // picture a tick.
-        const bool heavy = v->decoded != nullptr || a->heavyApply;
-        return B::Result{true, std::move(v), heavy};
+        v->bytes = std::make_shared<const B::Bytes>(raw);
+        return B::Result{true, std::move(v), a->heavyApply};
     }
 
     // Game thread. False is a failed step: the stream ends sink-refused and Aborted does not follow.
@@ -268,8 +254,6 @@ public:
         c.board = rec.board;
         c.rev = IsHost() ? 0 : rec.rev;
         c.bytes = v->bytes;
-        c.decoded = v->decoded;
-        c.expected = rec.expected;
         c.src = IsHost() ? ref.slot : -1;
         c.gen = rec.gen;
         c.admitted = rec.facts;
@@ -297,11 +281,7 @@ public:
     // picture that did not apply is answered with the host's board; a copy of the host's that did not apply opens the gate.
     void Aborted(const B::StreamRef& ref, B::Reason why, B::Result*) override {
         Rec rec;
-        if (TakeRec(ref, rec, true) && rec.expected.set) {
-            // A stream admitted for an ask that ended without landing: the kind ends the ask.
-            const Adapter* const a = Find(rec.board.kind);
-            if (a && a->hooks.onStreamFailed) a->hooks.onStreamFailed(rec.board.key, rec.expected);
-        }
+        TakeRec(ref, rec, true);
         B::PictureMeta m;
         if (!B::DecodePictureMeta(ref.meta, m)) return;
         const BoardKey b{m.kind, m.key};
@@ -371,10 +351,8 @@ Applied ApplyCopy(const Copy& c) {
     // An Apply never opens a canvas while a local one is open on the object: it waits, and lands when that one closes.
     if (a->canvasOpen && a->canvasOpen(obj)) return Applied::WaitCanvas;
     Landing landing;
-    landing.bytes = c.bytes ? c.bytes->data() : nullptr;   // null for a picture the format decoded: the kind reads `decoded`
-    landing.len = c.bytes ? c.bytes->size() : 0;
-    landing.decoded = c.decoded.get();
-    landing.expected = &c.expected;
+    landing.bytes = c.bytes->data();
+    landing.len = c.bytes->size();
     landing.rev = c.rev;
     switch (a->apply(obj, landing)) {
     case ApplyOutcome::Applied: {

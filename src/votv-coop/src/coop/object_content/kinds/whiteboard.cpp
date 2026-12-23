@@ -82,8 +82,7 @@ bool Capture(void* obj, coop::net::bulk::Bytes& out) {
     return true;
 }
 
-// A board's picture is walked as it is and decoded at the apply: it has no content name and nothing is decoded here.
-FormatResult Format(Key, const uint8_t* bytes, size_t len, const ObjectFacts& facts, const Expected&, DecodedPtr&) {
+FormatResult Format(const uint8_t* bytes, size_t len, const ObjectFacts& facts) {
     return formats::WalkPng(bytes, len, facts);
 }
 
