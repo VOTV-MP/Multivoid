@@ -13,6 +13,8 @@
 // event_alone: the same, fired after the client left, with the host alone. Its red is event_begin_needs_peer=1 (host).
 // atv_seat: the host rides a passenger seat of an ATV it spawned (the driver's row written for a slot nobody holds); once
 // it is alone its record, the ATV's row and its own sit must stand, and the rejoiner's copy must hold its row.
+// things: five things the host made while the client watched (coop/dev/host_keep_things) must reach the lone rejoiner, and
+// the host's later removals of two of them too.
 
 #pragma once
 

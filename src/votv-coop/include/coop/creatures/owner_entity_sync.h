@@ -57,4 +57,12 @@ void OnPeerLeftSlot(int slot);
 // not linger into SP) + clear owned tracking. Full-teardown fanout.
 void OnDisconnect();
 
+namespace dev {   // the host-keeps drill reads both tables
+// The sequence number of this peer's own entity on `actor`, 0 when the owned list holds no row for it. Compares the
+// pointer and reads nothing through it. Game thread.
+uint16_t OwnedSeq(const void* actor);
+// Whether a live mirror of `ownerSlot`'s entity `seq` stands here. Game thread.
+bool MirrorLive(int ownerSlot, uint16_t seq);
+}  // namespace dev
+
 }  // namespace coop::owner_entity_sync

@@ -106,6 +106,8 @@ const std::vector<ue_wrap::CachedObjRef>& CapturedBirths();
 void ArmSpawnRecord(bool on);
 bool SpawnSent(uint32_t eid);
 bool SpawnRefused(uint32_t eid);
+// Whether the death-watch list holds `eid` (the host-keeps drill reads it). Game thread.
+bool Watches(uint32_t eid);
 }  // namespace dev
 
 }  // namespace coop::host_spawn_watcher

@@ -153,6 +153,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/world_roll_drill.cpp
     src/coop/dev/wa_keep_drill.cpp
     src/coop/dev/host_keep_drill.cpp
+    src/coop/dev/host_keep_things.cpp
     src/coop/dev/kerfur_menu_drill.cpp
     src/coop/dev/kerfur_convert_drill.cpp
     src/coop/dev/kerfus_drill.cpp

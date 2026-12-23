@@ -579,6 +579,12 @@ void ArmSpawnRecord(bool on) {
 
 bool SpawnSent(uint32_t eid) { return g_spawnSent.count(eid) != 0; }
 bool SpawnRefused(uint32_t eid) { return g_spawnRefused.count(eid) != 0; }
+
+bool Watches(uint32_t eid) {
+    for (const WatchedProp& w : g_watched)
+        if (w.eid == eid) return true;
+    return false;
+}
 }  // namespace dev
 
 

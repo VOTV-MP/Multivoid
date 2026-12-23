@@ -6,6 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/host_keep_things.h"
 #include "coop/interactables/atv_passenger.h"
 #include "coop/interactables/atv_seat_table.h"
 #include "coop/interactables/atv_sync_internal.h"  // FindEntryMutable
@@ -68,7 +69,7 @@ constexpr float kAtvStillCms = 20.f;  // an ATV at rest: its speed under this
 constexpr int   kAtvStillReads = 4;    // that many reads in a row: one just made reads still before it drops onto its wheels
 constexpr uint8_t kAtvDriver = coop::players::kMaxPeers - 4;
 
-enum class Arm : uint8_t { Off, Fixture, EventElapsed, EventAlone, AtvSeat };
+enum class Arm : uint8_t { Off, Fixture, EventElapsed, EventAlone, AtvSeat, Things };
 enum class HostPhase : uint8_t { WaitJoin, Joined, Firing, Spawned, Fired, Alone, Awaiting, Done };
 
 HostPhase g_host = HostPhase::WaitJoin;
@@ -97,6 +98,7 @@ Arm CurrentArm() {
         if (v == "event_elapsed") return Arm::EventElapsed;
         if (v == "event_alone") return Arm::EventAlone;
         if (v == "atv_seat") return Arm::AtvSeat;
+        if (v == "things") return Arm::Things;
         return Arm::Off;
     }();
     return arm;
@@ -112,6 +114,7 @@ std::string ArmName() {
     std::string arm = CurrentArm() == Arm::EventElapsed ? "event_elapsed"
                       : CurrentArm() == Arm::EventAlone ? "event_alone"
                       : CurrentArm() == Arm::AtvSeat    ? "atv_seat"
+                      : CurrentArm() == Arm::Things     ? "things"
                                                         : "fixture";
     if (wipe) arm += "+host_alone_wipe";
     if (needsPeer) arm += "+event_begin_needs_peer";
@@ -420,6 +423,17 @@ void Init() {
 void Tick(coop::net::Session& session) {
     if (CurrentArm() == Arm::Off || !session.running()) return;
     const bool host = session.role() == coop::net::Role::Host;
+    if (CurrentArm() == Arm::Things) {   // its own module (coop/dev/host_keep_things); Done here is a failed Init
+        if (g_host == HostPhase::Done) return;
+        if (!g_armSaid) {
+            g_armSaid = true;
+            UE_LOGI("host-keep: [%c] armed, arm %s, life %d -- %s", host ? 'H' : 'C', ArmName().c_str(), LifeOf(),
+                    host ? "making five things beside the host, then removing two once the rejoiner has judged them"
+                         : "waiting for the host's things");
+        }
+        host_keep_things::Tick(session, LifeOf(), ArmName());
+        return;
+    }
     if (!g_armSaid) {
         g_armSaid = true;
         const char* what = host ? "firing the alien sounds (with the client there, or once the host is alone), then judging "
@@ -437,6 +451,10 @@ void Tick(coop::net::Session& session) {
 }
 
 void NoteHostAlone() {
+    if (CurrentArm() == Arm::Things) {
+        host_keep_things::NoteHostAlone();
+        return;
+    }
     if (CurrentArm() == Arm::EventAlone && g_host == HostPhase::Joined) {
         g_host = HostPhase::Firing;  // the next tick fires the event, with no peer
         UE_LOGI("host-keep: [H] the last client left; the alien sounds are fired with the host alone");

@@ -228,7 +228,7 @@ CFG_ENUM(wa_keep_drill, "wa_keep_drill", "dev", "off", "off|green", "VOTVCOOP_WA
     "and the rejoiner says PASS when its mirror is materialized. green: judge it. The red is host_alone_wipe=1 on the "
     "host (--host-config): the snapshot sends none and the host "
     "FAILs. Lines tagged wa-keep; the verdict is rig: VERDICT wa-keep.")
-CFG_ENUM(host_keep_drill, "host_keep_drill", "dev", "off", "off|fixture|event_elapsed|event_alone|atv_seat",
+CFG_ENUM(host_keep_drill, "host_keep_drill", "dev", "off", "off|fixture|event_elapsed|event_alone|atv_seat|things",
     "VOTVCOOP_HOST_KEEP_DRILL",
     "Drill (BOTH peers, the same value; run on a New Game with VOTVCOOP_CAN_DIR (one absolute folder) on both, --rejoin, "
     "--rejoin-marker 'host-keep: LIFE1 DONE' and --rejoin-env VOTVCOOP_HOST_KEEP_DRILL_REJOIN=1): a host whose last client "
@@ -242,9 +242,16 @@ CFG_ENUM(host_keep_drill, "host_keep_drill", "dev", "off", "off|fixture|event_el
     "the join is over). atv_seat: once the first client's join is over the host puts an ATV beside itself, writes its "
     "driver's row for a slot nobody holds and takes a passenger seat by the rider's own request; life 1 says LIFE1 DONE "
     "when its copy holds that row. Once the host is alone its rider record, the ATV's row and its own sit must stand (else "
-    "FAIL), and the rejoiner says PASS when its copy holds the row. The red is host_alone_wipe=1 on the host "
+    "FAIL), and the rejoiner says PASS when its copy holds the row. The red of these four is host_alone_wipe=1 on the host "
     "(--host-config): the number is given again, the begin time is lost or the host is stood up, and the host FAILs; "
-    "event_alone's is event_begin_needs_peer=1 on the host. Lines tagged host-keep; the verdict is rig: VERDICT host-keep.")
+    "event_alone's is event_begin_needs_peer=1 on the host. things: once the join is over "
+    "the host makes beside itself two cups joined by an anchored hook, a third cup, a pinecone, a dingus marked found, a "
+    "wisp and the night eyes far behind it, and leaves them in its world; when the client shows them LIFE1 DONE is said "
+    "and the rig kills it. The rejoiner says which of the five it shows, then the host destroys its hook and ends its "
+    "pinecone by lifespan and the rejoiner says whether its copies went; the third cup's destroy, sent last, marks that "
+    "both words are behind. PASS when all five are shown and both are gone, else FAIL naming every one in one line; a thing "
+    "not staged or not measured is INVALID and named. FAIL is the expected answer today. Lines tagged host-keep; the verdict "
+    "is rig: VERDICT host-keep.")
 CFG_FLAG(event_begin_needs_peer, "event_begin_needs_peer", "dev", false, "VOTVCOOP_EVENT_BEGIN_NEEDS_PEER",
     "Red switch (the HOST): the watch on the game's event registry records no begin or end while the host has no peer, as "
     "it once did, so an event that begins while the host is alone has no begin time at the next join. The host_keep_drill "

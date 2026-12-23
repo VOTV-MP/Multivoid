@@ -470,6 +470,14 @@ void OnDisconnect() {
     g_session.store(nullptr, std::memory_order_release);
 }
 
+namespace dev {
+bool Holds(const void* hook) {
+    for (const auto& a : g_adopted)
+        if (hook && a.ref.Raw() == hook) return true;
+    return false;
+}
+}  // namespace dev
+
 }  // namespace coop::hook_anchor
 
 namespace coop::hook_sync::detail {

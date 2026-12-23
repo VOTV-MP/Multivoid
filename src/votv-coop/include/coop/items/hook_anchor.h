@@ -91,4 +91,9 @@ void QueueConnectBroadcastForSlot(int peerSlot);
 
 void OnDisconnect();
 
+namespace dev {   // the host-keeps drill reads the adopted table
+// Whether `hook` has a row among the adopted hooks. Compares the pointer and reads nothing through it. Game thread.
+bool Holds(const void* hook);
+}  // namespace dev
+
 }  // namespace coop::hook_anchor
