@@ -85,7 +85,8 @@ FLinearColor HealthColour(int step) {
     return NS::Srgb(r, g, 40, 245.f / 255.f);
 }
 
-// One pool place: its widgets and the last value written to each, so that an unchanged one costs no dispatch.
+// One pool place: its widgets and the last value written to each, so that an unchanged one costs no dispatch. It keeps its
+// object from one snapshot to the next (Assign), collapsed too: the order of a snapshot moves with every turn of the view.
 struct Box {
     void*   box = nullptr;
     void*   dot = nullptr;
@@ -276,6 +277,26 @@ void ShowRoot(bool shown) {
     E::SetWidgetVisibility(g_root, shown ? kHitTestInvisible : kCollapsed);
 }
 
+bool OnScreen(const OO::Label& L, const FVector2D& screen, float cull) {
+    return L.alpha > kStep && L.x >= -cull && L.y >= -cull && L.x <= screen.X + cull && L.y <= screen.Y + cull;
+}
+
+// Which label each pool place shows: its own object's, else one no place holds yet; null for none.
+void Assign(const OO::Snapshot& s, const FVector2D& screen, float cull, const OO::Label* (&shows)[OO::kMaxLabels]) {
+    const OO::Label* fresh[OO::kMaxLabels];
+    int freshCount = 0;
+    for (int i = 0; i < s.count; ++i) {
+        const OO::Label& L = s.labels[i];
+        if (!OnScreen(L, screen, cull)) continue;
+        int own = 0;
+        while (own < OO::kMaxLabels && (g_boxes[own].actor != L.actor || g_boxes[own].actorIdx != L.actorIdx || shows[own])) ++own;
+        if (own < OO::kMaxLabels) shows[own] = &L;
+        else fresh[freshCount++] = &L;
+    }
+    for (int place = 0, next = 0; place < OO::kMaxLabels && next < freshCount; ++place)
+        if (!shows[place]) shows[place] = fresh[next++];
+}
+
 void Draw(const OO::Snapshot& s) {
     if (std::exchange(g_worldChanged, false)) {
         Forget();
@@ -307,12 +328,13 @@ void Draw(const OO::Snapshot& s) {
         std::snprintf(g_status, sizeof(g_status), "%s", s.status);
         E::SetWidgetText(g_totals, coop::text::FromUtf8Lossy(g_status).c_str());
     }
-    const float cull = kCullUnits * dpi;
+    const OO::Label* shows[OO::kMaxLabels] = {};
+    Assign(s, screen, kCullUnits * dpi, shows);
     int built = 0;
     for (int i = 0; i < OO::kMaxLabels; ++i) {
         Box& b = g_boxes[i];
-        const OO::Label* const L = i < s.count ? &s.labels[i] : nullptr;
-        if (!L || L->alpha <= kStep || L->x < -cull || L->y < -cull || L->x > screen.X + cull || L->y > screen.Y + cull) {
+        const OO::Label* const L = shows[i];
+        if (!L) {
             Collapse(b);
             continue;
         }

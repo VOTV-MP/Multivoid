@@ -60,12 +60,13 @@ constexpr uint64_t kPaintFrames = 4;
 constexpr float kPlacePx = 24.f;          // the box from its object's projection
 constexpr float kCornerPx = 96.f;         // an object projected nearer the corner than this cannot tell the red from green
 constexpr uint32_t kCostUpdates = 120;    // drawn snapshots the steady cost is taken over
+constexpr int kTurnTicks = 240;           // one whole turn of the view, 1.5 degrees a tick
 constexpr float kLookInput = 10.f;        // the look input given once the window is closed
 constexpr float kLookDegrees = 0.5f;      // the yaw it has to move
 constexpr uint64_t kLookFrames = 10;      // presented frames it has to move it in
 
 enum class Step {
-    Start, Stands, NetOff, NetOn, Cost, OpenTools, PressMyself, PressOff, ReadOff, PressOn, ReadOn, Look, Picture, Done
+    Start, Stands, NetOff, NetOn, Cost, CostTurning, OpenTools, PressMyself, PressOff, ReadOff, PressOn, ReadOn, Look, Picture, Done
 };
 
 std::atomic<bool> g_hosting{false};
@@ -75,6 +76,8 @@ uint64_t g_paintFrom = 0;     // the presented frame the step's change reached t
 uint32_t g_refreshBase = 0;   // the candidate rebuild standing when the step made its change
 void*    g_actor = nullptr;   // the object step 1's label stood for
 bool     g_cursorWas = false; // the cursor bit before the Tools window opened
+int      g_turned = 0;        // the ticks of the turn done
+float    g_turnYaw = 0.f;     // the yaw its last tick set
 uint64_t g_turnFrom = 0;      // the presented frame the look input counts from; 0 = not given yet
 ue_wrap::FRotator g_lookWas{};  // the control rotation the look input was given at
 bool     g_rowsTaken = false;
@@ -331,6 +334,34 @@ void CostStanding() {
         return;
     }
     LogCost("standing");
+    OL::ResetCost();
+    Go(Step::CostTurning);
+}
+
+// The view goes once around: objects come into it and leave it, which is what the pool costs most at.
+void CostTurning() {
+    void* const pc = IM::LocalPlayerController();
+    if (!pc) {
+        Finish(RV::Outcome::Invalid, "no local controller to turn the view with");
+        return;
+    }
+    if (ui::pause_menu_state::IsPauseMenuOpen() || coop::input::input_owner::CoverUp()) {
+        Finish(RV::Outcome::Invalid, "the world left play while the view went around");
+        return;
+    }
+    ue_wrap::FRotator view = E::GetControlRotation(pc);
+    if (g_turned < kTurnTicks) {
+        if (g_turned && std::fabs(std::remainder(view.Yaw - g_turnYaw, 360.f)) > kLookDegrees) {
+            Finish(RV::Outcome::Invalid, "the view did not take the turn: yaw %.1f, set %.1f", view.Yaw, g_turnYaw);
+            return;
+        }
+        view.Yaw += 360.f / kTurnTicks;
+        g_turnYaw = view.Yaw;
+        E::SetControlRotation(pc, view);
+        ++g_turned;
+        return;
+    }
+    LogCost("turning");
     Go(Step::OpenTools);
 }
 
@@ -470,6 +501,7 @@ void Tick() {
     case Step::NetOff: NetOff(); return;
     case Step::NetOn: NetOn(); return;
     case Step::Cost: CostStanding(); return;
+    case Step::CostTurning: CostTurning(); return;
     case Step::OpenTools: OpenTools(); return;
     case Step::PressMyself: PressMyself(); return;
     case Step::PressOff: PressOff(); return;

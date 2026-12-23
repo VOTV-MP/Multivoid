@@ -25,7 +25,7 @@ void Rebuild() {
     // to every other style field. Every other field is a PIXEL SIZE, where truncating toward zero
     // is right; MouseCursorScale is a unitless MULTIPLIER, so any UI factor below 1 -- 0.833 on the
     // rig this was found on -- truncates to 0, and RenderMouseCursor draws a zero-area quad. With
-    // the OS cursor hidden by our WM_SETCURSOR handler that is no cursor at all, and it reads as
+    // the OS cursor hidden, as an ImGui surface had it, that is no cursor at all, and it reads as
     // intermittent because the factor tracks client size: at 1.0 and above truncation is harmless,
     // below 1.0 the cursor vanishes. Our vendored ImGui applies the same ImTrunc to both.
     //
