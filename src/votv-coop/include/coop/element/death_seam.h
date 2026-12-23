@@ -52,13 +52,19 @@ struct ActorEnd {
     int32_t actorIndex;
     int32_t actorSerial;
     bool    streamedOut;  // its level was streamed out: the actor itself may come back
+    uint64_t note;        // what the subscription's reader read of the actor at its end; 0 with no reader
 };
 using ClassHandler = void (*)(const ActorEnd& end);
 
-// Subscribe `handler` to the ends of actors of the class named `className` and its subclasses. The name
-// resolves through the engine on the game thread; false while it does not resolve yet (ask again) or
-// for a null handler. Idempotent per pair. Game thread.
-bool SubscribeClass(const wchar_t* className, ClassHandler handler);
+// What a lane must know of the actor that only the actor still standing can say. It runs in the sink, inside the
+// engine's EndPlay: it reads the actor's memory and does nothing else -- no engine call, no name or class resolve,
+// no allocation, no lock. The value reaches the handler as ActorEnd::note.
+using ClassReader = uint64_t (*)(void* actor);
+
+// Subscribe `handler` to the ends of actors of the class named `className` and its subclasses, `reader` (or
+// none) noting each at its end. The name resolves through the engine on the game thread; false while it does not
+// resolve yet (ask again) or for a null handler. Idempotent per name and handler. Game thread.
+bool SubscribeClass(const wchar_t* className, ClassHandler handler, ClassReader reader = nullptr);
 
 // Add the sink to actor_end_play. Idempotent; false when the seam did not install. Game thread.
 bool Install();

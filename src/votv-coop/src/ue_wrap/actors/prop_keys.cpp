@@ -140,7 +140,11 @@ std::wstring GetActorSaveKeyString(void* obj) {
     void* base = ActorSaveCls();
     if (!base) return {};
     if (!WalksToBase(R::ClassOf(obj), base)) return {};   // NOT an actor_save: the offset is not its key
-    return R::ToString(ReadField<R::FName>(obj, kAactorSaveKeyOff));
+    return R::ToString(ReadActorSaveKey(obj));
+}
+
+R::FName ReadActorSaveKey(void* obj) {
+    return obj ? ReadField<R::FName>(obj, kAactorSaveKeyOff) : R::FName{0, 0};
 }
 
 std::wstring GetInteractableKeyString(void* obj) {

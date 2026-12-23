@@ -114,6 +114,10 @@ std::wstring GetInteractableKeyString(void* obj);
 // offset. "" when `obj` is not an actor_save descendant; a field read, any thread.
 std::wstring GetActorSaveKeyString(void* obj);
 
+// The same field with no class gate: for a caller that knows `obj` descends from actor_save_C. One memory read, with
+// no engine call or resolve, so it is safe inside the engine's end of play. NAME_None for null.
+reflection::FName ReadActorSaveKey(void* obj);
+
 // The building pieces: nail_C, customWall_C, customWall_unfinished_C and poster_C with their subclasses, the
 // actor_save_C children a player builds or hangs. Each of the four roots is a class_ready group made on the game thread
 // at the first ask, published to an atomic when its class is listed and withdrawn when it is unlisted; another thread is

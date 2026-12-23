@@ -30,6 +30,7 @@ bool                 g_anyElementHandler = false;
 struct ClassSub {
     R::FName     name;
     ClassHandler handler;
+    ClassReader  reader;  // null: the end carries no note
 };
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
 // next consumer at boot.
@@ -73,7 +74,9 @@ void RecordByClass(void* actor, int32_t index, int32_t serial, bool streamedOut,
                 ++g_droppedInBatch;
                 return;
             }
-            g_classQueue.push_back(ClassRec{ActorEnd{actor, index, serial, streamedOut}, g_classSubs[i].handler, gen});
+            const uint64_t note = g_classSubs[i].reader ? g_classSubs[i].reader(actor) : 0;
+            g_classQueue.push_back(
+                ClassRec{ActorEnd{actor, index, serial, streamedOut, note}, g_classSubs[i].handler, gen});
             break;
         }
     }
@@ -122,14 +125,14 @@ bool Subscribe(ElementType type, Handler handler) {
     return true;
 }
 
-bool SubscribeClass(const wchar_t* className, ClassHandler handler) {
+bool SubscribeClass(const wchar_t* className, ClassHandler handler, ClassReader reader) {
     UE_ASSERT_GAME_THREAD("death_seam::SubscribeClass");
     if (!className || !handler) return false;
     const R::FName name = ue_wrap::fname_utils::StringToFName(className);
     if (name.ComparisonIndex == 0 && name.Number == 0) return false;  // the name could not be made
     for (size_t i = 0; i < g_classSubs.size(); ++i)
         if (SameName(g_classSubs[i].name, name) && g_classSubs[i].handler == handler) return true;
-    g_classSubs.push_back(ClassSub{name, handler});
+    g_classSubs.push_back(ClassSub{name, handler, reader});
     return true;
 }
 
