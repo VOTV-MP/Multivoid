@@ -17,7 +17,8 @@
 
 #include <atomic>
 #include <cstdint>
-#include <cstring>
+#include <cstdlib>
+#include <string>
 
 namespace coop::dev::ping_perf {
 namespace {
@@ -27,7 +28,7 @@ namespace DC = coop::dev::drill_chat;
 namespace PD = coop::dev::ping_drill::detail;
 
 constexpr const char* kActive = "ping-perf active";
-constexpr const char* kClientDone = "ping-perf client done";
+constexpr const char* kClientDone = "ping-perf client done ";   // then the client's count of marks
 constexpr int kIdlePeriods = 6;   // cooldowns with no mark before the pings start
 constexpr int kPings = 6;         // from each player, one a cooldown
 
@@ -38,6 +39,8 @@ std::atomic<int> g_role{kNone};
 Step     g_step = Step::Wait;
 uint64_t g_stepMs = 0;
 int      g_pings = 0;
+int      g_marked = 0;       // this player's pings that became marks
+bool     g_markUp = false;   // his mark stood at the last tick
 
 bool Armed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::ping_perf);
@@ -50,6 +53,21 @@ void Go(Step s, const char* word) {
     g_step = s;
     g_stepMs = ::GetTickCount64();
     if (word) UE_LOGI("[PING-PERF] %s: %s", RoleName(), word);
+}
+
+// A mark of this player's that was not there at the last tick. A mark ends before the cooldown lets the next ping go.
+void CountMark() {
+    float at[3] = {};
+    const bool up = coop::ping::LiveAt(coop::players::Registry::Get().LocalPeerId(), at);
+    if (up && !g_markUp) ++g_marked;
+    g_markUp = up;
+}
+
+// True, with the verdict said, when `who`'s pings did not all become marks: the run measured less than it says.
+bool TooFew(const char* who, int marked) {
+    if (marked >= kPings) return false;
+    RV::Say("ping_perf", RV::Outcome::Invalid, "%s: %d of %d pings became marks", who, marked, kPings);
+    return true;
 }
 
 // One ping a cooldown until this player has asked kPings times and the last one's mark has ended.
@@ -86,20 +104,24 @@ void Tick(coop::net::Session* session) {
         }
         return;
     case Step::Active:
+        CountMark();
         if (!PingsDone()) return;
         if (host) {
-            Go(Step::WaitClient, "done");
+            Go(TooFew("host", g_marked) ? Step::Done : Step::WaitClient, "done");
         } else {
-            DC::Say(kClientDone);
+            UE_LOGI("[PING-PERF] client: %d of %d pings became marks", g_marked, kPings);
+            DC::Say(kClientDone + std::to_string(g_marked));
             Go(Step::Done, "done");
         }
         return;
-    case Step::WaitClient:
-        if (DC::SeenHas(kClientDone)) {
+    case Step::WaitClient: {
+        std::string marked;
+        if (!DC::SeenRestOf(kClientDone, &marked)) return;
+        if (!TooFew("client", std::atoi(marked.c_str())))
             RV::Say("ping_perf", RV::Outcome::Pass, "measured: read the perf lines' ping and pingDraw buckets");
-            Go(Step::Done, nullptr);
-        }
+        Go(Step::Done, nullptr);
         return;
+    }
     case Step::Done:
         return;
     }

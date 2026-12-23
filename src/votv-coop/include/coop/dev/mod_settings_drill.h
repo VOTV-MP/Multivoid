@@ -5,7 +5,7 @@
 // the game's settingsCopy stayed byte-identical. Leg 2, Back: PASS when the ini keeps the old value and the next open shows it. Leg 3,
 // Reset: PASS when check, slider and combo read their defaults and the text row keeps what was typed. `rig: VERDICT mod-settings`.
 // pause (in a world): presses the pause menu's Settings, `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C shown took the
-// sections. binds, binds_pause (mod_settings_drill_binds.cpp): `rig: VERDICT mod-settings-binds`; reds: back (leg 2), binds, escape.
+// sections. binds, binds_pause (mod_settings_drill_binds.cpp): `rig: VERDICT mod-settings-binds`; reds: back (leg 2), binds, escape, owned.
 // profile (mod_settings_drill_profile.cpp): the Profile section's skin pictures, skin and name colour picks, Apply, Reset and Back, `rig:
 // VERDICT mod-settings-profile`; its red, mod_settings_profile_red, is 1 (FAIL at Apply) or 2 (FAIL at the area's header fold).
 // headers (mod_settings_drill_headers.cpp): the headers and the rows' order, `rig: VERDICT mod-settings-headers (language <tag>)`;

@@ -13,6 +13,7 @@
 #include "l10n/l10n.h"
 #include "l10n/mark.h"
 #include "ui/cheat_event_binds.h"
+#include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ui/overlay_hotkeys.h"
@@ -46,6 +47,8 @@ constexpr const char* kNoteUnusable = L10N_MARK("That key cannot be used here.")
 constexpr const char* kNoteNeedsKey = L10N_MARK("Push to talk needs a key.");
 
 constexpr uint8_t kCollapsed = 1, kSelfHitTestInvisible = 4;   // ESlateVisibility, as the game's own setBind sets them
+
+bool g_noOwnedRefusal = false;   // dev red arm: a key the mod uses is taken by a row all the same
 
 // What each row is: its config row, the label's msgid, the mod function the key it holds is, and whether an empty key is allowed
 // (whisper, radio and mute are off without one; push to talk falls back to its default key, so an empty token would show None while
@@ -241,7 +244,8 @@ void ApplyKey(size_t i, const std::string& keyName, bool fromCapture) {
             UE_LOGW("%s: binds: the key '%s' given to %s is not in the key table: refused", kTag, keyName.c_str(), d.row->row->key);
         } else if (fromCapture && vk == 0x1B) {
             note = kNoteEscape;
-        } else if (const OH::Function taken = fromCapture ? OH::FunctionOnKey(static_cast<uint16_t>(vk), 0) : OH::Function::None;
+        } else if (const OH::Function taken = fromCapture && !g_noOwnedRefusal ? OH::FunctionOnKey(static_cast<uint16_t>(vk), 0)
+                                                                              : OH::Function::None;
                    taken != OH::Function::None && taken != d.owner) {
             note = kNoteOwned;
             UE_LOGI("%s: binds: the key '%s' given to %s is the mod's %s: refused", kTag, keyName.c_str(), d.row->row->key,
@@ -309,3 +313,7 @@ void* ScrollWidget() { return St().scroll.Get(); }
 void* ScreenWidget() { return St().screen.Get(); }
 
 }  // namespace ui::mod_settings::detail::binds
+
+namespace ui::mod_settings {
+void DevBindsNoOwnedRefusal(bool on) { detail::binds::g_noOwnedRefusal = on; }
+}  // namespace ui::mod_settings

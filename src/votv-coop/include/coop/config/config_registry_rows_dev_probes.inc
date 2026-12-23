@@ -148,13 +148,14 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "rules areas are hidden (the control finds them with the state function off), a direct write and a sent ServerSetting leave "
     "the session's value, the search finds only rows of ours and the lucky button changes none; takes the pictures server-host "
     "and server-client; ends on the client's 'rig: VERDICT mod-settings-server'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline|thanks|server|headers|act_staged|meter_always|off_draws", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|owned|menuline|thanks|server|headers|act_staged|meter_always|off_draws", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
     "the drill must FAIL at the key event. escape (with binds or binds_pause): the hold's release on the game's Escape is "
     "off, so the drill must FAIL with 'the hold leaked past Escape' once the page has left the Binds screen or the pause "
-    "menu has closed. menuline (with menuline): the boot returns before the menu is installed, as it did while the row hid "
+    "menu has closed. owned (with binds): the Binds screen takes a key the mod already uses, so the drill must FAIL at the "
+    "ping row's refusal. menuline (with menuline): the boot returns before the menu is installed, as it did while the row hid "
     "the line, so the drill must FAIL when Start game opens. thanks (with menuline): the roll stays shown under "
     "ui.hide_thanks, so the drill must FAIL at that step. "
     "server (with server): the state function is kept off for the whole run, so the client's first judgment finds "

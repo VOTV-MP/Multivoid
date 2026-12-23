@@ -71,6 +71,8 @@ uint64_t g_stepMs = 0;
 int      g_ticks = 0;             // this peer's ticks in the step
 bool     g_hostSeen = false;      // the client's: the host's mark has arrived
 float    g_first[3] = {};         // the host's: the client's first mark
+int      g_paintedTick = 0;       // the step's tick at which the widget's rect was first read; 0: not yet
+const char* g_lastLook = "";      // what the step's last look at the widget lacked
 uint32_t g_pointBase = 0, g_rateBase = 0;
 
 bool Armed() {
@@ -84,6 +86,8 @@ void Go(Step s) {
     g_step = s;
     g_stepMs = ::GetTickCount64();
     g_ticks = 0;
+    g_paintedTick = 0;
+    g_lastLook = "not looked at yet";
 }
 
 void Within(uint64_t boundMs, const char* what) {
@@ -103,25 +107,51 @@ const CP::Mark* Projected(int slot) {
     return nullptr;
 }
 
-// Null when slot 1's widget shows the ripples with its root centred on the mark's projected point; else what is wrong.
-const char* SpotMissing() {
+// One look at slot 1's widget for the shape wanted. Unmeasured: there is nothing to judge it by.
+enum class Sight { Right, Wrong, Unmeasured };
+struct Look {
+    Sight       sight;
+    const char* what;            // not Right: what stands in the way
+    bool        painted = false; // the widget's rect was read
+};
+
+// Right for an arrow: the widget shows one. Right for the ripples: they stand with their root centred on the mark's
+// projected point. Wrong is said only of a painted widget.
+Look LookAt(bool arrowWanted) {
     void* root = nullptr;
     bool arrow = false;
-    if (!ui::ping_marks::ShownFor(1, root, arrow)) return "no widget is shown";
-    if (arrow) return "an arrow stands where the ripples belong";
-    const CP::Mark* const m = Projected(1);
-    if (!m || !m->inFront) return "the mark is not projected in front";
+    if (!ui::ping_marks::ShownFor(1, root, arrow)) return {Sight::Unmeasured, "no widget is shown"};
     ue_wrap::FVector2D corner{}, size{};
-    if (!U::PixelRect(root, E::GetWorldContext(), corner, size) || size.X <= 0.f) return "the widget has no rect yet";
+    const bool painted = U::PixelRect(root, E::GetWorldContext(), corner, size) && size.X > 0.f;
+    if (arrowWanted && arrow) return {Sight::Right, "", painted};
+    if (!painted) return {Sight::Unmeasured, "the widget has no rect yet"};
+    if (arrowWanted) return {Sight::Wrong, "the ripples stand where an arrow belongs", true};
+    if (arrow) return {Sight::Wrong, "an arrow stands where the ripples belong", true};
+    const CP::Mark* const m = Projected(1);
+    if (!m || !m->inFront) return {Sight::Unmeasured, "the mark is not projected in front", true};
     if (std::fabs(corner.X + size.X * 0.5f - m->x) > kPlaceSlackPx || std::fabs(corner.Y + size.Y * 0.5f - m->y) > kPlaceSlackPx)
-        return "the widget stands away from the projected point";
-    return nullptr;
+        return {Sight::Wrong, "the widget stands away from the projected point", true};
+    return {Sight::Right, "", true};
 }
 
-bool ArrowShown() {
-    void* root = nullptr;
-    bool arrow = false;
-    return ui::ping_marks::ShownFor(1, root, arrow) && arrow;
+// One view step: true once the shape stands. FAIL only on a painted widget still wrong kStandTicks after its rect was
+// first read in the step (the camera and the widget follow a frame or two late). What could not be measured is INVALID:
+// at once when the mark has ended, else at the step's bound.
+bool ViewStands(bool arrowWanted, const char* failed) {
+    float at[3] = {};
+    if (!CP::LiveAt(1, at)) {
+        detail::Finish(RV::Outcome::Invalid, "the mark of slot 1 ended before the view was judged: %s", g_lastLook);
+        return false;
+    }
+    const Look look = LookAt(arrowWanted);
+    if (look.sight == Sight::Right) return true;
+    g_lastLook = look.what;
+    if (look.painted && g_paintedTick == 0) g_paintedTick = g_ticks;
+    if (look.sight == Sight::Wrong && g_ticks - g_paintedTick >= kStandTicks)
+        detail::Finish(RV::Outcome::Fail, "%s: %s", failed, look.what);
+    else
+        Within(kStepBoundMs, look.what);
+    return false;
 }
 
 // The three asks the host must refuse: past the wire's bound, no number, and a good point inside 4.5 s of the taken one.
@@ -274,38 +304,28 @@ void TickClient(N::Session& session) {
         Go(Step::CViewSpot);
         return;
     }
-    case Step::CViewSpot: {
-        const char* const missing = SpotMissing();
-        if (!missing) {
+    case Step::CViewSpot:
+        if (ViewStands(false, "the mark is not drawn at its spot")) {
             UE_LOGI("[PING-DRILL] client: the mark's widget stands at its projected point");
             const bool shot = harness::screenshot::CaptureNamed(L"ping-client.png");   // the mark beside the game's own HUD
             UE_LOGW("rig: SHOT-READY ping-client -> coop-screenshots/ping-client.png saved=%d", shot ? 1 : 0);
             detail::AimDown(180.f);
             Go(Step::CViewArrow);
-        } else if (g_ticks >= kStandTicks) {
-            detail::Finish(RV::Outcome::Fail, "the mark is not drawn at its spot: %s", missing);
         }
         return;
-    }
     case Step::CViewArrow:
-        if (ArrowShown()) {
+        if (ViewStands(true, "no arrow with the mark behind the camera")) {
             UE_LOGI("[PING-DRILL] client: looking away, an arrow");
             detail::AimDown(0.f);
             Go(Step::CViewBack);
-        } else if (g_ticks >= kStandTicks) {
-            detail::Finish(RV::Outcome::Fail, "no arrow with the mark behind the camera");
         }
         return;
-    case Step::CViewBack: {
-        const char* const missing = SpotMissing();
-        if (!missing) {
+    case Step::CViewBack:
+        if (ViewStands(false, "the ripples did not come back")) {
             UE_LOGI("[PING-DRILL] client: looking back, the ripples again");
             Go(Step::CWaitHostPing);
-        } else if (g_ticks >= kStandTicks) {
-            detail::Finish(RV::Outcome::Fail, "the ripples did not come back: %s", missing);
         }
         return;
-    }
     case Step::CWaitHostPing:
         if (!DC::SeenHas(kHostPinged)) {
             Within(kStepBoundMs, "the host's ping line did not come");

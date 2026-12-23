@@ -9,7 +9,9 @@
 // mod_settings_drill=binds --config drill_cursor=1 --verdict-tag mod-settings-binds`; the pause flavour is `smoke --host-fresh
 // --host-config mod_settings_drill=binds_pause,drill_cursor=1 --done-marker "rig: VERDICT mod-settings-binds PASS" --fail-marker
 // "rig: VERDICT mod-settings-binds FAIL"`, and its red adds mod_settings_drill_red=escape and must end FAIL "the hold leaked past
-// Escape". See coop/dev/mod_settings_drill.h.
+// Escape". The ping row's red is `menudrill --config mod_settings_drill=binds --config drill_cursor=1 --config
+// mod_settings_drill_red=owned --verdict-tag mod-settings-binds` and must end FAIL "the config holds 'G' for ping.key". See
+// coop/dev/mod_settings_drill.h.
 
 #include "mod_settings_drill_detail.h"
 
@@ -198,6 +200,7 @@ void Finish(RV::Outcome o, const char* what) {
     if (RedNow() == RedArm::Binds && MS::BindsSeen().captures > 0) PutGameKeysBack();
     MS::DevBindsNoCancel(false);
     MS::DevBindsNoEscapeRelease(false);
+    MS::DevBindsNoOwnedRefusal(false);
     for (const KeyRow& k : g_keys) {
         if (k.token == (k.row->row->defS ? k.row->row->defS : "")) CF::ResetValue(*k.row);
         else CF::SetValue(*k.row, k.token.c_str());
@@ -501,6 +504,7 @@ void Tick() {
         g_menu.Set(menu);
         if (RedNow() == RedArm::Binds) MS::DevBindsNoCancel(true);
         if (RedNow() == RedArm::Escape) MS::DevBindsNoEscapeRelease(true);
+        if (RedNow() == RedArm::Owned) MS::DevBindsNoOwnedRefusal(true);
         g_before = MS::BindsSeen();
         if (g_pause) {
             if (!pause::SendEscape()) {

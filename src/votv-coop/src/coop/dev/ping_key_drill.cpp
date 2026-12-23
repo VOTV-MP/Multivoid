@@ -18,6 +18,7 @@
 #include "ue_wrap/devices/laptop_widget.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ui/chat/chat_bar.h"
+#include "ui/cheat_event_binds.h"
 #include "ui/native_dialog.h"
 #include "ui/pause_menu_state.h"
 #include "ui/ping_key.h"
@@ -45,7 +46,6 @@ namespace PS = coop::dev::mod_settings_drill::detail::pause;
 
 constexpr uint64_t kBoundMs = 30000;   // a step that waits longer ends INVALID
 constexpr int kUpTicks = 2;            // a raised gate has stood this long before the key is posted
-constexpr int kBothTicks = 5;          // two posted presses are both handled this long after the first is counted
 constexpr const char* kDialogTag = "ping-drill";
 
 // ---- the gates an arm raises --------------------------------------------------------------------------------------------
@@ -130,14 +130,15 @@ constexpr int kArmCount = static_cast<int>(sizeof(kArms) / sizeof(kArms[0]));
 
 // ---- the steps ----------------------------------------------------------------------------------------------------------
 
-enum class Step { Start, Cooldown, Aim, Pinged, Raise, Up, Judge, Down, Alt, AltJudge, Done };
+enum class Step { Start, Cooldown, Aim, Pinged, Raise, Up, Judge, Down, Alt, AltReady, AltRight, AltLeft, Done };
 
 Step     g_step = Step::Start;
 uint64_t g_stepMs = 0;
 int      g_ticks = 0;
 int      g_arm = 0;
 bool     g_raised = false;
-int      g_counted = 0;              // the tick at which the Alt press was first counted
+bool     g_watching = false;         // the window filter counts the drill's Alt presses
+uint32_t g_metBefore = 0;            // that count when the Right Alt was posted
 ui::ping_key::Presses g_before;      // the key's presses when the drill's was posted
 
 void Go(Step s) {
@@ -258,26 +259,52 @@ bool Tick() {
             detail::Finish(RV::Outcome::Invalid, "ping.key would not take Left Alt");
             return false;
         }
-        g_before = ui::ping_key::Seen();
-        if (!PostAlt(true) || !PostAlt(false)) {
-            detail::Finish(RV::Outcome::Invalid, "the game window was not found to post Alt to");
+        Go(Step::AltReady);
+        return false;
+    case Step::AltReady:
+        // The ping's key follows the row by its change notice, which runs after the write.
+        if (coop::ping::KeyVk() != VK_LMENU) {
+            Within("the ping's key did not follow the row to Left Alt");
             return false;
         }
-        g_counted = 0;
-        Go(Step::AltJudge);
+        g_before = ui::ping_key::Seen();
+        // The filter counts the watched key as it meets it, the ping's or not: how a Right Alt that does nothing is waited for.
+        ui::cheat_panes::WatchDrillPost(VK_MENU);
+        g_watching = true;
+        g_metBefore = ui::cheat_panes::ReadEventBindStats().postMet;
+        if (!PostAlt(true)) {
+            detail::Finish(RV::Outcome::Invalid, "the game window was not found to post Right Alt to");
+            return false;
+        }
+        Go(Step::AltRight);
         return false;
-    case Step::AltJudge: {
+    case Step::AltRight: {
+        if (ui::cheat_panes::ReadEventBindStats().postMet == g_metBefore) {
+            Within("Right Alt was not handled");
+            return false;
+        }
+        const ui::ping_key::Presses now = ui::ping_key::Seen();
+        if (now.asked != g_before.asked || now.refused != g_before.refused) {
+            detail::Finish(RV::Outcome::Fail, "Right Alt pinged on a Left Alt key: %u asked and %u refused",
+                           now.asked - g_before.asked, now.refused - g_before.refused);
+            return false;
+        }
+        if (!PostAlt(false)) {
+            detail::Finish(RV::Outcome::Invalid, "the game window was not found to post Left Alt to");
+            return false;
+        }
+        Go(Step::AltLeft);
+        return false;
+    }
+    case Step::AltLeft: {
         if (!Counted()) {
             Within("Left Alt was not handled");
             return false;
         }
-        if (g_counted == 0) g_counted = g_ticks;
-        if (g_ticks - g_counted < kBothTicks) return false;
         const ui::ping_key::Presses now = ui::ping_key::Seen();
         const uint32_t asked = now.asked - g_before.asked, refused = now.refused - g_before.refused;
         if (asked != 1 || refused != 0) {
-            detail::Finish(RV::Outcome::Fail, "Right Alt then Left Alt on a Left Alt key: %u asked and %u refused, wanted 1 and 0",
-                           asked, refused);
+            detail::Finish(RV::Outcome::Fail, "Left Alt on a Left Alt key: %u asked and %u refused, wanted 1 and 0", asked, refused);
             return false;
         }
         detail::g_lastAskMs = ::GetTickCount64();
@@ -296,6 +323,10 @@ void Restore() {
     if (g_raised) {
         g_raised = false;
         kArms[g_arm].lower();
+    }
+    if (g_watching) {
+        g_watching = false;
+        ui::cheat_panes::WatchDrillPost(0);
     }
     WriteBack(g_voiceRow);
     WriteBack(g_pingRow);

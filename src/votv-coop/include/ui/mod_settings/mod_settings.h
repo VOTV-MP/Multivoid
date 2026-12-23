@@ -174,6 +174,8 @@ void        DevBindsNoCancel(bool on);
 // Dev red arm: leaving the screen by anything but its Back gives the hold back by no route (the resume watches and the page check
 // are off), so the drill can show the leak those routes close.
 void        DevBindsNoEscapeRelease(bool on);
+// Dev red arm: a key a player gives a row is taken although another function of the mod's holds it.
+void        DevBindsNoOwnedRefusal(bool on);
 // The drill's own release, so a verdict decided mid-way leaves no hold taken.
 void        DevBindsRelease(const char* why);
 bool        BindsShown();               // the Binds screen is the page the menu's switcher holds active

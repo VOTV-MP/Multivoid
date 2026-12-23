@@ -4,7 +4,7 @@
 // perf probe's own lines, its `ping` and `pingDraw` buckets: first six cooldowns with no mark, then six pings from each
 // player on the cooldown, so marks are live on both screens. Each peer logs the start of each phase (idle, active, done)
 // to bracket the probe's lines. The verdict `rig: VERDICT ping_perf PASS`, said by the host once both are done, says only
-// that the run was measured.
+// that the run was measured; `INVALID` when fewer than six pings of either player became marks on his own screen.
 
 #pragma once
 
