@@ -59,7 +59,7 @@ struct Pixels {
     std::vector<uint8_t> pixels;
 };
 
-// The worker: the walk, the header's pin, the decode. Pixels leave in the order LowEntry's PixelsToTexture2D reads, so the
+// A worker, or the store's thread for a kept file: the walk, the header's pin, the decode. Pixels leave in the order LowEntry's PixelsToTexture2D reads, so the
 // game thread only makes the texture.
 CF::Checked Check(const Id&, const uint8_t* bytes, size_t len) {
     OC::ObjectFacts facts;   // no size: a picture's own is the host's

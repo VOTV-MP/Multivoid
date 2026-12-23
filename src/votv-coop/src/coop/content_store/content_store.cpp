@@ -12,7 +12,6 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "ue_wrap/core/log.h"
 
-#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <cwchar>
@@ -22,6 +21,7 @@
 #include <new>
 #include <system_error>
 #include <thread>
+#include <unordered_set>
 #include <utility>
 
 #define WIN32_LEAN_AND_MEAN
@@ -68,6 +68,7 @@ struct Store::Shared {
     std::wstring      root;   // the content folder, set before the thread runs
     std::atomic<bool> stop{false}, blind{false}, skipHash{false};
     bool              saidNotKept = false;   // the store's thread
+    std::unordered_set<Id, IdHash> damaged;  // the store's thread: found wrong on a read, and the delete failed
 
     std::wstring FolderPath(const Id& id) const { return root + L"\\" + files::FolderOf(id); }
     std::wstring FilePath(const Id& id) const { return FolderPath(id) + L"\\" + files::NameOf(id); }
@@ -169,10 +170,11 @@ void Store::Shared::Do(Job& job) {
 }
 
 void Store::Shared::TurnOff(const char* why) {
+    Index gone;   // freed after the lock
     {
         std::lock_guard<std::mutex> lk(mu);
         state = State::Off;
-        index = Index{};
+        std::swap(index, gone);
         ++revision;
         DropWaiting(true);
     }
@@ -277,11 +279,18 @@ void Store::Shared::DeleteAll() {
             if (!files::Delete(path + L"\\" + entry.name).ok() && kept) standing.push_back(id);
         }
     }
-    std::vector<Id> all;
-    index.Over(0, all);
+    // What stays in the index is chosen off the lock (this thread alone writes it); the old one is freed after it.
+    Index next;
+    if (!standing.empty()) {
+        const std::unordered_set<Id, IdHash> stays(standing.begin(), standing.end());
+        std::vector<Id> all;
+        index.Over(0, all);
+        next = index;
+        for (const Id& id : all)
+            if (stays.count(id) == 0) next.Remove(id);
+    }
     std::lock_guard<std::mutex> lk(mu);
-    for (const Id& id : all)
-        if (std::find(standing.begin(), standing.end(), id) == standing.end()) index.Remove(id);
+    std::swap(index, next);
     ++revision;
 }
 
@@ -308,8 +317,16 @@ Done Store::Shared::ReadKept(const Job& job) {
         if (!hash(bytes.data(), bytes.size(), digest.data())) return miss;
         if (digest != job.id) {
             file.Close();
-            if (says) UE_LOGW("content_store: a kept file does not hash to its name -- deleted");
-            Delete(job.id);
+            const bool deleted = Delete(job.id);
+            if (says)
+                UE_LOGW("content_store: a kept file does not hash to its name -- %s",
+                        deleted ? "deleted" : "it could not be deleted and is no longer held");
+            if (!deleted) {
+                damaged.insert(job.id);
+                std::lock_guard<std::mutex> lk(mu);
+                index.Remove(job.id);
+                ++revision;
+            }
             return miss;
         }
     }
@@ -346,6 +363,11 @@ void Store::Shared::WriteKept(const Job& job) {
     if (r.ok()) r = files::MakeFolder(folder);
     if (!r.ok()) return NotKept(files::Describe(r).c_str());
     if (!LinksClear(folder)) return;
+    // A damaged file that could not be deleted goes before its place is filled, or nothing is kept there.
+    if (damaged.count(job.id) != 0) {
+        if (!files::Delete(path).ok()) return NotKept("a damaged file in its place cannot be deleted");
+        damaged.erase(job.id);
+    }
     uint64_t free = 0;
     if (!files::FreeBytes(folder, free).ok() || free < kDriveFloor) return NotKept("under 2 GB free on the drive");
     std::vector<Id> go;

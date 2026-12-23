@@ -31,7 +31,8 @@ constexpr const wchar_t* kScratchPrefix = L"multivoid.selftest-store.";
 constexpr uint64_t kRow = 64u << 10;                  // what a tiny file counts against the bound
 constexpr uint64_t kWide = 1ull << 30;                // a bound nothing here fills
 constexpr unsigned long kNoProcess = 0xFFFFFFF0ul;    // no process has this id
-constexpr DWORD kHoldWaitMs = 10000;                  // a safety net: a held read that never starts is a FAIL, not a hang
+// A safety net: a held read that never starts is a FAIL, not a hang. There are two holds, so 2 s in all at the worst.
+constexpr DWORD kHoldWaitMs = 1000;
 
 HashFn g_hash = nullptr;   // RunSelftest's, for the made-up files and the stores of this file
 
@@ -234,10 +235,11 @@ void TestBound(Checker& check, const std::wstring& root) {
 
 void TestWhatDeletes(Checker& check, const std::wstring& root) {
     const std::wstring dir = root + L"\\reads";
-    const File wrong = Make(10), other = Make(11), cut = Make(12, 1000), good = Make(13), thrown = Make(14);
+    const File wrong = Make(10), other = Make(11), cut = Make(12, 1000), good = Make(13), thrown = Make(14), stuck = Make(16);
     const std::vector<uint8_t> half(cut.bytes.begin(), cut.bytes.begin() + 500);
     check(Place(dir, wrong.id, other.bytes) && Place(dir, cut.id, half) && Place(dir, good.id, good.bytes) &&
-              Place(dir, thrown.id, thrown.bytes),
+              Place(dir, thrown.id, thrown.bytes) && Place(dir, stuck.id, other.bytes) &&
+              ::SetFileAttributesW(KeptAt(dir, stuck.id).c_str(), FILE_ATTRIBUTE_READONLY),
           "the files to be read are written");
     Store s(false);
     s.Start(dir, kWide, g_hash);
@@ -260,6 +262,16 @@ void TestWhatDeletes(Checker& check, const std::wstring& root) {
                 [](const Id&, const uint8_t*, size_t) -> Product { throw std::runtime_error("made up"); }) &&
               Stands(KeptAt(dir, thrown.id)),
           "a check that throws is a Miss that deletes nothing");
+
+    check(Reads(s, 8, stuck.id, 10, Answer::Miss) && Stands(KeptAt(dir, stuck.id)) && !s.Has(stuck.id, 10),
+          "a damaged file that cannot be deleted is no longer held");
+    s.Keep(stuck.id, stuck.bytes);
+    s.Settle();
+    check(!s.Has(stuck.id, 10), "and while it stands nothing is taken for kept in its place");
+    ::SetFileAttributesW(KeptAt(dir, stuck.id).c_str(), FILE_ATTRIBUTE_NORMAL);
+    s.Keep(stuck.id, stuck.bytes);
+    s.Settle();
+    check(s.Has(stuck.id, 10) && Reads(s, 9, stuck.id, 10, Answer::Product), "once it can be deleted it is replaced");
 
     s.DevBlind(true);
     check(!s.Has(good.id, 10) && !s.KeptFile(good.id).empty() && Reads(s, 6, good.id, 10, Answer::Miss),
@@ -285,8 +297,10 @@ void TestWhatDeletes(Checker& check, const std::wstring& root) {
 
 void TestClear(Checker& check, const std::wstring& root) {
     const std::wstring dir = root + L"\\clear";
-    const File a = Make(20);
-    check(Place(dir, a.id, a.bytes), "a file to clear is written");
+    const File a = Make(20), held = Make(21);
+    check(Place(dir, a.id, a.bytes) && Place(dir, held.id, held.bytes) &&
+              ::SetFileAttributesW(KeptAt(dir, held.id).c_str(), FILE_ATTRIBUTE_READONLY),
+          "the files to clear are written");
     const std::wstring folder = dir + L"\\content\\" + files::FolderOf(a.id);
     const std::wstring named = folder + L"\\" + files::NameOf(a.id);
     const std::wstring dead = named + L"." + std::to_wstring(kNoProcess) + L".tmp";
@@ -304,8 +318,11 @@ void TestClear(Checker& check, const std::wstring& root) {
     check(Put(dead, a.bytes) && Put(above, a.bytes), "files to leave and to take are written");
     s.Clear();
     s.Settle();
-    check(!Stands(named) && !Stands(dead) && !Stands(own) && s.Current().files == 0 && !s.Has(a.id, 10),
-          "Clear deletes every kept file and temporary, and the index empties");
+    check(!Stands(named) && !Stands(dead) && !Stands(own) && !s.Has(a.id, 10),
+          "Clear deletes every kept file and temporary");
+    check(s.Current().files == 1 && s.Has(held.id, 10) && Stands(KeptAt(dir, held.id)),
+          "and the index keeps only what could not be deleted");
+    ::SetFileAttributesW(KeptAt(dir, held.id).c_str(), FILE_ATTRIBUTE_NORMAL);
     check(Stands(foreign) && Stands(shortTemp) && Stands(above), "Clear leaves foreign files, and what is in no two-hex folder");
 }
 
@@ -462,13 +479,16 @@ bool Body() {
         SweepDead(data);
         const std::wstring root = data + L"\\" + kScratchPrefix + std::to_wstring(::GetCurrentProcessId());
         Remove(root);
-        check(files::MakeFolder(root).ok(), "the scratch folder is made");
-        TestBound(check, root);
-        TestWhatDeletes(check, root);
-        TestClear(check, root);
-        TestLinks(check, root);
-        TestLongPath(check, root);
-        TestQueueAndTickets(check, root);
+        if (files::MakeFolder(root).ok() && Put(root + L"\\probe", std::vector<uint8_t>(1))) {
+            TestBound(check, root);
+            TestWhatDeletes(check, root);
+            TestClear(check, root);
+            TestLinks(check, root);
+            TestLongPath(check, root);
+            TestQueueAndTickets(check, root);
+        } else {
+            UE_LOGI("content_store selftest: the disk cases are skipped, the mod's data folder takes no write");
+        }
         Remove(root);
     }
     if (check.pass == check.total) {
