@@ -815,6 +815,9 @@ msgstr "[[Click to assign a keybind to this event.]]"
 msgid "Clock"
 msgstr "[[Clock]]"
 
+msgid "Close"
+msgstr "[[Close]]"
+
 msgid "Close the program that holds the file and start the game again."
 msgstr "[[Close the program that holds the file and start the game again.]]"
 
@@ -1386,6 +1389,9 @@ msgstr "[[More custom content is offered: pause menu > Players > Custom content]
 msgid "Move"
 msgstr "[[Move]]"
 
+msgid "Move me"
+msgstr "[[Move me]]"
+
 msgid "Multiplayer cancelled: you left the world."
 msgstr "[[Multiplayer cancelled: you left the world.]]"
 
@@ -1777,6 +1783,9 @@ msgstr "[[Port to open:]]"
 msgid "Position and camera readout"
 msgstr "[[Position and camera readout]]"
 
+msgid "Position readout"
+msgstr "[[Position readout]]"
+
 msgid "Position readout: the host has not allowed this."
 msgstr "[[Position readout: the host has not allowed this.]]"
 
@@ -1864,6 +1873,9 @@ msgstr "[[Report a bug]]"
 
 msgid "Report saved"
 msgstr "[[Report saved]]"
+
+msgid "Restore"
+msgstr "[[Restore]]"
 
 msgid "Restore everyone's vitals"
 msgstr "[[Restore everyone's vitals]]"
@@ -2783,6 +2795,9 @@ msgstr "[[Too many searches; wait a minute and press Enter again]]"
 msgid "Too many tries. Wait a minute, then try again."
 msgstr "[[Too many tries. Wait a minute, then try again.]]"
 
+msgid "Tools"
+msgstr "[[Tools]]"
+
 msgid "Tools the host grants"
 msgstr "[[Tools the host grants]]"
 
@@ -3209,6 +3224,9 @@ msgstr "[[duration]]"
 msgid "first 20 matches"
 msgstr "[[first 20 matches]]"
 
+msgid "food, sleep and health"
+msgstr "[[food, sleep and health]]"
+
 msgid "h"
 msgstr "[[h]]"
 
@@ -3322,11 +3340,17 @@ msgstr "[[rep-gated]]"
 msgid "talking"
 msgstr "[[talking]]"
 
+msgid "the host has not allowed this"
+msgstr "[[the host has not allowed this]]"
+
 msgid "the radio"
 msgstr "[[the radio]]"
 
 msgid "this device"
 msgstr "[[this device]]"
+
+msgid "to the nearest safe floor"
+msgstr "[[to the nearest safe floor]]"
 
 msgid "trigger"
 msgstr "[[trigger]]"

@@ -88,6 +88,7 @@
 #include "ui/settings_check_dialog.h"
 #include "ui/net_stats_panel.h"
 #include "ui/fonts.h"
+#include "ui/host_tools/host_tools_window.h"
 #include "ui/host_tools/spawn_menu_tools.h"
 #include "ui/scale.h"
 #include "coop/dev/menu_proceed.h"
@@ -670,6 +671,7 @@ void Start() {
     // The Players page of the pause menu: its two pause-menu watches, its session-end surface and its observers. Once, before
     // any session can exist.
     ui::pause_players::Install();
+    ui::host_tools::window::Install();   // the Tools window: its watches, before any session
 
     // Test only (VOTVCOOP_MENU_PROCEED=1): auto-advance past the content-warning screen so an
     // autonomous run reaches the main menu. Never on by default.

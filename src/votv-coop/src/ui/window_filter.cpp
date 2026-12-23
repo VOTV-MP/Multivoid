@@ -68,10 +68,10 @@ bool EventModalCheckOff() {
 }
 
 // A press of a user-bound event key is taken when no overlay surface captures input, no window or dialog of ours is up,
-// the chat's typing bar is down and the game does not own text input; its auto-repeats are taken too and fire nothing. Only the press is recorded here; the event
-// fires from a task posted to the game thread (ui/cheat_event_binds.h). It draws nothing, so whether the overlay came up is
-// not asked. The cheap question first: with no bound key live, nothing after it is asked. A drill's posted key is
-// counted.
+// the chat's typing bar is down and the game does not own text input; its auto-repeats are taken too and fire nothing.
+// Only the press is recorded here; the event fires from a task posted to the game thread (ui/cheat_event_binds.h). It draws
+// nothing, so whether the overlay came up is not asked. The cheap question first: with no bound key live, nothing after it
+// is asked. The cheat drill's posted key is counted.
 bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     namespace binds = ui::cheat_panes;
     namespace owner = coop::input::input_owner;

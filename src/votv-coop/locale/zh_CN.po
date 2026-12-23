@@ -1158,6 +1158,10 @@ msgstr "点击为这个事件指定按键绑定。"
 msgid "Clock"
 msgstr "时钟"
 
+#: src/ui/host_tools/host_tools_window.cpp
+msgid "Close"
+msgstr ""
+
 #: src/ui/settings_check_dialog.cpp
 #, fuzzy
 msgid "Close the program that holds the file and start the game again."
@@ -1629,7 +1633,7 @@ msgstr[0] "忘记你对 %d 个服务器的选择？它们会再次询问你。"
 msgid "Forgets your answers, so every server asks you again."
 msgstr "忘记你的选择，每个服务器都会再次询问你。"
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Free camera"
 msgstr "自由相机"
@@ -1735,7 +1739,7 @@ msgstr "绿到红"
 msgid "Grey"
 msgstr "灰色"
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
@@ -2100,6 +2104,10 @@ msgstr "有更多自定义内容可供下载：暂停菜单 > 玩家 > 自定义
 msgid "Move"
 msgstr "移动"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "Move me"
+msgstr ""
+
 #: src/coop/session/host_state.cpp
 #, fuzzy
 msgid "Multiplayer cancelled: you left the world."
@@ -2165,7 +2173,7 @@ msgstr "静音我的麦克风"
 msgid "My microphone boost"
 msgstr "我的麦克风增益"
 
-#: src/ui/dev_menu.cpp
+#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Myself"
 msgstr "我自己"
@@ -2731,6 +2739,10 @@ msgstr "需开放的端口："
 msgid "Position and camera readout"
 msgstr "位置与镜头读数"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "Position readout"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Position readout: the host has not allowed this."
@@ -2878,12 +2890,16 @@ msgstr "报告错误"
 msgid "Report saved"
 msgstr "报告已保存"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "Restore"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Restore everyone's vitals"
 msgstr "恢复所有人的状态"
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Restore my vitals"
 msgstr "恢复我的状态"
@@ -3342,12 +3358,12 @@ msgstr "从主菜单移除 Multivoid 背后人员的名单。"
 msgid "Talk mode"
 msgstr "说话模式"
 
-#: src/coop/dev/event_trigger.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Teleport"
 msgstr "传送"
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Teleport to the host"
 msgstr "传送到房主身边"
@@ -4381,6 +4397,10 @@ msgstr "搜索次数太多；请等一分钟再按 Enter"
 msgid "Too many tries. Wait a minute, then try again."
 msgstr "尝试次数过多。请等待一分钟后再试。"
 
+#: src/ui/host_tools/host_tools_window.cpp
+msgid "Tools"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Tools the host grants"
@@ -4450,7 +4470,7 @@ msgstr "解除封禁后，该玩家可以再次加入。"
 msgid "Unlimited"
 msgstr "不限"
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Unstuck"
 msgstr "脱困"
@@ -5066,6 +5086,10 @@ msgstr "时长"
 msgid "first 20 matches"
 msgstr "前 20 个匹配项"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "food, sleep and health"
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "h"
@@ -5248,6 +5272,10 @@ msgstr "受声望限制"
 msgid "talking"
 msgstr "正在说话"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "the host has not allowed this"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "the radio"
@@ -5257,6 +5285,10 @@ msgstr "收音机"
 #, fuzzy
 msgid "this device"
 msgstr "这台设备"
+
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "to the nearest safe floor"
+msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -5465,13 +5497,13 @@ msgctxt "server_browser"
 msgid "Version"
 msgstr "版本"
 
-#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "setting_value"
 msgid "Off"
 msgstr "关"
 
-#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "setting_value"
 msgid "On"

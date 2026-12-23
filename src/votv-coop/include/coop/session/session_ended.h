@@ -9,7 +9,8 @@
 //   peer-leave edges are suppressed.
 // Add sites, in the harness boot, which runs once before any session can exist: ui::host_tools::spawn_menu_tools::Install
 //   (the spawn menu's switch), then chat_bar::Close (beside the window filter's Init), then ui::pause_players::Install
-//   (after the overlay's Init): the pause menu's Players page. A session cannot end before that, so no replay.
+//   (after the overlay's Init): the pause menu's Players page, and ui::host_tools::window::Install after it: the Tools
+//   window. A session cannot end before that, so no replay.
 
 #pragma once
 

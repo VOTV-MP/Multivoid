@@ -1034,6 +1034,10 @@ msgstr ""
 msgid "Clock"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_window.cpp
+msgid "Close"
+msgstr ""
+
 #: src/ui/settings_check_dialog.cpp
 msgid "Close the program that holds the file and start the game again."
 msgstr ""
@@ -1415,7 +1419,7 @@ msgstr[1] ""
 msgid "Forgets your answers, so every server asks you again."
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 msgid "Free camera"
 msgstr ""
 
@@ -1501,7 +1505,7 @@ msgstr ""
 msgid "Grey"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr ""
 
@@ -1790,6 +1794,10 @@ msgstr ""
 msgid "Move"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "Move me"
+msgstr ""
+
 #: src/coop/session/host_state.cpp
 msgid "Multiplayer cancelled: you left the world."
 msgstr ""
@@ -1844,7 +1852,7 @@ msgstr ""
 msgid "My microphone boost"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_myself.cpp
 msgid "Myself"
 msgstr ""
 
@@ -2300,6 +2308,10 @@ msgstr ""
 msgid "Position and camera readout"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "Position readout"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "Position readout: the host has not allowed this."
 msgstr ""
@@ -2417,11 +2429,15 @@ msgstr ""
 msgid "Report saved"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "Restore"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Restore everyone's vitals"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 msgid "Restore my vitals"
 msgstr ""
 
@@ -2801,11 +2817,11 @@ msgstr ""
 msgid "Talk mode"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_myself.cpp
 msgid "Teleport"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 msgid "Teleport to the host"
 msgstr ""
 
@@ -3634,6 +3650,10 @@ msgstr ""
 msgid "Too many tries. Wait a minute, then try again."
 msgstr ""
 
+#: src/ui/host_tools/host_tools_window.cpp
+msgid "Tools"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "Tools the host grants"
 msgstr ""
@@ -3689,7 +3709,7 @@ msgstr ""
 msgid "Unlimited"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 msgid "Unstuck"
 msgstr ""
 
@@ -4188,6 +4208,10 @@ msgstr ""
 msgid "first 20 matches"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "food, sleep and health"
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 msgid "h"
 msgstr ""
@@ -4337,12 +4361,20 @@ msgstr ""
 msgid "talking"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "the host has not allowed this"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 msgid "the radio"
 msgstr ""
 
 #: src/coop/interactables/claim_deny_gate.cpp
 msgid "this device"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "to the nearest safe floor"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -4521,12 +4553,12 @@ msgctxt "server_browser"
 msgid "Version"
 msgstr ""
 
-#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "Off"
 msgstr ""
 
-#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "On"
 msgstr ""

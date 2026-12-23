@@ -1174,6 +1174,10 @@ msgstr "Щёлкните, чтобы назначить клавишу для э
 msgid "Clock"
 msgstr "Часы"
 
+#: src/ui/host_tools/host_tools_window.cpp
+msgid "Close"
+msgstr ""
+
 #: src/ui/settings_check_dialog.cpp
 #, fuzzy
 msgid "Close the program that holds the file and start the game again."
@@ -1647,7 +1651,7 @@ msgstr[2] "Забыть ваши ответы для %d серверов? Каж
 msgid "Forgets your answers, so every server asks you again."
 msgstr "Забывает ваши ответы, и каждый сервер спросит вас снова."
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Free camera"
 msgstr "Свободная камера"
@@ -1753,7 +1757,7 @@ msgstr "От зелёного"
 msgid "Grey"
 msgstr "Серый"
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "HOME тоже переключает. WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстро, колесо меняет скорость."
@@ -2118,6 +2122,10 @@ msgstr "Предлагается ещё пользовательский кон�
 msgid "Move"
 msgstr "Перемещение"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "Move me"
+msgstr ""
+
 #: src/coop/session/host_state.cpp
 #, fuzzy
 msgid "Multiplayer cancelled: you left the world."
@@ -2185,7 +2193,7 @@ msgstr "Выключить мой микрофон"
 msgid "My microphone boost"
 msgstr "Усиление моего микрофона"
 
-#: src/ui/dev_menu.cpp
+#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Myself"
 msgstr "Я сам"
@@ -2754,6 +2762,10 @@ msgstr "Какой порт открыть:"
 msgid "Position and camera readout"
 msgstr "Показания положения и камеры"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "Position readout"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Position readout: the host has not allowed this."
@@ -2901,12 +2913,16 @@ msgstr "Сообщить об ошибке"
 msgid "Report saved"
 msgstr "Отчёт сохранён"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "Restore"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Restore everyone's vitals"
 msgstr "Восстановить жизненные показатели всех"
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Restore my vitals"
 msgstr "Восстановить мои жизненные показатели"
@@ -3369,12 +3385,12 @@ msgstr "Убирает из главного меню список людей, �
 msgid "Talk mode"
 msgstr "Режим разговора"
 
-#: src/coop/dev/event_trigger.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Teleport"
 msgstr "Телепорт"
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Teleport to the host"
 msgstr "Телепортироваться к хосту"
@@ -4408,6 +4424,10 @@ msgstr "Слишком много поисков; подождите минут�
 msgid "Too many tries. Wait a minute, then try again."
 msgstr "Слишком много попыток. Подождите минуту и попробуйте снова."
 
+#: src/ui/host_tools/host_tools_window.cpp
+msgid "Tools"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Tools the host grants"
@@ -4477,7 +4497,7 @@ msgstr "После разбана этот игрок снова сможет з
 msgid "Unlimited"
 msgstr "Без ограничений"
 
-#: src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Unstuck"
 msgstr "Освободиться"
@@ -5096,6 +5116,10 @@ msgstr "длительность"
 msgid "first 20 matches"
 msgstr "первые 20 совпадений"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "food, sleep and health"
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "h"
@@ -5278,6 +5302,10 @@ msgstr "по репутации"
 msgid "talking"
 msgstr "говорит"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "the host has not allowed this"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "the radio"
@@ -5287,6 +5315,10 @@ msgstr "радио"
 #, fuzzy
 msgid "this device"
 msgstr "это устройство"
+
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "to the nearest safe floor"
+msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -5499,13 +5531,13 @@ msgctxt "server_browser"
 msgid "Version"
 msgstr "Версия"
 
-#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "setting_value"
 msgid "Off"
 msgstr "Выкл"
 
-#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "setting_value"
 msgid "On"
