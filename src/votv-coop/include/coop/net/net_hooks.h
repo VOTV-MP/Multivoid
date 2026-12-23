@@ -36,6 +36,10 @@ struct NetHooks {
     // re-announce), so a bulk type that is not pre-world may be received. False across a world change. Any thread. Null
     // reads as no.
     bool (*ownWorldReady)() = nullptr;
+    // The host's mute, asked of each voice frame a client sent, a stop marker too: true drops the frame, so it is
+    // neither stored nor relayed. A stop marker is never dropped; the ask only counts it. Null drops nothing. Net
+    // thread.
+    bool (*voiceMuted)(Session& session, int slot, bool stopMarker) = nullptr;
 };
 
 }  // namespace coop::net

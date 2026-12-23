@@ -5,6 +5,7 @@
 #include "coop/comms/chat_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/moderation/mute.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/fake_link_steps.h"  // the `wr` origin of net.fakelink_steps
 #include "coop/net/intent_bucket.h"
@@ -112,6 +113,7 @@ void OnAnnounce(coop::net::Session& session, int slot) {
         session.MarkSlotWorldReady(slot, true);
         coop::net::fake_link_steps::NoteOrigin(coop::net::fake_link_steps::Origin::WorldReady);
         coop::subsystems::ConnectReplayForSlot(slot);
+        coop::moderation::mute::ConformSlot(slot);  // a muted joiner is told now that their world is up
         ConsumeAnnounce(session, slot);
         // The joined-the-game line fires at the joiner's puppet appearance; this call announces only a
         // puppet that spawned before world-ready (a pre-world menu pose), a no-op otherwise.

@@ -55,6 +55,7 @@
 #include "coop/props/snapshot_census.h"  // the completeness census tail on SnapshotComplete
 #include "coop/props/container_contents_sync.h"  // park ageing anchored to the snapshot bracket
 #include "coop/save/save_transfer.h"
+#include "coop/moderation/mute.h"  // HostTick: a mute's end
 #include "coop/moderation/seen_players.h"
 #include "coop/dev/restore_vitals.h"
 #include "coop/session/teleport_client.h"
@@ -179,6 +180,8 @@ void Update(net::Session& session, void* localPlayer) {
     coop::server_settings_sync::HostTick(session);
     // The local dev grants follow: each proved client's own bits, and the host's own.
     coop::session::grants_sync::HostTick(session);
+    // A mute whose end has come is dropped, and its player told.
+    coop::moderation::mute::HostTick();
 
     // The drain. The switch handles the inline cases; everything else falls to the default, which
     // chains the family routers (each returns true iff it owns the kind, so the family's own switch

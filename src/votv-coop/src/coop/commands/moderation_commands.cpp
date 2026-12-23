@@ -35,6 +35,7 @@ const char* ResultName(ModResult r) {
         case ModResult::Same: return "Same";
         case ModResult::NoPosition: return "NoPosition";
         case ModResult::Seated: return "Seated";
+        case ModResult::NotMuted: return "NotMuted";
     }
     return "?";
 }

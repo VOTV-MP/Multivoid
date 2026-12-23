@@ -13,6 +13,7 @@
 #include "coop/comms/chat_rate.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/moderation/mute.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
@@ -346,6 +347,13 @@ void OnReliable(const uint8_t* bytes, size_t len, int senderSlot) {
     if (verdict != TalkVerdict::Talk) {
         Refuse(senderSlot, verdict == TalkVerdict::Interval ? "inside 0.66 s of its last line"
                                                             : "past the chat bucket");
+        return;
+    }
+    // A muted player's line is refused before it is read. After the rate, so they are told at most once per line
+    // the rate let through.
+    if (auto* s = g_session.load(std::memory_order_acquire);
+        s && coop::moderation::mute::RefuseLine(*s, senderSlot)) {
+        Refuse(senderSlot, "muted on this server");
         return;
     }
     coop::net::ChatMessagePayload payload{};

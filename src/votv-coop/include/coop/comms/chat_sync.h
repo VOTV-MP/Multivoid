@@ -58,7 +58,8 @@ void QueueSend(const std::string& utf8Text);
 
 // HOST receiver: a client's chat INTENT, its raw bytes and the transport's slot. Judged first by the
 // sender's chat rate (coop/comms/chat_rate.h: a refused line is dropped for good, with no answer), then
-// its length, then validated, committed and broadcast. A client that somehow receives one drops it --
+// by the mute (coop/moderation/mute.h: a muted player's line is dropped and they are told), then its
+// length, then validated, committed and broadcast. A client that somehow receives one drops it --
 // nothing sends ChatMessage to a client any more. Game thread.
 void OnReliable(const uint8_t* bytes, size_t len, int senderSlot);
 

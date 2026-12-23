@@ -63,8 +63,11 @@ inline PlayerToken TokenFor(int slot, uint16_t playerNo, uint32_t generation) {
 // an unban of an id that was not banned. Failed: the verb was refused by the engine side (a
 // teleport the host's own body could not take). Same: a teleport whose two ends are one player.
 // NoPosition: a teleport whose destination has no readable position. Seated: a teleport whose subject occupies a
-// seat in the host's own table (a seat is left by the player, never by a move).
-enum class ModResult : uint8_t { Done, NoSession, Gone, NoId, NotBanned, Failed, Same, NoPosition, Seated };
+// seat in the host's own table (a seat is left by the player, never by a move). NotMuted: an unmute
+// of an id that was not muted.
+enum class ModResult : uint8_t {
+    Done, NoSession, Gone, NoId, NotBanned, Failed, Same, NoPosition, Seated, NotMuted
+};
 
 // The reason a kick or a ban carries when none was typed: it rides the close and a ban's record
 // stores it.
@@ -79,6 +82,10 @@ void SetSession(coop::net::Session* session);
 // running and its role is Host. The one answer to "is there a running hosted session". Game
 // thread; logs nothing.
 bool HostedSessionRunning();
+
+// The session while a hosted session runs, else null: what a verb module beside this one (mute) acts
+// through. Game thread; logs nothing.
+coop::net::Session* HostedSession();
 
 // The slot's remote address as a ban key, or empty. An address is a ban key only when it is the
 // player's own, on a direct path: GNS clears the address of an ICE-relayed path

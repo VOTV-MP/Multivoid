@@ -130,11 +130,37 @@ the SAT console's `scrape`, which zeroes it without `setEvent` (`coop/interactab
 change and when hosting starts (`coop/voice/jam`); the net thread reads the session's copy, and the log has one line at each end
 of a jam. A client's own event count is not the host's, so a client has no jam hint `[?]`.
 
+### The mute
+
+A mute silences one player for everyone. From that moment their chat lines and their voice reach nobody, the host
+included; voice already on its way, some tens of milliseconds, still plays. The muted player is told, in their own
+language, for how long and why. A line they still type is answered that it was not sent, and when the time runs out
+or the mute is lifted they are told at once. Everyone's roster says the player is muted on this server.
+
+The mute is the host's. It is kept in the hosted server's folder as `mutes.json`, by the player's proved id and with
+its end, so leaving and joining again does not lift it and it survives a restart of the host
+(`coop/moderation/mute_list`). If that file cannot be read, it mutes nobody and the host does not rewrite it.
+
+Both gates are on the host and ask the store each time (`coop/moderation/mute`). A muted client's chat line is
+refused after the rate check and before the text is read, so it enters no record. The net thread drops a muted
+speaker's voice frames before they are stored or relayed; a burst's stop marker passes, since it is never decoded.
+With nobody muted the voice gate costs one atomic load a frame. While anybody is muted, a seat whose player id is
+not proved is refused by both gates.
+
+The roster flag and the notice follow the store at the events: a mute or a lift, the muted player's Join and their
+world coming up, and the earliest end of a mute, which the host's tick compares with the clock.
+
+The mute covers chat and voice and nothing else. It does not stop commands, pings, a prop's name tag, a painting's
+name, a nickname, the reason typed into a moderation command, or text the game itself keeps in the world (signal
+names, desk and database entries). It is by player id: a player who makes a new identity is a new player, and the
+tool against that is a ban.
+
 ## Who owns what
 
 | State | Owner | Shape |
 |---|---|---|
 | a chat line | the host's record | a client's line is an intent; the host commits and broadcasts |
+| a mute | the host | a record by player id with its end, in the server's folder; the roster row carries the flag |
 | a ping | the host | a client's ping is an ask; the host judges it and sends it to all |
 | the feed | each peer | its own view, two tiers |
 | a voice frame | the speaker | an unreliable stream through the host |
@@ -152,6 +178,7 @@ of a jam. A client's own event count is not the host's, so a client has no jam h
 | `Ping` | the host to all | the pinging player's slot and the point |
 | `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop and radio |
 | `VoiceState` | each peer, relayed | muted, disabled, whispering |
+| `MuteNotice` | the host to one client | their own mute: muted, a line refused, or lifted; the seconds left and the reason |
 
 ## Late join
 
@@ -161,7 +188,8 @@ under T. Live chat toward a slot starts only after its seed has been sent, and t
 is contiguous so a seed can never be discarded as old. Voice presence states are replayed. The radios' jam needs no
 answer for a joiner: it lives on the host, whose count is the game's own, so a joiner's radio is dropped like anyone's
 while an event runs, and a host that starts hosting during an event reads its count at its first tick (`coop/voice/jam`).
-A ping is transient: a joiner gets none of the live ones.
+A ping is transient: a joiner gets none of the live ones. A muted player who joins is refused from their first line and
+frame and told when their world is up; everyone else who joins reads the mute in the first roster rows.
 
 ## Known limits
 
@@ -175,6 +203,8 @@ A ping is transient: a joiner gets none of the live ones.
 | The radio ignores `voice.distance_cm` and plays at the master and per-player volumes; a muted player stays at the volume floor | `[?]` `coop/voice/voice_engine_play` |
 | A client has no jam hint: its own event count is not the host's, so its radio key sends and nobody hears it | `[V]` `coop/voice/jam` |
 | The game's default input table binds no H | `[?]` the game's DefaultInput.ini |
+| A mute is by player id: a player with a new identity is not muted; a ban is the tool against that | `[V]` `coop/moderation/mute_list` |
+| A mute stops chat and voice only, not commands, pings, names or text the game keeps in the world | `[V]` `coop/moderation/mute` |
 
 ## Code map
 
@@ -182,6 +212,7 @@ A ping is transient: a joiner gets none of the live ones.
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
+| mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |

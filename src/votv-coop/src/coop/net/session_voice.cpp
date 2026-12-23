@@ -5,9 +5,11 @@
 // receive-side inbox store (StoreVoiceFrame, net thread, called from HandleMessage's case) and
 // the game-thread batch drain (DrainVoiceFrames). A per-sender FIFO STREAM, not the newest-wins
 // pose model: every arrival queues, and ordering and loss live in the per-payload voice seq at
-// the jitter buffer (coop/voice/voice_playback). The inbox is per-slot fixed rings: no
-// net-thread heap alloc, per-sender overflow fairness. Mutex discipline: voiceInboxMutex_
-// only.
+// the jitter buffer (coop/voice/voice_playback). The inbox is per-slot fixed rings, with
+// per-sender overflow fairness. No net-thread heap alloc while nobody is muted; with somebody
+// muted the mute gate copies the sender's id for each frame (at most about 50 a second a
+// speaker), which is accepted. Mutex discipline: no two locks are held at once
+// (voiceInboxMutex_ here, the gate's own inside the hook).
 
 #include "coop/net/session.h"
 
@@ -74,6 +76,11 @@ void Session::StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int
         kVoiceFrameHeadBytes + vm.frame.opusLen > bodyLen)
         return;  // truncated/poisoned datagram
     if (cfg_.role == Role::Host && voiceJam_.Drops(vm.frame)) return;   // a jammed radio frame: neither stored nor relayed
+    // A muted player's frame is neither stored nor relayed, so the host does not hear it either. A stop marker (no
+    // voice in it) passes, as the jam's does.
+    if (cfg_.role == Role::Host && hooks_.voiceMuted &&
+        hooks_.voiceMuted(*this, peerSlot, vm.frame.opusLen == 0 || (vm.frame.flags & kVoiceFlagStop) != 0))
+        return;
     {
         std::lock_guard<std::mutex> lk(voiceInboxMutex_);
         VoiceSlotRing& r = voiceRings_[routeSlot];

@@ -15,6 +15,7 @@
 #include "coop/config/config_registry.h"  // the my-name default
 #include "coop/text/utf8_codec.h"
 #include "coop/session/session_manager.h"
+#include "coop/moderation/mute.h"
 #include "coop/moderation/seen_players.h"
 
 #include "coop/element/player.h"
@@ -396,6 +397,8 @@ bool HandleJoinMessage(net::Session& session,
         const std::string proved = session.ProvedGuidForSlot(senderSlot);
         if (IsValidGuid(proved)) {
             coop::roster_ledger::SetGuid(senderSlot, proved);
+            // A mute kept from before is on the row before the roster goes out.
+            coop::moderation::mute::ConformSlot(senderSlot);
         } else {
             // Unreachable on the admission path (a seat is spent only after a verified proof); if
             // it fires, the exchange changed shape and this peer's stored inventory would read as a

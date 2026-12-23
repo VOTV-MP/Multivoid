@@ -25,13 +25,6 @@ namespace {
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// The session iff it is running and hosted, else null: the one place the question is answered.
-coop::net::Session* HostedSession() {
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (s == nullptr || !s->running() || s->role() != coop::net::Role::Host) return nullptr;
-    return s;
-}
-
 // Resolve the hosted session, or null with a log line, so every action is a no-op outside one.
 coop::net::Session* HostSession(const char* action) {
     auto* s = HostedSession();
@@ -64,6 +57,13 @@ bool EndHeld(const coop::net::Session& s, const TeleportEnd& e) {
 
 void SetSession(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+}
+
+// The one place the question is answered.
+coop::net::Session* HostedSession() {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (s == nullptr || !s->running() || s->role() != coop::net::Role::Host) return nullptr;
+    return s;
 }
 
 bool HostedSessionRunning() { return HostedSession() != nullptr; }
