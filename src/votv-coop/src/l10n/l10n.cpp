@@ -1,11 +1,10 @@
-// l10n/l10n.cpp -- the lookups, Label, and Init: the language chosen and its catalogue built once.
+// l10n/l10n.cpp -- the lookups and Init: the language chosen and its catalogue built once.
 
 #include "l10n/l10n.h"
 
 #include "catalog.h"
 #include "locale_choice.h"
 #include "po_reader.h"
-#include "quiet.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
@@ -16,7 +15,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
-#include <cstring>
 #include <cwchar>
 #include <string>
 #include <vector>
@@ -146,34 +144,6 @@ const char* Tc(const char* ctx, const char* msgid) {
 
 const char* Tn(const char* singular, const char* plural, unsigned long long n) {
     return Plural(nullptr, singular, plural, n);
-}
-
-Label::Label(const char* text, const char* id) {
-    if (!text) text = "";
-    if (!id) id = "";
-    const size_t idLen = std::strlen(id);
-    if (idLen > 64) {
-        // An id is a literal of ours; one this long is a defect at its call site, said once.
-        static std::atomic<bool> s_said{false};
-        if (!detail::g_selftestQuiet.load(std::memory_order_relaxed) && !s_said.exchange(true))
-            UE_LOGE("l10n: a widget id of %zu bytes ('%.32s') -- keep ids short", idLen, id);
-    }
-    // The id is kept whole and the text is cut to fit, at a UTF-8 boundary: a cut id would collide.
-    const size_t tail = 3 + idLen;
-    size_t room = tail < sizeof(buf_) - 1 ? sizeof(buf_) - 1 - tail : 0;
-    size_t n = std::strlen(text);
-    if (n > room) {
-        n = room;
-        while (n > 0 && (static_cast<unsigned char>(text[n]) & 0xC0) == 0x80) --n;   // never split a sequence
-    }
-    std::memcpy(buf_, text, n);
-    size_t pos = n;
-    const size_t idKept = idLen < sizeof(buf_) - 1 - pos - 3 ? idLen : sizeof(buf_) - 1 - pos - 3;
-    std::memcpy(buf_ + pos, "###", 3);
-    pos += 3;
-    std::memcpy(buf_ + pos, id, idKept);
-    pos += idKept;
-    buf_[pos] = '\0';
 }
 
 const char* ActiveLocale() {

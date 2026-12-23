@@ -13,9 +13,6 @@ the files of src/votv-coop as tokens (l10n_pot.py's lexer) and flags a literal t
   fmt     an l10n::Fmt or l10n::FmtSpan whose FORMAT is a literal, not an l10n::T: a composed line nobody can
           translate; over the same folders as feed
 
-The ImGui rule (the `imgui` surface of the allowlist) is measured by a separate scan and not gated here: ImGui
-retires to native screens and takes no new ImGui surface.
-
 A hit is evidence: a literal that reaches a sink through a variable, or sits in a narrow static table without
 L10N_MARK, is invisible to this scan, and the count is a floor. The runtime sink log (the dev row l10n_sink_log)
 reads what this scan cannot.
@@ -49,8 +46,7 @@ DEFAULT_ALLOW = HERE / "l10n_raw_allow.txt"
 
 GATED_COUNT = 0   # the number of unallowed hits this gate lets through; never raised, an allowlist line says why instead
 
-SURFACES = ("imgui", "native", "feed", "fmt")   # the allowlist's vocabulary; the imgui lines belong to the deslop scan
-FLOW_SURFACES = ("native", "feed", "fmt")
+SURFACES = ("native", "feed", "fmt")   # the allowlist's vocabulary, and what is scanned
 UI_DIR = "src/votv-coop/src/ui/"
 SRC_DIR = "src/votv-coop/src/"
 # (folder, file globs): native also reads the headers, where a screen's static answer tables live, and the two places
@@ -75,8 +71,8 @@ CONVERSION = re.compile(r"%(?:[0-9]+\$)?[-+ #0]*[0-9]*(?:\.[0-9]+)?(?:ll|l|z|h)?
 
 
 def visible_letters(lit):
-    """Letters a player reads in a label: what stands before an `##id`, without its format conversions."""
-    shown = CONVERSION.sub("", lit.split("##")[0])
+    """Letters a player reads in a literal, without its format conversions."""
+    shown = CONVERSION.sub("", lit)
     return sum(c.isalpha() for c in shown)
 
 
@@ -205,7 +201,7 @@ def raw_flow(scan, toks, surfaces):
                 last = i
 
 
-def flow_hits(rel, text, surfaces=FLOW_SURFACES):
+def flow_hits(rel, text, surfaces=SURFACES):
     """(hits, waived) of the flow rule over one file's text, for the named flow surfaces. Inline waivers count."""
     s = FlowScan(rel, text)
     raw_flow(s, list(L.tokens(text)), surfaces)
@@ -254,10 +250,10 @@ def run_scan(root, allow_text):
     """{"surfaces": {name: {"files", "hits", "allowed", "waived"}}, "errors": []} over the flow surfaces' folders."""
     allow = load_allow(allow_text)
     used = [0] * len(allow)
-    res = {"surfaces": {s: {"files": 0, "hits": [], "allowed": [], "waived": []} for s in FLOW_SURFACES}, "errors": [],
+    res = {"surfaces": {s: {"files": 0, "hits": [], "allowed": [], "waived": []} for s in SURFACES}, "errors": [],
            "allow": allow, "used": used, "malformed": malformed_allow(allow_text), "entries": {}}
     seen_files = {}
-    for surface in FLOW_SURFACES:
+    for surface in SURFACES:
         for d, globs in SURFACE_DIRS[surface]:
             for g in globs:
                 found = sorted((root / d).rglob(g))
@@ -270,7 +266,7 @@ def run_scan(root, allow_text):
         except OSError as e:
             res["errors"].append("%s: %s" % (rel, e.strerror or e))
             continue
-        hits, waived = flow_hits(rel, text, tuple(s for s in FLOW_SURFACES if s in surfaces))
+        hits, waived = flow_hits(rel, text, tuple(s for s in SURFACES if s in surfaces))
         for s in surfaces:
             res["surfaces"][s]["files"] += 1
         for h in hits:
@@ -292,25 +288,25 @@ def _key(h):
 
 
 def render(res):
-    total = sum(len(res["surfaces"][s]["hits"]) for s in FLOW_SURFACES)
+    total = sum(len(res["surfaces"][s]["hits"]) for s in SURFACES)
     out = ["l10n_raw: %d unallowed raw player string(s) in native/feed/fmt; the gate stands at %d"
            % (total, GATED_COUNT)]
-    for s in FLOW_SURFACES:
+    for s in SURFACES:
         for h in sorted(res["surfaces"][s]["hits"], key=_key):
             out.append("raw-string[%s] %s:%d %s" % (s, h["file"], h["line"], h["text"]))
     out += ["error: " + e for e in res["errors"]]
-    # A line of a flow surface that allowed nothing is stale. `*` and `imgui` lines serve the other scan too.
-    stale = [a for a, n in zip(res["allow"], res["used"]) if n == 0 and a[1] in FLOW_SURFACES]
+    # A line of one surface that allowed nothing is stale. `*` lines serve the deslop scan too.
+    stale = [a for a, n in zip(res["allow"], res["used"]) if n == 0 and a[1] in SURFACES]
     out += ["error: allowlist line matches no hit: %s %s %s" % (a[0], a[1], a[2]) for a in stale]
     out += ["error: allowlist line %d is malformed (needs `<surface|*> <target> -- <reason>`)" % n
             for n in res["malformed"]]
-    empty = [s for s in FLOW_SURFACES if res["surfaces"][s]["files"] == 0]
+    empty = [s for s in SURFACES if res["surfaces"][s]["files"] == 0]
     out += ["error: the %s surface read no file (a folder was renamed, or --root is wrong)" % s for s in empty]
     # Each scanned folder and glob must read a file of its own: a surface that still reads src/ui reads 183 files
     # after the session files or the world boot were renamed away.
     gone = [k for k, n in sorted(res.get("entries", {}).items()) if n == 0]
     out += ["error: the %s surface read no file under %s (%s): renamed or moved?" % k for k in gone]
-    for s in FLOW_SURFACES:
+    for s in SURFACES:
         r = res["surfaces"][s]
         out.append("  %-7s %3d file(s)  %4d hit(s)  %4d allowed  %3d waived"
                    % (s, r["files"], len(r["hits"]), len(r["allowed"]), len(r["waived"])))
@@ -330,7 +326,7 @@ def fixture(name):
 
 def selftest():
     failures = []
-    for surf in FLOW_SURFACES:
+    for surf in SURFACES:
         for kind in ("pos", "neg"):
             name = "raw_string_%s_%s.cpp" % (surf, kind)
             try:
@@ -351,7 +347,7 @@ def selftest():
         failures.append("the allowlist: a file glob reads wrong (%d lines)" % len(allow))
     if not allowed_by(allow, {"surface": "feed", "file": "z.cpp", "lit": "JOIN -- OPEN"}) or \
             allowed_by(allow, {"surface": "feed", "file": "z.cpp", "lit": "JOIN"}) or \
-            not allowed_by(allow, {"surface": "imgui", "file": "z.cpp", "lit": " Title "}):
+            not allowed_by(allow, {"surface": "fmt", "file": "z.cpp", "lit": " Title "}):
         failures.append("the allowlist: AllowText reads wrong (a literal holding ' -- ', the * surface, trimming)")
     # an inline waiver on the line, or on a comment-only line above it, turns a hit into a waived one
     hits, waived = flow_hits("x.cpp", 'void F() {\n  // deslop: allow raw-string -- a cue\n'
@@ -365,7 +361,7 @@ def selftest():
         failures.append("the allowlist: a malformed line is not reported")
     if render(run_scan(HERE / "no_such_tree", ""))[1] != 1:
         failures.append("a root with no source folders must exit 1, not read as clean")
-    probe_res = {"surfaces": {s: {"files": 1, "hits": [], "allowed": [], "waived": []} for s in FLOW_SURFACES},
+    probe_res = {"surfaces": {s: {"files": 1, "hits": [], "allowed": [], "waived": []} for s in SURFACES},
                  "errors": [], "allow": [("Allow", "native", "x/*", "why"), ("Allow", "*", "y/*", "why")],
                  "used": [0, 0], "malformed": []}
     if render(probe_res)[1] != 1:

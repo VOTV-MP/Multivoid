@@ -9,7 +9,7 @@
 // Keys are narrow UTF-8 literals and every call is qualified `l10n::` (the extractor's rule). A lookup
 // returns the catalogue's own immutable storage, or its argument on a miss -- Tn's miss is
 // `n == 1 ? singular : plural`, the English rule -- with one hash, no allocation and no lock. The
-// catalogue is built once by Init, before the overlay's first frame, and never changes: a change of
+// catalogue is built once by Init, before the first native screen is built, and never changes: a change of
 // language takes effect at the next start. Before Init every lookup misses. Any thread.
 #pragma once
 
@@ -24,19 +24,6 @@ namespace l10n {
 const char* T  (const char* msgid);
 const char* Tc (const char* ctx, const char* msgid);
 const char* Tn (const char* singular, const char* plural, unsigned long long n);
-
-// "<text>###<id>" for an id-bearing ImGui widget, composed into its own buffer: a temporary that lives
-// to the end of the full expression, so `ImGui::Button(l10n::Label(l10n::T("Apply"), "apply"))` is
-// safe. The id is a literal and never depends on the language, so a translated label neither changes a
-// widget's id nor collides with another translated alike. Cut at a UTF-8 boundary; nothing interned.
-class Label {
-public:
-    Label(const char* text, const char* id);
-    operator const char*() const { return buf_; }
-
-private:
-    char buf_[256];
-};
 
 // Byte offsets of an argument's text inside a formatted line; begin -1 when it is absent.
 struct Span {
@@ -66,7 +53,7 @@ std::vector<std::string> AvailableLocales();
 // caller shows the tag. Not a lookup: the name is the same in every interface language.
 const wchar_t* LanguageName(const char* tag);
 
-// Once, from the harness, before the overlay's first frame: `language` is the ui.language row's value,
+// Once, from the harness, before the first native screen is built: `language` is the ui.language row's value,
 // "auto" for the Windows display language. Builds the one merged catalogue (embedded pack and override
 // files) and says what it chose and why.
 void Init(const char* language);

@@ -1,5 +1,5 @@
 // l10n/l10n_selftest.cpp -- l10n::RunSelftest: the reader, the plural evaluator, the conversion grammar,
-// the formatter, Label, the language tag and the catalogue's merge, all on in-memory input.
+// the formatter, the language tag and the catalogue's merge, all on in-memory input.
 //
 // Pure: no engine, no file, no catalogue published. The plural forms it expects come from
 // plural_vectors.inc, which an independent evaluator wrote, so a defect of ours is not mirrored in the
@@ -121,23 +121,6 @@ void Formatter(Checks& c) {
     c.Ok(FmtSpan(small, sizeof(small), &sp, "abcde%s", "Nick") == 4 && sp.begin == -1,
          "a span the cut removes whole is no span");
     c.Ok(Fmt(buf, sizeof(buf), "%s and %1$s", "x") == -1 && buf[0] == '\0', "a refused format writes nothing");
-    const Label l("Apply", "apply");
-    c.Ok(std::strcmp(l, "Apply###apply") == 0, "Label composes text and id");
-    std::string longText(300, 'x');
-    const Label cut(longText.c_str(), "keep_me");
-    const size_t len = std::strlen(cut);
-    c.Ok(len == 255 && std::strcmp(static_cast<const char*>(cut) + len - 10, "###keep_me") == 0,
-         "a long label is cut in its text and keeps its id");
-    // 84 three-byte characters are 252 bytes; with "###id" (5) the text has 250 bytes of room, which
-    // ends inside the 84th, so the text keeps 83 of them.
-    std::string han;
-    for (int i = 0; i < 84; ++i) han += "\xE4\xB8\xAD";
-    const Label hanCut(han.c_str(), "id");
-    c.Ok(std::strlen(hanCut) == 83 * 3 + 5 && std::strcmp(static_cast<const char*>(hanCut) + 83 * 3, "###id") == 0,
-         "a label's cut never splits a character");
-    const std::string longId(100, 'i');
-    const Label idLong("x", longId.c_str());
-    c.Ok(std::strlen(idLong) == 1 + 3 + 100, "an id longer than 64 bytes is still kept whole");
 }
 
 void Tags(Checks& c) {

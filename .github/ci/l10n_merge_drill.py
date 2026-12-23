@@ -249,7 +249,6 @@ def main():
     # ---- the command, on a fixture tree: the template, the merge, the gate's exit ---------------------------
     tree = work / "tree"
     mod = tree / "src" / "votv-coop"
-    write(mod / "third_party" / "imgui" / "imgui.h", "IMGUI_API bool Button(const char* label);\n")
     write(mod / "src" / "ui" / "hud.cpp",
           'void F() { l10n::T("Hello %s"); l10n::T("%1$s met %2$d"); l10n::T("Plain"); }\n')
 
@@ -404,7 +403,6 @@ def main():
     # ---- the plain run merges every pack; the check fails an unmerged one ------------------------------------
     tree2 = work / "tree2"
     mod2 = tree2 / "src" / "votv-coop"
-    write(mod2 / "third_party" / "imgui" / "imgui.h", "IMGUI_API bool Button(const char* label);\n")
     hud2 = mod2 / "src" / "ui" / "hud.cpp"
     write(hud2, 'void F() { l10n::T("Hello %s"); l10n::T("Plain"); l10n::T("Open the garage gate"); }\n')
 
@@ -450,7 +448,6 @@ def main():
     # ---- all or nothing; the check writes nothing; a layout is not content; dropped translations are named ------
     tree3 = work / "tree3"
     mod3 = tree3 / "src" / "votv-coop"
-    write(mod3 / "third_party" / "imgui" / "imgui.h", "IMGUI_API bool Button(const char* label);\n")
     hud3 = mod3 / "src" / "ui" / "hud.cpp"
     write(hud3, 'void F() { l10n::T("Hello %s"); l10n::T("Plain"); l10n::T("Open the garage gate"); }\n')
 

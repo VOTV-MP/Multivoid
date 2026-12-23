@@ -27,15 +27,13 @@ Usage:
 
 The gate's rules (the translation layer's design, WP-4):
   1. an extraction call or marker with a literal argument in a file outside the allowlist;
-  2. an id-bearing ImGui widget (a function of imgui.h whose first parameter is label, name or str_id) whose first
-     argument is an l10n::T family call rather than an l10n::Label;
-  3. an English msgid with a '%' that the conversion grammar refuses, a msgid with two or more conversions that are
+  2. an English msgid with a '%' that the conversion grammar refuses, a msgid with two or more conversions that are
      not numbered, or a plural pair whose msgids differ in their conversions;
-  4. an l10n::Fmt or l10n::FmtSpan call whose format is an l10n::T family call on literals and whose argument count
+  3. an l10n::Fmt or l10n::FmtSpan call whose format is an l10n::T family call on literals and whose argument count
      differs from that msgid's conversions;
-  5. a shipped pack (locale/*.po) holding a msgid the template does not;
-  6. a non-empty msgstr of a shipped pack, a fuzzy draft included, that the runtime's printf check would refuse;
-  7. a shipped pack whose content merging it against the template would change (run the plain command); a pack an
+  4. a shipped pack (locale/*.po) holding a msgid the template does not;
+  5. a non-empty msgstr of a shipped pack, a fuzzy draft included, that the runtime's printf check would refuse;
+  6. a shipped pack whose content merging it against the template would change (run the plain command); a pack an
      editor re-wrapped or re-ordered the flags of says the same and passes, and the plain run leaves it as saved.
 The check also prints, for every pack but the pseudo-locale, how much of it a person has reviewed; counts never fail.
 """
@@ -57,8 +55,6 @@ TEMPLATE = MOD / "locale" / "multivoid.pot"
 # brackets is one that is not -- whatever a real pack covers, and the selftest's read of every embedded pack puts each
 # English msgid through the C++ conversion check. Android's tag for the same instrument; a player may pick it.
 PSEUDO = MOD / "locale" / "en_XA.po"
-IMGUI_H = MOD / "third_party" / "imgui" / "imgui.h"
-
 # The files that may hold player text (the design's D6), relative to src/votv-coop/. Edited with each call-site
 # sheet; a file outside it may not extract.
 ALLOWLIST = [
@@ -300,20 +296,9 @@ def literal(arg):
 
 # ---- the scan -------------------------------------------------------------------------------------------------
 
-def widget_names():
-    # The pinned header is the authority on which calls take a label; without it the gate cannot judge a call site,
-    # so it refuses rather than read none.
-    if not IMGUI_H.is_file():
-        sys.exit("l10n_pot: %s is absent -- run: git submodule update --init src/votv-coop/third_party/imgui"
-                 % IMGUI_H.relative_to(ROOT).as_posix())
-    text = IMGUI_H.read_text(encoding="utf-8", errors="replace")
-    return set(re.findall(r"IMGUI_API\s+[\w\s\*]*?\b(\w+)\s*\(\s*const\s+char\s*\*\s*(?:label|name|str_id)\b", text))
-
-
 def scan():
     entries = {}   # (ctx, id) -> {"plural": str|None, "refs": set}
     problems = []
-    widgets = widget_names()
     sources = sorted(p for p in MOD.rglob("*") if p.suffix in (".cpp", ".h", ".inc") and "third_party" not in p.parts)
     for path in sources:
         rel = path.relative_to(MOD).as_posix()
@@ -352,10 +337,6 @@ def scan():
                             problems.append("%s: msgid %r has two or more conversions and no argument numbers" % (where, m))
                 except ValueError as err:
                     problems.append("%s: msgid %r refused by the conversion grammar: %s" % (where, vals["id"], err))
-            elif name.split("::")[-1] in widgets and name.startswith("ImGui::") and args:
-                first = args[0]
-                if first and first[0][0] == "ident" and first[0][1] in T_FAMILY:
-                    problems.append("%s: %s takes a translated label without l10n::Label" % (where, name))
             elif name in ("l10n::Fmt", "l10n::FmtSpan") and args:
                 fmt_index = 2 if name == "l10n::Fmt" else 3
                 if len(args) <= fmt_index:
@@ -488,12 +469,11 @@ def unmerged(po, template_text):
 
 
 def set_root(root):
-    global ROOT, MOD, TEMPLATE, PSEUDO, IMGUI_H
+    global ROOT, MOD, TEMPLATE, PSEUDO
     ROOT = pathlib.Path(root).resolve()
     MOD = ROOT / "src" / "votv-coop"
     TEMPLATE = MOD / "locale" / "multivoid.pot"
     PSEUDO = MOD / "locale" / "en_XA.po"
-    IMGUI_H = MOD / "third_party" / "imgui" / "imgui.h"
 
 
 def main():
