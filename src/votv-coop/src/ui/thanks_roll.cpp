@@ -424,6 +424,12 @@ bool Hidden() {
 
 bool IsHidden() { return g_hidden; }
 
+void OnLanguageChanged() {
+    g_rebuild = true;       // the section titles are looked up at a build
+    g_fit = 0;              // and their widths differ between languages, so the sizes are tried again
+    g_lastAttemptMs = 0;
+}
+
 std::optional<uint8_t> RootVisibility() {
     void* const root = g_root.Get();
     return root ? ue_wrap::umg::WidgetVisibility(root) : std::nullopt;

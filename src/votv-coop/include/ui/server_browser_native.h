@@ -57,6 +57,10 @@ void* BackButton();
 // once per build (the dev autoopen) sees a rebuild. Game thread.
 int BuildCount();
 
+// The mod's language changed (coop/language): the built screen is let go, closed first if it is up, and built again at the
+// next menu tick; the list's search text, tab, includes, sort and pick stay. Game thread.
+void OnLanguageChanged();
+
 // Which row the pointer is on, and which row is chosen; -1 or empty when none. Read-only, and
 // it exists because those two facts had no observer outside the pixels: hover was silently
 // dead for as long as the screen existed (the walk was gated on Slate's hover of the list,

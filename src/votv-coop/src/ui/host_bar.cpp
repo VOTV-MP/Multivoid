@@ -13,6 +13,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/level_name.h"
 #include "ue_wrap/engine/save_slots_screen.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -54,6 +55,8 @@ void* g_menu = nullptr;           // the menu it was built for (compared, never 
 // The menu a failure was decided for: said once and left, since the same menu's screen will not change and the inject asks
 // every second. Slot-checked, so a rebuilt menu at the reused address is a new menu.
 ue_wrap::CachedObjRef g_failedFor;
+
+const char* BarWords() { return l10n::T("Host this game (multiplayer)"); }
 
 bool Latch(void* menu) {
     g_failedFor.Set(menu);
@@ -136,6 +139,13 @@ bool Placed(void* menu) { return menu && menu == g_menu && g_bar.Alive() && g_sc
 
 void* Button() { return g_bar.Get(); }
 
+// Relabelled in place: a second bar is never built on a screen whose room is already made.
+void OnLanguageChanged() {
+    void* const bar = g_bar.Get();
+    if (void* const text = bar ? U::ChildAt(bar, 0) : nullptr)
+        ue_wrap::engine::SetWidgetText(text, coop::text::FromUtf8Lossy(BarWords()).c_str());
+}
+
 void Forget() {
     if (void* const old = g_bar.Get()) WC::UnbindClicked(old);
     g_bar.Reset();
@@ -179,8 +189,7 @@ bool Install(void* menu) {
     // is changed until the bar and its click exist. The box is attached to the band last of these, so a failure before that
     // leaves the band as it was, and one after removes the box again.
     void* const row = NS::Spawn(L"HorizontalBox", lay.band);
-    void* const bar = row ? NS::BuildButton(row, play, coop::text::FromUtf8Lossy(l10n::T("Host this game (multiplayer)")).c_str(),
-                                            NS::kPickListBtnPx)
+    void* const bar = row ? NS::BuildButton(row, play, coop::text::FromUtf8Lossy(BarWords()).c_str(), NS::kPickListBtnPx)
                           : nullptr;
     if (!bar) {
         UE_LOGW("host_bar: the bar could not be built");

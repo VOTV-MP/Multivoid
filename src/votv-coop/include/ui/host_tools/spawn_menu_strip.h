@@ -18,6 +18,9 @@ void Install();
 // The menu is up: build the strip into it if this widget has none yet.
 void OnMenuShown();
 
+// The mod's language changed (coop/language): the strip leaves the menu and is built at its next showing; the choices stay.
+void OnLanguageChanged();
+
 // A session ended: one prop, in front of me.
 void ResetChoices();
 

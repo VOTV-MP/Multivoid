@@ -36,12 +36,14 @@
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "coop/dev/multiplayer_click_drill.h"  // dev drill: the red arm that leaves Back and the actions unbound
 #include "ui/server_browser_selftest.h"  // the dev phase machine; ships dark
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
@@ -134,6 +136,7 @@ bool ScrollRed() {
 void* g_menu     = nullptr;   // the ui_menu_C we built into (compared, never dereferenced)
 void* g_switcher = nullptr;
 void* g_root     = nullptr;   // our UUserWidget
+ue_wrap::CachedObjRef g_rootRef;   // the same tree, for a caller that is not the menu's tick and may outlive the menu
 void* g_scrimW   = nullptr;   // the full-screen scrim -- the thing that absorbs a stray click
 void* g_backBtn  = nullptr;   // BACK, bottom left, the last row of the button band: the lowest widget of the window,
                               // what the fit probe measures
@@ -413,6 +416,9 @@ bool BuildScreen(void* switcher) {
             return false;
         }
     }
+    g_rootRef.Set(root);
+    // The box says what the list is narrowed by, which the model kept if this screen replaces one built before.
+    if (!rows::Search().empty()) ui::native_text_field::SetText(search, rows::Search());
     UE_LOGI("server_browser_native: screen built (root=%p table=%p) after %d attempt(s)",
             root, ui::server_browser_table::Panel(), g_buildAttempts + 1);
     return true;
@@ -527,8 +533,21 @@ void ReleaseScreen() {
     ui::server_browser_filter::Forget();
     ui::server_browser_table::Forget();
     ui::server_browser_pane::Forget();
-    ui::native_text_field::Release(g_search);   // the widget died with its menu: nothing to touch, only the handle to drop
+    ui::native_text_field::Release(g_search);   // the handle and its event entries; the tree goes with its menu or is removed
     g_search = nullptr;
+}
+
+// Everything held about a built screen, so that the next menu tick builds one. The rows model keeps what narrows the list.
+void DropScreen() {
+    ReleaseScreen();   // before the pointers go: their rows must not outlive the widgets
+    g_rootRef.Reset();
+    g_root = g_backBtn = g_scrimW = g_frame = g_column = nullptr;
+    coop::dev::connwords_drill::OnMenuGone();
+    coop::dev::offline_drill::OnMenuGone();
+    panels::Forget();
+    g_page.ForgetMenu();
+    g_buildAttempts = 0;
+    g_toldTheUser = false;
 }
 
 }  // namespace
@@ -561,6 +580,14 @@ bool CloseNow() {
 
 bool IsOpen() { return g_page.Shown(); }
 
+void OnLanguageChanged() {
+    void* const root = g_rootRef.Get();
+    if (!root) return;   // not built, or gone with its menu
+    if (g_page.Shown()) Hide("the language changed");
+    if (void* const parent = U::WidgetParent(root)) U::RemoveChild(parent, root);
+    DropScreen();
+}
+
 void* BackButton() { return g_backBtn; }
 
 int BuildCount() { return g_builds; }
@@ -588,15 +615,9 @@ void OnMenuTick(void* menu, void* switcher) {
     // A new menu instance: the old widgets died with it, so rebuild.
     if (menu != g_menu) {
         g_menu = menu;
-        g_root = nullptr;
-        ReleaseScreen();   // before the pointers go: the widgets died with the menu, and their rows must not outlive it
-        g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
-        coop::dev::connwords_drill::OnMenuGone();
-        coop::dev::offline_drill::OnMenuGone();
-        panels::Forget();
-        rows::Forget();   // the new search box is empty, and the list must not stay filtered by the old text
+        DropScreen();
+        rows::Forget();   // a new menu's search box is empty, and the list must not stay filtered by the old text
         g_findText.clear();   // nor by a find asked in the old box
-        g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
         // The frame donor is a UImage owned by the old menu's ui_settings; kept across the rebuild,
         // CloneStyle would copy 0x88 bytes out of a destroyed widget.
         NS::ForgetBorderDonor();

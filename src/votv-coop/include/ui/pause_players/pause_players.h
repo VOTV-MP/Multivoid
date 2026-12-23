@@ -39,6 +39,10 @@ void OnPauseFrame(void* menu);
 // The session ended: the button collapses, an open page closes and hands the switcher back, the model clears.
 void OnSessionEnd();
 
+// The mod's language changed (coop/language): the Players button is relabelled, and the page, built in the words of its day, is
+// closed if it shows and let go, to be built at the next press.
+void OnLanguageChanged();
+
 // The host's join code and open port, as the status lines show them (the types: ui/pause_players/pause_players_code.h). The page
 // stores one value and applies it at each build and open; a session end clears it. Install hands every change of coop::host_code here, and the
 // Players-page drill injects its own.
@@ -51,6 +55,7 @@ bool EnsureButton(void* menu, ue_wrap::widget_click::Handler onPressed);   // in
 void ShowButton(bool on);
 bool ButtonShown();                  // shown now
 void DropButton();                   // the menu died: the widget side is forgotten
+void RelabelButton();                // the mod's language changed: the standing button says its word anew
 void* ButtonNow();                   // [dev] the injected button, null before the first enterPause in a session
 void FollowHelpBlink(void* menu);    // the pause ticker's tick has run: the label takes Help & Info's colour if it moved
 void HighlightRead(void* menu, dev::HighlightView& out);   // [dev] the four colours as the widgets hold them

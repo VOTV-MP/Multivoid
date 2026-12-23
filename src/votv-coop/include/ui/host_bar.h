@@ -20,6 +20,9 @@ bool Install(void* menu);
 // True when the bar stands in `menu`'s slot screen.
 bool Placed(void* menu);
 
+// The mod's language changed (coop/language): the standing bar says its words anew.
+void OnLanguageChanged();
+
 // The bar, or null when none stands: for a drill that presses it as a player does.
 void* Button();
 

@@ -46,6 +46,8 @@ bool                  g_buttonOn = false;     // the Players button is shown (th
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
+std::wstring ButtonWords() { return Wide(l10n::T("Players")); }
+
 // Help & Info's label (tex_btnhelp) and the Players label, the two TextBlocks whose colours multiply under the button tint.
 struct LabelColor {
     FLinearColor color{};
@@ -134,7 +136,7 @@ bool EnsureButton(void* menu, ue_wrap::widget_click::Handler onPressed) {
         void* const parent = NS::ReadPtr(NS::ReadPtr(settings, static_cast<int32_t>(P::off::UWidget_Slot)),
                                          static_cast<int32_t>(P::off::UPanelSlot_Parent));
         const int index = parent ? U::IndexOfChild(parent, settings) + 1 : 0;
-        if (!E::InjectCanvasButton(settings, Wide(l10n::T("Players")).c_str(), &btn, index)) return false;
+        if (!E::InjectCanvasButton(settings, ButtonWords().c_str(), &btn, index)) return false;
         g_button.Set(btn);
         g_buttonIn = menu;
         CopyHelpTint(menu, btn);
@@ -157,6 +159,11 @@ void ShowButton(bool on) {
 bool ButtonShown() { return g_buttonOn; }
 
 void* ButtonNow() { return g_button.Get(); }
+
+void RelabelButton() {
+    void* const btn = g_button.Get();
+    if (void* const text = btn ? U::ChildAt(btn, 0) : nullptr) E::SetWidgetText(text, ButtonWords().c_str());
+}
 
 // The Players label follows the game's own Help & Info blink at the game's own write: ticker_paused_C's tick sets tex_btnhelp's
 // colour while the pause menu is visible (about four times a second), and the post of the watch on that tick calls this, so the

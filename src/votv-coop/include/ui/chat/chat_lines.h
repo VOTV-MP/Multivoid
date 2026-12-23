@@ -25,6 +25,10 @@ void Page(int direction);
 // The game window's size changed: the screen's size is read again on the next ticks.
 void OnViewportResized();
 
+// The mod's language changed (coop/language): the strip that says new messages are below is built again. The lines said stay
+// as they were said.
+void OnLanguageChanged();
+
 // The most animated characters one effect step of the lines has written, since the process started. For a drill.
 unsigned EffectPeak();
 

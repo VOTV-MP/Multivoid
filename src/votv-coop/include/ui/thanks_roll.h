@@ -33,4 +33,7 @@ void OnMenuTick(void* menu, void* versionText);
 bool IsHidden();
 std::optional<uint8_t> RootVisibility();
 
+// The mod's language changed (coop/language): the roll is built again, from the widest size.
+void OnLanguageChanged();
+
 }  // namespace ui::thanks_roll

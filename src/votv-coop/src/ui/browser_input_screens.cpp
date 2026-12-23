@@ -22,12 +22,14 @@
 #include "ui/password_catcher.h"
 #include "ui/server_browser_page.h"    // the browser this one hands over to and returns to
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
@@ -81,6 +83,7 @@ struct Screen {
     TF::Field* field2  = nullptr;   // nullptr unless the Spec asks for one
     int32_t    index   = -1;
     std::string lastStatus;
+    ue_wrap::CachedObjRef rootRef;   // the root again, for a caller that is not the menu's tick
 };
 
 // How many windows there are: the Spec table's size, which every loop over the windows takes.
@@ -200,6 +203,17 @@ void ReleaseScreen(Screen& s) {
     ue_wrap::widget_click::Unbind(s.settingsBtn);
 }
 
+// Every window's handles and the page latch, dropped, so that the next menu tick builds the windows. Release, not Destroy: a
+// tree that died with its menu must not be sent RemoveChild.
+void DropScreens() {
+    for (Screen& s : g_screen) {
+        ReleaseScreen(s);
+        s = Screen{};
+    }
+    g_page.ForgetMenu();
+    g_buildAttempts = 0;
+}
+
 void SetStatus(Screen& s, const std::string& utf8, const FLinearColor& col) {
     if (!s.status || utf8 == s.lastStatus) return;
     s.lastStatus = utf8;
@@ -298,6 +312,7 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     }
 
     s.root = shell.root;
+    s.rootRef.Set(s.root);
     s.scrim = shell.scrim;
     // The add's return is checked, so an IndexOfChild of -1 has a reason the log can name.
     void* slot = U::AddChild(switcher, s.root);
@@ -591,6 +606,15 @@ void Close() {
 
 bool IsOpen() { return g_page.Shown(); }
 
+void OnLanguageChanged() {
+    const int open = OpenIdx();
+    if (open >= 0 && g_screen[open].rootRef.Get()) Hide("the language changed");   // never on a menu that died
+    for (const Screen& s : g_screen)
+        if (void* const root = s.rootRef.Get())
+            if (void* const parent = U::WidgetParent(root)) U::RemoveChild(parent, root);
+    DropScreens();
+}
+
 std::string FieldText(Kind kind) {
     const TF::Field* f = g_screen[Idx(kind)].field;
     return f ? TF::Text(f) : std::string();
@@ -619,11 +643,9 @@ bool SecondFieldFocused(Kind kind) {
     return TF::Focused(g_screen[Idx(kind)].field2);
 }
 
-
 std::string StatusText(Kind kind) {
     return g_screen[Idx(kind)].lastStatus;
 }
-
 
 void OnMenuTick(void* menu, void* switcher) {
     if (!menu || !switcher) return;
@@ -637,15 +659,7 @@ void OnMenuTick(void* menu, void* switcher) {
 
     if (menu != g_menu) {
         g_menu = menu;
-        for (Screen& s : g_screen) {
-            // Release, not Destroy: the widgets died with the menu instance, so the field must
-            // unhook its focus and free its handle without dispatching RemoveChild into a tree that
-            // no longer exists.
-            ReleaseScreen(s);
-            s = Screen{};
-        }
-        g_page.ForgetMenu();
-        g_buildAttempts = 0;
+        DropScreens();
     }
     // A code join that ended in anything but a password ask (success, cancel, the player's own game, a refusal, a lost link): the
     // code the window kept is not wanted now. After the menu check above, so the box it empties belongs to the live menu.

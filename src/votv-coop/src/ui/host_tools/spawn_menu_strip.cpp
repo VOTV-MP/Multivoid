@@ -22,6 +22,7 @@
 #include "ue_wrap/engine/size_box_limits.h"
 #include "ue_wrap/engine/spawn_menu.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/engine/widget_values.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -64,7 +65,7 @@ constexpr float kGapPx = 12.f;               // between the check box and the st
 size_t g_countAt = 0;                        // into kCounts
 uint16_t g_targetNo = 0;                     // the chosen player's number, never reused in a session; 0 = in front
 int g_lastAsked = -1;                        // [dev] the target of the last request the strip made
-ue_wrap::CachedObjRef g_menu, g_countButton, g_targetButton;
+ue_wrap::CachedObjRef g_menu, g_row, g_countButton, g_targetButton;
 int Chosen() { return kCounts[g_countAt]; }
 bool g_watching = false;                     // the pre stands and the gate is held: while a strip does
 void* g_pressFn = nullptr;
@@ -171,6 +172,7 @@ void Drop() {
     if (void* const b = g_countButton.Raw()) WC::UnbindClicked(b);
     if (void* const b = g_targetButton.Raw()) WC::UnbindClicked(b);
     g_menu.Reset();
+    g_row.Reset();
     g_countButton.Reset();
     g_targetButton.Reset();
 }
@@ -232,6 +234,7 @@ bool Build(void* menu) {
         return false;
     }
     g_menu.Set(menu);
+    g_row.Set(row);
     g_countButton.Set(count);
     g_targetButton.Set(target);
     Watch();
@@ -287,6 +290,13 @@ void OnMenuShown() {
         sSaid = true;
         UE_LOGW("spawn_menu_strip: the spawn menu did not take the strip (said once)");
     }
+}
+
+void OnLanguageChanged() {
+    void* const row = g_row.Get();
+    if (!row) return;   // no strip stands: the next one is built in the words of its day
+    if (void* const parent = U::WidgetParent(row)) U::RemoveChild(parent, row);
+    Drop();
 }
 
 void ResetChoices() {

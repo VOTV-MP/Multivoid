@@ -551,6 +551,10 @@ void Tick() {
 
 void OnViewportResized() { g_resizeTicks = kResizeTicks; }
 
+void OnLanguageChanged() {
+    if (g_tree.more) BuildMore();
+}
+
 DrillView ReadForDrill(bool resetPeak) {
     if (resetPeak) CW::g_builtPeak = 0;
     DrillView view;

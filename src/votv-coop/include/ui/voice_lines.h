@@ -18,6 +18,9 @@ namespace ui::voice_lines {
 // Once per game-thread pump tick. `session` is null before the harness has one.
 void Tick(const coop::net::Session* session);
 
+// The mod's language changed (coop/language): the next tick writes the standing lines again.
+void OnLanguageChanged();
+
 // What the last Tick left on the screen, for a drill: whether a line is on the viewport, how many stand, and
 // each standing line's text block and image, top to bottom. Game thread.
 struct View {

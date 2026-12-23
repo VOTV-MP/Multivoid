@@ -514,6 +514,16 @@ void OnSessionEnd() {
     CaptureEnd();
 }
 
+void OnLanguageChanged() {
+    Validate();
+    detail::RelabelButton();
+    if (!g_pageBuilt) return;
+    ClosePage("the language changed");
+    if (void* const root = g_pageRoot.Get())
+        if (void* const parent = U::WidgetParent(root)) U::RemoveChild(parent, root);
+    DropPageWidgets();
+}
+
 namespace {
 
 // The host's join code state (coop::host_code, on the game thread) as the status line's view.

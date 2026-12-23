@@ -34,6 +34,10 @@ void Open(Kind kind);
 // The status line `kind`'s screen shows under its boxes right now, empty before it is built. Game thread.
 std::string StatusText(Kind kind);
 
+// The mod's language changed (coop/language): an open window closes, and the built windows are let go and built again at
+// the next menu tick. Game thread.
+void OnLanguageChanged();
+
 // Close whichever is open, deferred the same way. `IsOpen` answers for either.
 void Close();
 bool IsOpen();

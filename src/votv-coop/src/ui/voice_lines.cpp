@@ -283,6 +283,8 @@ void Tick(const coop::net::Session* session) {
     if (!Write(key)) Fail();
 }
 
+void OnLanguageChanged() { g_stale = true; }
+
 View Look() {
     View view{};
     view.shown = g_up > 0 && SF::IsShown(g_surface);
