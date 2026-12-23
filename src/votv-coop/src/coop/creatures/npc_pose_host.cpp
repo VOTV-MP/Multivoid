@@ -12,6 +12,7 @@
 // is npc_mirror.cpp; host PRE/POST/interceptor + lifecycle stay in npc_sync.cpp.
 
 #include "coop/creatures/geom_octa_sync.h"  // OnNpcSpawnSent: the Octa's events follow its spawn's send
+#include "coop/creatures/npc_pose_rest.h"    // Due: a creature standing still is not streamed
 #include "coop/creatures/npc_sync.h"
 
 #include "coop/element/mirror_manager.h"
@@ -137,7 +138,7 @@ void TickPoseStream() {
     static std::vector<coop::net::EntityPoseSnapshot> batch;
     batch.clear();
 
-    // Fair-share rotation for >kMaxNpcBatchEntries tracked NPCs (the 32-wisp swarm
+    // Fair-share rotation for >kMaxNpcBatchEntries NPCs due (the 32-wisp swarm
     // overflows the 31-entry MTU cap). Without it Snapshot's stable order starves the SAME tail
     // NPCs every tick (frozen mirrors); rotating the start index spreads the loss evenly
     // (~31/N of ticks each -- the MTA far-sync rotation shape). No wire change.
@@ -163,7 +164,6 @@ void TickPoseStream() {
             continue;
         }
         if (!connected) continue;  // no peers: lifecycle-only pass, no batch to build
-        if (static_cast<int>(batch.size()) >= coop::net::kMaxNpcBatchEntries) { ++truncated; continue; }
         coop::net::EntityPoseSnapshot snap{};
         snap.elementId = static_cast<uint32_t>(el->GetId());
         ue_wrap::FVector loc{};
@@ -213,8 +213,12 @@ void TickPoseStream() {
             snap.stateBits |= coop::net::kEntityPoseBitHasKerfurState;
             if (kSpooky) snap.stateBits |= coop::net::kEntityPoseBitKerfurSpooky;
         }
+        // A creature standing still takes no entry; only those due share the datagram.
+        if (!coop::npc_pose_rest::Due(snap)) continue;
+        if (static_cast<int>(batch.size()) >= coop::net::kMaxNpcBatchEntries) { ++truncated; continue; }
         batch.push_back(snap);
     }
+    coop::npc_pose_rest::Trim(total);
     if (!connected) return;  // publish is peer-dependent
     if (truncated > 0) {
         static bool s_warnedTrunc = false;
