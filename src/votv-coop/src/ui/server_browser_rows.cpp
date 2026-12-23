@@ -5,8 +5,7 @@
 
 #include "coop/net/master_slots.h"       // which master the rows on screen belong to
 #include "coop/session/session_manager.h"
-#include "coop/text/case_fold.h"
-#include "coop/text/utf8_codec.h"
+#include "coop/text/name_filter.h"
 #include "ui/server_browser_filter.h"   // which lobbies the include boxes leave out
 #include "ue_wrap/core/log.h"
 
@@ -47,19 +46,6 @@ int  g_rowsSlot = -1;
 // A Refresh asks for the sort to be applied again, and what it fetches is the data that sort is for: the request stays until
 // that data arrives.
 bool g_sortOnData = false;
-
-// Lower-cased by the build's own fold, so a Cyrillic or Greek name matches its other case (the nickname arbiter's rule).
-std::u32string Fold(const std::string& utf8) {
-    std::u32string out;
-    const std::wstring w = coop::text::FromUtf8Lossy(utf8.data(), utf8.size());
-    for (size_t i = 0; i < w.size();) {
-        uint32_t cp = 0;
-        const size_t units = coop::text::DecodeCodepoint(w, i, &cp);
-        out.push_back(coop::text::CaseFold(cp));
-        i += (units != 0) ? units : 1;
-    }
-    return out;
-}
 
 // The order invariant, watched rather than assumed: the same lobbies shown in a different order without a player's action is
 // the defect. Two digests of what is shown, one over the id sequence and one over the id set, each keyed by the sort: a sort
@@ -107,7 +93,7 @@ void SortInto(std::vector<const Row*>& rows) {
     if (g_sort.key == SortKey::Server) {
         std::vector<std::pair<std::u32string, const Row*>> keyed;
         keyed.reserve(rows.size());
-        for (const Row* r : rows) keyed.emplace_back(Fold(r->name), r);
+        for (const Row* r : rows) keyed.emplace_back(coop::text::FoldForMatch(r->name), r);
         std::stable_sort(keyed.begin(), keyed.end(), [desc](const auto& a, const auto& b) {
             return desc ? a.first > b.first : a.first < b.first;
         });
@@ -147,7 +133,7 @@ void Reorder(bool sortAgain) {
 
 bool MatchesSearch(const Row& r) {
     if (g_searchFold.empty()) return true;
-    return Fold(r.name).find(g_searchFold) != std::u32string::npos;
+    return coop::text::FoldForMatch(r.name).find(g_searchFold) != std::u32string::npos;
 }
 
 // A row the master's find named: a player of that lobby matches what the player asked for.
@@ -253,7 +239,7 @@ int HiddenRows() { return g_hidden; }
 void SetSearch(const std::string& utf8) {
     if (utf8 == g_search) return;
     g_search = utf8;
-    g_searchFold = Fold(utf8);
+    g_searchFold = coop::text::FoldForMatch(utf8);
     Rebuild(false);
 }
 

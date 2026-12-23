@@ -69,7 +69,7 @@ int HiddenRows();
 
 // ---- the player's choices ----------------------------------------------------------------
 
-// The search text, as typed (UTF-8): server names are matched case-folded, anywhere in the name. Empty shows every server.
+// The search text, as typed (UTF-8): server names are matched composed and case-folded, anywhere in the name. Empty shows every server.
 void               SetSearch(const std::string& utf8);
 const std::string& Search();
 
