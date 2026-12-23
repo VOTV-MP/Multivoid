@@ -121,8 +121,11 @@ void ReadPutInputs(uint8_t slot, uint32_t eid, const SR::SaveRecord& record, boo
     // hold. `slowable` is false for the host's own capture, which is not bounded (internal::FloppyBoundOk).
     int32_t maxReadWrites = 0;
     // Each disc class's own default bounds it: a zip drive holds 1024, a plain floppy 32 (Ghezra/Multivoid issue 52).
+    // The red disc_bound_base: every disc is bounded by the plain floppy's default, so a zip drive is refused.
+    static const bool s_boundBase = coop::config::ResolveFlag(coop::config_registry::rows::disc_bound_base);
+    void* const boundCls = s_boundBase ? ue_wrap::object_index::ClassByName(L"prop_floppyDisc_C") : cls;
     const bool disc =
-        ue_wrap::floppy_disc::IsDiscClass(cls) && ue_wrap::floppy_disc::ReadDefaultReadWrites(cls, maxReadWrites);
+        ue_wrap::floppy_disc::IsDiscClass(cls) && ue_wrap::floppy_disc::ReadDefaultReadWrites(boundCls, maxReadWrites);
     p.leafOk = internal::FloppyBoundOk(slowable, disc, record, maxReadWrites);
     if (!p.leafOk) return;
     p.filterRead = ci::FilterHolds(ci::InventoryOf(actor), cls, p.filterHolds);

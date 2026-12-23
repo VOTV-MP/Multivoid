@@ -140,6 +140,7 @@ bool SpawnFixture(const FVector& at, const FVector& fwd) {
     case Arm::PutFood:   itemPath = kFoodPath; itemCls = ue_wrap::asset_load::LoadObjectByPath(itemPath); break;
     case Arm::PutNested:
     case Arm::PutEmpty:  itemPath = kBoxPath; itemCls = ue_wrap::asset_load::LoadObjectByPath(itemPath); break;   // the gembox
+    case Arm::PutZip:    itemPath = kZipPath; itemCls = ue_wrap::asset_load::LoadObjectByPath(itemPath); break;
     default:
         if (!PutHasItem(arm)) return true;   // the hand arms take a drive by the player's own verb
         itemCls = R::FindClass(RD::kDriveClass);
@@ -319,6 +320,7 @@ void StepHostBind() {
         if (HExpired(kHostBindMs)) Fail("the fixture was never bound and published (target eid %u, item eid %u, count %d)", te, ie, count);
         return;
     }
+    if (ArmOf() == Arm::PutZip && !PutZipNoteBorn(item)) return;
     g_hCount0 = count;
     if (ArmOf() == Arm::PutReserved) AH::dev::HoldReplies(true);   // before the client can ask: its grant is held
     char say[112];
@@ -646,7 +648,8 @@ void StepHostJudge() {
     const Arm arm = ArmOf();
     void* target = g_hTarget.Get();
     if (g_hClientOk == 0) {
-        Fail("the client's arm failed (its FAIL line says why)");
+        if (arm == Arm::PutZip) PutZipRefused();
+        else Fail("the client's arm failed (its FAIL line says why)");
         return;
     }
     const int count = CountOf(RD::EidOf(target));
@@ -697,11 +700,24 @@ void StepHostJudge() {
             return;
         }
     }
+    if (arm == Arm::PutZip) {
+        if (!PutZipJudge(target)) return;
+        PutZipPass();
+    }
     UE_LOGI("[CI-DRILL] host %s PASS", ArmName());
     Finish();
 }
 
 }  // namespace
+
+void PutInvalid(const char* fmt, ...) {
+    char buf[320];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    Invalid("%s", buf);
+}
 
 void PutHostTick(const coop::net::Session& session) {
     PutArmHostKnobs();
@@ -728,6 +744,7 @@ void PutHostReset() {
     g_hItem2.Reset();
     g_hItem3.Reset();
     PutJoinReset();
+    PutZipReset();
     g_hSub = 0;
     g_hSubMs = 0;
     g_hP2Base = 0;
