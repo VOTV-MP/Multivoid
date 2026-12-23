@@ -86,18 +86,23 @@ void ClearInventoryIndex(save_record::SaveRecord& r);
 
 // A container record's contents where its index cannot travel. AttachNested reads the contents of `r`'s own GObjStack
 // slot into r.nested (each nested container's own too, kMaxNestDepth levels deep), marks them carried and clears the
-// index: what a send site ships in the index's place. A record that is no container, or names no slot or an empty
-// one, only has its index cleared. PlaceNested writes carried contents into a slot of this machine's GObjStack and
-// sets `r`'s index to it: the slot this machine gave the same container key before while it stands, else a new one
-// appended, as the container's own Init appends one when it has none. Appending moves every slot of the array, so a
-// caller that writes a carried record must take any slot pointer after the write. False when nothing is carried or the save
-// slot or its array do not resolve. `r` is consumed: its nested records move into the slot's records, so a caller writes a
-// copy it does not need again. The player inventory's records never carry: its apply
-// writes into a save object before the world stands. `load` is the load mode of its writes (ClassLoad, save_record.h).
-// Game thread.
+// index: what a send site ships in the index's place. An empty slot is carried with no records. Not carried, the index
+// only cleared: a record that names no slot (a bag never set up, whose init and loot are still to come), one of the
+// players' own slots, a slot past the array, more than 512 records, a container kMaxNestDepth deep. The last two are
+// what the return names, anywhere in the tree: a sender that must lose nothing does not send.
+//
+// PlaceNested writes carried contents into a slot of `saveSlot`'s GObjStack and sets `r`'s index to it: the slot given
+// to the same container key before while it stands, else a new one appended, as the container's own Init appends one
+// when it has none. Appending moves every slot of the array, so a caller that writes a carried record takes any slot
+// pointer after the write. False when nothing is carried or the save object or its array do not resolve. `r` is
+// consumed: its nested records move into the slot's records, so a caller writes a copy it does not need again. `load`
+// is the load mode of its writes (ClassLoad, save_record.h). The player inventory's records never carry: its apply
+// writes into a save object before the world stands. Game thread.
 inline constexpr int kMaxNestDepth = 3;
-void AttachNested(save_record::SaveRecord& r);
-bool PlaceNested(save_record::SaveRecord& r, save_record::ClassLoad load);
+inline constexpr int32_t kPersonalSlots = 3;   // GObjStack[0..2] are the players' own; no container's contents live there
+enum class NestRead { Whole, TooMany, TooDeep };
+NestRead AttachNested(save_record::SaveRecord& r);
+bool PlaceNested(void* saveSlot, save_record::SaveRecord& r, save_record::ClassLoad load);
 
 // Re-derive what the container shows -- currVol, Mass, the display names -- through the game's own
 // verbs (updateVolumesAndMass on the container, recalculateNames on the inventory), never by raw

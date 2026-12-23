@@ -4,6 +4,7 @@
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/container_inventory.h"   // PlaceNested: a carried container's contents get a slot here
+#include "ue_wrap/actors/inventory.h"             // ResolveSaveSlot: the live save those slots are in
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -262,7 +263,7 @@ void WriteSaveRecord(uint8_t* base, const SaveRecord& r, ClassLoad load, const u
     // The contents first, into a slot of this machine's array, so the record names it; one that cannot be placed is
     // written with its index as it came (-1): the container is born empty, as before contents travelled.
     SaveRecord placed = r;
-    container_inventory::PlaceNested(placed, load);
+    container_inventory::PlaceNested(ue_wrap::inventory::ResolveSaveSlot(), placed, load);
     WriteFlat(base, placed, load, ownClass);
 }
 

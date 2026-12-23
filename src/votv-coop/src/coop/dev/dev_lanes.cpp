@@ -46,6 +46,7 @@
 #include "coop/dev/sack_drill.h"  // [dev] a client's point sack is paid by the host, once
 #include "coop/dev/equip_drill.h"  // [dev] every empty equipment slot takes an item, on either peer
 #include "coop/dev/carried_drill.h"  // [dev] a guest's filled containers across a rejoin
+#include "coop/dev/carried_selftest.h"  // [dev] which of a container record's slots are carried
 #include "coop/dev/flashlight_setup.h"  // [dev] the rig's flashlight held on
 #include "coop/dev/hook_retrieve_drill.h"  // [dev] a client takes back an anchored hook, through the host
 #include "coop/dev/nametag_drill.h"  // [dev] a prop's nametag is the host's, on every peer
@@ -559,6 +560,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::sack_drill::Tick(&session);  // [dev] the point sack drill (a latched bool read when off)
     coop::dev::equip_drill::Tick(&session);  // [dev] the equipment drill (a latched read when off)
     coop::dev::carried_drill::Tick(&session);  // [dev] the carried drill (a latched read when off)
+    coop::dev::carried_selftest::Tick(&session);  // [dev] the carried contents' engine rows (a latched read when off)
     coop::dev::hook_retrieve_drill::Tick(&session);  // [dev] the hook retrieve drill (a latched bool read when off)
     coop::dev::nametag_drill::Tick(&session);  // [dev] the nametag drill (a latched read when off)
     coop::dev::drone_call_drill::Tick(&session);  // [dev] the drone console drill (a single bool read when off)
