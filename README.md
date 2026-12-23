@@ -80,7 +80,6 @@ What comes next:
 - **Co-op for every system** of the game. Building by clients and the remaining world events are being worked on now.
 - **Voices of the Void 0.10:** 0.10 is out as an alpha preview. Multivoid stays on 0.9.0n, the stable version, and moves to 0.10 once a stable 0.10 build ships.
 - **Russian interface,** and the mod following the language chosen in the game.
-- **Demo Tools:** record your play and replay it as ghost players, with camera paths, for videos and trailers.
 
 ## About the project
 

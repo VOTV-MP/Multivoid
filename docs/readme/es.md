@@ -80,7 +80,6 @@ Lo que viene:
 - **Cooperativo para todos los sistemas** del juego. La construcción por parte de los clientes y los eventos del mundo restantes se están trabajando ahora.
 - **Voices of the Void 0.10:** la 0.10 ya salió como vista previa alpha. Multivoid se queda en la 0.9.0n, la versión estable, y pasará a la 0.10 cuando salga una build estable de la 0.10.
 - **Interfaz en ruso,** y que el mod siga el idioma elegido en el juego.
-- **Demo Tools:** graba tu partida y reprodúcela como jugadores fantasma, con trayectorias de cámara, para vídeos y tráileres.
 
 ## Sobre el proyecto
 

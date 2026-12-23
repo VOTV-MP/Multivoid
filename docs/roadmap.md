@@ -2,7 +2,7 @@
 
 Multivoid is a drop-in co-op mod, and the work ahead is one thing done to the end: every system of
 the game played together. The host stays the authority for its world; there is no plan to move
-authority out of the host's game into a separate process. The same four items are on the
+authority out of the host's game into a separate process. The same three items are on the
 [README](../README.md).
 
 | # | Item | Status |
@@ -10,7 +10,6 @@ authority out of the host's game into a separate process. The same four items ar
 | 1 | **Co-op for every system** of the game | **current**: building by clients and the remaining world events are being worked on now |
 | 2 | **Voices of the Void 0.10** | 0.10 is out as an alpha preview; Multivoid stays on 0.9.0n, the stable version, and moves once a stable 0.10 build ships |
 | 3 | **Russian interface**, and the mod following the language chosen in the game | planned |
-| 4 | **Demo Tools**: record your play and replay it as ghost players, with camera paths, for videos and trailers | planned |
 
 ## Co-op for every system (current)
 
@@ -46,8 +45,3 @@ and CI gates.
 The interface is translated through the locale packs
 ([../src/votv-coop/locale/README.md](../src/votv-coop/locale/README.md)). Next: a Russian pack, and
 the mod picking its language from the one chosen in the game rather than a separate setting.
-
-## Demo Tools
-
-Recording a play session and replaying it as ghost players, with camera paths, so that videos and
-trailers can be made from a real run. Part of Multivoid, not a separate tool.
