@@ -66,6 +66,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/session/host_code.h"  // Install: the host's join code state follows the announcer's list
 #include "coop/dev/host_code_drill.h"  // [dev] the host code drill
+#include "coop/dev/host_tools_drill.h"  // [dev] the Tools window drill
 #include "coop/dev/mods_drill.h"  // [dev] the other-mods drill
 #include "coop/session/host_intent.h"
 #include "coop/session/server_settings_sync.h"
@@ -672,6 +673,7 @@ void Start() {
     // any session can exist.
     ui::pause_players::Install();
     ui::host_tools::window::Install();   // the Tools window: its watches, before any session
+    coop::dev::host_tools_drill::Install();   // [dev] host_tools_drill: listens for the role lines
 
     // Test only (VOTVCOOP_MENU_PROCEED=1): auto-advance past the content-warning screen so an
     // autonomous run reaches the main menu. Never on by default.

@@ -21,7 +21,7 @@ void Install();
 
 // [dev] For the drill, while the tab is built: whether the game's list has been read, the rows shown after the search, a
 // shown row's name and the rank of a name (-1 when it is not shown), the list, the boxes and buttons, what the Count box
-// holds, the picked name, the picture's image widget, and whether it shows a texture.
+// holds and reads, the picked name, the picture's image widget, and whether it shows a texture.
 bool DevListed();
 int DevCount();
 std::string DevNameAt(int rank);
@@ -30,6 +30,7 @@ ui::native_row_list::List* DevList();
 void* DevSearchBox();
 void* DevCountBox();
 int DevCountValue();
+std::string DevCountText();
 void* DevSpawnButton();
 std::string DevSelected();
 void* DevPicture();

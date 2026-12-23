@@ -202,3 +202,5 @@
 #include "coop/config/config_registry_rows_dev_content_button.inc"
 // The voice keys' drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_voice_keys.inc"
+// The Tools window drill and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_host_tools.inc"

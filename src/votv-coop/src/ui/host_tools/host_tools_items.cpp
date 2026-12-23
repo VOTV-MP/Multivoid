@@ -367,6 +367,7 @@ ui::native_row_list::List* DevList() { return g_items.Built() ? &g_items.list_.R
 void* DevSearchBox() { return TF::Box(g_items.list_.Search()); }
 void* DevCountBox() { return TF::Box(g_items.count_); }
 int DevCountValue() { return TF::Number(g_items.count_); }
+std::string DevCountText() { return TF::Text(g_items.count_); }
 void* DevSpawnButton() { return g_items.spawnButton_; }
 std::string DevSelected() { return g_items.list_.Picked(); }
 void* DevPicture() { return g_items.picture_; }

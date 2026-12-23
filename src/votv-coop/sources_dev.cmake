@@ -93,6 +93,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/mods_drill.cpp
     src/coop/dev/world_rules_drill.cpp
     src/coop/dev/content_button_drill.cpp
+    src/coop/dev/host_tools_drill.cpp
+    src/coop/dev/host_tools_drill_window.cpp
+    src/coop/dev/host_tools_drill_input.cpp
     src/coop/dev/settings_opener_drill.cpp
     src/coop/dev/world_kind_probe.cpp
     src/coop/dev/hs_drill.cpp
