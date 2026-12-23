@@ -4,7 +4,8 @@
 // thin link). One item and one source slot each take at most a quarter of what is left: what is charged to them keeps them
 // busy for the time it takes at that quarter, so an item's fan-out interval scales with its bytes times the peers it goes
 // to. Delivery, not a paced rate, because delivery cannot exceed the uplink and stays honest under any send-rate law
-// (Session::LinkGoodputSumBps).
+// (Session::LinkGoodputSumBps). On an idle link that measure is near nothing and the floor alone sizes the hold, so a
+// stream whose delivery is timed (a file's) shortens its slot's hold to what its own speed says.
 //
 // Divergence from MTA, which rates each connection on its own (CLatentSendQueue.cpp:66-75): ours shares the host's uplink,
 // the real bottleneck, measured as one GNS token bucket per process.
@@ -38,7 +39,7 @@ struct Charge {
 std::deque<Charge> g_window;      // the bytes charged in the last kWindowMs
 size_t             g_windowBytes = 0;
 std::unordered_map<ItemKey, uint64_t, ItemKeyHash> g_itemBusy;  // until when an item's share is spoken for
-uint64_t           g_slotBusy[coop::players::kMaxPeers] = {};   // the same for a source slot (the host is slot 0)
+SlotHold           g_slot[coop::players::kMaxPeers];            // the same for a source slot (the host is slot 0)
 
 void Trim(uint64_t nowMs) {
     while (!g_window.empty() && nowMs - g_window.front().atMs > kWindowMs) {
@@ -72,6 +73,16 @@ void SetSession(coop::net::Session* session) { g_session.store(session, std::mem
 
 void SetOff(bool off) { g_off.store(off, std::memory_order_release); }
 
+uint32_t ChargeSlot(SlotHold& hold, uint64_t nowMs, uint64_t holdMs) {
+    hold.untilMs = std::max(hold.untilMs, nowMs) + holdMs;
+    return ++hold.charges;
+}
+
+void ReleaseSlot(SlotHold& hold, uint32_t charge, uint64_t startMs, uint64_t endMs) {
+    if (charge != hold.charges || endMs < startMs) return;
+    hold.untilMs = std::min(hold.untilMs, startMs + 4 * (endMs - startMs));
+}
+
 int64_t Bps(uint64_t nowMs) {
     Trim(nowMs);
     const int64_t own = static_cast<int64_t>(g_windowBytes) * 1000 / static_cast<int64_t>(kWindowMs);
@@ -83,7 +94,7 @@ bool Allows(uint64_t nowMs, ItemKey item, int src, size_t bytes) {
     Trim(nowMs);
     const auto busy = g_itemBusy.find(item);
     if (busy != g_itemBusy.end() && nowMs < busy->second) return false;
-    if (nowMs < g_slotBusy[SlotIndex(src)]) return false;
+    if (nowMs < g_slot[SlotIndex(src)].untilMs) return false;
     // The window: its own bytes plus these within the cap over the window. A window with no charged bytes in it always
     // lets one send start, however large: the floor is a rate, not a size.
     if (g_windowBytes == 0) return true;
@@ -91,18 +102,22 @@ bool Allows(uint64_t nowMs, ItemKey item, int src, size_t bytes) {
     return static_cast<int64_t>(g_windowBytes + bytes) * 1000 <= cap * static_cast<int64_t>(kWindowMs);
 }
 
-void Spend(uint64_t nowMs, ItemKey item, int src, size_t bytes, bool markItem) {
-    if (g_off.load(std::memory_order_acquire)) return;
+uint32_t Spend(uint64_t nowMs, ItemKey item, int src, size_t bytes, bool markItem) {
+    if (g_off.load(std::memory_order_acquire)) return 0;
     const int64_t quarter = std::max<int64_t>(1, Bps(nowMs) / 4);
     const uint64_t holdMs = static_cast<uint64_t>(bytes) * 1000 / static_cast<uint64_t>(quarter);
     if (markItem) {
         uint64_t& busy = g_itemBusy[item];
         busy = std::max(busy, nowMs) + holdMs;
     }
-    uint64_t& slot = g_slotBusy[SlotIndex(src)];
-    slot = std::max(slot, nowMs) + holdMs;
+    const uint32_t charge = ChargeSlot(g_slot[SlotIndex(src)], nowMs, holdMs);
     g_window.push_back(Charge{nowMs, bytes});
     g_windowBytes += bytes;
+    return charge;
+}
+
+void Delivered(int src, uint32_t charge, uint64_t startMs, uint64_t endMs) {
+    ReleaseSlot(g_slot[SlotIndex(src)], charge, startMs, endMs);
 }
 
 uint64_t FanoutIntervalMs(uint64_t nowMs, size_t bytes, int peers) {
@@ -117,7 +132,7 @@ void Clear() {
     g_window.clear();
     g_windowBytes = 0;
     g_itemBusy.clear();
-    for (uint64_t& s : g_slotBusy) s = 0;
+    for (SlotHold& s : g_slot) s.untilMs = 0;   // the numbers go on: a stream charged before cannot release a later charge
 }
 
 void SelfTest(const std::function<void(bool, const char*)>& check) {
@@ -132,6 +147,22 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(kLink * 10 <= kept * 12, "a sixth leaves the Save at most 20% slower");
     const int64_t keptHalf = kLink - CapBps(kLink, false);
     check(kLink * 10 > keptHalf * 12, "the idle half alone would break the 20% rule: the fraction narrows for the Save");
+
+    // A slot's hold, on one of its own: 1.9 MB at a quarter of the floor.
+    constexpr uint64_t kStart = 1000, kAtFloor = 1'900'000ull * 1000 / (kFloorBps / 4);
+    SlotHold hold;
+    const uint32_t fast = ChargeSlot(hold, kStart, kAtFloor);
+    check(kAtFloor / 1000 == 28 && hold.untilMs == kStart + kAtFloor, "a charge at the floor holds 1.9 MB for 29 s");
+    ReleaseSlot(hold, fast, kStart, kStart + 500);
+    check(hold.untilMs == kStart + 2000, "delivered in 0.5 s it holds 2 s from its start");
+    const uint32_t slow = ChargeSlot(hold, kStart + 2000, kAtFloor);
+    const uint64_t set = hold.untilMs;
+    ReleaseSlot(hold, slow, kStart + 2000, kStart + 12000);
+    check(hold.untilMs == set, "one delivered slower than a quarter of its hold keeps the hold, never a later one");
+    ChargeSlot(hold, set, kAtFloor);
+    const uint64_t later = hold.untilMs;
+    ReleaseSlot(hold, slow, kStart + 2000, kStart + 2100);
+    check(hold.untilMs == later, "a stream's end does not shorten the hold of a charge made after it");
 }
 
 }  // namespace coop::content_budget

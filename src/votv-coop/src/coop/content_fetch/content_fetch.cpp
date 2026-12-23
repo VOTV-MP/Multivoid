@@ -126,7 +126,7 @@ bool StartStream(int slot, uint32_t epoch, uint8_t kind, const Id& id, const B::
     B::EncodeFileMeta(meta, wire);
     B::SendOptions opts;
     opts.onEnd = [slot, epoch, kind, id](B::Handle, const B::SendStatus& status) {
-        g_serve.StreamEnded(slot, epoch, kind, id, status.state == B::SendState::Done);
+        g_serve.StreamEnded(slot, epoch, kind, id, status.state == B::SendState::Done, coop::net::NowMs());
     };
     return B::Send(slot, B::kTypeFile, wire, bytes, opts).Valid();
 }
@@ -147,8 +147,9 @@ FetchServe::Calls HostCalls() {
         return Budget::Allows(nowMs, ItemOf(kind, id), slot, bytes);
     };
     calls.spend = [](uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes) {
-        Budget::Spend(nowMs, ItemOf(kind, id), slot, bytes, false);   // one peer's: the file is not busy for the others
+        return Budget::Spend(nowMs, ItemOf(kind, id), slot, bytes, false);   // one peer's: the file is not busy for the others
     };
+    calls.delivered = &Budget::Delivered;
     calls.start = &StartStream;
     return calls;
 }

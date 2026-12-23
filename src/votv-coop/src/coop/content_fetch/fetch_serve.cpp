@@ -74,13 +74,13 @@ void FetchServe::Serve_(int slot, uint64_t nowMs) {
             Deny_(slot, next.file, DenyWhy::NoLongerKept);
             continue;
         }
-        s.flying.push_back(Flight{next.file});
+        s.flying.push_back(Flight{next.file, false, nowMs, 0});
         if (!calls_.start(slot, s.epoch, next.file.kind, next.file.id, bytes)) {
             s.flying.pop_back();
             Deny_(slot, next.file, DenyWhy::SendFailed);
             continue;
         }
-        calls_.spend(nowMs, slot, next.file.kind, next.file.id, bytes->size());
+        s.flying.back().charge = calls_.spend(nowMs, slot, next.file.kind, next.file.id, bytes->size());
         Remember_(s, next.file);
         if (next.repeat) {
             --s.tokens;
@@ -96,19 +96,20 @@ void FetchServe::Tick(uint64_t nowMs) {
     }
 }
 
-void FetchServe::StreamEnded(int slot, uint32_t epoch, uint8_t kind, const Id& id, bool delivered) {
+void FetchServe::StreamEnded(int slot, uint32_t epoch, uint8_t kind, const Id& id, bool delivered, uint64_t nowMs) {
     if (!Valid_(slot) || slots_[slot].epoch != epoch) return;   // the occupant left: nobody is owed an end
     Slot& s = slots_[slot];
     const FileKey file{kind, id};
     const Flight* const flight = FlightOf_(s, file);
     if (!flight) return;
-    const bool again = flight->again;
+    const Flight ended = *flight;
     s.flying.erase(s.flying.begin() + (flight - s.flying.data()));
     if (!delivered) {
         Deny_(slot, file, DenyWhy::SendFailed);   // no other end of the ask is on the wire
         return;
     }
-    if (again) s.queue.push_back(Waiting{file, true});   // the ask that crossed this end, under the repeats' bucket
+    if (calls_.delivered) calls_.delivered(slot, ended.charge, ended.startMs, nowMs);
+    if (ended.again) s.queue.push_back(Waiting{file, true});   // the ask that crossed this end, under the repeats' bucket
 }
 
 bool FetchServe::IsServing(uint8_t kind, const Id& id) const {

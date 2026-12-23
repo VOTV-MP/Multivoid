@@ -37,7 +37,9 @@ public:
         std::function<void(int slot, uint8_t kind, const Id& id, DenyWhy why)> deny;
         // The host's upload share: whether these bytes may start now, and the charge once they have.
         std::function<bool(uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes)> allows;
-        std::function<void(uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes)> spend;
+        std::function<uint32_t(uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes)> spend;   // the charge's number
+        // The stream of that charge was delivered: how long it took is the share's to use.
+        std::function<void(int slot, uint32_t charge, uint64_t startMs, uint64_t endMs)> delivered;
         // Hands a stream to the sender; its end comes back through StreamEnded with the same epoch.
         std::function<bool(int slot, uint32_t epoch, uint8_t kind, const Id& id, const coop::net::bulk::BytesPtr& bytes)> start;
     };
@@ -49,7 +51,7 @@ public:
     enum class Answer : uint8_t { Queued, Denied, NotAPeer, UnknownKind, Duplicate, QueueFull };
     Answer OnWant(int slot, uint8_t kind, const Id& id);
     void Tick(uint64_t nowMs);
-    void StreamEnded(int slot, uint32_t epoch, uint8_t kind, const Id& id, bool delivered);
+    void StreamEnded(int slot, uint32_t epoch, uint8_t kind, const Id& id, bool delivered, uint64_t nowMs);
     bool IsServing(uint8_t kind, const Id& id) const;
 
     void PeerLeft(int slot);   // its asks and its repeat memory go
@@ -69,6 +71,8 @@ private:
     struct Flight {
         FileKey file;
         bool    again = false;   // asked once more while it flies
+        uint64_t startMs = 0;    // when it was handed to the sender
+        uint32_t charge = 0;     // its charge on the upload share
     };
     struct Slot {
         std::deque<Waiting>                      queue;

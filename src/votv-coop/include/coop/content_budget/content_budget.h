@@ -47,15 +47,30 @@ void SetOff(bool off);
 // The bound, bytes a second: CapBps of what the host's links deliver together, less the account's own bytes of the last two
 // seconds, floored so a quiet session can start.
 int64_t Bps(uint64_t nowMs);
-// Whether `bytes` of the item, from author `src`, may start now; and the charge once they have. A send to one peer alone
-// (a repair, an answered ask) does not mark the item busy: the item's other peers do not wait behind it.
+// A source slot's hold: until when its share is spoken for, and how many charges it has taken.
+struct SlotHold {
+    uint64_t untilMs = 0;
+    uint32_t charges = 0;
+};
+// Pure. A charge that holds the slot `holdMs` more; returns the charge's number on the slot.
+uint32_t ChargeSlot(SlotHold& hold, uint64_t nowMs, uint64_t holdMs);
+// Pure. The stream of charge `charge`, started at `startMs`, was delivered at `endMs`: it measured the link itself, so the
+// slot is held no later than `startMs` plus four times what it took (a quarter of the link) and never later than the hold
+// already set. Nothing changes once a later charge stands on the slot.
+void ReleaseSlot(SlotHold& hold, uint32_t charge, uint64_t startMs, uint64_t endMs);
+
+// Whether `bytes` of the item, from author `src`, may start now; and the charge once they have, whose number on the slot
+// Spend returns. A send to one peer alone (a repair, an answered ask) does not mark the item busy: the item's other peers
+// do not wait behind it.
 bool Allows(uint64_t nowMs, ItemKey item, int src, size_t bytes);
-void Spend(uint64_t nowMs, ItemKey item, int src, size_t bytes, bool markItem);
+uint32_t Spend(uint64_t nowMs, ItemKey item, int src, size_t bytes, bool markItem);
+// A stream whose end can be timed, one peer's: ReleaseSlot on that slot.
+void Delivered(int src, uint32_t charge, uint64_t startMs, uint64_t endMs);
 // The least gap between two fan-outs of an item of `bytes` to `peers` peers.
 uint64_t FanoutIntervalMs(uint64_t nowMs, size_t bytes, int peers);
 void Clear();
 
-// The boot selftest's cases of the fractions; `check(passed, what)` per case.
+// The boot selftest's cases of the fractions and of a slot's hold; `check(passed, what)` per case.
 void SelfTest(const std::function<void(bool, const char*)>& check);
 
 }  // namespace coop::content_budget

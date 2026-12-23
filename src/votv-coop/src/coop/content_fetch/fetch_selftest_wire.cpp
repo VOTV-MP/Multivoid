@@ -124,6 +124,12 @@ struct Host {
     std::vector<std::pair<FileKey, DenyWhy>> denies;
     bool has = true, sends = true, room = true;
     uint32_t reads = 0;   // how often the bytes were taken
+    uint32_t charges = 0;
+    struct Release {
+        uint32_t charge = 0;
+        uint64_t startMs = 0, endMs = 0;
+    };
+    std::vector<Release> releases;
 
     Host() {
         FetchServe::Calls calls;
@@ -135,14 +141,19 @@ struct Host {
         };
         calls.deny = [this](int, uint8_t kind, const Id& id, DenyWhy why) { denies.emplace_back(FileKey{kind, id}, why); };
         calls.allows = [this](uint64_t, int, uint8_t, const Id&, size_t) { return room; };
-        calls.spend = [](uint64_t, int, uint8_t, const Id&, size_t) {};
+        calls.spend = [this](uint64_t, int, uint8_t, const Id&, size_t) { return ++charges; };
+        calls.delivered = [this](int, uint32_t charge, uint64_t startMs, uint64_t endMs) {
+            releases.push_back(Release{charge, startMs, endMs});
+        };
         calls.start = [this](int slot, uint32_t epoch, uint8_t kind, const Id& id, const B::BytesPtr&) {
             if (sends) started.push_back(Stream{slot, epoch, FileKey{kind, id}});
             return sends;
         };
         s.SetCalls(std::move(calls));
     }
-    void End(const Stream& st, bool delivered) { s.StreamEnded(st.slot, st.epoch, st.file.kind, st.file.id, delivered); }
+    void End(const Stream& st, bool delivered, uint64_t now = 600) {
+        s.StreamEnded(st.slot, st.epoch, st.file.kind, st.file.id, delivered, now);
+    }
     // One first answer of `id`, over and delivered.
     void Answer(const Id& id, uint64_t now) {
         s.OnWant(1, kA, id);
@@ -186,7 +197,10 @@ void TestHost(Checker& check) {
     const size_t queuedBefore = h.s.Queued(1);
     h.End(h.started[0], true);
     check(h.s.Queued(1) == queuedBefore + 1 && h.denies.size() == 2, "a delivered end queues a marked ask once more");
+    check(h.releases.size() == 1 && h.releases[0].charge == 1 && h.releases[0].startMs == 100 && h.releases[0].endMs == 600,
+          "a delivered end tells the upload share which charge took how long");
     h.End(h.started[1], false);
+    check(h.releases.size() == 1, "an undelivered end tells it nothing");
     check(h.denies.size() == 3 && h.denies.back().second == DenyWhy::SendFailed && h.s.Queued(1) == queuedBefore + 1,
           "a stream that is not delivered is denied once, marked or not, and is not queued");
     h.sends = false;
