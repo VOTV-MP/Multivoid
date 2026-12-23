@@ -731,6 +731,7 @@ bool RunSelftest() {
     MakerCases(check);
     ModeratorStepCases(check);
     RightsCases(check);
+    BringCases(check);
     SettingsCases(check);
     GrammarCases(check);
     MvCases(check);

@@ -473,6 +473,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/hunger_share.cpp
     src/coop/moderation/ban_list.cpp
     src/coop/moderation/ban_list_selftest.cpp
+    src/coop/moderation/bring_limit.cpp
     src/coop/moderation/cremate.cpp
     src/coop/moderation/moderation.cpp
     src/coop/moderation/mute.cpp
@@ -502,6 +503,7 @@ set(VOTVCOOP_SOURCES
     src/coop/commands/commands_cases_makers.cpp
     src/coop/commands/commands_cases_moderators.cpp
     src/coop/commands/commands_cases_rights.cpp
+    src/coop/commands/commands_cases_bring.cpp
     src/coop/commands/moderation_command_parts.cpp
     src/coop/commands/moderation_commands.cpp
     src/coop/commands/mute_commands.cpp

@@ -42,6 +42,8 @@ struct Ports {
     mod::cremate::TripStands (*stillMay)(const mod::cremate::ReplySeat& caller, std::string_view targetId) = nullptr;
     // A running hosted session: the verbs act only inside one.
     bool (*hosted)() = nullptr;
+    // Unix seconds, which a guest's /tphere is limited by (coop/moderation/bring_limit). Null: no limit.
+    long long (*now)() = nullptr;
     // net.cheats: /tp asks it before it looks for anyone.
     bool (*cheatsOn)() = nullptr;
     // The banned ids that start with a prefix of an id.

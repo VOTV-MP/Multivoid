@@ -44,6 +44,10 @@ void ModeratorStepCases(Checker& check);
 // (commands_cases_rights.cpp), called by RunSelftest.
 void RightsCases(Checker& check);
 
+// The limit on a guest's /tphere and the filter on a command's reason (commands_cases_bring.cpp), called by
+// RunSelftest.
+void BringCases(Checker& check);
+
 // The settings commands over fake ports (commands_cases_settings.cpp), called by RunSelftest.
 void SettingsCases(Checker& check);
 

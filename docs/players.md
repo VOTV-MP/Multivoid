@@ -455,6 +455,9 @@ server's permission files (`Mods\Multivoid\multivoid_servers\<server>\permission
 LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the Players
 page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to
 you; neither works on a player still joining or sitting in a seat, and each trusts the position the other game reports. `/tp` needs the setting "Cheats"; `/tphere` does not, and tells everyone `[?]`.
+Friends can bring one player once in 30 seconds between them ("<name> was brought to somebody 12 s ago. Wait 18 s.");
+the host has no limit. A command's reason keeps the characters a nickname may hold: invisible and direction-changing
+ones are dropped, letters written right to left stay.
 A player who has the cheats right (below) has `/tp` and the free camera with it. The host can allow everyone `/tp` with
 `/mv group default permission set multivoid.tp true`, keep it from one player who has the cheats with the same line set
 `false` on that player, or deny itself a command in

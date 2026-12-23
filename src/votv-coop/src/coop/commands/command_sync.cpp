@@ -191,6 +191,7 @@ coop::commands::moderation::Ports RealModerationPorts() {
     p.cremate = &StartCremate;
     p.stillMay = &CremateStillMay;
     p.hosted = &coop::moderation::HostedSessionRunning;
+    p.now = &coop::permissions::host::NowSeconds;
     p.cheatsOn = &TeleportCheatsOn;
     p.idsWithPrefix = &coop::ban_list::IdsWithPrefix;
     p.recordNick = &RecordNick;

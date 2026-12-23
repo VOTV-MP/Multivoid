@@ -3,6 +3,8 @@
 #include "moderation_command_parts.h"
 
 #include "coop/commands/action_source.h"
+#include "coop/text/name_filter.h"
+#include "coop/text/utf8_codec.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -70,8 +72,11 @@ const PlayerView* TargetView(const Context& ctx, size_t arg) {
     return t.slots.empty() ? nullptr : ViewOf(ctx.players, t.slots[0]);
 }
 
+// A reason is shown to people as a name is: what a name may not hold, a reason may not either.
 std::string ReasonText(const Context& ctx, size_t arg) {
-    return ctx.given[arg] ? ctx.texts[arg] : std::string();
+    if (!ctx.given[arg]) return std::string();
+    const std::wstring wide = coop::text::FromUtf8Lossy(ctx.texts[arg].data(), ctx.texts[arg].size());
+    return coop::text::ToUtf8(coop::text::FilterNameChars(wide));
 }
 
 std::string IdOrUnproved(const std::string& id) { return id.empty() ? "unproved" : id; }

@@ -7,6 +7,7 @@
 #include "coop/commands/moderation_commands.h"
 
 #include "coop/commands/command_dispatcher.h"
+#include "coop/moderation/bring_limit.h"
 #include "moderation_command_parts.h"
 
 #include <cstdint>
@@ -168,9 +169,18 @@ Handler TphereHandler(const Ports& p) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
         const PlayerView *v = nullptr, *caller = nullptr;
         if (!TeleportPair(ctx, &v, &caller)) return;
+        const bool limited = !ctx.caller.isOperator && p.now != nullptr;
+        const long long now = limited ? p.now() : 0;
+        const long long ago = limited ? mod::bring_limit::TooSoon(v->playerId, now) : -1;
+        if (ago >= 0) {
+            ctx.Reply(v->nick + " was brought to somebody " + std::to_string(ago) + " s ago. Wait " +
+                      std::to_string(mod::bring_limit::kGapSeconds - ago) + " s.");
+            return;
+        }
         const ModResult r = p.teleport(EndOf(*v), EndOf(*caller));
         switch (r) {
             case ModResult::Done: {
+                if (limited) mod::bring_limit::Note(v->playerId, now);
                 ctx.Reply("Teleported " + v->nick + " to you.");
                 Caller to;
                 to.slot = v->slot;
