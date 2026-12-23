@@ -2,6 +2,8 @@
 
 #include "ui/server_browser_selftest_scrim.h"
 
+#include "ui/server_browser_selftest_esc.h"   // esc::kEscPress -- where an unmeasured scrim hands over
+
 #include "ue_wrap/core/log.h"
 
 namespace ui::server_browser_selftest::scrim {
@@ -10,21 +12,32 @@ namespace {
 int g_scrimOutside      = -1;  // -1 = not sampled, never a negative (an unrun phase is not a NO)
 int g_scrimInsideWindow = -1;
 
+// The posted pointer never got to the point: nothing is said about the scrim.
+Move Unaimed() {
+    UE_LOGE("server_browser_native: SCRIM SELFTEST INVALID -- the posted pointer never arrived, so whether a stray "
+            "click is absorbed is UNMEASURED -- not passing.");
+    return Jump(esc::kEscPress);
+}
+
 }  // namespace
 
 Move Run(int step, const Frame& f) {
     switch (step) {
         // ---- the scrim ----
         case kScrimMoveOut:  // OUTSIDE the window: far left, over the menu's own button column.
-            MoveToClient(f, f.w / 12, f.h * 3 / 4);
+            MovePointer(f.w / 12, f.h * 3 / 4);
+            f.holdUntilMs = f.nowMs + kWaitMs;
             break;
         case kScrimSampleOut:
+            if (!PointerAt(f.w / 12, f.h * 3 / 4)) return f.nowMs < f.holdUntilMs ? Hold() : Unaimed();
             g_scrimOutside = CursorInside(f.scrim);
             break;
         case kScrimMoveIn:  // INSIDE the window, where the list is.
-            MoveToClient(f, f.w / 2, f.h / 2);
+            MovePointer(f.w / 2, f.h / 2);
+            f.holdUntilMs = f.nowMs + kWaitMs;
             break;
         case kScrimSampleIn:
+            if (!PointerAt(f.w / 2, f.h / 2)) return f.nowMs < f.holdUntilMs ? Hold() : Unaimed();
             g_scrimInsideWindow = CursorInside(f.scrim);
             if (g_scrimOutside == 1)
                 UE_LOGW("server_browser_native: SCRIM SELFTEST PASS -- the scrim's rect holds the cursor "

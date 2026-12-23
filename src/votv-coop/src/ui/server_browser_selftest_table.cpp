@@ -12,8 +12,8 @@
 #include "coop/net/lobby_client.h"
 #include "coop/session/session_manager.h"   // CopyRows -- the fetched rows the expectation is counted on
 #include "coop/dev/game_window.h"       // PostChar / PostKeyPress -- the keys the typing sends
+#include "coop/dev/posted_click.h"      // LostClick -- the trace of a click with no effect
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/engine/umg_build.h"
 
 #include <windows.h>
 
@@ -24,12 +24,10 @@
 namespace ui::server_browser_selftest::table {
 namespace {
 
-namespace U    = ue_wrap::umg;
 namespace rows = ui::server_browser_rows;
 namespace NTF  = ui::native_text_field;
+namespace PC   = coop::dev::posted_click;
 
-constexpr uint64_t kSettleMs = 3000;   // how long a click or posted key may take to show in the model before the verdict is FAIL
-constexpr uint64_t kAimSettleMs = 200;   // the game reads a cursor move on its own tick: a press waits this long after the aim
 constexpr int      kMaxNeedle = 6;
 
 std::vector<std::string> g_before;   // the names in the order they had before the first click
@@ -58,15 +56,9 @@ bool Ordered(const std::vector<std::string>& v, bool descending) {
     return true;
 }
 
-// Aims the pointer at the centre of `w`; false (with the FAIL said) when it has no rect to aim at.
-bool Aim(void* w, const char* verdict, const char* what) {
-    ue_wrap::FVector2D tl{}, sz{};
-    if (!w || !U::WidgetScreenRect(w, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
-        UE_LOGE("server_browser_native: %s FAIL -- %s has no usable rect to click (%p %.0fx%.0f).", verdict, what, w, sz.X, sz.Y);
-        return false;
-    }
-    PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);
-    return true;
+// The FAIL of a control that has no rect to click.
+void NoRect(const char* verdict, const char* what, const void* w) {
+    UE_LOGE("server_browser_native: %s FAIL -- %s has no usable rect to click (%p).", verdict, what, w);
 }
 
 // How many of the shown rows hold `needle` in their lower-cased name.
@@ -117,6 +109,13 @@ bool PickNeedle() {
     return false;
 }
 
+// The posted keys were never read, so their effect says nothing.
+Move Unread(const char* verdict) {
+    UE_LOGE("server_browser_native: %s INVALID -- the posted keys were never read by the game window, so whether they "
+            "work is UNMEASURED -- not passing.", verdict);
+    return Jump(kTableDone);
+}
+
 }  // namespace
 
 Move Run(int step, const Frame& f) {
@@ -132,29 +131,18 @@ Move Run(int step, const Frame& f) {
                 UE_LOGE("server_browser_native: TABLE SORT SKIP -- the list holds %zu row(s) %s; a sort needs three that "
                         "differ, so whether a header click sorts is UNMEASURED -- not passing.", g_before.size(),
                         differ ? "" : "of one name");
-                return Jump(kFindAim);
+                return Jump(kFindClick);
             }
             break;
         }
-        case kSortAim1:
-        case kSortAim2:
-            if (!Aim(TB::ServerHeader(), "TABLE SORT", "the Server header")) return Jump(kFindAim);
-            holdUntilMs = nowMs + kAimSettleMs;
-            break;
-        case kSortDown1:
-        case kSortDown2:
-        case kFindDown:
-            // The game reads the cursor's move on its own tick: the press waits out the settle the aim set.
-            if (nowMs < holdUntilMs) return Hold();
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            holdUntilMs = nowMs + kAimSettleMs;
-            break;
-        case kSortUp1:
-        case kSortUp2:
-        case kFindUp:
-            if (nowMs < holdUntilMs) return Hold();
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            holdUntilMs = nowMs + kSettleMs;
+        case kSortClick1:
+        case kSortClick2:
+            switch (ClickStep(TB::ServerHeader(), "TABLE SORT", "the Server header")) {
+                case Click::Waiting: return Hold();
+                case Click::Done: break;
+                case Click::NoRect: NoRect("TABLE SORT", "the Server header", TB::ServerHeader()); return Jump(kFindClick);
+                case Click::Invalid: return Jump(kFindClick);
+            }
             break;
         case kSortVerify1:
         case kSortVerify2: {
@@ -162,30 +150,35 @@ Move Run(int step, const Frame& f) {
             const std::vector<std::string> now = ShownNames();
             const bool ordered = Ordered(now, second);
             const bool arrow = TB::ServerArrow() == (second ? 2 : 1);
-            if (!(ordered && arrow) && nowMs < holdUntilMs) return Hold();
             if (!(ordered && arrow)) {
+                PC::LostClick();
                 UE_LOGE("server_browser_native: TABLE SORT FAIL -- after %s click on the Server header the rows are %s "
                         "(expected %s) and the arrow reads %d (expected %d). The header is not hit-testable, or its click "
                         "is not bound, or the sort did not reach the rows.", second ? "the second" : "the first",
                         ordered ? "in the right order" : "not in order", second ? "descending" : "ascending",
                         TB::ServerArrow(), second ? 2 : 1);
-                return Jump(kFindAim);
+                return Jump(kFindClick);
             }
             if (second)
                 UE_LOGW("server_browser_native: TABLE SORT PASS -- a click on the Server header ordered the %zu rows "
                         "ascending with the up arrow, and a second click reversed them with the down arrow.", now.size());
             break;
         }
-        case kFindAim: {
+        case kFindClick: {
             NTF::Field* field = ui::server_browser_native::SearchField();
-            if (!field || !Aim(NTF::Box(field), "SEARCH", "the search box")) return Jump(kTableDone);
-            holdUntilMs = nowMs + kAimSettleMs;
+            void* const box = field ? NTF::Box(field) : nullptr;
+            switch (ClickStep(box, "SEARCH", "the search box")) {
+                case Click::Waiting: return Hold();
+                case Click::Done: break;
+                case Click::NoRect: NoRect("SEARCH", "the search box", box); return Jump(kTableDone);
+                case Click::Invalid: return Jump(kTableDone);
+            }
             break;
         }
         case kFindType: {
             NTF::Field* field = ui::server_browser_native::SearchField();
-            if (field && !NTF::Focused(field) && nowMs < holdUntilMs) return Hold();
             if (!field || !NTF::Focused(field)) {
+                PC::LostClick();
                 UE_LOGE("server_browser_native: SEARCH FAIL -- a click on the search box did not give it the keyboard, so "
                         "typed characters have nowhere to go.");
                 return Jump(kTableDone);
@@ -201,7 +194,8 @@ Move Run(int step, const Frame& f) {
                     return Jump(kTableDone);
                 }
             }
-            holdUntilMs = nowMs + kSettleMs;
+            InputPosted();
+            holdUntilMs = nowMs + kWaitMs;
             break;
         }
         case kFindVerify: {
@@ -215,8 +209,9 @@ Move Run(int step, const Frame& f) {
             const bool cut = matching > shown;
             const bool narrowed = typed && matching == want && matching < g_totalMatching && shown == wantShown &&
                                   Containing(g_needle) == shown && (!cut || StatusSaysCut(shown, matching));
-            if (!narrowed && nowMs < holdUntilMs) return Hold();
             if (!narrowed) {
+                // Once the keys are read the list has followed or never will.
+                if (!InputRead(WM_KEYFIRST, WM_KEYLAST)) return nowMs < holdUntilMs ? Hold() : Unread("SEARCH");
                 UE_LOGE("server_browser_native: SEARCH FAIL -- after typing '%s' the list's search reads '%s', %d server(s) "
                         "match (expected %d, from %d before) and the table shows %d (expected %d); status line says '%s'. The "
                         "box does not tell the list about a change, or the list does not narrow by it, or the summary does not "
@@ -236,11 +231,13 @@ Move Run(int step, const Frame& f) {
                     return Jump(kTableDone);
                 }
             }
-            holdUntilMs = nowMs + kSettleMs;
+            InputPosted();
+            holdUntilMs = nowMs + kWaitMs;
             break;
         case kFindRestore: {
             const bool cleared = rows::Search().empty() && rows::ShownRows() == g_total && rows::Matching() == g_totalMatching;
-            if (!cleared && nowMs < holdUntilMs) return Hold();
+            if (!cleared && !InputRead(WM_KEYFIRST, WM_KEYLAST))
+                return nowMs < holdUntilMs ? Hold() : Unread("SEARCH CLEAR");
             if (cleared)
                 UE_LOGW("server_browser_native: SEARCH CLEAR PASS -- the Backspaces emptied the search and the list is back "
                         "to its %d rows.", g_total);

@@ -10,8 +10,8 @@
 // The screen hands it three widget pointers per tick (the scrim, the list, the Back button), so
 // a rebuilt menu cannot leave it holding a dead one and the screen itself keeps no probe state;
 // everything the pointers cannot answer it asks the browser and input-screen modules
-// directly. Game thread only, and the synthesized input assumes our
-// window is foreground.
+// directly. Game thread only. It presses with posted window messages: it needs drill_cursor on
+// (coop/dev/drill_cursor.h) and no focus for the game window.
 
 #pragma once
 

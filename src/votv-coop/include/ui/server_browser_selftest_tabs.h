@@ -1,15 +1,18 @@
 // ui/server_browser_selftest_tabs.h -- the master-tab phases of the browser's driven self-check
-// (TABS and TABS BACK), split out of server_browser_selftest.cpp, which owns the phase counter,
-// the cursor and the clock. Game thread only.
+// (TABS and TABS BACK), split out of server_browser_selftest.cpp, which owns the phase counter
+// and the clock. Game thread only.
 
 #pragma once
 
 namespace ui::server_browser_selftest::tabs {
 
-// The aim of a tab click: the first click goes to the slot not shown, the second back to the one
-// that was. Fills the tab's centre in desktop pixels and returns true; on false a TABS FAIL is
-// already logged and the drill is to stop there.
-bool Aim(bool toOther, float& absX, float& absY);
+// Before a tab click: the first click goes to the slot not shown, the second back to the one that
+// was. Checks the tabs and notes what the click must change; on false a TABS FAIL is already
+// logged and the drill is to stop there.
+bool Prepare(bool toOther);
+
+// The tab that click goes to.
+void* Target(bool toOther);
 
 enum class Verdict {
     Waiting,   // nothing is decided yet: ask again next tick

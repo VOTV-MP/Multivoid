@@ -6,6 +6,7 @@
 #include "ui/server_browser_selftest_scrim.h"  // scrim::kScrimMoveOut -- where a skipped probe hands over
 #include "ui/server_browser_table.h"          // the list the offsets are driven through
 
+#include "coop/dev/game_window.h"             // PostWheel -- the wheel step
 #include "coop/text/utf8_codec.h"             // the model's name, as the widget holds it
 
 #include "ue_wrap/core/log.h"
@@ -50,10 +51,36 @@ float    g_wheelPre          = -1.f;   // ScrollOffset: the REQUEST, kept only a
 float    g_wheelPost         = -1.f;
 float    g_fracWheelPre      = -1.f;   // the verdict rides on these two
 float    g_fracWheelPost     = -1.f;
+float    g_fracLast          = -1.f;   // the view fraction one tick ago, while a phase waits for it to settle
+bool     g_haveFracLast      = false;
 int      g_listHovered       = -1;   // the cursor is inside the list's rect (1) or not (0)
 int      g_firstPre          = -1;   // the window's first row before the wheel
 int      g_rowsSeen          = -1;
 bool     g_controlPassed     = false;
+
+// The view has settled when it reads the same on two ticks in a row: Slate lays a new offset out on a frame of its own.
+bool Settled(float frac) {
+    const bool same = g_haveFracLast && std::fabs(frac - g_fracLast) < 1.0e-4f;
+    g_fracLast = frac;
+    g_haveFracLast = true;
+    return same;
+}
+
+// One wheel step down over the middle of the window, where the list is. False with no window to post to.
+bool PostNotch(const Frame& f) {
+    g_haveFracLast = false;
+    f.holdUntilMs = f.nowMs + kWaitMs;
+    InputPosted();
+    return coop::dev::game_window::PostWheel(f.w / 2, f.h / 2, -WHEEL_DELTA);
+}
+
+// The wheel was never delivered or never settled: no answer about the widget. "SKIPPED" is what the rig reads as not asked.
+Move WheelUnasked(const Frame& f, const char* why) {
+    UE_LOGE("server_browser_native: WHEEL VERDICT SKIPPED -- INVALID: %s, so whether the wheel reaches the list is "
+            "UNMEASURED -- not passing.", why);
+    f.holdUntilMs = f.nowMs + kShotHoldMs;
+    return Jump(kScrollHoldB);
+}
 
 // The four fields that decide whether a wheel event moves a UScrollBox; the box is hand-spawned,
 // so each is whatever the CDO carries. ConsumeMouseWheel=Never, a zero multiplier and a
@@ -162,6 +189,8 @@ Move Run(int step, const Frame& f) {
             // echoes the request (blind); 0 means the box refused to move. Through the list, whose rows follow the box only
             // when it is told: setting the offset raises no scroll event.
             ui::server_browser_table::RowList().DevScrollTo(kHugeOffset);
+            g_haveFracLast = false;
+            holdUntilMs = nowMs + kWaitMs;
             break;
         case kScrollReadBig: {
             // The verdict is the view fraction, not the offset: GetScrollOffset echoes the request
@@ -170,6 +199,13 @@ Move Run(int step, const Frame& f) {
             // The offset is logged as the request it is.
             U::ScrollOffset(list, g_offAfterBig);
             U::ViewOffsetFraction(list, g_fracAfterBig);
+            if (!Settled(g_fracAfterBig)) {
+                if (nowMs < holdUntilMs) return Hold();   // WAITING: the view is still moving
+                UE_LOGE("server_browser_native: SCROLL CONTROL SKIP -- the view fraction never settled after a forced "
+                        "offset (reads %.4f)", g_fracAfterBig);
+                holdUntilMs = nowMs + kShotHoldMs;
+                break;
+            }
             const bool moved = g_fracAfterBig - g_fracAtRest > 0.1f;
             g_controlPassed  = moved && g_endAtRest > 0.f;
             if (g_controlPassed)
@@ -201,7 +237,7 @@ Move Run(int step, const Frame& f) {
                 UE_LOGE("server_browser_native: WHEEL VERDICT SKIPPED -- the control did "
                         "not pass, so no wheel result could be read either way");
                 // Jump, but only after the same hold every other verdict gets: without it the scrim
-                // and ESC phases run within ~250 ms and ESC closes the screen before the capture
+                // and ESC phases run at once and ESC closes the screen before the capture
                 // poll arrives.
                 holdUntilMs = nowMs + kShotHoldMs;
                 return Jump(kScrollHoldB);
@@ -209,32 +245,49 @@ Move Run(int step, const Frame& f) {
             break;
         case kScrollMoveCur:
             U::ScrollOffset(list, g_offAfterZero);
-            MoveToClient(f, f.w / 2, f.h / 2);   // the list occupies the middle of the window
+            MovePointer(f.w / 2, f.h / 2);   // the list occupies the middle of the window
+            holdUntilMs = nowMs + kWaitMs;
             break;
-        case kScrollWheelPre:
+        case kScrollWheelPre: {
+            // The first notch waits for the pointer to be there and for the list to be back at its top.
+            float frac = -1.f;
+            U::ViewOffsetFraction(list, frac);
+            if (!(PointerAt(f.w / 2, f.h / 2) && std::fabs(frac - g_fracAtRest) < 1.0e-3f)) {
+                if (nowMs < holdUntilMs) return Hold();
+                return WheelUnasked(f, "the pointer never reached the list or the list never came back to its top");
+            }
             // Ask whether the cursor is over the list before blaming the wheel: a false here means
             // the notches went somewhere else, a different finding from "the box ignores the
             // wheel". By geometry: Slate's IsHovered read 0 for this list, a UScrollBox, whatever
             // the pointer did, and a run whose four notches did scroll it read hovered=0.
             g_listHovered = CursorInside(list);
             U::ScrollOffset(list, g_wheelPre);
-            U::ViewOffsetFraction(list, g_fracWheelPre);
+            g_fracWheelPre = frac;
             g_firstPre = ui::server_browser_table::RowList().FirstRank();
-            UE_LOGW("server_browser_native: injecting wheel notches at the list centre "
+            UE_LOGW("server_browser_native: posting wheel notches at the list centre "
                     "(hovered=%d, viewFraction before=%.4f, request field=%.1f)",
                     g_listHovered, g_fracWheelPre, g_wheelPre);
-            ::mouse_event(MOUSEEVENTF_WHEEL, 0, 0, static_cast<DWORD>(-WHEEL_DELTA), 0);
+            if (!PostNotch(f)) return WheelUnasked(f, "there is no game window to post the wheel to");
             break;
+        }
         case kScrollNotch2:
         case kScrollNotch3:
         case kScrollNotch4:
-            // Four notches over eight ticks, not four in one: a real hand spaces them, and one
+            // Four notches, each after the one before it was read, not four in one: a real hand spaces them, and one
             // notch may sit inside a settling read's tolerance.
-            ::mouse_event(MOUSEEVENTF_WHEEL, 0, 0, static_cast<DWORD>(-WHEEL_DELTA), 0);
+            if (!InputRead(WM_MOUSEWHEEL, WM_MOUSEWHEEL)) {
+                if (nowMs < holdUntilMs) return Hold();
+                return WheelUnasked(f, "a posted notch was never read");
+            }
+            if (!PostNotch(f)) return WheelUnasked(f, "there is no game window to post the wheel to");
             break;
         case kScrollReadPost: {
             U::ScrollOffset(list, g_wheelPost);
             U::ViewOffsetFraction(list, g_fracWheelPost);
+            if (!InputRead(WM_MOUSEWHEEL, WM_MOUSEWHEEL) || !Settled(g_fracWheelPost)) {
+                if (nowMs < holdUntilMs) return Hold();
+                return WheelUnasked(f, "the last notch was never read or the view never settled");
+            }
             const float delta = g_fracWheelPost - g_fracWheelPre;
             // A verdict on movement, not direction: which sign a negative WHEEL_DELTA produces here
             // is unmeasured, and the question is whether the wheel reaches the widget at all. The

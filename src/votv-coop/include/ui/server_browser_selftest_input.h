@@ -1,6 +1,6 @@
 // ui/server_browser_selftest_input.h -- the input-window phases of the browser's driven self-check (INPUT DIRECT, INPUT
-// TYPE: the Join by IP window, typed into with real window messages), split out of
-// server_browser_selftest.cpp, which owns the phase counter, the clock and the cursor. Game thread only.
+// TYPE: the Join by IP window, typed into with posted window messages), split out of
+// server_browser_selftest.cpp, which owns the phase counter and the clock. Game thread only.
 
 #pragma once
 
@@ -9,21 +9,19 @@
 namespace ui::server_browser_selftest::input {
 
 // Phase numbers of the phases this file runs.
-// The input window, last because it is the only phase that leaves a window other than
+// The input window, here because it is the only phase that leaves a window other than
 // the browser on screen; it asserts that it opens (the browser itself has no text entry) and
 // holds long enough to be photographed.
-constexpr int kInputDirectShot = 354;
-constexpr int kInputDirectHold = 355;
+constexpr int kInputDirectShot = 59;
+constexpr int kInputDirectHold = 60;
 // The typing is preceded by a click on the address box, as a player focuses it: the field's own
 // focus is not assumed.
-constexpr int kInputClickMove = 356;   // kInputDirectHold + 1, since the counter advances by one after a break
-constexpr int kInputClickDown = 362;
-constexpr int kInputClickUp = 366;
-constexpr int kInputFocusVerify = 370;
-constexpr int kInputTypePost = 371;
-constexpr int kInputTypeCharsVerify = 372;
-constexpr int kInputTypeBackPost = 373;
-constexpr int kInputTypeVerify = 374;
+constexpr int kInputClickBox = 61;
+constexpr int kInputFocusVerify = 62;
+constexpr int kInputTypePost = 63;
+constexpr int kInputTypeCharsVerify = 64;
+constexpr int kInputTypeBackPost = 65;
+constexpr int kInputTypeVerify = 66;
 
 inline bool Owns(int step) { return step >= kInputDirectShot && step <= kInputTypeVerify; }
 

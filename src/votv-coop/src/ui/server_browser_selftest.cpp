@@ -1,12 +1,12 @@
 // ui/server_browser_selftest.cpp -- the native browser's driven self-check: the phase ladder (the counter, the clock, the
-// foreground and pointer guards) and the phases that click the action bar, the tabs and Back. The scroll, scrim, Escape,
-// table, row, pane, include and input phases are the _scroll, _scrim, _esc, _table, _rows, _pane, _include and _input files';
-// each verdict is a log line the test rig asserts on. Runs only under the dev browser auto-open.
+// harness guards), the posted input every phase presses with, and the phases that click the action bar, the tabs and Back.
+// The scroll, scrim, Escape, table, row, pane, include and input phases are the _scroll, _scrim, _esc, _table, _rows,
+// _pane, _include and _input files'; each verdict is a log line the test rig asserts on. Runs only under the dev browser
+// auto-open.
 
 #include "ui/server_browser_selftest.h"
 
 #include "ui/server_browser_native.h"   // IsOpen()/Open() -- the click phases drive the real screen
-#include "coop/input/input_owner.h"    // synthesized input only lands in a FOREGROUND window
 #include "ui/imgui_overlay.h"          // CaptureOwners() -- who is eating the mouse
 #include "ui/server_browser_actions.h"  // LastOutcome -- what the action bar phases read
 #include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
@@ -19,16 +19,19 @@
 #include "ui/server_browser_selftest_esc.h"     // the Escape phases
 #include "ui/server_browser_selftest_input.h"   // the input-window phases
 #include "ui/browser_input_screens.h"  // the direct-connect window the input phases measure
-#include "ui/native_screen.h"          // CursorInWidgetSpace, WidgetContains -- where an aim landed
+#include "ui/native_pointer.h"         // the held pointer the posted messages move
+#include "ui/native_screen.h"          // CursorInWidgetSpace, WidgetContains -- where the pointer is
 
-#include "coop/config/config_selftest.h"
+#include "coop/dev/drill_cursor.h"     // Slate's cursor is the held pointer, so a posted press completes a click
+#include "coop/dev/game_window.h"      // the window the input is posted to
+#include "coop/dev/posted_click.h"     // the aim, press, release loop
+
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/game_thread.h"  // DrainSerial -- posted input has been run
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
-#include "ue_wrap/engine/widget_state.h"   // WidgetIsHovered -- Slate's own read that the pointer is on the button
 
 #include <windows.h>
 
@@ -39,60 +42,69 @@
 namespace ui::server_browser_selftest {
 namespace {
 
-namespace U = ue_wrap::umg;
-namespace P = ue_wrap::profile;
+namespace U  = ue_wrap::umg;
+namespace P  = ue_wrap::profile;
+namespace PC = coop::dev::posted_click;
 
 // ---- the phase schedule ----
 // Named, never literal: a positional case ladder renumbered by hand hides a missed index from
-// both a diff and the compiler. The unit is one menu tick (~8.5 ms at the menu's 117 fps); a
-// cursor move and its sample must be separate ticks, because the game has not read the move
-// in the tick that made it, so the gaps are eight ticks.
+// both a diff and the compiler. One phase runs per menu tick and ends on a state it reads back;
+// a phase file's numbers stand in its header, and one counter runs through them all.
 // Then re-open and drive Back: ESC closing the screen is no evidence that the chrome does.
-constexpr int kReopen         = 88;
-// The action bar, after the re-open and before any row is selected: REFRESH is clicked for real, and CONNECT, which
+constexpr int kReopen         = 20;
+// The action bar, after the re-open and before any row is selected: REFRESH is clicked, and CONNECT, which
 // waits for a picked row, is read disabled (a disabled button raises no click, so there is none to press). The
 // outcome of REFRESH is a sentence in the status lines, observable
 // to nobody but a human, so server_browser_actions::LastOutcome() exists and this phase reads it.
-constexpr int kActRefMove     = 90;
-constexpr int kActRefDown     = 98;
-constexpr int kActRefUp       = 102;
-constexpr int kActRefVerify   = 106;
-// The master tabs (Public, Custom), while nothing is selected: a real click on the tab not shown
+constexpr int kActRefLaid     = 21;  // WAITING -- until the re-opened screen has laid the button out
+constexpr int kActRefClick    = 22;
+constexpr int kActRefVerify   = 23;
+// The master tabs (Public, Custom), while nothing is selected: a click on the tab not shown
 // must choose that slot and re-feed the list from it -- rows from a Custom master with an address,
 // the notice and the disabled Connect and Host for a Custom one with none -- and write the choice
 // to the ini; then the tab first shown is clicked back, so every phase below runs on the list it
 // was written for. Two verdicts, TABS and TABS BACK.
-constexpr int kTabAimOther        = 130;
-constexpr int kTabDownOther       = 138;
-constexpr int kTabUpOther         = 142;
-constexpr int kTabVerifyOther     = 146;  // HOLDING -- until that slot's list is on screen
-constexpr int kTabAimBack        = 150;
-constexpr int kTabDownBack       = 158;
-constexpr int kTabUpBack         = 162;
-constexpr int kTabVerifyBack     = 166;  // HOLDING -- until the first slot's list is back
+constexpr int kTabAimOther        = 36;
+constexpr int kTabClickOther      = 37;
+constexpr int kTabVerifyOther     = 38;  // HOLDING -- until that slot's list is on screen
+constexpr int kTabAimBack         = 39;
+constexpr int kTabClickBack       = 40;
+constexpr int kTabVerifyBack      = 41;  // HOLDING -- until the first slot's list is back
 constexpr int kClickMove      = pane::kShotAfter;   // the pane shots end where Back is clicked
-constexpr int kClickSample    = 208;  // eight ticks after the move -- the scrim's budget
-constexpr int kClickDown      = 210;
-constexpr int kClickUp        = 214;
-constexpr int kClickVerify    = 224;
-
-constexpr uint64_t kWindowWaitMs = 15000;  // how long a null active window is a WAIT, not a fault
-int      g_refreshReads    = 0;   // consecutive reads of the cursor inside the Refresh button
-constexpr uint64_t kRefreshSettleMs = 3000;   // how long a click may take to reach its handler before the verdict is FAIL
-
+constexpr int kClickBack      = kClickMove + 1;
+constexpr int kClickVerify    = kClickBack + 1;
 
 int g_selfCheckStep     = -1;  // -1 = idle; the dev scrim self-check's phase counter
+
+// ---- the posted input ----
+enum class Press { Idle, Aim, Down, Up, Released };
+Press    g_press          = Press::Idle;
+PC::Aim  g_aim;
+uint64_t g_pressUntilMs   = 0;
+uint64_t g_releaseMs      = 0;
+bool     g_pointerUsed    = false;   // this run took the pointer, so this run gives it back
+bool     g_inputSeen      = false;   // the posted keys or notch have left the window's queue
+uint64_t g_inputSerial    = 0;       // ...and the drain count at that moment
 
 // The ladder's one way out. It says where the run ended, so the rig's done marker is this line and never the name of a
 // phase that a later phase would overtake.
 void Finish() {
     UE_LOGW("server_browser_native: SELFTEST END -- ended at phase %d", g_selfCheckStep);
     g_selfCheckStep = -1;
+    g_press = Press::Idle;
+    if (g_pointerUsed) ui::native_pointer::Release();
+    g_pointerUsed = false;
 }
 
-uint64_t g_windowWaitStartMs = 0;
 uint64_t g_holdUntilMs       = 0;
-int      g_closeHovered      = -1;   // -1 = not sampled; an unrun phase is not a NO
+
+// A click that did not land measures nothing about the control, so it is never a FAIL.
+Click Missed(const char* verdict, const char* what, const char* why) {
+    g_press = Press::Idle;
+    UE_LOGE("server_browser_native: %s INVALID -- the click on %s did not land: %s. Whether it works is UNMEASURED "
+            "-- not passing.", verdict, what, why);
+    return Click::Invalid;
+}
 
 // UWidget::GetDesiredSize, the non-visual proof that a hand-built widget lays out at all;
 // resolved lazily, since this runs only inside a dev self-check.
@@ -110,6 +122,13 @@ ue_wrap::FVector2D DesiredSizeOf(void* widget) {
     return v;
 }
 
+// The browser is closed. Ask for the direct-connect window the input phases measure, deferred through Open() like
+// every consumer; the first input phase waits for it to show.
+void OpenDirectConnect(uint64_t nowMs) {
+    ui::browser_input_screens::Open(ui::browser_input_screens::Kind::DirectConnect);
+    g_holdUntilMs = nowMs + kWaitMs;
+}
+
 // What a phase file answered, applied to the counter: Advance and a fall out of the switch below both move it on by
 // one, a Jump sets it and the next tick runs that number.
 void Apply(const Move& m) {
@@ -123,82 +142,147 @@ void Apply(const Move& m) {
 
 }  // namespace
 
+bool Usable(void* w) {
+    ue_wrap::FVector2D tl{}, sz{};
+    return w && U::WidgetScreenRect(w, tl, sz) && sz.X >= 1.f && sz.Y >= 1.f;
+}
+
+Click ClickStep(void* widget, const char* verdict, const char* what, const ue_wrap::FVector2D* point) {
+    const uint64_t now = ::GetTickCount64();
+    if (g_press == Press::Idle) {
+        if (!point && !Usable(widget)) return Click::NoRect;
+        PC::Forget(g_aim);
+        g_press = Press::Aim;
+        g_pressUntilMs = now + kWaitMs;
+        g_pointerUsed = true;
+    }
+    switch (g_press) {
+        case Press::Aim:
+            switch (point ? PC::AimAtPoint(g_aim, point->X, point->Y) : PC::AimAtWidget(g_aim, widget)) {
+                case PC::Aimed::Wait: break;
+                case PC::Aimed::NoWindow: return Missed(verdict, what, "the game window was not found to post to");
+                case PC::Aimed::Covered: return Missed(verdict, what, PC::kCoveredText);
+                case PC::Aimed::On: g_press = Press::Down; break;
+            }
+            break;
+        case Press::Down:
+            switch (PC::PostDown(g_aim, widget)) {
+                case PC::Pressed::Sent: g_press = Press::Up; break;
+                case PC::Pressed::Moved: g_press = Press::Aim; break;
+                case PC::Pressed::NoWindow: return Missed(verdict, what, "the game window was not found to post to");
+            }
+            break;
+        case Press::Up:
+            switch (PC::AwaitPress(g_aim, widget, what)) {
+                case PC::Landing::Wait: break;
+                case PC::Landing::Lost: g_press = Press::Aim; break;
+                case PC::Landing::GaveUp: return Missed(verdict, what, PC::kNeverPressedText);
+                case PC::Landing::Landed:
+                    if (!PC::PostUp(g_aim)) return Missed(verdict, what, "the game window was not found to post to");
+                    g_releaseMs = now;
+                    g_press = Press::Released;
+                    break;
+            }
+            break;
+        case Press::Released:
+            if (PC::ClickHandled(g_aim)) {
+                if (const char* const lost = PC::LostClick(false)) return Missed(verdict, what, lost);
+                g_press = Press::Idle;
+                return Click::Done;
+            }
+            break;
+        case Press::Idle:
+            break;
+    }
+    if (now >= g_pressUntilMs)
+        return Missed(verdict, what, g_press == Press::Released ? "the posted release was never handled"
+                                                               : "the pointer never got to press it");
+    return Click::Waiting;
+}
+
+uint64_t LastReleaseMs() { return g_releaseMs; }
+
+void MovePointer(long x, long y) {
+    coop::dev::drill_cursor::EnsureInstalled();
+    if (!ui::native_pointer::Held()) ui::native_pointer::Hold();
+    g_pointerUsed = true;
+    PC::Move(g_aim, x, y);
+}
+
+bool PointerAt(long x, long y) {
+    long px = 0, py = 0;
+    return ui::native_pointer::Client(px, py) && px == x && py == y;
+}
+
+void InputPosted() { g_inputSeen = false; }
+
+bool InputRead(unsigned first, unsigned last) {
+    if (!g_inputSeen) {
+        MSG m;
+        const HWND w = coop::dev::game_window::GameWindow();
+        if (!w || ::PeekMessageW(&m, w, first, last, PM_NOREMOVE) != 0) return false;
+        g_inputSeen = true;
+        g_inputSerial = ue_wrap::game_thread::DrainSerial();
+        return false;
+    }
+    return ue_wrap::game_thread::DrainSerial() > g_inputSerial;
+}
+
 int CursorInside(void* w) {
     long hx = 0, hy = 0;
     return ui::native_screen::CursorInWidgetSpace(hx, hy) && ui::native_screen::WidgetContains(w, hx, hy) ? 1 : 0;
 }
 
-void MoveToClient(const Frame& f, int cx, int cy) {
-    POINT pt{cx, cy};
-    if (::ClientToScreen(static_cast<HWND>(f.hwnd), &pt)) ::SetCursorPos(pt.x, pt.y);
-}
-
-// Place the pointer at a point in Slate's absolute space, which is desktop pixels (measured: the
-// child table in native_screen's probe puts rows at desktop y 496..752 with the panel at
-// (796,496), the space GetCursorPos reports), so this is a straight SetCursorPos and every caller
-// hands it a WidgetScreenRect unchanged. A ClientToScreen here moves every aim by the client
-// origin and lands the cursor below the last live row.
-void PlaceCursorOnAbsolute(float absX, float absY) {
-    ::SetCursorPos(static_cast<long>(absX), static_cast<long>(absY));
-}
-
-// The scrim is functional, not decorative (it eats a click that misses the window), so "it looks
-// dim" is not evidence: put the cursor outside the window and ask Slate whether the scrim is under
-// it, with a window hit checked too so a scrim that answers true everywhere is not a pass. Runs
-// only under the dev browser auto-open, once; the move and the sample are separate ticks.
+// Runs only under the dev browser auto-open, once. Every press is a posted window message and the
+// pointer is a held one, so the run needs no focus and leaves the person's mouse alone.
 void Tick(void* scrim, void* list, void* exitBtn) {
     if (g_selfCheckStep < 0 || !scrim) return;
-    // We drive input, so we must own the foreground: keybd_event and mouse_event inject into the
-    // system queue and land in whatever window is foreground, so a run without focus sends ESC and
-    // the click elsewhere and then blames the feature. GetForegroundWindow plus the ownership
-    // predicate is the question; GetActiveWindow answers for the calling thread only. Not ours is a
-    // bounded wait, then a loud disarm, never a silent one.
-    HWND hwnd = ::GetForegroundWindow();
-    RECT cr{};
-    if (!hwnd || !coop::input::input_owner::IsForeground() || !::GetClientRect(hwnd, &cr)) {
-        if (!g_windowWaitStartMs) g_windowWaitStartMs = ::GetTickCount64();
-        if (::GetTickCount64() - g_windowWaitStartMs >= kWindowWaitMs) {
-            UE_LOGE("server_browser_native: SELFTEST DISARMED -- our window was not the "
-                    "FOREGROUND window for %llu ms (fg=%p), so any key or click this test "
-                    "synthesizes would land in someone else's window. Every verdict below "
-                    "is ABSENT because the harness stood down, not because the feature is "
-                    "missing. Give the game focus and re-run.",
-                    static_cast<unsigned long long>(kWindowWaitMs), hwnd);
-            Finish();
-        }
+    // Slate completes a click only on a hovered button, and takes its hover from the OS cursor: without the drill cursor
+    // every posted press would reach a button that reads unhovered.
+    coop::dev::drill_cursor::EnsureInstalled();
+    if (!coop::dev::drill_cursor::Installed()) {
+        UE_LOGE("server_browser_native: SELFTEST DISARMED -- the drill cursor is not installed, so no posted click "
+                "can complete. Every verdict below is ABSENT because the harness stood down, not because the "
+                "feature is missing. Run with drill_cursor=1.");
+        Finish();
         return;
     }
-    g_windowWaitStartMs = 0;   // it came back; a later blip starts its own patience
 
     // The second precondition: an ImGui surface that is up owns the mouse, HandleWindowMessage swallows
-    // every mouse message and SetCursorPosDetour returns TRUE without moving the pointer, so a
-    // perfect aim at a perfect widget is never delivered to the game: a surface armed at boot holds
-    // the pointer where it is for a whole run. This refuses to produce a verdict rather than a
-    // false one.
+    // every mouse message before the game reads it, so a press at a perfect widget is never
+    // delivered: a surface armed at boot holds for a whole run. This refuses to produce a verdict
+    // rather than a false one.
     {
         const std::string owners = ui::imgui_overlay::CaptureOwners();
         if (owners != "none") {
             UE_LOGE("server_browser_native: SELFTEST DISARMED -- [%s] owns the mouse, so the "
-                    "game receives no pointer messages and cursor writes are swallowed by our "
-                    "own detour. Every hover and click verdict below is ABSENT because the "
-                    "harness stood down; NONE of it is evidence about this screen. Close that "
-                    "surface (or stop it arming) and re-run.", owners.c_str());
+                    "game receives no pointer messages. Every hover and click verdict below is "
+                    "ABSENT because the harness stood down; NONE of it is evidence about this "
+                    "screen. Close that surface (or stop it arming) and re-run.", owners.c_str());
             Finish();
             return;
         }
     }
 
+    const HWND win = coop::dev::game_window::GameWindow();
+    RECT cr{};
+    if (!win || !::GetClientRect(win, &cr)) {
+        UE_LOGE("server_browser_native: SELFTEST DISARMED -- the game window was not found to post to, so every "
+                "verdict below is ABSENT.");
+        Finish();
+        return;
+    }
     const int w = cr.right - cr.left, h = cr.bottom - cr.top;
     const uint64_t nowMs = ::GetTickCount64();
 
     // The scroll, scrim, Escape, input and include phases are their own files'; each answers what the counter does.
-    const Frame frame{scrim, list, exitBtn, hwnd, w, h, nowMs, g_holdUntilMs};
+    const Frame frame{scrim, list, exitBtn, w, h, nowMs, g_holdUntilMs};
     if (scroll::Owns(g_selfCheckStep)) { Apply(scroll::Run(g_selfCheckStep, frame)); return; }
     if (table::Owns(g_selfCheckStep)) { Apply(table::Run(g_selfCheckStep, frame)); return; }
     if (pane::Owns(g_selfCheckStep)) { Apply(pane::Run(g_selfCheckStep, frame)); return; }
     if (include::Owns(g_selfCheckStep)) { Apply(include::Run(g_selfCheckStep, frame)); return; }
     if (scrim::Owns(g_selfCheckStep)) { Apply(scrim::Run(g_selfCheckStep, frame)); return; }
-    if (esc::Owns(g_selfCheckStep)) { Apply(esc::Run(g_selfCheckStep)); return; }
+    if (esc::Owns(g_selfCheckStep)) { Apply(esc::Run(g_selfCheckStep, frame)); return; }
     if (input::Owns(g_selfCheckStep)) { Apply(input::Run(g_selfCheckStep, frame)); return; }
 
     switch (g_selfCheckStep) {
@@ -212,92 +296,81 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                 return;
             }
             ui::server_browser_native::Open();
-            g_holdUntilMs = nowMs + kRefreshSettleMs;   // the action bar phase below waits for the screen to be on show
+            g_holdUntilMs = nowMs + kWaitMs;   // the action bar phase below waits for the screen to be on show
             break;
         // ---- the action bar: REFRESH is clicked, CONNECT is read ----
-        // Read the rect Slate cached, put the real cursor on its centre, let Slate complete it
-        // into the button's bound click. Nothing calls DoRefresh directly: the defect this screen
+        // A posted pointer walks to the button and presses it, and Slate completes it into the
+        // button's bound click. Nothing calls DoRefresh directly: the defect this screen
         // has suffered is a control that draws and cannot be reached.
-        case kActRefMove: {
-            // The screen was re-opened a phase ago: the aim waits until it is on show, so the rect read is the placed one.
-            if (!ui::server_browser_native::IsOpen() && nowMs < g_holdUntilMs) return;
-            void* btn = ui::server_browser_actions::RefreshButton();
-            ue_wrap::FVector2D tl{}, sz{};
-            if (!btn || !U::WidgetScreenRect(btn, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
-                UE_LOGE("server_browser_native: ACTION BAR SKIP -- REFRESH reports no usable "
-                        "geometry (btn=%p %.0fx%.0f). Whether the action bar can be reached "
-                        "at all is UNMEASURED; the row phases below still run.",
-                        btn, sz.X, sz.Y);
-                // Fall through to the check below rather than abort: the action bar is not a
-                // precondition for anything after it.
-                g_selfCheckStep = kActConnCheck - 1;
+        case kActRefLaid:
+            // The screen was re-opened a phase ago: the aim waits until it is on show and laid out. A button that never is
+            // gets its SKIP from the phase below.
+            if (!(ui::server_browser_native::IsOpen() && Usable(ui::server_browser_actions::RefreshButton())) &&
+                nowMs < g_holdUntilMs)
                 return;
+            break;
+        case kActRefClick: {
+            void* btn = ui::server_browser_actions::RefreshButton();
+            switch (ClickStep(btn, "REFRESH", "REFRESH")) {
+                case Click::Waiting: return;
+                case Click::Done: break;
+                case Click::Invalid:
+                    g_selfCheckStep = kActConnCheck;
+                    return;
+                case Click::NoRect: {
+                    ue_wrap::FVector2D tl{}, sz{};
+                    if (btn) U::WidgetScreenRect(btn, tl, sz);
+                    UE_LOGE("server_browser_native: ACTION BAR SKIP -- REFRESH reports no usable "
+                            "geometry (btn=%p %.0fx%.0f). Whether the action bar can be reached "
+                            "at all is UNMEASURED; the row phases below still run.",
+                            btn, sz.X, sz.Y);
+                    // On to the check below rather than abort: the action bar is not a
+                    // precondition for anything after it.
+                    g_selfCheckStep = kActConnCheck;
+                    return;
+                }
             }
-            UE_LOGW("server_browser_native: REFRESH at desktop (%.0f,%.0f) %.0fx%.0f -- clicking it",
-                    tl.X, tl.Y, sz.X, sz.Y);
-            PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f,
-                                tl.Y + sz.Y * 0.5f);
-            g_refreshReads = 0;
-            g_holdUntilMs = nowMs + kRefreshSettleMs;   // the bound on the aim below, which can only say INVALID
             break;
         }
-        case kActRefDown: {
-            // Press only on the evidence the pointer is on the button: inside its rect on two reads in a row, and Slate reads
-            // the button hovered. A cursor move is read by the game on its own tick, so this is the wait for it.
-            void* btn = ui::server_browser_actions::RefreshButton();
-            bool hovered = false;
-            const bool haveHover = btn && U::WidgetIsHovered(btn, hovered);
-            g_refreshReads = CursorInside(btn) ? g_refreshReads + 1 : 0;
-            if (!(g_refreshReads >= 2 && haveHover && hovered)) {
-                if (nowMs < g_holdUntilMs) return;
-                UE_LOGE("server_browser_native: REFRESH INVALID -- the pointer never settled on the button (inside reads=%d, "
-                        "hover readable=%d, hovered=%d), so whether a click reaches it is UNMEASURED -- not passing.",
-                        g_refreshReads, haveHover ? 1 : 0, hovered ? 1 : 0);
-                g_selfCheckStep = kActConnCheck - 1;
-                return;
-            }
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        }
-        case kActRefUp:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            g_holdUntilMs = nowMs + kRefreshSettleMs;
-            break;
         case kActRefVerify: {
             const char* out = ui::server_browser_actions::LastOutcome();
-            const bool reached = out && std::strcmp(out, "refresh") == 0;
-            if (!reached && nowMs < g_holdUntilMs) return;
-            if (reached)
-                UE_LOGW("server_browser_native: REFRESH PASS -- a real click on REFRESH "
+            if (out && std::strcmp(out, "refresh") == 0) {
+                UE_LOGW("server_browser_native: REFRESH PASS -- a posted click on REFRESH "
                         "reached the handler (outcome '%s'). The list can be re-fetched on "
                         "demand and not only on the 5 s timer.", out);
-            else
+            } else {
+                PC::LostClick();
                 UE_LOGE("server_browser_native: REFRESH FAIL -- the click did not reach the "
                         "handler (outcome '%s', cursor inside the button=%d, screen on show=%d). Either the button is "
                         "not hit-testable or the button's click is not bound.",
                         out ? out : "(null)", CursorInside(ui::server_browser_actions::RefreshButton()),
                         ui::server_browser_native::IsOpen() ? 1 : 0);
+            }
             break;
         }
         case kTabAimOther:
-        case kTabAimBack: {
-            float x = 0.f, y = 0.f;
-            if (!tabs::Aim(g_selfCheckStep == kTabAimOther, x, y)) {
+        case kTabAimBack:
+            if (!tabs::Prepare(g_selfCheckStep == kTabAimOther)) {
                 Finish();   // a decided FAIL ends the drill: no later phase runs
                 return;
             }
-            PlaceCursorOnAbsolute(x, y);
             break;
-        }
-        case kTabDownOther:
-        case kTabDownBack:
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        case kTabUpOther:
-        case kTabUpBack:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+        case kTabClickOther:
+        case kTabClickBack: {
+            const bool toOther = g_selfCheckStep == kTabClickOther;
+            const char* verdict = toOther ? "TABS" : "TABS BACK";
+            switch (ClickStep(tabs::Target(toOther), verdict, "the master tab")) {
+                case Click::Waiting: return;
+                case Click::Done: break;
+                case Click::Invalid: Finish(); return;
+                case Click::NoRect:
+                    UE_LOGE("server_browser_native: %s INVALID -- the tab lost its rect before the click.", verdict);
+                    Finish();
+                    return;
+            }
             g_holdUntilMs = nowMs + kRowWaitMs;
             break;
+        }
         case kTabVerifyOther:
         case kTabVerifyBack:
             switch (tabs::Verify(g_selfCheckStep == kTabVerifyOther, nowMs >= g_holdUntilMs)) {
@@ -309,8 +382,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
         case kActConnCheck:
         case kRowMove:
         case kRowRead:
-        case kRowDown:
-        case kRowUp:
+        case kRowClick:
         case kRowVerify:
         case kSkinAimOther:
         case kSkinHoldOther:
@@ -321,16 +393,15 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             switch (rows::Run(g_selfCheckStep, list, nowMs, g_holdUntilMs)) {
             case rows::Flow::Advance: break;
             case rows::Flow::Hold: return;
-            case rows::Flow::SkipToClick: g_selfCheckStep = pane::kShotPick - 1; return;   // the pane shots need one row, not five
+            case rows::Flow::SkipToClick: g_selfCheckStep = pane::kShotPick; return;   // the pane shots need one row, not five
             }
             break;
         case kClickMove: {
             // Ask the engine where the button is; do not compute it or hunt for it. A hard-coded
             // estimate is a second implementation of a layout the engine already performed, and a
             // sweep of that region inherits the guess. WidgetScreenRect reads Slate's own cached
-            // geometry, correct under any window size, UI scale or layout edit, and keeps the two
-            // failure modes apart: an empty rect means the button was never placed, a good rect
-            // the cursor is not inside after the move means the aim did not land.
+            // geometry, correct under any window size, UI scale or layout edit: an empty rect means
+            // the button was never placed.
             ue_wrap::FVector2D tl{}, size{};
             const bool haveRect = U::WidgetScreenRect(exitBtn, tl, size);
             const ue_wrap::FVector2D want = DesiredSizeOf(exitBtn);
@@ -348,38 +419,6 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             UE_LOGW("server_browser_native: X geometry -- allotted %.0fx%.0f at desktop "
                     "(%.0f,%.0f), desired %.0fx%.0f, client %dx%d",
                     size.X, size.Y, tl.X, tl.Y, want.X, want.Y, w, h);
-            // Calibration: a coordinate is meaningless without its space. The scrim is the ruler
-            // (it spans the whole screen, proven by the scrim phase above), so its rect states the space's
-            // extent; the list is the second reading.
-            {
-                ue_wrap::FVector2D stl{}, ssz{}, ltl{}, lsz{};
-                float uiScale = 0.f;
-                const bool haveScrim = U::WidgetScreenRect(scrim, stl, ssz, &uiScale);
-                const bool haveList  = U::WidgetScreenRect(list, ltl, lsz);
-                UE_LOGW("server_browser_native: space calibration -- scrim %s%.0fx%.0f at "
-                        "(%.0f,%.0f), list %s%.0fx%.0f at (%.0f,%.0f), UI scale %.3f. A scrim "
-                        "of exactly the client size means absolute space IS client pixels, "
-                        "whatever the UI scale.",
-                        haveScrim ? "" : "UNREAD ", ssz.X, ssz.Y, stl.X, stl.Y,
-                        haveList ? "" : "UNREAD ", lsz.X, lsz.Y, ltl.X, ltl.Y, uiScale);
-                // And something reads it: every aim here is a SetCursorPos, which takes pixels, at
-                // a point in absolute space, so the harness holds only while the two coincide. The
-                // UI scale no longer breaks that -- the rects carry it -- but a desktop scaled by
-                // the OS, or a viewport short of its window, still would. So say VOID, loudly.
-                if (haveScrim && w > 0 && h > 0) {
-                    const float sx = ssz.X / static_cast<float>(w);
-                    const float sy = ssz.Y / static_cast<float>(h);
-                    if (sx < 0.99f || sx > 1.01f || sy < 0.99f || sy > 1.01f)
-                        UE_LOGE("server_browser_native: SPACE VOID -- the scrim spans "
-                                "%.0fx%.0f in absolute space over a %dx%d client (%.3fx%.3f), "
-                                "so absolute space is NOT client pixels here. Every driven "
-                                "click in this run aims at the wrong place and every geometry "
-                                "verdict below is meaningless: look for display scaling on the "
-                                "desktop or a viewport that does not fill the window; do not "
-                                "read the failures as widget defects.",
-                                ssz.X, ssz.Y, w, h, sx, sy);
-                }
-            }
             if (size.X < 1.f || size.Y < 1.f) {
                 UE_LOGE("server_browser_native: BROWSER BACK FAIL -- the X occupies %.0fx%.0f "
                         "px, so it has no hit area at all. This is a LAYOUT defect, not a "
@@ -389,46 +428,33 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                 Finish();
                 return;
             }
-            // Slate's absolute space is desktop pixels at scale 1 (the calibration above), so the
-            // rect is handed over unchanged.
-            PlaceCursorOnAbsolute(tl.X + size.X * 0.5f, tl.Y + size.Y * 0.5f);
             break;
         }
-        case kClickSample:
-            // Sampled eight ticks after the move, and before the click, so the verdict can
-            // separate "never got there" from "got there and nothing happened".
-            g_closeHovered = CursorInside(exitBtn);
-            UE_LOGW("server_browser_native: the cursor is inside the X's rect=%d (list=%d scrim=%d "
-                    "at the same moment) -- clicking there now",
-                    g_closeHovered, CursorInside(list), CursorInside(scrim));
-            break;
-        case kClickDown:
-            // Press and hold across ticks, as a hand does: a down and up inside one tick is a click
-            // no hand makes.
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        case kClickUp:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+        case kClickBack:
+            switch (ClickStep(exitBtn, "BROWSER BACK", "the X")) {
+                case Click::Waiting: return;
+                case Click::Done: break;
+                case Click::NoRect:
+                    UE_LOGE("server_browser_native: BROWSER BACK INVALID -- the X lost its rect before the click.");
+                    [[fallthrough]];
+                case Click::Invalid:
+                    OpenDirectConnect(nowMs);
+                    g_selfCheckStep = input::kInputDirectShot;
+                    return;
+            }
             break;
         case kClickVerify:
-            if (!ui::server_browser_native::IsOpen())
-                UE_LOGW("server_browser_native: BROWSER BACK PASS -- a synthesized click "
-                        "on Back closed the screen (hovered=%d). The chrome is a real "
-                        "way out, not just a drawing.", g_closeHovered);
-            else if (g_closeHovered == 0)
-                UE_LOGE("server_browser_native: BROWSER BACK FAIL -- the screen is still "
-                        "open, and the cursor was NOT inside the rect Slate itself reported "
-                        "for the X, so the aim never landed. Look at the pointer (an overlay "
-                        "that owns the mouse, display scaling), not at the button.");
-            else
-                UE_LOGE("server_browser_native: BROWSER BACK FAIL -- the cursor WAS over "
-                        "the X (inside=1) and a full press-release was delivered, yet the "
-                        "screen is still open. The button draws but does not close.");
-            // The browser is closed. Ask for the direct-connect window the input phases measure, deferred through Open() like
-            // every consumer; the first input phase waits for it to show.
-            ui::browser_input_screens::Open(ui::browser_input_screens::Kind::DirectConnect);
-            g_holdUntilMs = nowMs + kRefreshSettleMs;
-            g_selfCheckStep = input::kInputDirectShot - 1;   // the counter advances by one after this break
+            if (!ui::server_browser_native::IsOpen()) {
+                UE_LOGW("server_browser_native: BROWSER BACK PASS -- a posted click "
+                        "on Back closed the screen. The chrome is a real "
+                        "way out, not just a drawing.");
+            } else {
+                PC::LostClick();
+                UE_LOGE("server_browser_native: BROWSER BACK FAIL -- a full press-release was "
+                        "delivered to the X, yet the screen is still open. The button draws "
+                        "but does not close.");
+            }
+            OpenDirectConnect(nowMs);
             break;
         default:
             break;
@@ -438,6 +464,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
 
 void Arm() {
     g_selfCheckStep = 0;
+    g_press = Press::Idle;
 }
 
 }  // namespace ui::server_browser_selftest

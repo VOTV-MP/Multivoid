@@ -10,6 +10,7 @@
 #include "coop/config/config.h"           // the ini line a tab click must have written
 #include "coop/config/config_registry.h"
 #include "coop/config/config_selftest.h"   // SelftestReadLiveValue
+#include "coop/dev/posted_click.h"        // LostClick -- the trace of a click with no effect
 #include "coop/net/lobby_client.h"        // LobbyRow -- the rows a tab click must bring
 #include "coop/net/master_slots.h"
 #include "coop/net/protocol.h"            // kOfficialMaster -- the one address a test must not dial
@@ -44,7 +45,9 @@ std::string JoinedNames(const std::vector<coop::net::lobby::LobbyRow>& rows) {
 
 }  // namespace
 
-bool Aim(bool toOther, float& absX, float& absY) {
+void* Target(bool toOther) { return ui::server_browser_tabs::Tab(toOther ? 1 - g_tabFrom : g_tabFrom); }
+
+bool Prepare(bool toOther) {
     if (toOther) g_tabFrom = coop::net::master_slots::SelectedIndex();
     const int want = toOther ? 1 - g_tabFrom : g_tabFrom;
     if (ui::server_browser_tabs::Count() != 2) {
@@ -83,8 +86,6 @@ bool Aim(bool toOther, float& absX, float& absY) {
     std::vector<coop::net::lobby::LobbyRow> shown;
     coop::session_manager::CopyRows(shown);
     g_namesBefore = JoinedNames(shown);
-    absX = tl.X + sz.X * 0.5f;
-    absY = tl.Y + sz.Y * 0.5f;
     return true;
 }
 
@@ -101,15 +102,16 @@ Verdict Verify(bool toOther, bool holdExpired) {
     const bool addressed = !wantUrl.empty();
     const char* verdict = toOther ? "TABS" : "TABS BACK";
     auto stop = [&](bool fail, const char* what) {
-        if (fail) UE_LOGE("server_browser_tabs: %s FAIL -- after a real click on '%s': %s", verdict, label.c_str(), what);
-        else      UE_LOGE("server_browser_tabs: %s INVALID -- after a real click on '%s': %s (the wait ran "
+        if (fail) UE_LOGE("server_browser_tabs: %s FAIL -- after a posted click on '%s': %s", verdict, label.c_str(), what);
+        else      UE_LOGE("server_browser_tabs: %s INVALID -- after a posted click on '%s': %s (the wait ran "
                           "out with nothing decided)", verdict, label.c_str(), what);
         return Verdict::Stopped;
     };
-    // The click is a posted mouse event the game takes up on its own turn, so a slot not yet
-    // chosen is a wait, not a verdict.
-    if (coop::net::master_slots::SelectedIndex() != want)
-        return holdExpired ? stop(false, "the click never chose the tab") : Verdict::Waiting;
+    // The click has been handled by now, and a tab is chosen inside its handler: a slot not chosen never will be.
+    if (coop::net::master_slots::SelectedIndex() != want) {
+        coop::dev::posted_click::LostClick();
+        return stop(true, "the click was handled and did not choose the tab");
+    }
 
     // Written inside the click handler, so it is decidable the moment the tab is chosen.
     const coop::config::IniSelftestRead r = coop::config::SelftestReadLiveValue(
@@ -148,7 +150,7 @@ Verdict Verify(bool toOther, bool holdExpired) {
     if (!noticeOk || !buttonsOk)   // the panes repaint at 1 Hz: a wait, then INVALID at the bound
         return holdExpired ? stop(false, "the notice or the buttons did not settle") : Verdict::Waiting;
 
-    UE_LOGW("server_browser_tabs: %s PASS -- a real click on the '%s' tab chose it, "
+    UE_LOGW("server_browser_tabs: %s PASS -- a posted click on the '%s' tab chose it, "
             "net.master='%s' (%s), and the screen shows %s (%zu server(s))",
             verdict, label.c_str(), saved.c_str(),
             remembers ? "written" : "untouched: the Custom address is the environment's",
