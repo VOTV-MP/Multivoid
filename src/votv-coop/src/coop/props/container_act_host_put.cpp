@@ -124,8 +124,9 @@ void ReadPutInputs(uint8_t slot, uint32_t eid, const SR::SaveRecord& record, boo
     // The red disc_bound_base: every disc is bounded by the plain floppy's default, so a zip drive is refused.
     static const bool s_boundBase = coop::config::ResolveFlag(coop::config_registry::rows::disc_bound_base);
     void* const boundCls = s_boundBase ? ue_wrap::object_index::ClassByName(L"prop_floppyDisc_C") : cls;
-    const bool disc =
-        ue_wrap::floppy_disc::IsDiscClass(cls) && ue_wrap::floppy_disc::ReadDefaultReadWrites(boundCls, maxReadWrites);
+    const bool disc = ue_wrap::floppy_disc::IsDiscClass(cls);
+    // A default that does not read bounds the disc at 0: refused, never taken unbounded.
+    if (disc && !ue_wrap::floppy_disc::ReadDefaultReadWrites(boundCls, maxReadWrites)) maxReadWrites = 0;
     p.leafOk = internal::FloppyBoundOk(slowable, disc, record, maxReadWrites);
     if (!p.leafOk) return;
     p.filterRead = ci::FilterHolds(ci::InventoryOf(actor), cls, p.filterHolds);
