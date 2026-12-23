@@ -884,16 +884,16 @@ msgstr ""
 msgid "Ban %s?"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_records.cpp
-msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
-msgstr ""
-
 #: src/ui/ban_window.cpp
 msgid "Ban this player?"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp src/ui/pause_players/pause_players_records.cpp
 msgid "Ban..."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "Ban... asks for a reason first, then refuses this player whenever they come back."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp

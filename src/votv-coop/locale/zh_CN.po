@@ -972,11 +972,6 @@ msgstr "封禁"
 msgid "Ban %s?"
 msgstr "封禁 %s？"
 
-#: src/ui/pause_players/pause_players_records.cpp
-#, fuzzy
-msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
-msgstr "封禁后，该玩家每次回来都会被拒绝。会先询问原因。"
-
 #: src/ui/ban_window.cpp
 #, fuzzy
 msgid "Ban this player?"
@@ -986,6 +981,11 @@ msgstr "封禁这名玩家？"
 #, fuzzy
 msgid "Ban..."
 msgstr "封禁..."
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Ban... asks for a reason first, then refuses this player whenever they come back."
+msgstr "“封禁...”会先询问原因，之后该玩家每次回来都会被拒绝。"
 
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy

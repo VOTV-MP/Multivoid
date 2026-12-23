@@ -203,7 +203,7 @@ void RefreshPanel(const Record* r) {
     const char* desc = nullptr;
     if (banned) desc = l10n::T("Unban lets this player join again.");
     else if (r->banned) desc = l10n::T("This player is banned. Unban is on the Banned tab.");
-    else desc = l10n::T("Ban refuses this player whenever they come back. The question asks for a reason first.");
+    else desc = l10n::T("Ban... asks for a reason first, then refuses this player whenever they come back.");
     cache::PutText(g_w.desc, g_held.desc, Wide(desc));
 }
 

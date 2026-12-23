@@ -988,11 +988,6 @@ msgstr "Забанить"
 msgid "Ban %s?"
 msgstr "Забанить %s?"
 
-#: src/ui/pause_players/pause_players_records.cpp
-#, fuzzy
-msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
-msgstr "Бан не пустит этого игрока, когда бы он ни вернулся. Сначала спросят причину."
-
 #: src/ui/ban_window.cpp
 #, fuzzy
 msgid "Ban this player?"
@@ -1002,6 +997,11 @@ msgstr "Забанить этого игрока?"
 #, fuzzy
 msgid "Ban..."
 msgstr "Забанить..."
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Ban... asks for a reason first, then refuses this player whenever they come back."
+msgstr "«Забанить...» сначала спросит причину, а потом не пустит этого игрока, когда бы он ни вернулся."
 
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy

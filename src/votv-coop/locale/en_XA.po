@@ -698,14 +698,14 @@ msgstr "[[Ban]]"
 msgid "Ban %s?"
 msgstr "[[Ban %s?]]"
 
-msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
-msgstr "[[Ban refuses this player whenever they come back. The question asks for a reason first.]]"
-
 msgid "Ban this player?"
 msgstr "[[Ban this player?]]"
 
 msgid "Ban..."
 msgstr "[[Ban...]]"
+
+msgid "Ban... asks for a reason first, then refuses this player whenever they come back."
+msgstr "[[Ban... asks for a reason first, then refuses this player whenever they come back.]]"
 
 msgid "Banned"
 msgstr "[[Banned]]"
