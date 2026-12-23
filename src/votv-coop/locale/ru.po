@@ -596,9 +596,9 @@ msgid "(your server)"
 msgstr "(ваш сервер)"
 
 #: src/ui/host_tools/host_tools_items.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "1 to %d"
-msgstr ""
+msgstr "от 1 до %d"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -798,8 +798,9 @@ msgid "Add"
 msgstr "Добавить"
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "Add or remove"
-msgstr ""
+msgstr "Добавить или удалить"
 
 #: src/ui/cheat_economy_pane.cpp
 #, fuzzy
@@ -908,8 +909,9 @@ msgid "An event with a level volume only arms it: walk in, or press Complete now
 msgstr "Событие с зоной-триггером на уровне только взводится: войдите в зону или нажмите «Завершить сейчас». События с пометкой «Опасно» могут испортить сохранение: Ctrl+щелчок."
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "Another amount"
-msgstr ""
+msgstr "Другая сумма"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
@@ -947,8 +949,9 @@ msgid "Armed: walk in"
 msgstr "Взведено: войдите в зону"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Armed: walk in, or press Complete now"
-msgstr ""
+msgstr "Взведено: войдите в зону или нажмите «Завершить сейчас»"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -1172,8 +1175,9 @@ msgid "Classic bar"
 msgstr "Классика"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Clear"
-msgstr ""
+msgstr "Сбросить"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -1181,8 +1185,9 @@ msgid "Clear keybind"
 msgstr "Сбросить назначение"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
-msgstr ""
+msgstr "Нажмите «Назначить», затем клавишу (или Ctrl, Shift или Alt вместе с клавишей). Клавиша, которую игра уже использует, например E, или собственная клавиша Multivoid, например T для чата, отклоняется, так что назначенная клавиша никогда не отнимет у вас управление; Ctrl, Shift или Alt с клавишей допускаются, только если игра не использует это сочетание, а событие, способное испортить сохранение, принимает только сочетание с Ctrl."
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -1200,8 +1205,9 @@ msgid "Clock"
 msgstr "Часы"
 
 #: src/ui/host_tools/host_tools_window.cpp
+#, fuzzy
 msgid "Close"
-msgstr ""
+msgstr "Закрыть"
 
 #: src/ui/settings_check_dialog.cpp
 #, fuzzy
@@ -1434,8 +1440,9 @@ msgid "Creature"
 msgstr "Существо"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
+#, fuzzy
 msgid "Creatures"
-msgstr ""
+msgstr "Существа"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1488,8 +1495,9 @@ msgid "Day %d"
 msgstr "День %d"
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "Day, hour, minute"
-msgstr ""
+msgstr "День, час, минута"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -1934,8 +1942,9 @@ msgid "In front of me"
 msgstr "Передо мной"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
+#, fuzzy
 msgid "It stalks you; the other players see a harmless copy."
-msgstr ""
+msgstr "Оно преследует вас; остальные игроки видят безвредную копию."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -1948,8 +1957,9 @@ msgid "Items"
 msgstr "Предметы"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
+#, fuzzy
 msgid "Its beam and blast run on the host."
-msgstr ""
+msgstr "Его луч и взрыв обрабатываются на хосте."
 
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
@@ -1994,8 +2004,9 @@ msgid "Joins, leaves and the host's messages appear as the game's own popups. Of
 msgstr "Входы, выходы и сообщения хоста показываются собственными всплывающими подсказками игры. Выкл.: в чате. Если в настройках игры выключено «Enable info popups», они идут в чат."
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "Jumping the day forward runs every event scheduled in between at once."
-msgstr ""
+msgstr "Если перескочить на несколько дней вперёд, все события за это время запустятся сразу."
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
@@ -2014,8 +2025,9 @@ msgid "Kerfur commands are not available right now."
 msgstr "Команды керфуру сейчас недоступны."
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Key"
-msgstr ""
+msgstr "Клавиша"
 
 # draft before the English changed: "Kick %s?" -> "Исключить %s?"
 #: src/ui/pause_players/pause_players_band.cpp
@@ -2161,8 +2173,9 @@ msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "Режим: %s. Вы меняете эти правила в Start game, до загрузки мира."
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "Money"
-msgstr ""
+msgstr "Деньги"
 
 #: src/coop/content_policy/offer.cpp
 #, fuzzy
@@ -2176,8 +2189,9 @@ msgid "Move"
 msgstr "Перемещение"
 
 #: src/ui/host_tools/host_tools_myself.cpp
+#, fuzzy
 msgid "Move me"
-msgstr ""
+msgstr "Переместить"
 
 #: src/coop/session/host_state.cpp
 #, fuzzy
@@ -2457,8 +2471,9 @@ msgid "Not allowed"
 msgstr "Запрещено"
 
 #: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "Not available right now: the host is not ready for another request"
-msgstr ""
+msgstr "Сейчас недоступно: хост ещё не готов к новому запросу"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -2526,8 +2541,9 @@ msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr "Сразу ничего не происходит: особый сон приснится вам позже."
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "Now"
-msgstr ""
+msgstr "Сейчас"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy, c-format
@@ -2698,8 +2714,9 @@ msgid "Physics"
 msgstr "Физика"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
+#, fuzzy
 msgid "Pick a creature from the list."
-msgstr ""
+msgstr "Выберите существо из списка."
 
 #: src/ui/host_bar.cpp
 #, fuzzy
@@ -2717,8 +2734,9 @@ msgid "Pick a server to join"
 msgstr "Выберите сервер для подключения"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Pick an event from the list."
-msgstr ""
+msgstr "Выберите событие из списка."
 
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
@@ -2726,8 +2744,9 @@ msgid "Pick an item from the list; a double-click spawns it in front of you."
 msgstr "Выберите предмет из списка; двойной щелчок спавнит его перед вами."
 
 #: src/ui/host_tools/host_tools_items.cpp
+#, fuzzy
 msgid "Pick an item from the list; a double-click spawns it."
-msgstr ""
+msgstr "Выберите предмет из списка; двойной щелчок спавнит его."
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
@@ -2806,8 +2825,9 @@ msgid "Point at a rule to read what it does."
 msgstr "Наведите на правило, чтобы прочитать, что оно делает."
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "Points"
-msgstr ""
+msgstr "Очки"
 
 #: src/ui/cheat_economy_pane.cpp
 #, fuzzy, c-format
@@ -2840,8 +2860,9 @@ msgid "Position and camera readout"
 msgstr "Показания положения и камеры"
 
 #: src/ui/host_tools/host_tools_myself.cpp
+#, fuzzy
 msgid "Position readout"
-msgstr ""
+msgstr "Показания положения"
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
@@ -2849,8 +2870,9 @@ msgid "Position readout: the host has not allowed this."
 msgstr "Показания положения: хост этого не разрешил."
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Press a key, Esc cancels"
-msgstr ""
+msgstr "Нажмите клавишу, Esc -- отмена"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -2995,8 +3017,9 @@ msgid "Report saved"
 msgstr "Отчёт сохранён"
 
 #: src/ui/host_tools/host_tools_myself.cpp
+#, fuzzy
 msgid "Restore"
-msgstr ""
+msgstr "Восстановить"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
@@ -3019,8 +3042,9 @@ msgid "Retry"
 msgstr "Повторить"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Risk"
-msgstr ""
+msgstr "Риск"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -3033,20 +3057,24 @@ msgid "Rules of this world"
 msgstr "Правила этого мира"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Run event"
-msgstr ""
+msgstr "Запустить событие"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Run it"
-msgstr ""
+msgstr "Запустить"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Safe"
-msgstr ""
+msgstr "Безопасно"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "Safe: only looks, sounds or a small gift. Careful: it can bring creatures or change things in the world. Dangerous: it can wreck a save."
-msgstr ""
+msgstr "Безопасно: только вид, звуки или небольшой подарок. Осторожно: может привести существ или что-то изменить в мире. Опасно: может испортить сохранение."
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -3059,9 +3087,9 @@ msgid "Sandbox menu and cheats"
 msgstr "Меню песочницы и читы"
 
 #: src/ui/host_tools/host_tools_items.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Sandbox menu on %s in this mode"
-msgstr ""
+msgstr "Меню песочницы на клавише %s в этом режиме"
 
 #: src/ui/bug_report_window.cpp
 #, fuzzy
@@ -3109,9 +3137,9 @@ msgid "Scripted hacker text appears on the computer console."
 msgstr "В консоли компьютера появляется заготовленный «хакерский» текст."
 
 #: src/ui/host_tools/host_tools_item_list.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Search %d items"
-msgstr ""
+msgstr "Поиск предметов (всего %d)"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -3119,8 +3147,9 @@ msgid "Search events..."
 msgstr "Поиск событий..."
 
 #: src/ui/host_tools/host_tools_event_list.cpp
+#, fuzzy
 msgid "Search events: name, category, time"
-msgstr ""
+msgstr "Поиск событий: название, раздел, время"
 
 #: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_item_list.cpp
 #, fuzzy
@@ -3199,8 +3228,9 @@ msgid "Session name"
 msgstr "Название сессии"
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "Set"
-msgstr ""
+msgstr "Задать"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -3401,8 +3431,9 @@ msgid "Sound"
 msgstr "Звук"
 
 #: src/ui/host_tools/host_tools_items.cpp
+#, fuzzy
 msgid "Spawn"
-msgstr ""
+msgstr "Заспавнить"
 
 #: src/ui/cheat_entities_pane.cpp
 #, fuzzy, c-format
@@ -3455,8 +3486,9 @@ msgid "Starting multiplayer..."
 msgstr "Запуск мультиплеера..."
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "State"
-msgstr ""
+msgstr "Состояние"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3797,8 +3829,9 @@ msgid "The game is shutting down."
 msgstr "Игра завершает работу."
 
 #: src/ui/host_tools/host_tools_items.cpp
+#, fuzzy
 msgid "The game opens this menu only in Sandbox. With this on, holding its key opens it here too; it goes off again when you join or leave a game."
-msgstr ""
+msgstr "Игра открывает это меню только в песочнице. Если включить, удержание его клавиши открывает меню и здесь; при подключении к игре и выходе из неё переключатель снова выключается."
 
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
@@ -3806,8 +3839,9 @@ msgid "The game refused it."
 msgstr "Игра отклонила это."
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "The game runs it"
-msgstr ""
+msgstr "Когда игра запускает"
 
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
@@ -3815,8 +3849,9 @@ msgid "The game's item list is still loading -- it fills a little after the worl
 msgstr "Список предметов игры ещё загружается -- он заполняется чуть позже, после входа в мир."
 
 #: src/ui/host_tools/host_tools_item_list.cpp
+#, fuzzy
 msgid "The game's item list is still loading..."
-msgstr ""
+msgstr "Список предметов игры ещё загружается..."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3824,8 +3859,9 @@ msgid "The game's menu font or its terminal font."
 msgstr "Шрифт меню игры или шрифт её терминала."
 
 #: src/ui/host_tools/host_tools_creatures.cpp
+#, fuzzy
 msgid "The game's own creature: every player sees it."
-msgstr ""
+msgstr "Существо самой игры: его видят все игроки."
 
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
@@ -4328,8 +4364,9 @@ msgid "The volume and the mute are yours alone: %s and the others hear no change
 msgstr "Громкость и заглушение действуют только для вас: %s и остальные не услышат никакой разницы."
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "The world clock is not available yet"
-msgstr ""
+msgstr "Мировые часы пока недоступны"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -4387,8 +4424,9 @@ msgid "This board is still being saved."
 msgstr "Эта доска ещё сохраняется."
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "This can wreck a save."
-msgstr ""
+msgstr "Это может испортить сохранение."
 
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
@@ -4576,8 +4614,9 @@ msgid "Too many tries. Wait a minute, then try again."
 msgstr "Слишком много попыток. Подождите минуту и попробуйте снова."
 
 #: src/ui/host_tools/host_tools_window.cpp
+#, fuzzy
 msgid "Tools"
-msgstr ""
+msgstr "Инструменты"
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
@@ -5223,8 +5262,9 @@ msgid "another program"
 msgstr "другая программа"
 
 #: src/ui/host_tools/host_tools_event_list.cpp
+#, fuzzy
 msgid "any day"
-msgstr ""
+msgstr "любой день"
 
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
@@ -5242,9 +5282,9 @@ msgid "day"
 msgstr "день"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp src/ui/host_tools/host_tools_world.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "day %1$d, %2$s"
-msgstr ""
+msgstr "день %1$d, %2$s"
 
 #: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_list.cpp
 #, fuzzy, c-format
@@ -5277,8 +5317,9 @@ msgid "first 20 matches"
 msgstr "первые 20 совпадений"
 
 #: src/ui/host_tools/host_tools_myself.cpp
+#, fuzzy
 msgid "food, sleep and health"
-msgstr ""
+msgstr "еда, сон и здоровье"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -5398,8 +5439,9 @@ msgid "no microphone"
 msgstr "нет микрофона"
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "not available yet"
-msgstr ""
+msgstr "пока недоступно"
 
 #: src/coop/bug_report/report_files.cpp
 #, fuzzy
@@ -5412,8 +5454,9 @@ msgid "not refused"
 msgstr "не запрещён"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
+#, fuzzy
 msgid "not set"
-msgstr ""
+msgstr "не задано"
 
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
@@ -5451,8 +5494,9 @@ msgid "push-to-talk"
 msgstr "нажми и говори"
 
 #: src/ui/host_tools/host_tools_world.cpp
+#, fuzzy
 msgid "rain and fog are in Events, Weather"
-msgstr ""
+msgstr "дождь и туман -- в разделе «События», «Погода»"
 
 #: src/coop/commands/command_complete.cpp
 #, fuzzy
@@ -5475,8 +5519,9 @@ msgid "talking"
 msgstr "говорит"
 
 #: src/ui/host_tools/host_tools_myself.cpp
+#, fuzzy
 msgid "the host has not allowed this"
-msgstr ""
+msgstr "хост этого не разрешил"
 
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
@@ -5489,8 +5534,9 @@ msgid "this device"
 msgstr "это устройство"
 
 #: src/ui/host_tools/host_tools_myself.cpp
+#, fuzzy
 msgid "to the nearest safe floor"
-msgstr ""
+msgstr "на ближайший безопасный пол"
 
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
