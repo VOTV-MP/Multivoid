@@ -102,6 +102,9 @@ bool RunSelftest() {
                       back.record.className == in.record.className && back.record.ints == in.record.ints &&
                       back.head.flags == kFlagRecord,
                   "tail: a get_reports with a disc record parses back with its flag set and its record intact");
+            in.head.command = static_cast<uint8_t>(Command::TakeObject);
+            check(ParseBlob(Pack(in), back, nullptr) == Parse::Ok && back.hasRecord && back.head.command == in.head.command,
+                  "tail: a take_object with a record parses back");
             in.head.command = static_cast<uint8_t>(Command::Follow);
             check(Pack(in).empty(), "tail: the packer builds no record on a command that takes none");
         }

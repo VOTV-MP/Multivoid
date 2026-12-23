@@ -1443,7 +1443,7 @@ enum class ReliableKind : uint16_t {
 
     // HOST->CLIENT: the host's answer to a KerfurCommand it judged and did not run at once -- refused, with the
     // reason as an enum the client words itself, or waiting for the host's body of its sender -- or that ran on the
-    // disc it carried and took it (consumed-held: the client destroys its own). Names the request by the id the
+    // held item it carried and took it (consumed-held: the client destroys its own), or that gave a thing back (returned). Names the request by the id the
     // client sent. Host-authored: refused at the host's receive edge; never relayed; not pre-world; the Default
     // lane. Late join: none, an act sent to its requester, not state. PROVISIONAL number, final at landing.
     // KerfurCommandAnswerPayload.
@@ -1825,6 +1825,11 @@ enum class ReliableKind : uint16_t {
     // HOST->CLIENTS: a player's mark: the slot and the point (PingPayload). Every peer shows it for a few seconds; a joiner gets no
     // live one. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
     Ping = 448,
+    // HOST->CLIENTS: what an Omega carries (KerfurHoldStatePayload): the Omega, the prop in its hands (0 for none) and where the prop
+    // sits on the Omega's grabPivot. Sent when the Omega's hold changed, once the prop has its id, and to a joiner per carrying Omega
+    // (coop/creatures/kerfur_hold_sync). A client whose copy of either is not here yet holds the newest word. Host authored: a
+    // client's copy is refused at the host's receive edge; never relayed; not pre-world.
+    KerfurHoldState = 553,
 };
 
 #pragma pack(push, 1)
@@ -2330,11 +2335,12 @@ static_assert(sizeof(KerfurConvertBroadcastPayload) <= 256 - 20 - 8,
 // host takes the requester from the sender slot; a self-declared slot would be spoofable. `requestId` is the client's
 // own count of its commands, from 1, which the host echoes in its answer (KerfurCommandAnswer) so the client knows
 // which command it answers; it is also the blob's sequence. `flags` bit 0 says a record follows the head, `[u16 n][n
-// bytes]` in coop/props/prop_record_wire's form: the held disc of a get_reports, and of no other command.
+// bytes]` in coop/props/prop_record_wire's form: the held disc of a get_reports, the held item of a take_object, and of
+// no other command.
 struct KerfurCommandPayload {
     uint32_t elementId;  // host Npc eid of the target kerfur
     uint32_t requestId;  // the sender's request number, from 1; 0 names no request
-    uint8_t  command;    // KerfurMenuCommand (follow/idle/patrol/fix_servers/get_reports/fix_transformers)
+    uint8_t  command;    // KerfurMenuCommand (follow/idle/patrol/fix_servers/get_reports/fix_transformers/take_object)
     uint8_t  flags;      // bit 0: a record follows
     uint8_t  _pad[2];    // zeroed
 };
@@ -2344,7 +2350,8 @@ static_assert(sizeof(KerfurCommandPayload) == 12, "KerfurCommandPayload must be 
 namespace kerfur_command_answer {
 inline constexpr uint8_t kResultRefused = 0;  // the host judged the command and refused it: `reason` says why
 inline constexpr uint8_t kResultWaits = 1;    // the host has no body for the sender yet, or its seams are settling
-inline constexpr uint8_t kResultConsumedHeld = 2;  // get_reports took the disc the command carried: the client destroys its own
+inline constexpr uint8_t kResultConsumedHeld = 2;  // the verb took the held item the command carried: the client destroys its own
+inline constexpr uint8_t kResultReturned = 3;      // take_object made the Omega let go of `propEid`, which the client pockets
 
 // Why the host refused a command it understood. The client words each itself; malformed or flooding requests are
 // dropped and counted by the host and never answered, so they have no reason here.
@@ -2361,14 +2368,16 @@ inline constexpr uint8_t kRefusalMax = static_cast<uint8_t>(KerfurRefusal::TooFa
 }  // namespace kerfur_command_answer
 
 // The host's answer to one KerfurCommand (KerfurCommandAnswer): `requestId` echoes the command's, `result` is
-// kerfur_command_answer::kResult*, `reason` a KerfurRefusal for a refusal and 0 otherwise.
+// kerfur_command_answer::kResult*, `reason` a KerfurRefusal for a refusal and 0 otherwise, `propEid` the prop of a returned
+// and 0 otherwise.
 struct KerfurCommandAnswerPayload {
     uint32_t requestId;
     uint8_t  result;
     uint8_t  reason;
     uint8_t  _pad[2];  // zeroed
+    uint32_t propEid;
 };
-static_assert(sizeof(KerfurCommandAnswerPayload) == 8, "KerfurCommandAnswerPayload must be 8 bytes");
+static_assert(sizeof(KerfurCommandAnswerPayload) == 12, "KerfurCommandAnswerPayload must be 12 bytes");
 
 // A Kerfus's live state (KerfusState), host to all: the plain kerfur by its host-range prop eid, the
 // two flags a client shows and its energy (unclamped above 100 while it charges, as the game keeps it).
@@ -2855,6 +2864,15 @@ struct KerfurDressPatPayload {
     uint32_t elementId;   // 4 -- the Omega's NPC element id
 };
 static_assert(sizeof(KerfurDressPatPayload) == 4, "KerfurDressPatPayload must be 4 bytes");
+
+// KerfurHoldState (553): what an Omega carries. The offsets are the held prop's root on the Omega's grabPivot; zero with no prop.
+struct KerfurHoldStatePayload {
+    uint32_t elementId;   // 4 -- the Omega's NPC element id (the host's)
+    uint32_t heldId;      // 4 -- the held prop's element id, 0 for none
+    float    loc[3];      // 12
+    float    rot[3];      // 12 -- pitch, yaw, roll
+};
+static_assert(sizeof(KerfurHoldStatePayload) == 32, "KerfurHoldStatePayload must be 32 bytes");
 
 // SoundAt. The sound as its 1-based index into the table every peer builds the same way (coop/world/sound_catalog; 0 is
 // none), the place, the volume and the pitch as the original call passed them, and the digest of the sender's table: a

@@ -168,6 +168,7 @@
 #include "coop/world/flood_sync.h"   // the basement flood, the host's
 #include "coop/interactables/atv_spawn_ask.h"  // a client's spawn-menu ATV, the host's to make
 #include "coop/world/soltomia_sync.h"   // the garage Soltomia on every machine
+#include "coop/creatures/kerfur_hold_sync.h"    // what an Omega carries
 #include "coop/creatures/kerfur_dress_sync.h"   // an Omega's outfit and its pat
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
 #include "coop/props/printer_sync.h"            // a 3D print and its printed object
@@ -280,6 +281,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::dingus_sync::Install(&session);  // the dingus found: the watch on its touch, and the host's birth subscription ahead of the census seed
     coop::atv_gate::Install(&session);  // an ATV's acts at their own functions, from the load window on
     coop::kerfur_dress_sync::Install(&session);  // an Omega's outfit: the watch on its updateDrip, from the load window on
+    coop::kerfur_hold_sync::Install(&session);  // what an Omega carries: the watches on its hold and drop, from the load window on
     coop::printer_sync::Install(&session);  // a 3D print: a client's press, its parked printer and the host's job, watched from the load window on
     coop::holiday_sync::Install(&session);  // a client's setJolly takes the host's holidays, and its ATV's april1st: watched from the load window on
 }
@@ -650,7 +652,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_throw::Tick(); }  // the records of throws that waited out their grant (before the drain that reads them)
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_drop_intent::Tick(&session); }  // CLIENT: author a PropDropIntent for a detected place whose Key is parked (cheap no-op when empty / on host)
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::kerfur_form_assembler::Tick(); }  // GT FName-resolve the 2 verbs + bind the containment seams (latches once; no-op after)
-    { PP::Scope _s{PP::Bucket::TrashWatch};    coop::kerfur_command::Tick(); }  // menu commands; HOST: each sender's queued request, paced
+    { PP::Scope _s{PP::Bucket::TrashWatch};    coop::kerfur_command::Tick(); coop::kerfur_hold_sync::Tick(); }  // menu commands; HOST: each sender's queued request, paced
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::remover_request::Tick(); }  // the init watch's settle; HOST: each sender's queued remover press, judged and paced
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::hit_intent::Tick(); }  // HOST: each sender's queued hit, judged and paced
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::props::container_act_host::Tick(); }  // HOST: each sender's queued container act, judged and paced; the holds' deadline

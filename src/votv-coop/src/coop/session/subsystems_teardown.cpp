@@ -114,6 +114,7 @@
 #include "coop/interactables/turbine_sync.h"
 #include "coop/world/flood_sync.h"   // the basement flood, the host's
 #include "coop/world/soltomia_sync.h"   // the garage Soltomia on every machine
+#include "coop/creatures/kerfur_hold_sync.h"    // what an Omega carries
 #include "coop/creatures/kerfur_dress_sync.h"   // an Omega's outfit and its pat
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
 #include "coop/interactables/generator_sync.h"   // a portable generator's fuel and on/off, the host's
@@ -229,6 +230,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::kerfur_command::OnDisconnect();  // drop pending menu commands
     coop::kerfur_command_seat::OnDisconnect();  // drop the cached session (the watch stays registered)
     coop::kerfur_dress_sync::OnDisconnect();  // the words held for unbound Omegas, the pat budgets
+    coop::kerfur_hold_sync::OnDisconnect();  // the words that waited
     coop::requester_feedback::OnDisconnect();  // say the routed counts, close the scope
     coop::subsystems::props::OnDisconnect();  // the props lanes' state, tallies and latches (from the remover queues to the driven props)
     coop::cheats::OnDisconnect();  // forget the last cheat's status
