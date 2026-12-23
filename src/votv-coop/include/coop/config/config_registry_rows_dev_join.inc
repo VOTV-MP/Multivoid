@@ -54,6 +54,14 @@ CFG_FLAG(leave_in_event_red, "leave_in_event_red", "dev", false, "VOTVCOOP_LEAVE
     "lib_C::getEvent, the gate of coop/player/leave_in_event switched off, so the Main menu press during the event "
     "does nothing and the drill must say FAIL. Off = the menu's question is answered no event in a session, as "
     "designed.")
+CFG_ENUM(quit_drill, "quit_drill", "dev", "off", "off|on", "VOTVCOOP_QUIT_DRILL",
+    "Drill, the game closing itself in a session; set `on` on the host and ONE client, and VOTVCOOP_CAN_DIR on both. The "
+    "client runs lib_C::End, then QuitGame, as a blueprint ending the run does; then a black wisp catches the host's player. "
+    "Each must be refused and its player revived. Then the client presses the pause menu's Exit, which must close its game. "
+    "Ends on 'rig: VERDICT quit'. Red arm: quit_refuse_off on the client.")
+CFG_FLAG(quit_refuse_off, "quit_refuse_off", "dev", false, "VOTVCOOP_QUIT_REFUSE_OFF",
+    "Developer red arm of the quit drill: never set; set on the CLIENT. The game's own End and QuitGame close the game in a "
+    "session, so the drill must FAIL at the first. The a1 drill's deep arm needs it on the host: it ends on the game's quit.")
 CFG_FLAG(save_wait_probe, "save_wait_probe", "dev", false, "VOTVCOOP_SAVE_WAIT_PROBE",
     "Probe: the host holds each save request as if its world were still loading, for a second after it is in.")
 CFG_FLAG(join_window_pos_trace, "join_window_pos_trace", "dev", false, nullptr,

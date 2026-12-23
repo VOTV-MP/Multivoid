@@ -9,7 +9,7 @@
 namespace coop::dev::a1_drill {
 
 // deep (#253): the host calls the self-calling lib_C::end and cancels the recursion at the 257th watched body; the gate must
-// have named the loop. The game's own QuitGame then ENDS THE PROCESS, after the verdict. Host only. Red: a1_deep_red.
+// have named the loop. The game's own QuitGame then ENDS THE PROCESS, after the verdict. Host only, with quit_refuse_off. Red: a1_deep_red.
 // fog, fogjoin (#266): the host starts a rolling fog, after the client is in or before it joins; the client's fog actor must
 // hold the host's noise time, within kFogTimeTol, after its own roll over the FIRST host state. Reds: weather_fog_time_off
 // (client; the only red of fogjoin), weather_fog_early_off (fog only, host: it announces before its time is rolled).

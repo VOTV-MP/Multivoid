@@ -61,6 +61,15 @@ enum class Judgement : uint8_t {
 // what a `loadLevel("menu", ...)` call would pass as `__WorldContext`. Game thread.
 Judgement JudgeMenuTravel(void* author);
 
+// The game ends a run a second way, by closing itself: lib_C::End calls QuitGame, and some thirty blueprints call one or
+// the other (the locker looker, two wisps, the orb, the prying corpse, the map's borders). Asked by coop/player/level_visit,
+// whose watches on both see every such call, for one made outside a visit. True: the call is refused, and this player is
+// revived, as for a refused menu travel; a peer's puppet's is refused with nobody revived. False: it runs. The player's own
+// quits run: they come from a widget (the pause menu's Exit dialog, the settings and save screens), and no ending does.
+// `via` names the call for the log. Game thread.
+bool RefuseQuit(void* author, const wchar_t* via);
+unsigned long long QuitsRefused();
+
 // Diagnostics for the acceptance instrument. `seen` counts every `loadLevel` the gate reached,
 // `menuSeen` those bound for the menu, `cancelled` those refused: a quiet seam and an absent one
 // read the same in `cancelled` alone, which is what made the field log ambiguous in the first

@@ -89,6 +89,7 @@ std::atomic<bool> g_seamLive{false};
 std::atomic<unsigned long long> g_seen{0};
 std::atomic<unsigned long long> g_menuSeen{0};
 std::atomic<unsigned long long> g_cancelled{0};
+std::atomic<unsigned long long> g_quitsRefused{0};
 
 // Rate latch for the sub-level lines: a trigger volume can fire its travel more than once.
 unsigned long long g_subLevelLogged = 0;
@@ -312,6 +313,36 @@ Judgement JudgeMenuTravel(void* author) {
     if (!coop::death_revive::ReviveAvailable()) return Judgement::RunNoRevive;
     return Judgement::Cancel;
 }
+
+bool RefuseQuit(void* author, const wchar_t* via) {
+    static const bool sRed = coop::config::ResolveFlag(::coop::config_registry::rows::quit_refuse_off);
+    if (sRed) return false;
+    // lib_C::End's own QuitGame: that End was judged, and let through.
+    if (IsOrDerivesFromNamed(author, kTravelAuthorClass)) return false;
+    const std::wstring cls = author ? R::ClassNameOf(author) : std::wstring(L"?");
+    const Judgement v = IsOrDerivesFromNamed(author, L"UserWidget") ? Judgement::RunPlayerAsked : JudgeMenuTravel(author);
+    if (v == Judgement::RunNoSession) return false;
+    auto& reg = coop::players::Registry::Get();
+    const bool isLocalPawn = author && author == reg.Local();
+    if (author && !isLocalPawn && reg.IsPuppet(author)) {
+        g_quitsRefused.fetch_add(1, std::memory_order_relaxed);
+        UE_LOGW("run_end_travel: REFUSED %ls authored by a peer's puppet -- its run did not end on this machine", via);
+        coop::death_revive::NotePeerPuppetRunEndCancelled();
+        return true;
+    }
+    if (v != Judgement::Cancel) {
+        UE_LOGI("run_end_travel: allowed %ls authored by %ls -- %ls", via, cls.c_str(),
+                v == Judgement::RunPlayerAsked ? L"the player asked to leave" : L"the revive is not available");
+        return false;
+    }
+    g_quitsRefused.fetch_add(1, std::memory_order_relaxed);
+    UE_LOGW("run_end_travel: REFUSED %ls authored by %ls -- the game is closing itself to end the run and this is a coop "
+            "session, so it stays open and the player is revived", via, cls.c_str());
+    coop::death_revive::NoteRunEndCancelled(author, cls.c_str(), isLocalPawn);
+    return true;
+}
+
+unsigned long long QuitsRefused() { return g_quitsRefused.load(std::memory_order_relaxed); }
 
 // Our own leave never reaches this seam: `net_pump`'s flee calls `mainGamemode_C::transition`
 // directly (`ue_wrap::engine::ReturnToMainMenu`), one hop past `loadLevel`. A future lane that
