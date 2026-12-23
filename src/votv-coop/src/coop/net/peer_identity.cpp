@@ -4,6 +4,7 @@
 
 #include "identity_crypto.h"     // co-located: Sha256, hex, the key file's access list
 #include "identity_key_file.h"   // co-located: where the key is found, read and written
+#include "identity_seal.h"       // co-located: the seal's boot checks
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/config/config.h"
@@ -336,19 +337,20 @@ static bool RunSelftestBody() {
                 expect[i] = static_cast<uint8_t>(i + 1 + (breakIt ? 1 : 0));
             }
             DWORD werr = 0;
+            const std::string kMachine = "multivoid-selftest-machine";  // made up: never this PC's id
             // The seed's own failure is named here, and adds a check only when it fails.
             if (!seeded)
                 check(false, "the key-write case's seed (a malformed file) was not written");
-            check(seeded && WriteKeyFile(scratch, want, "selftest", &werr, coop::atomic_file::Mode::Replace),
+            check(seeded && WriteKeyFile(scratch, want, kMachine, &werr, coop::atomic_file::Mode::Replace),
                   "the key file was not written over a malformed one (Replace)");
             uint8_t got[kPrivKeyBytes]{};
-            std::string gotBound;
-            DWORD rerr = 0;
-            check(ReadKeyFile(scratch, got, &gotBound, &rerr) == ReadResult::Loaded && gotBound == "selftest" &&
+            const identity_key_file::KeyRead back = identity_key_file::ReadKeyFile(scratch, kMachine, got);
+            check(back.result == ReadResult::Loaded && back.sealed &&
+                      back.bound == identity_crypto::BindingValue(kMachine) &&
                       std::memcmp(got, expect, kPrivKeyBytes) == 0,
                   "the key file does not read back as the key that was written");
             DWORD cerr = 0;
-            check(!WriteKeyFile(scratch, want, "selftest", &cerr, coop::atomic_file::Mode::CreateOnly) &&
+            check(!WriteKeyFile(scratch, want, kMachine, &cerr, coop::atomic_file::Mode::CreateOnly) &&
                       (cerr == ERROR_ALREADY_EXISTS || cerr == ERROR_FILE_EXISTS),
                   "a create-only key write over an existing file was not refused");
             if (coop::atomic_file::VolumeKeepsAcls(scratch) && KeyFileAcl().ok) {
@@ -413,25 +415,18 @@ static bool RunBindingSelftestBody() {
 
     // The file text to its key and its bound value.
     const std::string hex(64, 'a');
-    uint8_t seed[kPrivKeyBytes]{};
-    std::string bound = "stale";
-    check(ParseKeyText("# h\nkey=" + hex + "\nbound=" + abc + "\n", seed, &bound) ==
-              identity_key_file::ReadResult::Loaded && bound == abc && seed[0] == 0xaa,
+    identity_key_file::KeyText text;
+    check(ParseKeyText("# h\nkey=" + hex + "\nbound=" + abc + "\n", text) && !text.sealed &&
+              text.bound == abc && text.priv[0] == 0xaa,
           "a key and its bound do not parse");
-    check(ParseKeyText("key=" + hex + "\r\nbound=none\r\n", seed, &bound) ==
-              identity_key_file::ReadResult::Loaded && bound == "none",
+    check(ParseKeyText("key=" + hex + "\r\nbound=none\r\n", text) && text.bound == "none",
           "a CRLF file does not parse");
-    check(ParseKeyText("bound=" + abc + "\nkey=" + hex + "\n", seed, &bound) ==
-              identity_key_file::ReadResult::Loaded && bound == abc,
+    check(ParseKeyText("bound=" + abc + "\nkey=" + hex + "\n", text) && text.bound == abc,
           "a bound line before the key is not found");
-    check(ParseKeyText("key=" + hex + "\n", seed, &bound) == identity_key_file::ReadResult::Loaded &&
-              bound.empty(),
+    check(ParseKeyText("key=" + hex + "\n", text) && text.bound.empty(),
           "a file with no bound line does not read as empty");
-    check(ParseKeyText("key=" + hex.substr(2) + "\nbound=" + abc + "\n", seed, &bound) ==
-              identity_key_file::ReadResult::Malformed,
-          "a short key is not malformed");
-    check(ParseKeyText("bound=" + abc + "\n", seed, &bound) == identity_key_file::ReadResult::Malformed,
-          "a file with no key line is not malformed");
+    check(!ParseKeyText("key=" + hex.substr(2) + "\nbound=" + abc + "\n", text), "a short key parses");
+    check(!ParseKeyText("bound=" + abc + "\n", text), "a file with no key line parses");
 
     if (pass == total) {
         UE_LOGI("identity binding selftest: ALL PASS (%d checks)", total);
@@ -442,11 +437,14 @@ static bool RunBindingSelftestBody() {
 }
 
 // Pure and fast, run once at boot beside the key's load: what decides whether a key file is this
-// machine's must not wait for a session.
+// machine's must not wait for a session. The seal's own checks run with it.
 bool RunBindingSelftest() {
     static std::once_flag ran;
     static bool verdict = false;
-    std::call_once(ran, [] { verdict = RunBindingSelftestBody(); });
+    std::call_once(ran, [] {
+        const bool binding = RunBindingSelftestBody();
+        verdict = identity_seal::RunSelftest() && binding;
+    });
     return verdict;
 }
 
