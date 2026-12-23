@@ -64,13 +64,36 @@ void PruneOld(const fs::path& backupRoot) {
     }
 }
 
-void CopyTree(const fs::path& from, const fs::path& to, std::error_code& ec) {
-    fs::copy(from, to, fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
-}
-
 void WarnCopy(const fs::path& what, const std::error_code& ec) {
     UE_LOGW("save_guard: copy of '%ls' failed (%s) -- backup may be incomplete", what.filename().c_str(),
             ec.message().c_str());
+}
+
+// Every file of the player's key, whatever follows the name: the key, a set-aside one, a temporary. A
+// backup is a folder people send, so none goes into it, wherever it lies.
+bool IsKeyFile(const fs::path& file) {
+    static constexpr wchar_t kStem[] = L"multivoid_identity";
+    return ::_wcsnicmp(file.filename().c_str(), kStem, sizeof(kStem) / sizeof(kStem[0]) - 1) == 0;
+}
+
+// The tree under `from`, made under `to`, without the key's files. A file that fails warns, clears
+// `whole`, and the rest goes on.
+void CopyTree(const fs::path& from, const fs::path& to, bool& whole, std::error_code& ec) {
+    fs::create_directories(to, ec);
+    if (ec) return;
+    for (auto it = fs::recursive_directory_iterator(from, ec);
+         !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
+        const fs::path target = to / it->path().lexically_relative(from);
+        std::error_code cec;
+        if (it->is_directory(cec))
+            fs::create_directories(target, cec);
+        else if (it->is_regular_file(cec) && !IsKeyFile(it->path()))
+            fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing, cec);
+        if (cec) {
+            whole = false;
+            WarnCopy(it->path(), cec);
+        }
+    }
 }
 
 }  // namespace
@@ -109,14 +132,14 @@ bool CopySaves(const fs::path& saves, const fs::path& into, size_t& files, uintm
             if (fs::is_directory(kept, cec)) {
                 const fs::path to = into / p.filename() / L"coop_players";
                 fs::create_directories(to, cec);
-                if (!cec) CopyTree(kept, to, cec);
+                if (!cec) CopyTree(kept, to, whole, cec);
             }
             if (cec && cec != std::errc::no_such_file_or_directory) lost(kept, cec);
             continue;
         }
         if (it->is_directory(cec)) {
-            CopyTree(p, into / p.filename(), cec);
-        } else if (it->is_regular_file(cec)) {
+            CopyTree(p, into / p.filename(), whole, cec);
+        } else if (it->is_regular_file(cec) && !IsKeyFile(p)) {
             const uintmax_t sz = fs::file_size(p, cec);
             fs::copy_file(p, into / p.filename(), fs::copy_options::overwrite_existing, cec);
             if (!cec) { ++files; bytes += sz; }

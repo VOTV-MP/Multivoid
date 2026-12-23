@@ -1,6 +1,6 @@
 // coop/save/save_guard_selftest.cpp -- the boot selftest of the save backup's copy
 // (coop/save/save_guard.h): on a scratch tree of made-up files, the player key's folder gives the
-// backup the players' saved inventories and nothing else.
+// backup the players' saved inventories and nothing else, and no file of a key arrives from anywhere.
 
 #include "coop/save/save_guard.h"
 
@@ -106,7 +106,10 @@ bool RunSelftest() {
     bool planted = true;
     for (const wchar_t* file : {L"multivoid/multivoid_identity.key", L"multivoid/multivoid_identity.key.foreign-x",
                                 L"multivoid/multivoid_identity.key.1.tmp", L"multivoid/coop_players/slot/guid.json",
-                                L"a.sav", L"_bin/b.sav", L"coop_backup/old/c.sav"})
+                                L"multivoid.old/multivoid_identity.key", L"multivoid.old/coop_players/slot/guid.json",
+                                L"multivoid - Copy/multivoid_identity.key", L"multivoid_identity.key",
+                                L"_bin/deep/Multivoid_Identity_0123.key.1.tmp", L"a.sav", L"_bin/b.sav",
+                                L"coop_backup/old/c.sav"})
         planted = Put(saves / file) && planted;
     fs::create_directories(into, ec);
 
@@ -118,7 +121,8 @@ bool RunSelftest() {
     fs::create_directories(blocked / L"a.sav", ec);
     const bool partSaid = !CopySaves(saves, blocked, files, bytes) && fs::is_regular_file(blocked / L"_bin/b.sav", ec);
 
-    const std::vector<std::wstring> want = {L"_bin/b.sav", L"a.sav", L"multivoid/coop_players/slot/guid.json"};
+    const std::vector<std::wstring> want = {L"_bin/b.sav", L"a.sav", L"multivoid.old/coop_players/slot/guid.json",
+                                            L"multivoid/coop_players/slot/guid.json"};
     const std::vector<std::wstring> got = FilesUnder(into);
     fs::remove_all(scratch, ec);
     if (planted && got == want && whole && partSaid) {

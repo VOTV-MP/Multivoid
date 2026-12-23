@@ -31,8 +31,9 @@ void BackupSaveOnSessionStart();
 
 // The copy itself, from `saves` into the existing folder `into`: every top-level entry but the
 // backups, and of the mod's `multivoid` folder (coop/player_data) only the players' saved
-// inventories, so no form of the player key gets into a backup. Best effort per entry; `files` and
-// `bytes` count the top-level files copied. False when an entry is missing from the copy.
+// inventories. No file whose name begins `multivoid_identity` is copied, at any depth and from any
+// folder, so no form of a player key gets into a backup. Best effort per file; `files` and `bytes`
+// count the top-level files copied. False when a file but the key's is missing from the copy.
 bool CopySaves(const std::filesystem::path& saves, const std::filesystem::path& into, size_t& files,
                uintmax_t& bytes);
 

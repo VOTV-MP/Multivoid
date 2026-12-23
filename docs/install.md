@@ -212,6 +212,7 @@ proven through a mod manager's update in a running game.)
   inventories of each save that exists the same way; see [players.md](players.md) for what happens
   when both places hold some.
 - Deleting the saves folder, or pasting another one over it, loses the key and the inventories with it.
+  The backup a host takes of the saves folder holds no key.
 - A file that is not a readable key is set aside the same way and a new one made. If the file cannot
   be opened when the game starts (another program holds it), that run uses a temporary identity, the
   menu says so, and nothing is written over the file. The menu also says when a new key could not be
