@@ -4004,6 +4004,11 @@ msgstr "房主没有允许你使用打印机"
 msgid "The host has not given you the Sandbox menu."
 msgstr "房主没有给你沙盒菜单。"
 
+#: include/coop/commands/command_dispatcher.h
+#, fuzzy, c-format
+msgid "The host has not given you this: %s."
+msgstr "房主没有给你这项权限：%s。"
+
 #: src/coop/cheats/sandbox_gate.cpp
 #, fuzzy
 msgid "The host has turned the Sandbox menu off."

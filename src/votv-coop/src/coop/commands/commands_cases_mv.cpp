@@ -374,7 +374,7 @@ void NoChangeAndOwnerRows(Checker& check, const Registry& reg) {
     const DispatchResult refused = Run(reg, bob, "mv user Cy permission set a.b", &OperatorOnly);
     check(!refused.ran && refused.replies.size() == 1 &&
               refused.replies[0] ==
-                  "You do not have permission for /mv user permission set (multivoid.mv.user.permission.set)." &&
+                  "The host has not given you this: /mv user permission set." &&
               F().applyCalls == 0,
           "mv: a client without the leaf's node is refused by the dispatcher");
 }
@@ -556,7 +556,7 @@ void ReadingRows(Checker& check, const Registry& reg) {
     const int asked = F().reloadCalls;
     const DispatchResult refused = Run(reg, Bob(), "mv reload", &OperatorOnly);
     check(!refused.ran && refused.replies.size() == 1 &&
-              refused.replies[0] == "You do not have permission for /mv reload (multivoid.mv.reload)." &&
+              refused.replies[0] == "The host has not given you this: /mv reload." &&
               F().reloadCalls == asked,
           "mv: reload is refused to a client without its node");
 

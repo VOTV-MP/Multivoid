@@ -35,6 +35,7 @@
 #include "coop/permissions/action_log.h"
 #include "coop/permissions/moderators.h"
 #include "coop/permissions/permission_host.h"
+#include "coop/permissions/rights_lines.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
@@ -323,9 +324,7 @@ void Deliver(std::string_view utf8, const std::wstring& wide) {
         g_answer(utf8);
         return;
     }
-    // The one reply with a translation: the peer that reads it shows it in its own language, whoever composed it.
-    coop::chat_feed::Push(utf8 == coop::commands::kCheatsOff ? Shown(coop::commands::kCheatsOff) : wide,
-                          coop::chat_feed::Keep::Transient);
+    coop::chat_feed::Push(Worded(utf8, wide), coop::chat_feed::Keep::Transient);
     for (const ReplyObserver fn : g_observers)
         if (fn) fn(utf8);
 }
@@ -436,6 +435,19 @@ void BadRequest(const Caller& caller, uint64_t now) {
 }  // namespace
 
 void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_release); }
+
+std::wstring Worded(std::string_view line, const std::wstring& asItCame) {
+    if (line == coop::commands::kCheatsOff) return Shown(coop::commands::kCheatsOff);
+    std::string_view subject;
+    if (!coop::commands::NotGivenSubject(line, subject)) return asItCame;
+    // A right's phrase is translated where it is read; a command's path is no word.
+    std::string named(subject);
+    for (const coop::permissions::rights::Line& right : coop::permissions::rights::kLines)
+        if (right.phrase && subject == right.phrase) named = l10n::T(right.phrase);
+    char text[512];
+    if (l10n::Fmt(text, sizeof(text), l10n::T(coop::commands::kNotGiven.data()), named.c_str()) < 0) return asItCame;
+    return coop::text::FromUtf8Lossy(text, std::strlen(text));
+}
 
 namespace {
 

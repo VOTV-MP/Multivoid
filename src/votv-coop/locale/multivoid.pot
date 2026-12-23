@@ -3359,6 +3359,11 @@ msgstr ""
 msgid "The host has not given you the Sandbox menu."
 msgstr ""
 
+#: include/coop/commands/command_dispatcher.h
+#, c-format
+msgid "The host has not given you this: %s."
+msgstr ""
+
 #: src/coop/cheats/sandbox_gate.cpp
 msgid "The host has turned the Sandbox menu off."
 msgstr ""

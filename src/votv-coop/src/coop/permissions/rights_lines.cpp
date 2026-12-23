@@ -29,6 +29,12 @@ const Line* Find(std::string_view token) {
     return nullptr;
 }
 
+const Line* OfNode(std::string_view node) {
+    for (const Line& line : kLines)
+        if (line.phrase && node == line.node) return &line;
+    return nullptr;
+}
+
 std::string Tokens() {
     std::string out;
     for (const Line& line : kLines) {

@@ -382,7 +382,7 @@ void TeleportCases(Checker& check, const Registry& reg, const Caller& console, c
         deny.check = &DenyAll;
         F::R() = Rec{};
         check(Refused(Dispatch(reg, bob, "tphere Dee", Seated(), deny),
-                      "You do not have permission for /tphere (multivoid.tphere).") &&
+                      "The host has not given you this: bring players to you.") &&
                   F::R().calls == 0,
               "moderation: /tphere is refused to a client without the node, before the verb");
     }
@@ -488,7 +488,7 @@ void TpCases(Checker& check, const Registry& reg, const Caller& console, const C
         deny.check = &DenyAll;
         F::R() = Rec{};
         check(Refused(Dispatch(reg, bob, "tp Dee", Seated(), deny),
-                      "You do not have permission for /tp (multivoid.tp).") &&
+                      "The host has not given you this: /tp.") &&
                   F::R().calls == 0,
               "moderation: /tp is refused to a client without the node, before the verb");
     }

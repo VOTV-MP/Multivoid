@@ -49,7 +49,7 @@ constexpr float kNearCm = GJ::kNearCm;
 constexpr auto kStepBound = std::chrono::seconds(900);   // a step that waits on anything longer is INVALID
 constexpr int kStandpoints = 8;
 constexpr float kReachCm = 60.f;
-constexpr const char *kRefusedPrefix = "You do not have permission for /", *kMovedPrefix = "Teleported ";
+constexpr const char *kRefusedPrefix = "The host has not given you this: ", *kMovedPrefix = "Teleported ";
 constexpr const char *kDonePrefix = "Done: ", *kNoChangeReply = "No change.";   // /mv: a change made, none needed
 constexpr const char* kSeatedReply = "You are seated: get out first.";
 

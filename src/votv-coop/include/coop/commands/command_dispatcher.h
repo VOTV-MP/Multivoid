@@ -86,6 +86,16 @@ inline constexpr const char* kNoSession = "There is no hosted session.";
 // The reply of a command that net.cheats holds back. Marked for translation: each peer shows it in its own language.
 inline constexpr std::string_view kCheatsOff = L10N_MARK("Cheats are off in this game.");
 
+// The refusal of a command whose node the caller does not hold. Its %s is the guest's words for a right of the rights
+// table (coop/permissions/rights_lines.h), else the command's path. Marked for translation: each peer shows it in its
+// own language.
+inline constexpr std::string_view kNotGiven = L10N_MARK("The host has not given you this: %s.");
+
+// The refusal of `subject`, as it travels, and its reading: whether `line` is such a refusal, with what stands in its
+// %s as `subject` (a view into `line`).
+std::string NotGiven(std::string_view subject);
+bool NotGivenSubject(std::string_view line, std::string_view& subject);
+
 // The node every permission change's Notify qualifier names: its holders are told of each change.
 // RegisterBuiltins declares it; this is its one spelling.
 inline constexpr const char* kAdminLogNode = "multivoid.admin.log";

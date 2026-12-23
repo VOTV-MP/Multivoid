@@ -135,8 +135,8 @@ constexpr const char* kClientLines[] = {kHelpLine, kUnknownLine};
 constexpr const char* kUnbanLine = "unban 00000000";
 constexpr const char* kBanidLine = "banid 00000000000000000000000000000000";
 constexpr const char* kNoBanReply = "No ban matches 00000000.";
-constexpr const char* kRefusedPrefix = "You do not have permission for /";
-constexpr const char* kUnbanRefusedPrefix = "You do not have permission for /unban";
+constexpr const char* kRefusedPrefix = "The host has not given you this: ";
+constexpr const char* kUnbanRefusedPrefix = "The host has not given you this: /unban";
 
 bool StartsWith(std::string_view s, std::string_view prefix) {
     return s.substr(0, prefix.size()) == prefix;

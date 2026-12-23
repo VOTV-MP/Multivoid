@@ -14,6 +14,7 @@
 #include "coop/commands/command_line.h"
 #include "coop/permissions/gameplay_nodes.h"
 #include "coop/permissions/grants_core.h"
+#include "coop/permissions/rights_lines.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -249,6 +250,22 @@ void HelpHandler(Context& ctx) {
 
 }  // namespace
 
+std::string NotGiven(std::string_view subject) {
+    const size_t at = kNotGiven.find("%s");
+    std::string out(kNotGiven.substr(0, at));
+    out += subject;
+    out += kNotGiven.substr(at + 2);
+    return out;
+}
+
+bool NotGivenSubject(std::string_view line, std::string_view& subject) {
+    const size_t at = kNotGiven.find("%s");
+    const std::string_view head = kNotGiven.substr(0, at), tail = kNotGiven.substr(at + 2);
+    if (line.size() < head.size() + tail.size() || !line.starts_with(head) || !line.ends_with(tail)) return false;
+    subject = line.substr(head.size(), line.size() - head.size() - tail.size());
+    return true;
+}
+
 DispatchResult Dispatch(const Registry& reg, const Caller& caller, std::string_view line,
                         const std::vector<PlayerView>& players, const Policy& policy) {
     Expanded ex;
@@ -262,8 +279,10 @@ DispatchResult Dispatch(const Registry& reg, const Caller& caller, std::string_v
     if (spec.handler == nullptr) return Said("Usage: " + reg.Usage(spec));
 
     const std::string node = reg.NodeOf(spec);
-    if (!Passes(reg, policy, caller, node))
-        return Said("You do not have permission for /" + reg.PathOf(spec) + " (" + node + ").");
+    if (!Passes(reg, policy, caller, node)) {
+        const coop::permissions::rights::Line* right = coop::permissions::rights::OfNode(node);
+        return Said(NotGiven(right ? std::string(right->phrase) : "/" + reg.PathOf(spec)));
+    }
 
     Context ctx{.caller = caller,
                 .spec = spec,

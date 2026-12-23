@@ -159,7 +159,7 @@ Btn ButtonOf(void* widget) {
 }
 
 void OnReply(std::string_view line) {
-    ShowReply(Wide(std::string(line).c_str()));
+    ShowReply(coop::command_sync::Worded(line, Wide(std::string(line).c_str())));
 }
 
 // I am stuck: the body is moved at the press, and the reply line says what came of it.

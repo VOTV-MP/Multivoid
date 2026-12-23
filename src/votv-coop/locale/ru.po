@@ -3387,6 +3387,11 @@ msgstr "Хост не разрешил вам пользоваться прин�
 msgid "The host has not given you the Sandbox menu."
 msgstr "Хост не дал вам меню песочницы."
 
+#: include/coop/commands/command_dispatcher.h
+#, c-format
+msgid "The host has not given you this: %s."
+msgstr "Хост не давал вам это право: %s."
+
 #: src/coop/cheats/sandbox_gate.cpp
 msgid "The host has turned the Sandbox menu off."
 msgstr "Хост отключил меню песочницы."

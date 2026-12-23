@@ -136,8 +136,7 @@ constexpr Step kC3[] = {{Kind::Send, "mv user " MVD_HOST " permission set multiv
 constexpr Step kC4[] = {{Kind::Send, "mv user " MVD_HOST " permission set mvdrill.delegate true",
                          "Done: /mv user " MVD_HOST " permission set mvdrill.delegate true", false}};
 constexpr Step kC5[] = {{Kind::Send, "mv group staff permission set x.y true",
-                         "You do not have permission for /mv group permission set "
-                         "(multivoid.mv.group.permission.set).", false}};
+                         "The host has not given you this: /mv group permission set.", false}};
 constexpr Item kClientItems[] = {MVD_ITEM(kC1), MVD_ITEM(kC2), MVD_ITEM(kC3), MVD_ITEM(kC4), MVD_ITEM(kC5)};
 
 enum class Phase : uint8_t { Init, Waiting, Running, Done };

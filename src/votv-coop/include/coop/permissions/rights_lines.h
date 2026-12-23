@@ -81,6 +81,9 @@ Change ChangeOf(uint32_t before, uint32_t after);
 // The line a word names, or null. The word is lower-case.
 const Line* Find(std::string_view token);
 
+// The told line (one with a phrase) whose node is `node`, or null.
+const Line* OfNode(std::string_view node);
+
 // The words of the table, "kick, ban, ...", for a refusal that lists them.
 std::string Tokens();
 

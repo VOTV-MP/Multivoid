@@ -357,7 +357,7 @@ void RegistryCases(Checker& check) {
     noSelector.check = &CheckAllButSelector;
 
     check(SaidOnly(Run(reg, who, "kick Bob", players, byDefault),
-                   "You do not have permission for /kick (multivoid.kick)."),
+                   "The host has not given you this: kick players."),
           "dispatch: a node the caller lacks is refused with its name");
     {
         const DispatchResult h = Run(reg, who, "help", players, byDefault);
@@ -396,7 +396,7 @@ void RegistryCases(Checker& check) {
     check(Run(reg, who, "time", players, byDefault).ran && g_cap.path == "time",
           "dispatch: a verb with sub-verbs runs its own handler");
     check(SaidOnly(Run(reg, who, "day", players, byDefault),
-                   "You do not have permission for /time set (multivoid.time.set)."),
+                   "The host has not given you this: /time set."),
           "dispatch: an alias is checked as its expansion");
 
     check(SaidOnly(Run(reg, who, "kick bo", players, everything),
