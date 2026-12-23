@@ -52,6 +52,7 @@
 #include "ue_wrap/core/ufunction_hook.h"         // InstallPostHook (chains after host_spawn_watcher's)
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -106,6 +107,8 @@ struct PendingPlace {
     // unmarked birth here is. Read at the seam because that is the only moment the VM still holds
     // the calling frame.
     bool    playerSpawn = false;
+    // True when the game made it round this machine's player alone (BirthIsOwnEffect): a forest drop, a roach's husk.
+    bool    ownEffect = false;
 };
 std::vector<PendingPlace> g_pending;         // GT-only
 ue_wrap::CachedObjRef g_lastPlace;           // GT-only; the most recent pending place spawn's actor (dev read only)
@@ -214,6 +217,7 @@ void OnClientFinishSpawn(void* /*context*/, void* /*srcObj*/, void* result) {
     // Was a container extraction in flight when this actor spawned? The extracted item's actor
     // materialises inside the take call, so the latch is live exactly here. Marks the entry as a
     // container-extraction birth, admitted at drain.
+    const bool ownEffect = !playerAuthored && coop::prop_spawn_authoring::BirthIsOwnEffect(actor);
     const bool fromContainerExtract = coop::props::container_writer_watch::TakeObjInFlight();
     if (coop::dev::prop_birth_key_probe::IsEnabled()) {
         // The seam reading the probe exists for: is the Key there before any drain tick waits?
@@ -223,7 +227,7 @@ void OnClientFinishSpawn(void* /*context*/, void* /*srcObj*/, void* result) {
     }
     if (coop::dev::container_route_census::IsEnabled()) g_lastPlace.Set(actor);   // the census drill's read, armed by its row only
     g_pending.push_back(PendingPlace{actor, R::InternalIndexOf(actor), 0, fromContainerExtract,
-                                     playerAuthored});
+                                     playerAuthored, ownEffect});
     if (fromContainerExtract)
         UE_LOGI("[PROP-DROP] CLIENT enqueued container-EXTRACT birth actor=%p (admitted at drain)", actor);
     if (playerAuthored) {
@@ -364,6 +368,12 @@ void* HostSpawnPlacedProp(const coop::net::PropDropIntentPayload& p, const std::
                     p.linVel[0], p.linVel[1], p.linVel[2], std::sqrt(speedSq), static_cast<unsigned>(p.throwSeq));
         }
     }
+    // The rest of its lifespan, so it ends here when the game would end it; a grab clears it, as in the game.
+    if (p.lifeUnits != 0) {
+        static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::own_birth_life_off);   // [dev] a red
+        if (!s_off && !E::SetActorLifeSpan(actor, p.lifeUnits * coop::net::kDropLifeUnitS))
+            UE_LOGW("[PROP-DROP] HOST lifespan not set on key='%ls' cls='%ls' -- it stays until taken", key.c_str(), cls.c_str());
+    }
     // The prop's own save record, if the author's copy is already here. It usually is not -- it
     // rides behind this intent in the same FIFO -- and then it lands on this actor by Key once the
     // actor is indexed, which is what makes the store keyed by identity rather than by actor.
@@ -498,7 +508,8 @@ void Tick(coop::net::Session* session) {
         // NOT a freshBirth: that kind means a device put an item in a hand and sleeps the host's
         // copy, while a menu prop is dropped in the world at the player's aim and must fall on the
         // host exactly as it falls here -- the transform block below sends its real physics state.
-        if (!parked && !freshBirth && !e.containerExtract && !e.playerSpawn && !isNotebookSheet) {
+        // A birth the game made round this player alone (ownEffect) goes the same way, and falls on the host as it falls here.
+        if (!parked && !freshBirth && !e.containerExtract && !e.playerSpawn && !e.ownEffect && !isNotebookSheet) {
             probe::NoteDrainExit(e.actor, "not-a-place-nor-whitelisted-birth", e.tries, key);
             continue;
         }
@@ -562,6 +573,10 @@ void Tick(coop::net::Session* session) {
                 for (float& v : p.angVel) v *= static_cast<float>(s_scale);
             }
         }
+        // What is left of its lifespan: a forest drop has ten minutes and a husk five, and the host's copy ends with it.
+        float life = 0.f;
+        if (ue_wrap::engine::TryGetActorLifeSpan(e.actor, life) && life > 0.f)
+            p.lifeUnits = static_cast<uint8_t>((std::min)(255.f, std::ceil(life / coop::net::kDropLifeUnitS)));
         const auto scl = ue_wrap::engine::GetActorScale3D(e.actor);
         p.locX = loc.X; p.locY = loc.Y; p.locZ = loc.Z;
         p.rotPitch = ue_wrap::NormalizeAxis(rot.Pitch);
@@ -587,12 +602,14 @@ void Tick(coop::net::Session* session) {
         probe::NoteDrainExit(e.actor,
                              freshBirth     ? "authored-fresh-birth"
                              : e.playerSpawn ? "authored-player-spawn"
+                             : e.ownEffect   ? "authored-own-effect"
                              : isNotebookSheet ? "authored-notebook-sheet"
                                              : "authored-drop-intent",
                              e.tries, key);
         UE_LOGI("[PROP-DROP] CLIENT authored %s key='%ls' cls='%ls' name='%ls' loc=(%.1f,%.1f,%.1f) drain |v|=%.1f cm/s throw seq %u%s",
                 freshBirth     ? "FRESH-BIRTH intent"
                 : e.playerSpawn ? "PLAYER-SPAWN intent"
+                : e.ownEffect   ? "OWN-EFFECT intent"
                 : isNotebookSheet ? "NOTEBOOK-SHEET intent"
                                 : "drop intent",
                 key.c_str(), cls.c_str(),
@@ -737,6 +754,10 @@ void Reset() {
 namespace dev {
 void SetAuthoredObserver(AuthoredFn fn) { g_authoredObserver = fn; }
 void* LastClientPlaceSpawn() { return g_lastPlace.Get(); }
+bool IsPending(void* actor) {
+    for (const PendingPlace& e : g_pending) if (e.actor == actor) return true;
+    return false;
+}
 uint32_t LaunchesApplied() { return g_launches; }
 uint32_t IntentsSent() { return g_intentsSent; }
 float LastAppliedLaunch() { return g_lastLaunch; }

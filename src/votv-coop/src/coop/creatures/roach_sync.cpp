@@ -698,6 +698,17 @@ bool DevAddRoach(float x, float y, float z) {
     return after.size() > before.size();
 }
 
+bool DevCrushFirst() {
+    void* const master = Master();
+    std::vector<RoachSlot> slots;
+    ReadRoaches(master, slots);
+    Vec3 at{};
+    if (slots.empty() || !GetCompLocation(slots[0].comp, at)) return false;
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(master), L"tryCrush"));
+    return f.valid() && f.SetRaw(L"loc", &at, sizeof(at)) && f.Set<void*>(L"object", slots[0].comp) &&
+           ue_wrap::Call(master, f);
+}
+
 void OnDisconnect() {
     g_polledMaster = nullptr;
     g_lastSent.clear();

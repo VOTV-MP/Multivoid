@@ -390,6 +390,15 @@ bool SetActorLifeSpan(void* actor, float seconds) {
     return f.Set<float>(L"InLifespan", seconds) && Call(actor, f);
 }
 
+bool TryGetActorLifeSpan(void* actor, float& seconds) {
+    static void* s_fn = nullptr;
+    if (!actor || !ResolveActorFns()) return false;
+    if (!s_fn) s_fn = R::FindFunction(g_actorClass, P::name::GetLifeSpanFn);
+    if (!s_fn) return false;
+    ParamFrame f(s_fn);
+    return Call(actor, f) && f.GetRaw(L"ReturnValue", &seconds, sizeof(seconds));
+}
+
 bool TryGetComponentWorldRotation(void* component, FRotator& out) {
     if (!component || !R::IsLive(component)) return false;
     static void* fn = nullptr;

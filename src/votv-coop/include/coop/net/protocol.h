@@ -3241,7 +3241,9 @@ inline constexpr uint8_t kPropNametagBusy       = 7;   // an earlier request of 
 // A placement intent (PropDropIntent), client to host: the identity the host needs to spawn the
 // authoritative prop by key (class, key, row name), the placement transform and scale, and the
 // parity flags, and the velocity of the placed actor's root when the intent was authored (a place carries about
-// zero; a thrown prop its launch, with `throwSeq` nonzero). No element id (the host allocates its own).
+// zero; a thrown prop its launch, with `throwSeq` nonzero). `lifeUnits` is what is left of the actor's own lifespan, so
+// the host's copy ends when the game would end it. No element id (the host allocates its own).
+inline constexpr float kDropLifeUnitS = 5.f;    // seconds in one `lifeUnits`
 struct PropDropIntentPayload {
     WireClassName className;                    // 64 -- "prop_rock_C" etc. (R::ClassNameOf of the placed actor)
     WireKey       key;                          // 32 -- the persistent cross-peer save Key (loadData-restored)
@@ -3252,7 +3254,7 @@ struct PropDropIntentPayload {
     float         linVel[3];                    // 12 -- the root's linear velocity (cm/s) at the drain
     float         angVel[3];                    // 12 -- the root's angular velocity (deg/s) at the drain
     uint8_t       physFlags;                    // 1  -- propspawn_flags (kStatic/kFrozen/kSleep/kRemoveWOrespawn parity)
-    uint8_t       _pad;                         // 1  -- zero on the wire
+    uint8_t       lifeUnits;                    // 1  -- the lifespan left, rounded up to kDropLifeUnitS; 0 = none
     uint16_t      throwSeq;                     // 2  -- the throw's sequence (PropReleasePayload::throwSeq); 0 = a place
 };
 static_assert(sizeof(PropDropIntentPayload) == 192, "PropDropIntentPayload must be 192 bytes");

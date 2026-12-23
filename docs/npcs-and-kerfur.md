@@ -78,7 +78,8 @@ leaving one leaves nothing to restore.
 | the Mimic (`prop_impostor_C`) | the impostor master's `gen` refused on a client | the level's `impostorPropsMaster_C` mints a Mimic at a random point on its timer; a client's own stood beside the host's. The host's crosses as a prop. `[V]` (entity probe: a client grew its own before) |
 | gray controller, balls follower, super egger | the mint and activation bodies refused | their creature BeginDeferred calls are bytecode-internal: no spawn interceptor can see them, so the bodies must not run |
 | black orb spawner | tick refused | its tick counts the local player's laps around it and, past 240, mints an orb 200 m from that player's camera: a client's own would be a private orb. The host counts each client's laps by the same rule, from the client's streamed eye, and mints that client's orb, which crosses as any orb (`coop/creatures/orb_authority`) |
-| firefly, pinecone | left running | anchored on the local player's camera: each peer owns its roll and the others render a mirror |
+| firefly | left running | anchored on the local player's camera: each peer owns its roll and the others render a mirror |
+| pinecone | left running | anchored on the local player's camera, so each peer rolls its own. A client's drop (a pinecone, a stick, a crystal, forage) is asked of the host as a birth, with what is left of its ten minutes, and the host's prop is what every peer has (`coop/props/prop_spawn_authoring`) |
 | eyer | left running | it stalks its own peer's player: each peer owns its eyer and the others render a mirror (`coop/creatures/owner_entity_sync`) |
 | underground garbage | `timer` refused once the client's world is announced (`coop/world/bury/bury_choke`) | its mounds are the host's: the host holds them and a joining client binds its save-loaded copies to them; a client's own roll would be a mound the host never made |
 | deer, walking tree | tick refused | they roll absolute map points, so the host rolls and the npc lane mirrors (`coop/creatures/ambient_creature_sync`); a client's own roll would be a second, unsynced creature |
@@ -133,7 +134,8 @@ simulation mutates shared props, eating food and destroying what it empties. A c
 own would diverge the shared food, so the host runs it and clients mirror a paged snapshot; a
 roach a client stomps or eats is a consumed intent to the host (`coop/creatures/roach_sync`). The
 game's `addRoach` adds none past 100 m of the local camera or past the peer's own roach cap, so a
-client mirrors only the host's roaches within 95 m of it, up to that cap.
+client mirrors only the host's roaches within 95 m of it, up to that cap. The husk a crush leaves is made by the
+crusher's own game, so a client's is asked of the host as a birth, with its five minutes.
 
 A roach's burger look is the hungry player's own. The summon the host runs also re-rolls each
 roach's mesh from the local food: below 15 a roach shows as a burger, with the chance 1 - food/15.

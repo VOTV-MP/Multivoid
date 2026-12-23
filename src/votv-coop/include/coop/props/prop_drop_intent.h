@@ -58,7 +58,7 @@ void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropInte
 // intent (the sender's bounds passed, no copy of the key stood live, the spawn returned an actor), with that slot, where the
 // birth came from, its key and class, and the live actor, which has no element id yet (the spawn watcher binds it a tick
 // later), so a subscriber keys by `key`. DropIntent covers every PropDropIntent the host takes: a held item let go, a
-// player-spawn (the spawn menu, the tool gun, a pry) and a notebook sheet; the wire carries nothing that tells them apart, so a
+// player-spawn (the spawn menu, the tool gun, a pry), a forest drop, a roach's husk and a notebook sheet; the wire carries nothing that tells them apart, so a
 // consumer filters by the keys it owns. ReelEject is a ReelEjectIntent's birth (a reel, a module, a drive, a disc or a server
 // upgrade). A refusal and a spawn that returned no actor announce nothing. The list is
 // called in registration order; a subscriber is added once at install and never removed, and a second Subscribe of the same
@@ -90,6 +90,8 @@ namespace dev {   // called only from src/coop/dev/ (the census and bury drills)
 // The actor of the most recent place spawn the client's FinishSpawn hook enqueued while the census row is armed (the
 // world actor a throw spawned), or null when none or it is gone. Game thread.
 void* LastClientPlaceSpawn();
+// CLIENT: does this birth still wait for its drain? Game thread.
+bool IsPending(void* actor);
 // HOST: the throw spawns (a drop intent carrying a throw sequence) made since the session began, and the speed in cm/s the
 // latest gave its copy (0 when it wrote none). A throw arm takes the count at its arm line and reads the speed after it.
 uint32_t LaunchesApplied();
