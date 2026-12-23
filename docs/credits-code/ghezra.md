@@ -496,3 +496,9 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   the ATV. Kept: that sit, the box, the ask through the seat request and the rider's collision while it sits. On top: three seats from
   petmav's request, one table for both, a rider whose sit is only started on the host's yes, a seat freed for every reason in one
   place, a kerfur and a player side by side, a joiner who finds a seated rider, and a drill with a red for each rule.
+- **A ping of a spot** ([#414](https://github.com/VOTV-MP/Multivoid/pull/414)): a player could not show the others a place. The
+  request's key press traced the view and marked the point it met on every screen, through the host. Kept: the ask and the host's
+  answer with their pace, the ray and its miss at the map's bounds, the three ripples in the name's colour, the edge arrow, the four
+  seconds and the frame measure. On top: the marks in the game's own widgets, B on the Binds screen in place of a tap of Alt, a
+  refusal under every screen that holds input, the point held to the wire's bound, a ping from an ATV's seat, and a mark that ends
+  with its player's leave.
