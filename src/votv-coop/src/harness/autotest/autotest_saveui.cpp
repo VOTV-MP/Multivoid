@@ -1,13 +1,10 @@
 // harness/autotest/autotest_saveui.cpp -- autonomous tests for the save-safety UI.
 //
 // The pair belongs together: both are the client-side half of host-only persistence, and both are
-// client-only and verify from the log the module itself writes.
-//   - RunAutonomousSaveBlockTest drives saveSlot.saveToSlot, so the native SaveGameToSlot block is
-//     observable without waiting for an autosave or a menu trigger. After the settle the live
-//     saveSlot_C is resolved and its saveToSlot called by reflection, driving
-//     UGameplayStatics::SaveGameToSlot (the hook target); the client log shows the invoke line and
-//     then the block line, so the hook cancels the write rather than merely installing. The host
-//     runs nothing. Env VOTVCOOP_RUN_SAVEBLOCK_TEST=1.
+// client-only.
+//   - RunAutonomousSaveBlockTest calls the live saveSlot_C's saveToSlot once the join is over and
+//     says a verdict: the gate refused the writes and none was made. The host runs nothing. Env
+//     VOTVCOOP_RUN_SAVEBLOCK_TEST=1.
 //   - RunAutonomousSaveBtnDisableTest drives mainPlayer_C::InpActEvt_Escape, so the pause-menu
 //     Save-button grey-out is observable without a real ESC press (a real ESC is impossible
 //     autonomously): save_button_disable's observer disables the live pause-menu button_Save and
@@ -16,6 +13,10 @@
 
 #include "harness/autotest.h"
 
+#include "coop/save/save_block.h"
+#include "coop/session/rig_ready.h"
+#include "coop/session/rig_verdict.h"
+#include "ue_wrap/engine/save_to_slot_hook.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -24,6 +25,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
@@ -42,71 +44,68 @@ std::string ReadEnv(const char* name) {
     return (n > 0 && n < sizeof(buf)) ? std::string(buf) : std::string();
 }
 
+// Set by the milestone the rig waits on; a run where the join never ends is the rig's to stop.
+std::atomic<bool> g_joined{false};
+void OnMilestone(const char* milestone) {
+    if (milestone && std::strcmp(milestone, "joined") == 0) g_joined.store(true, std::memory_order_release);
+}
+
+int g_testSavesWritten = 0;   // game thread
+
+void WaitJoined() {
+    while (!g_joined.load(std::memory_order_acquire)) ::Sleep(50);
+}
+
 }  // namespace
+
+void WatchJoinForSaveTests() { coop::rig_ready::milestones.Add(&OnMilestone); }
 
 // ---- the autonomous client save-block test ---------------------------------
 //
-// CLIENT-ONLY. Proves the SaveGameToSlot native hook (coop/save/save_block.cpp) actually CANCELS a
-// world save on the client, not merely that it installed. Over a short run neither the autosave
-// timer nor a menu save fires, so the exact write path is driven by reflection: resolve the live
-// saveSlot_C world-save object and call its saveToSlot UFunction directly -- the blueprint funnel
-// closest to the hook, with no gamemode-level gate in the way. saveToSlot's body invokes
-// UGameplayStatics::SaveGameToSlot, our hook target, once per slot and subsave; on the client the
-// detour returns false WITHOUT calling the trampoline, so nothing reaches disk.
-//
-// The client log shows `saveblock_test: invoking ...` immediately followed by `save_block: BLOCKED
-// client world-save ...`. The host does not run this routine, and the gate lets its saves through. Gated by
-// VOTVCOOP_RUN_SAVEBLOCK_TEST="1".
-void RunAutonomousSaveBlockTest() {
-    const bool isHost = !IsClientRole();
-    if (isHost) {
-        UE_LOGI("saveblock_test: not client -- this routine is client-only (the gate "
-                "lets a host's saves through). Returning.");
+// CLIENT-ONLY. Over a short run neither the autosave timer nor a menu save fires, so once the join is over the write path
+// is driven by reflection: saveToSlot of the live saveSlot_C, the blueprint funnel closest to the hook, whose body calls
+// UGameplayStatics::SaveGameToSlot once per slot and subsave. PASS: the gate refused each and none was written. FAIL: a
+// save was written, or the call reached no gate, so a client's save would be. Gated by VOTVCOOP_RUN_SAVEBLOCK_TEST="1".
+namespace {
+
+void OnTestSaveWritten(void* /*saveObject*/, const wchar_t* /*slotName*/) { ++g_testSavesWritten; }
+
+void DriveSaveBlock() {
+    using RV = coop::rig_verdict::Outcome;
+    constexpr const char* kTag = "save-block";
+    void* const saveSlot = R::FindObjectByClass(L"saveSlot_C");
+    void* const fn = saveSlot ? R::FindFunction(R::ClassOf(saveSlot), L"saveToSlot") : nullptr;
+    if (!fn || !ue_wrap::save_to_slot_hook::AddWritten(&OnTestSaveWritten)) {
+        coop::rig_verdict::Say(kTag, RV::Invalid, "saveSlot_C=%p, saveToSlot=%p, or no place for a written notice", saveSlot, fn);
         return;
     }
-    UE_LOGI("saveblock_test: starting on client (waiting 18 s: connect + possession + "
-            "world load so saveSlot_C exists and the save hook knows it)");
-    ::Sleep(18000);
+    // saveToSlot(quicksave, overwriteSubsave, isForcedSave): a zeroed frame is a full, unforced save.
+    const int32_t frameSize = R::FunctionFrameSize(fn);
+    std::vector<uint8_t> frame(frameSize > 0 ? static_cast<size_t>(frameSize) : 0, 0u);
+    const unsigned long long before = coop::save_block::BlockedSaves();
+    g_testSavesWritten = 0;
+    const bool ran = R::CallFunction(saveSlot, fn, frame.empty() ? nullptr : frame.data());
+    ue_wrap::save_to_slot_hook::RemoveWritten(&OnTestSaveWritten);
+    const unsigned long long blocked = coop::save_block::BlockedSaves() - before;
+    if (!ran)
+        coop::rig_verdict::Say(kTag, RV::Invalid, "the call of saveToSlot did not run");
+    else if (g_testSavesWritten != 0)
+        coop::rig_verdict::Say(kTag, RV::Fail, "a client wrote %d world save(s)", g_testSavesWritten);
+    else if (blocked == 0)
+        coop::rig_verdict::Say(kTag, RV::Fail, "saveToSlot ran and the gate was asked nothing");
+    else
+        coop::rig_verdict::Say(kTag, RV::Pass, "%llu world save(s) refused, none written", blocked);
+}
 
-    auto done = std::make_shared<std::atomic<int>>(0);  // 0=pending 1=invoked -1=resolve-fail
-    GT::Post([done] {
-        void* saveSlot = R::FindObjectByClass(L"saveSlot_C");
-        if (!saveSlot) {
-            UE_LOGW("saveblock_test: no live saveSlot_C instance -- world not fully "
-                    "loaded? cannot exercise the save path");
-            done->store(-1, std::memory_order_release);
-            return;
-        }
-        void* fn = R::FindFunction(R::ClassOf(saveSlot), L"saveToSlot");
-        if (!fn) {
-            UE_LOGW("saveblock_test: saveToSlot UFunction not found on saveSlot_C -- "
-                    "cannot exercise the save path");
-            done->store(-1, std::memory_order_release);
-            return;
-        }
-        // saveToSlot(quicksave, overwriteSubsave, isForcedSave): a zeroed frame = full,
-        // non-forced save -> the body's UGameplayStatics::SaveGameToSlot calls hit our
-        // client hook and are cancelled. Serialization is content-agnostic (it serializes
-        // whatever the live save object holds), and the write is blocked regardless, so
-        // calling it directly is safe.
-        const int32_t frameSize = R::FunctionFrameSize(fn);
-        std::vector<uint8_t> frame(frameSize > 0 ? static_cast<size_t>(frameSize) : 0, 0u);
-        UE_LOGI("saveblock_test: invoking saveSlot.saveToSlot on client (saveSlot=%p, "
-                "frameSize=%d) -- expect a 'save_block: BLOCKED' line next if the hook fired",
-                saveSlot, frameSize);
-        R::CallFunction(saveSlot, fn, frame.empty() ? nullptr : frame.data());
-        done->store(1, std::memory_order_release);
-    });
+}  // namespace
 
-    for (int i = 0; i < 1000 && done->load(std::memory_order_acquire) == 0; ++i) ::Sleep(5);
-    const int code = done->load(std::memory_order_acquire);
-    if (code == 1) {
-        UE_LOGI("saveblock_test: DONE -- saveToSlot invoked; grep this client log for "
-                "'save_block: BLOCKED' to confirm the write was cancelled");
-    } else {
-        UE_LOGW("saveblock_test: did NOT invoke saveToSlot (resolve failed or task "
-                "did not run) -- inconclusive");
+void RunAutonomousSaveBlockTest() {
+    if (!IsClientRole()) {
+        UE_LOGI("saveblock_test: client-only; the gate lets a host's saves through");
+        return;
     }
+    WaitJoined();
+    GT::Post([] { DriveSaveBlock(); });
 }
 
 DWORD WINAPI SaveBlockTestThread(LPVOID /*arg*/) {
@@ -130,14 +129,13 @@ DWORD WINAPI SaveBlockTestThread(LPVOID /*arg*/) {
 // VOTVCOOP_RUN_SAVEBTN_TEST="1".
 void RunAutonomousSaveBtnDisableTest() {
     if (IsClientRole()) {
-        UE_LOGI("savebtn_test: starting on client (waiting 18 s: connect + possession + "
-                "ui_menu_C loaded + the save_button_disable observers installed)");
+        UE_LOGI("savebtn_test: starting on client once its join is over");
     } else {
         UE_LOGI("savebtn_test: not client -- this routine is client-only (the host's Save "
                 "button stays functional). Returning.");
         return;
     }
-    ::Sleep(18000);
+    WaitJoined();
 
     auto done = std::make_shared<std::atomic<int>>(0);  // 0=pending 1=drove -1=resolve-fail
     GT::Post([done] {

@@ -32,4 +32,7 @@ void Install(coop::net::Session* session);
 // per gameplay pump tick.
 void Tick(coop::net::Session* session);
 
+// How many world saves the gate has refused in this process. Any thread.
+unsigned long long BlockedSaves();
+
 }  // namespace coop::save_block

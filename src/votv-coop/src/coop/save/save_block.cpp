@@ -29,12 +29,13 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // and written as its real byte and bit).
 ue_wrap::CachedObjRef g_gm;
 
+std::atomic<uint64_t> g_blocked{0};
+
 void LogBlockedSave(const wchar_t* slot) {
     // Throttle: the first few blocks + every 20th. Autosave fires every few
     // minutes so this is naturally sparse, but a forced-save loop shouldn't
     // be able to flood the log.
-    static std::atomic<uint64_t> sCount{0};
-    const uint64_t n = sCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    const uint64_t n = g_blocked.fetch_add(1, std::memory_order_relaxed) + 1;
     if (n > 3 && (n % 20) != 0) return;
     UE_LOGI("save_block: BLOCKED client world-save to slot '%s' (block #%llu) -- host-only "
             "persistence; client save left untouched", ue_wrap::log::Text(slot).c_str(),
@@ -69,6 +70,8 @@ bool WorldSaveGate(void* /*saveObject*/, const wchar_t* slotName) {
 }
 
 }  // namespace
+
+unsigned long long BlockedSaves() { return g_blocked.load(std::memory_order_relaxed); }
 
 void Install(coop::net::Session* session) {
     if (!session) return;  // session not ready yet -- retry next pump tick

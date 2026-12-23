@@ -54,6 +54,9 @@ DWORD WINAPI SeedDrillThread(LPVOID arg);
 // VOTVCOOP_RUN_SCANPARITY, either role -- harness/autotest/autotest_scanparity.cpp
 DWORD WINAPI ScanParityThread(LPVOID arg);
 
+// Both save tests wait for the join: subscribes them to it. The timeline thread, before the client dials.
+void WatchJoinForSaveTests();
+
 // VOTVCOOP_RUN_SAVEBLOCK_TEST, client -- harness/autotest/autotest_saveui.cpp
 void RunAutonomousSaveBlockTest();
 DWORD WINAPI SaveBlockTestThread(LPVOID arg);
