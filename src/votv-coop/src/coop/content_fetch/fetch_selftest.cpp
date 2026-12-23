@@ -155,6 +155,9 @@ void TestFailures(Checker& check) {
     c.t.Aborted(c.stream, true, c.now);
     check(!c.t.Refused(kA, w) && c.t.Outstanding() == 1 && c.t.Records() == 0, "cut for a world or a departure, only the record goes");
     check(c.t.Denied(kA, w, DenyWhy::SendFailed, c.now), "and the host's denial of it ends the ask");
+    c.Pump();
+    check(c.Whole(w), "with no fault: the id is asked for again at once");
+    c.Land();
 
     check(!c.Admit(Mk(99)) && c.Said(Told::Unasked, rule::kUnasked) == 1, "a stream no ask names is refused and told");
     const Id x = Mk(32);

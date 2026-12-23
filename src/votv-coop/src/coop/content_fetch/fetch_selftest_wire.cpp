@@ -449,9 +449,8 @@ void TestPair(Checker& check) {
         p.Denies();
         check(p.c.landed.empty() && p.c.t.Waiting() == 1 && p.c.t.Outstanding() == 0,
               "a stream of the world gone ends refused, and the new ask is denied, not left out");
-        p.c.now += FetchTable::kRetryMs;
         p.Run();
-        check(p.c.landed.size() == 1 && p.Settled(), "and is answered after its wait");
+        check(p.c.landed.size() == 1 && p.Settled(), "and is asked for again at once: no fault of the file's");
     }
     {
         Pair p;

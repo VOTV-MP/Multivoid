@@ -4,7 +4,8 @@
 //
 // How an ask fails. Denied for a send, or a broken stream: the id waits kRetryMs, and the third time it is refused. Denied
 // as not given out or no longer kept: Denied, until the host names it again. Not the announced size, a wrong hash or a
-// refusing check: refused at once. A full refused list does not forget: its kind asks for nothing more.
+// refusing check: refused at once. A full refused list does not forget: its kind asks for nothing more. Denied for the send
+// of a stream this peer ended itself: no fault and no wait.
 //
 // The charge: an ask costs kChargeLeast when it goes out and the rest of its announced size when its stream begins, and
 // nothing is given back, so a denied ask costs little and still cannot be repeated for ever. A read of a kept file is charged
@@ -322,13 +323,14 @@ bool FetchTable::Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs)
         return ownEnd;
     }
     const bool fault = why == DenyWhy::SendFailed;
-    if (fault && it->second.switchedOff) {
-        // The host's word on the stream this peer refused with downloads off: the ask is over, and nothing failed.
+    if (fault && (ownEnd || it->second.switchedOff)) {
+        // The host's word on a stream this peer ended itself, refused with downloads off or of a world gone: the ask is over,
+        // and nothing of the file's failed. The host may answer both asks with it, so the id goes back to be asked again.
         ++ownEndDenials_;
         Counts* const off = CountsFor_(kind);
         --off->asked;
         off->bytesAsked -= it->second.asked;
-        Event_(key, Told::Denied, rule::kSwitchedOff);
+        Event_(key, Told::Denied, it->second.switchedOff ? rule::kSwitchedOff : rule::kOwnEnd);
         if (it->second.wish) SetState_(it->second, State::Waiting);
         else Erase_(it);
         return true;

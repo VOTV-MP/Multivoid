@@ -54,6 +54,7 @@ inline constexpr const char* kThird = "the third transfer of one file ended befo
 inline constexpr const char* kNeverAnnounced = "the host does not give that file out";
 inline constexpr const char* kNoLongerKept = "the host denied a Want: it no longer keeps the file";
 inline constexpr const char* kSendFailed = "the host denied a Want: it could not send the stream";
+inline constexpr const char* kOwnEnd = "the host could not send a stream this peer had ended";
 inline constexpr const char* kKindRefused = "the kind refused to take the file";
 inline constexpr const char* kAdmittedUnasked = "a stream no ask of this peer's answers was admitted";   // under the red
 }  // namespace rule
@@ -105,7 +106,8 @@ public:
     enum class ReadEnd : uint8_t { Product, Miss, Refused };
     void ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> product, const char* refusal, uint64_t nowMs);
     // False: no ask of that id was out (its stream had begun, or a world change) and this peer ended no stream of it. The
-    // host answers a stream this peer refused or broke with "could not send": that one is expected, and only counted.
+    // host answers a stream this peer refused or broke with "could not send": that one is expected, and only counted. Where
+    // an ask of the id stands, it may be that ask's one answer too: the id waits to be asked again, with no fault.
     bool Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs);
 
     // ---- a stream, named by (connection, id) ----
