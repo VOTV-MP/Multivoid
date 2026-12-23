@@ -17,6 +17,7 @@
 #include "l10n/l10n.h"
 #include "coop/dev/browser_state_drill.h"
 #include "coop/dev/mod_settings_drill.h"
+#include "coop/dev/menu_key_drill.h"
 #include "coop/dev/multiplayer_click_drill.h"
 #include "ui/server_browser_surface.h"  // WHICH browser this session uses
 #include "ui/native_screen.h"   // Begin/EndMenuTick -- one index read per menu tick
@@ -364,6 +365,8 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
 
     // The dev drill that clicks the Join button by posted messages; off unless its row is set.
     coop::dev::multiplayer_click_drill::Tick(!g_lineHidden && self == g_join.boundIn ? g_join.ref.Get() : nullptr);
+    // The dev drill of F1 in the main menu, which runs with the line shown or hidden; off unless its row is set.
+    coop::dev::menu_key_drill::Tick(self);
 
     mainFrame.Call(self);
 }

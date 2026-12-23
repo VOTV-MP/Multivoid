@@ -1,5 +1,4 @@
 # votv-coop/sources_dev.cmake -- the developer drills and probes (src/coop/dev/), one per line.
-#
 # Split from sources.cmake when that list passed the 800-line cap: these are the instruments a
 # run arms by a [dev] row or a drill name, not the mod's own lanes, and they grow with every
 # drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES.
@@ -115,6 +114,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/posted_click.cpp
     src/coop/dev/click_trace.cpp
     src/coop/dev/multiplayer_click_drill.cpp
+    src/coop/dev/menu_key_drill.cpp
     src/coop/dev/bound_delegate.cpp
     src/coop/dev/browser_state_drill.cpp
     src/coop/dev/solo_tilde_drill.cpp
