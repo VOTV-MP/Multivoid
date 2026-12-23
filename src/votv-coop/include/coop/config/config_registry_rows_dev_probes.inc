@@ -250,12 +250,13 @@ CFG_ENUM(host_keep_drill, "host_keep_drill", "dev", "off", "off|fixture|event_el
     "(--host-config): the number is given again, the begin time is lost or the host is stood up, and the host FAILs; "
     "event_alone's is event_begin_needs_peer=1 on the host. things: once the join is over "
     "the host sets its clock to night and makes beside itself two pairs of cups joined by two anchored hooks, a fifth cup, "
-    "a pinecone, a dingus marked found and the night eyes far behind it, and a wisp 160 m off (staged once it has landed), "
+    "a pinecone, a dingus marked found, the night eyes far behind it, a wisp 160 m off (staged once it has landed) and a "
+    "whiteboard it puts a pen down on, so that it holds the board's claim, "
     "and leaves them in its world; when the client shows them LIFE1 DONE is said and the rig kills it. Alone, the host "
     "makes a second pair of eyes; while the rejoiner loads, it takes its second hook down. The rejoiner says which of the "
-    "six things it shows (a rejoiner under 100 m from the wisp cannot judge it), then the host destroys its first hook and "
+    "seven things it shows (a rejoiner under 100 m from the wisp cannot judge it), then the host destroys its first hook and "
     "ends its pinecone by lifespan and the rejoiner says whether its copies of those and of the second hook are gone; the "
-    "fifth cup's destroy, sent last, marks that the words are behind. PASS when all six are shown and all three are gone, "
+    "fifth cup's destroy, sent last, marks that the words are behind. PASS when all seven are shown and all three are gone, "
     "else FAIL naming every one in one line; a thing not staged or not measured is INVALID and named. Lines tagged "
     "host-keep; the verdict is rig: VERDICT host-keep.")
 CFG_FLAG(event_begin_needs_peer, "event_begin_needs_peer", "dev", false, "VOTVCOOP_EVENT_BEGIN_NEEDS_PEER",

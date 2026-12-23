@@ -3,6 +3,7 @@
 #include "coop/dev/host_keep_things.h"
 
 #include "coffee_drill_detail.h"  // co-located private header: SpawnProp (a prop_C named by a row), KeyRides
+#include "content_measure_detail.h"  // co-located private header: SpawnBoard, SpawnPen, Ready, Surface
 
 #include "coop/creatures/npc_sync.h"
 #include "coop/creatures/owner_entity_sync.h"
@@ -10,9 +11,11 @@
 #include "coop/dev/spawn_npc.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/interactables/device_occupancy.h"  // HolderOf
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_retrieve.h"
 #include "coop/net/session.h"
+#include "coop/object_content/kinds/whiteboard.h"  // drill::KeyOf, ClaimKeyOf
 #include "coop/player/players_registry.h"  // Local, Puppet, kMaxPeers
 #include "coop/player/remote_player.h"
 #include "coop/props/dingus_sync.h"
@@ -47,15 +50,18 @@ namespace {
 
 namespace CD = coop::dev::coffee_drill::detail;
 namespace D  = ue_wrap::dingus;
+namespace DO = coop::device_occupancy;
 namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
 namespace H  = ue_wrap::hook;
+namespace MD = coop::dev::content_measure::detail;
 namespace OI = ue_wrap::object_index;
 namespace PR = ue_wrap::prop;
 namespace PS = harness::autotest::peer_signal;
 namespace R  = ue_wrap::reflection;
 namespace PT = coop::prop_element_tracker;
 namespace RV = coop::rig_verdict;
+namespace WBK = coop::object_content::whiteboard;
 using Clock = std::chrono::steady_clock;
 
 constexpr const char* kTag = "host-keep";
@@ -87,8 +93,8 @@ constexpr const wchar_t* kDingusCls = L"prop_dingus_C";
 
 // eyer-alone is made with the host alone, so no first client is asked of it; hook-loading ends while the rejoiner loads, so
 // it is judged by its absence alone.
-enum Thing : int { kHook, kEyer, kWisp, kPine, kDingus, kEyerAlone, kHookLoading, kThings };
-constexpr const char* kNames[kThings] = {"hook", "eyer", "wisp", "pinecone", "dingus", "eyer-alone", "hook-loading"};
+enum Thing : int { kHook, kEyer, kWisp, kPine, kDingus, kEyerAlone, kHookLoading, kBoard, kThings };
+constexpr const char* kNames[kThings] = {"hook", "eyer", "wisp", "pinecone", "dingus", "eyer-alone", "hook-loading", "board"};
 
 enum class HostStep : uint8_t { WaitJoin, Staging, Staged, ReadAlone, WaitRejoin, AwaitJudged, Removing, Done };
 enum class ClientStep : uint8_t { Join, AwaitStaged, Sight, AwaitRejoin, Judge, AwaitRemoved, Removed, Done };
@@ -116,6 +122,9 @@ HostStep g_host = HostStep::WaitJoin;
 Made g_made[kThings];
 Pair g_pair, g_pairLoading;
 ue_wrap::CachedObjRef g_witness;
+MD::Board g_board;               // HOST: the whiteboard it draws on
+ue_wrap::CachedObjRef g_pen;
+bool g_penDown = false;
 std::string g_witnessKey;
 bool g_night = false, g_wispTried = false, g_loadingEnded = false;
 int g_alone[kThings] = {};
@@ -123,7 +132,7 @@ uint32_t g_pineRemoved = 0;
 
 ClientStep g_client = ClientStep::Join;
 struct Ids {
-    std::string hook, hookLoading, witness, dingus;
+    std::string hook, hookLoading, witness, dingus, board;
     uint32_t eyer = 0, eyerAlone = 0, wisp = 0, pine = 0;
 } g_ids;
 ue_wrap::FVector g_wispAt{};    // where the host's wisp stood at the rejoin
@@ -190,6 +199,7 @@ bool Holds(int t) {
     case kEyer:
     case kEyerAlone: return coop::owner_entity_sync::dev::OwnedSeq(m.raw) != 0;
     case kWisp: return coop::npc_sync::GetNpcIdForActor(m.raw) != EL::kInvalidId;
+    case kBoard: return !m.key.empty() && DO::HolderOf(Widen(m.key).c_str()) == 0;
     case kPine: return PineEid() != 0 && coop::host_spawn_watcher::dev::Watches(PineEid());
     default:    return !m.key.empty() && coop::dingus_sync::dev::FoundHas(Widen(m.key));
     }
@@ -215,8 +225,8 @@ ue_wrap::FVector Beside(void* me, const ue_wrap::FVector& at, float fwd, float r
 
 // Everything but the wisp is made beside the host's player, in one tick: two pairs of cups for the hooks and a fifth cup
 // whose end marks the end of the removals, the pinecone, the dingus (marked found as the game's load marks one, so its
-// birth is read found) and the night eyes far behind the player so that nothing stares at them. The clock is set to night
-// here, ahead of the wisp.
+// birth is read found), the night eyes far behind the player so that nothing stares at them, and a whiteboard with a pen
+// off to one side. The clock is set to night here, ahead of the wisp.
 bool SpawnThings() {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
@@ -240,6 +250,8 @@ bool SpawnThings() {
     }
     Keep(kDingus, dingus);
     Keep(kEyer, coop::dev::spawn_npc::SpawnAt(kEyerCls, place(-1500.f, 0.f, 0.f)));
+    MD::SpawnPen(g_pen);
+    Keep(kBoard, MD::SpawnBoard(g_board, 1) ? g_board.prop.Get() : nullptr);   // slot 1: beside the camera
     return true;
 }
 
@@ -328,7 +340,21 @@ bool AwaitsStaging(int t) {
     return (t == kHook && !g_pair.tied) || (t == kHookLoading && !g_pairLoading.tied) || (t == kWisp && !g_wispTried);
 }
 
+// One pen-down on the board, as a player's: the board lane takes the claim and holds it while the stroke is open. The
+// claim's class ends a turn at 300 s, well past the arm's judgement.
+void PenDownOnBoard() {
+    if (g_penDown || !MD::Ready(g_board)) return;
+    void* const surface = MD::Surface(g_board);
+    coop::object_content::Key key = 0;
+    wchar_t claim[32];
+    if (!WBK::drill::KeyOf(surface, key) || !WBK::drill::ClaimKeyOf(key, claim, 32)) return;
+    g_penDown = true;
+    g_made[kBoard].key = Narrow(claim);
+    ue_wrap::whiteboard_draw::InitDraw(surface, true, g_pen.Get());
+}
+
 void StagingStep() {
+    PenDownOnBoard();
     if (!g_pair.tied && CupsAtRest(g_pair)) TieHook(kHook, g_pair, kHookSeq);
     if (!g_pairLoading.tied && CupsAtRest(g_pairLoading)) TieHook(kHookLoading, g_pairLoading, kHookLoadingSeq);
     // Made once the first hook stands, so the client has had the night's clock when the wisp lands on it.
@@ -379,7 +405,7 @@ void StagingStep() {
     PS::Mark(kStagedSignal, "ok=" + Bits(staged) + " hk=" + g_made[kHook].key + " wk=" + g_witnessKey +
                                 " ey=" + std::to_string(g_made[kEyer].num) + " wi=" + std::to_string(g_made[kWisp].num) +
                                 " pc=" + std::to_string(g_made[kPine].num) + " dk=" + g_made[kDingus].key +
-                                " h2=" + g_made[kHookLoading].key);
+                                " h2=" + g_made[kHookLoading].key + " bk=" + g_made[kBoard].key);
     g_host = HostStep::Staged;
 }
 
@@ -483,8 +509,8 @@ void HostTick(coop::net::Session& s) {
     case HostStep::ReadAlone:
         for (int t = 0; t < kThings; ++t) g_alone[t] = g_made[t].staged && g_made[t].ref.Alive() && Holds(t) ? 1 : 0;
         UE_LOGI("host-keep: [H] the host is alone; its lanes hold hook=%d eyer=%d wisp=%d pinecone=%d dingus=%d "
-                "hook-loading=%d", g_alone[kHook], g_alone[kEyer], g_alone[kWisp], g_alone[kPine], g_alone[kDingus],
-                g_alone[kHookLoading]);
+                "hook-loading=%d board=%d", g_alone[kHook], g_alone[kEyer], g_alone[kWisp], g_alone[kPine], g_alone[kDingus],
+                g_alone[kHookLoading], g_alone[kBoard]);
         MakeEyerAlone();
         g_since = Clock::now();
         g_host = HostStep::WaitRejoin;
@@ -516,6 +542,8 @@ bool Shown(int t) {
         return coop::owner_entity_sync::dev::MirrorLive(0, static_cast<uint16_t>(g_ids.eyer));
     case kEyerAlone:
         return coop::owner_entity_sync::dev::MirrorLive(0, static_cast<uint16_t>(g_ids.eyerAlone));
+    case kBoard:
+        return DO::HolderOf(Widen(g_ids.board).c_str()) == 0;   // the host holds it, as this peer was told
     case kWisp:
         return IsOfClass(EL::LiveActorOfType(g_ids.wisp, EL::ElementType::Npc), kWispCls);
     case kPine:
@@ -563,7 +591,7 @@ void SightStep() {
                     static_cast<long long>(kSightBound.count()));
     PS::Mark(kShownSignal, "seen=" + Bits(g_seenFirst));
     UE_LOGI("host-keep: LIFE1 DONE -- this client shows the host's things, seen=%s (hook eyer wisp pinecone dingus "
-            "eyer-alone hook-loading); the rig kills this client", Bits(g_seenFirst).c_str());
+            "eyer-alone hook-loading board); the rig kills this client", Bits(g_seenFirst).c_str());
     g_client = ClientStep::Done;
 }
 
@@ -596,7 +624,7 @@ void SayVerdict(const std::string& arm, int hookGone, int pineGone, int loadingG
         RV::Say(kTag, RV::Outcome::Invalid, "arm %s: %s", arm.c_str(), why.c_str());
     else
         RV::Say(kTag, RV::Outcome::Pass, "arm %s: the lone rejoiner shows the hook, both eyes, the wisp, the pinecone and "
-                "the dingus, and the host's three removals reached it", arm.c_str());
+                "the dingus, reads the host as the board's holder, and the host's three removals reached it", arm.c_str());
     g_client = ClientStep::Done;
 }
 
@@ -686,6 +714,7 @@ void ClientTick(int life, const std::string& arm) {
         g_ids.witness = Field(staged, "wk");
         g_ids.dingus = Field(staged, "dk");
         g_ids.hookLoading = Field(staged, "h2");
+        g_ids.board = Field(staged, "bk");
         const std::string& numbers = rejoin ? text : staged;
         g_ids.eyer = Number(numbers, "ey");
         g_ids.wisp = Number(numbers, "wi");
