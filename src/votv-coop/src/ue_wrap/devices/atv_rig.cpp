@@ -10,7 +10,9 @@
 #include "ue_wrap/engine/engine_attach.h"   // the root's velocity
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_physics.h"  // a wheel body's velocity
+#include "ue_wrap/engine/engine_skel_physics.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -108,6 +110,14 @@ bool TeleportRig(void* atv, const FVector& loc, const FRotator& rot, bool axleTo
     return Call(atv, put);
 }
 
+bool TeleportRigAtAxles(void* atv, const FVector& loc, const FRotator& rot) {
+    static bool sSaid = false;
+    void* const fn = atv ? RigFunction(atv, L"teleportVehicle", sSaid) : nullptr;
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.valid() && f.Set<FVector>(L"NewLocation", loc) && f.Set<FRotator>(L"NewRotation", rot) && Call(atv, f);
+}
+
 bool SetRigVelocity(void* atv, const FVector& lin, const FVector& ang) {
     if (!atv) return false;
     bool all = engine::SetActorRootPhysicsVelocity(atv, lin, ang);
@@ -117,6 +127,52 @@ bool SetRigVelocity(void* atv, const FVector& lin, const FVector& ang) {
               engine::SetComponentAngularVelocity(wheel, ang.X, ang.Y, ang.Z) && all;
     }
     return all;
+}
+
+float AxleOffBrake(void* atv) {
+    void* const axle = atv ? Part(atv, kRear, false) : nullptr;
+    void* const pose = atv ? BrakePose(atv) : nullptr;
+    FRotator now{}, held{};
+    if (!axle || !pose || !engine::TryGetComponentWorldRotation(axle, now) || !engine::TryGetComponentWorldRotation(pose, held)) return 0.f;
+    // The axle turns about its own Y: its forward read in the held pose.
+    const FVector ahead = root_frame::InRootFrame(root_frame::FromRootFrame({1.f, 0.f, 0.f}, FVector{}, now), FVector{}, held);
+    return std::atan2(ahead.Z, ahead.X) * 180.f / 3.14159265f;
+}
+
+bool TurnAxle(void* atv, float deg) {
+    void* const axle = atv ? Part(atv, kRear, false) : nullptr;
+    FRotator now{};
+    if (!axle || !engine::TryGetComponentWorldRotation(axle, now)) return false;
+    return engine::SetComponentWorldRotation(axle, root_frame::Turned(FRotator{deg, 0.f, 0.f}, FRotator{}, now));
+}
+
+float FastestBody(void* atv) {
+    FVector lin{}, ang{};
+    if (!atv || !engine::GetActorRootPhysicsVelocity(atv, lin, ang)) return -1.f;
+    float fastest = Apart(lin, FVector{});
+    for (int i = 0; i < kWheelCount; ++i) {
+        void* const wheel = Part(atv, i, false);
+        if (!wheel || !engine::ReadBodyLinearVelocity(wheel, R::FName{}, lin)) return -1.f;
+        fastest = (std::max)(fastest, Apart(lin, FVector{}));
+    }
+    return fastest;
+}
+
+float WheelOffAxle(void* atv, int wheel) {
+    FVector at{}, axleAt{};
+    if (!atv || wheel < 0 || wheel >= kWheelCount) return -1.f;
+    void* const body = Part(atv, wheel, false);
+    void* const axle = Part(atv, wheel, true);
+    if (!body || !axle || !engine::TryGetComponentLocation(body, at) || !engine::TryGetComponentLocation(axle, axleAt)) return -1.f;
+    return Apart(at, axleAt);
+}
+
+bool PullWheelOff(void* atv, int wheel, float cm) {
+    FVector at{};
+    void* const body = atv && wheel >= 0 && wheel < kWheelCount ? Part(atv, wheel, false) : nullptr;
+    if (!body || !engine::TryGetComponentLocation(body, at)) return false;
+    at.Z += cm;
+    return engine::SetComponentWorldLocation(body, at);
 }
 
 }  // namespace ue_wrap::atv_rig

@@ -163,6 +163,14 @@ CFG_ENUM(atv_part_red, "atv_part_red", "dev", "off", "off|cancel_off|tool_judge_
     "wrench's last step runs on the client's own copy and the part drill's first leg must FAIL (no ask was made). "
     "tool_judge_off (HOST): an unbolt is not judged against the tool the sender's hand holds, so the drill's "
     "empty-hand unbolt must FAIL (the host ran it).")
+CFG_ENUM(atv_cut_drill, "atv_cut_drill", "dev", "off", "off|green|keep_speed|axle_wheels|axle_loose|axle_rest|slow_nudge|crawl_off", "VOTVCOOP_ATV_CUT_DRILL",
+    "Drill (set on BOTH peers, with an absolute VOTVCOOP_CAN_DIR). The host parks the ATV of its save. The client logs how its "
+    "parked copy lies, moves it aside, and the corrector's re-place must not drop its body; then it turns and throws it with its rear "
+    "axle turned, and the next cut must leave it at the parked author's speed and lying there. Then the host's ATV crawls, and the copy must follow with no jump. The reds, "
+    "each of which must FAIL: axle_wheels, the re-place by the game's shorter teleport, keep_speed, a cut that writes no velocity, "
+    "axle_loose, a braked copy whose axle is left at its own angle, axle_rest, the same only where its author comes to rest, "
+    "slow_nudge, a slow author followed by velocity alone, and crawl_off, an author that crawls at a speed that reads as rest taken "
+    "for a parked one. MUTATES the ATV.")
 CFG_ENUM(atv_engine_drill, "atv_engine_drill", "dev", "off", "off|on|host_drives|join", "VOTVCOOP_ATV_ENGINE_DRILL",
     "Drill (set on BOTH peers). The peer that drives sits in the host's chosen ATV and holds the throttle; the other peer's "
     "copy must sound it: the engine loop (audio_car_drive_loop) active from the seat's announced change, the drive sound "

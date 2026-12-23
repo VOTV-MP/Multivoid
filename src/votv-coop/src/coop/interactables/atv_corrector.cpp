@@ -6,9 +6,12 @@
 #include "coop/interactables/atv_corrector.h"
 
 #include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/interactables/atv_drill_events.h"
 #include "coop/net/protocol.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/devices/atv_rig.h"
@@ -18,6 +21,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <string>
 
 namespace coop::atv_corrector {
 
@@ -137,12 +141,18 @@ void WriteMirrorVelocity(void* actor, const FVector& lin, const FVector& ang, bo
 // the wrong place, which would only carry it farther off.
 // `braked`: its axle goes to the angle the brake holds it at, or the copy rolls off the pose to get there.
 bool Cut(void* actor, const FVector& pos, const FRotator& rot, const FVector& lin, const FVector& ang, bool braked) {
-    if (!Rig::TeleportRig(actor, pos, rot, braked)) return false;
-    if (!Rig::SetRigVelocity(actor, lin, ang)) {
+    namespace DE = coop::atv_drill_events;
+    static const std::string red = coop::config::ResolveEnum(::coop::config_registry::rows::atv_cut_drill);
+    static const bool keepSpeed = red == "keep_speed", atAxles = red == "axle_wheels";   // [dev] the cut drill's reds
+    const float before = DE::On() ? Rig::FastestBody(actor) : 0.f;
+    const int32_t axleBefore = DE::On() ? static_cast<int32_t>(Rig::AxleOffBrake(actor)) : 0;
+    if (!(atAxles ? Rig::TeleportRigAtAxles(actor, pos, rot) : Rig::TeleportRig(actor, pos, rot, braked))) return false;
+    if (!keepSpeed && !Rig::SetRigVelocity(actor, lin, ang)) {
         static bool sSaid = false;
         if (!sSaid) UE_LOGW("atv: a body of the rig took no velocity at a cut -- it keeps the motion it had");
         sSaid = true;
     }
+    if (DE::On()) DE::Note(DE::kCut, ue_wrap::reflection::InternalIndexOf(actor), axleBefore, static_cast<int32_t>(Rig::AxleOffBrake(actor)), Rig::FastestBody(actor), Len(lin), before);
     return true;
 }
 
@@ -155,9 +165,14 @@ void LogWire(const char* what, const AtvEntry& e, float dist,
 
 // A resting author's copy: its axle is put at its brake's angle where it stands, once a rest. A pose carries no axle angle, and a
 // braked copy whose own is another than the author's rolls out of the band by itself, however often it is put back.
-void SetAxle(AtvEntry& e, const FVector& at, const FRotator& rot) {
-    e.axleSet = Rig::TeleportRig(e.actor, at, rot, true);
-    if (e.axleSet) Rig::SetRigVelocity(e.actor, FVector{}, FVector{});
+// `leave`: the cut drill's red, which marks it put and leaves it.
+void SetAxle(AtvEntry& e, const FVector& at, const FRotator& rot, bool leave) {
+    namespace DE = coop::atv_drill_events;
+    const int32_t before = DE::On() ? static_cast<int32_t>(Rig::AxleOffBrake(e.actor)) : 0;
+    e.axleSet = leave || Rig::TeleportRig(e.actor, at, rot, true);
+    if (!e.axleSet) return;
+    if (!leave) Rig::SetRigVelocity(e.actor, FVector{}, FVector{});
+    if (DE::On()) DE::Note(DE::kAxle, ue_wrap::reflection::InternalIndexOf(e.actor), 1, before, 0.f, 0.f, 0.f, static_cast<int32_t>(Rig::AxleOffBrake(e.actor)));
 }
 
 }  // namespace
@@ -207,14 +222,19 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     const uint64_t rawDt = e.lastPktMs ? (now - e.lastPktMs) : kCorrMaxDtMs;
     const uint64_t dtMs = rawDt < kCorrMinDtMs ? kCorrMinDtMs
                                                : (rawDt > kCorrMaxDtMs ? kCorrMaxDtMs : rawDt);
+    static const std::string sRed = coop::config::ResolveEnum(::coop::config_registry::rows::atv_cut_drill);
+    static const bool slowNudge = sRed == "slow_nudge", crawlOff = sRed == "crawl_off", axleLoose = sRed == "axle_loose", axleRest = sRed == "axle_rest";   // [dev] the cut drill's reds
     const bool haveLast = e.lastPktMs != 0;
     e.lastPktMs = now;
     const FVector gone{ wirePos.X - e.restPos.X, wirePos.Y - e.restPos.Y, wirePos.Z - e.restPos.Z };
-    const bool crawls = haveLast && linAtRest && Len(gone) > kCrawlAwayCm;
+    const bool crawls = haveLast && linAtRest && Len(gone) > kCrawlAwayCm && !crawlOff;
     if (!haveLast || !linAtRest || crawls) e.restPos = wirePos;
     // The author's brake, off the block: the copy takes the bit only after this.
-    const bool braked = (p.stateBits & coop::net::kAtvBrake) != 0;
-    if (!linAtRest || !braked) e.axleSet = false;
+    const bool braked = (p.stateBits & coop::net::kAtvBrake) != 0 && !axleLoose;
+    if (e.axleSet && (!linAtRest || !braked)) {
+        e.axleSet = false;
+        coop::atv_drill_events::Note(coop::atv_drill_events::kAxle, ue_wrap::reflection::InternalIndexOf(e.actor), 0, 0);
+    }
 
     // Every test is inverted on purpose, MTA's own idiom: a comparison against NaN is false, so
     // written this way a NaN warps rather than feeding a corrective velocity computed from
@@ -239,7 +259,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         e.stallPackets = 0;
         e.stepping     = false;
         e.lastErrCm    = -1.f;
-        if (braked && !e.axleSet) SetAxle(e, cur, curRot);
+        if (braked && !e.axleSet) SetAxle(e, cur, curRot, axleRest);
         if (dist <= kCorrDeadbandCm) return;  // in band and nobody moving it: touch nothing. The episode counter is not cleared here, since landing in band is the expected result of a re-place
         if (now - e.lastRestPlaceMs > kRestEpisodeMs) e.restReplaces = 0;  // a new episode
         if (e.restReplaces >= kRestMaxReplaces) return;   // already said our piece, below
@@ -278,7 +298,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     }
     e.lastErrCm = dist;
     if (dist <= kCorrDeadbandCm || dist > kStepReachCm) e.stepping = false;
-    if (e.stallPackets >= kStallWarpPackets && dist <= kStepReachCm) {
+    if (e.stallPackets >= kStallWarpPackets && dist <= kStepReachCm && !slowNudge) {
         e.stallPackets = 0;
         e.stepping = true;
     }
@@ -299,7 +319,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         LogWire(what, e, dist, wireLin, cur, wirePos);
     };
     // A parked author that only rocks is not slow: its mirror takes the angular component alone, below.
-    const bool slow = (crawls || (!linAtRest && Len(wireLin) <= kSlowLinCmS)) &&
+    const bool slow = (crawls || (!linAtRest && Len(wireLin) <= kSlowLinCmS)) && !slowNudge &&
                       (dist > kSlowBandCm || dPitch > kSlowTurnDeg || dYaw > kSlowTurnDeg || dRoll > kSlowTurnDeg);
     if (slow || e.stepping) {
         const float step = kSlowStepCm + (slow ? Len(wireLin) * static_cast<float>(dtMs) / 1000.f : 0.f);

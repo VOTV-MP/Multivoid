@@ -250,7 +250,7 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
         // (bit 4).
         if (!AU::AdmitBlock(e, payload, senderPeerSlot, NowMs())) return;
         coop::atv_corrector::ApplyCorrection(e, payload, /*snap*/ false);
-        coop::atv_drill_events::NotePoseApplied(key, e.actor, true, 0, false);
+        coop::atv_drill_events::NotePoseApplied(key, e.actor, true, 0, false, {payload.x, payload.y, payload.z});
         coop::atv_condition_sync::ApplyPayload(e, payload, /*fromHost*/ false);
         TakeControls(e, payload.stateBits);
         TakeThrottle(e, payload.driveBits);
@@ -307,7 +307,8 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
     if (payload.adopt != 0) { ++g_snapshotReached; e.snapshotReached = true; }
     coop::atv_corrector::ApplyCorrection(e, payload, /*snap*/ payload.adopt != 0);
     coop::atv_drill_events::NotePoseApplied(key, e.actor, false, payload.riderEid,
-                                              (payload.stateBits & coop::net::kAtvFromSyncer) != 0);
+                                              (payload.stateBits & coop::net::kAtvFromSyncer) != 0,
+                                              {payload.x, payload.y, payload.z});
     // The condition block applies after the pose, behind the same gates; every block a client receives is the
     // host's, and its presence is consumed only for the host's own copy (atv_condition_sync.h).
     coop::atv_condition_sync::ApplyPayload(e, payload, /*fromHost*/ true);

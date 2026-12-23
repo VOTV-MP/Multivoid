@@ -22,6 +22,7 @@
 #include "coop/interactables/atv_hit_guard.h"
 #include "coop/interactables/atv_sync.h"   // OwnsTick -- which SIDE of the mirror this sample is
 #include "ue_wrap/devices/atv.h"
+#include "ue_wrap/devices/atv_rig.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <chrono>
@@ -327,7 +328,7 @@ void SampleOne(void* atv, size_t idx) {
                 "vel=(%.1f,%.1f,%.1f) angv=(%.1f,%.1f,%.1f) "
                 "partZ=(%.1f,%.1f,%.1f) rideH=%.2f "
                 "wos=0x%X airtime=%.2f tirescnt=%d mass=%.1f "
-                "susFR=%.3f susFL=%.3f susBK=%.3f "
+                "susFR=%.3f susFL=%.3f susBK=%.3f axleOff=%.1f "
                 "fuel=%.3f batt=%.3f dirt=%.4f dirtVel=%.4f hp=%.2f",
                 g_sample, idx, key.c_str(), driven ? 1 : 0, ownsTick ? 1 : 0, occ,
                 bodyL.X, bodyL.Y, bodyL.Z, bodyR.Pitch, bodyR.Yaw, bodyR.Roll,
@@ -339,7 +340,7 @@ void SampleOne(void* atv, size_t idx) {
                 // to the one axis that ever failed.
                 bodyL.Z - (frL.Z + flL.Z + bkL.Z) / 3.f,
                 wos, airtime, tirescnt, mass,
-                dFR, dFL, dBK, fuel, battery, dirt, dirtVel, health);
+                dFR, dFL, dBK, ue_wrap::atv_rig::AxleOffBrake(atv), fuel, battery, dirt, dirtVel, health);
     } else {
         ue_wrap::FVector loc{}; ue_wrap::FRotator rot{};
         if (ue_wrap::atv::GetRootTransform(atv, loc, rot))

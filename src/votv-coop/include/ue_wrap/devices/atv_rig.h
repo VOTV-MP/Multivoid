@@ -18,8 +18,22 @@ namespace ue_wrap::atv_rig {
 // pose of `backWheels`). A braked rig put down with its axle at any other angle rolls until it is there, up to half a turn of its wheels.
 bool TeleportRig(void* atv, const FVector& loc, const FRotator& rot, bool axleToBrake = false);
 
+// For the probe and the drills: how far the rear axle is turned from that angle (-180 to 180 degrees; 0 when a part does not read),
+// and the axle turned on by `deg` where it lies.
+float AxleOffBrake(void* atv);
+bool TurnAxle(void* atv, float deg);
+
+// [dev] The game's teleportVehicle, for the cut drill's red alone.
+bool TeleportRigAtAxles(void* atv, const FVector& loc, const FRotator& rot);
+
 // The linear (cm/s) and angular (deg/s) velocity of all four bodies, so none drags the others by the motion it had before. False
 // when a body or its write is missing.
 bool SetRigVelocity(void* atv, const FVector& lin, const FVector& ang);
+
+// For the drills. The speed of the fastest of the four bodies (cm/s), and how far wheel `wheel` (0 to 2) lies from its axle (cm);
+// each -1 when a body does not read. PullWheelOff lifts that wheel's body by `cm`.
+float FastestBody(void* atv);
+float WheelOffAxle(void* atv, int wheel);
+bool PullWheelOff(void* atv, int wheel, float cm);
 
 }  // namespace ue_wrap::atv_rig
