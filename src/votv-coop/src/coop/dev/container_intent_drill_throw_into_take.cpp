@@ -9,6 +9,7 @@
 #include "container_intent_drill_throw_into_stand.h"
 #include "container_route_drill_detail.h"
 
+#include "coop/dev/container_fixture.h"
 #include "coop/dev/container_route_census.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat.h"
@@ -41,6 +42,7 @@ namespace CV = ue_wrap::container_view;
 namespace AR = coop::props::container_act_request;
 namespace DC = coop::dev::drill_chat;
 namespace RD = coop::dev::container_route_drill::detail;
+namespace CF = coop::dev::container_fixture;
 namespace DR = coop::director;
 namespace VC = coop::props::container_view_close;
 
@@ -96,7 +98,7 @@ bool FillBasket(void* basket) {
     if (!cls || !E::TryGetActorLocation(basket, at)) return false;
     coop::dev::container_route_census::Quiet quiet;
     void* item = E::SpawnActor(cls, {at.X, at.Y, at.Z + 90.f});
-    const bool took = item && RD::PutIn(basket, item);
+    const bool took = item && CF::AddObject(basket, item);
     if (item) E::DestroyActor(item);
     return took;
 }

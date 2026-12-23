@@ -3,6 +3,7 @@
 
 #include "container_route_drill_detail.h"
 
+#include "coop/dev/container_fixture.h"
 #include "coop/dev/container_route_census.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/element/registry.h"
@@ -11,12 +12,10 @@
 #include "coop/player/remote_player.h"
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/prop_save_data.h"   // Covers
-#include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/container_view.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
@@ -33,27 +32,14 @@
 
 namespace coop::dev::container_route_drill::detail {
 
-// The backpack's own put-in, as the player's hand puts an item in. True when it took the item.
-bool PutIn(void* pack, void* item) {
-    namespace R  = ue_wrap::reflection;
-    namespace ci = ue_wrap::container_inventory;
-    void* inv = ci::InventoryOf(pack);
-    void* fn = inv ? R::FindDispatchFunctionCached(R::ClassOf(inv), L"addObject") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    if (!fn || !f.valid() || !f.Set<void*>(L"actor", item) || !f.Set<int32_t>(L"insertIndex1", -1) ||
-        !ue_wrap::Call(inv, f))
-        return false;
-    return f.Get<bool>(L"return");
-}
-
 namespace {
 
 namespace E   = ue_wrap::engine;
 namespace R   = ue_wrap::reflection;
-namespace ci  = ue_wrap::container_inventory;
 namespace CV  = ue_wrap::container_view;
 namespace cen = coop::dev::container_route_census;
 namespace cs  = coop::props::container_contents_sync;
+namespace CF  = coop::dev::container_fixture;
 
 constexpr uint64_t kFillBoundMs    = 5000;   // the spawn to the backpack's inventory binding its slot
 constexpr uint64_t kPublishBoundMs = 10000;  // the fill to the first fan-out
@@ -116,24 +102,6 @@ ue_wrap::FVector Offset(const ue_wrap::FVector& at, const ue_wrap::FVector& fwd,
     return {at.X + fwd.X * ahead + fwd.Y * side, at.Y + fwd.Y * ahead - fwd.X * side, at.Z + kDropCm};
 }
 
-// The fixture's own fill, or the refill: two drives put into the backpack the way the player's hand puts one in,
-// each destroyed after the put that took, none counted as a route. Returns how many the backpack took.
-int AddDrives(void* pack) {
-    void* itemCls = R::FindClass(kDriveClass);
-    ue_wrap::FVector put{};
-    if (!itemCls || !E::TryGetActorLocation(pack, put)) return -1;
-    cen::Quiet quiet;
-    int added = 0;
-    for (int i = 0; i < kItems; ++i) {
-        void* item = E::SpawnActor(itemCls, {put.X, put.Y, put.Z + 60.f + 30.f * i});
-        if (item && PutIn(pack, item)) {
-            ++added;
-            E::DestroyActor(item);   // as every BP caller does after a put that took
-        }
-    }
-    return added;
-}
-
 void StepArm(coop::net::Session* s) {
     switch (SeamsGate("host")) {   // the first step waits for every watch to be live
         case SeamGate::Wait: return;
@@ -144,11 +112,11 @@ void StepArm(coop::net::Session* s) {
     void* puppet = coop::puppet_drive::Puppet(1).GetActor();   // spawned once the peer's pose arrives
     ue_wrap::FVector at{};
     if (!puppet || !R::IsLive(puppet) || !E::TryGetActorLocation(puppet, at)) return;
-    void* packCls = ue_wrap::asset_load::LoadObjectByPath(kPackPath);
-    if (!packCls) { Fail("the backpack's class does not load"); return; }
     const ue_wrap::FVector fwd = E::GetActorForwardVector(puppet);
-    void* pack = E::SpawnActor(packCls, Offset(at, fwd, kAheadCm, 0.f));
-    if (!pack || !ci::IsContainer(pack)) { Fail("the backpack did not spawn as a container"); return; }
+    void* pack = nullptr;
+    const CF::Spawned spawned = CF::Spawn(kPackPath, Offset(at, fwd, kAheadCm, 0.f), pack);
+    if (spawned == CF::Spawned::NoClass) { Fail("the backpack's class does not load"); return; }
+    if (spawned != CF::Spawned::Ok) { Fail("the backpack did not spawn as a container"); return; }
     g_pack.Set(pack);
     // One loose drive to the side, which the client holds and throws into the backpack (R4). The client's mirror
     // arrives where the host put it.
@@ -160,13 +128,12 @@ void StepArm(coop::net::Session* s) {
 
 void StepFill() {
     void* pack = g_pack.Get();
-    void* inv = pack ? ci::InventoryOf(pack) : nullptr;
     if (!pack) { Fail("the backpack died"); return; }
-    if (!inv || !ci::ContentsSlot(inv)) {   // its inventory's own init binds the save slot's contents first
+    if (!CF::SlotBound(pack)) {   // its inventory's own init binds the save slot's contents first
         if (Expired(kFillBoundMs)) Fail("the backpack's inventory never bound its contents slot");
         return;
     }
-    const int added = AddDrives(pack);   // the fixture's own fill is no route
+    const int added = CF::Fill(pack, R::FindClass(kDriveClass), kItems);   // the fixture's own fill is no route
     if (added < 0) { Fail("the drive's class or the backpack's place is unread"); return; }
     if (added != kItems) { Fail("the backpack did not take the two drives"); return; }
     Next(Step::Publish);
@@ -215,7 +182,7 @@ void StepWaitHeld() {
     }
     void* pack = g_pack.Get();
     if (!pack) { Fail("the backpack died"); return; }
-    if (AddDrives(pack) != kItems) {
+    if (CF::Fill(pack, R::FindClass(kDriveClass), kItems) != kItems) {
         RouteFail("R2 the backpack did not take the two fresh drives");
         coop::dev::drill_chat::Say(kLineRefillRefused);   // the client's R2 ends with it
         Next(Step::WaitRoutes);

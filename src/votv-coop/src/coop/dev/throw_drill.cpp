@@ -6,22 +6,19 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/container_route_census.h"
+#include "coop/dev/container_fixture.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/container_birth.h"
-#include "coop/props/container_slice_wire.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_drive_stream.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "ue_wrap/actors/container_inventory.h"
-#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -41,8 +38,8 @@ namespace {
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace ci = ue_wrap::container_inventory;
-namespace cw = coop::props::container_slice_wire;
 namespace cb = coop::props::container_birth;
+namespace CF = coop::dev::container_fixture;
 
 constexpr const wchar_t* kPackPath  = L"/Game/objects/prop_backpack.prop_backpack_C";
 constexpr const wchar_t* kPackClass = L"prop_backpack_C";
@@ -95,27 +92,6 @@ void Abandon(const char* why) {
     g_step = Step::Done;
 }
 
-// A container's records and their digest, hashed with no eid so a copy compares to its original. False unread.
-bool Contents(void* container, size_t* count, uint64_t* digest) {
-    void* inv = container ? ci::InventoryOf(container) : nullptr;
-    std::vector<ue_wrap::save_record::SaveRecord> recs;
-    if (!inv || !ci::ReadContents(inv, recs, cw::kMaxRecords)) return false;
-    *count = recs.size();
-    *digest = cw::RecordsHash(0, recs);
-    return true;
-}
-
-// The inventory's own put-in, as the player's hand puts an item in. True when it took the item.
-bool AddObject(void* container, void* item) {
-    void* inv = ci::InventoryOf(container);
-    void* fn = inv ? R::FindDispatchFunctionCached(R::ClassOf(inv), L"addObject") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    if (!fn || !f.valid() || !f.Set<void*>(L"actor", item) || !f.Set<int32_t>(L"insertIndex1", -1) ||
-        !ue_wrap::Call(inv, f))
-        return false;
-    return f.Get<bool>(L"return");
-}
-
 // HOST: the backpacks standing when the fixture was filled, held by slot and serial, so a copy born at a
 // destroyed one's address still reads as new.
 std::vector<ue_wrap::CachedObjRef> g_before;
@@ -156,7 +132,7 @@ void* NearestFixture(void* cls, const ue_wrap::FVector& from) {
         uint64_t digest = 0;
         if (!R::IsLive(obj) || !E::TryGetActorLocation(obj, at)) return;
         const float cm = std::hypot(at.X - n->from.X, at.Y - n->from.Y);
-        if (cm < n->bestCm && Contents(obj, &count, &digest) && count == static_cast<size_t>(kItems)) {
+        if (cm < n->bestCm && CF::Contents(obj, &count, &digest) && count == static_cast<size_t>(kItems)) {
             n->best = obj;
             n->bestCm = cm;
         }
@@ -173,40 +149,27 @@ void HostTick(coop::net::Session* s) {
         void* puppet = coop::puppet_drive::Puppet(1).GetActor();
         ue_wrap::FVector at{};
         if (!puppet || !R::IsLive(puppet) || !E::TryGetActorLocation(puppet, at)) return;
-        void* packCls = ue_wrap::asset_load::LoadObjectByPath(kPackPath);
-        if (!packCls) { Abandon("the backpack's class does not load"); return; }
         const ue_wrap::FVector fwd = E::GetActorForwardVector(puppet);
         const ue_wrap::FVector put{at.X + fwd.X * kAheadCm, at.Y + fwd.Y * kAheadCm, at.Z + kDropCm};
-        void* pack = E::SpawnActor(packCls, put);
-        if (!pack || !ci::IsContainer(pack)) { Abandon("the backpack did not spawn as a container"); return; }
+        void* pack = nullptr;
+        const CF::Spawned spawned = CF::Spawn(kPackPath, put, pack);
+        if (spawned == CF::Spawned::NoClass) { Abandon("the backpack's class does not load"); return; }
+        if (spawned != CF::Spawned::Ok) { Abandon("the backpack did not spawn as a container"); return; }
         g_fixture.Set(pack);
         Next(Step::Fill);
         return;
     }
     case Step::Fill: {   // its inventory's own init binds the save slot's contents first; addObject indexes it
         void* pack = g_fixture.Get();
-        void* inv = pack ? ci::InventoryOf(pack) : nullptr;
         if (!pack) { Abandon("the backpack died"); return; }
-        if (!inv || !ci::ContentsSlot(inv)) {
+        if (!CF::SlotBound(pack)) {
             if (Expired(kFillBoundMs)) Abandon("the backpack's inventory never bound its contents slot");
             return;
         }
-        void* itemCls = R::FindClass(kItemClass);
-        ue_wrap::FVector put{};
-        if (!itemCls || !E::TryGetActorLocation(pack, put)) { Abandon("the drive's class or the backpack's place is unread"); return; }
-        int added = 0;
-        {
-            coop::dev::container_route_census::Quiet quiet;   // the fixture's fill is no route the census counts
-            for (int i = 0; i < kItems; ++i) {
-                void* item = E::SpawnActor(itemCls, {put.X, put.Y, put.Z + 60.f + 30.f * i});
-                if (item && AddObject(pack, item)) {
-                    ++added;
-                    E::DestroyActor(item);   // as every BP caller does after a put that took
-                }
-            }
-        }
+        const int added = CF::Fill(pack, R::FindClass(kItemClass), kItems);
+        if (added < 0) { Abandon("the drive's class or the backpack's place is unread"); return; }
         size_t n = 0;
-        if (added != kItems || !Contents(pack, &n, &g_digest) || n != static_cast<size_t>(kItems)) {
+        if (added != kItems || !CF::Contents(pack, &n, &g_digest) || n != static_cast<size_t>(kItems)) {
             Abandon("the backpack did not take the two drives");
             return;
         }
@@ -240,7 +203,7 @@ void HostTick(coop::net::Session* s) {
         size_t n = 0;
         uint64_t digest = 0;
         void* copy = g_copy.Get();
-        const bool read = copy && Contents(copy, &n, &digest);
+        const bool read = copy && CF::Contents(copy, &n, &digest);
         if (read && digest == g_digest) {
             if (Mode() == "red") {
                 Fail("the copy holds the thrower's contents though the client skipped its slice");

@@ -2,8 +2,8 @@
 // a record appended to the mirror's contents, then judged; see coop/dev/container_intent_drill.h.
 
 #include "container_intent_drill_detail.h"
-#include "container_route_drill_detail.h"
 
+#include "coop/dev/container_fixture.h"
 #include "coop/dev/container_writer_probe.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/element/registry.h"
@@ -31,7 +31,7 @@ namespace CV = ue_wrap::container_view;
 namespace CC = coop::props::container_contents_sync;
 namespace AR = coop::props::container_act_request;
 namespace DC = coop::dev::drill_chat;
-namespace RD = coop::dev::container_route_drill::detail;
+namespace CF = coop::dev::container_fixture;
 using ue_wrap::FVector;
 
 // Each wait below follows the event it waits on (the append, the redraw, the refusal): the forge's second append comes a
@@ -69,7 +69,7 @@ bool AppendGhost(bool publish, bool viaVerb, size_t& from) {
     std::sort(cand.begin(), cand.end(), [](const auto& l, const auto& r) { return l.first < r.first; });
     for (size_t i = from; i < from + kGhostTries && i < cand.size(); ++i) {
         void* const item = cand[i].second;
-        if (viaVerb ? RD::PutIn(g_actor, item) : CC::DevRawAppendActor(g_eid, item, publish)) {
+        if (viaVerb ? CF::AddObject(g_actor, item) : CC::DevRawAppendActor(g_eid, item, publish)) {
             from = i + 1;
             return true;
         }
