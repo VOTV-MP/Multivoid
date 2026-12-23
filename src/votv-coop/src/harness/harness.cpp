@@ -89,10 +89,8 @@
 #include "ui/game_build_dialog.h"
 #include "ui/settings_check_dialog.h"
 #include "ui/net_stats_panel.h"
-#include "ui/fonts.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/host_tools/spawn_menu_tools.h"
-#include "ui/scale.h"
 #include "coop/dev/menu_proceed.h"
 #include "coop/dev/save_probe.h"
 #include "coop/dev/native_ui_probe.h"
@@ -614,19 +612,16 @@ void Start() {
     coop::nick_color::SetInitialLocalFromIniHex(cfg::ResolveString(coop::config_registry::rows::nick_color));
     // The modules that follow a config row subscribe once, here, before any pane draws; the
     // nameplate and nick-colour seeds above have read their rows, the two flag modules load theirs
-    // on first use, the scale and font modules load theirs in the overlay's bring-up, which retries
-    // on a later frame if it fails (LoadUserPrefOnce, ReadRoleFamiliesOnce), the voice module reads
-    // its rows when a session's Install opens the devices, and every later set reaches all of them
-    // through these subscriptions (the player limit reads its row here, before any lobby announces). The host's server-scope sender follows the replicated rows the
-    // same way, and its session handle and stop listener are bound first, because the first
+    // on first use, the voice module reads its rows when a session's Install opens the devices, and
+    // every later set reaches all of them through these subscriptions (the player limit reads its
+    // row here, before any lobby announces). The host's server-scope sender follows the replicated
+    // rows the same way, and its session handle and stop listener are bound first, because the first
     // session start on the TimelineThread reads them.
     coop::nameplate::SubscribeRow();
     coop::nick_color::SubscribeRow();
     coop::peer_action_feed::SubscribeRow();
     coop::content_policy::Init();  // the servers this client answered for, and the row that decides what it takes of their content
     ui::net_stats_panel::SubscribeRow();
-    ui::scale::SubscribeRow();
-    ui::fonts::SubscribeRows();
     coop::voice_chat::SubscribeRows();
     coop::ping::SubscribeRows();  // before the window filter, which asks for the ping's key on every press
     coop::net::player_limit::Init();

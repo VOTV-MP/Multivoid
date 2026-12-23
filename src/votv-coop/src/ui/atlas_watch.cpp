@@ -414,7 +414,7 @@ void OnFrame() {
     }
 
     // The selftest, per build. Every repack mints a fresh texture with a new id, so this catches
-    // boot, rescale, the font family switch and every grow, in one integer compare per frame.
+    // boot, rescale and every grow, in one integer compare per frame.
     if (tex && tex->UniqueID != g_checkedTexId) {
         g_checkedTexId = tex->UniqueID;
         RunSelftest(atlas, tex);

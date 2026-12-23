@@ -62,15 +62,11 @@ bool AtomicWriteLines(const std::wstring& path, const std::vector<std::string>& 
     return false;
 }
 
-// The ini section a key belongs to, for write placement and the reformat: a literal row's
-// section, or "ui" for the composed font family. The writer and the reformat must share this
-// resolution: the row lookup alone is blind to composed keys, so a font write on a headered
-// file fell back to an EOF append while the reformat placed the same key under [ui]. Null
-// means an unknown key, never placed.
+// The ini section a key belongs to, for write placement and the reformat: its row's section.
+// The writer and the reformat must share this resolution. Null means an unknown key, never placed.
 const char* SectionForKey(const char* key) {
     if (const config_registry::Row* row = config_registry::FindRow(key))
         return row->section;
-    if (config_registry::IsKnownKey(key)) return "ui";  // composed = fonts
     return nullptr;
 }
 

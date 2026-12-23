@@ -1,5 +1,5 @@
 // coop/config/config_row.h -- what a config row is made of: the section order, the value kinds, the Row itself, its flags, scope
-// and bound, the typed handles, the font tokens the font rows are written with. The row list (config_registry_rows.inc), the
+// and bound, and the typed handles. The row list (config_registry_rows.inc), the
 // table (config_registry_table.h) and the annotations stand on these; nothing here stands on them. The registry's
 // questions and its named handles are config_registry.h, which includes this file.
 
@@ -167,20 +167,5 @@ struct IdentityRow {
     const Row* row;
     constexpr IdentityRow(const Row* r, detail::RegistryCtorKey) : row(r) {}
 };
-
-// Role ini-key suffixes, in the font Role order (fonts.cpp asserts its role table against
-// this count; ValidateRows pins each font-role row's key to this suffix, in this order).
-inline constexpr const char* kFontRoleKeys[] = {
-    "menu",
-};
-inline constexpr size_t kFontRoleCount = sizeof(kFontRoleKeys) / sizeof(kFontRoleKeys[0]);
-
-// Font family ini tokens, in the font Family order (fonts.cpp consumes these by index; the
-// token spelling lives only here).
-inline constexpr const char* kFontFamilyTokens[] = {
-    "jetbrains", "roboto", "cascadia", "fixedsys",
-};
-inline constexpr size_t kFontFamilyCount =
-    sizeof(kFontFamilyTokens) / sizeof(kFontFamilyTokens[0]);
 
 }  // namespace coop::config_registry

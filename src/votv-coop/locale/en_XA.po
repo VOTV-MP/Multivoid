@@ -1275,9 +1275,6 @@ msgstr "[[Loading the world...]]"
 msgid "Local network"
 msgstr "[[Local network]]"
 
-msgid "Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen."
-msgstr "[[Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen.]]"
-
 msgid "Makes the plates bigger or smaller, on your screen only."
 msgstr "[[Makes the plates bigger or smaller, on your screen only.]]"
 
@@ -1293,9 +1290,6 @@ msgstr "[[Many eggs rain down from high in the sky.]]"
 msgid "Menu"
 msgstr "[[Menu]]"
 
-msgid "Menu / panels"
-msgstr "[[Menu / panels]]"
-
 msgid "Microphone"
 msgstr "[[Microphone]]"
 
@@ -1304,9 +1298,6 @@ msgstr "[[Minimal]]"
 
 msgid "Mod install problem"
 msgstr "[[Mod install problem]]"
-
-msgid "Mod interface size"
-msgstr "[[Mod interface size]]"
 
 msgid "Mod language"
 msgstr "[[Mod language]]"
@@ -2228,9 +2219,6 @@ msgstr "[[The download of the host's world stopped part way through.]]"
 
 msgid "The folder with multivoid.ini. A few rare settings are only there."
 msgstr "[[The folder with multivoid.ini. A few rare settings are only there.]]"
-
-msgid "The font of the mod's menus and panels."
-msgstr "[[The font of the mod's menus and panels.]]"
 
 msgid "The game is closing."
 msgstr "[[The game is closing.]]"

@@ -236,13 +236,12 @@ CFG_FLAG(ban_drill, "ban_drill", "dev", false, "VOTVCOOP_BAN_DRILL",
 CFG_FLAG(ban_drill_stale_token, "ban_drill_stale_token", "dev", false, "VOTVCOOP_BAN_DRILL_STALE_TOKEN",
     "Ban drill's red arm: aim the ban with a generation one past the slot's, so the token check "
     "refuses it and the drill reports FAIL.")
-CFG_ENUM(settings_drill, "settings_drill", "dev", "off", "off|nameplate|nickcolor|flags|scale|font|voicemode|voicevolume|server|serverjoin|serverred|servercmd|servercmdred|servercmdspellred|red", "VOTVCOOP_SETTINGS_DRILL",
+CFG_ENUM(settings_drill, "settings_drill", "dev", "off", "off|nameplate|nickcolor|flags|voicemode|voicevolume|server|serverjoin|serverred|servercmd|servercmdred|servercmdspellred|red", "VOTVCOOP_SETTINGS_DRILL",
     "Developer: a settings step after the session starts, one token per step; the server steps (server, "
     "serverjoin, serverred, servercmd, servercmdred, servercmdspellred) exercise the host's voice range, each red by a designed failure. "
     "nameplate: the "
     "nameplate row to hidden (the client logs both announces). nickcolor: the nick colour to the "
     "per-surface default. flags: the chat peer-actions flag off and the netstats flag on. "
-    "scale: ui.scale to 1.50. font: the first font role's family. "
     "voicemode: voice.mode to activation. voicevolume: voice.volume to 0.50. "
     "server: after the client's world is up the host sets voice.distance_cm to 6000, then resets it; "
     "the client's log shows each value arrive. serverjoin: the host sets it before any client "

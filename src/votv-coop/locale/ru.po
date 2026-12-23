@@ -1948,12 +1948,6 @@ msgstr "Локальная сеть"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
-msgid "Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen."
-msgstr "Делает меню, чат и таблички с именами мода крупнее или мельче, поверх автоматического масштаба под ваш экран."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "Makes the plates bigger or smaller, on your screen only."
 msgstr "Делает таблички крупнее или мельче, только на вашем экране."
 
@@ -1978,11 +1972,6 @@ msgstr "С большой высоты с неба сыплется множес
 msgid "Menu"
 msgstr "Меню"
 
-#: src/ui/fonts.cpp
-#, fuzzy
-msgid "Menu / panels"
-msgstr "Меню / панели"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Microphone"
@@ -1997,11 +1986,6 @@ msgstr "Минимальный"
 #, fuzzy
 msgid "Mod install problem"
 msgstr "Проблема с установкой мода"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Mod interface size"
-msgstr "Размер интерфейса мода"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3513,11 +3497,6 @@ msgstr "Загрузка мира хоста оборвалась на полп�
 #, fuzzy
 msgid "The folder with multivoid.ini. A few rare settings are only there."
 msgstr "Папка с multivoid.ini. Несколько редких настроек есть только там."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The font of the mod's menus and panels."
-msgstr "Шрифт меню и панелей мода."
 
 #: src/coop/bug_report/report_bundle.cpp
 #, fuzzy

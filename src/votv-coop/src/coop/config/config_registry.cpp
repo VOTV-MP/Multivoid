@@ -2,9 +2,8 @@
 //
 // See config_registry.h. The row LIST lives in config_registry_rows.inc (ONE
 // list); the artifacts that are expansions of it cannot drift. config_registry_table.h holds the index
-// enum and the Row table; this file holds the font-role row indices, the typed handle definitions and the
-// font-role handle array, and ValidateRows(), the permanent constexpr compile gate on the table's own
-// coherence. config_registry_annotations.cpp holds what the list says about a row (flags, labels, scopes
+// enum and the Row table; this file holds the typed handle definitions and ValidateRows(), the permanent
+// constexpr compile gate on the table's own coherence. config_registry_annotations.cpp holds what the list says about a row (flags, labels, scopes
 // and bounds, places) with the asserts over those.
 
 #include "coop/config/config_registry.h"
@@ -30,13 +29,6 @@ struct RegistryDef {
 namespace {
 
 // ---- the constexpr compile gate (arc 3) -------------------------------------
-constexpr bool CPrefix(const char* s, const char* prefix) {
-    while (*prefix) {
-        if (*s != *prefix) return false;
-        ++s; ++prefix;
-    }
-    return true;
-}
 // Exact (case-sensitive) token membership in a '|'-joined list. Registry
 // defaults are written canonical, so cs equality is the right gate here (the
 // RUNTIME matcher stays ci -- that is the user-input side).
@@ -55,29 +47,6 @@ constexpr bool SectionKnown(const char* sec) {
         if (CEq(sec, kSectionOrder[i])) return true;
     return false;
 }
-
-// Font-role row indices, .inc order (expansion for the coherence check).
-constexpr size_t kFontRoleRowIndex[] = {
-#define CFG_FLAG(ident, key, section, defB, envVar, desc)
-#define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
-#define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
-#define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
-#define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
-#define CFG_IDENTITY(ident, key, section, desc)
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc) RowIndex_##ident,
-#include "coop/config/config_registry_rows.inc"
-#undef CFG_FLAG
-#undef CFG_INT
-#undef CFG_FLOAT
-#undef CFG_ENUM
-#undef CFG_ENUM_FAILCLOSED
-#undef CFG_STRING
-#undef CFG_IDENTITY
-#undef CFG_FONTROLE
-};
-static_assert(sizeof(kFontRoleRowIndex) / sizeof(kFontRoleRowIndex[0]) == kFontRoleCount,
-              "font-role rows and kFontRoleKeys must stay in lockstep");
 
 // The defS catalog-safety guard (arc 4): no ';' anywhere (the inline-comment
 // strip could truncate the value on read-back), no edge whitespace (the lexer
@@ -132,22 +101,9 @@ constexpr bool ValidateRows() {
                 break;
         }
     }
-    // The joined font-token literal and the token array cannot drift.
-    for (size_t i = 0; i < kFontFamilyCount; ++i)
-        if (!TokenInList(kFontFamilyTokensJoined, kFontFamilyTokens[i])) return false;
-    // Font-role coherence: key == "ui.font." + kFontRoleKeys[i] IN ORDER, and
-    // the row default token == kFontFamilyTokens[kFontRoleDefaultFamily[i]].
-    for (size_t i = 0; i < kFontRoleCount; ++i) {
-        const Row& r = kRows[kFontRoleRowIndex[i]];
-        if (!CPrefix(r.key, "ui.font.")) return false;
-        if (!CEq(r.key + 8, kFontRoleKeys[i])) return false;
-        const int fam = kFontRoleDefaultFamily[i];
-        if (fam < 0 || static_cast<size_t>(fam) >= kFontFamilyCount) return false;
-        if (!CEq(r.defS, kFontFamilyTokens[fam])) return false;
-    }
     return true;
 }
-static_assert(ValidateRows(), "config registry row table is incoherent (default/range/token/fail value/font-role)");
+static_assert(ValidateRows(), "config registry row table is incoherent (default/range/token/fail value)");
 
 // The player-limit row offers only choices a session can seat: every token is a whole number from 1
 // to the ceiling (kMaxPeers), so a raise of the ceiling is the only way a larger choice appears.
@@ -189,8 +145,6 @@ namespace rows {
     const StringRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
 #define CFG_IDENTITY(ident, key, section, desc) \
     const IdentityRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc) \
-    const EnumRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
 #include "coop/config/config_registry_rows.inc"
 #undef CFG_FLAG
 #undef CFG_INT
@@ -199,38 +153,7 @@ namespace rows {
 #undef CFG_ENUM_FAILCLOSED
 #undef CFG_STRING
 #undef CFG_IDENTITY
-#undef CFG_FONTROLE
 }  // namespace rows
-
-namespace {
-// The per-role Enum handles in Role order (FontRoleRow's backing).
-const EnumRow* const kFontRoleRows[] = {
-#define CFG_FLAG(ident, key, section, defB, envVar, desc)
-#define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
-#define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
-#define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
-#define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
-#define CFG_IDENTITY(ident, key, section, desc)
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc) &rows::ident,
-#include "coop/config/config_registry_rows.inc"
-#undef CFG_FLAG
-#undef CFG_INT
-#undef CFG_FLOAT
-#undef CFG_ENUM
-#undef CFG_ENUM_FAILCLOSED
-#undef CFG_STRING
-#undef CFG_IDENTITY
-#undef CFG_FONTROLE
-};
-}  // namespace
-
-const EnumRow& FontRoleRow(size_t roleIdx) {
-    // Bounds: callers index by ui::fonts::Role, static_asserted to
-    // kFontRoleCount; clamp defensively all the same.
-    if (roleIdx >= kFontRoleCount) roleIdx = 0;
-    return *kFontRoleRows[roleIdx];
-}
 
 const Row* Rows(size_t& count) {
     count = kRowCount;
@@ -272,7 +195,6 @@ std::string ValueForLog(const Row* row, std::string_view value) {
 }
 
 bool IsKnownKey(const char* key) {
-    // Since arc 3 the ui.font.<role> family are REAL rows -- one lookup.
     return FindRow(key) != nullptr;
 }
 

@@ -13,6 +13,13 @@ const char* RetiredKeyNote(const char* key) {
     // Keep the newest first; a line stays here for as long as an ini written by
     // the build that had the key could still be on someone's disk.
     static const Retired kRetired[] = {
+        { "ui.scale",
+          "retired because the mod's menus are the game's own now and follow the game's scale; the chat "
+          "and the nameplates have a size of their own. This line does nothing now and is safe to "
+          "remove." },
+        { "ui.font.menu",
+          "retired because the mod's menus are the game's own now and use the game's fonts, so there is "
+          "no mod font to choose for them. This line does nothing now and is safe to remove." },
         { "ui.font.chat",
           "retired when the chat became widgets of the game's own UI, which use the game's font, so there "
           "is no mod font to choose for it. This line does nothing now and is safe to remove." },

@@ -3,9 +3,9 @@
 // The step is SET -> PROBE -> RESET -> PROBE (servercmd and servercmdspellred: SET -> PROBE -> RESPELL ->
 // RESET -> PROBE), host only, started once the client's world is up: the probe is posted to the game
 // thread right after the set, the queue is FIFO and the set queued the rows' subscribers first, so when
-// the probe runs the subscribers have run -- no clock, no tick count. The scale and font tokens follow
-// their rows on the render thread, the voicemode token at the voice tick: each reads its module's
-// counter before the set and the reset and waits until it moved. The server tokens set voice.distance_cm,
+// the probe runs the subscribers have run -- no clock, no tick count. The voicemode token follows its row
+// at the voice tick: it reads the voice module's counter before the set and the reset and waits until
+// it moved. The server tokens set voice.distance_cm,
 // a server-scope row: the host's reads answer it at once and the client's log shows it arrive. serverjoin
 // sets BEFORE any client connects, so the joiner's snapshot carries the value, and resets once the
 // joiner's world is up. The command tokens (servercmd, servercmdred, servercmdspellred) run the step

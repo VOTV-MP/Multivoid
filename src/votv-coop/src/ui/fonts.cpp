@@ -1,5 +1,5 @@
 // ui/fonts.cpp -- the overlay's fonts: one baked face per role (the menu is the one left),
-// each from an embedded family at the live pixel scale, with the other
+// from the embedded Fixedsys family at the live pixel scale, with the other embedded
 // families and the colour emoji donor merged in as backstops, and the generated exclude list
 // applied to every source. See ui/fonts.h.
 
@@ -21,8 +21,8 @@
 #include <algorithm>
 #include <climits>
 #include <cstdio>
-#include <atomic>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -31,77 +31,27 @@
 namespace ui::fonts {
 namespace {
 
-// The per-role baked font, its pixel size and its family. Menu is baked first, so its font is
+// The per-role baked font and its pixel size. Menu is baked first, so its font is
 // ImGui's default.
 ImFont* g_roleFont[kRoleCount]   = {};
 float   g_rolePx[kRoleCount]     = {};
-// Filled by ReadRoleFamiliesOnce, which every consumer path calls first; the per-role default
-// lives in the config registry's row list.
-Family  g_roleFamily[kRoleCount] = {};
-bool    g_rolesRead = false;     // the config is read once; ApplyRowsIfChanged updates after
 
-// The two atomics are the exception to the render-thread-only data above. g_rowsChanged is handed
-// from the game thread (the rows' subscriber stores true) to the render thread (the frame consumes
-// it); g_rowsApplies is incremented by the render thread's apply and read on any thread by
-// RowsApplies(). The render-thread data above is never written from the game thread.
-std::atomic<bool>     g_rowsChanged{false};
-std::atomic<uint32_t> g_rowsApplies{0};
-
-// The ini token per family lives in the config registry, in the same Family order; this table
-// keeps the UI-only columns.
-struct FamilyDesc {
-    const char* label;     // UI label
-    int regularId;         // RCDATA id
-};
-constexpr FamilyDesc kFamilies[kFamilyCount] = {
-    { "JetBrains Mono", IDR_FONT_JBMONO_REGULAR },
-    { "Roboto",         IDR_FONT_ROBOTO_REGULAR },
-    { "Cascadia Code",  IDR_FONT_CASCADIA_REGULAR },
+// The embedded families' RCDATA ids. A role is baked from kRoleFamily; the others are merged behind it, in this order.
+constexpr int kFamilies[] = {
+    IDR_FONT_JBMONO_REGULAR,
+    IDR_FONT_ROBOTO_REGULAR,
+    IDR_FONT_CASCADIA_REGULAR,
     // The game's own terminal pixel font. Covers Cyrillic.
-    { "Fixedsys (VOTV)", IDR_FONT_FIXEDSYS_REGULAR },
+    IDR_FONT_FIXEDSYS_REGULAR,
 };
-static_assert(coop::config_registry::kFontFamilyCount ==
-                  static_cast<size_t>(kFamilyCount),
-              "Family enum and config_registry::kFontFamilyTokens must stay in lockstep");
+constexpr int kFamilyCount = static_cast<int>(std::size(kFamilies));
+constexpr int kRoleFamily  = 3;  // Fixedsys
+static_assert(kFamilies[kRoleFamily] == IDR_FONT_FIXEDSYS_REGULAR, "kRoleFamily names another family");
 
-// The ini key suffix per role lives in the config registry, in the same Role order; this table
-// keeps the UI-only columns.
-struct RoleDesc {
-    const char* label;       // UI label
-    float  basePx;           // 1080p base size (baked at basePx * ui::scale)
+// The 1080p base size per role, in the Role order (baked at base * ui::scale).
+constexpr float kRoleBasePx[kRoleCount] = {
+    kUiPx,  // Role::Menu (== ImGui default)
 };
-constexpr RoleDesc kRoles[kRoleCount] = {
-    { L10N_MARK("Menu / panels"), kUiPx },  // Role::Menu (== ImGui default)
-};
-// The per-role default family, owned by the registry's row list.
-inline Family RoleDefaultFam(int r) {
-    return static_cast<Family>(coop::config_registry::kFontRoleDefaultFamily[r]);
-}
-static_assert(coop::config_registry::kFontRoleCount == static_cast<size_t>(kRoleCount),
-              "Role enum and config_registry::kFontRoleKeys must stay in lockstep");
-
-Family FamilyFromToken(const std::string& v, Family fallback) {
-    for (int i = 0; i < kFamilyCount; ++i)
-        if (v == FamilyToken(static_cast<Family>(i))) return static_cast<Family>(i);
-    return fallback;
-}
-
-// The per-role families, read once. Each ui.font.<role> defaults to that role's own family, not
-// one global, so the surfaces differ out of the box.
-void ReadRoleFamiliesOnce() {
-    if (g_rolesRead) return;
-    for (int r = 0; r < kRoleCount; ++r) {
-        // ResolveEnum returns the canonical family token, or the role's own default on an absent or
-        // garbage value.
-        const std::string v =
-            coop::config::ResolveEnum(coop::config_registry::FontRoleRow(static_cast<size_t>(r)));
-        g_roleFamily[r] = FamilyFromToken(v, RoleDefaultFam(r));
-    }
-    g_rolesRead = true;
-}
-
-// Game thread, through the config notifier: only the flag is stored.
-void OnFontRowChanged() { g_rowsChanged.store(true, std::memory_order_release); }
 
 // An RCDATA TTF embedded in our own module, not the game's.
 const void* ResourceTtf(int id, int* outSize) {
@@ -334,8 +284,8 @@ ImFont* AddFromResource(int id, float px, const ImFontConfig& baseCfg) {
     const void* data = ResourceTtf(id, &sz);
     if (!data) return nullptr;
     // The resource lives in the mapped DLL image for the process lifetime, so the atlas must not
-    // take ownership; it would free the pointer on a rebuild, and Load rebuilds on every scale or
-    // family change.
+    // take ownership; it would free the pointer on a rebuild, and Load rebuilds on every scale
+    // change.
     ImFontConfig cfg = baseCfg;
     cfg.FontDataOwnedByAtlas = false;
     cfg.GlyphExcludeRanges = ExcludeList();
@@ -345,17 +295,17 @@ ImFont* AddFromResource(int id, float px, const ImFontConfig& baseCfg) {
 
 // Merge the other embedded families, then the colour donor, into the face just added. A
 // backstop costs no DLL bytes and closes every hole at once (one family lacks four Cyrillic
-// letters the others carry). Order is the policy: the chosen family wins wherever it has the
+// letters the others carry). Order is the policy: the role's family wins wherever it has the
 // glyph, the backstops fill holes, and the donor goes last so a family that draws its own
 // dingbat keeps drawing it; ImGui's glyph load walks a font's sources in order and returns on
 // the first that produces the glyph. The fallback glyph U+FFFD is baked because the repertoire
 // table contains it, not because of this merge.
-void MergeBackstops(int chosenFamily, float px) {
+void MergeBackstops(int roleFamily, float px) {
     ImFontConfig merge;
     merge.MergeMode = true;
     for (int o = 0; o < kFamilyCount; ++o) {
-        if (o == chosenFamily) continue;
-        AddFromResource(kFamilies[o].regularId, px, merge);
+        if (o == roleFamily) continue;
+        AddFromResource(kFamilies[o], px, merge);
     }
     // The colour flag is not optional: without it the COLR layers are skipped and every emoji bakes
     // invisible rather than missing, a state a "did the donor load?" check passes.
@@ -374,30 +324,27 @@ ImFont* AddFromFile(const std::string& path, float px, const ImFontConfig& baseC
     return ImGui::GetIO().Fonts->AddFontFromFileTTF(path.c_str(), px, &cfg, nullptr);
 }
 
-// Bake every role from the embedded families, deduping an identical (family, size), so a
-// single-family configuration adds one entry. True if at least one role baked. Menu is baked first.
+// Bake every role from the embedded family, deduping an identical size, so roles of one size
+// add one entry. True if at least one role baked. Menu is baked first.
 bool BakeEmbeddedRoles(float s, const ImFontConfig& cfg) {
-    struct Baked { int fam; int pxi; ImFont* font; };
+    struct Baked { int pxi; ImFont* font; };
     Baked cache[kRoleCount];
     int nCache = 0;
     bool any = false;
     for (int r = 0; r < kRoleCount; ++r) {
-        const RoleDesc& rd = kRoles[r];
-        const int   fi  = static_cast<int>(g_roleFamily[r]);
-        const float px  = rd.basePx * s;
+        const float px  = kRoleBasePx[r] * s;
         const int   pxi = static_cast<int>(px * 4.f + 0.5f);   // quantize for dedup
         ImFont* font = nullptr;
         for (int c = 0; c < nCache; ++c)
-            if (cache[c].fam == fi && cache[c].pxi == pxi) {
+            if (cache[c].pxi == pxi) {
                 font = cache[c].font; break;
             }
         if (!font) {
-            const FamilyDesc& fam = kFamilies[fi];
-            font = AddFromResource(fam.regularId, px, cfg);
+            font = AddFromResource(kFamilies[kRoleFamily], px, cfg);
             if (font) {
-                MergeBackstops(fi, px);
+                MergeBackstops(kRoleFamily, px);
                 any = true;
-                cache[nCache++] = { fi, pxi, font };
+                cache[nCache++] = { pxi, font };
             }
         }
         g_roleFont[r] = font;
@@ -410,7 +357,7 @@ bool BakeEmbeddedRoles(float s, const ImFontConfig& cfg) {
 
 void Load() {
     ImGuiIO& io = ImGui::GetIO();
-    // Re-entrant: a scale or family change re-bakes the whole atlas. Clear drops the previous fonts
+    // Re-entrant: a scale change re-bakes the whole atlas. Clear drops the previous fonts
     // and pixels; our TTF pointers are not atlas-owned and survive.
     io.Fonts->Clear();
     for (int r = 0; r < kRoleCount; ++r) { g_roleFont[r] = nullptr; g_rolePx[r] = 0.f; }
@@ -422,7 +369,6 @@ void Load() {
         const ScriptDesc* script = ActiveScript();
         ui::atlas_watch::AllowScript(script ? script->ranges : nullptr, script ? script->count : 0);
     }
-    ReadRoleFamiliesOnce();
 
     // Baked at the real pixel size for the live resolution, never through the global font scale,
     // which stretches the bitmap and blurs.
@@ -454,19 +400,19 @@ void Load() {
     // bake is decided subtractively by the exclude list on every config; the inclusion ranges are
     // ignored on the on-demand path.
 
-    // Primary: the per-role families embedded in the DLL as RCDATA, no loose files. Menu first.
+    // Primary: the family embedded in the DLL as RCDATA, no loose files. Menu first.
     if (BakeEmbeddedRoles(s, cfg)) {
         // A role whose resource failed reuses the default.
         ImFont* def = g_roleFont[static_cast<int>(Role::Menu)];
         if (!def) for (int r = 0; r < kRoleCount; ++r) if (g_roleFont[r]) { def = g_roleFont[r]; break; }
         for (int r = 0; r < kRoleCount; ++r) if (!g_roleFont[r]) g_roleFont[r] = def;
-        UE_LOGI("fonts: menu=%s (embedded; ui %.0f px, scale %.2f, repertoire+emoji, cross-merged, freetype)",
-                kFamilies[static_cast<int>(g_roleFamily[0])].label, g_rolePx[0], s);
+        UE_LOGI("fonts: menu=Fixedsys (embedded; ui %.0f px, scale %.2f, repertoire+emoji, cross-merged, freetype)",
+                g_rolePx[0], s);
         // Nothing is baked here: the lazy atlas rasterises across the frames that draw new text,
         // and the first build happens inside the first NewFrame, after the renderer backend has set
         // its capability flag (an eager build here would sample the flag too early). The geometry
         // and the per-frame glyph delta are logged in ui/atlas_watch.cpp, which also runs the
-        // self-test on every texture-id edge: boot, a rescale, a family switch and every grow.
+        // self-test on every texture-id edge: boot, a rescale and every grow.
         return;
     }
 
@@ -518,46 +464,6 @@ float PxFor(Role r) {
     const int i = static_cast<int>(r);
     return (i >= 0 && i < kRoleCount) ? g_rolePx[i] : (kUiPx * ui::scale::Ui());
 }
-
-
-const char* FamilyLabel(Family f) {
-    const int i = static_cast<int>(f);
-    return (i >= 0 && i < kFamilyCount) ? kFamilies[i].label : "?";
-}
-
-const char* RoleLabel(Role r) {
-    const int i = static_cast<int>(r);
-    return (i >= 0 && i < kRoleCount) ? l10n::T(kRoles[i].label) : "?";
-}
-
-const char* FamilyToken(Family f) {
-    return coop::config_registry::kFontFamilyTokens[static_cast<int>(f)];
-}
-
-void SubscribeRows() {
-    for (size_t i = 0; i < coop::config_registry::kFontRoleCount; ++i)
-        coop::config::Subscribe(coop::config_registry::FontRoleRow(i), &OnFontRowChanged);
-}
-
-void ApplyRowsIfChanged() {
-    if (!g_rowsChanged.exchange(false, std::memory_order_acquire)) return;
-    ReadRoleFamiliesOnce();
-    int changed = 0;
-    for (int r = 0; r < kRoleCount; ++r) {
-        const std::string v =
-            coop::config::ResolveEnum(coop::config_registry::FontRoleRow(static_cast<size_t>(r)));
-        const Family f = FamilyFromToken(v, RoleDefaultFam(r));
-        if (f == g_roleFamily[r]) continue;
-        g_roleFamily[r] = f;
-        ++changed;
-    }
-    if (changed == 0) return;
-    g_rowsApplies.fetch_add(1, std::memory_order_relaxed);
-    ui::scale::RequestRebuild();  // atlas re-bakes once, before this frame's read
-    UE_LOGI("ui::fonts: rows applied (%d role(s) changed)", changed);
-}
-
-uint32_t RowsApplies() { return g_rowsApplies.load(std::memory_order_relaxed); }
 
 void OnContextDestroyed() {
     for (int r = 0; r < kRoleCount; ++r) g_roleFont[r] = nullptr;

@@ -105,9 +105,8 @@ struct Entry {
     Kind        kind;
     int         section;
     const coop::config_registry::Row* row;
-    const char* label;       // msgid; null for a font row, whose label is the role's
+    const char* label;       // msgid
     const char* desc;        // msgid
-    int         role;        // a font row's role, else -1
     double      lo, hi;      // a slider's range
     int         decimals;    // a float slider's digits
     OptionsFn   options;     // a combo's choices
@@ -157,7 +156,6 @@ enum SectionId : int {
 #define MS_ACTION(...)
 #define MS_INFO(...)
 #define MS_METER(...)
-#define MS_FONT(...)
 #define MS_SERVER_CHECK(...)
 #define MS_SERVER_ENUM(...)
 #define MS_SERVER_METRES(...)
@@ -181,7 +179,6 @@ enum SectionId : int {
 #undef MS_ACTION
 #undef MS_INFO
 #undef MS_METER
-#undef MS_FONT
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
@@ -208,7 +205,6 @@ enum : size_t {
 #define MS_ACTION(...) + 1
 #define MS_INFO(...) + 1
 #define MS_METER(...) + 1
-#define MS_FONT(...) + 1
 #define MS_SERVER_CHECK(...) + 1
 #define MS_SERVER_ENUM(...) + 1
 #define MS_SERVER_METRES(...) + 1
@@ -232,7 +228,6 @@ enum : size_t {
 #undef MS_ACTION
 #undef MS_INFO
 #undef MS_METER
-#undef MS_FONT
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
@@ -317,7 +312,7 @@ void FillToken(size_t index, const std::string& token);
 bool WidgetToken(size_t index, std::string& out);
 // Which row owns this slot object, or -1.
 int RowOfSlot(void* slot);
-// The label a row shows: its msgid's translation, or a font row's role.
+// The label a row shows: its msgid's translation.
 std::wstring LabelOf(const Entry& e);
 
 // The staged values (mod_settings_staged.cpp): what each row's widget changed to and the config does not hold yet. A store that

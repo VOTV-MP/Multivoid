@@ -8,7 +8,6 @@
 
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
-#include "ui/fonts.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/call.h"
@@ -306,7 +305,7 @@ void FillCombo(size_t i, const Entry& e, void* ctl, const std::string& token) {
 }  // namespace
 
 std::wstring LabelOf(const Entry& e) {
-    return e.label ? Wide(l10n::T(e.label)) : Wide(ui::fonts::RoleLabel(static_cast<ui::fonts::Role>(e.role)));
+    return Wide(l10n::T(e.label));
 }
 
 // A widget of a Blueprint class made the way the game's own tree makes one; null when it was not.

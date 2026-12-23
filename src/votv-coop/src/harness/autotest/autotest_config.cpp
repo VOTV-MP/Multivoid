@@ -310,7 +310,7 @@ void RunConfigSelftest() {
             expect("no line splice: freecam=1 readable AND devkeys=1 intact",
                    fc.found && fc.value == "1" && dk.found && dk.value == "1");
         }
-        // Drill F: a COMPOSED key (ui.font.menu) gets section
+        // Drill F: a dotted key of [ui] gets section
         // placement too -- same SectionForKey as the reformat.
         {
             FILE* f = nullptr;
@@ -318,12 +318,12 @@ void RunConfigSelftest() {
                 std::fputs("[ui]\n\n[dev]\ndevkeys=1\n", f);
                 std::fclose(f);
             }
-            expect("write ui.font.menu=roboto returns true",
-                   cfg::SelftestWriteValue(wrk, "ui.font.menu", "roboto"));
+            expect("write ui.chat.size=1.5 returns true",
+                   cfg::SelftestWriteValue(wrk, "ui.chat.size", "1.5"));
             const int ui = lineIndexOf("[ui]");
-            const int k = lineIndexOf("ui.font.menu=roboto");
+            const int k = lineIndexOf("ui.chat.size=1.5");
             const int dev = lineIndexOf("[dev]");
-            expect("composed key landed inside [ui]", ui >= 0 && k > ui && k < dev);
+            expect("dotted key landed inside [ui]", ui >= 0 && k > ui && k < dev);
         }
         // Drill D: the unified vocabulary + occurrence rule on the flag layer.
         {
@@ -547,8 +547,8 @@ void RunConfigSelftest() {
             if (ok) UE_LOGI("config-selftest: arc3 %s ok", what);
             else { UE_LOGW("config-selftest: arc3 FAIL %s", what); ++fail; }
         };
-        // Absent path: every kind falls to ITS ROW's default (env-free rows on
-        // purpose -- the smoke rig sets net/voice env twins).
+        // Absent path: every kind falls to ITS ROW's default (these reads have
+        // no env layer).
         expect("flag absent -> def false [devkeys]",
                cfg::SelftestResolveFlagAt(absent, reg::rows::devkeys) == false);
         expect("flag absent -> def true [enabled = MasterEnabled twin]",
@@ -556,11 +556,11 @@ void RunConfigSelftest() {
         expect("int absent -> def 1000 [desk_diag_ms]",
                cfg::SelftestResolveIntAt(absent, reg::rows::desk_diag_ms) == 1000);
         {
-            const float v = cfg::SelftestResolveFloatAt(absent, reg::rows::ui_scale);
-            expect("float absent -> def 1.25 [ui.scale]", v > 1.2499f && v < 1.2501f);
+            const float v = cfg::SelftestResolveFloatAt(absent, reg::rows::ui_chat_size);
+            expect("float absent -> def 1.0 [ui.chat.size]", v > 0.9999f && v < 1.0001f);
         }
-        expect("enum absent -> def fixedsys [ui.font.menu]",
-               cfg::SelftestResolveEnumAt(absent, reg::FontRoleRow(0)) == "fixedsys");
+        expect("enum absent -> def everyone [world.sleep_speedup]",
+               cfg::SelftestResolveEnumAt(absent, reg::rows::world_sleep_speedup) == "everyone");
         expect("string absent -> def G [voice.ptt_key]",
                cfg::SelftestResolveStringAt(absent, reg::rows::voice_ptt_key) == "G");
         // The net.role empty-sentinel TRIPLE: absent SILENT / present-but-empty
@@ -669,12 +669,12 @@ void RunConfigSelftest() {
                 return -1;
             };
             const int devkeysIdx = findLine("; devkeys=");
-            const int scaleIdx = findLine("; ui.scale=");
+            const int sizeIdx = findLine("; ui.chat.size=");
             const int modeIdx = findLine("; voice.mode=");
             const int netHdrIdx = findLine("[net]");
             expect("control anchors located",
-                   devkeysIdx >= 0 && scaleIdx >= 0 && modeIdx >= 0 && netHdrIdx >= 0);
-            if (devkeysIdx >= 0 && scaleIdx >= 0 && modeIdx >= 0 && netHdrIdx >= 0) {
+                   devkeysIdx >= 0 && sizeIdx >= 0 && modeIdx >= 0 && netHdrIdx >= 0);
+            if (devkeysIdx >= 0 && sizeIdx >= 0 && modeIdx >= 0 && netHdrIdx >= 0) {
                 {  // c1a flag flip -> round-trip comparator
                     auto d = lines;
                     d[devkeysIdx] = "; devkeys=1\n";
@@ -682,7 +682,7 @@ void RunConfigSelftest() {
                 }
                 {  // c1b float nudge -> round-trip comparator
                     auto d = lines;
-                    d[scaleIdx] = "; ui.scale=1.26\n";
+                    d[sizeIdx] = "; ui.chat.size=1.01\n";
                     runDoctored("control float-nudge fires", d);
                 }
                 {  // c1c enum OTHER-valid-token -> round-trip comparator
@@ -726,17 +726,22 @@ void RunConfigSelftest() {
                 ::DeleteFileW(doc.c_str());
             }
         }
+        // The keys of the two retired rows: no row, and a note for the sweep.
+        expect("ui.scale is retired: unknown, with a note",
+               !reg::IsKnownKey("ui.scale") && reg::RetiredKeyNote("ui.scale") != nullptr);
+        expect("ui.font.menu is retired: unknown, with a note",
+               !reg::IsKnownKey("ui.font.menu") && reg::RetiredKeyNote("ui.font.menu") != nullptr);
         // Locale canary (R8): a NON-default float value through the PRODUCT
         // parse path -- a comma-locale flip turns this into parse-fail ->
-        // default (1.25), which the assert catches loudly.
+        // default (1.0), which the assert catches loudly.
         {
             const std::wstring wrk = dir + L"\\__locale_canary__.ini";
             FILE* f = nullptr;
             if (_wfopen_s(&f, wrk.c_str(), L"w") == 0 && f) {
-                std::fputs("ui.scale=1.5\n", f);
+                std::fputs("ui.chat.size=1.5\n", f);
                 std::fclose(f);
             }
-            const float v = cfg::SelftestResolveFloatAt(wrk, reg::rows::ui_scale);
+            const float v = cfg::SelftestResolveFloatAt(wrk, reg::rows::ui_chat_size);
             expect("locale canary: product float parse reads 1.5", v > 1.4999f && v < 1.5001f);
             ::DeleteFileW(wrk.c_str());
         }

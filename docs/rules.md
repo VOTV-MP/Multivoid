@@ -77,7 +77,7 @@ These are yours, because they are about you. They reach other people, so some ar
 
 ## Your own machine
 
-Only you see the effect. Examples: Mod interface size, the fonts, Mod language, Volume of other players,
+Only you see the effect. Examples: Chat text size, Mod language, Volume of other players,
 Microphone, Speakers, Voice activation level, Custom content from servers, Your address, Tell me
 about skin changes, and the voice keys and the ping key in the game's own key bindings. The rest of this kind changes
 only your own screen, sound, input or connection; some of it lives only in `multivoid.ini`. These
@@ -112,7 +112,7 @@ rows are not listed one by one here.
   - Voice chat: voice chat on or off, the other players' volume, talk mode, activation level, the microphone and its
     boost, the speakers, Voice range (the host's), and voices through the game's sound.
   - Interface: popups, other players' actions, skin changes, network stats, language, the two Hide
-    rows, the mod's interface size and fonts.
+    rows and the chat's text size.
   - Nameplates: the style of the plate over another player (or none at all), its parts and size, and
     whether your own name shows above your head. `[?]`
   - Help: the other mods running beside Multivoid, and a button that opens the folder with the

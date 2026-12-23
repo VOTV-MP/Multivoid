@@ -9,8 +9,7 @@
 // producer cannot mint an unregistered key and a wrong-kind read is a compile error. The row
 // list itself lives in config_registry_rows.inc, one list feeding both the table and the
 // handles. ValidateRows (config_registry.cpp) is a constexpr compile gate: numeric defaults
-// in range, enum defaults among the tokens (an empty-sentinel allowlist for net.role), font-role
-// rows coherent in key, suffix and default family.
+// in range, enum defaults among the tokens (an empty-sentinel allowlist for net.role).
 
 #pragma once
 
@@ -114,7 +113,6 @@ namespace rows {
 #define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc) extern const FailClosedEnumRow ident;
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) extern const StringRow ident;
 #define CFG_IDENTITY(ident, key, section, desc) extern const IdentityRow ident;
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc) extern const EnumRow ident;
 #include "coop/config/config_registry_rows.inc"
 #undef CFG_FLAG
 #undef CFG_INT
@@ -123,37 +121,6 @@ namespace rows {
 #undef CFG_ENUM_FAILCLOSED
 #undef CFG_STRING
 #undef CFG_IDENTITY
-#undef CFG_FONTROLE
 }  // namespace rows
-
-// The composed ui.font.<role> family, real Enum rows.
-
-// The per-role default family index, generated from the same rows; the per-role assignment
-// lives in the row list only.
-inline constexpr int kFontRoleDefaultFamily[] = {
-#define CFG_FLAG(ident, key, section, defB, envVar, desc)
-#define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
-#define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
-#define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
-#define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
-#define CFG_IDENTITY(ident, key, section, desc)
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc) defFam,
-#include "coop/config/config_registry_rows.inc"
-#undef CFG_FLAG
-#undef CFG_INT
-#undef CFG_FLOAT
-#undef CFG_ENUM
-#undef CFG_ENUM_FAILCLOSED
-#undef CFG_STRING
-#undef CFG_IDENTITY
-#undef CFG_FONTROLE
-};
-static_assert(sizeof(kFontRoleDefaultFamily) / sizeof(kFontRoleDefaultFamily[0]) ==
-                  kFontRoleCount,
-              "font-role rows and kFontRoleKeys must stay in lockstep");
-
-// The per-role Enum row handle, in Role order, for the fonts module's indexed read.
-const EnumRow& FontRoleRow(size_t roleIdx);
 
 }  // namespace coop::config_registry

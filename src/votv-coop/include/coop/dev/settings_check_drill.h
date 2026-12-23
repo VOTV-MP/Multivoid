@@ -1,7 +1,7 @@
 // coop/dev/settings_check_drill.h -- [dev] the proof of the Settings file dialog (ui/settings_check_dialog). One peer at
 // the main menu, row settings_check_drill with drill_cursor=1. The sweep and the tidy are pointed at a file the drill writes
 // (coop::config_review::DevUseFile), the dialog checks again on the menu's own tick, and the drill judges, in order:
-//   a  a file holding a retired key alone: nothing opens.
+//   a  a file holding retired keys alone: nothing opens.
 //   b  a differing duplicate, an invalid value, an unknown key and a retired key: the dialog names three, and
 //      neither the unknown key's value nor the retired key.
 //   c  a posted click on Tidy up the file: the dialog says the file is tidy, and the file holds the first duplicate live,

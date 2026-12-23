@@ -28,7 +28,6 @@ constexpr std::array<unsigned, kRowCountIndex> BuildRowFlags() {
 #define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc)
 #define CFG_ROWFLAGS(ident, flags) \
     a[RowIndex_##ident] = (a[RowIndex_##ident] != 0 ? throw "a row is marked twice" : (flags));
 #include "coop/config/config_registry_rows.inc"
@@ -39,7 +38,6 @@ constexpr std::array<unsigned, kRowCountIndex> BuildRowFlags() {
 #undef CFG_ENUM_FAILCLOSED
 #undef CFG_STRING
 #undef CFG_IDENTITY
-#undef CFG_FONTROLE
     return a;
 }
 constexpr auto kRowFlags = BuildRowFlags();
@@ -60,7 +58,6 @@ constexpr RowLabelEntry kRowLabels[] = {
 #define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc)
 #define CFG_LABEL(ident, text) {&kRows[RowIndex_##ident], text},
 #include "coop/config/config_registry_rows.inc"
 #undef CFG_FLAG
@@ -70,7 +67,6 @@ constexpr RowLabelEntry kRowLabels[] = {
 #undef CFG_ENUM_FAILCLOSED
 #undef CFG_STRING
 #undef CFG_IDENTITY
-#undef CFG_FONTROLE
 };
 constexpr size_t kRowLabelCount = sizeof(kRowLabels) / sizeof(kRowLabels[0]);
 constexpr bool RowsLabelledOnce() {
@@ -94,7 +90,6 @@ constexpr RowNoteEntry kRowNotes[] = {
 #define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc)
 #define CFG_FILE_NOTE(ident, text) {&kRows[RowIndex_##ident], text},
 #include "coop/config/config_registry_rows.inc"
 #undef CFG_FLAG
@@ -104,7 +99,6 @@ constexpr RowNoteEntry kRowNotes[] = {
 #undef CFG_ENUM_FAILCLOSED
 #undef CFG_STRING
 #undef CFG_IDENTITY
-#undef CFG_FONTROLE
 };
 
 // ---- the row scopes and bounds (CFG_SCOPE and CFG_BOUND lines, by row identifier) --------------------------
@@ -134,7 +128,6 @@ constexpr ScopeTable BuildRowScopes() {
 #define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc) ++seen;
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) ++seen;
 #define CFG_IDENTITY(ident, key, section, desc) ++seen;
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc) ++seen;
 #define CFG_SCOPE(ident, which) \
     t.scopes[RowIndex_##ident] = (t.scopes[RowIndex_##ident] != kScopeUnset ? throw "a row has two scopes" \
                                                                             : static_cast<uint8_t>(RowScope::which));
@@ -151,7 +144,6 @@ constexpr ScopeTable BuildRowScopes() {
 #undef CFG_ENUM_FAILCLOSED
 #undef CFG_STRING
 #undef CFG_IDENTITY
-#undef CFG_FONTROLE
     for (size_t i = devFrom; i < devTo; ++i)
         if (t.scopes[i] == kScopeUnset) t.scopes[i] = static_cast<uint8_t>(RowScope::Dev);
     return t;
@@ -176,7 +168,6 @@ constexpr std::array<PlaceEntry, kRowCountIndex> BuildRowPlaces() {
 #define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc)
 #define CFG_PLACE(ident, where)                                                                                     \
     a[RowIndex_##ident] = (a[RowIndex_##ident].place != RowPlace::Unset ? throw "a row has two places"              \
                                                                         : PlaceEntry{RowPlace::where, nullptr});
@@ -191,7 +182,6 @@ constexpr std::array<PlaceEntry, kRowCountIndex> BuildRowPlaces() {
 #undef CFG_ENUM_FAILCLOSED
 #undef CFG_STRING
 #undef CFG_IDENTITY
-#undef CFG_FONTROLE
     return a;
 }
 constexpr auto kRowPlaces = BuildRowPlaces();

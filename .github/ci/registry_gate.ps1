@@ -14,9 +14,7 @@
 #      Ordinal): bare idents collide with locals (`save`, `enabled`, `port`);
 #      the tail survives any OUTER-namespace alias, and aliasing/using the
 #      rows namespace itself is FORBIDDEN (job 3), which is what makes this
-#      census exact. CFG_FONTROLE rows are referenced by INDEX through the one
-#      FontRoleRow(door) -- the family counts as alive iff that door has a
-#      reference outside the registry TU.
+#      census exact.
 #      Known imprecision (accepted): a `rows::<ident>` inside a comment counts
 #      as a reference; it can only make a dead row look alive, never fail a
 #      live one, and the forbidden-alias job keeps code references canonical.
@@ -74,7 +72,6 @@ $writeOnlyAllow = @{
 # ---- parse the row list -----------------------------------------------------
 if (-not (Test-Path $incPath)) { Write-Host "registry_gate: FAIL -- missing $incPath"; exit 1 }
 $rowIdents = New-Object System.Collections.Generic.List[string]
-$fontRoleIdents = New-Object System.Collections.Generic.List[string]
 $rowFiles = @(Get-RowFiles $incPath)
 $selfFiles += @($rowFiles | ForEach-Object { Split-Path -Leaf $_ })
 foreach ($line in ($rowFiles | ForEach-Object { Get-Content $_ })) {
@@ -85,12 +82,11 @@ foreach ($line in ($rowFiles | ForEach-Object { Get-Content $_ })) {
             $Matches['kind'] -ceq 'SCOPE' -or $Matches['kind'] -ceq 'PLACE' -or
             $Matches['kind'] -ceq 'FILE_ONLY' -or $Matches['kind'] -ceq 'FILE_NOTE' -or
             $Matches['kind'] -ceq 'BOUND') { }
-        elseif ($Matches['kind'] -ceq 'FONTROLE') { $fontRoleIdents.Add($Matches['ident']) }
         else { $rowIdents.Add($Matches['ident']) }
     }
 }
 if ($rowIdents.Count -eq 0) { Write-Host 'registry_gate: FAIL -- parsed 0 rows from the .inc'; exit 1 }
-Write-Host "registry_gate: rows=$($rowIdents.Count) fontRoleRows=$($fontRoleIdents.Count)"
+Write-Host "registry_gate: rows=$($rowIdents.Count)"
 
 # ---- census helpers (pure functions over passed-in text; the fixture
 # controls feed them synthetic corpora through the SAME code path) ------------
@@ -186,13 +182,6 @@ $refs = Get-RowRefs $texts
 foreach ($ident in $rowIdents) {
     if (-not $refs.ContainsKey($ident)) { $violations.Add("dead row: rows::$ident has no reference outside the registry TU") }
 }
-# Font-role family: alive iff the indexed door is used outside the registry.
-$fontDoorRefs = 0
-foreach ($t in $texts) { $fontDoorRefs += ([regex]::Matches($t, 'FontRoleRow\(')).Count }
-if ($fontRoleIdents.Count -gt 0 -and $fontDoorRefs -eq 0) {
-    $violations.Add('dead rows: the CFG_FONTROLE family has no FontRoleRow( reference outside the registry TU')
-}
-
 # Job 2: write-only rows + symmetric reaping.
 foreach ($ident in $rowIdents) {
     if (-not $refs.ContainsKey($ident)) { continue }  # already a dead-row violation
@@ -206,7 +195,7 @@ foreach ($ident in $rowIdents) {
     }
 }
 foreach ($ident in @($writeOnlyAllow.Keys)) {
-    if (($rowIdents -cnotcontains $ident) -and ($fontRoleIdents -cnotcontains $ident)) {
+    if ($rowIdents -cnotcontains $ident) {
         $violations.Add("allowlist reap: entry '$ident' matches no registry row")
     }
 }
@@ -231,5 +220,5 @@ if ($violations.Count -gt 0) {
     $violations | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
     exit 1
 }
-Write-Host "registry_gate: PASS (rows=$($rowIdents.Count)+$($fontRoleIdents.Count) fontRole; write-only allowlist=$($writeOnlyAllow.Count); alias/ratchet clean)"
+Write-Host "registry_gate: PASS (rows=$($rowIdents.Count); write-only allowlist=$($writeOnlyAllow.Count); alias/ratchet clean)"
 exit 0

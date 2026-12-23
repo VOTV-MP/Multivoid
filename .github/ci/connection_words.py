@@ -27,7 +27,7 @@ table, never from a list here: a new section is covered the day it is added. The
   - an old header or path: "Settings > Multiplayer" without a colon, "Settings > Voice chat", "Settings > Profile",
     "under Voice chat", "under Profile", "under Multiplayer" without a colon, "Multiplayer interface", "Multiplayer voice";
   - a path "Settings > Multiplayer: X > Y" whose Y is no row that stands in section X. A section's rows are its MS_* lines:
-    a line's own label, or for a host's row (MS_SERVER_*) the CFG_LABEL of its registry row. A font row has no label here.
+    a line's own label, or for a host's row (MS_SERVER_*) the CFG_LABEL of its registry row.
 
 Those are scanned in every msgid, every player doc above, the docs that send a player to a section (SECTION_DOCS) and the
 string literals of every config_registry_rows*.inc (the help text a player reads). A text is read as one line with its
@@ -105,7 +105,7 @@ SECTION_HEADER = re.compile(r'^\s*MS_SECTION\(\s*\w+\s*,\s*L10N_MARK_C\(\s*"sett
 # registry's) and the registry's labels.
 SECTION_ID = re.compile(r'^\s*MS_SECTION\(\s*(\w+)\s*,\s*L10N_MARK_C\(\s*"settings section"\s*,\s*"((?:[^"\\]|\\.)*)"',
                         re.MULTILINE)
-OWN_ROW = re.compile(r'^MS_(?!SECTION\b|SERVER_|FONT\b)\w+\(\s*\w+\s*,\s*(\w+)\s*,\s*L10N_MARK\(\s*"((?:[^"\\]|\\.)*)"',
+OWN_ROW = re.compile(r'^MS_(?!SECTION\b|SERVER_)\w+\(\s*\w+\s*,\s*(\w+)\s*,\s*L10N_MARK\(\s*"((?:[^"\\]|\\.)*)"',
                      re.MULTILINE)
 HOST_ROW = re.compile(r"^MS_SERVER_\w+\(\s*(\w+)\s*,\s*(\w+)\b", re.MULTILINE)
 CFG_LABEL = re.compile(r'CFG_LABEL\(\s*(\w+)\s*,\s*L10N_MARK\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*\)')
@@ -449,7 +449,7 @@ def selftest_sections():
         print("connection_words selftest: the names read from the table are not Profile and Voice chat")
         ok = False
     table = good.replace("MS_CHECK(x)\n", 'MS_CHECK(a, kA, L10N_MARK("Your name"),\n    L10N_MARK("d"))\n'
-                                          "MS_SERVER_CHECK(b, kA)\nMS_FONT(f, 0, kA, x)\n")
+                                          "MS_SERVER_CHECK(b, kA)\n")
     got = section_rows(table, ['CFG_LABEL(b, L10N_MARK("Player limit"))'])
     if got != {"Profile": ("Your name", "Player limit")}:
         print("connection_words selftest: the rows read from the table are %r" % got)

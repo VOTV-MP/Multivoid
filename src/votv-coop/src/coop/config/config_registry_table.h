@@ -17,11 +17,6 @@ namespace coop::config_registry::table {
 
 inline constexpr double kNoRange = 0.0;
 
-// The Enum token list for the ui.font.<role> rows: the SAME families as
-// kFontFamilyTokens, as one pipe-joined literal (ValidateRows pins each array
-// token into this list, so the two spellings cannot drift).
-inline constexpr const char* kFontFamilyTokensJoined = "jetbrains|roboto|cascadia|fixedsys";
-
 // ---- expansion 1: row indices (table positions, .inc order) -----------------
 enum RowIndex : size_t {
 #define CFG_FLAG(ident, key, section, defB, envVar, desc) RowIndex_##ident,
@@ -31,7 +26,6 @@ enum RowIndex : size_t {
 #define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc) RowIndex_##ident,
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) RowIndex_##ident,
 #define CFG_IDENTITY(ident, key, section, desc) RowIndex_##ident,
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc) RowIndex_##ident,
 #include "coop/config/config_registry_rows.inc"
 #undef CFG_FLAG
 #undef CFG_INT
@@ -40,7 +34,6 @@ enum RowIndex : size_t {
 #undef CFG_ENUM_FAILCLOSED
 #undef CFG_STRING
 #undef CFG_IDENTITY
-#undef CFG_FONTROLE
     kRowCountIndex
 };
 
@@ -60,9 +53,6 @@ inline constexpr Row kRows[] = {
     Row{key, section, Kind::String, kNoRange, kNoRange, nullptr, envVar, seeded, false, 0, 0.0f, defS, desc},
 #define CFG_IDENTITY(ident, key, section, desc) \
     Row{key, section, Kind::Identity, kNoRange, kNoRange, nullptr, nullptr, false, false, 0, 0.0f, nullptr, desc},
-#define CFG_FONTROLE(ident, key, suffix, defFam, desc) \
-    Row{key, "ui", Kind::Enum, kNoRange, kNoRange, kFontFamilyTokensJoined, nullptr, false, false, 0, 0.0f, \
-        kFontFamilyTokens[defFam], desc},
 #include "coop/config/config_registry_rows.inc"
 #undef CFG_FLAG
 #undef CFG_INT
@@ -71,7 +61,6 @@ inline constexpr Row kRows[] = {
 #undef CFG_ENUM_FAILCLOSED
 #undef CFG_STRING
 #undef CFG_IDENTITY
-#undef CFG_FONTROLE
 };
 inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 static_assert(kRowCount == kRowCountIndex, "index enum and row table drifted");

@@ -1649,10 +1649,6 @@ msgid "Local network"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes the plates bigger or smaller, on your screen only."
 msgstr ""
 
@@ -1672,10 +1668,6 @@ msgstr ""
 msgid "Menu"
 msgstr ""
 
-#: src/ui/fonts.cpp
-msgid "Menu / panels"
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Microphone"
 msgstr ""
@@ -1686,10 +1678,6 @@ msgstr ""
 
 #: src/ui/boot_warning_dialog.cpp
 msgid "Mod install problem"
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Mod interface size"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2903,10 +2891,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The folder with multivoid.ini. A few rare settings are only there."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The font of the mod's menus and panels."
 msgstr ""
 
 #: src/coop/bug_report/report_bundle.cpp

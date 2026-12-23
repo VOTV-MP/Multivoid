@@ -13,7 +13,6 @@
 #include "coop/voice/voice_capture.h"
 #include "coop/voice/voice_playback.h"
 #include "l10n/l10n.h"
-#include "ui/fonts.h"
 #include "ui/mod_settings/mod_settings.h"
 
 #include <algorithm>
@@ -152,14 +151,6 @@ void OptionsDevices(std::vector<Option>& out, const std::vector<std::string>& na
 void OptionsMicrophones(std::vector<Option>& out) { OptionsDevices(out, coop::voice::Capture::EnumerateDevices()); }
 void OptionsSpeakers(std::vector<Option>& out) { OptionsDevices(out, coop::voice::Playback::EnumerateDevices()); }
 
-// The font families.
-void OptionsFonts(std::vector<Option>& out) {
-    for (int i = 0; i < ui::fonts::kFamilyCount; ++i) {
-        const auto f = static_cast<ui::fonts::Family>(i);
-        out.push_back({ui::fonts::FamilyToken(f), Wide(ui::fonts::FamilyLabel(f))});
-    }
-}
-
 // The nameplate style's choices: the tokens are the rows' own (coop/player/plate_style).
 void OptionsPlatePreset(std::vector<Option>& out) {
     out.push_back({"off", Wide(l10n::T("Off"))});
@@ -226,7 +217,6 @@ const SectionInfo* Sections(size_t& count) {
 #define MS_ACTION(...)
 #define MS_INFO(...)
 #define MS_METER(...)
-#define MS_FONT(...)
 #define MS_SERVER_CHECK(...)
 #define MS_SERVER_ENUM(...)
 #define MS_SERVER_METRES(...)
@@ -250,7 +240,6 @@ const SectionInfo* Sections(size_t& count) {
 #undef MS_ACTION
 #undef MS_INFO
 #undef MS_METER
-#undef MS_FONT
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
@@ -271,57 +260,55 @@ const SectionInfo* Sections(size_t& count) {
 
 // A function-local table: the handles of the config registry are another file's objects, read here only after boot.
 const Entry* Entries(size_t& count) {
-#define MS_ENTRY(kind, sec, id, label, desc, role, lo, hi, dec, opts, ...)                                       \
-    {kind, sec, CR::rows::id.row, label, desc, role, lo, hi, dec, opts, &__VA_ARGS__::Read, &__VA_ARGS__::Write, &__VA_ARGS__::Reset, \
+#define MS_ENTRY(kind, sec, id, label, desc, lo, hi, dec, opts, ...)                                       \
+    {kind, sec, CR::rows::id.row, label, desc, lo, hi, dec, opts, &__VA_ARGS__::Read, &__VA_ARGS__::Write, &__VA_ARGS__::Reset, \
      Link::None},
 // A text row has no reset: the game's Reset keeps what the player typed (a name, an address), as it has no confirmation to ask.
 #define MS_ENTRY_KEPT(sec, id, label, desc, ...) \
-    {Kind::Text, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &__VA_ARGS__::Read, &__VA_ARGS__::Write, nullptr, Link::None},
+    {Kind::Text, sec, CR::rows::id.row, label, desc, 0, 0, 0, nullptr, &__VA_ARGS__::Read, &__VA_ARGS__::Write, nullptr, Link::None},
 // The Profile rows have no reset either: the skin is the player's identity like the name, and the colour is what they chose.
 #define MS_SKIN(id, sec, label, desc) \
-    {Kind::Picture, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &profile::SkinRead, &profile::SkinWrite, nullptr, Link::None},
+    {Kind::Picture, sec, CR::rows::id.row, label, desc, 0, 0, 0, nullptr, &profile::SkinRead, &profile::SkinWrite, nullptr, Link::None},
 #define MS_COLOUR(id, sec, label, desc)                                                                               \
-    {Kind::Combo, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, &profile::OptionsColour, &profile::ColourPresetRead, \
+    {Kind::Combo, sec, CR::rows::id.row, label, desc, 0, 0, 0, &profile::OptionsColour, &profile::ColourPresetRead, \
      &profile::ColourPresetWrite, nullptr, Link::ColourPreset},
 #define MS_COLOUR_TEXT(id, sec, label, desc)                                                                          \
-    {Kind::Text, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &profile::ColourTextRead, &profile::ColourTextWrite, \
+    {Kind::Text, sec, CR::rows::id.row, label, desc, 0, 0, 0, nullptr, &profile::ColourTextRead, &profile::ColourTextWrite, \
      nullptr, Link::ColourText},
 #define MS_SECTION(id, header)
 #define MS_CHECK(id, sec, label, desc) \
-    MS_ENTRY(Kind::Check, sec, id, label, desc, -1, 0, 0, 0, nullptr, FlagAccess<CR::rows::id>)
+    MS_ENTRY(Kind::Check, sec, id, label, desc, 0, 0, 0, nullptr, FlagAccess<CR::rows::id>)
 #define MS_FLOAT(id, sec, label, desc, lo, hi, dec) \
-    MS_ENTRY(Kind::FloatSlider, sec, id, label, desc, -1, lo, hi, dec, nullptr, FloatAccess<CR::rows::id, dec>)
+    MS_ENTRY(Kind::FloatSlider, sec, id, label, desc, lo, hi, dec, nullptr, FloatAccess<CR::rows::id, dec>)
 #define MS_ENUM(id, sec, label, desc, opts) \
-    MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, EnumAccess<CR::rows::id>)
+    MS_ENTRY(Kind::Combo, sec, id, label, desc, 0, 0, 0, &opts, EnumAccess<CR::rows::id>)
 #define MS_FAILCLOSED(id, sec, label, desc, opts) \
-    MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, FailClosedAccess<CR::rows::id>)
+    MS_ENTRY(Kind::Combo, sec, id, label, desc, 0, 0, 0, &opts, FailClosedAccess<CR::rows::id>)
 // The nameplate Custom rows are kept by the game's Reset: it sets the style back to Minimal and leaves what Custom holds as chosen.
 #define MS_CHECK_KEPT(id, sec, label, desc) \
-    {Kind::Check, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &FlagAccess<CR::rows::id>::Read, \
+    {Kind::Check, sec, CR::rows::id.row, label, desc, 0, 0, 0, nullptr, &FlagAccess<CR::rows::id>::Read, \
      &FlagAccess<CR::rows::id>::Write, nullptr, Link::None},
 #define MS_FAILCLOSED_KEPT(id, sec, label, desc, opts) \
-    {Kind::Combo, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, &opts, &FailClosedAccess<CR::rows::id>::Read, \
+    {Kind::Combo, sec, CR::rows::id.row, label, desc, 0, 0, 0, &opts, &FailClosedAccess<CR::rows::id>::Read, \
      &FailClosedAccess<CR::rows::id>::Write, nullptr, Link::None},
 #define MS_PICK(id, sec, label, desc, opts) \
-    MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, StringAccess<CR::rows::id>)
+    MS_ENTRY(Kind::Combo, sec, id, label, desc, 0, 0, 0, &opts, StringAccess<CR::rows::id>)
 #define MS_TEXT(id, sec, label, desc) MS_ENTRY_KEPT(sec, id, label, desc, StringAccess<CR::rows::id>)
 #define MS_NICK(id, sec, label, desc) MS_ENTRY_KEPT(sec, id, label, desc, NickAccess)
 // An act, a fact and a meter have no config row: the identifier is their name alone (a config row's name is refused by
 // .github/ci/settings_rows_gate.py).
 #define MS_ACTION(id, sec, label, desc, button, onPress)                                                          \
-    {Kind::Action, sec, nullptr, label, desc, -1, 0, 0, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, button, \
+    {Kind::Action, sec, nullptr, label, desc, 0, 0, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, button, \
      &onPress, nullptr},
 #define MS_INFO(id, sec, label, desc, read)                                                                        \
-    {Kind::Info, sec, nullptr, label, desc, -1, 0, 0, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, nullptr, \
+    {Kind::Info, sec, nullptr, label, desc, 0, 0, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, nullptr, \
      nullptr, &read},
 #define MS_METER(id, sec, label, desc, lo, hi, read, shown)                                                       \
-    {Kind::Meter, sec, nullptr, label, desc, -1, lo, hi, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, nullptr, \
+    {Kind::Meter, sec, nullptr, label, desc, lo, hi, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, nullptr, \
      nullptr, nullptr, &read, &shown},
-#define MS_FONT(id, role, sec, desc) \
-    MS_ENTRY(Kind::Combo, sec, id, nullptr, desc, role, 0, 0, 0, &OptionsFonts, EnumAccess<CR::rows::id>)
 // A host's rows take the registry's own label and description, and have no reset: the game's Reset leaves them to the host.
 #define MS_SERVER_ENTRY(kind, sec, id, opts, ...)                                                                   \
-    {kind, sec, CR::rows::id.row, CR::RowLabel(CR::rows::id.row), CR::rows::id.row->desc, -1, 0, 0, 0, opts, \
+    {kind, sec, CR::rows::id.row, CR::RowLabel(CR::rows::id.row), CR::rows::id.row->desc, 0, 0, 0, opts, \
      &__VA_ARGS__::Read, &__VA_ARGS__::Write, nullptr, Link::None},
 #define MS_SERVER_CHECK(id, sec) MS_SERVER_ENTRY(Kind::Check, sec, id, nullptr, host_rows::Flag<CR::rows::id>)
 #define MS_SERVER_ENUM(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &host_rows::opts, host_rows::Enum<CR::rows::id>)
@@ -350,7 +337,6 @@ const Entry* Entries(size_t& count) {
 #undef MS_ACTION
 #undef MS_INFO
 #undef MS_METER
-#undef MS_FONT
 #undef MS_SERVER_ENTRY
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM

@@ -45,7 +45,7 @@ LABEL = re.compile(r"CFG_LABEL\(\s*(\w+)\s*,")
 PLACE = re.compile(r"CFG_PLACE\(\s*(\w+)\s*,\s*(\w+)\s*\)")
 FILE_ONLY = re.compile(r"CFG_FILE_ONLY\(\s*(\w+)\s*,")
 # A line that declares a row: one macro per kind of row. The other CFG_* macros mark a row declared above.
-ROW = re.compile(r"^\s*CFG_(?:FLAG|INT|FLOAT|ENUM|ENUM_FAILCLOSED|STRING|IDENTITY|FONTROLE)\(\s*(\w+)\s*,", re.MULTILINE)
+ROW = re.compile(r"^\s*CFG_(?:FLAG|INT|FLOAT|ENUM|ENUM_FAILCLOSED|STRING|IDENTITY)\(\s*(\w+)\s*,", re.MULTILINE)
 DEV_SCOPE = re.compile(r"CFG_SCOPE\(\s*(\w+)\s*,\s*Dev\s*\)")
 DEV_BLOCK = re.compile(r"^CFG_DEV_DEFAULT_SCOPE\b.*?^CFG_DEV_END\b", re.MULTILINE | re.DOTALL)
 # A line of the screen's table that draws a row: every MS_* macro but the section's own, whose first argument is a section's

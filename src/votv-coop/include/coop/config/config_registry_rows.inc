@@ -4,8 +4,7 @@
 // tokens, ranges and env twin): CFG_FLAG (ident, key, section, default, envVar, desc); CFG_INT and CFG_FLOAT add a range;
 // CFG_ENUM takes the token list, an empty default being the unset sentinel of the role and ICE rows only; CFG_ENUM_FAILCLOSED
 // adds the fail value its session layer holds (nullptr if not server-scope); CFG_STRING adds the seeded flag; CFG_IDENTITY has
-// no default; CFG_FONTROLE takes the role suffix and default family index. A default is the value the code used before the
-// registry or an alias of the one owning constant. Directly under a row: its RowFlag bits (CFG_ROWFLAGS), a plain-English name
+// no default. A default is the value the code used before the registry or an alias of the one owning constant. Directly under a row: its RowFlag bits (CFG_ROWFLAGS), a plain-English name
 // (CFG_LABEL), whose say its value is and what limits a Player row (CFG_SCOPE, CFG_BOUND), and, for every row but a Dev one,
 // where a player changes it: CFG_PLACE(ident, Settings, Binds, Browser, HostWindow, PlayersPage or HostTools), or CFG_FILE_ONLY(ident,
 // "why") for a row only multivoid.ini changes. CFG_FILE_NOTE(ident, "text") is a sentence only the .example file prints.
@@ -281,12 +280,7 @@ CFG_SCOPE(nick_color, Player)
 CFG_PLACE(nick_color, Settings)
 CFG_BOUND(nick_color, Unbounded, "none by design: kick and ban are the host's tool")
 
-// The [ui] section. The scale range is the user-preference clamp; the scale module consumes
-// this row's range and default, a single source.
-CFG_FLOAT(ui_scale, "ui.scale", "ui", 1.25f, 0.75, 1.75, "VOTVCOOP_UI_SCALE",
-    "Scale multiplier for the mod's UI panels.")
-CFG_SCOPE(ui_scale, Machine)
-CFG_PLACE(ui_scale, Settings)
+// The [ui] section.
 CFG_FLAG(ui_netstats, "ui.netstats", "ui", false, nullptr,
     "While you are connected to other players, shows your ping and how much data the game sends and receives, in the "
     "lower right corner.")
@@ -437,12 +431,6 @@ CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "removed; the ping's key gives way to a saved bind. Empty: no event is bound.")
 CFG_SCOPE(ui_event_binds, Machine)
 CFG_PLACE(ui_event_binds, HostTools)
-// The composed font family, per-role enum rows. The default family per role: the menus
-// and the toast use fixedsys; the family index order is the font family token list.
-CFG_FONTROLE(ui_font_menu, "ui.font.menu", "menu", 3,
-    "Font family for the mod's menus and panels.")
-CFG_SCOPE(ui_font_menu, Machine)
-CFG_PLACE(ui_font_menu, Settings)
 
 // The [voice] section.
 CFG_FLAG(voice_enabled, "voice.enabled", "voice", true, "VOTVCOOP_VOICE_ENABLED",

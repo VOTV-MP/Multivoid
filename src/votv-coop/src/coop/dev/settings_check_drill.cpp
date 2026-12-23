@@ -64,7 +64,10 @@ constexpr unsigned long kShotHoldMs = 2500;
 constexpr const char* kHidden = "zzvalue_never_shown";
 constexpr const char* kRetiredKey = "browser_native";
 constexpr const char* kNote = "; drill: a note above the first line";
-constexpr const char* kRetiredOnly = "browser_native=1\n";
+constexpr const char* kRetiredOnly =
+    "browser_native=1\n"
+    "ui.scale=1.5\n"
+    "ui.font.menu=roboto\n";
 constexpr const char* kBroken =
     "; drill: a note above the first line\n"
     "net.nick=drill_first\n"
@@ -86,7 +89,7 @@ constexpr const char* kSecretChanged =
 // What the sweep must find in kBroken, and in nothing else: any other finding is the install's own, and the drill
 // could not tell the dialog's answer to its file from its answer to that.
 const char* const kBrokenFindings = "duplicate:net.nick invalid:freecam unknown:browser_native unknown:settings_drill_typo";
-const char* const kRetiredFindings = "unknown:browser_native";
+const char* const kRetiredFindings = "unknown:browser_native unknown:ui.font.menu unknown:ui.scale";
 
 // The verdict, held until the drill has given back what it changed: the rig ends the game on the line.
 RV::Outcome g_outcome = RV::Outcome::Pass;
@@ -344,10 +347,10 @@ bool Steps() {
     const std::wstring live = ue_wrap::paths::ModDataDir() + L"\\multivoid.ini";
     if (!ReadBytes(live, ini)) return End(RV::Outcome::Invalid, "multivoid.ini could not be read");
 
-    // a: a retired key alone.
+    // a: retired keys alone.
     if (!Write(kRetiredOnly, kRetiredFindings) || !Recheck()) return false;
-    if (Open()) return End(RV::Outcome::Fail, "(a) a retired key alone opened the dialog");
-    Held("(a) a retired key alone opened nothing");
+    if (Open()) return End(RV::Outcome::Fail, "(a) retired keys alone opened the dialog");
+    Held("(a) retired keys alone opened nothing");
 
     // b: each kind of finding the player can act on, and a retired key among them.
     if (!Write(kBroken, kBrokenFindings) || !Recheck()) return false;

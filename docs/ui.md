@@ -161,8 +161,8 @@ learns the graphics API from the present that fired, and draws on DirectX 11 and
 (`ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`). It survives other overlays and
 capture software on the same swap chain.
 Fonts are vendored families embedded in the DLL with Cyrillic ranges, rasterised at the real
-size for the current resolution; the whole overlay scales with the window height and a user size
-preference (`ui/fonts`, `ui/scale`, `ui/style`). A character is rasterised the first time it is
+size for the current resolution; the whole overlay scales with the window height
+(`ui/fonts`, `ui/scale`, `ui/style`). A character is rasterised the first time it is
 seen, so a message full of unfamiliar ones costs work in the frame that draws it. How much new
 alphabet a peer may introduce is therefore capped where text arrives rather than where it is
 drawn, because three surfaces draw remote text and a cap in one would miss the other two
@@ -291,7 +291,7 @@ subject `[?]`: Multiplayer: Profile (name, skin with its picture and a list of p
 whether server lists show your name), Multiplayer: Connection (online services, your address, custom server list), Multiplayer:
 Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
 Multiplayer: Custom content (with a button that forgets the remembered servers, after a dialog asks), Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (popups, other
-players' actions, skin changes, the chat's text size, network stats, language, the two Hide rows, the mod's size and fonts), and Multiplayer:
+players' actions, skin changes, the chat's text size, network stats, language, the two Hide rows), and Multiplayer:
 Nameplates (a style: Off, Minimal, HUD stats,
 Terminal, Classic bar or Custom `[?]`; the eleven Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's

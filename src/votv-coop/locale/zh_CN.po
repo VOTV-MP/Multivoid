@@ -1930,12 +1930,6 @@ msgstr "本地网络"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
-msgid "Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen."
-msgstr "在屏幕自动缩放的基础上，把模组自己的菜单、聊天和名牌调大或调小。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "Makes the plates bigger or smaller, on your screen only."
 msgstr "放大或缩小名牌，只在你的屏幕上。"
 
@@ -1960,11 +1954,6 @@ msgstr "大量的蛋从高空落下。"
 msgid "Menu"
 msgstr "菜单"
 
-#: src/ui/fonts.cpp
-#, fuzzy
-msgid "Menu / panels"
-msgstr "菜单 / 面板"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Microphone"
@@ -1979,11 +1968,6 @@ msgstr "极简"
 #, fuzzy
 msgid "Mod install problem"
 msgstr "模组安装问题"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Mod interface size"
-msgstr "模组界面大小"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3487,11 +3471,6 @@ msgstr "下载房主的世界时中途停止了。"
 #, fuzzy
 msgid "The folder with multivoid.ini. A few rare settings are only there."
 msgstr "multivoid.ini 所在的文件夹。少数不常用的设置只能在里面改。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The font of the mod's menus and panels."
-msgstr "本模组菜单和面板的字体。"
 
 #: src/coop/bug_report/report_bundle.cpp
 #, fuzzy

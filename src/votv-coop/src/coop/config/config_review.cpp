@@ -86,8 +86,7 @@ void SweepInto(std::vector<Row>& rows) {
         for (const auto& g : groups) {
             const std::string& key = g.second.firstSpelling;
             const std::string& first = g.second.values.front();
-            // Unknown key -- as against a known key carrying a bad value, and against the composed
-            // ui.font.<role> family, which IsKnownKey resolves as real rows. The dead
+            // Unknown key -- as against a known key carrying a bad value. The dead
             // ui.font=fixedsys is the canonical catch.
             if (!coop::config_registry::IsKnownKey(key.c_str())) {
                 Row r;
