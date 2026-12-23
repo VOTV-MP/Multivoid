@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "coop/content_fetch/content_fetch.h"
+#include "coop/content_fetch/fetch_types.h"
 #include "coop/player/slot_count.h"  // kMaxPeers
 
 #include <deque>

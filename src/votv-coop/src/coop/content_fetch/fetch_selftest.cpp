@@ -4,6 +4,7 @@
 
 #include "fetch_selftest.h"
 
+#include "coop/content_fetch/content_fetch.h"  // RunSelftest
 #include "coop/net/bulk/file_type.h"
 
 #include <mutex>
