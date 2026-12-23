@@ -2083,6 +2083,10 @@ msgstr ""
 msgid "Off: nobody in your game sees them, you included. A save that failed is always told."
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: only you are told. On: the other players are too. Your own cheats are not announced."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Off: other players see no plate over you, neither name nor health."
 msgstr ""
@@ -2808,6 +2812,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone when a player uses cheats"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp

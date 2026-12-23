@@ -84,9 +84,10 @@ bool HandleCargoLiftEvent(net::Session& session,
 bool HandleRequesterFeedbackEvent(net::Session& session,
                                   const net::Session::ReliableMessage& msg);
 
-// Cheat family: a player's cheat request and the host's answer. CheatRequest checks role()==Host and a client sender
-// slot here and hands the request to the host's judge (coop/cheats/cheat_request); CheatResult is the HOST->CLIENT
-// answer, dropped on the host and from any sender but slot 0.
+// Cheat family: a player's cheat request, the host's answer and the host's word to the others. CheatRequest checks
+// role()==Host and a client sender slot here and hands the request to the host's judge (coop/cheats/cheat_request);
+// CheatResult (the answer) and CheatNotice (another player's cheats, coop/cheats/cheat_told) are HOST->CLIENT, dropped
+// on the host and from any sender but slot 0.
 bool HandleCheatEvent(net::Session& session,
                       const net::Session::ReliableMessage& msg);
 

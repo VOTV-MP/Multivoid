@@ -2444,6 +2444,10 @@ msgstr ""
 msgid "Off: nobody in your game sees them, you included. A save that failed is always told."
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: only you are told. On: the other players are too. Your own cheats are not announced."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Off: other players see no plate over you, neither name nor health."
@@ -3339,6 +3343,10 @@ msgstr "传送到我这里"
 #, fuzzy
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "「传送」「踢出」「封禁」按你的权限显示。封禁和焚化炉需要确认。"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone when a player uses cheats"
+msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy

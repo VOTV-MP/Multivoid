@@ -1,11 +1,13 @@
-// coop/dispatch/event_dispatch_cheat.cpp -- a player's cheat request and the host's answer: CheatRequest (client to
-// host, handed to the host's judge in coop::cheats) and CheatResult (host to client, shown by the same module). Each
-// case validates at the trust boundary. The switch below is the family's membership declaration; nothing re-lists it.
-// Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
+// coop/dispatch/event_dispatch_cheat.cpp -- a player's cheat request, the host's answer and the host's word to the
+// others: CheatRequest (client to host, handed to the host's judge in coop::cheats), CheatResult (host to client, shown
+// by the same module) and CheatNotice (host to client, said by coop/cheats/cheat_told). Each case validates at the trust
+// boundary. The switch below is the family's membership declaration; nothing re-lists it. Family contract per
+// coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/cheats/cheat_request.h"
+#include "coop/cheats/cheat_told.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -43,6 +45,19 @@ bool HandleCheatEvent(net::Session& session, const net::Session::ReliableMessage
         net::CheatResultPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         coop::cheats::OnResult(p);
+        break;
+    }
+    case net::ReliableKind::CheatNotice: {
+        // HOST->CLIENT: a line about another player's cheats. Never relayed. coop::cheats::cheat_told::OnNotice.
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 ||
+            msg.payloadLen != sizeof(net::CheatNoticePayload)) {
+            UE_LOGW("event_feed: CheatNotice dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::CheatNoticePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::cheats::cheat_told::OnNotice(p);
         break;
     }
     default:

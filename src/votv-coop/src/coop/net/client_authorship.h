@@ -325,6 +325,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::OrbEvent:
     case ReliableKind::UfoEvent:
     case ReliableKind::CheatResult:
+    case ReliableKind::CheatNotice:   // the host's word on a guest's cheats: a client authors none
     case ReliableKind::PryState:
     case ReliableKind::DingusFound:
     case ReliableKind::BucketState:

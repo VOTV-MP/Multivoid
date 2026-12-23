@@ -29,6 +29,7 @@ player.
 | Skin change messages | `chat.skin_changes` | Whether the game announces when a player changes their skin. Off, nobody sees those lines. |
 | Email and signal messages | `chat.shared_work` | Whether players see the lines of a deleted email or a caught signal. Off, nobody sees them, the host included. |
 | Sleeping and saving messages | `chat.host_rest` | Whether players see the lines of the host sleeping or saving. Off, nobody sees them, the host included; a save that failed is always told. |
+| Tell everyone when a player uses cheats | `chat.player_cheats` | Whether the other players are told who spawned what, added points or started an event. Off, the default, only the host is told. Nobody is told of their own cheats, and the host's are not announced. `[?]` |
 | Allow the backrooms | `world.backrooms` | Whether a clip through the world takes a player to the backrooms and the two secret maps. Off, the clip does nothing for anyone. |
 | Holidays | `world.holidays` | The holidays the world is in: `auto` (by the host's date), `none`, or a list of `halloween`, `christmas`, `easter`, `april1st`. Joiners take the host's set whatever their own date is. |
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |
@@ -116,7 +117,7 @@ rows are not listed one by one here.
     boost, the speakers, Voice range (the host's), and voices through the game's sound.
   - Interface: network stats, language, the two Hide rows and the chat's text size.
   - Messages: where each kind of system line shows (popup, chat or not at all), and the host's switches for
-    joining, skins, emails and signals, and sleeping and saving.
+    joining, skins, emails and signals, sleeping and saving, and telling everyone about cheats.
   - Nameplates: the style of the plate over another player (or none at all), its parts and size, and
     whether your own name shows above your head. `[?]`
   - Help: the other mods running beside Multivoid, and a button that opens the folder with the

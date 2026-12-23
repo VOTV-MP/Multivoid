@@ -203,17 +203,11 @@ void Answer(coop::net::Session& s, uint8_t slot, const coop::net::CheatRequestPa
     s.SendReliableToSlot(slot, coop::net::ReliableKind::CheatResult, &rp, sizeof(rp));
 }
 
-bool PrintableAscii(const char* s, size_t n) {
-    for (size_t i = 0; i < n; ++i)
-        if (static_cast<unsigned char>(s[i]) < 0x20 || static_cast<unsigned char>(s[i]) > 0x7E) return false;
-    return true;
-}
-
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    cheat_told::Install();
+    cheat_told::Install(session);
 }
 
 void SpawnItem(const std::string& name, int count, int target, HostRanFn onRun) {

@@ -172,6 +172,8 @@ as the game's own popup, in the chat, or not at all; the answers and warnings ca
 `chat.joins` (connecting, joining, leaving), `chat.skin_changes` (Ghezra/Multivoid issue 56), `chat.shared_work` (emails and
 signals) and `chat.host_rest` (the host asleep or saving) silence their lines for everyone and win over a player's choice; a save
 that failed, a changed rule and the answers are not his to silence. `[?]`
+A player's cheats are told to the host a run at a time (a held button is one line); with `chat.player_cheats` on, off by default,
+the other players are told too, never the one who cheated. `[?]`
 As popups, a burst of joins is one row and at most three stand at once; a row that found no place within ten seconds goes to the chat,
 and so does every popup while the game's own popups setting is off. Chat itself stays in the chat. `[?]`
 
@@ -289,7 +291,7 @@ subject `[?]`: Multiplayer: Profile (name, skin with its picture and a list of p
 whether server lists show your name), Multiplayer: Connection (online services, your address, custom server list), Multiplayer:
 Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
 Multiplayer: Custom content (with a button that forgets the remembered servers, after a dialog asks), Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (the chat's
-text size, network stats, language, the two Hide rows), Multiplayer: Messages (where each kind of system line shows, and the host's switches for four of them), and Multiplayer:
+text size, network stats, language, the two Hide rows), Multiplayer: Messages (where each kind of system line shows, and the host's five switches), and Multiplayer:
 Nameplates (a style: Off, Minimal, HUD stats,
 Terminal, Classic bar or Custom `[?]`; the eleven Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's

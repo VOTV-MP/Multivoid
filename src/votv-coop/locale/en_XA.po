@@ -1605,6 +1605,9 @@ msgstr "[[Off: nobody in your game sees them, you included.]]"
 msgid "Off: nobody in your game sees them, you included. A save that failed is always told."
 msgstr "[[Off: nobody in your game sees them, you included. A save that failed is always told.]]"
 
+msgid "Off: only you are told. On: the other players are too. Your own cheats are not announced."
+msgstr "[[Off: only you are told. On: the other players are too. Your own cheats are not announced.]]"
+
 msgid "Off: other players see no plate over you, neither name nor health."
 msgstr "[[Off: other players see no plate over you, neither name nor health.]]"
 
@@ -2159,6 +2162,9 @@ msgstr "[[Teleport to them]]"
 
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "[[Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm.]]"
+
+msgid "Tell everyone when a player uses cheats"
+msgstr "[[Tell everyone when a player uses cheats]]"
 
 msgid "Terminal"
 msgstr "[[Terminal]]"

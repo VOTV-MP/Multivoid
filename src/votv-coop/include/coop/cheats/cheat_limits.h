@@ -7,6 +7,7 @@
 #include "coop/net/intent_bucket.h"
 #include "coop/net/protocol.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 
@@ -32,6 +33,13 @@ static_assert(kCheatToldMax == static_cast<int>(kRequestBudget.burst + kRequestB
               "a run holds the burst plus its own time of refill");
 static_assert(int64_t{kCheatToldMax} * coop::net::kCheatMaxPoints <= std::numeric_limits<int32_t>::max(),
               "the points of a run fit an int32");
+
+// A cheat's name on the wire is text: printable ASCII, as a request and a line about one are both checked.
+inline bool PrintableAscii(const char* s, size_t n) {
+    for (size_t i = 0; i < n; ++i)
+        if (static_cast<unsigned char>(s[i]) < 0x20 || static_cast<unsigned char>(s[i]) > 0x7E) return false;
+    return true;
+}
 
 // What a request costs the bucket: `count` for SpawnItem (clamped to what the bucket can hold), one for the rest.
 inline float RequestCost(coop::net::CheatOp op, int count) {

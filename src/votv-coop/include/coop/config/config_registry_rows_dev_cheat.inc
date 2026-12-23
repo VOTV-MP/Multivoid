@@ -23,7 +23,10 @@ CFG_FLAG(cheat_count_cost_off, "cheat_count_cost_off", "dev", false, "VOTVCOOP_C
     "Developer red arm: never set (BOTH peers). 1 makes a request for props cost one token whatever its count, on the "
     "host's judge and on the client's mirror, so two requests for ten props in a row both run, and the cheat drill's "
     "budget arm must FAIL.")
-CFG_FLAG(event_bind_conflict_check_off, "event_bind_conflict_check_off", "dev", false,
+CFG_FLAG(cheat_notice_always, "cheat_notice_always", "dev", false, "VOTVCOOP_CHEAT_NOTICE_ALWAYS",
+    "Developer red arm: never set (HOST). 1 makes the host send the line of a guest's cheats whatever chat.player_cheats "
+    "says, and to the guest who cheated as well.")
+CFG_FLAG(event_bind_conflict_check_off,"event_bind_conflict_check_off", "dev", false,
     "VOTVCOOP_EVENT_BIND_CONFLICT_CHECK_OFF",
     "Developer red arm: never set (BOTH peers). 1 makes a key bound to an event skip the question of whether the game "
     "binds that key itself, so E (the game's use key) is bound instead of refused, and the cheat drill's keybind arm "

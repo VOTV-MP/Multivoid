@@ -26,7 +26,7 @@ enum class Kind : uint8_t {
     SharedWork,    // an email deleted, a signal caught
     HostRest,      // the host is asleep, or saved the game
     RuleChange,    // the host changed a rule of the game
-    PlayerCheat,   // a guest's cheat, as the host is told it
+    PlayerCheat,   // a guest's cheats, as the host and, by his rule, the other players are told them
     Refusal,       // why something the player did was refused
     HostNotice,    // what the host has to know about his own game
     Confirm,       // the player's own action confirmed

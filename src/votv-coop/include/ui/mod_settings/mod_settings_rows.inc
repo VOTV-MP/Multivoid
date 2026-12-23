@@ -151,6 +151,7 @@ MS_SERVER_CHECK(chat_joins, kMessages)
 MS_SERVER_CHECK(chat_skin_changes, kMessages)
 MS_SERVER_CHECK(chat_shared_work, kMessages)
 MS_SERVER_CHECK(chat_host_rest, kMessages)
+MS_SERVER_CHECK(chat_player_cheats, kMessages)
 
 MS_SECTION(kNameplates, L10N_MARK_C("settings section", "Multiplayer: Nameplates"))
 MS_FAILCLOSED(ui_plate_preset, kNameplates, L10N_MARK("Style"),

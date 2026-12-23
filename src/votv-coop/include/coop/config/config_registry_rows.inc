@@ -534,6 +534,12 @@ CFG_SCOPE(chat_host_rest, Server)
 CFG_PLACE(chat_host_rest, Settings)
 CFG_ROWFLAGS(chat_host_rest, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(chat_host_rest, L10N_MARK("Sleeping and saving messages"))
+CFG_FLAG(chat_player_cheats, "chat.player_cheats", "ui", false, nullptr,
+    L10N_MARK("Off: only you are told. On: the other players are too. Your own cheats are not announced."))
+CFG_SCOPE(chat_player_cheats, Server)
+CFG_PLACE(chat_player_cheats, Settings)
+CFG_ROWFLAGS(chat_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(chat_player_cheats, L10N_MARK("Tell everyone when a player uses cheats"))
 CFG_FLAG(net_allow_other_builds, "net.allow_other_builds", "net", false, "VOTVCOOP_NET_ALLOW_OTHER_BUILDS",
     L10N_MARK("Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game "
               "version and build number must still match."))

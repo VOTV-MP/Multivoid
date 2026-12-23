@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 375;
+inline constexpr uint16_t kProtocolVersion = 376;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1829,6 +1829,10 @@ enum class ReliableKind : uint16_t {
     // of theirs refused, or lifted. Stateless, one feed line: who is muted is the roster row's. Host authored: a
     // client's copy is refused at the host's receive edge; never relayed; not pre-world.
     MuteNotice = 450,
+    // HOST->CLIENTS: a guest's cheats, told as one line a run (CheatNoticePayload), which every peer words in its own
+    // language. Sent while chat.player_cheats is on, to every world-ready client but the one who cheated; a joiner gets no
+    // earlier one. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
+    CheatNotice = 451,
 };
 
 #pragma pack(push, 1)
@@ -3695,6 +3699,17 @@ struct CheatResultPayload {
     uint16_t done;    // 2 -- SpawnItem: how many were spawned; otherwise 0
 };
 static_assert(sizeof(CheatResultPayload) == 8, "CheatResultPayload must be 8 bytes");
+
+// The facts of one line of a guest's cheats (CheatNotice): one request that ran, or a run of them summed.
+struct CheatNoticePayload {
+    int32_t  points;              // 4  -- Points: what was moved, signed, not 0; else 0
+    uint16_t count;               // 2  -- SpawnItem: how many were spawned; else 0
+    uint8_t  slot;                // 1  -- the player who cheated, 1..kMaxPeers-1
+    uint8_t  op;                  // 1  -- CheatOp
+    char     name[kCheatNameMax]; // 64 -- SpawnItem, Event: NUL-padded ASCII; Points: all zero
+};
+static_assert(sizeof(CheatNoticePayload) == 72, "CheatNoticePayload must be 72 bytes");
+static_assert(sizeof(CheatNoticePayload) <= 256 - 20 - 8, "CheatNoticePayload must fit one reliable datagram");
 
 // DingusFound and DingusReport. A dingus is named by its save key, which it keeps through the inventory. A key on the wire is
 // 1..31 printable ASCII characters (0x21..0x7E); a receiver refuses any other.
