@@ -454,14 +454,59 @@ msgstr "[[(you)]]"
 msgid "(your server)"
 msgstr "[[(your server)]]"
 
-msgid "2nd Victor server break"
-msgstr "[[2nd Victor server break]]"
+msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
+msgstr "[[A UFO drops a body at another spot; a kerfur may lose a part while it is there.]]"
+
+msgid "A UFO drops a body; a nearby kerfur may lose a part while it is there."
+msgstr "[[A UFO drops a body; a nearby kerfur may lose a part while it is there.]]"
+
+msgid "A UFO drops an explosive vehicle."
+msgstr "[[A UFO drops an explosive vehicle.]]"
+
+msgid "A UFO flies across the sky."
+msgstr "[[A UFO flies across the sky.]]"
+
+msgid "A black fog with whispers falls, and eyes may watch you from it."
+msgstr "[[A black fog with whispers falls, and eyes may watch you from it.]]"
+
+msgid "A box appears in the base; it explodes when you use it."
+msgstr "[[A box appears in the base; it explodes when you use it.]]"
+
+msgid "A box of cookies appears in the base."
+msgstr "[[A box of cookies appears in the base.]]"
+
+msgid "A crate with a vaccine and a note urging you to use it appears in the base."
+msgstr "[[A crate with a vaccine and a note urging you to use it appears in the base.]]"
 
 msgid "A dark box behind the plate, for bright ground."
 msgstr "[[A dark box behind the plate, for bright ground.]]"
 
+msgid "A data drive is thrown to you."
+msgstr "[[A data drive is thrown to you.]]"
+
+msgid "A deadly sun appears; stay under cover or it wounds you."
+msgstr "[[A deadly sun appears; stay under cover or it wounds you.]]"
+
+msgid "A drone delivers a sushi order with a note."
+msgstr "[[A drone delivers a sushi order with a note.]]"
+
+msgid "A drone delivers five croissants with a note."
+msgstr "[[A drone delivers five croissants with a note.]]"
+
 msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
 msgstr "[[A few words about your game for people who pick it in the list. Changes show there within a minute.]]"
+
+msgid "A fight breaks out around the treehouse: gunmen, boar creatures and tanks."
+msgstr "[[A fight breaks out around the treehouse: gunmen, boar creatures and tanks.]]"
+
+msgid "A generator breaks and loose things in the base float, then fall."
+msgstr "[[A generator breaks and loose things in the base float, then fall.]]"
+
+msgid "A hole opens in the base grate onto a strange room with a patrol inside."
+msgstr "[[A hole opens in the base grate onto a strange room with a patrol inside.]]"
+
+msgid "A huge alien ship passes over and the whole world shakes."
+msgstr "[[A huge alien ship passes over and the whole world shakes.]]"
 
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
@@ -469,6 +514,12 @@ msgstr "[[A name can be claimed by anyone. This server's key starts with %1$s, a
 
 msgid "A newer connection with your identity replaced this one."
 msgstr "[[A newer connection with your identity replaced this one.]]"
+
+msgid "A notebook and a small camp with crates and food appear far from the base."
+msgstr "[[A notebook and a small camp with crates and food appear far from the base.]]"
+
+msgid "A picnic with empty shrimp packs and a heater appears far from the base."
+msgstr "[[A picnic with empty shrimp packs and a heater appears far from the base.]]"
 
 msgid "A plant cannot be buried in a hole."
 msgstr "[[A plant cannot be buried in a hole.]]"
@@ -485,17 +536,32 @@ msgstr "[[A proof arrived before a hello.]]"
 msgid "A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
 msgstr "[[A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back).]]"
 
+msgid "A salt pile appears far away with a small item dropped beside it."
+msgstr "[[A salt pile appears far away with a small item dropped beside it.]]"
+
 msgid "A second hello arrived on one connection."
 msgstr "[[A second hello arrived on one connection.]]"
 
+msgid "A shower of shooting stars crosses the sky."
+msgstr "[[A shower of shooting stars crosses the sky.]]"
+
+msgid "A signal from a locker camera; looking into that locker saves and quits the game."
+msgstr "[[A signal from a locker camera; looking into that locker saves and quits the game.]]"
+
+msgid "A solar blast cuts the base power: switches, lights and sockets go off."
+msgstr "[[A solar blast cuts the base power: switches, lights and sockets go off.]]"
+
+msgid "A transformer and your ATV fail, and a grey attacks you."
+msgstr "[[A transformer and your ATV fail, and a grey attacks you.]]"
+
+msgid "A transformer breaks and a UFO drops a tank or a boar-like creature."
+msgstr "[[A transformer breaks and a UFO drops a tank or a boar-like creature.]]"
+
+msgid "A visitor washes the ATV, unjams doors and leaves a sponge behind."
+msgstr "[[A visitor washes the ATV, unjams doors and leaves a sponge behind.]]"
+
 msgid "ABCD-2345"
 msgstr "[[ABCD-2345]]"
-
-msgid "ATV boobytrap (car.trap = true)"
-msgstr "[[ATV boobytrap (car.trap = true)]]"
-
-msgid "ATV teleport"
-msgstr "[[ATV teleport]]"
 
 msgid "Above name"
 msgstr "[[Above name]]"
@@ -514,6 +580,9 @@ msgstr "[[Add points]]"
 
 msgid "Administration"
 msgstr "[[Administration]]"
+
+msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
+msgstr "[[After you enter the radio tower, a ship shows on radar and sends a garbled email.]]"
 
 msgid "All of them are the game's defaults."
 msgstr "[[All of them are the game's defaults.]]"
@@ -553,6 +622,18 @@ msgstr "[[Amber]]"
 
 msgid "Amount"
 msgstr "[[Amount]]"
+
+msgid "An alien cry, then junk, food and nails are flung across part of the base."
+msgstr "[[An alien cry, then junk, food and nails are flung across part of the base.]]"
+
+msgid "An ariral appears far away, follows you, grabs things, eats food and may punch."
+msgstr "[[An ariral appears far away, follows you, grabs things, eats food and may punch.]]"
+
+msgid "An ariral comes and refuels your ATV."
+msgstr "[[An ariral comes and refuels your ATV.]]"
+
+msgid "An ariral comes with a toolbox to work on your ATV."
+msgstr "[[An ariral comes with a toolbox to work on your ATV.]]"
 
 msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
 msgstr "[[An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click.]]"
@@ -596,14 +677,14 @@ msgstr "[[Automatic]]"
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr "[[Available while you are in someone else's game and the setting is \"Ask me\".]]"
 
-msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
-msgstr "[[BLACK fog + eyer_C ghosts (mainGamemode)]]"
-
 msgid "Back"
 msgstr "[[Back]]"
 
 msgid "Backdrop"
 msgstr "[[Backdrop]]"
+
+msgid "Bad food is thrown to you; do not eat it."
+msgstr "[[Bad food is thrown to you; do not eat it.]]"
 
 msgid "Ban player"
 msgstr "[[Ban player]]"
@@ -636,11 +717,17 @@ msgstr "[[Blue]]"
 msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr "[[Bound to %s. Click to rebind, right-click to clear.]]"
 
+msgid "Breaks the same Victor satellite dish server as break_Victor."
+msgstr "[[Breaks the same Victor satellite dish server as break_Victor.]]"
+
 msgid "Bring them here"
 msgstr "[[Bring them here]]"
 
 msgid "Building is done by the host for now."
 msgstr "[[Building is done by the host for now.]]"
+
+msgid "Bursts of spiked balls go off at four places around the base."
+msgstr "[[Bursts of spiked balls go off at four places around the base.]]"
 
 msgid "By game mode"
 msgstr "[[By game mode]]"
@@ -712,6 +799,9 @@ msgstr "[[Clock]]"
 
 msgid "Close the program that holds the file and start the game again."
 msgstr "[[Close the program that holds the file and start the game again.]]"
+
+msgid "Clumps of garbage are dumped."
+msgstr "[[Clumps of garbage are dumped.]]"
 
 msgid "Co-op rules"
 msgstr "[[Co-op rules]]"
@@ -880,6 +970,9 @@ msgstr "[[Dangerous]]"
 msgid "Dark box"
 msgstr "[[Dark box]]"
 
+msgid "Data drives are thrown to you, and they explode."
+msgstr "[[Data drives are thrown to you, and they explode.]]"
+
 #, c-format
 msgid "Day %d"
 msgstr "[[Day %d]]"
@@ -971,6 +1064,12 @@ msgstr "[[Finish saving your other board first.]]"
 msgid "Fired"
 msgstr "[[Fired]]"
 
+msgid "Fog rolls in for a while."
+msgstr "[[Fog rolls in for a while.]]"
+
+msgid "Food is thrown to you."
+msgstr "[[Food is thrown to you.]]"
+
 msgid "For Open port games: the host's address, or address:port."
 msgstr "[[For Open port games: the host's address, or address:port.]]"
 
@@ -1028,6 +1127,27 @@ msgstr "[[Game rules]]"
 
 msgid "Getting a code..."
 msgstr "[[Getting a code...]]"
+
+msgid "Graffiti of a big-eyed face is painted on a wall."
+msgstr "[[Graffiti of a big-eyed face is painted on a wall.]]"
+
+msgid "Graffiti of a burger is painted on a wall."
+msgstr "[[Graffiti of a burger is painted on a wall.]]"
+
+msgid "Graffiti of a mushroom is painted on a wall."
+msgstr "[[Graffiti of a mushroom is painted on a wall.]]"
+
+msgid "Graffiti of a shrimp at a window is painted on a wall."
+msgstr "[[Graffiti of a shrimp at a window is painted on a wall.]]"
+
+msgid "Graffiti of a sneaky ariral is painted on a wall."
+msgstr "[[Graffiti of a sneaky ariral is painted on a wall.]]"
+
+msgid "Graffiti of an ariral holding a shrimp is painted on a wall."
+msgstr "[[Graffiti of an ariral holding a shrimp is painted on a wall.]]"
+
+msgid "Graffiti of rain is painted on a wall."
+msgstr "[[Graffiti of rain is painted on a wall.]]"
 
 #, c-format
 msgid "Graphics API: %s"
@@ -1102,6 +1222,9 @@ msgstr "[[Host tools]]"
 msgid "Hosted with"
 msgstr "[[Hosted with]]"
 
+msgid "Hostile tentacle balls appear and a base transformer breaks."
+msgstr "[[Hostile tentacle balls appear and a base transformer breaks.]]"
+
 msgid "How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."
 msgstr "[[How far a voice carries. The host sets it for everyone in his game. A whisper always stays near.]]"
 
@@ -1128,6 +1251,9 @@ msgstr "[[In Open mic, how loud you must be to be heard. Set it just above the n
 
 msgid "In front of me"
 msgstr "[[In front of me]]"
+
+msgid "It starts raining."
+msgstr "[[It starts raining.]]"
 
 msgid "Items"
 msgstr "[[Items]]"
@@ -1214,6 +1340,9 @@ msgstr "[[Makes the text of the chat bigger or smaller, on your screen only.]]"
 
 msgid "Makes you louder or quieter for the others."
 msgstr "[[Makes you louder or quieter for the others.]]"
+
+msgid "Many eggs rain down from high in the sky."
+msgstr "[[Many eggs rain down from high in the sky.]]"
 
 msgid "Menu"
 msgstr "[[Menu]]"
@@ -1329,6 +1458,12 @@ msgstr "[[Never]]"
 
 msgid "New code"
 msgstr "[[New code]]"
+
+msgid "Next time you wake, you and your bed are somewhere far away."
+msgstr "[[Next time you wake, you and your bed are somewhere far away.]]"
+
+msgid "Next time you wake, you are on a pillow in the treehouse."
+msgstr "[[Next time you wake, you are on a pillow in the treehouse.]]"
 
 msgid "No"
 msgstr "[[No]]"
@@ -1449,6 +1584,9 @@ msgstr "[[Nothing is downloaded until you choose. These are the server's own fil
 msgid "Nothing matches that."
 msgstr "[[Nothing matches that.]]"
 
+msgid "Nothing right away; a special dream is queued for a later sleep."
+msgstr "[[Nothing right away; a special dream is queued for a later sleep.]]"
+
 #, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
@@ -1468,6 +1606,9 @@ msgstr "[[Off: your game is not listed, but it still registers your address, the
 msgid "Offline (seen before)"
 msgstr "[[Offline (seen before)]]"
 
+msgid "Oil stains appear around the base."
+msgstr "[[Oil stains appear around the base.]]"
+
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
 msgstr "[[On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body.]]"
 
@@ -1482,6 +1623,9 @@ msgstr ""
 "[[On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
 "\n"
 "A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends.]]"
+
+msgid "One random gift or prank by the arirals, picked by your standing with them."
+msgstr "[[One random gift or prank by the arirals, picked by your standing with them.]]"
 
 msgid "Online services"
 msgstr "[[Online services]]"
@@ -1651,6 +1795,9 @@ msgstr "[[Preview (enlarged)]]"
 msgid "Prop"
 msgstr "[[Prop]]"
 
+msgid "Props and food roll down a hill."
+msgstr "[[Props and food roll down a hill.]]"
+
 msgid "Purple"
 msgstr "[[Purple]]"
 
@@ -1662,9 +1809,6 @@ msgstr "[[Push to talk needs a key.]]"
 
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "[[Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds.]]"
-
-msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
-msgstr "[[RANDOM rep-tiered ariral prank (summonArirPrank)]]"
 
 msgid "Radio push to talk"
 msgstr "[[Radio push to talk]]"
@@ -1729,6 +1873,9 @@ msgstr "[[Restore vitals]]"
 msgid "Retry"
 msgstr "[[Retry]]"
 
+msgid "Rocks are thrown at the base."
+msgstr "[[Rocks are thrown at the base.]]"
+
 msgid "Rules of this world"
 msgstr "[[Rules of this world]]"
 
@@ -1764,6 +1911,9 @@ msgstr "[[Saving the report...]]"
 
 msgid "Scare"
 msgstr "[[Scare]]"
+
+msgid "Scripted hacker text appears on the computer console."
+msgstr "[[Scripted hacker text appears on the computer console.]]"
 
 msgid "Search events..."
 msgstr "[[Search events...]]"
@@ -1918,6 +2068,12 @@ msgstr "[[Someone else has that item.]]"
 msgid "Someone else is drawing on this board."
 msgstr "[[Someone else is drawing on this board.]]"
 
+msgid "Something crawls through the vents and bursts out; a keypad door may open."
+msgstr "[[Something crawls through the vents and bursts out; a keypad door may open.]]"
+
+msgid "Something knocks several times on a metal door, then stops."
+msgstr "[[Something knocks several times on a metal door, then stops.]]"
+
 msgid "Something was sent before the identity was proved."
 msgstr "[[Something was sent before the identity was proved.]]"
 
@@ -1964,11 +2120,17 @@ msgstr "[[Sticks]]"
 msgid "Story"
 msgstr "[[Story]]"
 
+msgid "Strange alien cries are heard from three directions far away."
+msgstr "[[Strange alien cries are heard from three directions far away.]]"
+
 msgid "Style"
 msgstr "[[Style]]"
 
 msgid "Sun position"
 msgstr "[[Sun position]]"
+
+msgid "Switches the red sky on; run it again to switch it off."
+msgstr "[[Switches the red sky on; run it again to switch it off.]]"
 
 msgid "System default"
 msgstr "[[System default]]"
@@ -2093,11 +2255,23 @@ msgstr "[[That way is closed while playing together.]]"
 msgid "That's your own server -- you're already hosting it."
 msgstr "[[That's your own server -- you're already hosting it.]]"
 
+msgid "The Romeo and Sierra satellite dish servers break down."
+msgstr "[[The Romeo and Sierra satellite dish servers break down.]]"
+
+msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
+msgstr "[[The Tango dish server breaks; grey cut-outs wait for you at that dish.]]"
+
+msgid "The Victor satellite dish server breaks down."
+msgstr "[[The Victor satellite dish server breaks down.]]"
+
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
 msgstr "[[The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game.]]"
 
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "[[The ban file has entries this version cannot read, so bans made now last until the server stops. See the log.]]"
+
+msgid "The base power cuts out, then fluorescent tubes fall from above."
+msgstr "[[The base power cuts out, then fluorescent tubes fall from above.]]"
 
 msgid "The cheat menu works only for the host in co-op."
 msgstr "[[The cheat menu works only for the host in co-op.]]"
@@ -2341,6 +2515,45 @@ msgstr "[[The more players, the slower everyone gets hungry: about three quarter
 msgid "The name other players see. Applies when you next join or host."
 msgstr "[[The name other players see. Applies when you next join or host.]]"
 
+msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
+msgstr "[[The next signal is a view behind you; it downloads itself, then an email arrives.]]"
+
+msgid "The next signal you catch is a live view of a vent in your base."
+msgstr "[[The next signal you catch is a live view of a vent in your base.]]"
+
+msgid "The next signal you catch is a live view of a window in your base."
+msgstr "[[The next signal you catch is a live view of a window in your base.]]"
+
+msgid "The next signal you catch is a live view of the sky above the base."
+msgstr "[[The next signal you catch is a live view of the sky above the base.]]"
+
+msgid "The next signal you catch is a picture of a pyramid head."
+msgstr "[[The next signal you catch is a picture of a pyramid head.]]"
+
+msgid "The next signal you catch is a picture of an alien ship."
+msgstr "[[The next signal you catch is a picture of an alien ship.]]"
+
+msgid "The next signal you catch is a picture of what looks like a wormhole."
+msgstr "[[The next signal you catch is a picture of what looks like a wormhole.]]"
+
+msgid "The next signal you catch shows a third ariral satellite message."
+msgstr "[[The next signal you catch shows a third ariral satellite message.]]"
+
+msgid "The next signal you catch shows an ariral satellite and code-like text."
+msgstr "[[The next signal you catch shows an ariral satellite and code-like text.]]"
+
+msgid "The next signal you catch shows the ariral satellite again, with new text."
+msgstr "[[The next signal you catch shows the ariral satellite again, with new text.]]"
+
+msgid "The next signal you catch shows two ariral ships and a strange message."
+msgstr "[[The next signal you catch shows two ariral ships and a strange message.]]"
+
+msgid "The next signal you catch shows two ariral ships and alien writing."
+msgstr "[[The next signal you catch shows two ariral ships and alien writing.]]"
+
+msgid "The picnic is removed, along with every item lying within 30 m of it."
+msgstr "[[The picnic is removed, along with every item lying within 30 m of it.]]"
+
 msgid "The player's ping after the name."
 msgstr "[[The player's ping after the name.]]"
 
@@ -2352,6 +2565,9 @@ msgstr "[[The printer is already printing.]]"
 
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "[[The properties tool cannot change that in multiplayer]]"
+
+msgid "The rain stops."
+msgstr "[[The rain stops.]]"
 
 msgid "The remover cannot remove that in multiplayer"
 msgstr "[[The remover cannot remove that in multiplayer]]"
@@ -2380,6 +2596,27 @@ msgstr "[[The server list is out of reach. Refresh to try again]]"
 #, c-format
 msgid "The server list refused to list this game (%s)."
 msgstr "[[The server list refused to list this game (%s).]]"
+
+msgid "The sky goes pitch black, then comes back with a black hole in it."
+msgstr "[[The sky goes pitch black, then comes back with a black hole in it.]]"
+
+msgid "The treehouse in the far forest jumps to building stage 1 of 6."
+msgstr "[[The treehouse in the far forest jumps to building stage 1 of 6.]]"
+
+msgid "The treehouse in the far forest jumps to building stage 2 of 6."
+msgstr "[[The treehouse in the far forest jumps to building stage 2 of 6.]]"
+
+msgid "The treehouse in the far forest jumps to building stage 3 of 6."
+msgstr "[[The treehouse in the far forest jumps to building stage 3 of 6.]]"
+
+msgid "The treehouse in the far forest jumps to building stage 4 of 6."
+msgstr "[[The treehouse in the far forest jumps to building stage 4 of 6.]]"
+
+msgid "The treehouse in the far forest jumps to building stage 5 of 6."
+msgstr "[[The treehouse in the far forest jumps to building stage 5 of 6.]]"
+
+msgid "The treehouse in the far forest jumps to building stage 6 of 6."
+msgstr "[[The treehouse in the far forest jumps to building stage 6 of 6.]]"
 
 #, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
@@ -2563,18 +2800,6 @@ msgstr ""
 "[[UDP port %1$u is used by %2$s.\n"
 "Close it, or change the port in Settings > Multiplayer: Hosting.]]"
 
-msgid "UFO drops a body (ufoDropper_body_C)"
-msgstr "[[UFO drops a body (ufoDropper_body_C)]]"
-
-msgid "UFO drops a body (window variant)"
-msgstr "[[UFO drops a body (window variant)]]"
-
-msgid "UFO drops a car (ufoDropper_car_C)"
-msgstr "[[UFO drops a car (ufoDropper_car_C)]]"
-
-msgid "UFO drops a tank + pig"
-msgstr "[[UFO drops a tank + pig]]"
-
 msgid "Unlimited"
 msgstr "[[Unlimited]]"
 
@@ -2634,6 +2859,45 @@ msgstr "[[Waiting for the host's settings.]]"
 
 msgid "Waits for a volume"
 msgstr "[[Waits for a volume]]"
+
+msgid "Walk by: a door opens, and a few seconds later the lights are switched."
+msgstr "[[Walk by: a door opens, and a few seconds later the lights are switched.]]"
+
+msgid "Walk by: someone enters the keypad code and a locked door opens."
+msgstr "[[Walk by: someone enters the keypad code and a locked door opens.]]"
+
+msgid "Walk into the Signal Lab: killer wisps and a giant three-legged walker appear."
+msgstr "[[Walk into the Signal Lab: killer wisps and a giant three-legged walker appear.]]"
+
+msgid "Walk to a certain spot and a door keypad types by itself, then refuses the code."
+msgstr "[[Walk to a certain spot and a door keypad types by itself, then refuses the code.]]"
+
+msgid "Walk to a certain spot and a swarm of glowing wisps appears far in the sky."
+msgstr "[[Walk to a certain spot and a swarm of glowing wisps appears far in the sky.]]"
+
+msgid "Walk to a certain spot and an obelisk appears outside the base."
+msgstr "[[Walk to a certain spot and an obelisk appears outside the base.]]"
+
+msgid "Walk to a certain spot and mannequins and cups appear in the base."
+msgstr "[[Walk to a certain spot and mannequins and cups appear in the base.]]"
+
+msgid "Walk to a certain spot and piles of garbage appear."
+msgstr "[[Walk to a certain spot and piles of garbage appear.]]"
+
+msgid "Walk to a certain spot and two strange gas cans appear in the base."
+msgstr "[[Walk to a certain spot and two strange gas cans appear in the base.]]"
+
+msgid "Walk to a certain spot: a huge distant call sounds and the screen shakes."
+msgstr "[[Walk to a certain spot: a huge distant call sounds and the screen shakes.]]"
+
+msgid "Walk to a certain spot: an ariral visits with cookies; some can be poisoned."
+msgstr "[[Walk to a certain spot: an ariral visits with cookies; some can be poisoned.]]"
+
+msgid "Walk to a certain spot: knocks on a metal door, then an alien egg appears."
+msgstr "[[Walk to a certain spot: knocks on a metal door, then an alien egg appears.]]"
+
+msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
+msgstr "[[Walk to a spot upstairs: a vent cover bursts off and crashes down.]]"
 
 msgid "Weather"
 msgstr "[[Weather]]"
@@ -2697,6 +2961,12 @@ msgstr ""
 
 msgid "With stats"
 msgstr "[[With stats]]"
+
+msgid "With the Funny rule on, at a certain spot: a scream, a thud, then a gun and shrimp pack."
+msgstr "[[With the Funny rule on, at a certain spot: a scream, a thud, then a gun and shrimp pack.]]"
+
+msgid "With the Funny rule on, walk to a certain spot: a following ariral appears upstairs."
+msgstr "[[With the Funny rule on, walk to a certain spot: a following ariral appears upstairs.]]"
 
 msgid "With the game's own icons."
 msgstr "[[With the game's own icons.]]"
@@ -2775,6 +3045,12 @@ msgstr "[[You have dug too many holes already.]]"
 
 msgid "You were sent to the crematorium."
 msgstr "[[You were sent to the crematorium.]]"
+
+msgid "Your ATV flashes back to the base and its fuel is reset."
+msgstr "[[Your ATV flashes back to the base and its fuel is reset.]]"
+
+msgid "Your ATV is booby-trapped and blows up when you drive it."
+msgstr "[[Your ATV is booby-trapped and blows up when you drive it.]]"
 
 msgid "Your address"
 msgstr "[[Your address]]"
@@ -2855,89 +3131,14 @@ msgid_plural "and %d more (Settings, Multiplayer: Help)"
 msgstr[0] "[[and %d more (Settings, Multiplayer: Help)]]"
 msgstr[1] "[[and %d more (Settings, Multiplayer: Help)]]"
 
-msgid "anomalous flowers (mainGamemode.flowerSpawner)"
-msgstr "[[anomalous flowers (mainGamemode.flowerSpawner)]]"
-
 msgid "another copy of the game"
 msgstr "[[another copy of the game]]"
 
 msgid "another program"
 msgstr "[[another program]]"
 
-msgid "anti-gravity (gated isPhysicalEvents)"
-msgstr "[[anti-gravity (gated isPhysicalEvents)]]"
-
-msgid "ariral 'sus' interaction (per-player)"
-msgstr "[[ariral 'sus' interaction (per-player)]]"
-
-msgid "ariral ATV repair (toolbox)"
-msgstr "[[ariral ATV repair (toolbox)]]"
-
-msgid "ariral refuels the ATV"
-msgstr "[[ariral refuels the ATV]]"
-
-msgid "ariral satellite signal"
-msgstr "[[ariral satellite signal]]"
-
-msgid "ariral signal (forceObjects)"
-msgstr "[[ariral signal (forceObjects)]]"
-
-msgid "ariral speak message (forceObjects)"
-msgstr "[[ariral speak message (forceObjects)]]"
-
-msgid "ariral throws SPIKED food (bad tier)"
-msgstr "[[ariral throws SPIKED food (bad tier)]]"
-
-msgid "ariral throws a drive prop (good tier)"
-msgstr "[[ariral throws a drive prop (good tier)]]"
-
-msgid "ariral throws a food prop (good tier)"
-msgstr "[[ariral throws a food prop (good tier)]]"
-
-msgid "ariral throws an EXPLOSIVE drive (bad tier)"
-msgstr "[[ariral throws an EXPLOSIVE drive (bad tier)]]"
-
-msgid "ariral treehouse build stage 0"
-msgstr "[[ariral treehouse build stage 0]]"
-
-msgid "arms a paper-gray prop scare"
-msgstr "[[arms a paper-gray prop scare]]"
-
-msgid "arms a wisp_C swarm"
-msgstr "[[arms a wisp_C swarm]]"
-
-msgid "arms arirShip_C (radio-tower ariral ship)"
-msgstr "[[arms arirShip_C (radio-tower ariral ship)]]"
-
-msgid "arms prop_arirEgg_C"
-msgstr "[[arms prop_arirEgg_C]]"
-
-msgid "arms prop_cookiebox_C"
-msgstr "[[arms prop_cookiebox_C]]"
-
-msgid "arms the piramid structure"
-msgstr "[[arms the piramid structure]]"
-
-msgid "arms the warning obelisk + alarms"
-msgstr "[[arms the warning obelisk + alarms]]"
-
-msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
-msgstr "[[bad sun (mainGamemode.'Spawn Bad Sun')]]"
-
 msgid "banned"
 msgstr "[[banned]]"
-
-msgid "boar invasion (90 min)"
-msgstr "[[boar invasion (90 min)]]"
-
-msgid "bottom-hole controller"
-msgstr "[[bottom-hole controller]]"
-
-msgid "breaks the Romeo/Sierra servers"
-msgstr "[[breaks the Romeo/Sierra servers]]"
-
-msgid "breaks the Victor servers"
-msgstr "[[breaks the Victor servers]]"
 
 msgid "chat"
 msgstr "[[chat]]"
@@ -2952,72 +3153,15 @@ msgstr "[[day]]"
 msgid "day %d"
 msgstr "[[day %d]]"
 
-msgid "day-47 END (roar; alphaFinish gate)"
-msgstr "[[day-47 END (roar; alphaFinish gate)]]"
-
-msgid "daynightCycle.causeRain(false)"
-msgstr "[[daynightCycle.causeRain(false)]]"
-
-msgid "daynightCycle.causeRain(true)"
-msgstr "[[daynightCycle.causeRain(true)]]"
-
-msgid "door keypad guessed (event_passwordGuesser_C)"
-msgstr "[[door keypad guessed (event_passwordGuesser_C)]]"
-
 #, c-format
 msgid "down %1$s  %2$s"
 msgstr "[[down %1$s  %2$s]]"
 
-msgid "drops a croissant + the enacros note"
-msgstr "[[drops a croissant + the enacros note]]"
-
-msgid "drops sushi + the enasus note"
-msgstr "[[drops sushi + the enasus note]]"
-
 msgid "duration"
 msgstr "[[duration]]"
 
-msgid "event_crys"
-msgstr "[[event_crys]]"
-
-msgid "explosive gascans (event_funnyGascans_C)"
-msgstr "[[explosive gascans (event_funnyGascans_C)]]"
-
 msgid "first 20 matches"
 msgstr "[[first 20 matches]]"
-
-msgid "forceObjects += looker"
-msgstr "[[forceObjects += looker]]"
-
-msgid "forceObjects += looker (sky)"
-msgstr "[[forceObjects += looker (sky)]]"
-
-msgid "forceObjects += looker (window)"
-msgstr "[[forceObjects += looker (window)]]"
-
-msgid "graffiti decal variant 0 (grime_arirGraffiti_C)"
-msgstr "[[graffiti decal variant 0 (grime_arirGraffiti_C)]]"
-
-msgid "graffiti decal variant 1"
-msgstr "[[graffiti decal variant 1]]"
-
-msgid "graffiti decal variant 2"
-msgstr "[[graffiti decal variant 2]]"
-
-msgid "graffiti decal variant 3"
-msgstr "[[graffiti decal variant 3]]"
-
-msgid "graffiti decal variant 4"
-msgstr "[[graffiti decal variant 4]]"
-
-msgid "graffiti decal variant 5"
-msgstr "[[graffiti decal variant 5]]"
-
-msgid "graffiti decal variant 6"
-msgstr "[[graffiti decal variant 6]]"
-
-msgid "gray forest invasion controller"
-msgstr "[[gray forest invasion controller]]"
 
 msgid "h"
 msgstr "[[h]]"
@@ -3033,14 +3177,8 @@ msgstr "[[highest ping %d ms]]"
 msgid "host"
 msgstr "[[host]]"
 
-msgid "insomniac spawn attempt (internally gated -- may no-op)"
-msgstr "[[insomniac spawn attempt (internally gated -- may no-op)]]"
-
 msgid "joining..."
 msgstr "[[joining...]]"
-
-msgid "lights turn off (event_lightsTurnoffer_C)"
-msgstr "[[lights turn off (event_lightsTurnoffer_C)]]"
 
 #, c-format
 msgid "loss %d%%"
@@ -3097,9 +3235,6 @@ msgstr "[[new messages below]]"
 msgid "no microphone"
 msgstr "[[no microphone]]"
 
-msgid "noiser_C x3 (alien noises)"
-msgstr "[[noiser_C x3 (alien noises)]]"
-
 msgid "not blocked"
 msgstr "[[not blocked]]"
 
@@ -3115,24 +3250,6 @@ msgstr "[[other version]]"
 msgid "password"
 msgstr "[[password]]"
 
-msgid "per-player false-enter scare"
-msgstr "[[per-player false-enter scare]]"
-
-msgid "per-player gray hallucination"
-msgstr "[[per-player gray hallucination]]"
-
-msgid "per-player mannequin scare"
-msgstr "[[per-player mannequin scare]]"
-
-msgid "per-player toe-stab scare"
-msgstr "[[per-player toe-stab scare]]"
-
-msgid "per-player vent scare"
-msgstr "[[per-player vent scare]]"
-
-msgid "picnic signal (forceObjects)"
-msgstr "[[picnic signal (forceObjects)]]"
-
 msgid "pictures"
 msgstr "[[pictures]]"
 
@@ -3144,12 +3261,6 @@ msgstr "[[ping %1$d ms  loss %2$d%%]]"
 msgid "ping %d ms"
 msgstr "[[ping %d ms]]"
 
-msgid "piramid signal (forceObjects)"
-msgstr "[[piramid signal (forceObjects)]]"
-
-msgid "places the picnic props"
-msgstr "[[places the picnic props]]"
-
 msgid "push-to-talk"
 msgstr "[[push-to-talk]]"
 
@@ -3159,128 +3270,20 @@ msgstr "[[random player]]"
 msgid "reason (shown in the Banned list)"
 msgstr "[[reason (shown in the Banned list)]]"
 
-msgid "red-sky ambience (mainGamemode.spawnRedSky)"
-msgstr "[[red-sky ambience (mainGamemode.spawnRedSky)]]"
-
-msgid "removes the picnic props"
-msgstr "[[removes the picnic props]]"
-
 msgid "rep-gated"
 msgstr "[[rep-gated]]"
-
-msgid "rockThrower_C x3 (rocks at window)"
-msgstr "[[rockThrower_C x3 (rocks at window)]]"
-
-msgid "shooting-star/meteor emitter (eff_shootingStar_rain)"
-msgstr "[[shooting-star/meteor emitter (eff_shootingStar_rain)]]"
-
-msgid "sleep/dream (trigger_bedEvent)"
-msgstr "[[sleep/dream (trigger_bedEvent)]]"
-
-msgid "solar sky/light flash + boom"
-msgstr "[[solar sky/light flash + boom]]"
-
-msgid "spawns alienJump_C"
-msgstr "[[spawns alienJump_C]]"
-
-msgid "spawns arirBusterSpawner_C"
-msgstr "[[spawns arirBusterSpawner_C]]"
-
-msgid "spawns arirTrasher_C"
-msgstr "[[spawns arirTrasher_C]]"
-
-msgid "spawns begoExplosion_C x4"
-msgstr "[[spawns begoExplosion_C x4]]"
-
-msgid "spawns event_vaccine_C"
-msgstr "[[spawns event_vaccine_C]]"
-
-msgid "spawns hillRollerSpawner_C"
-msgstr "[[spawns hillRollerSpawner_C]]"
-
-msgid "spawns kocker_C (vent banging)"
-msgstr "[[spawns kocker_C (vent banging)]]"
-
-msgid "spawns morningUfo_C"
-msgstr "[[spawns morningUfo_C]]"
-
-msgid "spawns npc_arirFollower_C"
-msgstr "[[spawns npc_arirFollower_C]]"
-
-msgid "spawns oilStainSpawn_C x8"
-msgstr "[[spawns oilStainSpawn_C x8]]"
-
-msgid "spawns prop_bombbox_C"
-msgstr "[[spawns prop_bombbox_C]]"
-
-msgid "spawns prop_cookiebox_C (gift)"
-msgstr "[[spawns prop_cookiebox_C (gift)]]"
-
-msgid "spawns saltpile_C (salt heart)"
-msgstr "[[spawns saltpile_C (salt heart)]]"
-
-msgid "spawns soltomiaCleaning_C"
-msgstr "[[spawns soltomiaCleaning_C]]"
-
-msgid "spawns tentacleBallsFollower_C"
-msgstr "[[spawns tentacleBallsFollower_C]]"
-
-msgid "spawns the dreambase + pivots"
-msgstr "[[spawns the dreambase + pivots]]"
-
-msgid "spawns the rozitBorg mothership"
-msgstr "[[spawns the rozitBorg mothership]]"
-
-msgid "spawns ventCrawler_C"
-msgstr "[[spawns ventCrawler_C]]"
-
-msgid "superEgger_C invasion"
-msgstr "[[superEgger_C invasion]]"
 
 msgid "talking"
 msgstr "[[talking]]"
 
-msgid "teleports the triggering player"
-msgstr "[[teleports the triggering player]]"
-
-msgid "terminal types commands (event_consoleWrite_C)"
-msgstr "[[terminal types commands (event_consoleWrite_C)]]"
-
-msgid "the 'peace' signal (forceObjects)"
-msgstr "[[the 'peace' signal (forceObjects)]]"
-
 msgid "the radio"
 msgstr "[[the radio]]"
-
-msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
-msgstr "[[thick rolling fog NOW (weatherFogController_C, 5-20 min)]]"
 
 msgid "this device"
 msgstr "[[this device]]"
 
 msgid "this player"
 msgstr "[[this player]]"
-
-msgid "trash props at doorways"
-msgstr "[[trash props at doorways]]"
-
-msgid "treehouse build stage 1"
-msgstr "[[treehouse build stage 1]]"
-
-msgid "treehouse build stage 2"
-msgstr "[[treehouse build stage 2]]"
-
-msgid "treehouse build stage 3"
-msgstr "[[treehouse build stage 3]]"
-
-msgid "treehouse build stage 4"
-msgstr "[[treehouse build stage 4]]"
-
-msgid "treehouse build stage 5 (final)"
-msgstr "[[treehouse build stage 5 (final)]]"
-
-msgid "treehouse kidnapping (sleep -> teleport)"
-msgstr "[[treehouse kidnapping (sleep -> teleport)]]"
 
 msgid "trigger"
 msgstr "[[trigger]]"

@@ -574,8 +574,43 @@ msgstr "（你的服务器）"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
-msgid "2nd Victor server break"
-msgstr "第二次 Victor 服务器故障"
+msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
+msgstr "UFO 在另一处扔下一具尸体；它在场时，Kerfur 可能丢失一个部件。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A UFO drops a body; a nearby kerfur may lose a part while it is there."
+msgstr "UFO 扔下一具尸体；它在场时，附近的 Kerfur 可能丢失一个部件。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A UFO drops an explosive vehicle."
+msgstr "UFO 扔下一辆会爆炸的车。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A UFO flies across the sky."
+msgstr "一个 UFO 从天空飞过。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A black fog with whispers falls, and eyes may watch you from it."
+msgstr "带着低语的黑雾降下，雾中可能有眼睛盯着你。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A box appears in the base; it explodes when you use it."
+msgstr "基地里出现一个盒子；使用它时会爆炸。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A box of cookies appears in the base."
+msgstr "基地里出现一盒饼干。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A crate with a vaccine and a note urging you to use it appears in the base."
+msgstr "基地里出现一个装着疫苗的箱子和一张催你使用它的纸条。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -583,11 +618,51 @@ msgstr "第二次 Victor 服务器故障"
 msgid "A dark box behind the plate, for bright ground."
 msgstr "名牌后面的深色底框，用于明亮的背景。"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A data drive is thrown to you."
+msgstr "有一个数据存储盘扔给你。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A deadly sun appears; stay under cover or it wounds you."
+msgstr "出现致命的太阳；待在遮蔽物下，否则会受伤。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A drone delivers a sushi order with a note."
+msgstr "无人机送来一份寿司订单和一张纸条。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A drone delivers five croissants with a note."
+msgstr "无人机送来五个牛角面包和一张纸条。"
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 #| msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
 msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
 msgstr "给在列表中选中你游戏的人看的几句话。更改会在一分钟内显示在列表中。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A fight breaks out around the treehouse: gunmen, boar creatures and tanks."
+msgstr "树屋周围爆发战斗：枪手、野猪般的生物和坦克。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A generator breaks and loose things in the base float, then fall."
+msgstr "一台发电机损坏，基地里松散的物品飘起后落下。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A hole opens in the base grate onto a strange room with a patrol inside."
+msgstr "基地的格栅上打开一个洞，通向一个有巡逻队的怪房间。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A huge alien ship passes over and the whole world shakes."
+msgstr "一艘巨大的外星飞船飞过，整个世界都在震动。"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
@@ -598,6 +673,16 @@ msgstr "名字谁都可以冒用。这个服务器的密钥以 %1$s 开头，其
 #, fuzzy
 msgid "A newer connection with your identity replaced this one."
 msgstr "同一身份的新连接取代了这个连接。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A notebook and a small camp with crates and food appear far from the base."
+msgstr "远离基地处出现一本笔记和一个有箱子和食物的小营地。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A picnic with empty shrimp packs and a heater appears far from the base."
+msgstr "远离基地处出现一处野餐点，有空虾盒和一台取暖器。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
@@ -624,25 +709,50 @@ msgstr "收到了证明，但之前没有收到问候。"
 msgid "A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
 msgstr "在此游戏版本中找不到所需的菜单元素(ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)。"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A salt pile appears far away with a small item dropped beside it."
+msgstr "远处出现一堆盐，旁边掉下一件小物品。"
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "A second hello arrived on one connection."
 msgstr "同一个连接上收到了第二次问候。"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A shower of shooting stars crosses the sky."
+msgstr "一阵流星雨划过天空。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A signal from a locker camera; looking into that locker saves and quits the game."
+msgstr "来自储物柜摄像头的信号；往那个储物柜里看，游戏会存档并退出。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A solar blast cuts the base power: switches, lights and sockets go off."
+msgstr "一次太阳爆发切断基地电力：开关、灯和插座全部失效。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A transformer and your ATV fail, and a grey attacks you."
+msgstr "一个变压器和你的 ATV 失灵，一个灰人袭击你。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A transformer breaks and a UFO drops a tank or a boar-like creature."
+msgstr "一个变压器损坏，UFO 扔下一辆坦克或一只像野猪的生物。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A visitor washes the ATV, unjams doors and leaves a sponge behind."
+msgstr "一位访客清洗 ATV，修好卡住的门，并留下一块海绵。"
+
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "ABCD-2345"
 msgstr "ABCD-2345"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ATV boobytrap (car.trap = true)"
-msgstr "ATV 诡雷（car.trap = true）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ATV teleport"
-msgstr "ATV 传送"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -673,6 +783,11 @@ msgstr "增加点数"
 #, fuzzy
 msgid "Administration"
 msgstr "管理"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
+msgstr "你进入无线电塔后，雷达上会出现一艘飞船并发来一封乱码邮件。"
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy
@@ -739,6 +854,26 @@ msgstr "琥珀色"
 #, fuzzy
 msgid "Amount"
 msgstr "数量"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "An alien cry, then junk, food and nails are flung across part of the base."
+msgstr "一声外星叫声后，杂物、食物和钉子飞向基地的一部分。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "An ariral appears far away, follows you, grabs things, eats food and may punch."
+msgstr "一个 Ariral 出现在远处，跟着你走，乱拿东西、吃食物，还可能打人。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "An ariral comes and refuels your ATV."
+msgstr "一个 Ariral 过来给你的 ATV 加油。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "An ariral comes with a toolbox to work on your ATV."
+msgstr "一个 Ariral 带着工具箱来摆弄你的 ATV。"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -810,11 +945,6 @@ msgstr "自动"
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr "在你身处别人的游戏、且设置为「询问我」时可用。"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
-msgstr "黑色雾 + eyer_C 幽灵（mainGamemode）"
-
 #: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
@@ -824,6 +954,11 @@ msgstr "返回"
 #, fuzzy
 msgid "Backdrop"
 msgstr "底框"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Bad food is thrown to you; do not eat it."
+msgstr "有坏食物扔给你；别吃。"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -875,6 +1010,11 @@ msgstr "蓝色"
 msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr "已绑定到 %s。点击重新绑定，右键清除。"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Breaks the same Victor satellite dish server as break_Victor."
+msgstr "让 Victor 卫星天线服务器发生故障，与 break_Victor 是同一台。"
+
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Bring them here"
@@ -884,6 +1024,11 @@ msgstr "传送到我这里"
 #, fuzzy
 msgid "Building is done by the host for now."
 msgstr "目前建造由房主负责。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Bursts of spiked balls go off at four places around the base."
+msgstr "基地周围四处爆开一批带刺的球。"
 
 #: src/coop/config/setting_words.cpp
 msgid "By game mode"
@@ -995,6 +1140,11 @@ msgstr "时钟"
 #, fuzzy
 msgid "Close the program that holds the file and start the game again."
 msgstr "请关闭占用该文件的程序，然后重新启动游戏。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Clumps of garbage are dumped."
+msgstr "一堆堆垃圾团被倒出来。"
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy
@@ -1266,6 +1416,11 @@ msgstr "危险"
 msgid "Dark box"
 msgstr "深色底框"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Data drives are thrown to you, and they explode."
+msgstr "有数据存储盘扔给你，而且会爆炸。"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
 msgid "Day %d"
@@ -1417,6 +1572,16 @@ msgstr "请先保存完你的另一块白板。"
 msgid "Fired"
 msgstr "已触发"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Fog rolls in for a while."
+msgstr "雾气弥漫一阵子。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Food is thrown to you."
+msgstr "有食物扔给你。"
+
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "For Open port games: the host's address, or address:port."
@@ -1515,6 +1680,41 @@ msgstr "游戏规则"
 #, fuzzy
 msgid "Getting a code..."
 msgstr "正在获取加入码..."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a big-eyed face is painted on a wall."
+msgstr "墙上画出一幅大眼睛面孔的涂鸦。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a burger is painted on a wall."
+msgstr "墙上画出一幅汉堡涂鸦。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a mushroom is painted on a wall."
+msgstr "墙上画出一幅蘑菇涂鸦。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a shrimp at a window is painted on a wall."
+msgstr "墙上画出一幅窗边虾的涂鸦。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a sneaky ariral is painted on a wall."
+msgstr "墙上画出一幅鬼鬼祟祟的 Ariral 涂鸦。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of an ariral holding a shrimp is painted on a wall."
+msgstr "墙上画出一幅 Ariral 拿着虾的涂鸦。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of rain is painted on a wall."
+msgstr "墙上画出一幅下雨的涂鸦。"
 
 #: src/ui/dev_menu.cpp
 #, c-format
@@ -1636,6 +1836,11 @@ msgstr "房主工具"
 msgid "Hosted with"
 msgstr "开房方式"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Hostile tentacle balls appear and a base transformer breaks."
+msgstr "出现敌对的触手球，基地的一个变压器损坏。"
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 #| msgid "How far a voice carries. A whisper always stays near."
@@ -1683,6 +1888,11 @@ msgstr "开放麦克风模式下，多大声才会被听到。设置得略高于
 #, fuzzy
 msgid "In front of me"
 msgstr "在我面前"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "It starts raining."
+msgstr "开始下雨。"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -1828,6 +2038,11 @@ msgstr "放大或缩小聊天文字，只影响你自己的屏幕。"
 #| msgid "Makes your microphone louder or quieter, in decibels."
 msgid "Makes you louder or quieter for the others."
 msgstr "让别人听到的你更响或更轻。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Many eggs rain down from high in the sky."
+msgstr "大量的蛋从高空落下。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -2012,6 +2227,16 @@ msgstr "从不"
 #, fuzzy
 msgid "New code"
 msgstr "新的加入码"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Next time you wake, you and your bed are somewhere far away."
+msgstr "下次醒来时，你和你的床会在很远的地方。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Next time you wake, you are on a pillow in the treehouse."
+msgstr "下次醒来时，你会躺在树屋里的一个枕头上。"
 
 #: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -2206,6 +2431,11 @@ msgstr "在你选择之前不会下载任何内容。这些是服务器自己的
 msgid "Nothing matches that."
 msgstr "没有匹配的内容。"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Nothing right away; a special dream is queued for a later sleep."
+msgstr "不会立刻发生什么；之后睡觉时会做一个特殊的梦。"
+
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
@@ -2236,6 +2466,11 @@ msgstr "关闭：你的游戏不会列出，但仍会向服务器列表登记你
 msgid "Offline (seen before)"
 msgstr "离线（以前见过）"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Oil stains appear around the base."
+msgstr "基地周围出现油渍。"
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
@@ -2256,6 +2491,11 @@ msgstr ""
 "开启：公共游戏列表、加入码、无需开放端口即可通过互联网加入、更新检查。关闭：只能使用你自己的网络、通过 IP 加入或 VPN，以及你设置的自定义服务器列表。\n"
 "\n"
 "你创建的游戏会连同地址、名称、版本和玩家人数在那里登记。隐藏的游戏也会登记，以便其加入码可用，但不会列出，也不发送玩家名字。在游戏进行中关闭，会在该游戏结束后生效。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "One random gift or prank by the arirals, picked by your standing with them."
+msgstr "Ariral 随机给你一份礼物或一个恶作剧，取决于你在他们那里的声望。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2522,6 +2762,11 @@ msgstr "预览（放大）"
 msgid "Prop"
 msgstr "道具"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Props and food roll down a hill."
+msgstr "物品和食物从山坡上滚下来。"
+
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
 msgid "Purple"
@@ -2541,11 +2786,6 @@ msgstr "按键说话需要设置一个按键。"
 #, fuzzy
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让任何距离的所有人听到你，但事件进行时电台会受到干扰。开放麦克风：只要你的音量高于激活电平。按键：设置中的按键绑定。"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
-msgstr "随机的、按声望分级的 Ariral 恶作剧（summonArirPrank）"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
@@ -2652,6 +2892,11 @@ msgstr "恢复状态"
 msgid "Retry"
 msgstr "重试"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Rocks are thrown at the base."
+msgstr "有石头扔向基地。"
+
 #: src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Rules of this world"
@@ -2706,6 +2951,11 @@ msgstr "正在保存报告..."
 #, fuzzy
 msgid "Scare"
 msgstr "惊吓"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Scripted hacker text appears on the computer console."
+msgstr "电脑控制台上出现预先编好的黑客文字。"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -2952,6 +3202,16 @@ msgstr "别人拿着那个物品。"
 msgid "Someone else is drawing on this board."
 msgstr "别人正在这块板子上画画。"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Something crawls through the vents and bursts out; a keypad door may open."
+msgstr "有东西在通风管道里爬行并冲出来；带密码锁的门可能会打开。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Something knocks several times on a metal door, then stops."
+msgstr "有东西敲了几下金属门，然后停下。"
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "Something was sent before the identity was proved."
@@ -3022,6 +3282,11 @@ msgstr "竖条"
 msgid "Story"
 msgstr "剧情"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Strange alien cries are heard from three directions far away."
+msgstr "从远处三个方向传来奇怪的外星叫声。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Style"
@@ -3031,6 +3296,11 @@ msgstr "样式"
 #, fuzzy
 msgid "Sun position"
 msgstr "太阳位置"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Switches the red sky on; run it again to switch it off."
+msgstr "开启红色天空；再运行一次即可关闭。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3237,6 +3507,21 @@ msgstr "一起玩的时候不能走这条路。"
 msgid "That's your own server -- you're already hosting it."
 msgstr "那是你自己的服务器 —— 你已经在开房了。"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The Romeo and Sierra satellite dish servers break down."
+msgstr "Romeo 和 Sierra 卫星天线的服务器发生故障。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
+msgstr "Tango 天线的服务器发生故障；灰人的立牌在那座天线处等着你。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The Victor satellite dish server breaks down."
+msgstr "Victor 卫星天线的服务器发生故障。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
@@ -3246,6 +3531,11 @@ msgstr "另一个服务器列表的地址，例如你社团的列表。然后在
 #, fuzzy
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "封禁文件里有这个版本读不了的条目，所以现在做的封禁只在服务器停止前有效。详见日志。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The base power cuts out, then fluorescent tubes fall from above."
+msgstr "基地停电，随后有荧光灯管从上方掉落。"
 
 #: src/coop/cheats/sandbox_gate.cpp
 #, fuzzy
@@ -3652,6 +3942,71 @@ msgstr "玩家越多，每个人饿得越慢：两人时约为正常速度的四
 msgid "The name other players see. Applies when you next join or host."
 msgstr "其他玩家看到的名字。下次加入或创建游戏时生效。"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
+msgstr "下一个信号是你身后的画面；它会自行下载，然后收到一封邮件。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a live view of a vent in your base."
+msgstr "你接收到的下一个信号是你基地里一个通风口的实时画面。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a live view of a window in your base."
+msgstr "你接收到的下一个信号是你基地里一扇窗户的实时画面。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a live view of the sky above the base."
+msgstr "你接收到的下一个信号是基地上空的实时画面。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a picture of a pyramid head."
+msgstr "你接收到的下一个信号是一个金字塔形脑袋的图像。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a picture of an alien ship."
+msgstr "你接收到的下一个信号是一艘外星飞船的图像。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a picture of what looks like a wormhole."
+msgstr "你接收到的下一个信号是一张像虫洞的图像。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows a third ariral satellite message."
+msgstr "你接收到的下一个信号显示 Ariral 卫星的第三条信息。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows an ariral satellite and code-like text."
+msgstr "你接收到的下一个信号显示一颗 Ariral 卫星和类似代码的文字。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows the ariral satellite again, with new text."
+msgstr "你接收到的下一个信号再次显示 Ariral 卫星，文字是新的。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows two ariral ships and a strange message."
+msgstr "你接收到的下一个信号显示两艘 Ariral 飞船和一条奇怪的信息。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows two ariral ships and alien writing."
+msgstr "你接收到的下一个信号显示两艘 Ariral 飞船和外星文字。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The picnic is removed, along with every item lying within 30 m of it."
+msgstr "野餐点被移除，周围 30 米内的所有物品也一并消失。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "Shows the player's ping after the name. Open while the style is Custom."
@@ -3672,6 +4027,11 @@ msgstr "打印机已经在打印了。"
 #, fuzzy
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "多人游戏中属性工具不能更改那个"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The rain stops."
+msgstr "雨停了。"
 
 #: src/coop/props/remover_request.cpp
 #, fuzzy
@@ -3718,6 +4078,41 @@ msgstr "无法连接服务器列表。点击刷新重试"
 #, fuzzy, c-format
 msgid "The server list refused to list this game (%s)."
 msgstr "服务器列表拒绝列出这款游戏（%s）。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The sky goes pitch black, then comes back with a black hole in it."
+msgstr "天空变得一片漆黑，恢复后天上多了一个黑洞。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 1 of 6."
+msgstr "远处森林里的树屋直接进到建造阶段 1（共 6 个）。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 2 of 6."
+msgstr "远处森林里的树屋直接进到建造阶段 2（共 6 个）。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 3 of 6."
+msgstr "远处森林里的树屋直接进到建造阶段 3（共 6 个）。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 4 of 6."
+msgstr "远处森林里的树屋直接进到建造阶段 4（共 6 个）。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 5 of 6."
+msgstr "远处森林里的树屋直接进到建造阶段 5（共 6 个）。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 6 of 6."
+msgstr "远处森林里的树屋直接进到建造阶段 6（共 6 个）。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy, c-format
@@ -4008,26 +4403,6 @@ msgstr ""
 "UDP 端口 %1$u 已被占用（%2$s）。\n"
 "请关闭它，或在「设置 > 多人游戏：主机」中更改端口。"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "UFO drops a body (ufoDropper_body_C)"
-msgstr "UFO 投下一具尸体 (ufoDropper_body_C)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "UFO drops a body (window variant)"
-msgstr "UFO 投下一具尸体（窗户版）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "UFO drops a car (ufoDropper_car_C)"
-msgstr "UFO 投下一辆汽车 (ufoDropper_car_C)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "UFO drops a tank + pig"
-msgstr "UFO 投下一个油罐 + 猪"
-
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Unlimited"
@@ -4123,6 +4498,71 @@ msgstr "正在等待房主的设置。"
 #, fuzzy
 msgid "Waits for a volume"
 msgstr "等待一个音量"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk by: a door opens, and a few seconds later the lights are switched."
+msgstr "路过时：一扇门打开，几秒后电灯开关被拨动。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk by: someone enters the keypad code and a locked door opens."
+msgstr "路过时：有人输入密码，锁着的门打开。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk into the Signal Lab: killer wisps and a giant three-legged walker appear."
+msgstr "走进信号实验室：会出现杀人幽火和一个巨大的三足步行者。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and a door keypad types by itself, then refuses the code."
+msgstr "走到某个地点，门上的密码键盘会自己输入，然后拒绝该密码。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and a swarm of glowing wisps appears far in the sky."
+msgstr "走到某个地点，远处天空会出现一群发光的幽火。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and an obelisk appears outside the base."
+msgstr "走到某个地点，基地外会出现一座方尖碑。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and mannequins and cups appear in the base."
+msgstr "走到某个地点，基地里会出现人体模型和杯子。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and piles of garbage appear."
+msgstr "走到某个地点，会出现一堆堆垃圾。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and two strange gas cans appear in the base."
+msgstr "走到某个地点，基地里会出现两个古怪的油桶。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot: a huge distant call sounds and the screen shakes."
+msgstr "走到某个地点：远处传来一声巨大的呼唤，画面随之震动。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot: an ariral visits with cookies; some can be poisoned."
+msgstr "走到某个地点：一个 Ariral 带着饼干来访；有些可能下了毒。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot: knocks on a metal door, then an alien egg appears."
+msgstr "走到某个地点：金属门上传来敲击声，随后出现一颗外星蛋。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
+msgstr "走到楼上某处：一个通风口盖子弹开并砸落。"
 
 #: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -4232,6 +4672,16 @@ msgstr ""
 #, fuzzy
 msgid "With stats"
 msgstr "与状态同行"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "With the Funny rule on, at a certain spot: a scream, a thud, then a gun and shrimp pack."
+msgstr "开启 Funny rule 后，在某个地点：一声尖叫、一声闷响，然后出现一把枪和一盒虾。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "With the Funny rule on, walk to a certain spot: a following ariral appears upstairs."
+msgstr "开启 Funny rule 规则后，走到某个地点：楼上会出现一个跟着你的 Ariral。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -4363,6 +4813,16 @@ msgstr "你已经挖了太多坑了。"
 msgid "You were sent to the crematorium."
 msgstr "你被送进了焚化炉。"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Your ATV flashes back to the base and its fuel is reset."
+msgstr "你的 ATV 瞬间回到基地，油量被重置。"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Your ATV is booby-trapped and blows up when you drive it."
+msgstr "你的 ATV 被装了陷阱，一开就会爆炸。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Your address"
@@ -4489,11 +4949,6 @@ msgid "and %d more (Settings, Multiplayer: Help)"
 msgid_plural "and %d more (Settings, Multiplayer: Help)"
 msgstr[0] "另有 %d 个（设置，多人游戏：帮助）"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "anomalous flowers (mainGamemode.flowerSpawner)"
-msgstr "异常花朵 (mainGamemode.flowerSpawner)"
-
 #: src/coop/session/host_state.cpp
 #, fuzzy
 msgid "another copy of the game"
@@ -4504,129 +4959,9 @@ msgstr "游戏的另一个实例"
 msgid "another program"
 msgstr "另一个程序"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "anti-gravity (gated isPhysicalEvents)"
-msgstr "反重力（受 isPhysicalEvents 限制）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral 'sus' interaction (per-player)"
-msgstr "Ariral“可疑”互动（每名玩家）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral ATV repair (toolbox)"
-msgstr "Ariral 修理 ATV（工具箱）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral refuels the ATV"
-msgstr "Ariral 给 ATV 加油"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral satellite signal"
-msgstr "Ariral 卫星信号"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral signal (forceObjects)"
-msgstr "Ariral 信号 (forceObjects)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral speak message (forceObjects)"
-msgstr "Ariral 说话消息 (forceObjects)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral throws SPIKED food (bad tier)"
-msgstr "Ariral 扔下掺毒食物（差等级）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral throws a drive prop (good tier)"
-msgstr "Ariral 扔下硬盘道具（好等级）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral throws a food prop (good tier)"
-msgstr "Ariral 扔下食物道具（好等级）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral throws an EXPLOSIVE drive (bad tier)"
-msgstr "Ariral 扔下会爆炸的硬盘（差等级）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral treehouse build stage 0"
-msgstr "Ariral 树屋建造阶段 0"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms a paper-gray prop scare"
-msgstr "触发纸灰色道具惊吓"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms a wisp_C swarm"
-msgstr "触发 wisp_C 鬼火群"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms arirShip_C (radio-tower ariral ship)"
-msgstr "触发 arirShip_C（无线电塔 Ariral 飞船）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms prop_arirEgg_C"
-msgstr "触发 prop_arirEgg_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms prop_cookiebox_C"
-msgstr "触发 prop_cookiebox_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms the piramid structure"
-msgstr "触发金字塔建筑"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms the warning obelisk + alarms"
-msgstr "触发警告方尖碑和警报"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
-msgstr "坏太阳 (mainGamemode.'Spawn Bad Sun')"
-
 #: src/ui/admin_panel.cpp
 msgid "banned"
 msgstr "已封禁"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "boar invasion (90 min)"
-msgstr "野猪入侵（90 分钟）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "bottom-hole controller"
-msgstr "底洞控制器"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "breaks the Romeo/Sierra servers"
-msgstr "弄坏 Romeo/Sierra 服务器"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "breaks the Victor servers"
-msgstr "弄坏 Victor 服务器"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4648,115 +4983,20 @@ msgstr "天"
 msgid "day %d"
 msgstr "第 %d 天"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "day-47 END (roar; alphaFinish gate)"
-msgstr "第 47 天结局（咆哮；alphaFinish 条件）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "daynightCycle.causeRain(false)"
-msgstr "daynightCycle.causeRain(false)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "daynightCycle.causeRain(true)"
-msgstr "daynightCycle.causeRain(true)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "door keypad guessed (event_passwordGuesser_C)"
-msgstr "门禁密码被猜中 (event_passwordGuesser_C)"
-
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format
 msgid "down %1$s  %2$s"
 msgstr "接收 %1$s  %2$s"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "drops a croissant + the enacros note"
-msgstr "掉落一个羊角面包和 enacros 便条"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "drops sushi + the enasus note"
-msgstr "掉落寿司和 enasus 便条"
 
 #: src/coop/commands/command_complete.cpp
 #, fuzzy
 msgid "duration"
 msgstr "时长"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "event_crys"
-msgstr "event_crys"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "explosive gascans (event_funnyGascans_C)"
-msgstr "会爆炸的汽油罐 (event_funnyGascans_C)"
-
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
 msgid "first 20 matches"
 msgstr "前 20 个匹配项"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "forceObjects += looker"
-msgstr "forceObjects += looker"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "forceObjects += looker (sky)"
-msgstr "forceObjects += looker（天空）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "forceObjects += looker (window)"
-msgstr "forceObjects += looker（窗户）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 0 (grime_arirGraffiti_C)"
-msgstr "涂鸦贴花变体 0 (grime_arirGraffiti_C)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 1"
-msgstr "涂鸦贴花变体 1"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 2"
-msgstr "涂鸦贴花变体 2"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 3"
-msgstr "涂鸦贴花变体 3"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 4"
-msgstr "涂鸦贴花变体 4"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 5"
-msgstr "涂鸦贴花变体 5"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 6"
-msgstr "涂鸦贴花变体 6"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "gray forest invasion controller"
-msgstr "灰色森林入侵控制器"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -4778,20 +5018,10 @@ msgstr "最高延迟 %d 毫秒"
 msgid "host"
 msgstr "房主"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "insomniac spawn attempt (internally gated -- may no-op)"
-msgstr "失眠者生成尝试（内部有条件限制——可能无效果）"
-
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
 msgid "joining..."
 msgstr "加入中..."
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "lights turn off (event_lightsTurnoffer_C)"
-msgstr "灯光熄灭 (event_lightsTurnoffer_C)"
 
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format
@@ -4885,11 +5115,6 @@ msgstr "下方有新消息"
 msgid "no microphone"
 msgstr "没有麦克风"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "noiser_C x3 (alien noises)"
-msgstr "noiser_C x3（外星噪音）"
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "not blocked"
@@ -4915,36 +5140,6 @@ msgstr "其他版本"
 msgid "password"
 msgstr "密码"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player false-enter scare"
-msgstr "每名玩家的假进门惊吓"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player gray hallucination"
-msgstr "每名玩家的灰色幻觉"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player mannequin scare"
-msgstr "每名玩家的人体模特惊吓"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player toe-stab scare"
-msgstr "每名玩家的刺脚趾惊吓"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player vent scare"
-msgstr "每名玩家的通风口惊吓"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "picnic signal (forceObjects)"
-msgstr "野餐信号 (forceObjects)"
-
 #: src/coop/content_policy/transfer_hud.cpp
 #, fuzzy
 msgid "pictures"
@@ -4959,16 +5154,6 @@ msgstr "延迟 %1$d 毫秒  丢包 %2$d%%"
 #, fuzzy, c-format
 msgid "ping %d ms"
 msgstr "延迟 %d 毫秒"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "piramid signal (forceObjects)"
-msgstr "金字塔信号 (forceObjects)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "places the picnic props"
-msgstr "摆放野餐道具"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4985,165 +5170,20 @@ msgstr "随机玩家"
 msgid "reason (shown in the Banned list)"
 msgstr "原因（显示在封禁列表中）"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "red-sky ambience (mainGamemode.spawnRedSky)"
-msgstr "红色天空氛围 (mainGamemode.spawnRedSky)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "removes the picnic props"
-msgstr "移除野餐道具"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "rep-gated"
 msgstr "受声望限制"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "rockThrower_C x3 (rocks at window)"
-msgstr "rockThrower_C x3（朝窗户扔石头）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "shooting-star/meteor emitter (eff_shootingStar_rain)"
-msgstr "流星/陨石发射器 (eff_shootingStar_rain)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "sleep/dream (trigger_bedEvent)"
-msgstr "睡眠/梦境 (trigger_bedEvent)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "solar sky/light flash + boom"
-msgstr "太阳天空/光线闪烁和轰鸣"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns alienJump_C"
-msgstr "生成 alienJump_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns arirBusterSpawner_C"
-msgstr "生成 arirBusterSpawner_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns arirTrasher_C"
-msgstr "生成 arirTrasher_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns begoExplosion_C x4"
-msgstr "生成 begoExplosion_C x4"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns event_vaccine_C"
-msgstr "生成 event_vaccine_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns hillRollerSpawner_C"
-msgstr "生成 hillRollerSpawner_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns kocker_C (vent banging)"
-msgstr "生成 kocker_C（敲打通风口）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns morningUfo_C"
-msgstr "生成 morningUfo_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns npc_arirFollower_C"
-msgstr "生成 npc_arirFollower_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns oilStainSpawn_C x8"
-msgstr "生成 oilStainSpawn_C x8"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns prop_bombbox_C"
-msgstr "生成 prop_bombbox_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns prop_cookiebox_C (gift)"
-msgstr "生成 prop_cookiebox_C（礼物）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns saltpile_C (salt heart)"
-msgstr "生成 saltpile_C（盐心）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns soltomiaCleaning_C"
-msgstr "生成 soltomiaCleaning_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns tentacleBallsFollower_C"
-msgstr "生成 tentacleBallsFollower_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns the dreambase + pivots"
-msgstr "生成梦境基地和枢轴"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns the rozitBorg mothership"
-msgstr "生成 rozitBorg 母舰"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns ventCrawler_C"
-msgstr "生成 ventCrawler_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "superEgger_C invasion"
-msgstr "superEgger_C 入侵"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
 msgid "talking"
 msgstr "正在说话"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "teleports the triggering player"
-msgstr "传送触发者"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "terminal types commands (event_consoleWrite_C)"
-msgstr "终端输入命令 (event_consoleWrite_C)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "the 'peace' signal (forceObjects)"
-msgstr "“和平”信号 (forceObjects)"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "the radio"
 msgstr "收音机"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
-msgstr "立即生成浓厚的滚动大雾 (weatherFogController_C，5-20 分钟)"
 
 #: src/coop/interactables/claim_deny_gate.cpp
 #, fuzzy
@@ -5154,41 +5194,6 @@ msgstr "这台设备"
 #, fuzzy
 msgid "this player"
 msgstr "这名玩家"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "trash props at doorways"
-msgstr "门口的垃圾道具"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 1"
-msgstr "树屋建造阶段 1"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 2"
-msgstr "树屋建造阶段 2"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 3"
-msgstr "树屋建造阶段 3"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 4"
-msgstr "树屋建造阶段 4"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 5 (final)"
-msgstr "树屋建造阶段 5（最终）"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse kidnapping (sleep -> teleport)"
-msgstr "树屋绑架（睡眠 -> 传送）"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy

@@ -586,8 +586,43 @@ msgstr "(ваш сервер)"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
-msgid "2nd Victor server break"
-msgstr "Второй сбой сервера Виктора"
+msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
+msgstr "НЛО сбрасывает тело в другом месте; пока оно лежит, керфур может лишиться детали."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A UFO drops a body; a nearby kerfur may lose a part while it is there."
+msgstr "НЛО сбрасывает тело; пока оно лежит, керфур поблизости может лишиться детали."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A UFO drops an explosive vehicle."
+msgstr "НЛО сбрасывает взрывоопасную машину."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A UFO flies across the sky."
+msgstr "По небу пролетает НЛО."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A black fog with whispers falls, and eyes may watch you from it."
+msgstr "Опускается чёрный туман с шёпотом, и из него за вами могут следить глаза."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A box appears in the base; it explodes when you use it."
+msgstr "На базе появляется коробка; при использовании она взрывается."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A box of cookies appears in the base."
+msgstr "На базе появляется коробка печенья."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A crate with a vaccine and a note urging you to use it appears in the base."
+msgstr "На базе появляется ящик с вакциной и запиской, настойчиво советующей её применить."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -595,11 +630,51 @@ msgstr "Второй сбой сервера Виктора"
 msgid "A dark box behind the plate, for bright ground."
 msgstr "Тёмный фон за табличкой, для светлых мест."
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A data drive is thrown to you."
+msgstr "Вам подбрасывают накопитель с данными."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A deadly sun appears; stay under cover or it wounds you."
+msgstr "Появляется смертоносное солнце: оставайтесь в укрытии, иначе оно вас ранит."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A drone delivers a sushi order with a note."
+msgstr "Дрон привозит заказ суши с запиской."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A drone delivers five croissants with a note."
+msgstr "Дрон привозит пять круассанов с запиской."
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 #| msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
 msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
 msgstr "Несколько слов о вашей игре для тех, кто выбирает её в списке. Изменения появляются там в течение минуты."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A fight breaks out around the treehouse: gunmen, boar creatures and tanks."
+msgstr "У домика на дереве начинается бой: стрелки, кабанообразные существа и танки."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A generator breaks and loose things in the base float, then fall."
+msgstr "Генератор ломается, а незакреплённые вещи на базе взлетают и затем падают."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A hole opens in the base grate onto a strange room with a patrol inside."
+msgstr "В решётке на базе открывается дыра в странную комнату, где ходит патруль."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A huge alien ship passes over and the whole world shakes."
+msgstr "Над вами пролетает огромный инопланетный корабль, и весь мир трясётся."
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
@@ -610,6 +685,16 @@ msgstr "Любой может присвоить себе название. Кл
 #, fuzzy
 msgid "A newer connection with your identity replaced this one."
 msgstr "Более новое подключение с вашей личностью заменило это."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A notebook and a small camp with crates and food appear far from the base."
+msgstr "Далеко от базы появляются блокнот и небольшой лагерь с ящиками и едой."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A picnic with empty shrimp packs and a heater appears far from the base."
+msgstr "Далеко от базы появляется пикник с пустыми упаковками креветок и обогревателем."
 
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
@@ -636,25 +721,50 @@ msgstr "Подтверждение пришло раньше приветств�
 msgid "A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
 msgstr "В этой сборке игры не найден нужный элемент меню (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A salt pile appears far away with a small item dropped beside it."
+msgstr "Где-то вдали появляется куча соли, а рядом с ней падает небольшой предмет."
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "A second hello arrived on one connection."
 msgstr "По одному подключению пришло второе приветствие."
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A shower of shooting stars crosses the sky."
+msgstr "По небу проносится звездопад."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A signal from a locker camera; looking into that locker saves and quits the game."
+msgstr "Сигнал с камеры в шкафчике: если заглянуть в этот шкафчик, игра сохранится и закроется."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A solar blast cuts the base power: switches, lights and sockets go off."
+msgstr "Солнечный удар обесточивает базу: выключатели, свет и розетки отключаются."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A transformer and your ATV fail, and a grey attacks you."
+msgstr "Выходят из строя трансформатор и ваш квадроцикл, и на вас нападает серый."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A transformer breaks and a UFO drops a tank or a boar-like creature."
+msgstr "Трансформатор ломается, и НЛО сбрасывает танк или похожее на кабана существо."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "A visitor washes the ATV, unjams doors and leaves a sponge behind."
+msgstr "Гость моет квадроцикл, расклинивает заклинившие двери и оставляет губку."
+
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "ABCD-2345"
 msgstr "ABCD-2345"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ATV boobytrap (car.trap = true)"
-msgstr "Ловушка на квадроцикле (car.trap = true)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ATV teleport"
-msgstr "Телепорт квадроцикла"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -685,6 +795,11 @@ msgstr "Добавить очки"
 #, fuzzy
 msgid "Administration"
 msgstr "Администрирование"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
+msgstr "Когда вы войдёте в радиовышку, на радаре появится корабль и пришлёт искажённое письмо."
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy
@@ -751,6 +866,26 @@ msgstr "Янтарный"
 #, fuzzy
 msgid "Amount"
 msgstr "Количество"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "An alien cry, then junk, food and nails are flung across part of the base."
+msgstr "Раздаётся инопланетный крик, и по части базы разлетаются хлам, еда и гвозди."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "An ariral appears far away, follows you, grabs things, eats food and may punch."
+msgstr "Где-то вдали появляется арирал: он ходит за вами, хватает вещи, ест еду и может ударить."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "An ariral comes and refuels your ATV."
+msgstr "Приходит арирал и заправляет ваш квадроцикл."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "An ariral comes with a toolbox to work on your ATV."
+msgstr "Приходит арирал с ящиком инструментов и возится с вашим квадроциклом."
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -822,11 +957,6 @@ msgstr "Автоматически"
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr "Доступно, пока вы в чужой игре, а настройка стоит на «Спрашивать при подключении к серверу»."
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
-msgstr "ЧЁРНЫЙ туман + призраки eyer_C (mainGamemode)"
-
 #: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
@@ -836,6 +966,11 @@ msgstr "Назад"
 #, fuzzy
 msgid "Backdrop"
 msgstr "Подложка"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Bad food is thrown to you; do not eat it."
+msgstr "Вам подбрасывают испорченную еду — не ешьте её."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -887,6 +1022,11 @@ msgstr "Синий"
 msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr "Назначено: %s. Щёлкните, чтобы переназначить, правый щелчок -- сбросить."
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Breaks the same Victor satellite dish server as break_Victor."
+msgstr "Ломает тот же сервер тарелки Victor, что и break_Victor."
+
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Bring them here"
@@ -896,6 +1036,11 @@ msgstr "Перенести ко мне"
 #, fuzzy
 msgid "Building is done by the host for now."
 msgstr "Пока строит только хост."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Bursts of spiked balls go off at four places around the base."
+msgstr "В четырёх местах вокруг базы разлетаются шипастые шары."
 
 #: src/coop/config/setting_words.cpp
 msgid "By game mode"
@@ -1007,6 +1152,11 @@ msgstr "Часы"
 #, fuzzy
 msgid "Close the program that holds the file and start the game again."
 msgstr "Закройте программу, которая удерживает файл, и запустите игру снова."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Clumps of garbage are dumped."
+msgstr "Где-то вываливают комья мусора."
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy
@@ -1278,6 +1428,11 @@ msgstr "Опасно"
 msgid "Dark box"
 msgstr "Тёмный фон"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Data drives are thrown to you, and they explode."
+msgstr "Вам подбрасывают накопители, и они взрываются."
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
 msgid "Day %d"
@@ -1429,6 +1584,16 @@ msgstr "Сначала закончите сохранять вашу другу
 msgid "Fired"
 msgstr "Запущено"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Fog rolls in for a while."
+msgstr "На какое-то время опускается туман."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Food is thrown to you."
+msgstr "Вам подбрасывают еду."
+
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "For Open port games: the host's address, or address:port."
@@ -1527,6 +1692,41 @@ msgstr "Правила игры"
 #, fuzzy
 msgid "Getting a code..."
 msgstr "Получение кода..."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a big-eyed face is painted on a wall."
+msgstr "На стене появляется граффити с большеглазым лицом."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a burger is painted on a wall."
+msgstr "На стене появляется граффити с бургером."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a mushroom is painted on a wall."
+msgstr "На стене появляется граффити с грибом."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a shrimp at a window is painted on a wall."
+msgstr "На стене появляется граффити: креветка у окна."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of a sneaky ariral is painted on a wall."
+msgstr "На стене появляется граффити с крадущимся ариралом."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of an ariral holding a shrimp is painted on a wall."
+msgstr "На стене появляется граффити: арирал с креветкой в руках."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Graffiti of rain is painted on a wall."
+msgstr "На стене появляется граффити с дождём."
 
 #: src/ui/dev_menu.cpp
 #, fuzzy, c-format
@@ -1648,6 +1848,11 @@ msgstr "Инструменты хоста"
 msgid "Hosted with"
 msgstr "Способ открытия игры"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Hostile tentacle balls appear and a base transformer breaks."
+msgstr "Появляются враждебные шары с щупальцами, а трансформатор на базе ломается."
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 #| msgid "How far a voice carries. A whisper always stays near."
@@ -1695,6 +1900,11 @@ msgstr "В режиме «Открытый микрофон» — насколь
 #, fuzzy
 msgid "In front of me"
 msgstr "Передо мной"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "It starts raining."
+msgstr "Начинается дождь."
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -1840,6 +2050,11 @@ msgstr "Делает текст чата крупнее или мельче, т�
 #| msgid "Makes your microphone louder or quieter, in decibels."
 msgid "Makes you louder or quieter for the others."
 msgstr "Делает вас громче или тише для остальных."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Many eggs rain down from high in the sky."
+msgstr "С большой высоты с неба сыплется множество яиц."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -2026,6 +2241,16 @@ msgstr "Никогда"
 #, fuzzy
 msgid "New code"
 msgstr "Новый код"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Next time you wake, you and your bed are somewhere far away."
+msgstr "Когда вы проснётесь в следующий раз, вы вместе с кроватью окажетесь где-то далеко."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Next time you wake, you are on a pillow in the treehouse."
+msgstr "Когда вы проснётесь в следующий раз, вы окажетесь на подушке в домике на дереве."
 
 #: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -2222,6 +2447,11 @@ msgstr "Ничего не загружается, пока вы не выбер�
 msgid "Nothing matches that."
 msgstr "Ничего не найдено."
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Nothing right away; a special dream is queued for a later sleep."
+msgstr "Сразу ничего не происходит: особый сон приснится вам позже."
+
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
@@ -2252,6 +2482,11 @@ msgstr "Выкл.: игра не показывается в списке, но 
 msgid "Offline (seen before)"
 msgstr "Не в сети (был ранее)"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Oil stains appear around the base."
+msgstr "Вокруг базы появляются масляные пятна."
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
@@ -2272,6 +2507,11 @@ msgstr ""
 "Вкл.: общий список игр, коды для входа, подключение через интернет без открытия порта, проверка обновлений. Выкл.: только ваша сеть, «Подключиться по IP» или VPN и ваш собственный список серверов, если он задан.\n"
 "\n"
 "Ваша игра регистрируется там с адресом, названием, версией и числом игроков. Скрытая игра тоже регистрируется, чтобы работал её код, но не попадает в список и не отправляет имён игроков. Если выключить во время игры, это подействует после её окончания."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "One random gift or prank by the arirals, picked by your standing with them."
+msgstr "Один случайный подарок или розыгрыш от ариралов — в зависимости от вашей репутации у них."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2540,6 +2780,11 @@ msgstr "Предпросмотр (увеличен)"
 msgid "Prop"
 msgstr "Объект"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Props and food roll down a hill."
+msgstr "С холма катятся предметы и еда."
+
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
 msgid "Purple"
@@ -2559,11 +2804,6 @@ msgstr "Для режима «Нажми и говори» нужна клави
 #, fuzzy
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. «Открытый микрофон»: когда вы говорите громче уровня активации. Клавиши: Настройки, «Управление»."
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
-msgstr "СЛУЧАЙНАЯ шутка арирала по уровню репутации (summonArirPrank)"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
@@ -2670,6 +2910,11 @@ msgstr "Восстановить показатели"
 msgid "Retry"
 msgstr "Повторить"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Rocks are thrown at the base."
+msgstr "В базу кидают камни."
+
 #: src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Rules of this world"
@@ -2724,6 +2969,11 @@ msgstr "Сохранение отчёта..."
 #, fuzzy
 msgid "Scare"
 msgstr "Испуг"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Scripted hacker text appears on the computer console."
+msgstr "В консоли компьютера появляется заготовленный «хакерский» текст."
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -2974,6 +3224,16 @@ msgstr "Этот предмет у кого-то другого."
 msgid "Someone else is drawing on this board."
 msgstr "На этой доске уже кто-то рисует."
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Something crawls through the vents and bursts out; a keypad door may open."
+msgstr "Что-то ползает по вентиляции и вырывается наружу; может открыться дверь с кодовым замком."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Something knocks several times on a metal door, then stops."
+msgstr "Кто-то несколько раз стучит в металлическую дверь и затихает."
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "Something was sent before the identity was proved."
@@ -3044,6 +3304,11 @@ msgstr "Палочки"
 msgid "Story"
 msgstr "Сюжетный"
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Strange alien cries are heard from three directions far away."
+msgstr "Издалека с трёх сторон доносятся странные инопланетные крики."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Style"
@@ -3053,6 +3318,11 @@ msgstr "Стиль"
 #, fuzzy
 msgid "Sun position"
 msgstr "Положение солнца"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Switches the red sky on; run it again to switch it off."
+msgstr "Включает красное небо; запустите ещё раз, чтобы выключить."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3259,6 +3529,21 @@ msgstr "Этот путь закрыт, пока вы играете вмест�
 msgid "That's your own server -- you're already hosting it."
 msgstr "Это ваш собственный сервер -- вы уже его открыли."
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The Romeo and Sierra satellite dish servers break down."
+msgstr "Серверы спутниковых тарелок Romeo и Sierra выходят из строя."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
+msgstr "Сервер тарелки Tango ломается; у этой тарелки вас ждут картонные серые."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The Victor satellite dish server breaks down."
+msgstr "Сервер спутниковой тарелки Victor выходит из строя."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
@@ -3268,6 +3553,11 @@ msgstr "Адрес другого списка серверов, наприме�
 #, fuzzy
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "В файле банов есть записи, которые эта версия не может прочитать, поэтому новые баны действуют только до остановки сервера. Подробности в журнале."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The base power cuts out, then fluorescent tubes fall from above."
+msgstr "На базе пропадает электричество, затем сверху падают люминесцентные лампы."
 
 #: src/coop/cheats/sandbox_gate.cpp
 #, fuzzy
@@ -3674,6 +3964,71 @@ msgstr "Чем больше игроков, тем медленнее все г�
 msgid "The name other players see. Applies when you next join or host."
 msgstr "Имя, которое видят другие игроки. Применяется при следующем входе в игру или её создании."
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
+msgstr "Следующий сигнал — вид из-за вашей спины; он скачивается сам, затем приходит письмо."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a live view of a vent in your base."
+msgstr "Следующий пойманный сигнал — прямая трансляция вентиляции вашей базы."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a live view of a window in your base."
+msgstr "Следующий пойманный сигнал — прямая трансляция одного из окон вашей базы."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a live view of the sky above the base."
+msgstr "Следующий пойманный сигнал — прямая трансляция неба над базой."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a picture of a pyramid head."
+msgstr "Следующий пойманный сигнал — снимок пирамидальной головы."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a picture of an alien ship."
+msgstr "Следующий пойманный сигнал — снимок инопланетного корабля."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch is a picture of what looks like a wormhole."
+msgstr "Следующий пойманный сигнал — снимок чего-то похожего на червоточину."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows a third ariral satellite message."
+msgstr "В следующем пойманном сигнале — третье сообщение со спутника ариралов."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows an ariral satellite and code-like text."
+msgstr "В следующем пойманном сигнале — спутник ариралов и похожий на код текст."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows the ariral satellite again, with new text."
+msgstr "В следующем пойманном сигнале — снова спутник ариралов, уже с новым текстом."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows two ariral ships and a strange message."
+msgstr "В следующем пойманном сигнале — два корабля ариралов и странное сообщение."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The next signal you catch shows two ariral ships and alien writing."
+msgstr "В следующем пойманном сигнале — два корабля ариралов и инопланетные письмена."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The picnic is removed, along with every item lying within 30 m of it."
+msgstr "Пикник исчезает вместе со всеми предметами в радиусе 30 м от него."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "Shows the player's ping after the name. Open while the style is Custom."
@@ -3694,6 +4049,11 @@ msgstr "Принтер уже печатает."
 #, fuzzy
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "Инструмент свойств не может изменить это в мультиплеере"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The rain stops."
+msgstr "Дождь прекращается."
 
 #: src/coop/props/remover_request.cpp
 #, fuzzy
@@ -3740,6 +4100,41 @@ msgstr "Список серверов недоступен. Обновите, ч
 #, fuzzy, c-format
 msgid "The server list refused to list this game (%s)."
 msgstr "Список серверов отказался публиковать эту игру (%s)."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The sky goes pitch black, then comes back with a black hole in it."
+msgstr "Небо становится непроглядно чёрным, а когда возвращается, в нём — чёрная дыра."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 1 of 6."
+msgstr "Домик на дереве в дальнем лесу сразу переходит к стадии постройки 1 из 6."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 2 of 6."
+msgstr "Домик на дереве в дальнем лесу сразу переходит к стадии постройки 2 из 6."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 3 of 6."
+msgstr "Домик на дереве в дальнем лесу сразу переходит к стадии постройки 3 из 6."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 4 of 6."
+msgstr "Домик на дереве в дальнем лесу сразу переходит к стадии постройки 4 из 6."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 5 of 6."
+msgstr "Домик на дереве в дальнем лесу сразу переходит к стадии постройки 5 из 6."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "The treehouse in the far forest jumps to building stage 6 of 6."
+msgstr "Домик на дереве в дальнем лесу сразу переходит к стадии постройки 6 из 6."
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy, c-format
@@ -4030,26 +4425,6 @@ msgstr ""
 "UDP-порт %1$u уже занят (%2$s).\n"
 "Закройте эту программу или смените порт: Настройки > Мультиплеер: Хостинг."
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "UFO drops a body (ufoDropper_body_C)"
-msgstr "НЛО сбрасывает тело (ufoDropper_body_C)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "UFO drops a body (window variant)"
-msgstr "НЛО сбрасывает тело (вариант с окном)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "UFO drops a car (ufoDropper_car_C)"
-msgstr "НЛО сбрасывает машину (ufoDropper_car_C)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "UFO drops a tank + pig"
-msgstr "НЛО сбрасывает танк и свинью"
-
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Unlimited"
@@ -4145,6 +4520,71 @@ msgstr "Ожидание настроек хоста."
 #, fuzzy
 msgid "Waits for a volume"
 msgstr "Ждёт зону-триггер"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk by: a door opens, and a few seconds later the lights are switched."
+msgstr "Пройдите мимо: дверь открывается, а через несколько секунд щёлкает выключатель."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk by: someone enters the keypad code and a locked door opens."
+msgstr "Пройдите мимо: кто-то набирает код, и запертая дверь открывается."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk into the Signal Lab: killer wisps and a giant three-legged walker appear."
+msgstr "Зайдите в сигнальную лабораторию: появятся огоньки-убийцы и огромный трёхногий шагоход."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and a door keypad types by itself, then refuses the code."
+msgstr "Дойдите до места: кодовый замок двери сам начнёт набирать код и отклонит его."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and a swarm of glowing wisps appears far in the sky."
+msgstr "Дойдите до определённого места, и далеко в небе появится рой светящихся огоньков."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and an obelisk appears outside the base."
+msgstr "Дойдите до определённого места, и за пределами базы появится обелиск."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and mannequins and cups appear in the base."
+msgstr "Дойдите до определённого места, и на базе появятся манекены и чашки."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and piles of garbage appear."
+msgstr "Дойдите до определённого места, и появятся кучи мусора."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot and two strange gas cans appear in the base."
+msgstr "Дойдите до определённого места, и на базе появятся две странные канистры."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot: a huge distant call sounds and the screen shakes."
+msgstr "Дойдите до определённого места: вдали раздаётся могучий зов, и экран трясётся."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot: an ariral visits with cookies; some can be poisoned."
+msgstr "Дойдите до определённого места: арирал принесёт печенье; часть может быть отравлена."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a certain spot: knocks on a metal door, then an alien egg appears."
+msgstr "Дойдите до определённого места: стук в металлическую дверь, затем появляется инопланетное яйцо."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
+msgstr "Подойдите к месту наверху: крышка вентиляции срывается и с грохотом падает."
 
 #: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -4254,6 +4694,16 @@ msgstr ""
 #, fuzzy
 msgid "With stats"
 msgstr "Со статами"
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "With the Funny rule on, at a certain spot: a scream, a thud, then a gun and shrimp pack."
+msgstr "При включённом Funny rule в определённом месте: крик, удар, затем пистолет и пачка креветок."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "With the Funny rule on, walk to a certain spot: a following ariral appears upstairs."
+msgstr "При включённом правиле Funny rule дойдите до места: наверху появится арирал, который пойдёт за вами."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -4385,6 +4835,16 @@ msgstr "Вы уже выкопали слишком много ям."
 msgid "You were sent to the crematorium."
 msgstr "Вас отправили в крематорий."
 
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Your ATV flashes back to the base and its fuel is reset."
+msgstr "Ваш квадроцикл переносится на базу, а уровень топлива сбрасывается."
+
+#: src/coop/dev/event_trigger.cpp
+#, fuzzy
+msgid "Your ATV is booby-trapped and blows up when you drive it."
+msgstr "Ваш квадроцикл заминирован и взорвётся, когда вы на нём поедете."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Your address"
@@ -4514,11 +4974,6 @@ msgstr[0] "и ещё %d (Настройки, Мультиплеер: Справ�
 msgstr[1] "и ещё %d (Настройки, Мультиплеер: Справка)"
 msgstr[2] "и ещё %d (Настройки, Мультиплеер: Справка)"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "anomalous flowers (mainGamemode.flowerSpawner)"
-msgstr "аномальные цветы (mainGamemode.flowerSpawner)"
-
 #: src/coop/session/host_state.cpp
 #, fuzzy
 msgid "another copy of the game"
@@ -4529,130 +4984,10 @@ msgstr "другая копия игры"
 msgid "another program"
 msgstr "другая программа"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "anti-gravity (gated isPhysicalEvents)"
-msgstr "антигравитация (зависит от isPhysicalEvents)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral 'sus' interaction (per-player)"
-msgstr "взаимодействие арирала «sus» (для каждого игрока)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral ATV repair (toolbox)"
-msgstr "арирал чинит квадроцикл (ремкомплект)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral refuels the ATV"
-msgstr "арирал заправляет квадроцикл"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral satellite signal"
-msgstr "спутниковый сигнал ариралов"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral signal (forceObjects)"
-msgstr "сигнал ариралов (forceObjects)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral speak message (forceObjects)"
-msgstr "арирал передаёт сообщение (forceObjects)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral throws SPIKED food (bad tier)"
-msgstr "арирал бросает ЗАРАЖЁННУЮ еду (плохой уровень)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral throws a drive prop (good tier)"
-msgstr "арирал бросает диск (хороший уровень)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral throws a food prop (good tier)"
-msgstr "арирал бросает еду (хороший уровень)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral throws an EXPLOSIVE drive (bad tier)"
-msgstr "арирал бросает ВЗРЫВООПАСНЫЙ диск (плохой уровень)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "ariral treehouse build stage 0"
-msgstr "домик арирала на дереве: этап постройки 0"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms a paper-gray prop scare"
-msgstr "включает испуг с бумажным серым предметом"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms a wisp_C swarm"
-msgstr "включает рой wisp_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms arirShip_C (radio-tower ariral ship)"
-msgstr "включает arirShip_C (корабль ариралов у радиовышки)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms prop_arirEgg_C"
-msgstr "включает prop_arirEgg_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms prop_cookiebox_C"
-msgstr "включает prop_cookiebox_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms the piramid structure"
-msgstr "включает сооружение-пирамиду"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "arms the warning obelisk + alarms"
-msgstr "включает предупреждающий обелиск и сирены"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
-msgstr "вредное Солнце (mainGamemode.'Spawn Bad Sun')"
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "banned"
 msgstr "забанен"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "boar invasion (90 min)"
-msgstr "нашествие кабанов (90 мин)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "bottom-hole controller"
-msgstr "контроллер нижней дыры"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "breaks the Romeo/Sierra servers"
-msgstr "ломает серверы Romeo/Sierra"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "breaks the Victor servers"
-msgstr "ломает серверы Victor"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4674,115 +5009,20 @@ msgstr "день"
 msgid "day %d"
 msgstr "день %d"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "day-47 END (roar; alphaFinish gate)"
-msgstr "КОНЕЦ дня 47 (рёв; условие alphaFinish)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "daynightCycle.causeRain(false)"
-msgstr "daynightCycle.causeRain(false)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "daynightCycle.causeRain(true)"
-msgstr "daynightCycle.causeRain(true)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "door keypad guessed (event_passwordGuesser_C)"
-msgstr "подбор кода на двери (event_passwordGuesser_C)"
-
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format
 msgid "down %1$s  %2$s"
 msgstr "приём %1$s  %2$s"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "drops a croissant + the enacros note"
-msgstr "бросает круассан и записку enacros"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "drops sushi + the enasus note"
-msgstr "бросает суши и записку enasus"
 
 #: src/coop/commands/command_complete.cpp
 #, fuzzy
 msgid "duration"
 msgstr "длительность"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "event_crys"
-msgstr "event_crys"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "explosive gascans (event_funnyGascans_C)"
-msgstr "взрывоопасные канистры (event_funnyGascans_C)"
-
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
 msgid "first 20 matches"
 msgstr "первые 20 совпадений"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "forceObjects += looker"
-msgstr "forceObjects += looker"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "forceObjects += looker (sky)"
-msgstr "forceObjects += looker (небо)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "forceObjects += looker (window)"
-msgstr "forceObjects += looker (окно)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 0 (grime_arirGraffiti_C)"
-msgstr "граффити, вариант 0 (grime_arirGraffiti_C)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 1"
-msgstr "граффити, вариант 1"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 2"
-msgstr "граффити, вариант 2"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 3"
-msgstr "граффити, вариант 3"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 4"
-msgstr "граффити, вариант 4"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 5"
-msgstr "граффити, вариант 5"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "graffiti decal variant 6"
-msgstr "граффити, вариант 6"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "gray forest invasion controller"
-msgstr "контроллер вторжения серого леса"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -4804,20 +5044,10 @@ msgstr "макс. пинг %d мс"
 msgid "host"
 msgstr "хост"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "insomniac spawn attempt (internally gated -- may no-op)"
-msgstr "попытка появления бессонника (внутреннее условие -- может ничего не сделать)"
-
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
 msgid "joining..."
 msgstr "подключается..."
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "lights turn off (event_lightsTurnoffer_C)"
-msgstr "свет выключается (event_lightsTurnoffer_C)"
 
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format
@@ -4911,11 +5141,6 @@ msgstr "ниже новые сообщения"
 msgid "no microphone"
 msgstr "нет микрофона"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "noiser_C x3 (alien noises)"
-msgstr "noiser_C x3 (шумы пришельцев)"
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "not blocked"
@@ -4941,36 +5166,6 @@ msgstr "другая версия"
 msgid "password"
 msgstr "пароль"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player false-enter scare"
-msgstr "испуг с ложным входом (для каждого игрока)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player gray hallucination"
-msgstr "серая галлюцинация (для каждого игрока)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player mannequin scare"
-msgstr "испуг с манекеном (для каждого игрока)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player toe-stab scare"
-msgstr "испуг с ударом в палец ноги (для каждого игрока)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "per-player vent scare"
-msgstr "испуг в вентиляции (для каждого игрока)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "picnic signal (forceObjects)"
-msgstr "сигнал пикника (forceObjects)"
-
 #: src/coop/content_policy/transfer_hud.cpp
 #, fuzzy
 msgid "pictures"
@@ -4985,16 +5180,6 @@ msgstr "пинг %1$d мс  потери %2$d%%"
 #, fuzzy, c-format
 msgid "ping %d ms"
 msgstr "пинг %d мс"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "piramid signal (forceObjects)"
-msgstr "сигнал пирамиды (forceObjects)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "places the picnic props"
-msgstr "размещает предметы для пикника"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -5011,165 +5196,20 @@ msgstr "случайный игрок"
 msgid "reason (shown in the Banned list)"
 msgstr "причина (будет показана в списке «Забаненные»)"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "red-sky ambience (mainGamemode.spawnRedSky)"
-msgstr "атмосфера красного неба (mainGamemode.spawnRedSky)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "removes the picnic props"
-msgstr "убирает предметы для пикника"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "rep-gated"
 msgstr "по репутации"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "rockThrower_C x3 (rocks at window)"
-msgstr "rockThrower_C x3 (камни в окно)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "shooting-star/meteor emitter (eff_shootingStar_rain)"
-msgstr "излучатель падающих звёзд и метеоров (eff_shootingStar_rain)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "sleep/dream (trigger_bedEvent)"
-msgstr "сон/сновидение (trigger_bedEvent)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "solar sky/light flash + boom"
-msgstr "солнечная вспышка неба/света и взрыв"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns alienJump_C"
-msgstr "спавнит alienJump_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns arirBusterSpawner_C"
-msgstr "спавнит arirBusterSpawner_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns arirTrasher_C"
-msgstr "спавнит arirTrasher_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns begoExplosion_C x4"
-msgstr "спавнит begoExplosion_C x4"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns event_vaccine_C"
-msgstr "спавнит event_vaccine_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns hillRollerSpawner_C"
-msgstr "спавнит hillRollerSpawner_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns kocker_C (vent banging)"
-msgstr "спавнит kocker_C (стук в вентиляции)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns morningUfo_C"
-msgstr "спавнит morningUfo_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns npc_arirFollower_C"
-msgstr "спавнит npc_arirFollower_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns oilStainSpawn_C x8"
-msgstr "спавнит oilStainSpawn_C x8"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns prop_bombbox_C"
-msgstr "спавнит prop_bombbox_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns prop_cookiebox_C (gift)"
-msgstr "спавнит prop_cookiebox_C (подарок)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns saltpile_C (salt heart)"
-msgstr "спавнит saltpile_C (сердце из соли)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns soltomiaCleaning_C"
-msgstr "спавнит soltomiaCleaning_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns tentacleBallsFollower_C"
-msgstr "спавнит tentacleBallsFollower_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns the dreambase + pivots"
-msgstr "спавнит базу из сна и опорные точки"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns the rozitBorg mothership"
-msgstr "спавнит материнский корабль rozitBorg"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "spawns ventCrawler_C"
-msgstr "спавнит ventCrawler_C"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "superEgger_C invasion"
-msgstr "вторжение superEgger_C"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
 msgid "talking"
 msgstr "говорит"
 
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "teleports the triggering player"
-msgstr "телепортирует игрока, вызвавшего событие"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "terminal types commands (event_consoleWrite_C)"
-msgstr "терминал вводит команды (event_consoleWrite_C)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "the 'peace' signal (forceObjects)"
-msgstr "сигнал «мир» (forceObjects)"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "the radio"
 msgstr "радио"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
-msgstr "густой стелющийся туман СЕЙЧАС (weatherFogController_C, 5-20 мин)"
 
 #: src/coop/interactables/claim_deny_gate.cpp
 #, fuzzy
@@ -5180,41 +5220,6 @@ msgstr "это устройство"
 #, fuzzy
 msgid "this player"
 msgstr "этот игрок"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "trash props at doorways"
-msgstr "мусор в дверных проёмах"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 1"
-msgstr "домик на дереве: этап постройки 1"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 2"
-msgstr "домик на дереве: этап постройки 2"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 3"
-msgstr "домик на дереве: этап постройки 3"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 4"
-msgstr "домик на дереве: этап постройки 4"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse build stage 5 (final)"
-msgstr "домик на дереве: этап постройки 5 (последний)"
-
-#: src/coop/dev/event_trigger.cpp
-#, fuzzy
-msgid "treehouse kidnapping (sleep -> teleport)"
-msgstr "похищение в домик на дереве (сон -> телепорт)"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy

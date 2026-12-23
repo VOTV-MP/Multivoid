@@ -562,15 +562,75 @@ msgid "(your server)"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
-msgid "2nd Victor server break"
+msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A UFO drops a body; a nearby kerfur may lose a part while it is there."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A UFO drops an explosive vehicle."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A UFO flies across the sky."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A black fog with whispers falls, and eyes may watch you from it."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A box appears in the base; it explodes when you use it."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A box of cookies appears in the base."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A crate with a vaccine and a note urging you to use it appears in the base."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "A dark box behind the plate, for bright ground."
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "A data drive is thrown to you."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A deadly sun appears; stay under cover or it wounds you."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A drone delivers a sushi order with a note."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A drone delivers five croissants with a note."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A fight breaks out around the treehouse: gunmen, boar creatures and tanks."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A generator breaks and loose things in the base float, then fall."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A hole opens in the base grate onto a strange room with a patrol inside."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A huge alien ship passes over and the whole world shakes."
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -580,6 +640,14 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "A newer connection with your identity replaced this one."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A notebook and a small camp with crates and food appear far from the base."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A picnic with empty shrimp packs and a heater appears far from the base."
 msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
@@ -602,20 +670,40 @@ msgstr ""
 msgid "A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "A salt pile appears far away with a small item dropped beside it."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "A second hello arrived on one connection."
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "A shower of shooting stars crosses the sky."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A signal from a locker camera; looking into that locker saves and quits the game."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A solar blast cuts the base power: switches, lights and sockets go off."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A transformer and your ATV fail, and a grey attacks you."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A transformer breaks and a UFO drops a tank or a boar-like creature."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "A visitor washes the ATV, unjams doors and leaves a sponge behind."
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgid "ABCD-2345"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ATV boobytrap (car.trap = true)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ATV teleport"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -640,6 +728,10 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "Administration"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
 msgstr ""
 
 #: src/ui/world_rules_window.cpp
@@ -692,6 +784,22 @@ msgstr ""
 
 #: src/ui/cheat_economy_pane.cpp
 msgid "Amount"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "An alien cry, then junk, food and nails are flung across part of the base."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "An ariral appears far away, follows you, grabs things, eats food and may punch."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "An ariral comes and refuels your ATV."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "An ariral comes with a toolbox to work on your ATV."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -750,16 +858,16 @@ msgstr ""
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
-msgstr ""
-
 #: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Backdrop"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Bad food is thrown to you; do not eat it."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -803,12 +911,20 @@ msgstr ""
 msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Breaks the same Victor satellite dish server as break_Victor."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Bring them here"
 msgstr ""
 
 #: src/coop/building/building_inert.cpp
 msgid "Building is done by the host for now."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Bursts of spiked balls go off at four places around the base."
 msgstr ""
 
 #: src/coop/config/setting_words.cpp
@@ -898,6 +1014,10 @@ msgstr ""
 
 #: src/ui/settings_check_dialog.cpp
 msgid "Close the program that holds the file and start the game again."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Clumps of garbage are dumped."
 msgstr ""
 
 #: src/ui/world_rules_window.cpp
@@ -1121,6 +1241,10 @@ msgstr ""
 msgid "Dark box"
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Data drives are thrown to you, and they explode."
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "Day %d"
@@ -1242,6 +1366,14 @@ msgstr ""
 msgid "Fired"
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Fog rolls in for a while."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Food is thrown to you."
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgid "For Open port games: the host's address, or address:port."
 msgstr ""
@@ -1317,6 +1449,34 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Getting a code..."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Graffiti of a big-eyed face is painted on a wall."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Graffiti of a burger is painted on a wall."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Graffiti of a mushroom is painted on a wall."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Graffiti of a shrimp at a window is painted on a wall."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Graffiti of a sneaky ariral is painted on a wall."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Graffiti of an ariral holding a shrimp is painted on a wall."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Graffiti of rain is painted on a wall."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1416,6 +1576,10 @@ msgstr ""
 msgid "Hosted with"
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Hostile tentacle balls appear and a base transformer breaks."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."
 msgstr ""
@@ -1450,6 +1614,10 @@ msgstr ""
 
 #: src/ui/host_tools/spawn_menu_strip.cpp
 msgid "In front of me"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "It starts raining."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1564,6 +1732,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes you louder or quieter for the others."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Many eggs rain down from high in the sky."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -1716,6 +1888,14 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "New code"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Next time you wake, you and your bed are somewhere far away."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Next time you wake, you are on a pillow in the treehouse."
 msgstr ""
 
 #: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
@@ -1876,6 +2056,10 @@ msgstr ""
 msgid "Nothing matches that."
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Nothing right away; a special dream is queued for a later sleep."
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 #, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
@@ -1901,6 +2085,10 @@ msgstr ""
 msgid "Offline (seen before)"
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Oil stains appear around the base."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
 msgstr ""
@@ -1914,6 +2102,10 @@ msgid ""
 "On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
 "\n"
 "A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "One random gift or prank by the arirals, picked by your standing with them."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2131,6 +2323,10 @@ msgstr ""
 msgid "Prop"
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Props and food roll down a hill."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Purple"
 msgstr ""
@@ -2145,10 +2341,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
@@ -2235,6 +2427,10 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Rocks are thrown at the base."
+msgstr ""
+
 #: src/ui/world_rules_window.cpp
 msgid "Rules of this world"
 msgstr ""
@@ -2280,6 +2476,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Scare"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Scripted hacker text appears on the computer console."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -2484,6 +2684,14 @@ msgstr ""
 msgid "Someone else is drawing on this board."
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Something crawls through the vents and bursts out; a keypad door may open."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Something knocks several times on a metal door, then stops."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "Something was sent before the identity was proved."
 msgstr ""
@@ -2544,12 +2752,20 @@ msgstr ""
 msgid "Story"
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Strange alien cries are heard from three directions far away."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 msgid "Sun position"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Switches the red sky on; run it again to switch it off."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -2716,12 +2932,28 @@ msgstr ""
 msgid "That's your own server -- you're already hosting it."
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "The Romeo and Sierra satellite dish servers break down."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The Victor satellite dish server breaks down."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr ""
 
 #: src/coop/cheats/sandbox_gate.cpp
@@ -3046,6 +3278,58 @@ msgstr ""
 msgid "The name other players see. Applies when you next join or host."
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch is a live view of a vent in your base."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch is a live view of a window in your base."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch is a live view of the sky above the base."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch is a picture of a pyramid head."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch is a picture of an alien ship."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch is a picture of what looks like a wormhole."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch shows a third ariral satellite message."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch shows an ariral satellite and code-like text."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch shows the ariral satellite again, with new text."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch shows two ariral ships and a strange message."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The next signal you catch shows two ariral ships and alien writing."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The picnic is removed, along with every item lying within 30 m of it."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The player's ping after the name."
 msgstr ""
@@ -3060,6 +3344,10 @@ msgstr ""
 
 #: src/coop/props/prop_tool_flags.cpp
 msgid "The properties tool cannot change that in multiplayer"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The rain stops."
 msgstr ""
 
 #: src/coop/props/remover_request.cpp
@@ -3097,6 +3385,34 @@ msgstr ""
 #: src/coop/session/host_state.cpp src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "The server list refused to list this game (%s)."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The sky goes pitch black, then comes back with a black hole in it."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The treehouse in the far forest jumps to building stage 1 of 6."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The treehouse in the far forest jumps to building stage 2 of 6."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The treehouse in the far forest jumps to building stage 3 of 6."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The treehouse in the far forest jumps to building stage 4 of 6."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The treehouse in the far forest jumps to building stage 5 of 6."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "The treehouse in the far forest jumps to building stage 6 of 6."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
@@ -3336,22 +3652,6 @@ msgid ""
 "Close it, or change the port in Settings > Multiplayer: Hosting."
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "UFO drops a body (ufoDropper_body_C)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "UFO drops a body (window variant)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "UFO drops a car (ufoDropper_car_C)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "UFO drops a tank + pig"
-msgstr ""
-
 #: src/coop/config/setting_words.cpp
 msgid "Unlimited"
 msgstr ""
@@ -3431,6 +3731,58 @@ msgstr ""
 msgid "Waits for a volume"
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk by: a door opens, and a few seconds later the lights are switched."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk by: someone enters the keypad code and a locked door opens."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk into the Signal Lab: killer wisps and a giant three-legged walker appear."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a certain spot and a door keypad types by itself, then refuses the code."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a certain spot and a swarm of glowing wisps appears far in the sky."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a certain spot and an obelisk appears outside the base."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a certain spot and mannequins and cups appear in the base."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a certain spot and piles of garbage appear."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a certain spot and two strange gas cans appear in the base."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a certain spot: a huge distant call sounds and the screen shakes."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a certain spot: an ariral visits with cookies; some can be poisoned."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a certain spot: knocks on a metal door, then an alien egg appears."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp
 msgid "Weather"
 msgstr ""
@@ -3508,6 +3860,14 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "With stats"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "With the Funny rule on, at a certain spot: a scream, a thud, then a gun and shrimp pack."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "With the Funny rule on, walk to a certain spot: a following ariral appears upstairs."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3614,6 +3974,14 @@ msgstr ""
 msgid "You were sent to the crematorium."
 msgstr ""
 
+#: src/coop/dev/event_trigger.cpp
+msgid "Your ATV flashes back to the base and its fuel is reset."
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "Your ATV is booby-trapped and blows up when you drive it."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Your address"
 msgstr ""
@@ -3718,10 +4086,6 @@ msgid_plural "and %d more (Settings, Multiplayer: Help)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "anomalous flowers (mainGamemode.flowerSpawner)"
-msgstr ""
-
 #: src/coop/session/host_state.cpp
 msgid "another copy of the game"
 msgstr ""
@@ -3730,104 +4094,8 @@ msgstr ""
 msgid "another program"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "anti-gravity (gated isPhysicalEvents)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral 'sus' interaction (per-player)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral ATV repair (toolbox)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral refuels the ATV"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral satellite signal"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral signal (forceObjects)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral speak message (forceObjects)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral throws SPIKED food (bad tier)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral throws a drive prop (good tier)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral throws a food prop (good tier)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral throws an EXPLOSIVE drive (bad tier)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "ariral treehouse build stage 0"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "arms a paper-gray prop scare"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "arms a wisp_C swarm"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "arms arirShip_C (radio-tower ariral ship)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "arms prop_arirEgg_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "arms prop_cookiebox_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "arms the piramid structure"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "arms the warning obelisk + alarms"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
-msgstr ""
-
 #: src/ui/admin_panel.cpp
 msgid "banned"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "boar invasion (90 min)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "bottom-hole controller"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "breaks the Romeo/Sierra servers"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "breaks the Victor servers"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -3847,93 +4115,17 @@ msgstr ""
 msgid "day %d"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "day-47 END (roar; alphaFinish gate)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "daynightCycle.causeRain(false)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "daynightCycle.causeRain(true)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "door keypad guessed (event_passwordGuesser_C)"
-msgstr ""
-
 #: src/ui/net_stats_panel.cpp
 #, c-format
 msgid "down %1$s  %2$s"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "drops a croissant + the enacros note"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "drops sushi + the enasus note"
 msgstr ""
 
 #: src/coop/commands/command_complete.cpp
 msgid "duration"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "event_crys"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "explosive gascans (event_funnyGascans_C)"
-msgstr ""
-
 #: src/ui/server_browser_panels.cpp
 msgid "first 20 matches"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "forceObjects += looker"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "forceObjects += looker (sky)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "forceObjects += looker (window)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "graffiti decal variant 0 (grime_arirGraffiti_C)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "graffiti decal variant 1"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "graffiti decal variant 2"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "graffiti decal variant 3"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "graffiti decal variant 4"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "graffiti decal variant 5"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "graffiti decal variant 6"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "gray forest invasion controller"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -3954,16 +4146,8 @@ msgstr ""
 msgid "host"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "insomniac spawn attempt (internally gated -- may no-op)"
-msgstr ""
-
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "joining..."
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "lights turn off (event_lightsTurnoffer_C)"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp
@@ -4039,10 +4223,6 @@ msgstr ""
 msgid "no microphone"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "noiser_C x3 (alien noises)"
-msgstr ""
-
 #: src/ui/admin_panel.cpp
 msgid "not blocked"
 msgstr ""
@@ -4063,30 +4243,6 @@ msgstr ""
 msgid "password"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "per-player false-enter scare"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "per-player gray hallucination"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "per-player mannequin scare"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "per-player toe-stab scare"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "per-player vent scare"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "picnic signal (forceObjects)"
-msgstr ""
-
 #: src/coop/content_policy/transfer_hud.cpp
 msgid "pictures"
 msgstr ""
@@ -4101,14 +4257,6 @@ msgstr ""
 msgid "ping %d ms"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "piramid signal (forceObjects)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "places the picnic props"
-msgstr ""
-
 #: src/ui/cheat_events_pane.cpp
 msgid "push-to-talk"
 msgstr ""
@@ -4121,132 +4269,16 @@ msgstr ""
 msgid "reason (shown in the Banned list)"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "red-sky ambience (mainGamemode.spawnRedSky)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "removes the picnic props"
-msgstr ""
-
 #: src/ui/cheat_events_pane.cpp
 msgid "rep-gated"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "rockThrower_C x3 (rocks at window)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "shooting-star/meteor emitter (eff_shootingStar_rain)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "sleep/dream (trigger_bedEvent)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "solar sky/light flash + boom"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns alienJump_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns arirBusterSpawner_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns arirTrasher_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns begoExplosion_C x4"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns event_vaccine_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns hillRollerSpawner_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns kocker_C (vent banging)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns morningUfo_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns npc_arirFollower_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns oilStainSpawn_C x8"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns prop_bombbox_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns prop_cookiebox_C (gift)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns saltpile_C (salt heart)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns soltomiaCleaning_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns tentacleBallsFollower_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns the dreambase + pivots"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns the rozitBorg mothership"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "spawns ventCrawler_C"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "superEgger_C invasion"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "teleports the triggering player"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "terminal types commands (event_consoleWrite_C)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "the 'peace' signal (forceObjects)"
-msgstr ""
-
 #: src/ui/cheat_events_pane.cpp
 msgid "the radio"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
 msgstr ""
 
 #: src/coop/interactables/claim_deny_gate.cpp
@@ -4255,34 +4287,6 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "this player"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "trash props at doorways"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "treehouse build stage 1"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "treehouse build stage 2"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "treehouse build stage 3"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "treehouse build stage 4"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "treehouse build stage 5 (final)"
-msgstr ""
-
-#: src/coop/dev/event_trigger.cpp
-msgid "treehouse kidnapping (sleep -> teleport)"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
