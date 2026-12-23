@@ -94,6 +94,7 @@
 #include "coop/dev/l10n_drill.h"  // [dev] the interface language, judged on each peer
 #include "coop/dev/cheat_drill.h"  // [dev] the host's and the players' cheat tools, end to end
 #include "coop/dev/ban_drill.h"  // [dev] the host bans a joined client by the moderation verb
+#include "coop/dev/hint_row_probe.h"  // [dev] where each hint row stands and when its width was read
 #include "coop/dev/message_places_drill.h"  // [dev] where the host's rules and the players' choices put the lines, three peers
 #include "coop/dev/hand_copy_drill.h"  // [dev] the copies of an item in another player's hand stand, held, and are not saved
 #include "coop/dev/shots_drill.h"  // [dev] a client's shot judged by the host and shown to a watcher, three peers
@@ -387,6 +388,7 @@ void EndSession() {
     coop::dev::spawn_menu_drill::OnDisconnect();  // [dev] the drill starts over
     coop::dev::ban_drill::OnSessionEnd();  // [dev] empty by design: its one state, the step, stands
     coop::dev::message_places_drill::OnSessionEnd();  // [dev] an unended run says INVALID and puts its rows back
+    coop::dev::hint_row_probe::OnSessionEnd();  // [dev] the watched rows are summed up and the totals said
     coop::dev::shots_drill::OnDisconnect();  // [dev] the steps and the guards start over
     coop::dev::bury_drill::OnDisconnect();  // [dev] the arm starts over for a rejoin's peers
     coop::dev::pause_quit_drill::OnDisconnect();  // [dev] a pending wait for the pause menu is dropped; the per-process latch stands

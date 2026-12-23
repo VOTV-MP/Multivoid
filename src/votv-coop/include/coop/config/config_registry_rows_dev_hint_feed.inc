@@ -1,5 +1,5 @@
 // coop/config/config_registry_rows_dev_hint_feed.inc -- the [dev] rows of the hint feed drill (coop/dev/hint_feed_drill): its switch
-// and its three reds, and the switch of the three-player message places drill (coop/dev/message_places_drill); the choice red is the a1 drill's skin red too. Included by config_registry_rows_dev_siblings.inc, so each row keeps its place in
+// and its three reds, and the switch of the three-player message places drill (coop/dev/message_places_drill) and of the hint row probe (coop/dev/hint_row_probe); the choice red is the a1 drill's skin red too. Included by config_registry_rows_dev_siblings.inc, so each row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_FLAG(hint_feed_drill, "hint_feed_drill", "dev", false, "VOTVCOOP_HINT_FEED_DRILL",
@@ -24,3 +24,6 @@ CFG_FLAG(message_places_drill, "message_places_drill", "dev", false, "VOTVCOOP_M
     "player's choices place the message lines, and each peer judges its own tallies. The host sets chat.joins and "
     "chat.player_cheats, A sets ui.messages.host_rest, and each gives its row back. The host also needs "
     "net.allow_player_cheats=yes.")
+CFG_FLAG(hint_row_probe, "hint_row_probe", "dev", false, "VOTVCOOP_HINT_ROW_PROBE",
+    "Developer: watch every row of the game's hint feed and log where it stands and when its width was read "
+    "('hint-row:' lines, a summary a row, a total at the session's end). Changes nothing.")

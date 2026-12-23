@@ -177,6 +177,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/ban_drill.cpp
     src/coop/dev/message_places_drill.cpp
     src/coop/dev/message_places_drill_peers.cpp
+    src/coop/dev/hint_row_probe.cpp
     src/coop/dev/bug_report_drill.cpp
     src/coop/dev/report_zip.cpp
     src/coop/dev/grants_drill.cpp
