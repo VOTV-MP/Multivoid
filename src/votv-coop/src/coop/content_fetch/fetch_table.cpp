@@ -194,6 +194,11 @@ void FetchTable::Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const
     if (gates.show != seenGates_.show || gates.fetch != seenGates_.fetch || store.ready != seenReady_ ||
         store.revision != seenRevision_)
         dirty_ = true;
+    // A read can miss for a moment (another program held the file, a job threw). A kind that may not download has only the
+    // disk, so once the store's answers have moved it tries the disk again.
+    if (store.revision != seenRevision_)
+        for (auto& kv : entries_)
+            if (kv.second.state == State::Waiting && !gates.Fetches(kv.first.kind)) kv.second.notOnDisk = false;
     seenGates_ = gates;
     seenReady_ = store.ready;
     seenRevision_ = store.revision;

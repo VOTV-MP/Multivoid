@@ -54,6 +54,17 @@ void TestRead(Checker& check) {
     m.Land();
     check(m.landed.size() == 1 && m.t.CountsOf(kA).landed == 1, "and is counted as downloaded");
 
+    Client p;
+    p.Keep(a);
+    p.t.Need(kA, a, kSize);
+    p.Pump(kShowOnly);
+    check(p.reads.size() == 1 && p.Done(End::Miss), "a miss with downloads off");
+    p.Pump(kShowOnly);
+    check(p.reads.empty() && p.wants.empty() && p.t.Waiting() == 1, "waits");
+    ++p.revision;
+    p.Pump(kShowOnly);
+    check(p.reads.size() == 1 && p.wants.empty(), "and is read again once the disk's answers have moved");
+
     Client r;
     r.Keep(a);
     r.t.Need(kA, a, kSize);
