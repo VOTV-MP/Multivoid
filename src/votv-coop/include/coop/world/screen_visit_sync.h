@@ -32,6 +32,9 @@ void Install(coop::net::Session* session);
 // CLIENT: one of the three cues; false for any other cue.
 bool OnCue(const coop::net::EventCuePayload& p);
 
+// CLIENT: how many of the host's leaving cues this process has handled; the drill reads it.
+uint32_t LeaveCues();
+
 // HOST: the visitors that stand, to a joiner at its world-ready (coop/session/connect_replay).
 void SendJoin(int slot);
 

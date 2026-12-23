@@ -49,6 +49,7 @@ constexpr int kTagDuende = 0x53564442;  // 'SVDB'
 
 N::Session* g_session = nullptr;
 bool g_installed = false;
+uint32_t g_leaveCues = 0;  // CLIENT: the host's leaving cues handled
 
 bool Active() {
     static const bool off = coop::config::ResolveFlag(::coop::config_registry::rows::screen_visit_off);
@@ -157,6 +158,7 @@ bool OnCue(const N::EventCuePayload& p) {
         return true;
     }
     if (p.cueId == kCueTardisLeave) {
+        ++g_leaveCues;
         void* const t = Standing(kTardis);
         UE_LOGI("screen_visit: the host's TARDIS leaves -- the one here leaves (stood=%d ran=%d)", t ? 1 : 0,
                 Appear(t, false) ? 1 : 0);
@@ -170,6 +172,8 @@ bool OnCue(const N::EventCuePayload& p) {
     }
     return true;
 }
+
+uint32_t LeaveCues() { return g_leaveCues; }
 
 void SendJoin(int slot) {
     if (!Is(N::Role::Host)) return;

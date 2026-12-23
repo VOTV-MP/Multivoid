@@ -326,6 +326,7 @@ std::atomic<bool> g_watched{false};
 // arm leaves all four ambient rows out, the field drill's the hexahive's and the beehive's, the mannequin drill's (`no_row`) the
 // mannequin spawner's, the mushroom drill's (`no_spawner_row`, `no_spore_row`) the mushroom spawner's spawn and the spore's hit,
 // the Cookier drill's (`rows`) the Cookier's two runs. Read once, at the install.
+// the visitors drill's (`screen_visit_sphere_off`) the TARDIS's sphere. Read once, at the install.
 bool LeftOutByRedArm(const char* tag) {
     const bool fixtureRow = std::strcmp(tag, "hexahiveSpawner.ReceiveTick") == 0 || std::strcmp(tag, "beehiveSpawner.spawn") == 0;
     const bool creatureRow = std::strcmp(tag, "deerSpawner.ReceiveTick") == 0 || std::strcmp(tag, "treeSpawner.ReceiveTick") == 0;
@@ -334,6 +335,7 @@ bool LeftOutByRedArm(const char* tag) {
     const bool mushroomSporeRow = std::strcmp(tag, "mushroomSpore.SphereHit") == 0;
     const bool cookierRow = std::strncmp(tag, "cookier.", 8) == 0;
     static const bool cookierArm = coop::config::ResolveEnum(::coop::config_registry::rows::cookier_red) == "rows";
+    const bool tardisRow = std::strcmp(tag, "tardis.sphere") == 0;
     static const bool creatureArm = coop::config::ResolveEnum(::coop::config_registry::rows::ambient_creature_red) == "no_rows";
     static const bool fieldArm = coop::config::ResolveEnum(::coop::config_registry::rows::ambient_field_red) == "no_rows";
     static const bool mannequinArm = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_row";
@@ -341,8 +343,10 @@ bool LeftOutByRedArm(const char* tag) {
     if (cookierArm && cookierRow) return true;
     static const bool possessorArm = coop::config::ResolveFlag(::coop::config_registry::rows::possessor_rows_off);
     if (possessorArm && std::strncmp(tag, "kerfusPossessor.", 16) == 0) return true;
+    static const bool tardisArm = coop::config::ResolveFlag(::coop::config_registry::rows::screen_visit_sphere_off);
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
-           (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow);
+           (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow) ||
+           (tardisArm && tardisRow);
 }
 
 }  // namespace
