@@ -17,6 +17,9 @@ inline constexpr float kComboW = 150.f;        // a value button's width; holds 
 inline constexpr float kComboH = 24.f;         // a dropdown's height: a compact box inside the 32 px row
 inline constexpr float kCheckPx = 32.f;        // a check button, square
 
+// The game's divider, a kDividerPx line across `column`, a VerticalBox. Its box, null when a widget did not spawn.
+void* AddDivider(void* column);
+
 // A titled framed section in `parent`, a VerticalBox: the column its rows go into. Null (logged by the kit) when a widget
 // did not spawn.
 void* BuildSection(void* parent, const wchar_t* title);

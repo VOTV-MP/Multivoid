@@ -1049,6 +1049,11 @@ msgstr "让 Victor 卫星天线服务器发生故障，与 break_Victor 是同�
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
+msgid "Bring everyone here"
+msgstr "把所有人传送到我这里"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Bring them here"
 msgstr "传送到我这里"
 
@@ -2936,7 +2941,7 @@ msgstr "报告错误"
 msgid "Report saved"
 msgstr "报告已保存"
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Restore everyone's vitals"
 msgstr "恢复所有人的状态"

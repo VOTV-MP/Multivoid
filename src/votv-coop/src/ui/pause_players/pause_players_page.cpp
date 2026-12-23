@@ -130,7 +130,7 @@ bool BuildPage(void* menu, void* switcher, bool host, const PageHandlers& handle
         return false;
     }
     // Under the list: the band and the status lines; under whichever tab, the reply line.
-    if (!BuildBand(playing, backDonor) || !BuildStatus(playing, backDonor) ||
+    if (!BuildBand(playing, backDonor, host) || !BuildStatus(playing, backDonor) ||
         (host && !records::BuildBox(column, barDonor, backDonor)) || !BuildReplyLine(column)) {
         UE_LOGE("pause_players: the band, the status lines or the record lists did not build");
         ForgetModules();

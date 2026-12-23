@@ -57,7 +57,7 @@ void HighlightRead(void* menu, dev::HighlightView& out);   // [dev] the four col
 
 // ui/pause_players/pause_players_band.cpp: the action buttons under the list, the crematorium's arm, the reply line, and
 // the page's ban and unban with their answers.
-bool BuildBand(void* column, void* donorBtn);
+bool BuildBand(void* column, void* donorBtn, bool host);   // the host's has the buttons for everyone under it
 bool BuildReplyLine(void* column);
 // The ban's question (ui/ban_window) for `target`. A host's answer is said on the reply line in words that name its nick.
 void AskBan(ui::ban_window::Target target);

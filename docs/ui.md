@@ -253,6 +253,9 @@ Show, Copy and New code, and a switch for whether the game is listed `[?]`. Whil
 or Automatic fallen back to hosting by address) the host also reads the port to open, with a Copy that puts the number
 alone on the clipboard and, unlike the code's, leaves it there `[?]`.
 
+Under the picked player's buttons the host also has **Bring everyone here** and **Restore everyone's vitals**, disabled while
+nobody else plays `[?]`.
+
 The host's page is taller and has tabs over its list: **Playing** (the page a guest has), **Seen before** and **Banned**, and it
 opens on Playing. Seen before lists everyone who has joined this server and is not playing now, with when they were last seen
 and "Banned" on a banned one; Banned lists each ban with its date and reason. Picking a row tells about it on the right: the

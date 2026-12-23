@@ -946,6 +946,10 @@ msgid "Breaks the same Victor satellite dish server as break_Victor."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
+msgid "Bring everyone here"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Bring them here"
 msgstr ""
 
@@ -2466,7 +2470,7 @@ msgstr ""
 msgid "Report saved"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_band.cpp
 msgid "Restore everyone's vitals"
 msgstr ""
 

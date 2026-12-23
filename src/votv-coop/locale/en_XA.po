@@ -744,6 +744,9 @@ msgstr "[[Bound to %s. Click to rebind, right-click to clear.]]"
 msgid "Breaks the same Victor satellite dish server as break_Victor."
 msgstr "[[Breaks the same Victor satellite dish server as break_Victor.]]"
 
+msgid "Bring everyone here"
+msgstr "[[Bring everyone here]]"
+
 msgid "Bring them here"
 msgstr "[[Bring them here]]"
 

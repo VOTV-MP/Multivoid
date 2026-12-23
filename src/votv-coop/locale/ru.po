@@ -1065,6 +1065,11 @@ msgstr "Ломает тот же сервер тарелки Victor, что и b
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
+msgid "Bring everyone here"
+msgstr "Перенести всех ко мне"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Bring them here"
 msgstr "Перенести ко мне"
 
@@ -2960,7 +2965,7 @@ msgstr "Сообщить об ошибке"
 msgid "Report saved"
 msgstr "Отчёт сохранён"
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Restore everyone's vitals"
 msgstr "Восстановить жизненные показатели всех"

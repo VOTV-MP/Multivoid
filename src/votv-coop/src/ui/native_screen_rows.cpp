@@ -27,14 +27,6 @@ void* FixedHeight(void* column, void* content, float heightPx) {
     return box;
 }
 
-// The line under a row: #7C7C7C, the game's divider (docs/votv-ui-style.md, Settings).
-void AddDivider(void* section) {
-    void* const line = NS::Spawn(L"Image", section);
-    if (!line) return;
-    U::SetImageTintRaw(line, NS::Srgb(0x7C, 0x7C, 0x7C));
-    FixedHeight(section, line, kDividerPx);
-}
-
 // The flat frame's width when the game's border brush is not there (the kit's fallback, as the other windows' sections).
 constexpr float kFlatBorderPx = 2.f;
 
@@ -46,6 +38,14 @@ constexpr const wchar_t* kCheckedPath   = L"/Game/textures/ui/ui_checkbox_check.
 constexpr const wchar_t* kUncheckedPath = L"/Game/textures/ui/ui_checkbox_uncheck.ui_checkbox_uncheck";
 
 }  // namespace
+
+// #7C7C7C, the game's divider (docs/votv-ui-style.md, Settings).
+void* AddDivider(void* column) {
+    void* const line = NS::Spawn(L"Image", column);
+    if (!line) return nullptr;
+    U::SetImageTintRaw(line, NS::Srgb(0x7C, 0x7C, 0x7C));
+    return FixedHeight(column, line, kDividerPx);
+}
 
 void* BuildSection(void* parent, const wchar_t* title) {
     void* const box = NS::AddFramedBox(parent, NS::Panel(), kFlatBorderPx);

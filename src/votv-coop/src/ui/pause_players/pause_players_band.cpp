@@ -9,6 +9,8 @@
 // arms the picked player's number; any other press, a pick change, the close, or the picked player's row going or being
 // taken by another player drops the arm. A change of the row's ping or mic does not.
 // The host's Ban and Unban, from this band or from the record lists, say what became of them in words on the reply line.
+// A host's page also has Bring everyone here and Restore everyone's vitals under a divider, enabled while another player is
+// in the list.
 
 #include "ui/pause_players/pause_players.h"
 
@@ -18,10 +20,12 @@
 #include "coop/moderation/moderation.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
+#include "coop/session/teleport_client.h"
 #include "l10n/l10n.h"
 #include "coop/text/utf8_codec.h"
 #include "ui/ban_window.h"
 #include "ui/native_screen.h"
+#include "ui/native_screen_rows.h"
 #include "ui/pause_players/pause_players_cache.h"
 #include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_kit.h"
@@ -54,6 +58,7 @@ using coop::permissions::grants::Projected;
 
 enum Btn { kTp, kTphere, kRestore, kCremate, kKick, kBan, kBtnCount };
 constexpr int kRows = 3;
+constexpr float kEveryoneAirPx = 12.f;   // above the divider under Kick | Ban
 
 struct Cell {
     void* box = nullptr;   // the SizeBox that holds the button: collapsing it empties the cell
@@ -70,6 +75,10 @@ int   g_enabled[kBtnCount] = {-1, -1, -1, -1, -1, -1};   // the enabled state la
 int   g_visCell[kBtnCount] = {-1, -1, -1, -1, -1, -1};
 int   g_visRow[kRows] = {-1, -1, -1};
 int   g_armedLabel = -1;
+// The host's two buttons for everyone, and the enabled state last written to each.
+enum Everyone { kBringAll, kRestoreAll, kEveryoneCount };
+void* g_everyone[kEveryoneCount] = {};
+int   g_everyoneOn[kEveryoneCount] = {-1, -1};
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
@@ -203,9 +212,38 @@ void OnBandClicked(void* widget, void*) {
     BandRefresh();
 }
 
+// Neither call reports what became of it, so the reply line says nothing.
+void OnEveryoneClicked(void* widget, void*) {
+    if (!page_state::PageShown()) return;
+    if (widget != g_everyone[kBringAll] && widget != g_everyone[kRestoreAll]) return;
+    ShowReply(L"");
+    BandClearArms();   // another press
+    if (widget == g_everyone[kBringAll]) coop::teleport_client::TeleportClientsToHost();
+    else coop::dev::restore_vitals::Restore();
+    BandRefresh();
+}
+
+// The divider under the band and the two buttons under it.
+bool BuildEveryoneRow(void* column, void* donorBtn) {
+    void* const rule = ui::native_screen_rows::AddDivider(column);
+    if (!rule) return false;
+    NS::SetSlotPadding(NS::SlotOf(rule), P::off::UVerticalBoxSlot_Padding, 0.f, kEveryoneAirPx, 0.f, 0.f);
+    void* const row = NS::Spawn(L"HorizontalBox", column);
+    if (!row) return false;
+    if (void* s = NS::AddVFill(column, row, 0.f, NS::kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, sizes::kActionGapPx, 0.f, 0.f);
+    void* box = nullptr;   // neither button is ever collapsed
+    g_everyone[kBringAll] = kit::HalfButton(row, donorBtn, Wide(l10n::T("Bring everyone here")).c_str(), false, &box);
+    g_everyone[kRestoreAll] =
+        kit::HalfButton(row, donorBtn, Wide(l10n::T("Restore everyone's vitals")).c_str(), true, &box);
+    for (void* b : g_everyone)
+        if (!b || !WC::BindClicked(b, &OnEveryoneClicked)) return false;
+    return true;
+}
+
 }  // namespace
 
-bool BuildBand(void* column, void* donorBtn) {
+bool BuildBand(void* column, void* donorBtn, bool host) {
     constexpr Btn kLayout[kRows][2] = {{kTp, kTphere}, {kRestore, kCremate}, {kKick, kBan}};
     for (int r = 0; r < kRows; ++r) {
         void* const row = NS::Spawn(L"HorizontalBox", column);
@@ -226,6 +264,11 @@ bool BuildBand(void* column, void* donorBtn) {
             }
         }
         g_row[r] = row;
+    }
+    if (host && !BuildEveryoneRow(column, donorBtn)) {
+        UE_LOGE("pause_players: the buttons for everyone did not build or bind");
+        ForgetBand();
+        return false;
     }
     BandRefresh();
     return true;
@@ -276,6 +319,12 @@ void BandRefresh() {
         if (g_cell[i].btn && g_enabled[i] != enabled && U::SetWidgetEnabled(g_cell[i].btn, enabled != 0)) g_enabled[i] = enabled;
     }
     page_state::SetBandAnyShown(any);
+    // The buttons for everyone need somebody else in the list.
+    bool others = false;
+    for (int i = 0; i < M::Count() && !others; ++i) others = !M::At(i)->isLocal;
+    for (int i = 0; i < kEveryoneCount; ++i)
+        if (g_everyone[i] && g_everyoneOn[i] != (others ? 1 : 0) && U::SetWidgetEnabled(g_everyone[i], others))
+            g_everyoneOn[i] = others ? 1 : 0;
     const int armed = g_armCremate != 0 ? 1 : 0;
     if (g_cell[kCremate].btn && g_armedLabel != armed) {
         SetLabel(kCremate, armed != 0);
@@ -308,6 +357,11 @@ void ForgetBand() {
         c = Cell{};
     }
     for (void*& r : g_row) r = nullptr;
+    for (void*& b : g_everyone) {
+        if (b) WC::Unbind(b);
+        b = nullptr;
+    }
+    for (int& s : g_everyoneOn) s = -1;
     g_reply = nullptr;
     g_armCremate = 0;
     page_state::SetBandAnyShown(false);
