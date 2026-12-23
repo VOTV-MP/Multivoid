@@ -22,8 +22,8 @@ namespace coop::garbage_sync {
 // latches so one success does not pre-empt the other's retry.
 //
 // The container guard PRE-intercepts Aprop_openContainer_C::ReceiveTick alone and cancels
-// the blueprint body when the actor's class is prop_garbageContainer_C -- a pointer compare against
-// the class resolved once at install, which allocates nothing on a tick path. Local pickup still
+// the blueprint body when the actor's class is named prop_garbageContainer_C -- a compare of the
+// engine's own names, since the class itself is loaded anew with every world. Local pickup still
 // works for the picker; the container's contents and pickup flags come from the host (garbage_bin_sync).
 //
 // The spawner guard cancels event_trashPiles' overlap, arirTrasher's trash and the base

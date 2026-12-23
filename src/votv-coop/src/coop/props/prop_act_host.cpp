@@ -55,8 +55,8 @@ using coop::net::ReliableKind;
 constexpr size_t kCap = 2;
 // The pace heads are taken off a slot's queue at: one bucket for the prop verbs and every family that names no pace, and one for each
 // family that does (Family::serveBudget). A player taking props one after another clicks several items a second, and
-// the old 4 at once and 2 a second slowed every act past the first second to one per 500 ms (Ghezra/Multivoid issue 45); the queue's cap,
-// one held act per player and the client's one pending act still bound what a sender costs.
+// the old 4 at once and 2 a second slowed every act past the first second to one per 500 ms (Ghezra/Multivoid issue 45); the queue's
+// cap, one held act per player and this bucket bound what a sender costs.
 constexpr coop::net::IntentBudget kBudget{16.0f, 8.0f};
 // A HostRun verb's hints and sounds reach its asker through requester_feedback's seams, which settle in the session's first
 // ticks: a request waits at its queue head for them this long, and past it is refused.

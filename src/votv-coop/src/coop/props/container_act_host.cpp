@@ -52,9 +52,8 @@ using coop::net::ReliableKind;
 // request is only counted: nothing is sent to a link that cannot take it.
 constexpr size_t kCap = 2;
 // A sender's acts at once and per second. A player emptying or filling a container clicks several items a second, and
-// the old 4 at once and 2 a second slowed every act past the first second to one per 500 ms (Ghezra/Multivoid issue 45); the queue's cap,
-// one held act per player and the client's one pending act still bound what a sender costs. 12 a second is a very fast
-// click, kept up.
+// the old 4 at once and 2 a second slowed every act past the first second to one per 500 ms (Ghezra/Multivoid issue 45); the queue's
+// cap, one held act per player and this bucket bound what a sender costs. 12 a second is a very fast click, kept up.
 constexpr coop::net::IntentBudget kBudget{16.0f, 12.0f};
 constexpr coop::net::IntentBudget kOldBudget{4.0f, 2.0f};   // the red container_act_old_pace: the pace before that
 constexpr uint64_t kSecondMs = 1000;
