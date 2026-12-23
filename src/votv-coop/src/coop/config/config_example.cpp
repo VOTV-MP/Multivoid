@@ -231,11 +231,12 @@ ExampleGen ExampleGenStatus(int* keyCountOut) {
 
 // ---- the catalog verifier: six checks and the round-trip ---------------------
 
-int SelftestExampleVerify(const std::wstring& examplePath, const std::wstring& scratchPath) {
+int SelftestExampleVerify(const std::wstring& examplePath, const std::wstring& scratchPath, bool control) {
     using config_registry::Kind;
     int fail = 0;
     auto failLog = [&](const std::string& what) {
-        UE_LOGW("config-selftest: catalog FAIL %s", what.c_str());
+        if (control) UE_LOGI("config-selftest: catalog control refused, %s", what.c_str());
+        else UE_LOGW("config-selftest: catalog FAIL %s", what.c_str());
         ++fail;
     };
     std::vector<std::string> lines;

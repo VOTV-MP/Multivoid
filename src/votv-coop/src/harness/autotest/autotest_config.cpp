@@ -661,7 +661,7 @@ void RunConfigSelftest() {
                 }
                 for (const auto& l : doctored) std::fwrite(l.data(), 1, l.size(), f);
                 std::fclose(f);
-                expect(what, cfg::SelftestExampleVerify(doc, scratch) > 0);
+                expect(what, cfg::SelftestExampleVerify(doc, scratch, /*control=*/true) > 0);
             };
             auto findLine = [&](const char* prefix) -> int {
                 for (size_t i = 0; i < lines.size(); ++i)

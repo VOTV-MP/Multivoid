@@ -19,7 +19,8 @@ namespace coop::config {
 // in each direction, env-only, orphan, section placement) and the round trip (every copyable
 // line uncommented into `scratchPath`, through the one lexer, found and typed-equal to the row
 // defaults). Returns the failure count; each failure logs one catalog FAIL line.
-int SelftestExampleVerify(const std::wstring& examplePath, const std::wstring& scratchPath);
+// `control` marks a copy broken on purpose: its lines say the control was refused, since a log scan counts FAIL.
+int SelftestExampleVerify(const std::wstring& examplePath, const std::wstring& scratchPath, bool control = false);
 
 // The dev selftest seams: path-parameterised twins of the readers, the raw line list and a
 // failing-source scan, so the env-gated autotest runs the real lexer over corpus ini files and
