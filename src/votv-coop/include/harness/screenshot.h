@@ -1,9 +1,8 @@
-// harness/screenshot.h -- in-mod screenshot hotkey (dev/testing aid).
+// harness/screenshot.h -- pictures of the game's window: the screenshot key's and the drills'.
 //
-// Captures the game window to a PNG via Windows GDI (PrintWindow), with NO
-// in-game toast and NO focus theft -- unlike the engine's HighResShot, which
-// pops a "screenshot saved" notification that distracts a human tester. Saves
-// to a coop-screenshots/ folder next to the mod DLL (the game's Win64 dir).
+// Captures the game window to a PNG via Windows GDI (PrintWindow), with no focus theft and none of the engine's own
+// toast -- unlike HighResShot, which pops a "screenshot saved" notification that distracts a human tester. Saves to a
+// coop-screenshots/ folder next to the mod DLL (the game's Win64 dir).
 //
 // This is tooling, not engine-wrap or coop state (principle 7): it touches only
 // Win32/GDI, never the engine.
@@ -11,13 +10,15 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace harness::screenshot {
 
-// Start a background thread that watches for the F12 key and, on each press while a window of the game is in front,
-// saves a screenshot. Idempotent. Runs for the process lifetime.
-void StartHotkeyWatcher();
+// The screenshot key's picture (ui/screenshot_key): coop-screenshots/coop-<timestamp>-key.png, taken on a thread that ends
+// with it. `done` runs on that thread with whether the file was written and its path from the game's folder. False while one
+// is still being taken, or when its thread did not start. Any thread.
+bool CaptureInBackground(void (*done)(bool ok, const std::wstring& file));
 
 // Capture the game window to coop-screenshots/coop-<timestamp>-<label>.png NOW
 // (programmatic; no key press). Pure Win32/GDI -- callable from any thread.

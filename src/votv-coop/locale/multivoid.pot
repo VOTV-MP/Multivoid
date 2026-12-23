@@ -2512,6 +2512,15 @@ msgstr ""
 msgid "Screenshot"
 msgstr ""
 
+#: src/ui/screenshot_key.cpp
+msgid "Screenshot not saved."
+msgstr ""
+
+#: src/ui/screenshot_key.cpp
+#, c-format
+msgid "Screenshot saved: %1$s"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Scripted hacker text appears on the computer console."
 msgstr ""

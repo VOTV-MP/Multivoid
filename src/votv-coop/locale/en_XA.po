@@ -1935,6 +1935,13 @@ msgstr "[[Scare]]"
 msgid "Screenshot"
 msgstr "[[Screenshot]]"
 
+msgid "Screenshot not saved."
+msgstr "[[Screenshot not saved.]]"
+
+#, c-format
+msgid "Screenshot saved: %1$s"
+msgstr "[[Screenshot saved: %1$s]]"
+
 msgid "Scripted hacker text appears on the computer console."
 msgstr "[[Scripted hacker text appears on the computer console.]]"
 

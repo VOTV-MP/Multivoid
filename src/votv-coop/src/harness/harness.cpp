@@ -89,6 +89,7 @@
 #include "ui/mod_settings/settings_opener.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/mod_keys.h"
+#include "ui/screenshot_key.h"
 #include "ui/pause_players/pause_players.h"
 #include "ui/native_surface.h"
 #include "ui/content_offer_dialog.h"
@@ -542,9 +543,6 @@ DWORD WINAPI TimelineThread(LPVOID param) {
 
 void Start() {
 
-    // F12 takes a toast-free screenshot into coop-screenshots/, while a window of the game is in front; for hands-on testing.
-    screenshot::StartHotkeyWatcher();
-
     // Who owns a typed key. Only the input-mode seam installs here, and it installs HERE rather
     // than on the module's own first tick because that tick begins after the game has already
     // entered a world and spoken the verb this seam listens for; a host that missed it scanned
@@ -628,7 +626,7 @@ void Start() {
     ui::net_stats_panel::SubscribeRow();
     coop::voice_chat::SubscribeRows();
     coop::ping::SubscribeRows();  // before the window filter, which asks for the ping's key on every press
-    ui::mod_keys::SubscribeRows();  // and for the chat and menu keys
+    ui::mod_keys::SubscribeRows();  // and for the chat, menu and screenshot keys
     coop::net::player_limit::Init();
     coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master
     coop::dev::join_code_handoff::Install();  // [dev] the host's held code to the rig's file, a code join's end to its verdict
@@ -647,6 +645,7 @@ void Start() {
         l10n::sink_log::Enable();
         ue_wrap::engine::SetTextSinkObserver(&l10n::sink_log::ObserveWide);
     }
+    ui::screenshot_key::SetShooter(&screenshot::CaptureInBackground);  // the screenshot key's picture is taken here
     // Before the first subclass of the window: the native screens' keys and the chat key go through this filter.
     ui::window_filter::Init();
     // The chat's typing bar holds a session's text, so it closes when the session ends (coop::session_ended).

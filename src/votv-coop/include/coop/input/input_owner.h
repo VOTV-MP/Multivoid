@@ -82,6 +82,9 @@ bool GameInputModeSeen(bool& gameOnly);
 // broken). The one answer every caller reads, the voice threads and the ui surfaces included: any thread.
 bool IsForeground();
 
+// Whether `vk` can type at all: false for the function keys and the modifiers, which the game turns into no text. Any thread.
+bool CanType(unsigned vk);
+
 // The composite every hotkey wants: may this key be taken away from the game? False whenever
 // the game owns typed text, whenever we are not foreground, or whenever the answer is not yet
 // known; fails open toward the game by construction. `vk` is required rather than a

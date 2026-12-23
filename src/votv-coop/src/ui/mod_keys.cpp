@@ -22,6 +22,7 @@ namespace CR = coop::config_registry;
 
 std::atomic<unsigned> g_menuVk{0};
 std::atomic<unsigned> g_chatVk{0};
+std::atomic<unsigned> g_screenshotVk{0};
 
 // The code a key row holds. `emptyIsDefault`: the function cannot be left without a key, so a value that names none,
 // empty or not, is the row's default.
@@ -53,6 +54,7 @@ void OnKeyRowChanged() {
     SayUnreadable(CR::rows::chat_key, saidChat);
     g_menuVk.store(MenuCode(), std::memory_order_release);
     g_chatVk.store(ChatCode(), std::memory_order_release);
+    g_screenshotVk.store(ScreenshotCode(), std::memory_order_release);
 }
 
 }  // namespace
@@ -60,11 +62,13 @@ void OnKeyRowChanged() {
 void SubscribeRows() {
     coop::config::Subscribe(CR::rows::ui_menu_key, &OnKeyRowChanged);
     coop::config::Subscribe(CR::rows::chat_key, &OnKeyRowChanged);
+    coop::config::Subscribe(CR::rows::ui_screenshot_key, &OnKeyRowChanged);
     OnKeyRowChanged();
 }
 
 unsigned MenuVk() { return g_menuVk.load(std::memory_order_acquire); }
 unsigned ChatVk() { return g_chatVk.load(std::memory_order_acquire); }
+unsigned ScreenshotVk() { return g_screenshotVk.load(std::memory_order_acquire); }
 
 Function FunctionOnKey(uint16_t vk, uint8_t mods) {
     if (vk == 0) return Function::None;

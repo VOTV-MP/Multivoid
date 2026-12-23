@@ -2537,6 +2537,16 @@ msgstr "Испуг"
 msgid "Screenshot"
 msgstr ""
 
+#: src/ui/screenshot_key.cpp
+#, fuzzy
+msgid "Screenshot not saved."
+msgstr "Снимок экрана не сохранён."
+
+#: src/ui/screenshot_key.cpp
+#, fuzzy, c-format
+msgid "Screenshot saved: %1$s"
+msgstr "Снимок экрана сохранён: %1$s"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Scripted hacker text appears on the computer console."
 msgstr "В консоли компьютера появляется заготовленный «хакерский» текст."

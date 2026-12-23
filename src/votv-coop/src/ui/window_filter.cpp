@@ -21,6 +21,7 @@
 #include "ui/mod_keys.h"
 #include "ui/pause_menu_state.h"
 #include "ui/ping_key.h"
+#include "ui/screenshot_key.h"
 #include "ue_wrap/core/game_thread.h"
 
 #include <windows.h>
@@ -173,6 +174,7 @@ bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
     coop::dev::input_focus_probe::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);
     coop::voice_keys::OnWindowMessage(msg, wParam, lParam);   // before anything takes a message; it takes none
+    ui::screenshot_key::OnWindowMessage(msg, wParam, lParam);   // so is this: a picture of a menu or a window of ours too
     if (msg == WM_SIZE) ue_wrap::game_thread::Post([] { ui::chat_lines::OnViewportResized(); });
     if (TakeCaughtKey(msg, wParam, lParam) || ui::native_keys::OnWindowMessage(msg, wParam, lParam)) {
         result = 0;

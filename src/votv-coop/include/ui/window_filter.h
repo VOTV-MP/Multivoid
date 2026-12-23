@@ -1,7 +1,7 @@
 // ui/window_filter.h -- what Multivoid does with a message of the game's window before the game sees it: the one filter of
 // coop/input/game_window_proc, run on the window procedure's thread. True means the message is consumed. The order:
-//   0. the message diagnostics (coop/dev/input_focus_probe), then ui/native_pointer (a drill's posted pointer) and
-//      the chat's lines (a new window size); none of them consumes;
+//   0. the message diagnostics (coop/dev/input_focus_probe), then ui/native_pointer (a drill's posted pointer), the voice
+//      keys, the screenshot key (ui/screenshot_key) and the chat's lines (a new window size); none of them consumes;
 //   1. the key a Bind click waits for (ui/event_binds), ahead of the modal keys, so Escape cancels the catch;
 //   2. ui/native_keys: a modal surface takes its keys whole, so one Escape or Enter never also fires something below;
 //   3. a key bound to a game event (ui/event_binds), while nothing of ours is up, the pause menu is closed and no text

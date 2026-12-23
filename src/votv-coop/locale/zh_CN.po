@@ -2975,6 +2975,16 @@ msgstr "惊吓"
 msgid "Screenshot"
 msgstr ""
 
+#: src/ui/screenshot_key.cpp
+#, fuzzy
+msgid "Screenshot not saved."
+msgstr "截图未能保存。"
+
+#: src/ui/screenshot_key.cpp
+#, fuzzy, c-format
+msgid "Screenshot saved: %1$s"
+msgstr "截图已保存：%1$s"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Scripted hacker text appears on the computer console."

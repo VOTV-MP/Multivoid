@@ -274,7 +274,7 @@ void* ActiveInterfaceCached() {
 // The drill (VOTVCOOP_INPUT_OWNER_DRILL=1) forces the term true: the yes branch needs a person
 // at a terminal, so without it the path would ship having only ever said no. Pass: the yes edge
 // logs with activeInterface=1 and every text-consumable hotkey (T, V, tilde) goes dead; F-keys
-// stay alive, since KeyCouldBeConsumedByText exempts them before this term is consulted, and
+// stay alive, since CanType exempts them before this term is consulted, and
 // that exemption is the tested behaviour.
 bool DrillForcesInterface() {
     static int sDrill = -1;
@@ -545,13 +545,11 @@ bool IsForeground() {
     return pid == ::GetCurrentProcessId();
 }
 
-// Could `vk` do something inside a focused text widget? Conservative in the game's favour:
-// everything is text-consuming except the function keys and the bare modifiers. A text field
-// uses letters, digits, punctuation, space, Enter, Backspace, Delete, Tab and the navigation
-// keys, and the only family it provably ignores is F1 to F24; enumerating the consumed set
-// would mis-answer the first layout not thought of, enumerating the ignored set fails toward
-// the game.
-bool KeyCouldBeConsumedByText(unsigned vk) {
+// Conservative in the game's favour: everything is text-consuming except the function keys and the bare modifiers. A text
+// field uses letters, digits, punctuation, space, Enter, Backspace, Delete, Tab and the navigation keys, and the only family
+// it provably ignores is F1 to F24; enumerating the consumed set would mis-answer the first layout not thought of,
+// enumerating the ignored set fails toward the game.
+bool CanType(unsigned vk) {
     if (vk >= VK_F1 && vk <= VK_F24) return false;
     switch (vk) {
         case VK_SHIFT: case VK_CONTROL: case VK_MENU:
@@ -573,7 +571,7 @@ bool KeyFreeOfTextOwner(unsigned vk) {
     if (g_coverUp.load(std::memory_order_relaxed)) return false;   // no hotkey acts under a join's cover
     // A key the game cannot turn into text is ours whoever owns the keyboard; F1 works inside the
     // console.
-    if (!KeyCouldBeConsumedByText(vk)) return true;
+    if (!CanType(vk)) return true;
     // A native field of ours is up: the key is its text, on either path below.
     if (g_nativeOwnsText.load(std::memory_order_relaxed)) return false;
     // Not yet observed from the game thread: unknown, so fail open toward the game.
@@ -601,7 +599,7 @@ bool TextFieldTakes(unsigned vk) {
         default:
             break;
     }
-    if (!KeyCouldBeConsumedByText(vk)) return false;
+    if (!CanType(vk)) return false;
     // In game-only input the engine holds the focus on the viewport: with no interface up there is no field to ask.
     void* const iface = ActiveInterfaceCached();
     bool gameOnly = false;
