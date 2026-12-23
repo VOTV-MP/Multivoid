@@ -258,19 +258,17 @@ Back and Escape close it `[?]`.
 After World rules, a guest of a host that offers pictures or models also has a **Custom content** button while Custom
 content from servers is "Ask me"; it opens the choice window again (`coop/content_policy/offer`) `[?]`.
 
-The video camera's hint: the game shows a viewfinder overlay while a video camera is in hand or
-recording, and says nothing of how it goes. A dropped camera keeps recording, and a recording
-counts as a running event, so the pause menu's Save stays off until it stops; only the camera's
-use with Alt held stops it (a click or a plain use pauses it), or its 720 s limit, or a flat
-battery. While the overlay shows, a line low on the screen says so: with a camera in hand, drop it
-or put it away; while recording, look at the camera and press Alt+E. The overlay's state is read
-from the game's one camera manager when the manager rewrites it: a watch on its `updUI`, the one
-function that sets the overlay's visibility, publishes the state (`ue_wrap/devices/video_camera`,
-`coop/player/vidcam_hint`). `[V]` by hand on a client, with the earlier four-times-a-second read: in
-hand, recording, dropped, and gone once stopped; `[?]` with the watch, until it is run again. A rig
-drill (`vidcam_hint_drill`, `rig: VERDICT vidcam-hint`; its red `vidcam_hint_red` leaves the watch
-out and must FAIL) puts a camera in the hand and takes it away, and reads the state the HUD reads
-`[?]`; a recording is not in it.
+The video camera's hint: a dropped camera keeps recording, and a recording counts as a running event, so the pause
+menu's Save stays off until it stops. A player stops it with the record button of the camera's own screen (right click
+with the camera in hand), or on a camera that is put down by looking at it: hold Alt, hold use until the action menu
+opens, let use go (a click or a held use without Alt only pauses it). Its 720 s limit and a flat battery stop it too.
+The first recording of a run of the game says the first way as one row of the game's hint feed, with the key the player
+has on the `rotate` action, as the game displays it `[?]`. The overlay's state is read from the game's one camera manager
+when the manager rewrites it: a watch on its `updUI`, the one function that sets the overlay's visibility
+(`ue_wrap/devices/video_camera`, `coop/player/vidcam_hint`) `[?]`. A rig drill (`vidcam_hint_drill`,
+`rig: VERDICT vidcam-hint`; its red `vidcam_hint_red` leaves the watch out and must FAIL) starts a recording with a
+click, counts the row, opens the camera's screen, stops the take and starts a second one with its record button, and
+closes the screen `[?]`.
 
 ### The mod's settings, in the game's Settings screen
 
@@ -417,7 +415,8 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
 | the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/admin_panel` |
 | the report window | `ui/bug_report_window`, `coop/bug_report` |
-| the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
+| the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format` |
+| the video camera's hint row | `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, the cards of its windowed list, action band, details and status lines), `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |
 | tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`), the network stats drill (`netstats_drill`, two players) and the voice lines drill (`voice_lines_drill`, two players) |

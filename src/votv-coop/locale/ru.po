@@ -1498,11 +1498,6 @@ msgstr "Загрузка мира..."
 msgid "Dream"
 msgstr "Сон"
 
-#: src/ui/hud.cpp
-#, fuzzy
-msgid "Drop the camera or put it away to close this view."
-msgstr "Бросьте камеру или уберите её, чтобы закрыть этот вид."
-
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Easter"
@@ -2847,10 +2842,15 @@ msgstr "Получение изменений от хоста..."
 msgid "Reconnecting to the server list, try again in a moment"
 msgstr "Повторное подключение к списку серверов, повторите чуть позже"
 
-#: src/ui/hud.cpp
+#: src/coop/player/vidcam_hint.cpp
 #, fuzzy
-msgid "Recording: the camera keeps recording when dropped."
-msgstr "Запись: камера продолжает записывать, когда её бросают."
+msgid "Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop."
+msgstr "Идёт запись. Чтобы остановить её, возьмите камеру в руку, откройте её экран и щёлкните Record/Stop."
+
+#: src/coop/player/vidcam_hint.cpp
+#, fuzzy, c-format
+msgid "Recording. To stop it, take the camera in your hand, press %s and click Record/Stop on its screen."
+msgstr "Идёт запись. Чтобы остановить её, возьмите камеру в руку, нажмите %s и щёлкните Record/Stop на её экране."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -4340,11 +4340,6 @@ msgstr "Время и погода"
 #, fuzzy
 msgid "Time speeds up while sleeping"
 msgstr "Время ускоряется во сне"
-
-#: src/ui/hud.cpp
-#, fuzzy
-msgid "To stop, look at the camera and press Alt+E. A click or E alone only pauses it."
-msgstr "Чтобы остановить, посмотрите на камеру и нажмите Alt+E. Щелчок или одна клавиша E только ставят на паузу."
 
 #: src/coop/interactables/atv_spawn_ask.cpp
 #, fuzzy

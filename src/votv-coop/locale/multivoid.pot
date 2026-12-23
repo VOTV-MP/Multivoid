@@ -1299,10 +1299,6 @@ msgstr ""
 msgid "Dream"
 msgstr ""
 
-#: src/ui/hud.cpp
-msgid "Drop the camera or put it away to close this view."
-msgstr ""
-
 #: src/coop/config/setting_words.cpp
 msgid "Easter"
 msgstr ""
@@ -2375,8 +2371,13 @@ msgstr ""
 msgid "Reconnecting to the server list, try again in a moment"
 msgstr ""
 
-#: src/ui/hud.cpp
-msgid "Recording: the camera keeps recording when dropped."
+#: src/coop/player/vidcam_hint.cpp
+msgid "Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop."
+msgstr ""
+
+#: src/coop/player/vidcam_hint.cpp
+#, c-format
+msgid "Recording. To stop it, take the camera in your hand, press %s and click Record/Stop on its screen."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
@@ -3578,10 +3579,6 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Time speeds up while sleeping"
-msgstr ""
-
-#: src/ui/hud.cpp
-msgid "To stop, look at the camera and press Alt+E. A click or E alone only pauses it."
 msgstr ""
 
 #: src/coop/interactables/atv_spawn_ask.cpp

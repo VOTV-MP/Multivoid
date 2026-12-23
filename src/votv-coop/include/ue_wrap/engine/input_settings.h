@@ -27,4 +27,9 @@ struct KeyUse {
 // read: an unreadable table is not an empty one. Game thread.
 bool ReadMappings(std::vector<KeyUse>& out);
 
+// What the player presses for the action `action` ("use", "rotate"): the key of its first keyboard or mouse row, as the
+// engine displays it (UKismetInputLibrary::Key_GetDisplayName, so in the game's language). Empty when the table or the
+// name does not read, or no keyboard or mouse key is on the action. Game thread.
+std::wstring KeyLabelOf(const std::string& action);
+
 }  // namespace ue_wrap::input_settings

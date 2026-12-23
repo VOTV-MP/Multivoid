@@ -33,6 +33,15 @@ struct Field {
 Field g_manager{L"RCM_manager"};
 Field g_camUI{L"camUI"};
 Field g_visibility{L"Visibility"};
+Field g_time{L"time"};
+Field g_canvas{L"canvas_settings"};
+Field g_canvasVisibility{L"Visibility"};
+Field g_switcher{L"switcher_settings"};
+Field g_page{L"ActiveWidgetIndex"};
+Field g_controlsTab{L"button_tab_controls"};
+Field g_record{L"button_controls_recording"};
+
+constexpr int32_t kControlsPage = 3;  // the switcher's page that button_tab_controls turns to
 
 void* ReadObj(void* obj, Field& f) {
     const int32_t off = obj ? f.On(R::ClassOf(obj)) : -1;
@@ -55,6 +64,36 @@ bool ReadView(View& out) {
     ParamFrame pf(fn);
     if (!fn || !pf.valid() || !Call(manager, pf)) return false;
     out = pf.Get<bool>(L"ReturnValue") ? View::Recording : View::Viewfinder;
+    return true;
+}
+
+bool ReadTakeSeconds(float& out) {
+    void* manager = ReadObj(world_singleton::Gamemode(), g_manager);
+    if (!manager || !R::IsLive(manager)) return false;
+    const int32_t off = g_time.On(R::ClassOf(manager));
+    if (off < 0) return false;
+    out = *reinterpret_cast<const float*>(static_cast<const char*>(manager) + off);
+    return true;
+}
+
+bool ReadScreen(Screen& out) {
+    out = Screen{};
+    void* const manager = ReadObj(world_singleton::Gamemode(), g_manager);
+    void* const ui = manager && R::IsLive(manager) ? ReadObj(manager, g_camUI) : nullptr;
+    if (!ui || !R::IsLive(ui)) return false;
+    void* const canvas = ReadObj(ui, g_canvas);
+    void* const switcher = ReadObj(ui, g_switcher);
+    void* const tab = ReadObj(ui, g_controlsTab);
+    void* const record = ReadObj(ui, g_record);
+    if (!canvas || !switcher || !tab || !record) return false;
+    const int32_t visOff = g_canvasVisibility.On(R::ClassOf(canvas));
+    const int32_t pageOff = g_page.On(R::ClassOf(switcher));
+    if (visOff < 0 || pageOff < 0) return false;
+    const uint8_t vis = *(static_cast<const uint8_t*>(canvas) + visOff);
+    out.open = vis != kCollapsed && vis != kHidden;
+    out.controlsUp = *reinterpret_cast<const int32_t*>(static_cast<const char*>(switcher) + pageOff) == kControlsPage;
+    out.controlsTab = tab;
+    out.recordButton = record;
     return true;
 }
 

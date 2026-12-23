@@ -71,6 +71,13 @@ void Forget(Aim& aim);
 // A move of the held pointer to client pixel (x, y).
 bool Move(Aim& aim, long x, long y);
 
+// The pointer taken from the OS, as a walk takes it, and moved to the middle of the game window: for a press on the world,
+// where there is no widget to aim at. False without a window.
+bool MoveToWindowCentre(Aim& aim);
+
+// The held pointer given back to the OS.
+void Release();
+
 // True while `widget`'s rect and the window's client size are still the ones the aim settled on and the target still reads
 // hovered; when either moved or the hover went this logs it and forgets them, so the next AimAtWidget settles again.
 bool StillOn(Aim& aim, void* widget);

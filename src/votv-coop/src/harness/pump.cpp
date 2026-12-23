@@ -166,7 +166,7 @@ void TickFrameTail() {
     ui::net_stats_panel::Tick(g_session.load(std::memory_order_acquire));   // the network stats lines, when something moved
     ui::voice_lines::Tick(g_session.load(std::memory_order_acquire));   // the voice lines, when who speaks moved
     ui::ping_marks::Tick();   // the marks this tick's ping update projected
-    coop::vidcam_hint::Install();  // the watch on the video camera overlay's state, for the HUD's hint line
+    coop::vidcam_hint::Install();  // the watch on the video camera's overlay: a recording's start says how it stops
     coop::dev::object_overlay::Update(); coop::dev::ragdoll_bone_overlay::Update();
     coop::chat_feed::Tick();
     ui::chat_bar::Tick();     // the typing bar gives way to the pause menu

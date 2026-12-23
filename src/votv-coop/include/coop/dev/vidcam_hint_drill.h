@@ -1,14 +1,14 @@
-// coop/dev/vidcam_hint_drill.h -- drill: the HUD's video camera hint follows the camera in the hand (config row
-// vidcam_hint_drill = off|host|client, env VOTVCOOP_VIDCAM_HINT_DRILL; the named role only).
+// coop/dev/vidcam_hint_drill.h -- drill: a recording's start says how it stops (config row vidcam_hint_drill =
+// off|host|client, env VOTVCOOP_VIDCAM_HINT_DRILL; the named role only; drill_cursor=1 with it).
 //
 // Once per process, when the peer is in a gameplay world with its player, it puts a video camera into the local hand
-// through the game's own hold step (coop/dev/drill_hand) and waits until the game's own overlay (the widget's
-// visibility the camera manager's updUI wrote) shows the viewfinder; the state the hint reads
-// (coop/player/vidcam_hint::Current, published at that updUI) must then say so too, or the verdict is FAIL at once.
-// It empties the hand and decides the same way when the overlay is gone. `rig: VERDICT vidcam-hint PASS` when both
-// agreed; INVALID when the hand could not be filled or the game never changed its overlay within a bound. The red
-// (vidcam_hint_red) leaves the watch unregistered, so the state never moves and the verdict must be FAIL.
-// Lines tagged [VIDCAM-HINT-DRILL].
+// through the game's own hold step (coop/dev/drill_hand) and left-clicks in the world, which starts a recording; exactly
+// one hint row must then name the key of the player's "rotate" action. It stops the take as the row says: it opens the
+// camera's screen with that action and clicks the record button on it (the controls tab first when another page stands).
+// After the take's export a second click starts another recording, and still one row may stand. It closes the screen with
+// Escape, saves coop-screenshots/vidcam-hint.png and says `rig: VERDICT vidcam-hint PASS`; FAIL is a wrong row count; INVALID names the step the game did not do.
+// The red (vidcam_hint_red) leaves the watch unregistered, so the first count is zero: FAIL. Lines tagged
+// [VIDCAM-HINT-DRILL].
 
 #pragma once
 

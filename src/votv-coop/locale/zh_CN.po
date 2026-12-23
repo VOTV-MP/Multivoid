@@ -1486,11 +1486,6 @@ msgstr "正在下载世界……"
 msgid "Dream"
 msgstr "梦境"
 
-#: src/ui/hud.cpp
-#, fuzzy
-msgid "Drop the camera or put it away to close this view."
-msgstr "放下相机或收起它，即可关闭这个视图。"
-
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Easter"
@@ -2827,10 +2822,15 @@ msgstr "正在接收房主的改动……"
 msgid "Reconnecting to the server list, try again in a moment"
 msgstr "正在重新连接服务器列表，请稍后再试"
 
-#: src/ui/hud.cpp
+#: src/coop/player/vidcam_hint.cpp
 #, fuzzy
-msgid "Recording: the camera keeps recording when dropped."
-msgstr "录制中：摄像机被丢下后仍会继续录制。"
+msgid "Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop."
+msgstr "正在录制。要停止录制，请把摄像机拿在手中，打开其屏幕并点击 Record/Stop。"
+
+#: src/coop/player/vidcam_hint.cpp
+#, fuzzy, c-format
+msgid "Recording. To stop it, take the camera in your hand, press %s and click Record/Stop on its screen."
+msgstr "正在录制。要停止录制，请把摄像机拿在手中，按 %s，然后点击其屏幕上的 Record/Stop。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -4316,11 +4316,6 @@ msgstr "时间和天气"
 #, fuzzy
 msgid "Time speeds up while sleeping"
 msgstr "睡觉时时间加速"
-
-#: src/ui/hud.cpp
-#, fuzzy
-msgid "To stop, look at the camera and press Alt+E. A click or E alone only pauses it."
-msgstr "要停止，请看向摄像头并按 Alt+E。单击或只按 E 只会暂停。"
 
 #: src/coop/interactables/atv_spawn_ask.cpp
 #, fuzzy

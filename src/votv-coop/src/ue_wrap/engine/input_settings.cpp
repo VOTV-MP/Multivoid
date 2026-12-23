@@ -2,6 +2,9 @@
 
 #include "ue_wrap/engine/input_settings.h"
 
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/safe_read.h"
@@ -135,7 +138,38 @@ bool ReadRows(void* settings, void* cls, const wchar_t* arrayProp, const wchar_t
     return true;
 }
 
+// The engine's display name of the key `key` names. An FKey is its name first; the engine looks its details up from the
+// name. Empty when the call does not run.
+std::wstring DisplayNameOf(const std::string& key) {
+    static void* sCdo = nullptr;
+    static void* sFn = nullptr;
+    if (!sFn) {
+        void* const cls = R::FindClass(L"KismetInputLibrary");
+        sCdo = cls ? R::FindClassDefaultObject(L"KismetInputLibrary") : nullptr;
+        sFn = sCdo ? R::FindFunction(cls, L"Key_GetDisplayName") : nullptr;
+    }
+    if (!sFn) return {};
+    ParamFrame f(sFn);
+    const R::FName name = fname_utils::StringToFName(std::wstring(key.begin(), key.end()));
+    if (!f.valid() || !f.SetRaw(L"Key", &name, static_cast<int32_t>(sizeof(name))) || !Call(sCdo, f)) return {};
+    uint8_t text[ftext_utils::kFTextSize] = {};
+    if (!f.GetRaw(L"ReturnValue", text, static_cast<int32_t>(sizeof(text)))) return {};
+    return ftext_utils::FTextToString(text);
+}
+
 }  // namespace
+
+std::wstring KeyLabelOf(const std::string& action) {
+    std::vector<KeyUse> rows;
+    if (!ReadMappings(rows)) return {};
+    for (const KeyUse& u : rows) {
+        // Without case: an FName is rendered as whatever first registered it spelled it.
+        if (u.axis || ::_stricmp(u.action.c_str(), action.c_str()) != 0) continue;
+        if (u.key == "None" || u.key.rfind("Gamepad_", 0) == 0) continue;
+        return DisplayNameOf(u.key);
+    }
+    return {};
+}
 
 bool ReadMappings(std::vector<KeyUse>& out) {
     out.clear();

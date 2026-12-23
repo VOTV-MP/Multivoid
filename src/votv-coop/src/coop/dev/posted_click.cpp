@@ -329,6 +329,18 @@ bool StillOn(Aim& aim, void* widget) {
     return false;
 }
 
+bool MoveToWindowCentre(Aim& aim) {
+    long w = 0, h = 0;
+    if (!ClientSize(w, h)) return false;
+    if (!ui::native_pointer::Held()) {
+        coop::dev::drill_cursor::EnsureInstalled();
+        ui::native_pointer::Hold();
+    }
+    return Move(aim, w / 2, h / 2);
+}
+
+void Release() { ui::native_pointer::Release(); }
+
 Aimed AimAtPoint(Aim& aim, float widgetX, float widgetY) {
     return Walk(aim, static_cast<long>(widgetX), static_cast<long>(widgetY), nullptr);
 }

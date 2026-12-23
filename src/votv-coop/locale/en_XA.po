@@ -1014,9 +1014,6 @@ msgstr "[[Downloading the world...]]"
 msgid "Dream"
 msgstr "[[Dream]]"
 
-msgid "Drop the camera or put it away to close this view."
-msgstr "[[Drop the camera or put it away to close this view.]]"
-
 msgid "Easter"
 msgstr "[[Easter]]"
 
@@ -1835,8 +1832,12 @@ msgstr "[[Receiving the host's changes...]]"
 msgid "Reconnecting to the server list, try again in a moment"
 msgstr "[[Reconnecting to the server list, try again in a moment]]"
 
-msgid "Recording: the camera keeps recording when dropped."
-msgstr "[[Recording: the camera keeps recording when dropped.]]"
+msgid "Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop."
+msgstr "[[Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop.]]"
+
+#, c-format
+msgid "Recording. To stop it, take the camera in your hand, press %s and click Record/Stop on its screen."
+msgstr "[[Recording. To stop it, take the camera in your hand, press %s and click Record/Stop on its screen.]]"
 
 msgid "Red"
 msgstr "[[Red]]"
@@ -2743,9 +2744,6 @@ msgstr "[[Time and weather]]"
 
 msgid "Time speeds up while sleeping"
 msgstr "[[Time speeds up while sleeping]]"
-
-msgid "To stop, look at the camera and press Alt+E. A click or E alone only pauses it."
-msgstr "[[To stop, look at the camera and press Alt+E. A click or E alone only pauses it.]]"
 
 msgid "Too far away to place this."
 msgstr "[[Too far away to place this.]]"

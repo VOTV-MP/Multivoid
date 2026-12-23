@@ -97,6 +97,7 @@ ALLOWLIST = [
     "src/coop/player/nick_color.cpp",
     "src/coop/player/run_end_travel.cpp",
     "src/coop/player/sleep_sync.cpp",
+    "src/coop/player/vidcam_hint.cpp",
     "src/coop/props/container_act_request.cpp",
     "src/coop/props/printer_job_client.cpp",
     "src/coop/props/prop_act_lines.cpp",
