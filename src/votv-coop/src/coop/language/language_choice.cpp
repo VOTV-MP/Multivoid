@@ -37,7 +37,10 @@ std::string Picked() { return CF::ResolveString(CR::rows::ui_language); }
 void Apply() {
     const std::string language = Picked();
     const std::string game = l10n::FollowsGame(language.c_str()) ? ue_wrap::game_language::Current() : std::string();
-    if (l10n::Choose(language, game)) g_listeners.Call();
+    if (!l10n::Choose(language, game)) return;
+    // [dev] The red of the language drill's live arms: the choice is made and no surface hears of it.
+    static const bool red = CF::ResolveFlag(CR::rows::l10n_live_red);
+    if (!red) g_listeners.Call();
 }
 
 void PostApply() { GT::Post(&Apply); }

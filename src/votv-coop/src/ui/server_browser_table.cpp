@@ -62,6 +62,7 @@ FLinearColor Faded(const FLinearColor& c, bool stale) { return stale ? FLinearCo
 
 struct HeaderParts {
     void* btn  = nullptr;
+    void* label = nullptr;  // the column's word
     void* down = nullptr;   // the arrow's two glyphs, one visible at a time
     void* up   = nullptr;
     int   arrow = -1;       // 0 none, 1 up (ascending), 2 down (descending), -1 not yet drawn
@@ -136,7 +137,8 @@ bool BuildHeaderCell(void* strip, const wchar_t* label, float widthPx, float tex
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kCenter);
         NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, textInsetPx, 0.f, textInsetPx, 0.f);
     }
-    if (!NS::AddText(hb, label, kHeaderPx, NS::Accent(), kJustLeft, 0.f)) return false;
+    out.label = NS::AddText(hb, label, kHeaderPx, NS::Accent(), kJustLeft, 0.f);
+    if (!out.label) return false;
     if (sorts) {
         out.up   = AddArrow(hb, false);
         out.down = AddArrow(hb, true);
@@ -444,6 +446,7 @@ void ScrollPickIntoView() {
 }
 
 void* ServerHeader() { return g_server.btn; }
+void* ServerLabel() { return g_server.label; }
 
 int ServerArrow() { return g_server.arrow < 0 ? 0 : g_server.arrow; }
 

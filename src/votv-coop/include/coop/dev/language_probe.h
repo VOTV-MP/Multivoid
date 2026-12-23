@@ -18,7 +18,8 @@ std::string Values();
 // The main menu's widget while the main menu level is up and no travel is under way; null otherwise. Game thread.
 void* MainMenu();
 
-// From the harness, after l10n::Init: queues the boot line. Any thread; nothing is queued with the row off.
+// From the harness, after the boot asked for the mod's language: queues the boot line. Any thread; nothing is queued with
+// the row off.
 void AtBoot();
 
 // Once per pump frame tail: the menu line, once. A latched read with the row off or the line said. Game thread.

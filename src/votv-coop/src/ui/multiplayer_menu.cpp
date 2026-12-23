@@ -444,6 +444,9 @@ std::optional<uint8_t> VersionLabelVisibility() {
     return label ? ue_wrap::umg::WidgetVisibility(label) : std::nullopt;
 }
 
+void* JoinButton() { return g_join.ref.Get(); }
+void* VersionLabel() { return g_versionText.Get(); }
+
 bool IsButtonInputBlocked() { return g_join.shown == 3; }
 
 std::optional<uint8_t> ButtonVisibility() {

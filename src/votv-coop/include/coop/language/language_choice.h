@@ -2,7 +2,7 @@
 // game runs in. It chooses the catalogue (l10n::Choose) at boot and again at each later pick, the row's or the game's own
 // language menu, and tells the surfaces that stand when the catalogue changed. MTA changes its language in play the same
 // way, by one edge after the click that asked for it, at which each window is made anew
-// (Client/core/CGUI.cpp:113-135,235-283).
+// (reference/mtasa-blue/Client/core/CGUI.cpp:113-135,235-283).
 #pragma once
 
 namespace coop::language_choice {

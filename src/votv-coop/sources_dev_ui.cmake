@@ -76,5 +76,6 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/mod_settings_drill_menuline.cpp
     src/coop/dev/mod_settings_drill_scroll.cpp
     src/coop/dev/language_drill.cpp
+    src/coop/dev/language_drill_live.cpp
     src/coop/dev/language_probe.cpp
 )

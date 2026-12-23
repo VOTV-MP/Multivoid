@@ -136,15 +136,15 @@ void RefreshLatestVersion() {
             const lobby::LatestInfo info = lobby::LobbyClient::FetchLatest(masterUrl, 8000);
             // No record: the master has no released version, so no verdict; the plain identity label
             // stays rather than a fabricated "latest" line. An unreachable master keeps the last line.
-            const std::optional<Verdict> verdict = info.ok ? Judge(info) : std::nullopt;
-            if (verdict) {
+            const std::optional<Verdict> judged = info.ok ? Judge(info) : std::nullopt;
+            if (judged) {
                 // The data, in English: the menu's label words it in the player's language.
                 UE_LOGI("session_manager: version check -- build b%d, master latest b%d '%s', note kind=%d tag='%s' "
                         "game='%s', outdated=%d", static_cast<int>(net::kProtocolVersion), info.proto,
-                        info.mod.c_str(), static_cast<int>(verdict->note.kind), verdict->note.mod.c_str(),
-                        verdict->note.game.c_str(), verdict->outdated ? 1 : 0);
+                        info.mod.c_str(), static_cast<int>(judged->note.kind), judged->note.mod.c_str(),
+                        judged->note.game.c_str(), judged->outdated ? 1 : 0);
                 std::lock_guard<std::mutex> lk(g_latestMu);
-                g_verdict = verdict;
+                g_verdict = judged;
                 g_line.clear();
             }
         } catch (const std::exception& e) {

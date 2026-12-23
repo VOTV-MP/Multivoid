@@ -67,6 +67,9 @@ void ScrollPickIntoView();
 // The Server header's button, for a drill to press.
 void* ServerHeader();
 
+// The Server header's word as a text block, for a drill to read.
+void* ServerLabel();
+
 // The arrow the header shows: 0 none, 1 ascending, 2 descending (what the Server header paints now), for the selftest.
 int ServerArrow();
 
