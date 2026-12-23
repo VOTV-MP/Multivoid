@@ -647,8 +647,10 @@ void Start() {
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();
     // The interface language, chosen before the first native screen is built and fixed for the process: the selftest
-    // first, pure, then the catalogue built once from the ui.language row. auto waits here for the game thread to say
-    // what language the game runs in; a named tag asks nothing.
+    // first, pure, then the catalogue built once from the ui.language row. A named tag asks nothing. auto waits here for
+    // the game thread's first drain to say what language the game runs in, so all below starts after it and misses the
+    // boot's first frames (join_minimized_drill::OnBoot no longer runs before the first one), and the tasks posted above
+    // run before l10n::Init, none of which reads a text.
     l10n::RunSelftest(cfg::ResolveFlag(coop::config_registry::rows::l10n_selftest_red));
     if (cfg::ResolveFlag(coop::config_registry::rows::l10n_bare_zh_red)) l10n::DevKeepBareZh();
     const std::string uiLanguage = cfg::ResolveString(coop::config_registry::rows::ui_language);
@@ -728,7 +730,7 @@ void Start() {
     // menu scenario). If it is not there yet, the frame tail's Tick finds it. Called once here,
     // before the timeline thread that drives the pump exists, so Tick's state has one writer at a time.
     coop::input::game_window_proc::Tick();
-    coop::dev::join_minimized_drill::OnBoot();  // [dev] the window it minimizes is known here, before its first frame
+    coop::dev::join_minimized_drill::OnBoot();  // [dev] the window it minimizes is known here
 
     auto* scenario = new std::string(cfg::ReadScenario());
     if (HANDLE t = ::CreateThread(nullptr, 0, TimelineThread, scenario, 0, nullptr)) {

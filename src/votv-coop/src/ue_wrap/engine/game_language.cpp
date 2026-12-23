@@ -4,17 +4,22 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/hot_path_guard.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 
 namespace ue_wrap::game_language {
 namespace {
 
-namespace R = ue_wrap::reflection;
+namespace OI = ue_wrap::object_index;
+namespace R  = ue_wrap::reflection;
 
-// The library is a native class, so its default object is found once and kept.
+// The library is a native class, so its default object is found once, through the object index, and kept.
 void* Library() {
     static void* s_lib = nullptr;
-    if (!s_lib) s_lib = R::FindClassDefaultObject(L"KismetInternationalizationLibrary");
+    if (!s_lib) {
+        void* const cls = OI::ClassByName(L"KismetInternationalizationLibrary");
+        s_lib = cls ? OI::DefaultObjectOf(cls) : nullptr;
+    }
     return s_lib;
 }
 

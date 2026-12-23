@@ -7,7 +7,8 @@
 // messages (coop/dev/posted_click), waits for the game's language to change and reads all of it again; :line wants the
 // mod's line about a restart (ui/language_notice) as a row of the game's hint feed, :noline wants none.
 // `rig: VERDICT language-drill`: PASS with the values; FAIL when the mod's catalogue or its line is not what was wanted, or
-// a press the game handled opened no page or changed no language; INVALID when it could not measure.
+// a press the game handled opened no page or left another language than the one picked; INVALID when it could not
+// measure.
 //
 // The drill does NOT restore GameUserSettings.ini. A pick is the game's own, written to
 // %LOCALAPPDATA%\VotV\Saved\Config\WindowsNoEditor\GameUserSettings.ini, which every install on the machine shares with

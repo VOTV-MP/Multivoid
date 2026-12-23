@@ -28,7 +28,7 @@ using detail::Entry;
 // Published once by Init and never freed: every pointer a lookup returned stays valid for the process.
 std::atomic<const Catalog*> g_cat{nullptr};
 std::string g_locale;   // written before g_cat's release store, read after its acquire load
-std::string g_source;   // CatalogueOf of the chosen tag, "" in English; written once by Init, before any reader of it
+std::string g_source;   // CatalogueOf of the chosen tag, written once by Init, before any reader of it
 
 const Entry* Lookup(const char* ctx, const char* msgid) {
     const Catalog* c = g_cat.load(std::memory_order_acquire);
@@ -293,13 +293,13 @@ void Init(const char* language, const std::string& gameLanguage) {
     }
     // D8's line: what was chosen, why, and what every source contributed.
     const char* sources = summary.empty() ? "" : summary.c_str() + 2;
+    g_source = CatalogueOf(tag);   // before the return below: a catalogue that loads nothing was still the one chosen
     if (cat->Size() == 0) {
         UE_LOGI("l10n: language English (%s) -- no catalogue for %s: %s", why.c_str(), tag.c_str(), sources);
         delete cat;
         return;
     }
     g_locale = tag;
-    g_source = CatalogueOf(tag);
     g_cat.store(cat, std::memory_order_release);
     UE_LOGI("l10n: language %s (%s) -- %s, %zu refused", tag.c_str(), why.c_str(), sources, refused);
 }

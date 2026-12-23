@@ -15,7 +15,8 @@
 namespace coop::dev::join_minimized_drill {
 
 // Ask the game window to minimize, seconds before its first frame: at the first tick the frame and the minimize race.
-// From the harness's boot, once the window is found and before the thread that drives the pump exists.
+// From the harness's boot, once the window is found and before the thread that drives the pump exists. Under
+// ui.language=auto boot has waited for the game thread by then, so the window has drawn frames already.
 void OnBoot();
 
 // Hold the window minimized through the join, judge at the first tick after the join completed, then wait for the

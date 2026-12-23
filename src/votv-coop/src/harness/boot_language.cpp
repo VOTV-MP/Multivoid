@@ -2,56 +2,27 @@
 
 #include "harness/boot_language.h"
 
-#include "coop/session/shutdown.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/game_language.h"
 
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
-#include <memory>
+#include <atomic>
+#include <chrono>
 
 namespace harness::boot_language {
-namespace {
-
-// How often the wait wakes to see whether the process is shutting down. Nothing is decided by it.
-constexpr DWORD kShutdownLookMs = 100;
-
-// Shared with the posted task, so a wait that left on shutdown leaves it nothing freed to write.
-struct Answer {
-    HANDLE      done = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    std::string language;
-    ~Answer() {
-        if (done) ::CloseHandle(done);
-    }
-};
-
-}  // namespace
 
 std::string Ask() {
-    const auto answer = std::make_shared<Answer>();
-    if (!answer->done) {
-        UE_LOGW("boot_language: the event to wait on was not made (error %lu)", ::GetLastError());
-        return {};
-    }
-    const unsigned long long asked = ::GetTickCount64();
-    ue_wrap::game_thread::Post([answer] {
-        // Set as the pump unwinds past this frame too, so a call that faulted still ends the wait.
-        struct Signal {
-            HANDLE done;
-            ~Signal() { ::SetEvent(done); }
-        } signal{answer->done};
-        answer->language = ue_wrap::game_language::Current();
+    std::string language;   // the body may write it: RunAndWait returns only once the body has run or faulted
+    const auto asked = std::chrono::steady_clock::now();
+    const int answered = ue_wrap::game_thread::RunAndWait([&language](std::atomic<int>& done) {
+        language = ue_wrap::game_language::Current();
+        done = 1;
     });
-    for (;;) {
-        const DWORD woke = ::WaitForSingleObject(answer->done, kShutdownLookMs);
-        if (woke == WAIT_OBJECT_0) break;
-        if (woke != WAIT_TIMEOUT || coop::shutdown::IsShuttingDown()) return {};
-    }
-    UE_LOGI("boot_language: the game thread answered '%s' after %llu ms", answer->language.c_str(),
-            ::GetTickCount64() - asked);
-    return answer->language;
+    if (answered != 1) language.clear();
+    const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - asked);
+    UE_LOGI("boot_language: the game thread answered '%s' after %lld ms", language.c_str(),
+            static_cast<long long>(waited.count()));
+    return language;
 }
 
 }  // namespace harness::boot_language

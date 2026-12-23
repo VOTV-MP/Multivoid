@@ -264,17 +264,17 @@ void Picked() {
            LP::Values().c_str(), ini.c_str());
 }
 
-// The game's own effect of the slot's press: its language reads another one, or the one picked once the click is handled.
+// The game's own effect of the slot's press, judged once its language changes or the click is handled: any language but
+// the one picked is a FAIL.
 void Effect() {
     const std::string now = GL::Current();
     const bool changed = now != g_before;
     if (!changed && !PC::ClickHandled(g_aim)) return;
-    if (!changed && now != g_tag) {
+    if (now != g_tag) {
         if (const char* lost = PC::LostClick())
             Finish(RV::Outcome::Invalid, "%s", lost);
         else
-            Finish(RV::Outcome::Fail, "the click on the slot of '%s' was handled and the game's language stayed '%s'", g_tag.c_str(),
-                   now.c_str());
+            Finish(RV::Outcome::Fail, "the click on the slot of '%s' left the game's language '%s'", g_tag.c_str(), now.c_str());
         return;
     }
     const std::string values = LP::Values();
