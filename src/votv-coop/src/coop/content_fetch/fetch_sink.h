@@ -1,13 +1,14 @@
 // coop/content_fetch/fetch_sink.h -- the File type's sink, and the kinds it asks. AdmitBegin (the net thread) asks the
-// table whether an ask is out for the stream's id; Validate (a worker) compares the hash and runs the kind's Check; Apply
-// hands the product to the table, so that there is one place where a product lands, one a tick. A stream the sink refuses
-// is no strike and never ends a session. Private to coop/content_fetch.
+// table whether an ask is out for the stream's id; Validate (a worker) compares the hash, runs the kind's Check and gives
+// the bytes that passed to be kept; Apply hands the product to the table, so that there is one place where a product lands,
+// one a tick. A stream the sink refuses is no strike and never ends a session. Private to coop/content_fetch.
 
 #pragma once
 
 #include "fetch_table.h"
 
 #include <atomic>
+#include <vector>
 
 namespace coop::content_fetch {
 
@@ -26,7 +27,10 @@ private:
 
 class FileSink final : public coop::net::bulk::Sink {
 public:
-    FileSink(FetchTable& table, const KindRows& kinds) : table_(table), kinds_(kinds) {}
+    // Where the bytes that passed go (coop/content_store): from a worker, the id already compared.
+    using KeepFn = void (*)(const Id& id, std::vector<uint8_t> bytes);
+
+    FileSink(FetchTable& table, const KindRows& kinds, KeepFn keep) : table_(table), kinds_(kinds), keep_(keep) {}
 
     // The content drill's red (never set in play): the hash is not compared.
     void SetIdcheckOff(bool off) { idcheckOff_.store(off, std::memory_order_release); }
@@ -39,6 +43,7 @@ public:
 private:
     FetchTable&       table_;
     const KindRows&   kinds_;
+    const KeepFn      keep_;
     std::atomic<bool> idcheckOff_{false};
 };
 

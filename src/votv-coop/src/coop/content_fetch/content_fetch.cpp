@@ -1,5 +1,6 @@
 // coop/content_fetch/content_fetch.cpp -- the one instance of the module (see coop/content_fetch/content_fetch.h): the
-// session, what the content policy lets this client do, the host's sender and upload share, and the transfer line.
+// session, what the content policy lets this client do, the store of kept files, the host's sender and upload share, and the
+// transfer line.
 
 #include "coop/content_fetch/content_fetch.h"
 
@@ -12,6 +13,7 @@
 #include "coop/content_budget/content_budget.h"
 #include "coop/content_policy/policy.h"
 #include "coop/content_policy/transfer_hud.h"
+#include "coop/content_store/content_store.h"
 #include "coop/net/bulk/bulk_send.h"
 #include "coop/net/bulk/file_type.h"
 #include "coop/net/net_clock.h"
@@ -19,11 +21,15 @@
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/paths.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace coop::content_fetch {
@@ -32,12 +38,13 @@ namespace {
 namespace B = coop::net::bulk;
 namespace CP = coop::content_policy;
 namespace Budget = coop::content_budget;
+namespace Store = coop::content_store;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 KindRows   g_kinds;
 FetchTable g_table;
 FetchServe g_serve;
-FileSink   g_sink{g_table, g_kinds};
+FileSink   g_sink{g_table, g_kinds, &Store::Keep};
 coop::net::RefusalTally g_tally{"content_fetch"};   // game thread
 uint32_t   g_published = 0;               // the counts' revision the transfer line was last told
 bool       g_worldListening = false;
@@ -108,6 +115,50 @@ void SendDeny(int slot, uint8_t kind, const Id& id, DenyWhy why) {
 Landed LandProduct(uint8_t kind, const Id& id, void* product) {
     const KindRow* const row = g_kinds.Find(kind);
     return row ? row->land(id, product) : Landed::Refuse;
+}
+
+// ---- the kept files (coop/content_store) ----
+
+static_assert(static_cast<uint8_t>(FetchTable::ReadEnd::Product) == static_cast<uint8_t>(Store::Answer::Product) &&
+                  static_cast<uint8_t>(FetchTable::ReadEnd::Miss) == static_cast<uint8_t>(Store::Answer::Miss) &&
+                  static_cast<uint8_t>(FetchTable::ReadEnd::Refused) == static_cast<uint8_t>(Store::Answer::Refused),
+              "a read ends as the store says");
+
+// The row `content.keep` in bytes: off keeps none. A value that cannot be read is no bound at all, so a slip in the file
+// deletes nothing.
+std::optional<uint64_t> KeepBound() {
+    std::string token;
+    if (coop::config::ResolveFailClosed(coop::config_registry::rows::content_keep, token) !=
+        coop::config::FailClosedRead::Value)
+        return std::nullopt;
+    if (token == "off") return 0;
+    return static_cast<uint64_t>(std::strtoull(token.c_str(), nullptr, 10)) << 20;   // the row's megabytes
+}
+
+void OnKeepChanged() { Store::SetBound(KeepBound()); }
+
+// The store's read of a kept file, judged there by the kind's own check. The table takes only registered kinds.
+void ReadKept(uint64_t ticket, uint8_t kind, const Id& id, uint32_t bytes) {
+    Store::Read(ticket, id, bytes, [check = g_kinds.Find(kind)->check](const Id& file, const uint8_t* data, size_t len) {
+        Checked checked = check(file, data, len);
+        return Store::Product{std::move(checked.product), checked.refusal};
+    });
+}
+
+StoreGate StoreNow() {
+    StoreGate store;
+    store.ready = Store::Ready();
+    store.revision = Store::Revision();
+    store.has = &Store::Has;
+    store.read = &ReadKept;
+    return store;
+}
+
+void TakeReads() {
+    Store::Done done;
+    while (Store::TakeDone(done))
+        g_table.ReadDone(done.ticket, static_cast<FetchTable::ReadEnd>(done.answer), std::move(done.product.product),
+                         done.product.refusal);
 }
 
 // ---- the host's side ----
@@ -191,6 +242,17 @@ void Register(const KindRow& row) {
     g_table.SetKind(row.number, row.largest);
 }
 
+void Init() {
+    static bool started = false;   // boot thread
+    if (started) return;
+    started = true;
+    // The store drill's reds (never set in play).
+    Store::DevBlind(coop::config::ResolveFlag(coop::config_registry::rows::content_red_store_blind));
+    Store::DevSkipHash(coop::config::ResolveFlag(coop::config_registry::rows::content_red_store_hash_off));
+    coop::config::Subscribe(coop::config_registry::rows::content_keep, &OnKeepChanged);
+    Store::Start(ue_wrap::paths::ModDataDir(), KeepBound());
+}
+
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     static bool installed = false;   // game thread: the subsystems' install pass comes every tick
@@ -210,9 +272,10 @@ void Tick() {
     if (!s) return;
     if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     const uint64_t now = coop::net::NowMs();
+    TakeReads();
     TellEnds();
     if (s->role() == coop::net::Role::Host) g_serve.Tick(now);
-    else if (s->connected()) g_table.Pump(now, GatesNow(), &SendWant);
+    else if (s->connected()) g_table.Pump(now, GatesNow(), StoreNow(), &SendWant);
     g_table.Land(GatesNow(), &LandProduct);
     Publish();
     g_tally.Flush(coop::net::RefusalTally::Clock::now());

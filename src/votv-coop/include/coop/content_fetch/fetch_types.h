@@ -52,7 +52,7 @@ enum class Told : uint8_t { Retried, Denied, Refused, Unasked };
 struct KindRow {
     uint8_t  number = 0;    // the content policy kind's number, also on the wire
     uint32_t largest = 0;   // the largest file of the kind: a larger one is never asked for
-    // A worker. Pure; the bytes hash to the id already.
+    // A worker, or the store's thread for a kept file. Pure; the bytes hash to the id already.
     Checked (*check)(const Id& id, const uint8_t* bytes, size_t len) = nullptr;
     // Game thread. Gets the product, never the bytes.
     Landed (*land)(const Id& id, void* product) = nullptr;

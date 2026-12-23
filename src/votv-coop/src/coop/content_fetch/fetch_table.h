@@ -3,10 +3,10 @@
 // in as arguments, and what is sent or landed goes out through a callback. One mutex guards it; the net thread's Admit is
 // all that thread does here, and it logs nothing and calls nothing out. A worker reads a record and writes its verdict.
 //
-// The states. Waiting: wanted, no ask out. Asked: the ask is out, or its stream is arriving; only a whole stream that
-// passed the check, a denial, a break or a refusal ends it. Ready: checked, waiting its turn to land. NoRoom and Denied:
-// held until the kind, or the host, opens them. Refused ids are a list beside the entries and last for the connection.
-// Private to coop/content_fetch.
+// The states. Waiting: wanted, no ask out. Reading: the kept file is being read; its product, a miss or a refusal ends it.
+// Asked: the ask is out, or its stream is arriving; only a whole stream that passed the check, a denial, a break or a
+// refusal ends it. Ready: checked, waiting its turn to land. NoRoom and Denied: held until the kind, or the host, opens
+// them. Refused ids are a list beside the entries and last for the connection. Private to coop/content_fetch.
 
 #pragma once
 
@@ -25,6 +25,15 @@ namespace coop::content_fetch {
 
 // Kind numbers are below this.
 inline constexpr uint8_t kMaxKinds = 8;
+
+// What the disk holds, as Pump asks it (coop/content_store): `has` under the table's mutex, `read` with it unlocked. The
+// table makes the ticket a read's answer comes back with.
+struct StoreGate {
+    bool     ready = true;    // the store has scanned what it keeps: before that nothing moves
+    uint32_t revision = 0;    // moves when an answer of `has` may have changed
+    std::function<bool(const Id& id, uint32_t bytes)> has;
+    std::function<void(uint64_t ticket, uint8_t kind, const Id& id, uint32_t bytes)> read;
+};
 
 // What a kind may do now, one bit per kind number.
 struct Gates {
@@ -59,7 +68,7 @@ struct Event {
 class FetchTable {
 public:
     static constexpr size_t   kEntriesMax = 512;       // over all kinds
-    static constexpr size_t   kSlotsMax = 4;           // Asked and Ready, over all kinds
+    static constexpr size_t   kSlotsMax = 4;           // Reading, Asked and Ready, over all kinds
     static constexpr uint16_t kRefusedPerKind = 256;   // at this many the kind asks for nothing more
     static constexpr uint64_t kRetryMs = 30'000;
     static constexpr uint8_t  kFaultsMax = 3;
@@ -84,9 +93,16 @@ public:
     void RoomCame(uint8_t kind);
     bool Refused(uint8_t kind, const Id& id) const;
 
-    // ---- the asks (game thread) ----
-    // Sends the oldest waiting ids that may go, while a slot is free. What may be downloaded is kept for Admit.
-    void Pump(uint64_t nowMs, Gates gates, const SendWant& send);
+    // ---- the asks and the reads (game thread) ----
+    // While a slot is free, takes the oldest waiting id of a kind that may show and can move: a kept file is read, whether or
+    // not the kind may download, and else it is asked for. What may be downloaded is kept for Admit. When nothing can move
+    // it sleeps: it looks again after an entry, the gates or the store's answers changed, or a wait is over.
+    void Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const SendWant& send);
+    // Asleep and no slot held: nothing will move until something changes.
+    bool Quiet() const;
+    // A read's answer, by the ticket Pump gave `read`; one no entry holds is thrown away.
+    enum class ReadEnd : uint8_t { Product, Miss, Refused };
+    void ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> product, const char* refusal);
     // False: no ask of that id was out (its stream had begun, or a world change) and this peer ended no stream of it. The
     // host answers a stream this peer refused or broke with "could not send": that one is expected, and only counted.
     bool Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs);
@@ -96,8 +112,8 @@ public:
     // download by now is refused, and the host's denial of it sends the ask back to Waiting, with no fault and no wait.
     bool Admit(uint64_t stream, uint8_t kind, const Id& id, uint32_t totalBytes);
     void NoteMalformed();   // net thread: a meta that is not canonical
-    // Worker.
-    bool Record(uint64_t stream, FileKey& out) const;
+    // Worker. `unasked`: admitted by the red with no ask out.
+    bool Record(uint64_t stream, FileKey& out, bool& unasked) const;
     void Verdict(uint64_t stream, const char* refusal);
     // Game thread. False: the stream was admitted in a world that has gone, and is to end refused, so that the host
     // denies it and an ask made since gets its answer.
@@ -126,7 +142,7 @@ public:
     uint32_t OwnEndDenials() const;   // denials that met a stream this peer had ended and found no ask out
 
 private:
-    enum class State : uint8_t { Waiting, Asked, Ready, NoRoom, Denied };
+    enum class State : uint8_t { Waiting, Reading, Asked, Ready, NoRoom, Denied };
     struct Entry {
         State                 state = State::Waiting;
         uint32_t              bytes = 0;         // announced last
@@ -136,6 +152,9 @@ private:
         bool                  misSized = false;  // refused at the next Collect
         bool                  switchedOff = false; // its stream was refused with downloads off: the denial to come is no fault
         bool                  landing = false;   // inside the kind's Land
+        bool                  notOnDisk = false; // a read missed it: asked for, until a stream of it arrives whole
+        bool                  fromDisk = false;  // its product was read: no count of the transfer line moves for it
+        uint64_t              ticket = 0;        // the read's, while Reading
         uint64_t              stream = 0;
         uint64_t              order = 0;         // when it entered its state's line
         uint64_t              notBeforeMs = 0;
@@ -168,6 +187,7 @@ private:
     void Event_(const FileKey& key, Told what, const char* why);
     void NoteUnasked_(uint8_t kind, const Id& id, const char* why);
     void Settle_();
+    void Sleep_(uint64_t nowMs);
     void ClearWorld_();
     Entries_::iterator Oldest_(State state, const std::function<bool(const FileKey&, const Entry&)>& fits);
     Counts* CountsFor_(uint8_t kind);
@@ -197,11 +217,19 @@ private:
     uint32_t ownEndDenials_ = 0;
     OwnEnds  ownEnds_;
     size_t   waiting_ = 0;
-    size_t   held_ = 0;    // Asked and Ready
+    size_t   held_ = 0;    // Reading, Asked and Ready
     size_t   ready_ = 0;
     uint64_t order_ = 0;
     uint64_t charged_ = 0;
     uint64_t sendRetryAtMs_ = 0;
+    uint64_t tickets_ = 0;   // of reads, never given twice: a late answer finds no entry
+    // Pump's sleep: what it saw when it last looked, and when the earliest wait is over.
+    bool     asleep_ = false;
+    bool     dirty_ = true;   // an entry was added or changed since Pump last looked
+    Gates    seenGates_;
+    bool     seenReady_ = false;
+    uint32_t seenRevision_ = 0;
+    uint64_t wakeAtMs_ = 0;
 };
 
 }  // namespace coop::content_fetch

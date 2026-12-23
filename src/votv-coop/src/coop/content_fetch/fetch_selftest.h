@@ -1,5 +1,5 @@
-// coop/content_fetch/fetch_selftest.h -- what the selftest's two files share: the check counter, two made-up kinds and a
-// client, a table of its own with what it sent and what landed. Private to coop/content_fetch.
+// coop/content_fetch/fetch_selftest.h -- what the selftest's files share: the check counter, two made-up kinds and a client,
+// a table of its own with what its made-up disk holds, what it read and sent, and what landed. Private to coop/content_fetch.
 
 #pragma once
 
@@ -7,8 +7,10 @@
 
 #include "ue_wrap/core/log.h"
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace coop::content_fetch::selftest {
@@ -52,11 +54,41 @@ struct Client {
         t.SetKind(kA, largest);
         t.SetKind(kB, largest);
     }
+    // The made-up disk: what it holds, and the reads it was asked for and has not answered yet.
+    std::vector<Id>                           kept;
+    std::vector<std::pair<uint64_t, FileKey>> reads;
+    uint32_t                                  revision = 0;
+    bool                                      diskReady = true;
+    bool                                      sends = true;   // an ask leaves
+    int                                       looked = 0;     // how often Pump asked whether a file is kept
+
+    void Keep(const Id& id) {
+        kept.push_back(id);
+        ++revision;
+    }
     void Pump(Gates g = kOpen) {
-        t.Pump(now, g, [this](uint8_t kind, const Id& id) {
+        StoreGate disk;
+        disk.ready = diskReady;
+        disk.revision = revision;
+        disk.has = [this](const Id& id, uint32_t) {
+            ++looked;
+            return std::find(kept.begin(), kept.end(), id) != kept.end();
+        };
+        disk.read = [this](uint64_t ticket, uint8_t kind, const Id& id, uint32_t) {
+            reads.emplace_back(ticket, FileKey{kind, id});
+        };
+        t.Pump(now, g, disk, [this](uint8_t kind, const Id& id) {
             wants.push_back(FileKey{kind, id});
-            return true;
+            return sends;
         });
+    }
+    // Answers the oldest read still out. False: there is none.
+    bool Done(FetchTable::ReadEnd end = FetchTable::ReadEnd::Product, const char* refusal = nullptr) {
+        if (reads.empty()) return false;
+        const uint64_t ticket = reads.front().first;
+        reads.erase(reads.begin());
+        t.ReadDone(ticket, end, end == FetchTable::ReadEnd::Product ? selftest::Product() : nullptr, refusal);
+        return true;
     }
     void Land(Gates g = kOpen) {
         t.Land(g, [this](uint8_t kind, const Id& id, void*) {
@@ -82,6 +114,8 @@ struct Client {
     }
 };
 
+// The cases of a kept file (fetch_selftest_store.cpp).
+void TestKept(Checker& check);
 // The cases of the sink, the host and the two wired to each other (fetch_selftest_wire.cpp).
 void TestSink(Checker& check);
 void TestHost(Checker& check);

@@ -23,6 +23,10 @@ Checked CheckMade(const Id&, const uint8_t* bytes, size_t len) {
 Landed LandMade(const Id&, void*) { return Landed::Kept; }
 uint32_t SizeOfMade(const Id&) { return 0; }
 B::BytesPtr BytesOfMade(const Id&) { return nullptr; }
+std::vector<Id> g_kept;   // what the sink gave to be kept
+void KeepMade(const Id& id, std::vector<uint8_t> bytes) {
+    if (bytes.size() == kSize) g_kept.push_back(id);
+}
 
 B::StreamRef RefOf(uint32_t stream, const Id& id, const B::Bytes& raw) {
     B::StreamRef ref;
@@ -54,7 +58,8 @@ void TestSink(Checker& check) {
         big.largest = B::kFileMaxBytes;
         check(kinds.Set(big) && kinds.Find(kB), "one of the File type's own ceiling registers");
     }
-    FileSink sink(c.t, kinds);
+    g_kept.clear();
+    FileSink sink(c.t, kinds, &KeepMade);
     const B::Bytes good(kSize, 'g'), bad(kSize, 'x');
     Id goodId{}, badId{};
     check(coop::net::Sha256(good.data(), good.size(), goodId.data()) && coop::net::Sha256(bad.data(), bad.size(), badId.data()),
@@ -77,6 +82,29 @@ void TestSink(Checker& check) {
           "bytes that do not hash to the id asked for refuse it");
     check(!run(badId, bad) && c.t.Refused(kA, badId) && c.Said(Told::Refused, "the made-up kind's rule") == 1,
           "the kind's refusal is told with its rule");
+    check(g_kept.size() == 1 && g_kept[0] == goodId, "only the bytes that passed were given to be kept");
+    {
+        g_kept.clear();
+        c.t.Disconnect();
+        const B::StreamRef forgotten = RefOf(++stream, goodId, good);
+        const bool begun = c.Ask(goodId) && sink.AdmitBegin(forgotten) == B::kAdmitted;
+        c.t.Forget(kA, goodId);
+        check(begun && sink.Validate(forgotten, good).ok && g_kept.size() == 1, "a file nobody wants any more is kept too");
+        c.t.Disconnect();
+        g_kept.clear();
+        // The drill's reds: what they let through is proven by nothing and is not kept.
+        const B::Bytes other(kSize, 'o');
+        sink.SetIdcheckOff(true);
+        check(run(goodId, other) && g_kept.empty(), "with the hash not compared nothing is kept");
+        sink.SetIdcheckOff(false);
+        c.t.Disconnect();
+        c.t.SetWantcheckOff(true);
+        const B::StreamRef unasked = RefOf(++stream, goodId, good);
+        check(sink.AdmitBegin(unasked) == B::kAdmitted && sink.Validate(unasked, good).ok && g_kept.empty(),
+              "a stream no ask names is not kept");
+        c.t.SetWantcheckOff(false);
+        c.t.Disconnect();
+    }
 
     for (uint8_t r = 1; r <= B::kReasonMax; ++r) {
         c.t.Disconnect();

@@ -65,6 +65,7 @@
 #include "coop/player/nick_color.h"
 #include "coop/player/plate_right.h"
 #include "coop/comms/ping.h"
+#include "coop/content_fetch/content_fetch.h"
 #include "coop/content_policy/policy.h"
 #include "coop/content_store/content_store.h"
 #include "coop/player/roster.h"
@@ -626,6 +627,7 @@ void Start() {
     coop::nameplate::SubscribeRow();
     coop::nick_color::SubscribeRow();
     coop::content_policy::Init();  // the servers this client answered for, and the row that decides what it takes of their content
+    coop::content_fetch::Init();   // the files kept of what servers sent: the scan begins
     ui::net_stats_panel::SubscribeRow();
     coop::voice_chat::SubscribeRows();
     coop::ping::SubscribeRows();  // before the window filter, which asks for the ping's key on every press

@@ -54,11 +54,12 @@ void FetchTable::NoteMalformed() {
     NoteUnasked_(kMaxKinds, Id{}, rule::kUnasked);
 }
 
-bool FetchTable::Record(uint64_t stream, FileKey& out) const {
+bool FetchTable::Record(uint64_t stream, FileKey& out, bool& unasked) const {
     std::lock_guard<std::mutex> lk(mu_);
     const auto it = records_.find(stream);
     if (it == records_.end()) return false;
     out = it->second.file;
+    unasked = it->second.unasked;
     return true;
 }
 
@@ -84,6 +85,8 @@ bool FetchTable::Arrived(uint64_t stream, std::shared_ptr<void> product) {
     }
     const auto it = entries_.find(r.file);
     if (it == entries_.end() || it->second.state != State::Asked || it->second.stream != stream) return true;
+    it->second.notOnDisk = false;   // the whole file was here: read it, if it was kept, the next time it is wanted
+    it->second.fromDisk = false;
     SetState_(it->second, State::Ready);
     it->second.product = std::move(product);
     return true;

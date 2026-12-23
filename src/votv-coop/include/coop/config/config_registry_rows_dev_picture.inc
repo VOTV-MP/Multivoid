@@ -77,3 +77,9 @@ CFG_FLAG(picture_red_idcheck_off, "picture_red_idcheck_off", "dev", false, "VOTV
 CFG_FLAG(picture_red_wantcheck_off, "picture_red_wantcheck_off", "dev", false, "VOTVCOOP_PICTURE_RED_WANTCHECK_OFF",
     "Developer red arm of the picture drill's hostile arm with picture_forge=begin (the CLIENT): never set. A stream no ask names is "
     "admitted, and the drill must say FAIL.")
+CFG_FLAG(content_red_store_blind, "content_red_store_blind", "dev", false, "VOTVCOOP_CONTENT_RED_STORE_BLIND",
+    "Developer red arm of the picture drill's arms that come back to a server (the CLIENT): never set. The store of kept files "
+    "answers as holding nothing, so every file is asked for again, and the drill must say FAIL.")
+CFG_FLAG(content_red_store_hash_off, "content_red_store_hash_off", "dev", false, "VOTVCOOP_CONTENT_RED_STORE_HASH_OFF",
+    "Developer red arm of the picture drill's damaged-file arm (the CLIENT): never set. The bytes of a kept file are not hashed "
+    "against its name, so a damaged file reaches the picture's own check, and the drill must say FAIL.")

@@ -296,6 +296,7 @@ set(VOTVCOOP_SOURCES
     src/coop/content_budget/content_budget.cpp
     src/coop/content_fetch/content_fetch.cpp
     src/coop/content_fetch/fetch_selftest.cpp
+    src/coop/content_fetch/fetch_selftest_store.cpp
     src/coop/content_fetch/fetch_selftest_wire.cpp
     src/coop/content_fetch/fetch_serve.cpp
     src/coop/content_fetch/fetch_sink.cpp

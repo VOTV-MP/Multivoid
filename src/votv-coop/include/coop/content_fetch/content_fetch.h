@@ -1,7 +1,8 @@
 // coop/content_fetch/content_fetch.h -- a file of custom content, asked of the host by its SHA-256, checked and handed to
 // the kind that wanted it. One ask gets exactly one answer, a stream or a denial, and while it has none no second ask goes
-// out for that id in that world, whatever the player switches. A kind registers what only it knows (KindRow) and says which ids it
-// wants; the states, the four slots over all kinds, the retries, the refused ids and the charge are this module's.
+// out for that id in that world, whatever the player switches. A file this PC kept (coop/content_store) is read instead of
+// asked for, and judged by the same check. A kind registers what only it knows (KindRow) and says which ids it wants; the
+// states, the four slots over all kinds, the retries, the refused ids and the charge are this module's.
 //
 // The precedents. MTA names a resource file with its checksum and size and the client asks only for what it lacks
 // (CPacketHandler.cpp:5280-5299, CDownloadableResource.cpp:48,63). A file that will not come makes MTA disconnect
@@ -27,10 +28,13 @@ namespace coop::content_fetch {
 
 // ---- the module's life ----
 
+// Once, at boot: the store of kept files starts, at the bound of the row `content.keep`, and follows the row.
+void Init();
 // Once per kind, at boot, before any session.
 void Register(const KindRow& row);
 void Install(coop::net::Session* session);
-// Each tick, after the bulk transfer's drain: what ended is told, the asks go out, one product lands, the host serves.
+// Each tick, after the bulk transfer's drain: what was read or ended is taken and told, kept files are read and the asks go
+// out, one product lands, the host serves.
 void Tick();
 void OnPeerLeft(int slot);
 // The connection ended: everything goes, the refused ids and the charge too.
@@ -61,7 +65,7 @@ void NoteWireRefusal(int senderSlot, const char* why);
 
 struct Tallies {
     size_t   waiting = 0;        // wanted, no ask out
-    size_t   outstanding = 0;    // asked and not landed
+    size_t   outstanding = 0;    // the slots taken: being read, asked for, or waiting to land
     uint32_t wantsSent = 0;
     uint32_t denialsTaken = 0;   // denials that ended an ask
     uint32_t denialsOwed = 0;    // host: denials decided, sent or not

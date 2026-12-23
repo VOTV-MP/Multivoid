@@ -1,6 +1,7 @@
 // coop/content_fetch/fetch_selftest.cpp -- the module's boot selftest, on tables, serve objects and a sink of its own with
 // two made-up kinds: no session, no engine, no shared state. Here the client's table: its states, how an ask fails and
-// the bounds; fetch_selftest_wire.cpp has the sink, the host, and both sides wired to each other.
+// the bounds; fetch_selftest_store.cpp has the kept files, fetch_selftest_wire.cpp the sink, the host, and both sides wired
+// to each other.
 
 #include "fetch_selftest.h"
 
@@ -241,6 +242,7 @@ bool RunSelftestBody() {
     TestStates(check);
     TestFailures(check);
     TestBounds(check);
+    TestKept(check);
     TestSink(check);
     TestHost(check);
     TestPair(check);

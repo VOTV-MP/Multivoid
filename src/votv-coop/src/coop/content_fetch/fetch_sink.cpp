@@ -55,7 +55,8 @@ B::Reason FileSink::AdmitBegin(const B::StreamRef& ref) {
 B::Result FileSink::Validate(const B::StreamRef& ref, const B::Bytes& raw) {
     const uint64_t stream = StreamKey(ref);
     FileKey file;
-    if (!table_.Record(stream, file)) return {};
+    bool unasked = false;
+    if (!table_.Record(stream, file, unasked)) return {};
     const KindRow* const row = kinds_.Find(file.kind);
     if (!row) return {};
     const auto refuse = [this, stream](const char* why) {
@@ -64,9 +65,12 @@ B::Result FileSink::Validate(const B::StreamRef& ref, const B::Bytes& raw) {
     };
     Id digest{};
     if (!coop::net::Sha256(raw.data(), raw.size(), digest.data())) return refuse(kNoHashRule);
-    if (!idcheckOff_.load(std::memory_order_acquire) && digest != file.id) return refuse(kHashRule);
+    const bool idcheckOff = idcheckOff_.load(std::memory_order_acquire);
+    if (!idcheckOff && digest != file.id) return refuse(kHashRule);
     Checked checked = row->check(file.id, raw.data(), raw.size());
     if (checked.refusal || !checked.product) return refuse(checked.refusal ? checked.refusal : kNoProductRule);
+    // Kept, wanted or not: it was downloaded. With a red that switches the hash or the ask off, nothing unproven is kept.
+    if (!idcheckOff && !unasked) keep_(file.id, std::vector<uint8_t>(raw.begin(), raw.end()));
     return B::Result{true, std::move(checked.product), false};
 }
 

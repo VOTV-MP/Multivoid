@@ -182,6 +182,11 @@ the strict PNG walk, a side of 1 to 1024 and a bounded decode on the bulk worker
 refused for the connection; a transfer that breaks is asked again after 30 s and refused the third time; 256 MB is the most asked
 of one host on one connection.
 
+A picture that passed is kept on this PC under its hash (`coop/content_store`, the `content` folder of the mod's data; the row
+`content.keep`, 1024 MB by default, bounds it). A client that holds the file reads it instead of asking, for any host, with
+downloads on or off, whenever the kind may show; the bytes read pass the same hash and checks, and a read moves no number of
+the transfer line and nothing of the 256 MB. A kept file that is gone or damaged is asked for again. [?]
+
 ### Limits
 
 - A player who has not said yes to the host's custom content, or whose store of 32 pictures is full of pictures pieces show,

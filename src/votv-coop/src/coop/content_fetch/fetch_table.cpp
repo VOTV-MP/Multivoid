@@ -7,7 +7,8 @@
 // refusing check: refused at once. A full refused list does not forget: its kind asks for nothing more.
 //
 // The charge: an ask costs kChargeLeast when it goes out and the rest of its announced size when its stream begins, and
-// nothing is given back, so a denied ask costs little and still cannot be repeated for ever.
+// nothing is given back, so a denied ask costs little and still cannot be repeated for ever. A read of a kept file is charged
+// nothing and counted nowhere: no number of the transfer line moves for it.
 
 #include "fetch_table.h"
 
@@ -30,13 +31,14 @@ void FetchTable::SetWantcheckOff(bool off) {
 void FetchTable::SetState_(Entry& e, State state) {
     const auto count = [this](State s, int by) {
         if (s == State::Waiting) waiting_ += static_cast<size_t>(by);
-        if (s == State::Asked || s == State::Ready) held_ += static_cast<size_t>(by);
+        if (s == State::Reading || s == State::Asked || s == State::Ready) held_ += static_cast<size_t>(by);
         if (s == State::Ready) ready_ += static_cast<size_t>(by);
     };
     count(e.state, -1);
     count(state, 1);
     e.state = state;
     e.order = ++order_;
+    dirty_ = true;
 }
 
 void FetchTable::Erase_(Entries_::iterator it) {
@@ -132,8 +134,11 @@ FetchTable::Needed FetchTable::Need_(const FileKey& key, uint32_t bytes) {
     const auto it = entries_.find(key);
     if (it != entries_.end()) {
         Entry& e = it->second;
-        e.wish = true;   // an ask still out serves a wish that came back
-        if (fits && e.state != State::Asked && e.state != State::Ready) e.bytes = bytes;
+        e.wish = true;   // an ask or a read still out serves a wish that came back
+        if (fits && e.bytes != bytes && e.state != State::Reading && e.state != State::Asked && e.state != State::Ready) {
+            e.bytes = bytes;
+            dirty_ = true;
+        }
         return Needed::Known;
     }
     if (!fits) return Needed::Oversize;
@@ -142,6 +147,7 @@ FetchTable::Needed FetchTable::Need_(const FileKey& key, uint32_t bytes) {
     e.bytes = bytes;
     e.order = ++order_;
     ++waiting_;
+    dirty_ = true;
     return Needed::Taken;
 }
 
@@ -164,7 +170,8 @@ void FetchTable::Forget(uint8_t kind, const Id& id) {
     const auto it = entries_.find(FileKey{kind, id});
     if (it == entries_.end()) return;
     const State s = it->second.state;
-    if (s == State::Asked || s == State::Ready) it->second.wish = false;   // runs to its end, then is dropped
+    // A read or an ask runs to its end, then is dropped.
+    if (s == State::Reading || s == State::Asked || s == State::Ready) it->second.wish = false;
     else Erase_(it);
 }
 
@@ -179,27 +186,55 @@ bool FetchTable::Refused(uint8_t kind, const Id& id) const {
     return refused_.count(FileKey{kind, id}) != 0;
 }
 
-// ---- the asks ----
+// ---- the asks and the reads ----
 
-void FetchTable::Pump(uint64_t nowMs, Gates gates, const SendWant& send) {
+void FetchTable::Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const SendWant& send) {
     std::unique_lock<std::mutex> lk(mu_);
     fetch_ = gates.fetch;
-    if (waiting_ == 0 || (gates.show & gates.fetch) == 0 || nowMs < sendRetryAtMs_) return;
+    if (gates.show != seenGates_.show || gates.fetch != seenGates_.fetch || store.ready != seenReady_ ||
+        store.revision != seenRevision_)
+        dirty_ = true;
+    seenGates_ = gates;
+    seenReady_ = store.ready;
+    seenRevision_ = store.revision;
+    if (asleep_ && !dirty_ && nowMs < wakeAtMs_) return;
+    asleep_ = false;
+    if (!store.ready) return;
+    if (waiting_ == 0 || gates.show == 0) return Sleep_(nowMs);
     Settle_();
     while (held_ < kSlotsMax) {
         uint64_t reserved = 0;   // the rest of the asks whose streams have not begun
         for (const auto& kv : entries_)
             if (kv.second.state == State::Asked && !kv.second.streaming) reserved += RestOf(kv.second.asked);
+        bool read = false;   // how the oldest that can move moves: the last yes is the oldest's
         const auto it = Oldest_(State::Waiting, [&](const FileKey& k, const Entry& e) {
-            if (((stopped_ >> k.kind) & 1u) || !gates.Shows(k.kind) || !gates.Fetches(k.kind) || nowMs < e.notBeforeMs) return false;
-            if (charged_ + reserved + CostOf(e.bytes) <= kChargeBound) return true;
+            if (((stopped_ >> k.kind) & 1u) || !gates.Shows(k.kind)) return false;
+            if (!e.notOnDisk && store.has && store.has(k.id, e.bytes)) {
+                read = true;
+                return true;
+            }
+            // The waits and the charge are the download's: a kept file is read whatever they say.
+            if (!gates.Fetches(k.kind) || nowMs < e.notBeforeMs || nowMs < sendRetryAtMs_) return false;
+            if (charged_ + reserved + CostOf(e.bytes) <= kChargeBound) {
+                read = false;
+                return true;
+            }
             boundHit_ = true;
             return false;
         });
-        if (it == entries_.end()) return;
+        if (it == entries_.end()) break;
         const FileKey key = it->first;
         const uint32_t bytes = it->second.bytes;
         const uint64_t order = it->second.order;
+        if (read) {
+            const uint64_t ticket = ++tickets_;
+            it->second.ticket = ticket;
+            SetState_(it->second, State::Reading);
+            lk.unlock();
+            store.read(ticket, key.kind, key.id, bytes);
+            lk.lock();
+            continue;
+        }
         // The ask is recorded before it leaves: an answer on the net thread finds it.
         it->second.asked = bytes;
         it->second.streaming = false;
@@ -223,9 +258,51 @@ void FetchTable::Pump(uint64_t nowMs, Gates gates, const SendWant& send) {
             --c->asked;
             c->bytesAsked -= bytes;
         }
-        sendRetryAtMs_ = nowMs + kSendRetryMs;
+        sendRetryAtMs_ = nowMs + kSendRetryMs;   // no other ask until then; reads go on
+    }
+    Sleep_(nowMs);
+}
+
+// Nothing moves until an entry, the gates or the store's answers change, or the earliest wait is over.
+void FetchTable::Sleep_(uint64_t nowMs) {
+    asleep_ = true;
+    dirty_ = false;
+    wakeAtMs_ = sendRetryAtMs_ > nowMs ? sendRetryAtMs_ : UINT64_MAX;
+    for (const auto& kv : entries_)
+        if (kv.second.state == State::Waiting && kv.second.notBeforeMs > nowMs)
+            wakeAtMs_ = std::min(wakeAtMs_, kv.second.notBeforeMs);
+}
+
+bool FetchTable::Quiet() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return asleep_ && !dirty_ && held_ == 0;
+}
+
+void FetchTable::ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> product, const char* refusal) {
+    std::lock_guard<std::mutex> lk(mu_);
+    const auto it = std::find_if(entries_.begin(), entries_.end(), [ticket](const auto& kv) {
+        return kv.second.state == State::Reading && kv.second.ticket == ticket;
+    });
+    if (it == entries_.end()) return;
+    Entry& e = it->second;
+    if (end == ReadEnd::Product) {
+        e.fromDisk = true;
+        SetState_(e, State::Ready);
+        e.product = std::move(product);
         return;
     }
+    if (!e.wish) {
+        Erase_(it);
+        return;
+    }
+    if (end == ReadEnd::Miss) {
+        e.notOnDisk = true;
+        SetState_(e, State::Waiting);
+        return;
+    }
+    const FileKey key = it->first;
+    Event_(key, Told::Refused, refusal ? refusal : rule::kKindRefused);
+    Refuse_(it);
 }
 
 bool FetchTable::Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs) {
@@ -288,10 +365,12 @@ void FetchTable::Land(Gates gates, const LandFn& land) {
         if (it == entries_.end()) return;
         const bool wanted = it->second.wish, shows = gates.Shows(it->first.kind);
         if (wanted && shows) break;
-        // Downloaded, and nobody wants or may see it now: dropped. A wish that stays waits to ask again.
-        Counts* const c = CountsFor_(it->first.kind);
-        ++c->landed;
-        c->bytesLanded += it->second.asked;
+        // Here, and nobody wants or may see it now: dropped. A wish that stays waits to be read or asked again.
+        if (!it->second.fromDisk) {
+            Counts* const c = CountsFor_(it->first.kind);
+            ++c->landed;
+            c->bytesLanded += it->second.asked;
+        }
         if (!wanted) {
             Erase_(it);
             continue;
@@ -311,14 +390,16 @@ void FetchTable::Land(Gates gates, const LandFn& land) {
     if (it == entries_.end() || !it->second.landing) return;
     Entry& e = it->second;
     e.landing = false;
-    Counts* const c = CountsFor_(key.kind);
+    Counts* const c = e.fromDisk ? nullptr : CountsFor_(key.kind);
     if (landed == Landed::Kept) {
-        ++c->landed;
-        c->bytesLanded += e.asked;
+        if (c) {
+            ++c->landed;
+            c->bytesLanded += e.asked;
+        }
         Erase_(it);
         return;
     }
-    ++c->failed;
+    if (c) ++c->failed;
     if (landed == Landed::Refuse) {
         Event_(key, Told::Refused, rule::kKindRefused);
         Refuse_(it);
@@ -362,6 +443,7 @@ void FetchTable::ClearWorld_() {
     for (Counts& c : counts_) c = Counts{};
     ++countsRevision_;
     sendRetryAtMs_ = 0;
+    dirty_ = true;
 }
 
 void FetchTable::WorldChange() {
