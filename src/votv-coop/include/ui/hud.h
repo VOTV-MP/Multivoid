@@ -1,6 +1,6 @@
-// ui/hud.h -- the passive coop HUD pass of the ImGui overlay: the video camera's hint, the custom content lines and
-// the dev overlays. The voice lines are ui/voice_lines', the nameplate and its chat bubble ui/nameplate_widget's and
-// ui/nameplate_bubble's: UMG widgets on the viewport.
+// ui/hud.h -- the passive HUD pass of the ImGui overlay: the dev overlays, and nothing a player reads. A player's lines
+// are UMG widgets on the viewport (ui/voice_lines, ui/net_stats_panel, ui/nameplate_widget and ui/nameplate_bubble) or
+// rows of the game's own hint feed (coop/notice/hint_feed).
 //
 // A presentation surface on ui::imgui_overlay, like the F1 menu -- but PASSIVE:
 // it draws whenever there is something to show, without taking the cursor or
@@ -19,7 +19,7 @@ namespace ui::hud {
 // whether to run the HUD pass. Lock-free.
 bool IsActive();
 
-// Draw the camera hint, the content lines and the dev overlays. Called inside the
+// Draw the dev overlays. Called inside the
 // overlay's ImGui frame (render thread) when IsActive().
 void Render();
 

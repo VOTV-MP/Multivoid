@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <cfloat>
-#include <cstdint>
 
 namespace ui::hud {
 namespace {
