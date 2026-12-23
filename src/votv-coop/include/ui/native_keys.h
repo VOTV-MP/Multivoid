@@ -41,19 +41,26 @@ void ResetNav();
 // of the left button or of Left, Right, Home or End may have moved a text field's caret.
 enum class ModalKey : uint8_t { Back, Confirm, Tab, Up, Down, PageUp, PageDown, CaretMoved };
 using ModalKeySink = void (*)(ModalKey key);
+using EnterPasses = bool (*)();
 
 // Sets (or, with null, clears) the modal key sink: while one is set, a key-down of Escape or Enter is consumed by
 // OnWindowMessage, the game and the screens beneath never see it, and the sink is called with it (once per press, never for an
 // auto-repeat). With `navKeys`, a key-down of Tab, Up, Down, PageUp or PageDown is consumed and handed over too, each
 // auto-repeat as well, so a held key walks a list; the character message of a consumed Tab, Enter or Escape is consumed;
-// and the sink is told CaretMoved for the left button and Left, Right, Home and End, whose messages are NOT consumed. The
-// sink runs on the window procedure's thread and must only hand the key on (native_surface posts it to the game thread).
-// With none set, nothing changes. Any thread.
-void SetModalKeySink(ModalKeySink sink, bool navKeys);
+// and the sink is told CaretMoved for the left button and Left, Right, Home and End, whose messages are NOT consumed. With
+// `enterPasses`, each key-down of Enter asks it first: on true, Enter is neither consumed nor handed to the sink, so a box of
+// several lines writes a new line with it, and the screens beneath still do not record it. The sink runs on the window
+// procedure's thread and must only hand the key on (native_surface posts it to the game thread). With none set, nothing
+// changes. Any thread.
+void SetModalKeySink(ModalKeySink sink, bool navKeys, EnterPasses enterPasses);
 
 // How many Escape or Enter presses (not auto-repeats) the window procedure has seen, whether a sink took them or not: the
 // event a drill waits on to know a posted key has been handled. Any thread.
 uint32_t ModalKeysSeen();
+
+// How many Enter key-downs a modal surface has let through to the engine (its `enterPasses` said yes), auto-repeats
+// among them: what a drill reads to know where an Enter went. Any thread.
+uint32_t EntersPassed();
 
 // The left-button presses the window procedure has seen (WM_LBUTTONDOWN and WM_LBUTTONDBLCLK: a window class with CS_DBLCLKS
 // delivers the second press of a double click as the latter): a hand's and a drill's posted one alike, each with the time

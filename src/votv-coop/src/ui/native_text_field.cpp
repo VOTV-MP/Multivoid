@@ -13,6 +13,7 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/text_box_style.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -39,8 +40,11 @@ namespace TS = ue_wrap::text_box_style;
 struct Field {
     uint64_t    id     = 0;           // never reused: a posted callback finds its field by it, or finds none
     void*       sizer  = nullptr;     // the SizeBox: what attaches, and what a caller removes
-    void*       edit   = nullptr;     // the EditableTextBox
+    void*       edit   = nullptr;     // the EditableTextBox or MultiLineEditableTextBox
     int32_t     maxLen = 64;
+    int32_t     textOff = -1;         // the box class's Text property
+    bool        multiLine = false;
+    std::wstring typed;               // a box of several lines: its text as its last change event said it
     bool        ourBlur = false;      // set around our own focus clear, whose commit is not an Escape
     Callback    onSubmit = nullptr;
     void*       submitCtx = nullptr;
@@ -79,22 +83,24 @@ Field* ById(uint64_t id) {
 
 // ---- the engine's box, called by name ------------------------------------------------------------------------------
 
-// SetText and SetHintText both take one FText named InText.
+// SetText and SetHintText each take one FText, whose name differs between the two box classes: the function's own.
 bool CallText(void* edit, const wchar_t* fn, const std::wstring& value) {
     void* f = R::FindDispatchFunctionCached(R::ClassOf(edit), fn);
     unsigned char text[FT::kFTextSize]{};
     if (!f || !FT::MintFText(value.c_str(), text)) return false;
+    const std::vector<R::ParamInfo> params = R::FunctionParams(f);
+    if (params.size() != 1) return false;
     ue_wrap::ParamFrame frame(f);
-    if (!frame.SetRaw(L"InText", text, static_cast<int32_t>(sizeof(text)))) return false;
+    if (!frame.SetRaw(params.front().name.c_str(), text, static_cast<int32_t>(sizeof(text)))) return false;
     return ue_wrap::Call(edit, frame);
 }
 
-// The box's Text property, which UMG keeps current on every edit: read in place, so no FText is copied.
-std::wstring ReadText(void* edit) {
-    static int32_t sOff = -2;
-    if (sOff < 0) sOff = R::FindPropertyOffset(R::ClassOf(edit), L"Text");
-    if (sOff < 0) return std::wstring();
-    return FT::FTextToString(reinterpret_cast<const uint8_t*>(edit) + sOff);
+// The one-line box's Text property, which UMG keeps current on every edit: read in place, so no FText is copied. The box of
+// several lines does not write an edit back into its Text; its text is the one its change event carried.
+std::wstring ReadText(const Field* f) {
+    if (f->multiLine) return f->typed;
+    if (f->textOff < 0) return std::wstring();
+    return FT::FTextToString(reinterpret_cast<const uint8_t*>(f->edit) + f->textOff);
 }
 
 // A bool UPROPERTY written in place (a real bool and a bitfield alike), before the box joins a live tree.
@@ -102,7 +108,7 @@ bool WriteBool(void* edit, const wchar_t* name, bool value) {
     int32_t off = -1;
     uint8_t mask = 0;
     if (!R::FindBoolProperty(R::ClassOf(edit), name, off, mask) || off < 0) {
-        UE_LOGE("[native_text_field] EditableTextBox has no bool property %ls", name);
+        UE_LOGE("[native_text_field] a text box has no bool property %ls", name);
         return false;
     }
     uint8_t* b = static_cast<uint8_t*>(edit) + off;
@@ -165,9 +171,12 @@ void PostFocusMoved(const Field* f) {
 void OnChanged(void* widget, void* params) {
     Field* f = ByEdit(widget);
     if (!f || !params) return;
-    const std::wstring now = FT::FTextToString(params);
-    if (static_cast<int32_t>(T::CountCodepoints(now)) > f->maxLen)
-        CallText(f->edit, L"SetText", T::CapCodepoints(now, static_cast<size_t>(f->maxLen)));
+    std::wstring now = FT::FTextToString(params);
+    if (f->multiLine) std::erase(now, L'\r');   // the engine ends a line with CR LF: one line break is one character of the cap
+    const bool over = static_cast<int32_t>(T::CountCodepoints(now)) > f->maxLen;
+    if (over) now = T::CapCodepoints(now, static_cast<size_t>(f->maxLen));
+    if (f->multiLine) f->typed = now;   // before the cut is shown: that call may raise this event again
+    if (over) CallText(f->edit, L"SetText", now);
     if (f->onChange) f->onChange(f->changeCtx);
 }
 
@@ -202,20 +211,60 @@ void OnCommitted(void* widget, void* params) {
     });
 }
 
+// A SizeBox under `parent` and the box of `cls` to go inside it, neither attached yet. The size is the SizeBox's: writing a
+// size-box width onto another widget lands a float at a property offset it does not have, and the fault surfaces frames
+// later in unrelated spawns. A height of 0 leaves the box its own.
+bool SpawnBox(void* parent, const wchar_t* cls, float widthPx, float heightPx, void*& sizer, void*& edit) {
+    sizer = NS::Spawn(L"SizeBox", parent);
+    if (!sizer) return false;
+    if (widthPx > 0.f) U::SetSizeBoxWidth(sizer, widthPx);
+    if (heightPx > 0.f) U::SetSizeBoxHeight(sizer, heightPx);
+    edit = NS::Spawn(cls, sizer);
+    return edit != nullptr;
+}
+
+// Attaches the box, binds its events and puts it in the table. Null, with nothing left in `parent`, when any of it fails.
+Field* Finish(void* parent, void* sizer, void* edit, int32_t maxLen, bool multiLine) {
+    // Attach, and attach at birth: an unattached widget tree is GC food, rendering until the next collection and then
+    // vanishing.
+    U::SetContent(sizer, edit);
+    if (!U::AddChild(parent, sizer)) return nullptr;
+    E::SetWidgetVisibility(edit, 0);   // ESlateVisibility::Visible -- hit-testable
+
+    auto* f = new Field();
+    f->id        = g_nextId++;
+    f->sizer     = sizer;
+    f->edit      = edit;
+    f->maxLen    = maxLen > 0 ? maxLen : 64;
+    f->textOff   = R::FindPropertyOffset(R::ClassOf(edit), L"Text");
+    f->multiLine = multiLine;
+    g_live.push_back(f);
+    const bool changed = WC::BindDelegate(edit, L"OnTextChanged", &OnChanged);
+    // The text-field drill's red arm leaves the commit unbound: a dev probe's switch on the production path, as the
+    // Join a game button's click bind has.
+    const bool committed = coop::dev::text_field_drill::CommitOff() ||
+                           WC::BindDelegate(edit, L"OnTextCommitted", &OnCommitted);
+    if (!changed || !committed || f->textOff < 0) {
+        // Never a half-built field: one whose Enter, Escape or cap nobody hears would type and confirm nothing, and one
+        // whose Text does not resolve would read as empty. It is unbound, dropped from the table and taken out of its
+        // parent, and the screen's retry builds it again.
+        UE_LOGE("[native_text_field] a text box could not be set up (changed=%d committed=%d text offset=%d) -- the box "
+                "is not built", changed ? 1 : 0, committed ? 1 : 0, f->textOff);
+        Release(f);
+        U::RemoveChild(parent, sizer);
+        return nullptr;
+    }
+    return f;
+}
+
 }  // namespace
 
 Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, bool password,
               const ue_wrap::FLinearColor* foreground, bool selectAllOnFocus) {
     if (!parent) return nullptr;
-
-    // A real SizeBox carries the width and the box goes inside it. Writing a size-box width onto another widget lands a
-    // float at a property offset it does not have, and the fault surfaces frames later in unrelated spawns.
-    void* sizer = NS::Spawn(L"SizeBox", parent);
-    if (!sizer) return nullptr;
-    if (widthPx > 0.f) U::SetSizeBoxWidth(sizer, widthPx);
-
-    void* edit = NS::Spawn(L"EditableTextBox", sizer);
-    if (!edit) return nullptr;
+    void* sizer = nullptr;
+    void* edit = nullptr;
+    if (!SpawnBox(parent, L"EditableTextBox", widthPx, 0.f, sizer, edit)) return nullptr;
 
     // The style and the behaviour flags are written before the box is attached: UMG bakes them into the Slate widget
     // when the tree goes live. Enter then commits once and leaves the focus where it is, so a commit that clears the
@@ -229,34 +278,22 @@ Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, 
     // unreferenced and the engine collects them.
     if (password && !WriteBool(edit, L"IsPassword", true)) return nullptr;
     CallText(edit, L"SetHintText", hint ? hint : L"");
+    return Finish(parent, sizer, edit, maxLen, false);
+}
 
-    // Attach, and attach at birth: an unattached widget tree is GC food, rendering until the next collection and then
-    // vanishing.
-    U::SetContent(sizer, edit);
-    if (!U::AddChild(parent, sizer)) return nullptr;
-    E::SetWidgetVisibility(edit, 0);   // ESlateVisibility::Visible -- hit-testable
-
-    auto* f = new Field();
-    f->id     = g_nextId++;
-    f->sizer  = sizer;
-    f->edit   = edit;
-    f->maxLen = maxLen > 0 ? maxLen : 64;
-    g_live.push_back(f);
-    const bool changed = WC::BindDelegate(edit, L"OnTextChanged", &OnChanged);
-    // The text-field drill's red arm leaves the commit unbound: a dev probe's switch on the production path, as the
-    // Join a game button's click bind has.
-    const bool committed = coop::dev::text_field_drill::CommitOff() ||
-                           WC::BindDelegate(edit, L"OnTextCommitted", &OnCommitted);
-    if (!changed || !committed) {
-        // Never a half-built field: one whose Enter, Escape or cap nobody hears would type and confirm nothing. It is
-        // unbound, dropped from the table and taken out of its parent, and the screen's retry builds it again.
-        UE_LOGE("[native_text_field] a text box's events could not be bound (changed=%d committed=%d) -- the box is "
-                "not built", changed ? 1 : 0, committed ? 1 : 0);
-        Release(f);
-        U::RemoveChild(parent, sizer);
-        return nullptr;
+Field* CreateMultiLine(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, float heightPx) {
+    if (!parent) return nullptr;
+    void* sizer = nullptr;
+    void* edit = nullptr;
+    if (!SpawnBox(parent, L"MultiLineEditableTextBox", widthPx, heightPx, sizer, edit)) return nullptr;
+    // Before the box is attached, as Create's. It draws its frame by WidgetStyle and its text by TextStyle.
+    if (void* donor = StyleDonor()) {
+        TS::CopyTextBoxStyle(edit, donor);
+        TS::CopyTextStyle(edit, donor);
     }
-    return f;
+    WriteBool(edit, L"AutoWrapText", true);
+    CallText(edit, L"SetHintText", hint ? hint : L"");
+    return Finish(parent, sizer, edit, maxLen, true);
 }
 
 void Release(Field* f) {
@@ -270,6 +307,10 @@ void Release(Field* f) {
 
 void SetOnSubmit(Field* f, Callback cb, void* ctx) {
     if (!f) return;
+    if (f->multiLine) {
+        UE_LOGE("[native_text_field] a box of several lines submits nothing (Enter writes a line): the submit is refused");
+        return;
+    }
     f->onSubmit = cb;
     f->submitCtx = ctx;
 }
@@ -320,7 +361,13 @@ const std::string& Text(const Field* f) {
     static const std::string kEmpty;
     if (!f) return kEmpty;
     auto* m = const_cast<Field*>(f);
-    m->utf8 = T::ToUtf8(ReadText(f->edit));
+    if (f->multiLine) {
+        // The engine ends a line with CR LF; ToUtf8 would drop both and join the lines.
+        m->utf8 = T::ToUtf8Exact(ReadText(f));
+        std::erase_if(m->utf8, [](char c) { return static_cast<unsigned char>(c) < 0x20 && c != '\n' && c != '\t'; });
+    } else {
+        m->utf8 = T::ToUtf8(ReadText(f));
+    }
     return m->utf8;
 }
 
@@ -328,8 +375,9 @@ void SetText(Field* f, const std::string& utf8) {
     if (!f) return;
     // Lossy on the way in is right: a local string from the player or our ini, and refusing it whole would leave the
     // field mysteriously empty. The strict boundary is the wire.
-    CallText(f->edit, L"SetText",
-             T::CapCodepoints(T::FromUtf8Lossy(utf8.data(), utf8.size()), static_cast<size_t>(f->maxLen)));
+    const std::wstring text = T::CapCodepoints(T::FromUtf8Lossy(utf8.data(), utf8.size()), static_cast<size_t>(f->maxLen));
+    if (f->multiLine) f->typed = text;   // a box not on screen yet raises no change event
+    CallText(f->edit, L"SetText", text);
 }
 
 }  // namespace ui::native_text_field

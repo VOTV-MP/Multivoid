@@ -1,17 +1,16 @@
-// ui/native_text_field.h -- a text field for the native screens: the game's own EditableTextBox.
+// ui/native_text_field.h -- a text field for the native screens: the game's own EditableTextBox, or its
+// MultiLineEditableTextBox for a text of several lines. The engine edits the box (caret, selection, Ctrl+V, the password
+// mask, IME); it takes keys once it holds user focus, and a click focuses it. The look is the game's settings box
+// (`textbox_search` of ui_settings_C), resolved once; when it is not found one error is logged and the default is kept.
 //
-// The engine edits the box (caret, selection, Ctrl+V, the password mask, IME). It takes keys once it holds user focus,
-// and a click focuses it as on any widget. The look is the game's settings box (`textbox_search` of ui_settings_C),
-// resolved once per process; when it is not found one error is logged and the engine's default is kept.
-//
-// The owner hears an EVENT, not a latch to poll: the box's OnTextCommitted is caught as a call
-// (ue_wrap/engine/widget_click) and, by its commit method, becomes the submit callback (Enter) or an Escape taken.
-// Escape in a focused box ONLY leaves the box: the text is kept, and the field records the id of that press
-// (ui/native_keys), so the screen that reads the same press's release (TookEscapePress) skips it and stays open. A
-// commit that only moves focus (a click elsewhere, Tab) becomes the focus-moved callback, and one that follows our own
-// Blur is neither that nor an Escape.
-// The submit callback runs on the game thread outside the delegate's dispatch, so a screen that closes and releases its
-// field never frees a widget whose delegate is still being broadcast. Game thread only.
+// The owner hears an EVENT, not a latch to poll: the box's OnTextCommitted is caught as a call (ue_wrap/engine/widget_click)
+// and, by its commit method, becomes the submit callback (Enter) or an Escape taken. Escape in a focused box ONLY leaves the
+// box: the text is kept, and the field records the id of that press (ui/native_keys), so the screen that reads the same
+// press's release (TookEscapePress) skips it and stays open. A commit that only moves focus (a click elsewhere, Tab) becomes
+// the focus-moved callback, and one that follows our own Blur is neither that nor an Escape. The submit callback runs on the
+// game thread outside the delegate's dispatch, so a screen that closes and releases its field never frees a widget whose
+// delegate is still being broadcast. A box of several lines writes a new line with Enter and submits nothing; a modal
+// surface that holds one lets Enter through while the box has the keyboard (Callbacks::enterPasses). Game thread only.
 
 #pragma once
 
@@ -34,6 +33,10 @@ struct Field;
 Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, bool password = false,
               const ue_wrap::FLinearColor* foreground = nullptr, bool selectAllOnFocus = true);
 
+// A box of several lines, `widthPx` by `heightPx`, in the game's text box look: its text wraps and scrolls, Enter
+// writes a new line, and SetOnSubmit is refused. `hint`, `maxLen` and the rest are as Create's. Null as Create's.
+Field* CreateMultiLine(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, float heightPx);
+
 // Drops the handle without touching the engine: the delegate entries leave our table, the row leaves the registry, the
 // handle is freed. For a tree that died with its menu instance, where a reflection call would dispatch into a freed
 // object (and, if its object-array slot was reused, into an unrelated one).
@@ -51,11 +54,12 @@ void SetOnFocusMoved(Field* f, Callback cb, void* ctx);
 
 // The callback of every change of the text: `cb(ctx)`, a plain call on the game thread from the box's own OnTextChanged,
 // after the length cap has cut the text back. It runs inside the delegate's dispatch, so it reads Text() and never
-// releases a field. A change made by SetText is heard too. One per field; null clears.
+// releases a field. A change made by SetText is heard too once the box is on screen, not before. One per field; null clears.
 void SetOnChange(Field* f, Callback cb, void* ctx);
 
 // Whether a field took the Escape press `pressId` (ui/native_keys): it was focused when that press arrived, left the box
-// and kept its text. The screen reading that press's release skips it. Any field, living or released.
+// and kept its text. The screen reading that press's release skips it. Any field, living or released. Not a box of
+// several lines: it does not commit on Escape, and the modal surface that holds it hears the key (native_surface).
 bool TookEscapePress(uint32_t pressId);
 
 // The keyboard focus, the engine's own: Focus is SetUserFocus on the box, Focused is HasKeyboardFocus, Blur gives the
@@ -68,7 +72,8 @@ bool Focused(const Field* f);
 // The widget a caller attaches or aims a pointer at (a drill's click), or null: the outermost one, the box's SizeBox.
 void* Box(const Field* f);
 
-// The content. `Text` is UTF-8 (the wire and the ini both take UTF-8; the widget layer converts once, on write).
+// The content. `Text` is UTF-8 (the wire and the ini both take UTF-8; the widget layer converts once, on write). A box of
+// several lines keeps its line breaks, each one '\n'.
 const std::string& Text(const Field* f);
 void SetText(Field* f, const std::string& utf8);
 

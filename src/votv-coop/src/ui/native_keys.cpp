@@ -22,10 +22,12 @@ std::atomic<int> g_nav[3];   // Up, Down, Enter: key-down messages not yet taken
 
 std::atomic<ModalKeySink> g_modalSink{nullptr};   // set while a modal native surface with a key handler is up
 std::atomic<bool> g_sinkNavKeys{false};           // the sink takes the list's keys and hears the caret's
+std::atomic<EnterPasses> g_sinkEnterPasses{nullptr};   // says of each Enter whether it goes on to the engine
 // The character message a consumed Tab, Enter or Escape still owes (its virtual-key code is the character), 0 for none. It is
 // kept past the sink: the key may close the surface before its character arrives.
 std::atomic<uint32_t> g_charOwed{0};
 std::atomic<uint32_t> g_keysSeen{0};
+std::atomic<uint32_t> g_entersPassed{0};   // Enter key-downs a modal surface let through
 // The left button's presses. The window procedure writes them and runs on the game thread (gate3 measured it), as does every
 // reader (the dialog's click handler and the drill's queries); the atomics only keep another reader's view whole.
 std::atomic<bool>     g_leftSeen{false};   // a press has been seen
@@ -116,12 +118,15 @@ void ResetNav() {
     for (auto& n : g_nav) n.store(0, std::memory_order_release);
 }
 
-void SetModalKeySink(ModalKeySink sink, bool navKeys) {
+void SetModalKeySink(ModalKeySink sink, bool navKeys, EnterPasses enterPasses) {
     g_sinkNavKeys.store(navKeys, std::memory_order_relaxed);
+    g_sinkEnterPasses.store(enterPasses, std::memory_order_relaxed);
     g_modalSink.store(sink, std::memory_order_release);
 }
 
 uint32_t ModalKeysSeen() { return g_keysSeen.load(std::memory_order_acquire); }
+
+uint32_t EntersPassed() { return g_entersPassed.load(std::memory_order_acquire); }
 
 bool LeftPressSeen() { return g_leftSeen.load(std::memory_order_relaxed); }
 
@@ -157,8 +162,12 @@ bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (msg == WM_KEYDOWN && (wParam == VK_ESCAPE || wParam == VK_RETURN)) {
         const ModalKeySink sink = g_modalSink.load(std::memory_order_acquire);
         const bool fresh = (lParam & kWasDown) == 0;
-        if (sink && fresh) sink(wParam == VK_ESCAPE ? ModalKey::Back : ModalKey::Confirm);
+        const EnterPasses enter = wParam == VK_RETURN ? g_sinkEnterPasses.load(std::memory_order_relaxed) : nullptr;
+        const bool passes = sink && enter && enter();
+        if (passes) g_entersPassed.fetch_add(1, std::memory_order_release);
+        if (sink && fresh && !passes) sink(wParam == VK_ESCAPE ? ModalKey::Back : ModalKey::Confirm);
         if (fresh) g_keysSeen.fetch_add(1, std::memory_order_release);   // after the hand-over, so a reader sees it handed
+        if (passes) return false;   // the engine's alone: nothing of ours records it
         if (sink) {
             if (g_sinkNavKeys.load(std::memory_order_relaxed)) g_charOwed.store(static_cast<uint32_t>(wParam), std::memory_order_relaxed);
             return true;

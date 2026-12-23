@@ -153,11 +153,13 @@ void OnKeySink(Key key) {
 void UpdateSink() {
     uint32_t modal = 0, cover = 0;
     bool navKeys = false;
+    ui::native_keys::EnterPasses enterPasses = nullptr;
     for (const Entry& e : g_entries) {
         if (!e.onViewport || !e.cb.onKey) continue;
         if (e.input == Input::Modal) {
             modal = e.id;
             navKeys = e.cb.navKeys;
+            enterPasses = e.cb.enterPasses;
         } else if (IsCover(e)) {
             cover = e.id;
         }
@@ -166,7 +168,8 @@ void UpdateSink() {
     // The native_dialog_drill's red arm: no key sink, so Escape and Enter reach nobody.
     if (coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::Keys)) keyed = 0;
     g_keySurface.store(keyed, std::memory_order_relaxed);
-    ui::native_keys::SetModalKeySink(keyed != 0 ? &OnKeySink : nullptr, keyed != 0 && navKeys);
+    ui::native_keys::SetModalKeySink(keyed != 0 ? &OnKeySink : nullptr, keyed != 0 && navKeys,
+                                    keyed != 0 ? enterPasses : nullptr);
 }
 
 // Takes the input for a cover when the local controller changed or its cursor was turned off since the last claim.

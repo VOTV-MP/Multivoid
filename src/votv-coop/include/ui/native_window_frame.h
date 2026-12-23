@@ -19,7 +19,7 @@
 namespace ui::native_window_frame {
 
 constexpr float kFrameInsetPx = 4.f;    // the inner frames' inset from the window's edge (the title's frame, the body)
-constexpr float kButtonGapPx = 16.f;    // between the two buttons
+constexpr float kButtonGapPx = 16.f;    // between two buttons
 constexpr float kMarkGapPx = 6.f;       // between a line's text and its (?)
 constexpr float kMarkWidthPx = 32.f;    // the "(?)" at kBodyPx, rounded up
 constexpr float kEndPx = 10.f;          // under the last line of a window's content, so the window's bottom edge keeps its room
@@ -54,6 +54,8 @@ bool Build(const Spec& spec, Frame& out);
 // padding each side), 100 high, the label at the engine's default size 24 with a 25 top padding. `gapAfter` is the room kept to
 // the next button's left. A button takes no keyboard focus: Space and Enter do not press it. Null when it did not spawn.
 void* AddButton(const Frame& frame, const std::string& label, float gapAfter);
+// Such a button live or disabled: a disabled one takes no click and its label is drawn dim. False when a write failed.
+bool SetButtonEnabled(void* button, bool enabled);
 
 // A "(?)" in `hbox`, centred on the line, kMarkGapPx from the text. The mark takes the pointer and hovering it shows `help`
 // (UTF-8) through the widget's own tooltip. Null when it did not spawn.

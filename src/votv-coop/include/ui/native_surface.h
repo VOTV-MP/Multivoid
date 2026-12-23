@@ -46,6 +46,9 @@ struct Callbacks {
     bool yields = false;           // a shown Modal that gives way: a waiting Modal takes it off and shows in its place
     uint8_t rootVisibility = 0;    // the root's ESlateVisibility on the viewport; 0 = Visible, which takes the clicks
     RebuildFn onWorld = nullptr;   // a Cover only
+    // Asked at each Enter a Modal with onKey would take: true leaves it to Slate, for a box of several lines that holds the
+    // keyboard. Null: every Enter is taken. Runs inside the window procedure, on the game thread.
+    ui::native_keys::EnterPasses enterPasses = nullptr;
 };
 
 struct Handle {
@@ -81,8 +84,8 @@ void Hide(Handle handle);
 // the input in a world by CoverTick, opens no dialog's turn, and keys go to a Modal above it, else to the Cover.
 //
 // Keys: a Modal or Cover with an onKey handler takes Escape and Enter, and a Modal with navKeys the list's keys. native_keys
-// consumes the key-down while the surface is up and the sink posts it to the game thread, an event and not a poll; with no
-// such surface nothing changes.
+// consumes the key-down and the sink posts it to the game thread, an event and not a poll; with no such surface nothing
+// changes. An Enter that a Modal's enterPasses lets through is not taken.
 
 // The surface is on the viewport now; how many surfaces are held (shown or waiting), and how many of them are Modal. For a
 // drill: "no surface stays pinned". A drill about dialogs and windows counts the Modal ones, since a surface that takes no

@@ -119,6 +119,12 @@ void* AddButton(const Frame& frame, const std::string& label, float gapAfter) {
     return btn;
 }
 
+bool SetButtonEnabled(void* button, bool enabled) {
+    if (!button || !U::SetWidgetEnabled(button, enabled)) return false;
+    void* const text = U::ChildAt(button, 0);
+    return text && E::SetTextBlockColorDispatch(text, enabled ? kButtonLabelTone : NS::Dim());
+}
+
 bool Build(const Spec& spec, Frame& out) {
     out = Frame{};
     out.haveArt = SB::LoadArt(out.art);
