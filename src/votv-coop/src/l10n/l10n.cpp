@@ -213,6 +213,8 @@ size_t FoundCount() {
     return c ? c->FoundCount() : 0;
 }
 
+std::string WindowsLanguage() { return detail::WindowsDisplayLanguage(); }
+
 void Init(const char* language) {
     static std::atomic<bool> s_done{false};
     if (s_done.exchange(true)) return;

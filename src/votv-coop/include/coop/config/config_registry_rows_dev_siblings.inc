@@ -214,3 +214,5 @@
 #include "coop/config/config_registry_rows_dev_mute.inc"
 // The present hook's red row: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_presented_frame.inc"
+// The game's-language probe and drill: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_language.inc"

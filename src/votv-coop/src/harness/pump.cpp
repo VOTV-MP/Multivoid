@@ -48,6 +48,8 @@
 #include "coop/dev/join_cover_drill.h"
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/join_resend_drill.h"
+#include "coop/dev/language_drill.h"
+#include "coop/dev/language_probe.h"
 #include "coop/dev/mod_settings_drill.h"
 #include "coop/dev/mute_drill.h"
 #include "coop/dev/settings_opener_drill.h"
@@ -264,6 +266,10 @@ void TickFrameTail() {
     // [dev] The mod-settings drill: opens the game's settings screen and drives the
     // presses of its rows and buttons; a latched read when the row is off.
     coop::dev::mod_settings_drill::OnFrameTail(g_session.load(std::memory_order_acquire));
+    // [dev] The game's language: the probe's menu line, and the drill that picks a language in the game's own menu; latched
+    // reads when their rows are off.
+    coop::dev::language_probe::OnFrameTail();
+    coop::dev::language_drill::OnFrameTail();
     coop::dev::pause_players_drill::OnFrameTail();
     coop::dev::mute_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
     ui::host_tools::window::Tick();   // the Tools window's timed reads; a flag read while it is closed

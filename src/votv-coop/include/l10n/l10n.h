@@ -72,4 +72,7 @@ size_t FoundCount();
 // the table a lookup reads. Marks nothing, so WasFound still reflects only what was drawn.
 bool   HasTranslation(const char* ctx, const char* msgid);
 
+// Dev, for the language probe: the Windows display language that `auto` reads ("zh-CN"), or "" when Windows gives none.
+std::string WindowsLanguage();
+
 }  // namespace l10n

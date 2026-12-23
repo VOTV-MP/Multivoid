@@ -29,6 +29,7 @@
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/ragdoll_body_drill.h"
 #include "coop/dev/worldless_frames.h"
+#include "coop/dev/language_probe.h"  // [dev] what language the game runs in
 #include "coop/dev/log_drill.h"  // [dev] the two-process log drill
 #include "coop/mod_environment/mod_environment.h"  // Run: the census of the other mods, at boot
 #include "coop/mod_environment/mods_notice.h"  // Install: the other mods beside ours, told once per set
@@ -647,6 +648,7 @@ void Start() {
     // the selftest first, pure, then the catalogue built once from the ui.language row.
     l10n::RunSelftest(cfg::ResolveFlag(coop::config_registry::rows::l10n_selftest_red));
     l10n::Init(cfg::ResolveString(coop::config_registry::rows::ui_language).c_str());
+    coop::dev::language_probe::AtBoot();   // [dev] the game's language on the game thread, beside the choice just made
     if (cfg::ResolveFlag(coop::config_registry::rows::l10n_sink_log)) {
         l10n::sink_log::Enable();
         ue_wrap::engine::SetTextSinkObserver(&l10n::sink_log::ObserveWide);
