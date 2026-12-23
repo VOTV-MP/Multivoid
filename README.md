@@ -64,7 +64,7 @@ English and Chinese (partial) ship today. Anyone can translate the interface, no
 
 Multivoid is one DLL in a standard UE4SS mod folder. UE4SS only loads it: the DLL imports nothing from it and brings its own reflection, hooks, networking and UI. It drives the game's own classes through reflection, so there are no asset edits and no repacked game files.
 
-The host is authoritative for the world, randomness and creatures; a client names what it wants to do and the host performs it. The network carries 14 unreliable pose and state streams, a voice stream, and a reliable ordered channel on three priority lanes carrying 300 message kinds.
+The host is authoritative for the world, randomness and creatures; a client names what it wants to do and the host performs it. The network carries 14 unreliable pose and state streams, a voice stream, and a reliable ordered channel on three priority lanes carrying 301 message kinds.
 
 More: [docs/architecture.md](docs/architecture.md) (the overview), [docs/rules.md](docs/rules.md) (which settings the host decides and which are yours) and [docs/code-map.md](docs/code-map.md) (where everything lives). The version is the pair *game version + build number*, shown as `Multivoid 0.9.0n b<N>` in the game: [docs/release.md](docs/release.md).
 

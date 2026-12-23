@@ -233,6 +233,10 @@ msgid "%1$s triggered the event %2$s"
 msgstr "[[%1$s triggered the event %2$s]]"
 
 #, c-format
+msgid "%1$s triggered the event %2$s %3$d times"
+msgstr "[[%1$s triggered the event %2$s %3$d times]]"
+
+#, c-format
 msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]"
 msgstr "[[%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]]]"
 

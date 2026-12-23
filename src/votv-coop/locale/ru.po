@@ -290,6 +290,11 @@ msgstr "Игрок %1$s попытался сохранить игру, но в�
 msgid "%1$s triggered the event %2$s"
 msgstr "Игрок %1$s запустил событие %2$s"
 
+#: src/coop/cheats/cheat_told.cpp
+#, c-format
+msgid "%1$s triggered the event %2$s %3$d times"
+msgstr ""
+
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
 msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]"

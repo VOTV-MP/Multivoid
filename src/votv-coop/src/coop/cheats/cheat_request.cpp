@@ -386,7 +386,6 @@ uint64_t RequestBucketFullAtMs(int slot) {
 }
 
 void OnDisconnect() {
-    cheat_told::DropOpenRuns();
     SetStatus(Status{});
     g_observer = nullptr;
     g_pendingId.store(0, std::memory_order_release);

@@ -285,6 +285,11 @@ msgstr "%1$s 想保存游戏，但事件期间无法保存"
 msgid "%1$s triggered the event %2$s"
 msgstr "%1$s 触发了事件 %2$s"
 
+#: src/coop/cheats/cheat_told.cpp
+#, c-format
+msgid "%1$s triggered the event %2$s %3$d times"
+msgstr ""
+
 #: src/coop/session/player_handshake_version.cpp
 #, fuzzy, c-format
 msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]"

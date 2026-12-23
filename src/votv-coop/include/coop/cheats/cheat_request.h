@@ -81,7 +81,7 @@ uint32_t AnsweredFor(int slot, coop::net::CheatReason reason);
 // already. The drill waits on it before an arm that needs the whole bucket. Game thread.
 uint64_t RequestBucketFullAtMs(int slot);
 
-// The session ended: the status and the observer start over, and the open runs of told cheats are dropped.
+// A session's teardown, the host's last client leaving included: the status and the observer start over.
 void OnDisconnect();
 
 }  // namespace coop::cheats

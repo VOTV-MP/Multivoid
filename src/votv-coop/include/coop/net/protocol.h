@@ -3703,7 +3703,7 @@ static_assert(sizeof(CheatResultPayload) == 8, "CheatResultPayload must be 8 byt
 // The facts of one line of a guest's cheats (CheatNotice): one request that ran, or a run of them summed.
 struct CheatNoticePayload {
     int32_t  points;              // 4  -- Points: what was moved, signed, not 0; else 0
-    uint16_t count;               // 2  -- SpawnItem: how many were spawned; else 0
+    uint16_t count;               // 2  -- SpawnItem: how many were spawned; Event: how many times it ran; else 0
     uint8_t  slot;                // 1  -- the player who cheated, 1..kMaxPeers-1
     uint8_t  op;                  // 1  -- CheatOp
     char     name[kCheatNameMax]; // 64 -- SpawnItem, Event: NUL-padded ASCII; Points: all zero

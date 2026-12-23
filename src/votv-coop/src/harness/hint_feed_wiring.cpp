@@ -84,6 +84,7 @@ constexpr KindRows kKinds[] = {
 static_assert(std::size(kKinds) == kKindCount, "one entry per Kind, in its order");
 
 // The place the two columns give: the host's rule wins over the player's choice.
+// Source filters on the client alone (hud_basechat.cpp, cl_chatfilters); the host's rule on top of the choice is ours.
 hf::Place PlaceFrom(bool hostOn, std::string_view choice) {
     if (!hostOn) return hf::Place::Silenced;
     if (choice == "off") return hf::Place::Hidden;

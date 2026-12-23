@@ -42,7 +42,11 @@ std::string Line(const std::string& nick, const Told& t) {
                 l10n::Fmt(line, sizeof(line), l10n::T("%1$s removed %2$d points"), nick.c_str(), -t.points);
             break;
         case CheatOp::Event:
-            l10n::Fmt(line, sizeof(line), l10n::T("%1$s triggered the event %2$s"), nick.c_str(), t.name.c_str());
+            if (t.count > 1)
+                l10n::Fmt(line, sizeof(line), l10n::T("%1$s triggered the event %2$s %3$d times"), nick.c_str(),
+                          t.name.c_str(), t.count);
+            else
+                l10n::Fmt(line, sizeof(line), l10n::T("%1$s triggered the event %2$s"), nick.c_str(), t.name.c_str());
             break;
         default: return std::string();
     }
@@ -51,6 +55,7 @@ std::string Line(const std::string& nick, const Told& t) {
 
 // HOST: the run's facts to the other clients. The rule is read as the run is told, so with it off no client learns of
 // it. The red arm (dev row cheat_notice_always) ignores the rule and leaves nobody out.
+// The notice carries a slot, not a name, as MTA's quit packet carries an id (CPacketHandler.cpp, Packet_PlayerQuit).
 void Send(const Told& t) {
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s) return;
@@ -99,6 +104,7 @@ void OnSlotReplaced(int slot, const coop::roster_ledger::Row& outgoing, const co
 
 }  // namespace
 
+// MTA prints a line at once and counts repeats (Shared/sdk/CDuplicateLineFilter.h:37); ours waits: the feed holds 3 rows.
 void Runs::Add(const Told& one, uint64_t nowMs, ToldFn told, void* ctx) {
     if (one.slot >= coop::players::kMaxPeers) return;
     Run& run = runs_[one.slot];
@@ -153,7 +159,7 @@ bool CheatNoticeValid(const coop::net::CheatNoticePayload& p, uint8_t ownSlot) {
             for (const char c : p.name)
                 if (c != 0) return false;
             return p.count == 0 && p.points != 0 && p.points >= -kMostMoved && p.points <= kMostMoved;
-        case CheatOp::Event: return p.count == 0 && p.points == 0 && len > 0;
+        case CheatOp::Event: return p.count >= 1 && p.count <= kCheatToldMax && p.points == 0 && len > 0;
         default: return false;
     }
 }
@@ -188,9 +194,17 @@ void Ran(uint8_t slot, const Request& r, const Outcome& o) {
     Told one;
     one.slot = slot;
     one.op = r.op;
-    if (r.op != CheatOp::Points) one.name = r.name;
-    if (r.op == CheatOp::SpawnItem) one.count = o.done;
-    if (r.op == CheatOp::Points) one.points = o.points;
+    switch (r.op) {
+        case CheatOp::SpawnItem:
+            one.name = o.name;
+            one.count = o.done;
+            break;
+        case CheatOp::Points: one.points = o.points; break;
+        case CheatOp::Event:
+            one.name = r.name;
+            one.count = 1;
+            break;
+    }
     g_runs.Add(one, coop::net::NowMs(), &TellSeated, nullptr);
 }
 
@@ -232,6 +246,7 @@ bool RunSelftest() {
             t.slot = slot;
             t.op = CheatOp::Event;
             t.name = name;
+            t.count = 1;
             return t;
         };
 
@@ -260,7 +275,7 @@ bool RunSelftest() {
 
         said.clear();   // a leave
         change.Close(1, keep, &said);
-        ok(said.size() == 1 && said[0].op == CheatOp::Event && said[0].count == 0, "a leave tells the run, an event once");
+        ok(said.size() == 1 && said[0].op == CheatOp::Event && said[0].count == 2, "a leave tells the run and an event's times");
         change.Close(1, keep, &said);
         change.Clear();
         change.Tick(100000, keep, &said);
@@ -294,27 +309,29 @@ bool RunSelftest() {
         constexpr int kMost = kCheatToldMax * coop::net::kCheatMaxPoints;
         ok(good(notice(CheatOp::SpawnItem, 1, kCheatToldMax, 0, "crowbar")), "a spawn line is taken");
         ok(good(notice(CheatOp::Points, 1, 0, -kMost, "")), "a points line is taken");
-        ok(good(notice(CheatOp::Event, coop::players::kMaxPeers - 1, 0, 0, "ariral")), "an event line is taken");
+        ok(good(notice(CheatOp::Event, coop::players::kMaxPeers - 1, kCheatToldMax, 0, "ariral")), "an event line is taken");
         ok(!good(notice(static_cast<CheatOp>(0), 1, 0, 0, "x")) && !good(notice(static_cast<CheatOp>(4), 1, 0, 0, "x")),
            "an unknown op is refused");
-        ok(!good(notice(CheatOp::Event, 0, 0, 0, "ariral")), "the host's slot is refused");
-        ok(!good(notice(CheatOp::Event, coop::players::kMaxPeers, 0, 0, "ariral")), "a slot past the last is refused");
-        ok(!good(notice(CheatOp::Event, 2, 0, 0, "ariral")), "the reader's own slot is refused");
+        ok(!good(notice(CheatOp::Event, 0, 1, 0, "ariral")), "the host's slot is refused");
+        ok(!good(notice(CheatOp::Event, coop::players::kMaxPeers, 1, 0, "ariral")), "a slot past the last is refused");
+        ok(!good(notice(CheatOp::Event, 2, 1, 0, "ariral")), "the reader's own slot is refused");
         ok(!good(notice(CheatOp::SpawnItem, 1, 0, 0, "crowbar")) &&
                !good(notice(CheatOp::SpawnItem, 1, kCheatToldMax + 1, 0, "crowbar")),
            "a spawn's count out of a run's is refused");
-        ok(!good(notice(CheatOp::Points, 1, 1, 5, "")) && !good(notice(CheatOp::Event, 1, 1, 0, "ariral")),
-           "a count without a spawn is refused");
+        ok(!good(notice(CheatOp::Event, 1, 0, 0, "ariral")) &&
+               !good(notice(CheatOp::Event, 1, kCheatToldMax + 1, 0, "ariral")),
+           "an event's count out of a run's is refused");
+        ok(!good(notice(CheatOp::Points, 1, 1, 5, "")), "a count on a points line is refused");
         ok(!good(notice(CheatOp::Points, 1, 0, 0, "")) && !good(notice(CheatOp::Points, 1, 0, kMost + 1, "")) &&
                !good(notice(CheatOp::Points, 1, 0, -kMost - 1, "")),
            "points of nothing or past a run's are refused");
-        ok(!good(notice(CheatOp::SpawnItem, 1, 1, 5, "crowbar")) && !good(notice(CheatOp::Event, 1, 0, 5, "ariral")),
+        ok(!good(notice(CheatOp::SpawnItem, 1, 1, 5, "crowbar")) && !good(notice(CheatOp::Event, 1, 1, 5, "ariral")),
            "points without a points line are refused");
-        coop::net::CheatNoticePayload endless = notice(CheatOp::Event, 1, 0, 0, "ariral");
+        coop::net::CheatNoticePayload endless = notice(CheatOp::Event, 1, 1, 0, "ariral");
         std::memset(endless.name, 'a', sizeof(endless.name));
         ok(!good(endless), "a name that does not end is refused");
-        ok(!good(notice(CheatOp::Event, 1, 0, 0, "ari\nral")), "a name that is not text is refused");
-        ok(!good(notice(CheatOp::SpawnItem, 1, 1, 0, "")) && !good(notice(CheatOp::Event, 1, 0, 0, "")),
+        ok(!good(notice(CheatOp::Event, 1, 1, 0, "ari\nral")), "a name that is not text is refused");
+        ok(!good(notice(CheatOp::SpawnItem, 1, 1, 0, "")) && !good(notice(CheatOp::Event, 1, 1, 0, "")),
            "a spawn or an event without a name is refused");
         coop::net::CheatNoticePayload named = notice(CheatOp::Points, 1, 0, 5, "");
         named.name[1] = 'x';

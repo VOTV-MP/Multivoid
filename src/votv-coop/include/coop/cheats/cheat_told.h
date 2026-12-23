@@ -28,8 +28,8 @@ inline constexpr uint64_t kRunMs = uint64_t{kCheatToldRunSeconds} * 1000;   // a
 struct Told {
     uint8_t slot = 0;          // the player who cheated
     coop::net::CheatOp op = coop::net::CheatOp::SpawnItem;
-    std::string name;          // SpawnItem: the prop; Event: the event; Points: empty
-    int count = 0;             // SpawnItem: how many were spawned; else 0
+    std::string name;          // SpawnItem: the prop, as the host's list spells it; Event: the event; Points: empty
+    int count = 0;             // SpawnItem: how many were spawned; Event: how many times it ran; else 0
     int points = 0;            // Points: what was moved, signed; else 0
 };
 using ToldFn = void (*)(void* ctx, const Told& run);
@@ -68,7 +68,7 @@ void Ran(uint8_t slot, const Request& r, const Outcome& o);
 // From the periodic game-thread tick: tells the runs that went quiet. A no-op with none open.
 void Tick();
 
-// The open runs are dropped untold.
+// The session ended: the open runs are dropped untold.
 void DropOpenRuns();
 
 // Whether a CheatNotice could have come from an honest host, to the client in `ownSlot`: a known op, another player's
