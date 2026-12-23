@@ -659,7 +659,10 @@ void StepHostJudge() {
     }
     const int count = CountOf(RD::EidOf(target));
     const int want = g_hCount0 + PutHostDelta(arm);
-    if (g_hClientOk == 1 && count != want && !HExpired(kHostJudgeMs)) return;   // the commit may still be arriving
+    if (g_hClientOk == 1 && count == g_hCount0 && count != want) {   // the commit may still be arriving; another count is judged now
+        if (HExpired(kHostJudgeMs)) Invalid("no record came in %llu ms after the client's own done", static_cast<unsigned long long>(kHostJudgeMs));
+        return;
+    }
     if (g_hClientOk == 2) {
         UE_LOGI("[CI-DRILL] host %s NOT MEASURED (the client's fixture did not hold what the arm needs)", ArmName());
         Finish();

@@ -16,6 +16,8 @@
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/element/registry.h"
+#include "coop/net/intent_bucket.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
@@ -99,6 +101,10 @@ int      g_hSlot = 0;
 int      g_hAdded = 0;
 uint32_t g_hEid = 0;
 uint32_t g_hHeld0 = 0;
+uint32_t g_hSeen = 0;                      // the grants charged to the bucket below
+coop::net::IntentBucket g_hOldPace;        // the pace before {16, 12 a second}, charged once a grant beside the host's own
+constexpr coop::net::IntentBudget kOldPace{4.0f, 2.0f};
+bool g_hOldPaceHeld = false;               // the takes came fast enough for the old pace to have made one wait
 ue_wrap::CachedObjRef g_hPack;
 
 void HNext(HStep s) { g_hStep = s; g_hMs = ::GetTickCount64(); }
@@ -169,6 +175,8 @@ void StepHostWatch() {
         Fail("the host's budget made %u take(s) wait, %u grant(s) so far", held, grants);
         return;
     }
+    for (; g_hSeen < grants; ++g_hSeen)
+        if (!g_hOldPace.Take(kOldPace, coop::net::NowMs())) g_hOldPaceHeld = true;
     std::string rest;
     if (!DC::LiveRestOf(kDoneLine, &rest)) {
         if (HExpired(kWaitBoundMs)) Invalid("the client never said it was done (%u grant(s))", grants);
@@ -180,9 +188,13 @@ void StepHostWatch() {
     RD::IntAfter(rest, "refused", refused);
     UE_LOGI("[CI-DRILL] host takes: %u grant(s), %u gone, held %u; the client committed %d, aborted %d, refused %d; the "
             "backpack holds %d", grants, gones, held, committed, aborted, refused, CountOf(g_hEid));
-    if (grants < static_cast<uint32_t>(kTakes)) {
-        RV::Say(kTag, RV::Outcome::Fail, "%u of %d takes were granted", grants, kTakes);
-        Fail("%u of %d takes were granted (client refused %d)", grants, kTakes, refused);
+    if (grants < static_cast<uint32_t>(kTakes) || committed != kTakes) {
+        RV::Say(kTag, RV::Outcome::Fail, "%u of %d takes were granted, %d committed", grants, kTakes, committed);
+        Fail("%u of %d takes were granted, %d committed (client refused %d)", grants, kTakes, committed, refused);
+        return;
+    }
+    if (!g_hOldPaceHeld) {
+        Invalid("the takes came too slowly to tell the paces apart: the old one would have held none");
         return;
     }
     RV::Say(kTag, RV::Outcome::Pass, "%u takes granted back to back, none waited for the budget", grants);
@@ -349,7 +361,9 @@ void TakesReset() {
     g_hStep = HStep::WaitPeer;
     g_hMs = g_hNextMs = 0;
     g_hSlot = g_hAdded = 0;
-    g_hEid = g_hHeld0 = 0;
+    g_hEid = g_hHeld0 = g_hSeen = 0;
+    g_hOldPace.Reset();
+    g_hOldPaceHeld = false;
     g_hPack.Reset();
     g_cStep = CStep::WaitLine;
     g_cMs = g_cNextMs = 0;
