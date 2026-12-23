@@ -37,6 +37,13 @@ std::string ReasonOr(const char* reason, const char* fallback) {
     return (reason && reason[0]) ? std::string(reason) : std::string(fallback);
 }
 
+// The nick of the guest whose proved id is `by`; empty for the host, who has none here.
+std::string MakerNick(const char* by) {
+    coop::seen_players::Entry maker;
+    if (!by || !by[0] || !coop::seen_players::FindByGuid(by, maker)) return {};
+    return maker.nick;
+}
+
 std::string LowerAscii(const char* s) {
     std::string out(s ? s : "");
     for (char& c : out)
@@ -105,8 +112,9 @@ std::string ProvedIdOf(int slot, uint16_t playerNo) {
     return s->ProvedGuidForSlotWithToken(slot, row.bornGeneration);
 }
 
-ModResult KickPlayer(const PlayerToken& token, const char* reason) {
-    return KickPlayerWithReason(token, reason, coop::net::EndReason::KickedByHost);
+ModResult KickPlayer(const PlayerToken& token, const char* reason, const char* by) {
+    const std::string why = CloseText(MakerNick(by), reason ? reason : "", kKickDefaultReason);
+    return KickPlayerWithReason(token, why.c_str(), coop::net::EndReason::KickedByHost);
 }
 
 ModResult KickPlayerWithReason(const PlayerToken& token, const char* reason, coop::net::EndReason code) {
@@ -168,9 +176,10 @@ ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress
     const std::string address = byAddress && KeepsAddress(by ? by : "")
                                     ? EnforceableAddress(*s, token.slot, token.generation)
                                     : std::string();
-    // The typed reason rides the close as its text, so the banned player reads it under the code;
-    // the constant stands in when none was typed, and is what the record stores.
+    // The typed reason rides the close as its text, so the banned player reads it under the code, a guest's
+    // ban led by their name. The record stores the typed reason, or the constant when none was typed.
     const std::string why = ReasonOr(reason, kBanDefaultReason);
+    const std::string said = CloseText(MakerNick(by), reason ? reason : "", kBanDefaultReason);
     switch (coop::ban_list::Add(id.c_str(), nick, address.c_str(), why.c_str(), by)) {
         case RecordWrite::Done: break;
         case RecordWrite::HostsRecord: return ModResult::HostsRecord;
@@ -182,7 +191,7 @@ ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress
     // that also runs its bans (CNetBuffer.cpp:1289-1294, :932-952). Ours proves on the net
     // thread and runs the verbs on the game thread.
     if (!s->KickWithToken(token.slot, token.generation, coop::net::EndReason::BannedByHost,
-                          why.c_str()))
+                          said.c_str()))
         UE_LOGW("moderation: ban #%u -- kick did nothing (already gone?)",
                 static_cast<unsigned>(token.playerNo));
     else
@@ -206,6 +215,7 @@ ModResult BanOffline(const char* id, const char* reason, bool byAddress, const c
                                     ? std::string(e.ip)
                                     : std::string();
     const std::string why = ReasonOr(reason, kBanDefaultReason);
+    const std::string said = CloseText(MakerNick(by), reason ? reason : "", kBanDefaultReason);
     switch (coop::ban_list::Add(guid.c_str(), known ? e.nick : "", address.c_str(), why.c_str(), by)) {
         case RecordWrite::Done: break;
         case RecordWrite::HostsRecord: return ModResult::HostsRecord;
@@ -225,7 +235,7 @@ ModResult BanOffline(const char* id, const char* reason, bool byAddress, const c
     for (int k = 1; k < static_cast<int>(coop::players::kMaxPeers); ++k) {
         const uint32_t gen = s->peerGenerationForSlot(k);
         if (gen != 0 && s->ProvedGuidForSlotWithToken(k, gen) == guid)
-            s->KickWithToken(k, gen, coop::net::EndReason::BannedByHost, why.c_str());
+            s->KickWithToken(k, gen, coop::net::EndReason::BannedByHost, said.c_str());
     }
     return ModResult::Done;
 }

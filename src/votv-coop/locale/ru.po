@@ -3318,10 +3318,6 @@ msgstr "Там нельзя копать."
 msgid "The host allows %d players."
 msgstr "Лимит игроков у хоста: %d."
 
-#: src/coop/net/end_reason.cpp
-msgid "The host banned you."
-msgstr "Хост забанил вас."
-
 #: src/ui/world_rules_window.cpp
 msgid "The host can change these in Settings at any time."
 msgstr "Хост может менять их в Настройках в любой момент."
@@ -3456,10 +3452,6 @@ msgstr "Хост печатает вашу модель."
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host is still busy with your last use."
 msgstr "Хост ещё обрабатывает ваше прошлое действие."
-
-#: src/coop/net/end_reason.cpp
-msgid "The host kicked you."
-msgstr "Хост исключил вас."
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, c-format
@@ -4467,6 +4459,14 @@ msgstr "Вам можно: %s."
 #, c-format
 msgid "You unbanned %s."
 msgstr "Вы разбанили игрока %s."
+
+#: src/coop/net/end_reason.cpp
+msgid "You were banned."
+msgstr "Вас забанили."
+
+#: src/coop/net/end_reason.cpp
+msgid "You were kicked."
+msgstr "Вас исключили."
 
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "You were moved to the nearest safe floor."

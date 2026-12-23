@@ -82,8 +82,9 @@ constexpr Row kRows[] = {
     {EndReason::IdentityProofTimedOut,   {"MV-H16", L10N_MARK("The identity proof did not arrive in time.")}},
     {EndReason::TooSlowToProve,          {"MV-H17", L10N_MARK("The host was busy, and this connection was the slowest to prove itself.")}},
     {EndReason::Banned,                  {"MV-H18", L10N_MARK("You are banned from this server.")}},
-    {EndReason::BannedByHost,            {"MV-H19", L10N_MARK("The host banned you.")}},
-    {EndReason::KickedByHost,            {"MV-H20", L10N_MARK("The host kicked you.")}},
+    // A guest may kick and ban too: these two name nobody, and the close's own text names the maker.
+    {EndReason::BannedByHost,            {"MV-H19", L10N_MARK("You were banned.")}},
+    {EndReason::KickedByHost,            {"MV-H20", L10N_MARK("You were kicked.")}},
     {EndReason::HostFull,                {"MV-H21", L10N_MARK("The server is full.")}},
     {EndReason::GameVersionRefused,      {"MV-H22", L10N_MARK("The host plays a different version of the game.")}},
     {EndReason::BuildMismatch,           {"MV-H23", L10N_MARK("Your mod build differs from the host's.")}},

@@ -32,10 +32,12 @@ std::string ReasonOrDefault(const std::string& reason, const char* fallback) {
 Handler KickHandler(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
+        std::string by;
+        if (!MakerOf(ctx, &by)) return;
         const PlayerView* v = TargetView(ctx, 0);
         if (v == nullptr) { ctx.Reply("Could not find that player."); return; }
         const std::string reason = ReasonText(ctx, 1);
-        const ModResult r = p.kick(TokenOf(*v), reason.c_str());
+        const ModResult r = p.kick(TokenOf(*v), reason.c_str(), by.c_str());
         switch (r) {
             case ModResult::Done:
                 ctx.Reply("Kicked " + v->nick + ".");

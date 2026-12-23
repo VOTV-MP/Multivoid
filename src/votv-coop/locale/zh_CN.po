@@ -3914,11 +3914,6 @@ msgstr "那里的地面挖不动。"
 msgid "The host allows %d players."
 msgstr "房主允许 %d 名玩家。"
 
-#: src/coop/net/end_reason.cpp
-#, fuzzy
-msgid "The host banned you."
-msgstr "房主封禁了你。"
-
 #: src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "The host can change these in Settings at any time."
@@ -4083,11 +4078,6 @@ msgstr "房主正在打印你的模型。"
 #, fuzzy
 msgid "The host is still busy with your last use."
 msgstr "房主还在处理你上一次的操作。"
-
-#: src/coop/net/end_reason.cpp
-#, fuzzy
-msgid "The host kicked you."
-msgstr "房主把你踢出了。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy, c-format
@@ -5310,6 +5300,16 @@ msgstr "你可以：%s。"
 #, fuzzy, c-format
 msgid "You unbanned %s."
 msgstr "你解除了对 %s 的封禁。"
+
+#: src/coop/net/end_reason.cpp
+#, fuzzy
+msgid "You were banned."
+msgstr "你已被封禁。"
+
+#: src/coop/net/end_reason.cpp
+#, fuzzy
+msgid "You were kicked."
+msgstr "你已被踢出。"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy

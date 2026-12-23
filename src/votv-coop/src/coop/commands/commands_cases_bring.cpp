@@ -34,7 +34,7 @@ std::string Id(char c) { return std::string(32, c); }
 
 moderation::Ports MakePorts() {
     moderation::Ports p;
-    p.kick = [](const PlayerToken&, const char* reason) {
+    p.kick = [](const PlayerToken&, const char* reason, const char*) {
         G().reason = reason;
         return ModResult::Done;
     };

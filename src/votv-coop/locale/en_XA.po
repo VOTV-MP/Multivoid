@@ -2524,9 +2524,6 @@ msgstr "[[The ground there cannot be dug.]]"
 msgid "The host allows %d players."
 msgstr "[[The host allows %d players.]]"
 
-msgid "The host banned you."
-msgstr "[[The host banned you.]]"
-
 msgid "The host can change these in Settings at any time."
 msgstr "[[The host can change these in Settings at any time.]]"
 
@@ -2628,9 +2625,6 @@ msgstr "[[The host is printing your model.]]"
 
 msgid "The host is still busy with your last use."
 msgstr "[[The host is still busy with your last use.]]"
-
-msgid "The host kicked you."
-msgstr "[[The host kicked you.]]"
 
 #, c-format
 msgid "The host lets you: %s."
@@ -3396,6 +3390,12 @@ msgstr "[[You may: %s.]]"
 #, c-format
 msgid "You unbanned %s."
 msgstr "[[You unbanned %s.]]"
+
+msgid "You were banned."
+msgstr "[[You were banned.]]"
+
+msgid "You were kicked."
+msgstr "[[You were kicked.]]"
 
 msgid "You were moved to the nearest safe floor."
 msgstr "[[You were moved to the nearest safe floor.]]"

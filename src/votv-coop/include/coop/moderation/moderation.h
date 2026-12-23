@@ -109,9 +109,20 @@ AddressState AddressStateOfRecord(const char* id);
 // yet, or no hosted session runs. Game thread.
 std::string ProvedIdOf(int slot, uint16_t playerNo);
 
-// Disconnect the captured player; `reason` rides the close (null/empty reads kKickDefaultReason).
+// The text a kick's or a ban's close carries. A guest's leads with their name, since the end's own sentence names
+// nobody (MTA's KickPlayer names the admin, CStaticFunctionDefinitions.cpp:11903); with no reason typed the name stands
+// alone. `makerNick` is empty for the host, whose close keeps the typed reason, else the verb's default. PURE.
+inline std::string CloseText(std::string_view makerNick, std::string_view typed, std::string_view fallback) {
+    if (makerNick.empty()) return std::string(typed.empty() ? fallback : typed);
+    std::string out = "By " + std::string(makerNick);
+    if (!typed.empty()) out += ": " + std::string(typed);
+    return out;
+}
+
+// Disconnect the captured player; CloseText of `reason` (may be null or empty) rides the close. `by`, here and on the
+// two bans, is the maker's proved id, "" for the host.
 // Gone when the target has since left or been replaced -- see the token note above.
-ModResult KickPlayer(const PlayerToken& token, const char* reason);
+ModResult KickPlayer(const PlayerToken& token, const char* reason, const char* by);
 
 // KickPlayer with the end reason the kicked player sees: the same checks, the same Gone, `why` as the free detail (null
 // or empty reads kKickDefaultReason). KickPlayer is this with EndReason::KickedByHost. MTA's KickPlayer names the

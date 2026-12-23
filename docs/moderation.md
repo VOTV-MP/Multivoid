@@ -25,7 +25,8 @@ before a seat is spent, on every transport, and the ban survives host restarts; 
 keeps a seen-players file, which the Players page's Seen before tab lists. A nickname is never a ban
 key: anyone can type any name.
 The kicked or banned player lands at the menu with a modal saying which, under a stable code
-([join.md](join.md) lists them). Beside the ban check, the accept edge caps how many
+([join.md](join.md) lists them). It names nobody by itself; a friend's kick or ban leads its text
+with their name, "By <name>: <reason>". `[?]` Beside the ban check, the accept edge caps how many
 connections one address may open in a window (sixteen per thirty seconds by default, a host
 setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
 

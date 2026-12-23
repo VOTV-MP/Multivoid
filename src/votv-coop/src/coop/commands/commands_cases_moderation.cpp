@@ -66,8 +66,8 @@ struct Fakes {
         static Rec rec;
         return rec;
     }
-    static ModResult Kick(const PlayerToken& t, const char* reason) {
-        R().calls++; R().verb = "kick"; R().token = t; R().reason = reason;
+    static ModResult Kick(const PlayerToken& t, const char* reason, const char* by) {
+        R().calls++; R().verb = "kick"; R().token = t; R().reason = reason; R().by = by;
         return R().result;
     }
     static ModResult Ban(const PlayerToken& t, const char* reason, bool byAddress, const char* by) {

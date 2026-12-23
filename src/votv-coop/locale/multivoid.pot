@@ -3290,10 +3290,6 @@ msgstr ""
 msgid "The host allows %d players."
 msgstr ""
 
-#: src/coop/net/end_reason.cpp
-msgid "The host banned you."
-msgstr ""
-
 #: src/ui/world_rules_window.cpp
 msgid "The host can change these in Settings at any time."
 msgstr ""
@@ -3427,10 +3423,6 @@ msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host is still busy with your last use."
-msgstr ""
-
-#: src/coop/net/end_reason.cpp
-msgid "The host kicked you."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
@@ -4432,6 +4424,14 @@ msgstr ""
 #: src/ui/pause_players/pause_players_band.cpp
 #, c-format
 msgid "You unbanned %s."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid "You were banned."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid "You were kicked."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp

@@ -28,7 +28,7 @@ namespace coop::commands::moderation {
 namespace mod = coop::moderation;
 
 struct Ports {
-    mod::ModResult (*kick)(const mod::PlayerToken& token, const char* reason) = nullptr;
+    mod::ModResult (*kick)(const mod::PlayerToken& token, const char* reason, const char* by) = nullptr;
     // `by` is the maker the record keeps: "" for the host, else the guest's proved id.
     mod::ModResult (*ban)(const mod::PlayerToken& token, const char* reason, bool byAddress, const char* by) = nullptr;
     mod::ModResult (*banOffline)(const char* id, const char* reason, bool byAddress, const char* by) = nullptr;

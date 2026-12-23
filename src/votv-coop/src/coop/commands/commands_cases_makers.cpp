@@ -51,6 +51,7 @@ std::vector<coop::mute_list::Entry> Muted() {
 
 moderation::Ports ModerationPorts() {
     moderation::Ports p;
+    p.kick = [](const PlayerToken&, const char*, const char* by) { return Take(by); };
     p.ban = [](const PlayerToken&, const char*, bool, const char* by) { return Take(by); };
     p.banOffline = [](const char*, const char*, bool, const char* by) { return Take(by); };
     p.unban = [](const char*, const char* by) { return Take(by); };
@@ -138,6 +139,16 @@ void MakerCases(Checker& check) {
         check(Replied(Run(reg, bob, line, ModResult::HostsRecord), kRefused),
               "makers: a record the host made is refused with its line");
     }
+    // A kick writes no record, and hands its maker on for the close's text.
+    Run(reg, console, "kick Cy");
+    check(G().calls == 1 && G().by.empty(), "makers: the console's kick names no maker");
+    Run(reg, bob, "kick Cy");
+    check(G().calls == 1 && G().by == Id('b'), "makers: a guest's kick hands on the guest's proved id");
+    check(coop::moderation::CloseText("", "griefing", "kicked by host") == "griefing" &&
+              coop::moderation::CloseText("", "", "kicked by host") == "kicked by host" &&
+              coop::moderation::CloseText("Ghezra", "griefing", "kicked by host") == "By Ghezra: griefing" &&
+              coop::moderation::CloseText("Ghezra", "", "kicked by host") == "By Ghezra",
+          "makers: a guest's close leads with their name, the host's keeps the reason or the default");
     G() = Got{};
 }
 

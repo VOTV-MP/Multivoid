@@ -397,8 +397,8 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-H16` | The identity proof did not arrive in time |
 | `MV-H17` | The host was busy, and this connection was the slowest to prove itself |
 | `MV-H18` | Banned from this server (by id or address, at the identity proof) |
-| `MV-H19` | Banned by the host |
-| `MV-H20` | Kicked by the host |
+| `MV-H19` | Banned by the host, or by a friend given the right, whom the text then names |
+| `MV-H20` | Kicked by the host, or by a friend given the right, whom the text then names |
 | `MV-H21` | The server is full |
 | `MV-H22` | The host plays a different version of the game (the Join gate) |
 | `MV-H23` | The mod build differs from the host's (the packet header gate) |

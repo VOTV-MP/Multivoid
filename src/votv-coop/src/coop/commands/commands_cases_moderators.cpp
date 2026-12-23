@@ -38,7 +38,7 @@ ModResult Took() {
 
 moderation::Ports ModerationPorts() {
     moderation::Ports p;
-    p.kick = [](const PlayerToken&, const char*) { return Took(); };
+    p.kick = [](const PlayerToken&, const char*, const char*) { return Took(); };
     p.ban = [](const PlayerToken&, const char*, bool, const char*) { return Took(); };
     p.banOffline = [](const char*, const char*, bool, const char*) { return Took(); };
     p.teleport = [](const coop::moderation::TeleportEnd&, const coop::moderation::TeleportEnd&) { return Took(); };
