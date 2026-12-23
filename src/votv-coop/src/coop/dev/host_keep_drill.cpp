@@ -64,6 +64,8 @@ constexpr const char* kEventRow = "alienSounds";
 // The ATV arm: its ATV is born this far from the host, inside the judge's reach, and its driver's row is written for a slot
 // no player of this run holds.
 constexpr float kAtvBesideCm = 250.f;
+constexpr float kAtvStillCms = 20.f;  // an ATV at rest: its speed under this
+constexpr int   kAtvStillReads = 4;    // that many reads in a row: one just made reads still before it drops onto its wheels
 constexpr uint8_t kAtvDriver = coop::players::kMaxPeers - 4;
 
 enum class Arm : uint8_t { Off, Fixture, EventElapsed, EventAlone, AtvSeat };
@@ -86,6 +88,7 @@ std::vector<uint32_t> g_copyIds;  // CLIENT: the numbers of the host's warp arro
 // The ATV arm's ATV on the host, and the key the lane holds it under once its driver's row is written.
 ue_wrap::CachedObjRef g_atv;
 std::wstring g_atvKey;
+int g_atvStill = 0;  // reads in a row that found it at rest
 
 Arm CurrentArm() {
     static const Arm arm = [] {
@@ -249,6 +252,9 @@ void AtvBoardStep() {
     g_nextPeek = now + kPeekEvery;
     Ride r = ReadRide();
     if (!r.record) {
+        const ue_wrap::FVector v = E::GetActorVelocity(atv);
+        g_atvStill = std::sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z) <= kAtvStillCms ? g_atvStill + 1 : 0;
+        if (g_atvStill < kAtvStillReads) return;
         // Judged and answered inside the call, so the seat is read back in this tick, ahead of the stamp the client waits for.
         coop::atv_passenger::TryBoard(atv);
         r = ReadRide();
@@ -257,6 +263,20 @@ void AtvBoardStep() {
     UE_LOGI("host-keep: [H] arm %s: the host rides a passenger seat of ATV '%ls'; the last client's leaving is awaited",
             ArmName().c_str(), g_atvKey.c_str());
     g_host = HostPhase::Fired;
+}
+
+// The game may end the sit by itself (the ATV rolls, the player falls). While the client is still here that is no verdict: the
+// host sits down again. The last leave moves the phase on inside the teardown, so what it ends is never read here.
+void AtvRideStep() {
+    const auto now = std::chrono::steady_clock::now();
+    if (now < g_nextPeek) return;
+    g_nextPeek = now + kPeekEvery;
+    const Ride r = ReadRide();
+    if (r.record && r.row && r.sits) return;
+    UE_LOGI("host-keep: [H] arm %s: the ride ended before the last client left; the host sits down again", ArmName().c_str());
+    g_atvStill = 0;
+    g_host = HostPhase::Spawned;
+    g_since = now;
 }
 
 // Judged at the first tick the roster holds no client: the teardown has run, and every leaver's departure with it.
@@ -285,6 +305,10 @@ void TickHost(coop::net::Session& s) {
     }
     if (CurrentArm() == Arm::AtvSeat && g_host == HostPhase::Spawned) {
         AtvBoardStep();
+        return;
+    }
+    if (CurrentArm() == Arm::AtvSeat && g_host == HostPhase::Fired) {
+        AtvRideStep();
         return;
     }
     if (CurrentArm() == Arm::AtvSeat && g_host == HostPhase::Alone) {
