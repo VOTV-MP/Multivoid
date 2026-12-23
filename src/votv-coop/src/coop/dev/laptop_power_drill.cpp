@@ -90,7 +90,7 @@ bool Press(uint8_t action) {
     const LP::View v = LP::Read();
     UE_LOGI("pc-power-drill: %s pressed action %u (isOpened=%d powered=%d anim=%d, tracker p15=%d p315=%d)",
             g_host ? "host" : "client", static_cast<unsigned>(action), v.power.isOpened, v.power.powered,
-            v.power.anim, v.tracker.p15, v.tracker.p315);
+            v.power.anim, v.tracker.FirstPending(), v.tracker.SecondPending());
     return true;
 }
 

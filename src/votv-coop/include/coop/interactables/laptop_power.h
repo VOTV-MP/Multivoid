@@ -43,21 +43,26 @@ struct Level {
 };
 
 // The two latent nodes of a toggle, as booleans. Pure.
-struct Tracker {
-    bool p15 = false;   // the first delay is pending
-    bool p315 = false;  // the second delay is pending
+class Tracker {
+public:
+    bool FirstPending() const { return first_; }
+    bool SecondPending() const { return second_; }
     // A call of the press entry. It was accepted exactly when it set `anim`; a retrigger is the same node.
-    void Press(bool animBefore, bool animAfter) { if (!animBefore && animAfter) p15 = true; }
+    void Press(bool animBefore, bool animAfter) { if (!animBefore && animAfter) first_ = true; }
     // The game's hit. With `anim` set it arms the first delay for a tenth of a second, also while the second one is
     // pending: that resume then only shortens the second delay, so one write of isOpened still comes, sooner.
-    void Hit(bool animBefore) { if (animBefore) p15 = true; }
+    void Hit(bool animBefore) { if (animBefore) first_ = true; }
     // The first delay's resume, which starts the second one only with the power on.
     void FirstResume(bool powered) {
-        p15 = false;
-        if (powered) p315 = true;
+        first_ = false;
+        if (powered) second_ = true;
     }
-    void SecondResume() { p315 = false; }
-    bool InFlight() const { return p15 || p315; }
+    void SecondResume() { second_ = false; }
+    bool InFlight() const { return first_ || second_; }
+
+private:
+    bool first_ = false;   // the first delay is pending
+    bool second_ = false;  // the second delay is pending
 };
 Level LevelOf(const Tracker& tracker, bool powered, bool isOpened);
 

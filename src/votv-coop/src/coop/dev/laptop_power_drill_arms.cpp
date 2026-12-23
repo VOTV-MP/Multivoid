@@ -179,7 +179,7 @@ void JoinMidTick(coop::net::Session& s) {
     case Stage::Mid:
         if (s.IsSlotWorldReady(1)) {
             UE_LOGI("pc-power-drill: the joiner's world is ready (host tracker p15=%d p315=%d, isOpened=%d)",
-                    v.tracker.p15, v.tracker.p315, v.power.isOpened);
+                    v.tracker.FirstPending(), v.tracker.SecondPending(), v.power.isOpened);
             To(Stage::Ready);
             return;
         }

@@ -169,11 +169,11 @@ void OnPost(const sg::Call& c) {
     switch (entry) {
     case kEntryPress: {
         ++g_counts.press;
-        const bool was = g_tracker.p15;
+        const bool was = g_tracker.FirstPending();
         // [dev] the drill's red: the tracker arms on `anim` after the call alone.
         static const bool s_redArm = coop::config::ResolveEnum(::coop::config_registry::rows::laptop_power_red) == "arm";
         g_tracker.Press(s_redArm ? false : b.power.anim, after.anim);
-        if (!was && g_tracker.p15) ++g_counts.armed;
+        if (!was && g_tracker.FirstPending()) ++g_counts.armed;
         break;
     }
     case kEntryFirstResume:
@@ -222,10 +222,10 @@ bool RunChecks() {
         Tracker t;
         check(is(t, true, false, 0, 0) && is(t, true, true, 0, 1), "a settled computer's level is isOpened");
         t.Press(false, true);
-        check(t.p15 && !t.p315 && is(t, true, false, 1, 1) && is(t, true, true, 1, 0),
+        check(t.FirstPending() && !t.SecondPending() && is(t, true, false, 1, 1) && is(t, true, true, 1, 0),
               "an accepted press arms the first delay and aims away from isOpened");
         t.FirstResume(true);
-        check(!t.p15 && t.p315 && is(t, true, false, 1, 1), "the first resume hands the chain to the second delay");
+        check(!t.FirstPending() && t.SecondPending() && is(t, true, false, 1, 1), "the first resume hands the chain to the second delay");
         t.SecondResume();
         check(!t.InFlight() && is(t, true, true, 0, 1), "the second resume settles the chain");
     }
@@ -235,10 +235,10 @@ bool RunChecks() {
         check(!t.InFlight(), "a refused press on an idle computer arms nothing");
         t.Press(false, true);
         t.Press(true, true);
-        check(t.p15 && !t.p315, "a refused press in the first delay arms nothing more");
+        check(t.FirstPending() && !t.SecondPending(), "a refused press in the first delay arms nothing more");
         t.FirstResume(true);
         t.Press(true, true);
-        check(!t.p15 && t.p315, "a refused press in the second delay arms nothing");
+        check(!t.FirstPending() && t.SecondPending(), "a refused press in the second delay arms nothing");
     }
     {
         Tracker t;
@@ -248,7 +248,7 @@ bool RunChecks() {
         check(!t.InFlight() && is(t, false, false, 0, 0), "a first resume without power ends the chain");
         t.Press(false, true);
         t.FirstResume(true);
-        check(t.p315 && is(t, true, false, 1, 1), "a first delay that outlived a blackout goes on with the power back");
+        check(t.SecondPending() && is(t, true, false, 1, 1), "a first delay that outlived a blackout goes on with the power back");
     }
     {
         Tracker t;
@@ -263,10 +263,10 @@ bool RunChecks() {
         t.Press(false, true);
         t.FirstResume(true);
         t.Press(false, true);
-        check(t.p15 && t.p315 && is(t, true, false, 1, kTargetUnknown),
+        check(t.FirstPending() && t.SecondPending() && is(t, true, false, 1, kTargetUnknown),
               "a press on a zombie is two nodes and an unknown target");
         t.SecondResume();
-        check(t.p15 && !t.p315 && is(t, true, true, 1, 0), "the zombie's resume leaves the press's node");
+        check(t.FirstPending() && !t.SecondPending() && is(t, true, true, 1, 0), "the zombie's resume leaves the press's node");
         t.FirstResume(true);
         t.SecondResume();
         check(!t.InFlight(), "both of its resumes settle it");
@@ -276,23 +276,23 @@ bool RunChecks() {
         t.Press(false, true);
         t.Press(false, true);
         t.FirstResume(true);
-        check(!t.p15 && t.p315, "a press on a pending first delay is the same node: one resume ends it");
+        check(!t.FirstPending() && t.SecondPending(), "a press on a pending first delay is the same node: one resume ends it");
     }
     {
         Tracker t;
         t.Press(false, true);
         t.Hit(true);
-        check(t.p15 && !t.p315 && is(t, true, false, 1, 1), "a hit in the first delay changes nothing");
+        check(t.FirstPending() && !t.SecondPending() && is(t, true, false, 1, 1), "a hit in the first delay changes nothing");
     }
     {
         Tracker t;
         t.Press(false, true);
         t.FirstResume(true);
         t.Hit(true);
-        check(t.p15 && t.p315 && is(t, true, false, 1, kTargetUnknown),
+        check(t.FirstPending() && t.SecondPending() && is(t, true, false, 1, kTargetUnknown),
               "a hit in the second delay arms the first one again");
         t.FirstResume(true);
-        check(!t.p15 && t.p315 && is(t, true, false, 1, 1), "the hit's resume leaves the second delay pending");
+        check(!t.FirstPending() && t.SecondPending() && is(t, true, false, 1, 1), "the hit's resume leaves the second delay pending");
         t.SecondResume();
         check(!t.InFlight(), "one second resume then settles the chain");
     }
@@ -302,7 +302,7 @@ bool RunChecks() {
         t.FirstResume(true);
         t.Hit(true);
         t.SecondResume();
-        check(t.p15 && !t.p315 && is(t, true, true, 1, 0), "a second resume ahead of the hit's leaves the hit's node");
+        check(t.FirstPending() && !t.SecondPending() && is(t, true, true, 1, 0), "a second resume ahead of the hit's leaves the hit's node");
         t.FirstResume(true);
         t.SecondResume();
         check(!t.InFlight(), "its two resumes settle it");
@@ -320,7 +320,7 @@ bool RunChecks() {
 Level LevelOf(const Tracker& tracker, bool powered, bool isOpened) {
     Level l;
     l.chain = tracker.InFlight() ? 1 : 0;
-    if (tracker.p15 && tracker.p315) l.target = kTargetUnknown;
+    if (tracker.FirstPending() && tracker.SecondPending()) l.target = kTargetUnknown;
     else if (tracker.InFlight() && powered) l.target = isOpened ? 0 : 1;
     else l.target = isOpened ? 1 : 0;
     return l;

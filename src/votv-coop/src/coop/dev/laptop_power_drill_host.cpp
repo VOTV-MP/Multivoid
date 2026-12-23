@@ -140,7 +140,7 @@ bool ActHit(const LP::View& v) {
         if (Press(kPowerAction)) g_phase = 1;
         return false;
     }
-    if (!v.tracker.p315 || v.tracker.p15) return false;  // the second delay has not begun
+    if (!v.tracker.SecondPending() || v.tracker.FirstPending()) return false;  // the second delay has not begun
     g_run.sawUnknownTarget = false;
     if (!ue_wrap::component_calls::CallParamlessNamed(L::Instance(), L"pcHit")) {
         Finish(RV::Outcome::Invalid, "hit: the computer's pcHit could not be called");
@@ -158,7 +158,7 @@ bool ActBlackout(const LP::View& v) {
     case 1:
         if (!Settled(v)) return false;
         if (!Press(kPowerAction)) return false;
-        if (!LP::Read().tracker.p15) {
+        if (!LP::Read().tracker.FirstPending()) {
             Finish(RV::Outcome::Invalid, "blackout-short: the first delay was not pending after the press on");
             return false;
         }
@@ -166,7 +166,7 @@ bool ActBlackout(const LP::View& v) {
         return false;
     case 2:
         if (v.power.powered) return false;
-        if (!v.tracker.p15) {
+        if (!v.tracker.FirstPending()) {
             Finish(RV::Outcome::Invalid, "blackout-short: the first delay ended before the computer lost power");
             return false;
         }
@@ -183,12 +183,12 @@ bool ActZombie(const LP::View& v) {
         if (Press(kPowerAction)) g_phase = 1;
         return false;
     case 1:
-        if (!v.tracker.p315 || v.tracker.p15) return false;
+        if (!v.tracker.SecondPending() || v.tracker.FirstPending()) return false;
         if (Flip(false)) g_phase = 2;
         return false;
     case 2:
         if (v.power.powered) return false;
-        if (!v.tracker.p315) {
+        if (!v.tracker.SecondPending()) {
             Finish(RV::Outcome::Invalid, "zombie-press: the second delay ended before the computer lost power");
             return false;
         }
@@ -267,7 +267,7 @@ bool Act(coop::net::Session& s, const LP::View& v) {
             if (Press(kPowerAction)) g_phase = 1;
             return false;
         }
-        if (!v.tracker.p315 || v.tracker.p15) return false;  // the second delay has not begun
+        if (!v.tracker.SecondPending() || v.tracker.FirstPending()) return false;  // the second delay has not begun
         g_run.sawSecondResume = false;
         return Press(kEnterAction) && Press(kPowerAction);
     case Step::DenyHeld: return ActDeny(s);
@@ -287,8 +287,8 @@ bool Broken(const LP::View& v) {
     Finish(RV::Outcome::Fail,
            "walk step refused-press: the host's second delay has run and its level still says a chain (chain=%u "
            "target=%u, p15=%d p315=%d) with no node due; armed +%u (expected 1)",
-           static_cast<unsigned>(v.level.chain), static_cast<unsigned>(v.level.target), v.tracker.p15,
-           v.tracker.p315, ArmedSince());
+           static_cast<unsigned>(v.level.chain), static_cast<unsigned>(v.level.target), v.tracker.FirstPending(),
+           v.tracker.SecondPending(), ArmedSince());
     return true;
 }
 
@@ -450,7 +450,7 @@ void Bound(const char* what) {
     const LP::View v = LP::Read();
     Finish(RV::Outcome::Invalid,
            "%s: no end in %llu s (host p15=%d p315=%d isOpened=%d anim=%d powered=%d; client ready=%d pressed step %u "
-           "answered=%d)", what, static_cast<unsigned long long>(kBoundMs / 1000), v.tracker.p15, v.tracker.p315,
+           "answered=%d)", what, static_cast<unsigned long long>(kBoundMs / 1000), v.tracker.FirstPending(), v.tracker.SecondPending(),
            v.power.isOpened, v.power.anim, v.power.powered, g_run.clientReady, g_run.pressedStep, g_run.answer.in);
 }
 

@@ -99,7 +99,7 @@ void OnFollowed(const LP::Followed& f) {
     UE_LOGI("laptop-power-measure: %s entry carried=%d (read at PRE) frame_at_post=%d depth=%d powered %d>%d "
             "isOpened %d>%d anim %d>%d tracker p15=%d p315=%d level chain=%d target=%d",
             Role(), f.entry, f.frameEntryAtPost, f.depth, f.before.powered, f.after.powered, f.before.isOpened,
-            f.after.isOpened, f.before.anim, f.after.anim, f.tracker.p15, f.tracker.p315, f.level.chain,
+            f.after.isOpened, f.before.anim, f.after.anim, f.tracker.FirstPending(), f.tracker.SecondPending(), f.level.chain,
             f.level.target);
     const bool rewritten = f.frameEntryAtPost != f.entry;
     if (rewritten || f.depth > 1)
@@ -198,8 +198,8 @@ bool Press() {
     }
     const LP::View v = LP::Read();
     UE_LOGI("laptop-power-measure: host pressed (isOpened=%d powered=%d), tracker p15=%d p315=%d", v.power.isOpened,
-            v.power.powered, v.tracker.p15, v.tracker.p315);
-    if (!v.tracker.p15) {
+            v.power.powered, v.tracker.FirstPending(), v.tracker.SecondPending());
+    if (!v.tracker.FirstPending()) {
         Invalid("the press armed nothing on the host's computer");
         return false;
     }
@@ -323,8 +323,8 @@ void HostTick(coop::net::Session& s) {
     if (now - g_stepAt > kBoundMs) {
         char why[160];
         std::snprintf(why, sizeof(why), "no end in %llu s (host p15=%d p315=%d isOpened=%d anim=%d powered=%d, "
-                      "asked the client=%d)", static_cast<unsigned long long>(kBoundMs / 1000), v.tracker.p15,
-                      v.tracker.p315, v.power.isOpened, v.power.anim, v.power.powered, g_asked);
+                      "asked the client=%d)", static_cast<unsigned long long>(kBoundMs / 1000), v.tracker.FirstPending(),
+                      v.tracker.SecondPending(), v.power.isOpened, v.power.anim, v.power.powered, g_asked);
         Invalid(why);
         return;
     }
@@ -387,7 +387,7 @@ void HostTick(coop::net::Session& s) {
         return;
     }
     case Step::ThrowFirst:
-        if (!v.tracker.p15 || v.tracker.p315) {
+        if (!v.tracker.FirstPending() || v.tracker.SecondPending()) {
             Invalid("the first delay was over before the breaker could be thrown");
             return;
         }
@@ -396,7 +396,7 @@ void HostTick(coop::net::Session& s) {
         return;
     case Step::Dark:
         if (v.power.powered) return;
-        if (g_dark == 1 ? !v.tracker.p15 : !v.tracker.p315) {
+        if (g_dark == 1 ? !v.tracker.FirstPending() : !v.tracker.SecondPending()) {
             Invalid("the delay the breaker was thrown in ended before the computer lost power");
             return;
         }
@@ -417,8 +417,8 @@ void HostTick(coop::net::Session& s) {
         if (Press()) Go(Step::WaitSecond);
         return;
     case Step::WaitSecond:
-        if (v.tracker.p15) return;
-        if (!v.tracker.p315) {
+        if (v.tracker.FirstPending()) return;
+        if (!v.tracker.SecondPending()) {
             Invalid("the first resume started no second delay");
             return;
         }
