@@ -16,7 +16,7 @@
 #include "coop/save/join_window_baseline.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
-#include "ui/cheat_entities.h"
+#include "ui/host_tools/dev_creature_entries.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/call.h"
@@ -391,7 +391,7 @@ void SpawnWalker() {
 
 void Install() {
     if (coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "off") return;
-    ui::cheat_entities::AddDevEntry("a walking mannequin", &SpawnWalker);
+    ui::host_tools::dev_creatures::AddDevEntry("a walking mannequin", &SpawnWalker);
 }
 
 void TickFrame() {

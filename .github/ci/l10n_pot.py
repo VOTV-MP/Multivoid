@@ -167,6 +167,7 @@ ALLOWLIST = [
     "src/ui/pause_players/pause_players_records.cpp",
     "src/ui/pause_players/pause_players_right.cpp",
     "src/ui/pause_players/pause_players_status.cpp",
+    "src/ui/host_tools/host_tools_creatures.cpp",
     "src/ui/host_tools/host_tools_event_list.cpp",
     "src/ui/host_tools/host_tools_event_pane.cpp",
     "src/ui/host_tools/host_tools_events.cpp",

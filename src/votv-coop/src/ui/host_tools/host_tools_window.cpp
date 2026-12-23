@@ -8,6 +8,7 @@
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/cheat_event_binds.h"
+#include "ui/host_tools/host_tools_creatures.h"
 #include "ui/host_tools/host_tools_events.h"
 #include "ui/host_tools/host_tools_items.h"
 #include "ui/host_tools/host_tools_myself.h"
@@ -55,7 +56,7 @@ struct Slot {
 };
 
 // The tabs in the strip's order; Myself, the last, is every player's.
-Slot g_slots[] = {{&ItemsTab}, {&EventsTab}, {&MyselfTab}};
+Slot g_slots[] = {{&ItemsTab}, {&EventsTab}, {&CreaturesTab}, {&MyselfTab}};
 constexpr int kSlots = static_cast<int>(sizeof(g_slots) / sizeof(g_slots[0]));
 constexpr int kMyself = kSlots - 1;
 

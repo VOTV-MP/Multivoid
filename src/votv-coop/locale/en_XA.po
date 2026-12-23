@@ -974,6 +974,9 @@ msgstr "[[Count]]"
 msgid "Creature"
 msgstr "[[Creature]]"
 
+msgid "Creatures"
+msgstr "[[Creatures]]"
+
 msgid "Custom"
 msgstr "[[Custom]]"
 
@@ -1268,11 +1271,17 @@ msgstr "[[In Open mic, how loud you must be to be heard. Set it just above the n
 msgid "In front of me"
 msgstr "[[In front of me]]"
 
+msgid "It stalks you; the other players see a harmless copy."
+msgstr "[[It stalks you; the other players see a harmless copy.]]"
+
 msgid "It starts raining."
 msgstr "[[It starts raining.]]"
 
 msgid "Items"
 msgstr "[[Items]]"
+
+msgid "Its beam and blast run on the host."
+msgstr "[[Its beam and blast run on the host.]]"
 
 msgid "Join a game"
 msgstr "[[Join a game]]"
@@ -1724,6 +1733,9 @@ msgstr "[[Password  (leave empty if the server has none)]]"
 
 msgid "Physics"
 msgstr "[[Physics]]"
+
+msgid "Pick a creature from the list."
+msgstr "[[Pick a creature from the list.]]"
 
 msgid "Pick a save first"
 msgstr "[[Pick a save first]]"
@@ -2410,6 +2422,9 @@ msgstr "[[The game's item list is still loading...]]"
 
 msgid "The game's menu font or its terminal font."
 msgstr "[[The game's menu font or its terminal font.]]"
+
+msgid "The game's own creature: every player sees it."
+msgstr "[[The game's own creature: every player sees it.]]"
 
 msgid "The game's own key list could not be read."
 msgstr "[[The game's own key list could not be read.]]"

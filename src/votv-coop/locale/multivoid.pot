@@ -1244,6 +1244,10 @@ msgstr ""
 msgid "Creature"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_creatures.cpp
+msgid "Creatures"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Custom"
 msgstr ""
@@ -1634,12 +1638,20 @@ msgstr ""
 msgid "In front of me"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_creatures.cpp
+msgid "It stalks you; the other players see a harmless copy."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "It starts raining."
 msgstr ""
 
 #: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_items.cpp
 msgid "Items"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_creatures.cpp
+msgid "Its beam and blast run on the host."
 msgstr ""
 
 #: src/ui/multiplayer_menu.cpp
@@ -2231,6 +2243,10 @@ msgstr ""
 msgid "Physics"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_creatures.cpp
+msgid "Pick a creature from the list."
+msgstr ""
+
 #: src/ui/host_bar.cpp
 msgid "Pick a save first"
 msgstr ""
@@ -2814,7 +2830,7 @@ msgstr ""
 msgid "Spawn at %s"
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp
+#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_creatures.cpp
 msgid "Spawn in front of me"
 msgstr ""
 
@@ -3138,6 +3154,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The game's menu font or its terminal font."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_creatures.cpp
+msgid "The game's own creature: every player sees it."
 msgstr ""
 
 #: src/ui/cheat_event_words.cpp

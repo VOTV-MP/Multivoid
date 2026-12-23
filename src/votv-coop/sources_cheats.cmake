@@ -27,6 +27,8 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/ui/host_tools/spawn_menu_guest.cpp
     src/ui/host_tools/spawn_menu_strip.cpp
     src/ui/host_tools/host_tools_window.cpp
+    src/ui/host_tools/dev_creature_entries.cpp
+    src/ui/host_tools/host_tools_creatures.cpp
     src/ui/host_tools/host_tools_events.cpp
     src/ui/host_tools/host_tools_event_list.cpp
     src/ui/host_tools/host_tools_event_pane.cpp

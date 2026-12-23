@@ -1,9 +1,10 @@
 // ui/cheat_entities_pane.cpp -- F1 > Host tools > Entities: the creatures the host can spawn.
 //
 // Each button spawns one of the game's own creatures beside the host through coop/dev/spawn_npc; a developer tool may
-// add an entry of its own (ui/cheat_entities). The host's creature lanes then show each to every client. Host only.
+// add an entry of its own (ui/host_tools/dev_creature_entries). The host's creature lanes then show each to every client.
+// Host only.
 
-#include "ui/cheat_entities.h"
+#include "ui/host_tools/dev_creature_entries.h"
 #include "ui/cheat_panes.h"
 
 #include "coop/dev/dev_gate.h"
@@ -14,41 +15,7 @@
 #include "imgui.h"
 
 #include <cstdio>
-#include <cstring>
-#include <mutex>
 #include <string>
-#include <vector>
-
-namespace ui::cheat_entities {
-namespace {
-
-struct DevEntry { std::string label; void (*spawn)(); };
-std::mutex g_devMutex;
-std::vector<DevEntry> g_dev;   // guarded by g_devMutex
-
-}  // namespace
-
-void AddDevEntry(const char* label, void (*spawn)()) {
-    if (!label || !spawn) return;
-    std::lock_guard<std::mutex> lock(g_devMutex);
-    for (const DevEntry& e : g_dev)
-        if (e.label == label) return;
-    g_dev.push_back({label, spawn});
-}
-
-namespace detail {
-
-// A copy of the entries, taken under the lock: the pane draws without holding it.
-std::vector<std::pair<std::string, void (*)()>> DevEntries() {
-    std::vector<std::pair<std::string, void (*)()>> out;
-    std::lock_guard<std::mutex> lock(g_devMutex);
-    for (const DevEntry& e : g_dev) out.emplace_back(e.label, e.spawn);
-    return out;
-}
-
-}  // namespace detail
-
-}  // namespace ui::cheat_entities
 
 namespace ui::cheat_panes {
 namespace {
@@ -94,7 +61,7 @@ void RenderEntities() {
     Spawn("geomOcta", "spawn_octa", &SN::SpawnGeomOcta, l10n::T("(its beam and blast run on the host)"));
     Spawn("Eyer", "spawn_eyer", &SN::SpawnEyer,
           l10n::T("(it stalks you; the other players see a harmless copy)"));
-    for (const auto& e : ui::cheat_entities::detail::DevEntries()) {
+    for (const auto& e : ui::host_tools::dev_creatures::DevEntries()) {
         const std::string id = "spawn_dev_" + e.first;
         Spawn(e.first.c_str(), id.c_str(), e.second, nullptr);
     }
