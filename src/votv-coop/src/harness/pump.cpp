@@ -154,8 +154,8 @@ void TickFrameTail() {
     (void)sReplayProbe;
     ue_wrap::class_resolve::Tick();
     coop::element::class_load_wait::Tick();
-    // The letters the game's fonts lack, written into each as it loads, before any widget of ours is built this tick. The
-    // object index was drained before this task, so a font born since the last tick is already listed.
+    // The letters the game's fonts lack, written into each once the object index has listed it as loaded; the reset that
+    // follows a write makes Slate read the font again, whatever was drawn before.
     static const bool sLettersOff = coop::config::ResolveFlag(coop::config_registry::rows::font_letters_off);  // [dev] red
     if (!sLettersOff) ue_wrap::font_letters::Tick();
     // Self-clearing and cheap when idle: an empty nameplate snapshot takes the plates down at the menu.

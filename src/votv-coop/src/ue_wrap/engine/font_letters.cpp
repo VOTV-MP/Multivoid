@@ -143,8 +143,7 @@ bool FileExists(const std::wstring& path) {
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-// The path of `file` under the Windows Fonts folder, empty when it is not there. Each name is looked up once per process,
-// and a missing one said once.
+// The path of `file` under the Windows Fonts folder, empty when it is not there. Each name is looked up once per process.
 std::wstring PathOf(const wchar_t* file) {
     struct Looked {
         const wchar_t* file;
@@ -155,10 +154,7 @@ std::wstring PathOf(const wchar_t* file) {
         if (std::wcscmp(l.file, file) == 0) return l.path;
     const std::wstring dir = FontsDir();
     std::wstring path = dir + file;
-    if (dir.empty() || !FileExists(path)) {
-        UE_LOGW("[font_letters] %ls is not under the Windows Fonts folder", file);
-        path.clear();
-    }
+    if (dir.empty() || !FileExists(path)) path.clear();
     looked.push_back({file, path});
     return path;
 }
@@ -239,10 +235,13 @@ bool Write(void* obj, const wchar_t* name) {
     for (const Row& row : kRows) {
         if (std::wcscmp(row.font, name) != 0) continue;
         const std::wstring path = FaceFile(row);
-        if (path.empty()) continue;
+        if (path.empty()) {
+            UE_LOGW("[font_letters] %ls: none of the %s group's font files is under the Windows Fonts folder", name, row.group);
+            continue;
+        }
         const size_t was = subs.size();
         if (!AppendSub(subs, row, path)) {
-            // An engine allocation failed part way; what the element already holds is leaked, on that path alone.
+            // An engine allocation failed part way; what was already allocated for the element is leaked.
             subs.resize(was);
             UE_LOGW("[font_letters] %ls: the %s sub-typeface did not build and is left out", name, row.group);
             continue;
@@ -255,6 +254,7 @@ bool Write(void* obj, const wchar_t* name) {
         return false;
     }
     if (!SR::ReplaceArray(font, lay::kFontComposite + lay::kCompSubs, subs.data(), groups, lay::kSubSize)) {
+        // A failed engine allocation again: every element built above is leaked, and the font is not tried a second time.
         UE_LOGW("[font_letters] %ls: the sub-typeface array did not write", name);
         return false;
     }

@@ -19,7 +19,7 @@ namespace ue_wrap::font_letters {
 // listener and the fonts already loaded. After that an empty-list check, unless a font waits to be written.
 void Tick();
 
-// The game's font `name` (one of the table's) has been written. For the probe.
+// A font object named `name` (one of the table's) has been written at least once in this process. For the probe.
 bool Written(const wchar_t* name);
 
 }  // namespace ue_wrap::font_letters
