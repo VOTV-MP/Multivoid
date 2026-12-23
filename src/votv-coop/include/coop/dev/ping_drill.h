@@ -5,8 +5,8 @@
 //   wire      the client's ping reaches the host with slot 1 and comes back with slot 1; the host's reaches the client
 //             with slot 0. The host says each ping is sent on the lane the ping rides, so that line with no mark is a loss.
 //   refusals  asks past the wire's bound, with no number, and good inside 4.5 s: two bad points, one rate, no new mark.
-//   view      the client's mark stands at its projected point (a picture, coop-screenshots/ping-client.png), an arrow when
-//             he looks away, ripples when he looks back.
+//   view      the client's mark stands at its projected point (a picture a second in, coop-screenshots/ping-client.png), an
+//             arrow when he looks away (ping-client-arrow.png), ripples when he looks back.
 //   key       the posted key pings; under the chat bar, the laptop, the pause menu and a dialog it is refused by that
 //             gate's name; with push to talk on B as that key's; on Left Alt, Right Alt does nothing and Left Alt asks.
 //   ends      the client leaves with a live mark: the host's ends with cause `leave`, the client's with `session`.

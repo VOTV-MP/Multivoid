@@ -62,6 +62,7 @@ constexpr float kDotUnits = 5.f, kDotFloorUnits = 2.5f;
 constexpr float kEdgeUnits = 48.f;       // the arrow's inset from the screen's edge
 constexpr float kBoxUnits = 128.f;       // the widget's own square, centred on the mark
 constexpr float kFontUnits = 14.f;
+constexpr float kShadowUnits = 1.5f;
 constexpr float kArrowToTip = 10.5f, kArrowToLabel = 32.f;  // from the arrow's tip back to its picture's centre and its label
 
 // The pictures' own pixels. A picture is white inside a black edge, so one tint colours the white and keeps the edge black.
@@ -220,7 +221,9 @@ bool Build(View& v, float pref) {
     if (!v.label) return false;
     const int size = std::max(1, static_cast<int>(std::lround(kFontUnits * pref)));
     U::StyleTextBlock(v.label, size, NS::Text(), 1, U::FontFace::Ui);
+    // The outline is under a pixel in a window lower than 1080 and is not drawn there; the HUD's shadow is.
     U::SetTextOutline(v.label, 1, FLinearColor{0.f, 0.f, 0.f, 1.f});
+    U::SetTextShadow(v.label, kShadowUnits, kShadowUnits, NS::Black());
     void* const slot = U::AddChild(overlay, v.label);
     if (!slot) return false;
     U::SetSlotAlign(slot, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kCenter, NS::kTop);

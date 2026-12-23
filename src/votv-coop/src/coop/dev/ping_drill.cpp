@@ -69,6 +69,7 @@ std::atomic<int> g_role{kNone};
 Step     g_step = Step::Start;
 uint64_t g_stepMs = 0;
 int      g_ticks = 0;             // this peer's ticks in the step
+constexpr float kShotAgeSec = 1.f;
 bool     g_hostSeen = false;      // the client's: the host's mark has arrived
 float    g_first[3] = {};         // the host's: the client's first mark
 int      g_paintedTick = 0;       // the step's tick at which the widget's rect was first read; 0: not yet
@@ -306,6 +307,8 @@ void TickClient(N::Session& session) {
     }
     case Step::CViewSpot:
         if (ViewStands(false, "the mark is not drawn at its spot")) {
+            const CP::Mark* const m = Projected(1);
+            if (!m || m->ageSec < kShotAgeSec) return;   // the ripples are wide enough to be seen in a picture by then
             UE_LOGI("[PING-DRILL] client: the mark's widget stands at its projected point");
             const bool shot = harness::screenshot::CaptureNamed(L"ping-client.png");   // the mark beside the game's own HUD
             UE_LOGW("rig: SHOT-READY ping-client -> coop-screenshots/ping-client.png saved=%d", shot ? 1 : 0);
@@ -316,6 +319,8 @@ void TickClient(N::Session& session) {
     case Step::CViewArrow:
         if (ViewStands(true, "no arrow with the mark behind the camera")) {
             UE_LOGI("[PING-DRILL] client: looking away, an arrow");
+            const bool shot = harness::screenshot::CaptureNamed(L"ping-client-arrow.png");
+            UE_LOGW("rig: SHOT-READY ping-client-arrow -> coop-screenshots/ping-client-arrow.png saved=%d", shot ? 1 : 0);
             detail::AimDown(0.f);
             Go(Step::CViewBack);
         }
