@@ -52,6 +52,10 @@ struct Counts {
     uint32_t noBody = 0;          // beeps due where that player's body is not here
     uint32_t refusedReach = 0;    // HOST: a check whose hit was not within reach of the sender's body
     uint32_t refusedRate = 0;     // HOST: a check over the sender's budget
+    uint32_t asked = 0;           // CLIENT: this player's checks asked of the host
+    uint32_t answered = 0;        // HOST: a client's asks run here as the game's check
+    uint32_t noDetector = 0;      // HOST: a client's asks with no detector of its here to run them on
+    uint32_t ownApplied = 0;      // CLIENT: the host's answers written into this player's detector
 };
 Counts Stats();
 

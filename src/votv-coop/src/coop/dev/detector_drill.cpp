@@ -22,6 +22,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <string>
@@ -67,7 +68,8 @@ bool Over() { return Clock::now() - g_since > kBound; }
 
 // ---- the client ---------------------------------------------------------------------------------
 
-uint32_t g_checks = 0;       // this player's own detector's checks, counted by this drill's own watch
+uint32_t g_checks = 0;       // this player's own detector's checks: asked of the host (coop/props/detector_sync), or seen at
+                             // their POST by this drill's own watch under detector_ask_off
 bool g_watched = false;
 bool g_running = false;
 
@@ -130,6 +132,7 @@ void ClientTick(N::Session& s) {
         UE_LOGI("%sthe client's own detector is on", kHead);
         return;
     }
+    g_checks = (std::max)(g_checks, coop::detector_sync::Stats().asked);
     if (g_checks < kChecks) {
         if (Over()) {
             if (comp) MD::SetActive(comp, false);
@@ -139,7 +142,7 @@ void ClientTick(N::Session& s) {
     }
     if (comp) MD::SetActive(comp, false);
     if (!SendForged(s, CurrentArm() == Arm::Pulse ? kNearCm : kFarCm)) return CannotRun(s, "the forged check was not sent");
-    const uint32_t sent = coop::detector_sync::Stats().sent;
+    const uint32_t sent = coop::detector_sync::Stats().sent + coop::detector_sync::Stats().asked;
     g_ended = true;
     UE_LOGI("%sthe client's detector checked %u times, its lane sent %u; one forged check %s sent; the marker follows", kHead,
             g_checks, sent, CurrentArm() == Arm::Pulse ? "near" : "far");
@@ -198,9 +201,10 @@ void HostTick(N::Session& s) {
     const uint32_t checks = (token >> 16) & 0x7FFFu, sent = token & 0xFFFFu;
     const coop::detector_sync::Counts c = coop::detector_sync::Stats();
     const uint32_t expected = checks + (CurrentArm() == Arm::Pulse ? 1u : 0u);
-    if (c.applied < expected) {
-        RV::Say("detector", RV::Outcome::Fail, "arm %s: the client's detector checked %u times (its lane sent %u) and the host applied %u of the %u expected",
-                ArmName(), checks, sent, c.applied, expected);
+    // A client's check is an ask the host answers by its own check; the forged pulse is applied as a pulse.
+    if (c.applied + c.answered < expected) {
+        RV::Say("detector", RV::Outcome::Fail, "arm %s: the client's detector checked %u times (its lane sent %u) and the host answered %u and applied %u of the %u expected",
+                ArmName(), checks, sent, c.answered, c.applied, expected);
         return;
     }
     if (CurrentArm() == Arm::Pulse) {
@@ -214,8 +218,14 @@ void HostTick(N::Session& s) {
                 c.refusedReach, c.shown);
         return;
     }
-    RV::Say("detector", RV::Outcome::Pass, "arm %s: %u client checks applied (its lane sent %u), pulse effects %u, beeps %u, refused %u by reach and %u by rate",
-            ArmName(), checks, sent, c.shown, c.beeps, c.refusedReach, c.refusedRate);
+    // Every one of the client's own checks is the host's: asked, run here and answered (red detector_ask_off: played).
+    if (c.answered < checks) {
+        RV::Say("detector", RV::Outcome::Fail, "arm %s: the host answered %u of the client's %u checks (want all: the check is the host's)",
+                ArmName(), c.answered, checks);
+        return;
+    }
+    RV::Say("detector", RV::Outcome::Pass, "arm %s: %u client checks applied (its lane sent %u, the host answered %u), pulse effects %u, beeps %u, refused %u by reach and %u by rate",
+            ArmName(), checks, sent, c.answered, c.shown, c.beeps, c.refusedReach, c.refusedRate);
 }
 
 }  // namespace

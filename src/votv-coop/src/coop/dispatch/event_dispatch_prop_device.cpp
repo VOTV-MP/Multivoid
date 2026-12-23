@@ -78,13 +78,18 @@ void DropFireExt(const net::Session::ReliableMessage& msg) {
                 static_cast<unsigned long long>(n));
 }
 
-// A detector check's fields, checked before the lane sees them. An empty check is flags 0 with every field 0; a found one has
+// A detector check's fields, checked before the lane sees them (a client's ask, below, is the aim in the same fields). An empty check is flags 0 with every field 0; a found one has
 // flags kDetectorFound, a hit within the world's bounds, a normal whose axes are -127..127 and whose length is a unit's
 // (the sender rounds each axis to 1/127), and a strength byte. `slot` is not read here: the host takes the sender's own, a
 // client's lane bounds-checks the one the host wrote.
 bool DetectorWellFormed(const net::DetectorPulsePayload& p) {
-    if (p.flags & ~net::kDetectorFound) return false;
-    if (!(p.flags & net::kDetectorFound))
+    // An ask (kDetectorAsk, kDetectorWorn may come with it): the aim point within the world, the aim a unit as a normal is,
+    // no strength.
+    if (p.flags & net::kDetectorAsk) {
+        if (p.flags & ~(net::kDetectorAsk | net::kDetectorWorn) || p.powr != 0) return false;
+    } else if (p.flags & ~net::kDetectorFound) {
+        return false;
+    } else if (!(p.flags & net::kDetectorFound))
         return p.x == 0.f && p.y == 0.f && p.z == 0.f && p.nx == 0 && p.ny == 0 && p.nz == 0 && p.powr == 0;
     if (!(std::fabs(p.x) <= net::kMaxCoord && std::fabs(p.y) <= net::kMaxCoord && std::fabs(p.z) <= net::kMaxCoord)) return false;
     if (p.nx < -127 || p.ny < -127 || p.nz < -127) return false;

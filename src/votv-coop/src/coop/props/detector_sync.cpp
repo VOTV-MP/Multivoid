@@ -1,13 +1,13 @@
 // coop/props/detector_sync.cpp -- see coop/props/detector_sync.h.
 //
-// The game's check (ue_wrap/devices/metal_detector.h) runs on the holder's machine alone: this peer's own detector's
-// checkRadius, watched at its POST, sends what the game wrote (found, the hit, its normal, the strength). The other
-// players show that pulse and beep at the holder's body, on the game's own interval.
+// The game's check (ue_wrap/devices/metal_detector.h) runs on the host alone, whose world alone holds the buried items. The
+// host's own detector's checkRadius, watched at its POST, sends what the game wrote (found, the hit, its normal, the
+// strength). A client's own check is cancelled at its PRE and sent as an ask with the detector's aim; the host runs the
+// game's check on its copy of that detector (the hand's mirror, or the puppet's worn one) from that aim and answers the
+// asker, which writes the result into its own detector, and the others. The other players show the pulse and beep at the
+// holder's body, on the game's own interval.
 //
-// Mid-join: a pulse is a transient act of one 0.25 s check, so a joiner is replayed nothing. A detector held and on when
-// a client joins keeps checking, and each next check reaches the joiner once its slot is world ready (the kind is not
-// pre-world sendable: the host's send path skips a slot that is not world ready and queues nothing for it, and the next
-// check, 250 ms later, reaches it once it is).
+// Mid-join: a check is a transient act, so a joiner is replayed nothing; the next one reaches it once its slot is world ready.
 //
 // Divergences from MTA's bullet sync, the shape this follows (source from the connection, validated, relayed to the others):
 // it is bound on state (the player owns the weapon and its ammo) and on the shot's origin near the player's own position
@@ -83,6 +83,9 @@ bool g_noBodySaid = false;
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client; }
 
+// The detector this client last asked for, which the host's answer is written into.
+ue_wrap::CachedObjRef g_asked;
+
 // A detector this peer's own player runs: on the hand's prop or on the player.
 bool IsLocal(void* comp) {
     void* const owner = comp ? R::OuterOf(comp) : nullptr;
@@ -130,6 +133,30 @@ void Play(int slot, const N::DetectorPulsePayload& p) {
         r.beepAt = now;   // the game's found check restarts its beep each time, on top of its tick's
     }
     ++g_counts.applied;
+}
+
+// CLIENT PRE: this player's own detector's check is the host's: its aim is sent and the check cancelled here.
+sg::Verdict OnCheckPre(const sg::Call& c) {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::detector_ask_off);
+    if (c.tag != kTag || s_off || !IsClient() || !g_session->connected() || !c.object || !IsLocal(c.object)) return sg::Verdict::Run;
+    ue_wrap::FVector at{}, dir{};
+    if (!MD::ReadAim(c.object, at, dir)) return sg::Verdict::Cancel;
+    const float len = std::sqrt(dir.X * dir.X + dir.Y * dir.Y + dir.Z * dir.Z);
+    if (!(len > 1e-3f)) return sg::Verdict::Cancel;
+    dir = ue_wrap::FVector{dir.X / len, dir.Y / len, dir.Z / len};
+    auto q = [](float v) { return static_cast<int8_t>(std::lround((v < -1.f ? -1.f : v > 1.f ? 1.f : v) * 127.f)); };
+    N::DetectorPulsePayload p{};
+    p.x = at.X;
+    p.y = at.Y;
+    p.z = at.Z;
+    p.nx = q(dir.X);
+    p.ny = q(dir.Y);
+    p.nz = q(dir.Z);
+    p.flags = static_cast<uint8_t>(N::kDetectorAsk | (R::OuterOf(c.object) == coop::players::Registry::Get().Local() ? N::kDetectorWorn : 0));
+    g_asked.Set(c.object);
+    if (g_session->SendReliable(N::ReliableKind::DetectorPulse, &p, sizeof(p)) && ++g_counts.asked <= 3)
+        UE_LOGI("detector_sync: CLIENT its detector's check asked of the host (%s)", (p.flags & N::kDetectorWorn) ? "worn" : "held");
+    return sg::Verdict::Cancel;
 }
 
 // POST: the game's own check ran on this peer's own detector. Its results are read and sent, never recomputed.
@@ -188,7 +215,7 @@ void Install(N::Session* session) {
     if (g_watched) return;
     g_watched = true;
     MD::Preload();  // the first beep and pulse do not load an asset on the tick
-    if (!sg::WatchName(kRowCheck, kTag, nullptr, &OnCheckPost))
+    if (!sg::WatchName(kRowCheck, kTag, &OnCheckPre, &OnCheckPost))
         UE_LOGE("detector_sync: the watch on the metal detector's check was refused");
     else if (sg::NameWatchLive(kRowCheck, kTag))
         UE_LOGI("detector_sync: the watch on the metal detector's check is registered");
@@ -210,10 +237,66 @@ void Tick() {
     }
 }
 
+namespace {
+// HOST: a client's ask, run as the game's check on this host's copy of its detector from the aim it sent. The game's own
+// check shows the pulse, beep and light here; the result goes to the asker, written into its detector, and to the others.
+void Answer(int senderSlot, const N::DetectorPulsePayload& p) {
+    void* comp = nullptr;
+    if (p.flags & N::kDetectorWorn) {
+        comp = MD::PlayerComponent(Body(senderSlot));
+    } else if (void* const held = coop::hand_item::MirrorActorForSlot(static_cast<uint8_t>(senderSlot))) {
+        comp = MD::PlayerComponent(held);   // the held prop's own comp_metalDetector, the same field name
+    }
+    const ue_wrap::FVector at{p.x, p.y, p.z};
+    const ue_wrap::FVector dir{p.nx / 127.f, p.ny / 127.f, p.nz / 127.f};
+    MD::Check chk;
+    if (!comp || !MD::RunCheckAt(comp, at, dir, chk)) {
+        ++g_counts.noDetector;
+        if (g_counts.noDetector <= 3)
+            UE_LOGW("detector_sync: HOST slot %d's ask has no detector of its here (%s) -- not answered", senderSlot,
+                    (p.flags & N::kDetectorWorn) ? "worn" : "held");
+        return;
+    }
+    ++g_counts.answered;
+    N::DetectorPulsePayload out{};
+    EncodeCheck(chk, out);
+    out.slot = static_cast<uint8_t>(senderSlot);
+    // This host's view: the game showed the pulse and restarted the beep on its copy; the tick's beeps follow the record.
+    // The beep clock as Play keeps it: switched on, the first beep at once; a found check restarted the game's own beep on the
+    // copy here, so the tick's next one is an interval on.
+    Remote& r = g_remote[senderSlot];
+    const uint64_t now = ::GetTickCount64();
+    if (now >= r.lastAt + kFreshMs) r.beepAt = now;
+    r.lastAt = now;
+    r.powr = chk.found ? chk.powr : 0.f;
+    r.found = chk.found;
+    if (chk.found) r.beepAt = now + static_cast<uint64_t>(MD::BeepIntervalSeconds(r.powr, r.found) * 1000.f);
+    g_session->SendReliableToSlot(senderSlot, N::ReliableKind::DetectorPulse, &out, sizeof(out));
+    g_session->SendReliable(N::ReliableKind::DetectorPulse, &out, sizeof(out), senderSlot);
+    if (g_counts.answered <= 3)
+        UE_LOGI("detector_sync: HOST slot %d's detector checked here (%s): found %d, strength %u", senderSlot,
+                (p.flags & N::kDetectorWorn) ? "worn" : "held", chk.found ? 1 : 0, out.powr);
+}
+}  // namespace
+
 void OnPulse(int senderSlot, const N::DetectorPulsePayload& p) {
     if (IsClient()) {
-        // The host's own check (slot 0) or a client's it passed on; never this peer's own.
-        if (senderSlot == 0 && p.slot < N::kMaxPeers && p.slot != coop::players::Registry::Get().LocalPeerId()) Play(p.slot, p);
+        if (senderSlot != 0 || p.slot >= N::kMaxPeers) return;
+        // The host's answer to this player's own ask: written into the detector asked for, as the game's check writes.
+        if (p.slot == coop::players::Registry::Get().LocalPeerId()) {
+            void* const comp = g_asked.Get();
+            MD::Check chk;
+            chk.found = (p.flags & N::kDetectorFound) != 0;
+            chk.hit = ue_wrap::FVector{p.x, p.y, p.z};
+            chk.normal = ue_wrap::FVector{p.nx / 127.f, p.ny / 127.f, p.nz / 127.f};
+            chk.powr = p.powr / 255.f;
+            if (comp && MD::ApplyCheck(comp, chk) && ++g_counts.ownApplied <= 3)
+                UE_LOGI("detector_sync: CLIENT the host's check of its detector written (found %d, strength %u)", chk.found ? 1 : 0,
+                        p.powr);
+            return;
+        }
+        // The host's own check (slot 0) or another client's.
+        Play(p.slot, p);
         return;
     }
     if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
@@ -224,8 +307,12 @@ void OnPulse(int senderSlot, const N::DetectorPulsePayload& p) {
         Refuse(kRate, senderSlot);
         return;
     }
-    if (!s_boundOff && (p.flags & N::kDetectorFound) && !HitWithinReach(senderSlot, p)) {
+    if (!s_boundOff && (p.flags & (N::kDetectorFound | N::kDetectorAsk)) && !HitWithinReach(senderSlot, p)) {
         Refuse(kReach, senderSlot);
+        return;
+    }
+    if (p.flags & N::kDetectorAsk) {
+        Answer(senderSlot, p);
         return;
     }
     Play(senderSlot, p);
@@ -256,14 +343,16 @@ Counts Stats() { return g_counts; }
 void OnDisconnect() {
     if (g_counts.checks || g_counts.applied || g_counts.refusedReach || g_counts.refusedRate)
         UE_LOGI("detector_sync: session end -- checks %u, sent %u, applied %u, pulses shown %u, beeps %u, no body %u, refused "
-                "%u (reach) %u (rate)",
+                "%u (reach) %u (rate); asked %u, answered %u, no detector %u, answers written %u",
                 g_counts.checks, g_counts.sent, g_counts.applied, g_counts.shown, g_counts.beeps, g_counts.noBody,
-                g_counts.refusedReach, g_counts.refusedRate);
+                g_counts.refusedReach, g_counts.refusedRate, g_counts.asked, g_counts.answered, g_counts.noDetector,
+                g_counts.ownApplied);
     g_counts = Counts{};
     for (Remote& r : g_remote) r = Remote{};
     for (N::IntentBucket& b : g_budget) b.Reset();
     for (bool& s : g_whySaid) s = false;
     g_noBodySaid = false;
+    g_asked.Reset();
 }
 
 }  // namespace coop::detector_sync

@@ -12,7 +12,9 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_audio_stream.h"
 
 #include <cmath>
@@ -41,6 +43,11 @@ R::InstanceOffset g_powr{L"powr"};
 R::InstanceOffset g_maxt{L"maxt"};
 R::BoolOffset g_active{L"active"};
 R::InstanceOffset g_playerComp{L"comp_metalDetector"};
+R::InstanceOffset g_vectorComp{L"vectorComponent"};
+R::InstanceOffset g_location{L"location"};
+R::InstanceOffset g_vector{L"vector"};
+R::InstanceOffset g_light{L"lightComponent"};
+R::InstanceOffset g_beeper{L"detectorBeepComponent"};
 
 template <class T>
 const T* Field(void* obj, R::InstanceOffset& offset) {
@@ -125,6 +132,115 @@ bool ReadCheck(void* comp, Check& out) {
         c.powr = Clamp01(*powr);
     }
     out = c;
+    return true;
+}
+
+namespace {
+template <class T>
+T* MutField(void* obj, R::InstanceOffset& offset) {
+    const int32_t off = offset.Of(obj);
+    return off >= 0 ? reinterpret_cast<T*>(static_cast<char*>(obj) + off) : nullptr;
+}
+
+// The glows the check gives its light: floor(powr^3 * 5) picks red, orange, yellow, green, white; blue with nothing found.
+constexpr const wchar_t* kGlowPaths[6] = {
+    L"/Game/particles/eff_glow_red.eff_glow_red",       L"/Game/particles/eff_glow_orange.eff_glow_orange",
+    L"/Game/particles/eff_glow_yellow.eff_glow_yellow", L"/Game/particles/eff_glow_green.eff_glow_green",
+    L"/Game/particles/eff_glow_white.eff_glow_white",   L"/Game/particles/eff_glow_blue.eff_glow_blue",
+};
+Asset g_glow[6];
+
+bool SetLight(void* light, int glow) {
+    if (!light || !R::IsLive(light)) return false;
+    void* const tmpl = Resolve(g_glow[glow], kGlowPaths[glow]);
+    static void* s_setTemplate = nullptr;
+    if (!s_setTemplate) s_setTemplate = R::FindFunction(R::ClassOf(light), L"SetTemplate");
+    ParamFrame f(s_setTemplate);
+    return tmpl && component_calls::CallParamlessNamed(light, L"Deactivate") && f.valid() && f.Set<void*>(L"NewTemplate", tmpl) &&
+           Call(light, f);
+}
+
+bool SetActiveBit(void* comp, bool on, bool* was) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!g_active.Of(comp, off, mask) || off < 0 || mask == 0) return false;
+    uint8_t& b = *(static_cast<uint8_t*>(comp) + off);
+    if (was) *was = (b & mask) != 0;
+    b = on ? static_cast<uint8_t>(b | mask) : static_cast<uint8_t>(b & ~mask);
+    return true;
+}
+}  // namespace
+
+bool ReadAim(void* comp, FVector& at, FVector& dir) {
+    if (!comp) return false;
+    void* const* const vc = Field<void*>(comp, g_vectorComp);
+    if (vc && *vc && R::IsLive(*vc)) {
+        FRotator r{};
+        if (!engine::TryGetComponentLocation(*vc, at) || !engine::TryGetComponentWorldRotation(*vc, r)) return false;
+        const float p = r.Pitch * 3.14159265f / 180.f, y = r.Yaw * 3.14159265f / 180.f;
+        dir = FVector{std::cos(p) * std::cos(y), std::cos(p) * std::sin(y), std::sin(p)};
+        return true;
+    }
+    const FVector* const loc = Field<FVector>(comp, g_location);
+    const FVector* const vec = Field<FVector>(comp, g_vector);
+    if (!loc || !vec) return false;
+    at = *loc;
+    dir = *vec;
+    return Finite(at) && Finite(dir);
+}
+
+bool RunCheckAt(void* comp, const FVector& at, const FVector& dir, Check& out) {
+    if (!comp || !R::IsLive(comp) || !Finite(at) || !Finite(dir)) return false;
+    void** const vc = MutField<void*>(comp, g_vectorComp);
+    FVector* const loc = MutField<FVector>(comp, g_location);
+    FVector* const vec = MutField<FVector>(comp, g_vector);
+    void* const fn = R::FindFunction(R::ClassOf(comp), L"checkRadius");
+    if (!vc || !loc || !vec || !fn) return false;
+    void* const keepVc = *vc;
+    const FVector keepLoc = *loc, keepVec = *vec;
+    bool wasActive = false;
+    if (!SetActiveBit(comp, true, &wasActive)) return false;
+    *vc = nullptr;
+    *loc = at;
+    *vec = dir;
+    const bool ran = component_calls::CallParamless(comp, fn);
+    const bool read = ran && ReadCheck(comp, out);
+    *vc = keepVc;
+    *loc = keepLoc;
+    *vec = keepVec;
+    SetActiveBit(comp, wasActive, nullptr);
+    return read;
+}
+
+bool ApplyCheck(void* comp, const Check& c) {
+    if (!comp || !R::IsLive(comp)) return false;
+    float* const powr = MutField<float>(comp, g_powr);
+    float* const maxt = MutField<float>(comp, g_maxt);
+    FVector* const hit = MutField<FVector>(comp, g_hitLoc);
+    FVector* const normal = MutField<FVector>(comp, g_hitNormal);
+    if (!powr || !maxt || !hit || !normal) return false;
+    const float p = c.found ? Clamp01(c.powr) : 0.f;
+    *powr = p;
+    *maxt = BeepIntervalSeconds(p, c.found);
+    if (c.found) {
+        *hit = c.hit;
+        *normal = c.normal;
+    }
+    void* const* const beeper = Field<void*>(comp, g_beeper);
+    if (beeper && *beeper && R::IsLive(*beeper)) {
+        component_calls::SetPitchMultiplier(*beeper, c.found ? 1.f + 0.5f * Square(p) : 0.8f);
+        if (c.found) component_calls::Activate(*beeper);
+    }
+    void* const* const light = Field<void*>(comp, g_light);
+    if (light && *light) {
+        int glow = 5;
+        if (c.found) {
+            const int i = static_cast<int>(std::floor(p * p * p * 5.f));
+            glow = i < 0 ? 0 : i > 4 ? 4 : i;
+        }
+        SetLight(*light, glow);
+    }
+    if (c.found) ShowPulse(comp, c.hit, c.normal, p);
     return true;
 }
 

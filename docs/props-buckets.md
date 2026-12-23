@@ -71,15 +71,19 @@ on. It traces 5 m along the detector's own forward vector, finds the closest bur
 lies ahead of the hit along that vector, and sets the strength (`powr`, 0 to 1) and the beep interval (`maxt`, 1 s down
 to 0.05 s as `powr` to the fourth rises, 2 s with nothing found). Only with an item found does it show a pulse at the
 hit (`eff_metalDetectorPulse`) and beep at the pitch 1 to 1.5 (`powr` squared); with none the beep stays at 0.8. After
-each of its own checks, the holder sends what the game wrote (`DetectorPulse`, `coop/props/detector_sync`, read by
+each of the host's own checks, it sends what the game wrote (`DetectorPulse`, `coop/props/detector_sync`, read by
 `ue_wrap/devices/metal_detector`): with an item found, the hit, its normal and the strength; with none, an empty check.
+The buried items are the host's world alone, so a client's own check is cancelled at its start and sent as an ask with
+the detector's aim (`kDetectorAsk`, with `kDetectorWorn` for the detector a player wears); the host runs the game's own
+check on its copy of that detector (the hand's mirror, or the puppet's worn one) from that aim and answers the asker,
+which writes the result into its detector as the check would, and the others.
 The host judges a client's check by its budget (a detector checks four times a second; a burst of six, refilled five a
 second) and, for a found one, its hit within 10 m of the client's body; it plays what passes and passes it on, with
 the slot of the sender it saw whatever the message says. The other players show the pulse and beep at the holder's
 body, on the game's own interval and pitch, while the holder's checks keep coming. A check is a transient act, so a
 joiner is replayed nothing: the checks of a detector already on reach it once it is world ready. Each found check
 restarts that holder's one beep on the others' machines, as the game's does on the holder's, besides the tick's. The drill
-is `detector_drill` (`pulse`, `forged`).
+is `detector_drill` (`pulse`, `forged`; reds `detector_pulse_off`, `detector_ask_off`, `detector_bound_off`).
 
 ## A tipped bucket's pour
 
