@@ -1,6 +1,6 @@
 // ui/host_tools/host_tools_items.h -- the window's Items tab, for the host and for a guest with the cheats right: a searched,
 // windowed list of the game's prop names; the picked one's name and the game's own picture, how many, where (in front of
-// this player or at another one) and Spawn, which a double click on a row does in front; and the switch for the game's
+// this player or at another one) and Spawn, which a double click on a row does too; and the switch for the game's
 // Sandbox menu where the mode gives none. The request goes through coop::cheats and the host judges it. Game thread only.
 
 #pragma once

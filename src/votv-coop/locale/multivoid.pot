@@ -2287,8 +2287,12 @@ msgstr ""
 msgid "Pick an event from the list."
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_items.cpp
+#: src/ui/cheat_items_pane.cpp
 msgid "Pick an item from the list; a double-click spawns it in front of you."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_items.cpp
+msgid "Pick an item from the list; a double-click spawns it."
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp

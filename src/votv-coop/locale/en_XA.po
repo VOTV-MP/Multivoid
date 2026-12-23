@@ -1770,6 +1770,9 @@ msgstr "[[Pick an event from the list.]]"
 msgid "Pick an item from the list; a double-click spawns it in front of you."
 msgstr "[[Pick an item from the list; a double-click spawns it in front of you.]]"
 
+msgid "Pick an item from the list; a double-click spawns it."
+msgstr "[[Pick an item from the list; a double-click spawns it.]]"
+
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
 

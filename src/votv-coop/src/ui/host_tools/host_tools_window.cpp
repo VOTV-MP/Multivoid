@@ -17,6 +17,7 @@
 #include "ui/native_screen.h"
 #include "ui/native_surface.h"
 #include "ui/native_tabs.h"
+#include "ui/native_text_field.h"
 #include "ui/native_window_frame.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -25,6 +26,7 @@
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_focus.h"
 
 #include <cstdint>
 #include <vector>
@@ -37,6 +39,7 @@ namespace LG = coop::session::local_grants;
 namespace NS = ui::native_screen;
 namespace P  = ue_wrap::profile;
 namespace SF = ui::native_surface;
+namespace TF = ui::native_text_field;
 namespace U  = ue_wrap::umg;
 namespace WC = ue_wrap::widget_click;
 namespace WF = ui::native_window_frame;
@@ -209,8 +212,15 @@ void Forget() {
     g_open = false;
 }
 
+// The window is modal, so a box of a tab never sees Escape: the first press leaves the focused box and gives the keyboard
+// back to the window, the next closes it.
 void OnKey(SF::Key key) {
-    if (key == SF::Key::Back) Close("escape");
+    if (key != SF::Key::Back) return;
+    if (TF::LeaveFocused()) {
+        U::SetUserFocus(g_root.Get());
+        return;
+    }
+    Close("escape");
 }
 
 void OnCloseClicked(void*, void*) { Close("close button"); }

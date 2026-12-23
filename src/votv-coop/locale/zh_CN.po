@@ -2697,10 +2697,14 @@ msgstr "选一个服务器加入"
 msgid "Pick an event from the list."
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_items.cpp
+#: src/ui/cheat_items_pane.cpp
 #, fuzzy
 msgid "Pick an item from the list; a double-click spawns it in front of you."
 msgstr "从列表中选一个物品；双击会把它生成在你面前。"
+
+#: src/ui/host_tools/host_tools_items.cpp
+msgid "Pick an item from the list; a double-click spawns it."
+msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy

@@ -403,6 +403,15 @@ void Blur(Field* f) {
     f->ourBlur = false;
 }
 
+bool LeaveFocused() {
+    for (Field* f : g_live) {
+        if (!Focused(f)) continue;
+        Blur(f);
+        return true;
+    }
+    return false;
+}
+
 void* Box(const Field* f) { return f ? f->sizer : nullptr; }
 
 const std::string& Text(const Field* f) {

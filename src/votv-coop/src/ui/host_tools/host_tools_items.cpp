@@ -174,7 +174,7 @@ void Items::Spawn(int target) {
 void Items::Picked(bool doubled) {
     Pane();
     ReadAct();
-    if (doubled) Spawn(coop::net::kCheatInFront);   // as the old pane's double click: in front of this player
+    if (doubled) Spawn(TargetSlot());   // as [Spawn] does: where "Spawn at" says
 }
 
 void Items::Pane() {
@@ -233,7 +233,7 @@ void Items::ReadMenu() {
 
 bool Items::BuildDetail(void* column, void* buttonDonor) {
     title_ = NS::AddText(column, L"", kNamePx, NS::Text(), NS::kJustLeft, 0.f);
-    pick_ = NS::AddText(column, Wide(l10n::T("Pick an item from the list; a double-click spawns it in front of you.")).c_str(),
+    pick_ = NS::AddText(column, Wide(l10n::T("Pick an item from the list; a double-click spawns it.")).c_str(),
                         WF::kBodyPx, NS::Dim(), NS::kJustLeft, 0.f);
     pictureBox_ = NS::Spawn(L"SizeBox", column);
     void* const frame = pictureBox_ ? NS::Spawn(L"Overlay", pictureBox_) : nullptr;
