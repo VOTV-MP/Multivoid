@@ -1292,8 +1292,8 @@ msgstr "[[It starts raining.]]"
 msgid "Items"
 msgstr "[[Items]]"
 
-msgid "Items, money, creatures, events and the free camera, in one menu on F1. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
-msgstr "[[Items, money, creatures, events and the free camera, in one menu on F1. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.]]"
+msgid "Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
+msgstr "[[Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.]]"
 
 msgid "Its beam and blast run on the host."
 msgstr "[[Its beam and blast run on the host.]]"

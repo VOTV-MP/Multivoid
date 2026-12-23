@@ -164,11 +164,13 @@ The mod reads the game window's messages through one filter (`ui/window_filter`)
 named in one place (`ui/mod_keys`). A keystroke typed into a text field of ours never also fires a game bind
 (`coop/input/input_owner`). `[?]`
 
-F1 is the mod's one menu key (`ui/menu_key`), and like the chat's (T) and the screenshot's (F12) it can be changed in
-the game's Binds screen. In a world it opens and closes the Tools window, which is the cheat menu: while the setting
-"Cheats" (`net.cheats`) is off, the key is the game's there. In the bare main menu it opens the server browser,
-and the same key or Escape closes it, also when the Multiplayer line is hidden. Anywhere else a press is left to the game:
-with the pause menu up, under a dialog or window of the mod, during a join. `[?]`
+The mod has two menu keys (`ui/menu_key`), both F1 by default, and like the chat's (T) and the screenshot's (F12) each
+can be changed in the game's Binds screen. In a world the cheat menu's opens and closes the Tools window, which is the
+cheat menu: while the setting "Cheats" (`net.cheats`) is off, the key is the game's there. In the bare main menu the
+server list's opens the server browser, and the same key or Escape closes it, also when the Multiplayer line is hidden.
+Each is the game's in the other place, so the two may be one key. Anywhere else a press is left to the game: with the
+pause menu up, under a dialog or window of the mod, during a join. The free camera has a key of its own
+(`ui/camera_key`, Home), taken only with cheats on and the camera's right held. `[?]`
 
 Each system line is of a kind, and each player chooses in Settings > Multiplayer: Messages (`ui.messages.*`) where each kind shows:
 as the game's own popup, in the chat, or not at all; the answers and warnings cannot be hidden. The host's server settings
@@ -327,8 +329,8 @@ row's description says when it applies at the next launch. The game's own settin
 drill is `mod_settings_drill` (`menu`, `pause`, `binds`, `binds_pause`, `profile` and `headers`, which judges that every header
 starts with "Multiplayer: ", or in a translation with one shared prefix, and is not cut).
 
-The mod's keys (push to talk, radio push to talk, whisper, mute microphone, the ping, chat, the Tools window and server
-list, and the screenshot) are rows of the game's Binds
+The mod's keys (push to talk, radio push to talk, whisper, mute microphone, the ping, chat, the server list, the cheat
+menu, the free camera, and the screenshot) are rows of the game's Binds
 screen, under a header "Multiplayer: Keys" cloned from the game's own categories, each a `uicomp_keybindSlot_C` of ours that never enters the
 game's key arrays. The game's `setBind` and `gen` are called by name inside its graphs, so the script gate is held from the
 Settings screen's Binds button until the Binds screen's Back, the game's Escape (the settings screen's `resume` and the menu's
@@ -338,11 +340,15 @@ or Settings, or a world change; with any of the screen's watches not live no row
 (`ui/mod_settings/mod_settings_binds_*`): a key given to one of our rows is refused to the game's `setBind`, converted through
 one table of engine key names and key tokens, written through the row's config writer. Refused, with the reason beside the
 row: Escape, a key another function of the mod holds or an event is bound to, with any modifiers, and a mouse button for
-chat or the Tools window `[?]`. Push to talk, chat and the Tools window cannot be left without a key. The row's reset sends it
-to its registry default, refused the same way when that key is held; the game's own Reset on that page sends every row of
-ours to its default unasked. The ping's row also says so while another function of the mod or a bound event holds its key,
-since the ping gives way to both `[?]`. An event bind saved on the ping's or the screenshot's key is kept: neither takes its
-press, so both act `[?]`.
+chat, either menu or the free camera `[?]`. The server list and the cheat menu never listen at the same time, so those
+two may hold one key. Push to talk, chat, the server list and the cheat menu cannot be left without a key. The row's
+reset sends it to its registry default, refused the same way when that key is held; the game's own Reset on that page
+sends every row of ours to its default unasked. The ping's, the cheat menu's and the free camera's rows also say so
+while another function of the mod or a bound event holds their key, since they give way to both `[?]`. The cheat menu's
+and the free camera's rows stand, and hold their keys, only while cheats are on: in a world by the switch itself, in the
+main menu by the switch's row on the Settings page `[?]`. An event bind saved on the ping's or the screenshot's key is
+kept: neither takes its press, so both act `[?]`. One saved on the cheat menu's or the free camera's key is kept too,
+and takes the press `[?]`.
 
 ### The game's notifications
 
@@ -444,7 +450,8 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
 | the window's keys | `ui/window_filter`, `ui/mod_keys`, `coop/input/input_owner` |
-| the menu key (F1) and the Tools window | `ui/menu_key`, the `ui/host_tools/` folder |
+| the two menu keys (F1) and the Tools window | `ui/menu_key`, the `ui/host_tools/` folder |
+| the free camera's key (Home) | `ui/camera_key`, `coop/dev/freecam` |
 | the screenshot key (F12) | `ui/screenshot_key`, `harness/screenshot` |
 | the object labels | `ui/object_labels`, `coop/dev/object_overlay` |
 | the report window | `ui/bug_report_window`, `coop/bug_report` |

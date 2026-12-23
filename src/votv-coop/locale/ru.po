@@ -1689,8 +1689,8 @@ msgid "Items"
 msgstr "Предметы"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Items, money, creatures, events and the free camera, in one menu on F1. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
-msgstr "Предметы, деньги, существа, события и свободная камера в одном меню на F1. Работает в любом режиме и с любым сохранением, и в одиночной игре тоже. В кооперативе об этом сообщается всем игрокам."
+msgid "Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
+msgstr "Предметы, деньги, существа, события и свободная камера в одном меню. Работает в любом режиме и с любым сохранением, и в одиночной игре тоже. В кооперативе об этом сообщается всем игрокам."
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Its beam and blast run on the host."

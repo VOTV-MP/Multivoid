@@ -645,7 +645,7 @@ CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players look like the plush Kel
 // The one switch of every cheat, for this install as for a session: the game's own sv_cheats (Source's FCVAR_CHEAT
 // gate). coop/cheats/world_cheats answers it.
 CFG_FLAG(net_cheats, "net.cheats", "net", false, "VOTVCOOP_NET_CHEATS",
-    L10N_MARK("Items, money, creatures, events and the free camera, in one menu on F1. Works in every mode and with every "
+    L10N_MARK("Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every "
               "save, also when you play alone. In a co-op game every player is told."))
 CFG_SCOPE(net_cheats, Server)
 CFG_PLACE(net_cheats, Settings)
