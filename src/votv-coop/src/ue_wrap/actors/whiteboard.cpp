@@ -263,16 +263,15 @@ bool PutTile(const Canvas& canvas, void* texture, int32_t width, int32_t height,
            Put(f, e.pDrawTex, 8, pivot, sizeof(pivot)) && Call(canvas.canvas, f);
 }
 
-// The picture over the whole of `rt` and, when given, a flat `layer` over that, in one canvas.
+// The picture over the whole of `rt` in `color` and, when given, `add` added over that, in one canvas.
 DrawResult DrawInOneCanvas(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, Blend blend,
-                           const FLinearColor* layer) {
+                           const FLinearColor& color, const FLinearColor* add) {
     if (!ResolveEngine() || !e.drawTex || !Enough(e.pDrawTex, 9) || !worldContext || !R::IsLive(worldContext) || !rt || !texture)
         return DrawResult::Unavailable;
     Canvas canvas;
     if (!BeginCanvasOn(worldContext, rt, canvas)) return DrawResult::NoCanvas;
-    const FLinearColor white{1.f, 1.f, 1.f, 1.f};
-    const bool drawn = PutTile(canvas, texture, width, height, white, blend) &&
-                       (!layer || PutTile(canvas, nullptr, width, height, *layer, Blend::Translucent));
+    const bool drawn = PutTile(canvas, texture, width, height, color, blend) &&
+                       (!add || PutTile(canvas, nullptr, width, height, *add, Blend::Additive));
     EndCanvas(worldContext, canvas);  // the canvas opened is always closed
     return drawn ? DrawResult::Drawn : DrawResult::DrawFailed;
 }
@@ -546,12 +545,14 @@ void* DecodeImage(const uint8_t* bytes, size_t len) {
 DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, Blend blend) {
     // The blend is the caller's: the paper's own redraw of its saved picture is Masked (1); Opaque (0) takes the
     // picture's pixels as they are.
-    return DrawInOneCanvas(worldContext, rt, texture, width, height, blend, nullptr);
+    return DrawInOneCanvas(worldContext, rt, texture, width, height, blend, {1.f, 1.f, 1.f, 1.f}, nullptr);
 }
 
 DrawResult DrawTextureTinted(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, const FLinearColor& layer) {
-    // Opaque keeps the picture's alpha, which a cut-out material reads.
-    return DrawInOneCanvas(worldContext, rt, texture, width, height, Blend::Opaque, &layer);
+    // Opaque keeps the picture's alpha, which a cut-out material reads; the additive draw changes its colour alone.
+    const float a = layer.A, keep = 1.f - a;
+    const FLinearColor add{layer.R * a, layer.G * a, layer.B * a, 1.f};
+    return DrawInOneCanvas(worldContext, rt, texture, width, height, Blend::Opaque, {keep, keep, keep, 1.f}, &add);
 }
 
 DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t width, int32_t height) {

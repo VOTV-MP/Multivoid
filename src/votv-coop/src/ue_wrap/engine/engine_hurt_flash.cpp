@@ -4,15 +4,19 @@
 
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -35,14 +39,30 @@ struct PictureParam {
 PictureParam g_pictureParams[] = {{L"tex", {}}, {L"diffuse", {}}};
 
 void* g_getNumMatFn = nullptr, *g_getMatFn = nullptr, *g_setMatFn = nullptr;
+int32_t g_offOverrides = -1;  // UMeshComponent::OverrideMaterials
+
+long long g_lastBuildUs = 0;
 
 void ResolveMatFns() {
+    if (g_offOverrides < 0)
+        if (void* mesh = R::FindClass(L"MeshComponent")) g_offOverrides = R::FindPropertyOffset(mesh, L"OverrideMaterials");
     if (g_getNumMatFn && g_getMatFn && g_setMatFn) return;
     void* c = R::FindClass(L"PrimitiveComponent");
     if (!c) return;
     if (!g_getNumMatFn) g_getNumMatFn = R::FindFunction(c, L"GetNumMaterials");
     if (!g_getMatFn)    g_getMatFn    = R::FindFunction(c, L"GetMaterial");
     if (!g_setMatFn)    g_setMatFn    = R::FindFunction(c, L"SetMaterial");
+}
+
+bool MatsResolved() { return g_getNumMatFn && g_getMatFn && g_setMatFn && g_offOverrides >= 0; }
+
+// The component's own override in `slot`, null where the mesh's material shows. GetMaterial answers what shows, which
+// is no restore value: a mesh's own material written back as an override outlives the next skin change.
+void* OwnOverride(void* comp, int32_t slot) {
+    field_io::TArrayView overrides{};
+    std::memcpy(&overrides, static_cast<const uint8_t*>(comp) + g_offOverrides, sizeof(overrides));
+    if (!overrides.data || slot < 0 || slot >= overrides.num) return nullptr;
+    return reinterpret_cast<void* const*>(overrides.data)[slot];
 }
 
 void ResolvePictureNames() {
@@ -76,6 +96,20 @@ void TargetSizeOf(void* picture, int32_t& width, int32_t& height) {
     height = std::max<int32_t>(1, static_cast<int32_t>(static_cast<int64_t>(height) * kTargetSide / longer));
 }
 
+// The pin on a kept instance's picture, one per object while any flash holds it: two players in one pak skin share the
+// atlas, and one restore must not unroot it under the other's flash. Null for an object another owner has rooted.
+std::shared_ptr<GcPin> PicturePin(void* picture) {
+    static std::vector<std::weak_ptr<GcPin>> pins;
+    pins.erase(std::remove_if(pins.begin(), pins.end(), [](const std::weak_ptr<GcPin>& w) { return w.expired(); }),
+               pins.end());
+    for (const std::weak_ptr<GcPin>& w : pins)
+        if (std::shared_ptr<GcPin> held = w.lock(); held && held->Raw() == picture) return held;
+    if (R::InternalFlagsOf(picture) & R::slot_flags::RootSet) return nullptr;
+    auto pin = std::make_shared<GcPin>(picture);
+    pins.push_back(pin);
+    return pin;
+}
+
 enum class Tinted { Done, NoPicture, NoTarget };
 
 // Paint `instance`'s picture under the red layer into a target of ours and set it in the picture's place; `entry` takes
@@ -100,8 +134,7 @@ Tinted TintInstance(void* instance, void* world, bool kept, SavedMaterial& entry
     if (kept) {
         entry.param = param;
         entry.picture.Set(picture);
-        // One already rooted (two instances over one atlas) is held by its owner, and a second pin is refused.
-        if (!(R::InternalFlagsOf(picture) & R::slot_flags::RootSet)) entry.picturePin.Pin(picture);
+        entry.picturePin = PicturePin(picture);
     }
     if (WB::DrawTextureTinted(world, target, picture, width, height, kLayer) != WB::DrawResult::Drawn ||
         !SetTextureParameterValue(instance, param, target)) {
@@ -140,10 +173,11 @@ void TintComponent(void* comp, void* world, std::vector<Built>& built, std::vect
         void* orig = nullptr;
         { ParamFrame f(g_getMatFn); f.Set<int32_t>(L"ElementIndex", i); if (Call(comp, f)) orig = f.Get<void*>(L"ReturnValue"); }
         if (!orig) continue;
+        void* const own = OwnOverride(comp, i);
         SavedMaterial entry;
-        entry.component.Set(comp);  // comp validated by the caller; orig fresh from GetMaterial
+        entry.component.Set(comp);  // comp validated by the caller; orig and own fresh from it
         entry.index = i;
-        entry.original.Set(orig);
+        entry.original.Set(own);    // what goes back on a slot given a new instance: its override, or none
         const auto seen = std::find_if(built.begin(), built.end(), [orig](const Built& b) { return b.material == orig; });
         if (seen != built.end()) {
             if (seen->result == Tinted::NoPicture) ++tally.noPicture;
@@ -156,10 +190,11 @@ void TintComponent(void* comp, void* world, std::vector<Built>& built, std::vect
         }
         // A dynamic instance is kept on its slot: the engine takes none as another's parent.
         const bool kept = IsDynamicInstance(orig);
+        if (kept) entry.original.Set(orig);
         void* const instance = kept ? orig : CreateDynamicMaterialInstance(comp, i);
         const Tinted result = instance ? TintInstance(instance, world, kept, entry) : Tinted::NoTarget;
         if (result != Tinted::Done) {
-            if (!kept && instance) SetSlot(comp, i, orig);  // tinted whole or untouched
+            if (!kept && instance) SetSlot(comp, i, own);  // tinted whole or untouched
             built.push_back({orig, nullptr, result});
             if (result == Tinted::NoPicture) {
                 ++tally.noPicture;
@@ -209,7 +244,7 @@ bool ApplyHurtTint(void* puppet, std::vector<SavedMaterial>& saved) {
     ResolveMatFns();
     ResolvePictureNames();
     void* const world = GetWorldContext();  // the GameInstance, so a pinned target anchors no world
-    if (!puppet || !R::IsLive(puppet) || !world || !g_getNumMatFn || !g_getMatFn || !g_setMatFn) return false;
+    if (!puppet || !R::IsLive(puppet) || !world || !MatsResolved()) return false;  // no restore, no tint
     const auto start = std::chrono::steady_clock::now();
     std::vector<Built> built;
     Tally tally;
@@ -217,6 +252,7 @@ bool ApplyHurtTint(void* puppet, std::vector<SavedMaterial>& saved) {
     TintComponent(PuppetVisibleMesh(puppet, P::off::AmainPlayer_mesh_playerVisible), world, built, saved, tally);
     const long long us =
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+    g_lastBuildUs = us;
     static bool sFirstSaid = false;
     if (!sFirstSaid || us > kSlowApplyUs) {
         sFirstSaid = true;
@@ -246,7 +282,7 @@ void RestoreHurtTint(std::vector<SavedMaterial>& saved) {
             void* const picture = s.picture.Get();
             if (instance && picture) SetTextureParameterValue(instance, s.param, picture);
         } else if (void* const comp = s.component.Get()) {
-            // An asset's material, if gone, reverts the slot to the mesh's own with null.
+            // The slot's own override back, or null where it had none (and for a material since gone).
             if (g_setMatFn) SetSlot(comp, s.index, s.original.Get());
         }
     }
@@ -258,6 +294,8 @@ void DiscardHurtTint(std::vector<SavedMaterial>& saved) {
         if (void* const target = s.target.Get()) WB::ReleaseTarget(target);
     saved.clear();  // the destructors release the pins
 }
+
+long long HurtTintLastBuildUs() { return g_lastBuildUs; }
 
 void ResolveHurtTintCalls() {
     ResolveMatFns();

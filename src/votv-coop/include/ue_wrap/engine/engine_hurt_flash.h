@@ -28,6 +28,9 @@ void RestoreHurtTint(std::vector<SavedMaterial>& saved);
 // Release the targets and pins with no write to any slot, for a body that is gone. Game thread.
 void DiscardHurtTint(std::vector<SavedMaterial>& saved);
 
+// [dev] How long the last apply took, in microseconds. Game thread.
+long long HurtTintLastBuildUs();
+
 // The material in `slot` of one of the puppet's two visible body meshes (the native character mesh when
 // `playerVisible` is false, mesh_playerVisible when true) -- the override when one is set, else the mesh's own --
 // or null. Game thread.

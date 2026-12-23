@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <memory>
 
 namespace ue_wrap {
 
@@ -64,10 +65,11 @@ static_assert(sizeof(FLinearColor) == 16, "FLinearColor layout");
 struct SavedMaterial {
     CachedObjRef component;
     int32_t index = 0;
-    CachedObjRef original;           // the material the slot wore
-    const wchar_t* param = nullptr;  // set when the slot kept `original`, a dynamic instance: its picture parameter
+    CachedObjRef original;           // the slot's own override before the tint (null: the mesh's material showed),
+                                     // or, with `param` set, the instance the slot kept
+    const wchar_t* param = nullptr;  // set when the slot kept its own dynamic instance: its picture parameter
     CachedObjRef picture;            // ... and that parameter's texture before the tint
-    GcPin picturePin;
+    std::shared_ptr<GcPin> picturePin;  // one pin per picture, shared by every flash that stands in for it
     CachedObjRef target;             // our render target, on the one entry that made it
     GcPin targetPin;
 };
