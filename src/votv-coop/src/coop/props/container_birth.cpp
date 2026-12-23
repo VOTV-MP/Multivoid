@@ -71,6 +71,13 @@ void Push(std::vector<Birth>& births, void* actor, uint8_t authorSlot) {
     births.push_back(std::move(b));
 }
 
+// HOST: a transfer ended without its slice. The copy is empty and becomes the container's truth: published by the next sweep,
+// so no peer goes on showing what the host does not hold.
+void PublishUnfilled(void* actor) {
+    const auto eid = coop::element::Registry::Get().EidForActor(actor);
+    if (eid != coop::element::kInvalidId) g_hostBirths.insert(static_cast<uint32_t>(eid));
+}
+
 uint32_t g_endedGone = 0, g_endedExpired = 0;   // the throw drill's counts; process-long, the drill baselines
 
 // The arrival bound. MTA bounds a source at the JOIN edge (CConnectHistory, CGame.cpp:163); in session it only
@@ -175,6 +182,7 @@ void OnPeerGone(uint8_t slot) {
             ++g_endedGone;
             UE_LOGW("container_birth: slot %u left before the contents of a container it threw came",
                     static_cast<unsigned>(slot));
+            if (g_awaited[i].actor.Alive()) PublishUnfilled(g_awaited[i].actor.Get());
         }
         g_awaited.erase(g_awaited.begin() + static_cast<std::ptrdiff_t>(i));
     }
@@ -224,6 +232,7 @@ void Sweep(uint64_t nowMs, std::set<uint32_t>& dirty) {
             UE_LOGW("container_birth: the contents of a container slot %u threw never came -- the host's "
                     "copy stays without them, and the thrower's own contents are refused from now on and "
                     "lost to it", static_cast<unsigned>(b.authorSlot));
+        if (live && !g_quiet) PublishUnfilled(b.actor.Get());
         g_awaited.erase(g_awaited.begin() + static_cast<std::ptrdiff_t>(i));
     }
     if (!g_hostBirths.empty()) {

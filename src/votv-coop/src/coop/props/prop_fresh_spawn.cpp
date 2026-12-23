@@ -18,6 +18,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/actors/container_inventory.h"  // ClearLoot: a mirror is born empty
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -219,6 +220,9 @@ void* Materialize(const coop::net::PropSpawnPayload& payload, int senderSlot,
             return nullptr;
         }
     }
+    // A container's contents come from its owner: one with loot of its own (the fishing crate) would roll it here a tick later.
+    if (ue_wrap::container_inventory::IsContainer(spawned))
+        ue_wrap::container_inventory::ClearLoot(ue_wrap::container_inventory::InventoryOf(spawned));
     UE_LOGI("remote_prop::OnSpawn: spawned %p of '%ls' at (%.1f, %.1f, %.1f)",
             spawned, classW.c_str(), payload.locX, payload.locY, payload.locZ);
     // Ambient owner-effect mirrors (the pinecone, stick and crystal): the native prop

@@ -42,7 +42,7 @@ namespace cb = coop::props::container_birth;
 namespace CF = coop::dev::container_fixture;
 
 constexpr const wchar_t* kBackpackPath = L"/Game/objects/prop_backpack.prop_backpack_C";
-// fish: the fishing crate, whose copy built from a client's throw is not born empty (issue #84)
+// fish: the fishing crate, a class with loot of its own, which its copy built from a client's throw must not roll (issue #84)
 constexpr const wchar_t* kCratePath = L"/Game/objects/prop_container_fishman.prop_container_fishman_C";
 constexpr const wchar_t* kItemClass = L"prop_drive_C";
 constexpr int      kItems         = 2;

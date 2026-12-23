@@ -218,9 +218,9 @@ copy before it binds one, or every throw would give the stock again ([#84](https
 `coop/dev/throw_drill`, mode `fish`, red `container_birth_stock`). A birth slice is taken unjudged but not unbounded: it
 spends its author's arrival budget like an edit and, past it, waits in the pen rather than being refused, since it is sent
 once. The pen holds eight per author (a ninth evicts the oldest, said), each author has at most 64 transfers in flight (its
-own oldest given up past that), and the wait ends after thirty seconds or when the thrower leaves. A peer that joins during a
-transfer gets the container from the fan-out that completes it. A container the host throws publishes its contents at the
-express, since the mirrors are born empty, retrying while its slot is not readable.
+own oldest given up past that), and the wait ends after thirty seconds or when the thrower leaves: the empty copy is then
+published. A peer that joins during a transfer gets the container from the fan-out that completes it. A container the host
+throws publishes its contents at the express, since the mirrors are born empty, retrying while its slot is not readable.
 
 Applying a slice raw-writes the receiver's own array slot and then re-derives everything a setter owns through the game's own
 verbs (the volume and mass recalculation, the display-name rebuild). The add verb cannot be the apply verb: it takes a live
