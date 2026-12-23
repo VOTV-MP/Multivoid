@@ -52,6 +52,8 @@ void Forget(uint8_t kind, const Id& id);
 void RoomCame(uint8_t kind);
 bool Refused(uint8_t kind, const Id& id);
 Counts CountsOf(uint8_t kind);
+// No slot is held and nothing moves until something changes: what is wanted was read, downloaded or must wait.
+bool Quiet();
 
 // ---- the wire's arrivals ----
 

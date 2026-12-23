@@ -50,6 +50,18 @@ coop::net::RefusalTally g_tally{"content_fetch"};   // game thread
 uint32_t   g_published = 0;               // the counts' revision the transfer line was last told
 bool       g_worldListening = false;
 
+// What the connection's one line says (TellJoin). Game thread.
+struct JoinTimes {
+    uint64_t firstRowMs = 0;   // when something was first wanted; 0: nothing yet
+    uint64_t lastDoneMs = 0;   // when the store last answered a read
+    uint32_t read = 0;         // kept files that gave their product
+    bool     said = false;
+} g_join;
+
+void NoteWanted(FetchTable::Needed needed) {
+    if (needed == FetchTable::Needed::Taken && g_join.firstRowMs == 0) g_join.firstRowMs = coop::net::NowMs();
+}
+
 void Note(int slot, const char* why) {
     g_tally.Note(static_cast<uint8_t>(slot < 0 ? 0 : slot), why, coop::net::RefusalTally::Clock::now());
 }
@@ -157,9 +169,24 @@ StoreGate StoreNow() {
 
 void TakeReads() {
     Store::Done done;
-    while (Store::TakeDone(done))
+    while (Store::TakeDone(done)) {
+        g_join.lastDoneMs = coop::net::NowMs();
+        if (done.answer == Store::Answer::Product) ++g_join.read;
         g_table.ReadDone(done.ticket, static_cast<FetchTable::ReadEnd>(done.answer), std::move(done.product.product),
                          done.product.refusal);
+    }
+}
+
+// Once a connection, the first time the table has nothing left to do for what was wanted: how much came from this PC, how
+// long after the first row the last read ended, and how much was downloaded.
+void TellJoin() {
+    if (g_join.said || g_join.firstRowMs == 0 || GatesNow().show == 0 || !g_table.Quiet()) return;
+    g_join.said = true;
+    uint32_t downloaded = 0;
+    for (uint8_t k = 0; k < std::min<size_t>(CP::kKindCount, kMaxKinds); ++k) downloaded += g_table.CountsOf(k).landed;
+    const uint64_t took = g_join.lastDoneMs > g_join.firstRowMs ? g_join.lastDoneMs - g_join.firstRowMs : 0;
+    UE_LOGI("content_fetch: %u read in %llu ms, %u downloaded", static_cast<unsigned>(g_join.read),
+            static_cast<unsigned long long>(took), static_cast<unsigned>(downloaded));
 }
 
 // ---- the host's side ----
@@ -229,6 +256,7 @@ void TellEnds() {
 void OnWorldChange() noexcept {
     g_table.WorldChange();
     g_serve.WorldChange();
+    if (!g_join.said) g_join = {};   // the counts begin again, so the line's times do
     Publish();
 }
 
@@ -278,6 +306,7 @@ void Tick() {
     if (s->role() == coop::net::Role::Host) g_serve.Tick(now);
     else if (s->connected()) g_table.Pump(now, GatesNow(), StoreNow(), &SendWant);
     g_table.Land(GatesNow(), &LandProduct);
+    TellJoin();
     Publish();
     g_tally.Flush(coop::net::RefusalTally::Clock::now());
 }
@@ -287,17 +316,20 @@ void OnPeerLeft(int slot) { g_serve.PeerLeft(slot); }
 void OnDisconnect() {
     g_table.Disconnect();
     g_serve.Disconnect();
+    g_join = {};
     Publish();
 }
 
 void Need(uint8_t kind, const Id& id, uint32_t bytes) {
     const FetchTable::Needed needed = g_table.Need(kind, id, bytes);
+    NoteWanted(needed);
     if (needed == FetchTable::Needed::Full) Note(0, "a file wanted past the table's size");
     if (needed == FetchTable::Needed::Oversize) Note(0, "a file announced empty or past its kind's largest");
 }
 
 void Announced(uint8_t kind, const Id& id, uint32_t bytes) {
     const FetchTable::Needed needed = g_table.Announced(kind, id, bytes);
+    NoteWanted(needed);
     if (needed == FetchTable::Needed::Full) Note(0, "a file wanted past the table's size");
     if (needed == FetchTable::Needed::Oversize) Note(0, "a file announced empty or past its kind's largest");
 }
@@ -306,6 +338,7 @@ void Forget(uint8_t kind, const Id& id) { g_table.Forget(kind, id); }
 void RoomCame(uint8_t kind) { g_table.RoomCame(kind); }
 bool Refused(uint8_t kind, const Id& id) { return g_table.Refused(kind, id); }
 Counts CountsOf(uint8_t kind) { return g_table.CountsOf(kind); }
+bool Quiet() { return g_table.Quiet(); }
 
 void OnWant(int slot, uint8_t kind, const Id& id) {
     switch (g_serve.OnWant(slot, kind, id)) {
