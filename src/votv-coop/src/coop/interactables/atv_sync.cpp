@@ -652,7 +652,9 @@ void Tick() {
     scope.armed = true;
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    // The host lives on: its index and seat rows stay. What the leaver held is freed by its slot's departure (OnSlotReplaced).
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;
     spawn_park::Clear();
     ResetArrivalState();
     for (int slot = 0; slot < static_cast<int>(coop::players::kMaxPeers); ++slot) ClearOwed(slot);

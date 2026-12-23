@@ -6,6 +6,7 @@
 #include "coop/element/registry.h"
 #include "coop/dev/atv_riders_arm.h"
 #include "coop/interactables/atv_drill_events.h"
+#include "coop/interactables/atv_index_internal.h"
 #include "coop/interactables/atv_seat_table.h"
 #include "coop/interactables/atv_sync_internal.h"
 #include "coop/net/session.h"
@@ -227,7 +228,15 @@ void Install(coop::net::Session* session) {
     InstallWatch(g_tryToOccupyCar);
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
+        for (auto& kv : coop::atv_sync::detail::g_atvs) {
+            if (kv.second.seatRider == 0) continue;
+            coop::atv_seat_table::SetRider(kv.second, 0, nullptr, "last leave");
+            SeedRider(kv.second);
+        }
+        return;
+    }
     const uint32_t getOff = g_getOffRefused.exchange(0), occupy = g_occupyRefused.exchange(0);
     if (getOff || occupy)
         UE_LOGI("atv_rider_watch: session end -- this client's own calls on the host's kerfur mirrors refused: getOffCar=%u "

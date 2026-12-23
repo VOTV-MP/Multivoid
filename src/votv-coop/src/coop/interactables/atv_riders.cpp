@@ -166,13 +166,13 @@ void Install(coop::net::Session* session) {
     }
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     coop::puppet_seat::OnDisconnect();
     if (g_calls || g_releases)
         UE_LOGI("atv_riders: session end -- kerfur calls=%u releases=%u", g_calls, g_releases);
     g_calls = g_releases = 0;
     g_session.store(nullptr, std::memory_order_release);   // the next Install names the next session
-    coop::atv_rider_watch::OnDisconnect();
+    coop::atv_rider_watch::OnDisconnect(edge);
 }
 
 }  // namespace coop::atv_riders

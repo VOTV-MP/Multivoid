@@ -231,7 +231,7 @@ that joined while it sat, its throttle down and up ran the host's copy's drive s
 For a player: while somebody drives an ATV, up to three others ride on its rear deck. Press the use key at the ATV once it is
 nearly still, and you take the free seat nearest to you; get off with the key you get off the driver's seat with. When the
 driver gets off you keep your seat; to drive, get off first. When the ATV is destroyed everyone stands up beside it. When the
-last guest leaves, a host who rides along stands up too. The witch broom seats its driver alone.
+last guest leaves, a host who rides along stays seated. The witch broom seats its driver alone.
 
 A driven ATV has three passenger seats on its rear deck (`coop/interactables/atv_passenger_places`); the witch broom has no
 rear deck and no passenger seats, refused on the asking copy and by the host from the vehicle's class. The use key at an ATV
@@ -251,7 +251,10 @@ end the seat alike, and so does the game's own sit taking the rider to another s
 fall into a ragdoll it sees of the rider's puppet; the ATV's end frees every row. A leave the transport refused is sent
 again. A client takes a host block's three rows only when each is free or a peer slot, no slot twice and none the driver's.
 A rider whose row a host stamp clears stands up; a rider whose own index loses the ATV, or whose world changes, stands up and tells the
-host it left. The host's own player stands up when the last client leaves, with the session's end of every seat. A rider stays when the driver leaves. An ATV with a rider is not carried: the host refuses the takeover, and a
+host it left. When the last client leaves, the host's session lives on and keeps the ATV index and the seat rows, so the host's
+own player stays seated, whoever drove; the leaver's rows go with its departure, and a riding
+kerfur's row is seeded again under its new element id (`[?]` not run in the game). A rider stays when
+the driver leaves. An ATV with a rider is not carried: the host refuses the takeover, and a
 carry already held is let go. The drill `coop/dev/atv_seat_drill` judges it on two
 peers and on three: a boarding, every way off, a driver who leaves, a kerfur beside a rider, the ATV's end, and a client that joins
 again and finds the host seated.

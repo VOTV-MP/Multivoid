@@ -262,10 +262,10 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::sky_sync::OnDisconnect();
     coop::subsystems::power::OnDisconnect();
     coop::atv_part_intent::OnDisconnect();  // the session's part counters, the senders' budgets
-    coop::atv_sync::OnDisconnect();
-    coop::atv_riders::OnDisconnect();  // after the lane's end, so the seat table's exits reached the riders' subscribers
+    coop::atv_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its index and seat rows
+    coop::atv_riders::OnDisconnect(edge);  // after the lane's end, so the seat table's exits reached the riders' subscribers
     coop::atv_passenger_judge::OnDisconnect();  // the riders seen dead or fallen
-    coop::atv_passenger::OnDisconnect();  // stand a seated rider up, drop its sit box and give its capsule back
+    coop::atv_passenger::OnDisconnect(edge);  // a session end stands a seated rider up; on LastPeerLeft the host keeps its seat
     coop::drone_sync::OnDisconnect();
     coop::order_sync::OnDisconnect();
     coop::coingun_sync::OnDisconnect();  // dump the lane summary + drop the sold-set, the barrier queue and the cached gun

@@ -545,8 +545,10 @@ void Leave(const char* why) {
     Stand(why, true);
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     UE_ASSERT_GAME_THREAD("atv_passenger::OnDisconnect");
+    // The host lives on, and its own rider with it.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;
     // The session is over: nobody is told, and the record ends even while the player is held.
     if (g_rec.state == State::Seated) Stand("the session ended", false);
     ReleaseBody();

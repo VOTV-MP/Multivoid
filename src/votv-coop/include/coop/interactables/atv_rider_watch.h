@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <string>
 
 namespace coop::net { class Session; }
@@ -27,7 +29,9 @@ void ForgetSeedWait(const std::wstring& key);
 // Store the session and register the watches; asked again each call until each watch settles live or dead. Idempotent.
 void Install(coop::net::Session* session);
 
-// The session ended: the once-per-session notice is armed again.
-void OnDisconnect();
+// SessionEnd: the once-per-session notice is armed again and the waits are dropped. On LastPeerLeft (a host whose last client
+// left) the creatures' element ids were released and are given anew by a later scan, so each riding kerfur's entry is freed of
+// its old id and seeded again, and the waits stay.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::atv_rider_watch

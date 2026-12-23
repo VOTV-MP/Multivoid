@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstdint>
 
 namespace coop::net { class Session; struct AtvAnswerPayload; }
@@ -55,7 +57,8 @@ void Leave(const char* why);
 // CLIENT, every tick: a leave the transport refused is sent again. One test while none is owed.
 void Tick();
 
-// The session ended: a seated player is stood up and the record, the sit box and the capsule are put back.
-void OnDisconnect();
+// SessionEnd: a seated player is stood up and the record, the sit box and the capsule are put back. On LastPeerLeft (a host
+// whose last client left) the host's own rider keeps its seat and its record; a leaver's row goes at its slot's departure.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::atv_passenger

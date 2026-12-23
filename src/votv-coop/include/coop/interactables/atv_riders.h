@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstdint>
 
 namespace coop::net { class Session; }
@@ -17,7 +19,8 @@ namespace coop::atv_riders {
 // Store the session and register the subscribers. Idempotent; called every load tick.
 void Install(coop::net::Session* session);
 
-// The session ended: the body seats are dropped and the tallies are said.
-void OnDisconnect();
+// SessionEnd, and LastPeerLeft (a host whose last client left): the body seats are dropped and the tallies are said. The riding
+// kerfurs are atv_rider_watch's on either edge.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::atv_riders

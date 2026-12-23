@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -108,10 +110,11 @@ void QueueConnectBroadcastForSlot(int peerSlot);
 // ATV must not deny a seat nobody is in.
 void Tick();
 
-// Session teardown: disarm the collision guard, give EVERY surviving ATV its brain back
+// SessionEnd: disarm the collision guard, give EVERY surviving ATV its brain back
 // unconditionally (single-player must own its own vehicles again), destroy every mirror this
-// lane spawned, then clear the index.
-void OnDisconnect();
+// lane spawned, then clear the index. On LastPeerLeft (a host whose last client left) the index and the host's seat rows
+// stay: what the leaver held is freed by its own slot's departure, as when one of two guests leaves.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // Interaction query: true iff `actor` is indexed as an ATV currently occupied, by the host's stamp, by another
 // network peer (occupantSlot != 0xFF && occupantSlot != LocalSlot()). Populates `outOccupantSlot` if non-null.
