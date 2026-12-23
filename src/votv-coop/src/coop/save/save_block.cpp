@@ -73,8 +73,8 @@ bool WorldSaveGate(void* /*saveObject*/, const wchar_t* slotName) {
 void Install(coop::net::Session* session) {
     if (!session) return;  // session not ready yet -- retry next pump tick
     g_session.store(session, std::memory_order_release);
-    // The gate first, so the detour never arms without it; the hook's own install retries until
-    // saveSlot_C is loaded and is a cheap latch after that.
+    // The gate first: once the class is known the detour asks it of every world save. The hook's own
+    // install retries until saveSlot_C is loaded and is a cheap latch after that.
     ue_wrap::save_to_slot_hook::SetGate(&WorldSaveGate);
     ue_wrap::save_to_slot_hook::Install();
 }

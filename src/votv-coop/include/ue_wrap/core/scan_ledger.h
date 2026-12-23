@@ -7,10 +7,10 @@
 // what a miss costs -- that is the report writer's (harness/compat_boot), so the engine layer holds no
 // feature policy (principle 7). The report lists every row: found, missed, or not tried yet, so a miss is
 // never only a log line (docs/versioning.md, "Which game is running"). Not every row is tried in every session:
-// the save hook is armed with a multiplayer session's subsystems, so a solo world never tries it.
+// the present is looked for only when a developer's frame reader asks.
 //
-// Any thread, lock-free and log-free: the loader's call records too (actor_end_play and script_gate patch
-// there), before the boot thread exists.
+// Any thread, lock-free and log-free: the loader's call records too (actor_end_play, script_gate and
+// save_to_slot_hook patch there), before the boot thread exists.
 
 #pragma once
 
@@ -25,7 +25,7 @@ enum class Scan : uint8_t {
     ProcessEvent,   // reflection::Resolve
     FMemoryRealloc,  // ResolveEngineHeap
     ScriptGate,      // script_gate::Patch: GNatives' dispatch site, then the VM loop found by code from it
-    SaveGameToSlot,  // save_to_slot_hook::Install
+    SaveGameToSlot,  // save_to_slot_hook::Patch
     ActorEndPlay,    // actor_end_play::Patch, by code
     VulkanPresent,   // vulkan_rhi::ResolvePresent, when a frame reader hooks the present: FVulkanViewport::Present, by a
                      // stretch of its body

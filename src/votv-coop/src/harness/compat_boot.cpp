@@ -49,7 +49,7 @@ constexpr ScanCost kCosts[] = {
      "not tried yet"},
     {"SaveGameToSlot", CR::Severity::Important,
      "the world-save gate: a client in a session can save the host's world over its own",
-     "tried when a multiplayer session starts"},
+     "not tried yet"},
     {"ActorEndPlay", CR::Severity::Important,
      "actors ending play go unseen: synced entities the world destroyed stay registered", "not tried yet"},
     {"VulkanPresent", CR::Severity::Cosmetic, "", "tried when a developer's frame reader hooks the present"},

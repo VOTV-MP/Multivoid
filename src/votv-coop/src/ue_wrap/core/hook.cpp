@@ -124,8 +124,17 @@ private:
     bool      held_   = false;
 };
 MH_STATUS EnableLocked(void* target) {
-    const LoaderLockScope lock;
-    return MH_EnableHook(target);
+    // The other threads stand still for part of this, the network's too: said when a player would have felt it.
+    constexpr ULONGLONG kSaidFromMs = 250;
+    const ULONGLONG t0 = ::GetTickCount64();
+    MH_STATUS s;
+    {
+        const LoaderLockScope lock;
+        s = MH_EnableHook(target);
+    }
+    if (const ULONGLONG ms = ::GetTickCount64() - t0; ms >= kSaidFromMs)
+        UE_LOGW("hook: patching %p took %llu ms, with the other threads stopped for up to all of it", target, ms);
+    return s;
 }
 MH_STATUS DisableLocked(void* target) {
     const LoaderLockScope lock;

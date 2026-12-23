@@ -27,10 +27,13 @@ using Gate = bool (*)(void* saveObject, const wchar_t* slotName);
 // The engine reported a world save written. `slotName` is valid for the call only.
 using Written = void (*)(void* saveObject, const wchar_t* slotName);
 
-// Install the detour. Idempotent, and cheap once it has answered for good. False while
-// saveSlot_C is not loaded yet -- without the class every save would read as "not a world save"
-// and slip past the gate, so the detour is not armed before it -- call again later. A signature
-// miss is logged once and is final.
+// Put the detour on the engine's function, at the loader's call. Never later: MinHook stops every other thread of the
+// process while it patches, and in a world, on a PC short of memory, one such stop has lasted 26 seconds, long enough
+// for a joining client to lose its host. False when the signature or the detour failed, logged.
+bool Patch();
+
+// Learn saveSlot_C, which tells a world save from the meta save; until it is known every save passes, reported to nobody.
+// True once the detour is in and the class is known; false: call again later (cheap). Game thread.
 bool Install();
 
 // One gate; null clears. Any thread.

@@ -452,7 +452,7 @@ void Install(coop::net::Session& session) {
     coop::balance_sync::SetSession(&session);  // shared host-authoritative balance
     coop::spill_sync::Install(&session);  // the host's spilled liquids
     coop::ground_hose_sync::Install(&session);  // the host's garden hoses
-    // The client world-save block: registers its gate and arms the one save detour, in every
+    // The client world-save block: registers its gate on the one save detour, in every
     // role (the gate reads the role when a save fires; a host's save passes and is reported).
     coop::save_block::Install(&session);
     // Grey out the client pause menu's Save button; a no-op on the host.

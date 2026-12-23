@@ -235,6 +235,10 @@ through (in 59.0.3071.15, the `+0x241D8` call, then the `+0x241E0` store), so a 
 between calls a null pointer: the crash at game start that the dumps show in the boot thread's hook
 installs `[V]`. That the lock ends it is `[RD]` until enough boots have run without it.
 
+So a detour every player runs with is installed at the loader's call, never in a world. The save detour used to go in with the first world, and
+in 1,448 logged installs it took ten seconds or more four times, 26 at most, on a loaded PC; in two of those a joining
+client had lost its host by the end of it `[V]`.
+
 Three targets need more: `ProcessEvent`, the VM's script loop and `AActor::EndPlay`, which UE4SS
 detours as well. Two things make that safe.
 

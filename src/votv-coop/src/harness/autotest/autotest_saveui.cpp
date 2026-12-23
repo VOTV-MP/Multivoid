@@ -55,18 +55,17 @@ std::string ReadEnv(const char* name) {
 // detour returns false WITHOUT calling the trampoline, so nothing reaches disk.
 //
 // The client log shows `saveblock_test: invoking ...` immediately followed by `save_block: BLOCKED
-// client world-save ...`. The host neither runs this routine nor installs the hook, so its log
-// carries no save_block line at all and its save path is byte-for-byte untouched. Gated by
+// client world-save ...`. The host does not run this routine, and the gate lets its saves through. Gated by
 // VOTVCOOP_RUN_SAVEBLOCK_TEST="1".
 void RunAutonomousSaveBlockTest() {
     const bool isHost = !IsClientRole();
     if (isHost) {
-        UE_LOGI("saveblock_test: not client -- this routine is client-only (the host "
-                "installs no save hook; its save path is untouched). Returning.");
+        UE_LOGI("saveblock_test: not client -- this routine is client-only (the gate "
+                "lets a host's saves through). Returning.");
         return;
     }
     UE_LOGI("saveblock_test: starting on client (waiting 18 s: connect + possession + "
-            "world load so saveSlot_C exists and the save_block hook is installed)");
+            "world load so saveSlot_C exists and the save hook knows it)");
     ::Sleep(18000);
 
     auto done = std::make_shared<std::atomic<int>>(0);  // 0=pending 1=invoked -1=resolve-fail

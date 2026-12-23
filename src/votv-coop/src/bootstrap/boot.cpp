@@ -38,6 +38,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/uobject_listeners.h"
 #include "ue_wrap/engine/actor_end_play.h"
+#include "ue_wrap/engine/save_to_slot_hook.h"
 
 #include <windows.h>
 
@@ -358,9 +359,11 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
 // our relays. Made later, from the boot thread, both sides patched the same entries at once, and a
 // patch that landed between our read of an entry and our write left our trampoline returning into it:
 // every Blueprint call faulted. The detours stay inert until the boot thread's health check arms them.
+// UE4SS leaves SaveGameToSlot alone; it is patched here because a patch stops every other thread of the process, which in a
+// world has lasted long enough to cost a joining client its connection.
 // Under the proxy the game's start waits for this, so the line reports how long it took.
 void PatchEngine() {
-    LARGE_INTEGER freq{}, t0{}, t1{}, t2{}, t3{};
+    LARGE_INTEGER freq{}, t0{}, t1{}, t2{}, t3{}, t4{};
     ::QueryPerformanceFrequency(&freq);
     ::QueryPerformanceCounter(&t0);
     ue_wrap::game_thread::Patch();
@@ -369,11 +372,13 @@ void PatchEngine() {
     ::QueryPerformanceCounter(&t2);
     ue_wrap::actor_end_play::Patch();
     ::QueryPerformanceCounter(&t3);
+    ue_wrap::save_to_slot_hook::Patch();  // logs its own failure
+    ::QueryPerformanceCounter(&t4);
     const auto ms = [&freq](const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
         return static_cast<double>(b.QuadPart - a.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
     };
     UE_LOGI("boot: the engine patches took %.1f ms on the loader's call (ProcessEvent %.1f, the script "
-            "loop %.1f, EndPlay %.1f)", ms(t0, t3), ms(t0, t1), ms(t1, t2), ms(t2, t3));
+            "loop %.1f, EndPlay %.1f, SaveGameToSlot %.1f)", ms(t0, t4), ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4));
 }
 
 }  // namespace
