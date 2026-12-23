@@ -4,6 +4,7 @@
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/mod_data/legacy_note.h"
+#include "coop/moderation/record_file.h"
 #include "coop/moderation/store_observer.h"
 #include "ue_wrap/core/log.h"
 
@@ -12,11 +13,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
-#include <cstring>
 #include <ctime>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <mutex>
 
 namespace fs = std::filesystem;
@@ -36,51 +34,16 @@ AddressIndex g_index;                  // guarded by g_setMutex
 
 coop::moderation::StoreObserver g_observer;
 
-// 32 hex digits, either case.
-bool IsHex32(std::string_view s) {
-    if (s.size() != 32) return false;
-    for (char c : s)
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
-    return true;
-}
-
-bool IsLowerHex32(std::string_view s) {
-    if (!IsHex32(s)) return false;
-    for (char c : s)
-        if (c >= 'A' && c <= 'F') return false;
-    return true;
-}
-
-// Copy `s` into a fixed field, cut on a UTF-8 boundary below the field's capacity.
-template <size_t N>
-void SetField(char (&dst)[N], const std::string& s) {
-    const std::string cut = coop::text::CapUtf8Bytes(s, N - 1);
-    std::memcpy(dst, cut.data(), cut.size());
-    dst[cut.size()] = '\0';
-}
+using coop::record_file::IsHex32;
+using coop::record_file::IsLowerHex32;
+using coop::record_file::ReadString;
+using coop::record_file::SetField;
+using coop::record_file::ShortId;
 
 Entry* FindById(std::vector<Entry>& set, std::string_view id) {
     for (auto& e : set)
         if (id == e.id) return &e;
     return nullptr;
-}
-
-// The first eight characters of an id for a log line (the id may not be NUL-terminated).
-struct ShortId {
-    char text[9] = {};
-    explicit ShortId(std::string_view id) {
-        std::memcpy(text, id.data(), std::min<size_t>(id.size(), 8));
-    }
-};
-
-// The pieces of ParseBans, one per field kind. Each returns false when the field is present and
-// of the wrong type; an absent field leaves `out` as it was.
-bool ReadString(const nlohmann::json& rec, const char* key, std::string* out) {
-    const auto it = rec.find(key);
-    if (it == rec.end()) return true;
-    if (!it->is_string()) return false;
-    *out = it->get<std::string>();
-    return true;
 }
 
 // Write the whole set to bans.json. Caller holds g_writeMutex and NOT g_setMutex: the set was
@@ -211,21 +174,12 @@ void ReadSet(const std::wstring& serverDir) {
     std::vector<Entry> loaded;
     if (!serverDir.empty()) {
         const fs::path path = fs::path(serverDir) / L"bans.json";
-        std::error_code ec;
-        const bool exists = fs::exists(path, ec);
-        if (!ec && exists) {
-            std::string text;
-            bool readable = false;
-            {
-                std::ifstream f(path, std::ios::binary);
-                if (f) {
-                    text.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-                    readable = !f.bad();
-                }
-            }
+        const coop::record_file::WholeFile file = coop::record_file::ReadWhole(path);
+        if (file.state != coop::record_file::FileState::Absent) {
             std::vector<std::string> problems;
             int skipped = 0;
-            if (!readable || !ParseBans(text, &loaded, &problems, &skipped)) {
+            if (file.state == coop::record_file::FileState::Unreadable ||
+                !ParseBans(file.text, &loaded, &problems, &skipped)) {
                 loaded.clear();
                 g_readOnly.store(true, std::memory_order_release);
                 UE_LOGE("ban_list: %s is unreadable -- no bans are enforced, and the file is not "
@@ -241,10 +195,6 @@ void ReadSet(const std::wstring& serverDir) {
                 UE_LOGI("ban_list: loaded %zu ban(s) from %s", loaded.size(),
                         ue_wrap::log::Text(path.wstring()).c_str());
             }
-        } else if (ec) {
-            g_readOnly.store(true, std::memory_order_release);
-            UE_LOGE("ban_list: %s is unreadable -- no bans are enforced, and the file is not "
-                    "rewritten this session", ue_wrap::log::Text(path.wstring()).c_str());
         }
     }
 

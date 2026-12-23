@@ -448,6 +448,7 @@ set(VOTVCOOP_SOURCES
     src/coop/moderation/ban_list_selftest.cpp
     src/coop/moderation/cremate.cpp
     src/coop/moderation/moderation.cpp
+    src/coop/moderation/record_file.cpp
     src/coop/moderation/seen_players.cpp
     src/coop/server_profile/server_profile.cpp
     src/coop/server_profile/server_profile_selftest.cpp
