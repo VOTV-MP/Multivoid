@@ -85,6 +85,10 @@ void Judge() {
         return;
     }
     if (ui::server_browser_surface::IsOpen()) {
+        if (!g_skipDialog && ui::native_surface::ModalShown()) {   // a password box or a notice over the browser: it is answered first
+            Say(kAnswerDialog);
+            return;
+        }
         ui::server_browser_native::Close();
         Say("the server browser closed");
         return;
