@@ -1,13 +1,13 @@
 // coop/dev/explosion_drill.h -- [dev] the explosion lane's drill (ini explosion_drill=off|dissolve|apply|coast|
-// spawn_malformed|source_host|source_client|source_shots|request_* / env VOTVCOOP_EXPLOSION_DRILL). Each arm runs the roles named.
+// spawn_malformed|source_host|source_client|source_shots|fuse_client|request_* / env VOTVCOOP_EXPLOSION_DRILL).
 // dissolve (CLIENT acts): a bomb barrel is broken in the world load (the dissolve comes by class name) and in the
 // loaded world (by class); its explosion must never reach begin-play, and the dissolved actor must be gone.
-// apply, coast, spawn_malformed (HOST and CLIENT; nobody walks): a blast point B near the client; apply blasts the
-// three classes (each applied once, narrowed, rune check refused, nothing dropped), coast blasts papers between B and
-// the puppet (two copies fly over 100 cm, all four rest, none driven), spawn_malformed sends one valid ExplosionSpawn
-// and four with one broken field (each dropped).
+// apply, coast, spawn_malformed (HOST and CLIENT; nobody walks): a blast point B near the client; apply blasts the three
+// classes (each applied once, narrowed, rune check refused, nothing dropped), coast blasts papers between B and the puppet
+// (two copies fly over 100 cm, all four rest, none driven), spawn_malformed sends one valid ExplosionSpawn and four broken.
 // source_host, source_client (the named role acts, the other reads; a count, no verdict): which peer's game reaches
 // the birth of each explosion source, through the game's own verbs (a refused one ends its leg alone).
+// fuse_client (HOST and CLIENT, a verdict): what the client throws ends with a blast on the host, no copy left on it.
 // request_* (HOST and CLIENT, a verdict): the client's game causes ONE explosion of its own (a rocket, sticky bombs,
 // a held grenade or pipe bomb, the pilled player ...); each half counts its own request lane, the host's blast reaches
 // the client once, and PASS prints only after the arm's projectiles are gone. Every wait is a counter's rise, a rest or

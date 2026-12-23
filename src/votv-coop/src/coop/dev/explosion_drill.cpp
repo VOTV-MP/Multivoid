@@ -73,6 +73,7 @@ Arm ArmOf() {
         if (v == "source_host") return Arm::SourceHost;
         if (v == "source_client") return Arm::SourceClient;
         if (v == "source_shots") return Arm::SourceShots;
+        if (v == "fuse_client") return Arm::FuseClient;
         if (v == "request_witch") return Arm::RequestWitch;
         Arm request{};
         if (detail::RequestArmFromName(v, request)) return request;
@@ -291,6 +292,7 @@ void Tick(coop::net::Session* s) {
     if (s->role() == coop::net::Role::Host) {
         if (!s->connected()) return;
         if (witch) detail::WitchHostTick();
+        else if (arm == Arm::FuseClient) detail::FuseHostTick(*s);
         else detail::HostTick(*s, arm);
     } else if (ClientRuns(s)) {
         if (witch) detail::WitchClientTick();
@@ -305,6 +307,7 @@ void OnDisconnect() {
     detail::ClientReset();
     detail::SourceReset();
     detail::WitchReset();
+    detail::FuseReset();
 }
 
 }  // namespace coop::dev::explosion_drill

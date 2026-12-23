@@ -6,7 +6,7 @@
 CFG_ENUM(explosion_drill, "explosion_drill", "dev", "off", "off|dissolve|apply|coast|spawn_malformed|source_host|source_client|source_shots"
     "|request_rocket|request_sticky|request_detonate|request_detonate_switch|request_hand|request_hand_poop"
     "|request_hand_soap|request_pipe|request_self|request_thrown|request_switch|request_expiry|request_rocket_early"
-    "|request_witch|request_rocket_rapid",
+    "|request_witch|request_rocket_rapid|fuse_client",
     "VOTVCOOP_EXPLOSION_DRILL",
     "Drill, the explosion lane's arms; each runs the roles it names. dissolve (the CLIENT acts, the host only "
     "hosts): a bomb barrel is spawned and broken once while the client's world loads and once in the loaded world; "
@@ -35,7 +35,11 @@ CFG_ENUM(explosion_drill, "explosion_drill", "dev", "off", "off|dissolve|apply|c
     "half counts its own lane and the host's blast must reach the client once: a count past its want is FAIL at once, one still short at the 120 s bound is INVALID, on every request arm. request_rocket_rapid is the rocket arm with "
     "the rapid launcher (prop_funGun_rpg_rapid_C, a subclass of the plain one) in the client's hand: nothing is staged for the "
     "host, which says 'held-class: <cls> listed on the host: yes|no', and its shots judge must take the shot (one report judged, no refusal); the red is the host's held_class_exact, "
-    "FAIL at the host's first refusal. Run it on a fresh host world.")
+    "FAIL at the host's first refusal. Run it on a fresh host world. fuse_client (HOST and CLIENT, a verdict): the "
+    "client throws a grenade, a pipe bomb and a grenade with 0.05 s of fuse left, each after the one before is over; "
+    "the host holds each copy's fuse 0.5 s longer (the third's at 0.5 s). 'rig: VERDICT explosion-fuse' is PASS from "
+    "the client once every throw had a blast of the host's applied there and left no copy, FAIL from the host at the "
+    "first that ended with no blast, INVALID on a bound. Its red is the client's prop_act_port_gate_off.")
 CFG_FLAG(explosion_birth_log, "explosion_birth_log", "dev", false, "VOTVCOOP_EXPLOSION_BIRTH_LOG",
     "Off by default. When on, a host or single-player game logs one line per explosion born, naming the class of "
     "the Blueprint that spawned it (the client already logs this when it dissolves one, and adds where the "

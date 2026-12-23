@@ -330,6 +330,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/explosion_drill.cpp
     src/coop/dev/explosion_drill_client.cpp
     src/coop/dev/explosion_drill_fixture.cpp
+    src/coop/dev/explosion_drill_fuse.cpp
     src/coop/dev/explosion_drill_host.cpp
     src/coop/dev/explosion_drill_request.cpp
     src/coop/dev/explosion_drill_request_host.cpp

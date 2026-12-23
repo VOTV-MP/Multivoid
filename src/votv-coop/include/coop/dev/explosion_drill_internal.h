@@ -3,8 +3,8 @@
 // (coop/dev/explosion_drill_client.cpp), the source arms' legs both roles run (coop/dev/explosion_drill_source.cpp,
 // its measure legs in coop/dev/explosion_drill_source_measure.cpp, the shots arm's in
 // coop/dev/explosion_drill_source_shots.cpp), the request arms' two halves (coop/dev/explosion_drill_request.cpp,
-// coop/dev/explosion_drill_request_host.cpp) and the witch car arm (coop/dev/explosion_drill_witch.cpp).
-// Dev only; game thread.
+// coop/dev/explosion_drill_request_host.cpp), the witch car arm (coop/dev/explosion_drill_witch.cpp) and the fuse arm
+// (coop/dev/explosion_drill_fuse.cpp). Dev only; game thread.
 
 #pragma once
 
@@ -38,7 +38,7 @@ constexpr int kMinFlown = 2;
 constexpr int   kPapers = 4;
 
 enum class Arm : uint8_t { Off, Dissolve, Apply, Coast, SpawnMalformed, SourceHost, SourceClient, SourceShots,
-                           RequestRocket, RequestSticky, RequestDetonate, RequestDetonateSwitch, RequestHand,
+                           FuseClient, RequestRocket, RequestSticky, RequestDetonate, RequestDetonateSwitch, RequestHand,
                            RequestHandPoop, RequestHandSoap, RequestPipe, RequestSelf, RequestThrown, RequestSwitch,
                            RequestExpiry, RequestRocketEarly, RequestWitch, RequestRocketRapid };
 inline bool IsSource(Arm a) { return a == Arm::SourceHost || a == Arm::SourceClient || a == Arm::SourceShots; }
@@ -156,5 +156,15 @@ void RequestHostReset();
 void WitchHostTick();
 void WitchClientTick();
 void WitchReset();
+
+// ---- the fuse arm (explosion_drill_fuse.cpp) ----
+//
+// fuse_client: the client throws three explosives from its hand; the host judges that each ends with a blast of the host's
+// own copy, and the client that none is left in its world. FuseClientTick runs once the client's pawn rests;
+// FuseHostTick from the first Tick the client is connected, so it hears the first throw's birth. FuseReset puts back the
+// host's guard.
+void FuseClientTick();
+void FuseHostTick(coop::net::Session& s);
+void FuseReset();
 
 }  // namespace coop::dev::explosion_drill::detail

@@ -6,10 +6,10 @@
 // The request arms' client half (explosion_drill_request.cpp) acts through the same verbs and the host's half
 // (explosion_drill_request_host.cpp) holds the same guard; the drill's host half (explosion_drill_host.cpp) puts it
 // back when it abandons.
-// Private to coop/dev: those seven files, the witch car arm (explosion_drill_witch.cpp: the guard, the crate) and the
-// hostile drill's explosion family (its client and host halves hold the same guard and take the same items) include
-// it, as does the fire ignite drill (the hand's item and the reflected reads and writes) and the shots drill (the guard, the
-// hand verbs and the reflected reads and writes). Dev only; game thread.
+// Private to coop/dev: those seven files, the witch car arm (explosion_drill_witch.cpp: the guard, the crate), the fuse
+// arm (explosion_drill_fuse.cpp: the held legs' steps) and the hostile drill's explosion family (its client and host
+// halves hold the same guard and take the same items) include it, as does the fire ignite drill (the hand's item and the
+// reflected reads and writes) and the shots drill (the guard, the hand verbs and those reads and writes). Dev only; game thread.
 
 #pragma once
 

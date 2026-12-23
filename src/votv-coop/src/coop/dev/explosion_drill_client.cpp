@@ -34,8 +34,8 @@ namespace {
 
 constexpr auto  kClientBound = std::chrono::seconds(120);  // from the client's world-ready edge
 
-enum class CPhase : uint8_t { Edge, Join, Rest, Fixture, Apply, Malformed, Source, Request, Find, Settle, Blast, Fly,
-                              Done };
+enum class CPhase : uint8_t { Edge, Join, Rest, Fixture, Apply, Malformed, Source, Request, Fuse, Find, Settle, Blast,
+                              Fly, Done };
 
 struct Client {
     CPhase            phase = CPhase::Edge;
@@ -296,7 +296,10 @@ void ClientTick(Arm arm) {
         if (pawn) NoteSpeed(c.pawn, Len(E::GetActorVelocity(pawn)));
         else c.pawn = Rest{};
         if (AtRest(c.pawn))
-            return ClientEnter(IsSource(arm) ? CPhase::Source : IsRequest(arm) ? CPhase::Request : CPhase::Fixture);
+            return ClientEnter(IsSource(arm)         ? CPhase::Source
+                               : IsRequest(arm)      ? CPhase::Request
+                               : arm == Arm::FuseClient ? CPhase::Fuse
+                                                        : CPhase::Fixture);
         if (Past(c.at, kBound)) ClientAbandon("the client's pawn never rested");
         return;
     }
@@ -319,6 +322,7 @@ void ClientTick(Arm arm) {
     case CPhase::Request:
         if (RequestClientTick(arm, c.sync, c.req, c.shots)) c.phase = CPhase::Done;
         return;
+    case CPhase::Fuse: return FuseClientTick();
     case CPhase::Find:
     case CPhase::Settle:
     case CPhase::Blast:
