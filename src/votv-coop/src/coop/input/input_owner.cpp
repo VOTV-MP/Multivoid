@@ -17,6 +17,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/engine/widget_focus.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -69,8 +70,6 @@ ue_wrap::CachedObjRef g_lastOwner;
 
 void* g_clsUserWidget = nullptr;
 void* g_fnHasKeyboardFocus = nullptr;
-// Resolved once; rejects widget templates (IsLiveWidgetInstance).
-void* g_clsWidgetBPGC = nullptr;
 void* g_fnHasUserFocusedDescendants = nullptr;
 // The local PlayerController, read once per full scan. Null means the
 // descendant question cannot be asked, and then no ownership is claimed rather than falling
@@ -209,7 +208,6 @@ void ResolveOnce() {
     void* widgetCls = R::FindClass(L"Widget");
     if (widgetCls) {
         g_fnHasKeyboardFocus = R::FindFunction(widgetCls, L"HasKeyboardFocus");
-        g_clsWidgetBPGC = R::FindClass(L"WidgetBlueprintGeneratedClass");
         g_fnHasUserFocusedDescendants =
             R::FindFunction(widgetCls, L"HasUserFocusedDescendants");
     }
@@ -300,25 +298,6 @@ bool CallBoolNoArgs(void* widget, void* fn) {
     return ret;
 }
 
-// Whether a widget is a live instance rather than a template. Every
-// WidgetBlueprintGeneratedClass stores a template tree, and templates dominate the UserWidget
-// population; the Default__ test does not catch them, since a template's immediate Outer is a
-// UWidgetTree like a live instance's. The discriminator is further up: a template's chain
-// reaches its generated class, a live widget's a UUserWidget or the World. Without this the
-// 1 Hz scan issued about 9,300 reflected HasKeyboardFocus dispatches per pass, in one frame; with
-// it, 3,733 -- and since a widget that answers no is then asked the second question, the pass
-// still costs 7,466 dispatches and 9-15 ms in that one frame, measured on an idle two-peer
-// session whose own frame is 8.6 ms. The filter is a reduction, not a fix. The cached class is
-// pointer-compared; ClassNameOf allocates.
-bool IsLiveWidgetInstance(void* o) {
-    void* outer = R::OuterOf(o);
-    for (int d = 0; outer && d < 8; ++d) {
-        if (R::NameStartsWith(R::NameOf(outer), L"Default__")) return false;
-        if (g_clsWidgetBPGC && R::ClassOf(outer) == g_clsWidgetBPGC) return false;
-        outer = R::OuterOf(outer);
-    }
-    return true;
-}
 // User-0 Slate focus, on the widget itself or on anything inside it; both terms are
 // user-0-scoped. HasKeyboardFocus is an exact-widget test, true only while focus sits on the
 // user widget itself, which is what SetInputMode_GameAndUIEx leaves when a menu opens; the
@@ -493,7 +472,11 @@ void TickGameThread(bool doFullScan) {
         // NameStartsWith: a ToString per widget per scan allocated.
         if (R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
         if (!R::IsLive(o)) continue;
-        if (!IsLiveWidgetInstance(o)) continue;
+        // Without the template test the 1 Hz scan issued about 9,300 reflected HasKeyboardFocus dispatches per pass, in
+        // one frame; with it, 3,733 -- and since a widget that answers no is then asked the second question, the pass still
+        // costs 7,466 dispatches and 9-15 ms in that one frame, measured on an idle two-peer session whose own frame is
+        // 8.6 ms. The filter is a reduction, not a fix.
+        if (!ue_wrap::umg::IsLiveWidgetInstance(o)) continue;
         ++asked;
         if (OwnsUserZeroFocus(o)) { owns = true; Remember(o); g_lastOwner.Set(o); }
     }
@@ -604,6 +587,22 @@ bool KeyFreeOfTextOwner(unsigned vk) {
         return !g_scanOwnsText.load(std::memory_order_relaxed);
     }
     return !GameOwnsText();
+}
+
+bool TextFieldTakes(unsigned vk) {
+    if (OverlayOwnsText()) return true;   // a field of ours or a join's cover holds every key, the mute on a mouse button too
+    switch (vk) {
+        case VK_LBUTTON: case VK_RBUTTON: case VK_MBUTTON: case VK_XBUTTON1: case VK_XBUTTON2:
+            return false;   // a mouse button types nothing
+        default:
+            break;
+    }
+    if (!KeyCouldBeConsumedByText(vk)) return false;
+    // In game-only input the engine holds the focus on the viewport: with no interface up there is no field to ask.
+    void* const iface = ActiveInterfaceCached();
+    bool gameOnly = false;
+    if (GameInputModeSeen(gameOnly) && gameOnly && !iface) return false;
+    return ue_wrap::umg::TextFieldFocused(iface);
 }
 
 }  // namespace coop::input::input_owner

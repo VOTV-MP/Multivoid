@@ -70,7 +70,9 @@ Voice multiplexes over the session, with no second port. The shape is Simple Voi
 ported: mono at 48 kilohertz in twenty-millisecond Opus frames with in-band correction for a
 few percent of loss, captured on the audio device's own callback, gated by push-to-talk on G by
 default or by a level threshold, with a gain and a rolling-peak limiter
-(`coop/voice/voice_capture`). Frames stream unreliable through the host, sequence-stamped
+(`coop/voice/voice_capture`). A voice key (talk, whisper, radio or mute) is taken at its press, and only when that press
+is not typed into a text field, the game's or ours: an open screen with no focused field leaves the key to the voice
+(`coop/voice/voice_keys`) `[V]`. Frames stream unreliable through the host, sequence-stamped
 (`coop/voice/voice_chat`). On receive, a per-slot jitter buffer delivers in-order frames at once
 and sorts the rest, a small gap is concealed by the decoder and a large one resets it, a channel
 prebuffers about a hundred milliseconds after silence (`coop/voice/voice_playback`). The decoded
@@ -178,7 +180,7 @@ A ping is transient: a joiner gets none of the live ones.
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |

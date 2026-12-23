@@ -9,6 +9,7 @@
 #include "coop/dev/solo_tilde_drill.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
+#include "coop/voice/voice_keys.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/chat/chat_lines.h"
 #include "ui/cheat_event_binds.h"
@@ -120,6 +121,7 @@ bool Body(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t&
     ui::overlay_diag::NoteWndProcMsg(msg);
     ui::overlay_diag::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);
+    coop::voice_keys::OnWindowMessage(msg, wParam, lParam);   // before anything takes a message; it takes none
     if (msg == WM_SIZE) ue_wrap::game_thread::Post([] { ui::chat_lines::OnViewportResized(); });
     if (ui::native_keys::OnWindowMessage(msg, wParam, lParam)) {
         result = 0;

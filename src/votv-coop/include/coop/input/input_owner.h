@@ -95,4 +95,9 @@ bool MayTakeKey(unsigned vk);
 // now. A dev drill running in a window nobody has focused asks this to learn every other gate holds.
 bool KeyFreeOfTextOwner(unsigned vk);
 
+// Whether a press of `vk` made now is typed into a text field (a join's cover counts as one: it takes every key): what a
+// voice key asks at its press. Unlike KeyFreeOfTextOwner, an open screen with no focused field takes nothing, so a
+// player talks at the signal desk. Game thread, and not from the window procedure: it makes reflected calls.
+bool TextFieldTakes(unsigned vk);
+
 }  // namespace coop::input::input_owner

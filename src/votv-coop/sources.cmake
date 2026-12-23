@@ -416,6 +416,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/door_dent_sync.cpp
     src/coop/voice/voice_chat.cpp
     src/coop/voice/voice_capture.cpp
+    src/coop/voice/voice_keys.cpp
     src/coop/voice/voice_engine_play.cpp
     src/coop/voice/voice_gain.cpp
     src/coop/voice/voice_playback.cpp

@@ -27,10 +27,6 @@ namespace coop::voice {
 
 struct CaptureConfig {
     bool        activationMode = false;  // false = PTT (SVC default), true = voice-activation
-    int         pttVk = 'G';             // matches the voice.ptt_key default; always overwritten
-                                         // by voice_chat's config read before capture opens
-    int         whisperVk = 0;           // 0 = whisper disabled
-    int         radioVk = 0;             // the radio key; 0 = no radio. Overwritten by voice_chat's config read
     bool        radioHold = false;       // dev: the radio key counts as held (voice_radio_hold: the camcorder arm's speaker on the radio)
     bool        radioFlagOff = false;    // dev red: the radio key sends its frames unflagged (voice_radio_flag_off)
     float       thresholdDb = -50.0f;    // activation-mode peak threshold
@@ -78,8 +74,8 @@ public:
     void  BurstFrames(int frames, Burst kind);
     // The last burst's frames are all made and its stop marker is too (true before any burst).
     bool  BurstIdle() const { return burstLeft_.load(std::memory_order_acquire) == 0 && !transmitting_.load(std::memory_order_relaxed); }
-    // Any of the three talk keys is down now, behind the same gates a frame reads them through, or a developer burst
-    // waits. Answers with no device open. Any thread.
+    // Any of the three talk keys is held now (coop/voice/voice_keys), behind the same gates a frame reads them through,
+    // or a developer burst waits. Answers with no device open. Any thread.
     bool  TalkKeyHeld() const;
     // The last frame's peak in dB after the gain, muted or not; kept while no frame comes. Any thread.
     float MicLevelDb() const { return levelDb_.load(std::memory_order_relaxed); }
@@ -89,12 +85,6 @@ public:
     // Live-tunable from the settings rows' subscribers (atomics; the callback reads per frame).
     void SetGainDb(float db) { gainDb_.store(db, std::memory_order_relaxed); }
     void SetThresholdDb(float db) { thresholdDb_.store(db, std::memory_order_relaxed); }
-    // The three keys the capture thread polls; 0 = none (a push-to-talk key of 0 never opens the voice).
-    void SetKeys(int ptt, int whisper, int radio) {
-        pttVk_.store(ptt, std::memory_order_relaxed);
-        whisperVk_.store(whisper, std::memory_order_relaxed);
-        radioVk_.store(radio, std::memory_order_relaxed);
-    }
     bool  ActivationMode() const { return cfg_.activationMode; }
 
     // Capture-device names for the menu picker (one-shot enumeration; safe
@@ -105,7 +95,7 @@ private:
     // The talk keys as they read now.
     struct TalkKeys {
         bool foreground = false;  // our window has the focus (always, in tone mode): the whole voice stands behind it
-        bool ptt = false, whisper = false, radio = false;  // held, and no text field of ours owns the keys
+        bool ptt = false, whisper = false, radio = false;  // taken and held, and no text field of ours owns the keys
     };
     TalkKeys ReadTalkKeys() const;
     void ProcessFrame(const int16_t* samples);  // one 960-sample frame through the state machine
@@ -147,9 +137,6 @@ private:
     std::atomic<float> levelDb_{-127.0f};
     std::atomic<float> gainDb_{0.0f};
     std::atomic<float> thresholdDb_{-50.0f};
-    std::atomic<int>   pttVk_{'G'};
-    std::atomic<int>   whisperVk_{0};
-    std::atomic<int>   radioVk_{0};
 
     CaptureConfig cfg_{};
     bool running_ = false;

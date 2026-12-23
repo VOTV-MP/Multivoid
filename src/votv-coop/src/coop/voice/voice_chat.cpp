@@ -2,7 +2,6 @@
 
 #include "coop/voice/voice_chat.h"
 
-#include "coop/input/input_owner.h"  // IsForeground, OverlayOwnsText -- the cross-process key gate
 #include "coop/input/key_token.h"
 #include "coop/net/session.h"
 #include "coop/notice/hint_feed.h"
@@ -12,6 +11,7 @@
 #include "coop/voice/jam.h"
 #include "coop/voice/voice_capture.h"
 #include "coop/voice/voice_engine_play.h"
+#include "coop/voice/voice_keys.h"
 #include "coop/voice/voice_playback.h"
 
 #include "coop/config/config.h"
@@ -20,8 +20,6 @@
 #include "ue_wrap/core/log.h"
 
 #include "l10n/l10n.h"
-
-#include <Windows.h>
 
 #include <atomic>
 #include <chrono>
@@ -53,8 +51,6 @@ bool g_started = false;  // devices opened this session
 // frequent line in a client log.
 bool g_installed = false;
 bool g_loopback = false;
-int  g_muteVk = 0;
-bool g_muteKeyWasDown = false;
 uint32_t g_sendSeq = 0;
 
 // Display-only per-slot wire state (VoiceState).
@@ -129,6 +125,13 @@ void SendLocalState(coop::net::Session* s) {
     g_sentOnce = true;
 }
 
+// A taken press of the mute key (coop/voice/voice_keys): it acts in a running session with voice on.
+void ToggleMuteByKey() {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || !g_started || !g_enabled) return;
+    g_capture.SetMuted(!g_capture.Muted());
+}
+
 // Open (or reopen) both devices from the current voice.* config. Game thread
 // only -- Install + the device-row restart path.
 void StartDevices() {
@@ -137,9 +140,6 @@ void StartDevices() {
     // _THRESHOLD_DB / _TEST_TONE / _LOOPBACK -- the autonomous tone smoke's
     // overrides) ride the registry rows inside Resolve*.
     cc.activationMode = CFG::ResolveEnum(coop::config_registry::rows::voice_mode) == "activation";
-    cc.pttVk = PttKey();
-    cc.whisperVk = WhisperKey();
-    cc.radioVk = RadioKey();
     cc.radioHold = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_hold);
     cc.radioFlagOff = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_flag_off);
     cc.thresholdDb = CFG::ResolveFloat(coop::config_registry::rows::voice_threshold_db);
@@ -149,7 +149,7 @@ void StartDevices() {
     cc.toneHz = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_hz));
     cc.toneOnMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_on_ms));
     cc.toneOffMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_off_ms));
-    g_muteVk = MuteKey();
+    coop::voice_keys::SetKeys(PttKey(), WhisperKey(), RadioKey(), MuteKey());
     g_loopback = CFG::ResolveFlag(coop::config_registry::rows::voice_loopback);
 
     coop::voice::PlaybackConfig pc;
@@ -202,11 +202,10 @@ void OnVoiceDeviceRowChanged() {
     RequestDevicesRestart();
 }
 
-// The four keys changed (the Binds screen's rows, the ini): the capture thread polls them live and the mute key is the game
-// thread's, so a key needs no device reopen.
+// The four keys changed (the Binds screen's rows, the ini): voice_keys reads them live, so a key needs no device reopen.
 void OnVoiceKeyRowChanged() {
-    g_capture.SetKeys(PttKey(), WhisperKey(), RadioKey());
-    g_muteVk = MuteKey();
+    if (!g_started) return;   // the next session's StartDevices reads them
+    coop::voice_keys::SetKeys(PttKey(), WhisperKey(), RadioKey(), MuteKey());
 }
 
 // The setting's own change event: engine calls are game-thread, so it raises a flag the next Tick answers.
@@ -287,6 +286,7 @@ void Install(coop::net::Session* session) {
     // after this open of the same devices.
     g_restartRequested.store(false, std::memory_order_release);
     g_throughGameChanged.store(false, std::memory_order_release);
+    coop::voice_keys::SetMuteToggle(&ToggleMuteByKey);
     StartDevices();
     g_started = true;
 }
@@ -307,17 +307,6 @@ void Tick() {
     // The output switch: every open voice ends and the next spurt opens on the new path. A device reopen above already read the row.
     if (g_throughGameChanged.exchange(false, std::memory_order_acq_rel))
         g_playbackOk = g_playback.SetThroughGame(CFG::ResolveFlag(coop::config_registry::rows::voice_through_game));
-
-    // Mute-key toggle edge (GT poll, GetAsyncKeyState -- foreground-gated: the key is
-    // global across processes, same hazard as the capture-thread PTT gate). Also
-    // text-capture-gated: no mute toggle while typing the key into chat.
-    if (g_muteVk != 0) {
-        const bool down = coop::input::input_owner::IsForeground() &&
-                          !coop::input::input_owner::OverlayOwnsText() &&
-                          (GetAsyncKeyState(g_muteVk) & 0x8000) != 0;
-        if (down && !g_muteKeyWasDown) g_capture.SetMuted(!g_capture.Muted());
-        g_muteKeyWasDown = down;
-    }
 
     // Tone mode synthesizes on the game thread.
     g_capture.TickTone();
@@ -452,6 +441,7 @@ void OnDisconnectSlot(int slot) {
 
 void OnDisconnect() {
     coop::voice::jam::OnDisconnect();
+    coop::voice_keys::SetKeys(0, 0, 0, 0);   // no key is judged with no session
     g_capture.Stop();
     g_playback.Stop();
     // A session's volumes end with it (Stop returns early when playback never ran, so it cannot be the place).

@@ -7,7 +7,8 @@
 // Wiring (the subsystems registry shape): Install reads voice.* config, opens capture and
 // playback and resets state. Tick runs the tone-mode synth, seq-stamps encoded mic frames into
 // Session::SendVoiceFrame, drains the voice inbox into per-slot jitter buffers, decodes, snaps
-// listener and speaker positions for the mixer, and walks the mute-key and VoiceState edges.
+// listener and speaker positions for the mixer, and walks the VoiceState edges. The keys' presses come from
+// coop/voice/voice_keys.
 // The rest of the surface is the wire and teardown entries declared below.
 //
 // The nameplates and the Players page read PeerVoiceStateFor, the HUD's voice lines the answers

@@ -3,9 +3,8 @@
 #include "coop/voice/voice_capture.h"
 
 #include "coop/input/input_owner.h"  // IsForeground, OverlayOwnsText -- the cross-process PTT gate
+#include "coop/voice/voice_keys.h"
 #include "ue_wrap/core/log.h"
-
-#include <Windows.h>
 
 #include <chrono>
 #include <cmath>
@@ -71,7 +70,6 @@ bool Capture::Start(const CaptureConfig& cfg) {
     cfg_ = cfg;
     gainDb_.store(cfg.gainDb, std::memory_order_relaxed);
     thresholdDb_.store(cfg.thresholdDb, std::memory_order_relaxed);
-    SetKeys(cfg.pttVk, cfg.whisperVk, cfg.radioVk);
     toneMode_ = cfg.testTone;
 
     int err = 0;
@@ -161,8 +159,7 @@ bool Capture::Start(const CaptureConfig& cfg) {
     }
     device_ = dev;
     running_ = true;
-    UE_LOGI("voice_capture: capture running (48 kHz mono, %s mode, ptt=0x%X)",
-            cfg.activationMode ? "activation" : "PTT", cfg.pttVk);
+    UE_LOGI("voice_capture: capture running (48 kHz mono, %s mode)", cfg.activationMode ? "activation" : "PTT");
     return true;
 }
 
@@ -213,23 +210,18 @@ void Capture::PushFrame(const EncodedFrame& f) {
 
 Capture::TalkKeys Capture::ReadTalkKeys() const {
     TalkKeys k;
-    // Foreground gate: GetAsyncKeyState is GLOBAL across processes, so two same-PC instances
-    // BOTH transmit on one PTT press (the same trap freecam.cpp's InputDriverThread hit). Every
-    // key read is gated on "the foreground window is OURS" -- cheap user32 calls, safe on the
-    // mic thread -- and so is activation-mode capture, so there is no hot mic while alt-tabbed.
-    // Tone mode is exempt: the headless smoke has no focused window at all.
+    // Foreground gate: two instances on one PC must not both transmit on one key, and activation-mode capture stands
+    // behind it too, so there is no hot mic while alt-tabbed. Cheap user32 calls, safe on the mic thread. Tone mode is
+    // exempt: the headless smoke has no focused window at all.
     k.foreground = toneMode_ || coop::input::input_owner::IsForeground();
-    // Text-capture gate: while one of OUR text fields is capturing typed text (the chat bar, a rebind box), a
-    // physical KEY must not drive the mic. The field takes the character, so a PTT or whisper poll here would
-    // double-fire -- typing T into chat and then G would open the voice channel. KEY reads only; the activation-mode MIC path is
-    // unaffected, since typing does not change the mic level. Tone mode, headless and overlay-less, stays exempt.
-    if (!k.foreground || (!toneMode_ && coop::input::input_owner::OverlayOwnsText())) return k;
-    const int whisperVk = whisperVk_.load(std::memory_order_relaxed);
-    const int radioVk = radioVk_.load(std::memory_order_relaxed);
-    const int pttVk = pttVk_.load(std::memory_order_relaxed);
-    k.ptt = (GetAsyncKeyState(pttVk) & 0x8000) != 0;
-    k.whisper = whisperVk != 0 && (GetAsyncKeyState(whisperVk) & 0x8000) != 0;
-    k.radio = radioVk != 0 && (GetAsyncKeyState(radioVk) & 0x8000) != 0;
+    // Text gate: while one of OUR text fields takes the typing (the chat bar, a rebind box) or a join's cover is up, no
+    // key drives the mic, one held since before the chat opened included. Whether a press was typed into a field of the
+    // game's was judged at the press (coop/voice/voice_keys). KEY reads only; the activation-mode MIC path is
+    // unaffected, since typing does not change the mic level.
+    if (!k.foreground || coop::input::input_owner::OverlayOwnsText()) return k;
+    k.ptt = coop::voice_keys::Held(coop::voice_keys::Key::Talk);
+    k.whisper = coop::voice_keys::Held(coop::voice_keys::Key::Whisper);
+    k.radio = coop::voice_keys::Held(coop::voice_keys::Key::Radio);
     return k;
 }
 
