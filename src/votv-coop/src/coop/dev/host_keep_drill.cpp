@@ -428,7 +428,7 @@ void Tick(coop::net::Session& session) {
         if (!g_armSaid) {
             g_armSaid = true;
             UE_LOGI("host-keep: [%c] armed, arm %s, life %d -- %s", host ? 'H' : 'C', ArmName().c_str(), LifeOf(),
-                    host ? "making five things beside the host, then removing two once the rejoiner has judged them"
+                    host ? "making its things, then removing them while the rejoiner loads and once it has judged"
                          : "waiting for the host's things");
         }
         host_keep_things::Tick(session, LifeOf(), ArmName());
@@ -464,6 +464,10 @@ void NoteHostAlone() {
     g_host = HostPhase::Alone;
     g_since = std::chrono::steady_clock::now();
     UE_LOGI("host-keep: [H] the last client left; the next connect snapshot is judged");
+}
+
+void NoteCaptured(int) {
+    if (CurrentArm() == Arm::Things) host_keep_things::NoteCaptured();
 }
 
 void NoteFixtureSent(void* actor, uint32_t id, uint8_t family) {

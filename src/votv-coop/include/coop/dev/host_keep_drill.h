@@ -13,8 +13,7 @@
 // event_alone: the same, fired after the client left, with the host alone. Its red is event_begin_needs_peer=1 (host).
 // atv_seat: the host rides a passenger seat of an ATV it spawned (the driver's row written for a slot nobody holds); once
 // it is alone its record, the ATV's row and its own sit must stand, and the rejoiner's copy must hold its row.
-// things: five things the host made while the client watched (coop/dev/host_keep_things) must reach the lone rejoiner, and
-// the host's later removals of two of them too.
+// things: what the host made (coop/dev/host_keep_things) must reach the lone rejoiner, and the host's removals too.
 
 #pragma once
 
@@ -36,6 +35,9 @@ void Tick(coop::net::Session& session);
 
 // HOST, net_pump's all-peers-gone branch, before its DisconnectAll (whichever edge that passes): the last client left.
 void NoteHostAlone();
+
+// HOST, join_capture: a joiner's save for `slot` was just cut.
+void NoteCaptured(int slot);
 
 // HOST, ambient_fixture_sync: the fixture on `actor` was sent to a peer under `id` (family as on the wire).
 void NoteFixtureSent(void* actor, uint32_t id, uint8_t family);

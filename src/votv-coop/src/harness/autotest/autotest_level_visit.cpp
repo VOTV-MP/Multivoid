@@ -727,6 +727,7 @@ void RunJoinClient() {
         Emit("joined_hid", Res::Invalid, "the host was not in the map when its first pose reached this joiner");
         return;
     }
+    LogVisitedMapCopies();
     if (Follows("joined_hid", 0, 1, r.firstSeq.load(), "the host is in the map and its copy is not hidden here at the first "
                 "pose this joiner applied", ""))
         UE_LOGI("level-visit: DONE client");
