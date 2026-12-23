@@ -4711,7 +4711,7 @@ msgstr ""
 "如果你以开放端口创建游戏，所有加入者无论如何都能看到你的地址。下次连接时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Who spawned what, added points or started an event. The host gets these, and the other players do if he allows it."
+msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

@@ -100,10 +100,17 @@ bool                   g_ignorePopups = false;
 bool                   g_noCoalesce = false;
 
 void RefreshPlaces() {
+    // Several Kinds share a row, and a read of a row can open the ini: each distinct row is read once.
+    std::string choice[kKindCount];
+    bool        hostOn[kKindCount];
     for (size_t i = 0; i < kKindCount; ++i) {
         const KindRows& k = kKinds[i];
-        const bool hostOn = !k.host || coop::config::ResolveFlag(*k.host);
-        g_places[i].store(PlaceFrom(hostOn, coop::config::ResolveEnum(*k.player)), std::memory_order_relaxed);
+        size_t p = 0, h = 0;
+        while (kKinds[p].player != k.player) ++p;
+        while (kKinds[h].host != k.host) ++h;
+        choice[i] = p < i ? choice[p] : coop::config::ResolveEnum(*k.player);
+        hostOn[i] = h < i ? hostOn[h] : (!k.host || coop::config::ResolveFlag(*k.host));
+        g_places[i].store(PlaceFrom(hostOn[i], choice[i]), std::memory_order_relaxed);
     }
 }
 

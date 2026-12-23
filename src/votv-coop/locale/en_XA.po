@@ -2995,8 +2995,8 @@ msgstr ""
 "\n"
 "If you host with an open port, everyone who joins sees your address either way. Applies to your next connection.]]"
 
-msgid "Who spawned what, added points or started an event. The host gets these, and the other players do if he allows it."
-msgstr "[[Who spawned what, added points or started an event. The host gets these, and the other players do if he allows it.]]"
+msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
+msgstr "[[Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it.]]"
 
 msgid "Why something you did was refused, and what you need to know. These always show."
 msgstr "[[Why something you did was refused, and what you need to know. These always show.]]"

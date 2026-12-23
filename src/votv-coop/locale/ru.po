@@ -293,7 +293,7 @@ msgstr "Игрок %1$s запустил событие %2$s"
 #: src/coop/cheats/cheat_told.cpp
 #, c-format
 msgid "%1$s triggered the event %2$s %3$d times"
-msgstr ""
+msgstr "Игрок %1$s запустил событие %2$s (раз: %3$d)"
 
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
@@ -818,7 +818,7 @@ msgstr "UDP-порт этой игры занят другой программ�
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Answers and warnings"
-msgstr ""
+msgstr "Ответы и предупреждения"
 
 #: src/ui/host_session_settings.cpp
 msgid "Anyone"
@@ -974,7 +974,7 @@ msgstr "Не удаётся связаться со списком сервер�
 
 #: src/coop/interactables/atv_passenger.cpp
 msgid "Cannot sit"
-msgstr ""
+msgstr "Нельзя сесть"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
@@ -982,7 +982,7 @@ msgstr "Осторожно"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Changed co-op rules"
-msgstr ""
+msgstr "Изменение правил коопа"
 
 #: src/ui/world_rules_window.cpp
 #, c-format
@@ -991,7 +991,7 @@ msgstr "Изменено относительно значений игры по
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Chat"
-msgstr ""
+msgstr "В чате"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Chat bubble"
@@ -1003,7 +1003,7 @@ msgstr "Размер текста чата"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Cheats players use"
-msgstr ""
+msgstr "Читы игроков"
 
 #: src/ui/game_build_dialog.cpp
 msgid "Check for an update"
@@ -1289,7 +1289,7 @@ msgstr "Соединение разорвано"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show"
-msgstr ""
+msgstr "Не показывать"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show custom content"
@@ -1321,11 +1321,11 @@ msgstr "Пасха"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Email and signal messages"
-msgstr ""
+msgstr "Сообщения о письмах и сигналах"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
-msgstr ""
+msgstr "Письма и сигналы"
 
 #: src/ui/chat/chat_bar.cpp
 msgid "Emoji: click one to add it, or type : and a name"
@@ -1567,7 +1567,7 @@ msgstr "Ключ хоста"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Host sleeping or saving"
-msgstr ""
+msgstr "Сон и сохранение хоста"
 
 #: src/ui/host_session_settings_build.cpp
 msgid "Host this game"
@@ -1661,11 +1661,11 @@ msgstr "Подключение к игре"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Joining and leaving"
-msgstr ""
+msgstr "Вход и выход игроков"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Joining and leaving messages"
-msgstr ""
+msgstr "Сообщения о входе и выходе"
 
 #: include/ui/browser_code_window.h
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
@@ -2106,15 +2106,15 @@ msgstr "Выкл."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Off: nobody in your game sees them, you included."
-msgstr ""
+msgstr "Выкл.: их не видит никто в вашей игре, включая вас."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Off: nobody in your game sees them, you included. A save that failed is always told."
-msgstr ""
+msgstr "Выкл.: их не видит никто в вашей игре, включая вас. О неудачном сохранении сообщается всегда."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Off: only you are told. On: the other players are too. Your own cheats are not announced."
-msgstr ""
+msgstr "Выкл.: об этом узнаёте только вы. Вкл.: узнают и остальные игроки. О ваших собственных читах не сообщается."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Off: other players see no plate over you, neither name nor health."
@@ -2167,10 +2167,8 @@ msgid "Online services: server list, hosting list, relay"
 msgstr "Онлайн-сервисы: список серверов, публикация игры, ретранслятор"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-#| msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
-msgstr "Входы, выходы и сообщения хоста показываются собственными всплывающими подсказками игры. Выкл.: в чате. Если в настройках игры выключено «Enable info popups», они идут в чат."
+msgstr "Эти сообщения получает только хост. Если в настройках самой игры выключено «Enable info popups», всплывающие сообщения идут в чат."
 
 #: src/coop/config/setting_words.cpp
 msgid "Only the host sleeping"
@@ -2325,7 +2323,7 @@ msgstr "Очки"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Popup"
-msgstr ""
+msgstr "Всплывающее"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Port (UDP)"
@@ -2720,11 +2718,11 @@ msgstr "Сообщения о смене скина"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Skin changes"
-msgstr ""
+msgstr "Смена скина"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Sleeping and saving messages"
-msgstr ""
+msgstr "Сообщения о сне и сохранении"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Slower hunger in larger groups"
@@ -2736,7 +2734,7 @@ msgstr "Снег"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Somebody is connecting"
-msgstr ""
+msgstr "Подключение игрока"
 
 #: src/coop/props/prop_act_lines.cpp
 msgid "Someone else has that item."
@@ -2853,7 +2851,7 @@ msgstr "«Телепорт», «Исключить» и «Забанить» в�
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when a player uses cheats"
-msgstr ""
+msgstr "Сообщать всем о читах игроков"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Terminal"
@@ -3871,29 +3869,27 @@ msgstr "Когда включено, Multivoid связывается со св�
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
-msgstr ""
+msgstr "О подключении, входе и выходе других игроков. Выкл.: этих сообщений не видит никто в вашей игре, включая вас."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-#| msgid "Tells you when somebody changes their skin, if the host allows these messages."
 msgid "When somebody changes their skin. The host can turn these off for everyone."
-msgstr "Сообщает, когда кто-то меняет скин, если хост разрешает такие сообщения."
+msgstr "Когда кто-то меняет скин. Хост может отключить эти сообщения для всех."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When somebody comes into the game or leaves it. The host can turn these off for everyone."
-msgstr ""
+msgstr "Когда кто-то входит в игру или выходит из неё. Хост может отключить эти сообщения для всех."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When somebody deletes an email or catches a signal. The host can turn these off for everyone."
-msgstr ""
+msgstr "Когда кто-то удаляет письмо или ловит сигнал. Хост может отключить эти сообщения для всех."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When the host changes a rule of the game."
-msgstr ""
+msgstr "Когда хост меняет правило игры."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
-msgstr ""
+msgstr "Когда хост спит или сохраняет игру. О неудачном сохранении сообщается всегда. Хост может отключить эти сообщения для всех."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
@@ -3946,12 +3942,12 @@ msgstr ""
 "Если вы создаёте игру с открытым портом, все вошедшие видят ваш адрес в любом случае. Действует со следующего подключения."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Who spawned what, added points or started an event. The host gets these, and the other players do if he allows it."
-msgstr ""
+msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
+msgstr "Кто что заспавнил, кто добавил очки или запустил событие. Эти сообщения получает хост, а остальные игроки — только если он это разрешил."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Why something you did was refused, and what you need to know. These always show."
-msgstr ""
+msgstr "Почему ваше действие отклонено и что вам нужно знать. Эти сообщения показываются всегда."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "With stats"
@@ -4717,7 +4713,7 @@ msgstr "Мультиплеер: Интерфейс"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
 msgid "Multiplayer: Messages"
-msgstr ""
+msgstr "Мультиплеер: Сообщения"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"

@@ -64,7 +64,6 @@
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
 #include "coop/player/plate_right.h"
-#include "coop/comms/peer_action_feed.h"
 #include "coop/comms/ping.h"
 #include "coop/content_policy/policy.h"
 #include "coop/player/roster.h"

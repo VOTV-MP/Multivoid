@@ -141,8 +141,8 @@ MS_ENUM(ui_messages_rules, kMessages, L10N_MARK("Changed co-op rules"),
         L10N_MARK("When the host changes a rule of the game."),
         OptionsMessage)
 MS_ENUM(ui_messages_cheats, kMessages, L10N_MARK("Cheats players use"),
-        L10N_MARK("Who spawned what, added points or started an event. The host gets these, and the other players do if "
-                  "he allows it."),
+        L10N_MARK("Who spawned what, added points or started an event. The host gets these; the other players get them "
+                  "too if the host allows it."),
         OptionsMessage)
 MS_ENUM(ui_messages_answers, kMessages, L10N_MARK("Answers and warnings"),
         L10N_MARK("Why something you did was refused, and what you need to know. These always show."),

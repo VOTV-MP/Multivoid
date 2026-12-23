@@ -9,8 +9,8 @@
 // This module includes nothing of coop/ outside notice/: what it needs from the rest of the mod is registered once at boot with Wire
 // (harness/hint_feed_wiring.cpp): the chat feed's sink, the hint's world context, the hint call, the reds' switches and the place of
 // each Kind. Until then every Say is logged and answers false. A line with no hint context (no player and no menu, at Say or at its
-// turn), and a row that waited past its bound for a place, goes to the chat sink, so a line the player did not ask to have hidden is
-// never lost. A hint raised inside a requester_feedback::Scope is the exception and does not come through here: the scope sends that
+// turn), and a row that waited past its bound for a place, goes to the chat sink, so a line that neither the player's choice nor the
+// host's rule holds back is never lost. A hint raised inside a requester_feedback::Scope is the exception and does not come through here: the scope sends that
 // call to the asker, and a paced row would leave the scope before it is made.
 
 #pragma once

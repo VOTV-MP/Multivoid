@@ -278,14 +278,14 @@ void RunSkinHost(const std::string& tag, int lives) {
         PS::Mark(("go_" + ready).c_str(), std::to_string(life));
         if (!HostPhase("armed1", "p1", life)) return;            // the host's switch is off: the line is held back
         if (life == 1) {
-            if (!SetHostSwitch("1")) return;                           // switched on live, the client's own switch off
+            if (!SetHostSwitch("1")) return;                           // switched on live, the client's own choice off
             PS::Mark("host_on");
             if (!HostPhase("armed2", "p2", life)) return;
             if (!HostPhase("armed3", "p3", life)) return;         // both on: shown
         }
         if (life < lives && !SetHostSwitch("0")) return;               // the next join meets the switch off again
     }
-    RV::Say(tag.c_str(), RV::Outcome::Pass, "a client's skin line followed the host's switch at its join%s, the host's switch on live, and its own switch",
+    RV::Say(tag.c_str(), RV::Outcome::Pass, "a client's skin line followed the host's switch at its join%s, the host's switch on live, and its own choice",
             lives > 1 ? " and again at a rejoin" : "");
 }
 
@@ -350,14 +350,14 @@ void RunSkinClient(const std::string& tag) {
             return;
         OnGT([&] { base = ReadSkinLines(); });
         PS::Mark(Nm("armed2", life).c_str());
-        if (!ClientDecide(tag, base, false, "this player's own switch off", "p2", life)) return;
+        if (!ClientDecide(tag, base, false, "this player's own choice off", "p2", life)) return;
         OnGT([] { coop::config::ResetValue(CR::rows::ui_messages_skins); });
         if (!WaitGT("this player's choice a popup again, learnt", kStepSec,
                     [] { return SkinPlaceIs(coop::hint_feed::Place::Popup); }))
             return;
         OnGT([&] { base = ReadSkinLines(); });
         PS::Mark(Nm("armed3", life).c_str());
-        if (!ClientDecide(tag, base, true, "both switches on", "p3", life)) return;
+        if (!ClientDecide(tag, base, true, "both showing", "p3", life)) return;
     }
     UE_LOGI("[A1-DRILL] c1 %s LIFE %d DONE", tag.c_str() + 3, life);
 }

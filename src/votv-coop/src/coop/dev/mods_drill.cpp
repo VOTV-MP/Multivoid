@@ -145,11 +145,6 @@ std::string Lacking(const std::vector<ME::OtherMod>& from, const std::vector<ME:
 
 void OnMilestone(const char* milestone) {
     if (g_step != Step::Ready || !milestone || std::strcmp(milestone, "hosting") != 0) return;
-    // Read here, not at boot: the hint feed is wired by now, and its place for the line is what the notice's Say meets.
-    if (HF::PlaceNow(HF::Kind::HostNotice) != HF::Place::Popup) {
-        Finish(RV::Outcome::Invalid, "the mods line is not a popup here (ui.messages.answers), so no row is raised");
-        return;
-    }
     g_rowBefore = coop::config::ResolveString(CR::rows::mods_told);
     g_rowHeld = true;
     coop::config::SetValue(CR::rows::mods_told, "");
@@ -162,6 +157,10 @@ void OnMilestone(const char* milestone) {
 
 void TakeRoots(ME::Roots& roots, bool& readEnabledTxt) {
     if (!Armed()) return;
+    if (coop::config::ResolveEnum(CR::rows::ui_messages_answers) != "popup") {
+        Finish(RV::Outcome::Invalid, "the mods line is not a popup here (ui.messages.answers), so no row is raised");
+        return;
+    }
     if (!Plant(g_planted)) {
         Finish(RV::Outcome::Invalid, "the drill's mod folders could not be written under the TEMP folder");
         return;
