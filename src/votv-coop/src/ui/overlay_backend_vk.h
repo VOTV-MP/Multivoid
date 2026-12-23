@@ -1,7 +1,7 @@
 // ui/overlay_backend_vk.h -- TU-private seam between the overlay's two Vulkan translation units
 // (overlay_backend_vk.cpp: bring-up, the ImGui backend, textures, the draw selftest; and
 // overlay_backend_vk_frame.cpp: the swapped present and destroy, the per-swapchain sets, the ring), the
-// engine seam in overlay_seams.cpp and the RHI dispatcher in overlay_backend.cpp (the ops table and the
+// present listener in overlay_seams.cpp and the RHI dispatcher in overlay_backend.cpp (the ops table and the
 // slot restore at shutdown). Nothing else includes this.
 
 #pragma once

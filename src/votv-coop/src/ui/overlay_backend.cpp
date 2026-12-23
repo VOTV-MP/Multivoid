@@ -1,7 +1,7 @@
 // ui/overlay_backend.cpp -- the RHI dispatcher behind ui/overlay_backend.h.
 //
-// Owns exactly one concept: WHICH per-RHI implementation is live. The engine seam that fired
-// (the D3D11, the D3D12 or the Vulkan present detour) names it through SelectRhi before the frame runs;
+// Owns exactly one concept: WHICH per-RHI implementation is live. The overlay's present listener names it
+// through SelectRhi, by the present that fired (D3D11, D3D12 or Vulkan), before the frame runs;
 // every entry below forwards to that RHI's ops table. DX12 additionally has to capture its
 // presenting command queue first (a few frames -- see overlay_backend_dx12_capture.cpp).
 

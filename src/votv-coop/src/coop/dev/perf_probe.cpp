@@ -34,7 +34,7 @@ namespace GT = ue_wrap::game_thread;
 namespace R = ue_wrap::reflection;
 
 // Atomic because the readers are on two threads: Scope/AddTicks run on the game thread and
-// from the overlay's present path on the render thread.
+// from the overlay's present listener on the thread that presents.
 std::atomic<bool> g_armed{false};  // set by Init() from the ini; read by Armed()
 bool  g_selfTime  = false;
 bool  g_initDone  = false;

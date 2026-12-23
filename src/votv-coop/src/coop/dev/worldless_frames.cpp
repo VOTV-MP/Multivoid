@@ -58,7 +58,7 @@ std::atomic<unsigned long long> g_lastPostMs{0};     // stamped when we QUEUED i
 // must key on when the task ACTUALLY RAN -- which is exactly what stops happening in
 // the window this rung exists to measure.
 
-// Render-thread only (PresentDetour is the sole caller) -- plain scalars, no atomics.
+// The presenting thread's alone (coop/dev/presented_frame is the sole caller) -- plain scalars, no atomics.
 unsigned long long g_frames = 0, g_frUnknown = 0, g_frGameplay = 0, g_frOther = 0;
 unsigned long long g_frPumpFrozen = 0, g_frStale = 0, g_frFresh = 0;
 // Pump-liveness tracking: the VALUE plus when it last CHANGED.

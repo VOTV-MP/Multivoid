@@ -1,13 +1,13 @@
-// ui/overlay_seams.cpp -- the engine seams the overlay draws and resizes through. Install() AOB-resolves
-// five engine-private functions and MinHooks them: the three per-RHI present choke points (the draw
-// seams, FD3D11Viewport::PresentChecked, FD3D12Viewport::PresentInternal and FVulkanViewport::Present)
-// and the two per-DX-RHI viewport Resize functions (the render-target release bracket). The DX present
-// detours hand each frame to the host through overlay_backend::Overlay().frame; the resize detours bracket
-// the engine's own resize with the backend's release and recreate. No DXGI vtable entry is patched, so RivaTuner has
-// nothing of ours to unlink and OBS's game capture sees our pixels (docs/ui.md). The Vulkan seam does not
-// run a frame itself: it brings the overlay up on its first call and swaps the loader's present and
-// destroy slots, and the frame runs inside the swapped vkQueuePresentKHR (overlay_backend_vk_frame.cpp),
-// the only place that has the image index and the semaphore the present waits on.
+// ui/overlay_seams.cpp -- the overlay's hold on the engine: one listener on the engine's present
+// (ue_wrap/engine/present_seam) and its own two resize brackets. Install() adds the listener, has the
+// present functions hooked, and AOB-resolves and MinHooks the two per-DX-RHI viewport Resize functions (the
+// render-target release bracket). A DX present hands its frame to the host through
+// overlay_backend::Overlay().frame; the resize detours bracket the engine's own resize with the backend's
+// release and recreate. No DXGI vtable entry is patched, so RivaTuner has nothing of ours to unlink and
+// OBS's game capture sees our pixels (docs/ui.md). A Vulkan present does not run a frame itself: the
+// listener brings the overlay up on its first call and swaps the loader's present and destroy slots, and
+// the frame runs inside the swapped vkQueuePresentKHR (overlay_backend_vk_frame.cpp), the only place that
+// has the image index and the semaphore the present waits on.
 
 #include "overlay_seams.h"
 
@@ -18,9 +18,10 @@
 #include "ue_wrap/core/hook.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/scan_ledger.h"  // the draw seam and the resize bracket, each found or missed
-#include "ue_wrap/core/sig_scan.h"     // FindPattern -- the engine seam probes
-#include "ue_wrap/core/sdk_profile.h"  // the DX seam signatures
-#include "ue_wrap/engine/vulkan_rhi.h" // the Vulkan seam's resolvers and viewport read
+#include "ue_wrap/core/sig_scan.h"     // FindPattern -- the resize probes
+#include "ue_wrap/core/sdk_profile.h"  // the resize signatures and the swapchain offsets
+#include "ue_wrap/engine/present_seam.h"
+#include "ue_wrap/engine/vulkan_rhi.h" // the Vulkan viewport read and the table it needs
 
 #include <windows.h>
 #include <dxgi.h>
@@ -32,23 +33,9 @@
 namespace ui::overlay_seams {
 namespace {
 
-// The three draw seams, in the order the table of Install lists them. The exe holds all three RHIs, so every
-// seam resolves and arms on every run; only the seam of the RHI the game renders with ever fires.
-enum DrawSeam : int { kDrawDx11, kDrawDx12, kDrawVulkan, kDrawSeams };
-struct DrawSeamState {
-    const char* name;
-    bool        resolved;
-    bool        armed;
-};
-DrawSeamState g_drawSeams[kDrawSeams] = {{"FD3D11Viewport::PresentChecked", false, false},
-                                         {"FD3D12Viewport::PresentInternal", false, false},
-                                         {"FVulkanViewport::Present", false, false}};
-std::atomic<bool> g_drawFired[kDrawSeams];
-std::atomic<bool> g_worldJudged{false};
+namespace present = ue_wrap::present_seam;
 
-void NoteFired(DrawSeam seam) {
-    if (!g_drawFired[seam].load(std::memory_order_relaxed)) g_drawFired[seam].store(true, std::memory_order_relaxed);
-}
+std::atomic<bool> g_worldJudged{false};
 
 // Read `viewport + off`, SEH-guarded: a drifted offset must not fault the render thread.
 IDXGISwapChain* RawViewportSwapChain(void* viewport, size_t off) {
@@ -102,19 +89,7 @@ IDXGISwapChain* ValidatedSwapChain(void* viewport, size_t off, const char* which
     return sc;
 }
 
-// The draw seam. An inline patch on IDXGISwapChain::Present is the byte region RivaTuner restores
-// (the overlay died after a frame) and sits below where OBS copies the backbuffer;
-// FD3D11Viewport::PresentChecked and FD3D12Viewport::PresentInternal are the engine's own
-// once-per-frame callers of that Present, upstream of every external hook, found by AOB (the price
-// every core hook here pays; docs/versioning.md covers a recook). The draw is unconditional
-// (PresentChecked's non-presenting exits would be a site list to mirror; a wasted draw is
-// harmless). The return is forwarded as a register-width integer: the DX12 seam tail-jumps into
-// Present, whose HRESULT return disagrees with UE's bool declaration, and forwarding RAX byte-exact
-// needs no verdict.
-using EnginePresentFn = uintptr_t(__fastcall*)(void* viewport, int32_t syncInterval);
-EnginePresentFn g_d3d11PresentTrampoline = nullptr;
-EnginePresentFn g_d3d12PresentTrampoline = nullptr;
-// One proven-pointer cache per RHI, shared by its present seam and its resize bracket: they read
+// One proven-pointer cache per RHI, shared by its present and its resize bracket: they read
 // the same field of the same viewport.
 IDXGISwapChain* g_lastOkSc11 = nullptr;
 IDXGISwapChain* g_lastOkSc12 = nullptr;
@@ -137,41 +112,25 @@ HWND BringUpWindow(IDXGISwapChain* sc) {
     return overlay_backend::Overlay().ready() ? nullptr : ReadOutputWindow(sc);
 }
 
-uintptr_t __fastcall D3D11PresentCheckedDetour(void* viewport, int32_t syncInterval) {
-    NoteFired(kDrawDx11);
-    if (IDXGISwapChain* sc = ValidatedSwapChain(viewport, ue_wrap::profile::kD3D11Viewport_SwapChain,
-                                                "FD3D11Viewport::PresentChecked",
-                                                g_lastOkSc11))
-    {
-        if (overlay_backend::SelectRhi(overlay_backend::Rhi::Dx11))
-            overlay_backend::Overlay().frame({overlay_backend::Rhi::Dx11, BringUpWindow(sc), sc, nullptr});
+// A DX present: one frame on the swapchain proven under this viewport. The draw is unconditional (a
+// wasted draw is harmless).
+void DxFrame(overlay_backend::Rhi rhi, void* viewport, size_t scOff, const char* which,
+             IDXGISwapChain*& lastOk) {
+    if (IDXGISwapChain* sc = ValidatedSwapChain(viewport, scOff, which, lastOk)) {
+        if (overlay_backend::SelectRhi(rhi))
+            overlay_backend::Overlay().frame({rhi, BringUpWindow(sc), sc, nullptr});
     }
-    return g_d3d11PresentTrampoline(viewport, syncInterval);
 }
 
-uintptr_t __fastcall D3D12PresentInternalDetour(void* viewport, int32_t syncInterval) {
-    NoteFired(kDrawDx12);
-    if (IDXGISwapChain* sc = ValidatedSwapChain(viewport, ue_wrap::profile::kD3D12Viewport_SwapChain,
-                                                "FD3D12Viewport::PresentInternal",
-                                                g_lastOkSc12))
-    {
-        if (overlay_backend::SelectRhi(overlay_backend::Rhi::Dx12))
-            overlay_backend::Overlay().frame({overlay_backend::Rhi::Dx12, BringUpWindow(sc), sc, nullptr});
-    }
-    return g_d3d12PresentTrampoline(viewport, syncInterval);
-}
-
-// The Vulkan seam, FVulkanViewport::Present: the RHI oracle, the bring-up, and the hand-over of the viewport
-// to the swapped vkQueuePresentKHR. The engine's Present calls the queue present from inside, on this same
-// thread, so a thread-local set around the original is how the swapped present learns which viewport it
-// serves. The first call brings the overlay up once, in the order verify -> ImGui init -> draw selftest ->
-// ready -> swap the two loader slots LAST, so no present reaches a half-built overlay.
-using VulkanPresentFn = bool(__fastcall*)(void* viewport, void* ctx, void* cmd, void* queue,
-                                          void* presentQueue, bool lockToVsync);
-VulkanPresentFn g_vulkanPresentTrampoline = nullptr;
-bool            g_vulkanBringUpTried = false;  // the engine's Present thread is the only writer
+// The Vulkan present: the RHI oracle, the bring-up, and the hand-over of the viewport to the swapped
+// vkQueuePresentKHR. The engine's Present calls the queue present from inside, on this same thread, so a
+// thread-local set around it is how the swapped present learns which viewport it serves. The first call
+// brings the overlay up once, in the order verify -> ImGui init -> draw selftest -> ready -> swap the two
+// loader slots LAST, so no present reaches a half-built overlay.
+bool g_vulkanBringUpTried = false;  // the engine's Present thread is the only writer
 
 void VulkanBringUp(void* viewport, void* presentQueue) {
+    if (!ue_wrap::vulkan_rhi::ResolvePixelFormatTable()) return;  // said at Install
     ue_wrap::vulkan_rhi::ViewportState st;
     if (!ue_wrap::vulkan_rhi::ReadViewport(viewport, st)) {
         UE_LOGE("[VK-OVERLAY] bring-up refused: the viewport %p could not be read (a fault or an implausible "
@@ -202,19 +161,30 @@ void VulkanBringUp(void* viewport, void* presentQueue) {
     }
 }
 
-bool __fastcall VulkanViewportPresentDetour(void* viewport, void* ctx, void* cmd, void* queue,
-                                            void* presentQueue, bool lockToVsync) {
-    NoteFired(kDrawVulkan);
-    if (!overlay_backend::SelectRhi(overlay_backend::Rhi::Vulkan))
-        return g_vulkanPresentTrampoline(viewport, ctx, cmd, queue, presentQueue, lockToVsync);
-    if (!g_vulkanBringUpTried) {
-        g_vulkanBringUpTried = true;
-        VulkanBringUp(viewport, presentQueue);
+// The overlay's listener on the engine's present, on the thread that presents.
+void BeforePresent(const present::Present& p) {
+    switch (p.rhi) {
+    case present::Rhi::Dx11:
+        DxFrame(overlay_backend::Rhi::Dx11, p.viewport, ue_wrap::profile::kD3D11Viewport_SwapChain,
+                "FD3D11Viewport::PresentChecked", g_lastOkSc11);
+        return;
+    case present::Rhi::Dx12:
+        DxFrame(overlay_backend::Rhi::Dx12, p.viewport, ue_wrap::profile::kD3D12Viewport_SwapChain,
+                "FD3D12Viewport::PresentInternal", g_lastOkSc12);
+        return;
+    case present::Rhi::Vulkan:
+        if (!overlay_backend::SelectRhi(overlay_backend::Rhi::Vulkan)) return;
+        if (!g_vulkanBringUpTried) {
+            g_vulkanBringUpTried = true;
+            VulkanBringUp(p.viewport, p.presentQueue);
+        }
+        overlay_backend::vk::SetViewport(p.viewport);
+        return;
     }
-    overlay_backend::vk::SetViewport(viewport);
-    const bool result = g_vulkanPresentTrampoline(viewport, ctx, cmd, queue, presentQueue, lockToVsync);
-    overlay_backend::vk::SetViewport(nullptr);
-    return result;
+}
+
+void AfterPresent(const present::Present& p) {
+    if (p.rhi == present::Rhi::Vulkan) overlay_backend::vk::SetViewport(nullptr);
 }
 
 // The resize bracket, on the engine's own seam. IDXGISwapChain::ResizeBuffers fails unless every
@@ -273,70 +243,48 @@ void __fastcall D3D12ResizeDetour(void* viewport) {
 
 }  // namespace
 
-// The Vulkan seam's entry: the Present function and the pixel-format table the viewport read needs, both
-// recorded in the scan ledger by their resolvers. Either missing leaves the seam out (0).
-uintptr_t ResolveVulkanSeam() {
-    const uintptr_t present = ue_wrap::vulkan_rhi::ResolvePresent();
-    if (!present) return 0;
-    if (!ue_wrap::vulkan_rhi::ResolvePixelFormatTable()) {
-        UE_LOGW("imgui_overlay: FVulkanViewport::Present resolved but the GPixelFormats table did not, so the "
-                "back buffer's format cannot be read -- the Vulkan seam is ABSENT this run.");
-        return 0;
-    }
-    return present;
-}
-
 bool Install(int& armed, int& total) {
-    // Every RHI's seams are installed unconditionally: which one the game presents with is unknown
-    // at Init, and the shipped exe holds all three RHIs, so all of them resolve on every run; the one
-    // that fires names the RHI, and NoteWorldUp reports a run where none did. A stale
-    // signature is not fatal: the overlay keeps drawing and says loudly that resizes are
-    // unprotected. The Vulkan seam has no signature string of its own: its resolver is the ue_wrap one.
-    struct Seam { const char* name; const char* sig; void* detour; void** tramp; int draw; };
-    const Seam seams[] = {
-        {"FD3D11Viewport::PresentChecked", ue_wrap::profile::kSigD3D11ViewportPresentChecked,
-         reinterpret_cast<void*>(&D3D11PresentCheckedDetour),
-         reinterpret_cast<void**>(&g_d3d11PresentTrampoline), kDrawDx11},
-        {"FD3D12Viewport::PresentInternal", ue_wrap::profile::kSigD3D12ViewportPresentInternal,
-         reinterpret_cast<void*>(&D3D12PresentInternalDetour),
-         reinterpret_cast<void**>(&g_d3d12PresentTrampoline), kDrawDx12},
-        {"FVulkanViewport::Present", nullptr, reinterpret_cast<void*>(&VulkanViewportPresentDetour),
-         reinterpret_cast<void**>(&g_vulkanPresentTrampoline), kDrawVulkan},
+    // The listener goes in before the present functions are hooked, so no present finds them without it. A
+    // stale resize signature is not fatal: the overlay keeps drawing and says loudly that resizes are
+    // unprotected.
+    present::AddListener({&BeforePresent, &AfterPresent});
+    const int drawArmed = present::Install();
+    armed += drawArmed;
+    // The overlay's bring-up under Vulkan reads the viewport through this table, and is refused without it.
+    if (present::StateOf(static_cast<int>(present::Rhi::Vulkan)).resolved && !ue_wrap::vulkan_rhi::ResolvePixelFormatTable())
+        UE_LOGW("imgui_overlay: the GPixelFormats table did not resolve, so the back buffer's format cannot be "
+                "read -- the overlay stays down under Vulkan this run.");
+
+    struct Bracket { const char* name; const char* sig; void* detour; void** tramp; };
+    const Bracket brackets[] = {
         {"FD3D11Viewport::Resize", ue_wrap::profile::kSigD3D11ViewportResize,
          reinterpret_cast<void*>(&D3D11ResizeDetour),
-         reinterpret_cast<void**>(&g_d3d11ResizeTrampoline), -1},
+         reinterpret_cast<void**>(&g_d3d11ResizeTrampoline)},
         {"FD3D12Viewport::ResizeInternal", ue_wrap::profile::kSigD3D12ViewportResizeInternal,
          reinterpret_cast<void*>(&D3D12ResizeDetour),
-         reinterpret_cast<void**>(&g_d3d12ResizeTrampoline), -1},
+         reinterpret_cast<void**>(&g_d3d12ResizeTrampoline)},
     };
-    total = static_cast<int>(sizeof(seams) / sizeof(seams[0]));
-    int drawArmed = 0;
+    total = present::kSeams + static_cast<int>(sizeof(brackets) / sizeof(brackets[0]));
     // The draw row is first decided here by what resolved, and again at the world's first milestone by
-    // what fired; the resize row is decided once the loop has tried all five.
+    // what fired; the resize row is decided once the loop has tried both.
     bool drawFound = false, resizeFound = false;
-    for (const Seam& sm : seams) {
-        const uintptr_t at = sm.sig ? ue_wrap::FindPattern(sm.sig) : ResolveVulkanSeam();
-        if (at) (sm.draw >= 0 ? drawFound : resizeFound) = true;
-        if (sm.draw >= 0) g_drawSeams[sm.draw].resolved = at != 0;
+    for (int i = 0; i < present::kSeams; ++i) drawFound = drawFound || present::StateOf(i).resolved;
+    for (const Bracket& br : brackets) {
+        const uintptr_t at = ue_wrap::FindPattern(br.sig);
         if (!at) {
-            // A seam whose signature drifted; zero draw seams is checked after the loop.
             UE_LOGW("imgui_overlay: %s signature NOT found -- that seam is ABSENT this "
-                    "run.", sm.name);
+                    "run.", br.name);
             continue;
         }
-        if (ue_wrap::hook::Install(reinterpret_cast<void*>(at), sm.detour, sm.tramp)) {
+        resizeFound = true;
+        if (ue_wrap::hook::Install(reinterpret_cast<void*>(at), br.detour, br.tramp)) {
             ++armed;
-            if (sm.draw >= 0) {
-                ++drawArmed;
-                g_drawSeams[sm.draw].armed = true;
-            }
-            UE_LOGI("imgui_overlay: %s %s armed @%p (image+0x%llX)", sm.name,
-                    sm.draw >= 0 ? "DRAW seam" : "resize bracket",
+            UE_LOGI("imgui_overlay: %s resize bracket armed @%p (image+0x%llX)", br.name,
                     reinterpret_cast<void*>(at),
                     static_cast<unsigned long long>(
                         at - reinterpret_cast<uintptr_t>(::GetModuleHandleW(nullptr))));
         } else {
-            UE_LOGE("imgui_overlay: %s resolved but MinHook Install FAILED", sm.name);
+            UE_LOGE("imgui_overlay: %s resolved but MinHook Install FAILED", br.name);
         }
     }
     ue_wrap::scan_ledger::Record(ue_wrap::scan_ledger::Scan::OverlayDraw, drawFound);
@@ -358,18 +306,17 @@ bool Install(int& armed, int& total) {
 
 void NoteWorldUp() {
     if (g_worldJudged.exchange(true)) return;
+    if (present::AnyFired()) return;
     bool anyArmed = false;
-    for (int i = 0; i < kDrawSeams; ++i) {
-        if (g_drawFired[i].load(std::memory_order_relaxed)) return;
-        anyArmed = anyArmed || g_drawSeams[i].armed;
-    }
+    for (int i = 0; i < present::kSeams; ++i) anyArmed = anyArmed || present::StateOf(i).armed;
     if (!anyArmed) return;  // Install said so already, and the overlay was never set up
     char states[320];
     int at = 0;
-    for (int i = 0; i < kDrawSeams && at < static_cast<int>(sizeof states); ++i)
+    for (int i = 0; i < present::kSeams && at < static_cast<int>(sizeof states); ++i) {
+        const present::SeamState s = present::StateOf(i);
         at += std::snprintf(states + at, sizeof states - static_cast<size_t>(at), "%s%s resolved=%s armed=%s fired=no",
-                            i ? "; " : "", g_drawSeams[i].name, g_drawSeams[i].resolved ? "yes" : "no",
-                            g_drawSeams[i].armed ? "yes" : "no");
+                            i ? "; " : "", s.name, s.resolved ? "yes" : "no", s.armed ? "yes" : "no");
+    }
     ue_wrap::scan_ledger::Record(ue_wrap::scan_ledger::Scan::OverlayDraw, false);
     UE_LOGE("imgui_overlay: NO DRAW SEAM. The world is up and no present seam has fired, so the overlay "
             "cannot draw this run (%s). The seam of the RHI the game renders with has drifted -- re-derive "

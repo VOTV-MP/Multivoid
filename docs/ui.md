@@ -153,11 +153,13 @@ returns at a later start only when the findings differ from the ones the player 
 
 ### The overlay
 
-The overlay is one Dear ImGui host over the game's swap chain: it hooks the present and resize
-calls through the mod's own detour substrate and takes the game window's messages from the one
-window subclass (`coop/input/game_window_proc`), learns the graphics API from the engine
-seam that fired, and draws on DirectX 11 and 12 alike (`ui/imgui_overlay`, `ui/overlay_seams`,
-`ui/overlay_backend`). It survives other overlays and capture software on the same swap chain.
+The overlay is one Dear ImGui host over the game's swap chain: it listens on the engine's own
+present functions (`ue_wrap/engine/present_seam`, which also feeds the frame counters through
+`coop/dev/presented_frame`), hooks the engine's resize through the mod's own detour substrate,
+takes the game window's messages from the one window subclass (`coop/input/game_window_proc`),
+learns the graphics API from the present that fired, and draws on DirectX 11 and 12 alike
+(`ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`). It survives other overlays and
+capture software on the same swap chain.
 Fonts are vendored families embedded in the DLL with Cyrillic ranges, rasterised at the real
 size for the current resolution; the whole overlay scales with the window height and a user size
 preference (`ui/fonts`, `ui/scale`, `ui/style`). A character is rasterised the first time it is

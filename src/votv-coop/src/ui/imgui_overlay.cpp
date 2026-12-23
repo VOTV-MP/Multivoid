@@ -1,6 +1,6 @@
-// ui/imgui_overlay.cpp -- the Dear ImGui host over the game's swap chain. The engine seams that
-// deliver each present and each resize live in ui/overlay_seams.cpp and hand every frame to
-// OverlayFrame here. The first real present brings ImGui and the RHI backend up
+// ui/imgui_overlay.cpp -- the Dear ImGui host over the game's swap chain. ui/overlay_seams.cpp
+// listens on the engine's present (ue_wrap/engine/present_seam), brackets its resize and hands
+// every frame to OverlayFrame here. The first real present brings ImGui and the RHI backend up
 // (ui/overlay_backend.h); each frame runs the ImGui pass and composites the open surfaces. The
 // window's messages reach HandleWindowMessage from ui/window_filter, after the native keys. Capture
 // (the software cursor, the input swallow, the SetCursorPos no-op) follows whichever interactive
@@ -27,10 +27,8 @@
 #include "ui/scale.h"
 #include "ui/style.h"
 #include "ui/pause_menu_state.h"
-#include "coop/dev/frame_gaps.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/input_focus_probe.h"
-#include "coop/dev/worldless_frames.h"
 #include "coop/input/input_owner.h"
 #include "ue_wrap/core/hook.h"
 #include "ue_wrap/core/log.h"
@@ -224,23 +222,9 @@ bool BringUpGuarded(const overlay_backend::FrameTarget& t) {
 // One frame of overlay work; the swapchain arrives from whichever present seam fired. Handed to the backend
 // as a hook (ui/overlay_backend.h), so it is private to this file.
 void OverlayFrame(const overlay_backend::FrameTarget& t) {
-    // The perf probe's frame count (the anchor for ms/frame): a relaxed increment when armed, a
-    // bool load when off. It is also the instrument that shows a present seam unlinked (fps=0 while
-    // everything else ticks), so it stays on this path.
-    coop::dev::perf_probe::NoteFrame();
-    // The frame clock a drill arms: the gap to the previous present (one bool load when no drill runs it).
-    coop::dev::frame_gaps::NoteFrame();
-    // Time the whole detour body up to, not including, the engine's own present, into the
-    // OverlayPresent bucket; a perf_probe::Scope would fire after the present returns and swallow
-    // the vsync wait.
+    // Time the overlay's frame, without the engine's own present, into the OverlayPresent bucket.
     const bool perfOn = coop::dev::perf_probe::Armed();
     const unsigned long long perfT0 = perfOn ? coop::dev::perf_probe::NowTicks() : 0;
-    // The input probe samples even with no surface open (the state in which the game owns text), so
-    // it hangs off the present, not the ImGui pass.
-    coop::dev::input_focus_probe::NoteFrame();
-    // Count frames presented per WorldKind: the one place "does the game present frames when no
-    // world exists" can be asked.
-    coop::dev::worldless_frames::NoteFrame();
     // The bring-up below is the DX targets'; a Vulkan target is brought up by its own engine seam
     // (BringUpFromSeam).
     const bool dxTarget = t.rhi == overlay_backend::Rhi::Dx11 || t.rhi == overlay_backend::Rhi::Dx12;

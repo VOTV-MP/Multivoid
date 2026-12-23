@@ -20,6 +20,7 @@
 #include "coop/dev/freecam.h"
 #include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
 #include "coop/dev/join_minimized_drill.h"  // [dev] minimizes the window at boot, before its first frame
+#include "coop/dev/presented_frame.h"  // [dev] the frame instruments' listener on the engine's present
 #include "coop/dev/log_drill.h"  // [dev] the two-process log drill
 #include "coop/mod_environment/mod_environment.h"  // Run: the census of the other mods, at boot
 #include "coop/mod_environment/mods_notice.h"  // Install: the other mods beside ours, told once per set
@@ -566,7 +567,7 @@ void Start() {
     // overlay, spawn NPC) are driven from the F1 menu; their SetSession calls ran above.
 
     // The ImGui overlay, the F1 menu's host: dev_menu::Init reads the dev switch off the render
-    // thread, and the overlay installs the DXGI present hook. Visible to all players; the dev
+    // thread, and the overlay's Init hooks the engine's present. Visible to all players; the dev
     // categories gate on [dev] devkeys inside the menu.
     ui::dev_menu::Init();
     // The object-overlay labels: menu-toggled normally, force-enabled at boot by [dev]
@@ -646,6 +647,7 @@ void Start() {
     coop::session_ended::surfaces.Add(&ui::chat_bar::Close);
     if (coop::config::ResolveFlag(::coop::config_registry::rows::voice_nomic_drill))
         coop::voice_chat::DrillNoMicrophone(true);   // [dev] before the voice devices first start
+    coop::dev::presented_frame::Install();  // first on the present, so it counts every present whatever the overlay does
     if (!ui::imgui_overlay::Init()) {
         UE_LOGW("harness: imgui_overlay::Init failed -- F1 menu unavailable this run");
     }

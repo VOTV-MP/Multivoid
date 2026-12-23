@@ -3,7 +3,7 @@
 //
 // The frame half of the native browser's pre-build measurement, split into its own
 // TU because it shares nothing with the UMG census next door: a different thread
-// (render, not game), a different call site (the Present detour, not the ui_menu
+// (render, not game), a different call site (the engine's present, not the ui_menu
 // Tick observer), and no state in common but the arming flag.
 //
 // WHY THE NUMBER MATTERS. A UMG surface needs a world to draw into; an ImGui
@@ -18,7 +18,7 @@
 
 namespace coop::dev::worldless_frames {
 
-// Call once per PRESENTED frame, from the overlay's Present detour. Render thread. Also
+// Call once per PRESENTED frame, from coop/dev/presented_frame, on the thread that presents. Also
 // feeds coop/dev/cover_watch. Costs two relaxed bool loads when both are off.
 void NoteFrame();
 

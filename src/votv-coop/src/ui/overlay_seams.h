@@ -1,13 +1,15 @@
-// ui/overlay_seams.h -- the engine seams that deliver each present and each resize, as the host
-// (imgui_overlay.cpp) installs them. The seams reach the host's frame, bring-up and shutdown through
-// the hooks of ui/overlay_backend.h, never by name. Nothing else includes this.
+// ui/overlay_seams.h -- the overlay's side of the engine's present and resize: its listener on the present
+// (ue_wrap/engine/present_seam) and its resize brackets, as the host (imgui_overlay.cpp) installs them.
+// Both reach the host's frame, bring-up and shutdown through the hooks of ui/overlay_backend.h, never by
+// name. Nothing else includes this.
 
 #pragma once
 
 namespace ui::overlay_seams {
 
-// AOB-resolve and MinHook the present and resize seams; `armed` receives how many of the `total`
-// seams installed. false = no draw seam resolved, so the overlay cannot draw this run.
+// Add the overlay's present listener, have the present functions hooked, and AOB-resolve and MinHook the
+// two resize brackets; `armed` receives how many of the `total` seams installed. false = no present seam
+// armed, so the overlay cannot draw this run.
 bool Install(int& armed, int& total);
 
 // The first call after Install judges the draw seams: when seams were armed and none of them has fired,

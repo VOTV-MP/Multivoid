@@ -508,6 +508,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/puppet_reg_probe.cpp
     src/coop/dev/pi0_selftest.cpp
     src/coop/dev/frame_gaps.cpp
+    src/coop/dev/presented_frame.cpp
     src/coop/dev/frame_uncap.cpp
     src/coop/dev/perf_probe.cpp
     src/coop/dev/input_focus_probe.cpp

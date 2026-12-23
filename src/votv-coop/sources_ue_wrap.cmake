@@ -37,6 +37,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/engine/ui_menu.cpp
     src/ue_wrap/engine/actor_end_play.cpp
     src/ue_wrap/engine/vulkan_rhi.cpp
+    src/ue_wrap/engine/present_seam.cpp
     src/ue_wrap/core/ufunction_hook.cpp
     src/ue_wrap/facts/function_row.cpp
     src/ue_wrap/core/script_bytecode.cpp

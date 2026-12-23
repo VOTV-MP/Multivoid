@@ -12,7 +12,7 @@
 #include "harness/autotest.h"
 
 #include "ue_wrap/core/log.h"
-#include "ui/imgui_overlay.h"
+#include "ue_wrap/engine/present_seam.h"
 #include "ui/native_surface.h"
 
 #include <windows.h>
@@ -80,7 +80,7 @@ void OnFrameTail() {
         g_stage = Stage::Done;
         return;
     }
-    const bool presented = ui::imgui_overlay::ImguiReady();
+    const bool presented = ue_wrap::present_seam::AnyFired();
     HWND hwnd = coop::dev::game_window::GameWindow();
 
     switch (g_stage) {

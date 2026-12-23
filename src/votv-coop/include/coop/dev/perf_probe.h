@@ -39,7 +39,7 @@ enum class Bucket {
     Ping,           // ping::Update (harness post)
     PingDraw,       // ping_marks::Tick while a mark lives (harness post)
     Roster,         // roster::Refresh (harness post)
-    OverlayPresent, // our WHOLE Present-detour body (render thread; excludes the engine's own Present) -- the R-3 passive
+    OverlayPresent, // the overlay's part of a present: its frame's body, without the engine's own present (presenting thread)
     Count
 };
 
@@ -79,8 +79,9 @@ private:
 // net-pump tick. Game thread.
 void Init();
 
-// Count one presented frame. Called from the ImGui Present detour BEFORE the
-// AnyOpen() gate so it counts every rendered frame, overlay shown or not.
+// Count one presented frame. Called by coop/dev/presented_frame before the engine's present, so it counts
+// every present, whatever the overlay does. A minimized window presents nothing: fps=0 says "not shown",
+// never "hung" (the pump's counters in the same report say whether the game runs).
 void NoteFrame();
 
 // Called once per net-pump tick (~60 Hz). Self-throttles to ~1 Hz: snapshots the counters, logs
