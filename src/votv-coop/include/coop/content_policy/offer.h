@@ -66,6 +66,10 @@ void NoteOffered(Kind kind);
 // The other two arming events, and the session's end (everything latched is dropped, an open window closed).
 void OnWorldReady();
 void OnJoined();
+// The host's word that it has announced every file it offers (ContentListEnd). A world change drops it: the host sends
+// its rows again, and the word behind them.
+void OnListEnd();
+void OnWorldChange();
 void OnDisconnect();
 
 // The Players page's Custom content button: the window again, for every offered kind, as a REOPENED one: its ticks start

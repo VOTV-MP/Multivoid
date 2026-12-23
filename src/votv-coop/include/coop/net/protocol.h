@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 380;
+inline constexpr uint16_t kProtocolVersion = 381;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1835,6 +1835,10 @@ enum class ReliableKind : uint16_t {
     // served only once its world is ready. Host authored: a client's copy is refused at the host's receive edge; never
     // relayed; not pre-world.
     WispTouch = 452,
+    // HOST->ONE CLIENT, no payload: every file of custom content this host offers has been announced to it, the rows of the
+    // join and what was announced to all since. The client's window about that content waits for it (coop/content_policy/
+    // host_list). Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
+    ContentListEnd = 453,
     // CLIENT->HOST: whether the scene of the white or black wisp that touched this player is on (WispTouchAnswerPayload);
     // sent for each such touch, and again when a begun scene ends without the leave. The host keeps the wisp for this
     // player until a "no", its end or this player's leave, which takes the wisp when the last word was "yes"; an answer

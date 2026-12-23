@@ -509,6 +509,8 @@ void Clear() {
     g_droppedGone = 0;
 }
 
+bool AllAnnounced() { return !ActiveHost() || (g_swept && g_queue.empty() && !g_flight.on); }
+
 void Tick() {
     if (!ActiveHost()) return;
     EnsureInstalled();

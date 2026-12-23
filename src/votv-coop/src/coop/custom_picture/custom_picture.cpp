@@ -10,6 +10,7 @@
 #include "custom_picture_detail.h"
 
 #include "coop/content_fetch/content_fetch.h"
+#include "coop/content_policy/host_list.h"
 #include "coop/content_policy/host_offer.h"
 #include "coop/content_policy/offer.h"
 #include "coop/content_policy/policy.h"
@@ -181,6 +182,7 @@ void Install() {
     CF::Register(row);
     coop::content_policy::offer::RegisterProvider(coop::content_policy::Kind::Pictures, &OfferedTally);
     coop::content_policy::host_offer::RegisterHostOffer(coop::content_policy::Kind::Pictures, &host::HasOffer);
+    coop::content_policy::host_list::Register(coop::content_policy::Kind::Pictures, &host::AllAnnounced);
     coop::content_policy::OnChange(&OnPolicyChange);
 }
 

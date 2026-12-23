@@ -33,6 +33,7 @@ struct Machine {
 
     bool     worldReady = false;
     bool     joined = false;
+    bool     listEnd = false;   // the host has announced every file it offers, in this world
     bool     answered = false;  // this session's window was answered: no second window
     bool     open = false;
     uint32_t offered = 0;       // a provider said the host offers this kind
@@ -156,6 +157,14 @@ void NoteOffered(Kind kind) {
     Run();
     TellCanReopen();
 }
+
+void OnListEnd() {
+    UE_LOGI("content_policy: the host has announced every file it offers");
+    g_machine.listEnd = true;
+    Run();
+}
+
+void OnWorldChange() { g_machine.listEnd = false; }
 
 void OnWorldReady() {
     g_machine.worldReady = true;

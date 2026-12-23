@@ -197,6 +197,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // PictureId is not relayable: the host's picture table is the host's alone, and a client's copy is refused at the host's
     // receive edge. FileWant likewise: it is addressed to the host, which answers the sender's slot alone.
     // FileDeny likewise: the host's answer to one slot's Want, refused at a client's receive edge as an authored kind.
+    // ContentListEnd likewise: the host's word to one joiner that its list of files is whole.
     // WindowDraw likewise: the host's numbered draw of its window, refused at a client's receive edge as an authored kind.
     // WindowWant likewise: it is addressed to the host, which answers the sender's slot alone.
     case ReliableKind::DeskLogLine:     // producer-symmetric
@@ -257,6 +258,7 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     // its world-ready edge.
     // PictureId stays gated: a joiner is sent the host's rows at its world-ready, never while it loads (a row names pieces
     // of a world that is not there yet). FileWant needs the rows, so it is gated the same way, and FileDeny answers it.
+    // ContentListEnd stays gated too: it follows those rows.
     // WindowDraw stays gated: a draw lands on a window the joiner has only once its world is up, and the window's picture, which
     // carries the stream position the draws are held against, is sent to the slot at its world-ready edge.
     // MuteNotice stays gated: a muted joiner is told once its world is up.

@@ -2,7 +2,8 @@
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
 // (WoodchipperState, WoodchipperIntent), a state family's prop (PropActState: the chest, the bee box, the switches, the butter churn), the host's
-// picture table (PictureId), a file of custom content asked for and denied (FileWant, FileDeny), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
+// picture table (PictureId), a file of custom content asked for and denied (FileWant, FileDeny), the end of the host's list
+// of that content (ContentListEnd), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
 // detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
@@ -10,6 +11,7 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/content_fetch/content_fetch.h"  // a file asked for by its hash: FileWant, FileDeny
+#include "coop/content_policy/offer.h"  // the host has announced every file it offers: ContentListEnd
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
 #include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
 #include "coop/custom_picture/custom_picture.h"        // the host's picture table: PictureId
@@ -218,6 +220,16 @@ bool HandlePropDeviceEvent(net::Session& session,
         ::coop::content_fetch::Id id{};
         std::memcpy(id.data(), p.id, id.size());
         ::coop::content_fetch::OnDeny(p.kind, id, static_cast<::coop::content_fetch::DenyWhy>(p.why));
+        break;
+    }
+    case net::ReliableKind::ContentListEnd: {
+        // HOST->ONE CLIENT (coop/content_policy/host_list): the host has announced every file it offers. From the host, no
+        // payload; anything else is dropped and tallied.
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 || msg.payloadLen != 0) {
+            ::coop::content_fetch::NoteWireRefusal(msg.senderPeerSlot, "an end of the host's list the wrong way or with a payload");
+            break;
+        }
+        ::coop::content_policy::offer::OnListEnd();
         break;
     }
     case net::ReliableKind::RoombaState:

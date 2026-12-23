@@ -300,6 +300,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::RoombaState:
     case ReliableKind::PictureId:     // the host's picture table: no client authors a row
     case ReliableKind::FileDeny:      // the host's refusal of a Want: no client authors one
+    case ReliableKind::ContentListEnd: // the host has announced every file it offers: no client authors it
     case ReliableKind::WindowDraw:    // the host's numbered draw of its window: no client authors one
     case ReliableKind::Ping:          // the host's mark for everybody: a client's copy is a forged ping
     case ReliableKind::CraftRecipe:

@@ -139,6 +139,7 @@
 #include "coop/save/save_transfer.h"
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/content_fetch/content_fetch.h"  // a file asked for by its hash
+#include "coop/content_policy/host_list.h"  // the end of a host.s list, owed to a joiner
 #include "coop/content_policy/policy.h"  // what this client takes of a host's custom content
 #include "coop/session/join_beacon.h"
 #include "coop/interactables/grime_decal_drain.h"
@@ -531,6 +532,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::device_occupancy::OnDisconnectForSlot(slot);  // release a leaver's device claims
     coop::object_content::OnPeerLeft(slot);  // its send set and its snapshot
     coop::content_fetch::OnPeerLeft(slot);  // its asks for files
+    coop::content_policy::host_list::OnPeerLeft(slot);  // and the word it was owed
     coop::window_draw_stream::OnPeerLeft(slot);  // and its queued window dabs and dab budget
     coop::desk_input_sync::OnPeerLeft(slot);  // clear a leaver's dangling coordIsPing (its ping would swallow every peer's desk keys)
     coop::desk_ping_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and its unrun verdict and the scan it pinged

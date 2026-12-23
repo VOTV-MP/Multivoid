@@ -187,6 +187,9 @@ size_t Cached();
 // Whether a joiner would be offered a picture: a warm row stands (a cold one is kept for a Want and a re-paint, not sent). This
 // is the host's offer for the server list (coop/content_policy/host_offer); the host notifies when it may have changed.
 bool HasOffer();
+// Whether every picture the host's pieces name has been announced: the world swept and nothing left to encode. A peer that
+// is not a running host announces none, so it is true there.
+bool AllAnnounced();
 
 // Whether the host has a row for (list, name), warm or cold: a picture the host shows, or showed and still keeps. A string
 // compare on the name (without regard to case); no FName is made for a name the host does not have. Game thread.

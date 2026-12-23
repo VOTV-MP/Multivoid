@@ -89,6 +89,7 @@
 #include "coop/save/save_transfer.h"
 #include "coop/custom_picture/custom_picture.h"
 #include "coop/object_content/content.h"  // the object-content lane
+#include "coop/content_policy/host_list.h"  // the end of the list, owed to a joiner
 #include "coop/content_policy/offer.h"   // what a host offers, and the window about it
 #include "coop/content_policy/policy.h"  // what this client takes of a host's custom content
 #include "coop/session/join_beacon.h"
@@ -356,6 +357,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     if (edge == DisconnectEdge::SessionEnd) coop::custom_picture::OnWorldChange();
     coop::content_policy::OnDisconnect();  // the host's key and this session's answers go; the gates are shut until the next connect
     coop::content_policy::offer::OnDisconnect();  // what the host offered, and the window about it
+    coop::content_policy::host_list::OnDisconnect();  // the joiners owed the end of the list
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
     coop::fridge_knock_sync::OnDisconnect();
     coop::skele_chair_sync::OnDisconnect();

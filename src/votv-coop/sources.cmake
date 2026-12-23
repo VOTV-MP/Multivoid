@@ -319,6 +319,7 @@ set(VOTVCOOP_SOURCES
     src/coop/custom_picture/custom_picture_rows.cpp
     src/coop/custom_picture/custom_picture_store.cpp
     src/coop/custom_picture/custom_picture_uses.cpp
+    src/coop/content_policy/host_list.cpp
     src/coop/content_policy/host_offer.cpp
     src/coop/content_policy/offer.cpp
     src/coop/content_policy/offer_prompt.cpp

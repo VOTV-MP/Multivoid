@@ -297,6 +297,7 @@ void OnWorldChange() noexcept {
     g_table.WorldChange();
     g_serve.WorldChange();
     g_book.WorldChange();
+    CP::offer::OnWorldChange();   // the host's word that its list is whole was about the rows now gone
     if (!g_join.said) g_join = {};   // the counts begin again, so the line's times do
     Publish();
 }

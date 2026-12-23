@@ -62,8 +62,8 @@ bool Quiet();
 
 void OnWant(int slot, uint8_t kind, const Id& id);   // host
 void OnDeny(uint8_t kind, const Id& id, DenyWhy why);   // client
-// A FileWant or FileDeny dropped at the dispatcher (the wrong way, length or reason), for the module's tally. `why` is a
-// static string.
+// A FileWant, FileDeny or ContentListEnd dropped at the dispatcher (the wrong way, length or reason), for the module's
+// tally. `why` is a static string.
 void NoteWireRefusal(int senderSlot, const char* why);
 
 // ---- what the picture drill's judge reads, over all kinds ----
