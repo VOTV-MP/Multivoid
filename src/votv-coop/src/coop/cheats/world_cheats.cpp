@@ -99,8 +99,9 @@ void TellRight() {
     if (!held)
         coop::hint_feed::Say(std::string(l10n::T("You may no longer use cheats in this game.")),
                              coop::hint_feed::Kind::Notice);
-    else if (l10n::Fmt(line, sizeof(line), l10n::T("You may use cheats in this game. Press %s."),
-                       g_cheatMenuKeyName().c_str()) >= 0)
+    else if (const std::string key = g_cheatMenuKeyName(); key.empty())
+        coop::hint_feed::Say(std::string(l10n::T("You may use cheats in this game.")), coop::hint_feed::Kind::Notice);
+    else if (l10n::Fmt(line, sizeof(line), l10n::T("You may use cheats in this game. Press %s."), key.c_str()) >= 0)
         coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Notice);
 }
 

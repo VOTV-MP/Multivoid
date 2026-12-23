@@ -31,10 +31,17 @@ bool SandboxWorld() {
            ue_wrap::game_mode::ReadLocal() == ue_wrap::game_mode::kSandbox;
 }
 
+// The rows that speak of the players' cheats: the guests' cheat row, the host's line to everyone when a player uses one,
+// and each player's place for that line.
+bool AboutPlayersCheats(const coop::config_registry::Row* row) {
+    return row == CR::rows::net_allow_player_cheats.row || row == CR::rows::chat_player_cheats.row ||
+           row == CR::rows::ui_messages_cheats.row;
+}
+
 }  // namespace
 
 bool State(const Entry& e, RowState& out) {
-    if (!HasValue(e) || e.row != CR::rows::net_allow_player_cheats.row) return false;
+    if (!HasValue(e) || !AboutPlayersCheats(e.row)) return false;
     // The scope's answer first: it hides a server row from a guest.
     out = ScopeState(e, coop::config::SessionLayerSide());
     out.shown = out.shown && CheatRowShown(e.row, SwitchShownOn());
@@ -60,7 +67,7 @@ void InstallCheatKeys() {
 bool CheatRowShown(const coop::config_registry::Row* row, bool cheatsOn) {
     namespace CR = coop::config_registry;
     if (row == CR::rows::net_cheats.row) return cheatsOn;
-    if (row == CR::rows::net_allow_player_cheats.row) return cheatsOn || detail::cheats_row::SandboxWorld();
+    if (detail::cheats_row::AboutPlayersCheats(row)) return cheatsOn || detail::cheats_row::SandboxWorld();
     return true;
 }
 

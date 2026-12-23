@@ -65,7 +65,7 @@ private:
 bool Bind(void* button, WC::Handler handler) { return button && WC::BindClicked(button, handler); }
 
 // What the camera's row says under its name: the flight's keys, and first the camera's own key, named from its row, when
-// it has one.
+// a press of it turns the camera.
 std::string CameraHelp() {
     const std::string key = ui::mod_keys::CameraKeyName();
     char line[256];

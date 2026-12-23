@@ -1741,6 +1741,10 @@ msgstr ""
 msgid "Kick"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Last seen"
 msgstr ""
@@ -4196,6 +4200,10 @@ msgstr ""
 
 #: src/coop/cheats/world_cheats.cpp
 msgid "You may no longer use cheats in this game."
+msgstr ""
+
+#: src/coop/cheats/world_cheats.cpp
+msgid "You may use cheats in this game."
 msgstr ""
 
 #: src/coop/cheats/world_cheats.cpp

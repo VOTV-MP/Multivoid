@@ -71,6 +71,8 @@ std::wstring CountLine();
 std::wstring BandLabel(int which);
 // The reply line under the buttons, read back from its widget.
 std::wstring ReplyLine();
+// The details column's text, read back from its widget.
+std::wstring DescLine();
 
 // The button of the row for one player's cheats, null while the row is not built or not shown, and its text read back.
 void* RightButton();

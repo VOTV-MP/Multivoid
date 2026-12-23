@@ -27,7 +27,8 @@ std::atomic<unsigned> g_cheatMenuVk{0};
 std::atomic<unsigned> g_cameraVk{0};
 std::atomic<unsigned> g_chatVk{0};
 std::atomic<unsigned> g_screenshotVk{0};
-bool (*g_switchShownOn)() = nullptr;   // boot; read on the game thread
+bool (*g_switchShownOn)() = nullptr;            // boot; read on the game thread
+bool (*g_savedBindOnKey)(uint16_t) = nullptr;   // the same
 
 // The code a key row holds. `emptyIsDefault`: the function cannot be left without a key, so a value that names none,
 // empty or not, is the row's default.
@@ -71,6 +72,14 @@ void OnKeyRowChanged() {
     g_cameraVk.store(CameraCode(), std::memory_order_release);
     g_chatVk.store(ChatCode(), std::memory_order_release);
     g_screenshotVk.store(ScreenshotCode(), std::memory_order_release);
+}
+
+// The name of `f`'s key while a press of it does `f`, else "". A saved bind takes the press of a key that gives way.
+std::string NameIfItDoes(Function f, unsigned vk) {
+    if (vk == 0) return {};
+    const auto key = static_cast<uint16_t>(vk);
+    if (FunctionOnKey(key, 0, f) != f || (g_savedBindOnKey && g_savedBindOnKey(key))) return {};
+    return KeyShortName(key);
 }
 
 }  // namespace
@@ -121,11 +130,10 @@ bool CheatKeysShown() {
 
 void SetSwitchProbe(bool (*shownOn)()) { g_switchShownOn = shownOn; }
 
-std::string CheatMenuKeyName() { return KeyShortName(static_cast<uint16_t>(CheatMenuVk())); }
-std::string CameraKeyName() {
-    const unsigned vk = CameraVk();
-    return vk == 0 ? std::string() : KeyShortName(static_cast<uint16_t>(vk));
-}
+void SetBindProbe(bool (*savedOnKey)(uint16_t vk)) { g_savedBindOnKey = savedOnKey; }
+
+std::string CheatMenuKeyName() { return NameIfItDoes(Function::CheatMenu, CheatMenuVk()); }
+std::string CameraKeyName() { return NameIfItDoes(Function::Freecam, CameraVk()); }
 
 const char* Name(Function f) {
     switch (f) {

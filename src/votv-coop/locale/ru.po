@@ -1763,6 +1763,10 @@ msgstr "Клавиша"
 msgid "Kick"
 msgstr "Исключить"
 
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
+msgstr "«Исключить» и «Забанить» видны в зависимости от ваших прав. Бан и крематорий требуют подтверждения."
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Last seen"
 msgstr "Последний раз в сети"
@@ -4230,6 +4234,10 @@ msgstr "Вы разрешили игроку %s меню песочницы и �
 #: src/coop/cheats/world_cheats.cpp
 msgid "You may no longer use cheats in this game."
 msgstr "В этой игре вам больше нельзя пользоваться читами."
+
+#: src/coop/cheats/world_cheats.cpp
+msgid "You may use cheats in this game."
+msgstr "В этой игре вам можно пользоваться читами."
 
 #: src/coop/cheats/world_cheats.cpp
 #, c-format

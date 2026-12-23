@@ -72,8 +72,9 @@ void RefreshStates();
 std::vector<const coop::config_registry::Row*> ReplicatedRows();
 
 // Whether a surface shows this row while the cheats switch reads `cheatsOn`; true for a row that is not about cheats. With
-// cheats off nothing speaks of them: neither the switch's line nor the guests' cheat row, which alone stands in a loaded
-// Sandbox game, where it still rules a guest's Sandbox menu. The Settings page keeps the switch itself and does not ask for it.
+// cheats off nothing speaks of them: neither the switch's line nor the rows about the players' cheats (the guests' cheat
+// row, the word to everyone about one, its place in Messages), which stand in a loaded Sandbox game all the same, where the
+// first still rules a guest's Sandbox menu. The Settings page keeps the switch itself and does not ask for it.
 bool CheatRowShown(const coop::config_registry::Row* row, bool cheatsOn);
 
 // ---- for the drill ----

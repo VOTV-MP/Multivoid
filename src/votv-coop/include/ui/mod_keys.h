@@ -49,10 +49,13 @@ bool CheatKeysShown();
 // The Settings page's reading of the switch (ui/mod_settings). Boot, before any question.
 void SetSwitchProbe(bool (*shownOn)());
 
-// The cheat menu key's name as a sentence to the player says it ("F1").
+// The cheat menu key's and the camera key's names as a sentence to the player says them ("F1"). "" when a press of the key
+// does not do the function: it has no key, another of the mod's functions is asked first on it, a saved event bind sits on
+// it, or the cheats' keys do not hold (CheatKeysShown). Game thread.
 std::string CheatMenuKeyName();
-// The camera key's name for the same, "" when it has no key.
 std::string CameraKeyName();
+// Whether a saved event bind sits on a key (ui/event_binds). Boot, before any question.
+void SetBindProbe(bool (*savedOnKey)(uint16_t vk));
 
 // The function's plain English name, for logs and the drill ("chat", "radio").
 const char* Name(Function f);

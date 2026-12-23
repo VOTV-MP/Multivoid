@@ -1348,6 +1348,9 @@ msgstr "[[Key]]"
 msgid "Kick"
 msgstr "[[Kick]]"
 
+msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
+msgstr "[[Kick and Ban show by your permission. Ban and the crematorium ask to confirm.]]"
+
 msgid "Last seen"
 msgstr "[[Last seen]]"
 
@@ -3213,6 +3216,9 @@ msgstr "[[You let %s use the Sandbox menu and cheats.]]"
 
 msgid "You may no longer use cheats in this game."
 msgstr "[[You may no longer use cheats in this game.]]"
+
+msgid "You may use cheats in this game."
+msgstr "[[You may use cheats in this game.]]"
 
 #, c-format
 msgid "You may use cheats in this game. Press %s."

@@ -181,7 +181,8 @@ as the game's own popup, in the chat, or not at all; the answers and warnings ca
 signals) and `chat.host_rest` (the host asleep or saving) silence their lines for everyone and win over a player's choice; a save
 that failed, a changed rule and the answers are not his to silence. `[?]`
 A player's cheats are told to the host a run at a time (a held button is one line); with `chat.player_cheats` on, off by default,
-the other players are told too, never the one who cheated. `[?]`
+the other players are told too, never the one who cheated. Its switch and each player's place for that line stand where the
+row "Let players use cheats" does: while "Cheats" is on, and in a loaded Sandbox game. `[?]`
 As popups, a burst of joins is one row and at most three stand at once; a row that found no place within ten seconds goes to the chat,
 and so does every popup while the game's own popups setting is off. Chat itself stays in the chat. `[?]`
 

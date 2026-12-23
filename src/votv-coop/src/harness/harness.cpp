@@ -96,6 +96,7 @@
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/settings_opener.h"
 #include "ui/multiplayer_menu.h"
+#include "ui/event_binds.h"
 #include "ui/mod_keys.h"
 #include "ui/screenshot_key.h"
 #include "ui/pause_players/pause_players.h"
@@ -635,6 +636,7 @@ void Start() {
     coop::ping::SubscribeRows();  // before the window filter, which asks for the ping's key on every press
     ui::mod_keys::SubscribeRows();  // and for the chat, menu and screenshot keys
     ui::mod_settings::InstallCheatKeys();  // what says, in the main menu, whether the cheats' keys hold
+    ui::mod_keys::SetBindProbe(&ui::event_binds::SavedBindOnKey);  // a bind on a key takes its press: no sentence names it
     coop::net::player_limit::Init();
     coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master
     coop::dev::join_code_handoff::Install();  // [dev] the host's held code to the rig's file, a code join's end to its verdict

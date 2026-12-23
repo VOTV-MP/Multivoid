@@ -45,9 +45,10 @@ the Binds screen, the host's own tools refuse, `/tp` answers "Cheats are off in 
 game.", the spawn menu switch, event keys and developer readouts let go, and a player's requests are refused but for the
 one item the Sandbox menu gives in a Sandbox game. A guest takes the host's value alone, never his own file, and reads
 "Cheats are on in this game." once when his join is over. A guest who may use them reads "You may use cheats in this
-game. Press F1." (the cheat menu's key as that player has it) after that line, or when the host gives him the right
-later, and "You may no longer use cheats in this game." when the host takes it while cheats stay on. **I am stuck**
-(one's own row on the pause menu's Players page), `/tphere` and `/cremate` are not cheats and stay. `[?]`
+game. Press F1." (the cheat menu's key as that player has it; where a press of it does not open the menu, the line names
+no key) after that line, or when the host gives him the right later, and "You may no longer use cheats in this game."
+when the host takes it while cheats stay on. **I am stuck** (one's own row on the pause menu's Players page), `/tphere`
+and `/cremate` are not cheats and stay. `[?]`
 
 ## Host setting
 
@@ -130,7 +131,8 @@ rows are not listed one by one here.
     boost, the speakers, Voice range and Radio reaches everyone (the host's), and voices through the game's sound.
   - Interface: network stats, language, the two Hide rows and the chat's text size.
   - Messages: where each kind of system line shows (popup, chat or not at all), and the host's switches for
-    joining, skins, emails and signals, sleeping and saving, and telling everyone about cheats.
+    joining, skins, emails and signals, sleeping and saving, and telling everyone about cheats. The two lines about
+    players' cheats stand where the guests' cheat line of Co-op rules does `[?]`.
   - Nameplates: the style of the plate over another player (or none at all), its parts and size, and
     whether your own name shows above your head. `[?]`
   - Help: the other mods running beside Multivoid, and a button that opens the folder with the

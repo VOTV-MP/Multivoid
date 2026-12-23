@@ -583,6 +583,7 @@ void* WorldRulesButton() { return g_pageBuilt ? g_page.rulesButton : nullptr; }
 void* ContentButton() { return g_pageBuilt ? g_page.contentButton : nullptr; }
 bool JoinCodeIs(const std::string& code) { return detail::JoinCodeIsNow(code); }
 std::wstring CountLine() { return detail::CountTextNow(); }
+std::wstring DescLine() { return detail::DescNow(); }
 uint16_t OpenPort() { return detail::OpenPortNow(); }
 std::wstring PortLine() { return detail::PortTextNow(); }
 void* PortCopyButton() { return detail::PortCopyButtonNow(); }

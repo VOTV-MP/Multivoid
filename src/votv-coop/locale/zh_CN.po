@@ -2018,6 +2018,11 @@ msgstr "按键"
 msgid "Kick"
 msgstr "踢出"
 
+#: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
+msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
+msgstr "「踢出」「封禁」按你的权限显示。封禁和焚化炉需要确认。"
+
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Last seen"
@@ -5046,6 +5051,11 @@ msgstr "你已允许 %s 使用沙盒菜单和作弊。"
 #, fuzzy
 msgid "You may no longer use cheats in this game."
 msgstr "你在此游戏中不能再使用作弊了。"
+
+#: src/coop/cheats/world_cheats.cpp
+#, fuzzy
+msgid "You may use cheats in this game."
+msgstr "你可以在此游戏中使用作弊。"
 
 #: src/coop/cheats/world_cheats.cpp
 #, fuzzy, c-format

@@ -11,6 +11,7 @@
 
 #include "ui/pause_players/pause_players.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/commands/command_sync.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
@@ -394,7 +395,9 @@ void DetailsRefresh() {
     else if (e->micMissing) body = Wide(l10n::T("No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."));
     if (page_state::BandAnyShown()) {
         if (!body.empty()) body += L"\n\n";
-        body += Wide(l10n::T("Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."));
+        body += Wide(coop::cheats::world_cheats::On()   // with cheats off no row has a Teleport button
+                         ? l10n::T("Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm.")
+                         : l10n::T("Kick and Ban show by your permission. Ban and the crematorium ask to confirm."));
     }
     cache::PutText(g_w.desc, g_held.desc, body);
 }
@@ -421,6 +424,12 @@ void VolumeStateNow(dev::VolumeView& out) {
     out.isLocal = e && e->isLocal;
     out.synthetic = e && e->synthetic;
     out.voiceTarget = VoiceTarget() != nullptr;
+}
+
+std::wstring DescNow() {
+    std::wstring out;
+    if (g_w.desc) ui::mod_settings::calls::GetText(g_w.desc, L"TextBlock", L"GetText", out);
+    return out;
 }
 
 void ForgetDetails() {
