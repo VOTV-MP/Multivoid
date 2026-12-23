@@ -72,6 +72,8 @@ MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers")
                         "everything. Show only what I already have: shows what is already on this PC. Don't show custom "
                         "content: nothing."),
               OptionsContent)
+MS_ACTION(content_forget, kContent, L10N_MARK("Remembered servers"),
+          L10N_MARK("Forgets your answers, so every server asks you again."), L10N_MARK("Forget"), content::AskForget)
 
 MS_SECTION(kVoice, L10N_MARK_C("settings section", "Multiplayer: Voice chat"))
 MS_CHECK(voice_enabled, kVoice, L10N_MARK("Voice chat"),

@@ -1,6 +1,7 @@
 // ui/mod_settings/mod_settings_rows.cpp -- the table of the mod's settings rows (mod_settings_rows.inc) turned into entries: for each
 // row, the reader and the writers the row's F1 pane used, and the choices of its combo. See mod_settings_detail.h.
 
+#include "mod_settings_content.h"
 #include "mod_settings_help.h"
 #include "mod_settings_mic_level.h"
 #include "mod_settings_host_rows.h"

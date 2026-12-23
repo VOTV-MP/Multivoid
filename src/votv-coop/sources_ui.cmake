@@ -21,7 +21,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/f1_search.cpp
     src/ui/dev_panes.cpp
     src/ui/player_tools_pane.cpp
-    src/ui/custom_content_pane.cpp
     src/ui/admin_panel.cpp
     src/ui/bug_report_pane.cpp
     src/ui/world_rules_window.cpp
@@ -59,6 +58,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/mod_settings/mod_settings_rows.cpp
     src/ui/mod_settings/mod_settings_host_rows.cpp
     src/ui/mod_settings/mod_settings_help.cpp
+    src/ui/mod_settings/mod_settings_content.cpp
     src/ui/mod_settings/mod_settings_mic_level.cpp
     src/ui/mod_settings/mod_settings_section.cpp
     src/ui/mod_settings/mod_settings_stage.cpp

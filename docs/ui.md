@@ -276,7 +276,7 @@ The mod's own settings are rows of the game's own Settings screen (`ui/mod_setti
 subject `[?]`: Multiplayer: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex,
 whether server lists show your name), Multiplayer: Connection (online services, your address, custom server list), Multiplayer:
 Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
-Multiplayer: Custom content, Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (popups, other
+Multiplayer: Custom content (with a button that forgets the remembered servers, after a dialog asks), Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (popups, other
 players' actions, skin changes, the chat's text size, network stats, language, the two Hide rows, the mod's size and fonts), and Multiplayer:
 Nameplates (a style: Off, Minimal, HUD stats,
 Terminal, Classic bar or Custom `[?]`; the eleven Custom rows (name font, name colour, ping, health, health position, health

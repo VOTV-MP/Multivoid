@@ -323,6 +323,19 @@ bool ForgetAll() {
 
 size_t Count() { return g_rows.size(); }
 
+std::string DevText() {
+    UE_ASSERT_GAME_THREAD("server_memory::DevText");
+    return Serialize(g_rows);
+}
+
+bool DevPutText(const std::string& text) {
+    UE_ASSERT_GAME_THREAD("server_memory::DevPutText");
+    Report rep;
+    g_rows = Parse(text, rep);
+    const bool written = WriteFile();
+    return written && rep.skipped == 0;
+}
+
 // ---- the boot selftest ----
 
 namespace {

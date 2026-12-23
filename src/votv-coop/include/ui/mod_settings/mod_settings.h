@@ -220,6 +220,8 @@ bool  NamedStaged(const char* ident);
 void  DevActsStage(bool on);
 // Dev: while on, a meter's row stands whatever its own rule says; applied at the next state pass (the headers arm's red).
 void  DevMeterAlways(bool on);
+// Dev: while on, the Forget dialog's Forget clears nothing (the headers arm's red).
+void  DevForgetNothing(bool on);
 
 // ---- the host's rows, for the drill ----
 

@@ -49,6 +49,11 @@ bool ForgetAll();
 
 size_t Count();
 
+// Dev, for a drill that adds and forgets servers and must leave the player's own: the whole table as the file writes it, and
+// such a text made the table and the file again. False when a line of it was refused or the file could not be written.
+std::string DevText();
+bool DevPutText(const std::string& text);
+
 // The un-gated boot selftest of the pure parts (grammar, caps, merge, nick filter), over crafted lines. Once per
 // process; later calls return the first verdict silently.
 bool RunSelftest();

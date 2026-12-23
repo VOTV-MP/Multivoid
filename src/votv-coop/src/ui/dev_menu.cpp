@@ -19,7 +19,6 @@
 #include "ui/palette.h"
 #include "ui/scale.h"
 #include "ui/bug_report_pane.h"
-#include "ui/custom_content_pane.h"
 #include "ui/cheat_panes.h"
 #include "ui/f1_search.h"
 
@@ -85,7 +84,7 @@ void RenderAdminPlayers() { ui::admin_panel::Render(); }
 // compares and the widget's id, so neither ever depends on the language.
 // Organized by who uses it and then by the GAME'S OWN DOMAINS: Host tools (the host's cheats: items, economy,
 // events, entities, the world) ; Player tools (a client's own tools, and the same cheats when the host allows them) ;
-// Administration ; Custom content ; Report a bug (the bug-report form) ; and the
+// Administration ; Report a bug (the bug-report form) ; and the
 // developer's diagnostics under Diagnostics (dev only) -- there is no catch-all category, per the folder-concept rule.
 const std::vector<Cat>& Tree() {
     static const std::vector<Cat> kTree = {
@@ -111,9 +110,6 @@ const std::vector<Cat>& Tree() {
             // HOST-role-gated (not dev): online/offline/banned player admin.
             { L10N_MARK("Players"), { { &RenderAdminPlayers, false } }, false, Gate::HostRole },
         }, false, Gate::HostRole },
-        { L10N_MARK("Custom content"), {
-            { L10N_MARK("From servers"), { { &ui::custom_content_pane::Render, false } }, false },
-        }, false },
         { L10N_MARK("Report a bug"), {
             { L10N_MARK("Report"), { { &ui::bug_report_pane::Render, false } }, false },
         }, false },
@@ -218,7 +214,7 @@ void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
 }
 
 // Dev switch, read ONCE at boot by Init() (off the render thread). devMode=false
-// -> only non-dev (World, Custom content, Report a bug) show; the menu itself is always available.
+// -> only non-dev (World, Report a bug) show; the menu itself is always available.
 bool g_devMode = false;
 
 // The window's size and place. A size authored with S() is a snapshot of the scale at that instant, and the scale
