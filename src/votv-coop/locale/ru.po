@@ -3548,8 +3548,8 @@ msgstr "Не удалось прочитать сохранённые предм
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
-msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
-msgstr "Не удалось прочитать сохранённые предметы игрока %1$s, поэтому они начинаются заново. Старый файл оставлен в папке Multivoid."
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in SaveGames\\multivoid."
+msgstr "Не удалось прочитать сохранённые предметы игрока %1$s, поэтому они начинаются заново. Старый файл оставлен в папке SaveGames\\multivoid."
 
 #: src/coop/net/end_reason.cpp
 msgid "The server is full."

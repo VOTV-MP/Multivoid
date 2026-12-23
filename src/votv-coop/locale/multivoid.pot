@@ -3519,7 +3519,7 @@ msgstr ""
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
-msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in SaveGames\\multivoid."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

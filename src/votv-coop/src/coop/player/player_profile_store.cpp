@@ -677,8 +677,8 @@ const char* Quarantine(const std::string& guid) {
             UE_LOGE("player_profile: the stored profile of guid=%s did NOT read -- its files are kept beside the "
                     "set as '*%s' for recovery, and this player starts a new profile", guid.c_str(),
                     ue_wrap::log::Text(aside).c_str());
-            return l10n::T("The saved items of %1$s could not be read, so they start again. The old file is kept in the "
-                           "Multivoid folder.");
+            return l10n::T("The saved items of %1$s could not be read, so they start again. The old file is kept in "
+                           "SaveGames\\multivoid.");
         }
     }
     if (g_quarantined.insert(guid).second)
