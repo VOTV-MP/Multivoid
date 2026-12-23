@@ -62,16 +62,6 @@ msgstr ""
 "%1$s  |  %2$s\n"
 "可能毁掉存档：按住 Ctrl 点击才会触发。"
 
-#: src/coop/content_policy/transfer_hud.cpp
-#, fuzzy, c-format
-msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
-msgstr "%1$s %2$llu/%3$llu（%4$s / %5$s）"
-
-#: src/coop/content_policy/transfer_hud.cpp
-#, fuzzy, c-format
-msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
-msgstr "%1$s %2$llu/%3$llu（%4$s / %5$s），%6$llu 个失败"
-
 #: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%1$s (%2$llu KB)"
@@ -1470,11 +1460,6 @@ msgstr "下载"
 #, fuzzy
 msgid "Download and show"
 msgstr "下载并显示"
-
-#: src/coop/content_policy/transfer_hud.cpp
-#, fuzzy
-msgid "Downloading custom content:"
-msgstr "正在下载自定义内容："
 
 #: src/ui/join_cover.cpp
 #, fuzzy
@@ -5021,6 +5006,16 @@ msgstr "第 %d 天"
 msgid "down %1$s  %2$s"
 msgstr "接收 %1$s  %2$s"
 
+#: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy, c-format
+msgid "downloading pictures %1$llu of %2$llu   %3$s of %4$s"
+msgstr "正在下载图片 %1$llu/%2$llu   %3$s / %4$s"
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy, c-format
+msgid "downloading pictures %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"
+msgstr "正在下载图片 %1$llu/%2$llu，失败 %5$llu 张   %3$s / %4$s"
+
 #: src/coop/commands/command_complete.cpp
 #, fuzzy
 msgid "duration"
@@ -5172,11 +5167,6 @@ msgstr "其他版本"
 #, fuzzy
 msgid "password"
 msgstr "密码"
-
-#: src/coop/content_policy/transfer_hud.cpp
-#, fuzzy
-msgid "pictures"
-msgstr "图片"
 
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format

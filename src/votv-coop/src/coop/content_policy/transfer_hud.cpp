@@ -7,7 +7,6 @@
 #include "ue_wrap/core/log.h"
 
 #include <atomic>
-#include <cstdio>
 #include <mutex>
 #include <string>
 
@@ -17,12 +16,7 @@ namespace {
 std::mutex        g_mu;
 Progress          g_progress[kKindCount];
 std::atomic<bool> g_active{false};
-
-// What each kind is called in the line, in Kind order.
-const char* KindName(size_t i) {
-    static const char* const kNames[kKindCount] = {L10N_MARK("pictures")};
-    return l10n::T(kNames[i]);
-}
+std::atomic<uint32_t> g_revision{0};
 
 bool InFlight(const Progress& p) { return p.total > p.done + p.failed; }
 
@@ -34,41 +28,33 @@ void Update(Kind kind, const Progress& progress) {
     bool any = false;
     for (const Progress& p : g_progress) any = any || InFlight(p);
     g_active.store(any, std::memory_order_relaxed);
+    g_revision.fetch_add(1, std::memory_order_release);
 }
 
 bool Active() { return g_active.load(std::memory_order_relaxed); }
 
+uint32_t Revision() { return g_revision.load(std::memory_order_acquire); }
+
 size_t Line(char* buf, size_t size) {
+    static_assert(kKindCount == 1, "a second kind brings its own sentence, and says how two stand together");
     if (size == 0) return 0;
     buf[0] = '\0';
     if (!Active()) return 0;
-    Progress copy[kKindCount];
+    Progress p;
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        for (size_t i = 0; i < kKindCount; ++i) copy[i] = g_progress[i];
+        p = g_progress[static_cast<size_t>(Kind::Pictures)];
     }
-    std::string line = l10n::T("Downloading custom content:");
-    bool any = false;
-    for (size_t i = 0; i < kKindCount; ++i) {
-        const Progress& p = copy[i];
-        if (!InFlight(p)) continue;
-        char part[160];
-        const std::string done = offer::BytesText(p.bytesDone), total = offer::BytesText(p.bytesTotal);
-        const int n = p.failed == 0
-            ? l10n::Fmt(part, sizeof(part), l10n::T("%1$s %2$llu/%3$llu (%4$s of %5$s)"), KindName(i),
-                        static_cast<unsigned long long>(p.done), static_cast<unsigned long long>(p.total),
-                        done.c_str(), total.c_str())
-            : l10n::Fmt(part, sizeof(part), l10n::T("%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"), KindName(i),
-                        static_cast<unsigned long long>(p.done), static_cast<unsigned long long>(p.total),
-                        done.c_str(), total.c_str(), static_cast<unsigned long long>(p.failed));
-        if (n < 0) continue;
-        line += any ? "; " : " ";
-        line += part;
-        any = true;
-    }
-    if (!any) return 0;
-    std::snprintf(buf, size, "%s", line.c_str());
-    return std::string(buf).size();
+    if (!InFlight(p)) return 0;
+    const std::string done = offer::BytesText(p.bytesDone), total = offer::BytesText(p.bytesTotal);
+    const int n = p.failed == 0
+        ? l10n::Fmt(buf, size, l10n::T("downloading pictures %1$llu of %2$llu   %3$s of %4$s"),
+                    static_cast<unsigned long long>(p.done), static_cast<unsigned long long>(p.total), done.c_str(),
+                    total.c_str())
+        : l10n::Fmt(buf, size, l10n::T("downloading pictures %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"),
+                    static_cast<unsigned long long>(p.done), static_cast<unsigned long long>(p.total), done.c_str(),
+                    total.c_str(), static_cast<unsigned long long>(p.failed));
+    return n < 0 ? 0 : static_cast<size_t>(n);
 }
 
 bool RunSelftest() {
@@ -90,7 +76,7 @@ bool RunSelftest() {
         Update(Kind::Pictures, p);
         const size_t n = Line(line, sizeof(line));
         const std::string shown = line;
-        check(Active() && n == shown.size() && shown.find("3/12") != std::string::npos &&
+        check(Active() && n == shown.size() && shown.find("3 of 12") != std::string::npos &&
                   shown.find("failed") == std::string::npos,
               "a kind in flight shows its done over its total, and no failure");
         p.failed = 1;

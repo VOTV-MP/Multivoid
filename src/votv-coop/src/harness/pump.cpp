@@ -17,6 +17,7 @@
 #include "coop/dev/hint_feed_drill.h"
 #include "coop/dev/mods_drill.h"
 #include "coop/dev/netstats_drill.h"
+#include "coop/dev/picture_drill_line.h"
 #include "coop/dev/voice_lines_drill.h"
 #include "coop/dev/ping_drill.h"
 #include "coop/dev/voice_key_drill.h"
@@ -163,7 +164,8 @@ void TickFrameTail() {
     coop::ping::Update();   // before the plates, so the ui reads this tick's marks
     coop::nameplate::Update();
     ui::nameplate_widget::Tick();   // the plates on the viewport follow the snapshot just published
-    ui::net_stats_panel::Tick(g_session.load(std::memory_order_acquire));   // the network stats lines, when something moved
+    ui::net_stats_panel::Tick(g_session.load(std::memory_order_acquire));   // the network lines, when something moved
+    coop::dev::picture_drill_line::Tick(g_session.load(std::memory_order_acquire));   // [dev] right after that tick (a no-op when off)
     ui::voice_lines::Tick(g_session.load(std::memory_order_acquire));   // the voice lines, when who speaks moved
     ui::ping_marks::Tick();   // the marks this tick's ping update projected
     coop::vidcam_hint::Install();  // the watch on the video camera's overlay: a recording's start says how it stops

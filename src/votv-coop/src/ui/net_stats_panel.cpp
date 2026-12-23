@@ -5,6 +5,7 @@
 #include "l10n/l10n.h"
 
 #include "coop/config/config.h"
+#include "coop/content_policy/transfer_hud.h"
 #include "coop/net/net_stats.h"
 #include "coop/net/session.h"
 #include "coop/text/utf8_codec.h"
@@ -29,6 +30,7 @@ namespace {
 
 namespace CF = coop::config;
 namespace NT = coop::net::net_stats;
+namespace TH = coop::content_policy::transfer_hud;
 namespace E  = ue_wrap::engine;
 namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
@@ -72,7 +74,7 @@ void FmtBytes(uint64_t b, char* out, size_t n) {
 // ---- the lines ----------------------------------------------------------------
 
 // Top to bottom. The box is anchored by its bottom, so a line added above these does not move them.
-enum Line { kPing, kDown, kUp, kLines };
+enum Line { kTransfer, kPing, kDown, kUp, kLines };
 
 // The traffic line `fmt` names: the rate and the total padded to fixed widths, which the monospaced font turns into
 // columns.
@@ -86,7 +88,7 @@ std::wstring TrafficText(const char* fmt, double bps, uint64_t total) {
     return coop::text::FromUtf8Lossy(line);
 }
 
-// The first line, from what was measured: a part with no number is left out, and with neither the line is empty.
+// The stats' first line, from what was measured: a part with no number is left out, and with neither the line is empty.
 std::wstring LinkText(const NT::Snapshot& s, bool host) {
     char line[256] = {};
     if (s.pingMaxMs >= 0 && s.lossPct >= 0)
@@ -98,6 +100,18 @@ std::wstring LinkText(const NT::Snapshot& s, bool host) {
     else if (s.lossPct >= 0)
         l10n::Fmt(line, sizeof(line), l10n::T("loss %d%%"), s.lossPct);
     return coop::text::FromUtf8Lossy(line);
+}
+
+std::wstring TransferText() {
+    char line[256];
+    return TH::Line(line, sizeof(line)) > 0 ? coop::text::FromUtf8Lossy(line) : std::wstring();
+}
+
+// Whether a download's line is owed: one atomic read while none runs.
+bool TransferRuns() {
+    // [dev] The red arm of coop/dev/picture_drill_line: the download is left out of the panel. Read once.
+    static const bool red = CF::ResolveFlag(::coop::config_registry::rows::picture_drill_line_off);
+    return !red && TH::Active();
 }
 
 // ---- the widget ---------------------------------------------------------------
@@ -114,12 +128,14 @@ constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3;   // ESlateVisibility
 SF::Handle g_surface;
 void* g_block[kLines] = {};     // the text blocks of the tree on the viewport; alive while its surface is held
 std::wstring g_text[kLines];    // what each block was last written; empty = collapsed
-int g_ping = -1;                // the ping the first line holds, -1 none
-uint32_t g_seq = 0;             // the last look: the publish it read, the switch and the pause menu
+int g_ping = -1;                // the ping the stats' first line holds, -1 none
+uint32_t g_seq = 0;             // the last look: the publish it read, the switch, the download and the pause menu
 bool g_sawOn = false;
+bool g_sawTransfer = false;
+uint32_t g_transferRev = 0;     // the download numbers the first line was last written from
 bool g_sawPause = false;
 bool g_released = false;        // the surface was taken from us, so the next tick looks whatever it last saw
-bool g_buildFailed = false;     // said once, and not tried again until the switch is turned off
+bool g_buildFailed = false;     // said once, and not tried again until the switch is turned off or a download ends
 
 // [dev] The red arm of coop/dev/netstats_drill: lines that stand with a ping take no later numbers. Read once.
 bool RedHoldsText() {
@@ -168,8 +184,8 @@ bool Show() {
     if (!g_surface.valid()) {
         ForgetTree();
         g_buildFailed = true;
-        UE_LOGW("net_stats_panel: the lines did not build or did not reach the viewport; turning the switch off and on "
-                "tries again");
+        UE_LOGW("net_stats_panel: the lines did not build or did not reach the viewport; turning the switch off and on, "
+                "or the next download, tries again");
         return false;
     }
     // native_surface puts a root on the viewport as Visible, which would take the clicks under it; these lines take none.
@@ -184,14 +200,18 @@ void TakeDown() {
 }
 
 // A block is written only when its text changed; an empty line takes no room.
-void Write(const std::wstring (&want)[kLines]) {
-    for (int i = 0; i < kLines; ++i) {
-        if (want[i] == g_text[i]) continue;
-        if (want[i].empty() != g_text[i].empty())
-            E::SetWidgetVisibility(g_block[i], want[i].empty() ? kCollapsed : kHitTestInvisible);
-        E::SetWidgetText(g_block[i], want[i].c_str());
-        g_text[i] = want[i];
-    }
+void WriteLine(int i, const std::wstring& want) {
+    if (want == g_text[i]) return;
+    if (want.empty() != g_text[i].empty())
+        E::SetWidgetVisibility(g_block[i], want.empty() ? kCollapsed : kHitTestInvisible);
+    E::SetWidgetText(g_block[i], want.c_str());
+    g_text[i] = want;
+}
+
+// The download's line, empty while none runs. The count is read first, so numbers that move meanwhile are written next tick.
+void WriteTransfer() {
+    g_transferRev = TH::Revision();
+    WriteLine(kTransfer, TransferRuns() ? TransferText() : std::wstring());
 }
 
 }  // namespace
@@ -209,32 +229,44 @@ void Tick(const coop::net::Session* session) {
     NT::Snapshot s;
     NT::Get(s);
     const bool on = Enabled();
+    const bool transfer = TransferRuns();
     const bool paused = ui::pause_menu_state::IsPauseMenuOpen();
     const bool published = s.publishSeq != g_seq && !RedHoldsText();
-    if (!g_released && !published && on == g_sawOn && paused == g_sawPause) return;
+    const bool moved = g_released || published || on != g_sawOn || transfer != g_sawTransfer || paused != g_sawPause;
+    if (!moved) {
+        if (!transfer) return;
+        if (g_surface.valid()) {   // only the download's numbers can have moved
+            if (TH::Revision() != g_transferRev) WriteTransfer();
+            return;
+        }
+    }
+    if ((!on && g_sawOn) || (!transfer && g_sawTransfer)) g_buildFailed = false;
     g_released = false;
     g_seq = s.publishSeq;
     g_sawOn = on;
+    g_sawTransfer = transfer;
     g_sawPause = paused;
 
-    if (!on) g_buildFailed = false;
-    if (!on || paused || !session || !s.connected || s.peers <= 0) {
+    if ((!on && !transfer) || paused || !session || !s.connected || s.peers <= 0) {
         TakeDown();
         return;
     }
     if (!g_surface.valid() && !Show()) return;
     // The words are looked up at each write, so a language change shows with the next numbers.
     std::wstring want[kLines];
-    want[kPing] = LinkText(s, session->role() == coop::net::Role::Host);
-    want[kDown] = TrafficText(l10n::T("down %1$s  %2$s"), s.inBps, s.bytesRecv);
-    want[kUp] = TrafficText(l10n::T("up %1$s  %2$s"), s.outBps, s.bytesSent);
-    Write(want);
-    g_ping = s.pingMaxMs;
+    if (on) {
+        want[kPing] = LinkText(s, session->role() == coop::net::Role::Host);
+        want[kDown] = TrafficText(l10n::T("down %1$s  %2$s"), s.inBps, s.bytesRecv);
+        want[kUp] = TrafficText(l10n::T("up %1$s  %2$s"), s.outBps, s.bytesSent);
+    }
+    for (int i = kPing; i < kLines; ++i) WriteLine(i, want[i]);
+    WriteTransfer();
+    g_ping = on ? s.pingMaxMs : -1;
 }
 
 View Look() {
-    static_assert(kLines == 3, "View carries one pointer per line");
-    return View{SF::IsShown(g_surface), g_sawOn, g_ping, {g_block[kPing], g_block[kDown], g_block[kUp]}};
+    static_assert(kLines == 4, "View carries one pointer per line");
+    return View{SF::IsShown(g_surface), g_sawOn, g_ping, {g_block[kPing], g_block[kDown], g_block[kUp]}, g_block[kTransfer]};
 }
 
 }  // namespace ui::net_stats_panel

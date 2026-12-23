@@ -2,7 +2,6 @@
 
 #include "ui/hud.h"
 
-#include "coop/content_policy/transfer_hud.h"
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "ui/scale.h"
@@ -104,22 +103,7 @@ void DrawObjectOverlay() {
 
 bool IsActive() {
     return coop::dev::object_overlay::IsEnabled() ||
-           coop::dev::ragdoll_bone_overlay::IsEnabled() ||
-           coop::content_policy::transfer_hud::Active();
-}
-
-// While any kind of custom content has Wants in flight, the one transfer line
-// (coop/content_policy/transfer_hud.h).
-void DrawContentLines() {
-    char line[256];
-    if (coop::content_policy::transfer_hud::Line(line, sizeof(line)) == 0) return;
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    ImFont* font = ImGui::GetFont();
-    const ImGuiIO& io = ImGui::GetIO();
-    const float px = S(15.f);
-    const ImVec2 sz = font->CalcTextSizeA(px, FLT_MAX, 0.f, line);
-    TextOutlined(dl, font, px, ImVec2((io.DisplaySize.x - sz.x) * 0.5f, io.DisplaySize.y * 0.12f),
-                 IM_COL32(255, 255, 255, 235), IM_COL32(0, 0, 0, 210), line);
+           coop::dev::ragdoll_bone_overlay::IsEnabled();
 }
 
 // The dev ragdoll skeleton overlay: bone-to-parent lines and joint dots for every active
@@ -161,7 +145,6 @@ void DrawRagdollBones() {
 void Render() {
     DrawObjectOverlay();   // first: debug labels sit UNDER the rest
     DrawRagdollBones();    // skeleton lines too
-    DrawContentLines();
 }
 
 }  // namespace ui::hud

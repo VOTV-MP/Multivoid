@@ -63,16 +63,6 @@ msgstr ""
 "%1$s  |  %2$s\n"
 "Может испортить сохранение: Ctrl+щелчок, чтобы запустить."
 
-#: src/coop/content_policy/transfer_hud.cpp
-#, fuzzy, c-format
-msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
-msgstr "%1$s %2$llu/%3$llu (%4$s из %5$s)"
-
-#: src/coop/content_policy/transfer_hud.cpp
-#, fuzzy, c-format
-msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
-msgstr "%1$s %2$llu/%3$llu (%4$s из %5$s), не удалось: %6$llu"
-
 #: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%1$s (%2$llu KB)"
@@ -1482,11 +1472,6 @@ msgstr "Загрузить"
 #, fuzzy
 msgid "Download and show"
 msgstr "Загрузить и показать"
-
-#: src/coop/content_policy/transfer_hud.cpp
-#, fuzzy
-msgid "Downloading custom content:"
-msgstr "Загрузка пользовательского контента:"
 
 #: src/ui/join_cover.cpp
 #, fuzzy
@@ -5049,6 +5034,16 @@ msgstr "день %d"
 msgid "down %1$s  %2$s"
 msgstr "приём %1$s  %2$s"
 
+#: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy, c-format
+msgid "downloading pictures %1$llu of %2$llu   %3$s of %4$s"
+msgstr "загружаются картинки: %1$llu из %2$llu   %3$s из %4$s"
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy, c-format
+msgid "downloading pictures %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"
+msgstr "загружаются картинки: %1$llu из %2$llu, не получилось: %5$llu   %3$s из %4$s"
+
 #: src/coop/commands/command_complete.cpp
 #, fuzzy
 msgid "duration"
@@ -5200,11 +5195,6 @@ msgstr "другая версия"
 #, fuzzy
 msgid "password"
 msgstr "пароль"
-
-#: src/coop/content_policy/transfer_hud.cpp
-#, fuzzy
-msgid "pictures"
-msgstr "картинки"
 
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format

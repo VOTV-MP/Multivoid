@@ -237,6 +237,11 @@ worst of its links), then the rate and the session total down and up. They are w
 font and take no input (`ui/net_stats_panel`); the numbers are the session's once-a-second sample (`coop/net/net_stats`),
 and the loss counts a packet that arrived out of order too.
 
+While pictures of the host's are coming down, a fourth line stands above those three, whatever the switch says: how many of
+the asked-for pictures have arrived, how many failed if any did, and the bytes (`coop/content_policy/transfer_hud`,
+`ui/net_stats_panel`) `[?]`. A rig drill (`picture_drill_line`, `rig: VERDICT picture-line`; its red
+`picture_drill_line_off` leaves the download out and must FAIL) reads it on the client of a picture drill `[?]`.
+
 The Players page is where the roster is read and acted on: the pause menu's own **Players** button opens it (`ui/pause_players/`).
 A card per player (nickname in its colour, skin picture, link and ping) lists the rows, host first; a row is picked by player
 number, so a slot that changes hands drops the pick. For the picked player the viewer gets only the buttons their grants allow

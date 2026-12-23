@@ -167,6 +167,7 @@
 #include "coop/dev/vending_drill.h"   // [dev] a vending machine's coins, buys and stock are the host's
 #include "coop/dev/cremator_fuel_drill.h"   // [dev] the cremator's fuel, valve and nozzle are the host's
 #include "coop/dev/picture_drill.h"   // [dev] a custom picture's file name is the host's
+#include "coop/dev/picture_drill_line.h"   // [dev] the picture download's line
 #include "coop/dev/claims_drill.h"   // [dev] the claims base: a lane's claim, the host's end request and bound, the classes and the bucket
 #include "coop/dev/holiday_drill.h"   // [dev] the world's holidays are the host's: a client's flags, a broom, an ATV
 #include "coop/dev/prop_act_verb_drill.h"   // [dev] a treasure chest's and a bee box's verbs and state are the host's, on prop_act
@@ -399,6 +400,7 @@ void EndSession() {
     coop::dev::window_drill::OnDisconnect();  // [dev] the bay window drill is judged afresh in the next life
     coop::dev::cremator_fuel_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that finished its legs keeps the machine for the joiner
     coop::dev::picture_drill::OnDisconnect();  // [dev] the client's walk is cancelled; the host's end and an INVALID (the client left mid-arm) run here too
+    coop::dev::picture_drill_line::OnDisconnect();
     coop::dev::claims_drill::OnDisconnect();  // [dev] the client's walk is cancelled and the drill starts afresh
     coop::dev::content_proof::OnDisconnect();  // [dev] the content drill starts afresh for the next session
     coop::dev::holiday_drill::OnDisconnect();  // [dev] the drill starts afresh for the next session

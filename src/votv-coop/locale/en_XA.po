@@ -53,14 +53,6 @@ msgstr ""
 "Can wreck a save: Ctrl+click to trigger.]]"
 
 #, c-format
-msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
-msgstr "[[%1$s %2$llu/%3$llu (%4$s of %5$s)]]"
-
-#, c-format
-msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
-msgstr "[[%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed]]"
-
-#, c-format
 msgid "%1$s (%2$llu KB)"
 msgstr "[[%1$s (%2$llu KB)]]"
 
@@ -1004,9 +996,6 @@ msgstr "[[Download]]"
 
 msgid "Download and show"
 msgstr "[[Download and show]]"
-
-msgid "Downloading custom content:"
-msgstr "[[Downloading custom content:]]"
 
 msgid "Downloading the world..."
 msgstr "[[Downloading the world...]]"
@@ -3179,6 +3168,14 @@ msgstr "[[day %d]]"
 msgid "down %1$s  %2$s"
 msgstr "[[down %1$s  %2$s]]"
 
+#, c-format
+msgid "downloading pictures %1$llu of %2$llu   %3$s of %4$s"
+msgstr "[[downloading pictures %1$llu of %2$llu   %3$s of %4$s]]"
+
+#, c-format
+msgid "downloading pictures %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"
+msgstr "[[downloading pictures %1$llu of %2$llu, %5$llu failed   %3$s of %4$s]]"
+
 msgid "duration"
 msgstr "[[duration]]"
 
@@ -3271,9 +3268,6 @@ msgstr "[[other version]]"
 
 msgid "password"
 msgstr "[[password]]"
-
-msgid "pictures"
-msgstr "[[pictures]]"
 
 #, c-format
 msgid "ping %1$d ms  loss %2$d%%"

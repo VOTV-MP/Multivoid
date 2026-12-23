@@ -58,16 +58,6 @@ msgid ""
 "Can wreck a save: Ctrl+click to trigger."
 msgstr ""
 
-#: src/coop/content_policy/transfer_hud.cpp
-#, c-format
-msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
-msgstr ""
-
-#: src/coop/content_policy/transfer_hud.cpp
-#, c-format
-msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
-msgstr ""
-
 #: src/ui/bug_report_window.cpp
 #, c-format
 msgid "%1$s (%2$llu KB)"
@@ -1285,10 +1275,6 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Download and show"
-msgstr ""
-
-#: src/coop/content_policy/transfer_hud.cpp
-msgid "Downloading custom content:"
 msgstr ""
 
 #: src/ui/join_cover.cpp
@@ -4147,6 +4133,16 @@ msgstr ""
 msgid "down %1$s  %2$s"
 msgstr ""
 
+#: src/coop/content_policy/transfer_hud.cpp
+#, c-format
+msgid "downloading pictures %1$llu of %2$llu   %3$s of %4$s"
+msgstr ""
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, c-format
+msgid "downloading pictures %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"
+msgstr ""
+
 #: src/coop/commands/command_complete.cpp
 msgid "duration"
 msgstr ""
@@ -4268,10 +4264,6 @@ msgstr ""
 
 #: src/ui/browser_input_screens.cpp
 msgid "password"
-msgstr ""
-
-#: src/coop/content_policy/transfer_hud.cpp
-msgid "pictures"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp

@@ -1,11 +1,11 @@
-// coop/content_policy/transfer_hud.h -- the one passive HUD line that says custom content is coming down: "Downloading
-// custom content: pictures 3/12 (2.1 MB of 8.4 MB)". It shows only while a kind has Wants in flight, and a refusal is
-// never shown as a download: a provider counts what it asked for, and a failed id as failed ("1 failed"). MTA's
-// transfer box has the same shape (reference/mtasa-blue/Client/mods/deathmatch/logic/CTransferBox.cpp:42-65), and a kind
-// that joins later (F1's printed models) reports through the same call.
+// coop/content_policy/transfer_hud.h -- the one line that says custom content is coming down: "downloading pictures 3 of
+// 12   2.1 MB of 8.4 MB". ui/net_stats_panel shows it above its own lines, in the game's lower right corner. It shows only
+// while a kind has Wants in flight, and a refusal is never shown as a download: a provider counts what it asked for, and a
+// failed id as failed ("1 failed"). MTA's transfer box has the same shape
+// (reference/mtasa-blue/Client/mods/deathmatch/logic/CTransferBox.cpp:42-65), and a kind that joins later (F1's printed
+// models) reports through the same call, with a sentence of its own.
 //
-// A provider PUSHES its numbers when its Wants or streams change (game thread); the HUD reads a copy on the render
-// thread, and only while Active.
+// A provider PUSHES its numbers when its Wants or streams change (game thread); the panel reads a copy while Active.
 
 #pragma once
 
@@ -30,7 +30,10 @@ void Update(Kind kind, const Progress& progress);
 // Whether any kind is in flight. Any thread.
 bool Active();
 
-// The line for the render thread, into `buf`; the bytes written, 0 when nothing is in flight.
+// Counts the Updates: a reader writes the line again only when this moved. Any thread.
+uint32_t Revision();
+
+// The line in the player's language, into `buf`; the bytes written, 0 when nothing is in flight. Any thread.
 size_t Line(char* buf, size_t size);
 
 bool RunSelftest();

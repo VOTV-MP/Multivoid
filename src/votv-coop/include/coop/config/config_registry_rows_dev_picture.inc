@@ -52,6 +52,13 @@ CFG_FLAG(picture_claim_off, "picture_claim_off", "dev", false, "VOTVCOOP_PICTURE
 CFG_FLAG(picture_drill_no_deny, "picture_drill_no_deny", "dev", false, "VOTVCOOP_PICTURE_DRILL_NO_DENY",
     "Developer red arm of the picture drill's deny arm (the HOST): never set. The host decides to deny a Want for a picture it no "
     "longer keeps and sends no denial, so the client's ask stays outstanding and the drill must say FAIL.")
+CFG_FLAG(picture_drill_line, "picture_drill_line", "dev", false, "VOTVCOOP_PICTURE_DRILL_LINE",
+    "Drill of the picture download's line (the CLIENT of a picture_drill arm that downloads, such as frame, with ui.language=en and ui.netstats off): "
+    "while pictures are in flight the block above the network lines must be up and hold 'downloading pictures', and it must be "
+    "gone once the last arrived. 'rig: VERDICT picture-line PASS|FAIL|INVALID'; lines tagged [PICTURE-LINE].")
+CFG_FLAG(picture_drill_line_off, "picture_drill_line_off", "dev", false, "VOTVCOOP_PICTURE_DRILL_LINE_OFF",
+    "Developer red arm of picture_drill_line (the CLIENT): never set. The network lines leave the download out, and the drill must "
+    "say FAIL.")
 CFG_ENUM(picture_forge, "picture_forge", "dev", "off", "off|begin|wrongid|ihdr|bomb|filter|rows|ids", "VOTVCOOP_PICTURE_FORGE",
     "Developer knob for the picture drill's hostile arm (the HOST; never set otherwise): the host forges exactly one thing of what it "
     "announces or answers, from the bytes of its own encoded fixture. begin: the picture is streamed to the client with no row, so it "
