@@ -5,6 +5,7 @@
 #include "coop/dev/building_nail_selftest.h"
 #include "coop/dev/join_code_handoff.h"
 #include "coop/interactables/atv_seat_table.h"
+#include "coop/interactables/server_farm.h"
 #include "coop/net/beat_gap.h"
 #include "coop/player/nickname_arbiter.h"
 #include "coop/player/skin_registry.h"
@@ -64,6 +65,9 @@ void RunOnce() {
     static const bool kShownSkinOk = coop::skin_shown::RunSelftest();
     (void)kShippedSkinsOk;
     (void)kBeatGapOk;
+    // And the signal servers' names across peers: a box with no key, or two of one key, is named in no message.
+    static const bool kServerFarmOk = coop::server_farm::RunSelftest();
+    (void)kServerFarmOk;
     (void)kSeatRowsOk;
     (void)kJoinDrainingOk;
     (void)kNickArbiterOk;

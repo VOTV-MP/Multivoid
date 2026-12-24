@@ -33,6 +33,18 @@ bool EnsureResolved();
 // itself; EnsureResolved is not a precondition.
 size_t ReadServers(std::vector<void*>& out);
 
+// One box of the farm: every live box of the gamemode's server list, and each dish's live server box that the list
+// lacks (a dish that remakes its box leaves the dead one in the list). A dead entry is not in it, the order carries no
+// meaning, and what names a box is its save key.
+struct FarmBox {
+    void*             box = nullptr;
+    reflection::FName key{};          // its save key
+    bool              listed = false;  // the gamemode's list holds it
+};
+
+// Replace `out` with the live farm, read anew; empty before the world has a gamemode. Game thread.
+void ReadFarm(std::vector<FarmBox>& out);
+
 // The box's rendered label.
 std::wstring ReadName(void* box);
 

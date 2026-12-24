@@ -155,6 +155,8 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/atv_hit_guard.cpp
     src/coop/interactables/atv_damage_gate.cpp
     src/coop/interactables/drone_sync.cpp
+    src/coop/interactables/server_farm.cpp
+    src/coop/interactables/server_farm_selftest.cpp
     src/coop/interactables/serverbox_sync.cpp
     src/coop/interactables/server_upgrade_sync.cpp
     src/coop/interactables/sat_console_table.cpp
