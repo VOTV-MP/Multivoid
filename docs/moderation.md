@@ -35,8 +35,10 @@ The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban
 ([voice-and-chat.md](voice-and-chat.md#the-mute)). A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere` or the two mute commands by a line in the server's permission files
 (`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`, LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the
 Players page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither works on a player still joining or sitting in a seat, and
-each trusts the position the other game reports. `/tp` needs the setting "Cheats"; `/tphere` does not, and tells everyone `[?]`. Friends can bring one player once in 30 seconds between them ("<name>
-was brought to somebody 12 s ago. Wait 18 s."); the host has no limit. A command's reason keeps the characters a nickname may hold: invisible and direction-changing ones are dropped, letters written
+each trusts the position the other game reports, with one test `[?]`: when a friend (not the host) brings somebody, the host looks in its own world at the place the friend's game names. It refuses a
+friend who sits in a vehicle, is more than 3 m over any floor, is where nobody can stand (inside something solid, or crouched in a vent), or is on one of the separate maps below the world, and otherwise
+puts the player on the floor it found; a hollow inside a thin shell passes, for the test meets surfaces `[?]`. `/tp` needs the setting "Cheats"; `/tphere` does not, and tells everyone `[?]`. Friends can bring one player once in 30 seconds between
+them ("<name> was brought to somebody 12 s ago. Wait 18 s."); a refused bring does not count, and the host has no limit. A command's reason keeps the characters a nickname may hold: invisible and direction-changing ones are dropped, letters written
 right to left stay. A player who has the cheats right (below) has `/tp` and the free camera with it. The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, keep
 it from one player who has the cheats with the same line set `false` on that player, or deny itself a command in a file named by its own id. A player whose file sets `multivoid.kick.exempt`
 (`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend. Nobody but the host acts on a moderator: a player whose own file gives kick, ban, mute or the crematorium,
