@@ -6,6 +6,7 @@
 #include "coop/player/local_streams_ragdoll.h"
 
 #include "coop/dev/perf_probe.h"
+#include "coop/dev/pose_forge.h"    // [dev] a client claiming a place it is not at
 #include "coop/dev/swinger_drill.h"  // NoteReleased
 #include "coop/element/element.h"
 #include "coop/element/quiescence_drain.h"  // SupersedePosCorrection: the own release is the newest pose
@@ -437,7 +438,7 @@ void Tick(coop::net::Session& session, void* local, void* controller) {
     coop::net::PoseSnapshot mine;
     { PP::Scope _s{PP::Bucket::LocalSend};
       if (ReadLocalPose(local, controller, mine)) {
-          session.SetLocalPose(mine);
+          session.SetLocalPose(coop::dev::pose_forge::Claimed(mine));  // [dev] helper_pose_forge; else `mine`
           // The skin step FX on the own body: the native stride calls lib_C::step through an
           // EX_CallMath the ProcessEvent hook cannot see, so the coop layer re-strides the pose
           // sample it just read.

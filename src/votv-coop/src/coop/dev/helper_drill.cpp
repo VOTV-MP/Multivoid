@@ -1,15 +1,19 @@
-// coop/dev/helper_drill.cpp -- see coop/dev/helper_drill.h.
+// coop/dev/helper_drill.cpp -- see coop/dev/helper_drill.h. What both arms share, and the `run` arm; the bringfloor arm
+// is in helper_drill_bring.cpp.
 //
 // Each step waits for an event: a reply, a chat line of the other peer, a seat's change or the cremator's run. A step's
 // bound only says INVALID. The red ends at the second step: the helper's kick takes the seat, which the host sees.
 
 #include "coop/dev/helper_drill.h"
 
+#include "helper_drill_detail.h"
+
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/command_drill.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/pose_forge.h"
 #include "coop/interactables/cremator_state.h"  // the host's run edge: the lever was pulled
 #include "coop/moderation/mute_list.h"
 #include "coop/net/session.h"
@@ -29,28 +33,39 @@
 #include <vector>
 
 namespace coop::dev::helper_drill {
+
+namespace DC = coop::dev::drill_chat;
+
+namespace detail {
 namespace {
 
-namespace C = ue_wrap::cremator;
 namespace CS = coop::command_sync;
-namespace DC = coop::dev::drill_chat;
 namespace RV = coop::rig_verdict;
 
-constexpr const char* kTag = "helper-drill";
-constexpr int kHelper = 1;
-constexpr int kTarget = 2;
-constexpr uint64_t kStepMs = 120000;    // a step waiting on another peer or the trip: INVALID only
-constexpr uint64_t kBootMs = 420000;    // a step waiting for a game to start
-constexpr const char* kHost = "helper-host: ";
-constexpr const char* kG1 = "helper-g1: ";
-
-bool Armed() {
-    static const bool armed = coop::config::ResolveEnum(coop::config_registry::rows::helper_drill) == "run";
-    return armed;
+void End(RV::Outcome how, const std::string& why) {
+    if (C().done) return;
+    C().done = true;
+    RV::Say(kTag, how, "%s", why.c_str());
+    Restore();
 }
 
-// What this process's own commands were answered since the last one sent.
-std::vector<std::string> g_replies;
+}  // namespace
+
+Common& C() {
+    static Common common;
+    return common;
+}
+
+void Next() {
+    ++C().step;
+    C().stepAt = ::GetTickCount64();
+    UE_LOGI("%s: HOST step %d", kTag, C().step);
+}
+
+bool StepTimedOut(uint64_t boundMs) {
+    if (C().stepAt == 0) C().stepAt = ::GetTickCount64();
+    return ::GetTickCount64() - C().stepAt > boundMs;
+}
 
 void Submit(const std::string& line) {
     UE_LOGI("%s: /%s", kTag, line.c_str());
@@ -58,22 +73,65 @@ void Submit(const std::string& line) {
 }
 
 bool Replied(const char* needle) {
-    for (const std::string& r : g_replies)
+    for (const std::string& r : C().replies)
         if (r.find(needle) != std::string::npos) return true;
     return false;
 }
 
+void Order(const char* word) { DC::Say(std::string(kHost) + word); }
+
+// The trailing space keeps a word from matching a longer one that begins with it.
+bool Ordered(const char* word) { return DC::SeenHas(std::string(kHost) + word + " "); }
+
+void Report(const std::string& words) { DC::Say(std::string(kG1) + words); }
+
+bool Said(const char* what, std::string* rest) {
+    const std::string prefix = std::string(kG1) + what;
+    if (rest != nullptr) return DC::SeenRestOf(prefix, rest);
+    return DC::SeenHas(prefix);
+}
+
+uint32_t Generation(int slot) {
+    const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);
+    return row.occupied() ? row.bornGeneration : 0;
+}
+
+std::string Number(int slot) { return "#" + std::to_string(coop::roster_ledger::Get(slot).playerNo); }
+
+bool TargetStands() {
+    return coop::players::Registry::Get().LifeOf(kTarget) == coop::players::PuppetLife::Alive;
+}
+
+void Restore() {
+    for (const std::string& id : {C().g1, C().g2})
+        if (!id.empty()) Submit("mv user " + id + " rights clear");
+    if (!C().g2.empty()) Submit("unmute " + C().g2);
+}
+
+void Fail(const std::string& why) { End(RV::Outcome::Fail, why); }
+void Invalid(const std::string& why) { End(RV::Outcome::Invalid, why); }
+void Pass(const std::string& why) { End(RV::Outcome::Pass, why); }
+
+}  // namespace detail
+
+namespace {
+
+using namespace detail;
+
+namespace Cr = ue_wrap::cremator;
+
+const std::string& Arm() {
+    static const std::string arm = coop::config::ResolveEnum(coop::config_registry::rows::helper_drill);
+    return arm;
+}
+
+// The `run` arm's own state.
 struct State {
-    int step = 0;
-    uint64_t stepAt = 0;
-    bool done = false;
-    std::string g1, g2;        // the two clients' ids (host)
     uint32_t g2Generation = 0;
     bool ran = false;          // the cremator's run came on since it was last cleared
     ue_wrap::CachedObjRef cremator;  // the machine whose run was last seen
     bool granting = false;     // the right is on its way back: its reply is not yet seen
     // The helper.
-    bool ready = false;        // it has said so, once a session
     std::string job;           // which of its commands the replies belong to
     int stage = 0;             // the last of the host's words obeyed
     size_t read = 0;           // replies judged
@@ -86,49 +144,14 @@ void OnHostRun(void* cremator, bool active) {
     if (active) g.ran = true;
 }
 
-void Next() {
-    ++g.step;
-    g.stepAt = ::GetTickCount64();
-    UE_LOGI("%s: HOST step %d", kTag, g.step);
-}
-
-uint32_t Generation(int slot) {
-    const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);
-    return row.occupied() ? row.bornGeneration : 0;
-}
-
-// Guest 2's body stands on the host: it appears with the first pose, up to seconds after the seat is world-ready, and
-// the cremator takes a body.
-bool TargetStands() {
-    return coop::players::Registry::Get().LifeOf(kTarget) == coop::players::PuppetLife::Alive;
-}
-
-std::string Number(int slot) { return "#" + std::to_string(coop::roster_ledger::Get(slot).playerNo); }
-
-// Every right the drill gave and its mute go back, by id, so a seat that is empty changes nothing.
-void Restore() {
-    for (const std::string& id : {g.g1, g.g2})
-        if (!id.empty()) Submit("mv user " + id + " rights clear");
-    if (!g.g2.empty()) Submit("unmute " + g.g2);
-}
-
-void End(RV::Outcome how, const std::string& why) {
-    if (g.done) return;
-    g.done = true;
-    RV::Say(kTag, how, "%s", why.c_str());
-    Restore();
-}
-
-void Fail(const std::string& why) { End(RV::Outcome::Fail, why); }
-void Invalid(const std::string& why) { End(RV::Outcome::Invalid, why); }
-
 // A trip that ended other than its step wants. FAIL when the rule gave that end; an end the machine or the game gave
 // judges nothing. The helper cuts a reply short, so each word sought stands early in its line.
 void WrongEnd(const std::string& what, const std::string& end) {
     bool rule = false;
     for (const char* word : {"was cremated", "may no longer do that", "helps the host run this game"})
         rule = rule || end.find(word) != std::string::npos;
-    End(rule ? RV::Outcome::Fail : RV::Outcome::Invalid, what + end);
+    if (rule) Fail(what + end);
+    else Invalid(what + end);
 }
 
 // The machine runs until its lever is pulled again, and a running one burns whoever comes: the second trip needs it off.
@@ -149,7 +172,7 @@ bool SwitchedOff() {
 void JudgeGrant() {
     void* const cremator = g.cremator.Get();
     bool active = false, anim = false;
-    if (!cremator || !C::ReadActive(cremator, active) || !C::ReadAnim(cremator, anim))
+    if (!cremator || !Cr::ReadActive(cremator, active) || !Cr::ReadAnim(cremator, anim))
         Invalid("the cremator did not read as the right was given");
     else if (g.ran || active || anim)
         Invalid("the right came after the landing");
@@ -157,7 +180,7 @@ void JudgeGrant() {
 
 // The answer to the grant arrives in the game-thread task that applied it, so the trip has not moved in between.
 void OnReply(std::string_view line) {
-    g_replies.emplace_back(line);
+    C().replies.emplace_back(line);
     if (!g.granting || line.find(": kick yes.") == std::string_view::npos) return;
     g.granting = false;
     JudgeGrant();
@@ -169,38 +192,28 @@ bool Muted(const std::string& id) {
     return false;
 }
 
-// What the helper reported after `what`, or false.
-bool Said(const char* what, std::string* rest = nullptr) {
-    const std::string prefix = std::string(kG1) + what;
-    if (rest != nullptr) return DC::SeenRestOf(prefix, rest);
-    return DC::SeenHas(prefix);
-}
-
-void Order(const char* word) { DC::Say(std::string(kHost) + word); }
-
 void HostTick(coop::net::Session& s) {
     static const bool listening = coop::cremator_state::AddHostRunListener(&OnHostRun);
     if (!listening) { Invalid("the cremator's run cannot be watched"); return; }
-    if (g.stepAt == 0) g.stepAt = ::GetTickCount64();
-    const uint64_t bound = g.step == 0 || g.step == 7 ? kBootMs : kStepMs;
-    if (::GetTickCount64() - g.stepAt > bound) {
-        Invalid("step " + std::to_string(g.step) + " did not happen");
+    const int step = C().step;
+    if (StepTimedOut(step == 0 || step == 7 ? kBootMs : kStepMs)) {
+        Invalid("step " + std::to_string(step) + " did not happen");
         return;
     }
     std::string rest;
     // Asked before the helper's word: a kick that ran takes the seat before the helper's chat line arrives.
-    if (g.step == 2 && Generation(kTarget) != g.g2Generation) { Fail("guest 2 was kicked by a helper"); return; }
-    if (g.step >= 2 && Said("odd ", &rest)) { Fail("the helper was answered: " + rest); return; }
+    if (step == 2 && Generation(kTarget) != g.g2Generation) { Fail("guest 2 was kicked by a helper"); return; }
+    if (step >= 2 && Said("odd ", &rest)) { Fail("the helper was answered: " + rest); return; }
 
-    switch (g.step) {
+    switch (step) {
     case 0: {  // both clients in, the helper ready
         if (!s.IsSlotWorldReady(kHelper) || !s.IsSlotWorldReady(kTarget) || !Said("ready")) return;
-        g.g1 = s.ProvedGuidForSlotWithToken(kHelper, Generation(kHelper));
-        g.g2 = s.ProvedGuidForSlotWithToken(kTarget, Generation(kTarget));
-        if (g.g1.empty() || g.g2.empty()) return;
+        C().g1 = s.ProvedGuidForSlotWithToken(kHelper, Generation(kHelper));
+        C().g2 = s.ProvedGuidForSlotWithToken(kTarget, Generation(kTarget));
+        if (C().g1.empty() || C().g2.empty()) return;
         g.g2Generation = Generation(kTarget);
         Restore();  // what an earlier run left
-        g_replies.clear();
+        C().replies.clear();
         Submit("mv user " + Number(kHelper) + " rights run");
         Submit("mv user " + Number(kTarget) + " rights run");
         Next();
@@ -208,7 +221,7 @@ void HostTick(coop::net::Session& s) {
     }
     case 1: {  // both helpers, then the kick
         int runs = 0;
-        for (const std::string& r : g_replies) runs += r.find(": run.") != std::string::npos ? 1 : 0;
+        for (const std::string& r : C().replies) runs += r.find(": run.") != std::string::npos ? 1 : 0;
         if (runs < 2) return;
         Order("go kick");
         Next();
@@ -216,7 +229,7 @@ void HostTick(coop::net::Session& s) {
     }
     case 2:  // the helper may not kick a helper
         if (!Said("kick-refused")) return;
-        g_replies.clear();
+        C().replies.clear();
         Submit("mute " + Number(kTarget) + " 5m");
         Next();
         return;
@@ -226,10 +239,10 @@ void HostTick(coop::net::Session& s) {
         Next();
         return;
     case 4:  // nor lift the host's mute
-        if (!Muted(g.g2)) { Fail("the helper lifted the host's mute"); return; }
+        if (!Muted(C().g2)) { Fail("the helper lifted the host's mute"); return; }
         if (!Said("unmute-refused")) return;
         Submit("unmute " + Number(kTarget));
-        g_replies.clear();
+        C().replies.clear();
         Submit("mv user " + Number(kTarget) + " rights clear");
         Next();
         return;
@@ -250,10 +263,10 @@ void HostTick(coop::net::Session& s) {
         return;
     case 7:  // back, and tried again
         if (Generation(kTarget) == 0 || Generation(kTarget) == g.g2Generation || !s.IsSlotWorldReady(kTarget) || !TargetStands()) return;
-        if (s.ProvedGuidForSlotWithToken(kTarget, Generation(kTarget)) != g.g2) return;
+        if (s.ProvedGuidForSlotWithToken(kTarget, Generation(kTarget)) != C().g2) return;
         g.g2Generation = Generation(kTarget);
         g.ran = false;
-        g_replies.clear();
+        C().replies.clear();
         Order("go burn-second");
         Next();
         return;
@@ -277,7 +290,7 @@ void HostTick(coop::net::Session& s) {
         return;
     case 10:  // the host's own order, with guest 2 still in the firebox
         g.ran = false;
-        g_replies.clear();
+        C().replies.clear();
         Submit("cremate " + Number(kTarget));
         Next();
         return;
@@ -289,8 +302,8 @@ void HostTick(coop::net::Session& s) {
             Invalid("guest 2's seat emptied without the host's cremation");
             return;
         }
-        End(RV::Outcome::Pass, "a helper could not kick, unmute or cremate a helper, could act on a player who is none, "
-                               "and the host's own trip took the helper");
+        Pass("a helper could not kick, unmute or cremate a helper, could act on a player who is none, and the host's own "
+             "trip took the helper");
         return;
     default:
         return;
@@ -299,20 +312,14 @@ void HostTick(coop::net::Session& s) {
 
 // The helper's command for the host's word, once each and in the host's order; the replies that follow answer it.
 void Obey(int stage, const char* word, const char* job, const std::string& line) {
-    // The trailing space keeps a word from matching a longer one that begins with it.
-    if (g.stage >= stage || !DC::SeenHas(std::string(kHost) + word + " ")) return;
+    if (g.stage >= stage || !Ordered(word)) return;
     g.stage = stage;
     g.job = job;
-    g_replies.clear();
+    C().replies.clear();
     g.read = 0;
     g.answers = 0;
     Submit(line + " " + Number(kTarget));
 }
-
-void Report(const std::string& words) { DC::Say(std::string(kG1) + words); }
-
-// A reply cut to what a chat line holds comfortably.
-std::string Short(const std::string& reply) { return reply.substr(0, 80); }
 
 void Judge(const std::string& reply) {
     if (g.job == "kick") {
@@ -332,9 +339,9 @@ void Judge(const std::string& reply) {
 }
 
 void HelperTick(coop::net::Session& s) {
-    if (!g.ready) {
+    if (!C().ready) {
         if (!coop::dev::command_drill::ClientReady(&s)) return;
-        g.ready = true;
+        C().ready = true;
         DC::SeenHas(kHost);  // the history starts here
         Report("ready");
     }
@@ -342,29 +349,37 @@ void HelperTick(coop::net::Session& s) {
     Obey(2, "go unmute", "unmute", "unmute");
     Obey(3, "go burn", "burn", "cremate");
     Obey(4, "go burn-second", "burn-second", "cremate");
-    while (g.read < g_replies.size()) Judge(g_replies[g.read++]);
+    while (g.read < C().replies.size()) Judge(C().replies[g.read++]);
 }
 
 }  // namespace
 
 void Tick(coop::net::Session* session) {
-    if (!Armed() || session == nullptr || !session->running() || g.done) return;
+    const bool bring = Arm() == "bringfloor";
+    if ((!bring && Arm() != "run") || session == nullptr || !session->running() || C().done) return;
     const uint8_t slot = coop::players::Registry::Get().LocalPeerId();
     const bool host = session->role() == coop::net::Role::Host;
-    if (!host && slot != kHelper) return;  // the one tried on only stands
+    // In `run` the one tried on only stands; in bringfloor it also says where an order put it.
+    if (!host && slot != kHelper && !(bring && slot == kTarget)) return;
     CS::AddReplyObserver(&OnReply);
     if (host) {
         DC::SeenHas(kG1);
-        HostTick(*session);
+        if (bring) BringHostTick(*session);
+        else HostTick(*session);
+    } else if (slot == kHelper) {
+        if (bring) BringHelperTick(*session);
+        else HelperTick(*session);
     } else {
-        HelperTick(*session);
+        BringTargetTick();
     }
 }
 
 void OnDisconnect() {
     CS::RemoveReplyObserver(&OnReply);
+    coop::dev::pose_forge::Set(false);
+    BringReset();
+    C() = Common{};
     g = State{};
-    g_replies.clear();
 }
 
 }  // namespace coop::dev::helper_drill

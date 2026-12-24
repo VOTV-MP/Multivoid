@@ -184,6 +184,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/grants_drill.cpp
     src/coop/dev/rights_drill.cpp
     src/coop/dev/helper_drill.cpp
+    src/coop/dev/helper_drill_bring.cpp
+    src/coop/dev/pose_forge.cpp
     src/coop/dev/world_cheats_drill.cpp
     src/coop/dev/world_cheats_drill_acts.cpp
     src/coop/dev/world_cheats_drill_arms.cpp
