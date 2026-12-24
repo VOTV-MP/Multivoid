@@ -34,6 +34,10 @@ inline constexpr int kMaxSlots = coop::players::kMaxPeers;
 // starts above it and the host never draws, so re-seeding row 0 can never mint a second.
 inline constexpr uint16_t kHostPlayerNo = 1;
 
+// The host's mark on an occupant's build: the signature of a release verified, or it did not. Unknown until the
+// Join is judged.
+enum class BuildMark : uint8_t { Unknown, Signed, Unsigned };
+
 // One slot's occupant. playerNo 0 is an empty slot, and every other field is then meaningless.
 struct Row {
     uint16_t    playerNo = 0;
@@ -43,7 +47,7 @@ struct Row {
     std::string guid;                // per-player inventory identity (host-side)
     coop::net::SkinRecord record;    // the skin record they sent; default = nothing said
     bool        joinAnnounced = false;  // their "joined the game" line already fired
-    bool        otherBuild = false;     // host: admitted under net.allow_other_builds (another build)
+    BuildMark   buildMark = BuildMark::Unknown;  // the host's mark; a client takes it from the roster row
     bool        showName = true;        // host: this player lets the server list show their name (set at the Join)
     bool        mutedOnServer = false;  // the host muted this player: the host's fact, republished on the roster row
 
@@ -126,7 +130,8 @@ void EnsureRowZeroSeeded(const coop::net::Session& session, const std::wstring& 
 
 void SetNick(int slot, std::wstring nick);
 void SetGuid(int slot, std::string guid);
-void SetOtherBuild(int slot);
+// The mark on this occupant's build: the host's version gate sets it, a client takes it from the roster row.
+void SetBuildMark(int slot, BuildMark mark);
 // Host: whether this slot's occupant lets the server list show their name, from the Join's prefs flags; the default,
 // and an old client's, is yes. A change tells the SubscribeShowName subscribers.
 void SetShowName(int slot, bool show);

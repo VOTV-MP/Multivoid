@@ -40,6 +40,7 @@
 #include "coop/player/nick_color.h"  // ResetSlots() at bringup -- a colour lands before its row
 #include "coop/player/nameplate.h"   // ResetSlots() at bringup -- so does a hidden-plate pref
 #include "coop/session/player_handshake.h"
+#include "coop/session/player_handshake_signature.h"
 #include "coop/session/world_ready_answer.h"  // the host's answer to ClientWorldReady
 #include "coop/session/grants_sync.h"  // HostTick: the local dev grants to a proved slot
 #include "coop/session/server_settings_sync.h"  // HostTick: the snapshot to a ready slot
@@ -193,6 +194,11 @@ void Update(net::Session& session, void* localPlayer) {
         switch (msg.kind) {
         case net::ReliableKind::Join: {
             coop::player_handshake::HandleJoinMessage(session, msg);
+            break;
+        }
+        case net::ReliableKind::BuildSignature: {
+            // The signature a client sends ahead of its Join, held until that Join is judged.
+            coop::player_handshake::HandleBuildSignature(session, msg);
             break;
         }
         case net::ReliableKind::SaveTransferRequest: {

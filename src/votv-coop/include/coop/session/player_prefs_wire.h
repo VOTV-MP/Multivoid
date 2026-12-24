@@ -67,6 +67,9 @@ const char* CheckRowPrefsByte(uint8_t b);
 // Reason: "flag".
 const char* CheckColorHas(uint8_t b, Mode mode = Mode::Exact);
 
+// The build mark byte of a roster row's prefix: one of coop::roster_ledger::BuildMark's three values. Reason: "build".
+const char* CheckBuildMark(uint8_t b);
+
 // Where the fields of a checked roster row's tail stand, from the tail's start.
 struct RosterTail {
     size_t recordAt = 0;  // the skin record

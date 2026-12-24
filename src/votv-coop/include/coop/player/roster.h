@@ -15,6 +15,7 @@
 
 #include "coop/net/link_kind.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
+#include "coop/player/roster_ledger.h"     // BuildMark
 #include "coop/text/utf8_codec.h"          // kNickBufBytes -- the nick buffer's ONE owner
 
 namespace coop::net { class Session; }
@@ -45,9 +46,8 @@ struct Row {
     bool isLocal = false;    // this row is YOU
     bool isHost  = false;    // this row's peer is the host (slot 0)
     bool connected = false;
-    // Host only: this player was admitted under net.allow_other_builds with another build. False on a
-    // client and for the host's own row.
-    bool otherBuild = false;
+    // The host's mark on this player's build (roster_ledger's buildMark, on both roles).
+    coop::roster_ledger::BuildMark buildMark = coop::roster_ledger::BuildMark::Unknown;
     // BOTH connection facts are the HOST's measurement, republished on RosterRow.
     // They answer ONE question -- "how is THIS PLAYER connected to the session" --
     // rather than "how do I reach them", so no row is special-cased by what the
@@ -85,7 +85,7 @@ void GetSnapshot(Snapshot& out);
 // One observer of row changes, for the open Players page; nullptr clears. Game thread, a function
 // pointer, no allocation. Setting it samples the current snapshot as the baseline; while set,
 // each Refresh on a running session compares every row with the previous sample (nick, playerNo,
-// isHost, isLocal, linkKind, ping, worldReady, muted and the slot's nick colour) and calls the observer
+// isHost, isLocal, linkKind, ping, worldReady, muted, buildMark and the slot's nick colour) and calls the observer
 // once per slot that differs, a row that appeared or went included. The call is made after the
 // snapshot is published, so the observer may call GetSnapshot. The comparison is a stated poll:
 // an RTT announces nothing, and Refresh runs at 160 ms.

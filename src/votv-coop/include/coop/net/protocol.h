@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 392;
+inline constexpr uint16_t kProtocolVersion = 393;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -141,12 +141,12 @@ inline constexpr size_t kReliableKindSpace = 1024;
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
     // Each peer to the other, once after admission: the sender's Player element id, then the nick,
-    // the skin record, the display flags, the nick colour, the game target, the build claim (the build's
-    // SHA-256, 32 bytes, then a flags byte whose bit 0 is "this build verified its own release
-    // signature") and the game build the sender runs (coop/game_build's key), parsed field by field.
-    // The receiver compares the game target, then the game build, with its own and refuses the
-    // connection on a mismatch, before any identity side effect; a host then judges the build claim;
-    // then it establishes the mirror for the slot and names the puppet.
+    // the skin record, the display flags, the nick colour, the game target, the build claim's hash (the
+    // build's SHA-256, 32 bytes; a signed build's signature goes ahead of the Join, in
+    // BuildSignature) and the game build the sender runs (coop/game_build's key), parsed field by
+    // field. The receiver compares the game target, then the game build, with its own and refuses
+    // the connection on a mismatch, before any identity side effect; a host then judges the build
+    // claim; then it establishes the mirror for the slot and names the puppet.
     Join = 1,
 
     // The holder released a held prop: the prop by key, the inherited linear and angular velocity,
@@ -221,8 +221,8 @@ enum class ReliableKind : uint16_t {
 
     // Host to all: the current occupant of one slot, as state, re-sent by a repair pulse; it may
     // describe slot 0 and the receiver's own slot. Parsed field by field: the slot, the player number,
-    // the element id, the link kind and ping, the nick, the skin record, the display flags (with the host's mute of
-    // the player) and the colour. A
+    // the element id, the link kind and ping, the context, the host's mark on the player's build, the nick,
+    // the skin record, the display flags (with the host's mute of the player) and the colour. A
     // player number of 0 means the slot is empty (that is how a departure arrives); a changed number
     // is a replacement, and the receiver drains the outgoing occupant first.
     RosterRow = 19,
@@ -1818,6 +1818,10 @@ enum class ReliableKind : uint16_t {
     // HOST->CLIENTS: a player's mark: the slot and the point (PingPayload). Every peer shows it for a few seconds; a joiner gets no
     // live one. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
     Ping = 448,
+    // CLIENT->HOST: the signature of the sender's build claim (BuildSignaturePayload), sent right before its Join on the
+    // Join's lane; a build with no signature sends none. The host takes one per connection, ahead of the Join, and checks it
+    // against the Join's hash and its own game target and build number. Never relayed; pre-world.
+    BuildSignature = 449,
     // HOST->ONE CLIENT: a word to a player about their own mute on this server (MuteNoticePayload): muted, a line
     // of theirs refused, or lifted. Stateless, one feed line: who is muted is the roster row's. Host authored: a
     // client's copy is refused at the host's receive edge; never relayed; not pre-world.
@@ -5312,6 +5316,14 @@ struct BalancePayload {
     int32_t value;
 };
 static_assert(sizeof(BalancePayload) == 4, "BalancePayload must be exactly 4 bytes");
+
+// The signature of a client's build claim (BuildSignature): which key signed it and the signature. What was signed is
+// not sent: the host builds it from the Join's hash and its own game target and build number.
+struct BuildSignaturePayload {
+    uint8_t keyId;    // never 0
+    uint8_t sig[64];
+};
+static_assert(sizeof(BuildSignaturePayload) == 65, "BuildSignaturePayload must be exactly 65 bytes");
 
 // The slot assignment (AssignPeerSlot), host to one client: the slot and the host's own Player
 // element id, which the client mirrors in slot 0 so the host's packets resolve to a Player.

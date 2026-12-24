@@ -40,7 +40,7 @@ bool Same(const Entry& a, const Entry& b) {
            a.ping == b.ping && a.link == b.link && a.isHost == b.isHost && a.isLocal == b.isLocal &&
            a.worldReady == b.worldReady && a.talking == b.talking && a.whispering == b.whispering &&
            a.micMuted == b.micMuted && a.micMissing == b.micMissing && a.voiceDisabled == b.voiceDisabled &&
-           a.muted == b.muted && a.moderator == b.moderator;
+           a.muted == b.muted && a.moderator == b.moderator && a.build == b.build;
 }
 
 int IndexOfSlot(int slot) {
@@ -104,6 +104,7 @@ Entry FromRow(const coop::roster::Row& r) {
     TakeShown(e);
     e.worldReady = r.worldReady;
     e.muted = r.muted;
+    e.build = r.buildMark;
     e.moderator = g_viewerIsHost && !r.isHost && Moderator(r.slot, r.playerNo);
     ReadVoice(e);
     return e;

@@ -11,6 +11,7 @@
 #include "coop/net/link_kind.h"
 #include "coop/net/protocol.h"  // kMaxReliablePayload
 #include "coop/player/nick_color.h"
+#include "coop/player/roster_ledger.h"  // BuildMark
 #include "coop/session/player_prefs_wire.h"
 #include "coop/text/utf8_codec.h"  // kNickMaxBytes
 #include "coop/version.h"          // kGameTarget
@@ -25,6 +26,8 @@ namespace coop::player_handshake {
 namespace {
 
 namespace pw = coop::player_prefs_wire;
+
+constexpr auto kUnsignedMark = static_cast<uint8_t>(coop::roster_ledger::BuildMark::Unsigned);
 
 struct Tally {
     int total = 0;
@@ -55,10 +58,10 @@ struct Walked {
 Walked Walk(const std::vector<uint8_t>& bytes) {
     Walked w;
     std::string game, nick, build;
-    bool nickGiven = false, official = false;
+    bool nickGiven = false;
     const uint8_t* sha = nullptr;
-    w.ok = coop::net::ExtractJoinVersionFields(bytes.data(), bytes.size(), &game, &nick, &nickGiven, &sha, &official,
-                                               &build, &w.prefs, &w.has);
+    w.ok = coop::net::ExtractJoinVersionFields(bytes.data(), bytes.size(), &game, &nick, &nickGiven, &sha, &build,
+                                               &w.prefs, &w.has);
     return w;
 }
 
@@ -66,8 +69,8 @@ Walked Walk(const std::vector<uint8_t>& bytes) {
 // that is the mute bit and the prefs, in the Join the "hide my name" choice.
 void ExpectFalseContentReadOver(Tally& t, uint32_t colour) {
     const SkinRecord falseContent{2, 1, "a b"};
-    const std::vector<uint8_t> row = BuildRosterRowPayload(1, 7, 1u, coop::net::LinkKind::Unknown, 12, 3, L"Ann",
-                                                           falseContent, pw::kRowPrefsBits, colour);
+    const std::vector<uint8_t> row = BuildRosterRowPayload(1, 7, 1u, coop::net::LinkKind::Unknown, 12, 3,
+                                                           kUnsignedMark, L"Ann", falseContent, pw::kRowPrefsBits, colour);
     pw::RosterTail at;
     t.Expect(RowTailOf(row, &at) == nullptr && row[kRosterRowPrefixLen + at.prefsAt] == pw::kRowPrefsBits,
              "behind a false record the row's mute bit is found");
@@ -83,16 +86,15 @@ void ExpectFalseContentReadOver(Tally& t, uint32_t colour) {
 }
 
 // The longest Join this build can send fits one reliable message: the longest nick, a pak name of the longest value
-// behind a backup number, the game target and the longest game build key ue_wrap::game_build composes (8 hex, a dash,
-// 16 hex).
+// behind a backup number, and a game target and a game build key past their caps, which the encoder cuts.
 void ExpectWorstJoinFits(Tally& t) {
     coop::net::JoinFields f;
     f.nick = std::string(coop::text::kNickMaxBytes, 'n');
     f.skin = {255, 1, std::string(coop::net::kSkinValueMaxBytes, 'a')};
     f.prefsFlags = pw::kJoinPrefsBits;
     f.colorCustom = true;
-    f.game = coop::version::kGameTarget;
-    f.gameBuild = std::string(8 + 1 + 16, 'f');
+    f.game = std::string(200, 'g');  // past their caps: the encoder cuts both
+    f.gameBuild = std::string(200, 'k');
     const std::vector<uint8_t> bytes = coop::net::EncodeJoin(f);
     t.Expect(bytes.size() <= static_cast<size_t>(coop::net::kMaxReliablePayload),
              "the longest Join fits a reliable message");
@@ -109,7 +111,8 @@ void ExpectCutsRefused(Tally& t, uint32_t colour) {
     f.gameBuild = "1.2.3";
     const std::vector<uint8_t> join = coop::net::EncodeJoin(f);
     const std::vector<uint8_t> row =
-        BuildRosterRowPayload(1, 7, 1u, coop::net::LinkKind::Unknown, 12, 3, L"Ann", f.skin, 0x01, colour);
+        BuildRosterRowPayload(1, 7, 1u, coop::net::LinkKind::Unknown, 12, 3, kUnsignedMark, L"Ann", f.skin, 0x01,
+                              colour);
     const std::vector<uint8_t> tail(row.begin() + kRosterRowPrefixLen, row.end());
     bool cuts = true;
     for (size_t n = 0; n < join.size(); ++n) cuts = cuts && !Walk({join.begin(), join.begin() + n}).ok;
@@ -161,16 +164,17 @@ bool RunBuilderRoundTripSelftest() {
                 const std::vector<uint8_t> p = BuildNickColorChangePayload(slot, packed);
                 t.Expect(pw::CheckNickColor(p.data(), p.size()) == nullptr, "NickColorChange builder passes CheckNickColor");
                 const std::vector<uint8_t> row =
-                    BuildRosterRowPayload(slot, 7, 0x01020304u, coop::net::LinkKind::Unknown, 12, 3, L"Ann", {2, 0, ""},
-                                          pw::kRowPrefsBits, packed);
+                    BuildRosterRowPayload(slot, 7, 0x01020304u, coop::net::LinkKind::Unknown, 12, 3, kUnsignedMark, L"Ann",
+                                          {2, 0, ""}, pw::kRowPrefsBits, packed);
                 t.Expect(RowTailOf(row) == nullptr, "an occupied row passes CheckRosterTail");
+                t.Expect(row[11] == kUnsignedMark && pw::CheckBuildMark(row[11]) == nullptr, "the row carries its build mark");
             }
             // The row a client reads to learn of a departure, and a row whose nick and skin are past their caps.
             const std::vector<uint8_t> empty =
-                BuildRosterRowPayload(slot, 0, 0, coop::net::LinkKind::Unknown, -1, 0, L"", {}, 0, 0u);
+                BuildRosterRowPayload(slot, 0, 0, coop::net::LinkKind::Unknown, -1, 0, 0, L"", {}, 0, 0u);
             t.Expect(RowTailOf(empty) == nullptr, "the empty-slot row passes CheckRosterTail");
-            t.Expect(RowTailOf(BuildRosterRowPayload(slot, 9, 0, coop::net::LinkKind::Unknown, 40, 1, std::wstring(100, L'n'),
-                                                     skins.back(), 0x01, colors[1])) == nullptr,
+            t.Expect(RowTailOf(BuildRosterRowPayload(slot, 9, 0, coop::net::LinkKind::Unknown, 40, 1, kUnsignedMark,
+                                                     std::wstring(100, L'n'), skins.back(), 0x01, colors[1])) == nullptr,
                      "a row with a nick and a skin past their caps passes CheckRosterTail");
         }
         // The Join, through its one encoder and the walker the host's gate reads it with.
@@ -186,11 +190,11 @@ bool RunBuilderRoundTripSelftest() {
             f.gameBuild = "1.2.3";
             const std::vector<uint8_t> bytes = coop::net::EncodeJoin(f);
             std::string game, nick, build;
-            bool nickGiven = false, official = false;
+            bool nickGiven = false;
             const uint8_t* sha = nullptr;
             uint8_t prefs = 0xFF, has = 0xFF;
             const bool walked = coop::net::ExtractJoinVersionFields(bytes.data(), bytes.size(), &game, &nick, &nickGiven, &sha,
-                                                                    &official, &build, &prefs, &has);
+                                                                    &build, &prefs, &has);
             t.Expect(walked, "a Join from EncodeJoin walks");
             t.Expect(pw::CheckJoinPrefsByte(prefs) == nullptr, "the Join's prefs byte passes CheckJoinPrefsByte");
             t.Expect(pw::CheckColorHas(has) == nullptr && has == (custom ? 1 : 0), "the Join's colour flag passes CheckColorHas");

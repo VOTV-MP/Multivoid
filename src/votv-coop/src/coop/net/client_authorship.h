@@ -35,6 +35,7 @@ enum class ClientAuthorship : uint8_t { Client, Host, NotAKind };
 constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     switch (k) {
     case ReliableKind::Join:
+    case ReliableKind::BuildSignature:  // a client's signature of its build claim, ahead of its Join
     case ReliableKind::PropRelease:
     case ReliableKind::FoodBite:
     case ReliableKind::FoodRelease:

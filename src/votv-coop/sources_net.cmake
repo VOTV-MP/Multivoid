@@ -93,6 +93,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/session_voice.cpp
     src/coop/net/join_wire.cpp
     src/coop/net/skin_record.cpp
+    src/coop/net/join_wire_selftest.cpp
     src/ue_wrap/core/log.cpp
     src/ue_wrap/core/paths.cpp
     src/ue_wrap/core/hot_path_guard.cpp

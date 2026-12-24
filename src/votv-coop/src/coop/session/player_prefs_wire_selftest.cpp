@@ -29,6 +29,7 @@ struct Case {
 const char* PrefsByteOf(const uint8_t* p, size_t n, Mode mode) { return n == 1 ? CheckJoinPrefsByte(p[0], mode) : "size"; }
 const char* RowPrefsByteOf(const uint8_t* p, size_t n, Mode) { return n == 1 ? CheckRowPrefsByte(p[0]) : "size"; }
 const char* ColorHasOf(const uint8_t* p, size_t n, Mode mode) { return n == 1 ? CheckColorHas(p[0], mode) : "size"; }
+const char* BuildMarkOf(const uint8_t* p, size_t n, Mode) { return n == 1 ? CheckBuildMark(p[0]) : "size"; }
 // The row's tail has no Legacy mode, so the table's mode column does not reach it.
 const char* RosterTailOf(const uint8_t* p, size_t n, Mode) { return CheckRosterTail(p, n); }
 
@@ -148,6 +149,12 @@ bool RunSelftest() {
             {"colour has: 2", ColorHasOf, E, {2}, "flag"},
             {"colour has: 255", ColorHasOf, E, {255}, "flag"},
             {"colour has: legacy takes 2", ColorHasOf, L, {2}, nullptr},
+
+            {"build mark: unknown", BuildMarkOf, E, {0}, nullptr},
+            {"build mark: signed", BuildMarkOf, E, {1}, nullptr},
+            {"build mark: unsigned", BuildMarkOf, E, {2}, nullptr},
+            {"build mark: 3", BuildMarkOf, E, {3}, "build"},
+            {"build mark: 255", BuildMarkOf, E, {255}, "build"},
 
             {"row tail: a pak record", RosterTailOf, E, Tail(3, Record(2, 1, 4, 4), 0x05, 1), nullptr},
             {"row tail: a shipped record", RosterTailOf, E, Tail(3, Record(2, 0, 0, 0), 0x01), nullptr},

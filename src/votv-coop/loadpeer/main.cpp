@@ -150,7 +150,6 @@ bool SendJoin(coop::net::Session& session, const Args& a) {
     f.prefsFlags = 1;
     f.game = coop::version::kGameTarget;
     ParseSha(a.shaHex, f.buildSha);
-    f.buildFlags = 0;
     f.gameBuild = a.key;
     const std::vector<uint8_t> payload = coop::net::EncodeJoin(f);
     return session.SendReliableToSlot(0, coop::net::ReliableKind::Join, payload.data(),

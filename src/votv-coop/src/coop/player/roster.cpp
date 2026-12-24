@@ -47,7 +47,7 @@ void SampleColors(uint32_t (&out)[coop::players::kMaxPeers]) {
 bool SameRow(const Row& a, const Row& b) {
     return std::strcmp(a.nick, b.nick) == 0 && a.playerNo == b.playerNo && a.isHost == b.isHost &&
            a.isLocal == b.isLocal && a.linkKind == b.linkKind && a.ping == b.ping &&
-           a.worldReady == b.worldReady && a.muted == b.muted;
+           a.worldReady == b.worldReady && a.muted == b.muted && a.buildMark == b.buildMark;
 }
 
 // Compares `cur` with the previous sample, makes `cur` the sample, and calls the observer for each slot
@@ -149,7 +149,6 @@ void Refresh() {
         if (isHost) {
             const std::string& id = slot == 0 ? localId : led.guid;
             std::snprintf(r.playerId, sizeof(r.playerId), "%s", id.c_str());
-            r.otherBuild = led.otherBuild;
             // The host's own row is in its own world; every other slot is the host's gate.
             r.worldReady = (slot == 0) || s->IsSlotWorldReady(slot);
         }
@@ -157,6 +156,7 @@ void Refresh() {
         r.isHost = (slot == 0);
         r.connected = true;  // an occupied row IS the presence fact now
         r.muted = led.mutedOnServer;
+        r.buildMark = led.buildMark;
         // ONE DERIVATION for the connection facts too. Both come from the ledger, that is from the
         // HOST's measurement, on BOTH roles, so the same player reads the same on every board.
         // There is deliberately no role branch here: asking "what can I measure about you" makes

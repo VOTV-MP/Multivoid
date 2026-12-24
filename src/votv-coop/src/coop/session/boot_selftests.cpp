@@ -7,6 +7,7 @@
 #include "coop/interactables/atv_seat_table.h"
 #include "coop/interactables/server_farm.h"
 #include "coop/net/beat_gap.h"
+#include "coop/net/join_wire.h"
 #include "coop/player/nickname_arbiter.h"
 #include "coop/player/skin_registry.h"
 #include "coop/player/skin_shown.h"
@@ -17,6 +18,7 @@
 #include "coop/session/host_code.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/player_handshake.h"
+#include "coop/session/player_handshake_signature.h"
 #include "coop/session/player_prefs_wire.h"
 #include "coop/text/novelty_ledger.h"
 
@@ -64,6 +66,12 @@ void RunOnce() {
     // What is shown for each record and verdict, and the bound on the pak names asked for one player.
     static const bool kShownSkinOk = coop::skin_shown::RunSelftest();
     (void)kShippedSkinsOk;
+    // And the signature ahead of a client's Join: it rides the Join's lane, and the hold the host keeps it in refuses a
+    // second one and gives another connection nothing. No honest run sends two, or one for a connection that has gone.
+    static const bool kJoinLaneOk = coop::net::RunJoinLaneSelftest();
+    static const bool kSignatureHoldOk = coop::player_handshake::RunSignatureHoldSelftest();
+    (void)kJoinLaneOk;
+    (void)kSignatureHoldOk;
     (void)kBeatGapOk;
     // And the signal servers' names across peers: a box with no key, or two of one key, is named in no message.
     static const bool kServerFarmOk = coop::server_farm::RunSelftest();

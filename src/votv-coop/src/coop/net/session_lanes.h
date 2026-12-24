@@ -221,6 +221,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
 inline bool IsPreWorldSendableKind(ReliableKind k) {
     switch (k) {
     case ReliableKind::Join:
+    case ReliableKind::BuildSignature:  // goes ahead of the Join, on its lane
     case ReliableKind::AssignPeerSlot:
     case ReliableKind::RosterRow:        // roster identity; its receiver needs no world
     // SkinChange is the same roster-identity family; its receiver stores the record and asks the skin resolver,

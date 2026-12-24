@@ -150,7 +150,6 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
     std::wstring refuseNick = L"A player";
     bool nickGiven = false;
     const uint8_t* peerSha = nullptr;
-    bool peerOfficial = false;
     std::string verdict;
     RefuseLine feedLine;
     net::EndReason code = net::EndReason::GameVersionRefused;
@@ -162,7 +161,7 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
     uint8_t peerPrefs = 0;
     uint8_t peerColorHas = 0;
     const bool walked = coop::net::ExtractJoinVersionFields(payload, payloadLen, &peerGame, &joinNickBytes,
-                                                            &nickGiven, &peerSha, &peerOfficial,
+                                                            &nickGiven, &peerSha,
                                                             &peerGameBuild, &peerPrefs, &peerColorHas);
     if (nickGiven) refuseNick = FromUtf8(reinterpret_cast<const uint8_t*>(joinNickBytes.data()),
                                          static_cast<int>(joinNickBytes.size()));
@@ -192,7 +191,9 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
     // relaxes its kind check (the nearest is minclientversion, a version floor); kept so a self-built
     // host can host friends on the official build. A client judges no host.
     bool admittedOther = false;
+    bool peerSigned = false;  // the signature this connection sent ahead of its Join verifies
     if (verdict.empty() && session.role() == net::Role::Host) {
+        peerSigned = PeerSignatureVerifies(session, senderSlot, peerSha);
         const bool sameBytes =
             std::memcmp(peerSha, coop::build_trust::Claim().sha256, coop::build_trust::kShaBytes) == 0;
         // The kinds are compared only for a differing hash: a same-build join cannot change the
@@ -201,7 +202,7 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
         bool refusedKind = false;
         if (!sameBytes) {
             hostOfficial = coop::build_trust::ClaimIsSigned();
-            refusedKind = hostOfficial || peerOfficial;
+            refusedKind = hostOfficial || peerSigned;
         }
         if (refusedKind) {
             if (coop::config::ResolveFlag(coop::config_registry::rows::net_allow_other_builds)) {
@@ -223,8 +224,11 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
                     "net.allow_other_builds is on",
                     senderSlot, ue_wrap::log::Name(SanitizeNickname(refuseNick)).c_str(),
                     ShaPrefixHex(peerSha).c_str());
-            coop::roster_ledger::SetOtherBuild(senderSlot);
         }
+        // The host's own mark on this player, set ahead of the rows that carry it (HandleJoinMessage).
+        if (session.role() == net::Role::Host)
+            coop::roster_ledger::SetBuildMark(senderSlot, peerSigned ? coop::roster_ledger::BuildMark::Signed
+                                                                     : coop::roster_ledger::BuildMark::Unsigned);
         return false;
     }
     refuseNick = SanitizeNickname(refuseNick);

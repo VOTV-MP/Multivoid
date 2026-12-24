@@ -2,6 +2,7 @@
 
 #include "coop/net/join_wire.h"
 
+#include "coop/net/protocol.h"  // kMaxReliablePayload
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/game_build.h"
 
@@ -11,8 +12,15 @@
 namespace coop::net {
 
 namespace {
-constexpr size_t kGameMax = 23;
+constexpr size_t kGameMax = 21;
 constexpr size_t kShaBytes = coop::build_trust::kShaBytes;
+
+// Every field at its cap: the eid, the nick, the skin record, the prefs byte, the colour, the game target, the hash
+// and the game build key, each text with its length byte. The game target's cap is what the others leave.
+static_assert(4 + (1 + coop::text::kNickMaxBytes) + (kSkinRecordMinBytes + kSkinValueMaxBytes) + 1 + 4 +
+                      (1 + kGameMax) + kShaBytes + (1 + ue_wrap::game_build::kKeyMax) <=
+                  static_cast<size_t>(kMaxReliablePayload),
+              "a Join with every field at its cap must fit one reliable payload");
 
 void PutText(std::vector<uint8_t>& out, const std::string& s, size_t cap) {
     const size_t n = std::min(s.size(), cap);
@@ -35,14 +43,13 @@ std::vector<uint8_t> EncodeJoin(const JoinFields& f) {
     out.push_back(f.colorB);
     PutText(out, f.game, kGameMax);
     out.insert(out.end(), f.buildSha, f.buildSha + kShaBytes);
-    out.push_back(f.buildFlags);
     PutText(out, f.gameBuild, ue_wrap::game_build::kKeyMax);
     return out;
 }
 
 bool ExtractJoinVersionFields(const uint8_t* payload, size_t len, std::string* outGame,
                               std::string* outNickUtf8, bool* outNickGiven, const uint8_t** outSha,
-                              bool* outOfficial, std::string* outGameBuild, uint8_t* outPrefsFlags,
+                              std::string* outGameBuild, uint8_t* outPrefsFlags,
                               uint8_t* outColorHas) {
     size_t off = 4;  // [u32 eid]
     // [u8 nicklen][nick]
@@ -74,11 +81,10 @@ bool ExtractJoinVersionFields(const uint8_t* payload, size_t len, std::string* o
     if (off + 1 + n > len || n > kGameMax) return false;
     outGame->assign(reinterpret_cast<const char*>(payload + off + 1), n);
     off += 1 + n;
-    // [sha256 32][u8 flags] -- the build claim; bit 0 = the build verified its own release signature.
-    if (off + kShaBytes + 1 > len) return false;
+    // [sha256 32] -- the build claim's hash.
+    if (off + kShaBytes > len) return false;
     *outSha = payload + off;
-    *outOfficial = (payload[off + kShaBytes] & 1) != 0;
-    off += kShaBytes + 1;
+    off += kShaBytes;
     // [u8 len][game build key]
     if (off + 1 > len) return false;
     const size_t k = payload[off];

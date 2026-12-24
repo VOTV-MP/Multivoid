@@ -3,6 +3,7 @@
 #include "coop/session/player_prefs_wire.h"
 
 #include "coop/dev/backup_skin_red.h"  // [dev] the drill's red arm of the walk to the mute bit
+#include "coop/player/roster_ledger.h"  // BuildMark, the values a roster row's mark byte may hold
 #include "coop/player/skin_registry.h"
 
 #include <utility>
@@ -65,6 +66,10 @@ const char* CheckRowPrefsByte(uint8_t b) {
 const char* CheckColorHas(uint8_t b, Mode mode) {
     if (mode == Mode::Exact && b > 1) return "flag";
     return nullptr;
+}
+
+const char* CheckBuildMark(uint8_t b) {
+    return b > static_cast<uint8_t>(coop::roster_ledger::BuildMark::Unsigned) ? "build" : nullptr;
 }
 
 const char* CheckRosterTail(const uint8_t* p, size_t n, RosterTail* found) {

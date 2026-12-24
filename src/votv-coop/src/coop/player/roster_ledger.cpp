@@ -2,6 +2,7 @@
 
 #include "coop/player/roster_ledger.h"
 
+#include "coop/build_trust/build_trust.h"  // ClaimIsSigned: the host's own row
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "ue_wrap/core/hot_path_guard.h"
@@ -216,6 +217,7 @@ void EnsureRowZeroSeeded(const coop::net::Session& session, const std::wstring& 
         Row me;
         me.playerNo = kHostPlayerNo;
         me.bornGeneration = 0;  // host-self is seeded, never connection-derived
+        me.buildMark = coop::build_trust::ClaimIsSigned() ? BuildMark::Signed : BuildMark::Unsigned;
         me.nick = localNick;
         me.record = localSkin;
         Transition(0, me);
@@ -255,13 +257,16 @@ void SetGuid(int slot, std::string guid) {
     g_rows[slot].guid = std::move(guid);
 }
 
-// Host-local, as MTA keeps a player's version server-side (CGame.cpp:1927, CLuaPlayerDefs.cpp:47). Set once at the
-// Join; unlike MTA's re-sweep of connected players (CGame.cpp:4858-4871), switching the rule off leaves them in.
-void SetOtherBuild(int slot) {
-    UE_ASSERT_GAME_THREAD("g_rows (roster_ledger::SetOtherBuild)");
-    if (!ValidSlot(slot) || !g_rows[slot].occupied()) return;
-    g_rows[slot].otherBuild = true;
-    UE_LOGI("roster_ledger: slot %d marked other build", slot);
+// The host judges it once at the Join; unlike MTA's re-sweep of connected players (CGame.cpp:4858-4871), switching
+// net.allow_other_builds off leaves an admitted player in. MTA refuses another branch (CGame.cpp:2036-2039) and shows
+// no per-player mark; Source filters per server (tf_quickplay_ui.cpp:1651). Ours exists because the host may relax
+// the refusal.
+void SetBuildMark(int slot, BuildMark mark) {
+    UE_ASSERT_GAME_THREAD("g_rows (roster_ledger::SetBuildMark)");
+    if (!ValidSlot(slot) || !g_rows[slot].occupied() || g_rows[slot].buildMark == mark) return;
+    g_rows[slot].buildMark = mark;
+    UE_LOGI("roster_ledger: slot %d build mark %s", slot,
+            mark == BuildMark::Signed ? "signed" : mark == BuildMark::Unsigned ? "unsigned" : "unknown");
 }
 
 void SetRecord(int slot, const coop::net::SkinRecord& record) {

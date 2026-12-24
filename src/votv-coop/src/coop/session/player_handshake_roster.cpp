@@ -41,11 +41,11 @@ namespace coop::player_handshake {
 
 // A RosterRow payload describing peer `slot`, parsed field by field like the Join: slot u8,
 // playerNo u16, eid u32, link kind u8, ping i16, the occupancy's context u8 (the number the host's
-// relay stamps; coop/net/origin_context), a length-prefixed UTF-8 nick, the skin record, the
-// prefs flags, and the colour field. Shared through player_handshake_detail.h for the boot selftest.
+// relay stamps; coop/net/origin_context), the build mark u8, a length-prefixed UTF-8 nick, the skin
+// record, the prefs flags, and the colour field. Shared through player_handshake_detail.h for the boot selftest.
 std::vector<uint8_t> BuildRosterRowPayload(uint8_t slot, uint16_t playerNo, uint32_t eid,
                                            coop::net::LinkKind linkKind, int16_t pingMs,
-                                           uint8_t originContext, const std::wstring& nick,
+                                           uint8_t originContext, uint8_t buildMark, const std::wstring& nick,
                                            const coop::net::SkinRecord& skin,
                                            uint8_t prefsFlags, uint32_t packedColor) {
     std::vector<uint8_t> out;
@@ -56,6 +56,7 @@ std::vector<uint8_t> BuildRosterRowPayload(uint8_t slot, uint16_t playerNo, uint
     out[7] = static_cast<uint8_t>(linkKind);
     std::memcpy(out.data() + 8, &pingMs, 2);
     out[10] = originContext;
+    out[11] = buildMark;
     // Capped on a character boundary: a raw resize would ship an ill-formed tail the receiver's
     // strict decoder refuses whole, and the host's own row would arrive as a placeholder.
     const std::string nickStr = coop::text::CapUtf8Bytes(
@@ -85,7 +86,8 @@ std::vector<uint8_t> BuildRowForSlot(int slot) {
     const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);
     if (!row.occupied())
         return BuildRosterRowPayload(static_cast<uint8_t>(slot), 0, 0,
-                                     coop::net::LinkKind::Unknown, -1, 0, L"", {}, 0,
+                                     coop::net::LinkKind::Unknown, -1, 0,
+                                     static_cast<uint8_t>(coop::roster_ledger::BuildMark::Unknown), L"", {}, 0,
                                      coop::nick_color::PackedForSlot(slot));
 
     // The eid is the peer's mirror Player Element on the host. A row about slot 0 carries the 0
@@ -102,7 +104,7 @@ std::vector<uint8_t> BuildRowForSlot(int slot) {
                                                (row.mutedOnServer ? coop::player_prefs_wire::kRowMuted : 0));
     return BuildRosterRowPayload(static_cast<uint8_t>(slot), row.playerNo, eid,
                                  row.linkKind, row.pingMs, row.originContext,
-                                 row.nick, row.record, prefs,
+                                 static_cast<uint8_t>(row.buildMark), row.nick, row.record, prefs,
                                  coop::nick_color::PackedForSlot(slot));
 }
 
@@ -255,6 +257,10 @@ bool ApplyRosterRow(net::Session& session, const uint8_t* payload, size_t payloa
         RefuseRosterRow(why);
         return true;
     }
+    if (const char* why = coop::player_prefs_wire::CheckBuildMark(payload[11])) {
+        RefuseRosterRow(why);
+        return true;
+    }
     const uint8_t describedSlot = payload[0];
     uint16_t playerNo = 0;
     std::memcpy(&playerNo, payload + 1, 2);
@@ -264,6 +270,7 @@ bool ApplyRosterRow(net::Session& session, const uint8_t* payload, size_t payloa
     int16_t pingMs = -1;
     std::memcpy(&pingMs, payload + 8, 2);
     const uint8_t originContext = payload[10];
+    const auto buildMark = static_cast<coop::roster_ledger::BuildMark>(payload[11]);
     const uint8_t* nickStart = payload + kRosterRowPrefixLen;
 
     if (describedSlot >= net::kMaxPeers) {
@@ -305,6 +312,8 @@ bool ApplyRosterRow(net::Session& session, const uint8_t* payload, size_t payloa
     // client's board answers how a player is connected identically to every other board rather
     // than synthesising a value for links it cannot see.
     coop::roster_ledger::SetLinkFacts(describedSlot, linkKind, pingMs);
+    // The host's mark on the player's build, our own row and the host's included.
+    coop::roster_ledger::SetBuildMark(describedSlot, buildMark);
 
     // The host's mute of this player, our own row included.
     coop::roster_ledger::SetMutedOnServer(describedSlot,

@@ -10,6 +10,7 @@
 #pragma once
 
 #include "coop/net/link_kind.h"
+#include "coop/player/roster_ledger.h"  // BuildMark
 
 #include <cstdint>
 #include <string>
@@ -37,6 +38,7 @@ struct Entry {
     bool voiceDisabled = false;
     bool muted = false;         // the host muted this player on this server (the roster row's flag)
     bool moderator = false;     // host viewer only: the player helps run the game (coop/permissions/moderators)
+    coop::roster_ledger::BuildMark build = coop::roster_ledger::BuildMark::Unknown;  // the host's mark (the roster row's)
 };
 
 // What a change did. Row: one entry's fields moved, `rank` is its place. Rank: a row appeared, went or was replaced, so the

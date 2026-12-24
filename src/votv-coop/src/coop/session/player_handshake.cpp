@@ -59,15 +59,16 @@ namespace {
 // ignores an unoccupied slot, so it would re-send every tick forever before the row is born. PerSlotState
 // clears itself when the occupant changes, so a recycled slot's new occupant gets a fresh Join. The
 // person's own fields (nick, guid, skin, joinAnnounced) live on the row and die with it. The CLIENT does
-// NOT use this -- its latch is g_cliJoinSent below, because row 0's birth (from the host's Join) would
+// NOT use this -- its latch is g_cliJoinStage below, because row 0's birth (from the host's Join) would
 // clear a PerSlotState[0] mid-connection.
 coop::roster_ledger::PerSlotState<bool> g_joinSent;
 
-// The client's own Join-sent latch: a plain bool, cleared only at session start (Reset), never at a row
-// transition. A rejoin is a new session, so Reset gives a fresh latch; within a connection the client
-// sends its Join exactly once, regardless of whether its Join or the host's arrives first (the fix for
-// the honest double-Join, field log b134; see MaybeSendJoinToSlot).
-bool g_cliJoinSent = false;
+// The client's own send stage, its signature and then its Join: a plain value, cleared only at session
+// start (Reset), never at a row transition. A rejoin is a new session, so Reset gives a fresh one; within
+// a connection the client sends its Join exactly once, regardless of whether its Join or the host's
+// arrives first (the fix for the honest double-Join, field log b134; see MaybeSendJoinToSlot).
+enum class ClientJoinStage : uint8_t { None, SignatureSent, JoinSent };
+ClientJoinStage g_cliJoinStage = ClientJoinStage::None;
 
 // The connect line already shown for this slot, a one-shot latch outside the row. On the HOST a
 // repeat Join is now refused at the top of HandleJoinMessage (g_joinAnswered below), so the host
@@ -78,7 +79,7 @@ coop::roster_ledger::PerSlotState<bool> g_connectAnnounced;
 // Host: whether this occupancy has already sent a Join. A second Join from the same occupant is refused
 // and the link kept (MTA CPlayerManager.cpp:79-85); the ledger clears it when the occupant changes, so a
 // rejoin is answered again. Latched on ARRIVAL, as MTA (the socket already holds a player): nothing
-// retries a Join (the client sends exactly one per connection, g_cliJoinSent), so latching early refuses
+// retries a Join (the client sends exactly one per connection, g_cliJoinStage), so latching early refuses
 // no honest resend.
 coop::roster_ledger::PerSlotState<bool> g_joinAnswered;
 // The once-per-occupancy refusal line, a second latch so a flood of repeat Joins prints one line.
@@ -184,7 +185,8 @@ void Reset() {
     coop::roster_ledger::Reset();
     coop::hand_item::Reset();  // destroy the hand-item display mirrors and states
     ClearPrefRefusals();
-    g_cliJoinSent = false;     // a new session (a rejoin included) re-sends the client's one Join
+    ResetSignatureState();     // no signature held from the session before
+    g_cliJoinStage = ClientJoinStage::None;  // a new session (a rejoin included) re-sends the client's one Join
 }
 
 void BuildJoinPayload(uint32_t selfEid, std::vector<uint8_t>& joinPayload) {
@@ -212,10 +214,9 @@ void BuildJoinPayload(uint32_t selfEid, std::vector<uint8_t>& joinPayload) {
     // version). The receiver checks it by byte equality at the top of HandleJoinMessage, the wire-level gate that
     // also covers direct connect and env boot, where no browser pre-flight ran.
     f.game = coop::version::kGameTarget;
-    // The build claim: the hash and whether its signature verifies. A host judges it at the Join seam
-    // (player_handshake_version.cpp); a client reads nothing of the host's.
+    // The build claim's hash; a signed build's signature goes ahead of the Join (MaybeSendJoinToSlot). A host judges
+    // the claim at the Join seam (player_handshake_version.cpp); a client reads nothing of the host's.
     std::memcpy(f.buildSha, coop::build_trust::Claim().sha256, sizeof(f.buildSha));
-    f.buildFlags = coop::build_trust::ClaimIsSigned() ? 1 : 0;
     // The game build this peer runs, the key coop/game_build compares. The receiver checks it after the game target:
     // a 0.9.0n player and a 0.10.0 player with one Multivoid share a target and a build number, and only this tells
     // them apart.
@@ -230,15 +231,14 @@ void MaybeSendJoinToSlot(net::Session& session, int slot,
     // before the pump sends any Join.
     UE_ASSERT_GAME_THREAD("g_localNick/g_joinSent (MaybeSendJoinToSlot)");
     if (slot < 0 || slot >= net::kMaxPeers) return;
-    // The client's Join-sent latch is a plain connect-edge bool, cleared only at session start (Reset),
+    // The client's Join-sent latch is a plain connect-edge stage, cleared only at session start (Reset),
     // NOT the per-slot ledger state: on a client row 0 is born from the HOST's own Join, which clears a
     // PerSlotState[0] mid-connection, so a client whose Join went out first would re-send a second one
     // (the honest double-Join, field log b134). The HOST keeps the per-slot PerSlotState, so a recycled
     // slot's new occupant gets a fresh Join. A mismatched client still sends its Join either way, so the
     // host's symmetric version gate still closes the wire.
     const bool isClient = (session.role() == net::Role::Client);
-    bool& joinSent = isClient ? g_cliJoinSent : g_joinSent[slot];
-    if (joinSent) return;
+    if (isClient ? g_cliJoinStage == ClientJoinStage::JoinSent : g_joinSent[slot]) return;
     // The first Join waits for our own Player element: sent with senderElementId 0 the receiver
     // installs no mirror, and Registry::Get(senderElementId) would never resolve for the session. A
     // client allocates one pump tick after AssignPeerSlot; the host has its element at pump start.
@@ -253,10 +253,19 @@ void MaybeSendJoinToSlot(net::Session& session, int slot,
                 slot, ue_wrap::log::Name(RequestedNickname()).c_str(), static_cast<size_t>(joinPayload[4]));
         joinPayloadBuilt = true;
     }
+    // The client's signature goes first, on the Join's lane, so the host holds it when the Join arrives. The host
+    // sends none. A refused send is retried next tick at its own stage.
+    if (isClient && g_cliJoinStage == ClientJoinStage::None) {
+        if (!SendBuildSignature(session, slot)) return;
+        g_cliJoinStage = ClientJoinStage::SignatureSent;
+    }
     if (session.SendReliableToSlot(slot, net::ReliableKind::Join,
                                    joinPayload.data(),
                                    static_cast<int>(joinPayload.size()))) {
-        joinSent = true;
+        if (isClient)
+            g_cliJoinStage = ClientJoinStage::JoinSent;
+        else
+            g_joinSent[slot] = true;
     }
     // A failed send is retried next tick.
 }
@@ -331,6 +340,7 @@ bool HandleJoinMessage(net::Session& session,
             return true;
         }
         g_joinAnswered[senderSlot] = true;  // latch on arrival (MTA); a later Join from this occupant is refused
+        CloseSignatureOf(session, senderSlot);  // and a signature after the Join comes too late
     }
     // An undersized Join is dropped rather than degraded to no-mirror routing, which would leave
     // the peer without the stale-generation defence for the session; the sender's retry produces a
