@@ -269,9 +269,9 @@ Blueprint's event graph but what a table names, what a viewer sees: the footstep
 loop, a wisp's fade and look (a wisp's touch would move, quit or save the client's own game; the touch a guest does get runs on the host's word, `coop/creatures/wisp_touch`). It is marked when it is
 born (between the two halves of its spawn, or at the bind of a client's own save-loaded twin), and the graph watches
 (`coop/creatures/npc_mirror_brain`) refuse every other entry of a marked mirror. What its BeginPlay set up for the eye
-is done by our code after the install: the zombie's animation instance (its skin and gait are the host's, sent as looks `[?]`), the fossilhound's mesh parent,
-animation instance and owner, the fire wisp's dark body. Lost on a mirror: the attack animation and sounds, the fossilhound's hit
-sound and its hidden-then-dig-out. A client's own creature of these classes is never marked and runs whole. The mark
+is done by our code after the install: the zombie's animation instance, the fossilhound's mesh parent, animation instance
+and owner, the fire wisp's dark body. The zombie family's skin and gait, and whether it and the fossilhound are hidden and
+solid, are the host's, sent as looks; a zombie's climb out of the ground is not shown `[?]`. A client's own creature of these classes is never marked and runs whole. The mark
 is the actor's slot and the slot's serial, so a recycled address is never a mirror, and it ends with the mirror. `[V]` for the coloured wisps' refusals, `[RD]` for the others'.
 
 **A client's hit on a parked creature.** A client's swing ends in the struck mirror's `addDamage` with the player as the

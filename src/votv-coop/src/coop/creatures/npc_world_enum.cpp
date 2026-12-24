@@ -22,6 +22,7 @@
 #include "coop/net/session.h"
 #include "coop/creatures/kerfur_entity.h"  // reserve the stable kerfur id when a kerfur NPC is registered
 #include "coop/creatures/npc_sync.h"
+#include "creature_show_looks.h"  // HiddenOnHost
 #include "coop/world/world_actor_sync.h"  // HostEnrollExSpawn -- the WA branch of the EX-catch drain
 #include "ue_wrap/engine/engine.h"   // TryGetActorLocation / TryGetActorRotation
 #include "ue_wrap/actors/kerfur.h"   // HasSaveKey -- the walk's savePersisted gate
@@ -124,6 +125,7 @@ coop::element::ElementId EnrollUntrackedNpcActor(void* obj, const std::wstring& 
         p.rotPitch = rot.Pitch; p.rotYaw = rot.Yaw; p.rotRoll = rot.Roll;
         p.scaleX = scl.X; p.scaleY = scl.Y; p.scaleZ = scl.Z;
         p.savePersisted = savePersisted ? 1 : 0;
+        p.hostHidden = coop::creature_show_looks::HiddenOnHost(obj) ? 1 : 0;
         // Carry the off-to-active dupe retire key for a window-turned-on kerfur (see
         // npc_pose_host.cpp). Stamped for every enrolment, harmless when no off-prop mirror is bound at
         // that eid, since the eid-keyed sweep finds nothing.

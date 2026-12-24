@@ -7,7 +7,6 @@
 #include "npc_mirror_families.h"  // src-local: the row type and the lookups
 
 #include "coop/creatures/npc_mirror_brain.h"  // AdoptedKickSkips, defined here beside its count
-#include "coop/dev/show_red.h"              // [dev] the drill: the hound's row with a look
 #include "coop/element/mirror_managers.h"     // NpcMirrors
 #include "coop/element/npc.h"
 #include "coop/net/protocol.h"              // kCreatureShowLooks
@@ -163,17 +162,27 @@ constexpr int32_t kWispGReplayed[] = {3021};
 bool SetUpZombie(void* actor, bool) { return ue_wrap::zombie::ApplyBeginPlayPresentation(actor); }
 
 // What the zombie family shows that each machine would pick for itself or never learn, in the order of writing: the skin
-// (the construction script picks one of `randomZombieSkin` on every machine), the gait the animation walks with, and the
-// armour a helmeted zombie takes its hits on, which only its refused addDamage lowers, so without the host's value a
-// copy keeps its helmet and answers its player's every hit with the helmet's clang. An asset that is in no list of the
-// class (a child's fixed skin) sends no row.
+// (the construction script picks one of `randomZombieSkin` on every machine), the gait the animation walks with, the
+// animation's `rise` while it climbs out of the ground, whether it is solid and whether it is hidden (it waits in the
+// ground until it rises), and the armour a helmeted zombie takes its hits on, which only its refused addDamage lowers, so
+// without the host's value a copy keeps its helmet and answers its player's every hit with the helmet's clang. An asset
+// that is in no list of the class (a child's fixed skin) sends no row.
 constexpr int32_t kLastAsset = 32767;
 constexpr Look kZombieLooks[] = {
     {Look::Where::Mesh, L"SkeletalMesh", Look::Kind::Asset, 0, kLastAsset, nullptr,
      coop::creature_show_table::AssetKind::SkeletalMesh},
     {Look::Where::Anim, L"walk_blend", Look::Kind::Asset, 0, kLastAsset, nullptr,
      coop::creature_show_table::AssetKind::BlendSpace},
+    {Look::Where::Anim, L"rise", Look::Kind::Bool, 0, 1, nullptr},
+    {Look::Where::Actor, nullptr, Look::Kind::ActorSolid, 0, 1, nullptr},
+    {Look::Where::Actor, nullptr, Look::Kind::ActorHidden, 0, 1, nullptr},
     {Look::Where::Actor, L"headArmor", Look::Kind::Float, 0, 1000, L"updHeadArmor"},
+};
+
+// The hound waits under the ground, hidden and not solid, until its landing digs it out.
+constexpr Look kHoundLooks[] = {
+    {Look::Where::Actor, nullptr, Look::Kind::ActorSolid, 0, 1, nullptr},
+    {Look::Where::Actor, nullptr, Look::Kind::ActorHidden, 0, 1, nullptr},
 };
 
 // [dev], for the drill alone: the per-viewer kicks left out for a twin whose own BeginPlay ran.
@@ -240,7 +249,7 @@ constexpr Family kFamilies[] = {
     {L"npc_zombie_skerfuro_C", &kRowSkerfuro, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr, false, kZombieLooks,
      std::size(kZombieLooks)},
     {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), nullptr, 0, &SetUpFossilhound,
-     false, nullptr},
+     false, nullptr, false, kHoundLooks, std::size(kHoundLooks)},
     {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), kGeomOctaReplayed,
      std::size(kGeomOctaReplayed), nullptr, true, nullptr, true},
     {P::name::NpcClass_WispW, &kRowWispW, kWispW, std::size(kWispW), kWispWReplayed, std::size(kWispWReplayed), nullptr,
@@ -272,24 +281,6 @@ constexpr bool LooksFit() {
     return true;
 }
 static_assert(LooksFit(), "a family holds more looks than CreatureShow has places for");
-
-}  // namespace
-
-namespace {
-
-// [dev] The creature shows' drill: the hound's row with one look, its hidden flag, so that the drill can hide it on the
-// host and see its copy hide. ParkedFamilyOf answers with it while the drill runs; no shipping row has a look. It is
-// no row of kFamilies, so it is never given to ChainHasFamily.
-constexpr size_t kHoundRow = 4;
-constexpr Look kHoundDrillLooks[] = {{Look::Where::Actor, nullptr, Look::Kind::ActorHidden, 0, 1, nullptr}};
-constexpr Family HoundWithLook() {
-    Family f = kFamilies[kHoundRow];
-    f.looks = kHoundDrillLooks;
-    f.lookCount = std::size(kHoundDrillLooks);
-    return f;
-}
-static_assert(kFamilies[kHoundRow].graph == &kRowHound);
-constexpr Family kHoundDrillRow = HoundWithLook();
 
 }  // namespace
 
@@ -347,8 +338,7 @@ const Family* ParkedFamilyOf(void* cls) {
     for (; cls && hops < 16; cls = R::SuperStructOf(cls), ++hops) {
         const R::FName& name = R::NameOf(cls);
         for (size_t i = 0; i < kFamilyCount; ++i)
-            if (kFamilies[i].graph && Same(name, g_names[i]))
-                return i == kHoundRow && coop::dev::show_red::DrillOn() ? &kHoundDrillRow : &kFamilies[i];
+            if (kFamilies[i].graph && Same(name, g_names[i])) return &kFamilies[i];
     }
     return nullptr;
 }

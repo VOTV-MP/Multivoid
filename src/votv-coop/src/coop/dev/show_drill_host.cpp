@@ -38,6 +38,7 @@
 #include "ue_wrap/engine/engine_nav.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_physics.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cmath>
@@ -143,11 +144,19 @@ bool Ahead(float cm, FVector& out) {
 
 namespace {
 
+// A zombie whose graph is held after its birth must not have buried itself in it: written before its BeginPlay, as the
+// class's own risen spawns are, it stands from the start.
+void SetRisen(void* zombie) {
+    if (!ue_wrap::field_io::WriteBoolProperty(zombie, L"risen", true)) UE_LOGW("show: `risen` was not written");
+}
+
 bool RaiseBody(Cls kind, const FVector& want, Body& out, void (*spawned)(void*), bool idle) {
     void* actor = nullptr;
     bool element = false, held = !idle;
     TU::OnGT([&] {
-        element = ST::StandAt(kClass[kind].cls, kClass[kind].path, want, actor, spawned);
+        const bool zombie = kind == kZombie || kind == kBucket;
+        element = ST::StandAt(kClass[kind].cls, kClass[kind].path, want, actor, spawned,
+                              idle && zombie ? &SetRisen : nullptr);
         for (const void*& body : g_idle) {
             if (held || !actor || body) continue;
             body = actor;
@@ -306,7 +315,8 @@ bool StepHelmet() {
     Body z;
     FVector want{};
     if (!Ahead(ST::kMeleeCm, want) || !Raise(kBucket, want, z) || !Seen(z) || !StrikeOffHelmet(z)) return false;
-    if (!TU::Poll("the helmet's armour to be sent", 30, [&] { return StatOf(z.eid).lastLook == 0; })) {
+    if (!TU::Poll("the helmet's armour to be sent", 30,
+                  [&] { return LastLook(z.eid, z.cls, Shown::Armour) == 0; })) {
         TU::Invalid("no armour of 0 was sent for the zombie");
         return false;
     }
@@ -334,7 +344,8 @@ bool Hidden(const Body& h, bool hidden) {
         if (void* const actor = h.ref.Get()) E::SetActorHiddenInGame(actor, hidden);
     });
     const int value = hidden ? 1 : 0;
-    if (!TU::Poll("the hound's look to be sent", 30, [&] { return StatOf(h.eid).lastLook == value; })) {
+    if (!TU::Poll("the hound's look to be sent", 30,
+                  [&] { return LastLook(h.eid, h.cls, Shown::Hidden) == value; })) {
         TU::Invalid("no look %d was sent for the hound", value);
         return false;
     }

@@ -33,7 +33,9 @@ component's play or stop, a particle burst) crosses as `CreatureShow` and is pla
 (`creature_show_host`, `creature_show_copy`). A blow's own sound and effect, placed at the struck point, go to every
 guest but the one who struck, whose machine has played them `[?]`. The zombie family's skin and the gait it walks with
 cross as looks, each a place in the class's own asset list, so every guest sees the host's `[?]`, and a helmeted zombie's
-armour crosses as one, so its helmet falls on every guest `[V]`. The Geom Octa is parked the other way
+armour crosses as one, so its helmet falls on every guest `[V]`. Whether a zombie or a fossilhound is hidden and solid is
+the host's as well, its spawn already saying a hidden one, so a creature that waits under the ground is not seen on any
+screen `[?]`; a zombie's climb out of the ground is not shown, it stands when the host's shows `[?]`. The Geom Octa is parked the other way
 round: its BeginPlay, tick, timelines and sounds run on a mirror, with its actor tick kept for the turn toward its
 target, and only the twelve entries that decide (the wander, the target, the leave, the fire verdict) are refused
 `[V]` (`octa_drill`). What the host decides crosses as `GeomOctaEvent` (`coop/creatures/geom_octa_sync` on the

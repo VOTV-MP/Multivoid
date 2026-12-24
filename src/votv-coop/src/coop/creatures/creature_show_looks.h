@@ -33,6 +33,9 @@ struct Way {
 bool Send(void* creature, uint32_t eid, const coop::npc_mirror_brain::Family& family, int slot, bool all, Told& told,
           const Way& way);
 
+// Whether the guests' copy of `creature` is made hidden: its family has a hidden look, and it reads hidden now.
+bool HiddenOnHost(void* creature);
+
 // The rows read since the last take and the time their sends took.
 struct Cost {
     uint32_t reads = 0;

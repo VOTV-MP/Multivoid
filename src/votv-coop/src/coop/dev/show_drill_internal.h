@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "coop/net/protocol.h"  // kCreatureShowLooks
+
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/types.h"
 
@@ -41,10 +43,14 @@ struct SentStat {
     uint32_t messages = 0;  // every show put for this creature
     uint32_t toJoiner = 0;  // of those, the ones put to one slot
     uint32_t outside = 0;   // of those to everybody, the ones that are no look
-    int32_t lastLook = -1;  // the value of the last look
+    int32_t looks[coop::net::kCreatureShowLooks] = {};  // the value of the last look at each place
+    uint8_t looked = 0;                                 // a bit per place a look was sent for
     float montageAt = -1.f;  // the position the last montage was sent with
 };
 SentStat StatOf(uint32_t eid);
+// The value last sent for `eid` at the row of `cls`'s family that says `what`; -1 when none was. Game thread.
+enum class Shown : uint8_t { Armour, Hidden };
+int32_t LastLook(uint32_t eid, void* cls, Shown what);
 
 // What a step expects of the sends. Game thread; `actor` is the live host creature.
 enum class Want { Attack, Impact, Voice, AnyMontage, AngryHum, Plays, HelmetBreak };

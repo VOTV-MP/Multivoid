@@ -126,7 +126,8 @@ bool StepRejoin() {
     if (!FarSpot(2, zombieAt) || !RaiseIdle(kZombie, zombieAt, zombie) || !Seen(hound) || !Seen(zombie)) return false;
     std::string wavePath;
     if (!GiveStates(hound, zombie, wavePath)) return false;
-    if (!TU::Poll("the hidden hound's look to be sent", 30, [&] { return StatOf(hound.eid).lastLook == 1; })) {
+    if (!TU::Poll("the hidden hound's look to be sent", 30,
+                  [&] { return LastLook(hound.eid, hound.cls, Shown::Hidden) == 1; })) {
         TU::Invalid("no hidden look was sent for the hound");
         return false;
     }

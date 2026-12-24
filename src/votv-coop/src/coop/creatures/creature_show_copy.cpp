@@ -304,7 +304,7 @@ bool Aged(const T::Lists& lists, N::CreatureShowPayload& p, float seconds) {
 void DropHeld() {
     g_held.clear();
     g_heldLooks.clear();
-    coop::mirror_defer::ForgetAllHostHidden();
+    coop::mirror_defer::ForgetAllHostWords();
 }
 
 void OnWorldChange() noexcept { DropHeld(); }
@@ -375,7 +375,7 @@ void OnMirrorBound(uint32_t eid) {
 void OnMirrorEnded(uint32_t eid) {
     if (!g_held.empty()) g_held.erase(eid);
     if (!g_heldLooks.empty()) g_heldLooks.erase(eid);
-    coop::mirror_defer::ForgetHostHidden(eid);
+    coop::mirror_defer::ForgetHostWords(eid);
 }
 
 void OnDisconnect() {

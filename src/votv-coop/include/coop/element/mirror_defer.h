@@ -27,7 +27,7 @@ void Arm();
 // Disarm + drop all tracking (session end / teardown). Does NOT reveal -- teardown destroys.
 void Reset();
 
-// What a hide does to the mirror's collision; the reveal restores exactly that.
+// What a hide does to the mirror's collision; the reveal undoes it (after Off, to what SetHostSolid was told).
 //   Keep         nothing: a pile proxy is already collision-less.
 //   Off          SetActorEnableCollision(false): not grab-trace-hittable and not physics-active while
 //                invisible. For a mirror that must not touch the world (a parked NPC, a held mirror).
@@ -57,12 +57,14 @@ bool HideInfoOf(uint32_t eid, HideInfo& out);
 // lift reveal). No-op unless armed. `eid` is the host element id (tracking key).
 void OnMirrorSpawned(uint32_t eid, void* actor, HideCollision collision, bool holdUntilQuiescence);
 
-// The host's own word that its copy of an actor is hidden, kept for the copy's life: a reveal leaves such a copy hidden
-// (its collision is still restored), and a word that changes is applied at once unless our hide still holds the copy,
-// whose reveal asks it. Forgotten when the copy ends, by the caller that knows. Game thread.
+// The host's own words about its copy of an actor, kept for the copy's life: that it is hidden, and whether its
+// collision is on. A reveal leaves a hidden copy hidden and gives an Off hide back the host's collision (on where the
+// host has said nothing). A word that changes is applied at once unless our hide still holds what it sets, whose reveal
+// asks it. Forgotten when the copy ends, by the caller that knows. Game thread.
 void SetHostHidden(uint32_t eid, void* actor, bool hidden);
-void ForgetHostHidden(uint32_t eid);
-void ForgetAllHostHidden();
+void SetHostSolid(uint32_t eid, void* actor, bool solid);
+void ForgetHostWords(uint32_t eid);
+void ForgetAllHostWords();
 
 // Registers `fn`, called once per eid a reveal shows: at Arm and Reset (their stale records), at the curtain lift and
 // at the quiescence backstop, each AFTER the record left the hidden set. Not called where an eid's old actor is shown

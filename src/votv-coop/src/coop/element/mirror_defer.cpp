@@ -47,8 +47,10 @@ std::unordered_map<uint32_t, HiddenRec> g_hidden;
 // confirmed mirror would otherwise vanish it until quiescence. The rule
 // is: do not re-hide on the idempotent re-spawn return, for any mirror kind.
 std::unordered_set<uint32_t> g_revealed;
-// eids the host itself hides (SetHostHidden). Kept across Arm and Reset: a re-bracketed world keeps its copies.
+// eids the host itself hides (SetHostHidden), and whether the host's collision is on where it said (SetHostSolid). Kept
+// across Arm and Reset: a re-bracketed world keeps its copies.
 std::unordered_set<uint32_t> g_hostHidden;
+std::unordered_map<uint32_t, bool> g_hostSolid;
 bool g_armed = false;
 // The dev hold of the lift and the quiescence reveal (SetLiftHold), and which of the two waits on it.
 LiftHold g_liftHold = nullptr;
@@ -76,9 +78,11 @@ void RevealRec(uint32_t eid, const HiddenRec& r) {
     switch (r.collision) {
     case HideCollision::Keep:
         break;
-    case HideCollision::Off:
-        ue_wrap::engine::SetActorEnableCollision(r.actor, true);
+    case HideCollision::Off: {
+        const auto solid = g_hostSolid.find(eid);
+        ue_wrap::engine::SetActorEnableCollision(r.actor, solid == g_hostSolid.end() || solid->second);
         break;
+    }
     case HideCollision::PhysicsOnly:
         for (const CompRec& c : r.comps)
             if (void* comp = c.comp.Get()) ue_wrap::engine::SetComponentCollisionEnabled(comp, static_cast<uint8_t>(c.prev));
@@ -146,11 +150,24 @@ void SetHostHidden(uint32_t eid, void* actor, bool hidden) {
     if (!g_hidden.count(eid)) ue_wrap::engine::SetActorHiddenInGame(actor, hidden);
 }
 
-void ForgetHostHidden(uint32_t eid) {
-    if (!g_hostHidden.empty()) g_hostHidden.erase(eid);
+void SetHostSolid(uint32_t eid, void* actor, bool solid) {
+    UE_ASSERT_GAME_THREAD("mirror_defer::SetHostSolid");
+    if (!actor) return;
+    g_hostSolid[eid] = solid;
+    const auto hidden = g_hidden.find(eid);
+    if (hidden != g_hidden.end() && hidden->second.collision == HideCollision::Off) return;  // the reveal gives it
+    ue_wrap::engine::SetActorEnableCollision(actor, solid);
 }
 
-void ForgetAllHostHidden() { g_hostHidden.clear(); }
+void ForgetHostWords(uint32_t eid) {
+    if (!g_hostHidden.empty()) g_hostHidden.erase(eid);
+    if (!g_hostSolid.empty()) g_hostSolid.erase(eid);
+}
+
+void ForgetAllHostWords() {
+    g_hostHidden.clear();
+    g_hostSolid.clear();
+}
 
 bool OnReveal(void (*fn)(uint32_t eid)) {
     UE_ASSERT_GAME_THREAD("mirror_defer::OnReveal");

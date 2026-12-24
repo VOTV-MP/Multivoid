@@ -6,6 +6,8 @@
 #include "coop/net/net_clock.h"
 #include "creature_look.h"
 
+#include "ue_wrap/core/reflection.h"
+
 #include <chrono>
 
 namespace coop::creature_show_looks {
@@ -60,6 +62,17 @@ bool Send(void* creature, uint32_t eid, const B::Family& family, int slot, bool 
         }
     }
     return true;
+}
+
+bool HiddenOnHost(void* creature) {
+    void* const cls = creature ? ue_wrap::reflection::ClassOf(creature) : nullptr;
+    const B::Family* const family = cls ? B::ParkedFamilyOf(cls) : nullptr;
+    for (size_t i = 0; family && i < family->lookCount; ++i) {
+        if (family->looks[i].kind != B::Look::Kind::ActorHidden) continue;
+        int32_t hidden = 0;
+        return coop::creature_look::Read(creature, family->looks[i], nullptr, hidden) && hidden != 0;
+    }
+    return false;
 }
 
 Cost TakeCost() {

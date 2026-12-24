@@ -283,7 +283,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::firefly_sync::OnDisconnect();
     coop::subsystems::world_events::OnDisconnect(edge);  // the event cues, the ambient creatures and fixtures, the scheduled and active events, the creature relay
     coop::npc_mirror_brain::OnDisconnect();  // what the graph watches refused, and every mark
-    coop::creature_show_copy::OnDisconnect();  // the states held for unbound mirrors, the host's hidden words
+    coop::creature_show_copy::OnDisconnect();  // the states held for unbound mirrors, the host's words about them
     coop::creature_show_host::OnDisconnect();  // the last guest left or the session ended: hooks and marks off
     coop::wisp_field::OnDisconnect();  // the gravity a blue wisp's copy still holds goes back
     coop::walker_lanes::OnDisconnect();  // the walker lanes' records, queue and hooks

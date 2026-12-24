@@ -40,8 +40,11 @@ Reject Check(const coop::net::CreatureShowPayload& p);
 // reason's first, second, fourth and eighth.
 bool Take(const void* bytes, size_t len, coop::net::CreatureShowPayload& out);
 
-// A boot check: one good message of every op is taken, and one bad value of every field Check judges is refused for its
-// own reason.
+// The "hidden on the host" byte of an EntitySpawn: an honest host sends 0 or 1.
+bool SpawnHiddenByteOk(uint8_t byte);
+
+// A boot check: one good message of every op is taken, one bad value of every field Check judges is refused for its
+// own reason, and the spawn's byte is judged.
 // Logs "creature_show_wire selftest: ALL PASS (<n> checks)" or one FAIL line per check.
 bool RunSelftest();
 

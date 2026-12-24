@@ -47,11 +47,11 @@ void OnEntitySpawn(const coop::net::EntitySpawnPayload& payload);
 // timeout fallback when a save-persisted NPC's local twin never materialised. The begun actor is
 // stamped as the class's native spawner stamps it (ue_wrap/actors/spawner_stamp.h) before it is
 // finished; a stamp that cannot be written destroys the begun actor and returns false, as every
-// other failure does: a mirror that would end this machine's game is never finished. Game thread;
-// requires SetClientRefs to have run.
+// other failure does: a mirror that would end this machine's game is never finished. `hostHidden`: the host's copy is
+// hidden, so the mirror is from its birth. Game thread; requires SetClientRefs to have run.
 bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t elementId,
                          float locX, float locY, float locZ,
-                         float rotPitch, float rotYaw, float rotRoll,
+                         float rotPitch, float rotYaw, float rotRoll, bool hostHidden,
                          float scaleX = 1.f, float scaleY = 1.f, float scaleZ = 1.f);  // the spawn scale, sanitised by the caller; the adopt paths bind existing actors
 
 // The client-side receiver for a host EntityDestroy: takes the mirror out of the manager,

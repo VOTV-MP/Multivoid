@@ -25,10 +25,10 @@ namespace coop::npc_adoption {
 // when payload.savePersisted==1). Does NOT spawn anything -- Tick() polls for the local twin.
 // `actorClass` is the client-resolved + allowlist-validated UClass of `classW`. Idempotent on eid
 // (a connect re-announce updates the entry's pose + re-arms the timeout). No-op if eid is already
-// bound as a mirror. Game thread.
+// bound as a mirror. `hostHidden`: the host's copy is hidden, so the twin is when it is bound. Game thread.
 void ArmAdoption(uint32_t eid, const std::wstring& classW, void* actorClass,
                  float locX, float locY, float locZ,
-                 float rotPitch, float rotYaw, float rotRoll);
+                 float rotPitch, float rotYaw, float rotRoll, bool hostHidden);
 
 // Per net-pump tick driver (called from npc_mirror::TickClientNpcs). Two jobs, both NO-OP once
 // converged (single integer compares -> zero steady-state cost):

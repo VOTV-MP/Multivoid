@@ -7,6 +7,7 @@
 #include "coop/element/npc.h"
 #include "coop/element/registry.h"
 #include "coop/element/identity_create.h"   // the single NPC mirror create funnel (Inc A)
+#include "coop/element/mirror_defer.h"      // SetHostHidden
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/creatures/creature_class.h"
@@ -48,6 +49,7 @@ struct Pending {
     void*        actorClass;    // client-resolved UClass (stable -- classes are not GC'd)
     float        locX, locY, locZ;     // host pose at announce (multi-twin disambiguation)
     float        rotPitch, rotYaw, rotRoll;
+    bool         hostHidden;           // the host's copy is hidden: the twin is when bound
     std::chrono::steady_clock::time_point armedAt;
     // Scans this entry survived. A join-path twin is materialized BEFORE the EntitySpawn arrives,
     // so an adoption should bind on poll #1; the bind and fresh-spawn logs carry this count, which
@@ -81,13 +83,14 @@ inline long long MsSince(std::chrono::steady_clock::time_point t) {
 // is the client's own FULLY-INITIALIZED save-kerfur, so a later K2_DestroyActor cascades its cam
 // child exactly as the host's does (structural, not a fix-up). Parks it
 // host-driven. Returns true on success (false leaves the entry pending for the next scan).
-bool BindAsMirror(uint32_t eid, void* obj, const std::wstring& classW) {
+bool BindAsMirror(uint32_t eid, void* obj, const std::wstring& classW, bool hostHidden) {
     if (!coop::element::CreateOrAdoptNpcMirror(static_cast<coop::element::ElementId>(eid), obj, classW,
                                             /*senderSlot=*/-1)) {
         UE_LOGW("npc-adopt: CreateOrAdoptNpcMirror(eid=%u) failed for local actor %p -- retry/fallback",
                 eid, obj);
         return false;
     }
+    if (hostHidden) coop::mirror_defer::SetHostHidden(eid, obj, true);
     // The twin's BeginPlay ran as the client's own creature, so its setEvent(true) is registered: the relay
     // retracts it and applies the host's count.
     coop::creature_event_relay::OnMirrorBound(static_cast<coop::element::ElementId>(eid), obj);
@@ -205,7 +208,7 @@ void ResolvePending() {
         bool resolved = false;
         if (bestIdx >= 0) {
             void* obj = cands[static_cast<size_t>(bestIdx)].obj;
-            if (BindAsMirror(e.eid, obj, e.classW)) {
+            if (BindAsMirror(e.eid, obj, e.classW, e.hostHidden)) {
                 claimed.insert(obj);
                 UE_LOGI("npc-adopt: bound LOCAL save NPC actor=%p class='%ls' as host mirror eid=%u "
                         "(class-match, NO duplicate spawn; poll #%d, %lld ms after arm -- barrier "
@@ -243,7 +246,7 @@ void ResolvePending() {
             // A false return is final (a class whose spawner stamp is unknown is dropped, see Tick's header).
             coop::npc_mirror::SpawnFreshNpcMirror(e.classW, e.actorClass, e.eid,
                                                   e.locX, e.locY, e.locZ,
-                                                  e.rotPitch, e.rotYaw, e.rotRoll);
+                                                  e.rotPitch, e.rotYaw, e.rotRoll, e.hostHidden);
             resolved = true;
         }
         if (resolved) {
@@ -259,7 +262,7 @@ void ResolvePending() {
 
 void ArmAdoption(uint32_t eid, const std::wstring& classW, void* actorClass,
                  float locX, float locY, float locZ,
-                 float rotPitch, float rotYaw, float rotRoll) {
+                 float rotPitch, float rotYaw, float rotRoll, bool hostHidden) {
     UE_ASSERT_GAME_THREAD("npc_adoption::ArmAdoption");  // no-mutex: g_pending is GT-only
     // Already bound as a mirror (a re-announce after a successful adopt)? Nothing to do.
     if (NpcMirrors().Get(static_cast<coop::element::ElementId>(eid)) != nullptr) return;
@@ -270,12 +273,13 @@ void ArmAdoption(uint32_t eid, const std::wstring& classW, void* actorClass,
             e.classW = classW; e.actorClass = actorClass;
             e.locX = locX; e.locY = locY; e.locZ = locZ;
             e.rotPitch = rotPitch; e.rotYaw = rotYaw; e.rotRoll = rotRoll;
+            e.hostHidden = hostHidden;
             e.armedAt = now;
             return;
         }
     }
     g_pending.push_back(Pending{eid, classW, actorClass, locX, locY, locZ,
-                                rotPitch, rotYaw, rotRoll, now});
+                                rotPitch, rotYaw, rotRoll, hostHidden, now});
     UE_LOGI("npc-adopt: armed deferred adoption eid=%u class='%ls' (awaiting local twin)",
             eid, classW.c_str());
 }

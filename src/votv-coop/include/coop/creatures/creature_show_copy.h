@@ -25,10 +25,10 @@ void OnShow(const coop::net::CreatureShowPayload& p);
 // The mirror of `eid` was bound (spawned or adopted): its class's lists are built, the states held for it are played.
 void OnMirrorBound(uint32_t eid);
 
-// The creature of `eid` ended: what was held for it, and the host's word that it is hidden, go.
+// The creature of `eid` ended: what was held for it, and the host's words about its copy, go.
 void OnMirrorEnded(uint32_t eid);
 
-// Session end: the held states and the hidden words go, and what was refused is said.
+// Session end: the held states and the host's words go, and what was refused is said.
 void OnDisconnect();
 
 // [dev] The drill's seams. InApply: a show is being played on a copy now, so the drill's hooks tell the copy's own

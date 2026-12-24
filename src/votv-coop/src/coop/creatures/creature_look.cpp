@@ -2,7 +2,7 @@
 
 #include "creature_look.h"
 
-#include "coop/element/mirror_defer.h"  // SetHostHidden
+#include "coop/element/mirror_defer.h"  // the host's words about a copy
 
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/field_io.h"
@@ -39,6 +39,11 @@ void* HolderOf(void* creature, const B::Look& look) {
     return look.where == B::Look::Where::Mesh ? mesh : ue_wrap::anim::RunningAnimInstance(mesh);
 }
 
+// Whether the look is one of the actor's own flags, which every actor has and the copy's join hide holds too.
+bool ActorFlag(const B::Look& look) {
+    return look.kind == B::Look::Kind::ActorHidden || look.kind == B::Look::Kind::ActorSolid;
+}
+
 // The look's property on `target`'s class; null when the class does not have it.
 const LookAt* PlaceOf(void* target, const B::Look& look) {
     void* const cls = R::ClassOf(target);
@@ -49,7 +54,9 @@ const LookAt* PlaceOf(void* target, const B::Look& look) {
     if (look.kind == B::Look::Kind::Int || look.kind == B::Look::Kind::Float || look.kind == B::Look::Kind::Asset) {
         at.offset = R::FindPropertyOffset(cls, look.property);
     } else {
-        const wchar_t* const name = look.kind == B::Look::Kind::ActorHidden ? L"bHidden" : look.property;
+        const wchar_t* const name = look.kind == B::Look::Kind::ActorHidden  ? L"bHidden"
+                                    : look.kind == B::Look::Kind::ActorSolid ? L"bActorEnableCollision"
+                                                                             : look.property;
         if (!R::FindBoolProperty(cls, name, at.offset, at.mask)) at.offset = -1;
     }
     g_lookAt.push_back(at);
@@ -76,7 +83,7 @@ bool WriteAsset(void* mirror, const B::Family& family, const B::Look& look, void
 }  // namespace
 
 bool Read(void* creature, const B::Look& look, const T::Lists* lists, int32_t& out) {
-    void* const target = look.kind == B::Look::Kind::ActorHidden ? creature : HolderOf(creature, look);
+    void* const target = ActorFlag(look) ? creature : HolderOf(creature, look);
     const LookAt* const at = target ? PlaceOf(target, look) : nullptr;
     if (!at) return false;
     const uint8_t* const value = static_cast<uint8_t*>(target) + at->offset;
@@ -102,6 +109,8 @@ bool Read(void* creature, const B::Look& look, const T::Lists* lists, int32_t& o
 bool Write(void* mirror, uint32_t eid, const B::Family& family, const B::Look& look, int32_t value, void* asset) {
     if (look.kind == B::Look::Kind::ActorHidden) {
         coop::mirror_defer::SetHostHidden(eid, mirror, value != 0);
+    } else if (look.kind == B::Look::Kind::ActorSolid) {
+        coop::mirror_defer::SetHostSolid(eid, mirror, value != 0);
     } else if (look.kind == B::Look::Kind::Asset) {
         if (!WriteAsset(mirror, family, look, asset)) return false;
     } else {

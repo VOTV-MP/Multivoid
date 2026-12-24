@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 389;
+inline constexpr uint16_t kProtocolVersion = 390;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -5049,13 +5049,15 @@ static_assert(sizeof(AuthProofPayload) == 100, "AuthProofPayload must be 100 byt
 
 // A character birth (EntitySpawn): the class, the host-allocated element id ([1, 32768); 0 is
 // invalid), the transform and scale, whether the host's copy came from the save (the client then
-// adopts its own twin by class instead of spawning), and the kerfur reconcile eid.
+// adopts its own twin by class instead of spawning), whether it is hidden, and the kerfur reconcile eid.
 struct EntitySpawnPayload {
     WireClassName className;       // 64 -- "npc_zombie_C", "kerfurOmega_mannequin_C", etc.
     uint32_t      elementId;       // 4 -- host-allocated, [1, 32768); 0 = invalid
     uint8_t       savePersisted;   // 1 -- 1 = a save object the joining client also loaded; adopt the local twin by class (the
                                    //      kerfur's save key is random per peer, so only the presence of a key is portable)
-    uint8_t       _pad[3];         // 3 -- align loc to 4
+    uint8_t       hostHidden;      // 1 -- 1 = the host's copy is hidden (set for a family with a hidden look alone):
+                                   //      the mirror is made hidden, before it is ever drawn
+    uint8_t       _pad[2];         // 2 -- align loc to 4
     float         locX, locY, locZ;            // 12 -- world cm at spawn time
     float         rotPitch, rotYaw, rotRoll;   // 12 -- FRotator
     float         scaleX, scaleY, scaleZ;      // 12 -- actor scale at spawn; receivers sanitize via SanitizeWireScaleAxis

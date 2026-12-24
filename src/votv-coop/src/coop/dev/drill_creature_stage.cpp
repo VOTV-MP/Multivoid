@@ -207,9 +207,10 @@ bool PlaceAhead(void* of, float cm, FVector& out, float turn) {
     return true;
 }
 
-bool StandAt(const wchar_t* cls, const wchar_t* path, const FVector& want, void*& actor, void (*spawned)(void*)) {
+bool StandAt(const wchar_t* cls, const wchar_t* path, const FVector& want, void*& actor, void (*spawned)(void*),
+             void (*beforeFinish)(void*)) {
     ue_wrap::asset_load::LoadObjectByPath(path);
-    actor = coop::dev::spawn_npc::SpawnAt(cls, want);
+    actor = coop::dev::spawn_npc::SpawnAt(cls, want, beforeFinish);
     if (!actor) return false;
     if (spawned) spawned(actor);
     coop::npc_world_enum::DrainPendingExSpawns();

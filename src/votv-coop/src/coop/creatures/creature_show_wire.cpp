@@ -179,6 +179,8 @@ bool Take(const void* bytes, size_t len, N::CreatureShowPayload& out) {
     return false;
 }
 
+bool SpawnHiddenByteOk(uint8_t byte) { return byte <= 1; }
+
 bool RunSelftest() {
     int checks = 0, failed = 0;
     const auto want = [&](const char* what, Reject got, Reject expected) {
@@ -215,6 +217,16 @@ bool RunSelftest() {
     want("a burst", Check(burst), Reject::None);
     want("a look", Check(look), Reject::None);
     want("a look at the last place", Check(Look(kEid, kTag, N::kCreatureShowLooks - 1, 1)), Reject::None);
+    want("a look holding the last asset place", Check(Look(kEid, kTag, 0, 32767)), Reject::None);
+
+    const auto holds = [&](const char* what, bool held) {
+        ++checks;
+        if (held) return;
+        ++failed;
+        UE_LOGE("creature_show_wire selftest FAIL: %s", what);
+    };
+    holds("a spawn's hidden byte of 0 and of 1 passes", SpawnHiddenByteOk(0) && SpawnHiddenByteOk(1));
+    holds("a spawn's hidden byte past 1 is refused", !SpawnHiddenByteOk(2) && !SpawnHiddenByteOk(255));
 
     // Each bad message is a good one with one field spoilt.
     const auto spoilt = [](N::CreatureShowPayload p, auto&& spoil) {

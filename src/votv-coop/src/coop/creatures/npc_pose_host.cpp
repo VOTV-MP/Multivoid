@@ -12,6 +12,7 @@
 // is npc_mirror.cpp; the destroy observer and lifecycle stay in npc_sync.cpp.
 
 #include "coop/creatures/npc_sync.h"
+#include "creature_show_looks.h"  // HiddenOnHost
 
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
@@ -92,6 +93,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
         // is portable, never its value: the kerfur's key is minted RANDOM per load, so it differs
         // across peers and key-equality adoption cannot work.
         p.savePersisted = ue_wrap::kerfur::HasSaveKey(actor) ? 1 : 0;
+        p.hostHidden = coop::creature_show_looks::HiddenOnHost(actor) ? 1 : 0;
         // Carry the off->active dup RETIRE key for a kerfur that was OFF at the blob instant and
         // the host turned ON in the join window. GetOriginOffEidForEid returns the host EID of the
         // off-prop it replaced (kInvalidId for an always-active kerfur), and the joiner retires its

@@ -7,6 +7,7 @@
 
 #include "show_drill_internal.h"
 
+#include "../creatures/npc_mirror_families.h"  // ParkedFamilyOf, the row a look was sent for
 #include "coop/creatures/creature_show_copy.h"  // InApply
 #include "coop/creatures/creature_show_host.h"  // SetSentObserver, SendingKept
 #include "coop/creatures/creature_show_table.h"
@@ -119,7 +120,9 @@ void OnSent(const N::CreatureShowPayload& p, int slot, bool held) {
     ++stat->sent.messages;
     if (slot >= 0) ++stat->sent.toJoiner;
     if (p.op == N::kCreatureShowLook) {
-        stat->sent.lastLook = p.value;
+        if (p.section >= N::kCreatureShowLooks) return;
+        stat->sent.looks[p.section] = p.value;
+        stat->sent.looked |= static_cast<uint8_t>(1u << p.section);
         return;
     }
     if (p.op == N::kCreatureShowMontage) stat->sent.montageAt = p.position;
@@ -347,6 +350,16 @@ SentStat StatOf(uint32_t eid) {
     for (int i = 0; i < g_statCount; ++i)
         if (g_stats[i].eid == eid) return g_stats[i].sent;
     return {};
+}
+
+int32_t LastLook(uint32_t eid, void* cls, Shown what) {
+    using Look = coop::npc_mirror_brain::Look;
+    const Look::Kind kind = what == Shown::Armour ? Look::Kind::Float : Look::Kind::ActorHidden;
+    const coop::npc_mirror_brain::Family* const family = coop::npc_mirror_brain::ParkedFamilyOf(cls);
+    const SentStat sent = StatOf(eid);
+    for (size_t i = 0; family && i < family->lookCount; ++i)
+        if (family->looks[i].kind == kind) return (sent.looked & (1u << i)) ? sent.looks[i] : -1;
+    return -1;
 }
 
 uint32_t CountSent(uint32_t eid, void* actor, Want want) { return Count(eid, actor, want, false); }

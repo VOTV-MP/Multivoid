@@ -48,7 +48,7 @@ void MaterializeKerfurMirror(bool toNpc, coop::element::ElementId eid, const std
             return;
         }
         coop::npc_mirror::SpawnFreshNpcMirror(classW, actorClass, static_cast<uint32_t>(eid),
-                                              lx, ly, lz, rp, ry, rr);
+                                              lx, ly, lz, rp, ry, rr, /*hostHidden=*/false);
         return;
     }
     const std::string key8 = "coopkerfur#" + std::to_string(static_cast<unsigned>(eid));

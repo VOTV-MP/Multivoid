@@ -16,6 +16,7 @@
 #include "coop/net/session.h"
 #include "coop/creatures/creature_class.h"
 #include "coop/creatures/creature_show_copy.h"  // OnMirrorBound / OnMirrorEnded
+#include "coop/creatures/creature_show_wire.h"  // SpawnHiddenByteOk
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_dress_sync.h"  // OnMirrorBound / OnMirrorEnded: an Omega's outfit the host said before the bind
 #include "coop/creatures/npc_ride.h"  // a stored ride is applied to the new mirror
@@ -104,6 +105,11 @@ void OnEntitySpawn(const coop::net::EntitySpawnPayload& payload) {
                 payload.className.len);
         return;
     }
+    if (!coop::creature_show_wire::SpawnHiddenByteOk(payload.hostHidden)) {
+        UE_LOGW("npc-sync[client OnSpawn]: bad hostHidden=%u -- dropping (eid=%u)", payload.hostHidden,
+                payload.elementId);
+        return;
+    }
     std::wstring classW;
     classW.reserve(payload.className.len);
     for (uint8_t i = 0; i < payload.className.len; ++i) {
@@ -178,12 +184,12 @@ void OnEntitySpawn(const coop::net::EntitySpawnPayload& payload) {
     if (payload.savePersisted) {
         coop::npc_adoption::ArmAdoption(payload.elementId, classW, actorClass,
                                         payload.locX, payload.locY, payload.locZ,
-                                        payload.rotPitch, payload.rotYaw, payload.rotRoll);
+                                        payload.rotPitch, payload.rotYaw, payload.rotRoll, payload.hostHidden != 0);
         return;
     }
     SpawnFreshNpcMirror(classW, actorClass, payload.elementId,
                         payload.locX, payload.locY, payload.locZ,
-                        payload.rotPitch, payload.rotYaw, payload.rotRoll,
+                        payload.rotPitch, payload.rotYaw, payload.rotRoll, payload.hostHidden != 0,
                         coop::net::SanitizeWireScaleAxis(payload.scaleX),
                         coop::net::SanitizeWireScaleAxis(payload.scaleY),
                         coop::net::SanitizeWireScaleAxis(payload.scaleZ));
@@ -191,7 +197,7 @@ void OnEntitySpawn(const coop::net::EntitySpawnPayload& payload) {
 
 bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t elementId,
                          float locX, float locY, float locZ,
-                         float rotPitch, float rotYaw, float rotRoll,
+                         float rotPitch, float rotYaw, float rotRoll, bool hostHidden,
                          float scaleX, float scaleY, float scaleZ) {
     using ue_wrap::ParamFrame;
     using ue_wrap::Call;
@@ -349,6 +355,8 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
         }
         return false;
     }
+    // The host's word that its copy is hidden, before this one is ever drawn; the reveal below keeps it.
+    if (hostHidden) coop::mirror_defer::SetHostHidden(elementId, spawned, true);
     // A creature of a family that is not parked ran its BeginPlay in the finish, so its own setEvent(true) is
     // registered: the relay retracts it and applies the host's count. A parked family's BeginPlay was refused: the
     // zombie never calls setEvent, and the hound's true comes from the presentation set-up below, after this call.
