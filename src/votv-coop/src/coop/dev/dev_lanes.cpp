@@ -224,6 +224,7 @@
 #include "coop/dev/child_prop_drill.h"  // [dev] a bunkhouse door breaks on every machine
 #include "coop/dev/pried_drill.h"  // [dev] a plank, a radiator and a security TV pried, judged from the host
 #include "coop/dev/bulk_drill.h"  // [dev] the bulk transfer's rules, each judged at its event
+#include "coop/dev/dropper_drill.h"  // [dev] the horde's saucer helps every player
 #include "coop/dev/pry_drill.h"  // [dev] a stuck pryable pried off its wall, watched on both peers
 #include "coop/dev/recycled_slot_drill.h"  // [dev] a recycled object slot, staged on the local pawn
 #include "coop/dev/rng_roll_census.h"  // the dev roll census
@@ -460,6 +461,7 @@ void EndSession() {
     coop::dev::constraint_join_drill::OnDisconnect();  // [dev] a rejoin runs the drill again (a c2 host keeps its set)
     coop::dev::vent_probe::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::deskaudio_probe::OnDisconnect();  // [dev] a rejoin judges the desk again
+    coop::dev::dropper_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::pry_drill::OnDisconnect();  // [dev] back to the first step, the watch emptied
     coop::dev::crowbarpry_drill::OnDisconnect();  // [dev] the host's board is destroyed, both halves start over
     coop::dev::oven_progress_drill::OnDisconnect();  // [dev] back to the first step
@@ -541,6 +543,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::constraint_join_drill::Tick(&session);  // [dev] the constraint-join drill (a latched enum read when off)
     coop::dev::collision_probe::Tick();  // [dev] the pawns' collision, logged (a latched bool read when off)
     coop::dev::end_trace::Tick();  // [dev] the copies an End slept, traced (a latched bool read when off)
+    coop::dev::dropper_drill::Tick(&session);  // [dev] the dropper drill (a latched read when off)
     coop::dev::pry_drill::Tick(&session);  // [dev] the pry drill (a single read when off)
     coop::dev::oven_progress_drill::Tick(&session);  // [dev] the oven screen drill (a single read when off)
     coop::dev::cookier_drill::Tick(&session);  // [dev] the Cookier drill (a latched read when off)

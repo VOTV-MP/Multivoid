@@ -63,6 +63,7 @@
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/screen_visit_sync.h"
 #include "coop/world/skele_chair_sync.h"
+#include "coop/world/alien_dropper_sync.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/craft_sync.h"
 #include "coop/interactables/woodchipper_sync.h"
@@ -285,6 +286,7 @@ void ConnectReplayForSlot(int slot) {
     // The cue lane's late-join answer: re-send the live cosmetic cue emitters, so a mid-shower
     // joiner replays the emitter.
     coop::event_cue_sync::QueueConnectBroadcastForSlot(slot);
+    coop::alien_dropper_sync::QueueConnectBroadcastForSlot(slot);  // the horde's saucer: down, and its power given
     coop::ambient_creature_sync::QueueConnectBroadcastForSlot(slot);  // every tree again
     coop::ambient_fixture_sync::QueueConnectBroadcastForSlot(slot);  // every hole, branch and warp arrow again
     coop::walker_lanes::OnPeerWorldReady(slot);  // every held walker's pose and the player it hunts, to the joiner alone: its copy holds the state until it is born
