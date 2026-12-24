@@ -726,7 +726,7 @@ enum class ReliableKind : uint16_t {
     // Never relayed. FireExtPayload.
     FireExtIntent = 265,
 
-    // A disc-holding device's slot, addressed by the device's index in its own kind's list. Host
+    // A disc-holding device's slot, the device named by its kind and its id. Host
     // to all with the canonical set; a peer to the host with the outcome of a slot its own game
     // changed, which the host validates and answers with that canonical. Chunked blob; on
     // the Default lane with PropDestroy, so a claim cannot overtake the destroy of the disc it absorbed.

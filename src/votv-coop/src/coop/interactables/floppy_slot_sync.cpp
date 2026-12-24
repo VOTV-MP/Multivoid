@@ -5,6 +5,7 @@
 #include "floppy_slot_internal.h"
 
 #include "coop/interactables/laptop_buffer_sync.h"  // the quad's shadow primes after a laptop apply
+#include "coop/interactables/server_farm.h"         // the server boxes and their ids
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
 #include "coop/props/disc_record_ceiling.h"
@@ -15,7 +16,6 @@
 #include "ue_wrap/actors/floppy_disc.h"
 #include "ue_wrap/devices/floppy_slot.h"
 #include "ue_wrap/devices/laptop.h"
-#include "ue_wrap/devices/serverbox.h"
 
 #include <windows.h>
 
@@ -31,7 +31,7 @@ namespace coop::floppy_slot_sync {
 namespace {
 
 namespace FS = ue_wrap::floppy_slot;
-namespace SB = ue_wrap::serverbox;
+namespace FM = coop::server_farm;
 namespace R  = ue_wrap::reflection;
 namespace GT = ue_wrap::game_thread;
 using namespace detail;   // the wire format (floppy_slot_wire.h): Slot, Reader, PackSlot, ParseSlot, the ops
@@ -39,11 +39,6 @@ using namespace detail;   // the wire format (floppy_slot_wire.h): Slot, Reader,
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 constexpr uint64_t kSweepMs = 1000;   // the server lane's own cadence
-
-// The identity is the device's index in its kind's own list, and the list is the gamemode's
-// servers[]: the level places the boxes, so both peers build the same order. The cap is
-// serverbox_sync's, for the same reason -- one lane must not address a box the other cannot.
-constexpr size_t kMaxDevices = 64;
 
 // One slot entry's ceiling is disc_record::MaxBodyBytes(), the record lane's too: what one blob carries, less the
 // set's own head. A disc takes 32 writes (31 on a laptop), and an sv.request row costs 1.6 KB here (a dish's
@@ -61,27 +56,39 @@ uint64_t NowMs() { return static_cast<uint64_t>(::GetTickCount64()); }
 
 // ---- devices ----
 
-// The live device list for a kind: the gamemode's server boxes, or the one laptop.
+// The live devices of a kind: the farm's server boxes under their ids, or the one laptop.
 constexpr FS::DeviceKind kKinds[] = {FS::DeviceKind::ServerBox, FS::DeviceKind::Laptop};
 
-size_t ReadDevices(FS::DeviceKind kind, std::vector<void*>& out) {
+struct Device {
+    DeviceKey key;
+    void*     device;
+};
+
+void ReadDevices(FS::DeviceKind kind, std::vector<Device>& out) {
     out.clear();
     if (kind == FS::DeviceKind::Laptop) {
         void* laptop = ue_wrap::laptop::EnsureResolved() ? ue_wrap::laptop::Instance() : nullptr;
-        if (laptop) out.push_back(laptop);
-        return out.size();
+        if (laptop) out.push_back({{kind, kLaptopId}, laptop});
+        return;
     }
-    SB::ReadServers(out);
-    if (out.size() > kMaxDevices) out.resize(kMaxDevices);
-    return out.size();
+    static std::vector<FM::Box> farm;  // game thread; reused, so the sweep allocates no list per second
+    FM::Read(farm);
+    for (const FM::Box& b : farm) out.push_back({{kind, b.id}, b.box});
+}
+
+// The live device of a key among its kind's, or null.
+void* DeviceOf(const std::vector<Device>& devices, DeviceKey key) {
+    for (const Device& d : devices)
+        if (d.key == key) return d.device && R::IsLive(d.device) ? d.device : nullptr;
+    return nullptr;
 }
 
 // ---- state ----
 
 // The shadow tables and the laptop's generation are floppy_slot_apply.cpp's.
-std::set<uint32_t> g_retry;         // sends the transport refused
-std::set<uint32_t> g_unsendable;     // slots this peer cannot put on the wire at all
-std::set<uint32_t> g_refusedOversize;  // slots whose over-ceiling claim was already logged, one line each
+std::set<DeviceKey> g_retry;            // sends the transport refused
+std::set<DeviceKey> g_unsendable;       // slots this peer cannot put on the wire at all
+std::set<DeviceKey> g_refusedOversize;  // slots whose over-ceiling claim was already logged, one line each
 
 // CLIENT: until the host's canonical has landed, this peer's slots are its own save's, not the
 // session's. Its boxes come up at class defaults, the save's loadData fills them a tick or two
@@ -92,11 +99,11 @@ std::set<uint32_t> g_refusedOversize;  // slots whose over-ceiling claim was alr
 // nothing about the laptop.
 bool g_haveCanonical[FS::kDeviceKindCount] = {};
 
-// CLIENT: a claim the host drops -- for its rate, its size, a bad index or a malformed body --
+// CLIENT: a claim the host drops -- for its rate, its size, an unknown id or a malformed body --
 // gets no answer of any kind, and this peer primed its shadow when the claim was SENT. Without
 // this the divergence is permanent. Re-claim on a deadline, a bounded number of times.
 struct Awaiting { uint64_t deadline = 0; int tries = 0; };
-std::map<uint32_t, Awaiting> g_awaiting;
+std::map<DeviceKey, Awaiting> g_awaiting;
 constexpr uint64_t kAnswerMs = 4000;
 constexpr int      kMaxClaimTries = 3;
 
@@ -128,8 +135,6 @@ uint32_t g_nextSeq = 1;
 struct Rate { uint64_t windowStart = 0; int count = 0; bool warned = false; };
 std::map<uint8_t, Rate> g_rate;      // per sender slot
 
-uint32_t ShadowKey(FS::DeviceKind kind, size_t index) { return DeviceKey(kind, index); }
-
 bool IsHost() {
     auto* s = g_session.load(std::memory_order_acquire);
     return s && s->role() == coop::net::Role::Host;
@@ -146,21 +151,19 @@ bool AnyClientReady(coop::net::Session* s) {
 // Leaving the shadow stale instead is a permanent 1 Hz re-read of the very field that is too big
 // to read, with a log line every second; the slot is retried when it next changes, which is the
 // only event that could make it sendable.
-void ParkUnsendable(FS::DeviceKind kind, size_t index, void* device, const char* why,
-                    size_t bytes) {
-    const uint32_t key = ShadowKey(kind, index);
+void ParkUnsendable(DeviceKey key, void* device, const char* why, size_t bytes) {
     if (g_unsendable.insert(key).second)
-        UE_LOGW("floppy_slot_sync: device %zu's slot cannot travel (%s, %zu B) -- this peer keeps "
+        UE_LOGW("floppy_slot_sync: device %08x's slot cannot travel (%s, %zu B) -- this peer keeps "
                 "its own copy and the divergence is real; retried when the slot next changes",
-                index, why, bytes);
-    PrimeShadow(kind, index, device);
+                key.id, why, bytes);
+    PrimeShadow(key, device);
     g_retry.erase(key);
 }
 
 // A slot that packs within the ceiling, or nothing.
-bool PackOne(uint8_t index, const Slot& cur, std::vector<uint8_t>& out) {
+bool PackOne(uint32_t id, const Slot& cur, std::vector<uint8_t>& out) {
     out.clear();
-    out.push_back(index);
+    PutU32(out, id);
     PackSlot(out, cur);
     return out.size() <= coop::disc_record::MaxBodyBytes();
 }
@@ -168,8 +171,8 @@ bool PackOne(uint8_t index, const Slot& cur, std::vector<uint8_t>& out) {
 // Pack a set of devices into canonical blobs, split at the slot cap so one huge slot cannot take
 // the whole set down with it. Returns the blobs to send, in order.
 std::vector<std::vector<uint8_t>> PackCanonicalSet(
-    FS::DeviceKind kind, const std::vector<std::pair<uint8_t, Slot>>& entries,
-    std::vector<uint8_t>* droppedOut = nullptr) {
+    FS::DeviceKind kind, const std::vector<std::pair<uint32_t, Slot>>& entries,
+    std::vector<uint32_t>* droppedOut = nullptr) {
     std::vector<std::vector<uint8_t>> blobs;
     size_t i = 0;
     while (i < entries.size()) {
@@ -177,7 +180,7 @@ std::vector<std::vector<uint8_t>> PackCanonicalSet(
         uint16_t count = 0;
         while (i < entries.size()) {
             std::vector<uint8_t> one;
-            one.push_back(entries[i].first);
+            PutU32(one, entries[i].first);
             PackSlot(one, entries[i].second);
             if (one.size() > coop::disc_record::MaxBodyBytes()) {
                 if (droppedOut) droppedOut->push_back(entries[i].first);
@@ -215,24 +218,25 @@ void PrimeQuadIfLaptop(FS::DeviceKind kind) {
 
 // ---- host ----
 
-void HostBroadcastOne(coop::net::Session* s, FS::DeviceKind kind, size_t index, void* device) {
+void HostBroadcastOne(coop::net::Session* s, DeviceKey key, void* device) {
+    const FS::DeviceKind kind = key.kind;
     if (kind == FS::DeviceKind::Laptop) NoteLaptopOccupancy(device);
     Slot cur;
     if (!ReadSlotOf(kind, device, cur)) {
-        ParkUnsendable(kind, index, device, "its rows did not read", 0);
+        ParkUnsendable(key, device, "its rows did not read", 0);
         return;
     }
     // No READY client -> prime silently. Publishing into the host's own world load only produces
     // refused chunks, and the joiner's ready edge sends the whole set anyway.
     if (!AnyClientReady(s)) {
-        PrimeShadow(kind, index, device);
+        PrimeShadow(key, device);
         PrimeQuadIfLaptop(kind);
-        g_retry.erase(ShadowKey(kind, index));
+        g_retry.erase(key);
         return;
     }
     std::vector<uint8_t> body;
-    if (!PackOne(static_cast<uint8_t>(index), cur, body)) {
-        ParkUnsendable(kind, index, device, "past the size ceiling", body.size());
+    if (!PackOne(key.id, cur, body)) {
+        ParkUnsendable(key, device, "past the size ceiling", body.size());
         return;
     }
     std::vector<uint8_t> blob;
@@ -243,30 +247,31 @@ void HostBroadcastOne(coop::net::Session* s, FS::DeviceKind kind, size_t index, 
     blob.insert(blob.end(), body.begin(), body.end());
     if (coop::blob_chunks::SendBlob(s, coop::net::ReliableKind::FloppySlotState, g_nextSeq++,
                                     blob)) {
-        PrimeShadow(kind, index, device);
+        PrimeShadow(key, device);
         PrimeQuadIfLaptop(kind);
-        g_retry.erase(ShadowKey(kind, index));
-        g_unsendable.erase(ShadowKey(kind, index));
+        g_retry.erase(key);
+        g_unsendable.erase(key);
     } else {
-        if (!g_retry.count(ShadowKey(kind, index)))
-            UE_LOGW("floppy_slot_sync: canonical for device %zu send refused -- retry armed "
-                    "(1 Hz sweep)", index);
-        g_retry.insert(ShadowKey(kind, index));
+        if (!g_retry.count(key))
+            UE_LOGW("floppy_slot_sync: canonical for device %08x send refused -- retry armed "
+                    "(1 Hz sweep)", key.id);
+        g_retry.insert(key);
     }
 }
 
 // ---- client ----
 
-void ClientClaim(coop::net::Session* s, FS::DeviceKind kind, size_t index, void* device) {
+void ClientClaim(coop::net::Session* s, DeviceKey key, void* device) {
+    const FS::DeviceKind kind = key.kind;
     Slot cur;
     if (!ReadSlotOf(kind, device, cur)) {
-        ParkUnsendable(kind, index, device, "its rows did not read", 0);
+        ParkUnsendable(key, device, "its rows did not read", 0);
         return;
     }
-    eject_back::NoteClaim(kind, index, cur);
+    eject_back::NoteClaim(key, cur);
     std::vector<uint8_t> body;
-    if (!PackOne(static_cast<uint8_t>(index), cur, body)) {
-        ParkUnsendable(kind, index, device, "past the size ceiling", body.size());
+    if (!PackOne(key.id, cur, body)) {
+        ParkUnsendable(key, device, "past the size ceiling", body.size());
         return;
     }
     std::vector<uint8_t> blob;
@@ -277,22 +282,21 @@ void ClientClaim(coop::net::Session* s, FS::DeviceKind kind, size_t index, void*
                                     blob)) {
         // The claim is a report, not the truth: prime on the SENT state so the poll stops
         // re-claiming, and let the host's canonical correct it if the host said otherwise.
-        PrimeShadow(kind, index, device);
-        NoteShadowDisc(kind, index, cur);
+        PrimeShadow(key, device);
+        NoteShadowDisc(key, cur);
         PrimeQuadIfLaptop(kind);
-        const uint32_t key = ShadowKey(kind, index);
         g_retry.erase(key);
         g_unsendable.erase(key);
         auto& aw = g_awaiting[key];
         if (aw.deadline == 0) aw.tries = 0;
         aw.deadline = NowMs() + kAnswerMs;
-        UE_LOGI("floppy_slot_sync: CLIENT claim sent (device=%zu type=%d rw=%d rows=%zu json=%zu entry=%zu B "
-                "key '%ls')", index, cur.st.floppyType, cur.st.readWrites, cur.c.data.size(),
+        UE_LOGI("floppy_slot_sync: CLIENT claim sent (device=%08x type=%d rw=%d rows=%zu json=%zu entry=%zu B "
+                "key '%ls')", key.id, cur.st.floppyType, cur.st.readWrites, cur.c.data.size(),
                 cur.c.objectData.size(), body.size(), FS::ObjectDataKey(cur.c.objectData).c_str());
     } else {
-        if (!g_retry.count(ShadowKey(kind, index)))
-            UE_LOGW("floppy_slot_sync: claim for device %zu send refused -- retry armed", index);
-        g_retry.insert(ShadowKey(kind, index));
+        if (!g_retry.count(key))
+            UE_LOGW("floppy_slot_sync: claim for device %08x send refused -- retry armed", key.id);
+        g_retry.insert(key);
     }
 }
 
@@ -300,27 +304,26 @@ void ClientClaim(coop::net::Session* s, FS::DeviceKind kind, size_t index, void*
 // retry armed, because the 1 Hz sweep covers EDGES and a set nobody asked for is not an edge.
 bool SendConnectSetOf(coop::net::Session* s, int peerSlot, FS::DeviceKind kind) {
     if (!FS::EnsureResolved(kind)) return false;
-    std::vector<void*> devices;
-    const size_t n = ReadDevices(kind, devices);
-    std::vector<std::pair<uint8_t, Slot>> entries;
-    for (size_t i = 0; i < n; ++i) {
-        void* d = devices[i];
-        if (!d || !R::IsLive(d)) continue;
+    std::vector<Device> devices;
+    ReadDevices(kind, devices);
+    std::vector<std::pair<uint32_t, Slot>> entries;
+    for (const Device& d : devices) {
+        if (!d.device || !R::IsLive(d.device)) continue;
         Slot cur;
-        if (!ReadSlotOf(kind, d, cur)) continue;
+        if (!ReadSlotOf(kind, d.device, cur)) continue;
         // No prime here: the shadow tracks what the host last BROADCAST, and this set goes to one
         // joiner. Priming it would swallow a change the already-connected peers have not had yet.
-        entries.emplace_back(static_cast<uint8_t>(i), std::move(cur));
+        entries.emplace_back(d.key.id, std::move(cur));
     }
     // Nothing to send is not the same as nothing to do: before the host's own world is up
     // ReadDevices answers zero, and treating that as a delivered set would leave the joiner
     // muted for the session -- it stays silent until a canonical lands.
     if (entries.empty()) return false;
-    std::vector<uint8_t> dropped;
+    std::vector<uint32_t> dropped;
     auto blobs = PackCanonicalSet(kind, entries, &dropped);
-    for (uint8_t idx : dropped)
-        if (idx < n && devices[idx])
-            ParkUnsendable(kind, idx, devices[idx], "past the size ceiling in the connect set", 0);
+    for (uint32_t id : dropped)
+        if (void* const d = DeviceOf(devices, {kind, id}))
+            ParkUnsendable({kind, id}, d, "past the size ceiling in the connect set", 0);
     int sent = 0;
     for (auto& b : blobs)
         if (coop::blob_chunks::SendBlobToSlot(s, peerSlot, coop::net::ReliableKind::FloppySlotState,
@@ -367,13 +370,13 @@ void DrainConnectRetries(coop::net::Session* s) {
 // CLIENT: has the host answered the claim we sent for this slot? An answer is a canonical, and
 // the host drops a claim silently for four different reasons, so a claim with no answer is
 // re-sent a bounded number of times and then parked -- never left as a permanent divergence.
-bool AnswerOverdue(uint32_t key, void* device, size_t index, FS::DeviceKind kind) {
+bool AnswerOverdue(DeviceKey key, void* device) {
     auto it = g_awaiting.find(key);
     if (it == g_awaiting.end()) return false;
     if (NowMs() < it->second.deadline) return false;
     if (it->second.tries >= kMaxClaimTries) {
         g_awaiting.erase(it);
-        ParkUnsendable(kind, index, device, "the host never answered the claim", 0);
+        ParkUnsendable(key, device, "the host never answered the claim", 0);
         return false;
     }
     ++it->second.tries;
@@ -397,15 +400,15 @@ bool RateAllows(uint8_t senderSlot, bool& warnNow) {
 // One kind's sweep: a device whose digest left the shadow is published (host) or claimed (client).
 void SweepKind(coop::net::Session* s, FS::DeviceKind kind, bool host) {
     if (!FS::EnsureResolved(kind)) return;
-    static std::vector<void*> devices;  // reused: the sweep must not allocate a list per second
-    const size_t n = ReadDevices(kind, devices);
-    for (size_t i = 0; i < n; ++i) {
-        void* d = devices[i];
+    static std::vector<Device> devices;  // reused: the sweep must not allocate a list per second
+    ReadDevices(kind, devices);
+    for (const Device& dv : devices) {
+        const DeviceKey key = dv.key;
+        void* const d = dv.device;
         if (!d || !R::IsLive(d)) continue;
-        if (eject_back::IsPending(kind, i)) continue;  // the slot is the eject's until it ends; its interim emptiness is no claim
+        if (eject_back::IsPending(key)) continue;  // the slot is the eject's until it ends; its interim emptiness is no claim
         uint64_t digest = 0;
         if (!FS::ReadDigest(kind, d, digest, ScopeOf(kind))) continue;
-        const uint32_t key = ShadowKey(kind, i);
         auto it = g_shadow.find(key);
         if (it == g_shadow.end()) {
             // First sight primes silently: a prime is not an edge, and the joiner's own connect
@@ -420,10 +423,10 @@ void SweepKind(coop::net::Session* s, FS::DeviceKind kind, bool host) {
             g_shadow[key] = digest;
             continue;
         }
-        const bool overdue = !host && AnswerOverdue(key, d, i, kind);
+        const bool overdue = !host && AnswerOverdue(key, d);
         if (it->second == digest && !g_retry.count(key) && !overdue) continue;
-        if (host) HostBroadcastOne(s, kind, i, d);
-        else      ClientClaim(s, kind, i, d);
+        if (host) HostBroadcastOne(s, key, d);
+        else      ClientClaim(s, key, d);
     }
 }
 
@@ -477,8 +480,8 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
                 "and the connect set re-deliver)", static_cast<unsigned>(kindB));
         return;
     }
-    std::vector<void*> devices;
-    const size_t n = ReadDevices(kind, devices);
+    std::vector<Device> devices;
+    ReadDevices(kind, devices);
     const bool host = IsHost();
 
     if (op == kOpClaim) {
@@ -491,27 +494,27 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
                         kMaxClaimsPerWindow, static_cast<unsigned long long>(kRateWindowMs));
             return;
         }
-        const uint8_t index = r.U8();
+        const DeviceKey key{kind, r.U32()};
+        void* const device = DeviceOf(devices, key);
+        if (!r.ok || !device) {
+            UE_LOGW("floppy_slot_sync: claim from slot %u names device %08x, which is none of the %zu here -- dropped",
+                    static_cast<unsigned>(senderSlot), key.id, devices.size());
+            return;
+        }
         // The entry is what the host re-publishes, so the ceiling is the sender's own: an entry the host could apply
         // and then not pass on would leave it holding a disc no peer can be given.
-        const size_t entryBytes = blob.size() - r.off + 1;
+        const size_t entryBytes = blob.size() - r.off + sizeof(uint32_t);  // the id is a part of the entry
         if (entryBytes > coop::disc_record::MaxBodyBytes()) {
-            if (g_refusedOversize.insert(ShadowKey(kind, index)).second)
-                UE_LOGW("floppy_slot_sync: claim for device %u from slot %u is %zu B, past the %zu B ceiling -- "
+            if (g_refusedOversize.insert(key).second)
+                UE_LOGW("floppy_slot_sync: claim for device %08x from slot %u is %zu B, past the %zu B ceiling -- "
                         "refused (said once per device)",
-                        static_cast<unsigned>(index), static_cast<unsigned>(senderSlot), entryBytes,
-                        coop::disc_record::MaxBodyBytes());
+                        key.id, static_cast<unsigned>(senderSlot), entryBytes, coop::disc_record::MaxBodyBytes());
             return;
         }
         Slot in;
         if (!ParseSlot(r, in)) {
             UE_LOGW("floppy_slot_sync: malformed claim from slot %u -- dropped",
                     static_cast<unsigned>(senderSlot));
-            return;
-        }
-        if (index >= n || !devices[index] || !R::IsLive(devices[index])) {
-            UE_LOGW("floppy_slot_sync: claim from slot %u names device %u of %zu -- dropped",
-                    static_cast<unsigned>(senderSlot), static_cast<unsigned>(index), n);
             return;
         }
         // The type is the index the game's own eject spawns a disc class from, so a value its
@@ -526,24 +529,24 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
         // [#39's report] A claim naming another disc than the holder is a second author of an occupied slot, which is how a
         // live run lost a disc's content. First wins: the holder stays and the claimant is answered with its canonical.
         Slot prev;
-        const bool held = ReadSlotOf(kind, devices[index], prev) && prev.st.floppyType >= 0;
-        if (held && eject_back::JudgeClaim(kind, index, senderSlot, prev, in) != eject_back::Claim::Take) {
+        const bool held = ReadSlotOf(kind, device, prev) && prev.st.floppyType >= 0;
+        if (held && eject_back::JudgeClaim(key, senderSlot, prev, in) != eject_back::Claim::Take) {
             // The answer goes to every peer, the author too: each converges on the holder's canonical. MTA unicasts the refusal
             // to the requester alone (VEHICLE_ATTEMPT_FAILED, CGame.cpp:3150, :3340-3370); ours is the lane's one send path.
-            HostBroadcastOne(s, kind, index, devices[index]);
+            HostBroadcastOne(s, key, device);
             return;
         }
         const std::wstring prevKey = held ? FS::ObjectDataKey(prev.c.objectData) : std::wstring();
         const std::wstring inKey = FS::ObjectDataKey(in.c.objectData);
-        ApplySlot(kind, index, devices[index], in);
-        UE_LOGI("floppy_slot_sync: HOST took slot claim (device=%u type=%d rw=%d rows=%zu key "
+        ApplySlot(key, device, in);
+        UE_LOGI("floppy_slot_sync: HOST took slot claim (device=%08x type=%d rw=%d rows=%zu key "
                 "'%ls') from slot %u -- answering with the canonical; the host's slot held type %d "
-                "key '%ls' rows %zu", static_cast<unsigned>(index), in.st.floppyType,
+                "key '%ls' rows %zu", key.id, in.st.floppyType,
                 in.st.readWrites, in.c.data.size(), inKey.c_str(),
                 static_cast<unsigned>(senderSlot), prev.st.floppyType, prevKey.c_str(), prev.c.data.size());
         // The re-publish IS the acknowledgement, and it goes to the author too: if the host's own
         // copy differs from what the claim said, the author is the peer that most needs correcting.
-        HostBroadcastOne(s, kind, index, devices[index]);
+        HostBroadcastOne(s, key, device);
         return;
     }
 
@@ -560,66 +563,62 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     }
     const uint32_t gen = r.U32();
     const uint16_t count = r.U16();
-    if (count > kMaxDevices) {
-        UE_LOGW("floppy_slot_sync: canonical names %u devices, past the %zu that can exist -- "
-                "dropped", static_cast<unsigned>(count), kMaxDevices);
-        return;
-    }
-    // Read the whole message before applying any of it: a device that does not parse refuses the canonical.
-    // MTA's server does the same with a packet whose Read fails
+    // Read the whole message before applying any of it: a device that does not parse, or an id named twice, refuses the
+    // canonical. MTA's server does the same with a packet whose Read fails
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/CPacketTranslator.cpp).
-    std::vector<std::pair<uint8_t, Slot>> entries;
-    entries.reserve(count);
+    struct Entry { uint32_t id; Slot slot; };
+    std::vector<Entry> entries;
     for (uint16_t k = 0; k < count && r.ok; ++k) {
-        const uint8_t index = r.U8();
+        const uint32_t id = r.U32();
         Slot in;
         if (!ParseSlot(r, in)) break;
-        entries.emplace_back(index, std::move(in));
+        entries.push_back({id, std::move(in)});
     }
-    if (!r.ok) {
-        UE_LOGW("floppy_slot_sync: canonical did not read at device %zu of %u -- dropped whole",
-                entries.size(), static_cast<unsigned>(count));
+    const int read = static_cast<int>(entries.size());
+    if (!r.ok || !FM::PageWellFormed(entries.data(), read, read)) {
+        UE_LOGW("floppy_slot_sync: a canonical of %u device(s) is malformed (%d read; short, or an id twice) -- dropped whole",
+                static_cast<unsigned>(count), read);
         return;
     }
     int applied = 0, skipped = 0, unchanged = 0, deferred = 0;
     bool deferredGen = false;   // the laptop's entry waits for its eject's end, and takes the generation then
-    for (const auto& entry : entries) {
-        const uint8_t index = entry.first;
-        const Slot& in = entry.second;
-        if (index >= n || !devices[index] || !R::IsLive(devices[index])) { ++skipped; continue; }
+    for (const Entry& entry : entries) {
+        const DeviceKey key{kind, entry.id};
+        const Slot& in = entry.slot;
+        void* const device = DeviceOf(devices, key);
+        if (!device) { ++skipped; continue; }
         if (!FS::IsSlotType(in.st.floppyType)) { ++skipped; continue; }
-        const uint32_t shadowKey = ShadowKey(kind, index);
         // [#39's report] What this write replaces. A live run applied two inserts of one disc within a
         // second, the second from a peer that had only watched, and the host kept the later one.
         // The rows and the JSON are read only behind an occupied slot, as ApplySlot reads them.
         FS::Scalars prevSt{};
         Slot prev;
-        const bool held = FS::ReadScalars(kind, devices[index], prevSt) && prevSt.floppyType >= 0 &&
-                          ReadSlotOf(kind, devices[index], prev);
+        const bool held = FS::ReadScalars(kind, device, prevSt) && prevSt.floppyType >= 0 &&
+                          ReadSlotOf(kind, device, prev);
         // This peer's own disc is one it claimed (the answer is still owed), or one its slot holds that is not the disc it last
         // applied or claimed there (put in since, no claim has reported it). A row edit of the same disc is neither. Read before
         // anything writes the slot. A device this peer has applied nothing to yet -- the connect set's other blobs -- names none:
         // its slots are its own save's until the host has spoken.
-        const bool awaited = g_awaiting.erase(shadowKey) != 0;
-        const auto last = g_shadowDisc.find(shadowKey);
+        const bool awaited = g_awaiting.erase(key) != 0;
+        const auto last = g_shadowDisc.find(key);
         const bool ownClaim = g_haveCanonical[kindB] &&
                               (awaited || (held && last != g_shadowDisc.end() && last->second != DiscIdentity(prev.c.objectData)));
-        const auto take = eject_back::AtCanonical(kind, index, devices[index], held, prev, in, gen, ownClaim);
+        const auto take = eject_back::AtCanonical(key, device, held, prev, in, gen, ownClaim);
         if (take == eject_back::Take::Deferred) {
             ++deferred;
             deferredGen = deferredGen || kind == FS::DeviceKind::Laptop;
             continue;
         }
-        const bool wrote = ApplySlot(kind, index, devices[index], in);
-        eject_back::NoteLanding(kind, index, take == eject_back::Take::Overwrite);
+        const bool wrote = ApplySlot(key, device, in);
+        eject_back::NoteLanding(key, take == eject_back::Take::Overwrite);
         if (!wrote) { ++unchanged; continue; }
         ++applied;
         if (!held || in.st.floppyType < 0) continue;
         const std::wstring prevKey = FS::ObjectDataKey(prev.c.objectData);
         const std::wstring inKey = FS::ObjectDataKey(in.c.objectData);
-        UE_LOGI("floppy_slot_sync: CLIENT canonical wrote device=%u type=%d key '%ls' rows %zu over "
+        UE_LOGI("floppy_slot_sync: CLIENT canonical wrote device=%08x type=%d key '%ls' rows %zu over "
                 "an occupied slot: type %d key '%ls' rows %zu -- %s",
-                static_cast<unsigned>(index), in.st.floppyType, inKey.c_str(), in.c.data.size(),
+                key.id, in.st.floppyType, inKey.c_str(), in.c.data.size(),
                 prev.st.floppyType, prevKey.c_str(), prev.c.data.size(),
                 prevKey == inKey ? "OVERWROTE AN OCCUPIED SLOT (same key)"
                                  : "OVERWROTE AN OCCUPIED SLOT HOLDING ANOTHER DISC");
@@ -628,7 +627,8 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     if (kind == FS::DeviceKind::Laptop && !deferredGen) SetLaptopGen(gen);
     if (applied || skipped || deferred)
         UE_LOGI("floppy_slot_sync: CLIENT applied canonical -- %d device(s) written, %d already "
-                "matched, %d skipped, %d held for an eject (of %zu local)", applied, unchanged, skipped, deferred, n);
+                "matched, %d skipped, %d held for an eject (of %zu local)", applied, unchanged, skipped, deferred,
+                devices.size());
 }
 
 void QueueConnectBroadcastForSlot(int peerSlot) {
@@ -648,7 +648,7 @@ bool LaptopOccupancySettled() {
     uint64_t d = 0;
     if (!laptop || !FS::EnsureResolved(kLaptop) || !FS::ReadDigest(kLaptop, laptop, d, FS::DigestScope::Occupancy))
         return false;
-    const uint32_t key = ShadowKey(kLaptop, 0);
+    const DeviceKey key{kLaptop, kLaptopId};
     auto it = g_shadow.find(key);
     if (it == g_shadow.end() || it->second != d) return false;  // an edge this lane has not taken yet
     if (IsHost()) return !g_retry.count(key);                     // published
@@ -662,13 +662,12 @@ void DevClaimLaptopNow() {
 }
 
 namespace dev {
-void ResendClaim(uint8_t deviceKind, uint8_t index) {
+void ResendClaim(DeviceKey key) {
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->connected() || IsHost() || deviceKind >= FS::kDeviceKindCount) return;
-    const auto kind = static_cast<FS::DeviceKind>(deviceKind);
-    std::vector<void*> devices;
-    if (index < ReadDevices(kind, devices) && devices[index] && R::IsLive(devices[index]))
-        ClientClaim(s, kind, index, devices[index]);
+    if (!s || !s->connected() || IsHost()) return;
+    std::vector<Device> devices;
+    ReadDevices(key.kind, devices);
+    if (void* const d = DeviceOf(devices, key)) ClientClaim(s, key, d);
 }
 }  // namespace dev
 

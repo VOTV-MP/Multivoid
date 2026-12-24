@@ -55,23 +55,20 @@ struct Pending {
                               // the watches not live, an eject the game refused) -- the client's disc stays in the slot
 };
 
-std::map<uint32_t, Pending> g_pending;
-std::map<uint32_t, std::wstring> g_claimed;  // per device: the record of the last disc this client claimed, sent or not
-std::set<std::pair<uint32_t, std::wstring>> g_said;
+std::map<DeviceKey, Pending> g_pending;
+std::map<DeviceKey, std::wstring> g_claimed;  // per device: the record of the last disc this client claimed, sent or not
+std::set<std::pair<DeviceKey, std::wstring>> g_said;
 dev::SwapCounts g_counts{};
 dev::LandingFn g_observer = nullptr;
 bool g_watchTried = false;
 bool g_listening = false;
 bool g_worldListening = false;
 
-uint32_t IndexOf(uint32_t key) { return key & 0xFFFFu; }
-FS::DeviceKind KindOf(uint32_t key) { return static_cast<FS::DeviceKind>(key >> 16); }
-
 // Whether two records name one disc (detail::DiscIdentity).
 bool SameRecord(const std::wstring& a, const std::wstring& b) { return detail::DiscIdentity(a) == detail::DiscIdentity(b); }
 
-void Notify(FS::DeviceKind kind, size_t index, dev::Landing how) {
-    if (g_observer) g_observer(static_cast<uint8_t>(kind), static_cast<uint8_t>(index), how);
+void Notify(DeviceKey key, dev::Landing how) {
+    if (g_observer) g_observer(key, how);
 }
 
 bool WatchesLive(FS::DeviceKind kind) {
@@ -110,23 +107,21 @@ void OnWorldChange() noexcept {
 }
 
 // The eject's end, or the end of the insert a laptop waited on: the slot is empty and the disc stands, so the canonical goes in.
-void Land(uint32_t key, Pending&& p) {
-    const FS::DeviceKind kind = KindOf(key);
-    const size_t index = IndexOf(key);
-    detail::ApplySlot(kind, index, p.device, p.canonical);
-    if (kind == FS::DeviceKind::Laptop) detail::SetLaptopGen(p.gen);
+void Land(DeviceKey key, Pending&& p) {
+    detail::ApplySlot(key, p.device, p.canonical);
+    if (key.kind == FS::DeviceKind::Laptop) detail::SetLaptopGen(p.gen);
     ++g_counts.finished;
-    UE_LOGI("floppy_slot_sync: CLIENT's disc is out; device %zu takes the host's canonical (key '%ls')", index,
+    UE_LOGI("floppy_slot_sync: CLIENT's disc is out; device %08x takes the host's canonical (key '%ls')", key.id,
             FS::ObjectDataKey(p.canonical.c.objectData).c_str());
-    Notify(kind, index, dev::Landing::EjectedBack);
+    Notify(key, dev::Landing::EjectedBack);
 }
 
 // A finish of the lane's own eject. The same functions end the local player's own eject of the device, so only a device this lane
 // ejected is touched.
 void OnEjectEnd(const sg::Call& c, FS::DeviceKind kind) {
     for (auto it = g_pending.begin(); it != g_pending.end(); ++it) {
-        if (KindOf(it->first) != kind || it->second.device != c.object || !it->second.issued) continue;
-        const uint32_t key = it->first;
+        if (it->first.kind != kind || it->second.device != c.object || !it->second.issued) continue;
+        const DeviceKey key = it->first;
         Pending p = std::move(it->second);
         g_pending.erase(it);
         Land(key, std::move(p));
@@ -140,7 +135,7 @@ void OnLaptopEjectEnd(const sg::Call& c) { OnEjectEnd(c, FS::DeviceKind::Laptop)
 // The laptop's insert ended: an eject the lane waited on is issued now (floppyProcess is false at this body's end).
 void OnLaptopInsertEnd(const sg::Call& c) {
     for (auto it = g_pending.begin(); it != g_pending.end(); ++it) {
-        if (KindOf(it->first) != FS::DeviceKind::Laptop || it->second.device != c.object || it->second.issued) continue;
+        if (it->first.kind != FS::DeviceKind::Laptop || it->second.device != c.object || it->second.issued) continue;
         // An eject that does not take here stays held, and the 1 Hz retry issues it again; the client's disc is never written over.
         if (WatchesLive(FS::DeviceKind::Laptop)) TryIssue(FS::DeviceKind::Laptop, it->second);
         return;
@@ -152,22 +147,22 @@ void OnDeleted(void*, void* obj, void* cls, int32_t index) {
     for (auto it = g_pending.begin(); it != g_pending.end(); ++it) {
         if (it->second.device != obj || it->second.objIndex != index || !OI::IsDeadTenant(obj, index, cls)) continue;
         ++g_counts.dropped;
-        UE_LOGW("floppy_slot_sync: device %u was destroyed while its disc was being ejected -- the pending canonical is dropped",
-                static_cast<unsigned>(IndexOf(it->first)));
+        UE_LOGW("floppy_slot_sync: device %08x was destroyed while its disc was being ejected -- the pending canonical is dropped",
+                it->first.id);
         g_pending.erase(it);
         return;
     }
 }
 
-Take Begin(FS::DeviceKind kind, size_t index, void* device, const Slot& holds, const Slot& in, uint32_t gen) {
+Take Begin(DeviceKey key, void* device, const Slot& holds, const Slot& in, uint32_t gen) {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::disc_swap_off);
-    const uint32_t key = detail::DeviceKey(kind, index);
+    const FS::DeviceKind kind = key.kind;
     const std::wstring ownKey = FS::ObjectDataKey(holds.c.objectData);
     const std::wstring hostKey = FS::ObjectDataKey(in.c.objectData);
     if (off) {
         ++g_counts.overwrote;
         UE_LOGW("floppy_slot_sync: disc_swap_off -- this peer's disc (key '%ls') is written over by the host's (key '%ls') in "
-                "device %zu", ownKey.c_str(), hostKey.c_str(), index);
+                "device %08x", ownKey.c_str(), hostKey.c_str(), key.id);
         return Take::Overwrite;
     }
     Pending p;
@@ -177,7 +172,8 @@ Take Begin(FS::DeviceKind kind, size_t index, void* device, const Slot& holds, c
     p.gen = gen;
     // A device with no slot in the object array is invisible to OnDeleted; RetryHeld's liveness test drops it instead.
     if (p.objIndex < 0)
-        UE_LOGE("floppy_slot_sync: device %zu has no object-array index -- its destroy cannot be heard, the 1 Hz retry watches it", index);
+        UE_LOGE("floppy_slot_sync: device %08x has no object-array index -- its destroy cannot be heard, the 1 Hz retry watches it",
+                key.id);
     const bool slides = kind == FS::DeviceKind::Laptop && L::FloppyBusy();
     const bool live = WatchesLive(kind);
     if (live && !slides) TryIssue(kind, p);
@@ -185,11 +181,11 @@ Take Begin(FS::DeviceKind kind, size_t index, void* device, const Slot& holds, c
     g_pending[key] = std::move(p);
     // The client's disc is never written over: until its eject takes, the slot stays this peer's and the canonical waits.
     if (issued || slides)
-        UE_LOGI("floppy_slot_sync: CLIENT's disc (key '%ls') meets the host's (key '%ls') in device %zu -- it comes back out through "
-                "the game's own eject%s", ownKey.c_str(), hostKey.c_str(), index, slides ? " once the laptop's insert ends" : "");
+        UE_LOGI("floppy_slot_sync: CLIENT's disc (key '%ls') meets the host's (key '%ls') in device %08x -- it comes back out through "
+                "the game's own eject%s", ownKey.c_str(), hostKey.c_str(), key.id, slides ? " once the laptop's insert ends" : "");
     else
-        UE_LOGW("floppy_slot_sync: CLIENT's disc (key '%ls') meets the host's (key '%ls') in device %zu, and its eject cannot run "
-                "(%s) -- the disc stays in the slot and the eject is retried every second", ownKey.c_str(), hostKey.c_str(), index,
+        UE_LOGW("floppy_slot_sync: CLIENT's disc (key '%ls') meets the host's (key '%ls') in device %08x, and its eject cannot run "
+                "(%s) -- the disc stays in the slot and the eject is retried every second", ownKey.c_str(), hostKey.c_str(), key.id,
                 live ? "the game's eject did not take" : "the finish watches are not live");
     return Take::Deferred;
 }
@@ -211,7 +207,8 @@ void EnsureWatches() {
                 eject ? 1 : 0, insert ? 1 : 0);
 }
 
-Claim JudgeClaim(FS::DeviceKind kind, size_t index, uint8_t senderSlot, const Slot& holder, const Slot& claim) {
+Claim JudgeClaim(DeviceKey key, uint8_t senderSlot, const Slot& holder, const Slot& claim) {
+    const FS::DeviceKind kind = key.kind;
     if (claim.st.floppyType < 0 || holder.st.floppyType < 0) return Claim::Take;
     if (SameRecord(holder.c.objectData, claim.c.objectData)) {
         // The laptop's rows are its quad's; a box's rows and read-writes are the slot's, and a claim that edits them is applied.
@@ -220,26 +217,23 @@ Claim JudgeClaim(FS::DeviceKind kind, size_t index, uint8_t senderSlot, const Sl
     }
     ++g_counts.refused;
     const std::wstring claimKey = FS::ObjectDataKey(claim.c.objectData);
-    if (g_said.size() < kMaxSaid && g_said.emplace(detail::DeviceKey(kind, index), claimKey).second)
-        UE_LOGI("floppy_slot_sync: HOST's slot %zu holds key '%ls'; the claim of slot %u names key '%ls' and is refused -- the "
+    if (g_said.size() < kMaxSaid && g_said.emplace(key, claimKey).second)
+        UE_LOGI("floppy_slot_sync: HOST's device %08x holds key '%ls'; the claim of slot %u names key '%ls' and is refused -- the "
                 "claimant is answered with the holder's canonical and takes its own disc back out (said once per cause)",
-                index, FS::ObjectDataKey(holder.c.objectData).c_str(), static_cast<unsigned>(senderSlot), claimKey.c_str());
+                key.id, FS::ObjectDataKey(holder.c.objectData).c_str(), static_cast<unsigned>(senderSlot), claimKey.c_str());
     return Claim::Refuse;
 }
 
-void NoteClaim(FS::DeviceKind kind, size_t index, const Slot& cur) {
-    const uint32_t key = detail::DeviceKey(kind, index);
+void NoteClaim(DeviceKey key, const Slot& cur) {
     if (cur.st.floppyType < 0) g_claimed.erase(key);
     else g_claimed[key] = cur.c.objectData;
 }
 
-bool IsPending(FS::DeviceKind kind, size_t index) {
-    return !g_pending.empty() && g_pending.count(detail::DeviceKey(kind, index)) != 0;
+bool IsPending(DeviceKey key) {
+    return !g_pending.empty() && g_pending.count(key) != 0;
 }
 
-Take AtCanonical(FS::DeviceKind kind, size_t index, void* device, bool held, const Slot& holds, const Slot& in, uint32_t gen,
-                 bool ownClaim) {
-    const uint32_t key = detail::DeviceKey(kind, index);
+Take AtCanonical(DeviceKey key, void* device, bool held, const Slot& holds, const Slot& in, uint32_t gen, bool ownClaim) {
     auto pend = g_pending.find(key);
     if (pend != g_pending.end()) {
         // The newest wins; a write now would put the new disc's record where the eject's deferred spawn is still to read it.
@@ -259,28 +253,28 @@ Take AtCanonical(FS::DeviceKind kind, size_t index, void* device, bool held, con
     // canonical's to write over, and it was never claimed nor unreported.
     if (!held || !(ownClaim || claimedHere) || in.st.floppyType < 0 || SameRecord(holds.c.objectData, in.c.objectData))
         return Take::Apply;
-    return Begin(kind, index, device, holds, in, gen);
+    return Begin(key, device, holds, in, gen);
 }
 
-void NoteLanding(FS::DeviceKind kind, size_t index, bool overwrote) {
-    Notify(kind, index, overwrote ? dev::Landing::Overwrote : dev::Landing::Landed);
+void NoteLanding(DeviceKey key, bool overwrote) {
+    Notify(key, overwrote ? dev::Landing::Overwrote : dev::Landing::Landed);
 }
 
 void RetryHeld() {
     if (g_pending.empty()) return;
     for (auto it = g_pending.begin(); it != g_pending.end();) {
         Pending& p = it->second;
-        const FS::DeviceKind kind = KindOf(it->first);
+        const FS::DeviceKind kind = it->first.kind;
         if (p.objIndex < 0 && !R::IsLive(p.device)) {
             ++g_counts.dropped;
-            UE_LOGW("floppy_slot_sync: device %u was destroyed while its disc was being ejected -- the pending canonical is dropped",
-                    static_cast<unsigned>(IndexOf(it->first)));
+            UE_LOGW("floppy_slot_sync: device %08x was destroyed while its disc was being ejected -- the pending canonical is dropped",
+                    it->first.id);
             it = g_pending.erase(it);
             continue;
         }
         const bool slides = kind == FS::DeviceKind::Laptop && L::FloppyBusy();   // the insert's own finish issues it
         if (!p.issued && !slides && WatchesLive(kind) && TryIssue(kind, p))
-            UE_LOGI("floppy_slot_sync: device %u's eject of the client's own disc is issued now", static_cast<unsigned>(IndexOf(it->first)));
+            UE_LOGI("floppy_slot_sync: device %08x's eject of the client's own disc is issued now", it->first.id);
         ++it;
     }
 }

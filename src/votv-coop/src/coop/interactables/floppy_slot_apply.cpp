@@ -20,8 +20,8 @@ void NoteLaptopWritten(FS::DeviceKind kind) {
 
 }  // namespace
 
-std::map<uint32_t, uint64_t> g_shadow;
-std::map<uint32_t, std::wstring> g_shadowDisc;
+std::map<DeviceKey, uint64_t> g_shadow;
+std::map<DeviceKey, std::wstring> g_shadowDisc;
 
 void SetLaptopOccupancyHook(void (*fn)()) { g_laptopOccupancyChanged = fn; }
 
@@ -42,13 +42,13 @@ bool ReadSlotOf(FS::DeviceKind kind, void* device, Slot& out) {
     return FS::ReadScalars(kind, device, out.st) && FS::ReadContent(kind, device, out.c);
 }
 
-void PrimeShadow(FS::DeviceKind kind, size_t index, void* device) {
+void PrimeShadow(DeviceKey key, void* device) {
     uint64_t d = 0;
-    if (FS::ReadDigest(kind, device, d, ScopeOf(kind))) g_shadow[DeviceKey(kind, index)] = d;
+    if (FS::ReadDigest(key.kind, device, d, ScopeOf(key.kind))) g_shadow[key] = d;
 }
 
-void NoteShadowDisc(FS::DeviceKind kind, size_t index, const Slot& s) {
-    g_shadowDisc[DeviceKey(kind, index)] = s.st.floppyType < 0 ? std::wstring() : DiscIdentity(s.c.objectData);
+void NoteShadowDisc(DeviceKey key, const Slot& s) {
+    g_shadowDisc[key] = s.st.floppyType < 0 ? std::wstring() : DiscIdentity(s.c.objectData);
 }
 
 bool SlotEquals(FS::DeviceKind kind, const Slot& a, const Slot& b) {
@@ -65,27 +65,28 @@ bool SlotEquals(FS::DeviceKind kind, const Slot& a, const Slot& b) {
     return sameDisc && a.st.readWrites == b.st.readWrites && a.c.data == b.c.data;
 }
 
-bool ApplySlot(FS::DeviceKind kind, size_t index, void* device, const Slot& s) {
+bool ApplySlot(DeviceKey key, void* device, const Slot& s) {
+    const FS::DeviceKind kind = key.kind;
     // Two empty slots agree before either one's content is read, and at a join most of a base's
     // boxes are that case -- reading the rows and the JSON first would mint a stale disc's record
     // per box for a comparison that never looks at it.
     FS::Scalars curSt{};
     if (FS::ReadScalars(kind, device, curSt) && curSt.floppyType < 0 && s.st.floppyType < 0) {
-        PrimeShadow(kind, index, device);
-        NoteShadowDisc(kind, index, s);
+        PrimeShadow(key, device);
+        NoteShadowDisc(key, s);
         return false;
     }
     Slot cur;
     const bool read = ReadSlotOf(kind, device, cur);
     if (read && SlotEquals(kind, cur, s)) {
-        PrimeShadow(kind, index, device);
-        NoteShadowDisc(kind, index, s);
+        PrimeShadow(key, device);
+        NoteShadowDisc(key, s);
         return false;
     }
     if (s.st.floppyType < 0) FS::ClearSlot(kind, device);
     else                     FS::WriteSlot(kind, device, s.st, s.c);
-    PrimeShadow(kind, index, device);
-    NoteShadowDisc(kind, index, s);
+    PrimeShadow(key, device);
+    NoteShadowDisc(key, s);
     NoteLaptopWritten(kind);
     return true;
 }

@@ -8,7 +8,7 @@ CFG_FLAG(disc_ceiling_32k, "disc_ceiling_32k", "dev", false, "VOTVCOOP_DISC_CEIL
     "peer that holds it and does not cross.")
 CFG_ENUM(disc_race_drill, "disc_race_drill", "dev", "off", "off|race_box|race_laptop|rejoin_same", "VOTVCOOP_DISC_RACE_DRILL",
     "Drill, two peers' discs in one slot; set on BOTH peers, and VOTVCOOP_CAN_DIR on both. race_box -- the host spawns two "
-    "discs and both peers insert one into the first server box as one word is said (the host's first, the client's "
+    "discs and both peers insert one into the server box of the lowest id as one word is said (the host's first, the client's "
     "after it, through the game's own insert); the client's disc must come back out of its slot and stand in the world "
     "while both peers' slots keep the host's disc: the client says 'rig: VERDICT disc-race-box FAIL' at once if its disc "
     "is gone, and the host prints PASS|FAIL|INVALID at the birth of the client's disc in its own world. race_laptop -- "

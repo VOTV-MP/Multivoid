@@ -4,7 +4,7 @@
 // the host's holder disc first, the client's after it. Whichever order the poll gives (the client's claim reaching the host while
 // the host's slot is full, or the host's canonical reaching the client before its claim), the host's slot keeps its first disc
 // and the client's disc comes back out of its slot through the game's eject.
-//   race_box / race_laptop -- the contested slot is the first server box's, or the laptop's. The client decides, at the
+//   race_box / race_laptop -- the contested slot is that of the server box of the lowest id, or the laptop's. The client decides, at the
 //     canonical's landing after its eject: its slot holds the holder's disc (by key) and its own disc stands in the world, else
 //     FAIL. The host decides at the birth of the claimant's disc in its own world, through the prop birth lane: its slot holds
 //     the holder's disc, and the client reported the same slot key at its landing.
@@ -21,6 +21,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/interactables/floppy_slot_sync.h"
+#include "coop/interactables/server_farm.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_drop_intent.h"
 #include "coop/props/prop_key_index.h"
@@ -62,6 +63,7 @@ FS::DeviceKind g_kind = FS::DeviceKind::ServerBox;
 std::wstring g_claimantKey;       // the disc the client inserts
 std::wstring g_holderKey;         // the disc the host inserts
 void* g_device = nullptr;         // this peer's contested device; set before the callbacks below are armed
+FSS::DeviceKey g_deviceKey{FS::DeviceKind::ServerBox, 0};  // and its name across peers
 
 // HOST: the birth of the claimant's disc in this world, with what the host's slot held at that event.
 std::atomic<bool> g_born{false};
@@ -81,16 +83,25 @@ void Say(Outcome o, const char* what) { coop::rig_verdict::Say(g_tag.c_str(), o,
 std::string Narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); }
 std::wstring Widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }
 
-// The device this peer contests: the first server box, or the laptop. Game thread.
+// The device this peer contests: the server box of the lowest id, the same on both peers, or the laptop. Game thread.
 void* FindDevice() {
     FS::EnsureResolved(g_kind);
     FD::EnsureResolved();
     SB::EnsureResolved();
     ue_wrap::laptop::EnsureResolved();
-    if (g_kind == FS::DeviceKind::Laptop) return ue_wrap::laptop::Instance();
-    std::vector<void*> boxes;
-    SB::ReadServers(boxes);
-    return boxes.empty() ? nullptr : boxes[0];
+    if (g_kind == FS::DeviceKind::Laptop) {
+        g_deviceKey = {g_kind, FSS::kLaptopId};
+        return ue_wrap::laptop::Instance();
+    }
+    std::vector<coop::server_farm::Box> boxes;
+    coop::server_farm::Read(boxes);
+    void* low = nullptr;
+    for (const coop::server_farm::Box& b : boxes) {
+        if (low && b.id >= g_deviceKey.id) continue;
+        g_deviceKey = {g_kind, b.id};
+        low = b.box;
+    }
+    return low;
 }
 
 // Whether the slot holds a disc. Game thread.
@@ -123,8 +134,8 @@ void OnBirth(uint8_t /*slot*/, coop::prop_drop_intent::BirthSource /*source*/, c
 }
 
 // CLIENT: a canonical entry of this device landed. The contest ended at the first landing that is not a plain echo of the claim.
-void OnLanding(uint8_t kind, uint8_t index, FSS::dev::Landing how) {
-    if (kind != static_cast<uint8_t>(g_kind) || index != 0) return;
+void OnLanding(FSS::DeviceKey landed, FSS::dev::Landing how) {
+    if (landed != g_deviceKey) return;
     const std::wstring key = SlotKey(g_device);
     if (how == FSS::dev::Landing::Landed && key == g_claimantKey) {   // the host took the claim, or its echo
         g_echoes.fetch_add(1, std::memory_order_acq_rel);
@@ -292,7 +303,7 @@ void RunClient(const std::string& arm) {
         // The host accepts the claim and answers; the claim sent again must be answered the same way.
         if (!PS::WaitFor("the host's answer to the claim", kEventSec, [] { return g_echoes.load(std::memory_order_acquire) >= 1; })) return;
         const int first = g_echoes.load(std::memory_order_acquire);
-        OnGameThread([] { FSS::dev::ResendClaim(static_cast<uint8_t>(g_kind), 0); });
+        OnGameThread([] { FSS::dev::ResendClaim(g_deviceKey); });
         if (!PS::WaitFor("the host's answer to the claim sent again", kEventSec, [&] { return g_echoes.load(std::memory_order_acquire) > first; })) return;
         FSS::dev::SwapCounts after{};
         OnGameThread([&] {
