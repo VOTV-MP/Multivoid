@@ -2,11 +2,10 @@
 // Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are config_registry_rows.inc's.
 
 CFG_FLAG(tick_probe, "tick_probe", "dev", false, "VOTVCOOP_TICK_PROBE",
-    "Probe (any peer, changes nothing of the mod): detours the world's tick and logs one 'tick-probe:' line a second: "
-    "world ticks by menu, gameplay or other world, frames presented, the drains of the posted-task queue inside a tick "
-    "and between two (with the commonest functions that ran the latter), session ticks, ticks at which the world "
-    "refuses spawns, the longest gap between ticks, and how the first other player's body moved from tick to tick; "
-    "the class tests answered before their class was listed; 'tick-probe: SUMMARY' lines at a session's end and at the "
+    "Probe (any peer, changes nothing of the mod): reads before and after each tick of the game's world and logs one "
+    "'tick-probe:' line a second: ticks by menu, gameplay or other world, frames presented, the mod's frames inside a "
+    "tick and between two, session ticks, the longest gap between ticks, and how the first other player's body moved "
+    "from tick to tick; the class tests answered before their class was listed; 'tick-probe: SUMMARY' lines at a session's end and at the "
     "quit to the menu. Says 'rig: VERDICT tick-probe PASS' after 60 "
     "seconds of gameplay lines (75 with tick_probe_minimize), FAIL when the detour is refused.")
 CFG_INT(tick_probe_fps, "tick_probe_fps", "dev", 0, 0, 1000, "VOTVCOOP_TICK_PROBE_FPS",
