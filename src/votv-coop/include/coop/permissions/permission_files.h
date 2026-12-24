@@ -23,9 +23,19 @@
 
 namespace coop::permissions {
 
-// The refusal of anything that would read or change rights that are sealed out.
+// The refusal of anything that would read or change rights that are sealed out: rights a question on the
+// Players page can bring back, and an old copy's, which nothing does.
 inline constexpr std::string_view kSealedRefusal =
     L10N_MARK("The rights of this server came from another PC. Answer the question on the Players page first.");
+inline constexpr std::string_view kOldCopyRefusal = L10N_MARK(
+    "The rights here are an old copy, because the folder beside your saves cannot be read. Nothing was changed.");
+// Which of the two `seal`'s sealed out rights are refused with.
+inline std::string_view SealedRefusal(const home_seal::Rule& seal) {
+    return seal.oldCopy ? kOldCopyRefusal : kSealedRefusal;
+}
+// The refusal when an empty store's folder cannot be sealed as this PC's, so nothing may be written into it.
+inline constexpr std::string_view kSealFailedRefusal =
+    L10N_MARK("The rights could not be marked as made on this PC, so nothing was changed.");
 
 struct LoadReport {
     int groups = 0;
@@ -108,7 +118,10 @@ LoadReport LoadStore(const std::filesystem::path& dir, const home_seal::Rule& se
 LoadReport LoadAtStart(const std::filesystem::path& serverDir, const home_seal::Rule& seal, Model& m,
                        bool* sealFailed);
 
-// The read an edit or a reload starts with: the lines that refuse it, none when `*texts` was read.
+// The read an edit or a reload starts with: the lines that refuse it, none when `*texts` was read. An empty
+// store's folder is sealed as this PC's first, where its seal is judged, and the read is refused when that
+// cannot be written: a store emptied since it was sealed out would else keep the other PC's seal, and shut
+// out the rights made here next.
 std::vector<std::string> ReadForChange(const std::filesystem::path& dir, const home_seal::Rule& seal,
                                        std::vector<HolderText>* texts, LoadReport* report);
 

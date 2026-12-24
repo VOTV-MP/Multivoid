@@ -2092,6 +2092,11 @@ msgstr "Multivoid не может создать или прочитать св�
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid не смог подключиться к скриптам этой версии игры, поэтому не может сопоставлять объекты у игроков, и сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
+#: src/ui/rights_seal_dialog.cpp
+#, c-format
+msgid "Multivoid could not write to %s, so the rights are still not used."
+msgstr "Multivoid не смог записать в %s, поэтому права по-прежнему не используются."
+
 #: src/ui/data_folder_dialog.cpp
 msgid "Multivoid files"
 msgstr "Файлы Multivoid"
@@ -3695,6 +3700,11 @@ msgstr "Подключиться не удалось ещё на старте. �
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "Язык текстов мода. «Автоматически» — как в игре. Изменение применяется сразу."
 
+#: src/ui/rights_seal_dialog.cpp
+#, c-format
+msgid "The mod cannot tell whether the rights of server %s were made on this PC."
+msgstr "Мод не может определить, созданы ли права сервера %s на этом компьютере."
+
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -3807,9 +3817,17 @@ msgstr "Не удалось создать отчёт."
 msgid "The report holds your position in the world."
 msgstr "В отчёте есть ваше положение в мире."
 
+#: include/coop/permissions/permission_files.h
+msgid "The rights could not be marked as made on this PC, so nothing was changed."
+msgstr "Не удалось отметить права как созданные на этом компьютере, поэтому ничего не изменено."
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "The rights file cannot be read, so nothing is given."
 msgstr "Файл прав не читается, поэтому никому ничего не выдано."
+
+#: include/coop/permissions/permission_files.h
+msgid "The rights here are an old copy, because the folder beside your saves cannot be read. Nothing was changed."
+msgstr "Права здесь — старая копия, потому что папку рядом с сохранениями не удаётся прочитать. Ничего не изменено."
 
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "The rights here are an old copy, from the mod's folder, so nothing is given."
@@ -4204,6 +4222,10 @@ msgstr "Пока не снимут"
 #: src/ui/rights_seal_dialog.cpp
 msgid "Until you use them, only you may run commands. Bans and mutes stay in force."
 msgstr "Пока вы их не примете, команды можете выполнять только вы. Баны и заглушения действуют."
+
+#: src/ui/rights_seal_dialog.cpp
+msgid "Until you use them, the rights stay as they were last read. Bans and mutes stay in force."
+msgstr "Пока вы их не примете, права остаются такими, какими были прочитаны в последний раз. Баны и заглушения действуют."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Up to 1 GB"
@@ -5275,7 +5297,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr "Отмена"
 
-#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_folder_dialog.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_folder_dialog.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp src/ui/rights_seal_dialog.cpp
 msgctxt "hud"
 msgid "OK"
 msgstr "OK"

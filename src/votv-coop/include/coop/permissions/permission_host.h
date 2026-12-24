@@ -118,8 +118,22 @@ bool StoreBroken();
 enum class Sealed : uint8_t { No, Foreign, OldCopy };
 Sealed StoreSealed();
 
+// The words a sealed out store is refused with (coop/permissions/permission_files.h), "" when the live store is
+// not sealed out. GAME THREAD.
+std::string_view SealedRefusalNow();
+
+// The store of the running hosted session, for the question about its seal: the folder, the server's id and
+// what the folder is judged by. `serverDir` empty when no hosted session runs or it has no folder. GAME THREAD.
+struct Hosting {
+    std::wstring serverDir;
+    std::string serverId;
+    home_seal::Rule seal;
+};
+Hosting HostedStore();
+
 // The host says the rights in `serverDir` are his: the folder is sealed as this PC's by `seal`, and the
-// running session that hosts it reads them. False when the seal cannot be written. GAME THREAD.
+// running session that hosts it reads them, keeping its live model when they do not load and it was not sealed
+// out. False when the seal cannot be written. GAME THREAD.
 bool UseSealedRights(const std::wstring& serverDir, const home_seal::Rule& seal);
 
 }  // namespace coop::permissions::host

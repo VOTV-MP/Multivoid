@@ -240,6 +240,15 @@ bool ReadFile(const fs::path& path, std::string* text) {
     return !f.bad();
 }
 
+// Whether `serverDir` carries this PC's seal where its seal is judged, writing it when it does not. Asked only
+// of a server folder whose store is empty, where nothing of another PC's is left to take in.
+bool SealOwn(const fs::path& serverDir, const home_seal::Rule& seal) {
+    if (!seal.judged || home_seal::Read(serverDir, seal.mine) == home_seal::Seal::Own) return true;
+    std::error_code ec;
+    fs::create_directories(serverDir, ec);
+    return home_seal::Write(serverDir, seal.mine);
+}
+
 // A key as the log prints it: quoted, with `"`, `\` and the control bytes (< 0x20, 0x7F) escaped,
 // so an empty key is visible and no byte splits the line.
 std::string QuotedKey(const std::string& key) {
@@ -485,23 +494,25 @@ atomic_file::Result WriteHolderFile(const fs::path& dir, bool group, std::string
 LoadReport LoadAtStart(const fs::path& serverDir, const home_seal::Rule& seal, Model& m, bool* sealFailed) {
     *sealFailed = false;
     LoadReport report = LoadStore(serverDir / L"permissions", seal, m);
-    if (report.empty && seal.judged && home_seal::Read(serverDir, seal.mine) != home_seal::Seal::Own)
-        *sealFailed = !home_seal::Write(serverDir, seal.mine);
+    if (report.empty) *sealFailed = !SealOwn(serverDir, seal);
     return report;
 }
 
 std::vector<std::string> ReadForChange(const fs::path& dir, const home_seal::Rule& seal,
                                        std::vector<HolderText>* texts, LoadReport* report) {
     switch (ReadStoreTexts(dir, seal, texts, report)) {
-        case StoreRead::SealedOut: return {std::string(kSealedRefusal)};
+        case StoreRead::SealedOut: return {std::string(SealedRefusal(seal))};
         case StoreRead::Unreadable: return {"Could not read the permission files."};
         case StoreRead::Read: break;
     }
+    if (texts->empty() && report->problems.empty() && !SealOwn(dir.parent_path(), seal))
+        return {std::string(kSealFailedRefusal)};
     return {};
 }
 
 bool AsksForSeal(const fs::path& serverDir, const home_seal::Rule& seal) {
-    if (seal.oldCopy) return false;
+    // The seal is looked at first: a folder that carries this PC's has no store to read here.
+    if (seal.oldCopy || !home_seal::Shuts(seal, serverDir)) return false;
     std::vector<HolderText> texts;
     LoadReport report;
     return ReadStoreTexts(serverDir / L"permissions", seal, &texts, &report) == StoreRead::SealedOut;

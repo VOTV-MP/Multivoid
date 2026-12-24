@@ -130,7 +130,7 @@ std::string NoNick(std::string_view) { return std::string(); }
 int64_t Now() { return kNow; }
 const perm::Model& Live() { return F().live; }
 bool StoreBroken() { return F().broken; }
-bool StoreSealed() { return F().sealed; }
+std::string_view SealedRefusal() { return F().sealed ? perm::kOldCopyRefusal : std::string_view(); }
 std::vector<std::string> Reload(const std::string& actorId) {
     ++F().reloadCalls;
     F().reloadActor = actorId;
@@ -148,7 +148,7 @@ mv::Ports MakePorts() {
     p.reload = &Reload;
     p.live = &Live;
     p.storeBroken = &StoreBroken;
-    p.storeSealed = &StoreSealed;
+    p.sealedRefusal = &SealedRefusal;
     p.recordNick = &NoNick;
     p.hostHoldsLog = &HostHoldsLog;
     p.now = &Now;
@@ -550,7 +550,7 @@ void ReadingRows(Checker& check, const Registry& reg) {
               Replied(Run(reg, console, "mv listgroups"), broken),
           "mv: with a broken store info and listgroups say so");
     F().sealed = true;
-    const std::string sealed(perm::kSealedRefusal);
+    const std::string sealed(perm::kOldCopyRefusal);
     check(Replied(Run(reg, console, "mv user Cy info"), sealed) && Replied(Run(reg, console, "mv listgroups"), sealed),
           "mv: with a sealed out store info and listgroups say that instead");
     F().sealed = false;

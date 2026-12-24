@@ -224,7 +224,7 @@ constexpr const char* kBrokenStore =
 Handler InfoLeaf(const Ports& p, bool isUser) {
     return [p, isUser](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
-        if (p.storeSealed()) { ctx.Reply(std::string(coop::permissions::kSealedRefusal)); return; }
+        if (const std::string_view why = p.sealedRefusal(); !why.empty()) { ctx.Reply(std::string(why)); return; }
         if (p.storeBroken()) { ctx.Reply(kBrokenStore); return; }
         Edit holder;
         std::string refusal;
@@ -237,7 +237,7 @@ Handler InfoLeaf(const Ports& p, bool isUser) {
 Handler ListGroupsLeaf(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
-        if (p.storeSealed()) { ctx.Reply(std::string(coop::permissions::kSealedRefusal)); return; }
+        if (const std::string_view why = p.sealedRefusal(); !why.empty()) { ctx.Reply(std::string(why)); return; }
         if (p.storeBroken()) { ctx.Reply(kBrokenStore); return; }
         for (const std::string& line : ListGroupLines(p.live(), p.now())) ctx.Reply(line);
     };

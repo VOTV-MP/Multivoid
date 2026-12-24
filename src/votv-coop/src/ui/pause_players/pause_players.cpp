@@ -7,8 +7,6 @@
 #include "coop/content_policy/offer.h"
 #include "coop/dev/content_button_drill.h"   // the drill's red-arm seam
 #include "coop/moderation/ban_list.h"
-#include "coop/moderation/moderation.h"
-#include "coop/permissions/permission_host.h"
 #include "coop/moderation/seen_players.h"
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
@@ -421,10 +419,9 @@ void OnPlayersClicked(void*, void*) {
     void* const sw = Switcher(menu);
     if (g_owner.Show(sw, g_pageBuilt) != NS::PageOwner::ShowResult::Shown) return;
     OpenWork();
-    // The refusal of an edit names this page: the host is asked here for as long as the rights are sealed out.
-    if (coop::moderation::HostedSessionRunning() &&
-        coop::permissions::host::StoreSealed() == coop::permissions::host::Sealed::Foreign)
-        ui::rights_seal_dialog::AskIfSealed();
+    // The refusal of an edit names this page: the host is asked here about the folder he hosts, for rights a
+    // session started without and for rights put on disk during it. A guest hosts none, so is asked nothing.
+    ui::rights_seal_dialog::AskIfHostedSealed();
 }
 
 bool InSession() {

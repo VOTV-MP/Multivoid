@@ -280,7 +280,7 @@ coop::commands::mv::Ports RealMvPorts() {
     p.reload = &coop::permissions::host::Reload;
     p.live = &coop::permissions::host::Live;
     p.storeBroken = &coop::permissions::host::StoreBroken;
-    p.storeSealed = [] { return coop::permissions::host::StoreSealed() != coop::permissions::host::Sealed::No; };
+    p.sealedRefusal = &coop::permissions::host::SealedRefusalNow;
     p.recordNick = &RecordNick;
     p.allows = &coop::permissions::host::Allows;
     p.hostHoldsLog = &HostHoldsLog;
@@ -437,7 +437,8 @@ std::wstring Worded(std::string_view line, const std::wstring& asItCame) {
     for (const std::string_view whole :
          {coop::commands::kCheatsOff, coop::commands::kGetOutFirst, coop::commands::kNoFirmGround,
           coop::permissions::rights::kOnlyHostGives,
-          coop::permissions::kSealedRefusal})
+          coop::permissions::kSealedRefusal, coop::permissions::kOldCopyRefusal,
+          coop::permissions::kSealFailedRefusal})
         if (line == whole) return Shown(whole);
     std::string_view subject;
     if (!coop::commands::NotGivenSubject(line, subject)) return asItCame;

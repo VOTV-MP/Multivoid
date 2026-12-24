@@ -98,7 +98,7 @@ mv::Ports MakePorts() {
     p.apply = &FakeApply;
     p.live = []() -> const perm::Model& { return S().live; };
     p.storeBroken = [] { return false; };
-    p.storeSealed = [] { return false; };
+    p.sealedRefusal = [] { return std::string_view(); };
     p.recordNick = [](std::string_view id) { return id == Id('e') ? std::string("Eve") : std::string(); };
     p.allows = &FakeAllows;
     p.hostHoldsLog = [] { return false; };

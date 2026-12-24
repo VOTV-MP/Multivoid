@@ -13,8 +13,10 @@ namespace coop::home_seal {
 
 inline constexpr const wchar_t* kFile = L"home";
 
-// What a server folder's seal says: this PC's, another's (a file that cannot be read included), or none.
-enum class Seal : uint8_t { Own, Foreign, Missing };
+// What a server folder's seal says: this PC's; another PC's; none; or nothing that can be compared, being a
+// file that cannot be read or holds no binding, or a PC whose id could not be read on either side. Every
+// answer but the first shuts.
+enum class Seal : uint8_t { Own, Foreign, Missing, Unknown };
 
 // What one server folder's rights are judged by. coop/player_data/data_home.h says which applies.
 struct Rule {
@@ -31,7 +33,7 @@ bool Write(const std::filesystem::path& serverDir, const std::string& mine);
 // Whether the rights of `serverDir` are sealed out by `rule`, when its store holds anything.
 bool Shuts(const Rule& rule, const std::filesystem::path& serverDir);
 
-// "own", "foreign" or "missing".
+// "own", "foreign", "missing" or "unknown".
 const char* Word(Seal seal);
 
 }  // namespace coop::home_seal

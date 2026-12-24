@@ -2065,6 +2065,11 @@ msgstr ""
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr ""
 
+#: src/ui/rights_seal_dialog.cpp
+#, c-format
+msgid "Multivoid could not write to %s, so the rights are still not used."
+msgstr ""
+
 #: src/ui/data_folder_dialog.cpp
 msgid "Multivoid files"
 msgstr ""
@@ -3662,6 +3667,11 @@ msgstr ""
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr ""
 
+#: src/ui/rights_seal_dialog.cpp
+#, c-format
+msgid "The mod cannot tell whether the rights of server %s were made on this PC."
+msgstr ""
+
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -3773,8 +3783,16 @@ msgstr ""
 msgid "The report holds your position in the world."
 msgstr ""
 
+#: include/coop/permissions/permission_files.h
+msgid "The rights could not be marked as made on this PC, so nothing was changed."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "The rights file cannot be read, so nothing is given."
+msgstr ""
+
+#: include/coop/permissions/permission_files.h
+msgid "The rights here are an old copy, because the folder beside your saves cannot be read. Nothing was changed."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_rights.cpp
@@ -4167,6 +4185,10 @@ msgstr ""
 
 #: src/ui/rights_seal_dialog.cpp
 msgid "Until you use them, only you may run commands. Bans and mutes stay in force."
+msgstr ""
+
+#: src/ui/rights_seal_dialog.cpp
+msgid "Until you use them, the rights stay as they were last read. Bans and mutes stay in force."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -5235,7 +5257,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr ""
 
-#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_folder_dialog.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_folder_dialog.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp src/ui/rights_seal_dialog.cpp
 msgctxt "hud"
 msgid "OK"
 msgstr ""

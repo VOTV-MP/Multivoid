@@ -36,6 +36,7 @@ struct Published {
     home_seal::Rule seal;
     // The server folder OnHostStart was given; empty when EnsureHosted failed.
     std::wstring serverDir;
+    std::string serverId;
 };
 
 // The hand-off slot: the pointer under the mutex, the flag set with release after it.
@@ -52,6 +53,7 @@ bool g_broken = false;
 bool g_sealedOut = false;
 home_seal::Rule g_seal;
 std::wstring g_serverDir;
+std::string g_serverId;
 std::optional<Checker> g_checker;
 // Counted at each replacement of the live model; Revision() hands it out.
 uint64_t g_revision = 0;
@@ -70,6 +72,7 @@ Checker& LiveChecker() {
             g_sealedOut = adopted->sealedOut;
             g_seal = std::move(adopted->seal);
             g_serverDir = std::move(adopted->serverDir);
+            g_serverId = std::move(adopted->serverId);
             g_checker.emplace(g_model);  // its cache belongs to the old model
             ++g_revision;
         }
@@ -142,6 +145,7 @@ int64_t NextExpiry(const std::string& playerId) {
 void OnHostStart(const std::wstring& serverDir, std::string serverId) {
     auto fresh = std::make_unique<Published>();
     fresh->serverDir = serverDir;
+    fresh->serverId = serverId;
     fresh->subject.Add("server", serverId);
     fresh->subject.Add("mode", "listen");
     if (serverDir.empty()) {
@@ -330,6 +334,19 @@ Sealed StoreSealed() {
     return g_seal.oldCopy ? Sealed::OldCopy : Sealed::Foreign;
 }
 
+std::string_view SealedRefusalNow() {
+    UE_ASSERT_GAME_THREAD("permission_host::SealedRefusalNow");
+    LiveChecker();
+    return g_sealedOut ? SealedRefusal(g_seal) : std::string_view();
+}
+
+Hosting HostedStore() {
+    UE_ASSERT_GAME_THREAD("permission_host::HostedStore");
+    if (!coop::moderation::HostedSessionRunning()) return {};
+    LiveChecker();  // adopts a pending publish
+    return {g_serverDir, g_serverId, g_seal};
+}
+
 bool UseSealedRights(const std::wstring& serverDir, const home_seal::Rule& seal) {
     UE_ASSERT_GAME_THREAD("permission_host::UseSealedRights");
     if (!home_seal::Write(serverDir, seal.mine)) {
@@ -338,7 +355,7 @@ bool UseSealedRights(const std::wstring& serverDir, const home_seal::Rule& seal)
     }
     UE_LOGI("permissions: the server folder is sealed as this PC's, as the host answered");
     LiveChecker();  // adopts a pending publish
-    if (!coop::moderation::HostedSessionRunning() || !g_sealedOut || g_serverDir != serverDir) return true;
+    if (!coop::moderation::HostedSessionRunning() || g_serverDir != serverDir) return true;
     Model fresh;
     const LoadReport report = LoadStore(StoreDir(), g_seal, fresh);
     if (report.sealedOut) return true;
@@ -346,7 +363,7 @@ bool UseSealedRights(const std::wstring& serverDir, const home_seal::Rule& seal)
     if (ShouldLoad(report)) {
         ReplaceLive(std::move(fresh));
         UE_LOGI("permissions: loaded %d group(s), %d user(s)", report.groups, report.users);
-    } else {
+    } else if (g_sealedOut) {
         g_broken = true;
         g_sealedOut = false;
         ++g_revision;

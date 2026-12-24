@@ -1601,6 +1601,10 @@ msgstr "[[Multivoid cannot make or read its folder beside your saves, so it uses
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "[[Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.]]"
 
+#, c-format
+msgid "Multivoid could not write to %s, so the rights are still not used."
+msgstr "[[Multivoid could not write to %s, so the rights are still not used.]]"
+
 msgid "Multivoid files"
 msgstr "[[Multivoid files]]"
 
@@ -2813,6 +2817,10 @@ msgid "The language of the mod's texts. Automatic follows the game's language. A
 msgstr "[[The language of the mod's texts. Automatic follows the game's language. A change applies at once.]]"
 
 #, c-format
+msgid "The mod cannot tell whether the rights of server %s were made on this PC."
+msgstr "[[The mod cannot tell whether the rights of server %s were made on this PC.]]"
+
+#, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgstr[0] "[[The mod was updated: %u of your bags came back empty. The host keeps your old profile.]]"
@@ -2896,8 +2904,14 @@ msgstr "[[The report could not be made.]]"
 msgid "The report holds your position in the world."
 msgstr "[[The report holds your position in the world.]]"
 
+msgid "The rights could not be marked as made on this PC, so nothing was changed."
+msgstr "[[The rights could not be marked as made on this PC, so nothing was changed.]]"
+
 msgid "The rights file cannot be read, so nothing is given."
 msgstr "[[The rights file cannot be read, so nothing is given.]]"
+
+msgid "The rights here are an old copy, because the folder beside your saves cannot be read. Nothing was changed."
+msgstr "[[The rights here are an old copy, because the folder beside your saves cannot be read. Nothing was changed.]]"
 
 msgid "The rights here are an old copy, from the mod's folder, so nothing is given."
 msgstr "[[The rights here are an old copy, from the mod's folder, so nothing is given.]]"
@@ -3198,6 +3212,9 @@ msgstr "[[Until someone lifts it]]"
 
 msgid "Until you use them, only you may run commands. Bans and mutes stay in force."
 msgstr "[[Until you use them, only you may run commands. Bans and mutes stay in force.]]"
+
+msgid "Until you use them, the rights stay as they were last read. Bans and mutes stay in force."
+msgstr "[[Until you use them, the rights stay as they were last read. Bans and mutes stay in force.]]"
 
 msgid "Up to 1 GB"
 msgstr "[[Up to 1 GB]]"

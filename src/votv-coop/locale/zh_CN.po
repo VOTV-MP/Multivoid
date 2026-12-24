@@ -2066,6 +2066,11 @@ msgstr "Multivoid 无法创建或读取存档旁的文件夹，因此改用模�
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid 无法挂接到此游戏版本运行脚本的位置，因此无法在玩家之间匹配物体，也无法开始任何多人游戏。请查看是否有适配你游戏版本的 Multivoid 更新。"
 
+#: src/ui/rights_seal_dialog.cpp
+#, c-format
+msgid "Multivoid could not write to %s, so the rights are still not used."
+msgstr "Multivoid 无法写入 %s，因此权限仍未启用。"
+
 #: src/ui/data_folder_dialog.cpp
 msgid "Multivoid files"
 msgstr "Multivoid 文件"
@@ -3669,6 +3674,11 @@ msgstr "加入还没开始就失败了。错误信息见日志。"
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "模组文字的语言。“自动”跟随游戏语言。更改立即生效。"
 
+#: src/ui/rights_seal_dialog.cpp
+#, c-format
+msgid "The mod cannot tell whether the rights of server %s were made on this PC."
+msgstr "模组无法判断服务器 %s 的权限是否是在这台电脑上创建的。"
+
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -3779,9 +3789,17 @@ msgstr "无法生成报告。"
 msgid "The report holds your position in the world."
 msgstr "报告中包含你在世界中的位置。"
 
+#: include/coop/permissions/permission_files.h
+msgid "The rights could not be marked as made on this PC, so nothing was changed."
+msgstr "无法将权限标记为在这台电脑上创建，因此未做任何更改。"
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "The rights file cannot be read, so nothing is given."
 msgstr "权限文件无法读取，因此没有授予任何权限。"
+
+#: include/coop/permissions/permission_files.h
+msgid "The rights here are an old copy, because the folder beside your saves cannot be read. Nothing was changed."
+msgstr "这里的权限是旧副本，因为存档旁的文件夹无法读取。未做任何更改。"
 
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "The rights here are an old copy, from the mod's folder, so nothing is given."
@@ -4176,6 +4194,10 @@ msgstr "直到解除"
 #: src/ui/rights_seal_dialog.cpp
 msgid "Until you use them, only you may run commands. Bans and mutes stay in force."
 msgstr "在你启用权限之前，只有你能执行命令。封禁和禁言仍然有效。"
+
+#: src/ui/rights_seal_dialog.cpp
+msgid "Until you use them, the rights stay as they were last read. Bans and mutes stay in force."
+msgstr "在你启用这些权限之前，仍沿用上次读取的权限。封禁和禁言仍然有效。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Up to 1 GB"
@@ -5245,7 +5267,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr "取消"
 
-#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_folder_dialog.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_folder_dialog.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp src/ui/rights_seal_dialog.cpp
 msgctxt "hud"
 msgid "OK"
 msgstr "确定"
