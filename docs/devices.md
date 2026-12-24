@@ -509,11 +509,11 @@ A box also takes up to three physical upgrades, a count of its own that its brea
 installs one by using a held upgrade on the box, which destroys the upgrade, and takes one out with E at
 the box's upgrade bay, which hands a new upgrade over; both run on the machine of the player who acted.
 The two verbs are watched on the box's class at the script-body gate, and each sends what its body
-changed: a client sends the host an install or a take-out, naming the box by its place in the
-gamemode's list; the host applies it within the game's own limits, re-meshes the box and sends every
-box's count, which every peer adopts. An op that lost a race goes back to its author with the counts --
-a refused install is refunded by an upgrade the host spawns at the box, a refused take-out's upgrade is
-removed from its author's hand -- and a joiner gets every box's count at its world-ready
+changed: a client sends the host an install or a take-out, naming the box by its id; the host applies it
+within the game's own limits, re-meshes the box and sends every box's count, in pages, which every peer
+adopts. An op that lost a race goes back to its author with the counts -- a refused install is refunded
+by an upgrade the host spawns at the box, a refused take-out's upgrade is removed from its author's
+hand -- and a joiner gets every box's count at its world-ready
 (`coop/interactables/server_upgrade_sync`).
 
 ## Who owns what

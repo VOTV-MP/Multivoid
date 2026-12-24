@@ -946,10 +946,10 @@ enum class ReliableKind : uint16_t {
     DishHashcodes = 155,
 
     // The signal servers' physical upgrades. Client to host: my player installed an upgrade into a box
-    // or took one out, the box by its servers[] index, sent from the box's verb as it ran. Host to all:
-    // every box's level, the canonical, after it applied an op or its own verb ran, and at a joiner's
-    // world-ready. Host to one: a refusal of that client's op, which lost a race, before the canonical.
-    // Never relayed. ServerUpgradeStatePayload.
+    // or took one out, the box by its id, sent from the box's verb as it ran. Host to all:
+    // every box's level, the canonical, in pages, after it applied an op or its own verb ran, and at a
+    // joiner's world-ready. Host to one: a refusal of that client's op, which lost a race, before the
+    // canonical. Never relayed. ServerUpgradeOpPayload, ServerUpgradeCanonicalPayload (the op byte tells them apart).
     ServerUpgradeState = 156,
 
     // The SAT consoles' shared commands. Client to host: a typed line whose command rests on the shared
@@ -3998,18 +3998,35 @@ struct ContainerActReplyPayload {
 };
 static_assert(sizeof(ContainerActReplyPayload) == 4, "ContainerActReplyPayload must be 4 bytes");
 
-// The server upgrades lane (ServerUpgradeState). Ops 0 (install) and 1 (take-out) name a box by its
-// servers[] index; op 2, the canonical, carries every box's level in servers[] order (a farm past 64
-// boxes logs and caps, as ServerState does); op 3 refuses the author's op `refused` at `box`.
-inline constexpr int kServerUpgradeBoxes = 64;
-struct ServerUpgradeStatePayload {
-    uint8_t op;                              // 1  -- 0 install, 1 take-out, 2 canonical, 3 deny
-    uint8_t box;                             // 1  -- servers[] index (ops 0, 1, 3)
-    uint8_t refused;                         // 1  -- deny: the refused op
-    uint8_t count;                           // 1  -- canonical: servers[].Num at send, capped
-    uint8_t levels[kServerUpgradeBoxes];     // 64 -- canonical: servers[i].upgrades, 0..3
+// The server upgrades lane (ServerUpgradeState): two payloads, told apart by the op byte. Ops 0 (install) and 1
+// (take-out) name a box by its id (coop/interactables/server_farm); op 3 refuses the author's op `refused` at that box.
+// Op 2 is a page of the canonical, box by box its level. A farm goes out in as many pages as it needs; a page stands
+// alone, and one whose count is past what it holds, or that names an id twice, is refused whole.
+inline constexpr uint8_t kServerUpgradeCanonical = 2;  // the op byte of a canonical page
+inline constexpr int kServerUpgradePageBoxes = 40;
+struct ServerUpgradeOpPayload {
+    uint8_t  op;       // 1 -- 0 install, 1 take-out, 3 deny
+    uint8_t  refused;  // 1 -- deny: the refused op
+    uint8_t  _pad[2];  // 2 -- zeroed
+    uint32_t id;       // 4 -- the box
 };
-static_assert(sizeof(ServerUpgradeStatePayload) == 68, "ServerUpgradeStatePayload must be 68 bytes");
+static_assert(sizeof(ServerUpgradeOpPayload) == 8, "ServerUpgradeOpPayload must be 8 bytes");
+static_assert(sizeof(ServerUpgradeOpPayload) <= 256 - 20 - 8,
+              "ServerUpgradeOpPayload must fit in one reliable datagram (kMaxReliablePayload)");
+struct ServerUpgradeEntry {
+    uint32_t id;     // 4 -- the box
+    uint8_t  level;  // 1 -- its upgrades, 0..3
+};
+static_assert(sizeof(ServerUpgradeEntry) == 5, "ServerUpgradeEntry must be 5 bytes");
+struct ServerUpgradeCanonicalPayload {
+    uint8_t  op;                                         // 1   -- kServerUpgradeCanonical
+    uint8_t  count;                                      // 1   -- the entries in use, 0..kServerUpgradePageBoxes
+    uint8_t  _pad[2];                                    // 2   -- zeroed
+    ServerUpgradeEntry boxes[kServerUpgradePageBoxes];   // 200
+};
+static_assert(sizeof(ServerUpgradeCanonicalPayload) == 204, "ServerUpgradeCanonicalPayload must be 204 bytes");
+static_assert(sizeof(ServerUpgradeCanonicalPayload) <= 256 - 20 - 8,
+              "ServerUpgradeCanonicalPayload must fit in one reliable datagram (kMaxReliablePayload)");
 
 // One page of the roach snapshot (RoachState): the full live set in array order, paged; pages of
 // one snapshot share seq. The client assembles the pages and applies by ordinal. A roach walks

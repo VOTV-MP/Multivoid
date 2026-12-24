@@ -190,20 +190,28 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         break;
     }
     case net::ReliableKind::ServerUpgradeState: {
-        // A box's upgrade op (client to host), every box's level (host to all) or a refusal (host to
-        // the op's author). Role and trust gates live in server_upgrade_sync::OnState.
-        if (msg.payloadLen < sizeof(net::ServerUpgradeStatePayload)) {
-            UE_LOGW("event_feed: ServerUpgradeState payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::ServerUpgradeStatePayload));
-            break;
-        }
-        net::ServerUpgradeStatePayload up{};
-        std::memcpy(&up, msg.payload, sizeof(up));
+        // A box's upgrade op (client to host) or a refusal (host to the op's author), and a page of every box's level
+        // (host to all), told apart by the op byte. Role and trust gates live in server_upgrade_sync.
         const uint8_t upslot =
             (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
                 ? static_cast<uint8_t>(msg.senderPeerSlot)
                 : static_cast<uint8_t>(0xFF);
-        coop::server_upgrade_sync::OnState(up, upslot);
+        const bool page = msg.payloadLen >= 1 && msg.payload[0] == net::kServerUpgradeCanonical;
+        const size_t want = page ? sizeof(net::ServerUpgradeCanonicalPayload) : sizeof(net::ServerUpgradeOpPayload);
+        if (msg.payloadLen != want) {
+            UE_LOGW("event_feed: ServerUpgradeState payload of the wrong size (%zu, not %zu)",
+                    static_cast<size_t>(msg.payloadLen), want);
+            break;
+        }
+        if (page) {
+            net::ServerUpgradeCanonicalPayload cp{};
+            std::memcpy(&cp, msg.payload, sizeof(cp));
+            coop::server_upgrade_sync::OnCanonical(cp, upslot);
+        } else {
+            net::ServerUpgradeOpPayload op{};
+            std::memcpy(&op, msg.payload, sizeof(op));
+            coop::server_upgrade_sync::OnOp(op, upslot);
+        }
         break;
     }
     case net::ReliableKind::PowerGridState: {

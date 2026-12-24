@@ -6,6 +6,7 @@
 #include "coop/dev/director/aim_fan.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/routes.h"
+#include "coop/interactables/server_farm.h"
 #include "coop/interactables/server_upgrade_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -36,6 +37,7 @@ namespace SB = ue_wrap::serverbox;
 namespace SU = coop::server_upgrade_sync;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
+namespace FM = coop::server_farm;
 
 constexpr float    kReachCm       = 150.f;  // the director's stop, within the use key's reach
 constexpr int      kWalkDeadlineS = 300;    // the director's own bound on one walk
@@ -50,7 +52,7 @@ Step     g_step = Step::Arm;
 uint64_t g_stepMs = 0;
 int      g_session = 1;  // this process's sessions, counted by their ends
 ue_wrap::CachedObjRef g_box;
-int32_t  g_boxIdx = -1;
+uint32_t g_boxId = 0;
 int32_t  g_level0 = 0;
 uint64_t g_adoptedAt = 0;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
@@ -113,14 +115,14 @@ int UpgradesNear(void* player) {
 bool PickBox(void* player, ue_wrap::FVector& bayOut) {
     ue_wrap::FVector at{};
     if (!E::TryGetActorLocation(player, at)) return false;
-    std::vector<void*> servers;
-    SB::ReadServers(servers);
+    std::vector<FM::Box> servers;
+    FM::Read(servers);
     struct Cand { size_t idx; int32_t lvl; ue_wrap::FVector bay; float flat; };
     std::vector<Cand> cands;
     for (size_t i = 0; i < servers.size(); ++i) {
         int32_t lvl = 0;
-        void* comp = servers[i] ? SB::TakeOutComponent(servers[i]) : nullptr;
-        if (!comp || !SB::ReadUpgrades(servers[i], lvl) || lvl >= SB::kMaxUpgrades) continue;
+        void* comp = SB::TakeOutComponent(servers[i].box);
+        if (!comp || !SB::ReadUpgrades(servers[i].box, lvl) || lvl >= SB::kMaxUpgrades) continue;
         if (Refuse() && lvl < 1) continue;  // the refused take-out needs one to take
         const ue_wrap::FVector bay = E::GetComponentLocation(comp);
         cands.push_back({i, lvl, bay, Flat(bay, at)});
@@ -132,18 +134,18 @@ bool PickBox(void* player, ue_wrap::FVector& bayOut) {
         float len = 0.f;
         if (!coop::director::RouteInLegs(player, at, c.bay, kBayReachCm, &len) || len >= bestLen) continue;
         bestLen = len;
-        g_boxIdx = static_cast<int32_t>(c.idx);
+        g_boxId = servers[c.idx].id;
         g_level0 = c.lvl;
-        g_box.Set(servers[c.idx]);
+        g_box.Set(servers[c.idx].box);
         bayOut = c.bay;
     }
-    return g_boxIdx >= 0;
+    return g_boxId != 0;
 }
 
 // Whether a canonical from the host arrived since the op and shows the box at `level`.
 bool Acked(void* box, int32_t level) {
     int32_t cur = -1;
-    return SU::CanonicalsAdopted() > g_adoptedAt && SB::ReadUpgrades(box, cur) && cur == level;
+    return SU::CanonicalsAdopted(g_boxId) > g_adoptedAt && SB::ReadUpgrades(box, cur) && cur == level;
 }
 
 void ClientTick(void* player) {
@@ -157,8 +159,8 @@ void ClientTick(void* player) {
             Abandon("no server box that can take an upgrade has an upgrade bay a NavMesh route reaches");
             return;
         }
-        UE_LOGI("[SRV-UPG-DRILL] client: box %d, its upgrade bay at (%.0f, %.0f, %.0f), holds %d upgrade(s); walking "
-                "to it", g_boxIdx, bay.X, bay.Y, bay.Z, g_level0);
+        UE_LOGI("[SRV-UPG-DRILL] client: box %08x, its upgrade bay at (%.0f, %.0f, %.0f), holds %d upgrade(s); walking "
+                "to it", g_boxId, bay.X, bay.Y, bay.Z, g_level0);
         g_walk = coop::director::StartBackgroundWalk(bay, kReachCm, kWalkDeadlineS);
         Go(Step::Walk);
         return;
@@ -197,7 +199,7 @@ void ClientTick(void* player) {
             return;
         }
         g_nearBefore = UpgradesNear(player);
-        g_adoptedAt = SU::CanonicalsAdopted();
+        g_adoptedAt = SU::CanonicalsAdopted(g_boxId);
         if (!SB::CallInstall(box, player, held, ue_wrap::fname_utils::StringToFName(L"serverUpg_1"))) {
             Abandon("the box's install did not run");
             return;
@@ -207,7 +209,7 @@ void ClientTick(void* player) {
             Abandon("the install ran but the box's own count did not move");
             return;
         }
-        UE_LOGI("[SRV-UPG-DRILL] client: installed into box %d, %d -> %d on this copy", g_boxIdx, g_level0, lvl);
+        UE_LOGI("[SRV-UPG-DRILL] client: installed into box %08x, %d -> %d on this copy", g_boxId, g_level0, lvl);
         Go(Step::InstallAck);
         return;
     }
@@ -221,7 +223,7 @@ void ClientTick(void* player) {
                               : "no canonical from the host showed the install within 30 s");
             return;
         }
-        UE_LOGI("[SRV-UPG-DRILL] client: the host's canonical shows box %d at %d%s", g_boxIdx, want,
+        UE_LOGI("[SRV-UPG-DRILL] client: the host's canonical shows box %08x at %d%s", g_boxId, want,
                 Refuse() ? ", and the refused install's refund came" : "");
         g_level0 = want;
         g_aim = coop::director::AimFan{};
@@ -248,7 +250,7 @@ void ClientTick(void* player) {
     case Step::TakeOut: {
         void* box = g_box.Get();
         if (!box) { Abandon("the box died"); return; }
-        g_adoptedAt = SU::CanonicalsAdopted();
+        g_adoptedAt = SU::CanonicalsAdopted(g_boxId);
         if (!SB::CallTakeOut(box, player)) { Abandon("the box's take-out did not run"); return; }
         int32_t lvl = -1;
         if (!SB::ReadUpgrades(box, lvl) || lvl != g_level0 - 1) {
@@ -256,8 +258,8 @@ void ClientTick(void* player) {
             return;
         }
         void* held = HeldActor(player);
-        UE_LOGI("[SRV-UPG-DRILL] client: took an upgrade out of box %d, %d -> %d on this copy; the hand holds %s",
-                g_boxIdx, g_level0, lvl, held && SB::IsUpgradeClass(R::ClassOf(held)) ? "an upgrade" : "no upgrade");
+        UE_LOGI("[SRV-UPG-DRILL] client: took an upgrade out of box %08x, %d -> %d on this copy; the hand holds %s",
+                g_boxId, g_level0, lvl, held && SB::IsUpgradeClass(R::ClassOf(held)) ? "an upgrade" : "no upgrade");
         Go(Step::TakeOutAck);
         return;
     }
@@ -276,8 +278,8 @@ void ClientTick(void* player) {
                               : "no canonical from the host showed the take-out within 30 s");
             return;
         }
-        UE_LOGI("[SRV-UPG-DRILL] client DONE in session %d (%s): box %d at %d, the host's canonical followed both "
-                "ops%s -- PASS", g_session, Mode().c_str(), g_boxIdx, want,
+        UE_LOGI("[SRV-UPG-DRILL] client DONE in session %d (%s): box %08x at %d, the host's canonical followed both "
+                "ops%s -- PASS", g_session, Mode().c_str(), g_boxId, want,
                 Refuse() ? ", the install refunded and the take-out's upgrade gone from the hand" : "");
         g_step = Step::Done;
         return;
@@ -314,7 +316,7 @@ void OnDisconnect() {
     ++g_session;
     g_step = Step::Arm;
     g_box.Reset();
-    g_boxIdx = -1;
+    g_boxId = 0;
     g_level0 = 0;
     g_adoptedAt = 0;
     g_walk.reset();
