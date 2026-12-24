@@ -53,4 +53,11 @@ bool Clear(void* object, const wchar_t* function) {
     return Prepare(f, object, function) && Call(g_library, f);
 }
 
+bool Arm(void* object, const wchar_t* function, float seconds, bool loops) {
+    if (!object || !function || !Resolved()) return false;
+    ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(g_library), L"K2_SetTimer"));
+    return Prepare(f, object, function) && f.Set<float>(L"Time", seconds) && f.Set<uint8_t>(L"bLooping", loops ? 1 : 0) &&
+           Call(g_library, f);
+}
+
 }  // namespace ue_wrap::kismet_timer

@@ -186,7 +186,13 @@ constexpr const wchar_t* kFireballGunOutputs[] = {L"fireball_C", nullptr};
 constexpr const wchar_t* kEvilErieOutputs[] = {L"erieDrag_C", nullptr};
 // A thrown plunger's projectile; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kPlungerOutputs[] = {L"plungerProjectile_C", nullptr};
+// The horde's alien summoner mints its saucer as it lands, and the saucer the ariral ship at the end of its errands; a client's
+// copies run neither body (coop/creatures/npc_mirror_brain, coop/world/alien_dropper_sync).
+constexpr const wchar_t* kSummonerOutputs[] = {L"ufoAlienDropper_C", nullptr};
+constexpr const wchar_t* kDropperOutputs[] = {L"arirShip_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
+    {L"npc_zombie_alienSummoner_C", kSummonerOutputs},  // the horde's saucer
+    {L"ufoAlienDropper_C",       kDropperOutputs},    // and its ariral ship
     {L"prop_bombBottle_C",       kFireOutputs},       // a bomb bottle's ground fires
     {L"cig_C",                   kFireOutputs},       // a cigarette's fire in the bed
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms

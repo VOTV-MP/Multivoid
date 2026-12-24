@@ -313,6 +313,14 @@ it while the host's skeleton stands. The skeleton is a plain actor the game does
 `[?]`. The drill is `coop/dev/event_cue_drill` (arms `fridge`, `fridge_quiet`, `skeleton`, `join_fridge`, `join_skeleton`;
 red: the client's `event_cue_send_off`); its rig proof is owed `[?]`.
 
+### The horde's saucer
+
+The Halloween horde's alien summoner lands and mints a saucer (`ufoAlienDropper_C`): three hints, a blackout, then a power
+that heals and a cure for bleeding, all of them player 0's. It is a world actor of the host's (`coop/world/alien_dropper_sync`):
+its graph runs on the host alone, each step goes to every player (`EventCue` 181), and a client's copy shows the step and
+helps that client's player. A joiner is told whether it is down and whether its power is on. Its alien zombies are the
+creature lane's. `[V]` (`dropper_drill`: run, join).
+
 ### The ambient UFOs
 
 The gamemode arms five timers at begin play, each rolling and re-arming itself: the ball (high over player 0's
@@ -480,6 +488,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | a scheduled or story event | the host | observed at its verb; replayed on the client per row |
 | the in-flight registry | the game, on each peer | mirrored to a joiner as a snapshot |
 | an event's actors | the host | the world-actor mirror |
+| the horde's saucer | the host | its steps sent; each player's own hints, heal and cure |
 | the picnic's warp arrows | the host | each by its place and its end, on the fixture lane; a loaded one bound by place |
 | the garage Soltomia | the host | its show, its opened and its end sent, and a joiner answered at its ready edge; a client's copy shows, throws and ends, its gameplay refused |
 | the radio tower's Ariral ship | the host | its `appear` sent and rolled for every player in its box; a client's own refused |
@@ -530,6 +539,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 
 | Limit | Evidence |
 |---|---|
+| The horde's saucer aims its missiles and its lightning at the host's player; a client sees neither missile in flight | `[RD]` their graphs read camera 0, and `artilleryMissle_C` is no world actor |
 | The sky's earth teleport plays its two sounds on every client (`coop/world/world_sound_sync`, EventCue ids from 100, found by the sound the host's `PlaySound2D` is given); its black hole and its light ride SkyState | `[?]` `harness/autotest/autotest_world_sound.cpp`: the cue received and the play call made on the client (the rewritten drill has not run yet); `[RD]` for the rest |
 | The alien sounds are each player's own: the event is replayed, and each peer's three noisers walk around its own player, sound and leave when that player sees one. A player does not hear the noisers around another. A joiner whose world is up while the host's noisers are out is sent the event once at its ready edge (the join snapshot, one row for the three noisers) and gets noisers of its own | `[?]` `harness/autotest/autotest_world_sound.cpp`: three noisers on each peer, and on a rejoined client (the rewritten drill has not run yet) |
 | Another player's harvest sounds here: the plant's own `harvestSound` is called on a copy whose crop ends or whose bush empties in a `PlantState`, and on the host's copy of a bush a client emptied; no cue crosses, and a join's snapshot sounds nothing (it carries no end) | `[?]` `harness/autotest/autotest_farm_harvest.cpp` counts the calls (`GetHarvestCounts().sounds`: one for the host's take and one for the client's asked crop on the client, one for the client's bush on the host); red `plant_harvest_sound_off`; a ripe crop that ends otherwise sounds as a harvest too, since a `PlantState` end does not name its cause |
