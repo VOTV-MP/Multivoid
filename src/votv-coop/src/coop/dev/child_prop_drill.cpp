@@ -29,6 +29,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
 #include <windows.h>
@@ -61,6 +62,8 @@ constexpr int kMaxSwings       = 40;       // a crowbar deals 10 a swing
 constexpr int kMaxBurns        = 2000;     // fireDamage calls, one a tick
 constexpr float kBurnDamage    = 10.f;     // each call's
 constexpr int kReadEvery       = 15;       // a waiting reading walks the object list every this many ticks
+constexpr float kSwingFromCm   = 130.f;    // a swing at a door is made from this near its middle
+constexpr float kEyeUpCm       = 60.f;     // the eye above the body's middle
 constexpr float kStandReachCm  = 60.f;     // this near the swinging spot, the walker is there
 constexpr int kWalkMaxS        = 200;      // the walk's bound; past it, INVALID
 constexpr uint64_t kSwingMs    = 1500;     // the swing's own animation and recovery
@@ -147,12 +150,25 @@ int Loose() {
     return n;
 }
 
+// The middle of the door's own mesh. The actor's box is no aim: it holds the swinger's arrows too, which carry its middle
+// off the leaf, and a line from the near side then ends before the door.
 bool Centre(void* door, FVector& at) {
+    void* const mesh = ue_wrap::prop::GetStaticMesh(door);
     FVector ext{};
-    return E::GetActorBounds(door, false, at, ext);
+    return mesh && E::TryGetComponentBounds(mesh, at, ext);
 }
 
-// The spot to swing at `door` from: of 16 places 130 cm off it that stand on a floor and whose line to the door's middle the
+// `body` can swing at `door` from where it stands: near its middle, with the door the first thing on the way there.
+bool InSwing(void* body, void* door) {
+    FVector eye{}, mid{};
+    if (!door || !Centre(door, mid) || !E::TryGetActorLocation(body, eye)) return false;
+    eye.Z += kEyeUpCm;
+    if (std::hypot(mid.X - eye.X, mid.Y - eye.Y) > kSwingFromCm) return false;
+    ue_wrap::trace::Hit hit{};
+    return ue_wrap::trace::LineHitChannel(body, eye, mid, 0, nullptr, 0, &hit) && hit.blocked && hit.actor == door;
+}
+
+// The spot to swing at `door` from: of 16 places kSwingFromCm off it that stand on a floor and whose line to the door's middle the
 // swing's own channel finds clear, the one the NavMesh reaches from `body` by the shortest route. False when none.
 bool SwingSpot(void* body, void* door, FVector& spot) {
     static const uint8_t kStatic[] = {0};
@@ -161,7 +177,7 @@ bool SwingSpot(void* body, void* door, FVector& spot) {
     float best = -1.f;
     for (int i = 0; i < 16; ++i) {
         const float a = static_cast<float>(i) * 0.3926991f;
-        const FVector eye{mid.X + 130.f * std::cos(a), mid.Y + 130.f * std::sin(a), mid.Z + 30.f};
+        const FVector eye{mid.X + kSwingFromCm * std::cos(a), mid.Y + kSwingFromCm * std::sin(a), mid.Z + 30.f};
         ue_wrap::trace::Hit hit{}, floor{};
         if (!ue_wrap::trace::LineHitChannel(body, eye, mid, 0, nullptr, 0, &hit) || !hit.blocked || hit.actor != door) continue;
         if (!ue_wrap::trace::LineHitForObjects(body, eye, FVector{eye.X, eye.Y, eye.Z - 300.f}, kStatic, 1, nullptr, 0, &floor) ||
@@ -395,13 +411,13 @@ bool SayReading(const char* line, const std::vector<std::string>& doors) {
     return true;
 }
 
-// CLIENT: the director walks to the swinging spot by door B; false when there is none.
+// CLIENT: the director walks to the swinging spot by door B; false when there is none. The walk empties the hand.
 bool StartWalk(void* body) {
     void* const door = Door(g_b);
     FVector spot{};
     if (!door || !SwingSpot(body, door, spot)) return false;
     UE_LOGI("%sclient: walks to (%.0f, %.0f, %.0f) by %s", kHead, spot.X, spot.Y, spot.Z, g_b.c_str());
-    g_walk = DR::StartBackgroundWalk(spot, kStandReachCm, kWalkMaxS, /*carry=*/true);
+    g_walk = DR::StartBackgroundWalk(spot, kStandReachCm, kWalkMaxS, /*carry=*/false, door);
     return true;
 }
 
@@ -410,7 +426,7 @@ void Swing(void* body) {
     void* const pc = E::GetController(body);
     FVector eye{}, mid{};
     if (door && pc && E::TryGetActorLocation(body, eye) && Centre(door, mid)) {
-        eye.Z += 60.f;
+        eye.Z += kEyeUpCm;
         const float dx = mid.X - eye.X, dy = mid.Y - eye.Y, dz = mid.Z - eye.Z;
         E::SetControlRotation(pc, ue_wrap::FRotator{std::atan2(dz, std::hypot(dx, dy)) * 57.29578f,
                                                     std::atan2(dy, dx) * 57.29578f, 0.f});
@@ -477,8 +493,11 @@ void ClientTick(uint8_t me) {
             if (!DC::SeenHas(W("host walk"))) return;
             if (StartWalk(body)) return;
         } else if (!g_walk->state.load()) {
+            // The spot may lie behind the door, which the NavMesh does not know: the walk ends where the door is in reach.
+            if (InSwing(body, Door(g_b))) DR::CancelBackgroundWalk(*g_walk);
             return;
-        } else if (g_walk->state.load() == 1) {
+        } else if (InSwing(body, Door(g_b))) {
+            coop::dev::drill_hand::TakeIntoHandNow(L"crowbar", L"prop_crowbar_C");
             g_swingMs = ::GetTickCount64() + kSwingMs;   // one swing's length to look before the first
             Next(Step::Swing);
             return;
