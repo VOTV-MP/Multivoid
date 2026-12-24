@@ -29,14 +29,14 @@ namespace FX = fixtures;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-constexpr float kAirCm = 200.f;                    // where a load-and-read object is spawned above the spot
 constexpr int kStillTicks = 30;                    // the mesh unmoved this many ticks in a row is at rest
 constexpr float kStillCm = 0.05f;
-const FVector kBoxCentre{0.f, 0.f, 10.f};          // the box of a model of the probe's 20 cm cube, wider on x and y
-const FVector kBoxHalf{14.f, 14.f, 10.f};          // so that a trace beside the cube tells whether the box is still there
 constexpr float kBesideCm = 12.f;
 
 std::string Text(const std::wstring& s) { return ue_wrap::log::Text(s); }
+
+}  // namespace
+
 std::wstring CaseDir(const std::wstring& name) { return FX::Root() + L"\\" + name; }
 std::wstring ModelDir(const std::wstring& root, const std::wstring& model) { return root + L"\\meshes\\printer\\" + model; }
 std::wstring ObjPath(const std::wstring& root, const std::wstring& model) {
@@ -50,6 +50,8 @@ bool Write(Run& run, const std::wstring& path, const std::string& bytes) {
     return false;
 }
 
+namespace {
+
 // A cube with one material, the form the texture and config cases share.
 bool WriteMaterialCube(Run& run, const std::wstring& model, float half, const char* material) {
     const std::string use = std::string("usemtl ") + material + "\n";
@@ -57,7 +59,8 @@ bool WriteMaterialCube(Run& run, const std::wstring& model, float half, const ch
            Write(run, ModelDir(run.root, model) + L"\\a.mtl", std::string("newmtl ") + material + "\nKd 0.8 0.8 0.8\n");
 }
 
-// Spawns a printed object of `model` `up` cm above the spot and loads it inside the scope.
+}  // namespace
+
 bool SpawnAndLoad(Run& run, ue_wrap::CachedObjRef& ref, const std::wstring& model, float up, bool configInfo) {
     void* const a = PM::Spawn(model, Spot(up), FRotator{0.f, 0.f, 0.f});
     if (!a) {
@@ -74,11 +77,6 @@ bool SpawnAndLoad(Run& run, ue_wrap::CachedObjRef& ref, const std::wstring& mode
 
 // ---- one load, then a read --------------------------------------------------------------------------------------------
 
-enum One {
-    kScoped, kPlain, kO, kG, kUseMtl, kMtlFile, kMtlMissing, kMtlOutside, kPath200, kPath250, kPath300, kSpace, kCyrillic,
-    kGrid1k, kGrid20k, kGrid100k, kGrid300k, kPng, kRubbish, kEmpty, kNan, kNoFaces, kIndex
-};
-
 std::wstring ModelOf(int fx) {
     switch (fx) {
     case kScoped: return L"probecube";
@@ -92,6 +90,8 @@ std::wstring ModelOf(int fx) {
     default: return L"sec";
     }
 }
+
+namespace {
 
 int PathTarget(int fx) { return fx == kPath200 ? 200 : fx == kPath250 ? 250 : fx == kPath300 ? 300 : 0; }
 
@@ -126,6 +126,8 @@ std::string FailObj(int fx) {
     const size_t end = cube.find('\n');
     return "v nan nan nan" + cube.substr(end);
 }
+
+}  // namespace
 
 bool WriteOne(Run& run, int fx) {
     const std::wstring model = ModelOf(fx);
@@ -168,6 +170,8 @@ bool WriteOne(Run& run, int fx) {
          ObjPath(run.root, model).size());
     return true;
 }
+
+namespace {
 
 void LogImport(const std::wstring& path) {
     PM::Imported got;
@@ -315,16 +319,26 @@ std::string Cfg(int physmat, int intensity, int filter, const std::string& name)
            "\nlamp_attenuation=2500\nlamp_shadows=0\nhealth=0\nimpact_resistance=0\ndamage_resistance=0\nlight_toggle=1\n";
 }
 
+}  // namespace
+
+bool WriteLampModel(Run& run) {
+    const std::wstring dir = ModelDir(run.root, L"lamp");
+    const std::string png = FX::Png(16, 3);
+    if (png.empty()) {
+        Skip(run, "the PNG could not be encoded");
+        return false;
+    }
+    return WriteMaterialCube(run, L"lamp", 10.f, "sec1") && Write(run, dir + L"\\diffuse_sec1.png", png) &&
+           Write(run, dir + L"\\diffuse_lamp.png", png) && Write(run, dir + L"\\properties.cfg", Cfg(8, 5000, 1, "lamp"));
+}
+
+namespace {
+
 Status Config(Run& run, int) {
     switch (run.phase) {
     case 0: {
         run.root = CaseDir(L"cfg");
-        const std::wstring dir = ModelDir(run.root, L"lamp");
-        const std::string png = FX::Png(16, 3);
-        if (png.empty()) return Skip(run, "the PNG could not be encoded");
-        if (!WriteMaterialCube(run, L"lamp", 10.f, "sec1") || !Write(run, dir + L"\\diffuse_sec1.png", png) ||
-            !Write(run, dir + L"\\diffuse_lamp.png", png) ||
-            !Write(run, dir + L"\\properties.cfg", Cfg(8, 5000, 1, "lamp")) ||
+        if (!WriteLampModel(run) ||
             !Write(run, ModelDir(run.root, L"other") + L"\\properties.cfg", Cfg(0, 777, 0, "lamp")))
             return Status::Unmeasured;
         if (!PM::ScreenModel(run.screenWas) || !PM::SetScreenModel(L"other"))
@@ -536,6 +550,16 @@ const Case kCases[] = {
     {"rebuild-respawn", &Rebuild, kRespawn},
     {"held-load", &Rebuild, kHeld},
     {"held-respawn", &Rebuild, kHeld | kRespawn},
+    {"clear-load", &ClearLoad, 0},
+    {"canon-plain", &Canon, kPlain},
+    {"canon-o", &Canon, kO},
+    {"canon-g", &Canon, kG},
+    {"canon-usemtl", &Canon, kUseMtl},
+    {"canon-mtllib", &Canon, kMtlFile},
+    {"canon-mtllib-missing", &Canon, kMtlMissing},
+    {"canon-config", &Canon, kCanonConfig},
+    {"bound-sections", &Bound, kBoundSections},
+    {"bound-hulls", &Bound, kBoundHulls},
     {"fail-rubbish", &OneLoad, kRubbish},
     {"fail-empty", &OneLoad, kEmpty},
     {"fail-nan", &OneLoad, kNan},
