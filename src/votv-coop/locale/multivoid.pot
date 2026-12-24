@@ -557,6 +557,11 @@ msgstr ""
 msgid "%s server list address is not valid"
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%s, unsigned build"
+msgstr ""
+
 #: src/ui/multiplayer_menu.cpp
 #, c-format
 msgid "%s, updates not checked"
@@ -2042,7 +2047,7 @@ msgstr ""
 msgid "Multiplayer: Keys"
 msgstr ""
 
-#: src/ui/server_browser_pane.cpp
+#: src/ui/pause_players/pause_players_details.cpp src/ui/server_browser_pane.cpp
 msgid "Multivoid"
 msgstr ""
 
@@ -3982,6 +3987,10 @@ msgstr ""
 msgid "This can wreck a save."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "This copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same. It says nothing about the player."
+msgstr ""
+
 #: src/ui/host_tools/event_words.cpp
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr ""
@@ -4077,6 +4086,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "This server's copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same."
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -5176,6 +5189,10 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
 msgid "unknown"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "unsigned build"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp

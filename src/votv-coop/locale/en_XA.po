@@ -453,6 +453,10 @@ msgid "%s server list address is not valid"
 msgstr "[[%s server list address is not valid]]"
 
 #, c-format
+msgid "%s, unsigned build"
+msgstr "[[%s, unsigned build]]"
+
+#, c-format
 msgid "%s, updates not checked"
 msgstr "[[%s, updates not checked]]"
 
@@ -3056,6 +3060,9 @@ msgstr "[[This board is still being saved.]]"
 msgid "This can wreck a save."
 msgstr "[[This can wreck a save.]]"
 
+msgid "This copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same. It says nothing about the player."
+msgstr "[[This copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same. It says nothing about the player.]]"
+
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "[[This event can wreck a save, so only a Ctrl combination can be bound to it.]]"
 
@@ -3128,6 +3135,9 @@ msgstr "[[This server needs a password.]]"
 
 msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
 msgstr "[[This server runs a modified (unofficial) Multivoid build and admits only modified builds.]]"
+
+msgid "This server's copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same."
+msgstr "[[This server's copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same.]]"
 
 msgid "This server's identity is not known, so an answer cannot be remembered."
 msgstr "[[This server's identity is not known, so an answer cannot be remembered.]]"
@@ -3968,6 +3978,9 @@ msgstr "[[turn cheats on and off]]"
 
 msgid "unknown"
 msgstr "[[unknown]]"
+
+msgid "unsigned build"
+msgstr "[[unsigned build]]"
 
 #, c-format
 msgid "up %1$s  %2$s"

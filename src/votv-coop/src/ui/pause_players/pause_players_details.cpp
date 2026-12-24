@@ -74,6 +74,8 @@ struct Widgets {
     void* ping = nullptr;
     void* skin = nullptr;
     void* skinLabel = nullptr;     // says so while the skin cannot be worn here: the column has no room for another row
+    void* buildBox = nullptr;      // "Multivoid": shown only while the picked player's build is unsigned
+    void* build = nullptr;
     void* voiceHead = nullptr;     // the sub-head, the volume row (another player's only) and the mute row under it
     void* voiceHeadText = nullptr;
     void* volumeBox = nullptr;
@@ -105,9 +107,10 @@ struct Held {
     int                         everyoneVis = -1;
     int                         everyoneChecked = -1;
     int                         ownVis = -1;
+    int                         buildVis = -1;
     int                         slot = -1;
     float                       volume = -1.f;
-    std::optional<std::wstring> title, connection, ping, skin, skinLabel, percent, voiceHead, muteLabel, own, desc;
+    std::optional<std::wstring> title, connection, ping, skin, skinLabel, build, percent, voiceHead, muteLabel, own, desc;
 };
 Held g_held;
 
@@ -340,13 +343,17 @@ bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn, void* donor
     g_w.connection = kit::ValueRow(col, Wide(l10n::T("Connection")).c_str(), &b1);
     g_w.ping = kit::ValueRow(col, Wide(l10n::T("Ping")).c_str(), &b2);
     g_w.skin = kit::ValueRow(col, Wide(l10n::T("Skin")).c_str(), &b3, 1.f, &g_w.skinLabel);
+    g_w.build = kit::ValueRow(col, Wide(l10n::T("Multivoid")).c_str(), &g_w.buildBox);
     void* headFrame = nullptr;
     void* const headHb = kit::FramedRow(col, NS::RowBg(), &headFrame);
     g_w.voiceHeadText = headHb ? NS::AddText(headHb, L"", 12, NS::Accent(), NS::kJustLeft, 1.f) : nullptr;
-    if (!g_w.title || !g_w.connection || !g_w.ping || !g_w.skin || !g_w.skinLabel || !g_w.voiceHeadText) {
+    if (!g_w.title || !g_w.connection || !g_w.ping || !g_w.skin || !g_w.skinLabel || !g_w.build ||
+        !g_w.voiceHeadText) {
         UE_LOGE("pause_players: the details column did not build");
         return false;
     }
+    E::SetWidgetVisibility(g_w.buildBox, 1);   // shown for an unsigned build alone
+    g_held.buildVis = 1;
     g_w.voiceHead = headFrame;
     if (!MakeVolumeRow(settings, col)) return false;
 
@@ -413,6 +420,9 @@ void DetailsRefresh() {
     cache::PutText(g_w.skin, g_held.skin, Wide(e->worn.empty() ? l10n::T("Default") : e->worn.c_str()));
     cache::PutText(g_w.skinLabel, g_held.skinLabel,
                    Wide(e->notHere ? l10n::T("Skin (not installed)") : l10n::T("Skin")));
+    const bool unsignedBuild = e->build == coop::roster_ledger::BuildMark::Unsigned;
+    if (unsignedBuild) cache::PutText(g_w.build, g_held.build, Wide(l10n::T("unsigned build")));
+    cache::PutVisible(g_w.buildBox, g_held.buildVis, unsignedBuild ? 0 : 1);
     ShowRightsBlock();
 
     const M::Entry* voice = VoiceTarget();
@@ -468,6 +478,13 @@ void DetailsRefresh() {
     cache::PutVisible(g_w.ownBox, g_held.ownVis, mine.empty() ? 1 : 0);
     const std::wstring note = rights_block::Note(rights_block::Place::Seat);
     if (!note.empty()) body = body.empty() ? note : body + L"\n\n" + note;
+    // Last: what the "unsigned build" row above means.
+    if (unsignedBuild) {
+        const std::wstring meaning = Wide(l10n::T("This copy of the mod carries no signature of a Multivoid release. A "
+                                                  "build someone compiled themselves looks the same. It says nothing "
+                                                  "about the player."));
+        body = body.empty() ? meaning : body + L"\n\n" + meaning;
+    }
     cache::PutText(g_w.desc, g_held.desc, body);
 }
 
