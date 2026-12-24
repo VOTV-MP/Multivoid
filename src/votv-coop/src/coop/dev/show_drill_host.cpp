@@ -98,6 +98,8 @@ bool Away(float cm, float turn, FVector& out) {
 
 }  // namespace
 
+const ue_wrap::facts::Function& ZombieGraph() { return kRowZombieGraph; }
+
 bool FarSpot(int which, FVector& out) {
     bool found = false;
     TU::OnGT([&] {
@@ -550,6 +552,9 @@ DWORD WINAPI Thread(LPVOID) {
     coop::dev::frame_gaps::Start();
     if (harness::autotest::IsClientRole()) {
         if (arm == "on") RunGuestSide();
+        if (arm == "looks") RunLooksGuest();
+    } else if (arm == "looks") {
+        RunLooksHost();
     } else if (arm == "on") {
         RunHost();
     } else {

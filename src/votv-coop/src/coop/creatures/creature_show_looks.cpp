@@ -3,12 +3,15 @@
 #include "creature_show_looks.h"
 
 #include "coop/creatures/creature_show_wire.h"
+#include "coop/dev/show_red.h"  // [dev] the drill's red arms
 #include "coop/net/net_clock.h"
 #include "creature_look.h"
 
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/sdk_profile.h"
 
 #include <chrono>
+#include <cwchar>
 
 namespace coop::creature_show_looks {
 namespace {
@@ -40,6 +43,11 @@ bool Send(void* creature, uint32_t eid, const B::Family& family, int slot, bool 
     bool paid = false;
     for (size_t i = 0; i < family.lookCount; ++i) {
         const B::Look& look = family.looks[i];
+        if (coop::dev::show_red::LeavesOutSkin() && look.asset == coop::creature_show_table::AssetKind::SkeletalMesh)
+            continue;  // [dev] red noskin
+        if (coop::dev::show_red::LeavesOutShow() && look.kind == B::Look::Kind::ActorHidden &&
+            std::wcscmp(family.cls, ue_wrap::profile::name::NpcClass_Fossilhound) == 0)
+            continue;  // [dev] red nohound
         int32_t value = 0;
         ++g_cost.reads;
         if (!coop::creature_look::Read(creature, look, way.lists, value)) continue;

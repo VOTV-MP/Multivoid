@@ -12,7 +12,8 @@
 namespace coop::dev::show_red {
 namespace {
 
-enum class Arm : uint8_t { None, Mark, NoSend, States, Held, Birth, Reveal, Aged };
+enum class Arm : uint8_t { None, Mark, NoSend, States, Held, Birth, Reveal, Aged, NoSkin, BornShown, ClimbZero,
+                           NoHound, KeepSolid };
 
 bool g_heldArmed = false;
 
@@ -32,6 +33,11 @@ Arm Red() {
         if (v == "held") return Arm::Held;
         if (v == "birth") return Arm::Birth;
         if (v == "aged") return Arm::Aged;
+        if (v == "noskin") return Arm::NoSkin;
+        if (v == "bornshown") return Arm::BornShown;
+        if (v == "climbzero") return Arm::ClimbZero;
+        if (v == "nohound") return Arm::NoHound;
+        if (v == "keepsolid") return Arm::KeepSolid;
         return Arm::Reveal;
     }();
     return arm;
@@ -51,6 +57,11 @@ bool DropsHeld() { return g_heldArmed && Red() == Arm::Held; }
 bool DropsBirthActs() { return Red() == Arm::Birth; }
 bool RevealsHidden() { return Red() == Arm::Reveal; }
 bool PlaysHeldAsSent() { return Red() == Arm::Aged; }
+bool LeavesOutSkin() { return DrillOn() && Red() == Arm::NoSkin; }
+bool LeavesOutShow() { return DrillOn() && Red() == Arm::NoHound; }
+bool BornShown() { return DrillOn() && Red() == Arm::BornShown; }
+bool ClimbsFromZero() { return DrillOn() && Red() == Arm::ClimbZero; }
+bool RevealsSolid() { return DrillOn() && Red() == Arm::KeepSolid; }
 
 void ArmHeld() { g_heldArmed = true; }
 

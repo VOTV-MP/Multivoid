@@ -80,7 +80,8 @@ void RevealRec(uint32_t eid, const HiddenRec& r) {
         break;
     case HideCollision::Off: {
         const auto solid = g_hostSolid.find(eid);
-        ue_wrap::engine::SetActorEnableCollision(r.actor, solid == g_hostSolid.end() || solid->second);
+        ue_wrap::engine::SetActorEnableCollision(r.actor, coop::dev::show_red::RevealsSolid() ||  // [dev] red
+                                                              solid == g_hostSolid.end() || solid->second);
         break;
     }
     case HideCollision::PhysicsOnly:

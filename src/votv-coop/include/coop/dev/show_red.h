@@ -15,6 +15,12 @@ bool DropsHeld();       // red held, once the drill has said so: no state is kep
 bool DropsBirthActs();  // red birth: an act kept for a birth is not put on the wire
 bool RevealsHidden();   // red reveal: the curtain lift shows a copy the host hides
 bool PlaysHeldAsSent(); // red aged: a montage held for a copy is played as it was sent
+// The reds of the looks, honoured only while the drill runs.
+bool LeavesOutSkin();   // red noskin: the host sends no skin look
+bool LeavesOutShow();   // red nohound: the host sends no hidden look of a fossilhound
+bool BornShown();       // red bornshown: a copy of a hidden creature is not made hidden at its birth
+bool ClimbsFromZero();  // red climbzero: a copy's climb starts at its beginning whatever the host says
+bool RevealsSolid();    // red keepsolid: the curtain lift gives a copy its collision whatever the host says
 
 // The guest's drill, once its rejoin's join is over: from here the red `held` bites.
 void ArmHeld();

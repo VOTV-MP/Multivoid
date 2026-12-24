@@ -57,7 +57,7 @@ struct Row {
     uint32_t held;        // the host's: kept from the striker, whose own machine plays it
     uint32_t ours, own;   // the guest's
 };
-constexpr int kRows = 256;
+constexpr int kRows = 512;
 Row g_rows[kRows];
 int g_rowCount = 0;
 
@@ -65,7 +65,7 @@ struct Stat {
     uint32_t eid;
     SentStat sent;
 };
-constexpr int kStats = 32;
+constexpr int kStats = 64;
 Stat g_stats[kStats];
 int g_statCount = 0;
 
@@ -360,6 +360,16 @@ int32_t LastLook(uint32_t eid, void* cls, Shown what) {
     for (size_t i = 0; family && i < family->lookCount; ++i)
         if (family->looks[i].kind == kind) return (sent.looked & (1u << i)) ? sent.looks[i] : -1;
     return -1;
+}
+
+bool NamedSound(uint32_t eid, void* cls, const wchar_t* part, bool played) {
+    const T::Lists* const lists = cls ? T::Of(cls) : nullptr;
+    for (int i = 0; lists && i < g_rowCount; ++i) {
+        const Row& r = g_rows[i];
+        if (r.eid != eid || r.op != N::kCreatureShowSoundAt || !(played ? r.ours : r.sent)) continue;
+        if (r.index < lists->assets.size() && lists->assets[r.index].path.find(part) != std::wstring::npos) return true;
+    }
+    return false;
 }
 
 uint32_t CountSent(uint32_t eid, void* actor, Want want) { return Count(eid, actor, want, false); }

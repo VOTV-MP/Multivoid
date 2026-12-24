@@ -78,7 +78,18 @@ bool LoopsAsHost(uint32_t eid) {
     return playing && std::fabs(pitch - kWavePitch) < 0.001f;
 }
 
-std::string Load() {
+}  // namespace
+
+std::string GuestSeen(uint32_t eid) {
+    if (!TU::Poll("the creature's mirror", 60, [&] { return Mirror(eid) != nullptr; }))
+        return "INVALID no mirror of the creature";
+    std::string mesh;
+    TU::OnGT([&] { mesh = MeshName(Mirror(eid)); });
+    UE_LOGI("show: the copy of eid=%u stands, mesh %s", eid, mesh.c_str());
+    return "ok";
+}
+
+std::string GuestLoad() {
     bool listening = false;
     TU::OnGT([&] { listening = ListenPlayed(); });
     if (!listening) return "INVALID the guest's hooks are not all in";
@@ -92,6 +103,10 @@ std::string Load() {
     }
     return "ok";
 }
+
+void GuestSayReady() { UE_LOGI("show: the guest is ready to rejoin"); }
+
+namespace {
 
 std::string Judged(uint32_t eid, const std::string& cls, const std::string& list) {
     // The destroy rides the lane of the shows, so with the mirror gone every show has come.
@@ -232,16 +247,9 @@ std::string Run(int, const std::string& command) {
     unsigned a = 0, b = 0, c = 0, d = 0;
     int i = 0;
     float f = 0.f;
-    if (command == "load") return Load();
+    if (command == "load") return GuestLoad();
     if (command == "rejoin") return "ok";
-    if (std::sscanf(command.c_str(), "seen %u", &a) == 1) {
-        if (!TU::Poll("the creature's mirror", 60, [&] { return Mirror(a) != nullptr; }))
-            return "INVALID no mirror of the creature";
-        std::string mesh;
-        TU::OnGT([&] { mesh = MeshName(Mirror(a)); });
-        UE_LOGI("show: the copy of eid=%u stands, mesh %s", a, mesh.c_str());
-        return "ok";
-    }
+    if (std::sscanf(command.c_str(), "seen %u", &a) == 1) return GuestSeen(a);
     if (command.compare(0, 6, "judge ") == 0) {
         const size_t cls = command.find(' ', 6), list = cls == std::string::npos ? cls : command.find(' ', cls + 1);
         if (list == std::string::npos) return "INVALID a judge with no list";
@@ -275,8 +283,6 @@ std::string Run(int, const std::string& command) {
     return "INVALID unknown command " + command;
 }
 
-void SayReady() { UE_LOGI("show: the guest is ready to rejoin"); }
-
 }  // namespace
 
 void RunGuestSide() {
@@ -285,7 +291,7 @@ void RunGuestSide() {
         coop::mirror_defer::OnReveal(&OnShown);
         coop::mirror_defer::SetLiftHold(&HoundAwaited);
     });
-    TU::RunGuest(&Ready, "rejoin", &SayReady, &Run);
+    TU::RunGuest(&Ready, "rejoin", &GuestSayReady, &Run);
 }
 
 }  // namespace coop::dev::show_drill

@@ -27,6 +27,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/show_drill_host.cpp
     src/coop/dev/show_drill_states.cpp
     src/coop/dev/show_drill_guest.cpp
+    src/coop/dev/show_drill_looks.cpp
     src/coop/dev/show_red.cpp
     src/coop/dev/roach_drill.cpp
 )

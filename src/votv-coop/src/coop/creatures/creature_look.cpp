@@ -2,6 +2,7 @@
 
 #include "creature_look.h"
 
+#include "coop/dev/show_red.h"          // [dev] the drill's red arm
 #include "coop/element/mirror_defer.h"  // the host's words about a copy
 
 #include "ue_wrap/core/component_calls.h"
@@ -99,8 +100,9 @@ bool WriteTimeline(void* mirror, const B::Look& look, int32_t value) {
     if (!TL::Read(timeline, state)) return false;
     if (value >= 0) {
         if (state.playing) return true;
+        const int32_t from = coop::dev::show_red::ClimbsFromZero() ? 0 : value;  // [dev] red climbzero
         return TL::PlayFromStart(timeline) &&
-               TL::SetPlaybackPosition(timeline, static_cast<float>(value) / 1000.f, /*events=*/false, /*update=*/true);
+               TL::SetPlaybackPosition(timeline, static_cast<float>(from) / 1000.f, /*events=*/false, /*update=*/true);
     }
     if (!state.playing) return true;
     float seconds = 0.f;

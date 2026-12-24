@@ -17,6 +17,7 @@
 #include "coop/creatures/creature_class.h"
 #include "coop/creatures/creature_show_copy.h"  // OnMirrorBound / OnMirrorEnded
 #include "coop/creatures/creature_show_wire.h"  // SpawnHiddenByteOk
+#include "coop/dev/show_red.h"                  // [dev] the drill's red arm
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_dress_sync.h"  // OnMirrorBound / OnMirrorEnded: an Omega's outfit the host said before the bind
 #include "coop/creatures/npc_ride.h"  // a stored ride is applied to the new mirror
@@ -356,7 +357,8 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
         return false;
     }
     // The host's word that its copy is hidden, before this one is ever drawn; the reveal below keeps it.
-    if (hostHidden) coop::mirror_defer::SetHostHidden(elementId, spawned, true);
+    if (hostHidden && !coop::dev::show_red::BornShown())  // [dev] red bornshown
+        coop::mirror_defer::SetHostHidden(elementId, spawned, true);
     // A creature of a family that is not parked ran its BeginPlay in the finish, so its own setEvent(true) is
     // registered: the relay retracts it and applies the host's count. A parked family's BeginPlay was refused: the
     // zombie never calls setEvent, and the hound's true comes from the presentation set-up below, after this call.

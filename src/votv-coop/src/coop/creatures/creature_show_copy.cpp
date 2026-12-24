@@ -58,7 +58,9 @@ uint32_t g_heldDropped = 0;
 std::unordered_set<void*> g_tagSaid;  // classes whose lists differ, each said once
 
 bool g_inApply = false;  // [dev] a show is being played now
+LookObserver g_lookObserver = nullptr;  // [dev] the drill's
 std::unordered_map<uint32_t, uint32_t> g_received;  // [dev] eid -> shows come, while the drill is on
+std::unordered_map<uint32_t, uint32_t> g_refused;   // [dev] eid -> shows refused, while the drill is on
 
 // A state waiting for its copy, and when it came.
 struct Held {
@@ -80,6 +82,7 @@ static_assert(N::kCreatureShowLooks <= 8, "HeldLooks' mask holds a bit per place
 std::unordered_map<uint32_t, HeldLooks> g_heldLooks;
 
 void Refuse(Miss why, const N::CreatureShowPayload& p) {
+    if (coop::dev::show_red::DrillOn()) ++g_refused[p.eid];
     const uint32_t n = ++g_missed[static_cast<int>(why)];
     if (n != 1 && n != 2 && n != 4 && n != 8) return;
     UE_LOGW("creature_show: CLIENT eid=%u op=%u not played -- %s (%u so far)", p.eid, static_cast<unsigned>(p.op),
@@ -196,7 +199,10 @@ void ApplyLook(void* mirror, const coop::npc_mirror_brain::Family& family, const
         asset = AssetAt(*lists, static_cast<uint16_t>(p.value), look.asset);
         if (!asset) return Refuse(Miss::Index, p);
     }
-    if (!coop::creature_look::Write(mirror, p.eid, family, look, p.value, asset)) Refuse(Miss::Failed, p);
+    if (g_lookObserver) g_lookObserver(LookPoint::Writing, p.eid, mirror, &look, p.value);
+    const bool written = coop::creature_look::Write(mirror, p.eid, family, look, p.value, asset);
+    if (g_lookObserver) g_lookObserver(LookPoint::Written, p.eid, mirror, &look, p.value);
+    if (!written) Refuse(Miss::Failed, p);
 }
 
 // Play `p` on `mirror`. Every index is checked against the mirror's own class before anything is done with it.
@@ -372,6 +378,7 @@ void OnMirrorBound(uint32_t eid) {
     void* const mirror = MirrorActor(eid);
     void* const cls = mirror ? R::ClassOf(mirror) : nullptr;
     const T::Lists* const lists = cls && coop::npc_mirror_brain::ParkedFamilyOf(cls) ? T::Of(cls) : nullptr;
+    if (g_lookObserver && mirror) g_lookObserver(LookPoint::Bind, eid, mirror, nullptr, 0);  // [dev]
     const auto it = g_held.find(eid);
     const auto lit = g_heldLooks.find(eid);
     if (it == g_held.end() && lit == g_heldLooks.end()) return;
@@ -429,8 +436,18 @@ void OnDisconnect() {
     g_heldDropped = 0;
     g_tagSaid.clear();
     g_received.clear();
+    g_refused.clear();
     DropHeld();
 }
+
+void SetLookObserver(LookObserver observer) { g_lookObserver = observer; }
+
+uint32_t Missed(uint32_t eid) {
+    const auto it = g_refused.find(eid);
+    return it == g_refused.end() ? 0 : it->second;
+}
+
+bool Holds(uint32_t eid) { return g_held.count(eid) || g_heldLooks.count(eid); }
 
 bool InApply() { return g_inApply; }
 

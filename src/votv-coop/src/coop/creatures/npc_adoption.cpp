@@ -22,6 +22,7 @@
 #include "coop/props/join_membership_sweep.h"  // anti-smear: claim+sweep
 #include "coop/dev/atv_riders_join_hold.h"  // the ATV riders drill holds a rejoined watcher's binds
 #include "coop/dev/kerfur_census.h"  // DIAGNOSTIC: re-arm the kerfur census on world-ready / session-end
+#include "coop/dev/show_red.h"       // [dev] the creature shows' drill's red arm
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/hot_path_guard.h"  // UE_ASSERT_GAME_THREAD -- the no-mutex contract tripwire
 #include "npc_mirror_families.h"  // src-local: ParkMirror, the install's park by the class's row
@@ -90,7 +91,8 @@ bool BindAsMirror(uint32_t eid, void* obj, const std::wstring& classW, bool host
                 eid, obj);
         return false;
     }
-    if (hostHidden) coop::mirror_defer::SetHostHidden(eid, obj, true);
+    if (hostHidden && !coop::dev::show_red::BornShown())  // [dev] red bornshown
+        coop::mirror_defer::SetHostHidden(eid, obj, true);
     // The twin's BeginPlay ran as the client's own creature, so its setEvent(true) is registered: the relay
     // retracts it and applies the host's count.
     coop::creature_event_relay::OnMirrorBound(static_cast<coop::element::ElementId>(eid), obj);

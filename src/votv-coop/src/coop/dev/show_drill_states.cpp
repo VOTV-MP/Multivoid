@@ -94,8 +94,6 @@ void RestoreWave() {
     });
 }
 
-namespace {
-
 bool Rejoined() {
     if (!TU::Asked("rejoin", 60)) return false;
     if (!TU::Poll("the guest to leave", 300, [] { return !harness::session_runtime::Session().IsSlotWorldReady(1); })) {
@@ -115,8 +113,6 @@ bool Renumber(Body& b) {
     b.eid = static_cast<uint32_t>(eid);
     return true;
 }
-
-}  // namespace
 
 bool StepRejoin() {
     TU::StepIs("e");
