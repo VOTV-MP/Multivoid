@@ -36,7 +36,7 @@ player.
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |
 | Time speeds up while sleeping | `world.sleep_speedup` | Whose sleep speeds the world up: `host` (only the host's), `everyone` (only while every player sleeps) or `never`. |
 | Fallen players look like the plush Kel | `world.ragdoll_plush` | Off, a fallen player falls in their own body. On, as the plush Kel of single player. |
-| Cheats | `net.cheats` | Items, money, creatures, events and the free camera, in one menu (F1 by default). Off by default, for a player alone too. Off, the menu's and the camera's keys in a world are the game's and no cheat works for anyone; the Sandbox game's own menu stays. `[?]` |
+| Cheats | `net.cheats` | Items, money, creatures, events and the free camera, in one menu (F1 by default): for the host alone; the players by the next row. Off by default, for a player alone too. Off, the menu's and the camera's keys in a world are the game's and no cheat works for anyone; the Sandbox game's own menu stays. `[?]` |
 | Let players use cheats | `net.allow_player_cheats` | Whether players may open the Sandbox menu and use the cheat tools (items, creatures, points, safe events). `by_mode`, the default: the Sandbox menu in Sandbox games, nothing elsewhere. `yes`: both, in every mode. `no`: neither. The host's answer for one player wins. The host runs and logs each use of the cheat tools. A creature a player with the cheat tools spawns, from either spawn menu or the spawn tool, is made by the host where the player aimed; at most 16 of the players' creatures are alive at once. `[?]` |
 
 "Cheats" is asked before anyone's right (`coop/cheats/world_cheats`), for the host and for a player alone as for a
@@ -44,7 +44,7 @@ session. Off, the cheat menu's key (F1) and the free camera's (Home) stay the ga
 the Binds screen, the host's own tools refuse, `/tp` answers "Cheats are off in this
 game.", the spawn menu switch, event keys and developer readouts let go, and a player's requests are refused but for the
 one item the Sandbox menu gives in a Sandbox game. A guest takes the host's value alone, never his own file, and reads
-"Cheats are on in this game." once when his join is over. A guest who may use them reads "You may use cheats in this
+"Cheats are on in this game: for the host, and for the players the host allows." once when his join is over. A guest who may use them reads "You may use cheats in this
 game. Press F1." (the cheat menu's key as that player has it; where a press of it does not open the menu, the line names
 no key) after that line, or when the host gives him the right later, and "You may no longer use cheats in this game."
 when the host takes it while cheats stay on. **I am stuck** (one's own row on the pause menu's Players page), `/tphere`

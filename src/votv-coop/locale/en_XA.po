@@ -887,8 +887,8 @@ msgstr "[[Cheats]]"
 msgid "Cheats are off in this game."
 msgstr "[[Cheats are off in this game.]]"
 
-msgid "Cheats are on in this game."
-msgstr "[[Cheats are on in this game.]]"
+msgid "Cheats are on in this game: for the host, and for the players the host allows."
+msgstr "[[Cheats are on in this game: for the host, and for the players the host allows.]]"
 
 msgid "Cheats players use"
 msgstr "[[Cheats players use]]"

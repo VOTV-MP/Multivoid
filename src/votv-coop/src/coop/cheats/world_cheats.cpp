@@ -81,7 +81,9 @@ void TellGuest(cfg::SessionSide side) {
     const bool on = RowValue();
     UE_LOGI("world_cheats: a guest's join is over, cheats %s", on ? "on" : "off");
     if (on)
-        coop::hint_feed::Say(std::string(l10n::T("Cheats are on in this game.")), coop::hint_feed::Kind::RuleChange);
+        coop::hint_feed::Say(
+            std::string(l10n::T("Cheats are on in this game: for the host, and for the players the host allows.")),
+            coop::hint_feed::Kind::RuleChange);
 }
 
 // A guest is told of its own right to use cheats: given, and taken while the switch stays on, after its join is over and

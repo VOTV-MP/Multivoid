@@ -1127,7 +1127,7 @@ msgid "Cheats are off in this game."
 msgstr ""
 
 #: src/coop/cheats/world_cheats.cpp
-msgid "Cheats are on in this game."
+msgid "Cheats are on in this game: for the host, and for the players the host allows."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

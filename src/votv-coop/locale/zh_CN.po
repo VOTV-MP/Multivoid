@@ -1124,8 +1124,8 @@ msgid "Cheats are off in this game."
 msgstr "本局游戏已关闭作弊。"
 
 #: src/coop/cheats/world_cheats.cpp
-msgid "Cheats are on in this game."
-msgstr "本局游戏已启用作弊。"
+msgid "Cheats are on in this game: for the host, and for the players the host allows."
+msgstr "本局游戏已启用作弊：仅限房主和房主允许的玩家使用。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Cheats players use"
