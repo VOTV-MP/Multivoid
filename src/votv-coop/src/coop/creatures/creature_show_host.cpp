@@ -18,17 +18,16 @@
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "creature_look.h"
 #include "npc_mirror_families.h"  // ParkedFamilyOf: ownStates, the looks
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_path.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/creature_presenter.h"
-#include "ue_wrap/engine/engine_anim.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
@@ -511,49 +510,6 @@ void SendState(void* creature, uint32_t eid, const T::Lists& lists, size_t index
     Send(creature, eid, act, slot);
 }
 
-// Where a look's property sits, once per class and look.
-struct LookAt {
-    void* cls;
-    const B::Look* look;
-    int32_t offset;
-    uint8_t mask;  // of a bool; 0 for an int
-};
-std::vector<LookAt> g_lookAt;
-
-bool ReadLook(void* creature, const B::Look& look, int32_t& out) {
-    void* target = creature;
-    if (look.where == B::Look::Where::Anim && look.kind != B::Look::Kind::ActorHidden) {
-        static R::InstanceOffset s_mesh{L"Mesh"};
-        const int32_t mesh = s_mesh.Of(creature);
-        target = mesh < 0 ? nullptr
-                          : ue_wrap::anim::AnimInstanceOf(
-                                *reinterpret_cast<void**>(static_cast<uint8_t*>(creature) + mesh));
-    }
-    void* const cls = target ? R::ClassOf(target) : nullptr;
-    if (!cls) return false;
-    const LookAt* found = nullptr;
-    for (const LookAt& at : g_lookAt)
-        if (at.cls == cls && at.look == &look) found = &at;
-    if (!found) {
-        LookAt at{cls, &look, -1, 0};
-        if (look.kind == B::Look::Kind::Int) {
-            at.offset = R::FindPropertyOffset(cls, look.property);
-        } else {
-            const wchar_t* const name = look.kind == B::Look::Kind::ActorHidden ? L"bHidden" : look.property;
-            if (!R::FindBoolProperty(cls, name, at.offset, at.mask)) at.offset = -1;
-        }
-        g_lookAt.push_back(at);
-        found = &g_lookAt.back();
-    }
-    if (found->offset < 0) return false;
-    const uint8_t* const value = static_cast<uint8_t*>(target) + found->offset;
-    if (look.kind == B::Look::Kind::Int)
-        std::memcpy(&out, value, sizeof(out));
-    else
-        out = (*value & found->mask) != 0 ? 1 : 0;
-    return true;
-}
-
 // The row's looks: the changed ones to every guest, or all of them to the joiner of `slot` or behind a birth.
 void SendLooks(void* creature, uint32_t eid, const B::Family& family, int slot, bool all) {
     const T::Lists* const lists = family.lookCount ? T::Peek(R::ClassOf(creature)) : nullptr;
@@ -562,7 +518,7 @@ void SendLooks(void* creature, uint32_t eid, const B::Family& family, int slot, 
     for (size_t i = 0; i < family.lookCount && i < N::kCreatureShowLooks; ++i) {
         const B::Look& look = family.looks[i];
         int32_t value = 0;
-        if (!ReadLook(creature, look, value)) continue;
+        if (!coop::creature_look::Read(creature, look, value)) continue;
         const uint8_t bit = static_cast<uint8_t>(1u << i);
         if (!all && (record.looksSent & bit) && record.looks[i] == value) continue;
         const int who = slot < 0 ? 0 : slot;
@@ -702,7 +658,7 @@ void Clear() {
     g_births.clear();
     g_unlisted.clear();
     g_unlistedSaid = 0;
-    g_lookAt.clear();
+    coop::creature_look::Forget();
     g_allActs.Reset();
     g_anyMarked = false;
 }

@@ -11,16 +11,13 @@
 #include "coop/element/npc.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "creature_look.h"
 #include "npc_mirror_families.h"  // ParkedFamilyOf, the row's look
 
-#include "ue_wrap/core/component_calls.h"
-#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/creature_presenter.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_anim.h"
 #include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/engine/world_identity.h"
 
@@ -148,26 +145,10 @@ void* ComponentAt(const T::Lists& lists, void* mirror, uint8_t index) {
 }
 
 void ApplyLook(void* mirror, const coop::npc_mirror_brain::Family& family, const N::CreatureShowPayload& p) {
-    using Look = coop::npc_mirror_brain::Look;
     if (p.section >= family.lookCount) return Refuse(Miss::Look, p);
-    const Look& look = family.looks[p.section];
+    const coop::npc_mirror_brain::Look& look = family.looks[p.section];
     if (p.value < look.min || p.value > look.max) return Refuse(Miss::Look, p);
-    if (look.kind == Look::Kind::ActorHidden) {
-        coop::mirror_defer::SetHostHidden(p.eid, mirror, p.value != 0);
-    } else {
-        void* target = mirror;
-        if (look.where == Look::Where::Anim) {
-            static R::InstanceOffset s_mesh{L"Mesh"};
-            const int32_t off = s_mesh.Of(mirror);
-            void* const mesh = off < 0 ? nullptr : *reinterpret_cast<void**>(static_cast<uint8_t*>(mirror) + off);
-            target = ue_wrap::anim::AnimInstanceOf(mesh);
-        }
-        const bool written = target && (look.kind == Look::Kind::Bool
-                                            ? ue_wrap::field_io::WriteBoolProperty(target, look.property, p.value != 0)
-                                            : ue_wrap::field_io::WriteIntProperty(target, look.property, p.value));
-        if (!written) return Refuse(Miss::Failed, p);
-    }
-    if (look.after && !ue_wrap::component_calls::CallParamlessNamed(mirror, look.after)) Refuse(Miss::Failed, p);
+    if (!coop::creature_look::Write(mirror, p.eid, look, p.value)) Refuse(Miss::Failed, p);
 }
 
 // Play `p` on `mirror`. Every index is checked against the mirror's own class before anything is done with it.
