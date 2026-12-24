@@ -111,6 +111,7 @@ void TickShutdownHooks() {
     coop::net::Session* s = g_session.load(std::memory_order_acquire);
     if (!s) return;
     coop::shutdown::UpdateWindowTitle();
+    coop::shutdown::WatchGameQuit();
     coop::death_revive::Install(s);
     coop::revive_protection::Install();
     coop::player::run_end_travel::Install(s);

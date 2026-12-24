@@ -27,8 +27,8 @@ namespace coop::shutdown {
 // flag is private to shutdown.cpp; this is its only public accessor.
 bool IsShuttingDown();
 
-// The session the close handler stops. Idempotent: the first non-null session is kept. Called
-// at boot, before any window message can reach OnWindowMessage.
+// The session the close handler and a game quit stop. Idempotent: the first non-null session is
+// kept. Called at boot, before any window message can reach OnWindowMessage.
 void SetSession(coop::net::Session* session);
 
 // The shutdown share of one game-window message, called by coop/input/game_window_proc, which
@@ -46,6 +46,11 @@ void OnWindowMessageForwarded(unsigned msg, intptr_t result);
 // the conditions hold. Separate from SetSession, which runs before the session start and would
 // always see the host role.
 void UpdateWindowTitle();
+
+// Watch the game's own QuitGame (the pause menu's Exit): once the engine has taken it, the session
+// stops while the process can still tell its peers, so they do not wait out a timeout. The window's
+// close goes through DoShutdown instead. Called per tick until the function resolves. Game thread.
+void WatchGameQuit();
 
 // Run the cleanup sequence: the flag, the session stop, the sleep, disable the ProcessEvent
 // patch, lift every remaining patch. Frees nothing (see hook.h). Idempotent; safe from any
