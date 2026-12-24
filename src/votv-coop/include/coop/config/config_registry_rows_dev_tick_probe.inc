@@ -1,0 +1,18 @@
+// coop/config/config_registry_rows_dev_tick_probe.inc -- the [dev] rows of the tick probe (coop/dev/tick_probe.h).
+// Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are config_registry_rows.inc's.
+
+CFG_FLAG(tick_probe, "tick_probe", "dev", false, "VOTVCOOP_TICK_PROBE",
+    "Probe (any peer, changes nothing of the mod): detours the world's tick and logs one 'tick-probe:' line a second: "
+    "world ticks by menu, gameplay or other world, frames presented, the drains of the posted-task queue inside a tick "
+    "and between two (with the commonest functions that ran the latter), session ticks, ticks at which the world "
+    "refuses spawns, the longest gap between ticks, and how the first other player's body moved from tick to tick; "
+    "'tick-probe: SUMMARY' lines at a session's end. Says 'rig: VERDICT tick-probe PASS' after 60 "
+    "seconds of gameplay lines (75 with tick_probe_minimize), FAIL when the detour is refused.")
+CFG_INT(tick_probe_fps, "tick_probe_fps", "dev", 0, 0, 1000, "VOTVCOOP_TICK_PROBE_FPS",
+    "With tick_probe: at the first gameplay world, r.VSync 0 and t.MaxFPS <n> once. 0 leaves the cap as it is.")
+CFG_FLAG(tick_probe_minimize, "tick_probe_minimize", "dev", false, "VOTVCOOP_TICK_PROBE_MINIMIZE",
+    "With tick_probe: 20 s after the world is ready the game's window is minimized for 6 s without taking the focus, "
+    "once, each edge logged.")
+CFG_FLAG(tick_probe_walk, "tick_probe_walk", "dev", false, "VOTVCOOP_TICK_PROBE_WALK",
+    "With tick_probe: only the seconds in which the other player's body moves count to the verdict, so the run lasts until a "
+    "minute of walking is measured.")

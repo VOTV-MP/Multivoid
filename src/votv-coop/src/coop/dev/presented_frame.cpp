@@ -7,6 +7,7 @@
 #include "coop/dev/frame_gaps.h"
 #include "coop/dev/input_focus_probe.h"
 #include "coop/dev/perf_probe.h"
+#include "coop/dev/tick_probe.h"
 #include "coop/dev/worldless_frames.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/session/rig_ready.h"
@@ -44,6 +45,8 @@ void Before(const present::Present&) {
     // Frames presented per WorldKind: the one place "does the game present frames when no world exists" can
     // be asked.
     coop::dev::worldless_frames::NoteFrame();
+    // Frames presented beside the world's ticks.
+    coop::dev::tick_probe::NoteFrame();
 }
 
 // The readers that asked have counted nothing: said once, with what each present function came to.

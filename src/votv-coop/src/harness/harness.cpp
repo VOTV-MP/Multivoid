@@ -28,6 +28,7 @@
 #include "coop/dev/nameplate_probe.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/ragdoll_body_drill.h"
+#include "coop/dev/tick_probe.h"
 #include "coop/dev/worldless_frames.h"
 #include "coop/dev/language_probe.h"  // [dev] what language the game runs in
 #include "coop/dev/log_drill.h"  // [dev] the two-process log drill
@@ -700,6 +701,7 @@ void Start() {
     coop::dev::chat_drill::OnBoot();
     coop::dev::nameplate_probe::OnBoot();
     coop::dev::ragdoll_body_drill::OnBoot();
+    coop::dev::tick_probe::OnBoot();  // [dev] the world tick's detour goes in here when the row is on
 
     // The Join entry point: the native button injected above NEW GAME in VOTV's main menu,
     // Join opens the server browser; hosting is the bar on the game's Start game screen. ui_menu_C resolves lazily with a

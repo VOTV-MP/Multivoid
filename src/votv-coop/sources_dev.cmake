@@ -497,6 +497,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/presented_frame.cpp
     src/coop/dev/frame_uncap.cpp
     src/coop/dev/perf_probe.cpp
+    src/coop/dev/tick_probe.cpp
     src/coop/dev/input_focus_probe.cpp
     src/coop/dev/leak_probe.cpp
     src/coop/dev/heap_probe.cpp

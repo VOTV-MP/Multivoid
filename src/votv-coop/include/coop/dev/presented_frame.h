@@ -1,6 +1,6 @@
 // coop/dev/presented_frame.h -- [dev] the one present listener that tells the frame instruments of each present:
-// perf_probe (fps), frame_gaps (the drills' cost arms), input_focus_probe, and worldless_frames (which feeds
-// cover_watch). It hangs on ue_wrap/engine/present_seam. The engine's present is hooked only when a reader asks for
+// perf_probe (fps), frame_gaps (the drills' cost arms), input_focus_probe, worldless_frames (which feeds
+// cover_watch) and tick_probe (frames beside world ticks). It hangs on ue_wrap/engine/present_seam. The engine's present is hooked only when a reader asks for
 // presented frames, so a game with no reader on has no present hook.
 
 #pragma once

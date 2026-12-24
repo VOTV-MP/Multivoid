@@ -1,5 +1,5 @@
-// ue_wrap/core/world_tick.h -- a detour of the world's tick, UWorld::Tick, with one function called before it and one after.
-// Engine wrapper only: what is done there is the caller's. Nothing is installed until Install is called.
+// ue_wrap/core/world_tick.h -- a detour of the world's tick, UWorld::Tick, with one function called before it and one
+// after. Engine wrapper only: what is done there is the caller's. Nothing is installed until Install is called.
 
 #pragma once
 
