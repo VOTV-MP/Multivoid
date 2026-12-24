@@ -105,6 +105,10 @@ unsigned long long TasksRun();
 // drain as an earlier one: every task posted while a drain runs is run by that drain. Game thread.
 uint64_t DrainSerial();
 
+// The UFunction whose outermost dispatch ran the last drain, null before the first. A comparison token: the function may
+// have been unloaded since. Game thread.
+void* LastDrainDispatch();
+
 // While one stands, a dispatch runs no posted task: they stay queued for the first outermost dispatch after it. For a read made
 // from native code between two dispatches, where a task run first would change what is read. Game thread; keep it short.
 class DrainHold {

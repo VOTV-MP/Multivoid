@@ -33,6 +33,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/core/walk_census.cpp
     src/ue_wrap/core/pe_detour.cpp
     src/ue_wrap/core/pe_diag.cpp
+    src/ue_wrap/core/world_tick.cpp
     src/ue_wrap/engine/spawn_gate.cpp
     src/ue_wrap/engine/ui_menu.cpp
     src/ue_wrap/engine/actor_end_play.cpp

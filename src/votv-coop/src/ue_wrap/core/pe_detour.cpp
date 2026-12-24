@@ -257,6 +257,9 @@ int RunObserverSEH(ProcessEventObserverFn cb, void* self, void* function, void* 
 // incremented and decremented per dispatch, logs the function and self class at each doubling
 // from 128 (in a tight cascade those are the cycle members), so the next runaway names itself
 // before the stack dies and the WER dump (the overflow now passes through) gets a named lead-in.
+// The function of the dispatch that last ran the drain (LastDrainDispatch). Game thread.
+void* g_lastDrainDispatch = nullptr;
+
 constexpr int kPeDepthWarnStart = 128;  // engine-normal nesting is O(10); 128 = pathological
 thread_local int t_peDepth = 0;
 thread_local int t_peDepthNextWarn = kPeDepthWarnStart;
@@ -329,8 +332,10 @@ void __fastcall ProcessEventDetourImpl(void* self, void* function, void* params)
     // task makes is nested in the one that drains it, so the pump never re-enters itself.
     if (D::g_queueDepth.load(std::memory_order_acquire) != 0 && t_peDepth == 1 &&
         ::GetCurrentThreadId() == D::g_gameThreadId.load(std::memory_order_relaxed)) {
-        if (D::DrainPostedTasksAtTopLevel())
+        if (D::DrainPostedTasksAtTopLevel()) {
+            g_lastDrainDispatch = function;
             sampleSelf = false;  // pump drain time is not per-dispatch detour overhead
+        }
     }
 
     // Interceptors: pre-dispatch hooks; an interceptor returning true replaces the UFunction's body
@@ -673,5 +678,7 @@ unsigned long long PeObserverWorstNs()      { return g_obsWorstNs.load(std::memo
 void*              PeObserverWorstFn()      { return g_obsWorstFn.load(std::memory_order_relaxed); }
 
 uint32_t AbsorbedFaultsOnThisThread() { return t_absorbedFaults; }
+
+void* LastDrainDispatch() { return g_lastDrainDispatch; }
 
 }  // namespace ue_wrap::game_thread

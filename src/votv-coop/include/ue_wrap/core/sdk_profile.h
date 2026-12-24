@@ -53,6 +53,10 @@ inline constexpr const char* kSigFMemoryRealloc =
     "48 8B 0D ?? ?? ?? ?? 48 8B FA 48 85 C9 75 0C";
 inline constexpr size_t kGMallocLeaDispOff = 24;
 inline constexpr size_t kGMallocLeaEndOff  = 28;
+// UWorld::Tick(ELevelTick, float), by a stretch of its body with no wildcard, since UE4SS may detour its entry: the
+// entry is FunctionStart(match) and begins 48 8B C4. Found once in 0.9.0n and once in 0.10.
+inline constexpr const char* kSigWorldTickBody =
+    "44 8B 40 10 48 8B 50 08 48 8B 59 20 48 89 5D A0 48 8D 73 48 48 85 DB 74";
 inline constexpr size_t kFMallocFreeVtOff    = 0x30;  // FMalloc::Free    vtable byte offset (UE4.27)
 inline constexpr size_t kFMallocReallocVtOff = 0x20;  // FMalloc::Realloc vtable byte offset (UE4.27)
 // EngineAlloc goes through FMalloc::Realloc(nullptr, size, align), the slot the signature is
