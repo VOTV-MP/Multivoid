@@ -104,8 +104,10 @@ rows are not listed one by one here.
 
 - **Server rules.** While you are joined, a server rule takes the host's value, whatever your own
   file says. Your own value comes back when you leave. You cannot change a server rule from a joined
-  game: Settings > Multiplayer: Hosting, Multiplayer: Co-op rules, Voice range and Radio reaches everyone are not shown to you
-  while you are joined, and come back when you leave. The World rules button on the pause
+  game unless the host trusts you with it: without that right Settings > Multiplayer: Hosting, Multiplayer: Co-op
+  rules, Voice range and Radio reaches everyone are not shown to you while you are joined, and come back when you
+  leave. With "Change the co-op rules" the co-op rules show in your Settings and Apply changes them for this game;
+  "Turn cheats on and off" does the same for the two cheat rows. `[?]` The World rules button on the pause
   menu's Players page lists the server rules with the host's values, Voice range among them `[V]`. The cheat tools show up as the Items, Economy and Events pages under Player
   tools for a player the host gives them to.
 - **Host settings.** They are the host's alone and joiners do not see them, except Allow other mod versions
@@ -138,13 +140,15 @@ rows are not listed one by one here.
   - Help: the other mods running beside Multivoid, and a button that opens the folder with the
     settings file. `[?]`
 - **The host's rows** (Hosting, Co-op rules, Voice range and Radio reaches everyone) are for the host: a change is Applied
-  with the game's Apply, a joiner does not see them, and the game's Reset all leaves them as they are.
-  Skin change messages has no row: the host sets it in chat. Every server rule and host setting with a
-  label can be typed in chat as `/set <key> <value>` and `/reset <key>`; a friend given `multivoid.set`
-  may change the co-op rules that way for the running game, never the host's file, the cheat switches or
-  the host's own settings. Most changes apply
-  to the session at once (a few, such as Allow other mod versions, from the next join) and are kept as
-  your own value for the games you host next. `[?]`
+  with the game's Apply and the game's Reset all leaves them as they are. A joiner sees none of them, except the
+  co-op rules when the host trusts him with them, headed with the host's name; a rule outside Multiplayer: Co-op
+  rules then reads "(for everyone)". A row he moved says what it is now when somebody else changes it. `[?]`
+  Every server rule and host setting with a label can be typed in chat as `/set <key> <value>` and `/reset <key>`; a
+  friend given `multivoid.set` may change the co-op rules for the running game, and one given
+  `multivoid.set.cheats` the cheat switches (a `multivoid.*` wildcard does not give it), never the host's file or
+  the host's own settings. A friend's change is told to everyone under his name. Most changes apply to the session
+  at once (a few, such as Allow other mod versions, from the next join); the host's own are kept as his own value
+  for the games he hosts next. `[?]`
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
   picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
   before the game's own Play runs.
