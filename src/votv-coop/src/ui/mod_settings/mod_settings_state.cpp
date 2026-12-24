@@ -108,7 +108,11 @@ std::string MovedTo(size_t i, const Entry& e) {
     CR::RowScope scope = CR::RowScope::Machine;
     if (!HasValue(e) || !HasStaged(i) || !CR::ScopeOf(e.row, scope) || !IsHostingScope(scope)) return {};
     const std::string live = e.read();
-    return live != StagedOver(i) ? coop::config::setting_words::Words(e.row, live) : std::string();
+    if (live == StagedOver(i)) return {};
+    // Nothing is said when the row already shows the words of the value now.
+    namespace words = coop::config::setting_words;
+    std::string now = words::Words(e.row, live);
+    return now != words::Words(e.row, ChosenToken(i, e)) ? now : std::string();
 }
 
 }  // namespace
@@ -309,6 +313,16 @@ void OnHideAll() {
 }
 
 void SubscribeStates() {
+    static bool subscribed = false;
+    if (subscribed) return;
+    subscribed = true;
+    // The notices tell of changes from here on, so a change of side is judged from the side in force now: no row can be
+    // staged before this.
+    g_sideSeen = coop::config::SessionLayerSide();
+    UE_LOGI("%s: the server rows are followed from the session's side %s", kTag,
+            g_sideSeen == coop::config::SessionSide::Client ? "Client"
+            : g_sideSeen == coop::config::SessionSide::Host ? "Host"
+                                                            : "None");
     coop::config::SubscribeServerRows(&OnServerRows);
     coop::session::local_grants::AddBitsObserver(&OnRightsBits);
 }
