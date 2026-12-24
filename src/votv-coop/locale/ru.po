@@ -2427,6 +2427,11 @@ msgstr ""
 "Вместе с Multivoid запущены другие моды: %s.\n"
 "Мы не проверяли их в кооперативе. Если что-то тормозит или ломается, сначала попробуйте без них."
 
+#: src/coop/printer_model/printer_model_host.cpp
+#, c-format
+msgid "Other players see a box instead of your model \"%1$s\": %2$s."
+msgstr "Другие игроки видят ящик вместо вашей модели «%1$s»: %2$s."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Own colour"
 msgstr "Свой цвет"
@@ -4662,6 +4667,14 @@ msgstr "Ваш голос"
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
 msgstr "Сохранение вашего мира слишком велико, чтобы друг мог его скачать (%1$u МБ; предел -- 128 МБ). Игроки не смогут подключиться к этому миру. Уберите часть размещённых объектов или начните новый мир, чтобы открыть игру."
 
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "a file that does not read"
+msgstr "файл не читается"
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "a name that cannot cross"
+msgstr "имя не передаётся по сети"
+
 #: src/coop/commands/command_complete.cpp
 msgid "all players"
 msgstr "все игроки"
@@ -4957,6 +4970,18 @@ msgstr "список серверов"
 #: src/coop/interactables/claim_deny_gate.cpp
 msgid "this device"
 msgstr "это устройство"
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "too large"
+msgstr "слишком большая"
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "too many parts"
+msgstr "слишком много частей"
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "too many triangles"
+msgstr "слишком много треугольников"
 
 #: src/ui/host_tools/event_words.cpp
 msgid "trigger"

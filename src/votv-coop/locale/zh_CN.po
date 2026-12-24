@@ -2820,6 +2820,11 @@ msgstr ""
 "Multivoid 旁边还运行着其他模组：%s。\n"
 "我们尚未在联机中测试过它们。如果游戏卡顿或出错，请先停用它们再试。"
 
+#: src/coop/printer_model/printer_model_host.cpp
+#, c-format
+msgid "Other players see a box instead of your model \"%1$s\": %2$s."
+msgstr "其他玩家看到的是方块，而不是你的模型“%1$s”：%2$s。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Own colour"
@@ -5539,6 +5544,14 @@ msgstr "你的语音"
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
 msgstr "你的世界存档太大，朋友无法下载（%1$u MB；上限为 128 MB）。玩家无法加入这个世界。请移除一些已放置的物体，或开一个新世界再开房。"
 
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "a file that does not read"
+msgstr "有文件无法读取"
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "a name that cannot cross"
+msgstr "名称无法传输"
+
 #: src/coop/commands/command_complete.cpp
 #, fuzzy
 msgid "all players"
@@ -5890,6 +5903,18 @@ msgstr "服务器列表"
 #, fuzzy
 msgid "this device"
 msgstr "这台设备"
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "too large"
+msgstr "太大"
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "too many parts"
+msgstr "部件过多"
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "too many triangles"
+msgstr "三角面过多"
 
 #: src/ui/host_tools/event_words.cpp
 #, fuzzy

@@ -4,6 +4,7 @@
 
 #include "printer_model_detail.h"
 
+#include "coop/comms/chat_feed.h"
 #include "coop/content_fetch/content_fetch.h"
 #include "coop/content_policy/host_offer.h"
 #include "coop/net/session.h"
@@ -11,6 +12,8 @@
 #include "coop/printer_model/model_rows.h"
 #include "coop/printer_model/model_worker.h"
 #include "coop/printer_model/printer_model.h"
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 
 #include <algorithm>
@@ -42,6 +45,7 @@ struct Held {
 HostRows g_rows;
 std::unordered_set<uint64_t> g_pending;  // hashes whose conversion is out
 std::unordered_set<uint64_t> g_spent;    // hashes that failed or were put out: not converted again this session
+std::unordered_set<std::wstring> g_told;  // the models the host's player was told cannot cross
 std::vector<Held> g_held;
 uint32_t g_generation = 1;               // a result of an ended session is dropped
 
@@ -96,6 +100,43 @@ void SendUnsent() {
     }
 }
 
+// Why a model cannot cross, in the player's words.
+const char* ReasonText(Refusal why) {
+    switch (why) {
+    case Refusal::TooLarge:
+    case Refusal::OutOfRange:
+    case Refusal::ImageSize:
+    case Refusal::TooManyPixels:
+        return l10n::T("too large");
+    case Refusal::TooManyTriangles:
+        return l10n::T("too many triangles");
+    case Refusal::TooManyCorners:
+    case Refusal::TooManyVertices:
+    case Refusal::TooManyGroupLines:
+    case Refusal::TooManyParts:
+    case Refusal::TooManyHulls:
+    case Refusal::HullVertices:
+    case Refusal::HullTriangles:
+    case Refusal::TooManyMaterials:
+    case Refusal::TooManyFilters:
+    case Refusal::TooManyEntries:
+        return l10n::T("too many parts");
+    case Refusal::BadName:
+        return l10n::T("a name that cannot cross");
+    default:
+        return l10n::T("a file that does not read");
+    }
+}
+
+// Once a model, in the host's own chat: his guests see a box in its place.
+void TellCannotCross(const std::wstring& name, Refusal why) {
+    if (!g_told.insert(name).second) return;
+    char line[512];
+    l10n::Fmt(line, sizeof(line), l10n::T("Other players see a box instead of your model \"%1$s\": %2$s."),
+              coop::text::ToUtf8(name).c_str(), ReasonText(why));
+    coop::chat_feed::Push(line, coop::chat_feed::Keep::Transient);
+}
+
 void OnConverted(uint64_t hash, const std::wstring& name, const Converted& made) {
     g_pending.erase(hash);
     if (made.end != Converted::End::Ready) {
@@ -105,6 +146,7 @@ void OnConverted(uint64_t hash, const std::wstring& name, const Converted& made)
                 made.end == Converted::End::Changed      ? "its folder changed or could not be read"
                 : made.end == Converted::End::NotWritten ? "the work area did not take it"
                                                          : RefusalName(made.why));
+        if (made.end == Converted::End::Refused) TellCannotCross(name, made.why);
         return;
     }
     HostRow row;
@@ -159,6 +201,7 @@ void Clear() {
     g_rows.Clear();
     g_pending.clear();
     g_spent.clear();
+    g_told.clear();
     g_held.clear();
     if (had) coop::content_policy::host_offer::NotifyHostOfferChanged();
 }

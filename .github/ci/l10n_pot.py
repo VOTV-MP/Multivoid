@@ -105,6 +105,7 @@ ALLOWLIST = [
     "src/coop/player/run_end_travel.cpp",
     "src/coop/player/sleep_sync.cpp",
     "src/coop/player/vidcam_hint.cpp",
+    "src/coop/printer_model/printer_model_host.cpp",
     "src/coop/props/container_act_request.cpp",
     "src/coop/props/pack_handover.cpp",
     "src/coop/props/printer_job_client.cpp",

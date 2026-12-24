@@ -2400,6 +2400,11 @@ msgid ""
 "We have not tested them in co-op. If something is slow or breaks, try without them first."
 msgstr ""
 
+#: src/coop/printer_model/printer_model_host.cpp
+#, c-format
+msgid "Other players see a box instead of your model \"%1$s\": %2$s."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Own colour"
 msgstr ""
@@ -4628,6 +4633,14 @@ msgstr ""
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
 msgstr ""
 
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "a file that does not read"
+msgstr ""
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "a name that cannot cross"
+msgstr ""
+
 #: src/coop/commands/command_complete.cpp
 msgid "all players"
 msgstr ""
@@ -4921,6 +4934,18 @@ msgstr ""
 
 #: src/coop/interactables/claim_deny_gate.cpp
 msgid "this device"
+msgstr ""
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "too large"
+msgstr ""
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "too many parts"
+msgstr ""
+
+#: src/coop/printer_model/printer_model_host.cpp
+msgid "too many triangles"
 msgstr ""
 
 #: src/ui/host_tools/event_words.cpp

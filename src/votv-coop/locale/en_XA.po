@@ -1853,6 +1853,10 @@ msgstr ""
 "[[Other mods run beside Multivoid: %s.\n"
 "We have not tested them in co-op. If something is slow or breaks, try without them first.]]"
 
+#, c-format
+msgid "Other players see a box instead of your model \"%1$s\": %2$s."
+msgstr "[[Other players see a box instead of your model \"%1$s\": %2$s.]]"
+
 msgid "Own colour"
 msgstr "[[Own colour]]"
 
@@ -3544,6 +3548,12 @@ msgstr "[[Your voice]]"
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
 msgstr "[[Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host.]]"
 
+msgid "a file that does not read"
+msgstr "[[a file that does not read]]"
+
+msgid "a name that cannot cross"
+msgstr "[[a name that cannot cross]]"
+
 msgid "all players"
 msgstr "[[all players]]"
 
@@ -3768,6 +3778,15 @@ msgstr "[[the server list]]"
 
 msgid "this device"
 msgstr "[[this device]]"
+
+msgid "too large"
+msgstr "[[too large]]"
+
+msgid "too many parts"
+msgstr "[[too many parts]]"
+
+msgid "too many triangles"
+msgstr "[[too many triangles]]"
 
 msgid "trigger"
 msgstr "[[trigger]]"
