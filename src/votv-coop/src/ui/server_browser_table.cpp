@@ -304,7 +304,7 @@ void WriteRow(RowW& w, const Row& r) {
     const int cheats = r.cheats == 1 ? 1 : 0;
     if (cheats != w.cheatsShown) {
         w.cheatsShown = cheats;
-        E::SetWidgetVisibility(w.cheats, cheats ? 0 : 1);
+        E::SetWidgetVisibility(w.cheats, cheats ? 3 : 1);
     }
     char players[64];
     l10n::Fmt(players, sizeof(players), r.Full() ? l10n::T("%1$d/%2$d full") : l10n::T("%1$d/%2$d"), r.playersCur,

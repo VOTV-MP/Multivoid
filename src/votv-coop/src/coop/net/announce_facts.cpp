@@ -48,9 +48,11 @@ bool g_cheats = false;               // the host's net.cheats row; guarded by g_
 bool g_started = false;              // the host's session listens (SetLobbyStarted); guarded by g_mu
 std::string g_desc;                  // net.description, cut
 // The lobby-facts drill's red arms (the lobby_facts_red row), read once at Install on the game thread: the facts claim names are
-// on whatever the switch says (names_leak), and the host ignores a joiner's hide-my-name bit (self_hide_off).
+// on whatever the switch says (names_leak), the host ignores a joiner's hide-my-name bit (self_hide_off), and a change of the
+// cheats switch asks for no beat (cheats_unasked).
 bool g_leakRed = false;
 bool g_selfHideRed = false;
+bool g_cheatsUnaskedRed = false;
 std::atomic<bool> g_hosting{false};
 std::atomic<bool> g_readPosted{false};
 std::atomic<void (*)()> g_requestBeat{nullptr};
@@ -147,7 +149,7 @@ void OnCheatsRow() {
     }
     if (!changed) return;
     UE_LOGI("announce_facts: cheats in the server list %s", on ? "on" : "off");
-    if (g_hosting.load()) AskForBeat();
+    if (g_hosting.load() && !g_cheatsUnaskedRed) AskForBeat();
 }
 
 // The reads only the game thread may make: the save's day, and the mode while it has not read. Posted by RequestRead.
@@ -163,14 +165,12 @@ void ReadOnGameThread() {
     }
     if (mode < 0) mode = ue_wrap::game_mode::ReadLocal();
     const bool custom = coop::content_policy::host_offer::AnyHostOffer();
-    const bool cheats = coop::config::ResolveFlag(CR::rows::net_cheats);
     std::lock_guard<std::mutex> lk(g_mu);
     // The day the game's own screens show is the save's Z + 1: Z is 0 on the first in-game day (the slot's default is
     // X:0 Y:0 Z:0, saveSlot.cpp:25), and the lobby sends 0 as "not read". So the facts carry 1 or more.
     if (haveDay) g_day = std::clamp<int>(day + 1, 1, kDayMax);
     if (mode >= 0) g_mode = mode;
     g_custom = custom;
-    g_cheats = cheats;
 }
 
 // The host's one offer list changed (a kind's row announced or retired), game thread: the next beat carries the answer.
@@ -187,6 +187,7 @@ void Install() {
     const std::string red = coop::config::ResolveEnum(CR::rows::lobby_facts_red);
     g_leakRed = red == "names_leak";
     g_selfHideRed = red == "self_hide_off";
+    g_cheatsUnaskedRed = red == "cheats_unasked";
     RL::SubscribeSlotReplaced(&OnSlotReplaced);
     RL::SubscribeNick(&OnNick);
     RL::SubscribeShowName(&OnShowName);
@@ -208,7 +209,6 @@ void BeginHosting() {
         g_day = 0;
         g_mode = -1;
         g_custom = false;
-        g_cheats = false;
         g_started = false;
     }
     g_hosting.store(true);
@@ -223,7 +223,6 @@ void EndHosting() {
     g_day = 0;
     g_mode = -1;
     g_custom = false;
-    g_cheats = false;
     g_started = false;
 }
 

@@ -5,6 +5,7 @@
 #include "coop/dev/building_nail_selftest.h"
 #include "coop/dev/join_code_handoff.h"
 #include "coop/interactables/atv_seat_table.h"
+#include "coop/net/beat_gap.h"
 #include "coop/player/nickname_arbiter.h"
 #include "coop/props/prop_drive_rules.h"
 #include "coop/props/prop_record_claims.h"
@@ -50,6 +51,9 @@ void RunOnce() {
     // And a client's check of the passenger rows a host block carries: a slot past the last, a slot twice, the driver, one bad
     // row beside a good one. No honest host sends any of them.
     static const bool kSeatRowsOk = coop::atv_seat_table::RunRowsSelftest();
+    // And the bound on the lobby heartbeat's asked beats, from given times: a drill would need a clock to see it.
+    static const bool kBeatGapOk = coop::net::RunBeatGapSelftest();
+    (void)kBeatGapOk;
     (void)kSeatRowsOk;
     (void)kJoinDrainingOk;
     (void)kNickArbiterOk;

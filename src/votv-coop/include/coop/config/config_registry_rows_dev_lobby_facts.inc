@@ -11,10 +11,10 @@ CFG_ENUM(lobby_facts_drill, "lobby_facts_drill", "dev", "off", "off|host|client"
     "host's row shows day, mode, custom and cheats with no guest in (step 0), joins (1), reads the lobby's detail until it holds the host's nick with its flag and its own, each "
     "seconds-in-game within the time it measured (2), finds the host's nick by its first 3 letters (3), then after the "
     "host's beat with the names off asks the detail again: it must say names_hidden with no player, and a find of the "
-    "same letters must miss (4), and the list, read every 5 s, must show the host's new cheats word within 10 s of the flip "
-    "(5). A client run with net.show_my_name off must not be in the detail (the count stays 2).")
-CFG_ENUM(lobby_facts_red, "lobby_facts_red", "dev", "off", "off|names_leak|self_hide_off", "VOTVCOOP_LOBBY_FACTS_RED",
+    "same letters must miss (4); then the host's cheats switch must ask for a beat within 5 s, and one of the three list "
+    "reads after the answered beat must show the new word (5). A client run with net.show_my_name off must not be in the detail (the count stays 2).")
+CFG_ENUM(lobby_facts_red, "lobby_facts_red", "dev", "off", "off|names_leak|self_hide_off|cheats_unasked", "VOTVCOOP_LOBBY_FACTS_RED",
     "Developer red arm of the lobby-facts drill; never set; the HOST. names_leak -- the host announces names: true with "
     "its players while its list-names switch is off, so step 4's detail carries nicks and the drill must FAIL there. "
     "self_hide_off -- the host ignores the join's hide-my-name bit, so a client that hides is listed and the drill must "
-    "FAIL at step 2.")
+    "FAIL at step 2. cheats_unasked -- a change of the cheats switch asks for no beat, so the drill must FAIL at step 5.")

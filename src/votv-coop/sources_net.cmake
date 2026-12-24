@@ -68,6 +68,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/lobby_code.cpp
     src/coop/net/lobby_detail.cpp
     src/coop/net/lobby_find.cpp
+    src/coop/net/beat_gap_selftest.cpp
     src/coop/net/lobby_announcer.cpp
     src/coop/net/lobby_announcer_code.cpp
     src/coop/net/lobby_announcer_events.cpp

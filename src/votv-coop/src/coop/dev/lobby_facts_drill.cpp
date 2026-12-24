@@ -57,7 +57,10 @@ constexpr int kFindSec = 30;
 constexpr int kBeatSec = 90;
 constexpr int64_t kSlackMs = 35000;       // one beat and the round trip: what a seconds-in-game may be off by
 constexpr int kRefreshMs = 5000;          // the list is asked this often while a step waits on it, as an open browser asks
-constexpr int64_t kCheatsShownMs = 10000; // step 5's requirement: the host's switch shows in a list within this
+constexpr int64_t kFlipAskMs = 5000;      // step 5: the cheats switch asks for a beat within this
+constexpr uint64_t kCheatsReads = 3;      // step 5: list reads after the signal, the last of which must show the word
+constexpr int kCheatsSec = 60;
+constexpr const char* kFlipFailed = "F";  // the host's `cheats_flip` signal when it judged step 5 failed
 // The master serves the list from a body it built up to this long before (LOBBIES_CACHE_TTL, server/src/lobby.rs).
 constexpr int kListCacheMs = 5000;
 constexpr const char* kGuestTag = "guest ";   // the host's `guest_beat` signal: this, then the nick it stored
@@ -212,12 +215,17 @@ bool Find(const std::string& master, const std::string& letters, LF::Result& out
 
 bool Hit(const LF::Result& r, const std::string& id) { return std::find(r.ids.begin(), r.ids.end(), id) != r.ids.end(); }
 
-// Step 5: the host flips its cheats switch and says the new word and the wall clock of the flip; the list, asked at an open
-// browser's cadence and by nothing else, must show it within kCheatsShownMs. A list that lands later, or none that shows it
-// by then, cannot make that true any more: FAIL. No list at all since the flip is INVALID. False when the step did not hold.
+// Step 5: the host flips its cheats switch; its signal comes once the master has answered a beat that carried the new word,
+// with that word and the wall clock of the flip. The list reads that land after the signal are counted (the drill has had
+// none out since step 0): the first that shows the word holds the step, and the third that still does not is a FAIL, as the
+// master serves a list up to kListCacheMs old and a read is asked every kRefreshMs. False when the step did not hold.
 bool CheatsFlipShows(const std::string& lobbyId) {
     std::string flip;
     if (!PS::AwaitText("cheats_flip", flip, kDetailSec)) return false;
+    if (flip == kFlipFailed) {
+        ClientFails("step 5: the host judged it failed");
+        return false;
+    }
     char* mid = nullptr;
     const long want = std::strtol(flip.c_str(), &mid, 10);
     const long long flippedSysMs = mid != flip.c_str() ? std::strtoll(mid, nullptr, 10) : 0;
@@ -227,33 +235,35 @@ bool CheatsFlipShows(const std::string& lobbyId) {
         return false;
     }
     const uint64_t base = sm::RowsDataGeneration();
-    int64_t lastRefresh = 0, sinceMs = 0;
+    int64_t lastRefresh = 0;
+    uint64_t reads = 0;
     bool shown = false;
     std::vector<Row> rows;
-    if (!PS::WaitFor("a list that shows the host's cheats word", kRowSec, [&] {
+    if (!PS::WaitFor("the list reads after the host's cheats signal", kCheatsSec, [&] {
             const int64_t now = NowMs();
             if (now - lastRefresh >= kRefreshMs) {
                 sm::Refresh();
                 lastRefresh = now;
             }
-            sinceMs = SystemMs() - flippedSysMs;
-            if (sm::RowsDataGeneration() == base) return false;
+            const uint64_t landed = sm::RowsDataGeneration() - base;
+            if (landed == reads) return false;
+            reads = landed;
             sm::CopyRows(rows);
             for (const Row& r : rows)
                 if (r.lobbyId == lobbyId && r.cheats == want) shown = true;
-            return shown || sinceMs > kCheatsShownMs;
+            return shown || reads >= kCheatsReads;
         }))
         return false;
-    if (!shown || sinceMs > kCheatsShownMs) {
+    const double seconds = static_cast<double>(SystemMs() - flippedSysMs) / 1000.0;
+    if (!shown) {
         char why[160];
-        std::snprintf(why, sizeof(why), "step 5: the list %s cheats %ld %lld ms after the host's switch (the limit is %lld)",
-                      shown ? "first shows" : "does not show", want, static_cast<long long>(sinceMs),
-                      static_cast<long long>(kCheatsShownMs));
+        std::snprintf(why, sizeof(why), "step 5: %llu list reads after the host's signal do not show cheats %ld (%.1f s after the "
+                      "switch)", static_cast<unsigned long long>(reads), want, seconds);
         ClientFails(why);
         return false;
     }
-    UE_LOGI("lobby-facts: step 5 held -- the list shows cheats %ld, %lld ms after the host's switch", want,
-            static_cast<long long>(sinceMs));
+    UE_LOGI("lobby-facts: step 5 held -- the list shows cheats %ld, %.1f s after the host's switch (read %llu after its signal)",
+            want, seconds, static_cast<unsigned long long>(reads));
     return true;
 }
 
@@ -432,7 +442,7 @@ void RunClient() {
     if (!CheatsFlipShows(host.lobbyId)) return;
     PS::Mark("client_done", "P");
     RV::Say(kTag, RV::Outcome::Pass, "day, mode, custom and cheats with no guest; the detail's nicks and times; the find; no name "
-            "once the switch was off; then the cheats switch shown in the list in time");
+            "once the switch was off; then the cheats switch shown in the list");
 }
 
 // ---- the host ----
@@ -474,6 +484,45 @@ void OnGuestNick(int slot, const std::wstring& nick) {
 
 void OnGuestShow(int slot, bool show) {
     if (slot != 0 && !show) g_guestSettled.store(true);
+}
+
+// Step 5's host half: the cheats switch flipped for the session. The switch alone must ask for a beat within kFlipAskMs; the
+// signal goes when the master has answered a beat that carried the new word. False when the step did not hold.
+bool FlipCheats() {
+    const uint64_t askedBefore = sm::RequestedBeatsSent();
+    const uint32_t answeredBefore = sm::LastAnsweredBeat().count;
+    bool on = false, flipped = false;
+    int64_t flippedMs = 0, flippedSysMs = 0;
+    OnGT([&] {
+        on = !coop::config::ResolveFlag(CR::rows::net_cheats);
+        flippedMs = NowMs();
+        flippedSysMs = SystemMs();
+        flipped = coop::config::SetForSession(CR::rows::net_cheats, on ? "1" : "0") != coop::config::SetResult::Refused;
+    });
+    if (!flipped) {
+        RV::Say(kTag, RV::Outcome::Invalid, "step 5: net.cheats could not be set for the session");
+        return false;
+    }
+    bool asked = false;
+    if (!PS::WaitFor("the beat the cheats switch asked for", kBeatSec, [&] {
+            asked = sm::RequestedBeatsSent() > askedBefore;
+            return asked || NowMs() - flippedMs >= kFlipAskMs;
+        }))
+        return false;
+    if (!asked) {
+        PS::Mark("cheats_flip", std::string(kFlipFailed));
+        RV::Say(kTag, RV::Outcome::Fail, "step 5: the host asked for no beat within 5 s of the flip");
+        return false;
+    }
+    if (!PS::WaitFor("the master to answer a beat with the new cheats word", kBeatSec, [&] {
+            const coop::net::lobby::AnsweredBeat b = sm::LastAnsweredBeat();
+            return b.count > answeredBefore && b.cheats == on;
+        }))
+        return false;
+    char flipText[48];
+    std::snprintf(flipText, sizeof(flipText), "%d %lld", on ? 1 : 0, static_cast<long long>(flippedSysMs));
+    PS::Mark("cheats_flip", std::string(flipText));
+    return true;
 }
 
 void RunHost() {
@@ -549,22 +598,7 @@ void RunHost() {
                 return PS::Peek("step4", ignored) || PS::Peek("client_done", ignored);
             }))
             return;
-        if (PS::Peek("step4", ignored)) {
-            bool on = false, flipped = false;
-            int64_t flippedSysMs = 0;
-            OnGT([&] {
-                on = !coop::config::ResolveFlag(CR::rows::net_cheats);
-                flippedSysMs = SystemMs();
-                flipped = coop::config::SetForSession(CR::rows::net_cheats, on ? "1" : "0") != coop::config::SetResult::Refused;
-            });
-            if (!flipped) {
-                RV::Say(kTag, RV::Outcome::Invalid, "step 5: net.cheats could not be set for the session");
-                return;
-            }
-            char flipText[48];
-            std::snprintf(flipText, sizeof(flipText), "%d %lld", on ? 1 : 0, static_cast<long long>(flippedSysMs));
-            PS::Mark("cheats_flip", std::string(flipText));
-        }
+        if (PS::Peek("step4", ignored) && !FlipCheats()) return;
         if (!PS::AwaitText("client_done", done, kDetailSec + kRowSec)) return;
     }
     if (done == "P") RV::Say(kTag, RV::Outcome::Pass, "the client judged every step");

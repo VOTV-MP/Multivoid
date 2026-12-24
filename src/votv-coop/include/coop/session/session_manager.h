@@ -192,7 +192,7 @@ void SetLinksSource(net::lobby::LobbyLinks (*fn)());
 void SetFactsSource(net::lobby::LobbyFacts (*facts)(), void (*prepare)());
 
 // Ask the lobby's heartbeat to send its beat now (a change the master must hear before the next 30 s mark; see
-// LobbyAnnouncer::RequestBeat for the 5 s gap). Any thread; a no-op with no lobby.
+// LobbyAnnouncer::RequestBeat for the bound on asked beats). Any thread; a no-op with no lobby.
 void RequestLobbyBeat();
 
 // How many beats asked for by RequestLobbyBeat the master has answered: the event a drill waits on. Any thread.

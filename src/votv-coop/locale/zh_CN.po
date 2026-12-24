@@ -2341,7 +2341,7 @@ msgstr "目前无法移除"
 
 #: src/ui/server_browser_pane.cpp
 msgid "Not said"
-msgstr ""
+msgstr "未说明"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Nothing"
@@ -3027,7 +3027,7 @@ msgstr "显示游戏版本或模组版本与你不同的服务器（无法加入
 
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers where cheats are on."
-msgstr ""
+msgstr "显示已启用作弊的服务器。"
 
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers with nobody in them but the host."
@@ -5409,12 +5409,12 @@ msgstr "版本"
 #: src/ui/server_browser_filter.cpp
 msgctxt "server_browser"
 msgid "With cheats"
-msgstr ""
+msgstr "已开作弊"
 
 #: src/ui/server_browser_table.cpp
 msgctxt "server_browser"
 msgid "cheats"
-msgstr ""
+msgstr "作弊"
 
 #: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"

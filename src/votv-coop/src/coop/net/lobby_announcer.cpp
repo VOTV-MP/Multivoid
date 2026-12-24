@@ -2,6 +2,7 @@
 
 #include "coop/net/lobby_announcer.h"
 #include "coop/game_build/game_build.h"
+#include "coop/net/beat_gap.h"
 
 #include "coop/build_trust/build_trust.h"
 #include "coop/config/config.h"
@@ -560,15 +561,15 @@ void LobbyAnnouncer::HeartbeatLoop() {
     int retryS = 0;          // seconds the next re-announce waits after a failure; 0: at once
     int waitS = 30;          // seconds before the next beat or re-announce
     std::string lastFields;  // the field names of the last beat, said again only when they change
-    std::chrono::steady_clock::time_point requestedAt{};  // when the last requested beat went
+    BeatGap gap;             // the bound on asked beats
     while (!stop_.load() && !coop::shutdown::IsShuttingDown()) {
-        // A beat asked for by RequestBeat ends the wait, at most one in 5 s (a switch may be flipped often): a sooner one is
-        // kept and carries the last values, and the 30 s cadence restarts after it. A re-create waits for no such gap.
+        // An asked beat (RequestBeat) ends the wait when BeatGap allows it and is kept until then; a re-create is never held.
         for (int i = 0; i < waitS * 2 && !stop_.load() && !coop::shutdown::IsShuttingDown() &&
-                        !(beatNow_.load() && (recreate_.load() || std::chrono::steady_clock::now() - requestedAt >= std::chrono::seconds(5))); ++i)
+                        !(beatNow_.load() && (recreate_.load() || gap.Ready(std::chrono::steady_clock::now()))); ++i)
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
         if (stop_.load() || coop::shutdown::IsShuttingDown()) break;
         const bool requested = beatNow_.exchange(false);
+        if (requested) gap.Took(std::chrono::steady_clock::now());
         // A renew whose answer was lost dropped the held pair: the lobby is created again now, and the master names the code
         // it holds for this host.
         if (recreate_.exchange(false)) { forgotten = true; retryS = 0; }
@@ -624,7 +625,6 @@ void LobbyAnnouncer::HeartbeatLoop() {
             }
             continue;
         }
-        if (requested) requestedAt = std::chrono::steady_clock::now();
 
         // The credential the host's session holds is reported while it is one of this lobby's, so the
         // master can renew it or re-send the renewal the host missed; a session holding another is not
