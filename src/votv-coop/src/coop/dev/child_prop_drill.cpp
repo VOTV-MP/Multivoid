@@ -15,6 +15,8 @@
 #include "coop/dev/drill_hand.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_drive.h"
+#include "coop/player/remote_player.h"
 #include "coop/props/child_prop_break.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/net_pump.h"
@@ -83,10 +85,10 @@ bool Rejoined() {
     return r;
 }
 
-// HOST: Arm, (fire: Burn,) Live, then run: Far, Join, Swing, Both; alone: Leave, Rejoin.
+// HOST: Arm, (fire: Burn,) Live, then run: Eye, Far, Join, Swing, Both; alone: Leave, Rejoin.
 // CLIENT: slot 1 run: Arm, Live, Far, Walk, Swing, Both; fire: Arm, Live; alone: Arm, Live, Leave. Slot 2: Arm, Join, Both.
 // The rejoiner: Arm, Join.
-enum class Step : uint8_t { Arm, Burn, Live, Far, Join, Walk, Swing, Both, Leave, Rejoin, Done };
+enum class Step : uint8_t { Arm, Burn, Live, Eye, Far, Join, Walk, Swing, Both, Leave, Rejoin, Done };
 Step g_step = Step::Arm;
 bool g_isHost = false;
 uint64_t g_stepMs = 0;
@@ -283,10 +285,19 @@ void HostTick(coop::net::Session* s) {
             Next(Step::Leave);
             return;
         }
+        Next(Step::Eye);
+        return;
+    case Step::Eye: {
+        // A swing is judged by the eye the sender's puppet holds as it arrives. A joiner is world-ready before his first
+        // pose, and a swing asked then is refused for "no eye", which says nothing of the reach.
+        coop::RemotePlayer& guest = coop::puppet_drive::Puppet(1);
+        ue_wrap::FVector eye{};
+        if (!guest.valid() || !guest.HasPose() || !guest.TryGetEyePosition(eye)) return;
         g_refused0 = CP::DevRefused();
         DC::Say(W("host far"));
         Next(Step::Far);
         return;
+    }
     case Step::Far: {
         std::string rest;
         if (!DC::SeenRestOf(W("c1 far="), &rest)) return;
