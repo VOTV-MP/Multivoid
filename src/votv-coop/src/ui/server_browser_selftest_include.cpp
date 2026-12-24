@@ -79,6 +79,36 @@ bool PickBox() {
     return false;
 }
 
+// The filter itself asked about a row that says cheats on, off and nothing: with the box off only "on" is left out, with it on
+// none is. The box is pressed through its own Toggle and pressed back.
+bool CheatsBoxLeavesRight() {
+    Row r;
+    r.playersCur = 2;
+    r.playersMax = 4;
+    r.cheats = -1;
+    if (F::Leaves(r)) {
+        UE_LOGE("server_browser_native: INCLUDE INVALID -- another include box leaves out the row the cheats check stands on, so "
+                "what the cheats box leaves out is UNMEASURED -- not passing.");
+        return false;
+    }
+    bool right = true;
+    for (int pass = 0; pass < 2; ++pass) {
+        const bool included = F::Includes(F::Include::Cheats);
+        for (const int cheats : {1, 0, -1}) {
+            r.cheats = cheats;
+            const bool want = cheats == 1 && !included;
+            if (F::Leaves(r) == want) continue;
+            right = false;
+            UE_LOGE("server_browser_native: INCLUDE FAIL -- with the cheats box %s, a row with cheats %d is %s.",
+                    included ? "on" : "off", cheats, want ? "kept" : "left out");
+        }
+        F::Toggle(F::Box(F::Include::Cheats));
+    }
+    if (right)
+        UE_LOGW("server_browser_native: INCLUDE CHEATS PASS -- the box off leaves out a row with cheats on and no other.");
+    return right;
+}
+
 }  // namespace
 
 Move Run(int step, const Frame& f) {
@@ -100,7 +130,7 @@ Move Run(int step, const Frame& f) {
                         "-- not passing.", open ? "the include boxes were not laid out" : "the browser did not re-open");
                 return Jump(kDblFind);   // the ladder ends on the DOUBLE CLICK JOIN verdict, whatever came before
             }
-            if (!PickBox()) return Jump(kDblFind);
+            if (!CheatsBoxLeavesRight() || !PickBox()) return Jump(kDblFind);
             break;
         }
         case kBoxClick1:

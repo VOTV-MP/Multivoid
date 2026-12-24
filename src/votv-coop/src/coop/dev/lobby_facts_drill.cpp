@@ -56,7 +56,8 @@ constexpr int kDetailSec = 150;
 constexpr int kFindSec = 30;
 constexpr int kBeatSec = 90;
 constexpr int64_t kSlackMs = 35000;       // one beat and the round trip: what a seconds-in-game may be off by
-constexpr int kRefreshMs = 5000;          // the list is asked this often while a step waits on it
+constexpr int kRefreshMs = 5000;          // the list is asked this often while a step waits on it, as an open browser asks
+constexpr int64_t kCheatsShownMs = 10000; // step 5's requirement: the host's switch shows in a list within this
 // The master serves the list from a body it built up to this long before (LOBBIES_CACHE_TTL, server/src/lobby.rs).
 constexpr int kListCacheMs = 5000;
 constexpr const char* kGuestTag = "guest ";   // the host's `guest_beat` signal: this, then the nick it stored
@@ -123,15 +124,15 @@ bool SecondsSinceStamp(const std::string& text, int64_t replySysMs, int64_t& sec
     return true;
 }
 
-// The host's `beat_facts` signal: the day, mode and custom flag of the beat the master answered, three integers and a space
-// between each. False when the text is anything else.
-bool ParseBeatSignal(const std::string& text, int& day, int& mode, int& custom) {
+// The host's `beat_facts` signal: the day, mode, custom flag and cheats word of the beat the master answered, four integers
+// and a space between each. False when the text is anything else.
+bool ParseBeatSignal(const std::string& text, int& day, int& mode, int& custom, int& cheats) {
     const char* at = text.c_str();
-    int* const out[3] = {&day, &mode, &custom};
-    for (int i = 0; i < 3; ++i) {
+    int* const out[4] = {&day, &mode, &custom, &cheats};
+    for (int i = 0; i < 4; ++i) {
         char* end = nullptr;
         const long v = std::strtol(at, &end, 10);
-        if (end == at || (i < 2 && *end != ' ') || (i == 2 && *end != '\0')) return false;
+        if (end == at || (i < 3 && *end != ' ') || (i == 3 && *end != '\0')) return false;
         *out[i] = static_cast<int>(v);
         at = end + 1;
     }
@@ -211,6 +212,51 @@ bool Find(const std::string& master, const std::string& letters, LF::Result& out
 
 bool Hit(const LF::Result& r, const std::string& id) { return std::find(r.ids.begin(), r.ids.end(), id) != r.ids.end(); }
 
+// Step 5: the host flips its cheats switch and says the new word and the wall clock of the flip; the list, asked at an open
+// browser's cadence and by nothing else, must show it within kCheatsShownMs. A list that lands later, or none that shows it
+// by then, cannot make that true any more: FAIL. No list at all since the flip is INVALID. False when the step did not hold.
+bool CheatsFlipShows(const std::string& lobbyId) {
+    std::string flip;
+    if (!PS::AwaitText("cheats_flip", flip, kDetailSec)) return false;
+    char* mid = nullptr;
+    const long want = std::strtol(flip.c_str(), &mid, 10);
+    const long long flippedSysMs = mid != flip.c_str() ? std::strtoll(mid, nullptr, 10) : 0;
+    if ((want != 0 && want != 1) || flippedSysMs <= 0) {
+        RV::Say(kTag, RV::Outcome::Invalid, "step 5: the host's flip signal is no signal ('%s')", flip.c_str());
+        PS::Mark("client_done", "I");
+        return false;
+    }
+    const uint64_t base = sm::RowsDataGeneration();
+    int64_t lastRefresh = 0, sinceMs = 0;
+    bool shown = false;
+    std::vector<Row> rows;
+    if (!PS::WaitFor("a list that shows the host's cheats word", kRowSec, [&] {
+            const int64_t now = NowMs();
+            if (now - lastRefresh >= kRefreshMs) {
+                sm::Refresh();
+                lastRefresh = now;
+            }
+            sinceMs = SystemMs() - flippedSysMs;
+            if (sm::RowsDataGeneration() == base) return false;
+            sm::CopyRows(rows);
+            for (const Row& r : rows)
+                if (r.lobbyId == lobbyId && r.cheats == want) shown = true;
+            return shown || sinceMs > kCheatsShownMs;
+        }))
+        return false;
+    if (!shown || sinceMs > kCheatsShownMs) {
+        char why[160];
+        std::snprintf(why, sizeof(why), "step 5: the list %s cheats %ld %lld ms after the host's switch (the limit is %lld)",
+                      shown ? "first shows" : "does not show", want, static_cast<long long>(sinceMs),
+                      static_cast<long long>(kCheatsShownMs));
+        ClientFails(why);
+        return false;
+    }
+    UE_LOGI("lobby-facts: step 5 held -- the list shows cheats %ld, %lld ms after the host's switch", want,
+            static_cast<long long>(sinceMs));
+    return true;
+}
+
 // Step 2's judgement of the detail against the host's stamps: a seat's seconds-in-game is within kSlackMs of the time since
 // the host took that seat. `guestS` is -1 for a client that keeps its name out (it has no entry). `guestNick` is the name the
 // host stored for the client, which its nickname arbiter may have changed from the one the client typed. Empty when it holds,
@@ -256,12 +302,13 @@ void RunClient() {
         RV::Say(kTag, RV::Outcome::Invalid, "no master address is chosen (VOTVCOOP_NET_MASTER_CUSTOM)");
         return;
     }
-    // Step 0: the host, with no guest. The host says when the master has answered a beat that carried its day, mode and custom
-    // flag; the first list built after that beat is judged against what the beat carried.
+    // Step 0: the host, with no guest. The host says when the master has answered a beat that carried its day, mode, custom
+    // flag and cheats word; the first list built after that beat is judged against what the beat carried.
     std::string beatText;
     if (!PS::AwaitText("beat_facts", beatText, kListedSec + kRowSec)) return;
-    int beatDay = 0, beatMode = -1, beatCustom = -1;
-    if (!ParseBeatSignal(beatText, beatDay, beatMode, beatCustom) || beatDay < 1 || beatMode < 0 || beatCustom < 0) {
+    int beatDay = 0, beatMode = -1, beatCustom = -1, beatCheats = -1;
+    if (!ParseBeatSignal(beatText, beatDay, beatMode, beatCustom, beatCheats) || beatDay < 1 || beatMode < 0 || beatCustom < 0 ||
+        beatCheats < 0) {
         RV::Say(kTag, RV::Outcome::Invalid, "step 0: the host's beat signal is no signal ('%s')", beatText.c_str());
         PS::Mark("client_done", "I");
         return;
@@ -270,12 +317,13 @@ void RunClient() {
     if (!WaitRowsAfterBeat("a list the master built after the host's beat", kRowSec, rows)) return;
     const Row host = rows.front();
     // The row may come from a later beat than the one signalled, and a later beat may carry the next day: the day never
-    // goes down, the mode and the flag do not change in this drill.
-    if (host.day < beatDay || host.mode != beatMode || host.custom != beatCustom) {
-        char why[220];
+    // goes down, the mode, the flag and the cheats word do not change before step 5.
+    if (host.day < beatDay || host.mode != beatMode || host.custom != beatCustom || host.cheats != beatCheats) {
+        char why[260];
         std::snprintf(why, sizeof(why),
-                      "step 0: the first list after a beat that carried day %d, mode %d, custom %d shows day %d, mode %d, custom %d",
-                      beatDay, beatMode, beatCustom, host.day, host.mode, host.custom);
+                      "step 0: the first list after a beat that carried day %d, mode %d, custom %d, cheats %d shows day %d, "
+                      "mode %d, custom %d, cheats %d",
+                      beatDay, beatMode, beatCustom, beatCheats, host.day, host.mode, host.custom, host.cheats);
         return ClientFails(why);
     }
     if (host.playersCur != 1) {
@@ -283,8 +331,9 @@ void RunClient() {
         PS::Mark("client_done", "I");
         return;
     }
-    UE_LOGI("lobby-facts: step 0 held -- the first list after the host's beat shows day %d, mode %d, custom %d (the beat carried "
-            "day %d, mode %d, custom %d)", host.day, host.mode, host.custom, beatDay, beatMode, beatCustom);
+    UE_LOGI("lobby-facts: step 0 held -- the first list after the host's beat shows day %d, mode %d, custom %d, cheats %d (the "
+            "beat carried day %d, mode %d, custom %d, cheats %d)", host.day, host.mode, host.custom, host.cheats, beatDay, beatMode,
+            beatCustom, beatCheats);
 
     // Step 1: the client joins the row through the master, as a player does (a LanDirect env host's row hands out its
     // address, a P2P one's its identity and the relay).
@@ -379,8 +428,11 @@ void RunClient() {
         return ClientFails("step 4: the detail still carries player names after the host turned its list-names switch off");
     if (!Find(master, letters, found)) return;
     if (Hit(found, host.lobbyId)) return ClientFails("step 4: a find still finds the host's name after its list-names switch went off");
+    PS::Mark("step4");
+    if (!CheatsFlipShows(host.lobbyId)) return;
     PS::Mark("client_done", "P");
-    RV::Say(kTag, RV::Outcome::Pass, "day, mode and custom with no guest; the detail's nicks and times; the find; then no name once the switch was off");
+    RV::Say(kTag, RV::Outcome::Pass, "day, mode, custom and cheats with no guest; the detail's nicks and times; the find; no name "
+            "once the switch was off; then the cheats switch shown in the list in time");
 }
 
 // ---- the host ----
@@ -445,10 +497,10 @@ void RunHost() {
             return beat.day > 0 && beat.mode >= 0;
         }))
         return;
-    UE_LOGI("lobby-facts: host signals the master took a beat with day %d, mode %d, custom %d", beat.day, beat.mode,
-            beat.custom ? 1 : 0);
-    char beatText[48];
-    std::snprintf(beatText, sizeof(beatText), "%d %d %d", beat.day, beat.mode, beat.custom ? 1 : 0);
+    UE_LOGI("lobby-facts: host signals the master took a beat with day %d, mode %d, custom %d, cheats %d", beat.day, beat.mode,
+            beat.custom ? 1 : 0, beat.cheats ? 1 : 0);
+    char beatText[64];
+    std::snprintf(beatText, sizeof(beatText), "%d %d %d %d", beat.day, beat.mode, beat.custom ? 1 : 0, beat.cheats ? 1 : 0);
     PS::Mark("beat_facts", std::string(beatText));
     std::string ignored;
     // Step 2's event: the guest's name (or hide) is in the snapshot, and the master has answered a beat asked for after that, so
@@ -492,7 +544,28 @@ void RunHost() {
                          [&] { return sm::RequestedBeatsSent() > before; }))
             return;
         PS::Mark("names_off");
-        if (!PS::AwaitText("client_done", done, kDetailSec + kFindSec + kBeatSec)) return;
+        // Step 5's event: the client's step 4 held (or it ended the run). The host flips its cheats switch for the session.
+        if (!PS::WaitFor("the client's step 4", kDetailSec + kFindSec + kBeatSec, [&] {
+                return PS::Peek("step4", ignored) || PS::Peek("client_done", ignored);
+            }))
+            return;
+        if (PS::Peek("step4", ignored)) {
+            bool on = false, flipped = false;
+            int64_t flippedSysMs = 0;
+            OnGT([&] {
+                on = !coop::config::ResolveFlag(CR::rows::net_cheats);
+                flippedSysMs = SystemMs();
+                flipped = coop::config::SetForSession(CR::rows::net_cheats, on ? "1" : "0") != coop::config::SetResult::Refused;
+            });
+            if (!flipped) {
+                RV::Say(kTag, RV::Outcome::Invalid, "step 5: net.cheats could not be set for the session");
+                return;
+            }
+            char flipText[48];
+            std::snprintf(flipText, sizeof(flipText), "%d %lld", on ? 1 : 0, static_cast<long long>(flippedSysMs));
+            PS::Mark("cheats_flip", std::string(flipText));
+        }
+        if (!PS::AwaitText("client_done", done, kDetailSec + kRowSec)) return;
     }
     if (done == "P") RV::Say(kTag, RV::Outcome::Pass, "the client judged every step");
     else if (done == "F") RV::Say(kTag, RV::Outcome::Fail, "the client judged a step failed");

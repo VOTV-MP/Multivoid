@@ -6,12 +6,13 @@ CFG_ENUM(lobby_facts_drill, "lobby_facts_drill", "dev", "off", "off|host|client"
     "Drill, two peers against a REAL master on loopback (the server crate's coop-master), VOTVCOOP_CAN_DIR on "
     "both, VOTVCOOP_NET_MASTER_CUSTOM=127.0.0.1:<port> on both ('rig: VERDICT lobby-facts PASS|FAIL|INVALID'). host -- the "
     "env host (scenario play, net.role host): it lists its lobby, and when the client's find has passed it turns "
-    "net.list_names off for the session and waits for the master to answer the beat that asks for. client -- a peer at the "
-    "main menu (scenario menu, no net.role): it refreshes the list until the host's row shows day, mode and custom with no "
-    "guest in (step 0), joins (1), reads the lobby's detail until it holds the host's nick with its flag and its own, each "
+    "net.list_names off for the session and waits for the master to answer the beat that asks for; then it flips net.cheats "
+    "for the session (5). client -- a peer at the main menu (scenario menu, no net.role): it refreshes the list until the "
+    "host's row shows day, mode, custom and cheats with no guest in (step 0), joins (1), reads the lobby's detail until it holds the host's nick with its flag and its own, each "
     "seconds-in-game within the time it measured (2), finds the host's nick by its first 3 letters (3), then after the "
     "host's beat with the names off asks the detail again: it must say names_hidden with no player, and a find of the "
-    "same letters must miss (4). A client run with net.show_my_name off must not be in the detail (the count stays 2).")
+    "same letters must miss (4), and the list, read every 5 s, must show the host's new cheats word within 10 s of the flip "
+    "(5). A client run with net.show_my_name off must not be in the detail (the count stays 2).")
 CFG_ENUM(lobby_facts_red, "lobby_facts_red", "dev", "off", "off|names_leak|self_hide_off", "VOTVCOOP_LOBBY_FACTS_RED",
     "Developer red arm of the lobby-facts drill; never set; the HOST. names_leak -- the host announces names: true with "
     "its players while its list-names switch is off, so step 4's detail carries nicks and the drill must FAIL there. "
