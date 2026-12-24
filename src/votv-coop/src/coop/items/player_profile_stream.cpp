@@ -277,6 +277,25 @@ void OnUploadEnd(uint32_t epoch, B::Handle handle, const B::SendStatus& st) {
     for (const auto& fn : g_upload.TakeEnded()) fn(done);
 }
 
+// One profile to the host, carrying `serial`.
+bool SendUpload(std::vector<uint8_t> blob, uint64_t hash, uint32_t serial, std::function<void(bool)> ended) {
+    const uint32_t epoch = g_upload.Epoch();
+    const B::Handle handle = Send(0, std::move(blob), 0, serial, [epoch](B::Handle h, const B::SendStatus& st) {
+        OnUploadEnd(epoch, h, st);
+    });
+    if (!handle.Valid()) return false;
+    g_upload.Began(handle, hash, Clock::now(), std::move(ended));
+    return true;
+}
+
+// [dev] pack_hold_profile: the last profile that went, to go once more as it was.
+struct LastSent {
+    std::vector<uint8_t> blob;
+    uint64_t hash = 0;
+    uint32_t serial = 0;
+};
+LastSent g_lastSent;
+
 void SendOwedNews(int slot) {
     HandOver& h = g_hand[slot];
     const uint32_t epoch = h.epoch;
@@ -330,13 +349,16 @@ bool Due(uint64_t hash, Clock::duration cadence) { return g_upload.Due(hash, Clo
 bool Applied(uint64_t hash) { return g_upload.Applied(hash); }
 
 bool SendToHost(std::vector<uint8_t> blob, uint64_t hash, std::function<void(bool)> ended) {
-    const uint32_t epoch = g_upload.Epoch();
-    const B::Handle handle = Send(0, std::move(blob), 0, g_coveredSerial, [epoch](B::Handle h, const B::SendStatus& st) {
-        OnUploadEnd(epoch, h, st);
-    });
-    if (!handle.Valid()) return false;
-    g_upload.Began(handle, hash, Clock::now(), std::move(ended));
-    return true;
+    static const bool s_keeps = coop::config::ResolveFlag(::coop::config_registry::rows::pack_hold_profile);
+    if (s_keeps) g_lastSent = LastSent{blob, hash, g_coveredSerial};
+    return SendUpload(std::move(blob), hash, g_coveredSerial, std::move(ended));
+}
+
+bool ResendLast(std::function<void(bool done, uint32_t serial)> ended) {
+    if (g_lastSent.blob.empty()) return false;
+    LastSent last = std::exchange(g_lastSent, LastSent{});
+    return SendUpload(std::move(last.blob), last.hash, last.serial,
+                      [serial = last.serial, ended = std::move(ended)](bool done) { ended(done, serial); });
 }
 
 bool PushOwed(int slot) {
@@ -421,6 +443,7 @@ void OnDisconnectForSlot(int slot) {
 
 void OnDisconnect() {
     g_upload.Forget();
+    g_lastSent = LastSent{};
     g_heldSerial = 0;
     g_coveredSerial = 0;
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) OnDisconnectForSlot(slot);

@@ -24,9 +24,10 @@ bool GiveFromClass(const std::wstring& className);
 // could not run; `added` is AddEquipment's own answer, false with its hint on the screen. Game thread.
 bool GiveRecord(const save_record::SaveRecord& r, bool& added);
 
-// Take off what stands in equipment slot `slot` by the game's RemoveEquipment(slot, drop=false): an actor is spawned at
-// the camera, loads the slot's record and goes into the inventory, or stays in the world when it does not fit; the slot
-// is blanked either way. False when the call could not run; `removed` is the verb's answer. Game thread.
-bool TakeOff(int32_t slot, bool& removed);
+// Take off what stands in equipment slot `slot` by the game's RemoveEquipment(slot, drop): an actor is spawned at the
+// camera and loads the slot's record. With `drop` false it goes into the inventory, or stays in the world when it does
+// not fit; with `drop` true it is left in the world. The slot is blanked either way. False when the call could not run;
+// `removed` is the verb's answer. Game thread.
+bool TakeOff(int32_t slot, bool drop, bool& removed);
 
 }  // namespace ue_wrap::begin_equipment

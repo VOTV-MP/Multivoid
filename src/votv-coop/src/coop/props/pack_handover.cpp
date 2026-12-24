@@ -284,6 +284,16 @@ void Tick() {
     coop::player_inventory_sync::SendProfileNow(g_session);
 }
 
+void OnGranted() {
+    if (!g_holding) return;  // [dev] pack_hold_profile alone
+    const uint32_t eid = g_eid;
+    const bool sent = PST::ResendLast([eid](bool done, uint32_t serial) {
+        if (done) UE_LOGI("pack_handover: held profile answered eid=%u serial=%u", eid, serial);
+        else UE_LOGW("pack_handover: the held profile was not taken eid=%u serial=%u", eid, serial);
+    });
+    if (!sent) UE_LOGW("pack_handover: no held profile to send eid=%u", eid);
+}
+
 void OnDisconnect() {
     g_held.reset();
     g_kept.clear();

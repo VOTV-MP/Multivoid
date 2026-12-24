@@ -50,7 +50,8 @@ CFG_FLAG(pack_gate_off, "pack_gate_off", "dev", false, "VOTVCOOP_PACK_GATE_OFF",
     "Developer red arm (the CLIENT) of the backpack hand-over: a backpack's equip() runs on the client as the game wrote "
     "it, and the host is not asked.")
 CFG_FLAG(pack_hold_profile, "pack_hold_profile", "dev", false, "VOTVCOOP_PACK_HOLD_PROFILE",
-    "Developer arm (the CLIENT) of the backpack hand-over: from the first ask on, the client sends the host no profile.")
+    "Developer arm (the CLIENT) of the backpack hand-over: from the first ask on, the client sends the host no new profile; "
+    "the last one sent before the ask goes once more, with its old serial, when the grant's reply is in.")
 CFG_FLAG(pack_stale_ok, "pack_stale_ok", "dev", false, "VOTVCOOP_PACK_STALE_OK",
     "Developer red arm (the HOST) of the backpack hand-over: a guest's profile older than the hand-over is stored all "
     "the same.")

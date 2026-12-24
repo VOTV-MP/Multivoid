@@ -22,6 +22,10 @@ void Install(coop::net::Session* session);
 // Guest: the next try at filing a pack held in memory; a flag test when none is held.
 void Tick();
 
+// Guest: the host granted the ask. Only the dev row pack_hold_profile acts on it: the last profile sent before the ask
+// goes once more, and 'pack_handover: held profile answered' follows when the host has taken it.
+void OnGranted();
+
 // The session ended: a pack held or kept goes with it.
 void OnDisconnect();
 

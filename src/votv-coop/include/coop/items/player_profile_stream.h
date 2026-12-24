@@ -56,6 +56,10 @@ bool Due(uint64_t hash, std::chrono::steady_clock::duration cadence);
 // dropped. Else `ended`, when given, runs once, when the newest stream ends, told whether the host applied it.
 bool SendToHost(std::vector<uint8_t> blob, uint64_t hash, std::function<void(bool)> ended);
 
+// [dev] pack_hold_profile: the last profile SendToHost queued goes once more, byte for byte, under the serial it carried.
+// False when none was kept or no stream took it. `ended` is told whether the host applied it, and that serial.
+bool ResendLast(std::function<void(bool done, uint32_t serial)> ended);
+
 // Whether the newest stream carried `hash` and the host applied it.
 bool Applied(uint64_t hash);
 

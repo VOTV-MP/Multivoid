@@ -376,7 +376,7 @@ void GiveBack() {
     const inv::EquipRecord worn = now.equipment[slot];
     const std::wstring wornSlot = SlotOf(worn.data);
     bool removed = false;
-    if (!BE::TakeOff(slot, removed)) { Invalid("M1 take off", "RemoveEquipment did not run"); return; }
+    if (!BE::TakeOff(slot, /*drop=*/false, removed)) { Invalid("M1 take off", "RemoveEquipment did not run"); return; }
     inv::PlayerInventory after;
     if (!inv::ReadAll(after)) { Invalid("M1 take off", "the inventory does not read after RemoveEquipment"); return; }
     const char* where = "nowhere";

@@ -13,6 +13,7 @@
 #include "coop/props/container_contents_io.h"
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/container_slice_wire.h"
+#include "coop/props/pack_handover.h"
 #include "coop/session/net_pump.h"
 
 #include "l10n/l10n.h"
@@ -613,6 +614,7 @@ void OnReply(const coop::net::ContainerActReplyPayload& p) {
             ReplayPut();
             break;
         case ContainerActFamily::Equip:
+            coop::props::pack_handover::OnGranted();
             break;
         default:
             SendCommit(g_rec.id, g_rec.eid, 0);

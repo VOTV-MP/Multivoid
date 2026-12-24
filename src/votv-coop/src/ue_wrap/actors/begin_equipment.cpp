@@ -91,12 +91,12 @@ bool GiveRecord(const save_record::SaveRecord& r, bool& added) {
     return true;
 }
 
-bool TakeOff(int32_t slot, bool& removed) {
+bool TakeOff(int32_t slot, bool drop, bool& removed) {
     removed = false;
     void* gm = world_singleton::Gamemode();
     void* fn = gm ? R::FindFunction(R::ClassOf(gm), L"RemoveEquipment") : nullptr;
     ParamFrame f(fn);
-    if (!fn || !f.valid() || !f.Set<int32_t>(L"index", slot) || !f.Set<bool>(L"drop", false) || !Call(gm, f))
+    if (!fn || !f.valid() || !f.Set<int32_t>(L"index", slot) || !f.Set<bool>(L"drop", drop) || !Call(gm, f))
         return false;
     removed = f.Get<bool>(L"return");
     return true;

@@ -21,11 +21,8 @@
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/world/world_singleton.h"
 
 #include <windows.h>
 
@@ -39,7 +36,6 @@ namespace coop::dev::pack_drill::detail {
 namespace {
 
 namespace E    = ue_wrap::engine;
-namespace R    = ue_wrap::reflection;
 namespace ci   = ue_wrap::container_inventory;
 namespace inv  = ue_wrap::inventory;
 namespace SR   = ue_wrap::save_record;
@@ -110,17 +106,6 @@ uint64_t RefusalsSaid() {
     const coop::hint_feed::Totals t = coop::hint_feed::Read();
     const coop::hint_feed::KindTally& k = t.byKind[static_cast<size_t>(coop::hint_feed::Kind::Refusal)];
     return k.popup + k.chat + k.hidden + k.silenced;
-}
-
-// The game's RemoveEquipment with drop: the pack is left in the world. `removed` is the verb's answer.
-bool TakeOffDropped(int slot, bool& removed) {
-    void* gm = ue_wrap::world_singleton::Gamemode();
-    void* fn = gm ? R::FindFunction(R::ClassOf(gm), L"RemoveEquipment") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    if (!fn || !f.valid() || !f.Set<int32_t>(L"index", slot) || !f.Set<bool>(L"drop", true) || !ue_wrap::Call(gm, f))
-        return false;
-    removed = f.Get<bool>(L"return");
-    return true;
 }
 
 // Whether this peer's copy of the pack stands with what the arm needs it to hold.
@@ -325,7 +310,10 @@ void StepDrop() {
     if (!Heard("drop")) { Waiting(kStepBoundMs, "the host never asked for the take-off"); return; }
     const int slot = WornSlot();
     bool removed = false;
-    if (slot < 0 || !TakeOffDropped(slot, removed)) { Invalid("the pack could not be taken off with drop"); return; }
+    if (slot < 0 || !ue_wrap::begin_equipment::TakeOff(slot, /*drop=*/true, removed)) {
+        Invalid("the pack could not be taken off with drop");
+        return;
+    }
     Say("down 1 %d", removed ? 1 : 0);
     Next(Step::Seen);
 }
@@ -354,7 +342,10 @@ void StepFill() {
     if (step == DP::FillStep::More) return;
     const int slot = WornSlot();
     bool removed = false;
-    if (slot < 0 || !ue_wrap::begin_equipment::TakeOff(slot, removed)) { Invalid("the pack could not be taken off"); return; }
+    if (slot < 0 || !ue_wrap::begin_equipment::TakeOff(slot, /*drop=*/false, removed)) {
+        Invalid("the pack could not be taken off");
+        return;
+    }
     Say("down 2 %d", removed ? 1 : 0);
     Next(Step::Seen);
 }
