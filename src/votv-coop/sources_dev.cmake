@@ -464,6 +464,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/cookier_drill.cpp
     src/coop/dev/possessor_drill.cpp
     src/coop/dev/child_prop_drill.cpp
+    src/coop/dev/open_container_drill.cpp
     src/coop/dev/pried_drill.cpp
     src/coop/dev/screen_visit_drill.cpp
     src/coop/dev/pried_drill_fixture.cpp

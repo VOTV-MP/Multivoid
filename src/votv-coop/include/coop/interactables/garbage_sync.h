@@ -5,7 +5,7 @@
 // physics-handle grab for the bags and bins, and collect-and-morph for trashBitsPile, where the
 // pile destroys itself and spawns N individual items at the player.
 //
-// A garbage container's itemsInside is the host's and reaches every peer (coop/interactables/garbage_bin_sync). A client
+// An open container's itemsInside is the host's and reaches every peer (coop/interactables/garbage_bin_sync). A client
 // that authored it itself would walk a stale array left by a per-peer-divergent spawner roll, dereference a freed actor
 // and crash. So Install() puts in two client-side guards: the container's blueprint body is cancelled, and the garbage
 // spawners are cancelled, leaving the host's rolls the only ones.
@@ -22,8 +22,7 @@ namespace coop::garbage_sync {
 // latches so one success does not pre-empt the other's retry.
 //
 // The container guard PRE-intercepts Aprop_openContainer_C::ReceiveTick alone and cancels
-// the blueprint body when the actor's class is named prop_garbageContainer_C -- a compare of the
-// engine's own names, since the class itself is loaded anew with every world. Local pickup still
+// the blueprint body on a client, for every class that runs it (no class below overrides it). Local pickup still
 // works for the picker; the container's contents and pickup flags come from the host (garbage_bin_sync).
 //
 // The spawner guard cancels event_trashPiles' overlap, arirTrasher's trash and the base

@@ -1,10 +1,10 @@
-// coop/interactables/garbage_bin_sync.h -- what a garbage container holds, and whether it can be picked up, are the
-// host's on every peer.
+// coop/interactables/garbage_bin_sync.h -- what an open container holds, and whether it can be picked up, are the host's
+// on every peer.
 //
-// A garbage container (prop_garbageContainer_C) glues the props that settle inside it: each is frozen, attached and
-// listed in its `itemsInside`, and while the list is not empty the container cannot be held or collected (checkPickup
-// writes propData's canHold and canCollect). A client never runs that tick (coop/interactables/garbage_sync), so its copy
-// showed an empty container that could be picked up. So:
+// An open container (prop_openContainer_C: a garbage container, a bowl, a basket, a shelf) glues the props that settle
+// inside it: each is frozen, attached and listed in its `itemsInside`, and while the list is not empty the container cannot
+// be held or collected (checkPickup writes propData's canHold and canCollect). A client never runs that tick
+// (coop/interactables/garbage_sync), so without this its copy is empty and leaves its contents behind when it moves. So:
 //   - HOST: the add and propAwoken's clear each end in checkPickup, which the script gate watches (a POST): it marks the
 //     container, and the death of a prop it listed, seen at the destroy seam, marks it too. One flush a tick sends each
 //     marked container's contents (the props' keys) and flags when they differ from what the clients were told
