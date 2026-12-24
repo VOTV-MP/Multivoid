@@ -38,10 +38,9 @@ int Paeth(int a, int b, int c) {
     return (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
 }
 
-// One scanline un-filtered from `src` into `dst`; `prev` is the row above (already un-filtered) or null for the first row.
-// The filter type is at most 4 (checked by the caller).
-void Unfilter(uint8_t type, const uint8_t* src, uint8_t* dst, const uint8_t* prev, size_t stride) {
-    constexpr size_t bpp = kBytesPerPixel;
+}  // namespace
+
+void UnfilterRow(uint8_t type, const uint8_t* src, uint8_t* dst, const uint8_t* prev, size_t stride, size_t bpp) {
     switch (type) {
     case 0:
         std::memcpy(dst, src, stride);
@@ -66,8 +65,6 @@ void Unfilter(uint8_t type, const uint8_t* src, uint8_t* dst, const uint8_t* pre
         break;
     }
 }
-
-}  // namespace
 
 const char* RefusalName(Refusal why) {
     switch (why) {
@@ -155,7 +152,7 @@ Refusal Decode(const uint8_t* png, size_t len, Image& out, uint32_t maxSide) {
         for (size_t y = 0; y < h; ++y) {
             const uint8_t* const row = raw.data() + y * (1 + stride);
             uint8_t* const dst = image.rgba.data() + y * stride;
-            Unfilter(row[0], row + 1, dst, prev, stride);
+            UnfilterRow(row[0], row + 1, dst, prev, stride, kBytesPerPixel);
             prev = dst;
         }
         out = std::move(image);

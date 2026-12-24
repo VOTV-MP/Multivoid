@@ -47,6 +47,10 @@ enum class Refusal : uint8_t {
 // A short phrase for each rule, for a log line.
 const char* RefusalName(Refusal why);
 
+// One scanline of `stride` bytes un-filtered from `src` into `dst`; `prev` is the row above (already un-filtered) or null
+// for a first row, `bpp` the whole bytes a pixel takes, at least 1. The filter type is at most 4 (the caller checks it).
+void UnfilterRow(uint8_t type, const uint8_t* src, uint8_t* dst, const uint8_t* prev, size_t stride, size_t bpp);
+
 // Decodes `png`, each side at most `maxSide`, into `out`. None on success; otherwise the first rule broken, with `out`
 // empty.
 Refusal Decode(const uint8_t* png, size_t len, Image& out, uint32_t maxSide = kMaxSide);

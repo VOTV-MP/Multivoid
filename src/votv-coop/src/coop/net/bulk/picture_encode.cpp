@@ -29,8 +29,9 @@ void FitSide(int32_t w, int32_t h, int32_t side, int32_t& outW, int32_t& outH) {
     }
 }
 
-// A box filter: each destination pixel is the mean, per channel, of the source pixels whose span it covers (spans of one or
-// more pixels; the source is read once, the destination written once).
+}  // namespace
+
+// Spans are of one or more pixels; the source is read once, the destination written once.
 void BoxDownscale(const uint8_t* src, int32_t sw, int32_t sh, int32_t dw, int32_t dh, Bytes& out) {
     out.resize(static_cast<size_t>(dw) * dh * kChannels);
     for (int32_t y = 0; y < dh; ++y) {
@@ -51,6 +52,8 @@ void BoxDownscale(const uint8_t* src, int32_t sw, int32_t sh, int32_t dw, int32_
         }
     }
 }
+
+namespace {
 
 // miniz's PNG of RGBA pixels; empty when it made none.
 Bytes MakePng(const uint8_t* rgba, int32_t w, int32_t h) {

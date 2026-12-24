@@ -8,4 +8,5 @@ set(VOTVCOOP_PRINTER_MODEL_SOURCES
     src/coop/printer_model/model_text.cpp
     src/coop/printer_model/model_cfg.cpp
     src/coop/printer_model/model_file.cpp
+    src/coop/printer_model/model_png.cpp
 )

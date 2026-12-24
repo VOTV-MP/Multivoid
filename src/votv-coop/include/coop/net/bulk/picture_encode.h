@@ -55,6 +55,10 @@ struct EncodeResult {
     bool Ok() const { return end == End::Encoded; }
 };
 
+// A box filter over RGBA pixels: `out` takes dw x dh pixels, each the mean per channel of the source pixels whose span it
+// covers. Both sizes are at least 1 and dw <= sw, dh <= sh.
+void BoxDownscale(const uint8_t* src, int32_t sw, int32_t sh, int32_t dw, int32_t dh, Bytes& out);
+
 // The job's work, as a pure function so the worker and the selftest run the same code. `stopping` (the worker's flag) is read
 // before the swap and between size steps. Catches every exception. Runs to the end.
 EncodeResult ProcessEncode(EncodeJob job, const std::atomic<bool>* stopping = nullptr);
