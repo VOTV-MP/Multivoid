@@ -117,7 +117,7 @@ std::deque<QueuedCommit> g_commits;
 // popups are off reads these in the chat, which has none.
 enum Line : size_t { kLineGone, kLineReach, kLineNoSpace, kLineLocked, kLineRefused, kLineQueueFull, kLineCantNow,
                      kLineNotAsked, kLineNotReady, kLineLapsed, kLineBusy,
-                     kLineEmptyFirst, kLineCannotCarry, kLineNotNow, kLineCount };
+                     kLineEmptyFirst, kLineCannotCarry, kLineNotNow, kLineDead, kLineCount };
 constexpr uint64_t kShowEveryMs = 5000;
 uint64_t g_shownAt[kLineCount] = {};
 bool g_shown[kLineCount] = {};
@@ -174,6 +174,9 @@ void ShowRefusal(uint8_t reason) {
         return;
     case ContainerActReason::NotNow:
         Show(kLineNotNow, l10n::T("That backpack can't be taken right now; try again in a moment."));
+        return;
+    case ContainerActReason::Dead:
+        Show(kLineDead, l10n::T("You can't do that while you are down."));
         return;
     case ContainerActReason::WrongFamily:
     case ContainerActReason::Granted:
@@ -557,7 +560,8 @@ void Tick() {
             static_cast<unsigned>(g_rec.eid), static_cast<unsigned long long>(waited));
     g_expired.push_back(Expired{g_rec.id, g_rec.eid, now, g_rec.family});
     coop::props::container_contents_sync::ForgetApplied(g_rec.eid);
-    ShowNotAsked();
+    // An equip takes no commit: the host may still grant it, and the pack then comes all the same.
+    if (static_cast<ContainerActFamily>(g_rec.family) != ContainerActFamily::Equip) ShowNotAsked();
     Close();
 }
 

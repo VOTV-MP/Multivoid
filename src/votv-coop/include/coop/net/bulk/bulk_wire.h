@@ -50,8 +50,9 @@ inline constexpr uint8_t kReasonMax = 12;
 // BulkBeginPayload::type, one number per customer; each registers its own row (bulk_types.h). 3 is the record type: a
 // prop's save record or a container's contents past the blob lane's chunk ceiling, its lane named by meta byte 0
 // (coop/props/record_feeder.h). 4 is the file type: one file of custom content asked for by its SHA-256, host to client
-// only (file_type.h, coop/content_fetch). 5 is the player profile, both ways, meta byte 0 of the host's push the number
-// of containers that came back empty from a conversion (coop/items/player_profile_stream); 0 is unused.
+// only (file_type.h, coop/content_fetch). 5 is the player profile, both ways: meta byte 0 of the host's push is the number
+// of containers that came back empty from a conversion, and bytes 1-4 are a hand-over's serial
+// (coop/items/player_profile_stream). Type 0 is unused.
 inline constexpr uint8_t kTypeSave = 1;
 inline constexpr uint8_t kTypePicture = 2;
 inline constexpr uint8_t kTypeRecord = 3;

@@ -13,10 +13,13 @@
 #include "coop/net/session.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/player_profile_store.h"
+#include "coop/player/players_registry.h"
+#include "coop/props/container_act_host.h"
 #include "coop/props/container_act_request.h"
 #include "coop/props/container_act_state.h"
 #include "coop/props/container_birth.h"
 #include "coop/props/prop_drop_intent.h"
+#include "coop/props/prop_hold.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/player_handshake.h"
 
@@ -38,6 +41,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -118,9 +122,13 @@ sg::Verdict PreEquip(const sg::Call& c) {
         return coop::net_pump::IsInAnnouncedWorld(c.object) ? sg::Verdict::Run : NotYet();
     const Worn worn = ReadWorn();
     if (worn == Worn::NoRoom) return sg::Verdict::Run;
-    if (worn == Worn::Unread || coop::props::container_birth::IsBirthSlice(eid) ||
-        !coop::player_inventory_sync::ProfileReported())
-        return NotYet();
+    if (worn == Worn::Unread || coop::props::container_birth::IsBirthSlice(eid)) return NotYet();
+    if (!coop::player_inventory_sync::ProfileReported()) {   // does not pass by itself
+        coop::hint_feed::Say(std::string(l10n::T("Your items are not being saved in this session, so this backpack "
+                                                 "stays here.")),
+                             coop::hint_feed::Kind::Refusal);
+        return sg::Verdict::Cancel;
+    }
     caw::Request r;
     r.family = static_cast<uint8_t>(ContainerActFamily::Equip);
     r.eid = eid;
@@ -144,7 +152,8 @@ bool File(SR::SaveRecord r) {
     if (r.nestedCarried) {
         // [dev] the cannotfile arm.
         static const bool s_fail = coop::config::ResolveFlag(::coop::config_registry::rows::pack_file_fail);
-        if (s_fail || !ci::PlaceNested(save, r, SR::ClassLoad::Immediate)) return false;
+        std::unordered_set<int32_t> given;  // a second container of one key takes its own slot, as at a join's apply
+        if (s_fail || !ci::PlaceNested(save, r, SR::ClassLoad::Immediate, &given)) return false;
         r.nestedCarried = false;  // placed: the record writer must not place it a second time
         r.nested.clear();
     }
@@ -188,6 +197,14 @@ bool AllCarried(const SR::SaveRecord& r) {
 // contents, added to the inventory list of the guest's stored profile (a worn entry has a name, key and tag that only the
 // game's AddEquipment writes), the news sent under a new serial, the prop ended, its counted items seeded as the guest's.
 ContainerActReason HandOver(uint8_t slot, uint32_t eid, uint32_t& serial, const char*& why) {
+    if (coop::players::Registry::Get().LifeOf(slot) == coop::players::PuppetLife::Dead) {
+        why = "the asker is down";
+        return ContainerActReason::Dead;
+    }
+    if (PST::GuidHeldByNewerJoin(slot)) {
+        why = "a later join holds the identity";
+        return ContainerActReason::NotNow;
+    }
     void* const actor = EL::LivePropActor(eid);
     if (!actor) {
         why = "the pack is gone";
@@ -275,7 +292,9 @@ void OnDisconnect() {
 }
 
 bool Waits(uint32_t eid) {
-    return coop::props::container_act_state::Live().HoldOn(eid) ||
+    for (int slot = 1; slot < coop::net::kMaxPeers; ++slot)
+        if (coop::prop_hold::ReservedEid(slot) == eid) return true;
+    return coop::props::container_act_state::Live().HoldOn(eid) || coop::props::container_act_host::OwesRestore(eid) ||
            coop::props::container_birth::Awaited(EL::LivePropActor(eid), 0);
 }
 

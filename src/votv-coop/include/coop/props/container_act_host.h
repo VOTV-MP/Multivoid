@@ -38,6 +38,7 @@ void OnRequestChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 void OnCommitChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 void NoteBadSender();                             // the dispatcher saw a sender outside 1..kMaxPeers-1
 void NoteShortPayload(uint8_t senderSlot);        // the dispatcher saw a short payload
+bool OwesRestore(uint32_t eid);                   // a record owed back into container `eid` is not written yet
 void RunSelftest();                               // the pure decisions, once per start; NOT the game thread
 
 // The host's dev counters (TallyOf). The Put* terms are the put's refusals, each by name; ReservationLapsed counts

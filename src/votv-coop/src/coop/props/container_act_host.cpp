@@ -179,9 +179,7 @@ void Restore(cas::Hold h, const char* why) { Place(std::move(h), why, cre::Sourc
 // The container is free of a hold for the overlap puts that waited on it, unless an escrow restore on it is still owed:
 // the room that restore needs is not a put's to fill. The owed write that lands frees it then (RetryOwed).
 void Freed(uint32_t eid) {
-    for (const Owed& o : g_restoreOwed)
-        if (o.hold.eid == eid) return;
-    overlap::OnContainerFree(eid);
+    if (!OwesRestore(eid)) overlap::OnContainerFree(eid);
 }
 
 // The one place a hold's end is acted on, whatever ended it: an escrow's record is restored; a reservation is released
@@ -528,6 +526,10 @@ const char* CommitName(CommitStep s) {
 void Install(coop::net::Session* session) {
     g_session = session;
     overlap::Install(session);
+}
+
+bool OwesRestore(uint32_t eid) {
+    return std::any_of(g_restoreOwed.begin(), g_restoreOwed.end(), [eid](const Owed& o) { return o.hold.eid == eid; });
 }
 
 void Tick() {

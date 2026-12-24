@@ -4419,7 +4419,7 @@ msgstr "Играть всё равно можно. Это сообщение б�
 msgid "You can talk again."
 msgstr "Вы снова можете говорить и писать в чат."
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "You can't do that while you are down."
 msgstr "Пока вы лежите, это сделать нельзя."
 
@@ -4562,6 +4562,10 @@ msgstr "Ваш ключ игрока изменился во время обме
 #: src/coop/net/end_reason.cpp
 msgid "Your identity proof did not verify."
 msgstr "Ваш ключ игрока не прошёл проверку."
+
+#: src/coop/props/pack_handover.cpp
+msgid "Your items are not being saved in this session, so this backpack stays here."
+msgstr "Ваши вещи в этой сессии не сохраняются, поэтому рюкзак остаётся на месте."
 
 #: src/coop/session/host_code.cpp
 msgid "Your join code changed"

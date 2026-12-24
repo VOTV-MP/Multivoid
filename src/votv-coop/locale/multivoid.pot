@@ -4385,7 +4385,7 @@ msgstr ""
 msgid "You can talk again."
 msgstr ""
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "You can't do that while you are down."
 msgstr ""
 
@@ -4527,6 +4527,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Your identity proof did not verify."
+msgstr ""
+
+#: src/coop/props/pack_handover.cpp
+msgid "Your items are not being saved in this session, so this backpack stays here."
 msgstr ""
 
 #: src/coop/session/host_code.cpp

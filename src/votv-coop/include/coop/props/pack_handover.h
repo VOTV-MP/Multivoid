@@ -1,5 +1,6 @@
 // coop/props/pack_handover.h -- a backpack a guest puts on reaches it through its stored profile. The guest's equip() on
-// a shared pack is not run: the host is asked (the Equip family of the container act). On a grant the host writes the pack
+// a shared pack is not run: the host is asked (the Equip family of the container act); where the game would only say no
+// (no free slot, or a pack worn), equip() runs as the game wrote it. On a grant the host writes the pack
 // into that profile and ends the prop for everybody, news of it comes to the guest on the profile stream
 // (coop/items/player_profile_stream), and the guest files the pack into its own world. MTA removes a pickup and then
 // gives, host authored (reference/mtasa-blue/Server/mods/deathmatch/logic/CPickup.cpp). Game thread.
@@ -26,7 +27,8 @@ void OnDisconnect();
 
 // ---- host: the judge's terms for a guest's ask (coop/props/container_act_host) ----
 
-// Whether the ask for the pack `eid` waits: a hold stands on it, or its contents have not arrived.
+// Whether the ask for the pack `eid` waits: a hold or a slot's reservation stands on it, a record is still owed back
+// into it, or its contents have not arrived.
 bool Waits(uint32_t eid);
 
 // Whether `eid` names a backpack.

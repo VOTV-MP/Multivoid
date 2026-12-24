@@ -74,12 +74,16 @@ bool PushToSlot(int slot, std::vector<uint8_t> blob, uint8_t emptied, std::funct
 // ---- host: news of a hand-over, to that guest ----
 
 // Owe the slot `blob` as news under its next serial and send it; returns the serial, 0 for no such slot. It goes again
-// after a stream of it ends without the guest taking it, a second later or more, until one does or the slot departs.
+// after a stream of it ends without the guest taking it, after a wait that doubles from 1 s to 30 s, until one does or
+// the slot departs.
 // `eid` names the prop in the log.
 uint32_t SendNews(int slot, uint32_t eid, std::vector<uint8_t> blob);
 
 // Whether the slot's newest hand-over has no profile that covers it yet.
 bool Uncovered(int slot);
+
+// Whether another seat holds the slot's identity by a later join, so the slot's profiles are refused.
+bool GuidHeldByNewerJoin(int slot);
 
 // Sends again the news that is due.
 void Tick();

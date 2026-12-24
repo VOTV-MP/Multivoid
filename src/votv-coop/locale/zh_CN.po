@@ -5256,7 +5256,7 @@ msgstr "你仍然可以继续玩。这个游戏版本不会再显示此消息。
 msgid "You can talk again."
 msgstr "你可以重新说话和聊天了。"
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
 msgid "You can't do that while you are down."
 msgstr "你倒下的时候不能这样做。"
@@ -5426,6 +5426,11 @@ msgstr "你的身份在交换过程中发生了变化。"
 #, fuzzy
 msgid "Your identity proof did not verify."
 msgstr "你的身份证明验证未通过。"
+
+#: src/coop/props/pack_handover.cpp
+#, fuzzy
+msgid "Your items are not being saved in this session, so this backpack stays here."
+msgstr "本次游戏中你的物品不会被保存，所以这个背包留在原地。"
 
 #: src/coop/session/host_code.cpp
 #, fuzzy

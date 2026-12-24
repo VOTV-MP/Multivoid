@@ -3920,15 +3920,16 @@ static_assert(sizeof(PropActCommitPayload) == 8, "PropActCommitPayload must be 8
 // stream (coop/props/pack_handover).
 enum class ContainerActFamily : uint8_t { Take = 1, PutRecord = 2, Equip = 3 };
 enum class ContainerActReason : uint8_t { Granted = 0, Gone = 1, Reach = 2, NoSpace = 3, Locked = 4, Refused = 5,
-                                          QueueFull = 6, WrongFamily = 7, Lapsed = 8, CannotCarry = 9, NotNow = 10 };
+                                          QueueFull = 6, WrongFamily = 7, Lapsed = 8, CannotCarry = 9, NotNow = 10,
+                                          Dead = 11 };
 // Lapsed: the sender let a reservation of the host's run out its deadline, so its next put is refused for a spell.
 // CannotCarry: the backpack's contents cannot go into the sender's profile whole. NotNow: that profile cannot take a
-// hand-over at this moment.
-inline constexpr uint8_t kContainerActReasons = 11;  // Granted..NotNow: the per-reason counter width
+// hand-over at this moment. Dead: the asker's player is down.
+inline constexpr uint8_t kContainerActReasons = 12;  // Granted..Dead: the per-reason counter width
 
 struct ContainerActReplyPayload {
     uint16_t id;       // 2 -- the request's id
-    uint8_t  granted;  // 1 -- 1 with reason 0, or 0 with reason 1..10
+    uint8_t  granted;  // 1 -- 1 with reason 0, or 0 with reason 1..11
     uint8_t  reason;   // 1 -- ContainerActReason
 };
 static_assert(sizeof(ContainerActReplyPayload) == 4, "ContainerActReplyPayload must be 4 bytes");

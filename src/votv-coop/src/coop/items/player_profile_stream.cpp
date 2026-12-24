@@ -56,28 +56,27 @@ bool LaterJoin(const std::string& guid, uint16_t playerNo, const std::string& ot
     return !guid.empty() && guid == otherGuid && static_cast<int16_t>(otherNo - playerNo) > 0;
 }
 
-bool GuidHeldByNewerJoin(int slot) {
-    const coop::roster_ledger::Row& mine = coop::roster_ledger::Get(slot);
-    for (int other = 1; other < coop::net::kMaxPeers; ++other) {
-        if (other == slot) continue;
-        const coop::roster_ledger::Row& row = coop::roster_ledger::Get(other);
-        if (row.occupied() && LaterJoin(mine.guid, mine.playerNo, row.guid, row.playerNo)) return true;
-    }
-    return false;
-}
-
-// Whether a piece of news is to be sent: owed, none of its streams on the way, and a second past one that failed.
+// Whether a piece of news is to be sent: owed, none of its streams on the way, and past the wait after one that failed,
+// a wait that doubles from 1 s to 30 s.
 struct NewsLatch {
     bool owed = false;
     bool onWay = false;
+    bool said = false;  // a failure of this news was said
     Clock::time_point retryAt{};
+    std::chrono::seconds wait = kRetryFirst;
 
     bool Due(Clock::time_point now) const { return owed && !onWay && now >= retryAt; }
     void Sent() { onWay = true; }
-    void Ended(bool done, Clock::time_point now) {
+    // True for the first failure of this news, the one that is said.
+    bool Ended(bool done, Clock::time_point now) {
         onWay = false;
-        if (done) owed = false;
-        else retryAt = now + kPushAgain;
+        if (done) {
+            owed = false;
+            return false;
+        }
+        retryAt = now + wait;
+        wait = (std::min)(wait * 2, std::chrono::seconds(kRetryMost));
+        return !std::exchange(said, true);
     }
 };
 
@@ -291,16 +290,16 @@ void SendOwedNews(int slot) {
             HandOver& owed = g_hand[slot];
             if (epoch != owed.epoch || !(ended == owed.handle)) return;
             const bool done = st.state == B::SendState::Done;
-            owed.latch.Ended(done, Clock::now());
+            const bool say = owed.latch.Ended(done, Clock::now());
             if (done) owed.blob = {};
-            else
+            else if (say)
                 UE_LOGW("player_profile_stream: slot %d did not take hand-over %u (%s) -- sent again", slot, owed.newest,
                         B::ReasonName(st.reason));
         }, /*kind=*/1);
     }
     if (!handle.Valid()) {
-        h.latch.Ended(false, Clock::now());
-        UE_LOGW("player_profile_stream: no stream for slot %d's hand-over %u -- sent again", slot, h.newest);
+        if (h.latch.Ended(false, Clock::now()))
+            UE_LOGW("player_profile_stream: no stream for slot %d's hand-over %u -- sent again", slot, h.newest);
         return;
     }
     h.handle = handle;
@@ -368,6 +367,16 @@ bool PushToSlot(int slot, std::vector<uint8_t> blob, uint8_t emptied, std::funct
     g_push[slot].handle = handle;
     g_push[slot].alive = true;
     return true;
+}
+
+bool GuidHeldByNewerJoin(int slot) {
+    const coop::roster_ledger::Row& mine = coop::roster_ledger::Get(slot);
+    for (int other = 1; other < coop::net::kMaxPeers; ++other) {
+        if (other == slot) continue;
+        const coop::roster_ledger::Row& row = coop::roster_ledger::Get(other);
+        if (row.occupied() && LaterJoin(mine.guid, mine.playerNo, row.guid, row.playerNo)) return true;
+    }
+    return false;
 }
 
 void SetNewsHandler(NewsFn fn) { g_newsFn = fn; }
@@ -454,8 +463,16 @@ bool RunSelftest() {
     check(n.Due(t0), "owed news is due");
     n.Sent();
     check(!n.Due(t0 + std::chrono::seconds(30)), "news on its way is not sent again");
-    n.Ended(false, t0);
+    check(n.Ended(false, t0), "the first failure of a piece of news is said");
     check(!n.Due(t0) && n.Due(t0 + std::chrono::seconds(1)), "news a stream did not deliver goes again a second later");
+    n.Sent();
+    check(!n.Ended(false, t0), "the next failures of it are not");
+    check(!n.Due(t0 + std::chrono::seconds(1)) && n.Due(t0 + std::chrono::seconds(2)), "the wait after a failure doubles");
+    for (int i = 0; i < 6; ++i) {
+        n.Sent();
+        n.Ended(false, t0);
+    }
+    check(!n.Due(t0 + std::chrono::seconds(29)) && n.Due(t0 + std::chrono::seconds(30)), "the wait stops at 30 s");
     n.Sent();
     n.Ended(true, t0);
     check(!n.Due(t0 + std::chrono::seconds(30)), "delivered news is never sent again");
