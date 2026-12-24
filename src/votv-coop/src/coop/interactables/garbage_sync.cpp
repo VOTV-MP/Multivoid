@@ -1,6 +1,6 @@
-// coop/interactables/garbage_sync.cpp -- the client's garbage container runs no brain of its own.
-// ONE body is cancelled, prop_openContainer_C::ReceiveTick, on instances whose class is exactly
-// prop_garbageContainer_C; every other open container ticks normally.
+// coop/interactables/garbage_sync.cpp -- a client's open container runs no brain of its own.
+// ONE body is cancelled, prop_openContainer_C::ReceiveTick, on every open container: the garbage container, the bowls,
+// the plates, the baskets, the fridge shelves, the compost bucket.
 //
 // Read from the cook: upright and not held, that body walks a fresh Box.GetOverlappingActors query
 // every 0.25 s and APPENDS each accepted prop to itemsInside, calling setPropProps and
@@ -50,16 +50,15 @@ coop::net::Session* LoadSession() {
 // prop_garbageContainer_C itself does not: it is unloaded with a world and comes back at another address.
 std::atomic<bool> g_installed{false};
 
-// The container bodies cancelled, and the class as the install found it (read by the red garbage_match_pointer alone).
+// The garbage container bodies cancelled (the rejoin drill counts them), and the class as the install found it (read by
+// the red garbage_match_pointer alone).
 std::atomic<uint64_t> g_containerCancels{0};
 std::atomic<void*> g_latchedClass{nullptr};
 
 // Whether `self` is of exactly the class whose name is given: by name, since a class held by pointer from one world matches
 // nothing in the next. The callers keep the engine's own name, which outlives a world, so the compare is two integers: the
 // container body runs at 4 Hz for every open container. EXACT, so a future
-// subclass would not be caught and would need a descendant test here; for the container, the garbage container is the only
-// open-container subclass that matters (the garbage bag derives from the prop base and the bin from the container class,
-// neither on the intercepted target).
+// subclass would not be caught and would need a descendant test here. The container guard asks it for its drills alone.
 bool IsExactly(void* self, const R::FName& className) {
     void* const cls = R::ClassOf(self);
     if (!cls) return false;
@@ -67,25 +66,29 @@ bool IsExactly(void* self, const R::FName& className) {
     return own.ComparisonIndex == className.ComparisonIndex && own.Number == className.Number;
 }
 
-// The interceptor: a client and the garbage class returns true (cancel the blueprint body);
-// the host, or any other open-container subclass, returns false (run normally).
+// The interceptor: a client returns true (cancel the blueprint body); the host returns false (run normally).
 bool OnOpenContainerReceiveTickPre(void* self, void* /*params*/) {
     auto* s = LoadSession();
     // Gated on running, not a bare role: the role is the config's, and the stop never resets it,
     // so a bare role gate keeps cancelling in solo play after a client session ends. A
     // function-body cancel self-restores once gated on running.
     if (!s || !s->running() || s->role() != coop::net::Role::Client) return false;
+    // [dev] open_container_off, the open container drill's red arm: the garbage container alone, as before. The rejoin
+    // drill's red arm, garbage_match_pointer, narrows it to that class as the first world held it.
+    static const bool s_binsOnly = coop::config::ResolveFlag(coop::config_registry::rows::open_container_off);
     static const bool s_byPointer = coop::config::ResolveFlag(coop::config_registry::rows::garbage_match_pointer);
     static const R::FName s_container = ue_wrap::fname_utils::StringToFName(L"prop_garbageContainer_C");
     const bool isGarbage = s_byPointer ? R::ClassOf(self) == g_latchedClass.load(std::memory_order_acquire)
                                        : IsExactly(self, s_container);
-    if (!isGarbage) return false;
+    if ((s_binsOnly || s_byPointer) && !isGarbage) return false;
+    if (isGarbage) g_containerCancels.fetch_add(1, std::memory_order_relaxed);
     // A throttled cancel log, so the path proves it fires the first few times while a 4 Hz tick
-    // (the class's own TickInterval is 0.25 s) over many garbage containers does not drown the
+    // (the class's own TickInterval is 0.25 s) over many open containers does not drown the
     // log. The same throttle policy as the grab observer's per-tick logs.
-    const uint64_t n = g_containerCancels.fetch_add(1, std::memory_order_relaxed) + 1;
+    static std::atomic<uint64_t> sCount{0};
+    const uint64_t n = sCount.fetch_add(1, std::memory_order_relaxed) + 1;
     if (n <= 3 || (n % 300) == 0) {
-        UE_LOGI("garbage_sync[ReceiveTick PRE]: cancelling BP body on client garbage container %p (call #%llu)",
+        UE_LOGI("garbage_sync[ReceiveTick PRE]: cancelling BP body on client open container %p (call #%llu)",
                 self, static_cast<unsigned long long>(n));
     }
     return true;

@@ -318,3 +318,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_floppy.inc"
 // The jointed damage drill and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_jointed.inc"
+// The open container drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_open_container.inc"
