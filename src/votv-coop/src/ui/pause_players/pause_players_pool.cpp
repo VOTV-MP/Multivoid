@@ -302,4 +302,11 @@ std::wstring CardMarkNow(int rank) {
     return out;
 }
 
+void* CardPictureNow(int rank) {
+    void* const btn = g_list.ButtonOfRank(rank);
+    for (const Card& c : g_cards)
+        if (btn && c.btn == btn) return U::ImageBrushTexture(c.image);
+    return nullptr;
+}
+
 }  // namespace ui::pause_players::pool

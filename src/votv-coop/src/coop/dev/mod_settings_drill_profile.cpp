@@ -158,6 +158,7 @@ size_t      g_pickRow = 0;             // the list row this skin pick presses
 std::string g_origColour;              // the name colour row as the config held it
 ue_wrap::CachedObjRef g_menu;
 std::vector<MS::SavedValue> g_saved;
+std::string g_origBackup;              // the backup skin: a shipped pick writes over it, and its row is hidden then
 
 }  // namespace
 
@@ -174,6 +175,7 @@ void Finish(RV::Outcome o, const char* what) {
     if (!g_saved.empty()) {
         MS::Restore(g_saved);
         g_saved.clear();
+        LB::RequestBackupSkin(g_origBackup);
         // The exact row is written back as the config held it, so an unset colour is not left as an explicit white.
         const CR::Row* row = CR::rows::nick_color.row;
         if (g_origColour == (row->defS ? row->defS : "")) CF::ResetValue(CR::rows::nick_color);
@@ -343,6 +345,7 @@ void Effect() {
         if (!MS::Built() || seen.fill == g_before.fill) return;
         g_sawBuilt = true;
         g_saved = MS::Snapshot();
+        g_origBackup = LB::LocalBackupSkinCopy();
         g_origColour = CF::ResolveString(CR::rows::nick_color);
         MS::Restore({{CR::rows::nick_color.row, kSeedColour}});
         game::Baseline(MS::Screen());

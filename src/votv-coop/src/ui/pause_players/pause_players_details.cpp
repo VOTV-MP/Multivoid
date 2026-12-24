@@ -507,6 +507,18 @@ std::wstring DescNow() {
     return out;
 }
 
+std::wstring SkinNow() {
+    std::wstring out;
+    if (g_w.skin) ui::mod_settings::calls::GetText(g_w.skin, L"TextBlock", L"GetText", out);
+    return out;
+}
+
+bool NotHereNow() {
+    std::wstring label;
+    if (g_w.skinLabel) ui::mod_settings::calls::GetText(g_w.skinLabel, L"TextBlock", L"GetText", label);
+    return label == Wide(l10n::T("Skin (not installed)"));
+}
+
 void ForgetDetails() {
     for (void* b : {g_w.mute, g_w.everyone, g_w.slider})
         if (b) WC::Unbind(b);

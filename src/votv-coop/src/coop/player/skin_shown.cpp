@@ -2,6 +2,7 @@
 
 #include "coop/player/skin_shown.h"
 
+#include "coop/dev/backup_skin_red.h"  // [dev] the drill's red arms
 #include "coop/player/client_model.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -57,7 +58,8 @@ void Decide(int slot) {
     }
     const coop::net::SkinRecord& record = s.state.record;
     Verdict verdict = Verdict::None;
-    if (record.tag == 1) {
+    namespace Red = coop::dev::backup_skin_red;
+    if (record.tag == 1 && !Red::Is(Red::Arm::NoConverge)) {
         if (s.asked.Admit(record.value)) {
             verdict = coop::client_model::CanWearSkin(record.value) ? Verdict::Yes : Verdict::No;
         } else if (!s.boundSaid) {
@@ -70,6 +72,9 @@ void Decide(int slot) {
     const bool backupHere =
         verdict == Verdict::Yes || coop::client_model::CanWearSkin(coop::skins::BackupName(record.backup));
     Shown shown = ShownOf(record, verdict, backupHere);
+    // [dev] the drill's red: the backup is ignored, so a pak that is not here leaves the stock body.
+    if (Red::Is(Red::Arm::NoBackup) && verdict != Verdict::Yes && !shown.name.empty())
+        shown.name = coop::skins::kNativeSkinName;
     std::string worn = coop::net::WornName(record, &coop::skins::BackupName);
     const bool changed = worn != s.state.worn || shown.name != s.state.shown || shown.notHere != s.state.notHere;
     s.state.worn = std::move(worn);

@@ -76,6 +76,14 @@ std::wstring DescLine();
 // The guest's own row ("The host lets you: ..."), and the mark beside the name on the card showing `rank`.
 std::wstring OwnRightsLine();
 std::wstring CardMark(int rank);
+// The page opened as the Players button's press does, and the card of `rank` picked as its press does; the details
+// column's "Skin" value, whether the line under it about a skin that is not here stands, and the texture the image of
+// the card of `rank` holds.
+void OpenPage();
+void PickCard(int rank);
+std::wstring SkinLine();
+bool NotHereShown();
+void* CardPicture(int rank);
 
 // The host's rights block (ui/pause_players/pause_players_rights.h): `records` names the one under Seen before, else the
 // seated player's. Every button is null, and the head empty, while the block or the part is not shown. A check is named

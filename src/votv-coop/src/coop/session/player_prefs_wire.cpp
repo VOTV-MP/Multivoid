@@ -2,6 +2,7 @@
 
 #include "coop/session/player_prefs_wire.h"
 
+#include "coop/dev/backup_skin_red.h"  // [dev] the drill's red arm of the walk to the mute bit
 #include "coop/player/skin_registry.h"
 
 #include <utility>
@@ -75,7 +76,9 @@ const char* CheckRosterTail(const uint8_t* p, size_t n, RosterTail* found) {
     const size_t used = coop::net::ReadSkinRecord(p + recordAt, n - recordAt, &record);
     if (used == 0) return "record";
     // [u8 prefs][u8 has][r][g][b]
-    const size_t prefsAt = recordAt + used;
+    // [dev] the drill's red looks behind the record as behind a name: its first byte taken for a length.
+    const bool oldWalk = coop::dev::backup_skin_red::Is(coop::dev::backup_skin_red::Arm::OldWalk);
+    const size_t prefsAt = oldWalk ? recordAt + 1 + p[recordAt] : recordAt + used;
     constexpr size_t kTail = 1 + 4;
     if (prefsAt + kTail != n) return "size";
     if (const char* why = CheckRowPrefsByte(p[prefsAt])) return why;

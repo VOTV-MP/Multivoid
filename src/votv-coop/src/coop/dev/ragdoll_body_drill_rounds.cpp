@@ -35,7 +35,7 @@ uint64_t g_startMs = 0, g_roundMs = 0, g_downMs = 0, g_riseHeardMs = 0;
 bool g_assetOk = false, g_armed = false, g_prepared = false, g_down = false, g_ragSeen = false, g_upIssued = false, g_moved = false;
 bool g_landed = false, g_landTried = false, g_skinAsked = false, g_skinMidAsked = false, g_skinSaved = false;
 ue_wrap::FVector g_landAt{};
-std::string g_origSkin;
+std::string g_origSkin, g_origBackup;
 
 int Rounds() {
     switch (ArmOf()) {
@@ -62,7 +62,10 @@ void StartRound(int round) {
 }
 
 void RestoreSkin() {
-    if (g_skinSaved) coop::local_body::RequestSkin(g_origSkin);
+    if (g_skinSaved) {
+        coop::local_body::RequestSkin(g_origSkin);
+        coop::local_body::RequestBackupSkin(g_origBackup);   // a shipped pick writes over it
+    }
     g_skinSaved = false;
 }
 
@@ -137,6 +140,7 @@ bool Prepare(int r) {
             g_skinAsked = true;
             if (!g_skinSaved) {
                 g_origSkin = coop::local_body::LocalSkinNameCopy();
+                g_origBackup = coop::local_body::LocalBackupSkinCopy();
                 g_skinSaved = true;
             }
             coop::local_body::RequestSkin(SkinFor(r));

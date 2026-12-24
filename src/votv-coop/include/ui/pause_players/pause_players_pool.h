@@ -37,4 +37,7 @@ std::wstring MicTextOfRank(int rank);
 // its widget; empty outside the window.
 std::wstring CardMarkNow(int rank);
 
+// [dev] The texture the image of the card showing `rank` holds; null outside the window.
+void* CardPictureNow(int rank);
+
 }  // namespace ui::pause_players::pool

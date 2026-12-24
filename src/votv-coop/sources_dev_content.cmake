@@ -44,4 +44,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/picture_drill_hostile.cpp
     src/coop/dev/picture_drill_shown.cpp
     src/coop/dev/picture_drill_twolife.cpp
+    src/coop/dev/backup_skin_red.cpp
+    src/coop/dev/backup_skin_drill.cpp
+    src/coop/dev/backup_skin_drill_judge.cpp
 )

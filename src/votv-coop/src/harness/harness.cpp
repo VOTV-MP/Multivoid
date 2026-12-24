@@ -25,6 +25,7 @@
 #include "coop/dev/chat_drill.h"  // [dev] OnBoot: the readers of presented frames ask for them at boot
 #include "coop/dev/show_census.h"  // [dev] OnBoot: its frame timing
 #include "coop/dev/show_drill.h"   // [dev] OnBoot: the same
+#include "coop/dev/backup_skin_drill.h"  // [dev] stages its pick before the skin is read
 #include "coop/dev/input_focus_probe.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_cover_drill.h"
@@ -245,6 +246,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
         ui::identity_notice::Tell(key.trouble == coop::net::peer_identity::KeyTrouble::Unsaved, key.where);
     }
     // The persisted body skin; local_body owns it and the Join reads it from there.
+    coop::dev::backup_skin_drill::StageAtBoot();  // [dev] writes the drill's pick before it is read
     const std::string skin = cfg::ReadPlayerSkin();
     coop::local_body::SetInitialSkin(skin, cfg::ReadBackupSkin(skin));
     // The boot file-versus-schema sweep, after the mints above so the post-mint file is what is

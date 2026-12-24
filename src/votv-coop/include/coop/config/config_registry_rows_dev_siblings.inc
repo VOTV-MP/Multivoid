@@ -248,3 +248,5 @@
 #include "coop/config/config_registry_rows_dev_frame.inc"
 // The red of the fade after a revive: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_death_fade.inc"
+// The backup skin's drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_backup_skin.inc"
