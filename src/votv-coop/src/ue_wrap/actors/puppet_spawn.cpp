@@ -9,6 +9,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"  // ReadComponentVisible, ReadComponentHiddenInGame
+#include "ue_wrap/core/kismet_timer.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
@@ -31,6 +32,10 @@ UE_FACT_FN(kRowBlueprintUpdateAnimation, "puppet_spawn", nullptr, L"BlueprintUpd
 
 namespace {
 
+// Who is a puppet, as SetPuppetBodyTest hands it in; null until then.
+bool (*g_isPuppetBody)(void* ctx, void* actor) = nullptr;
+void* g_isPuppetBodyCtx = nullptr;
+
 // The head-look state gate, puppets only. The two LookAt nodes are the whole sub-graph of state
 // lookAtPlayer in the AnimBP's trunk state machine, and lookingAtPlayer (recomputed every anim
 // update from the angle to the observer's camera, not the look target) is the transition rule:
@@ -39,10 +44,10 @@ namespace {
 // recomputes it after any write and before the state machine reads it; the seam is a Func hook
 // on the AnimBP's own BlueprintUpdateAnimation, re-asserting the flag after the recompute. The
 // hook fires for every instance of the shared AnimBP and writes only when the instance's outer
-// chain is a mainPlayer_C with a null Controller, the puppet discriminator; kerfur NPCs and the
-// local player are untouched.
+// chain is a mainPlayer_C the handed-in test calls a puppet; kerfur NPCs and the local player,
+// seated without a controller or not, are untouched. With no test handed in it writes nothing.
 void HeadGateBUAPost(void* /*context*/, void* animInstance, void* /*result*/) {
-    if (!animInstance) return;
+    if (!animInstance || !g_isPuppetBody) return;
     void* comp = R::OuterOf(animInstance);   // UAnimInstance's outer = its USkeletalMeshComponent
     if (!comp) return;
     void* actor = R::OuterOf(comp);          // component's outer = the owning actor
@@ -50,7 +55,7 @@ void HeadGateBUAPost(void* /*context*/, void* animInstance, void* /*result*/) {
     static void* sMainPlayerClass = nullptr;
     if (!sMainPlayerClass) sMainPlayerClass = R::FindClass(P::name::MainPlayerClass);
     if (!sMainPlayerClass || R::ClassOf(actor) != sMainPlayerClass) return;  // a kerfur NPC exits here
-    if (ReadPtr(actor, P::off::APawn_Controller)) return;                    // the local player exits here
+    if (!g_isPuppetBody(g_isPuppetBodyCtx, actor)) return;                  // the local player exits here
     const int32_t off = ue_wrap::reflected_offset::AnimBP_kerfur_lookingAtPlayer();
     if (off < 0) return;
     WriteAt<bool>(animInstance, off, true);
@@ -87,7 +92,22 @@ void InstallHeadGateHook(void* animClass) {
     }
 }
 
+// The orphan's BeginPlay arms five looping timers: breath, cough, scuba, the hunger sound and the hot object in
+// hand. A timer runs whatever the actor's tick says, and each body is this machine's player's business, so all five
+// are cleared once, after the spawn is finished.
+void ClearOrphanTimers(void* actor) {
+    for (const wchar_t* function : {L"breathTimer", L"cough", L"scubaTimer", L"hungerSound", L"tooHotObject"}) {
+        if (!kismet_timer::Clear(actor, function))
+            UE_LOGW("puppet[MainPlayer]: the %ls timer of orphan %p was not cleared", function, actor);
+    }
+}
+
 }  // namespace
+
+void SetPuppetBodyTest(bool (*isPuppetBody)(void* ctx, void* actor), void* ctx) {
+    g_isPuppetBody = isPuppetBody;
+    g_isPuppetBodyCtx = ctx;
+}
 
 // The mainPlayer_C orphan spawn: the class's mesh_playerVisible carries the body, the IK bones
 // and the AnimBP by class default; the per-screen systems are neutered and a few AnimBP flags
@@ -165,6 +185,7 @@ static void* SpawnPuppetMainPlayer(const FVector& loc,
     // (SetAnimTickAlways below).
     E::SetActorTickEnabled(actor, false);
     UE_LOGI("puppet[MainPlayer]: disabled orphan actor tick (ReceiveTick BP graph suppressed; AnimBP still ticks on mesh)");
+    ClearOrphanTimers(actor);
 
     // Both PostProcessComponents destroyed: they drive the local camera's colour, exposure and
     // gamma, and alive on a puppet they corrupt whichever screen renders it.

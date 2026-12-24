@@ -44,6 +44,10 @@ void* GetComponentSkeletalMeshAsset(void* skinnedComponent);
 void* SpawnPuppet(const FVector& loc, void* skeletalMeshAsset, void* animClass,
                   engine::BeforeFinishFn beforeFinish = nullptr, void* ctx = nullptr);
 
+// Hand in who is a puppet: the head-look state gate, which fires for every body of the shared AnimBP, writes only
+// where `isPuppetBody(ctx, actor)` is true, and writes nothing until a test is handed in. Game thread.
+void SetPuppetBodyTest(bool (*isPuppetBody)(void* ctx, void* actor), void* ctx);
+
 // The puppet's USkeletalMeshComponent (the first such child), cached per actor; nullptr if none.
 void* GetSkeletalMeshComponent(void* puppetActor);
 

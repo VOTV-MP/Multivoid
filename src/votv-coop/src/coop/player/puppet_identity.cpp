@@ -6,6 +6,7 @@
 
 #include "coop/creatures/orb_authority.h"
 #include "coop/player/players_registry.h"
+#include "ue_wrap/actors/puppet.h"  // SetPuppetBodyTest
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -349,6 +350,7 @@ void Install() {
             g_reg[i] = sg::WatchName(*kWatches[i].row, kPiTagBase + i, kWatches[i].pre, kWatches[i].post)
                            ? Reg::Registered : Reg::Refused;
         PL::Registry::Get().SetPuppetCountListener(&OnPuppetCount);
+        ue_wrap::puppet::SetPuppetBodyTest(&IsPuppetBodyFn, nullptr);
     }
     scan::InstallPump(g_gen, g_count);
 }
