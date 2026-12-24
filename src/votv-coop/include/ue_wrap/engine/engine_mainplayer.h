@@ -295,12 +295,7 @@ bool SetMainPlayerAutoRagdollGetup(void* mainPlayer, bool on);
 // Possessed players only.
 bool ForceMainPlayerWakeup(void* mainPlayer);
 
-// AmainPlayer_C::canRagdoll, ragdollMode()'s precondition: false early-outs every ragdoll cause.
-// The Killer Wisp false-grab window forces it false on the host, since an HP pin cannot stop a
-// ragdoll death. Resolved by property name, then a masked write. Game thread.
-bool SetMainPlayerCanRagdoll(void* mainPlayer, bool allowed);
-
-// Read the same bool back, so a test can assert the gate took.
+// AmainPlayer_C::canRagdoll, ragdollMode()'s precondition: false early-outs every ragdoll cause. Game thread.
 bool ReadMainPlayerCanRagdoll(void* mainPlayer, bool& allowed);
 
 // AmainPlayer_C::"Add Player Damage" on a possessed pawn: it runs through that pawn's armour BP and

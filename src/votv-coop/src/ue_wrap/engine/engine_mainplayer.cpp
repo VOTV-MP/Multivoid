@@ -660,20 +660,15 @@ namespace {
 // The can-ragdoll flag: the ragdoll verb's own pre-condition early-out, and the single choke
 // point for every ragdoll cause on a pawn, death included, since the dead flag is set only
 // through the fallen path, reachable only from the ragdoll verb, whose first instruction
-// checks this flag. Two lanes hold it shut: the killer-wisp false-grab belt (the drop notify
-// fires an unconditional ragdoll death from bytecode we cannot intercept, and a health pin
-// cannot stop a ragdoll death while this flag can) and the knockout-respawn death gate. A
-// plain blueprint bool with no setter and no write sites in the player's own bytecode, so
-// nothing in the game fights our value. The byte and mask are cached once: property layout
-// is stable for a game build (only class pointers go stale across level travel, and none is
-// cached here).
+// checks this flag. The byte and mask are cached once: property layout is stable for a game
+// build (only class pointers go stale across level travel, and none is cached here).
 bool ResolveCanRagdoll(void* mainPlayer, uint8_t*& byteOut, uint8_t& maskOut) {
     static int32_t sCanRagByte = -1;
     static uint8_t sCanRagMask = 0;
     if (sCanRagByte < 0) {
         int32_t b = -1; uint8_t m = 0;
         if (!R::FindBoolProperty(R::ClassOf(mainPlayer), L"canRagdoll", b, m)) {
-            UE_LOGW("engine: mainPlayer canRagdoll bool not resolvable -- ragdoll gate unavailable");
+            UE_LOGW("engine: mainPlayer canRagdoll bool not resolvable");
             return false;
         }
         sCanRagByte = b; sCanRagMask = m;
@@ -683,14 +678,6 @@ bool ResolveCanRagdoll(void* mainPlayer, uint8_t*& byteOut, uint8_t& maskOut) {
     return true;
 }
 }  // namespace
-
-bool SetMainPlayerCanRagdoll(void* mainPlayer, bool allowed) {
-    if (!mainPlayer || !R::IsLive(mainPlayer)) return false;
-    uint8_t* p = nullptr; uint8_t mask = 0;
-    if (!ResolveCanRagdoll(mainPlayer, p, mask)) return false;
-    if (allowed) *p |= mask; else *p &= static_cast<uint8_t>(~mask);
-    return true;
-}
 
 bool ReadMainPlayerCanRagdoll(void* mainPlayer, bool& allowed) {
     if (!mainPlayer || !R::IsLive(mainPlayer)) return false;

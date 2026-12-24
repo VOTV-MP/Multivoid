@@ -100,13 +100,18 @@ leaving one leaves nothing to restore.
 
 The host's killer wisp always grabs and kills the host's own body: its verbs address the main
 player, never the target it acquired. The host lane reads each wisp's attack state and classifies
-the target through the player registry; for a client victim it neutralises the false grab on the
-host (a damage cancel while any wisp holds a client, the fatality chain stopped) and sends the
+the target through the player registry, picks it among the players alive in reach, and has the
+wisp's own `moveToTarg` walk to it, since a target only written is never walked to. While the
+target is a client the wisp's `canReach`, which asks about the host, is answered no, so its graph
+never grabs the host; the lane closes on the client itself and sends the
 victim a grab message, and the victim dies for real on its own machine after the host's fixed
 delay (`coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_tear_mirror`). The bodies go
 where the native choreography puts them on every screen: the victim replays the capture against
 its own player and its wisp mirror, and the host and the third peers hold the victim's puppet at
-the wisp (`coop/creatures/wisp_grab_hold`). The tear plays on every peer's wisp mirror. When the last guest leaves mid-grab, the host's wisp still goes at its deadline `[V]`.
+the wisp (`coop/creatures/wisp_grab_hold`). The tear plays on every peer's wisp mirror. Then the
+wisp's hunt is over and it goes on every screen (`[V]`, `wisp_hunt_drill`: a client hunted beside the host), after a
+kill of the host too and when its victim leaves mid-grab; a victim counts for another wisp 35 s
+after its grab, about 20 s awake.
 
 ### The black orb
 
@@ -319,7 +324,7 @@ to `[V]` (`show_drill`).
 | host-owned characters | `coop/creatures/npc_sync`, `coop/creatures/creature_class`, `coop/creatures/creature_births`, `coop/cheats/creature_press`, `coop/creatures/npc_mirror`, `coop/creatures/npc_world_enum`, `coop/creatures/npc_adoption`, `coop/creatures/npc_pose_host.cpp`, `coop/creatures/npc_pose_drive.cpp` |
 | the engine wrappers | `ue_wrap/actors/kerfur`, `ue_wrap/actors/wisp` |
 | per-peer creatures | `coop/creatures/owner_entity_sync` |
-| the killer wisp | `coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_grab_hold`, `coop/creatures/wisp_tear_mirror`, `coop/player/ragdoll_gate` |
+| the killer wisp | `coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_grab_hold`, `coop/creatures/wisp_tear_mirror` |
 | the black orb | `coop/creatures/orb_authority`, `coop/player/puppet_identity` (its touch row); `harness/autotest/autotest_orb.cpp` (`orb_drill` `1`), `harness/autotest/autotest_orb_leave.cpp` (`orb_drill` `leave`) |
 | roaches | `coop/creatures/roach_sync`, `roach_glide`, `roach_consume` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress` |

@@ -90,6 +90,7 @@
 #include "coop/dev/pi2_selftest.h"  // [dev] the call locals, the puppet-count listener, the puppet-body query
 #include "coop/dev/pi3_drill.h"  // [dev] a creature spawned at a still peer's puppet is not served as this machine's player
 #include "coop/dev/wisp_drill.h"  // [dev] the coloured wisps' drill
+#include "coop/dev/wisp_hunt_drill.h"  // [dev] a killer wisp hunts the client it picked
 #include "coop/dev/births_drill.h"  // [dev] the creature births drill
 #include "coop/dev/show_census.h"  // [dev] the census of what creatures show
 #include "coop/dev/event_drill.h"  // [dev] the event lanes: a scheduler fire, a dev fire, the join snapshot
@@ -502,6 +503,7 @@ void RearmSelftests() {
     coop::dev::floppy_selftest::OnDisconnect();  // [dev] re-arm the disc episodes on reconnect
     coop::dev::hookdrag_selftest::OnDisconnect();  // [dev] re-arm the drag on reconnect
     coop::dev::hand_drop_selftest::OnDisconnect();  // [dev] re-arm the hand episodes on reconnect
+    coop::dev::wisp_hunt_drill::OnDisconnect();  // [dev] back to the first step
 }
 
 void TickLoadWindow(coop::net::Session& session) {
@@ -730,6 +732,7 @@ void TickProbes(coop::net::Session& session, bool isConnected, bool isHost) {
     coop::dev::drone_probe::Tick(isConnected, isHost);
     coop::dev::order_probe::Install(&session);  // ini order_probe=1; the order queue's writers and the drone's deliveries (a bool when off)
     coop::dev::store_table_probe::Tick();  // ini store_table_probe=1; ONE-SHOT: which mechanism can read a list_store row
+    coop::dev::wisp_hunt_drill::Tick(&session);  // [dev] the killer wisp's hunt (a latched read when off)
     coop::dev::order_selftest::Tick(&session);  // ini order_selftest=1: a client's shop order, the host's daily order, each once a session
     coop::dev::bind_wait_selftest::Tick(&session);  // ini bind_wait_selftest=1: the bind wait's rules on synthetic eids, a client once its world is announced
     coop::dev::prop_tool_park_selftest::Tick();  // ini prop_props_park_selftest=1: the tool's parked states replay newest-wins, once a process

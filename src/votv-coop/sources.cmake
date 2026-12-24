@@ -189,7 +189,6 @@ set(VOTVCOOP_SOURCES
     src/coop/player/cremator_hit.cpp
     src/coop/player/hit_intent.cpp
     src/coop/player/hit_judge.cpp
-    src/coop/player/ragdoll_gate.cpp
     src/coop/player/death_revive.cpp
     src/coop/player/death_screen.cpp
     src/coop/player/shelter_spot.cpp
