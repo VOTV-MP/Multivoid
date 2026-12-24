@@ -3,7 +3,6 @@
 #include "coop/content_policy/server_memory.h"
 
 #include "coop/atomic_file/atomic_file.h"
-#include "coop/content_policy/answer_rule.h"  // the selftest: what an answer leaves to be kept
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
@@ -472,25 +471,18 @@ bool RunSelftest() {
             check(ApplyStore(rows, a, "", none, false, d1) && rows.empty(), "a line left with no answer goes");
         }
 
-        // An answer without Remember, through the window's rule: the kept yes goes with its empty line, a kept no stays.
+        // What answer_rule leaves to be kept after an answer without Remember (its own rows are the policy's): nothing of a
+        // kept yes, whose empty line goes with it, and a kept no as it was.
         {
-            const Answer yes[kKindCount] = {Answer::Yes}, no[kKindCount] = {Answer::No};
+            const Answer yes[kKindCount] = {Answer::Yes}, no[kKindCount] = {Answer::No}, nothing[kKindCount] = {};
             std::vector<Row> rows;
             ApplyStore(rows, a, "", yes, true, d1);
             ApplyStore(rows, b, "", yes, true, d1);
-            const auto unremembered = [](Answer kept, Answer answer) {
-                return answer_rule::Apply({Answer::Unasked, false, kept}, {answer, true}, answer_rule::Button::Download,
-                                          false, false).next.stored;
-            };
-            const Answer yesAgain[kKindCount] = {unremembered(Answer::Yes, Answer::Yes)};
-            check(ApplyStore(rows, a, "", yesAgain, false, d2) && rows.size() == 1 && Find(rows, b) != nullptr,
-                  "a yes given without Remember takes back that server's kept yes alone, and its empty line");
-            const Answer refused[kKindCount] = {unremembered(Answer::Yes, Answer::No)};
-            check(ApplyStore(rows, b, "", refused, false, d2) && rows.empty(),
-                  "a no given without Remember takes back the kept yes too");
+            check(ApplyStore(rows, a, "", nothing, false, d2) && rows.size() == 1 && Find(rows, b) != nullptr,
+                  "a kept yes taken back takes that server's line alone");
+            check(ApplyStore(rows, b, "", nothing, false, d2) && rows.empty(), "the last one taken back leaves no line");
             ApplyStore(rows, a, "", no, true, d1);
-            const Answer stays[kKindCount] = {unremembered(Answer::No, Answer::Yes)};
-            check(!ApplyStore(rows, a, "", stays, false, d2) && rows.size() == 1 && rows[0].answers[0] == Answer::No,
+            check(!ApplyStore(rows, a, "", no, false, d2) && rows.size() == 1 && rows[0].answers[0] == Answer::No,
                   "a kept no stays");
         }
 

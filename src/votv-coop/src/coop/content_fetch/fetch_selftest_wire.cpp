@@ -9,6 +9,8 @@
 #include "coop/net/bulk/file_type.h"
 #include "coop/net/sha256.h"
 
+#include <algorithm>
+
 namespace coop::content_fetch::selftest {
 namespace {
 
@@ -141,6 +143,11 @@ void TestSink(Checker& check) {
 
 namespace {
 
+template <typename T>
+bool Among(const std::vector<T>& all, const T& one) {
+    return std::find(all.begin(), all.end(), one) != all.end();
+}
+
 struct Host {
     struct Stream {
         int      slot = 0;
@@ -151,8 +158,8 @@ struct Host {
     std::vector<Stream> started;
     std::vector<std::pair<FileKey, DenyWhy>> denies;
     bool has = true, sends = true, room = true;
-    const Id* unfit = nullptr;   // one file the upload share has no room for
-    uint8_t gives = 0;    // the one kind whose files are given out; 0: every kind's
+    std::vector<Id> unfit;       // the files the upload share has no room for
+    std::vector<uint8_t> gives;  // the kinds whose files are given out; none named: every kind's
     std::vector<std::pair<FileKey, Ready>> states;  // the made-up kind's reads; a file not named here is ready
     int  turns = -1;      // how many streams the upload share still lets start; -1: any number
     uint32_t reads = 0;   // how often the bytes were taken
@@ -166,7 +173,7 @@ struct Host {
     Host() {
         FetchServe::Calls calls;
         calls.known = [](uint8_t kind) { return kind == kA || kind == kB; };
-        calls.sizeOf = [this](uint8_t kind, const Id&) { return has && (gives == 0 || kind == gives) ? kSize : 0u; };
+        calls.sizeOf = [this](uint8_t kind, const Id&) { return has && (gives.empty() || Among(gives, kind)) ? kSize : 0u; };
         calls.bytesOf = [this](uint8_t, const Id&) -> B::BytesPtr {
             ++reads;
             return std::make_shared<const B::Bytes>(kSize, 'g');
@@ -178,7 +185,7 @@ struct Host {
         };
         calls.deny = [this](int, uint8_t kind, const Id& id, DenyWhy why) { denies.emplace_back(FileKey{kind, id}, why); };
         calls.allows = [this](uint64_t, int, uint8_t, const Id& id, size_t) {
-            return room && turns != 0 && !(unfit && id == *unfit);
+            return room && turns != 0 && !Among(unfit, id);
         };
         calls.spend = [this](uint64_t, int, uint8_t, const Id&, size_t) {
             if (turns > 0) --turns;
@@ -193,6 +200,9 @@ struct Host {
         };
         s.SetCalls(std::move(calls));
     }
+    void GivesOnly(uint8_t kind) { gives.assign(1, kind); }
+    void Reads(std::vector<std::pair<FileKey, Ready>> now) { states = std::move(now); }
+    void NoRoomFor(const Id& id) { unfit.push_back(id); }
     void End(const Stream& st, bool delivered, uint64_t now = 600) {
         s.StreamEnded(st.slot, st.epoch, st.file.kind, st.file.id, delivered, now);
     }
@@ -294,7 +304,7 @@ void TestHost(Checker& check) {
 
     // An id given out under one kind is not served under another, not even while it is on its way.
     Host o;
-    o.gives = kA;
+    o.GivesOnly(kA);
     check(o.s.OnWant(1, kB, Mk(1)) == Answer::Denied && o.denies.size() == 1 && o.denies[0].first.kind == kB &&
               o.denies[0].second == DenyWhy::NeverAnnounced,
           "an id asked under a kind that does not give it out is denied");
@@ -309,20 +319,20 @@ void TestHost(Checker& check) {
 void TestReady(Checker& check) {
     const Id a = Mk(1), b = Mk(2), c = Mk(3), d = Mk(4);
     Host h;
-    h.states = {{FileKey{kA, a}, Ready::Reading}};
+    h.Reads({{FileKey{kA, a}, Ready::Reading}});
     for (const Id& id : {a, b, c, d}) h.s.OnWant(1, kA, id);
     h.s.Tick(100);
     check(h.started.size() == 2 && h.started[0].file.id == b && h.started[1].file.id == c && h.s.Queued(1) == 2 &&
               h.reads == 2 && h.denies.empty(),
           "a file still being read is stepped over, its bytes not taken, and the next asks are served");
     h.End(h.started[0], true);
-    h.states.clear();
+    h.Reads({});
     h.s.Tick(101);
     check(h.started.size() == 3 && h.started[2].file.id == a && h.s.Queued(1) == 1,
           "once read it is served, ahead of the asks made after it");
 
     Host g;
-    g.states = {{FileKey{kA, a}, Ready::Gone}};
+    g.Reads({{FileKey{kA, a}, Ready::Gone}});
     g.s.OnWant(1, kA, a);
     g.s.OnWant(1, kA, b);
     g.s.Tick(100);
@@ -331,8 +341,8 @@ void TestReady(Checker& check) {
           "a file gone before its bytes were read is denied as no longer kept, and the next is served");
 
     Host u;
-    u.states = {{FileKey{kA, a}, Ready::Reading}};
-    u.unfit = &a;
+    u.Reads({{FileKey{kA, a}, Ready::Reading}});
+    u.NoRoomFor(a);
     u.s.OnWant(1, kA, a);
     u.s.OnWant(1, kA, b);
     u.s.Tick(100);
@@ -343,7 +353,7 @@ void TestReady(Checker& check) {
     Host r;
     r.Answer(a, 1000);
     r.Answer(b, 1000);
-    r.states = {{FileKey{kA, c}, Ready::Reading}, {FileKey{kA, a}, Ready::Reading}};
+    r.Reads({{FileKey{kA, c}, Ready::Reading}, {FileKey{kA, a}, Ready::Reading}});
     r.s.OnWant(1, kA, a);
     r.s.OnWant(1, kA, b);
     r.s.OnWant(1, kA, c);
@@ -353,7 +363,7 @@ void TestReady(Checker& check) {
           "first asks go ahead of repeats, and either kind still being read is stepped over");
     for (const Host::Stream& st : r.started) r.End(st, true);
     r.started.clear();
-    r.states.clear();
+    r.Reads({});
     r.s.Tick(1001);
     check(r.started.size() == 2 && r.started[0].file.id == c && r.started[1].file.id == a && r.s.Queued(1) == 0,
           "read, the first ask still goes ahead of the older repeat");

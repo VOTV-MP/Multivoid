@@ -320,6 +320,9 @@ bool RunSelftest() {
             const Applied overNo = Apply(keptNo, {Answer::Yes, true}, dl, false, false);
             check(stands(overNo, Answer::Yes, false, Answer::No, Mark::Allow) && downloads(overNo.next) == Downloads::Listed,
                   "over a kept no, a tick and Download are a yes for this session to the listed files, and the no stays kept");
+            check(stands(Apply(a, {Answer::Yes, true}, dl, false, false), Answer::Yes, false, Answer::Unasked, Mark::Allow) &&
+                      stands(Apply(a, {Answer::No, true}, dl, false, false), Answer::No, false, Answer::Unasked, Mark::Deny),
+                  "an answer given without Remember takes the kept yes back, a yes and a no alike");
             // Reopened, Download at once.
             check(stands(Apply(a, {Answer::Yes, false}, dl, true, false), Answer::Unasked, false, Answer::Yes, Mark::Allow) &&
                       stands(Apply(b, {Answer::No, false}, dl, true, false), Answer::No, false, Answer::Unasked, Mark::Keep),
