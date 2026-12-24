@@ -1157,7 +1157,10 @@ msgid ""
 "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page."
-msgstr "按游戏模式：玩家只在沙盒游戏中获得沙盒菜单。是：在任何模式中都可使用沙盒菜单、物品、点数、不会损坏存档的事件，以及传送到房主身边。否：以上都没有。\n\n房主可以在“玩家”页面为单个玩家单独决定。"
+msgstr ""
+"按游戏模式：玩家只在沙盒游戏中获得沙盒菜单。是：在任何模式中都可使用沙盒菜单、物品、点数、不会损坏存档的事件，以及传送到房主身边。否：以上都没有。\n"
+"\n"
+"房主可以在“玩家”页面为单个玩家单独决定。"
 
 #: src/coop/config/setting_words.cpp
 #, fuzzy
@@ -2788,6 +2791,11 @@ msgstr "在线服务：服务器列表、房间列表、中继"
 #| msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
 msgstr "加入、离开和房主的消息以游戏自带的弹出提示显示。关闭：显示在聊天中。如果游戏设置中的 Enable info popups 已关闭，它们会显示在聊天中。"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Only the host gives this right."
+msgstr "只有房主能授予此权限。"
 
 #: src/coop/config/setting_words.cpp
 #, fuzzy

@@ -1838,6 +1838,9 @@ msgstr "[[Online services: server list, hosting list, relay]]"
 msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
 msgstr "[[Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat.]]"
 
+msgid "Only the host gives this right."
+msgstr "[[Only the host gives this right.]]"
+
 msgid "Only the host sleeping"
 msgstr "[[Only the host sleeping]]"
 

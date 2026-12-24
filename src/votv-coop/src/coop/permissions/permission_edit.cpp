@@ -2,7 +2,9 @@
 
 #include "coop/permissions/permission_edit.h"
 
+#include "coop/permissions/explicit_only.h"
 #include "coop/permissions/resolution.h"
+#include "coop/permissions/rights_lines.h"
 
 #include <algorithm>
 #include <string>
@@ -67,6 +69,22 @@ std::vector<HolderText> WithEntry(const std::vector<HolderText>& texts, const Ho
     });
     out.insert(after, HolderText{key.name, group, *text});
     return out;
+}
+
+// Whether `will` holds a yes on an explicit-only node that `was` did not: none under the same contexts, or one that ends
+// sooner. A yes kept, shortened or taken is none.
+bool GivesExplicitOnly(const Holder* was, const Holder* will) {
+    if (will == nullptr) return false;
+    for (const Node& n : will->nodes.Nodes()) {
+        if (!n.value || !IsExplicitOnly(n.key)) continue;
+        bool held = false;
+        if (was != nullptr)
+            for (const Node& o : was->nodes.Nodes())
+                held = held || (o.value && o.key == n.key && o.contexts == n.contexts &&
+                                (o.expiry == 0 || (n.expiry != 0 && o.expiry >= n.expiry)));
+        if (!held) return true;
+    }
+    return false;
 }
 
 EditPlan Refuse(RefusedBy by, std::string why, std::vector<std::string> problems = {}) {
@@ -152,6 +170,8 @@ EditPlan PlanEdit(const std::vector<HolderText>& texts, const HolderKey& keyIn,
         same.candidate = std::move(before);  // the disk's reading, which the host publishes
         return same;
     }
+    if (!callerIsOwner && GivesExplicitOnly(FindHolder(before, key), FindHolder(plan.candidate, key)))
+        return Refuse(RefusedBy::Change, std::string(rights::kOnlyHostGives));
     if (!callerIsOwner && OwnerLoses(before, plan.candidate, ownerId, subject, now, nodes, &plan.why)) {
         plan.result = EditResult::OwnerLoses;
         return plan;

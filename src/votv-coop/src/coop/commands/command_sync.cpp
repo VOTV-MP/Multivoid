@@ -433,7 +433,8 @@ void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_relea
 
 std::wstring Worded(std::string_view line, const std::wstring& asItCame) {
     for (const std::string_view whole :
-         {coop::commands::kCheatsOff, coop::commands::kGetOutFirst, coop::commands::kNoFirmGround})
+         {coop::commands::kCheatsOff, coop::commands::kGetOutFirst, coop::commands::kNoFirmGround,
+          coop::permissions::rights::kOnlyHostGives})
         if (line == whole) return Shown(whole);
     std::string_view subject;
     if (!coop::commands::NotGivenSubject(line, subject)) return asItCame;

@@ -2382,6 +2382,10 @@ msgstr ""
 msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "Only the host gives this right."
+msgstr ""
+
 #: src/coop/config/setting_words.cpp
 msgid "Only the host sleeping"
 msgstr ""

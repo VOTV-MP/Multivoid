@@ -145,8 +145,8 @@ rows are not listed one by one here.
   rules then reads "(for everyone)". A row he moved says what it is now when somebody else changes it. `[?]`
   Every server rule and host setting with a label can be typed in chat as `/set <key> <value>` and `/reset <key>`; a
   friend given `multivoid.set` may change the co-op rules for the running game, and one given
-  `multivoid.set.cheats` the cheat switches (a `multivoid.*` wildcard does not give it), never the host's file or
-  the host's own settings. A friend's change is told to everyone under his name. Most changes apply to the session
+  `multivoid.set.cheats` the cheat switches (a `multivoid.*` wildcard does not give it, and only the host writes a new
+  yes for it), never the host's file or the host's own settings. A friend's change is told to everyone under his name. Most changes apply to the session
   at once (a few, such as Allow other mod versions, from the next join); the host's own are kept as his own value
   for the games he hosts next. `[?]`
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save

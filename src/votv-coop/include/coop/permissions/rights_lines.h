@@ -22,6 +22,9 @@ namespace coop::permissions::rights {
 // Which part of the screen a line stands in.
 enum class Part : uint8_t { Moderation, Together, World, Cheats };
 
+// The answer to anybody but the host whose edit would give a right of coop/permissions/explicit_only.
+inline constexpr std::string_view kOnlyHostGives = L10N_MARK("Only the host gives this right.");
+
 // What a player the host said nothing about holds of it: No, Yes, or whatever the game's Settings say (the cheats,
 // whose declared default is therefore never compared with).
 enum class Usual : uint8_t { No, Yes, Settings };

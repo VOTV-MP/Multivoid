@@ -1070,7 +1070,10 @@ msgid ""
 "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page."
-msgstr "По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, события, которые не могут испортить сохранение, и телепорт к хосту, в любом режиме. Нет: ничего из этого.\n\nДля отдельного игрока хост может решить это на странице «Игроки»."
+msgstr ""
+"По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, события, которые не могут испортить сохранение, и телепорт к хосту, в любом режиме. Нет: ничего из этого.\n"
+"\n"
+"Для отдельного игрока хост может решить это на странице «Игроки»."
 
 #: src/coop/config/setting_words.cpp
 msgid "By the date"
@@ -2403,6 +2406,10 @@ msgstr "Онлайн-сервисы: список серверов, публик
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
 msgstr "Эти сообщения получает только хост. Если в настройках самой игры выключено «Enable info popups», всплывающие сообщения идут в чат."
+
+#: include/coop/permissions/rights_lines.h
+msgid "Only the host gives this right."
+msgstr "Это право даёт только хост."
 
 #: src/coop/config/setting_words.cpp
 msgid "Only the host sleeping"

@@ -64,15 +64,16 @@ perm::host::ApplyResult FakeApply(const perm::HolderKey& key,
         out.replies = {"No change."};
         s.live = plan.candidate;
     } else if (plan.result == perm::EditResult::Changed) {
+        const bool group = key.kind == perm::HolderKind::Group;
         size_t at = s.texts.size();
         for (size_t i = 0; i < s.texts.size(); ++i)
-            if (!s.texts[i].group && s.texts[i].stem == key.name) at = i;
+            if (s.texts[i].group == group && s.texts[i].stem == key.name) at = i;
         if (plan.deleteFile) {
             if (at != s.texts.size()) s.texts.erase(s.texts.begin() + static_cast<std::ptrdiff_t>(at));
         } else if (at != s.texts.size()) {
             s.texts[at].text = plan.text;
         } else {
-            s.texts.push_back({key.name, false, plan.text});
+            s.texts.push_back({key.name, group, plan.text});
         }
         out.outcome = perm::host::ApplyOutcome::Changed;
         out.replies = {"Done: " + action.description};
@@ -412,6 +413,38 @@ void GuestCases(Checker& check, const Registry& reg) {
               "rights: a guest holding every node gives nothing");
 }
 
+// Only the host newly gives a right no wildcard gives (coop/permissions/explicit_only): a friend who may edit everything
+// else may keep, shorten or take such an entry, never give one.
+void NamedGiveCases(Checker& check, const Registry& reg) {
+    S() = Store{};
+    Caller bob{1, 5, false};
+    bob.playerId = Id('b');
+    const std::string only(perm::rights::kOnlyHostGives);
+    const char* const node = perm::kCheatsSwitchNode;
+    const auto refused = [&](const char* words) { return Only(Run(reg, words, bob), only); };
+    const auto taken = [&](const char* words) { return !Only(Run(reg, words, bob), only) && S().applies == 1; };
+    Run(reg, "mv creategroup helpers");
+    Run(reg, "mv user #5 parent add helpers");
+    check(refused("mv user #5 permission set multivoid.set.cheats true") &&
+              refused("mv user #5 permission settemp multivoid.set.cheats true 1h") && !Given(node),
+          "rights: a guest who edits a user gives the cheats switch neither for good nor for a time");
+    check(refused("mv group helpers permission set multivoid.set.cheats true") &&
+              refused("mv group helpers permission settemp multivoid.set.cheats true 1h") && !Given(node),
+          "rights: a guest who edits a group gives its members no cheats switch");
+    check(taken("mv user #5 permission set multivoid.kick true") && Given("multivoid.kick"),
+          "rights: a guest's edit of another node stands");
+    Run(reg, "mv user #5 permission settemp multivoid.set.cheats true 1h");
+    check(refused("mv user #5 permission settemp multivoid.set.cheats true 2h") &&
+              refused("mv user #5 permission set multivoid.set.cheats true") &&
+              taken("mv user #5 permission settemp multivoid.set.cheats true 30m") && Given(node),
+          "rights: a guest makes a timed cheats switch no longer and no permanent one, and may shorten it");
+    Run(reg, "mv user #5 permission set multivoid.set.cheats true");
+    check(refused("mv user #5 permission set multivoid.set.cheats true mode=listen") &&
+              taken("mv user #5 permission set multivoid.set.cheats false") &&
+              taken("mv user #5 permission unsettemp multivoid.set.cheats") && !Given(node),
+          "rights: a guest adds no context's entry, and takes the switch away");
+}
+
 }  // namespace
 
 void RightsCases(Checker& check) {
@@ -425,6 +458,7 @@ void RightsCases(Checker& check) {
     WhoCases(check, reg);
     WordCases(check, reg);
     GuestCases(check, reg);
+    NamedGiveCases(check, reg);
     S() = Store{};
 }
 

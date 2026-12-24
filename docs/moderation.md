@@ -66,7 +66,8 @@ with), and a cremator whose burn volume cannot be watched yet. Other admins hold
 The same files can be edited in game with `/mv`, in LuckPerms' `/lp` shape: `/mv user <who> permission set <node> [true|false]`, `/mv user <who> parent add <group>`,
 `/mv group <name> permission set ...`, `/mv creategroup <name>`, `/mv user <who> info`, `/mv listgroups`, and `/mv reload` after editing a file by hand; `/help` lists them all. The host can run every
 one; a friend runs the ones the host granted (`multivoid.mv.user.permission.set` and its siblings; editing a player who is not online also needs that node's `.offline`), and no friend can take one of
-the mod's permissions away from the host. **Any** `/mv` node that changes a player or a group makes its holder a full admin, moderators included: with it they can give themselves every right. Each
+the mod's permissions away from the host. **Any** `/mv` node that changes a player or a group makes its holder a full admin, moderators included: with it they can give themselves every right. One entry only the host writes: a new yes on `multivoid.set.cheats`; a
+group the host gave it to still passes it to whoever joins the group. `[?]` Each
 change is written to the files at once. Every admin action that changes something -- a kick, a ban or unban, a teleport, a server setting changed, a permission edited -- is recorded in
 `permissions\actions.jsonl` in the server's folder (at 4 MB it becomes `actions.old.jsonl` and a new one starts); a player holding `multivoid.admin.log` is told of every permission change. A command rewrites the one file it changes in its own layout, so keep
 notes elsewhere, not as extra keys in a permission file.
