@@ -49,12 +49,13 @@ enum class Arm : uint8_t {
     //     --done-marker "rig: VERDICT pack PASS" --fail-marker "rig: VERDICT pack FAIL"
     //     --dead-marker "rig: VERDICT pack INVALID"
     Full,
-    // The host holds the filled pack in its own grab and the guest uses it with the run key down: refused as not now with its line, no news, the
-    // pack in the host's hand with its fill, nothing stored. The host lets go, the guest uses it again: granted, worn
-    // whole, one pack.
+    // The host holds the filled pack in its own grab and the guest uses it with the run key down: refused as not now for
+    // the grab, with its line, no news, the pack in the host's hand with its fill, nothing stored. The host lets go, the
+    // guest uses it again: granted, worn whole, one pack.
     //   smoke --host-fresh --duration 480 --stall-limit 120 --config pack_drill=refused
     //     --done-marker "rig: VERDICT pack PASS" --fail-marker "rig: VERDICT pack FAIL"
     //     --dead-marker "rig: VERDICT pack INVALID"
+    // Red (granted out of the host's hand: FAIL): that line plus --host-config pack_holder_off=1
     Refused,
     // Worn, taken off by the game's RemoveEquipment with drop, the fill read from the pack the host then has in its world;
     // put on again, the pockets filled, taken off without drop, the same read. One pack on both peers.

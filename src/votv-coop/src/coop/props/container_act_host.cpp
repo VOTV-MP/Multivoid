@@ -337,7 +337,11 @@ coop::net::Served WaitOrEnd(uint8_t slot, const Queued& item, const char* cause)
         return coop::net::Served::Wait;
     }
     Bump(Tally::WaitExpired);
-    Answer(slot, ReplyOf(internal::Verdict::Gone, item.req.id));
+    // A pack that was waited on still stands, and its late refusal is read out: it is not gone.
+    coop::net::ContainerActReplyPayload reply = ReplyOf(internal::Verdict::Gone, item.req.id);
+    if (item.req.family == static_cast<uint8_t>(ContainerActFamily::Equip))
+        reply.reason = static_cast<uint8_t>(ContainerActReason::NotNow);
+    Answer(slot, reply);
     g_refusals.Note(slot, "wait expired", Now());
     UE_LOGI("container_act: slot=%u id=%u eid=%u %s -> wait expired after %llu ms: %s", static_cast<unsigned>(slot),
             static_cast<unsigned>(item.req.id), static_cast<unsigned>(item.req.eid), FamilyName(item.req.family),

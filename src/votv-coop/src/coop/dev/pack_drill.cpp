@@ -330,15 +330,17 @@ void JudgeFull() {
 void JudgeRefused(const Out& o) {
     Held stored;
     if (!Stored(stored)) return;
-    const bool reason = o.reason == static_cast<int>(coop::net::ContainerActReason::NotNow);
+    // Other causes answer not now too, so the host's own line has to name the grab.
+    const bool reason = o.reason == static_cast<int>(coop::net::ContainerActReason::NotNow) &&
+                        PEER::LoggedSince(g_logFrom, "held by the host's own grab");
     const bool news = PEER::LoggedSince(g_logFrom, kNewsSent);
     void* pack = g_pack.Get();
     const bool held = pack && coop::prop_hold::HostHolds(pack) && WorldCount(g_key) == 1 && Signature(pack) == g_signature;
     if (o.code != 'r' || !reason || o.line != 1 || o.alive != 1 || news || !held || stored.packs != 0) {
         Verdict(RV::Outcome::Fail,
-                "the use of the held pack: %c reason %d, a refusal line=%d, the guest's copy stands=%d, news sent=%d; the "
+                "the use of the held pack: %c reason %d for the grab=%d, a refusal line=%d, the guest's copy stands=%d, news sent=%d; the "
                 "pack in the host's hand with its fill=%d, packs stored=%d",
-                o.code, o.reason, o.line, o.alive, news ? 1 : 0, held ? 1 : 0, stored.packs);
+                o.code, o.reason, reason ? 1 : 0, o.line, o.alive, news ? 1 : 0, held ? 1 : 0, stored.packs);
         return;
     }
     UE_LOGI("[PACK-DRILL] host: the held pack was refused as not now and nothing changed; the host lets go");

@@ -50,6 +50,9 @@ CFG_ENUM(pack_drill_life, "pack_drill_life", "dev", "1", "1|2", "VOTVCOOP_PACK_D
 CFG_FLAG(pack_gate_off, "pack_gate_off", "dev", false, "VOTVCOOP_PACK_GATE_OFF",
     "Developer red arm (the CLIENT) of the backpack hand-over: a backpack's equip() runs on the client as the game wrote "
     "it, and the host is not asked.")
+CFG_FLAG(pack_holder_off, "pack_holder_off", "dev", false, "VOTVCOOP_PACK_HOLDER_OFF",
+    "Developer red arm (the HOST) of the backpack hand-over: a pack in somebody's hands is handed over like one that lies "
+    "free.")
 CFG_FLAG(pack_hold_profile, "pack_hold_profile", "dev", false, "VOTVCOOP_PACK_HOLD_PROFILE",
     "Developer arm (the CLIENT) of the backpack hand-over: from the first ask on, the client sends the host no new profile; "
     "the last one sent before the ask goes once more, with its old serial, when the grant's reply is in.")

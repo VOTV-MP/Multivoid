@@ -211,7 +211,9 @@ ContainerActReason HandOver(uint8_t slot, uint32_t eid, uint32_t& serial, const 
         return ContainerActReason::Gone;
     }
     const coop::prop_hold::Holder holder = coop::prop_hold::WhoHolds(actor, slot);
-    if (holder != coop::prop_hold::Holder::None) {
+    // [dev] the red of the holder's check.
+    static const bool s_anyHolder = coop::config::ResolveFlag(::coop::config_registry::rows::pack_holder_off);
+    if (holder != coop::prop_hold::Holder::None && !s_anyHolder) {
         why = coop::prop_hold::HolderWhy(holder);
         return ContainerActReason::NotNow;
     }
