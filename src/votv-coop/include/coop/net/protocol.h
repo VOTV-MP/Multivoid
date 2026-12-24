@@ -3728,7 +3728,8 @@ static_assert(sizeof(RemoverResultPayload) == 8, "RemoverResultPayload must be 8
 
 // What a player's cheat request asks for (CheatRequest). Append-only.
 enum class CheatOp : uint8_t {
-    SpawnItem = 1,  // `count` props named `name`, in front of the sender (`target` 0xFF) or at the player in slot `target`
+    SpawnItem = 1,  // `count` of the row `name`: in front of the sender (`target` 0xFF), at the player in slot `target`, or
+                    // at the point `at` (`target` 0xFE)
     Points    = 2,  // `amount` credits added (or removed, when negative) on the host's balance
     Event     = 3,  // the game event named `name`
 };
@@ -3744,16 +3745,18 @@ enum class CheatReason : uint8_t {
     UnknownItem = 5,  // the host's game lists no such prop, or its class does not load
     UnknownEvent = 6, // the host's game has no such event
     Refused     = 7,  // an event or item the host does not offer a player: an event that is not Safe or is a story
-                      // event, or a prop that explodes
+                      // event, a prop that explodes, a row that ends the game, a character no lane shows
     NoTarget    = 8,  // the named target is not a player in the session
     Failed      = 9,  // the host ran it and the game refused or nothing came of it
-    Count       = 10,
+    TooMany     = 10, // the creatures guests asked for are at their limit
+    Count       = 11,
 };
 
 inline constexpr size_t kCheatNameMax = 64;
 inline constexpr int    kCheatMaxCount = 10;           // items one request may spawn
 inline constexpr int    kCheatMaxPoints = 100000;      // credits one request may add or remove (absolute)
 inline constexpr uint8_t kCheatInFront = 0xFF;         // `target`: in front of the sender
+inline constexpr uint8_t kCheatAtPoint = 0xFE;         // `target`: at `at`, facing `yaw`
 
 // A client's cheat request (CheatRequest). `id` is the client's own and pairs the answer; `name` is ASCII, NUL-padded:
 // a prop name from the host's own list, or an event name from its table.
@@ -3762,11 +3765,13 @@ struct CheatRequestPayload {
     int32_t  amount;              // 4  -- Points: the credits, signed
     uint8_t  op;                  // 1  -- CheatOp
     uint8_t  count;               // 1  -- SpawnItem: how many (1..kCheatMaxCount)
-    uint8_t  target;              // 1  -- SpawnItem: kCheatInFront, or the slot of the player to spawn at
+    uint8_t  target;              // 1  -- SpawnItem: kCheatInFront, kCheatAtPoint, or the slot of the player to spawn at
     uint8_t  _pad;                // 1  -- zeroed
     char     name[kCheatNameMax]; // 64 -- NUL-padded ASCII
+    float    at[3];               // 12 -- kCheatAtPoint: the world point, cm; else zero
+    float    yaw;                 // 4  -- kCheatAtPoint: the yaw, degrees; else zero
 };
-static_assert(sizeof(CheatRequestPayload) == 76, "CheatRequestPayload must be 76 bytes");
+static_assert(sizeof(CheatRequestPayload) == 92, "CheatRequestPayload must be 92 bytes");
 static_assert(sizeof(CheatRequestPayload) <= 256 - 20 - 8, "CheatRequestPayload must fit one reliable datagram");
 
 // The host's answer to a CheatRequest, to the sender alone.

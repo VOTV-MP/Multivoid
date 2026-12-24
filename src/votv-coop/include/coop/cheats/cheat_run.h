@@ -13,6 +13,7 @@
 
 #include "coop/dev/event_trigger.h"
 #include "coop/net/protocol.h"
+#include "ue_wrap/core/types.h"
 
 #include <string>
 
@@ -23,7 +24,9 @@ struct Request {
     coop::net::CheatOp op = coop::net::CheatOp::SpawnItem;
     std::string name;      // SpawnItem: the prop; Event: the event
     int count = 1;         // SpawnItem
-    int target = coop::net::kCheatInFront;   // SpawnItem: kCheatInFront or a slot
+    int target = coop::net::kCheatInFront;   // SpawnItem: kCheatInFront, kCheatAtPoint or a slot
+    ue_wrap::FVector at{};                   // SpawnItem at a point: where, and facing
+    float yaw = 0.f;
     int amount = 0;        // Points, signed
 };
 
