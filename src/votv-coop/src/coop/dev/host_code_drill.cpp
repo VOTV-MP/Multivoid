@@ -216,7 +216,7 @@ bool HasField(const std::string& names, const std::string& one) {
 // `started` (the master's clock for its reachability check) must. An empty description is no field in the record (SentFieldNames),
 // so `desc` here is a description with a value.
 std::string FieldsFault(const std::string& names) {
-    static const char* const kNot[] = {"players", "desc", "day", "mode", "links", "world", "custom"};
+    static const char* const kNot[] = {"players", "desc", "day", "mode", "links", "world", "custom", "cheats"};
     std::string found;
     for (const char* f : kNot) {
         if (!HasField(names, f)) continue;

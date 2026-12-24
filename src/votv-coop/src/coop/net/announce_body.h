@@ -28,14 +28,14 @@ struct BodyCuts {
     bool any() const { return descDropped || playersDropped != 0; }
 };
 
-// Adds the facts to `body` and serializes it. day and mode only when read; `custom` and `started` always; `names`
-// always, and with it off `players` is empty (the master clears what it held); `desc` on every body, so a change the
-// master refused for its rate is carried
+// Adds the facts to `body` and serializes it. day and mode only when read; `custom`, `cheats` and `started` always;
+// `names` always, and with it off `players` is empty (the master clears what it held); `desc` on every body, so a change
+// the master refused for its rate is carried
 // again by the next beat. Each player is {"n", "s"} (seconds in the game), the host's with "h": 1; a guest whose name has
 // not arrived is left out. Past the budget the description goes first, then players from the end one at a time; the
 // count `players_cur` is the caller's and stays true. `nowMs` is the steady-clock time the seconds are measured to.
-// A body that is not `listed` adds only `started`, `names` false and an empty `desc`, and no day, mode, custom or players: the master
-// holds the row for its code and its address, learns no player's name and no description from it, and empties both it held.
+// A body that is not `listed` adds only `started`, `names` false and an empty `desc`, and no day, mode, custom, cheats or players:
+// the master holds the row for its code and its address, learns no player's name and no description from it, and empties both it held.
 std::string DumpWithFacts(jsonu::Json& body, const LobbyFacts& facts, bool listed, int64_t nowMs, BodyCuts& cuts);
 
 }  // namespace coop::net::lobby

@@ -101,6 +101,7 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
         r.day        = J::IntPresent(e, "day", 1, 100000, -1);
         r.mode       = J::IntPresent(e, "mode", 0, 7, -1);
         r.custom     = J::BoolPresent(e, "custom");
+        r.cheats     = J::BoolPresent(e, "cheats");
         auto lk = e.find("links");
         if (lk != e.end() && lk->is_object()) {
             r.links.relayed = J::IntClamped(*lk, "relayed", 0, 64);

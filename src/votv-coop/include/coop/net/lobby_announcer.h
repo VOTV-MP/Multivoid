@@ -216,7 +216,8 @@ public:
     }
 
     // Ask the heartbeat thread to send its beat now rather than at the next 30 s mark (a switch whose change must reach
-    // the master within a round trip). Any thread; a no-op while no lobby is announced. The cadence restarts after it.
+    // the master). Any thread; a no-op while no lobby is announced. At most one asked beat goes in 5 s: a sooner one is
+    // kept and goes then. The cadence restarts after it.
     void RequestBeat();
     // How many requested beats the master has answered (a drill's event: "the beat I asked for is in").
     uint64_t RequestedBeatsSent() const { return requestedBeats_.load(std::memory_order_acquire); }
@@ -298,7 +299,7 @@ private:
     std::atomic<LobbyLinks (*)()> linksFn_{nullptr};
     std::atomic<LobbyFacts (*)()> factsFn_{nullptr};
     std::atomic<void (*)()> prepareFn_{nullptr};
-    std::atomic<bool> beatNow_{false};   // RequestBeat's flag: the heartbeat thread's wait ends at once
+    std::atomic<bool> beatNow_{false};   // RequestBeat's flag: ends the heartbeat thread's wait (at most one such beat in 5 s)
     std::atomic<bool> recreate_{false};  // a lost renew answer: the heartbeat thread re-creates the lobby at its next pass
     bool renewing_ = false;              // a RenewCode POST is in flight; guarded by mu_
     uint64_t heldSeq_ = 0;               // the last HeldCodeEvent::seq handed out; guarded by mu_

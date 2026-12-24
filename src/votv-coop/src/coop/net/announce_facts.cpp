@@ -44,6 +44,7 @@ int g_mode = -1;                     // guarded by g_mu
 bool g_namesOn = false;              // the net.list_names row as the game thread last read it: fails closed until Install
 bool g_ownShow = true;               // the host's own net.show_my_name, the same
 bool g_custom = false;               // the host's offer list holds something; guarded by g_mu
+bool g_cheats = false;               // the host's net.cheats row; guarded by g_mu
 bool g_started = false;              // the host's session listens (SetLobbyStarted); guarded by g_mu
 std::string g_desc;                  // net.description, cut
 // The lobby-facts drill's red arms (the lobby_facts_red row), read once at Install on the game thread: the facts claim names are
@@ -134,6 +135,21 @@ void OnOwnNameRow() {
     if (changed && g_hosting.load()) AskForBeat();
 }
 
+// The row and not world_cheats::On(), which is false while the host's world loads: the list says what the host switched.
+void OnCheatsRow() {
+    UE_ASSERT_GAME_THREAD("announce_facts cheats row");
+    const bool on = coop::config::ResolveFlag(CR::rows::net_cheats);
+    bool changed;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        changed = g_cheats != on;
+        g_cheats = on;
+    }
+    if (!changed) return;
+    UE_LOGI("announce_facts: cheats in the server list %s", on ? "on" : "off");
+    if (g_hosting.load()) AskForBeat();
+}
+
 // The reads only the game thread may make: the save's day, and the mode while it has not read. Posted by RequestRead.
 void ReadOnGameThread() {
     g_readPosted.store(false);
@@ -147,12 +163,14 @@ void ReadOnGameThread() {
     }
     if (mode < 0) mode = ue_wrap::game_mode::ReadLocal();
     const bool custom = coop::content_policy::host_offer::AnyHostOffer();
+    const bool cheats = coop::config::ResolveFlag(CR::rows::net_cheats);
     std::lock_guard<std::mutex> lk(g_mu);
     // The day the game's own screens show is the save's Z + 1: Z is 0 on the first in-game day (the slot's default is
     // X:0 Y:0 Z:0, saveSlot.cpp:25), and the lobby sends 0 as "not read". So the facts carry 1 or more.
     if (haveDay) g_day = std::clamp<int>(day + 1, 1, kDayMax);
     if (mode >= 0) g_mode = mode;
     g_custom = custom;
+    g_cheats = cheats;
 }
 
 // The host's one offer list changed (a kind's row announced or retired), game thread: the next beat carries the answer.
@@ -175,10 +193,12 @@ void Install() {
     coop::config::Subscribe(CR::rows::net_list_names, &OnNamesRow);
     coop::config::Subscribe(CR::rows::net_description, &OnDescRow);
     coop::config::Subscribe(CR::rows::net_show_my_name, &OnOwnNameRow);
+    coop::config::Subscribe(CR::rows::net_cheats, &OnCheatsRow);
     coop::content_policy::host_offer::SubscribeHostOffer(&OnOfferChanged);
     OnNamesRow();
     OnDescRow();
     OnOwnNameRow();
+    OnCheatsRow();
 }
 
 void BeginHosting() {
@@ -188,6 +208,7 @@ void BeginHosting() {
         g_day = 0;
         g_mode = -1;
         g_custom = false;
+        g_cheats = false;
         g_started = false;
     }
     g_hosting.store(true);
@@ -202,6 +223,7 @@ void EndHosting() {
     g_day = 0;
     g_mode = -1;
     g_custom = false;
+    g_cheats = false;
     g_started = false;
 }
 
@@ -213,7 +235,7 @@ void SetLobbyStarted(bool started) {
         changed = g_started != started;
         g_started = started;
     }
-    // The master takes the row's first check from this fact: the beat carrying it goes now, not at the next 30 s mark.
+    // The master takes the row's first check from this fact: the beat carrying it is asked for now, not left to the 30 s mark.
     if (changed && started) AskForBeat();
 }
 
@@ -224,6 +246,7 @@ lobby::LobbyFacts Copy() {
     f.mode = g_mode;
     f.namesOn = g_namesOn || g_leakRed;   // the red arm says names are on whatever the switch says
     f.custom = g_custom;
+    f.cheats = g_cheats;
     f.started = g_started;
     f.desc = g_desc;
     for (const Entry& e : g_players) {

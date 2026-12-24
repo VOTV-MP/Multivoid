@@ -50,10 +50,11 @@ struct LobbyRow {
     bool direct = false;    // a port-forwarded UDP host (a browser badge; join returns ip:port, not relay credentials)
     // What the host told the master about its game, each -1 when the master's row carries no such key (a host or a
     // master that predates it): day 1..100000 of the save, mode 0..7 (the game's mode index), custom 0 or 1 (the host
-    // offers custom content to download).
+    // offers custom content to download), cheats 0 or 1 (the host's cheats switch is on).
     int day = -1;
     int mode = -1;
     int custom = -1;
+    int cheats = -1;
     // How the host's players reach it, as the host measures them (all zero when it has measured no one:
     // nobody has joined, or the host or its master predates the counts).
     LobbyLinks links;

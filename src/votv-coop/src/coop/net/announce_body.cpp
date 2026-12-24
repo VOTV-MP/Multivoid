@@ -24,6 +24,7 @@ std::string DumpWithFacts(J::Json& body, const LobbyFacts& facts, bool listed, i
     if (facts.mode >= 0) body["mode"] = facts.mode;
     body["names"] = facts.namesOn;
     body["custom"] = facts.custom;   // always said: false is an answer, and the row's key says the host spoke
+    body["cheats"] = facts.cheats;   // always said, for the same reason
     body["started"] = facts.started; // always said: a build that omits it is counted started at its first beat
     J::Json players = J::Json::array();
     if (facts.namesOn) {

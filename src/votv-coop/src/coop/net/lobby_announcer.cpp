@@ -560,11 +560,14 @@ void LobbyAnnouncer::HeartbeatLoop() {
     int retryS = 0;          // seconds the next re-announce waits after a failure; 0: at once
     int waitS = 30;          // seconds before the next beat or re-announce
     std::string lastFields;  // the field names of the last beat, said again only when they change
+    std::chrono::steady_clock::time_point requestedAt{};  // when the last requested beat went
     while (!stop_.load() && !coop::shutdown::IsShuttingDown()) {
-        for (int i = 0; i < waitS * 2 && !stop_.load() && !coop::shutdown::IsShuttingDown() && !beatNow_.load(); ++i)
+        // A beat asked for by RequestBeat ends the wait, at most one in 5 s (a switch may be flipped often): a sooner one is
+        // kept and carries the last values, and the 30 s cadence restarts after it. A re-create waits for no such gap.
+        for (int i = 0; i < waitS * 2 && !stop_.load() && !coop::shutdown::IsShuttingDown() &&
+                        !(beatNow_.load() && (recreate_.load() || std::chrono::steady_clock::now() - requestedAt >= std::chrono::seconds(5))); ++i)
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
         if (stop_.load() || coop::shutdown::IsShuttingDown()) break;
-        // A beat asked for by RequestBeat: this one goes now, and the 30 s cadence restarts after it.
         const bool requested = beatNow_.exchange(false);
         // A renew whose answer was lost dropped the held pair: the lobby is created again now, and the master names the code
         // it holds for this host.
@@ -621,6 +624,7 @@ void LobbyAnnouncer::HeartbeatLoop() {
             }
             continue;
         }
+        if (requested) requestedAt = std::chrono::steady_clock::now();
 
         // The credential the host's session holds is reported while it is one of this lobby's, so the
         // master can renew it or re-send the renewal the host missed; a session holding another is not
@@ -685,12 +689,12 @@ void LobbyAnnouncer::HeartbeatLoop() {
         }
         retryS = 0;
         waitS = 30;
-        // What the beat carried: a hidden row's carries no day, mode or custom.
+        // What the beat carried: a hidden row's carries no day, mode, custom or cheats.
         const int sentDay = listed ? facts.day : 0;
         UE_LOGI("announce: beat sent day=%d", sentDay);
         {
             std::lock_guard<std::mutex> lk(mu_);
-            answered_ = AnsweredBeat{answered_.count + 1, sentDay, listed ? facts.mode : -1, listed && facts.custom};
+            answered_ = AnsweredBeat{answered_.count + 1, sentDay, listed ? facts.mode : -1, listed && facts.custom, listed && facts.cheats};
         }
         if (requested) requestedBeats_.fetch_add(1, std::memory_order_release);
         // The reach word rides every answer, the TURN-only ones too, so it is read before the early end below.
@@ -752,8 +756,8 @@ void LobbyAnnouncer::SetListed(bool listed) {
             UE_LOGI("lobby: visibility listed=%d -> %s (%d)", listed ? 1 : 0, resp.ok ? "ok" : "unreachable", resp.status);
         } catch (...) { UE_LOGW("lobby: visibility listed=%d stopped on an exception; the next beat carries it", listed ? 1 : 0); }
     }).detach();
-    // A row shown is checked at once, not at the next 30 s beat: the beat carries `listed` and the master
-    // brings the row's next check forward for a listed one. A row hidden says so at once as well: that beat carries no names and no
+    // A row shown is checked without waiting for the 30 s beat: the beat carries `listed` and the master brings the row's
+    // next check forward for a listed one. A row hidden asks for a beat too: that one carries no names and no
     // description, and the master empties what it held of both.
     RequestBeat();
 }

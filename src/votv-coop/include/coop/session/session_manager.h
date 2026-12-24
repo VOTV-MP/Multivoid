@@ -191,8 +191,8 @@ void SetLinksSource(net::lobby::LobbyLinks (*fn)());
 // heartbeat worker thread, reading a snapshot and posting, never touching the engine.
 void SetFactsSource(net::lobby::LobbyFacts (*facts)(), void (*prepare)());
 
-// Ask the lobby's heartbeat to send its beat now (a change the master must hear within a round trip). Any thread; a no-op
-// with no lobby.
+// Ask the lobby's heartbeat to send its beat now (a change the master must hear before the next 30 s mark; see
+// LobbyAnnouncer::RequestBeat for the 5 s gap). Any thread; a no-op with no lobby.
 void RequestLobbyBeat();
 
 // How many beats asked for by RequestLobbyBeat the master has answered: the event a drill waits on. Any thread.

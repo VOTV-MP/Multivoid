@@ -189,6 +189,7 @@ own id and token, and nothing about the game or its players. A hidden game is st
 | The name of the world | `world` | create | no | yes |
 | The day and the mode, once they are known | `day`, `mode` | both | no | yes |
 | Whether it runs custom content | `custom` | both | no | yes |
+| Whether cheats are on | `cheats` | both | no | yes |
 | Who is playing, with how long each has played | `players` | both | no | when the host shows names |
 | Whether names are shown | `names` | both | yes (false) | yes |
 | The description (left out when the request has no room for it) | `desc` | both | sent empty | yes |

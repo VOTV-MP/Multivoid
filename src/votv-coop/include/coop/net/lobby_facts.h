@@ -21,6 +21,7 @@ struct AnsweredBeat {
     int day = 0;
     int mode = -1;
     bool custom = false;
+    bool cheats = false;
 };
 
 // One player the host lists. An empty `nick` is a player whose name has not arrived.
@@ -35,6 +36,7 @@ struct LobbyFacts {
     int mode = -1;          // the game mode's ordinal; -1 = not read yet
     bool namesOn = false;   // the host's list-names switch: off sends no players and tells the master why
     bool custom = false;    // the host's offer list holds custom content a joiner would be offered (content_policy/host_offer)
+    bool cheats = false;    // the host's cheats switch, as its net.cheats row holds it
     std::string desc;       // UTF-8, already cut to its byte cap
     // The host's session has started and listens: false until Session::Start returns, then true. The master probes a Direct
     // host's address, or asks the relay for a Brokered host's key, only once it says so, and a build that never says is checked
