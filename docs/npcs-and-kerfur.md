@@ -30,7 +30,9 @@ and the eight coloured wisps go further: a mirror's event graph is refused but f
 hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brain`; the wisps' effects on a guest, `wisp_field` and `wisp_touch` `[V]`). What a parked
 creature shows on the host from inside a run its mirror refuses (a sound, an effect, a montage, an audio
 component's play or stop, a particle burst) crosses as `CreatureShow` and is played on the mirror `[?]`
-(`creature_show_host`, `creature_show_copy`). The Geom Octa is parked the other way
+(`creature_show_host`, `creature_show_copy`). A blow's own sound and effect, placed at the struck point, go to every
+guest but the one who swung, whose machine has played them `[?]`, and a helmeted zombie's armour crosses as a look,
+so its helmet falls on every guest `[?]`. The Geom Octa is parked the other way
 round: its BeginPlay, tick, timelines and sounds run on a mirror, with its actor tick kept for the turn toward its
 target, and only the twelve entries that decide (the wander, the target, the leave, the fire verdict) are refused
 `[V]` (`octa_drill`). What the host decides crosses as `GeomOctaEvent` (`coop/creatures/geom_octa_sync` on the

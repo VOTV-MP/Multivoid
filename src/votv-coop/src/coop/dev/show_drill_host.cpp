@@ -163,7 +163,7 @@ bool Sends(const Body& b, Want want, const char* what, int seconds) {
     return TU::Poll(what, seconds, [&] {
         void* const actor = b.ref.Get();
         if (!actor) return false;
-        if (b.kind == kZombie) ue_wrap::kismet_timer::Clear(actor, ST::kStuckTimer);
+        if (b.kind == kZombie || b.kind == kBucket) ue_wrap::kismet_timer::Clear(actor, ST::kStuckTimer);
         return CountSent(b.eid, actor, want) > 0;
     });
 }
@@ -190,6 +190,58 @@ bool StepZombie() {
     if (!ST::Strike(kClass[kZombie].cls, "zombie")) return false;
     ST::Frames(120);  // what the blow shows
     if (!Judged(z)) return false;
+    TU::StepPassed();
+    return true;
+}
+
+// ---- h: the zombie's helmet ----
+
+// The guest strikes until the host's creature has no armour left; false with a verdict said.
+bool StrikeOffHelmet(const Body& z) {
+    constexpr int kBlows = 10;
+    for (int blow = 0; blow <= kBlows; ++blow) {
+        float armour = 0.f;
+        bool read = false;
+        TU::OnGT([&] {
+            void* const actor = z.ref.Get();
+            if (actor) ue_wrap::kismet_timer::Clear(actor, ST::kStuckTimer);
+            read = ReadArmour(actor, armour);
+        });
+        if (!read || (blow == 0 && armour <= 0.f)) {
+            TU::Invalid("no armour could be read on the host's helmeted zombie");
+            return false;
+        }
+        if (armour <= 0.f) {
+            UE_LOGI("show: the helmet is off after %d blow(s)", blow);
+            return true;
+        }
+        if (blow < kBlows && !ST::Strike(kClass[kBucket].cls, "helmeted zombie")) return false;
+    }
+    TU::Invalid("%d blows left the helmet on", kBlows);
+    return false;
+}
+
+bool StepHelmet() {
+    TU::StepIs("h");
+    Body z;
+    FVector want{};
+    if (!Ahead(ST::kMeleeCm, want) || !Raise(kBucket, want, z) || !Seen(z) || !StrikeOffHelmet(z)) return false;
+    if (!TU::Poll("the helmet's armour to be sent", 30, [&] { return StatOf(z.eid).lastLook == 0; })) {
+        TU::Invalid("no armour of 0 was sent for the zombie");
+        return false;
+    }
+    uint32_t broke = 0, sent = 0;
+    TU::OnGT([&] {
+        if (void* const actor = z.ref.Get()) broke = CountSent(z.eid, actor, Want::HelmetBreak);
+        sent = StatOf(z.eid).messages;
+    });
+    if (!broke) {
+        Say(z);
+        TU::Fail("the host sent no sound of the helmet breaking");
+        return false;
+    }
+    ST::Frames(120);  // what the blows show
+    if (!TU::Asked("helmet " + std::to_string(z.eid) + " " + std::to_string(sent), 90) || !Judged(z)) return false;
     TU::StepPassed();
     return true;
 }
@@ -476,7 +528,8 @@ void RunHost() {
     TU::OnGT([&] { held = ST::GuardSelf(true); });
     if (!held) TU::Invalid("startInvinc would not hold on the host");
     if (!held || !TU::Asked("guard", 60)) return;
-    const bool passed = StepZombie() && StepHound() && StepOcta() && StepBirth() && StepRejoin() && StepHeld();
+    const bool passed = StepZombie() && StepHelmet() && StepHound() && StepOcta() && StepBirth() &&
+                        StepRejoin() && StepHeld();
     RestoreWave();
     if (passed && TU::Asked("restore", 60)) TU::PassAll();
 }

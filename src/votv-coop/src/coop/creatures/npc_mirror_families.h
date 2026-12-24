@@ -19,7 +19,8 @@ namespace coop::npc_mirror_brain {
 // host reads it and the copy writes it, at its place in the family's row.
 struct Look {
     enum class Where : uint8_t { Actor, Anim };  // the actor, or its mesh's animation instance
-    enum class Kind : uint8_t { Bool, Int, ActorHidden };
+    // Float crosses as the whole number above it, held inside min and max, so what is above zero stays above zero.
+    enum class Kind : uint8_t { Bool, Int, ActorHidden, Float };
     Where where;
     const wchar_t* property;  // unused for ActorHidden
     Kind kind;

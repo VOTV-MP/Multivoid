@@ -10,6 +10,8 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine_anim.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -24,7 +26,7 @@ struct LookAt {
     void* cls;
     const B::Look* look;
     int32_t offset;
-    uint8_t mask;  // of a bool; 0 for an int
+    uint8_t mask;  // of a bool; 0 for a number
 };
 std::vector<LookAt> g_lookAt;
 
@@ -49,7 +51,7 @@ bool Read(void* creature, const B::Look& look, int32_t& out) {
         if (at.cls == cls && at.look == &look) found = &at;
     if (!found) {
         LookAt at{cls, &look, -1, 0};
-        if (look.kind == B::Look::Kind::Int) {
+        if (look.kind == B::Look::Kind::Int || look.kind == B::Look::Kind::Float) {
             at.offset = R::FindPropertyOffset(cls, look.property);
         } else {
             const wchar_t* const name = look.kind == B::Look::Kind::ActorHidden ? L"bHidden" : look.property;
@@ -60,10 +62,18 @@ bool Read(void* creature, const B::Look& look, int32_t& out) {
     }
     if (found->offset < 0) return false;
     const uint8_t* const value = static_cast<uint8_t*>(target) + found->offset;
-    if (look.kind == B::Look::Kind::Int)
+    if (look.kind == B::Look::Kind::Int) {
         std::memcpy(&out, value, sizeof(out));
-    else
+    } else if (look.kind == B::Look::Kind::Float) {
+        float number = 0.f;
+        std::memcpy(&number, value, sizeof(number));
+        if (!std::isfinite(number)) return false;
+        // Held inside the row's range and not refused: a hit can take an armour below zero, and that says it is gone.
+        out = static_cast<int32_t>(
+            std::clamp(std::ceil(number), static_cast<float>(look.min), static_cast<float>(look.max)));
+    } else {
         out = (*value & found->mask) != 0 ? 1 : 0;
+    }
     return true;
 }
 
@@ -72,9 +82,12 @@ bool Write(void* mirror, uint32_t eid, const B::Look& look, int32_t value) {
         coop::mirror_defer::SetHostHidden(eid, mirror, value != 0);
     } else {
         void* const target = HolderOf(mirror, look);
-        const bool written = target && (look.kind == B::Look::Kind::Bool
-                                            ? ue_wrap::field_io::WriteBoolProperty(target, look.property, value != 0)
-                                            : ue_wrap::field_io::WriteIntProperty(target, look.property, value));
+        namespace F = ue_wrap::field_io;
+        const bool written =
+            target && (look.kind == B::Look::Kind::Bool    ? F::WriteBoolProperty(target, look.property, value != 0)
+                       : look.kind == B::Look::Kind::Float ? F::WriteFloatProperty(target, look.property,
+                                                                                   static_cast<float>(value))
+                                                           : F::WriteIntProperty(target, look.property, value));
         if (!written) return false;
     }
     return !look.after || ue_wrap::component_calls::CallParamlessNamed(mirror, look.after);

@@ -51,11 +51,19 @@ namespace EL = coop::element;
 using ue_wrap::FVector;
 
 constexpr wchar_t kGuardMember[] = L"startInvinc";
+constexpr float kStruckAboveCm = 40.f;
 
 int g_invinc = -1;  // what startInvinc held before the guard
 
 // Turns this player's view to the mirror and strikes it once, as mainPlayer_C::attack calls it. The view goes first,
-// for the host judges the swing by the aim the pose stream carries.
+// for the host judges the swing by the aim the pose stream carries. The point struck is above the actor's origin: a
+// real swing's trace never ends on the origin, and some of what a creature shows is placed there.
+bool StruckPoint(void* creature, FVector& out) {
+    if (!creature || !E::TryGetActorLocation(creature, out)) return false;
+    out.Z += kStruckAboveCm;
+    return true;
+}
+
 std::string Swing(const std::wstring& cls) {
     ue_wrap::CachedObjRef mirror;
     if (!TU::Poll("the creature's mirror", 30, [&] {
@@ -68,7 +76,7 @@ std::string Swing(const std::wstring& cls) {
         void* const me = PL::Registry::Get().Local();
         void* const ctrl = me ? E::GetController(me) : nullptr;
         FVector at{};
-        if (m && ctrl && E::TryGetActorLocation(m, at))
+        if (ctrl && StruckPoint(m, at))
             E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), at));
     };
     TU::OnGT(face);
@@ -79,7 +87,7 @@ std::string Swing(const std::wstring& cls) {
         void* const m = mirror.Get();
         ue_wrap::weapon_catalog::Swing sw;
         FVector at{};
-        if (m && ue_wrap::weapon_catalog::Lookup(kAxeItem, sw) && sw.canSwing && E::TryGetActorLocation(m, at))
+        if (ue_wrap::weapon_catalog::Lookup(kAxeItem, sw) && sw.canSwing && StruckPoint(m, at))
             struck = ue_wrap::int_objects::InvokeAddDamage(m, PL::Registry::Get().Local(), sw.maxDamage, at, FVector{});
     });
     return struck ? "ok" : "INVALID the swing did not run";

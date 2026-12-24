@@ -236,6 +236,13 @@ bool WriteIntProperty(void* obj, const wchar_t* prop, int32_t v) {
     return true;
 }
 
+bool WriteFloatProperty(void* obj, const wchar_t* prop, float v) {
+    const int32_t off = TypedOffset(obj, prop, L"FloatProperty");
+    if (off < 0) return false;
+    std::memcpy(static_cast<uint8_t*>(obj) + off, &v, sizeof(v));
+    return true;
+}
+
 bool WriteBoolProperty(void* obj, const wchar_t* prop, bool v) {
     int32_t off = -1;
     uint8_t mask = 0;

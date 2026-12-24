@@ -25,6 +25,7 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <cwchar>
 #include <cwctype>
@@ -149,6 +150,12 @@ std::string Described(const T::Lists* lists, uint8_t op, uint16_t index, uint32_
     return out;
 }
 
+// What the creature's object property `property` holds; null when it has none.
+void* HeldBy(void* actor, const wchar_t* property) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(actor), property);
+    return off < 0 ? nullptr : *reinterpret_cast<void**>(static_cast<uint8_t*>(actor) + off);
+}
+
 bool Is(const Row& r, const T::Lists& lists, void* actor, Want want) {
     std::wstring name = NameOf(lists, r.op, r.index);
     // An audio component is also known by the sound it holds.
@@ -170,6 +177,9 @@ bool Is(const Row& r, const T::Lists& lists, void* actor, Want want) {
                (has(L"alert") || has(L"call") || has(L"idle"));
     case Want::Plays:
         return r.op == N::kCreatureShowAudioPlay;
+    case Want::HelmetBreak:  // the sound only the class's default object names
+        return r.op == N::kCreatureShowSoundAt && r.index < lists.assets.size() &&
+               lists.assets[r.index].object == HeldBy(actor, L"sound_destroyHeadArmor");
     case Want::AnyMontage:
         return r.op == N::kCreatureShowMontage;
     case Want::AngryHum:  // at full volume and half pitch; the idle hum is half volume and full pitch
@@ -450,6 +460,13 @@ bool ReadHidden(void* actor, bool& hidden) {
     uint8_t mask = 0;
     if (!actor || !R::FindBoolProperty(R::ClassOf(actor), L"bHidden", byte, mask) || byte < 0) return false;
     hidden = (static_cast<const uint8_t*>(actor)[byte] & mask) != 0;
+    return true;
+}
+
+bool ReadArmour(void* actor, float& armour) {
+    const int32_t off = actor ? R::FindPropertyOffset(R::ClassOf(actor), L"headArmor") : -1;
+    if (off < 0) return false;
+    std::memcpy(&armour, static_cast<const uint8_t*>(actor) + off, sizeof(armour));
     return true;
 }
 

@@ -91,6 +91,24 @@ std::string Hidden(uint32_t eid, int want, uint32_t messages) {
     return "ok";
 }
 
+// The copy's helmet once every message sent for it has come: out of sight, and its armour the host's none.
+std::string Helmet(uint32_t eid, uint32_t messages) {
+    if (!TU::Poll("the helmeted zombie's messages", 60,
+                  [&] { return Mirror(eid) && coop::creature_show_copy::Received(eid) >= messages; }))
+        return "INVALID the messages sent for the helmeted zombie never came";
+    bool read = false, visible = false;
+    float armour = -1.f;
+    TU::OnGT([&] {
+        void* const mirror = Mirror(eid);
+        void* const helmet = ComponentNamed(mirror, L"mesh_helmet");
+        read = helmet && E::ReadComponentVisible(helmet, visible) && ReadArmour(mirror, armour);
+    });
+    if (!read) return "INVALID the copy's helmet could not be read";
+    if (visible) return "FAIL the copy still wears the helmet the host's zombie lost";
+    if (armour != 0.f) return TU::Text("FAIL the copy holds %.0f of armour, the host's zombie none", armour);
+    return "ok";
+}
+
 // The states a joiner was given, read on its mirrors.
 std::string Check(uint32_t hound, uint32_t zombie, uint32_t houndSent, uint32_t zombieSent, int section,
                   float position) {
@@ -168,6 +186,7 @@ std::string Run(int, const std::string& command) {
                       command.substr(cls + 1, list - cls - 1), command.substr(list + 1));
     }
     if (std::sscanf(command.c_str(), "hidden %u %d %u", &a, &i, &b) == 3) return Hidden(a, i, b);
+    if (std::sscanf(command.c_str(), "helmet %u %u", &a, &b) == 2) return Helmet(a, b);
     if (std::sscanf(command.c_str(), "check %u %u %u %u %d %f", &a, &b, &c, &d, &i, &f) == 6)
         return Check(a, b, c, d, i, f);
     if (command == "hold") {
