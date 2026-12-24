@@ -36,8 +36,8 @@ void Tick();
 // closure is a movement validator on the pose lane, not a second gate here. The eid is range-checked
 // in both bands; the key resolves through the index only, since a key this peer never indexed is not
 // a prop the sender could have shot and a cold walk per hostile packet is what an attacker would buy.
-// A world with no gun is a throttled miss. `senderSlot` names the peer to log and answer; it selects
-// no gun.
+// The sale runs on the coin gun in the sender's own hand, as the hand lane applied it: with none there the
+// sale is refused. `senderSlot` names the peer to judge, log and answer.
 void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot);
 
 // Client ingest of CoinGunResult: the awaited ask of its number ends, one feed line tells the seller the
