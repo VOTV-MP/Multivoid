@@ -294,7 +294,8 @@ insert or eject a claim the host's canonical answers (`coop/interactables/floppy
 file buffer is edit-script batches the host anchors and answers with a canonical
 (`coop/interactables/laptop_buffer_sync`), on the slot's lane and tagged with the slot's generation,
 so a batch or a canonical made on one disc never lands on another, and the disc crate is a stack of tail operations with
-a deny that reaps the author's just-spawned disc (`coop/interactables/floppybox_sync`). The
+a deny that reaps the author's just-spawned disc (`coop/interactables/floppybox_sync`); a box that already holds
+discs when the host first sees it is sent whole (drill `floppy_fill_drill`, red `floppybox_fill_off`). The
 laptop's signal database is a content-hash multiset with a host-canonical order, because the
 store has a move verb; each of its writers -- the laptop's add, remove and move, and the rename
 window's commit -- is watched at the script-body gate, and its exit sends what it changed, a
