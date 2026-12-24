@@ -73,7 +73,8 @@ change is written to the files at once. Every admin action that changes somethin
 notes elsewhere, not as extra keys in a permission file.
 
 For the rights a host usually hands a friend there is one shorter command: `/mv user <who> rights <line> yes|no|default`, with the lines `kick`, `ban`, `mute`, `cremate`, `bring`, `print`,
-`tool-remove`, `tool-change` and `cheats`; `rights run` gives the first five, which help run the game, and `rights clear` removes the permanent yes entries of all of them. Only the host can use it,
+`tool-remove`, `tool-change`, `rules` (change the co-op rules), `cheats-switch` (turn cheats on and off for everyone) and `cheats`; `rights run` gives `rules` and the first five, which help run the
+game, and `rights clear` removes the permanent yes entries of all of them. Only the host can use it,
 whatever nodes anyone holds. `<who>` is a number (`#2`) or a full id, never a name: a stranger can take a friend's name. The reply says when a timed,
 group, context or wildcard entry still decides otherwise.
 
