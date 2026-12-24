@@ -2,6 +2,7 @@
 # per line. Included by sources_dev.cmake, whose VOTVCOOP_DEV_SOURCES they join.
 
 list(APPEND VOTVCOOP_DEV_SOURCES
+    src/coop/dev/alert_drill.cpp
     src/coop/dev/desk_crossing_drill.cpp
     src/coop/dev/desk_dial_drill.cpp
     src/coop/dev/desk_ping_drill.cpp

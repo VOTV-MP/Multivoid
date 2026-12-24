@@ -1,6 +1,7 @@
 // coop/dev/dev_lanes_end.cpp -- see coop/dev/dev_lanes.h. The two calls of a session's end; dev_lanes.cpp holds the
 // starts and the ticks.
 
+#include "coop/dev/alert_drill.h"  // [dev] a server's alert on every player's terminal
 #include "coop/dev/dev_lanes.h"
 #include "coop/dev/director/director.h"  // EndWalks: a drill's walks end with their session
 #include "coop/dev/sleep_speedup_drill.h"  // [dev] whose sleep speeds the world up, one arm per value of the host's row
@@ -307,6 +308,7 @@ void EndSession() {
     coop::dev::notebook_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::camera_state_drill::OnDisconnect();  // [dev] a rejoin's client reads the camera again
     coop::dev::sat_box_drill::OnDisconnect();  // [dev] a rejoin's peers run the drill again
+    coop::dev::alert_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::sat_print_drill::OnDisconnect();  // [dev] a rejoin's peers run the drill again
     coop::dev::sat_console_drill::OnDisconnect();  // [dev] the steps and the host's counts belong to one session
     coop::dev::calib_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again

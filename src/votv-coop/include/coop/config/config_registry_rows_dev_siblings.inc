@@ -70,6 +70,8 @@
 #include "coop/config/config_registry_rows_dev_ufo.inc"
 // The killer wisp hunt's drill and red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_wisp_hunt.inc"
+// The device alerts' drill and red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_alert.inc"
 // The coloured wisps' drill and red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_wisp.inc"
 // The creature births' drill and red arms: their own file, one concept.
