@@ -109,12 +109,15 @@ CFG_STRING(grid_drill, "grid_drill", "dev", "", "VOTVCOOP_GRID_DRILL", false,
     "presses Activate, and 20 s after the repair both peers must still read the upgrade and its mesh; upgraderepairred "
     "installs nothing and must fail on level 0; upgraderepairlossred has the host take the upgrade off its own "
     "generator after the repair, and both peers' verdicts must fail. "
+    "page: the client, at the base computer, clicks the download breaker on its page and walks away before the page "
+    "flips it, which the host must take, then clicks again from out of reach, which it must refuse. "
     "join, lockout, lockjoin: the blackout at a join, the desk virus's lockout. red, puzzlered: the "
     "controls (the rows applied raw, no puzzle written). Lines tagged [GRID-DRILL]; the "
     "client's DONE line ends it.")
 CFG_STRING(power_page_red, "power_page_red", "dev", "", "VOTVCOOP_POWER_PAGE_RED", false,
     "Developer red arm (the CLIENT): noclick -- a click on the computer's breaker page is not sent to the host, so a "
-    "breaker clicked at the computer is refused once the player has walked out of reach before the page flips it.")
+    "breaker clicked at the computer is refused once the player has walked out of reach before the page flips it: "
+    "grid_drill=page must FAIL on 'the host refused a click made at the computer'.")
 CFG_FLAG(tower_fuse_hand, "tower_fuse_hand", "dev", false, "VOTVCOOP_TOWER_FUSE_HAND",
     "Drill (BOTH peers, tower_drill=radiofuse): the client inserts a fuse taken into its own hold slot, as a player takes "
     "one out of the inventory, instead of the host's world fuse; the host hands none. The insert waits for the client's "

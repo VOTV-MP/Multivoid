@@ -170,8 +170,10 @@ struct BackgroundWalk {
 // `through`, when given, is the prop the walk is about (a goal's own target): a walk stopped by it does not delete it, as the
 // blocker delete leaves a goal's own target (blocker_delete.h). `straight` walks the line to `to` through the input seam with
 // no NavMesh route and no stage (DirectorGoal::straight): a short step onto a surface the NavMesh does not cover.
+// `walkFromHere` leaves the walker where it stands, however far `to` is (DirectorGoal::walkFromHere).
 std::shared_ptr<BackgroundWalk> StartBackgroundWalk(const ue_wrap::FVector& to, float reachCm, int deadlineS,
-                                                    bool carry = false, void* through = nullptr, bool straight = false);
+                                                    bool carry = false, void* through = nullptr, bool straight = false,
+                                                    bool walkFromHere = false);
 
 // End a background walk at its next tick: the worker lets go of the keys it holds and `state` reads 2.
 // For a drill that failed while its walker was still walking. Any thread.

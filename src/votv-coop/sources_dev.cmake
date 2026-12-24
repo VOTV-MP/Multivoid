@@ -396,6 +396,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/coffee_drill_maker.cpp
     src/coop/dev/grid_drill.cpp
     src/coop/dev/grid_drill_checks.cpp
+    src/coop/dev/grid_drill_page.cpp
     src/coop/dev/grid_drill_solve.cpp
     src/coop/dev/grid_drill_upgrade.cpp
     src/coop/dev/grid_drill_walk.cpp

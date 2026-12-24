@@ -3,6 +3,7 @@
 #include "coop/dev/grid_drill.h"
 
 #include "grid_drill_checks.h"  // co-located private header (src tree, not include/)
+#include "grid_drill_page.h"  // the page arm's legs at the computer
 #include "grid_drill_upgrade.h"  // the upgrade arms' own legs
 #include "grid_drill_solve.h"  // the solve and flood legs beside the generator
 #include "grid_drill_walk.h"  // the walk to the generator
@@ -49,11 +50,13 @@ constexpr float    kPressReachCm  = 150.f;   // a lever, within the look-at trac
 constexpr float    kBeyondPadsUU     = 5000.f;
 constexpr uint64_t kLockPollMs       = 250;     // the lock legs read the servers at this cadence
 constexpr int      kWalkDeadlineS = 240;
+constexpr int      kPageWalkDeadlineS = 110;  // the page arm's walk to the computer, from the bed anchor
 // Failure bound only (the shared ones are in grid_drill_checks.h).
 constexpr uint64_t kLockBoundMs   = 90000;   // the desk virus's lockout lasts 60 s on the host
 
 enum class Arm : uint8_t { Off, Run, Red, Join, Lockout, LockJoin, Puzzle, PuzzleRed, PuzzleSolve, PuzzleFlood,
-                          Upgrade, UpgradeRepair, UpgradeRepairRed, UpgradeRepairLossRed, UpgradeDouble, UpgradeSameTick };
+                          Upgrade, UpgradeRepair, UpgradeRepairRed, UpgradeRepairLossRed, UpgradeDouble, UpgradeSameTick,
+                          Page };
 Arm Mode() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveString(::coop::config_registry::rows::grid_drill);
@@ -63,6 +66,7 @@ Arm Mode() {
              : v == "upgrade" ? Arm::Upgrade : v == "upgradedouble" ? Arm::UpgradeDouble : v == "upgradesametick" ? Arm::UpgradeSameTick
              : v == "upgraderepair" ? Arm::UpgradeRepair : v == "upgraderepairred" ? Arm::UpgradeRepairRed
              : v == "upgraderepairlossred" ? Arm::UpgradeRepairLossRed
+             : v == "page" ? Arm::Page
              : Arm::Off;
     }();
     return a;
@@ -80,7 +84,7 @@ uint64_t NowMs() {
 
 enum class Step : uint8_t {
     Arm, WalkPanel, WalkGen, Press, Ack, WaitBreak, Repair, RepairAck, HostRepair, LockStart, LockEnd,
-    PuzzleMatch, PuzzleHost, PuzzleOwn, PuzzleOwnAck, Solve, Done
+    PuzzleMatch, PuzzleHost, PuzzleOwn, PuzzleOwnAck, Solve, WalkLaptop, Page, Done
 };
 Step     g_step = Step::Arm;
 uint64_t g_stepMs = 0;
@@ -92,9 +96,9 @@ coop::net::PowerGridPuzzle g_puzzleSeen{};  // the host's puzzle as the last puz
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;  // the director blocks, so the walk runs on a worker
 
 // A walk by the director to `to`, polled: 0 while it walks, 1 once there, 2 when it failed.
-int WalkTo(const ue_wrap::FVector& to) {
+int WalkTo(const ue_wrap::FVector& to, int deadlineS = kWalkDeadlineS) {
     if (!g_walk) {
-        g_walk = coop::director::StartBackgroundWalk(to, kPressReachCm, kWalkDeadlineS);
+        g_walk = coop::director::StartBackgroundWalk(to, kPressReachCm, deadlineS);
         return 0;
     }
     const int st = g_walk->state.load();
@@ -200,7 +204,7 @@ void ClientTick(void* player) {
         }
         Say("client", "armed");
         SayCensus(player, panel);
-        Go(BesideArm() ? Step::WalkGen : Step::WalkPanel);
+        Go(Mode() == Arm::Page ? Step::WalkLaptop : BesideArm() ? Step::WalkGen : Step::WalkPanel);
         return;
     }
     case Step::LockStart:
@@ -237,6 +241,23 @@ void ClientTick(void* player) {
         Go(Step::Press);
         return;
     }
+    case Step::WalkLaptop: {
+        // To the base computer, whose page holds the breakers: the director walks, a click is made where a player stands.
+        ue_wrap::FVector at{};
+        void* laptop = ue_wrap::laptop::EnsureResolved() ? ue_wrap::laptop::Instance() : nullptr;
+        if (!laptop || !ue_wrap::engine::TryGetActorLocation(laptop, at)) {
+            Abandon("the base computer is unread");
+            return;
+        }
+        const int st = WalkTo(at, kPageWalkDeadlineS);
+        if (st == 0) return;
+        if (st != 1) { Abandon("the walk to the computer failed (no route, or the deadline)"); return; }
+        Go(Step::Page);
+        return;
+    }
+    case Step::Page:
+        if (PageTick(player) == PageState::Ended) g_step = Step::Done;
+        return;
     case Step::WalkGen: {
         // Down to the drill's generator by the director: a generator op is judged where the player stands.
         switch (WalkBesideGenerator(player)) {
@@ -566,6 +587,7 @@ void HostTick(coop::net::Session* s) {
     char step[32];
     std::snprintf(step, sizeof(step), "press %llu taken", static_cast<unsigned long long>(taken));
     Say("host", step);
+    if (Mode() == Arm::Page) return;  // the page arm's client presses the breakers itself; nothing is broken
     if (taken != 1 && taken != 3 && !(taken == 2 && PuzzleArm())) return;
     void* gen = DrillGen();
     if (!gen) {
@@ -633,6 +655,7 @@ void OnDisconnect() {
     g_presses = 0;
     g_walk.reset();
     WalkReset();
+    PageReset();
     g_hostSeen = 0;
     g_hostOpsSeen = 0;
     g_hostSaidArm = false;
