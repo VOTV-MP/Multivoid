@@ -53,6 +53,7 @@ H g_h = H::Start;
 std::wstring g_root;               // the rig's asset folder
 uint32_t g_printer = 0;            // the printer pressed
 bool g_spawnedPrinter = false;
+bool g_asked = false;              // off: the print to come is a guest's ask
 uint16_t g_job = 0;
 bool g_heldOk = false;             // the guest said its held leg is done; read while it is in, for the chat empties as it leaves
 uint32_t g_obj[6] = {};            // the eids of the objects stood, by the order of their tags
@@ -136,11 +137,12 @@ bool Print(const char* key) {
         return false;
     }
     const std::wstring model = ModelName(key);
-    if (!PD::SetScreenModel(model) || !PDD::Press(printer, model)) {
-        Invalid("the host's press on the printer did not run");
+    // The off arm's second print is a guest's ask: nobody stands at the host's screen, which looks at no printer.
+    if (g_asked ? !PD::SetScreenPrinter(nullptr) || !PS::PrintAsAsked(g_printer, model) : !PDD::Press(printer, model)) {
+        Invalid("the host's %s did not run", g_asked ? "print for an ask" : "press on the printer");
         return false;
     }
-    Fact("pressed print for model %s on printer eid=%u", key, g_printer);
+    Fact("%s for model %s on printer eid=%u", g_asked ? "printed as asked" : "pressed print", key, g_printer);
     return true;
 }
 
@@ -442,6 +444,7 @@ void HostStep(coop::net::Session& s) {
             Late("the guest never said its off leg was done");
             return;
         }
+        g_asked = true;
         if (WriteLamp(g_root, "a", 2000)) HGo(H::Press);
         return;
     case H::Done: {
@@ -488,7 +491,7 @@ void ResetHost() {
     g_h = H::Start;
     g_root.clear();
     g_printer = 0;
-    g_spawnedPrinter = false;
+    g_spawnedPrinter = g_asked = false;
     g_job = 0;
     g_heldOk = false;
     for (uint32_t& o : g_obj) o = 0;
