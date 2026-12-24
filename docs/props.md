@@ -106,8 +106,8 @@ not broadcast. Instead a client's actions become intents the host performs (`coo
 - **Births the client cannot avoid.** A reel ejected from a caddy, a module or a drive taken from
   a rack, an item extracted from a container all materialise on the client first; they go
   through the same door, class-checked at the host, born asleep where the class needs it.
-- **Births a player asked for.** The spawn menu, the toolgun, the scrap a hacksaw cuts (the saw runs only where it
-  is held), and the crowbar a pry hands back (its begin destroys the held one and its end spawns a new one on the
+- **Births a player asked for.** The spawn menu, the toolgun, the scrap a hacksaw cuts from a prop with no key (a keyed
+  prop's cut is the host's), and the crowbar a pry hands back (its begin destroys the held one and its end spawns a new one on the
   prying player's game only). Not by class -- the menu is the whole catalog, and the world mints those same classes
   per peer, so a class test would double the world. They are admitted on AUTHORSHIP instead: the birth seam asks
   whether a player's own spawn verb is on the stack, which is a fact only that instant holds, since the VM still has
@@ -320,7 +320,7 @@ door's ([devices.md](devices.md)). The single-slot verbs are reverse-engineered 
 putting on a backpack asks the host (`coop/props/pack_handover`), which writes the pack with its contents into the guest's
 stored profile and destroys the prop; the guest files it from the profile stream's news `[?]`.
 
-A container that breaks spills its records, then is destroyed. A client's lethal hit on a container it authors is cancelled and sent to the host (`ContainerBreakRequest`), which breaks its own copy when the sender authors it and it is in reach. A client's hacksaw cut (`coop/props/hacksaw_cut`, any keyed prop) is asked before it completes: the saw's ReceiveTick is cancelled on the tick that would finish it, the host grants it (a saw in the sender's applied hand, the prop live and not granted to another slot, its surface within 200 cm + 100 cm of the puppet's eye), and the client's saw runs the scrap, the destroy and its end, the host's copy breaking first when that destroy arrives; a refusal gives the game's own hint and ends the cut `[?]`. `[V]` `autotest_container_gaps`, `autotest_hacksaw`.
+A container that breaks spills its records, then is destroyed. A client's lethal hit on a container it authors is cancelled and sent to the host (`ContainerBreakRequest`), which breaks its own copy when the sender authors it and it is in reach. A client's hacksaw cut (`coop/props/hacksaw_cut`, any keyed prop) is asked before it completes: the saw's ReceiveTick is cancelled on the tick that would finish it and on every one after, and the host makes the whole cut on its own prop (`coop/props/saw_cut_host`) when a saw is in the sender's applied hand, the prop is live, nobody else holds it and its surface is within 200 cm + 100 cm of the puppet's eye: the scrap of the mesh's surface is born on the host, the prop's `broken` runs there, the prop ends on every peer, and the client's saw then ends its cut; a refusal gives the game's own hint and ends it `[?]`. `[V]` `autotest_container_gaps`.
 
 ### A record that changes in place
 
@@ -523,7 +523,7 @@ and a client's verbs on them are asked of the host ([props-buckets.md](props-buc
 | `PryAsk` | a client to the host | a client's crowbar pry of a plank, a radiator or a security TV, asked instead of run: the prop's key and the crowbar's right vector (the host renormalises it); never relayed |
 | `PryState` | the host to all clients | a pried prop's whole state each time: pried, and which of a radiator's or TV's four joints the host has broken; never relayed; a joiner's prop row carries the same two values |
 | `PropSnapPos` | the host to one joiner | a position correction for a save-authoritative prop moved in the join window, with a keyed prop's frozen and sleep; it carries the host's drive context for the prop (claim generation and open), the client drops one older than a drive END still on its copy, and a prop a hand held after its correction went out gets a follow-up after the release `[?]` |
-| `ContainerState`, `ContainerContents`, `ContainerBreakRequest` | the presser; the host; a client to the host (op 1) and the host to the requester (op 2 refusal, op 3 grant of a cut) | open or closed; one slice of the host's object array, its nested containers' contents in its tail; a break the host makes for a client, its refusal with a reason, or the grant of a saw's cut |
+| `ContainerState`, `ContainerContents`, `ContainerBreakRequest` | the presser; the host; a client to the host (op 1) and the host to the requester (op 2 refusal, op 3 cut made) | open or closed; one slice of the host's object array, its nested containers' contents in its tail; a break or a saw's cut the host makes for a client, or its refusal with a reason |
 | `InventoryPickup` | each peer, relayed | the pocket blip, so others hear a pickup |
 | `RoombaState`, `RoombaIntent` | the host to all; a client to the host | a robot cleaner's id and whether it runs; a client's press with the state it wants |
 

@@ -11,7 +11,6 @@
 
 #include "coop/net/wire_key_util.h"
 #include "coop/player/item_activate.h"
-#include "coop/props/container_break.h"
 #include "coop/session/join_progress.h"
 #include "coop/dev/clump_drill.h"  // OnConvert: the clump birth drill's judge
 #include "coop/dev/dronesack_drill.h"  // NoteWirePropDestroy (the drone sack drill's record)
@@ -265,8 +264,6 @@ bool HandleEntityEvent(net::Session& session,
         if (p.key.len > 0) {
             const std::wstring dkey = coop::net::StringFromWireKey(p.key);
             coop::trash_pile_sync::NotifyWireDestroy(dkey);
-            // A granted saw cut: the host's copy breaks (the spill is the host's) before the sender's destroy applies.
-            if (session.role() == net::Role::Host) coop::props::container_break::OnClientDestroy(msg.senderPeerSlot, dkey);
         }
         coop::dev::dronesack_drill::NoteWirePropDestroy(p.elementId, p.key.data, p.key.len, msg.senderPeerSlot);
         // A spawn waiting for the snapshot bracket's end is dropped by its own eid, or by its key for a key-only destroy.

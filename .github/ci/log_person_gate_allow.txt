@@ -29,7 +29,7 @@ src/votv-coop/src/coop/player/hand_record_sync.cpp | slot | hand_record: slot %u
 src/votv-coop/src/coop/player/puppet_hide.cpp | slot | puppet_hide: slot %d's copy %s -- %s | slot is a peer index or a table position under a lookup that yields a code word or a class name
 src/votv-coop/src/coop/player/roster_ledger.cpp | slot | ledger: slot %d (#%u) link %s -> %s | slot is a peer index or a table position under a lookup that yields a code word or a class name
 src/votv-coop/src/coop/props/container_act_host.cpp | verdict | container_act: slot=%u id=%u eid=%u %s -> %s | verdict is a code enum or a code-chosen word
-src/votv-coop/src/coop/props/container_break.cpp | line | container_break: slot %d's cut of '%ls' is granted -- the host's copy breaks when the saw's destroy of it arrives, and the grant ends with the cut (#%u)%s%s | line is built by the code (a count line, a reach sentence, the command word), never typed text
+src/votv-coop/src/coop/props/container_break.cpp | line | container_break: slot %d's cut of '%ls' is made (#%u)%s%s | line is built by the code (a count line, a reach sentence, the command word), never typed text
 src/votv-coop/src/coop/props/container_break.cpp | line | container_break: slot %d's cut of '%ls' is out of reach: %s | line is built by the code (a count line, a reach sentence, the command word), never typed text
 src/votv-coop/src/coop/props/food_tick_gate.cpp | tag | food_tick_gate[%s]: refuse %p (call #%llu) -- the host runs the foods | tag is a label chosen by code (a table row, a dialog spec, a log tag), never typed text
 src/votv-coop/src/coop/props/prop_wire_parity.cpp | line | [PROP-CORRECT] last 30 s: %s | line is built by the code (a count line, a reach sentence, the command word), never typed text

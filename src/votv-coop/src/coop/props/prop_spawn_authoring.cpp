@@ -215,14 +215,10 @@ bool BirthIsPlayerAuthored(void* born) {
                 "are a player's");
         return true;
     }
-    // The hacksaw's cut: its tick spawns the scrap of the prop it saws, then destroys the prop. The saw runs only where
-    // it is held, so the scrap is this player's doing and no other peer's game makes it; the prop's destroy crosses by
-    // the destroy seam. It is a granted act's consequence: the client's saw asked the host first (coop/props/hacksaw_cut)
-    // and runs this tick only after the grant. MTA would have the server make the product (a request judged and answered
-    // by the server alone, reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3338-3367); here the derivation
-    // (the drop from the prop's material, the amount from its mesh volume) lives mid-ubergraph with no entry point, so
-    // the saw that holds that state runs it and the host judges the births it sends. A class a world reloaded is a new
-    // function, so a miss of the latch is asked by name again.
+    // The hacksaw's cut: its tick spawns the scrap of the prop it saws, then destroys the prop. A keyed prop's cut is made
+    // by the host (coop/props/hacksaw_cut cancels the completing tick), so a scrap born here is the cut of a prop with no
+    // key: the saw runs only where it is held, so it is this player's doing and no other peer's game makes it. A class a
+    // world reloaded is a new function, so a miss of the latch is asked by name again.
     if (caller == g_sawUberFn) return true;
     if (FunctionIs(const_cast<void*>(caller), g_sawUberName, L"prop_hacksaw_C")) {
         g_sawUberFn = const_cast<void*>(caller);

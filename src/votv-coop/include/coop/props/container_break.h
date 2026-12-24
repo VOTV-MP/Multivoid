@@ -5,13 +5,11 @@
 // does. So the damage gate (coop/props/prop_damage_gate) cancels a lethal impact or fire on a container the client authors
 // and hands it here: the host breaks its own copy by the same lethal call, when the sender authors the container (a row of
 // its own stands on it, or its held-pose stream moves it) and it is in reach; a sender has a budget and a queue of its own.
-// A hacksaw's cut (coop/props/hacksaw_cut) is asked before it completes, and the host GRANTS it: a saw is in the sender's
-// applied hand, the prop is there, not granted to another slot, and within the saw's reach. A grant (op 3) is recorded and
-// answered to the sender alone (an answer that cannot be sent is owed and sent at the next Tick, and a grant is recorded only
-// once it went); the host's copy breaks (a container's spill is the host's) when the sender's destroy of
-// the prop arrives, so a cut never finished changes nothing, and a cut that ends without it hands the grant back (op 4, the
-// client's withdrawal), which ends the record. The client's saw runs the rest. A refusal
-// (op 2) carries its reason; a cut's request is never dropped without one, under a budget of replies. Game thread.
+// A hacksaw's cut (coop/props/hacksaw_cut) is asked before it completes, and the host makes it: with a saw in the sender's
+// applied hand and the prop there, within the saw's reach, the host does the whole completion on its own prop
+// (coop/props/saw_cut_host) and answers Done (op 3) to the sender alone, whose saw then ends its cut. A refusal (op 2)
+// carries its reason. A cut's request is never dropped without an answer, under a budget of replies; an answer that cannot
+// be sent is owed and sent at the next Tick. Game thread.
 
 #pragma once
 
@@ -37,14 +35,6 @@ bool RequestFromClient(void* owner, bool fire);
 // itself. Game thread.
 bool RequestSaw(const std::wstring& propKey);
 
-// CLIENT, from the saw: the granted cut of the prop keyed `propKey` ended without its destroy, so the host is told (op 4) and
-// ends its record. False when the queue is full. Game thread.
-bool WithdrawSaw(const std::wstring& propKey);
-
-// HOST, from the receive path of a client's PropDestroy: when the sender was granted a cut of the prop keyed `key`, the
-// host's own copy breaks first (its spill is the host's), and the destroy then applies. Game thread.
-void OnClientDestroy(int senderSlot, const std::wstring& key);
-
 // The requests this client has asked of the host since the session began (the drills read it).
 uint32_t AskedCount();
 
@@ -55,10 +45,9 @@ uint32_t RefusedAnswerCount();
 // The client's queue, and the host's served requests. Game thread.
 void Tick();
 
-// A ContainerBreakRequest arrived (game thread, in the drain). HOST: a client's op 1, queued and served in Tick, or its op 4
-// (a withdrawal of a grant), applied at once. CLIENT: the host's op 2 (a refusal) or op 3 (a grant of a cut), handed on to the
-// saw. The size is exactly a payload's and every field is checked here; a message that does not add up is dropped and
-// counted.
+// A ContainerBreakRequest arrived (game thread, in the drain). HOST: a client's op 1, queued and served in Tick. CLIENT:
+// the host's op 2 (a refusal) or op 3 (a cut made), handed on to the saw. The size is exactly a payload's and every field
+// is checked here; a message that does not add up is dropped and counted.
 void OnMessage(coop::net::Session& session, int senderSlot, const void* payload, size_t payloadLen);
 
 // The session ended: everything is forgotten.

@@ -14,18 +14,17 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
-#include "coop/props/hacksaw_cut.h"   // the client's saw learns of its grant or refusal
+#include "coop/props/hacksaw_cut.h"   // the client's saw learns that its cut is made, or refused
 #include "coop/props/prop_drive_host.h"  // ClientSyncerOf: the client whose row stands on a prop
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/props/remote_prop.h"      // IsDrivenBy: whether a slot's held-pose stream moves a prop
+#include "coop/props/saw_cut_host.h"     // the host makes a client's cut
 #include "coop/session/net_pump.h"
 
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/prop.h"
-#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
-#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
@@ -36,9 +35,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <iterator>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -76,18 +73,8 @@ std::vector<std::pair<Payload, std::chrono::steady_clock::time_point>> g_sent;  
 coop::roster_ledger::PerSlotState<std::vector<Payload>> g_inbox;       // HOST: each client's requests, in arrival order
 coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_budget;   // HOST: spent by every request judged
 coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_replyBudget;   // HOST: spent by every reply sent
-// HOST: the cuts it granted, by the prop's key, until the sender's destroy of the prop arrives (OnClientDestroy breaks the
-// host's copy then), the sender withdraws the grant (op 4: its cut ended without the destroy), the sender leaves, the prop dies
-// another way or the sender is refused a later request for it. A
-// second slot's request for a granted prop is refused, so two saws cannot both be granted one prop.
-struct Granted {
-    int slot = 0;
-    ue_wrap::CachedObjRef prop;
-};
-std::unordered_map<std::wstring, Granted> g_granted;
-uint32_t g_asked = 0, g_broken = 0, g_granted_n = 0, g_refused = 0, g_malformed = 0, g_refusedAnswers = 0;
-uint32_t g_grantedAnswers = 0, g_droppedImpacts = 0, g_repliesDropped = 0, g_outboxFull = 0;
-uint32_t g_withdrawn = 0, g_strayWithdrawals = 0;
+uint32_t g_asked = 0, g_broken = 0, g_cuts = 0, g_refused = 0, g_malformed = 0, g_refusedAnswers = 0;
+uint32_t g_doneAnswers = 0, g_droppedImpacts = 0, g_repliesDropped = 0, g_outboxFull = 0;
 
 std::wstring KeyOf(void* a) {
     std::wstring key = ue_wrap::prop::GetInteractableKeyString(a);
@@ -127,11 +114,6 @@ bool Break(void* container, bool fire) {
     f.Set<float>(L"damage", kLethal);
     return ue_wrap::Call(comp, f);
 }
-
-// The cut's part that is the host's, run when the sender's destroy of the granted prop arrives: the prop's own `broken` on
-// the host's copy (a container spills what it holds there, so the spill is the host's). The destroy is the client's saw's,
-// which relays it, and the scrap is the client's player's own births.
-bool BreakForCut(void* prop) { return ue_wrap::component_calls::CallParamlessNamed(prop, L"broken"); }
 
 // A cut's reach as the saw measures it: its trace runs from the player's CAMERA to the prop's SURFACE, so the host measures
 // from the puppet's eye to the nearest point of the host copy's colliding bounds, never origin to origin (a desk is wide
@@ -195,7 +177,7 @@ const char* ReasonName(uint8_t reason) {
     case coop::net::kContainerBreakOutOfReach:  return "the prop is out of the sender's reach";
     case coop::net::kContainerBreakTooFast:     return "the sender is past its budget";
     case coop::net::kContainerBreakNotReady:    return "the sender's world is not ready";
-    case coop::net::kContainerBreakNotTaken:    return "the host's call did not run";
+    case coop::net::kContainerBreakNotTaken:    return "the host's call did not run, or the game does not saw its material";
     default:                                    return "a reason this build does not know";
     }
 }
@@ -216,61 +198,30 @@ bool Reply(coop::net::Session& s, int slot, const std::wstring& key, Payload p, 
 }
 
 // HOST: an answer to a cut's request that could not be sent (the reply budget, the lane) is owed: kept, and sent at the next
-// Tick, so the client's saw never waits on a reply that was dropped. A grant is recorded only once it is sent: a record
-// stands for a grant the client holds. An impact is not owed an answer.
+// Tick, so the client's saw never waits on a reply that was dropped. An impact is not owed an answer.
 struct Owed {
     Payload ask;
     uint8_t op = 0, reason = 0;
-    ue_wrap::CachedObjRef prop;   // a grant's prop
 };
 coop::roster_ledger::PerSlotState<std::vector<Owed>> g_owed;   // HOST: each client's unsent answers, in order
 
-void RecordGrant(int slot, const std::wstring& key, void* prop) {
-    Granted& g = g_granted[key];
-    g.slot = slot;
-    g.prop.Set(prop);
-    ++g_granted_n;
-}
-
-// HOST: send an answer; a grant is recorded when it went. False when it did not send.
-bool Send(coop::net::Session& s, int slot, const std::wstring& key, const Payload& ask, uint8_t op, uint8_t reason, void* prop) {
-    if (!Reply(s, slot, key, ask, op, reason)) return false;
-    if (op == coop::net::kContainerBreakGranted) RecordGrant(slot, key, prop);
-    return true;
-}
-
-void Answer(coop::net::Session& s, int slot, const std::wstring& key, const Payload& ask, uint8_t op, uint8_t reason, void* prop) {
-    if (Send(s, slot, key, ask, op, reason, prop) || !ask.sawn) return;
+void Answer(coop::net::Session& s, int slot, const std::wstring& key, const Payload& ask, uint8_t op, uint8_t reason) {
+    if (Reply(s, slot, key, ask, op, reason) || !ask.sawn) return;
     std::vector<Owed>& owed = g_owed[slot];
     if (owed.size() >= kOutboxCap) {
         ++g_repliesDropped;
         UE_LOGW("container_break: slot %d is owed %zu answers -- the one about '%ls' is dropped", slot, owed.size(), key.c_str());
         return;
     }
-    Owed o;
-    o.ask = ask;
-    o.op = op;
-    o.reason = reason;
-    o.prop.Set(prop);
-    owed.push_back(o);
+    owed.push_back({ask, op, reason});
 }
 
-// HOST: the owed answers of one slot, sent in order. A grant whose prop is gone or was granted to another slot meanwhile is
-// answered as a refusal, never recorded.
+// HOST: the owed answers of one slot, sent in order.
 void SendOwed(coop::net::Session& s, int slot) {
     std::vector<Owed>& owed = g_owed[slot];
     while (!owed.empty()) {
-        Owed o = owed.front();
-        const std::wstring key = coop::net::StringFromWireKey(o.ask.key);
-        void* prop = o.prop.Get();
-        if (o.op == coop::net::kContainerBreakGranted) {
-            const auto it = g_granted.find(key);
-            if (!prop || !R::IsLive(prop) || (it != g_granted.end() && it->second.slot != slot)) {
-                o.op = coop::net::kContainerBreakRefused;
-                o.reason = coop::net::kContainerBreakNotFound;
-            }
-        }
-        if (!Send(s, slot, key, o.ask, o.op, o.reason, prop)) return;
+        const Owed& o = owed.front();
+        if (!Reply(s, slot, coop::net::StringFromWireKey(o.ask.key), o.ask, o.op, o.reason)) return;
         owed.erase(owed.begin());
     }
 }
@@ -282,21 +233,16 @@ void SendOwed(coop::net::Session& s, int slot) {
 // 3363-3366); a cancelled hit or a waiting saw left this copy as it was, so the reason is all a client is owed.
 void Refuse(coop::net::Session& s, int slot, const std::wstring& key, const Payload& ask, uint8_t reason) {
     ++g_refused;
-    if (ask.sawn) {   // a refused cut ends the sender's grant of it
-        const auto it = g_granted.find(key);
-        if (it != g_granted.end() && it->second.slot == slot) g_granted.erase(it);
-    }
     if (g_refused <= 20 || g_refused % 50 == 0)
         UE_LOGW("container_break: slot %d's %s of '%ls' is refused (%s)", slot, ask.sawn ? "cut" : "break", key.c_str(),
                 ReasonName(reason));
-    Answer(s, slot, key, ask, coop::net::kContainerBreakRefused, reason, nullptr);
+    Answer(s, slot, key, ask, coop::net::kContainerBreakRefused, reason);
 }
 
 // HOST: one request, judged in the order the checks cost. An impact is taken when the sender authors the container; a
 // cut when a hacksaw is in the sender's hand as the hand lane applied it (its target is the saw's, which need not be
-// authored, and any keyed prop may be sawn), and the prop is not granted to another slot. Both stand within reach. A grant
-// only records the cut: the host's copy breaks when the sender's destroy of it arrives, so a cut the player never finishes
-// changes nothing on either peer.
+// authored, and any keyed prop may be sawn). Both stand within reach. A cut that passes is made here, whole
+// (coop/props/saw_cut_host), and answered Done.
 // A budget or a queue spent by an impact is dropped without a word (the bucket's contract: a sender past its budget
 // costs no answer); a cut's request is answered, since its saw waits for the word, and a reply has a budget of its own.
 void Judge(coop::net::Session& s, int slot, const Payload& p) {
@@ -311,9 +257,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
     static const bool s_refuseAll = coop::config::ResolveFlag(coop::config_registry::rows::sawn_refuse_all);
     if (p.sawn && s_refuseAll) { Refuse(s, slot, key, p, coop::net::kContainerBreakNotTaken); return; }
     void* c = coop::prop_key_index::Find(key);
-    const auto already = g_granted.find(key);
-    if (!c || !R::IsLive(c) || (!p.sawn && !ci::IsContainer(c)) ||
-        (already != g_granted.end() && already->second.slot != slot && already->second.prop.Is(c))) {
+    if (!c || !R::IsLive(c) || (!p.sawn && !ci::IsContainer(c))) {
         Refuse(s, slot, key, p, coop::net::kContainerBreakNotFound);
         return;
     }
@@ -344,11 +288,13 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
         return;
     }
     if (p.sawn) {
+        const uint8_t refused = coop::props::saw_cut_host::Cut(s, slot, c, key);
+        if (refused != 0) { Refuse(s, slot, key, p, refused); return; }
+        ++g_cuts;
         char line[400];
-        UE_LOGI("container_break: slot %d's cut of '%ls' is granted -- the host's copy breaks when the saw's destroy of it "
-                "arrives, and the grant ends with the cut (#%u)%s%s", slot, key.c_str(), g_granted_n + 1, g_granted_n < 5 ? ": " : "",
-                g_granted_n < 5 ? SawReachLine(reach, line, sizeof(line)) : "");
-        Answer(s, slot, key, p, coop::net::kContainerBreakGranted, 0, c);
+        UE_LOGI("container_break: slot %d's cut of '%ls' is made (#%u)%s%s", slot, key.c_str(), g_cuts, g_cuts <= 5 ? ": " : "",
+                g_cuts <= 5 ? SawReachLine(reach, line, sizeof(line)) : "");
+        Answer(s, slot, key, p, coop::net::kContainerBreakDone, 0);
         return;
     }
     if (!Break(c, p.fire != 0)) { Refuse(s, slot, key, p, coop::net::kContainerBreakNotTaken); return; }
@@ -360,8 +306,6 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
 }
 
 void HostServe(coop::net::Session& s) {
-    for (auto it = g_granted.begin(); it != g_granted.end();)
-        it = it->second.prop.Alive() && s.IsSlotWorldReady(it->second.slot) ? std::next(it) : g_granted.erase(it);
     for (int slot = 1; slot < g_inbox.size(); ++slot) {
         SendOwed(s, slot);
         if (g_inbox[slot].empty()) continue;
@@ -399,22 +343,6 @@ Put Enqueue(const Payload& p) {
     g_outbox.push_back(p);
     if (p.op == coop::net::kContainerBreakAsk) ++g_asked;
     return Put::Fresh;
-}
-
-// HOST: a client handed back the grant of a cut it did not finish (op 4): the record ends, so another saw can be granted the
-// prop and a later destroy of it is not broken first. Only the slot the record belongs to ends it.
-void Withdrawn(int slot, const std::wstring& key) {
-    const auto it = g_granted.find(key);
-    if (it == g_granted.end() || it->second.slot != slot) {
-        ++g_strayWithdrawals;
-        UE_LOGW("container_break: slot %d withdrew the cut of '%ls', which the host holds no grant of for it (%u so far)", slot,
-                key.c_str(), g_strayWithdrawals);
-        return;
-    }
-    g_granted.erase(it);
-    ++g_withdrawn;
-    UE_LOGI("container_break: slot %d withdrew the grant of its cut of '%ls' -- the cut ended without its destroy (#%u)", slot,
-            key.c_str(), g_withdrawn);
 }
 
 }  // namespace
@@ -461,33 +389,8 @@ bool RequestSaw(const std::wstring& propKey) {
     const Put put = Enqueue(p);
     if (put == Put::Full) return false;
     if (put == Put::Fresh)
-        UE_LOGI("container_break: this player's saw asks the host to grant the cut of '%ls' (#%u)", propKey.c_str(), g_asked);
+        UE_LOGI("container_break: this player's saw asks the host to make the cut of '%ls' (#%u)", propKey.c_str(), g_asked);
     return true;
-}
-
-bool WithdrawSaw(const std::wstring& propKey) {
-    if (propKey.empty() || propKey.size() >= sizeof(coop::net::WireKey::data)) return false;
-    Payload p{};
-    coop::net::WireKeyFromString(propKey, p.key);
-    p.op = coop::net::kContainerBreakWithdrawn;
-    p.sawn = 1;
-    return Enqueue(p) != Put::Full;
-}
-
-void OnClientDestroy(int senderSlot, const std::wstring& key) {
-    if (g_granted.empty()) return;
-    const auto it = g_granted.find(key);
-    if (it == g_granted.end() || it->second.slot != senderSlot) return;
-    void* prop = it->second.prop.Get();
-    g_granted.erase(it);
-    if (!prop || !R::IsLive(prop) || !BreakForCut(prop)) {
-        UE_LOGW("container_break: slot %d's destroy of the granted '%ls' arrived and the host's copy did not break",
-                senderSlot, key.c_str());
-        return;
-    }
-    ++g_broken;
-    UE_LOGI("container_break: slot %d's saw destroyed the granted '%ls' -- the host's copy breaks and spills first (#%u)",
-            senderSlot, key.c_str(), g_broken);
 }
 
 uint32_t AskedCount() { return g_asked; }
@@ -520,15 +423,8 @@ void OnMessage(coop::net::Session& s, int senderSlot, const void* payload, size_
         return;
     }
     if (s.role() == coop::net::Role::Host) {
-        if (senderSlot == 0 || p.reason != 0 ||
-            (p.op != coop::net::kContainerBreakAsk && p.op != coop::net::kContainerBreakWithdrawn)) {
-            Drop("a client may only ask or withdraw a grant, with no reason", senderSlot);
-            return;
-        }
-        if (p.op == coop::net::kContainerBreakWithdrawn) {
-            if (p.sawn != 1 || p.fire != 0) { Drop("a withdrawal that is not a cut's", senderSlot); return; }
-            // Not queued: it only ends a record, and a full queue must not hold it back.
-            Withdrawn(senderSlot, coop::net::StringFromWireKey(p.key));
+        if (senderSlot == 0 || p.reason != 0 || p.op != coop::net::kContainerBreakAsk) {
+            Drop("a client may only ask, with no reason", senderSlot);
             return;
         }
         std::vector<Payload>& queue = g_inbox[senderSlot];
@@ -544,15 +440,15 @@ void OnMessage(coop::net::Session& s, int senderSlot, const void* payload, size_
     }
     const bool refusal = p.op == coop::net::kContainerBreakRefused && p.reason >= coop::net::kContainerBreakNotFound &&
                          p.reason <= coop::net::kContainerBreakNotTaken;
-    const bool grant = p.op == coop::net::kContainerBreakGranted && p.reason == 0 && p.sawn == 1 && p.fire == 0;
-    if (senderSlot != 0 || !(refusal || grant)) {
-        Drop("the host's word is a refusal with a known reason or the grant of a cut", senderSlot);
+    const bool done = p.op == coop::net::kContainerBreakDone && p.reason == 0 && p.sawn == 1 && p.fire == 0;
+    if (senderSlot != 0 || !(refusal || done)) {
+        Drop("the host's word is a refusal with a known reason or a cut made", senderSlot);
         return;
     }
     const std::wstring key = coop::net::StringFromWireKey(p.key);
-    if (grant) {
-        ++g_grantedAnswers;
-        coop::props::hacksaw_cut::OnGranted(key);
+    if (done) {
+        ++g_doneAnswers;
+        coop::props::hacksaw_cut::OnDone(key);
         return;
     }
     ++g_refusedAnswers;
@@ -571,18 +467,14 @@ void OnMessage(coop::net::Session& s, int senderSlot, const void* payload, size_
 }
 
 void OnDisconnect() {
-    if (g_asked || g_broken || g_granted_n || g_refused || g_malformed || g_refusedAnswers || g_grantedAnswers || g_withdrawn)
-        UE_LOGI("container_break: session end -- asked=%u, host broke=%u granted=%u refused=%u (impacts dropped=%u, replies "
-                "dropped=%u), withdrawn=%u (stray %u), answers seen: granted=%u refused=%u, queue full=%u, malformed=%u", g_asked,
-                g_broken, g_granted_n,
-                g_refused, g_droppedImpacts, g_repliesDropped, g_withdrawn, g_strayWithdrawals, g_grantedAnswers, g_refusedAnswers,
-                g_outboxFull, g_malformed);
-    g_asked = g_broken = g_granted_n = g_refused = g_malformed = g_refusedAnswers = 0;
-    g_grantedAnswers = g_droppedImpacts = g_repliesDropped = g_outboxFull = 0;
-    g_withdrawn = g_strayWithdrawals = 0;
+    if (g_asked || g_broken || g_cuts || g_refused || g_malformed || g_refusedAnswers || g_doneAnswers)
+        UE_LOGI("container_break: session end -- asked=%u, host broke=%u cut=%u refused=%u (impacts dropped=%u, replies "
+                "dropped=%u), answers seen: done=%u refused=%u, queue full=%u, malformed=%u", g_asked, g_broken, g_cuts,
+                g_refused, g_droppedImpacts, g_repliesDropped, g_doneAnswers, g_refusedAnswers, g_outboxFull, g_malformed);
+    g_asked = g_broken = g_cuts = g_refused = g_malformed = g_refusedAnswers = 0;
+    g_doneAnswers = g_droppedImpacts = g_repliesDropped = g_outboxFull = 0;
     g_outbox.clear();
     g_sent.clear();
-    g_granted.clear();
     for (int i = 0; i < g_inbox.size(); ++i) g_inbox[i].clear();
     for (int i = 0; i < g_owed.size(); ++i) g_owed[i].clear();
     for (int i = 0; i < g_budget.size(); ++i) g_budget[i].Reset();

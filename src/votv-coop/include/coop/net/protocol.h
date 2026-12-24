@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 386;
+inline constexpr uint16_t kProtocolVersion = 387;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1521,11 +1521,10 @@ enum class ReliableKind : uint16_t {
     GarbageBinState = 262,
     // CLIENT->HOST: a container this client authors (it holds it, threw it or syncs it) took a lethal impact or fire
     // here, which the client cancelled: op 1, the request; the host breaks its own copy by the same lethal call, so
-    // the spill is the host's. Or the client's hacksaw is about to complete a cut (sawn): op 1 asks the host to
-    // GRANT it. HOST->the requester alone: op 2, the host's refusal with its reason; op 3, a granted cut: the host records
-    // it and breaks its copy when that client's destroy of the prop arrives, and the client's saw runs the rest. CLIENT->HOST,
-    // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
-    // is an act. ContainerBreakPayload.
+    // the spill is the host's. Or the client's hacksaw is about to complete a cut (sawn): op 1 asks the host to make it,
+    // and the host does the whole completion on its own prop. HOST->the requester alone: op 2, the host's refusal with
+    // its reason; op 3, the cut is made, and the client's saw ends it. Never relayed. Late join: none, a break is an act.
+    // ContainerBreakPayload.
     ContainerBreakRequest = 263,
     // CLIENT->HOST: a photo this client's player took, its camera's place and flash (coop/props/photo_flash_sync); the
     // host shows it and sends it on as EventCue 139 or 140. Never relayed; not pre-world. PhotoFlashAskPayload.
@@ -3150,26 +3149,25 @@ static_assert(sizeof(DeskShortPayload) == 4, "DeskShortPayload must be 4 bytes")
 inline constexpr uint8_t kGarbageBinVersion = 1;
 inline constexpr uint8_t kGarbageBinCanHold = 0x01, kGarbageBinCanCollect = 0x02;
 
-// A client's break of a container it authors, or its saw's cut of a prop (ContainerBreakRequest, op 1), the host's refusal
-// of it (op 2) or its grant of a cut (op 3), and the client's withdrawal of a grant its cut did not use (op 4).
-inline constexpr uint8_t kContainerBreakAsk      = 1;   // CLIENT->HOST: break this container, or grant this cut
-inline constexpr uint8_t kContainerBreakRefused  = 2;   // HOST->the requester: not broken or not granted, with a reason
-inline constexpr uint8_t kContainerBreakGranted  = 3;   // HOST->the requester: the cut may run (sawn 1, reason 0)
-inline constexpr uint8_t kContainerBreakWithdrawn = 4;   // CLIENT->HOST: the granted cut ended without its destroy (sawn 1, fire 0, reason 0)
-// The reason of an op 2. Zero on an op 1, an op 3 and an op 4.
-inline constexpr uint8_t kContainerBreakNotFound = 1;      // the host holds no live prop of that key (gone, or already granted)
+// A client's break of a container it authors, or its saw's cut of a prop (ContainerBreakRequest, op 1), and the host's
+// refusal of it (op 2) or its word that the cut is made (op 3).
+inline constexpr uint8_t kContainerBreakAsk      = 1;   // CLIENT->HOST: break this container, or make this cut
+inline constexpr uint8_t kContainerBreakRefused  = 2;   // HOST->the requester: not broken or not cut, with a reason
+inline constexpr uint8_t kContainerBreakDone     = 3;   // HOST->the requester: the cut is made (sawn 1, reason 0)
+// The reason of an op 2. Zero on an op 1 and an op 3.
+inline constexpr uint8_t kContainerBreakNotFound = 1;      // the host holds no live prop of that key, or someone else holds it
 inline constexpr uint8_t kContainerBreakNotAuthor   = 2;   // the sender neither syncs nor holds it
 inline constexpr uint8_t kContainerBreakNoSaw       = 3;   // a cut, with no hacksaw in the sender's applied hand
 inline constexpr uint8_t kContainerBreakOutOfReach  = 4;   // the container is not within the sender's reach
 inline constexpr uint8_t kContainerBreakTooFast     = 5;   // the sender is past its budget, or its queue of requests is full
 inline constexpr uint8_t kContainerBreakNotReady    = 6;   // the sender's world was not ready
-inline constexpr uint8_t kContainerBreakNotTaken    = 7;   // the host's call did not run
+inline constexpr uint8_t kContainerBreakNotTaken    = 7;   // the host's call did not run, or the saw does not take its material
 struct ContainerBreakPayload {
     WireKey key;       // 32 -- the container's Key, or for a cut the sawn prop's
-    uint8_t op;        // 1 -- kContainerBreakAsk, kContainerBreakRefused, kContainerBreakGranted or kContainerBreakWithdrawn
+    uint8_t op;        // 1 -- kContainerBreakAsk, kContainerBreakRefused or kContainerBreakDone
     uint8_t fire;      // 1 -- a fireDamage (1) or an impactDamage (0); the request's, echoed by a refusal
-    uint8_t sawn;      // 1 -- 1: the hacksaw's cut, which the host grants and the client's own saw then runs; always 1 on an op 3 and an op 4
-    uint8_t reason;    // 1 -- kContainerBreak* on an op 2; 0 on an op 1, an op 3 and an op 4
+    uint8_t sawn;      // 1 -- 1: the hacksaw's cut, which the host makes; always 1 on an op 3
+    uint8_t reason;    // 1 -- kContainerBreak* on an op 2; 0 on an op 1 and an op 3
 };
 static_assert(sizeof(ContainerBreakPayload) == 36, "ContainerBreakPayload must be 36 bytes");
 

@@ -19,6 +19,9 @@ struct Ending {
     ue_wrap::CachedObjRef prop;
 };
 
+// Name `prop` by its key and its eid. Read while it is whole, before anything of the act touches it.
+Ending Read(void* prop);
+
 // End the prop for `senderSlot`'s act of `family`; when the act's own game call already ended it, its row is drained. Once
 // the actor is dead its destroy goes to every peer but `skipSlot` (-1: none, so the asker's copy ends too). False when the
 // prop still stands, and nothing is sent.
