@@ -162,9 +162,19 @@ constexpr int32_t kWispGReplayed[] = {3021};
 
 bool SetUpZombie(void* actor, bool) { return ue_wrap::zombie::ApplyBeginPlayPresentation(actor); }
 
-// The armour a helmeted zombie takes its hits on. Only its refused addDamage lowers it, so without the host's value a
-// copy keeps its helmet and answers its player's every hit with the helmet's clang.
-constexpr Look kZombieLooks[] = {{Look::Where::Actor, L"headArmor", Look::Kind::Float, 0, 1000, L"updHeadArmor"}};
+// What the zombie family shows that each machine would pick for itself or never learn, in the order of writing: the skin
+// (the construction script picks one of `randomZombieSkin` on every machine), the gait the animation walks with, and the
+// armour a helmeted zombie takes its hits on, which only its refused addDamage lowers, so without the host's value a
+// copy keeps its helmet and answers its player's every hit with the helmet's clang. An asset that is in no list of the
+// class (a child's fixed skin) sends no row.
+constexpr int32_t kLastAsset = 32767;
+constexpr Look kZombieLooks[] = {
+    {Look::Where::Mesh, L"SkeletalMesh", Look::Kind::Asset, 0, kLastAsset, nullptr,
+     coop::creature_show_table::AssetKind::SkeletalMesh},
+    {Look::Where::Anim, L"walk_blend", Look::Kind::Asset, 0, kLastAsset, nullptr,
+     coop::creature_show_table::AssetKind::BlendSpace},
+    {Look::Where::Actor, L"headArmor", Look::Kind::Float, 0, 1000, L"updHeadArmor"},
+};
 
 // [dev], for the drill alone: the per-viewer kicks left out for a twin whose own BeginPlay ran.
 uint32_t g_adoptedKickSkips = 0;
@@ -223,9 +233,12 @@ constexpr Family kFamilies[] = {
     // class, graph, allowed, count, replayed, replayedCount, setUp, keepActorTick, onMirror, ownStates
     {P::name::NpcClass_Zombie, &kRowZombie, kZombie, std::size(kZombie), nullptr, 0, &SetUpZombie, false, nullptr,
      false, kZombieLooks, std::size(kZombieLooks)},
-    {L"npc_zombie_alienSummoner_C", &kRowSummoner, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr},
-    {L"npc_zombie_corpse_C", &kRowCorpse, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr},
-    {L"npc_zombie_skerfuro_C", &kRowSkerfuro, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr},
+    {L"npc_zombie_alienSummoner_C", &kRowSummoner, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr, false,
+     kZombieLooks, std::size(kZombieLooks)},
+    {L"npc_zombie_corpse_C", &kRowCorpse, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr, false, kZombieLooks,
+     std::size(kZombieLooks)},
+    {L"npc_zombie_skerfuro_C", &kRowSkerfuro, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr, false, kZombieLooks,
+     std::size(kZombieLooks)},
     {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), nullptr, 0, &SetUpFossilhound,
      false, nullptr},
     {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), kGeomOctaReplayed,

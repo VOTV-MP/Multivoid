@@ -536,7 +536,7 @@ void SendLooks(void* creature, uint32_t eid, const B::Family& family, int slot, 
         return;
     }
     const T::Lists* const lists = T::Peek(R::ClassOf(creature));
-    const L::Way way{lists ? lists->tag : uint16_t{0}, record.states, kCreatureBudget,
+    const L::Way way{lists, record.states, kCreatureBudget,
                      [](const N::CreatureShowPayload& p, int to) { return Put(p, to); },
                      [] { Drop(Why::Invalid); }};
     if (!L::Send(creature, eid, family, slot, all, record.told, way)) {
@@ -548,11 +548,12 @@ void SendLooks(void* creature, uint32_t eid, const B::Family& family, int slot, 
 // Everything the creature holds as a state, read from it.
 void SendStates(void* creature, uint32_t eid, const B::Family& family, int slot) {
     if (slot >= 0 && coop::dev::show_red::DropsStates()) return;
+    // The looks first: a new mesh starts its animation over, so it is worn before any montage is played on it.
+    SendLooks(creature, eid, family, slot, /*all=*/true);
     const T::Lists* const lists = T::Peek(R::ClassOf(creature));
     if (lists && !family.ownStates)
         for (size_t i = 0; i < lists->components.size() && i < kMaxComponents; ++i)
             SendState(creature, eid, *lists, i, slot, /*marked=*/false);
-    SendLooks(creature, eid, family, slot, /*all=*/true);
 }
 
 bool Marked(const Creature& record) {
@@ -583,10 +584,10 @@ void ReadMarked() {
             record.looksMarked &= static_cast<uint16_t>(~(1u << who));
             if (!family) continue;
             const int slot = who ? who : -1;
+            if (looks) SendLooks(creature, eid, *family, slot, /*all=*/true);
             if (lists)
                 for (size_t i = 0; i < lists->components.size() && i < kMaxComponents; ++i)
                     if (marked & (uint64_t{1} << i)) SendState(creature, eid, *lists, i, slot, /*marked=*/true);
-            if (looks) SendLooks(creature, eid, *family, slot, /*all=*/true);
         }
     }
 }

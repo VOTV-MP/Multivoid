@@ -412,15 +412,18 @@ void ClassFunctions(void* cls, std::vector<void*>& out) {
     }
 }
 
-bool ScriptObjectReferences(void* ustruct, std::vector<void*>& out) {
-    if (!ustruct) return false;
+namespace {
+
+// The live objects a TArray of object pointers at `header` holds, appended to `out`. False, `out` untouched, when the
+// header does not read as an array.
+bool AppendObjectArray(const void* header, std::vector<void*>& out) {
     struct Array {
         void** data;
         int32_t num;
         int32_t max;
     } a{};
     constexpr int32_t kMaxReferences = 65536;
-    if (!SafeReadBytes(static_cast<const uint8_t*>(ustruct) + O::UStruct_ScriptObjectRefs, &a, sizeof(a))) return false;
+    if (!SafeReadBytes(header, &a, sizeof(a))) return false;
     if (a.num < 0 || a.num > a.max || a.max > kMaxReferences || (a.num > 0 && !a.data)) return false;
     std::vector<void*> read;
     read.reserve(static_cast<size_t>(a.num));
@@ -431,6 +434,12 @@ bool ScriptObjectReferences(void* ustruct, std::vector<void*>& out) {
     }
     out.insert(out.end(), read.begin(), read.end());
     return true;
+}
+
+}  // namespace
+
+bool ScriptObjectReferences(void* ustruct, std::vector<void*>& out) {
+    return ustruct && AppendObjectArray(static_cast<const uint8_t*>(ustruct) + O::UStruct_ScriptObjectRefs, out);
 }
 
 std::vector<ObjectPropertyInfo> ObjectProperties(void* ustruct) {
@@ -448,6 +457,29 @@ std::vector<ObjectPropertyInfo> ObjectProperties(void* ustruct) {
         field = *reinterpret_cast<uint8_t**>(field + O::FField_Next);
     }
     return found;
+}
+
+void ObjectArrayValues(void* ustruct, const void* instance, std::vector<void*>& out) {
+    if (!ustruct || !instance) return;
+    auto* field = *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(ustruct) + O::UStruct_ChildProperties);
+    for (; field; field = *reinterpret_cast<uint8_t**>(field + O::FField_Next)) {
+        const uint8_t* const kind = *reinterpret_cast<const uint8_t* const*>(field + O::FField_ClassPrivate);
+        if (!kind || !NameEquals(*reinterpret_cast<const FName*>(kind + O::FFieldClass_Name), L"ArrayProperty"))
+            continue;
+        // FArrayProperty::Inner sits where every property's type object does. The place is the profile's, not the one
+        // another read may not have calibrated yet: a list built without it would differ from the other machine's.
+        uint8_t* inner = nullptr;
+        uint8_t* innerKind = nullptr;
+        FName innerName{};
+        if (!SafeReadBytes(field + O::FProperty_TypeObject, &inner, sizeof(inner)) || !PlausibleHeapPtr(inner) ||
+            !SafeReadBytes(inner + O::FField_ClassPrivate, &innerKind, sizeof(innerKind)) ||
+            !PlausibleHeapPtr(innerKind) ||
+            !SafeReadBytes(innerKind + O::FFieldClass_Name, &innerName, sizeof(innerName)) ||
+            !NameEquals(innerName, L"ObjectProperty"))
+            continue;
+        const int32_t offset = *reinterpret_cast<int32_t*>(field + O::FProperty_Offset_Internal);
+        AppendObjectArray(static_cast<const uint8_t*>(instance) + offset, out);
+    }
 }
 
 int32_t FindPropertyOffsetByPrefix(void* owningStruct, const wchar_t* prefix) {

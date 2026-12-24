@@ -95,13 +95,6 @@ bool ApplyBeginPlayPresentation(void* zombie) {
         return false;
     }
     *reinterpret_cast<void**>(static_cast<uint8_t*>(zombie) + off) = anim;
-
-    void* fn = R::FindDispatchFunctionCached(R::ClassOf(zombie), L"setRandomAnimation");
-    ParamFrame f(fn);
-    if (!fn || !f.valid() || !Call(zombie, f)) {
-        Failed(zombie, "setRandomAnimation");
-        return false;
-    }
     return true;
 }
 

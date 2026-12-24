@@ -210,5 +210,8 @@ struct ObjectPropertyInfo {
 };
 // The ObjectProperty members `ustruct` (a UClass) itself declares, in declaration order. Game thread.
 std::vector<ObjectPropertyInfo> ObjectProperties(void* ustruct);
+// The live objects `instance` holds in the object arrays `ustruct` (a UClass it is of) itself declares, appended to
+// `out`; nothing until the struct calibration has run (ArrayElementType). Game thread.
+void ObjectArrayValues(void* ustruct, const void* instance, std::vector<void*>& out);
 
 }  // namespace ue_wrap::reflection

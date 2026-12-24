@@ -40,14 +40,15 @@ bool Send(void* creature, uint32_t eid, const B::Family& family, int slot, bool 
         const B::Look& look = family.looks[i];
         int32_t value = 0;
         ++g_cost.reads;
-        if (!coop::creature_look::Read(creature, look, value)) continue;
+        if (!coop::creature_look::Read(creature, look, way.lists, value)) continue;
         const uint8_t bit = static_cast<uint8_t>(1u << i);
         if (!all && (told.sent & bit) && told.values[i] == value) continue;
         if (value < look.min || value > look.max) {
             way.invalid();
             continue;
         }
-        const N::CreatureShowPayload p = W::Look(eid, way.tag, static_cast<uint16_t>(i), value);
+        const uint16_t tag = way.lists ? way.lists->tag : 0;  // checked for an Asset look, which needs the lists
+        const N::CreatureShowPayload p = W::Look(eid, tag, static_cast<uint16_t>(i), value);
         paid = (all && paid) || way.bucket.Take(way.budget, coop::net::NowMs());
         if (!paid || !way.put(p, slot)) {
             if (slot < 0) told.sent &= static_cast<uint8_t>(~bit);  // read again, and sent to all

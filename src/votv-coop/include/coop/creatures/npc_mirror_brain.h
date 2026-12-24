@@ -59,10 +59,10 @@ void PrepareBirth(void* actor);
 enum class Origin : uint8_t { Spawned, Adopted };
 
 // After the mirror is installed: the presentation its class's BeginPlay set up and the refused graph no longer
-// does. On an adopted twin the zombie's setup is run again (it writes the same animation instance, and the walk
-// blend is picked again); only the hound's per-viewer loop is not kicked a second time, since its own BeginPlay
-// started it. A no-op for an actor that is not a marked mirror. A family with nothing to set up (the Octa, whose
-// BeginPlay ran, and every coloured wisp but the fire one) is said as `presentation none`. Game thread.
+// does. On an adopted twin the zombie's setup is run again (it writes the same animation instance); only the hound's
+// per-viewer loop is not kicked a second time, since its own BeginPlay started it. A no-op for an actor that is not a
+// marked mirror. A family with nothing to set up (the Octa, whose BeginPlay ran, and every coloured wisp but the fire
+// one) is said as `presentation none`. Game thread.
 void SetUpPresentation(void* actor, Origin origin);
 
 // [dev], for the drill alone: how many times SetUpPresentation left the hound's per-viewer kick out for an adopted

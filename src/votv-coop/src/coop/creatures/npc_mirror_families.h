@@ -4,7 +4,8 @@
 
 #pragma once
 
-#include "coop/element/element.h"  // ElementId
+#include "coop/creatures/creature_show_table.h"  // AssetKind
+#include "coop/element/element.h"                // ElementId
 
 #include <cstddef>
 #include <cstdint>
@@ -15,17 +16,21 @@ class Function;
 
 namespace coop::npc_mirror_brain {
 
-// A value of a creature's look that only refused entries write and that a viewer's animation, tick or eye reads. The
-// host reads it and the copy writes it, at its place in the family's row.
+// A value of a creature's look that a viewer's animation, tick or eye reads and that a copy does not work out for
+// itself: only refused entries write it, or the copy's own pick would differ. The host reads it and the copy writes it,
+// at its place in the family's row.
 struct Look {
-    enum class Where : uint8_t { Actor, Anim };  // the actor, or its mesh's animation instance
+    enum class Where : uint8_t { Actor, Anim, Mesh };  // the actor, its mesh's animation instance, or its mesh
     // Float crosses as the whole number above it, held inside min and max, so what is above zero stays above zero.
-    enum class Kind : uint8_t { Bool, Int, ActorHidden, Float };
+    // Asset crosses as the place, in the class's asset list (creature_show_table), of the asset the property holds.
+    enum class Kind : uint8_t { Bool, Int, ActorHidden, Float, Asset };
     Where where;
     const wchar_t* property;  // unused for ActorHidden
     Kind kind;
     int32_t min, max;         // a value outside is never written
     const wchar_t* after;     // a plain function of the class, called on the actor after the write; null for none
+    // What an Asset look holds; a value of another kind is never read or written.
+    coop::creature_show_table::AssetKind asset = coop::creature_show_table::AssetKind::None;
 };
 
 struct Family {

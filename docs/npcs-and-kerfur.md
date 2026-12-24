@@ -31,8 +31,9 @@ hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brai
 creature shows on the host from inside a run its mirror refuses (a sound, an effect, a montage, an audio
 component's play or stop, a particle burst) crosses as `CreatureShow` and is played on the mirror `[V]` (`show_drill`)
 (`creature_show_host`, `creature_show_copy`). A blow's own sound and effect, placed at the struck point, go to every
-guest but the one who struck, whose machine has played them `[?]`, and a helmeted zombie's armour crosses as a look,
-so its helmet falls on every guest `[V]`. The Geom Octa is parked the other way
+guest but the one who struck, whose machine has played them `[?]`. The zombie family's skin and the gait it walks with
+cross as looks, each a place in the class's own asset list, so every guest sees the host's `[?]`, and a helmeted zombie's
+armour crosses as one, so its helmet falls on every guest `[V]`. The Geom Octa is parked the other way
 round: its BeginPlay, tick, timelines and sounds run on a mirror, with its actor tick kept for the turn toward its
 target, and only the twelve entries that decide (the wander, the target, the leave, the fire verdict) are refused
 `[V]` (`octa_drill`). What the host decides crosses as `GeomOctaEvent` (`coop/creatures/geom_octa_sync` on the

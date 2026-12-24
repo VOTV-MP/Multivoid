@@ -20,7 +20,7 @@ struct Told {
 
 // What a send takes from the host's half.
 struct Way {
-    uint16_t tag;                     // the class's lists'
+    const coop::creature_show_table::Lists* lists;  // the class's; null when not built
     coop::net::IntentBucket& bucket;  // the creature's budget of states
     const coop::net::IntentBudget& budget;
     bool (*put)(const coop::net::CreatureShowPayload& p, int slot);  // false: the send was refused

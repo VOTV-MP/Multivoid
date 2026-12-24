@@ -163,11 +163,38 @@ void* ComponentAt(const T::Lists& lists, void* mirror, uint8_t index) {
     return component && R::IsLive(component) ? component : nullptr;
 }
 
+// The lists a message names things in: those of the mirror's class, when the host's are alike; null, the refusal said,
+// otherwise.
+const T::Lists* ListsFor(void* mirror, const N::CreatureShowPayload& p) {
+    void* const cls = R::ClassOf(mirror);
+    const T::Lists* const lists = T::Of(cls);
+    if (!lists) {
+        Refuse(Miss::NoLists, p);
+        return nullptr;
+    }
+    if (p.tag != lists->tag) {
+        if (g_tagSaid.insert(cls).second)
+            UE_LOGW("creature_show: CLIENT the lists of %ls differ from the host's (tag %04x, %04x here) -- what "
+                    "names an asset or a component is not played (said once)", R::ToString(R::NameOf(cls)).c_str(),
+                    static_cast<unsigned>(p.tag), static_cast<unsigned>(lists->tag));
+        Refuse(Miss::Tag, p);
+        return nullptr;
+    }
+    return lists;
+}
+
 void ApplyLook(void* mirror, const coop::npc_mirror_brain::Family& family, const N::CreatureShowPayload& p) {
     if (p.section >= family.lookCount) return Refuse(Miss::Look, p);
     const coop::npc_mirror_brain::Look& look = family.looks[p.section];
     if (p.value < look.min || p.value > look.max) return Refuse(Miss::Look, p);
-    if (!coop::creature_look::Write(mirror, p.eid, look, p.value)) Refuse(Miss::Failed, p);
+    void* asset = nullptr;
+    if (look.kind == coop::npc_mirror_brain::Look::Kind::Asset) {
+        const T::Lists* const lists = ListsFor(mirror, p);
+        if (!lists) return;
+        asset = AssetAt(*lists, static_cast<uint16_t>(p.value), look.asset);
+        if (!asset) return Refuse(Miss::Index, p);
+    }
+    if (!coop::creature_look::Write(mirror, p.eid, family, look, p.value, asset)) Refuse(Miss::Failed, p);
 }
 
 // Play `p` on `mirror`. Every index is checked against the mirror's own class before anything is done with it.
@@ -183,16 +210,8 @@ void Apply(void* mirror, const N::CreatureShowPayload& p) {
     if (!family) return Refuse(Miss::NotAMirror, p);
     // Before the lists are asked for: a look that names no asset needs none, so a machine whose lists differ shows it.
     if (p.op == N::kCreatureShowLook) return ApplyLook(mirror, *family, p);
-    void* const cls = R::ClassOf(mirror);
-    const T::Lists* const lists = T::Of(cls);
-    if (!lists) return Refuse(Miss::NoLists, p);
-    if (p.tag != lists->tag) {
-        if (g_tagSaid.insert(cls).second)
-            UE_LOGW("creature_show: CLIENT the lists of %ls differ from the host's (tag %04x, %04x here) -- its "
-                    "shows are not played (said once)", R::ToString(R::NameOf(cls)).c_str(),
-                    static_cast<unsigned>(p.tag), static_cast<unsigned>(lists->tag));
-        return Refuse(Miss::Tag, p);
-    }
+    const T::Lists* const lists = ListsFor(mirror, p);
+    if (!lists) return;
 
     ue_wrap::FVector place{p.place[0], p.place[1], p.place[2]};
     bool ran = false;

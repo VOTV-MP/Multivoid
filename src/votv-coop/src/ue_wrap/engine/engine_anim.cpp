@@ -4,10 +4,31 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/sdk_profile.h"
+
+#include <cstddef>
+#include <cstdint>
 
 namespace ue_wrap::anim {
 
 namespace R = reflection;
+
+namespace {
+
+// The live object in the pointer slot `off` bytes into `base`; null for a null or dead one.
+void* LiveAt(void* base, size_t off) {
+    if (!base || !R::IsLive(base)) return nullptr;
+    void* const object = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(base) + off);
+    return object && R::IsLive(object) ? object : nullptr;
+}
+
+}  // namespace
+
+void* CharacterMesh(void* character) { return LiveAt(character, profile::off::ACharacter_Mesh); }
+
+void* RunningAnimInstance(void* skeletalMeshComponent) {
+    return LiveAt(skeletalMeshComponent, profile::off::USkeletalMesh_AnimScriptInstance);
+}
 
 void* AnimInstanceOf(void* skeletalMeshComponent) {
     if (!skeletalMeshComponent || !R::IsLive(skeletalMeshComponent)) return nullptr;
