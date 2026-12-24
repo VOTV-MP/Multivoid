@@ -8,6 +8,7 @@
 #include "coop/interactables/atv_passenger.h"
 #include "coop/interactables/atv_passenger_places.h"
 #include "coop/player/death_revive.h"
+#include "coop/player/death_screen.h"
 #include "coop/player/nameplate.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/teleport_client.h"
@@ -245,7 +246,7 @@ bool LeaveBy(Leave how, int& leavesSent) {
             return false;
         OnGt([&] {
             float maxHealth = 0.f;
-            g_cleanupsAtKill = coop::death_revive::ScreenCleanupsEnded();
+            g_cleanupsAtKill = coop::death_screen::CleanupsEnded();
             if (ue_wrap::vitals::Read(ue_wrap::vitals::Field::MaxHealth, &maxHealth) && maxHealth > 0.f)
                 ran = E::InvokeAddPlayerDamage(AD::Me(), 2.f * maxHealth, true);
         });
@@ -291,7 +292,7 @@ bool AwaitRevived() {
         bool revived = false;
         OnGt([&] {
             bool ragdoll = false, dead = true;
-            revived = coop::death_revive::ScreenCleanupsEnded() > g_cleanupsAtKill && E::ReadMainPlayerRagdollState(AD::Me(), ragdoll, dead) &&
+            revived = coop::death_screen::CleanupsEnded() > g_cleanupsAtKill && E::ReadMainPlayerRagdollState(AD::Me(), ragdoll, dead) &&
                       !dead;
         });
         return revived ? 1 : 0;

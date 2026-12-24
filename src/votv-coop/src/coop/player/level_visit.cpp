@@ -7,6 +7,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/death_revive.h"
+#include "coop/player/death_screen.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/level_visit_sky.h"
 #include "coop/player/players_registry.h"
@@ -264,7 +265,7 @@ sg::Verdict OnCanBackroomsPre(const sg::Call& call) {
 // must not).
 void ClearRefusedClipScreen() {
     ue_wrap::game_thread::Post([] {
-        const bool cleared = coop::death_revive::ClearBlackScreenNow();
+        const bool cleared = coop::death_screen::ClearBlackScreen();
         UE_LOGI("level_visit: the black screen a refused clip put up is cleared (%d)", cleared ? 1 : 0);
     });
 }
@@ -339,7 +340,7 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
                                                                  : L"");
         }
         g_controller = E::GetController(me);  // the placed player takes it as its level begins play: kept now
-        coop::death_revive::ClearBlackScreenNow();
+        coop::death_screen::ClearBlackScreen();
         g_worldActors.clear();
         for (void* a : WorldLevelActors()) g_worldActors.insert(a);
         g_carried = HeldActor(me);
@@ -728,7 +729,7 @@ void Tick() {
         const ue_wrap::FVector start = TakePlacedPlayer(me);
         // The placed player began play as the controller's player and put up its own black screen, as a player who
         // starts a level does; the visitor did not start one.
-        const bool cleared = coop::death_revive::ClearBlackScreenNow();
+        const bool cleared = coop::death_screen::ClearBlackScreen();
         UE_LOGI("level_visit: the black screen the map's player put up is cleared (%d)", cleared ? 1 : 0);
         RemoveWorldDuplicates();
         HoldCycleTick();

@@ -19,6 +19,7 @@
 #include "coop/config/config.h"
 #include "coop/dev/death_write_diff.h"
 #include "coop/player/death_revive.h"
+#include "coop/player/death_screen.h"
 #include "coop/player/run_end_travel.h"
 #include "ue_wrap/core/script_gate.h"
 #include "coop/player/players_registry.h"
@@ -144,7 +145,7 @@ enum class Prior { Clean, Dirty, Inconclusive };
 
 // One prior death: the lethal hit, the wait for the revive's screen cleanup to end, and the black-screen census.
 Prior RunPriorDeath(int k, int prior) {
-    const uint32_t ended0 = coop::death_revive::ScreenCleanupsEnded();
+    const uint32_t ended0 = coop::death_screen::CleanupsEnded();
     const uint32_t protEnded0 = coop::revive_protection::EndedCount();
     auto pd = std::make_shared<std::atomic<int>>(0);
     auto hitOk = std::make_shared<int>(0);
@@ -165,7 +166,7 @@ Prior RunPriorDeath(int k, int prior) {
     while (!ended && ::GetTickCount64() - t0 < 2ull * kDeadWindowMs) {
         const DeathSnapshot p = Probe();
         if (p.haveState && p.dead) sawDead = true;
-        ended = coop::death_revive::ScreenCleanupsEnded() != ended0;
+        ended = coop::death_screen::CleanupsEnded() != ended0;
         ::Sleep(kSampleMs);
     }
     auto cd = std::make_shared<std::atomic<int>>(0);
@@ -275,7 +276,7 @@ DWORD WINAPI DeathTestThread(LPVOID) {
     // Deaths before the measured one (VOTVCOOP_DEATH_PRIOR=n, 0 to 5, default none), run before the alive control and
     // the write-diff's snapshot so everything below grades the measured death alone. A field client died six times in a
     // row and kept a black screen after one of them, which the single measured death never reaches. Each prior is the
-    // same lethal hit, waited out until the revive's screen cleanup has ended (death_revive's own counter, not a clock),
+    // same lethal hit, waited out until the revive's screen cleanup has ended (death_screen's own counter, not a clock),
     // and then the black screens are counted -- live ones, and the ones still on the viewport. One on screen fails D15;
     // a hit that did not land, a death or a cleanup that did not happen ends the run INCONCLUSIVE.
     if (const int prior = priorDeaths; prior > 0) {
@@ -743,7 +744,7 @@ DWORD WINAPI DeathTestThread(LPVOID) {
             Verdict("D16 revive-protected", d16Pass, pr);
 
             const bool timedOut = windowEnded && why == coop::revive_protection::EndWhy::Timeout;
-            const uint32_t cleanups0 = coop::death_revive::ScreenCleanupsEnded();
+            const uint32_t cleanups0 = coop::death_screen::CleanupsEnded();
             auto hd = std::make_shared<std::atomic<int>>(0);
             auto ok = std::make_shared<int>(0);
             if (timedOut) {  // a window that did not time out has no protection-end to measure after it
@@ -769,9 +770,9 @@ DWORD WINAPI DeathTestThread(LPVOID) {
             Verdict("D17 protection-ends", timedOut && *ok && diedAfter, pr);
             // That death's revive finishes before the verdict, so the run does not end on a dead player.
             for (uint64_t t2 = ::GetTickCount64(); diedAfter &&
-                 coop::death_revive::ScreenCleanupsEnded() == cleanups0 && ::GetTickCount64() - t2 < 30000;)
+                 coop::death_screen::CleanupsEnded() == cleanups0 && ::GetTickCount64() - t2 < 30000;)
                 ::Sleep(kSampleMs);
-            if (diedAfter && coop::death_revive::ScreenCleanupsEnded() == cleanups0)
+            if (diedAfter && coop::death_screen::CleanupsEnded() == cleanups0)
                 UE_LOGW("death_test: D17's death was not revived within 30 s");
         }
     }

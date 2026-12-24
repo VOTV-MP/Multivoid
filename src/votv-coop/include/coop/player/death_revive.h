@@ -51,10 +51,6 @@ void NoteRunEndSeamReady(bool ready);
 // in the revive's line. Game thread (the gate's callback contract).
 void NoteRunEndCancelled(void* author, const wchar_t* authorClass, bool authorIsLocalPawn);
 
-// Detach every black screen on the viewport now (the widget a travel's site puts up, which only the travel would
-// dispose of). True once none is on it. Game thread.
-bool ClearBlackScreenNow();
-
 // A run-ending travel a peer's puppet authored here was refused: this machine's player did not die
 // and is not revived, but the copy's death chain may have put a black screen on this viewport, which
 // is cleared over the cleanup window. Any thread.
@@ -88,10 +84,6 @@ bool LastReviveSucceeded();
 // Where the last revive put the player and by which rule (`bed` or `kpp-fallback`; kind None before
 // any revive of this session). A drill grades the landing against it. Game thread.
 coop::shelter_spot::Target LastReviveTarget();
-
-// How many revives' screen cleanups have ended, cleared or given up; a cleanup cut short by another revive or a session
-// start is not counted. A drill waits on it rather than a clock. Any thread.
-uint32_t ScreenCleanupsEnded();
 
 // How long after the local pawn first ticked the arm became answerable, or -1 while it still is
 // not. The arm's terms are all readiness terms, and a client reaches its own pawn later than a

@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/net/session.h"
 #include "coop/player/death_revive.h"
+#include "coop/player/death_screen.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/net_pump.h"
 
@@ -31,7 +32,7 @@ constexpr float kFuel = 60.f;
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 Step     g_step = Step::Light;
-uint32_t g_cleanupsAtKill = 0;  // death_revive::ScreenCleanupsEnded() when the lethal hit was delivered
+uint32_t g_cleanupsAtKill = 0;  // death_screen::CleanupsEnded() when the lethal hit was delivered
 
 bool Enabled() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::burn_revive_drill);
@@ -63,7 +64,7 @@ void LightTick(void* local) {
 void KillTick(void* local) {
     float maxHealth = 0.f;
     if (!V::Read(V::Field::MaxHealth, &maxHealth) || maxHealth <= 0.f) { Fail("max health unread"); return; }
-    g_cleanupsAtKill = coop::death_revive::ScreenCleanupsEnded();
+    g_cleanupsAtKill = coop::death_screen::CleanupsEnded();
     if (!E::InvokeAddPlayerDamage(local, 2.f * maxHealth, /*blood=*/true)) { Fail("the lethal hit did not run"); return; }
     bool ragdoll = false, dead = false;
     if (!E::ReadMainPlayerRagdollState(local, ragdoll, dead) || !dead) {
@@ -75,7 +76,7 @@ void KillTick(void* local) {
 }
 
 void JudgeTick() {
-    if (coop::death_revive::ScreenCleanupsEnded() <= g_cleanupsAtKill) return;
+    if (coop::death_screen::CleanupsEnded() <= g_cleanupsAtKill) return;
     float burnTime = -1.f, burning = -1.f;
     const bool haveBurnTime = V::Read(V::Field::BurningTime, &burnTime);
     const bool haveBurning = V::Read(V::Field::Burning, &burning);
