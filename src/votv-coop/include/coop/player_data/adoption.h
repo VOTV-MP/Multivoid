@@ -50,13 +50,15 @@ struct Pending {
     std::vector<std::wstring> copiedServers;  // server folders that stand in the data folder as copies: not named
     std::vector<std::wstring> gone;           // met before and then not in the data folder: the question is open
     std::vector<std::wstring> oldCopies;      // read from the mod's folder, where only an old copy is
+    // Used from the mod's folder this start because the data folder could not take them: units, or
+    // kServersUnit for every server folder.
+    std::vector<std::wstring> fromMod;
 };
 
 // The answer for every unit.
 struct Table {
     std::wstring mod;                   // the mod's folder, "" when there is none
     std::wstring data;                  // the data folder, "" when it cannot be made or read
-    std::vector<std::wstring> fromMod;  // units, or kServersUnit for all of them, used from the mod's folder
     std::string binding;                // this PC's, which a server folder's seal is written and judged with
     bool oneFolder = false;             // the data folder is the mod's own: its seals are not judged
     // The digest of the old bytes of each unit in pending.gone, for the line its answer writes.

@@ -1878,7 +1878,7 @@ msgid "Keep them"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
+msgid "Kept in content_servers.txt, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
 msgstr ""
 
 #: src/coop/creatures/kerfur_command_answer.cpp
@@ -2049,7 +2049,7 @@ msgstr ""
 
 #: src/ui/data_folder_dialog.cpp
 #, c-format
-msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes are not saved."
+msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes to it are not saved."
 msgstr ""
 
 #: src/ui/data_folder_dialog.cpp
@@ -4225,6 +4225,11 @@ msgstr ""
 msgid "Use them"
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "Used from the mod's folder: %1$s. That folder: %2$s."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice activation level"
 msgstr ""
@@ -5220,6 +5225,11 @@ msgstr ""
 #, c-format
 msgctxt "data_folder"
 msgid "bans and rights of server %s"
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+msgctxt "data_folder"
+msgid "bans and rights of your servers"
 msgstr ""
 
 #: src/ui/data_folder_dialog.cpp

@@ -61,6 +61,7 @@ std::string Name(const std::wstring& unit) {
     if (unit == DH::kIniUnit) return l10n::Tc("data_folder", "settings");
     if (unit == DH::kContentServersUnit) return l10n::Tc("data_folder", "remembered servers");
     if (unit == DH::kSeenPlayersUnit) return l10n::Tc("data_folder", "players seen before");
+    if (unit == DH::kServersUnit) return l10n::Tc("data_folder", "bans and rights of your servers");
     return coop::text::ToUtf8(unit);
 }
 
@@ -106,8 +107,12 @@ void Trouble() {
                                               "its rights are not."), Names(pending.oldCopies)), ND::Tone::Body});
     } else {
         spec.body.push_back({Fill(l10n::T("Multivoid can read its folder beside your saves but cannot write to it: %s. "
-                                          "What is there is used, and changes are not saved."),
+                                          "What is there is used, and changes to it are not saved."),
                                   Folder(DH::DataFolder())), ND::Tone::Body});
+        // What it could not take stands in the mod's folder, and is written there.
+        if (!pending.fromMod.empty())
+            spec.body.push_back({Fill(l10n::T("Used from the mod's folder: %1$s. That folder: %2$s."),
+                                      Names(pending.fromMod), Folder(mod)), ND::Tone::Body});
     }
     UE_LOGI("data_folder: the folder's trouble is said (%s)", pending.unusable ? "unusable" : "read only");
     ND::Open(std::move(spec));

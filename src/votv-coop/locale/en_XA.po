@@ -1458,8 +1458,8 @@ msgstr "[[Keep downloads on this PC]]"
 msgid "Keep them"
 msgstr "[[Keep them]]"
 
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
-msgstr "[[Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings.]]"
+msgid "Kept in content_servers.txt, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
+msgstr "[[Kept in content_servers.txt, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings.]]"
 
 msgid "Kerfur commands are not available right now."
 msgstr "[[Kerfur commands are not available right now.]]"
@@ -1588,8 +1588,8 @@ msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr "[[Multivoid %1$s b%2$d%3$s%4$s]]"
 
 #, c-format
-msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes are not saved."
-msgstr "[[Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes are not saved.]]"
+msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes to it are not saved."
+msgstr "[[Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes to it are not saved.]]"
 
 msgid "Multivoid cannot make or read its folder beside your saves, and it has no folder of its own: nothing is saved."
 msgstr "[[Multivoid cannot make or read its folder beside your saves, and it has no folder of its own: nothing is saved.]]"
@@ -3242,6 +3242,10 @@ msgstr "[[Use the 3D printer]]"
 msgid "Use them"
 msgstr "[[Use them]]"
 
+#, c-format
+msgid "Used from the mod's folder: %1$s. That folder: %2$s."
+msgstr "[[Used from the mod's folder: %1$s. That folder: %2$s.]]"
+
 msgid "Voice activation level"
 msgstr "[[Voice activation level]]"
 
@@ -4003,6 +4007,10 @@ msgstr "[[Open Settings]]"
 msgctxt "data_folder"
 msgid "bans and rights of server %s"
 msgstr "[[bans and rights of server %s]]"
+
+msgctxt "data_folder"
+msgid "bans and rights of your servers"
+msgstr "[[bans and rights of your servers]]"
 
 msgctxt "data_folder"
 msgid "players seen before"

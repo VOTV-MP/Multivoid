@@ -156,8 +156,8 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
     }
     ND::Check remember;
     remember.label = l10n::T("Remember, also for what the host adds later");
-    remember.help = l10n::T("Kept in content_servers.txt in the game folder, under this server's key. Change it any time: "
-                            "Custom content on the Players page, or Remembered servers in Settings.");
+    remember.help = l10n::T("Kept in content_servers.txt, under this server's key. Change it any time: Custom content on "
+                            "the Players page, or Remembered servers in Settings.");
     remember.on = g_choices.remember;
     remember.bar = true;    // the game's check row: one framed band at the window's bottom
     remember.onToggle = [](bool on) { g_choices.remember = on; };

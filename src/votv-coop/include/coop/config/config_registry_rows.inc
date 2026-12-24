@@ -126,7 +126,7 @@ CFG_ENUM(net_lobby_hosting, "net.lobby_hosting", "net", "auto", "auto|direct", "
 CFG_SCOPE(net_lobby_hosting, Host)
 CFG_PLACE(net_lobby_hosting, HostWindow)
 CFG_STRING(net_server, "net.server", "net", "", "VOTVCOOP_NET_SERVER", false,
-    "The server this install hosts: the name of its folder under multivoid_servers in the mod's folder. "
+    "The server this install hosts: the name of its folder under multivoid_servers. "
     "Set from your nickname the first time you host; empty means you have not hosted yet.")
 CFG_SCOPE(net_server, Host)
 CFG_FILE_ONLY(net_server, "the mod writes it itself")

@@ -1904,8 +1904,8 @@ msgid "Keep them"
 msgstr "Оставить"
 
 #: src/ui/content_offer_dialog.cpp
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
-msgstr "Ответ хранится в content_servers.txt в папке игры, под ключом этого сервера. Изменить его можно в любой момент: «Контент» на странице «Игроки» или «Запомненные серверы» в настройках."
+msgid "Kept in content_servers.txt, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
+msgstr "Ответ хранится в content_servers.txt под ключом этого сервера. Изменить его можно в любой момент: «Контент» на странице «Игроки» или «Запомненные серверы» в настройках."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "Kerfur commands are not available right now."
@@ -2076,8 +2076,8 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 
 #: src/ui/data_folder_dialog.cpp
 #, c-format
-msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes are not saved."
-msgstr "Multivoid может читать свою папку рядом с сохранениями, но не может в неё писать: %s. То, что в ней есть, используется, а изменения не сохраняются."
+msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes to it are not saved."
+msgstr "Multivoid может читать свою папку рядом с сохранениями, но не может в неё писать: %s. То, что в ней есть, используется, а изменения в ней не сохраняются."
 
 #: src/ui/data_folder_dialog.cpp
 msgid "Multivoid cannot make or read its folder beside your saves, and it has no folder of its own: nothing is saved."
@@ -4261,6 +4261,11 @@ msgstr "Пользоваться 3D-принтером"
 msgid "Use them"
 msgstr "Использовать"
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "Used from the mod's folder: %1$s. That folder: %2$s."
+msgstr "Используется из папки мода: %1$s. Эта папка: %2$s."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice activation level"
 msgstr "Уровень активации голоса"
@@ -5261,6 +5266,11 @@ msgstr "Настройки"
 msgctxt "data_folder"
 msgid "bans and rights of server %s"
 msgstr "баны и права сервера %s"
+
+#: src/ui/data_folder_dialog.cpp
+msgctxt "data_folder"
+msgid "bans and rights of your servers"
+msgstr "баны и права ваших серверов"
 
 #: src/ui/data_folder_dialog.cpp
 msgctxt "data_folder"

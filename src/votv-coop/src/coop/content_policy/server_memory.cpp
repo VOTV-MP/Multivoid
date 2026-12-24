@@ -4,10 +4,12 @@
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/player_data/data_home.h"
+#include "coop/player_data/scratch_tree.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/paths.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -16,6 +18,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -280,20 +283,61 @@ bool ReadTable(const fs::path& path, std::vector<Row>& rows) {
     return true;
 }
 
+// Whether the file is an old copy, read because the data folder cannot be: it may hold a yes taken back since,
+// so it gives no yes and is not written.
+bool OldCopy() { return coop::data_home::Of(coop::data_home::kContentServersUnit).oldCopy; }
+
+// Leaves the noes alone: a yes becomes unasked, and a line left with no answer goes.
+void DropYes(std::vector<Row>& rows) {
+    for (Row& r : rows)
+        for (Answer& a : r.answers)
+            if (a == Answer::Yes) a = Answer::Unasked;
+    std::erase_if(rows, [](const Row& r) { return !AnyAnswered(r.answers); });
+}
+
+// The table as a run takes it from the file at `path`. False when there is a file and it cannot be read.
+bool LoadTable(const fs::path& path, bool oldCopy, std::vector<Row>& rows) {
+    if (!ReadTable(path, rows)) return false;
+    if (oldCopy) DropYes(rows);
+    return true;
+}
+
 // The whole file from `rows`. Cached rather than flushed: it is a click's write on the game thread, and a kill
 // before the cache drains costs one more question, never a cut file (the move is one step).
-bool WriteFile(const std::vector<Row>& rows) {
-    const fs::path path = FilePath();
-    if (path.empty()) {
-        NoFolder();
-        return false;
-    }
+bool WriteFile(const fs::path& path, const std::vector<Row>& rows) {
     const atomic_file::Result r = atomic_file::Write(path, Serialize(rows), atomic_file::Mode::Replace,
                                                      atomic_file::Sync::Cached);
     if (!r.ok())
         UE_LOGW("content_policy: could not write '%ls' (%s) -- the answer holds for this run only", path.c_str(),
                 atomic_file::Describe(r).c_str());
     return r.ok();
+}
+
+// One server's new answers, into the file at `path` and into `table`, this run's. The file is read again first
+// and only this server's line changes in it, so a yes another game has taken back stays taken back. An old copy,
+// no path or a file that cannot be read is not written: the answers hold in `table` alone, and the return is
+// false when they changed it or were confirmed.
+bool StoreAt(const fs::path& path, bool oldCopy, std::vector<Row>& table, const std::string& hostKey,
+             const std::string& nick, const Answer (&answers)[kKindCount], bool confirmed, const std::string& date) {
+    std::vector<Row> rows;
+    const bool read = !oldCopy && !path.empty() && ReadTable(path, rows);
+    if (!read) {
+        rows = table;
+        if (!oldCopy && !path.empty())
+            UE_LOGW("content_policy: '%ls' cannot be read, so it is not written -- the answer holds for this run only",
+                    path.c_str());
+    }
+    const bool changed = ApplyStore(rows, hostKey, nick, answers, confirmed, date);
+    if (!changed && !(confirmed && AnyAnswered(answers))) {   // no line of the file is touched
+        table = std::move(rows);
+        return true;
+    }
+    if (read && WriteFile(path, rows)) {
+        table = std::move(rows);
+        return true;
+    }
+    ApplyStore(table, hostKey, nick, answers, confirmed, date);   // the answer holds for this run
+    return false;
 }
 
 }  // namespace
@@ -314,11 +358,12 @@ void Load() {
     if (path.empty()) return;
     std::error_code ec;
     if (!fs::exists(path, ec)) return;
-    if (!ReadTable(path, g_rows)) {
+    if (!LoadTable(path, OldCopy(), g_rows)) {
         UE_LOGW("content_policy: no server is remembered this run");
         return;
     }
-    UE_LOGI("content_policy: %zu remembered server(s)", Count());
+    UE_LOGI("content_policy: %zu remembered server(s)%s", Count(),
+            OldCopy() ? " -- an old copy, so only the refusals are kept and nothing is written to it" : "");
 }
 
 Answer Remembered(const std::string& hostKey, Kind kind) {
@@ -331,36 +376,17 @@ Answer Remembered(const std::string& hostKey, Kind kind) {
 bool Store(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount], bool confirmed) {
     UE_ASSERT_GAME_THREAD("server_memory::Store");
     if (!IsHostKey(hostKey)) return !confirmed;
-    const std::string name = CleanNick(nick), date = Today();
-    // The file is read again and only this server's line changes in it: another game's withdrawn yes stays withdrawn.
     const fs::path path = FilePath();
-    std::vector<Row> rows;
-    const bool read = !path.empty() && ReadTable(path, rows);
-    if (!read) {
-        rows = g_rows;
-        if (path.empty())
-            NoFolder();
-        else
-            UE_LOGW("content_policy: '%ls' cannot be read, so it is not written -- the answer holds for this run only",
-                    path.c_str());
-    }
-    const bool changed = ApplyStore(rows, hostKey, name, answers, confirmed, date);
-    if (!changed && !(confirmed && AnyAnswered(answers))) {   // no line of the file is touched
-        g_rows = std::move(rows);
-        return true;
-    }
-    if (read && WriteFile(rows)) {
-        g_rows = std::move(rows);
-        return true;
-    }
-    ApplyStore(g_rows, hostKey, name, answers, confirmed, date);   // the answer holds for this run
-    return false;
+    if (path.empty()) NoFolder();
+    return StoreAt(path, OldCopy(), g_rows, hostKey, CleanNick(nick), answers, confirmed, Today());
 }
 
 bool ForgetAll() {
     UE_ASSERT_GAME_THREAD("server_memory::ForgetAll");
     g_rows.clear();
-    return WriteFile(g_rows);
+    const fs::path path = FilePath();
+    if (path.empty()) NoFolder();
+    return !path.empty() && !OldCopy() && WriteFile(path, g_rows);
 }
 
 size_t Count() { return g_rows.size(); }
@@ -374,7 +400,8 @@ bool DevPutText(const std::string& text) {
     UE_ASSERT_GAME_THREAD("server_memory::DevPutText");
     Report rep;
     g_rows = Parse(text, rep);
-    const bool written = WriteFile(g_rows);
+    const fs::path path = FilePath();
+    const bool written = !path.empty() && !OldCopy() && WriteFile(path, g_rows);
     return written && rep.skipped == 0;
 }
 
@@ -535,6 +562,40 @@ bool RunSelftest() {
             ApplyStore(rows, b, "", yes, true, d1);
             check(rows.size() == kMaxLines && Find(rows, oldest) == nullptr && Find(rows, b) != nullptr,
                   "past 256 servers the oldest date is dropped and the new one kept");
+        }
+
+        // The read before a write, and an old copy, over a file in a scratch folder.
+        const std::wstring dataDir = ue_wrap::paths::ModDataDir();
+        if (!dataDir.empty()) {
+            namespace scratch = coop::player_data::scratch;
+            const fs::path folder = scratch::Make(dataDir, L"multivoid.selftest-memory.");
+            const fs::path file = folder / L"content_servers.txt";
+            const Answer yes[kKindCount] = {Answer::Yes}, no[kKindCount] = {Answer::No};
+            // This run holds a yes that the file no longer does: another game has taken it back.
+            std::vector<Row> held, theirs;
+            ApplyStore(held, a, "", yes, true, d1);
+            ApplyStore(theirs, b, "", yes, true, d1);
+            scratch::Put(file, Serialize(theirs).c_str());
+            const bool stored = StoreAt(file, false, held, b, "", no, true, d2);
+            std::vector<Row> kept;
+            check(stored && ReadTable(file, kept) && kept.size() == 1 && Find(kept, a) == nullptr &&
+                      Find(held, a) == nullptr && kept[0].answers[0] == Answer::No,
+                  "a yes taken back by another game is not written back");
+            ApplyStore(theirs, a, "", no, true, d1);
+            const std::string old = Serialize(theirs);
+            scratch::Put(file, old.c_str());
+            std::vector<Row> rows;
+            check(LoadTable(file, true, rows) && rows.size() == 1 && Find(rows, a) != nullptr &&
+                      rows[0].answers[0] == Answer::No,
+                  "an old copy gives its refusals and no yes");
+            const bool refused = !StoreAt(file, true, rows, b, "", yes, true, d2);
+            std::ifstream in(file, std::ios::binary);
+            const std::string after((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            in.close();
+            check(refused && Find(rows, b) != nullptr && after == old,
+                  "an old copy is not written, and a new answer holds for the run");
+            std::error_code ec;
+            fs::remove_all(folder, ec);
         }
 
         // The nick: the separator, the line breaks and every control character become `_`; `%` and `##` stay (the

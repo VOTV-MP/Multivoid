@@ -95,7 +95,8 @@ bool InData(const Table& t, const std::wstring& unit) {
 }
 
 bool Quiet(const Table& t) {
-    return t.pending.differ.empty() && t.pending.copiedServers.empty() && t.pending.gone.empty() && t.fromMod.empty();
+    return t.pending.differ.empty() && t.pending.copiedServers.empty() && t.pending.gone.empty() &&
+           t.pending.fromMod.empty();
 }
 
 // The mark's four lines of the whole install: the three files in `file`'s state, the server folder in `server`'s.
@@ -399,7 +400,8 @@ bool RunSelftest(HashFn hash) {
         TakesNewFiles(c.New(L""), true);
         const Home answers = HomeIn(t, kContentServersUnit);
         check(shut && t.pending.readOnly && !t.pending.unusable && InData(t, kIniUnit) && answers.folder == t.mod &&
-                  !answers.oldCopy && c.NewFiles() == Files{"multivoid.ini=theirs"},
+                  !answers.oldCopy && t.pending.fromMod == Units{kContentServersUnit} &&
+                  c.NewFiles() == Files{"multivoid.ini=theirs"},
               "a data folder that takes no file: what is in it is used, what is not stays the mod's");
     } else {
         UE_LOGI("data_home selftest: the folder that takes no file is skipped -- the volume keeps no ACLs");
@@ -426,7 +428,7 @@ bool RunSelftest(HashFn hash) {
             const Table t = c.Start();
             const bool told = tree ? t.pending.copiedServers == Units{kServer} : Quiet(t);
             check(died && c.NewFiles() == want && c.OldFiles() == want && told && t.pending.differ.empty() &&
-                      t.fromMod.empty(),
+                      t.pending.fromMod.empty(),
                   "a game ended during a copy: the next start completes it and leaves no half");
         }
     }

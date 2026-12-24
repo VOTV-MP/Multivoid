@@ -78,6 +78,15 @@ bool Slurp(const fs::path& file, std::string& out) {
     return !in.bad();
 }
 
+// A unit as a log line prints it: a server folder's id is made from the host's nick, so it carries the mark the
+// bug report's redactor finds it by. The folders logged beside it need none: the redactor knows the account's
+// own (coop/bug_report/report_redact.cpp).
+std::string Logged(const std::wstring& unit) {
+    const std::wstring all = ServerUnit({});
+    if (unit.size() <= all.size() || !SameName(std::wstring_view(unit).substr(0, all.size()), all)) return Utf8(unit);
+    return Utf8(all) + ue_wrap::log::Text(std::wstring_view(unit).substr(all.size()));
+}
+
 // What stands at a unit's path: nothing, the unit (a file, or a server's folder), or something else.
 enum class Kind { Absent, Right, Wrong };
 
@@ -274,10 +283,10 @@ void Pend(Table& table, const std::wstring& unit, bool tree, const std::string& 
 }
 
 void UseOld(Table& table, const std::wstring& unit, const char* why, bool quiet) {
-    table.fromMod.push_back(unit);
+    table.pending.fromMod.push_back(unit);
     if (!quiet)
-        UE_LOGW("data_home: %ls is not taken into %ls (%s) -- it is used from the mod's folder this start",
-                unit.c_str(), table.data.c_str(), why);
+        UE_LOGW("data_home: %s is not taken into %ls (%s) -- it is used from the mod's folder this start",
+                Logged(unit).c_str(), table.data.c_str(), why);
 }
 
 // `<path>.replaced-<UTC yyyymmdd-hhmmss>`, with `-<n>` while that name is taken.
@@ -308,14 +317,14 @@ void TakeOld(Table& table, Marks& marks, const std::wstring& unit, bool tree, co
     if (!Record(marks, name, folder, digest, kDone, quiet)) {
         Find(marks, name, folder)->state = kTake;  // a later write of this start must not carry "done"
         if (!quiet)
-            UE_LOGW("data_home: %ls is not taken from the mod's folder: that cannot be marked first -- the next "
-                    "start tries again", unit.c_str());
+            UE_LOGW("data_home: %s is not taken from the mod's folder: that cannot be marked first -- the next "
+                    "start tries again", Logged(unit).c_str());
         return;
     }
     Step(seams, 'd', marks.file);
     const auto keepAnswer = [&] {
         if (!Record(marks, name, folder, digest, kTake, quiet) && !quiet)
-            UE_LOGW("data_home: the answer to take %ls could not be written again", unit.c_str());
+            UE_LOGW("data_home: the answer to take %s could not be written again", Logged(unit).c_str());
     };
     fs::path aside;
     if (KindOf(nw, tree) != Kind::Absent) {
@@ -323,8 +332,8 @@ void TakeOld(Table& table, Marks& marks, const std::wstring& unit, bool tree, co
         if (!atomic_file::Commit(nw, aside, atomic_file::Mode::CreateOnly).ok()) {
             keepAnswer();
             if (!quiet)
-                UE_LOGW("data_home: %ls in %ls cannot be renamed aside -- it stays in use, and the next start "
-                        "tries again", unit.c_str(), table.data.c_str());
+                UE_LOGW("data_home: %s in %ls cannot be renamed aside -- it stays in use, and the next start "
+                        "tries again", Logged(unit).c_str(), table.data.c_str());
             return;
         }
         Step(seams, 'r', aside);
@@ -334,15 +343,16 @@ void TakeOld(Table& table, Marks& marks, const std::wstring& unit, bool tree, co
         keepAnswer();
         if (back) {
             if (!quiet)
-                UE_LOGW("data_home: %ls is not taken from the mod's folder (%s) -- what stood in the data folder "
-                        "is back in use, and the next start tries again", unit.c_str(), why);
+                UE_LOGW("data_home: %s is not taken from the mod's folder (%s) -- what stood in the data folder "
+                        "is back in use, and the next start tries again", Logged(unit).c_str(), why);
         } else if (KindOf(nw, tree) != Kind::Right) {
             UseOld(table, unit, why, quiet);
         }
         return;
     }
     if (!quiet)
-        UE_LOGI("data_home: %ls taken from the mod's folder into %ls, as answered", unit.c_str(), table.data.c_str());
+        UE_LOGI("data_home: %s taken from the mod's folder into %ls, as answered", Logged(unit).c_str(),
+                table.data.c_str());
 }
 
 // One unit that the mod's folder holds. Old bytes this data folder has not met are copied when it has no such
@@ -374,8 +384,8 @@ void TakeUnit(Table& table, Marks& marks, const std::wstring& unit, bool tree, H
             state = kGone;
             Record(marks, name, folder, digest, state, quiet);
             if (!quiet)
-                UE_LOGW("data_home: %ls was taken into %ls before and is not there -- a fresh one is used, and the "
-                        "one in the mod's folder is left", unit.c_str(), table.data.c_str());
+                UE_LOGW("data_home: %s was taken into %ls before and is not there -- a fresh one is used, and the "
+                        "one in the mod's folder is left", Logged(unit).c_str(), table.data.c_str());
         }
         Pend(table, unit, tree, digest, state);
         return;
@@ -396,7 +406,7 @@ void TakeUnit(Table& table, Marks& marks, const std::wstring& unit, bool tree, H
         } else {
             compare = false;
             if (!quiet)
-                UE_LOGI("data_home: %ls copied into %ls; the one in the mod's folder is left", unit.c_str(),
+                UE_LOGI("data_home: %s copied into %ls; the one in the mod's folder is left", Logged(unit).c_str(),
                         table.data.c_str());
         }
     }
@@ -409,7 +419,7 @@ void TakeUnit(Table& table, Marks& marks, const std::wstring& unit, bool tree, H
     if (marked) Step(seams, 'd', marks.file);
     if (state == kDiffers) {
         if (!quiet)
-            UE_LOGW("data_home: %ls in %ls is in use; this install's differs and is not used%s", unit.c_str(),
+            UE_LOGW("data_home: %s in %ls is in use; this install's differs and is not used%s", Logged(unit).c_str(),
                     table.data.c_str(), marked ? "" : " -- that cannot be marked, so it is not told");
         // Untold: at a later start what differs by use alone would read as another set to copy over this one.
         if (!marked) return;
@@ -494,7 +504,8 @@ Home HomeIn(const Table& table, std::wstring_view unit) {
     const std::wstring allServers = ServerUnit({});
     const bool aServer =
         unit.size() > allServers.size() && SameName(unit.substr(0, allServers.size()), allServers);
-    if (Listed(table.fromMod, unit) || (aServer && Listed(table.fromMod, kServersUnit))) return {table.mod, false};
+    const std::vector<std::wstring>& own = table.pending.fromMod;
+    if (Listed(own, unit) || (aServer && Listed(own, kServersUnit))) return {table.mod, false};
     return {table.data, false};
 }
 

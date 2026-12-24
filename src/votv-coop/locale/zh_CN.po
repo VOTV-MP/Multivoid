@@ -1878,8 +1878,8 @@ msgid "Keep them"
 msgstr "保留"
 
 #: src/ui/content_offer_dialog.cpp
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
-msgstr "保存在游戏文件夹的 content_servers.txt 中，记在此服务器的密钥名下。可随时在“玩家”页面的“自定义内容”或设置的“已记住的服务器”中更改。"
+msgid "Kept in content_servers.txt, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
+msgstr "按此服务器的密钥保存在 content_servers.txt 中。随时可在“玩家”页面的“自定义内容”或设置的“已记住的服务器”中更改。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "Kerfur commands are not available right now."
@@ -2050,8 +2050,8 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 
 #: src/ui/data_folder_dialog.cpp
 #, c-format
-msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes are not saved."
-msgstr ""
+msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes to it are not saved."
+msgstr "Multivoid 能读取存档旁的文件夹，但无法写入：%s。里面的内容照常使用，但所做的更改不会保存。"
 
 #: src/ui/data_folder_dialog.cpp
 msgid "Multivoid cannot make or read its folder beside your saves, and it has no folder of its own: nothing is saved."
@@ -4233,6 +4233,11 @@ msgstr "使用3D打印机"
 msgid "Use them"
 msgstr "启用"
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "Used from the mod's folder: %1$s. That folder: %2$s."
+msgstr "模组文件夹中正在使用的内容：%1$s。文件夹位置：%2$s。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice activation level"
 msgstr "语音激活阈值"
@@ -5231,6 +5236,11 @@ msgstr "打开设置"
 msgctxt "data_folder"
 msgid "bans and rights of server %s"
 msgstr "服务器 %s 的封禁和权限"
+
+#: src/ui/data_folder_dialog.cpp
+msgctxt "data_folder"
+msgid "bans and rights of your servers"
+msgstr "你的服务器的封禁和权限"
 
 #: src/ui/data_folder_dialog.cpp
 msgctxt "data_folder"
