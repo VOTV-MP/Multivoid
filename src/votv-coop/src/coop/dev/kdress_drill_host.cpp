@@ -108,8 +108,9 @@ void PutOnHost(coop::net::Session& s) {
         const std::wstring cls = ItemClass(kRow);
         if (cls.empty()) return Invalid("the row names no class the game spawns");
         g_itemBefore = LiveOf(cls.c_str());
-        g_itemMade = 0;
-        g_itemResult = static_cast<int>(IS::Spawn(Narrow(kRow), 1, 1, false, &g_itemMade));
+        std::vector<void*> made;
+        g_itemResult = static_cast<int>(IS::Spawn(Narrow(kRow), 1, 1, false, made));
+        g_itemMade = static_cast<int>(made.size());
         PutStep(3);
         return;
     }

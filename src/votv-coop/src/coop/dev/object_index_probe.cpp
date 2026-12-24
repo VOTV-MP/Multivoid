@@ -26,6 +26,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 
+#include <vector>
 #include <windows.h>
 
 #include <cstdint>
@@ -156,9 +157,9 @@ void PickSlice(bool host) {
         }
         g_expect = got;
         g_pickRow = row;
-        int made = 0;
-        const IS::Result r = IS::Spawn(row, 1, 0, false, &made);
-        if (r != IS::Result::Ok || made < 1) { Decide(host, Outcome::Invalid, "the picked class's spawn made nothing"); return; }
+        std::vector<void*> made;
+        const IS::Result r = IS::Spawn(row, 1, 0, false, made);
+        if (r != IS::Result::Ok || made.empty()) { Decide(host, Outcome::Invalid, "the picked class's spawn made nothing"); return; }
         g_armedAt = Now();
         g_ph = Ph::Counting;
         UE_LOGI("[OIPROBE] spawned one '%s' (class %ls) after the add; waiting for its class to appear", row.c_str(), got.c_str());

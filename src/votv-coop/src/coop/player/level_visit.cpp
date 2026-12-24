@@ -773,6 +773,8 @@ bool InVisitedMap(void* actor) {
     return E::TryGetActorLocation(actor, at) && at.Z < kVisitFloorZ;
 }
 
+bool SlotBelow(int slot) { return slot >= 0 && slot < static_cast<int>(coop::players::kMaxPeers) && g_below[slot]; }
+
 bool Visiting() { return VisitUnderway(); }
 std::wstring CurrentMap() { return g_phase != Phase::None ? g_map : std::wstring(); }
 std::wstring LastEnd() { return g_lastEnd; }

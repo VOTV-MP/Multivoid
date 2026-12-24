@@ -101,8 +101,8 @@ bool SpawnFixtures() {
         return false;
     }
     g_itemBefore = K::LiveOf(cls.c_str());
-    int made = 0;
-    IS::Spawn(K::Narrow(kGlasses), 1, kSlot, false, &made);
+    std::vector<void*> made;
+    IS::Spawn(K::Narrow(kGlasses), 1, kSlot, false, made);
     return true;
 }
 

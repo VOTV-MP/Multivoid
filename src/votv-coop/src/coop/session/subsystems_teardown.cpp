@@ -54,6 +54,7 @@
 #include "coop/props/host_spawn_watcher.h"  // HOST mirror of those ambient spawner outputs (the pinecone scare)
 #include "coop/props/prop_drop_intent.h"  // client-place -> host-auth keyed-prop DROP INTENT
 #include "coop/cheats/cheat_request.h"  // the host's cheat tools, and a player's request for one
+#include "coop/cheats/cheat_run.h"      // the creatures guests asked for
 #include "coop/cheats/cheat_told.h"     // the open runs of told cheats
 #include "coop/cheats/sandbox_gate.h"   // a client without the right does not use the Sandbox menu
 #include "coop/player/hit_intent.h"  // a client's hit on a host entity as an intent the host judges
@@ -235,6 +236,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // a tick in which an event the host made went unseen.
     if (edge == DisconnectEdge::SessionEnd) ReleaseSessionGateHold();
     if (edge == DisconnectEdge::SessionEnd) coop::cheats::cheat_told::DropOpenRuns();  // else the leaver's run is told
+    if (edge == DisconnectEdge::SessionEnd) coop::cheats::ForgetGuestCreatures();  // they stay; only the count starts over
     coop::kerfur_entity::OnDisconnect();  // clear the KerfurId table + free its reserved host ids
     coop::kerfur_command::OnDisconnect();  // drop pending menu commands
     coop::kerfur_command_seat::OnDisconnect();  // drop the cached session (the watch stays registered)

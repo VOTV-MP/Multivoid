@@ -1,15 +1,18 @@
-// coop/cheats/item_spawn.h -- spawn props in the host's world by name, beside a player: the one mechanism under the
-// host's Items tab and under a player's request for an item.
+// coop/cheats/item_spawn.h -- spawn a row of the game's list in the host's world, beside a player or at a point: the one
+// mechanism under the host's Items tab and under a player's request for one. A row is a prop, or a creature.
 //
-// A prop is spawned the way the game's own spawners spawn one (a deferred spawn of the class
-// /Game/objects/prop_<name>), on the host, so the host's prop lane expresses it to every client like any other host
-// spawn (coop/props/host_spawn_watcher); this module sends nothing itself. A name is judged against the game's own
-// list first (coop/cheats/item_catalog). Game thread, on the host or in a solo game.
+// Beside a player, a prop with a class of its own (/Game/objects/prop_<name>) is spawned as that class and every other row
+// by the gamemode's own spawn verb; at a point the verb spawns every row, as the spawn menu's click does. Either way it is a
+// host spawn, which the host's prop lane or its creature lane expresses to every client; this module sends nothing itself. A
+// name is judged against the game's own list first (coop/cheats/item_catalog). Game thread, on the host or in a solo game.
 
 #pragma once
 
+#include "ue_wrap/core/types.h"
+
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace coop::cheats::item_spawn {
 
@@ -21,14 +24,20 @@ enum class Result : unsigned char {
     Failed,       // the class loaded and the spawns came to nothing
 };
 
-// The name of the class `name` would be spawned as: its own class, or the class the game's list row names. False for a
-// name the game does not list, a list not filled yet, and a row that names no class (a plain prop). The host's judge
-// tests it against the explosives, so a row that names an explosive's class is refused whatever its name. Game thread.
-bool SpawnClassName(std::string_view name, std::wstring& className);
+// The name of the class `name` would be spawned as: its own class, or the class the game's list row names; `cls`, when
+// asked, gets that class. False for a name the game does not list, a list not filled yet, and a row that names no class (a
+// plain prop). The host's judge tests it for what a player is offered and whether it is a creature. Game thread.
+bool SpawnClassName(std::string_view name, std::wstring& className, void** cls = nullptr);
 
-// Spawn `count` props named `name` beside the player in `slot` (0 = the host's own body): when `inFront`, 2 m ahead
-// of where that player looks, else at the player. `spawned` gets how many came into the world, `listed` (when asked) the
+// Spawn `count` of the row `name` beside the player in `slot` (0 = the host's own body): when `inFront`, 2 m ahead of
+// where that player looks, else at the player. `made` gets the actors that came into the world, `listed` (when asked) the
 // name as the game's list spells it (any casing of `name` is taken). Game thread.
-Result Spawn(std::string_view name, int count, int slot, bool inFront, int* spawned, std::wstring* listed = nullptr);
+Result Spawn(std::string_view name, int count, int slot, bool inFront, std::vector<void*>& made,
+             std::wstring* listed = nullptr);
+
+// Spawn one of the row `name` at `at`, facing `yawDeg`, by the gamemode's own spawn verb: its class, its collision rule
+// and its turn are those of the spawn menu's click. `made` and `listed` as Spawn's. Game thread.
+Result SpawnAt(std::string_view name, const ue_wrap::FVector& at, float yawDeg, std::vector<void*>& made,
+               std::wstring* listed = nullptr);
 
 }  // namespace coop::cheats::item_spawn

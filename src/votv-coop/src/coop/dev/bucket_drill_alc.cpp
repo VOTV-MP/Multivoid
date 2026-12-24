@@ -243,7 +243,9 @@ void AlcHost(coop::net::Session& s) {
         std::wstring cls;
         if (!IS::SpawnClassName(kJarRow, cls)) return Invalid("the game lists no clean jar prop to spawn");
         a.jarBefore = LiveOf(cls.c_str());
-        IS::Spawn(kJarRow, 1, kSlot, false, &a.jarMade);
+        std::vector<void*> made;
+        IS::Spawn(kJarRow, 1, kSlot, false, made);
+        a.jarMade = static_cast<int>(made.size());
         a.ph = 9;
         Go();
         return;

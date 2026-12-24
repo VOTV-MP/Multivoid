@@ -84,6 +84,9 @@ bool IsVisitMap(const std::wstring& level);
 // machine's, and goes with the map). Game thread.
 bool InVisitedMap(void* actor);
 
+// What slot `slot`'s last pose said: its player stands below the visit floor, in a visited map. Game thread.
+bool SlotBelow(int slot);
+
 // [dev] Instruments for the drill: whether a visit is under way (its trip let through, loading or arrived), its map, and
 // how it last ended. Game thread.
 bool Visiting();

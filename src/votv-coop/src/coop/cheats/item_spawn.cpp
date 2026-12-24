@@ -68,9 +68,42 @@ void* LoadItemClass(const std::wstring& canonical) {
     return cls;
 }
 
+// The game's own spelling of `name`; Ok when its list holds it.
+Result Listed(std::string_view name, std::wstring& canonical) {
+    switch (coop::cheats::item_catalog::Resolve(name, canonical)) {
+        case coop::cheats::item_catalog::Lookup::Found: return Result::Ok;
+        case coop::cheats::item_catalog::Lookup::Unfilled: return Result::NotReady;
+        case coop::cheats::item_catalog::Lookup::Unknown: break;
+    }
+    return Result::UnknownItem;
+}
+
+// The gamemode's own spawn verb, which reads the row, in this world.
+struct ListSpawn {
+    void* gamemode = nullptr;
+    void* fn = nullptr;
+};
+ListSpawn FindListSpawn() {
+    ListSpawn v;
+    v.gamemode = ue_wrap::world_singleton::Gamemode();
+    if (v.gamemode)
+        v.fn = ue_wrap::reflection::FindFunction(ue_wrap::reflection::ClassOf(v.gamemode), L"spawnPropThroughGamemode");
+    return v;
+}
+
+// One of the row at `xform` by that verb; the actor it made, or null.
+void* CallListSpawn(const ListSpawn& v, const std::wstring& canonical, const ue_wrap::FTransform& xform) {
+    ue_wrap::ParamFrame f(v.fn);
+    const ue_wrap::reflection::FName row = ue_wrap::fname_utils::StringToFName(canonical);
+    if (f.valid() && f.SetRaw(L"prop", &row, sizeof(row)) && f.SetRaw(L"InputPin", &xform, sizeof(xform)) &&
+        f.Set<int32_t>(L"Amount", 1) && ue_wrap::Call(v.gamemode, f))
+        return f.Get<void*>(L"actor ");
+    return nullptr;
+}
+
 }  // namespace
 
-bool SpawnClassName(std::string_view name, std::wstring& className) {
+bool SpawnClassName(std::string_view name, std::wstring& className, void** out) {
     UE_ASSERT_GAME_THREAD("item_spawn::SpawnClassName");
     className.clear();
     std::wstring canonical;
@@ -84,28 +117,22 @@ bool SpawnClassName(std::string_view name, std::wstring& className) {
         cls = obj.objectClass;
     }
     if (!cls) return false;
+    if (out) *out = cls;
     className = ue_wrap::reflection::ToString(ue_wrap::reflection::NameOf(cls));
     return !className.empty();
 }
 
-Result Spawn(std::string_view name, int count, int slot, bool inFront, int* spawned, std::wstring* listed) {
+Result Spawn(std::string_view name, int count, int slot, bool inFront, std::vector<void*>& made, std::wstring* listed) {
     UE_ASSERT_GAME_THREAD("item_spawn::Spawn");
-    if (spawned) *spawned = 0;
     std::wstring canonical;
-    switch (coop::cheats::item_catalog::Resolve(name, canonical)) {
-        case coop::cheats::item_catalog::Lookup::Found: break;
-        case coop::cheats::item_catalog::Lookup::Unfilled: return Result::NotReady;
-        case coop::cheats::item_catalog::Lookup::Unknown: return Result::UnknownItem;
-    }
+    if (const Result r = Listed(name, canonical); r != Result::Ok) return r;
     if (listed) *listed = canonical;
     const std::wstring path = L"/Game/objects/prop_" + canonical + L".prop_" + canonical + L"_C";
-    // An item with a class of its own is spawned as that class. The rest of the game's list (food, a row of the
-    // generic prop, a row that names another class) is spawned by the gamemode's own verb, which reads the row.
+    // Beside a player, an item with a class of its own is spawned as that class. The rest of the game's list (food, a row
+    // of the generic prop, a row that names another class) is spawned by the gamemode's own verb, which reads the row.
     void* const cls = LoadItemClass(canonical);
-    void* const gamemode = cls ? nullptr : ue_wrap::world_singleton::Gamemode();
-    void* const listSpawn =
-        gamemode ? ue_wrap::reflection::FindFunction(ue_wrap::reflection::ClassOf(gamemode), L"spawnPropThroughGamemode") : nullptr;
-    if (!cls && !listSpawn) {
+    const ListSpawn verb = cls ? ListSpawn{} : FindListSpawn();
+    if (!cls && !verb.fn) {
         UE_LOGI("cheats: no class at %ls and no list spawn in this world", path.c_str());
         return Result::UnknownItem;
     }
@@ -113,24 +140,33 @@ Result Spawn(std::string_view name, int count, int slot, bool inFront, int* spaw
     float fx = 1.f, fy = 0.f;
     if (!BodyOf(slot, at, fx, fy)) return Result::NoPlace;
     const float ahead = inFront ? kFrontCm : kBesideCm;
-    int made = 0;
     for (int i = 0; i < count; ++i) {
         const ue_wrap::FVector where{at.X + fx * ahead, at.Y + fy * ahead, at.Z + kLiftCm + kStackCm * static_cast<float>(i)};
-        if (cls) {
-            if (E::SpawnActor(cls, where)) ++made;
-            continue;
-        }
-        ue_wrap::ParamFrame f(listSpawn);
-        const ue_wrap::reflection::FName row = ue_wrap::fname_utils::StringToFName(canonical);
-        const ue_wrap::FTransform xform = ue_wrap::MakeTransform(where);
-        if (f.valid() && f.SetRaw(L"prop", &row, sizeof(row)) && f.SetRaw(L"InputPin", &xform, sizeof(xform)) &&
-            f.Set<int32_t>(L"Amount", 1) && ue_wrap::Call(gamemode, f) && f.Get<void*>(L"actor "))
-            ++made;
+        if (void* const actor = cls ? E::SpawnActor(cls, where) : CallListSpawn(verb, canonical, ue_wrap::MakeTransform(where)))
+            made.push_back(actor);
     }
-    if (spawned) *spawned = made;
-    UE_LOGI("cheats: spawned %d of %d x '%ls' %s slot %d at (%.0f, %.0f, %.0f)", made, count, canonical.c_str(),
+    UE_LOGI("cheats: spawned %zu of %d x '%ls' %s slot %d at (%.0f, %.0f, %.0f)", made.size(), count, canonical.c_str(),
             inFront ? "in front of" : "at", slot, at.X, at.Y, at.Z);
-    return made > 0 ? Result::Ok : Result::Failed;
+    return made.empty() ? Result::Failed : Result::Ok;
+}
+
+Result SpawnAt(std::string_view name, const ue_wrap::FVector& at, float yawDeg, std::vector<void*>& made,
+               std::wstring* listed) {
+    UE_ASSERT_GAME_THREAD("item_spawn::SpawnAt");
+    std::wstring canonical;
+    if (const Result r = Listed(name, canonical); r != Result::Ok) return r;
+    if (listed) *listed = canonical;
+    const ListSpawn verb = FindListSpawn();
+    if (!verb.fn) {
+        UE_LOGI("cheats: no list spawn in this world for '%ls'", canonical.c_str());
+        return Result::UnknownItem;
+    }
+    ue_wrap::FTransform xform = ue_wrap::MakeTransform(at);
+    E::RotatorToQuat(0.f, yawDeg, 0.f, xform.RotX, xform.RotY, xform.RotZ, xform.RotW);
+    if (void* const actor = CallListSpawn(verb, canonical, xform)) made.push_back(actor);
+    UE_LOGI("cheats: spawned %zu of 1 x '%ls' at the point (%.0f, %.0f, %.0f)", made.size(), canonical.c_str(), at.X, at.Y,
+            at.Z);
+    return made.empty() ? Result::Failed : Result::Ok;
 }
 
 }  // namespace coop::cheats::item_spawn

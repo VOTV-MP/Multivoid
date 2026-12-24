@@ -3,11 +3,12 @@
 // same thing whoever asked, and the world is written by the host alone.
 //
 // A request from a player (`senderSlot` >= 1) arrives judged for the sender's cheats right (coop/cheats/cheat_rights)
-// and is judged here for the bounds on the numbers, the item against the game's own list and against the explosives a
-// player may not spawn, the target against the session, and an event against OpenToPlayers (only a Safe event outside
-// the story is a player's). The host's own act (slot 0) is judged only for shape. Nothing is sent here; the writes ride
-// the existing lanes (the prop lane expresses a spawned prop, the balance poll mirrors a credit, the event watch
-// broadcasts a fire). Game thread, on the host or in a solo game.
+// and is judged here: the bounds on the numbers, the item against the game's own list and against what a player is not
+// offered (ItemOpenToPlayers, and by the row's class the characters no lane shows), the point, the maps the two stand in
+// and how many creatures guests hold (DecidePointAsk), the target against the session, and an event against OpenToPlayers
+// (only a Safe event outside the story is a player's). The host's own act (slot 0) is judged only for shape. Nothing is
+// sent here; the writes ride the existing lanes (the prop lane expresses a spawned prop, the creature lane a creature, the
+// balance poll mirrors a credit, the event watch broadcasts a fire). Game thread, on the host or in a solo game.
 
 #pragma once
 
@@ -39,6 +40,26 @@ struct Outcome {
     std::string name;
 };
 
+// The farthest a guest's point may lie from his body, cm: the spawn tool's trace is 1000 m.
+inline constexpr float kPointReachCm = 102000.f;
+// The most creatures alive that guests asked for, all guests together: the pose datagram carries 31, and the world's own
+// need the rest (kMaxNpcBatchEntries).
+inline constexpr int kGuestCreaturesMax = 16;
+
+// What the host answers a guest's ask for spawns that nothing else refused: `visits` and `hostVisits` whether the asker or
+// the host stands in another map (NotReady), `finite` and `distanceCm` the asked point's numbers and how far it lies from
+// his body, true and 0 for an ask that names none (BadRequest), `count` the creatures the ask would add, 0 for anything
+// else, and `alive` the guests' creatures alive (TooMany, the ask served whole or not at all). Pure.
+coop::net::CheatReason DecidePointAsk(bool visits, bool hostVisits, bool finite, float distanceCm, int count, int alive);
+
+// HOST: the creatures guests asked for that are alive; the dead leave the list here. Game thread.
+int GuestCreaturesAlive();
+// The session ended: the count starts over, and the creatures stay. Game thread.
+void ForgetGuestCreatures();
+
+// DecidePointAsk over its table, once per process; true when every row held.
+bool RunSpawnRulesSelftest();
+
 // Judge and run `r` for `senderSlot` (0 = the host's own act, 1.. = a player's request, whose rights are already
 // judged); Refused for an event or a prop a player is not offered. Game thread.
 Outcome Run(const Request& r, int senderSlot);
@@ -47,8 +68,9 @@ Outcome Run(const Request& r, int senderSlot);
 // and a player's pane both ask it, of the table's row. Any thread.
 bool OpenToPlayers(const coop::dev::event_trigger::EventInfo& ev);
 
-// True for a prop a player may spawn: not one of the explosives. The one rule, like OpenToPlayers: the host's judge
-// refuses what this denies and a player's Items tab does not list it. Any thread.
+// True for a row a player may spawn by its name: not one of the explosives, nor one that ends the game of whom it
+// touches. The one rule, like OpenToPlayers: the host's judge refuses what this denies and a player's lists do not show
+// it. Any thread.
 bool ItemOpenToPlayers(const std::string& name);
 
 }  // namespace coop::cheats

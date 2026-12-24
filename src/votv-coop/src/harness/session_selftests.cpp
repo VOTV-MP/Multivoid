@@ -8,6 +8,7 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/bug_report/report_core.h"
 #include "coop/build_trust/build_trust.h"
+#include "coop/cheats/cheat_run.h"
 #include "coop/cheats/cheat_told.h"
 #include "coop/commands/commands_selftest.h"
 #include "coop/commands/config_scope_selftest.h"
@@ -201,6 +202,9 @@ void RunAll() {
     harness::hint_feed_wiring::RunSelftest();
     // And a guest's cheats gathered into one line a run: its bounds are met only by a hitch or a hostile rate.
     coop::cheats::cheat_told::RunSelftest();
+    // And what the host answers a guest's ask for spawns: the point's bound, the creature limit and the two maps, rows no
+    // honest run reaches.
+    coop::cheats::RunSpawnRulesSelftest();
     // And the player profile's codec: its depth and record bounds meet only a crafted blob, and its old versions only
     // a file an older build wrote.
     coop::inventory_wire::RunSelftest();

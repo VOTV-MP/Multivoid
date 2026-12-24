@@ -6,16 +6,27 @@
 #include "coop/cheats/world_cheats.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/creature_class.h"
 #include "coop/dev/event_trigger.h"
+#include "coop/player/level_visit.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/text/utf8_codec.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/economy.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstring>
+#include <iterator>
 #include <string_view>
+#include <vector>
 
 namespace coop::cheats {
 namespace {
@@ -23,6 +34,7 @@ namespace {
 using coop::net::CheatOp;
 using coop::net::CheatReason;
 namespace ET = coop::dev::event_trigger;
+namespace R = ue_wrap::reflection;
 
 // The host's own act may spawn more at once than a player's request, still bounded: a prop each is a physics body.
 constexpr int kHostMaxCount = 50;
@@ -35,25 +47,50 @@ const ET::EventInfo* FindEvent(const std::string& name) {
 
 Outcome Done(CheatReason r, int done = 0) { return Outcome{r, done}; }
 
-// The props a player may not spawn: the ones that explode. The game has no family to test: each is a direct child of
-// prop_C (prop_drive_explosive of prop_drive_C), and no function they share is called to blow them. The list is the
-// props of the game's decompiled Blueprints that exist to detonate: each spawns the game's explosion actor as its own
-// act (a search for objects/misc/explosion*) and is a bomb, grenade, mine, rocket or the like by name. Left out on
-// purpose: a prop that explodes only when misused (a battery, a lemonade, a vending machine), the gas can (fuel), the
-// poop and soap grenades (they react to a blast), and the sticky launcher (it fires the bomb). Lower case, as the
-// item catalog matches names.
+// The rows a player may not spawn because they explode. The game has no family to test and no function they share is
+// called to blow them. The list is the rows of the game's decompiled Blueprints that exist to detonate: each spawns the
+// game's explosion actor as its own act (a search for objects/misc/explosion*) and is a bomb, grenade, mine, rocket,
+// shell or the like by name. Left out on purpose: a prop that explodes only when misused (a battery, a lemonade, a vending
+// machine), the gas can (fuel), the poop and soap grenades (they react to a blast), and the sticky launcher (it fires the
+// bomb). Lower case, as the item catalog matches names.
 constexpr std::string_view kExplosiveItems[] = {
     "bombbarrel", "bombbottle", "bombbox", "pipebomb", "stickybomb", "drive_explosive", "grenade", "grenade_a",
     "landmine", "rocket", "saltrocket", "explotano", "explodvehicle", "wirecomponent_dynamite", "flaregren",
-    "crystal_explode", "comet",
+    "crystal_explode", "comet", "artillery", "mortar",
 };
 
-bool IsExplosive(const std::string& name) {
+// The rows whose own script quits the game of whom they touch, by name and by the class each names.
+constexpr std::string_view kGameEndingItems[] = {"wisp_w", "wisp_bl", "birch", "drythrongler", "unwiseariral"};
+constexpr const wchar_t* kGameEndingClasses[] = {L"wisp_w_C", L"wisp_bl_C", L"birch_C", L"theDryThrongler_C",
+                                                 L"prop_unwiseArir_C"};
+
+std::string Lower(const std::string& name) {
     std::string lower = name;
     for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    for (const std::string_view e : kExplosiveItems)
-        if (lower == e) return true;
-    return false;
+    return lower;
+}
+
+bool IsExplosive(const std::string& name) {
+    const std::string lower = Lower(name);
+    return std::find(std::begin(kExplosiveItems), std::end(kExplosiveItems), lower) != std::end(kExplosiveItems);
+}
+
+bool IsGameEnding(const std::string& name) {
+    const std::string lower = Lower(name);
+    return std::find(std::begin(kGameEndingItems), std::end(kGameEndingItems), lower) != std::end(kGameEndingItems);
+}
+
+// Judged by the class the row names, its parents with it: a game ender, or a character no lane shows to the others, which
+// is a Pawn that is neither a creature nor a vehicle (the ATV and the witch broom, its child).
+bool KindOpenToPlayers(void* cls) {
+    void* c = cls;
+    for (int hops = 0; c && hops < 16; c = R::SuperStructOf(c), ++hops)
+        for (const wchar_t* const ending : kGameEndingClasses)
+            if (R::NameEquals(R::NameOf(c), ending)) return false;
+    void* pawn = ue_wrap::object_index::ClassByName(L"Pawn");
+    if (!pawn || !R::IsDescendantOfAny(cls, &pawn, 1) || coop::creature_class::IsCreature(cls)) return true;
+    void* atv = ue_wrap::object_index::ClassByName(L"ATV_C");
+    return atv && R::IsDescendantOfAny(cls, &atv, 1);
 }
 
 // The class a prop would spawn as is judged by its name too: prop_<name>_C of a list name. A class named otherwise is
@@ -74,24 +111,62 @@ bool OpenCheckOff() {
     return off;
 }
 
+// HOST: the creatures guests asked for, held weakly: the engine's own destroy is what ends one here.
+std::vector<ue_wrap::CachedObjRef> g_guestCreatures;
+
+void RememberCreatures(const std::vector<void*>& made) {
+    for (void* const actor : made) {
+        if (!coop::creature_class::IsCreature(R::ClassOf(actor))) continue;
+        ue_wrap::CachedObjRef ref;
+        ref.Set(actor);
+        g_guestCreatures.push_back(ref);
+    }
+}
+
+// What the host knows of a guest's ask, put to DecidePointAsk. An ask at a point is for one, and is measured from his body.
+CheatReason JudgeGuestAsk(const Request& r, int slot, bool creature) {
+    bool finite = true;
+    float distanceCm = 0.f;
+    if (r.target == coop::net::kCheatAtPoint) {
+        if (r.count != 1) return CheatReason::BadRequest;
+        finite = std::isfinite(r.at.X) && std::isfinite(r.at.Y) && std::isfinite(r.at.Z) && std::isfinite(r.yaw);
+        coop::RemotePlayer* const body = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
+        ue_wrap::FVector from{};
+        if (!body || !body->valid() || !body->HasPose() || !body->TryGetLocation(from)) return CheatReason::NotReady;
+        const float x = r.at.X - from.X, y = r.at.Y - from.Y, z = r.at.Z - from.Z;
+        distanceCm = std::sqrt(x * x + y * y + z * z);
+    }
+    return DecidePointAsk(coop::level_visit::SlotBelow(slot), coop::level_visit::Visiting(), finite, distanceCm,
+                          creature ? r.count : 0, GuestCreaturesAlive());
+}
+
 Outcome RunSpawn(const Request& r, int senderSlot) {
     const int maxCount = senderSlot == 0 ? kHostMaxCount : coop::net::kCheatMaxCount;
     if (r.count < 1 || r.count > maxCount) return Done(CheatReason::BadRequest);
-    if (senderSlot != 0 && !OpenCheckOff()) {
+    if (senderSlot != 0) {
         // By its name, and by the class the name spawns as: a list row can name another prop's class.
         std::wstring spawnClass;
-        if (!ItemOpenToPlayers(r.name) ||
-            (coop::cheats::item_spawn::SpawnClassName(r.name, spawnClass) && !ClassOpenToPlayers(spawnClass)))
+        void* cls = nullptr;
+        const bool named = coop::cheats::item_spawn::SpawnClassName(r.name, spawnClass, &cls);
+        if (!OpenCheckOff() &&
+            (!ItemOpenToPlayers(r.name) || (named && !(ClassOpenToPlayers(spawnClass) && KindOpenToPlayers(cls)))))
             return Done(CheatReason::Refused);
+        const CheatReason judged = JudgeGuestAsk(r, senderSlot, named && coop::creature_class::IsCreature(cls));
+        if (judged != CheatReason::Ok) return Done(judged);
     }
-    // Where: in front of the asker, or at a player who is in the session. The asker's own body is its slot.
+    // Where: at the asker's point, in front of the asker, or at a player who is in the session. The asker's own body is its
+    // slot.
     const bool inFront = r.target == coop::net::kCheatInFront;
     const int slot = inFront ? senderSlot : r.target;
-    int spawned = 0;
+    std::vector<void*> made;
     std::wstring listed;
-    switch (coop::cheats::item_spawn::Spawn(r.name, r.count, slot, inFront, &spawned, &listed)) {
+    const auto result = r.target == coop::net::kCheatAtPoint
+                            ? coop::cheats::item_spawn::SpawnAt(r.name, r.at, r.yaw, made, &listed)
+                            : coop::cheats::item_spawn::Spawn(r.name, r.count, slot, inFront, made, &listed);
+    if (senderSlot != 0) RememberCreatures(made);
+    switch (result) {
         case coop::cheats::item_spawn::Result::Ok: {
-            Outcome ok = Done(CheatReason::Ok, spawned);
+            Outcome ok = Done(CheatReason::Ok, static_cast<int>(made.size()));
             ok.name = coop::text::ToUtf8(listed);
             return ok;
         }
@@ -130,6 +205,57 @@ Outcome RunEvent(const Request& r, int senderSlot) {
 
 }  // namespace
 
+CheatReason DecidePointAsk(bool visits, bool hostVisits, bool finite, float distanceCm, int count, int alive) {
+    if (visits || hostVisits) return CheatReason::NotReady;
+    if (!finite || !(distanceCm <= kPointReachCm)) return CheatReason::BadRequest;
+    if (count > 0 && alive + count > kGuestCreaturesMax) return CheatReason::TooMany;
+    return CheatReason::Ok;
+}
+
+int GuestCreaturesAlive() {
+    UE_ASSERT_GAME_THREAD("cheat_run::GuestCreaturesAlive");
+    g_guestCreatures.erase(std::remove_if(g_guestCreatures.begin(), g_guestCreatures.end(),
+                                          [](const ue_wrap::CachedObjRef& c) { return !c.Alive(); }),
+                           g_guestCreatures.end());
+    return static_cast<int>(g_guestCreatures.size());
+}
+
+void ForgetGuestCreatures() { g_guestCreatures.clear(); }
+
+bool RunSpawnRulesSelftest() {
+    static const bool s_passed = [] {
+        struct Row {
+            bool visits, hostVisits, finite;
+            float cm;
+            int count, alive;
+            CheatReason want;
+            const char* what;
+        };
+        constexpr Row kRows[] = {
+            {false, false, true, 0.f, 1, 0, CheatReason::Ok, "an ask with nothing against it"},
+            {true, false, true, 0.f, 1, 0, CheatReason::NotReady, "the asker in another map"},
+            {false, true, true, 0.f, 1, 0, CheatReason::NotReady, "the host in another map"},
+            {false, false, true, kPointReachCm, 1, 0, CheatReason::Ok, "a point at the reach"},
+            {false, false, true, kPointReachCm + 1.f, 1, 0, CheatReason::BadRequest, "a point past the reach"},
+            {false, false, false, 0.f, 1, 0, CheatReason::BadRequest, "a point that is no number"},
+            {false, false, true, 0.f, 1, kGuestCreaturesMax - 1, CheatReason::Ok, "the last creature of the limit"},
+            {false, false, true, 0.f, 10, kGuestCreaturesMax - 1, CheatReason::TooMany, "ten with room for one"},
+            {false, false, true, 0.f, 1, kGuestCreaturesMax, CheatReason::TooMany, "one past the limit"},
+            {false, false, true, 0.f, 0, kGuestCreaturesMax, CheatReason::Ok, "a prop at the creature limit"},
+        };
+        int failed = 0;
+        for (const Row& row : kRows) {
+            if (DecidePointAsk(row.visits, row.hostVisits, row.finite, row.cm, row.count, row.alive) == row.want) continue;
+            ++failed;
+            UE_LOGE("cheat_run selftest: FAIL -- %s", row.what);
+        }
+        if (failed == 0) UE_LOGI("cheat_run selftest: ALL PASS (%zu checks)", std::size(kRows));
+        else UE_LOGE("cheat_run selftest: %d/%zu checks FAILED", failed, std::size(kRows));
+        return failed == 0;
+    }();
+    return s_passed;
+}
+
 Outcome Run(const Request& r, int senderSlot) {
     UE_ASSERT_GAME_THREAD("cheat_run::Run");
     // The host's own run. A guest's request is judged where it arrives, by his rights, which ask the switch.
@@ -149,6 +275,6 @@ bool OpenToPlayers(const ET::EventInfo& ev) {
     return ev.risk == ET::Risk::Safe && ev.cat != ET::Category::Story;
 }
 
-bool ItemOpenToPlayers(const std::string& name) { return !IsExplosive(name); }
+bool ItemOpenToPlayers(const std::string& name) { return !IsExplosive(name) && !IsGameEnding(name); }
 
 }  // namespace coop::cheats
