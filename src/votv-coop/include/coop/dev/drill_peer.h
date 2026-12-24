@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace coop::dev::drill_peer {
 
@@ -17,6 +18,9 @@ void LeaveForRejoin(const char* why);
 
 // The byte length of this process's log, flushed.
 uint64_t LogSize();
+
+// The first line past byte `from` of this process's log that holds `needle`, into `line`. False when none does.
+bool LineSince(uint64_t from, const char* needle, std::string& line);
 
 // Whether a line past byte `from` of this process's log holds `needle`.
 bool LoggedSince(uint64_t from, const char* needle);

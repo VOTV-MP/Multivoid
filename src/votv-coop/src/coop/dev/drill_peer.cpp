@@ -36,13 +36,21 @@ uint64_t LogSize() {
     return f ? static_cast<uint64_t>(f.tellg()) : 0;
 }
 
-bool LoggedSince(uint64_t from, const char* needle) {
+bool LineSince(uint64_t from, const char* needle, std::string& line) {
     ue_wrap::log::Flush();
     std::ifstream f(std::filesystem::path(ue_wrap::log::CurrentPath()), std::ios::binary);
     f.seekg(static_cast<std::streamoff>(from));
-    for (std::string line; std::getline(f, line);)
-        if (line.find(needle) != std::string::npos) return true;
+    for (std::string read; std::getline(f, read);)
+        if (read.find(needle) != std::string::npos) {
+            line = read;
+            return true;
+        }
     return false;
+}
+
+bool LoggedSince(uint64_t from, const char* needle) {
+    std::string line;
+    return LineSince(from, needle, line);
 }
 
 }  // namespace coop::dev::drill_peer

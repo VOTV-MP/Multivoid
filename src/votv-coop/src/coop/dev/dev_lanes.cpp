@@ -111,6 +111,7 @@
 #include "coop/dev/grants_drill.h"  // [dev] this machine's local grants judged against an arm
 #include "coop/dev/helper_drill.h"  // [dev] what a helper of the host may do to another, on three peers
 #include "coop/dev/rights_drill.h"  // [dev] who may use the Sandbox menu and the cheats, on two peers
+#include "coop/dev/engine_holes_drill.h"  // [dev] the holes the engine's behaviour leaves, judged on two peers
 #include "coop/dev/spawn_menu_drill.h"  // [dev] the spawn menu's switch, strip and guest trim, on two peers
 #include "coop/dev/world_cheats_drill.h"  // [dev] net.cheats, every door, on two and three peers
 #include "coop/dev/pause_quit_drill.h"  // [dev] a peer quits through the pause menu's own button
@@ -262,6 +263,7 @@ namespace coop::dev::dev_lanes {
 
 void Install(coop::net::Session& session) {
     coop::dev::mannequin_drill::Install();  // [dev] the walker's button in the Creatures tab (no-op unless mannequin_drill is set)
+    coop::dev::engine_holes_drill::Install();  // [dev] the drill's marker door (no-op unless engine_holes_drill is on)
     coop::dev::rng_roll_census::Install(&session);  // [dev] driver/QuitGame interceptors (no-op unless rng_roll_census=1)
     coop::dev::server_breaker_census::Install(&session);  // [dev] the server breaker census (no-op unless server_breaker_census=1)
     coop::dev::desk_diag::Install(&session);  // [dev] desk divergence census: per-peer desk/comp/dish/coordLog snapshot (no-op unless desk_diag=1)
@@ -415,6 +417,7 @@ void EndSession() {
     coop::dev::l10n_drill::OnDisconnect();  // [dev] the drill starts over, a menu it opened is closed
     coop::dev::cheat_drill::OnDisconnect();  // [dev] the drill starts over, a menu it opened is closed
     coop::dev::rights_drill::OnDisconnect();  // [dev] the drill starts over
+    coop::dev::engine_holes_drill::OnDisconnect();  // [dev] a held key is let go; the host's run stands
     coop::dev::helper_drill::OnDisconnect();  // [dev] the script starts over
     coop::dev::spawn_menu_drill::OnDisconnect();  // [dev] the drill starts over
     coop::dev::world_cheats_drill::OnDisconnect();  // [dev] the drill starts over, what it set is put back
@@ -636,6 +639,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::l10n_drill::Tick(&session);  // [dev] the l10n drill (a latched read when off)
     coop::dev::cheat_drill::Tick(&session);  // [dev] the cheat tools drill (a latched read when off)
     coop::dev::rights_drill::Tick(&session);  // [dev] the rights drill (a latched read when off)
+    coop::dev::engine_holes_drill::Tick(&session);  // [dev] the engine holes drill (a latched read when off)
     coop::dev::helper_drill::Tick(&session);  // [dev] the helper drill (a latched read when off)
     coop::dev::spawn_menu_drill::Tick(&session);  // [dev] the spawn menu drill (a latched read when off)
     coop::dev::ban_drill::Tick(&session);  // [dev] the host ban drill (a latched read when off)

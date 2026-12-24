@@ -50,7 +50,8 @@ enum class Tag : uint16_t {
     kPcPower = 32,       // the computer's power drill: the host's walk, press, ask and leave words, the client's answers
     kHostileWorld = 33,  // the hostile drill's computer leg: the sender's word that it cannot send its flood
     kCheatCreature = 34,  // the cheat drill's creature arm: the guest's point, X then Y as float bits
-    kCount = 35,
+    kEngineHoles = 36,   // the engine holes drill: the host's go and ack, the guest's leg results
+    kCount = 37,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

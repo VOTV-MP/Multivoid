@@ -183,6 +183,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/report_zip.cpp
     src/coop/dev/grants_drill.cpp
     src/coop/dev/rights_drill.cpp
+    src/coop/dev/engine_holes_drill.cpp
     src/coop/dev/helper_drill.cpp
     src/coop/dev/helper_drill_bring.cpp
     src/coop/dev/pose_forge.cpp
