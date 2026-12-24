@@ -75,7 +75,7 @@ const char* RefusalName(Refusal why) {
     case Refusal::Signature: return "not a PNG signature";
     case Refusal::Grammar: return "the chunks are not IHDR, IDAT and IEND within the bytes";
     case Refusal::Header: return "the IHDR is not 8-bit RGBA, methods 0, no interlace";
-    case Refusal::Size: return "a side of 0 or over 1024";
+    case Refusal::Size: return "a side of 0 or over the bound";
     case Refusal::Zlib: return "the zlib header is wrong or the deflate stream is corrupt";
     case Refusal::Adler: return "the Adler-32 is wrong";
     case Refusal::Bomb: return "the stream inflates to more than the header announces";
@@ -87,7 +87,7 @@ const char* RefusalName(Refusal why) {
     return "?";
 }
 
-Refusal Decode(const uint8_t* png, size_t len, Image& out) {
+Refusal Decode(const uint8_t* png, size_t len, Image& out, uint32_t maxSide) {
     out = Image{};
     if (!png || len < sizeof(kSignature) || std::memcmp(png, kSignature, sizeof(kSignature)) != 0) return Refusal::Signature;
     size_t pos = sizeof(kSignature);
@@ -107,7 +107,7 @@ Refusal Decode(const uint8_t* png, size_t len, Image& out) {
                 w = Be32(data);
                 h = Be32(data + 4);
                 if (data[8] != 8 || data[9] != 6 || data[10] != 0 || data[11] != 0 || data[12] != 0) return Refusal::Header;
-                if (w < 1 || h < 1 || w > kMaxSide || h > kMaxSide) return Refusal::Size;
+                if (w < 1 || h < 1 || w > maxSide || h > maxSide) return Refusal::Size;
                 haveHeader = true;
                 idat.reserve(len - pos);   // never more than the bytes that remain
             } else if (IsType(type, "IDAT")) {
@@ -126,7 +126,8 @@ Refusal Decode(const uint8_t* png, size_t len, Image& out) {
         // on each row: more output than that is refused where it would be written.
         const size_t stride = static_cast<size_t>(w) * kBytesPerPixel;
         const size_t rawBytes = static_cast<size_t>(h) * (1 + stride);
-        // The zlib header is judged before the output buffer (up to 4 MiB, zero-filled) exists: the inflater's own rule for it.
+        // The zlib header is judged before the output buffer (the whole decoded size, zero-filled) exists: the inflater's own
+        // rule for it.
         if (!ZlibHeaderOk(idat)) return Refusal::Zlib;
         std::vector<uint8_t> raw(rawBytes);
         tinfl_decompressor inflater;

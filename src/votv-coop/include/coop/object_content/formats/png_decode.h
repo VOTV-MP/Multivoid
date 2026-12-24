@@ -2,7 +2,7 @@
 // stranger can be decoded on the bulk worker. The walk (coop/object_content/formats/png.h) judges a picture's structure and
 // the chunk CRCs; this reads the image data of a picture that passed it, and holds the decode to what the header announces:
 //
-//   - the signature, then an IHDR first (13 bytes) of 1 <= width, height <= kMaxSide, 8-bit, colour type 6 (RGBA),
+//   - the signature, then an IHDR first (13 bytes) of 1 <= width, height <= the caller's bound, 8-bit, colour type 6 (RGBA),
 //     compression and filter method 0, no interlace; then IDAT chunks and an IEND, last, with nothing after it;
 //   - the IDAT bytes are ONE zlib stream (header and Adler-32 checked by the inflater) that must inflate to exactly
 //     height * (1 + width * 4) bytes: the output buffer is that size and no larger, so a stream that wants more (a bomb)
@@ -19,7 +19,7 @@
 
 namespace coop::object_content::formats::png_decode {
 
-// The largest side of a picture this decode takes, in pixels.
+// The largest side of a picture, in pixels; a caller of another kind of picture names its own bound.
 inline constexpr uint32_t kMaxSide = 1024;
 
 struct Image {
@@ -34,7 +34,7 @@ enum class Refusal : uint8_t {
     Signature,   // not the PNG signature
     Grammar,     // a chunk runs past the bytes, no IHDR first, no IDAT, a chunk other than IHDR, IDAT or IEND, or bytes after IEND
     Header,      // the IHDR is not the pinned layout (13 bytes; 8-bit, colour type 6, methods 0, no interlace)
-    Size,        // a width or height of 0 or over kMaxSide
+    Size,        // a width or height of 0 or over the bound
     Zlib,        // the zlib header is wrong or the deflate stream is corrupt
     Adler,       // the stream's Adler-32 is wrong
     Bomb,        // the stream inflates to more than height * (1 + width * 4) bytes
@@ -47,7 +47,8 @@ enum class Refusal : uint8_t {
 // A short phrase for each rule, for a log line.
 const char* RefusalName(Refusal why);
 
-// Decodes `png` into `out`. None on success; otherwise the first rule broken, with `out` empty.
-Refusal Decode(const uint8_t* png, size_t len, Image& out);
+// Decodes `png`, each side at most `maxSide`, into `out`. None on success; otherwise the first rule broken, with `out`
+// empty.
+Refusal Decode(const uint8_t* png, size_t len, Image& out, uint32_t maxSide = kMaxSide);
 
 }  // namespace coop::object_content::formats::png_decode
