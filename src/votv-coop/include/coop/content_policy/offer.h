@@ -52,7 +52,7 @@ struct Entry {
     Kind    kind = Kind::Pictures;
     Listing listing;
     server_memory::Answer inForce = server_memory::Answer::Unasked;  // a No starts the tick unticked
-    bool kept = false;      // an answer was kept (answer_rule::Kept): Remember starts ticked
+    bool keptYes = false;   // a yes to every file is kept (LastingYes): Remember starts ticked
 };
 
 // A byte count as the window and the transfer line show it: "640 KB", "8.4 MB". Pure.

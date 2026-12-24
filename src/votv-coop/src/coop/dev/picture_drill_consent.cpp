@@ -23,6 +23,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/content_offer_dialog.h"
 #include "ui/native_dialog.h"
 #include "ui/native_pointer.h"
 
@@ -116,6 +117,7 @@ bool ConfirmReads(const char* msgid) {
 // tells no listener, so the dialog the player's click would have shut is shut here.
 void Answer(const OP::Snapshot& snap, SM::Answer answer, bool remember) {
     CP::answer_rule::Click click;
+    click.button = answer == SM::Answer::Yes ? CP::answer_rule::Button::Download : CP::answer_rule::Button::NotNow;
     for (size_t i = 0; i < CP::kKindCount; ++i)
         if (snap.present[i]) click.kind[i] = {answer, false};
     click.remember = remember;
@@ -125,6 +127,14 @@ void Answer(const OP::Snapshot& snap, SM::Answer answer, bool remember) {
 }
 
 void Hang(coop::net::Session& s) { DM::Send(s, DM::Tag::kPicture, kHang); }
+
+// The line the dialog logged for the click just made. False, the verdict said, when it is another.
+bool LineIs(const char* expected) {
+    const std::string said = ui::content_offer_dialog::TakeAnswerLine();
+    if (said == expected) return true;
+    Fail("the window logged '%s', expected '%s'", said.c_str(), expected);
+    return false;
+}
 
 // A posted click on a widget of the window up now, begun once it takes clicks. True once the click was handled to its end.
 bool Click(void* widget, const char* what) {
@@ -270,7 +280,7 @@ void OnReopened() {
     }
     if (!Listed(snap, count, count)) return;
     const bool ticked = ND::CheckOn(kRememberCheck);
-    if (!snap.entry[kPicturesAt].kept || !ticked)
+    if (!snap.entry[kPicturesAt].keptYes || !ticked)
         return Fail("the Remember box is not ticked on the window opened again after a yes with Remember");
     Go(S::Keep);
 }
@@ -378,12 +388,14 @@ void ConsentClientTick(coop::net::Session& s) {
     case S::Keep:
         if (!Click(ND::ButtonWidget(ND::Role::Confirm), "the window's Download")) return;
         if (ND::IsOpen("content_offer")) return Fail("a click on Download left the window open");
+        if (!LineIs("content_offer: answered by Download: pictures tick=1 moved=0, remember=1 moved=0")) return;
         return Go(S::Rechecked);
     case S::Rechecked: return OnRechecked();
     case S::Untick: return OnUntick();
     case S::Withdraw:
         if (!Click(ND::ButtonWidget(ND::Role::Confirm), "Download with Remember unticked")) return;
         if (ND::IsOpen("content_offer")) return Fail("a click on Download left the window open");
+        if (!LineIs("content_offer: answered by Download: pictures tick=1 moved=0, remember=0 moved=1")) return;
         return Go(S::Withdrawn);
     case S::Withdrawn: return OnWithdrawn(s);
     case S::Forget: return OnForget();

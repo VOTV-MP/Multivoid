@@ -70,12 +70,12 @@ void FetchServe::Serve_(int slot, uint64_t nowMs) {
             if (repeats && s.tokens == 0) return;
             const Waiting next = s.queue[at];
             const uint32_t size = calls_.sizeOf(next.file.kind, next.file.id);
-            if (size != 0 && !calls_.allows(nowMs, slot, next.file.kind, next.file.id, size)) return;
             const Ready ready = size != 0 && calls_.readyOf ? calls_.readyOf(next.file.kind, next.file.id) : Ready::Yes;
-            if (ready == Ready::Reading) {
+            if (ready == Ready::Reading) {   // before the share: a file that cannot start must not stop the slot by not fitting
                 ++at;
                 continue;
             }
+            if (size != 0 && ready == Ready::Yes && !calls_.allows(nowMs, slot, next.file.kind, next.file.id, size)) return;
             const coop::net::bulk::BytesPtr bytes =
                 size != 0 && ready == Ready::Yes ? calls_.bytesOf(next.file.kind, next.file.id) : nullptr;
             s.queue.erase(s.queue.begin() + static_cast<std::ptrdiff_t>(at));

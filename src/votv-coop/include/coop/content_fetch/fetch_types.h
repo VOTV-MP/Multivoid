@@ -69,8 +69,8 @@ struct KindRow {
     coop::net::bulk::BytesPtr (*bytesOf)(const Id& id) = nullptr;
     // Game thread, on a client: the kind has the file. Null: only the store of kept files knows.
     bool (*holds)(const Id& id) = nullptr;
-    // Game thread, on the host: asked when the file's stream may go, before bytesOf, and again while it says Reading; the
-    // kind starts whatever read it needs by itself. Null: always Yes.
+    // Game thread, on the host: asked when the file's turn comes, before the upload share and bytesOf, and again while it
+    // says Reading; the kind starts whatever read it needs by itself. Null: always Yes.
     Ready (*readyOf)(const Id& id) = nullptr;
 };
 

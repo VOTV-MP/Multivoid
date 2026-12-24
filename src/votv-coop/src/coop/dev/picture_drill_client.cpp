@@ -446,6 +446,7 @@ void ClientTick(N::Session& s) {
             return;
         }
         CPO::answer_rule::Click click;
+        click.button = CPO::answer_rule::Button::Download;
         click.kind[static_cast<size_t>(CPO::Kind::Pictures)].answer = CPO::server_memory::Answer::Yes;
         CPO::offer::List(CPO::Kind::Pictures);   // the answer covers what is listed now: both pictures
         if (!CPO::ApplyAnswer(CPO::HostKey(), "picture drill", click, CPO::offer::Mark()))

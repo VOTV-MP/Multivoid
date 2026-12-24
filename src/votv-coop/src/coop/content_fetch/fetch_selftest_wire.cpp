@@ -151,6 +151,7 @@ struct Host {
     std::vector<Stream> started;
     std::vector<std::pair<FileKey, DenyWhy>> denies;
     bool has = true, sends = true, room = true;
+    const Id* unfit = nullptr;   // one file the upload share has no room for
     uint8_t gives = 0;    // the one kind whose files are given out; 0: every kind's
     std::vector<std::pair<FileKey, Ready>> states;  // the made-up kind's reads; a file not named here is ready
     int  turns = -1;      // how many streams the upload share still lets start; -1: any number
@@ -176,7 +177,9 @@ struct Host {
             return Ready::Yes;
         };
         calls.deny = [this](int, uint8_t kind, const Id& id, DenyWhy why) { denies.emplace_back(FileKey{kind, id}, why); };
-        calls.allows = [this](uint64_t, int, uint8_t, const Id&, size_t) { return room && turns != 0; };
+        calls.allows = [this](uint64_t, int, uint8_t, const Id& id, size_t) {
+            return room && turns != 0 && !(unfit && id == *unfit);
+        };
         calls.spend = [this](uint64_t, int, uint8_t, const Id&, size_t) {
             if (turns > 0) --turns;
             return ++charges;
@@ -326,6 +329,15 @@ void TestReady(Checker& check) {
     check(g.denies.size() == 1 && g.denies[0].first.id == a && g.denies[0].second == DenyWhy::NoLongerKept &&
               g.started.size() == 1 && g.started[0].file.id == b && g.s.Queued(1) == 0 && g.reads == 1,
           "a file gone before its bytes were read is denied as no longer kept, and the next is served");
+
+    Host u;
+    u.states = {{FileKey{kA, a}, Ready::Reading}};
+    u.unfit = &a;
+    u.s.OnWant(1, kA, a);
+    u.s.OnWant(1, kA, b);
+    u.s.Tick(100);
+    check(u.started.size() == 1 && u.started[0].file.id == b && u.s.Queued(1) == 1,
+          "a file still being read that the share has no room for does not stop the next");
 
     // Repeats: b has been sent once, so asked again it goes behind the first asks, and is stepped over like them.
     Host r;

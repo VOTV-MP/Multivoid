@@ -479,7 +479,8 @@ bool RunSelftest() {
             ApplyStore(rows, a, "", yes, true, d1);
             ApplyStore(rows, b, "", yes, true, d1);
             const auto unremembered = [](Answer kept, Answer answer) {
-                return answer_rule::Apply({Answer::Unasked, false, kept}, {answer, true}, false, false).next.stored;
+                return answer_rule::Apply({Answer::Unasked, false, kept}, {answer, true}, answer_rule::Button::Download,
+                                          false, false).next.stored;
             };
             const Answer yesAgain[kKindCount] = {unremembered(Answer::Yes, Answer::Yes)};
             check(ApplyStore(rows, a, "", yesAgain, false, d2) && rows.size() == 1 && Find(rows, b) != nullptr,

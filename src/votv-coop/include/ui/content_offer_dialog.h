@@ -4,7 +4,7 @@
 // on this PC) and Not now (every offered kind no). Nothing is fetched before an answer, and a yes without Remember covers
 // the files listed. Enter answers nothing: a download is consent, and a stray key must not give it; Escape is Not now.
 // Opened again from the Players page, the left button is Back and answers nothing, a kind answered No starts unticked, and
-// Remember starts ticked where any kind has a kept answer; a tick left as it started keeps its kind's answer
+// Remember starts ticked where any kind has a kept yes; a tick left as it started keeps its kind's answer
 // (coop/content_policy/answer_rule.h).
 //
 // The server is shown by its nick, as a literal, with a (?) that gives the first 8 hex of its key, since a nick can be claimed
@@ -16,9 +16,15 @@
 
 #pragma once
 
+#include <string>
+
 namespace ui::content_offer_dialog {
 
 // Registers the model's change listener (idempotent; the harness calls it at boot).
 void Init();
+
+// [dev] The line logged for the last answered window, for a drill to judge: empty when none since the last call. Game
+// thread.
+std::string TakeAnswerLine();
 
 }  // namespace ui::content_offer_dialog

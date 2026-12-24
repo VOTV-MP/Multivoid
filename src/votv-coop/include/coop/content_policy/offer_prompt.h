@@ -40,9 +40,9 @@ bool IsOpen();
 
 // Where the window's Remember box starts.
 inline bool RememberStarts(const Snapshot& snap) {
-    bool kept[kKindCount] = {};
-    for (size_t i = 0; i < kKindCount; ++i) kept[i] = snap.present[i] && snap.entry[i].kept;
-    return answer_rule::RememberStarts(kept, kKindCount);
+    bool keptYes[kKindCount] = {};
+    for (size_t i = 0; i < kKindCount; ++i) keptYes[i] = snap.present[i] && snap.entry[i].keptYes;
+    return answer_rule::RememberStarts(keptYes, kKindCount);
 }
 
 // False while the window is closed; else a copy of the model, taken under the mutex.

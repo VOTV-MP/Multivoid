@@ -63,6 +63,7 @@ bool ReopenLeg(int base) {
         bool applied = false, opened = false;
         Q([&] {
             CP::answer_rule::Click click;
+            click.button = answer == SM::Answer::Yes ? CP::answer_rule::Button::Download : CP::answer_rule::Button::NotNow;
             click.kind[static_cast<size_t>(CP::Kind::Pictures)] = {answer, true};  // moved: the second replaces the first
             applied = CP::ApplyAnswer(CP::HostKey(), "Drill server", click, OF::Mark());
             opened = applied && OF::Reopen();

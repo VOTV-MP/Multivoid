@@ -10,6 +10,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_state.h"
+#include "ui/content_offer_dialog.h"
 #include "ui/native_dialog.h"
 #include "ui/native_pointer.h"
 #include "ui/native_surface.h"
@@ -19,6 +20,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <string>
 
 namespace coop::dev::native_dialog_drill::detail {
 namespace {
@@ -62,6 +64,19 @@ void OpenOffer() {
     ArmOffer(12, 3400000);
 }
 
+// The lines the dialog logs for an answered window of the drill's offer (no answer of it is kept, so Remember starts off).
+constexpr const char* kDownloadAsIs = "content_offer: answered by Download: pictures tick=1 moved=0, remember=0 moved=0";
+constexpr const char* kDownloadUnticked = "content_offer: answered by Download: pictures tick=0 moved=1, remember=0 moved=0";
+constexpr const char* kNotNow = "content_offer: answered by Not now: pictures tick=1 moved=0, remember=0 moved=0";
+
+// Judges the line of the answer just given, and takes it. False, the verdict said, when it is another.
+bool LineIs(const char* expected) {
+    std::string said;
+    Q([&] { said = ui::content_offer_dialog::TakeAnswerLine(); return true; });
+    return said == expected ||
+           Say(RV::Outcome::Fail, "content_offer: the window logged '%s', expected '%s'", said.c_str(), expected);
+}
+
 }  // namespace
 
 void InstallOfferObserver() { OP::SetAnswerObserver(&OnOfferAnswer); }
@@ -97,6 +112,7 @@ bool OfferLeg(int base, const wchar_t* shot) {
             return false;
         }
         if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
+        if (!LineIs(round == 0 ? kDownloadUnticked : kNotNow)) return false;
         int posts = 0, pictures = -1;
         bool remember = true;
         Q([&] {
@@ -439,6 +455,7 @@ bool HiddenHalfLeg(int base) {
         if (!Q([] { return !ND::IsOpen() && g_offerPosts.load() != 0; }))
             return Say(RV::Outcome::Invalid, "the hidden half did not take a click with the protection off, so the check proves "
                        "nothing");
+        if (!LineIs(kDownloadAsIs)) return false;
         UE_LOGI("native_dialog_drill: content_offer hidden half, control: the press answered the offer, so the point meets Download");
     }
     UE_LOGI("native_dialog_drill: content_offer hidden half, check: the press with the window's protection on");
@@ -450,6 +467,7 @@ bool HiddenHalfLeg(int base) {
                    "protection is not what held it and the check proves nothing");
     UE_LOGI("native_dialog_drill: content_offer hidden half, check: the window took the press, the offer stayed open");
     if (!KeyAnswer(How::Esc)) return false;   // closes it: Not now
+    if (!LineIs(kNotNow)) return false;
     int held = 0;
     Q([&] { held = SF::ModalCount(); return true; });
     if (held != base)
@@ -476,6 +494,7 @@ bool RebuildLeg(int base) {
     if (!Q([] { return !ND::IsOpen() && g_offerPosts.load() != 0; }))
         return Say(RV::Outcome::Invalid, "the press in place did not answer with the appearance window 0, so the check proves "
                    "nothing");
+    if (!LineIs(kDownloadAsIs)) return false;
     UE_LOGI("native_dialog_drill: content_offer rebuild, control: the press in place answered the offer, so it reaches the "
             "rebuilt Download");
     UE_LOGI("native_dialog_drill: content_offer rebuild, check: the press in place with the appearance window %d ms", kCheckWindowMs);
@@ -501,6 +520,7 @@ bool RebuildLeg(int base) {
     UE_LOGI("native_dialog_drill: content_offer rebuild: the click in place on the rebuilt Download was ignored");
     if (!ClickAnswer(ND::Role::Confirm)) return false;   // waits until the dialog takes clicks, then walks onto it
     if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
+    if (!LineIs(kDownloadUnticked)) return false;
     int posts = 0, pictures = -1, held = 0;
     bool remember = true;
     Q([&] {
@@ -534,6 +554,7 @@ bool AppearanceLeg(int base) {
     if (!Q([] { return !ND::IsOpen() && g_offerPosts.load() != 0; }))
         return Say(RV::Outcome::Invalid, "the click did not answer the offer with the appearance window 0, so the check proves "
                    "nothing");
+    if (!LineIs(kDownloadAsIs)) return false;
     UE_LOGI("native_dialog_drill: content_offer appearance, control: the click answered the offer, so the walked click reaches "
             "Download");
     UE_LOGI("native_dialog_drill: content_offer appearance, check: the same sequence with the window %d ms", kCheckWindowMs);
@@ -556,6 +577,7 @@ bool AppearanceLeg(int base) {
         return Say(RV::Outcome::Invalid, "the walked click never reached a button's handler, so the check proves nothing");
     UE_LOGI("native_dialog_drill: content_offer appearance, check: the early click was ignored, the offer stayed open");
     if (!KeyAnswer(How::Esc)) return false;   // closes it: Not now
+    if (!LineIs(kNotNow)) return false;
     int held = 0;
     Q([&] { held = SF::ModalCount(); return true; });
     if (held != base)

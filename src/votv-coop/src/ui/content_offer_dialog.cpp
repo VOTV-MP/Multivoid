@@ -6,6 +6,7 @@
 #include "coop/dev/native_dialog_drill.h"                // the drill's red-arm seam
 #include "coop/custom_picture/custom_picture.h"   // the ceilings the tooltip says
 #include "l10n/l10n.h"
+#include "ue_wrap/core/log.h"
 #include "ui/native_dialog.h"
 
 #include <cstdint>
@@ -27,13 +28,15 @@ const std::string kTag = "content_offer";
 
 // The ticks and the Remember box, game thread: reset when a new Arm's token is seen, kept across a dialog the game took away
 // unanswered. Where each starts is answer_rule's: a tick set unless the answer in force is No, Remember set where any kind
-// offered has a kept answer.
+// offered has a kept yes.
 struct Choices {
     uint64_t token = 0;
     bool     ticked[kKindCount] = {};
     bool     remember = false;
 };
 Choices g_choices;
+
+std::string g_answerLine;   // what the last answered window logged, until a drill takes it
 
 // A picture's (?) line: the ceilings the store keeps.
 std::string PicturesHelp() {
@@ -76,14 +79,21 @@ std::string IdentityHelp(const offer_prompt::Snapshot& snap) {
 // from goes with it, whose token the policy checks.
 void PostChoices(const offer_prompt::Snapshot& snap, bool download) {
     answer_rule::Click click;
+    click.button = download ? answer_rule::Button::Download : answer_rule::Button::NotNow;
+    std::string record = std::string("content_offer: answered by ") + (download ? "Download:" : "Not now:");
     for (size_t i = 0; i < kKindCount; ++i) {
         if (!snap.present[i]) continue;
         const bool ticked = g_choices.ticked[i];
         click.kind[i] = {(download && ticked) ? Answer::Yes : Answer::No,
                          ticked != answer_rule::TickStarts(snap.entry[i].inForce)};
+        record += std::string(" ") + coop::content_policy::kKindTokens[static_cast<size_t>(snap.entry[i].kind)] +
+                " tick=" + (ticked ? "1" : "0") + " moved=" + (click.kind[i].moved ? "1" : "0") + ",";
     }
     click.remember = g_choices.remember;
     click.rememberMoved = g_choices.remember != offer_prompt::RememberStarts(snap);
+    record += std::string(" remember=") + (click.remember ? "1" : "0") + " moved=" + (click.rememberMoved ? "1" : "0");
+    UE_LOGI("%s", record.c_str());
+    g_answerLine = std::move(record);
     offer_prompt::PostAnswer(snap, click);
 }
 
@@ -197,5 +207,7 @@ void Sync() {
 }  // namespace
 
 void Init() { offer_prompt::SetChangeListener(&Sync); }
+
+std::string TakeAnswerLine() { return std::exchange(g_answerLine, {}); }
 
 }  // namespace ui::content_offer_dialog

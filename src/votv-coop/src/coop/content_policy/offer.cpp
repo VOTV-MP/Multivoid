@@ -107,7 +107,7 @@ std::vector<Entry> EntriesOf(uint32_t mask) {
         e.kind = static_cast<Kind>(i);
         e.listing = List(e.kind);   // marks what this window covers: a yes to it lets those files alone be downloaded
         e.inForce = AnswerInForce(e.kind);
-        e.kept = Kept(e.kind);
+        e.keptYes = LastingYes(e.kind);
         entries.push_back(e);
     }
     return entries;

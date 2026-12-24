@@ -63,8 +63,6 @@ bool Unasked(Kind kind);
 // Whether the answer in force is a yes to every file the host names: a remembered one, or this session's with Remember
 // ticked. Game thread.
 bool LastingYes(Kind kind);
-// Whether the kind's answer was kept: a remembered one, or this session's given with Remember ticked. Game thread.
-bool Kept(Kind kind);
 
 // The answer in force for this host and kind: this session's, else the remembered one; Unasked when there is neither.
 // Game thread.

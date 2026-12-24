@@ -36,7 +36,7 @@ public:
         std::function<bool(uint8_t kind)> known;
         std::function<uint32_t(uint8_t kind, const Id& id)> sizeOf;   // 0: not given out
         std::function<coop::net::bulk::BytesPtr(uint8_t kind, const Id& id)> bytesOf;   // only once allows() passed
-        std::function<Ready(uint8_t kind, const Id& id)> readyOf;   // after allows(), before bytesOf; unset: Yes
+        std::function<Ready(uint8_t kind, const Id& id)> readyOf;   // before allows() and bytesOf; unset: Yes
         std::function<void(int slot, uint8_t kind, const Id& id, DenyWhy why)> deny;
         // The host's upload share: whether these bytes may start now, and the charge once they have.
         std::function<bool(uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes)> allows;
