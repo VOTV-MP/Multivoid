@@ -216,12 +216,14 @@ bool SetScreenPrinter(void* printer) {
     return true;
 }
 
-ScreenAt::ScreenAt(void* printer) {
+void* ScreenPrinter() { return Get<void*>(Screen(), L"printer"); }
+
+ScreenAt::ScreenAt(void* printer, bool keep) {
     if (!ScreenModel(name_)) return;
-    was_ = Get<void*>(Screen(), L"printer");
+    was_ = ScreenPrinter();
     if (was_ && !R::IsLive(was_)) was_ = nullptr;
     wasIdx_ = was_ ? R::InternalIndexOf(was_) : -1;
-    set_ = was_ != printer && SetScreenPrinter(printer);
+    set_ = was_ != printer && SetScreenPrinter(printer) && !keep;
     for (size_t i = 0; set_ && i < std::size(kScreenTexts); ++i)
         texts_[i] = BlockText(Get<void*>(Screen(), kScreenTexts[i]));
 }

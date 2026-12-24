@@ -37,6 +37,9 @@ CFG_FLAG(prn_resolver_off, "prn_resolver_off", "dev", false, "VOTVCOOP_PRN_RESOL
 CFG_FLAG(prn_hull_keep, "prn_hull_keep", "dev", false, "VOTVCOOP_PRN_HULL_KEEP",
     "Developer red arm of the printer model drill (a guest): never set. A box that turns into the model keeps its sections "
     "and collision, so the copy carries one hull more than the host's and the drill must say FAIL.")
+CFG_FLAG(prn_screen_keep, "prn_screen_keep", "dev", false, "VOTVCOOP_PRN_SCREEN_KEEP",
+    "Developer red arm of the printer model drill's off arm (the HOST): never set. After a guest's ask the printer screen is "
+    "left on the printer the ask printed on, not put back on the one it looked at, and the drill must say FAIL.")
 CFG_ENUM(printer_model_drill, "printer_model_drill", "dev", "none", "none|print|join|off|bad", "VOTVCOOP_PRINTER_MODEL_DRILL",
     "Drill (BOTH peers, default none; run with mp.py smoke --host-fresh, new_game_rules=customContent=1, each peer its own "
     "rig_asset_folder, the guest's holding no model; ends on rig: VERDICT printer-model-drill PASS, FAIL or INVALID): the host's "
@@ -45,7 +48,7 @@ CFG_ENUM(printer_model_drill, "printer_model_drill", "dev", "none", "none|print|
     "model while it prints, the product a model; then files landing on a box in the hand and on a flying one; then the same "
     "guest again with no byte asked. join (ask): the offer lists pictures and models, models yes, pictures no, the running "
     "job's printer shows its model, and a reopened window's Download changes nothing. off (content.custom=all): off shows boxes, all shows models, an edited lamp prints a "
-    "second lamp. bad (content.custom=all, prn_forge=1 on the host): six forged files are each refused by their rule. The drill "
+    "second lamp, by an ask that leaves the host's screen on the printer it looked at. bad (content.custom=all, prn_forge=1 on the host): six forged files are each refused by their rule. The drill "
     "writes its models (pmd<process id>...) into the host's rig folder and removes them.")
 CFG_INT(printer_model_drill_life, "printer_model_drill_life", "dev", 1, 1, 2, "VOTVCOOP_PRINTER_MODEL_DRILL_LIFE",
     "Which life of the printer_model_drill print arm this CLIENT is in: 1 the first join, 2 the one after it was killed and "

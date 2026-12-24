@@ -19,6 +19,7 @@
 #include "coop/session/host_world_settle.h"
 #include "coop/text/utf8_codec.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/devices/asset_folder_scope.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_procmesh.h"
@@ -42,6 +43,7 @@ namespace PX  = ue_wrap::engine::procmesh;
 namespace {
 
 constexpr uint32_t kSamplesALine = 100;  // about ten seconds of a print
+constexpr float kPrinterAsideCm = 200.f;  // off: from the printer asked to print to the one the screen looks at
 
 enum class H {
     Start, Lone, Guest, Picture, Press, Job, End, Held, Leaving, Alone, AlonePrint, Rejoin,  // print (Picture, Press: join too)
@@ -51,9 +53,9 @@ enum class H {
 
 H g_h = H::Start;
 std::wstring g_root;               // the rig's asset folder
-uint32_t g_printer = 0;            // the printer pressed
+uint32_t g_printer = 0;            // the printer pressed, or asked to print
 bool g_spawnedPrinter = false;
-bool g_asked = false;              // off: the print to come is a guest's ask
+ue_wrap::CachedObjRef g_askedOn, g_watched;  // off: the printer a guest's ask prints on, and the one the screen looks at
 uint16_t g_job = 0;
 bool g_heldOk = false;             // the guest said its held leg is done; read while it is in, for the chat empties as it leaves
 uint32_t g_obj[6] = {};            // the eids of the objects stood, by the order of their tags
@@ -136,13 +138,50 @@ bool Print(const char* key) {
         Late("no printer with an element came");
         return false;
     }
-    const std::wstring model = ModelName(key);
-    // The off arm's second print is a guest's ask: nobody stands at the host's screen, which looks at no printer.
-    if (g_asked ? !PD::SetScreenPrinter(nullptr) || !PS::PrintAsAsked(g_printer, model) : !PDD::Press(printer, model)) {
-        Invalid("the host's %s did not run", g_asked ? "print for an ask" : "press on the printer");
+    if (!PDD::Press(printer, ModelName(key))) {
+        Invalid("the host's press on the printer did not run");
         return false;
     }
-    Fact("%s for model %s on printer eid=%u", g_asked ? "printed as asked" : "pressed print", key, g_printer);
+    Fact("pressed print for model %s on printer eid=%u", key, g_printer);
+    return true;
+}
+
+// The off arm's two printers. They stand before the guest boots: a printer's BeginPlay presses its own print a second
+// later, which would print a model picked on it by then.
+bool StandPrinters() {
+    g_askedOn.Set(PDD::SpawnPrinter());
+    g_watched.Set(PDD::SpawnPrinter(kPrinterAsideCm));
+    if (g_askedOn.Get() && g_watched.Get()) return true;
+    Invalid("the host's two printers did not spawn");
+    return false;
+}
+
+// The off arm's print: a guest's ask, made while the host's screen looks at the other printer, which holds a model of its
+// own and is where the screen must be again after it. False with a verdict said, or while the asked printer has no element.
+bool Ask(const char* key) {
+    void* const printer = g_askedOn.Get();
+    void* const watched = g_watched.Get();
+    const auto eid = printer ? coop::element::Registry::Get().EidForActor(printer) : coop::element::kInvalidId;
+    if (!watched || eid == coop::element::kInvalidId) {
+        Late("the host's two printers never stood with an element");
+        return false;
+    }
+    g_printer = static_cast<uint32_t>(eid);
+    const std::wstring model = ModelName(key);
+    std::wstring shown;
+    if (!PDD::Select(watched, model) || !PD::ScreenModel(shown) || shown != model) {
+        Invalid("the printer the host's screen looks at took no model");
+        return false;
+    }
+    if (!PS::PrintAsAsked(g_printer, model)) {
+        Invalid("the host's print for an ask did not run");
+        return false;
+    }
+    if (PD::ScreenPrinter() != watched || !PD::ScreenModel(shown) || shown != model) {
+        Fail("after a guest's ask the host's screen is not back on the printer it looked at and that one's model");
+        return false;
+    }
+    Fact("printed as asked for model %s on printer eid=%u, and the screen is back on the other printer", key, g_printer);
     return true;
 }
 
@@ -206,6 +245,9 @@ void Start(coop::net::Session& s) {
         g_obj[0] = Stand("a", 300.f, -100.f);
         if (g_obj[0]) g_obj[1] = Stand("b", 300.f, 100.f);
         if (g_obj[1]) HGo(H::Picture);
+        return;
+    case Arm::Off:
+        if (StandPrinters()) HGo(H::Guest);
         return;
     default:
         HGo(H::Guest);
@@ -410,7 +452,7 @@ void HostStep(coop::net::Session& s) {
         else Late("the picture was never hung");
         return;
     case H::Press:
-        if (Print(PressKey())) HGo(H::Job);
+        if (ArmOf() == Arm::Off ? Ask(PressKey()) : Print(PressKey())) HGo(H::Job);
         return;
     case H::Job:
         Job(s);
@@ -444,8 +486,7 @@ void HostStep(coop::net::Session& s) {
             Late("the guest never said its off leg was done");
             return;
         }
-        g_asked = true;
-        if (WriteLamp(g_root, "a", 2000)) HGo(H::Press);
+        if (WriteLamp(g_root, "a", kEditedLamp)) HGo(H::Press);
         return;
     case H::Done: {
         const Arm arm = ArmOf();
@@ -491,7 +532,9 @@ void ResetHost() {
     g_h = H::Start;
     g_root.clear();
     g_printer = 0;
-    g_spawnedPrinter = g_asked = false;
+    g_spawnedPrinter = false;
+    g_askedOn.Reset();
+    g_watched.Reset();
     g_job = 0;
     g_heldOk = false;
     for (uint32_t& o : g_obj) o = 0;

@@ -427,7 +427,8 @@ void OnAsk(int senderSlot, const coop::net::PrintAskPayload& p) {
 namespace detail {
 
 bool PrintUnattended(void* printer, const std::wstring& name, bool* ran) {
-    const ue_wrap::printed_model::ScreenAt at(printer);
+    static const bool keep = coop::config::ResolveFlag(coop::config_registry::rows::prn_screen_keep);
+    const ue_wrap::printed_model::ScreenAt at(printer, keep);
     const bool sel = SelectMesh(printer, name);
     *ran = sel && CallNoArgs(printer, L"print");
     return sel;

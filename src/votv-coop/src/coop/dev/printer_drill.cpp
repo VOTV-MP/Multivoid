@@ -191,14 +191,16 @@ bool CallNoArgs(void* obj, const wchar_t* fn) {
 
 // What a player's press on the printer's screen runs: the screen opened at this printer, the game's selectMesh with the
 // model, then its print. The lane's gate judges both as the game's (this is not its own call).
-bool Press(void* printer, const std::wstring& model) {
+bool Select(void* printer, const std::wstring& model) {
     void* const fn = printer ? R::FindDispatchFunctionCached(R::ClassOf(printer), L"selectMesh") : nullptr;
     ue_wrap::ParamFrame f(fn);
     uint8_t name[16] = {};
     const bool sel = fn && f.valid() && ue_wrap::printed_model::SetScreenPrinter(printer) &&
                      ue_wrap::fstring_utils::MintFString(model, name) && f.SetRaw(L"meshName", name, sizeof(name)) && ue_wrap::Call(printer, f);
-    return sel && CallNoArgs(printer, L"print");
+    return sel;
 }
+
+bool Press(void* printer, const std::wstring& model) { return Select(printer, model) && CallNoArgs(printer, L"print"); }
 
 // ---- the tick ---------------------------------------------------------------------------------------------------------------
 

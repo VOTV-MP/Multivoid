@@ -65,12 +65,15 @@ bool SetScreenModel(const std::wstring& name);
 // The game has one printer screen for all printers and keeps in it the printer it was last opened at; selectMesh takes the
 // model's settings (its physical material, its lamp) by the name of THAT printer's model. Opening the screen does this.
 bool SetScreenPrinter(void* printer);
+// The printer the screen looks at, or null.
+void* ScreenPrinter();
 
 // For a print no player started at the screen: it looks at `printer` for the scope's life, then at the one it had. It
-// shows that one's name and counts again when it holds a loaded model, else the texts it showed before.
+// shows that one's name and counts again when it holds a loaded model, else the texts it showed before. With `keep`, a
+// developer red arm's, nothing is put back.
 class ScreenAt {
 public:
-    explicit ScreenAt(void* printer);
+    ScreenAt(void* printer, bool keep);
     ~ScreenAt();
     ScreenAt(const ScreenAt&) = delete;
     ScreenAt& operator=(const ScreenAt&) = delete;

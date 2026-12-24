@@ -56,12 +56,14 @@ bool PrepareAssets();
 bool CallNoArgs(void* obj, const wchar_t* fn);
 // The `n` space-separated numbers a chat line carries; false when it carries fewer or one is not a finite number.
 bool Numbers(const std::string& rest, double* out, int n);
+// A player's pick of `model` on the screen at that printer, and a pick followed by the print button.
+bool Select(void* printer, const std::wstring& model);
 bool Press(void* printer, const std::wstring& model);
 // The host's guest in slot 1 is up and its join settled; the client's own world is announced and its cover gone.
 bool HostMayStart(coop::net::Session& s);
 bool ClientMayStart();
-// A printer two metres before the host's player, for a world that holds none.
-void SpawnPrinter();
+// A printer two metres before the host's player and `asideCm` to its side. Null when it did not spawn.
+void* SpawnPrinter(float asideCm = 0.f);
 void ResetAll();
 
 // ---- printer_drill_host.cpp -------------------------------------------------------------------------------------------------

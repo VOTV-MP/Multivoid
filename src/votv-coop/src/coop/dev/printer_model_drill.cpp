@@ -82,8 +82,9 @@ std::string Names(const std::vector<std::wstring>& names) {
     return out.empty() ? "none" : out;
 }
 
-// Each texture's width, and the first one's filter. The game's print sets the filter of every section, its `load` (a save's
-// restore, a guest's copy) only that of the first, so the later ones differ on the host itself before and after a restore.
+// Each texture's width and the first one's filter, then the model data's filter list. The game's print sets every
+// section's texture to its filter, its `load` (a save's restore, a guest's copy) only the first's, so the later textures
+// differ on the host itself before and after a restore; the list comes with the data either way.
 std::string Textures(const PD::State& s) {
     std::string out;
     for (size_t i = 0; i < s.diffuseSizes.size(); ++i) {
@@ -91,7 +92,10 @@ std::string Textures(const PD::State& s) {
         out += std::to_string(s.diffuseSizes[i]);
         if (i == 0) out += "," + std::to_string(s.diffuseFilters.empty() ? -1 : s.diffuseFilters[0]);
     }
-    return out.empty() ? "none" : out;
+    if (out.empty()) out = "none";
+    out += ';';
+    for (const int32_t f : s.filtersDiffuse) out += std::to_string(f) + ',';
+    return out;
 }
 
 }  // namespace
@@ -244,7 +248,7 @@ bool DiffShape(char tag, const Shape& here, std::string* diff) {
         return true;
     }
     if (names != Names(s.sectionNames)) *diff = "section names are " + Names(s.sectionNames) + " here and " + names + " on the host";
-    else if (tex != Textures(s)) *diff = "textures (width, the first with its filter) are " + Textures(s) + " here and " + tex + " on the host";
+    else if (tex != Textures(s)) *diff = "textures (widths, the first's filter; the data's filters) are " + Textures(s) + " here and " + tex + " on the host";
     return true;
 }
 

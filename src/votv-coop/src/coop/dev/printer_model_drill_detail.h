@@ -27,6 +27,7 @@ constexpr int kModelSections = 2;             // a fixture model's: its obj hold
 // The half side of model a, the one printed. A print draws each 2.5 cm layer of the model line by line, so its length
 // grows with about the cube of the side: 156 s were measured at 32 cm, and 12 cm comes out near a tenth of that.
 constexpr float kPrintedHalfCm = 6.f;
+constexpr int kEditedLamp = 2000;             // off: model a's lamp as the host rewrites it before the guest's ask
 
 enum class Arm : uint8_t { None, Print, Join, Off, Bad };
 Arm ArmOf();

@@ -62,18 +62,18 @@ bool HostMayStart(coop::net::Session& s) {
     return s.IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) && !coop::join_window_baseline::IsLateWindowOpen(1);
 }
 
-// A printer two metres before the host's player, when its world holds none (a printer is the base's, and a fresh game's may
-// have none placed).
-void SpawnPrinter() {
+// A drill's own printer (a printer is the base's, and a fresh game's may have none placed).
+void* SpawnPrinter(float asideCm) {
     void* const me = coop::players::Registry::Get().Local();
     void* const cls = OI::ClassByName(L"3dPrinterAnim_C");
     ue_wrap::FVector at{};
-    if (!cls || !me || !E::TryGetActorLocation(me, at)) return;
+    if (!cls || !me || !E::TryGetActorLocation(me, at)) return nullptr;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
-    const ue_wrap::FVector to{at.X + fwd.X * 200.f, at.Y + fwd.Y * 200.f, at.Z - 60.f};
+    const ue_wrap::FVector to{at.X + fwd.X * 200.f - fwd.Y * asideCm, at.Y + fwd.Y * 200.f + fwd.X * asideCm, at.Z - 60.f};
     void* const a = E::BeginDeferredSpawn(cls, to, {});
     const bool ran = a && E::FinishDeferredSpawn(a, to, {});
-    Fact("no printer in this world: spawned one two metres ahead (ran %d)", ran ? 1 : 0);
+    Fact("spawned a printer two metres ahead and %.0f cm aside (ran %d)", asideCm, ran ? 1 : 0);
+    return ran ? a : nullptr;
 }
 
 namespace {

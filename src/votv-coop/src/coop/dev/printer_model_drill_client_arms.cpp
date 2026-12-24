@@ -188,6 +188,11 @@ void OffB() {
         Fail("two objects of an edited lamp do not hold two lamps (%.0f and %.0f)", sa.s.lampIntensity, sb.s.lampIntensity);
         return;
     }
+    if (std::fabs(sb.s.lampIntensity - kEditedLamp) >= 1.f) {
+        Fail("the second print's object holds a lamp of %.0f, and the host's cfg was rewritten to %d", sb.s.lampIntensity,
+             kEditedLamp);
+        return;
+    }
     Fact("two objects, two lamps: %.0f and %.0f", sa.s.lampIntensity, sb.s.lampIntensity);
     Say("done off");
     Finish();
