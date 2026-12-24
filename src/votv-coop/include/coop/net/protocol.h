@@ -1853,6 +1853,10 @@ enum class ReliableKind : uint16_t {
     // coop/player/hit_judge as any swing, and run through the prop's own addDamage. Never relayed; not pre-world.
     // ChildPropHitAskPayload.
     ChildPropHitAsk = 544,
+    // CLIENT->HOST: this client's player took a Halloween pumpkin, named by its world-actor id, and its own take is
+    // cancelled. The host judges the sender's body, reach and pace and runs the pumpkin's own take
+    // (coop/world/halloween_sync). Never relayed; not pre-world. Late join: none, an ask is an act. PumpkinTakeAskPayload.
+    PumpkinTakeAsk = 554,
 };
 
 #pragma pack(push, 1)
@@ -2306,6 +2310,12 @@ struct ChildPropHitAskPayload {
     float   hitLoc[3];   // 12
 };
 static_assert(sizeof(ChildPropHitAskPayload) == 80, "ChildPropHitAskPayload must be 80 bytes");
+
+// A client's take of a Halloween pumpkin (PumpkinTakeAsk): the pumpkin's world-actor element id.
+struct PumpkinTakeAskPayload {
+    uint32_t elementId;
+};
+static_assert(sizeof(PumpkinTakeAskPayload) == 4, "PumpkinTakeAskPayload must be 4 bytes");
 
 // A client's scoop of a trash pile (ChipScrapAsk): the pile's element id (element::kInvalidId, 0xFFFFFFFF, for a pile with
 // none) and its place. An id the host cannot resolve to a live pile is refused; only an ask with no id is found by place.

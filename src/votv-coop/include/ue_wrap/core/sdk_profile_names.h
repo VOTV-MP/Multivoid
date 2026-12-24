@@ -191,6 +191,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"erieDrag_C",                 // the evil Erie hold's drag-off at its 100th hit: the host's (coop/shots/shot_hosted),
                                    // a host holder's caught as an ex-spawn of prop_erieHold_evil_C (npc_world_enum)
     L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
+    L"halloweenPumpkin_C",         // the Halloween mode's pumpkins, minted by its master at a world's start: enrolled after
+                                   // the mint (coop/world/halloween_sync)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);
