@@ -29,7 +29,9 @@ The host gives a printed object a keyless prop element. The drive stream and the
 and rest when they change (`PrintedState`); whether the held-prop stream carries it while held is `[?]` (the table below). A client spawns it or adopts its save-loaded copy by key.
 The game's own `load` never runs on a client for the session: a save's printed object stays still and invisible until its
 state arrives, and then it is built from the client's own file when the hash is the host's (`coop/props/printer_models`:
-the model's files except `properties.cfg`, which the game rewrites). A client that lacks the model, or holds another copy,
+the model folder's files except its `icon.png`, which the game writes when there is none). The host takes a hash once, at
+the model's selection on a printer or at a printed object's first send, and only while a peer is connected [?]. A client
+that lacks the model, or holds another copy,
 gets a box of the host's bounds instead, with collision and physics on, in the printing mesh of the mirror and in the
 object (`ue_wrap/engine/engine_procmesh`). Nothing swaps it for the real model in this lane: the bytes of a model are not
 sent. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to

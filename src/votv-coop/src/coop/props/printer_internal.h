@@ -7,6 +7,7 @@
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
+#include "coop/props/printer_models.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -45,6 +46,20 @@ bool IsHost();
 bool IsClient();
 // The session when it runs and a peer is connected: the one a message or a stream sample is sent through.
 coop::net::Session* Live();
+
+// A model's identity as the host takes it: once, from the folder as it is at the first call that finds a peer connected;
+// with no peer nothing is read. A job keeps it from its printer's selection, and its printed object copies it.
+struct TakenHash {
+    uint64_t value = 0;  // 0 while not taken, and for a folder that holds no model
+    bool taken = false;
+    uint64_t With(const std::wstring& name) {
+        if (!taken && Live()) {
+            value = coop::printer_models::ModelHash(name);
+            taken = true;
+        }
+        return value;
+    }
+};
 
 // The classes of the lane, and whether an actor is a printer.
 void* PrintedClass();
@@ -104,9 +119,9 @@ void OnPrintedEnd(const coop::element::death_seam::ActorEnd& end);
 // HOST: a printed object the printer's tick has just finished spawning: its element exists from here, so the eid is known
 // before its model loads. Nothing is sent.
 void MintProduct(void* product);
-// HOST: the product's model is loaded (the printer's own loadFromPrinter): its state is sent to every peer. The eid, or
-// kInvalidId.
-coop::element::ElementId AnnounceProduct(void* product);
+// HOST: the product's model is loaded (the printer's own loadFromPrinter): its state is sent to every peer, with its
+// job's hash. The eid, or kInvalidId.
+coop::element::ElementId AnnounceProduct(void* product, const TakenHash& job);
 // HOST: every tracked printed object, to a joiner.
 void SendObjects(int slot);
 void ResetHostObjects();
@@ -128,6 +143,7 @@ bool BuildStandIn(void* proceduralMesh, const ue_wrap::FVector& centre, const ue
 
 // ---- printer_job_host.cpp -------------------------------------------------------------------------------------
 
+void OnSelectPost(const ue_wrap::script_gate::Call& c);
 void OnPrintPost(const ue_wrap::script_gate::Call& c);
 void OnTickPost(const ue_wrap::script_gate::Call& c);
 void OnFromPrinterPost(const ue_wrap::script_gate::Call& c);

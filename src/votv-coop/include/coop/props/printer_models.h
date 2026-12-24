@@ -14,7 +14,7 @@ namespace coop::printer_models {
 
 // The hash of the model folder `name` on this machine, never 0; 0 when the folder or its <name>.obj is missing or the name
 // is not a plain folder name. Hashed again only when the listing of the folder (each file's path, size and change time,
-// subfolders included, `properties.cfg` apart) moved since the last call: a call is one listing and reads no file; the first
+// subfolders included, its `icon.png` apart) moved since the last call: a call is one listing and reads no file; the first
 // hash reads the model's files on the game thread, bounded by one folder.
 uint64_t ModelHash(const std::wstring& name);
 

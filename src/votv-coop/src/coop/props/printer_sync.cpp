@@ -60,7 +60,7 @@ struct Watch {
 };
 const Watch kWatches[] = {
     {&kRowPrint, &D::OnPrintPre, &D::OnPrintPost},
-    {&kRowSelect, &D::OnSelectPre, nullptr},
+    {&kRowSelect, &D::OnSelectPre, &D::OnSelectPost},
     {&kRowFinish, &D::OnFinishPre, nullptr},
     {&kRowTick, &D::OnTickPre, &D::OnTickPost},
     {&kRowAction, &D::OnActionPre, &D::OnActionPost},
