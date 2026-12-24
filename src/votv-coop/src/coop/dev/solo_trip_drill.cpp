@@ -72,7 +72,7 @@ constexpr const wchar_t* kVisitMap = L"sl_backroomsObsolete";
 // join.
 constexpr auto kReadyBound = std::chrono::seconds(420);
 constexpr auto kReadyAloneBound = std::chrono::seconds(120);
-constexpr auto kStepBound = std::chrono::seconds(240);
+constexpr auto kStepBound = std::chrono::seconds(120);  // under the rig's stall limit, so the bound names what lacks
 constexpr float kPuddleAside = 3000.f;  // far enough that the puddle's own reach is not on the player
 
 enum class Arm : uint8_t { Off, Caves, Puddle, Event, Visit, Guest };
@@ -92,7 +92,7 @@ Arm ArmNow() {
 }
 
 Step g_step = Step::Ready;
-const char* g_lacks = "nothing";  // what the first wait still lacks, for its bound's line
+const char* g_lacks = "nothing";  // what the wait for the settled world or for the door back still lacks, for its bound's line
 Clock::time_point g_since{};
 coop::net::Session* g_session = nullptr;
 
@@ -400,9 +400,20 @@ void AwaitLine() {
     Go(Step::BackDoor);
 }
 
+// Whether the door travels while the game counts an event: its own skipEvent.
+bool DoorSkipsEvents(void* door) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    return R::FindBoolProperty(R::ClassOf(door), L"skipEvent", off, mask) &&
+           (static_cast<const uint8_t*>(door)[off] & mask) != 0;
+}
+
 void PressDoorBack() {
     void* const door = FindDoor(kMain);
-    if (!door || !Me() || !EventState(ue_wrap::save_capture::EventState::Off)) return;
+    g_lacks = !door ? "a door that leads to the main map" : !Me() ? "a local player" : "a door the game lets him use";
+    if (!door || !Me()) return;
+    // The game counts an event whenever the camera is outside the main map's bounds (lib_C::getEvent), as it may be here.
+    if (!DoorSkipsEvents(door) && !EventState(ue_wrap::save_capture::EventState::Off)) return;
     if (!PressDoor(door)) return Say(RV::Outcome::Invalid, "the caves' door back could not be pressed");
     Go(Step::Back);
 }
@@ -473,7 +484,7 @@ void Tick(coop::net::Session* s) {
         if (g_since == Clock::time_point{}) g_since = Clock::now();
     }
     const auto bound = g_step != Step::Ready ? kStepBound : arm == Arm::Guest ? kReadyBound : kReadyAloneBound;
-    if (Clock::now() - g_since > bound && g_step == Step::Ready)
+    if (Clock::now() - g_since > bound && (g_step == Step::Ready || g_step == Step::BackDoor))
         return Say(RV::Outcome::Invalid, "no %s within the bound; lacking: %s", StepName(g_step), g_lacks);
     if (Clock::now() - g_since > bound)
         return Say(RV::Outcome::Invalid, "no %s within the bound", StepName(g_step));
