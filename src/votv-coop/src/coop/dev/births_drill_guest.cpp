@@ -311,10 +311,13 @@ std::string Thief() {
     return refused ? "FAIL the guest's own slapper was refused" : "ok";
 }
 
-// Two presses of the spawn tool with a creature picked: no birth, and the player is told once.
+// Two presses of the spawn tool with a creature picked, by a player with the cheats: no birth here, no line, and each is
+// asked of the host.
 std::string ToolGun() {
-    if (!Poll("the host's grant of the spawn menu", 60,
-              [] { return LG::Has(coop::permissions::grants::Projected::SandboxMenu); }))
+    if (!Poll("the host's grant of the spawn menu", 60, [] {
+            return LG::Has(coop::permissions::grants::Projected::SandboxMenu) &&
+                   LG::Has(coop::permissions::grants::Projected::Cheats);
+        }))
         return "INVALID the spawn menu's grant never arrived";
     std::string out;
     if (!OnGT([&] {
@@ -357,8 +360,8 @@ std::string ToolGun() {
                     out = "FAIL the guest's spawn tool bore a zombie";
                 else if (refused != 2)
                     out = TU::Text("INVALID %u of the two presses reached a birth", refused);
-                else if (said != 1)
-                    out = TU::Text("FAIL the refusal was said %llu times for two presses",
+                else if (said != 0)
+                    out = TU::Text("FAIL %llu refusal lines stand for two presses that were the host's to make",
                                    static_cast<unsigned long long>(said));
                 else
                     out = "ok";

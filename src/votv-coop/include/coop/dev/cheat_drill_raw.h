@@ -26,6 +26,9 @@ const RawCase& RawCaseAt(size_t i);
 // A request for `count` props named `name` in front of the sender, built as the wire carries it, with `id` as its id.
 coop::net::CheatRequestPayload RawSpawn(uint32_t id, const char* name, int count);
 
+// The same asked at the point (x, y, z), facing 0.
+coop::net::CheatRequestPayload RawSpawnAt(uint32_t id, const char* name, int count, float x, float y, float z);
+
 // Send `p` to the host as a CheatRequest exactly as given, with none of the client's own checks (its rate mirror, the
 // clamps its panel path makes). False unless the cheat drill is on and this is a client.
 bool SendRawForDrill(coop::net::Session& s, const coop::net::CheatRequestPayload& p);

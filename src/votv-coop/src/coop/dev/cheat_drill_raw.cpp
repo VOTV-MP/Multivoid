@@ -76,8 +76,17 @@ CheatRequestPayload RawSpawn(uint32_t id, const char* name, int count) {
     return p;
 }
 
+CheatRequestPayload RawSpawnAt(uint32_t id, const char* name, int count, float x, float y, float z) {
+    CheatRequestPayload p = Make(0, CheatOp::SpawnItem, name, count, 0, coop::net::kCheatAtPoint);
+    p.id = id;
+    p.at[0] = x;
+    p.at[1] = y;
+    p.at[2] = z;
+    return p;
+}
+
 bool SendRawForDrill(coop::net::Session& s, const CheatRequestPayload& p) {
-    static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::cheat_drill) == "on";
+    static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::cheat_drill) != "off";
     if (!on || s.role() != coop::net::Role::Client) return false;
     return s.SendReliableToSlot(0, coop::net::ReliableKind::CheatRequest, &p, sizeof(p));
 }

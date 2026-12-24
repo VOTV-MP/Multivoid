@@ -86,6 +86,17 @@ void Invalid(const char* role, const std::string& why) { End(role, "INVALID", wh
 void ClientFail(const char* arm, const std::string& why) { Verdict("client", false, std::string(arm) + ": " + why); }
 void ClientInvalid(const char* arm, const std::string& why) { Invalid("client", std::string(arm) + ": " + why); }
 
+namespace {
+void OnResult(const coop::net::CheatResultPayload& p) {
+    // The status line as it stood when this answer arrived: a late answer to an earlier request must leave it alone.
+    const CH::Status st = CH::LastStatus();
+    if (g_nResults < 16)
+        g_results[g_nResults++] = {p.op, p.reason, p.done, p.id, st.pending, static_cast<uint8_t>(st.reason)};
+}
+}  // namespace
+
+void ObserveResults() { CH::SetResultObserver(&OnResult); }
+
 }  // namespace detail
 
 namespace {
@@ -101,9 +112,10 @@ constexpr const char* kHostEvent = "arirGraff_3";
 constexpr const char* kClientEvent = "arirGraff_5";
 constexpr const char* kStoryEvent = "obelisk";
 
-bool Enabled() {
-    static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::cheat_drill) == "on";
-    return on;
+// The row's word: the drill's arms, `on` for A..M and `creature` for the creature arm alone.
+const std::string& Mode() {
+    static const std::string mode = coop::config::ResolveEnum(::coop::config_registry::rows::cheat_drill);
+    return mode;
 }
 
 // The game's list is filled and read whole: a world's prop list runs to hundreds.
@@ -115,13 +127,6 @@ bool ItemsListed() {
 bool OwnJoinOver() {
     return coop::net_pump::HasAnnouncedWorldReady() &&
            coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
-}
-
-void OnResult(const coop::net::CheatResultPayload& p) {
-    // The status line as it stood when this answer arrived: a late answer to an earlier request must leave it alone.
-    const CH::Status st = CH::LastStatus();
-    if (g_nResults < 16)
-        g_results[g_nResults++] = {p.op, p.reason, p.done, p.id, st.pending, static_cast<uint8_t>(st.reason)};
 }
 
 // Whether the Tools window is up, asking for it when it is not.
@@ -445,7 +450,7 @@ void ClientTick(coop::net::Session& session) {
         UE_LOGI("%s client ready: %zu items listed, the cheats right is %s", kTag, CH::item_catalog::Names()->size(),
                 IMayCheat() ? "HELD (the drill needs it not)" : "not held");
         if (IMayCheat()) { Invalid("client", "this client starts with the cheats right"); return; }
-        CH::SetResultObserver(&OnResult);
+        ObserveResults();
         Next();
         return;
     }
@@ -664,8 +669,9 @@ void ClientTick(coop::net::Session& session) {
 }  // namespace
 
 void Tick(coop::net::Session* session) {
-    if (!Enabled() || g.done || !session || !session->running()) return;
-    if (session->role() == coop::net::Role::Host) HostTick(session);
+    if (Mode() == "off" || g.done || !session || !session->running()) return;
+    if (Mode() == "creature") CreatureArm(*session);
+    else if (session->role() == coop::net::Role::Host) HostTick(session);
     else ClientTick(*session);
 }
 
@@ -674,6 +680,7 @@ void OnDisconnect() {
     CH::SetResultObserver(nullptr);
     g = State{};
     g_nResults = 0;
+    ResetCreatureArm();
 }
 
 }  // namespace coop::dev::cheat_drill

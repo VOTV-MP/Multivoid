@@ -111,6 +111,16 @@ bool OpenCheckOff() {
     return off;
 }
 
+// The red arms of the creature limit and of the point's check (dev rows cheat_creature_limit_off, cheat_point_check_off).
+bool LimitOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::cheat_creature_limit_off);
+    return off;
+}
+bool PointCheckOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::cheat_point_check_off);
+    return off;
+}
+
 // HOST: the creatures guests asked for, held weakly: the engine's own destroy is what ends one here.
 std::vector<ue_wrap::CachedObjRef> g_guestCreatures;
 
@@ -127,7 +137,7 @@ void RememberCreatures(const std::vector<void*>& made) {
 CheatReason JudgeGuestAsk(const Request& r, int slot, bool creature) {
     bool finite = true;
     float distanceCm = 0.f;
-    if (r.target == coop::net::kCheatAtPoint) {
+    if (r.target == coop::net::kCheatAtPoint && !PointCheckOff()) {
         if (r.count != 1) return CheatReason::BadRequest;
         finite = std::isfinite(r.at.X) && std::isfinite(r.at.Y) && std::isfinite(r.at.Z) && std::isfinite(r.yaw);
         coop::RemotePlayer* const body = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
@@ -137,7 +147,7 @@ CheatReason JudgeGuestAsk(const Request& r, int slot, bool creature) {
         distanceCm = std::sqrt(x * x + y * y + z * z);
     }
     return DecidePointAsk(coop::level_visit::SlotBelow(slot), coop::level_visit::Visiting(), finite, distanceCm,
-                          creature ? r.count : 0, GuestCreaturesAlive());
+                          creature && !LimitOff() ? r.count : 0, GuestCreaturesAlive());
 }
 
 Outcome RunSpawn(const Request& r, int senderSlot) {

@@ -2,6 +2,8 @@
 
 #include "coop/dev/rights_drill.h"
 
+#include "births_drill_internal.h"  // the live instances of a creature class and the refusal lines, read as that drill reads them
+
 #include "coop/cheats/cheat_request.h"
 #include "coop/cheats/sandbox_gate.h"
 #include "coop/commands/command_sync.h"
@@ -37,10 +39,12 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace coop::dev::rights_drill {
 namespace {
 
+namespace BD = coop::dev::births_drill::detail;
 namespace CH = coop::cheats;
 namespace DC = coop::dev::drill_chat;
 namespace E  = ue_wrap::engine;
@@ -90,6 +94,8 @@ struct State {
 };
 State g;
 unsigned g_menuKey = 0, g_cheatKey = 0;
+BD::Seen g_zombies;       // step 8: the zombies before the press
+uint64_t g_lines = 0;     // step 8: the refusal lines before the press
 
 Arm ArmNow() {
     static const Arm arm = [] {
@@ -328,6 +334,94 @@ bool Asked(int s, coop::net::CheatReason want) {
     return false;
 }
 
+// The camera down at the ground, where the menu's click spawns.
+void AimDown() {
+    void* const local = Local();
+    void* const pc = local ? E::GetController(local) : nullptr;
+    if (!pc) return;
+    ue_wrap::FRotator rot = E::GetControlRotation(pc);
+    rot.Pitch = -19.f;
+    E::SetControlRotation(pc, rot);
+}
+
+// A creature in the game's own menu: without the cheats tools it is refused at its birth with the line and an item is this
+// player's own; with them it is asked of the host and no line stands.
+bool SandboxCreature() {
+    static const R::FName zombie = ue_wrap::fname_utils::StringToFName(L"zombie");
+    static const R::FName item = ue_wrap::fname_utils::StringToFName(kRow);
+    if (g.sub == 0) {
+        if (BitsAre(true, false)) { AimDown(); Sub(1); }
+        else if (Late(kEventBoundMs)) Invalid(false, "the default right never reached this player");
+        return false;
+    }
+    if (g.sub <= 2) {
+        if (Now() - g.at < 1000 && g.sub == 1) return false;
+        if (OpenByKey(1, "before the right")) Sub(3);
+        return false;
+    }
+    if (g.sub == 3) {
+        BD::Load(BD::Kind::Zombie);
+        g_zombies = BD::Live(BD::Kind::Zombie);
+        g_lines = BD::HintRefusals();
+        g.answered = false;
+        CH::SetResultObserver(&OnResult);
+        const int cubes = CountRow();
+        if (!ue_wrap::spawn_menu::SpawnRow(zombie) || !ue_wrap::spawn_menu::SpawnRow(item)) {
+            Invalid(false, "the menu's spawn() could not be driven");
+            return false;
+        }
+        if (!BD::NewSince(BD::Kind::Zombie, g_zombies).empty()) { Fail("this player bore a zombie without the right"); return false; }
+        if (BD::HintRefusals() == g_lines) { Fail("the creature was not refused with its line"); return false; }
+        if (CountRow() != cubes + 1) { Fail("the item was not this player's own birth without the right"); return false; }
+        Sub(4);
+        return false;
+    }
+    if (g.sub <= 5) {
+        if (Release(4, "before the right")) { DC::Say("rightsdrill cheats"); Sub(6); }
+        return false;
+    }
+    if (g.sub == 6) {
+        if (BitsAre(true, true)) {
+            if (g.answered) { Fail("the creature was asked of the host without the right"); return false; }
+            Sub(7);
+        } else if (Late(kEventBoundMs)) {
+            Invalid(false, "the permission never reached this player");
+        }
+        return false;
+    }
+    if (g.sub <= 8) {
+        if (OpenByKey(7, "with the right")) Sub(9);
+        return false;
+    }
+    if (g.sub == 9) {
+        if (!CH::CanAsk()) {
+            if (Late(kEventBoundMs)) Invalid(false, "no request could be sent");
+            return false;
+        }
+        g_zombies = BD::Live(BD::Kind::Zombie);
+        g_lines = BD::HintRefusals();
+        g.answered = false;
+        if (!ue_wrap::spawn_menu::SpawnRow(zombie)) { Invalid(false, "the menu's spawn() could not be driven"); return false; }
+        if (!BD::NewSince(BD::Kind::Zombie, g_zombies).empty()) { Fail("this player bore his own zombie with the right"); return false; }
+        Sub(10);
+        return false;
+    }
+    if (g.sub == 10) {
+        if (BD::HintRefusals() != g_lines) { Fail("the creature was refused with its line though the right is held"); return false; }
+        if (!g.answered) {
+            if (Late(kEventBoundMs)) Fail("the creature of the Sandbox menu was never asked of the host");
+            return false;
+        }
+        if (g.reason != static_cast<uint8_t>(coop::net::CheatReason::Ok)) {
+            Fail("the creature was answered " + std::to_string(g.reason) + ", not Ok");
+            return false;
+        }
+        Sub(11);
+        return false;
+    }
+    return Release(11, "with the right");
+}
+
 // The client's step, ticked while it is the current one. True when it has passed.
 bool SandboxClient() {
     switch (g.step) {
@@ -431,6 +525,8 @@ bool SandboxClient() {
             return false;
         }
         return Asked(1, coop::net::CheatReason::Off);
+    case 8:   // a creature in the game's own menu, before and with the cheats right
+        return SandboxCreature();
     default: return false;
     }
 }
@@ -475,7 +571,7 @@ bool StoryClient() {
     }
 }
 
-int LastStep() { return ArmNow() == Arm::Sandbox ? 7 : 2; }
+int LastStep() { return ArmNow() == Arm::Sandbox ? 8 : 2; }
 
 void ClientTick() {
     if (g.step == 0) {
@@ -522,6 +618,10 @@ void HostSetUp(int step) {
     case 2: HostPut("unset"); g.born = CountRow(); break;
     case 5: HostSetting("no"); HostPut("true"); break;
     case 7: HostSetting("by_mode"); HostPut("unset"); break;
+    case 8:   // the client puts the right in force itself, by asking for it in chat, after its first press
+        BD::Load(BD::Kind::Zombie);
+        g_zombies = BD::Live(BD::Kind::Zombie);
+        break;
     default: break;
     }
 }
@@ -580,6 +680,8 @@ void HostTick(coop::net::Session& s) {
     if (ArmNow() == Arm::Sandbox) {
         // Step 3's denial is put while the client holds its menu open.
         if (g.step == 3 && g.sub == 0 && DC::SeenHas("rightsdrill open")) { HostPut("false"); Sub(1); return; }
+        // Step 8's grant is put after the client's press without it.
+        if (g.step == 8 && g.sub == 0 && DC::SeenHas("rightsdrill cheats")) { HostPut("true"); Sub(1); return; }
         if (g.step == 6 && g.sub < 3) {
             if (HostCheatMenu()) Sub(3);
             return;
@@ -593,6 +695,16 @@ void HostTick(coop::net::Session& s) {
     if (ArmNow() == Arm::Sandbox && g.step == 2 && CountRow() != g.born + 1) {
         if (Late(kStepBoundMs)) Invalid(true, "the client's click was never born on the host");
         return;
+    }
+    // And the creature the client asked for is born here, once.
+    if (ArmNow() == Arm::Sandbox && g.step == 8) {
+        const std::vector<void*> born = BD::NewSince(BD::Kind::Zombie, g_zombies);
+        if (born.size() != 1) {
+            if (Late(kStepBoundMs))
+                End(true, RV::Outcome::Fail, "step 8: " + std::to_string(born.size()) + " zombies here for one ask");
+            return;
+        }
+        E::DestroyActor(born[0]);
     }
     if (g.step >= LastStep()) { End(true, RV::Outcome::Pass, "every step passed on both peers"); return; }
     Step(g.step + 1);

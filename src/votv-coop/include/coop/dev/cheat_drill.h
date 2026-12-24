@@ -1,5 +1,5 @@
 // coop/dev/cheat_drill.h -- drill: the host's and the players' cheat tools, end to end on two peers (ini cheat_drill=
-// off|on / env VOTVCOOP_CHEAT_DRILL; BOTH peers, one run, with drill_cursor on), sequenced on lobby-chat lines
+// off|on|creature / env VOTVCOOP_CHEAT_DRILL; BOTH peers, one run, with drill_cursor on), sequenced on lobby-chat lines
 // (coop/dev/drill_chat). Each peer opens the Tools window and presses the tabs it is offered, then: A the host spawns
 // crowbars through Items and the client gains them; B points through World mirror; C an event through Events is replayed; D with the setting off the client's three requests are
 // answered Off; E with it on the client's points, crowbars, spawn at the host and event run and a story event and an
@@ -12,6 +12,8 @@
 // must FAIL), cheat_open_check_off (E's story event must FAIL), cheat_count_cost_off (H must FAIL),
 // event_bind_conflict_check_off, event_bind_direct_fire and event_bind_open_check_off (M must FAIL), and on the host
 // event_bind_window_off and event_bind_modal_check_off (M too). Lines tagged [CHEAT-DRILL]; the host's line is the verdict.
+// `creature` runs none of these and the creature arm alone (cheat_drill_creature), with its own reds: cheat_creature_ask_off
+// (the guest), cheat_creature_limit_off, cheat_point_check_off and cheat_open_check_off (the host).
 
 #pragma once
 

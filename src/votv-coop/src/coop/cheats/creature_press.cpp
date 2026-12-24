@@ -4,6 +4,8 @@
 
 #include "coop/cheats/cheat_request.h"
 #include "coop/cheats/menu_click.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/player/level_visit.h"
@@ -49,6 +51,12 @@ bool ToolRow(R::FName& row) {
     return ue_wrap::spawn_menu::ReadToolRow(ue_wrap::spawn_menu::Widget(), row) && row.ComparisonIndex != 0;
 }
 
+// The red arm (dev row cheat_creature_ask_off=gun): the spawn tool's refused press is not asked of the host.
+bool GunAskOff() {
+    static const bool off = coop::config::ResolveEnum(coop::config_registry::rows::cheat_creature_ask_off) == "gun";
+    return off;
+}
+
 // A refusal line, at most once in 5 s.
 void Tell(const std::string& line) {
     const uint64_t now = ::GetTickCount64();
@@ -75,8 +83,8 @@ void OnRefusedBirth(void* creatureClass, void* source, const ue_wrap::ufunction_
         return;
     }
     R::FName row{};
-    if (at && IsSpawnTool(source) && coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats) &&
-        ToolRow(row)) {
+    if (at && IsSpawnTool(source) && !GunAskOff() &&
+        coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats) && ToolRow(row)) {
         if (!CanAsk()) {
             Tell(StatusLine(HeldBack()));
             UE_LOGI("creature-press: this player's spawn tool is held back here (not ready, or too many at once)");

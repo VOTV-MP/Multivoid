@@ -5,6 +5,7 @@
 
 #include "harness/session_runtime.h"
 
+#include "coop/cheats/cheat_request.h"  // AnsweredFor
 #include "coop/commands/command_sync.h"
 #include "coop/creatures/creature_births.h"  // RefusalTotal: the host alone is never refused
 #include "coop/creatures/npc_sync.h"        // IsInstalled: the enrolment is up
@@ -390,18 +391,29 @@ bool ToolGun() {
     }
     const std::string node = G::kProjected[static_cast<size_t>(G::Projected::SandboxMenu)].node;
     Seen before;
+    uint32_t answered = 0;
+    const auto answeredOk = [] { return coop::cheats::AnsweredFor(1, coop::net::CheatReason::Ok); };
     OnGT([&] {
         Load(Kind::Zombie);
         before = Live(Kind::Zombie);
+        answered = answeredOk();
         coop::command_sync::Submit(head + "set " + node + " true");
     });
     const bool ok = Turn("toolgun", 180);
+    // Each press asked once and each made here.
+    const bool asked = ok && Poll("the two asks of the guest's spawn tool", 30, [&] { return answeredOk() >= answered + 2; });
     OnGT([&] { coop::command_sync::Submit(head + "unset " + node); });
     if (!ok) return false;
+    uint32_t got = 0;
     size_t more = 0;
-    OnGT([&] { more = NewSince(Kind::Zombie, before).size(); });
-    if (more == 0) return true;
-    Fail("the host has a zombie from the guest's spawn tool");
+    OnGT([&] {
+        got = answeredOk() - answered;
+        const std::vector<void*> born = NewSince(Kind::Zombie, before);
+        more = born.size();
+        for (void* const one : born) ue_wrap::engine::DestroyActor(one);
+    });
+    if (asked && got == 2 && more == 2) return true;
+    Fail("two presses of the guest's spawn tool: %u asks served and %zu zombies here", got, more);
     return false;
 }
 

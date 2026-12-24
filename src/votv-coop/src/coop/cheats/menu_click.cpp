@@ -58,6 +58,13 @@ bool RowIsCreature(const sg::Call& call, const R::FName& row) {
            coop::creature_class::IsCreature(obj.objectClass);
 }
 
+// The red arm (dev row cheat_creature_ask_off=menu): the click is asked as before the point, in front of this player, and
+// the game's own menu is left alone.
+bool PointAskOff() {
+    static const bool off = coop::config::ResolveEnum(coop::config_registry::rows::cheat_creature_ask_off) == "menu";
+    return off;
+}
+
 }  // namespace
 
 bool FromMenu(const sg::Call& call) {
@@ -131,7 +138,7 @@ sg::Verdict OnGuestClick(const sg::Call& call) {
     if (!Row(call, row)) return ours ? sg::Verdict::Cancel : sg::Verdict::Run;
     if (VehicleOf(call, row) != Vehicle::None) return sg::Verdict::Run;   // the ATV ask's own
     // In the game's own menu only a creature is the host's: an item stays the player's own birth there.
-    if (!ours && !(coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats) &&
+    if (!ours && !(!PointAskOff() && coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats) &&
                    RowIsCreature(call, row)))
         return sg::Verdict::Run;
     if (!CanAsk()) {
@@ -142,6 +149,10 @@ sg::Verdict OnGuestClick(const sg::Call& call) {
     ue_wrap::FTransform pin;
     if (!Pin(call, pin)) return ours ? sg::Verdict::Cancel : sg::Verdict::Run;
     const std::string name = RowName(row);
+    if (PointAskOff()) {
+        SpawnItem(name, 1, coop::net::kCheatInFront);
+        return sg::Verdict::Cancel;
+    }
     UE_LOGI("menu_click: this player's click on '%s' is asked of the host at (%.0f, %.0f, %.0f)", name.c_str(), pin.TX,
             pin.TY, pin.TZ);
     SpawnItemAt(name, ue_wrap::FVector{pin.TX, pin.TY, pin.TZ},

@@ -1,6 +1,7 @@
 // coop/dev/cheat_drill_shared.h -- what the cheat drill's files share: coop/dev/cheat_drill (the tabs and arms A..F,
-// the ticks), coop/dev/cheat_drill_arms (the hostile arms G..L) and coop/dev/cheat_drill_keybind (arm M). The drill's state, the verdict calls, and the one
-// way a client sends a request and waits for its answer. Private to the three; nothing else includes it.
+// the ticks), coop/dev/cheat_drill_arms (the hostile arms G..L), coop/dev/cheat_drill_keybind (arm M) and
+// coop/dev/cheat_drill_creature (the `creature` arm). The drill's state, the verdict calls, and the one way a client sends
+// a request and waits for its answer. Private to the four; nothing else includes it.
 
 #pragma once
 
@@ -78,6 +79,13 @@ int Ask(SendFn send, Result* r, const char* arm) {
     if (Timed(kEffectBoundMs)) ClientInvalid(arm, "the host never answered the request");
     return 0;
 }
+
+// The client's answers go to g_results from here on.
+void ObserveResults();
+
+// The `creature` arm (cheat_drill_creature), one tick, on either peer; and its state dropped with the session.
+void CreatureArm(coop::net::Session& s);
+void ResetCreatureArm();
 
 // Arm M (cheat_drill_keybind): a key bound to an event, judged on both peers. True once it has passed on this peer.
 bool HostBindArm(coop::net::Session& s);
