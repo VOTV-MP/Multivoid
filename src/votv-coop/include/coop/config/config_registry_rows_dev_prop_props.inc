@@ -94,6 +94,9 @@ CFG_FLAG(open_row_trace, "open_row_trace", "dev", false, "VOTVCOOP_OPEN_ROW_TRAC
     "Measure (either peer, default off): for every drive row this peer authors and holds open (a client's claim, a host coast), "
     "once a second logs the author's body awake flag (1 awake, 0 asleep, -1 unread) and how far its pose moved since the last "
     "line, to show whether a prop leaning on a pawn stays awake. Lines start [ROW-TRACE]; no verdict reads them.")
+CFG_FLAG(body_push_atv_walk, "body_push_atv_walk", "dev", false, "VOTVCOOP_BODY_PUSH_ATV_WALK",
+    "Developer red arm of the body-push watch's ATV list: never set. Each prop that moved near this player searches every "
+    "class for the ATVs again, and the log says [WALK-TIME] body_push:atvs at every push; without it that line is absent.")
 CFG_FLAG(body_push_claim_off, "body_push_claim_off", "dev", false, "VOTVCOOP_BODY_PUSH_CLAIM_OFF",
     "Developer red arm of the body-push drill (a client): never set. This client's body push sends no claim, so the push's "
     "drive row is the host's own coast, not the pusher's peer's, and the drill must say FAIL on that row owner at the first "
