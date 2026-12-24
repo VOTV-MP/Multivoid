@@ -34,6 +34,10 @@ bool g_due[static_cast<size_t>(Item::Count)] = {true, true, true, true};
 
 void Due(Item item) { g_due[static_cast<size_t>(item)] = true; }
 
+// The main menu that ticks, and the one an answer could not be saved on; compared, never dereferenced.
+void* g_menu = nullptr;
+void* g_unsavedOn = nullptr;
+
 std::string Folder(const std::wstring& path) { return coop::text::ToUtf8(path); }
 
 // `text` with its %s, or %1$s and %2$s, filled.
@@ -109,6 +113,21 @@ void Trouble() {
     ND::Open(std::move(spec));
 }
 
+// The answer about what is gone could not be written. The question comes again at the next main menu and not at
+// once: a mark that stays unwritable would hold the player between the two dialogs.
+void Unsaved() {
+    g_unsavedOn = g_menu;
+    ND::Spec spec = Notice("data_unsaved", Item::Gone, {});
+    spec.body.push_back({Fill(l10n::T("Your answer could not be saved in %s, so nothing was changed. Multivoid asks "
+                                      "again later."), Folder(DH::ModFolder())), ND::Tone::Body});
+    UE_LOGW("data_folder: the answer about what is gone could not be saved");
+    ND::Open(std::move(spec));
+}
+
+void Answer(bool take) {
+    if (!DH::AnswerGone(take)) Unsaved();
+}
+
 // What was taken over is not in the data folder: the player says whether it is taken again.
 void Gone() {
     if (DH::ToTell().gone.empty()) return;
@@ -123,12 +142,12 @@ void Gone() {
     ND::Button take;
     take.label = l10n::T("Take them at the next start");
     take.role = ND::Role::Aside;
-    take.onClick = [] { DH::AnswerGone(true); };
+    take.onClick = [] { Answer(true); };
     spec.buttons.push_back(std::move(take));
     ND::Button fresh;
     fresh.label = l10n::T("Start fresh");
     fresh.role = ND::Role::Aside;
-    fresh.onClick = [] { DH::AnswerGone(false); };
+    fresh.onClick = [] { Answer(false); };
     spec.buttons.push_back(std::move(fresh));
     spec.enterAnswers = false;
     spec.onDropped = [](ND::Dropped why) {
@@ -172,7 +191,12 @@ void Others() {
     ND::Open(std::move(spec));
 }
 
-void OnMainMenuFrame(void* /*menu*/) {
+void OnMainMenuFrame(void* menu) {
+    g_menu = menu;
+    if (g_unsavedOn && menu != g_unsavedOn) {
+        g_unsavedOn = nullptr;
+        Due(Item::Gone);
+    }
     bool due = false;
     for (const bool d : g_due) due = due || d;
     if (!due || coop::join_progress::Active()) return;

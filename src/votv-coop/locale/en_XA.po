@@ -3575,6 +3575,10 @@ msgstr "[[Your address]]"
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "[[Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address.]]"
 
+#, c-format
+msgid "Your answer could not be saved in %s, so nothing was changed. Multivoid asks again later."
+msgstr "[[Your answer could not be saved in %s, so nothing was changed. Multivoid asks again later.]]"
+
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "[[Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world.]]"
 

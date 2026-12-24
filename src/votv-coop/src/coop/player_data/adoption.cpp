@@ -252,21 +252,25 @@ bool WriteMarks(Marks& marks, bool quiet) {
     return false;
 }
 
-// The line of `unit` for this data folder, replaced or added, and written when it changed.
-void Record(Marks& marks, const std::string& unit, const std::string& folder, const std::string& digest,
+// The line of `unit` for this data folder, replaced or added, and written when it changed. False when it
+// could not be written; the line stays in `marks`, so a later write of this start carries it.
+bool Record(Marks& marks, const std::string& unit, const std::string& folder, const std::string& digest,
             const std::string& state, bool quiet) {
     Mark* m = Find(marks, unit, folder);
-    if (m && m->digest == digest && m->state == state) return;
+    if (m && m->digest == digest && m->state == state) return true;
     if (!m) m = &marks.rows.emplace_back();
     *m = {unit, folder, digest, state};
-    WriteMarks(marks, quiet);
+    return WriteMarks(marks, quiet);
 }
 
 // What a unit in this state has to be told or asked about.
-void Pend(Table& table, const std::wstring& unit, bool tree, const std::string& state) {
+void Pend(Table& table, const std::wstring& unit, bool tree, const std::string& digest, const std::string& state) {
     if (state == kDiffers) table.pending.differ.push_back(unit);
     else if (state == kCopied && tree) table.pending.copiedServers.push_back(unit);
-    else if (state == kGone) table.pending.gone.push_back(unit);
+    else if (state == kGone) {
+        table.pending.gone.push_back(unit);
+        table.goneDigest[unit] = digest;
+    }
 }
 
 void UseOld(Table& table, const std::wstring& unit, const char* why, bool quiet) {
@@ -291,17 +295,33 @@ fs::path AsideName(const fs::path& path) {
     return aside;
 }
 
-// "Take them" carried out: what stands at the unit's new place is renamed aside and the old one is copied as
-// at the first meeting. A copy that fails puts the renamed one back and leaves the answer for a later start.
-// A game that ends between the two leaves no unit there, and the next start only copies.
+// "Take them" carried out. The line turns to done before anything moves: an answer that cannot be marked so
+// would be carried out again at every start, over what was made since, so then nothing moves. What stands at
+// the unit's new place is renamed aside and the old one is copied as at the first meeting. A copy that fails
+// puts the renamed one back and writes the answer again for a later start. A game that ends between these
+// leaves the line done: with no unit at its place, the next start asks about it as gone.
 void TakeOld(Table& table, Marks& marks, const std::wstring& unit, bool tree, const std::string& digest, HashFn hash,
              const Seams& seams, bool quiet) {
     const fs::path old = fs::path(table.mod) / unit;
     const fs::path nw = fs::path(table.data) / unit;
+    const std::string name = Utf8(unit), folder = Utf8(table.data);
+    if (!Record(marks, name, folder, digest, kDone, quiet)) {
+        Find(marks, name, folder)->state = kTake;  // a later write of this start must not carry "done"
+        if (!quiet)
+            UE_LOGW("data_home: %ls is not taken from the mod's folder: that cannot be marked first -- the next "
+                    "start tries again", unit.c_str());
+        return;
+    }
+    Step(seams, 'd', marks.file);
+    const auto keepAnswer = [&] {
+        if (!Record(marks, name, folder, digest, kTake, quiet) && !quiet)
+            UE_LOGW("data_home: the answer to take %ls could not be written again", unit.c_str());
+    };
     fs::path aside;
     if (KindOf(nw, tree) != Kind::Absent) {
         aside = AsideName(nw);
         if (!atomic_file::Commit(nw, aside, atomic_file::Mode::CreateOnly).ok()) {
+            keepAnswer();
             if (!quiet)
                 UE_LOGW("data_home: %ls in %ls cannot be renamed aside -- it stays in use, and the next start "
                         "tries again", unit.c_str(), table.data.c_str());
@@ -310,17 +330,17 @@ void TakeOld(Table& table, Marks& marks, const std::wstring& unit, bool tree, co
         Step(seams, 'r', aside);
     }
     if (const char* why = CopyIn(old, nw, tree, digest, hash, table.binding, seams)) {
-        if (!aside.empty() && atomic_file::Commit(aside, nw, atomic_file::Mode::CreateOnly).ok()) {
+        const bool back = !aside.empty() && atomic_file::Commit(aside, nw, atomic_file::Mode::CreateOnly).ok();
+        keepAnswer();
+        if (back) {
             if (!quiet)
                 UE_LOGW("data_home: %ls is not taken from the mod's folder (%s) -- what stood in the data folder "
                         "is back in use, and the next start tries again", unit.c_str(), why);
-            return;
+        } else if (KindOf(nw, tree) != Kind::Right) {
+            UseOld(table, unit, why, quiet);
         }
-        if (KindOf(nw, tree) != Kind::Right) UseOld(table, unit, why, quiet);
         return;
     }
-    Record(marks, Utf8(unit), Utf8(table.data), digest, kDone, quiet);
-    Step(seams, 'd', marks.file);
     if (!quiet)
         UE_LOGI("data_home: %ls taken from the mod's folder into %ls, as answered", unit.c_str(), table.data.c_str());
 }
@@ -334,6 +354,10 @@ void TakeUnit(Table& table, Marks& marks, const std::wstring& unit, bool tree, H
     const Kind was = KindOf(old, tree);
     if (was == Kind::Absent) return;
     const Kind there = KindOf(nw, tree);
+    // With a mark that cannot be read nothing says what was met before, so what stands here is in force and is
+    // neither compared nor told; what does not stand here is copied, since a lost ban costs more than a
+    // question asked once more.
+    if (!marks.readable && there == Kind::Right) return;
     std::string digest;
     if (was != Kind::Right || !Digest(old, tree, hash, digest)) {
         if (there != Kind::Right) UseOld(table, unit, "it cannot be read", quiet);
@@ -353,7 +377,7 @@ void TakeUnit(Table& table, Marks& marks, const std::wstring& unit, bool tree, H
                 UE_LOGW("data_home: %ls was taken into %ls before and is not there -- a fresh one is used, and the "
                         "one in the mod's folder is left", unit.c_str(), table.data.c_str());
         }
-        Pend(table, unit, tree, state);
+        Pend(table, unit, tree, digest, state);
         return;
     }
     if (there == Kind::Wrong) {
@@ -381,12 +405,16 @@ void TakeUnit(Table& table, Marks& marks, const std::wstring& unit, bool tree, H
         if (!Digest(nw, tree, hash, other)) return;  // compared at a later start
         if (other != digest) state = kDiffers;
     }
-    Record(marks, name, folder, digest, state, quiet);
-    Step(seams, 'd', marks.file);
-    if (state == kDiffers && !quiet)
-        UE_LOGW("data_home: %ls in %ls is in use; this install's differs and is not used", unit.c_str(),
-                table.data.c_str());
-    Pend(table, unit, tree, state);
+    const bool marked = Record(marks, name, folder, digest, state, quiet);
+    if (marked) Step(seams, 'd', marks.file);
+    if (state == kDiffers) {
+        if (!quiet)
+            UE_LOGW("data_home: %ls in %ls is in use; this install's differs and is not used%s", unit.c_str(),
+                    table.data.c_str(), marked ? "" : " -- that cannot be marked, so it is not told");
+        // Untold: at a later start what differs by use alone would read as another set to copy over this one.
+        if (!marked) return;
+    }
+    Pend(table, unit, tree, digest, state);
 }
 
 // Whether a file can be made in `folder`; it goes with its handle.
@@ -413,6 +441,9 @@ Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash
     table.mod = modDir;
     table.binding = binding;
     Marks marks = ReadMarks(modDir);
+    if (!marks.readable && !quiet)
+        UE_LOGW("data_home: %ls cannot be read -- nothing is compared with the mod's folder and the mark is not "
+                "written over", marks.file.c_str());
     if (dataDir.empty() || !Readable(dataDir)) {
         table.pending.unusable = true;
         for (const Mark& m : marks.rows) {
@@ -487,15 +518,16 @@ bool Told(Table& table, const std::wstring& unit) {
 }
 
 bool Answer(Table& table, bool take) {
+    if (table.pending.gone.empty()) return false;
     Marks marks = ReadMarks(table.mod);
     const std::string folder = Utf8(table.data);
-    bool turned = false;
-    for (Mark& m : marks.rows) {
-        if (m.state != kGone || ::_stricmp(m.folder.c_str(), folder.c_str()) != 0) continue;
-        m.state = take ? kTake : kFresh;
-        turned = true;
+    for (const std::wstring& unit : table.pending.gone) {
+        const std::string name = Utf8(unit);
+        Mark* m = Find(marks, name, folder);
+        if (!m) m = &marks.rows.emplace_back();
+        *m = {name, folder, table.goneDigest[unit], take ? kTake : kFresh};
     }
-    if (!turned || !WriteMarks(marks, false)) return false;
+    if (!WriteMarks(marks, false)) return false;
     table.pending.gone.clear();
     return true;
 }

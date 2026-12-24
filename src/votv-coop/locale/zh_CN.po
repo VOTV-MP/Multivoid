@@ -4671,6 +4671,11 @@ msgstr "你的地址"
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "multivoid.ini 中的地址设置（net.ice）不是 all 或 relay，或者该文件无法读取，因此互联网联机会被拒绝。请在“设置 > 多人游戏：连接 > 你的地址”中设置好。"
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "Your answer could not be saved in %s, so nothing was changed. Multivoid asks again later."
+msgstr "无法将你的回答保存到 %s，因此未做任何更改。Multivoid 稍后会再次询问。"
+
 #: src/coop/items/player_profile_notices.cpp
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "你背包里的东西太多，房主无法保存，因此你携带的东西不会被保存。请把一部分放进世界中的某个容器里。"

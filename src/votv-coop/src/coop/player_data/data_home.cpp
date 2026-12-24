@@ -8,8 +8,8 @@
 namespace coop::data_home {
 namespace {
 
-// Written once before g_settled is set and read freely after it; the lists of what is still to be told
-// change later, under g_mu, and no home is answered from them.
+// Written once before g_settled is set. Homes and seal rules are answered from it freely: what they read, the
+// list of old copies among it, does not change after that. What is still to be told changes later, under g_mu.
 Table g_table;
 std::atomic<bool> g_settled{false};
 std::mutex g_mu;

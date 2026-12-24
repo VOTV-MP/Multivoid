@@ -7,8 +7,11 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
+#include <sddl.h>
+
 #include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -99,6 +102,28 @@ bool Quiet(const Table& t) {
 Files Marked(const char* file, const char* server) {
     return {std::string("content_servers.txt:") + file, std::string("multivoid-players.txt:") + file,
             std::string("multivoid.ini:") + file, std::string("multivoid_servers\\s1:") + server};
+}
+
+std::string Text(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+// `file` made one that cannot be replaced, and back.
+void ReadOnly(const fs::path& file, bool on) {
+    std::error_code ec;
+    fs::permissions(file, fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write,
+                    on ? fs::perm_options::remove : fs::perm_options::add, ec);
+}
+
+// `folder` made one that reads and takes no new file, and back; what is in it stays writable.
+bool TakesNewFiles(const fs::path& folder, bool takes) {
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    const wchar_t* const sddl = takes ? L"D:(A;OICI;FA;;;WD)" : L"D:P(A;;FR;;;WD)(A;OICIIO;FA;;;WD)";
+    if (!::ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, &sd, nullptr)) return false;
+    const bool done = ::SetFileSecurityW(folder.c_str(), DACL_SECURITY_INFORMATION, sd) != 0;
+    ::LocalFree(sd);
+    return done;
 }
 
 // A start that ends after `step`, as a game that dies there does. True when it got that far.
@@ -255,10 +280,26 @@ bool RunSelftest(HashFn hash) {
         };
         {
             const Case c = answered(tree ? L"taket-kill" : L"take-kill");
+            const Files aside = tree ? Files{"multivoid_servers/s1.replaced/bans.json=made"}
+                                     : Files{"multivoid.ini.replaced=made"};
             const bool died = Dies(c, 'r');
-            const Table t = c.Start();
-            check(died && Quiet(t) && InData(t, unit) && c.NewFiles() == both && c.OldFiles() == old,
-                  "a game ended while taking them: the next start only copies");
+            Table t = c.Start();
+            check(died && t.pending.gone == Units{unit} && c.NewFiles() == aside && c.OldFiles() == old,
+                  "a game ended while taking them: the next start asks again, and what stood there is kept");
+            const bool again = Answer(t, true);
+            t = c.Start();
+            check(again && Quiet(t) && InData(t, unit) && c.NewFiles() == both, "answered again, they are taken");
+        }
+        {
+            const Case c = answered(tree ? L"taket-unmarked" : L"take-unmarked");
+            ReadOnly(c.Old(L"adopted.txt"), true);
+            Table t = c.Start();
+            const bool held = Quiet(t) && InData(t, unit) && c.NewFiles() == made && c.States().size() == 1 &&
+                              c.States()[0].ends_with(":take");
+            ReadOnly(c.Old(L"adopted.txt"), false);
+            check(held, "an answer that cannot be marked done is not carried out");
+            t = c.Start();
+            check(Quiet(t) && c.NewFiles() == both && c.States()[0].ends_with(":done"), "and is, once it can be");
         }
         {
             const Case c = answered(tree ? L"taket-fail" : L"take-fail");
@@ -293,6 +334,75 @@ bool RunSelftest(HashFn hash) {
         check(Quiet(t) && c.NewFiles() == Files{"content_servers.txt=c"} &&
                   c.States() == Files{"content_servers.txt:done", "multivoid.ini:later"},
               "an unknown word is kept as it is, and there is nothing to do about its unit");
+    }
+    {
+        const Case c = Make(scratch, L"unsaved", hash);
+        Put(c.Old(L"multivoid.ini"), "i");
+        c.Start();
+        c.EmptyData();
+        ReadOnly(c.Old(L"adopted.txt"), true);
+        Table t = c.Start();
+        const bool held = t.pending.gone == Units{kIniUnit} && !Answer(t, true) && t.pending.gone == Units{kIniUnit};
+        ReadOnly(c.Old(L"adopted.txt"), false);
+        check(held, "an answer that cannot be written leaves the question pending");
+        check(Answer(t, false) && t.pending.gone.empty() && c.States() == Files{"multivoid.ini:fresh"},
+              "an answer turns the line that the start could not write");
+    }
+    {
+        const Case c = Make(scratch, L"unlined", hash);
+        Put(c.Old(L"multivoid.ini"), "i");
+        c.Start();
+        c.EmptyData();
+        Table t = c.Start();
+        Put(c.Old(L"adopted.txt"), "");
+        const bool made = Answer(t, true) && c.States() == Files{"multivoid.ini:take"};
+        t = c.Start();
+        check(made && c.NewFiles() == Files{"multivoid.ini=i"}, "an answer makes the line when there is none");
+    }
+    {
+        const Case c = Make(scratch, L"unread", hash);
+        Put(c.Old(L"multivoid.ini"), "i");
+        Put(c.Old(L"content_servers.txt"), "c");
+        c.Start();
+        c.EmptyData();
+        Table t = c.Start();
+        Answer(t, false);
+        Put(c.New(L"multivoid.ini"), "made");
+        const std::string mark = Text(c.Old(L"adopted.txt"));
+        const HANDLE holder = ::CreateFileW(c.Old(L"adopted.txt").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING,
+                                            0, nullptr);
+        t = c.Start();
+        if (holder != INVALID_HANDLE_VALUE) ::CloseHandle(holder);
+        check(holder != INVALID_HANDLE_VALUE && Quiet(t) && InData(t, kIniUnit) && Text(c.Old(L"adopted.txt")) == mark &&
+                  c.NewFiles() == Files{"content_servers.txt=c", "multivoid.ini=made"},
+              "with a mark that cannot be read, what stands is not compared, what does not is copied, the mark is left");
+    }
+    {
+        const Case c = Make(scratch, L"unwritten", hash);
+        Put(c.Old(L"multivoid.ini"), "mine");
+        Put(c.New(L"multivoid.ini"), "theirs");
+        Put(c.Old(L"adopted.txt"), "");
+        ReadOnly(c.Old(L"adopted.txt"), true);
+        const Table t = c.Start();
+        const bool held = Quiet(t) && InData(t, kIniUnit) && c.NewFiles() == Files{"multivoid.ini=theirs"} &&
+                          c.States().empty();
+        ReadOnly(c.Old(L"adopted.txt"), false);
+        check(held, "a difference that cannot be marked is not told, and the data folder's stays");
+    }
+    if (coop::atomic_file::VolumeKeepsAcls(scratch)) {
+        const Case c = Make(scratch, L"no-new-file", hash);
+        Put(c.Old(L"multivoid.ini"), "i");
+        Put(c.Old(L"content_servers.txt"), "c");
+        Put(c.New(L"multivoid.ini"), "theirs");
+        const bool shut = TakesNewFiles(c.New(L""), false);
+        const Table t = c.Start();
+        TakesNewFiles(c.New(L""), true);
+        const Home answers = HomeIn(t, kContentServersUnit);
+        check(shut && t.pending.readOnly && !t.pending.unusable && InData(t, kIniUnit) && answers.folder == t.mod &&
+                  !answers.oldCopy && c.NewFiles() == Files{"multivoid.ini=theirs"},
+              "a data folder that takes no file: what is in it is used, what is not stays the mod's");
+    } else {
+        UE_LOGI("data_home selftest: the folder that takes no file is skipped -- the volume keeps no ACLs");
     }
     {
         const Case c = Make(scratch, L"unlisted", hash);

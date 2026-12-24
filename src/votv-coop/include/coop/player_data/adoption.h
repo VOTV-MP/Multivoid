@@ -3,8 +3,9 @@
 // which empties the mod's folder, a rollback or a failed copy loses nothing; a unit that cannot be copied is
 // used where it is. A mark beside the old files (adopted.txt) holds, for each unit and data folder, the
 // digest of the old bytes that were met and a word for what became of them, which is never worked out again
-// from the data folder's bytes, since those change by use. Engine-free: the caller names the two folders and
-// the hash. coop/player_data/data_home.h keeps the process's answer.
+// from the data folder's bytes, since those change by use. A mark that cannot be read has nothing compared or
+// told: what the data folder holds is used, and what it lacks is copied. Engine-free: the caller names the two
+// folders and the hash. coop/player_data/data_home.h keeps the process's answer.
 
 #pragma once
 
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -57,12 +59,14 @@ struct Table {
     std::vector<std::wstring> fromMod;  // units, or kServersUnit for all of them, used from the mod's folder
     std::string binding;                // this PC's, which a server folder's seal is written and judged with
     bool oneFolder = false;             // the data folder is the mod's own: its seals are not judged
+    // The digest of the old bytes of each unit in pending.gone, for the line its answer writes.
+    std::map<std::wstring, std::string> goneDigest;
     Pending pending;
 };
 
 // A selftest's hook: called after step 'r' (what stood at the unit's place is renamed aside, before the old one
-// is taken), 'a' (the copy stands under its temporary name), 'c' (at its place) and 'd' (its line written),
-// with the path that step made.
+// is taken), 'a' (the copy stands under its temporary name), 'c' (at its place) and 'd' (its line written;
+// "take them" writes it first), with the path that step made.
 struct Seams {
     std::function<void(char, const std::filesystem::path&)> after;
 };
@@ -85,9 +89,10 @@ home_seal::Rule SealRuleIn(const Table& table, std::wstring_view unit);
 // nothing of it waited to be told or the line could not be written, so the notice comes again.
 bool Told(Table& table, const std::wstring& unit);
 
-// The player answered the question about what is gone, for every unit at once: `take` has the next start
-// copy the old ones again, keeping what stands there by then under a .replaced- name; else they are never
-// asked about again. False when no line could be turned, so the question comes again.
+// The player answered the question about what is gone, for every unit of pending.gone at once, each getting
+// its line, made when there is none: `take` has the next start copy the old ones again, keeping what stands
+// there by then under a .replaced- name; else they are never asked about again. False when nothing is pending
+// or the lines could not be written: the units stay pending, so the question comes again.
 bool Answer(Table& table, bool take);
 
 // Boot selftest: the taking over on scratch folders of made-up files in the mod's data folder.
