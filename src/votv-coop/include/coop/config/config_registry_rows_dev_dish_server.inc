@@ -10,3 +10,6 @@ CFG_STRING(farm_red, "farm_red", "dev", "", "VOTVCOOP_FARM_RED", false,
     "Red arm of the servers' respawn drill (BOTH peers): `list` names the boxes of the gamemode's server list alone, "
     "without the dishes' own boxes that the list lacks (coop/interactables/server_farm), so a box a dish remade is in "
     "no message. Empty: off.")
+CFG_FLAG(gate_red, "gate_red", "dev", false, "VOTVCOOP_GATE_RED",
+    "Red arm of the servers' respawn drill (the guest): a connected client's repair of the whole world runs on its own "
+    "world instead of being refused (coop/interactables/world_repair).")

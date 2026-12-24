@@ -252,6 +252,7 @@
 #include "coop/world/alarm_sync.h"  // base radar alarm shared-world toggle
 #include "coop/interactables/serverbox_sync.h"  // host-authoritative signal-server sim state
 #include "coop/interactables/server_upgrade_sync.h"  // the servers' physical upgrades
+#include "coop/interactables/world_repair.h"  // the whole-world repair buttons are the host's
 #include "coop/interactables/door_dent_sync.h"
 #include "coop/creatures/roach_sync.h"  // host-authoritative roach-infestation mirror
 #include "coop/props/chip_scrap_sync.h"  // a shovel's or rake's scoop of a trash pile is the host's
@@ -332,6 +333,7 @@ void Install(coop::net::Session& session) {
     coop::alarm_sync::Install(&session);  // base radar alarm shared-world toggle (a 1 Hz active poll on both roles)
     coop::serverbox_sync::Install(&session);  // the server boxes' break state: the verbs run on the host, a client's repair sent there
     coop::server_upgrade_sync::Install(&session);  // the servers' upgrades: ops at the box's two verbs + host canonical
+    coop::world_repair::Install(&session);  // the settings' repair of the whole world: a client's is refused
     coop::floppy_slot_sync::Install(&session);  // a disc-holding device's slot: host-canonical, a peer claims the outcome of its own insert or eject
     coop::floppy_slot_entry::Install(&session);  // the slot's overlap entry: no device swallows a disc still in transit out of one
     coop::mirror_slot_entry::Install(&session);  // no device's overlap takes a prop a remote player carries

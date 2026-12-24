@@ -90,6 +90,7 @@ ALLOWLIST = [
     "src/coop/interactables/atv_passenger.cpp",
     "src/coop/interactables/atv_spawn_ask.cpp",
     "src/coop/interactables/claim_deny_gate.cpp",
+    "src/coop/interactables/world_repair.cpp",
     "src/coop/items/player_profile_notices.cpp",
     "src/coop/mod_environment/mods_notice.cpp",
     "src/coop/net/end_reason.cpp",

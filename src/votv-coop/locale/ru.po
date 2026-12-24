@@ -2469,6 +2469,10 @@ msgstr "Онлайн-сервисы выключены. Чтобы пользо�
 msgid "Online services: server list, hosting list, relay"
 msgstr "Онлайн-сервисы: список серверов, публикация игры, ретранслятор"
 
+#: src/coop/interactables/world_repair.cpp
+msgid "Only the host can use this button."
+msgstr "Эта кнопка доступна только хосту."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
 msgstr "Эти сообщения получает только хост. Если в настройках самой игры выключено «Enable info popups», всплывающие сообщения идут в чат."

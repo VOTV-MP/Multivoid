@@ -2441,6 +2441,10 @@ msgstr ""
 msgid "Online services: server list, hosting list, relay"
 msgstr ""
 
+#: src/coop/interactables/world_repair.cpp
+msgid "Only the host can use this button."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
 msgstr ""
