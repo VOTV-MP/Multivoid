@@ -134,6 +134,7 @@ void RememberCreatures(const std::vector<void*>& made) {
 }
 
 // What the host knows of a guest's ask, put to DecidePointAsk. An ask at a point is for one, and is measured from his body.
+// Source traces the asker's aim on the server (ai_concommands.cpp:457-528); here his own game chose the point, bounded.
 CheatReason JudgeGuestAsk(const Request& r, int slot, bool creature) {
     bool finite = true;
     float distanceCm = 0.f;
@@ -157,7 +158,8 @@ Outcome RunSpawn(const Request& r, int senderSlot) {
         // By its name, and by the class the name spawns as: a list row can name another prop's class.
         std::wstring spawnClass;
         void* cls = nullptr;
-        const bool named = coop::cheats::item_spawn::SpawnClassName(r.name, spawnClass, &cls);
+        const bool named = coop::cheats::item_spawn::SpawnClassName(r.name, spawnClass, &cls,
+                                                                     r.target == coop::net::kCheatAtPoint);
         if (!OpenCheckOff() &&
             (!ItemOpenToPlayers(r.name) || (named && !(ClassOpenToPlayers(spawnClass) && KindOpenToPlayers(cls)))))
             return Done(CheatReason::Refused);

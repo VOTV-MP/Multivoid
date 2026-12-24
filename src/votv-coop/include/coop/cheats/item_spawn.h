@@ -24,10 +24,11 @@ enum class Result : unsigned char {
     Failed,       // the class loaded and the spawns came to nothing
 };
 
-// The name of the class `name` would be spawned as: its own class, or the class the game's list row names; `cls`, when
-// asked, gets that class. False for a name the game does not list, a list not filled yet, and a row that names no class (a
-// plain prop). The host's judge tests it for what a player is offered and whether it is a creature. Game thread.
-bool SpawnClassName(std::string_view name, std::wstring& className, void** cls = nullptr);
+// The name of the class `name` would be spawned as: its own class, or the class the game's list row names; with `atPoint`
+// the row's class alone, which is what SpawnAt's verb makes. `cls`, when asked, gets that class. False for a name the game
+// does not list, a list not filled yet, and a row that names no class (a plain prop). The host's judge tests it for what a
+// player is offered and whether it is a creature. Game thread.
+bool SpawnClassName(std::string_view name, std::wstring& className, void** cls = nullptr, bool atPoint = false);
 
 // Spawn `count` of the row `name` beside the player in `slot` (0 = the host's own body): when `inFront`, 2 m ahead of
 // where that player looks, else at the player. `made` gets the actors that came into the world, `listed` (when asked) the

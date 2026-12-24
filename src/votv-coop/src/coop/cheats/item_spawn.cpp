@@ -103,12 +103,12 @@ void* CallListSpawn(const ListSpawn& v, const std::wstring& canonical, const ue_
 
 }  // namespace
 
-bool SpawnClassName(std::string_view name, std::wstring& className, void** out) {
+bool SpawnClassName(std::string_view name, std::wstring& className, void** out, bool atPoint) {
     UE_ASSERT_GAME_THREAD("item_spawn::SpawnClassName");
     className.clear();
     std::wstring canonical;
     if (coop::cheats::item_catalog::Resolve(name, canonical) != coop::cheats::item_catalog::Lookup::Found) return false;
-    void* cls = LoadItemClass(canonical);
+    void* cls = atPoint ? nullptr : LoadItemClass(canonical);
     if (!cls) {   // the game's own verb reads the row, and the row names the class
         void* const gamemode = ue_wrap::world_singleton::Gamemode();
         ue_wrap::votv_lib::PropObject obj;
