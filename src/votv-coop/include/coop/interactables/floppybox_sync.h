@@ -25,8 +25,8 @@ namespace coop::floppybox_sync {
 
 void Install(coop::net::Session* session);
 
-// 1 Hz element sweep (pointer class gate; first-sight silent prime): client
-// derives tail ops vs the shadow -> host; host organic change -> canonical.
+// 1 Hz element sweep (pointer class gate; a client's first sight primes silently): client
+// derives tail ops vs the shadow -> host; host organic change, or a first sight of a box with discs -> canonical.
 void Tick();
 
 // FloppyBoxState chunks.
