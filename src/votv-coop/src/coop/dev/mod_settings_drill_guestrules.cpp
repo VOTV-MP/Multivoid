@@ -60,6 +60,8 @@ enum Host : int {
 };
 
 coop::net::Session* g_session = nullptr;
+// Which half this peer runs, read once while its session still says what it is: it ends under both before the run does.
+int   g_side = 0;   // 1 host, 2 guest
 bool  g_done = false;
 Steps g_host;
 Click g_apply;
@@ -336,7 +338,7 @@ void Finish(RV::Outcome o, const char* fmt, ...) {
     std::vsnprintf(buf, sizeof(buf), fmt, args);
     va_end(args);
     if (o != RV::Outcome::Pass) DC::Say(kSayFailed);
-    if (g_session && g_session->role() == coop::net::Role::Host)
+    if (g_side == 1)
         HostCleanUp();
     else
         GuestCleanUp();
@@ -440,15 +442,13 @@ void HostTick() {
 
 void Feed(coop::net::Session* session) { g_session = session; }
 
-// The side is read once, while this peer's session still says what it is: it ends under both halves before the run does.
 void Tick() {
-    static int side = 0;   // 1 host, 2 guest
-    if (side == 0) {
+    if (g_side == 0) {
         const CF::SessionSide now = CF::SessionLayerSide();
         if (now == CF::SessionSide::None) return;
-        side = now == CF::SessionSide::Host ? 1 : 2;
+        g_side = now == CF::SessionSide::Host ? 1 : 2;
     }
-    if (side == 1)
+    if (g_side == 1)
         HostTick();
     else
         GuestTick();

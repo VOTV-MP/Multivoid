@@ -169,10 +169,10 @@ bool PageEmpty(const char* when) {
 
 void WaitHost() {
     if (!DC::SeenHas(kSayHostReady)) return;
-    for (const char* key : {"sleep", "cheats"}) {
-        const CR::Row* const row = std::string_view(key) == "sleep" ? CR::rows::world_sleep_speedup.row : CR::rows::net_cheats.row;
-        if (InForce(row) != HostValue(row)) return;
-    }
+    // The host's values come one per message: the last of them it set stands once these two do.
+    const CR::Row* const sleep = CR::rows::world_sleep_speedup.row;
+    const CR::Row* const cheats = CR::rows::net_cheats.row;
+    if (InForce(sleep) != HostValue(sleep) || InForce(cheats) != HostValue(cheats)) return;
     if (!g_step.Settled(AllHeld())) return;
     for (const CR::Row* row : Rules()) {
         if (OwnText(row) != HostValue(row)) continue;
@@ -444,6 +444,14 @@ void Ended() {
 void GuestCleanUp() {
     ui::native_pointer::Release();
     Observe(false);
+    // What the red wrote into the guest's own file goes back while its door is still open.
+    if (RedNow() == RedArm::GuestOwnWrite && !g_own.empty()) {
+        size_t i = 0;
+        for (const CR::Row* row : Rules()) {
+            const std::string& was = g_own[i++];
+            if (OwnText(row) != was) CF::SetServerRow(row, was.c_str());
+        }
+    }
     MS::DevPageWritesOwnFile(false);
     CF::DevOpenClientDoor(false);
     MS::DevDropStage();
@@ -463,8 +471,6 @@ void GuestTick() {
         }
     }
     if (DC::SeenHas(kSayFailed)) {
-        GuestCleanUp();
-        g_step.Go(kEnded);
         Finish(RV::Outcome::Invalid, "the host's half failed");
         return;
     }
