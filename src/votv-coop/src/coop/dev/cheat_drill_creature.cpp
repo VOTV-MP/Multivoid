@@ -485,7 +485,12 @@ void GuestPress(coop::net::Session& s, Press press) {
                 ClientFail(name, "this player was told only the host can make creatures; nothing was asked");
                 return;
             }
-            if (!BD::NewSince(BD::Kind::Zombie, a.before).empty()) { ClientFail(name, "this player bore his own zombie"); return; }
+            // The host's copy may stand here already: it carries the host's element, a body of this player's own does not.
+            for (void* const z : BD::NewSince(BD::Kind::Zombie, a.before)) {
+                if (BD::HasElement(z)) continue;
+                ClientFail(name, "this player bore his own zombie");
+                return;
+            }
         } else {
             FVector me{};
             if (!BD::At(BD::Me(), me) || Flat(me, a.point) < kAimFloorCm) {
