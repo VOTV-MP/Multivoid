@@ -14,6 +14,8 @@
 #include <string>
 #include <string_view>
 
+namespace coop::roster_ledger { enum class BuildMark : uint8_t; }  // coop/player/roster_ledger.h
+
 namespace coop::build_trust {
 
 inline constexpr size_t kShaBytes = 32;
@@ -45,6 +47,13 @@ bool ParseSigFile(std::string_view text, SigFile* out);
 // key whose id is sig.keyId, or under the test key when sig.keyId == kTestKeyId and trustTestKey.
 // An id in no row (0 included) is false.
 bool SignatureVerifies(const SigFile& sig, bool trustTestKey);
+
+// The mark this build gives a server list row's claim (the host's hash, key id and signature as the master sent
+// them, signed over the row's game target and build number). Unknown: the row holds no claim this build can judge
+// (no hash, a malformed signature, a key id it does not hold). Unsigned: key id 0, or the test key where it is not
+// trusted, or a signature that does not verify.
+coop::roster_ledger::BuildMark MarkOfLobby(std::string_view sha, int key, std::string_view sig, std::string_view game,
+                                           int proto, bool trustTestKey);
 
 // Once per process; logs ALL PASS / n/m checks passed.
 bool RunSelftest();

@@ -1,6 +1,7 @@
 // coop/net/lobby_client.cpp -- see coop/net/lobby_client.h.
 
 #include "coop/net/lobby_client.h"
+#include "coop/build_trust/build_trust.h"  // MarkOfLobby: each listed row's build claim
 #include "coop/game_build/game_build.h"
 
 #include "coop/net/http_client.h"
@@ -31,8 +32,9 @@ constexpr size_t kUtf8Max = 4;
 
 // One GET of `masterUrl`'s lobby list, parsed into `out`. True when the rows are a real answer;
 // false with `st` saying why not. `listed` is how many lobbies the master listed, which is more than `out` holds
-// when the cap below cut. Blocking: the refresh worker's body.
-bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
+// when the cap below cut. Each kept row's build claim is judged here, off the game thread. Blocking: the
+// refresh worker's body.
+bool FetchList(const std::string& masterUrl, const std::string& versionFilter, bool trustTestKey,
                std::vector<LobbyRow>& out, std::string& st, size_t& listed) {
     // Sanitise the version filter into the request line: keep only an unreserved allowlist, so a
     // caller can never inject a space, a line break or a hash into the request line or a header
@@ -65,9 +67,17 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
         st = "master sent a malformed list";
         return false;
     }
+    // A row with the claim its host sent, which only this function needs: the sort and the cut move both.
+    struct Listed {
+        LobbyRow row;
+        std::string sha, sig;
+        int key = 0;
+    };
+    std::vector<Listed> parsed;
     for (const auto& e : *lit) {
         if (!e.is_object()) continue;
-        LobbyRow r;
+        Listed item;
+        LobbyRow& r = item.row;
         // Length-cap and range-clamp every server-supplied field: a hostile or on-path master must
         // not feed oversized strings or out-of-range numbers into the browser. A text is capped at the
         // master's own clamp, which counts characters (server/src/lobby.rs MAX_NAME..MAX_GAME), times
@@ -108,7 +118,12 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
             r.links.direct  = J::IntClamped(*lk, "direct", 0, 64);
             r.links.lan     = J::IntClamped(*lk, "lan", 0, 64);
         }
-        if (!r.lobbyId.empty()) out.push_back(std::move(r));
+        // The claim as the host announced it; a longer text than a hash or a signature is kept one byte past it,
+        // so it reads as malformed rather than as its own beginning.
+        item.sha = J::StrN(e, "build_sha", 65);
+        item.key = J::IntPresent(e, "build_key", -1, 256, -1);
+        item.sig = J::StrN(e, "build_sig", 129);
+        if (!r.lobbyId.empty()) parsed.push_back(std::move(item));
     }
     // A total order, imposed here, because the list arrives with none: the master stores lobbies
     // in a hash map and emits its values, so two fetches of the same lobbies can arrive in
@@ -124,12 +139,12 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
     // case-folded: a correct fold needs the case table (coop/text/case_fold.h), and the
     // ASCII-only lowering that suggests itself here is the hand-rolled casing rule that header
     // exists to have retired.
-    std::sort(out.begin(), out.end(), [](const LobbyRow& a, const LobbyRow& b) {
+    std::sort(parsed.begin(), parsed.end(), [](const Listed& a, const Listed& b) {
         // MTA keeps the master's order with a tie-break position (CServerList.cpp:719-727); this list
         // arrives with none, so proof, name and id are the position.
-        if (a.proved != b.proved) return a.proved;
-        if (a.name != b.name) return a.name < b.name;
-        return a.lobbyId < b.lobbyId;
+        if (a.row.proved != b.row.proved) return a.row.proved;
+        if (a.row.name != b.row.name) return a.row.name < b.row.name;
+        return a.row.lobbyId < b.row.lobbyId;
     });
     // Bounded, and the bound belongs here rather than in a renderer. Every field is length-capped
     // but the row count never was, and the row copy is a deep copy of six strings per row taken
@@ -138,12 +153,19 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
     // the render thread; the native browser's row cap bounds its display loop and never bounded
     // this. Truncating after the sort is what makes it defensible: the kept subset is
     // deterministic rather than whichever ones the hash map yielded first.
-    listed = out.size();
+    listed = parsed.size();
     constexpr size_t kMaxLobbies = 512;
-    if (out.size() > kMaxLobbies) {
+    if (parsed.size() > kMaxLobbies) {
         UE_LOGW("lobby: the master listed %zu lobbies -- keeping the first %zu after sorting and "
-                "dropping the rest", out.size(), kMaxLobbies);
-        out.resize(kMaxLobbies);
+                "dropping the rest", parsed.size(), kMaxLobbies);
+        parsed.resize(kMaxLobbies);
+    }
+    // One signature check per kept row that carries a claim, once per fetch; the screen only reads the mark.
+    out.reserve(parsed.size());
+    for (Listed& item : parsed) {
+        item.row.build = coop::build_trust::MarkOfLobby(item.sha, item.key, item.sig, item.row.game, item.row.proto,
+                                                        trustTestKey);
+        out.push_back(std::move(item.row));
     }
     st = std::to_string(out.size()) + (out.size() == 1 ? " server" : " servers");
     return true;
@@ -200,7 +222,7 @@ bool IsKnownErrorWord(const std::string& w) {
 
 }  // namespace
 
-void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& versionFilter) {
+void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& versionFilter, bool trustTestKey) {
     {
         std::lock_guard<std::mutex> lk(mu_);
         // One master's list at a time. A different master than the one shown switches the view at
@@ -232,7 +254,9 @@ void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& 
     // A detached worker per master asked. The client is a process-lifetime singleton (the session
     // manager owns it as a never-destroyed static), so `this` outlives the thread.
     try {
-        std::thread([this, masterUrl, versionFilter] { Fetch(masterUrl, versionFilter); }).detach();
+        std::thread([this, masterUrl, versionFilter, trustTestKey] {
+            Fetch(masterUrl, versionFilter, trustTestKey);
+        }).detach();
     } catch (...) {
         // No thread: the in-flight mark must not outlive the attempt, or every later refresh of this
         // master would coalesce into one that never runs.
@@ -244,7 +268,7 @@ void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& 
     }
 }
 
-void LobbyClient::Fetch(const std::string& url, const std::string& versionFilter) {
+void LobbyClient::Fetch(const std::string& url, const std::string& versionFilter, bool trustTestKey) {
     std::string done;   // the status published, logged once the lock is released
     // The whole body: an allocation failing anywhere must not escape a detached thread (a
     // terminate), nor leave this master's in-flight mark set, which would coalesce every later
@@ -255,7 +279,7 @@ void LobbyClient::Fetch(const std::string& url, const std::string& versionFilter
         std::string st;
         bool ok = false;
         try {
-            ok = FetchList(url, versionFilter, parsed, st, listedNow);
+            ok = FetchList(url, versionFilter, trustTestKey, parsed, st, listedNow);
         } catch (...) {
             parsed.clear();
             st = "refresh error";

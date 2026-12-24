@@ -10,6 +10,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/player/roster_ledger.h"  // BuildMark
 #include "ue_wrap/core/log.h"
 
 #include <cstring>
@@ -164,6 +165,26 @@ void RunClaimFile(Tally& check) {
     check(ClaimFileRefusal(Vector()) != nullptr, "claim file: a hash without TEST was taken");
 }
 
+// The mark a server list row's claim gets (MarkOfLobby), over the vector and the ways a row can fail to say it.
+void RunLobbyMark(Tally& check) {
+    using coop::roster_ledger::BuildMark;
+    check(MarkOfLobby(kShaHex, kTestKeyId, kSigHex, kTarget, kBuild, true) == BuildMark::Signed,
+          "lobby mark: a good claim is not signed");
+    check(MarkOfLobby(kShaHex, kTestKeyId, kSigHex, kTarget, kBuild + 1, true) == BuildMark::Unsigned,
+          "lobby mark: a signature of another build number is not unsigned");
+    check(MarkOfLobby(kShaHex, kTestKeyId, kSigHex, kTarget, kBuild, false) == BuildMark::Unsigned,
+          "lobby mark: the test key without the dev row is not unsigned");
+    check(MarkOfLobby(kShaHex, 0, "", kTarget, kBuild, true) == BuildMark::Unsigned,
+          "lobby mark: key 0 is not unsigned");
+    check(MarkOfLobby(kShaHex, 7, kSigHex, kTarget, kBuild, true) == BuildMark::Unknown,
+          "lobby mark: an unheld key id is not unknown");
+    check(MarkOfLobby("", 0, "", kTarget, kBuild, true) == BuildMark::Unknown, "lobby mark: no claim is not unknown");
+    check(MarkOfLobby(std::string_view(kShaHex, 63), kTestKeyId, kSigHex, kTarget, kBuild, true) == BuildMark::Unknown,
+          "lobby mark: a 63-character hash is not unknown");
+    check(MarkOfLobby(kShaHex, kTestKeyId, "00ff", kTarget, kBuild, true) == BuildMark::Unknown,
+          "lobby mark: a short signature is not unknown");
+}
+
 void RunTable(Tally& check) {
     bool noTestKey = true;
     for (size_t i = 0; i < ReleaseKeyCount(); ++i)
@@ -192,6 +213,7 @@ bool RunSelftestBody() {
     RunMessage(check, breakIt);
     RunParser(check);
     RunClaimFile(check);
+    RunLobbyMark(check);
     RunTable(check);
     if (check.pass == check.total) {
         UE_LOGI("build_trust selftest: ALL PASS (%d checks, %zu release key(s))", check.total,

@@ -7,7 +7,7 @@
 
 #include "coop/session/host_state.h"  // the action latch, the announcer, the start hand-off
 
-#include "coop/build_trust/build_trust.h"  // StatusSuffix -- "(unofficial build)" on the label
+#include "coop/build_trust/build_trust.h"  // StatusSuffix on the label, TrustsTestKey for the list's marks
 #include "coop/config/config.h"           // ResolveFlag -- the env host's env_host_listed row
 #include "coop/config/config_registry.h"  // T7: the my-name default constant
 #include "coop/net/lobby_announcer.h"
@@ -122,7 +122,8 @@ std::string DisplayVersion() {
 
 void Refresh() {
     slots::SayIfOff("lobbies");   // the client below stops on the empty address
-    Client().RefreshAsync(slots::Selected().url, /*versionFilter=*/std::string());  // show all
+    Client().RefreshAsync(slots::Selected().url, /*versionFilter=*/std::string(),  // show all
+                          coop::build_trust::TrustsTestKey());
 }
 
 uint64_t CopyRows(std::vector<lobby::LobbyRow>& out) {

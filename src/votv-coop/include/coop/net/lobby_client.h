@@ -17,6 +17,8 @@
 #include <string>
 #include <vector>
 
+namespace coop::roster_ledger { enum class BuildMark : uint8_t; }  // coop/player/roster_ledger.h
+
 namespace coop::net::lobby {
 
 // One browser row, parsed from a lobby-list element. `lobbyId` is the opaque master handle
@@ -58,6 +60,9 @@ struct LobbyRow {
     // How the host's players reach it, as the host measures them (all zero when it has measured no one:
     // nobody has joined, or the host or its master predates the counts).
     LobbyLinks links;
+    // What this build makes of the host's build claim (coop/build_trust's MarkOfLobby), judged once on the fetch
+    // worker; Unknown (0) when the row carries none it can judge.
+    coop::roster_ledger::BuildMark build{};
 };
 
 // Everything a joining client needs to dial the host, returned by the join POST. ok=false on
@@ -117,8 +122,9 @@ public:
     // time: a different master than the one shown drops the rows and the failure count at once and
     // is fetched at once; a fetch still out to the old master does not hold it up, and its answer
     // is dropped when it lands. Coalesced per master. An empty `masterUrl` (no master to ask) makes
-    // the view the empty list and fetches nothing.
-    void RefreshAsync(const std::string& masterUrl, const std::string& versionFilter);
+    // the view the empty list and fetches nothing. `trustTestKey` is the dev row's answer, read by
+    // the caller, for judging each row's build claim.
+    void RefreshAsync(const std::string& masterUrl, const std::string& versionFilter, bool trustTestKey);
 
     // Blocking GET of the latest record (the launch check). Call on a worker thread.
     static LatestInfo FetchLatest(const std::string& masterUrl, int timeoutMs);
@@ -179,7 +185,7 @@ public:
 
 private:
     // One fetch of `url`'s list, published only if `url` is still the list shown. A worker's body.
-    void Fetch(const std::string& url, const std::string& versionFilter);
+    void Fetch(const std::string& url, const std::string& versionFilter, bool trustTestKey);
 
     mutable std::mutex mu_;
     std::vector<LobbyRow> rows_;

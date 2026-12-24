@@ -3,6 +3,9 @@
 
 #include "coop/build_trust/build_trust.h"
 
+#include "coop/player/roster_ledger.h"  // BuildMark
+
+#include <cstring>
 #include <utility>
 
 // Ed25519 open, from the donna translation unit GNS already compiles into the static library we
@@ -212,6 +215,26 @@ bool SignatureVerifies(const SigFile& sig, bool trustTestKey) {
     const std::string msg = SignedMessage(sig.target, sig.build, sig.sha256);
     return ed25519_sign_open(reinterpret_cast<const unsigned char*>(msg.data()), msg.size(), pub,
                              sig.sig) == 0;
+}
+
+coop::roster_ledger::BuildMark MarkOfLobby(std::string_view sha, int key, std::string_view sig, std::string_view game,
+                                           int proto, bool trustTestKey) {
+    using coop::roster_ledger::BuildMark;
+    SigFile f;
+    if (!DecodeHex(sha, f.sha256, kShaBytes)) return BuildMark::Unknown;
+    if (key == 0) return BuildMark::Unsigned;
+    if (key < 0 || key > 255 || !DecodeHex(sig, f.sig, kSigBytes)) return BuildMark::Unknown;
+    f.keyId = static_cast<uint8_t>(key);
+    if (f.keyId == kTestKeyId) {
+        if (!trustTestKey) return BuildMark::Unsigned;
+    } else {
+        bool held = false;
+        for (size_t i = 0; i < ReleaseKeyCount(); ++i) held = held || ReleaseKeyAt(i).id == f.keyId;
+        if (!held) return BuildMark::Unknown;
+    }
+    f.target.assign(game);
+    f.build = static_cast<uint32_t>(proto);
+    return SignatureVerifies(f, trustTestKey) ? BuildMark::Signed : BuildMark::Unsigned;
 }
 
 size_t ReleaseKeyCount() { return Table().count; }
