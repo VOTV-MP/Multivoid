@@ -5412,7 +5412,7 @@ msgstr "Другие версии"
 #: src/ui/server_browser_pane.cpp
 msgctxt "server_browser"
 msgid "Pick a server to see its details."
-msgstr "Выберите сервер, чтобы увидеть подробности."
+msgstr "Выберите сервер слева."
 
 #: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
 msgctxt "server_browser"
