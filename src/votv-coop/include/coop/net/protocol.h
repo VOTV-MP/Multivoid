@@ -632,8 +632,8 @@ enum class ReliableKind : uint16_t {
     OrderRefused = 121,
 
     // Client to host: I shot this prop with the coin gun, named by key with the eid as the keyless
-    // fallback, sent just before the client's own PropDestroy on the same lane. The host prices it
-    // from its own copy, mints the coins and destroys the prop itself. CoinGunSellPayload.
+    // fallback. The client sells nothing itself; the host prices the prop from its own copy, mints the
+    // coins and ends the prop on every machine, or refuses and it stands. CoinGunSellPayload.
     CoinGunSell = 122,
 
     // Client to host: I pressed this coin (a host-minted world actor, named by eid; the client's
@@ -4948,19 +4948,19 @@ struct OrderRefusedPayload {
 static_assert(sizeof(OrderRefusedPayload) == 8, "OrderRefusedPayload must be 8 bytes");
 
 // A coin-gun sale (CoinGunSell): the sold prop by key, with the eid as the keyless fallback, the
-// way PropDestroy names it. Nothing else is trusted: the host re-derives the value from its own
-// copy through sellObject, mints the coins itself and positions them from the sold prop, so no
-// price, count or gun id belongs here. A client that cannot name the prop sends nothing.
+// way PropDestroy names it, and the ask's number. Nothing else is trusted: the host re-derives the
+// value from its own copy through sellObject, mints the coins itself and positions them from the sold
+// prop, so no price, count or gun id belongs here. A client that cannot name the prop sends nothing.
 struct CoinGunSellPayload {
     WireKey  key;        // 32 -- the SOLD prop's save Key. len=0 -> keyless, resolve by eid.
     uint32_t elementId;  // 4  -- the SOLD prop's Element id in the SENDER's band. 0 = none.
-    uint32_t _pad;       // 4  -- 8-byte alignment (mirrors PropDestroyPayload exactly)
+    uint32_t seq;        // 4  -- the ask's number, echoed by CoinGunResult
 };
 static_assert(sizeof(CoinGunSellPayload) == 40, "CoinGunSellPayload must be 40 bytes");
 
 // The host's answer to a sale (CoinGunResult): Sold carries the host's price, which can differ from
 // the seller's local toast since price multipliers are per instance; every other code is a refusal
-// that must be said, because the seller's prop is already gone from its screen.
+// that must be said, or a shot would read as doing nothing.
 enum class CoinGunResultCode : uint8_t {
     Sold          = 1,  // minted; `points` is the price the host derived from ITS copy
     NoSuchProp    = 2,  // neither the key nor the eid resolves to a live prop in the host's world
@@ -4971,14 +4971,17 @@ enum class CoinGunResultCode : uint8_t {
     TooFarAway    = 7,  // the named prop is not within the sender's reach: the gun traces 10 m from the sender's
                         // own camera, so anything farther is an enumeration, not a sale. Also the answer when the
                         // sender has no live puppet to measure against (fail closed)
+    TooFast       = 8,  // the sender's budget of sales is spent
 };
 
 struct CoinGunResultPayload {
-    uint8_t  code;      // 1 -- CoinGunResultCode
-    uint8_t  _pad[3];   // 3
-    int32_t  points;    // 4 -- the price the host minted (Sold only; 0 on every refusal)
+    uint8_t  code;       // 1 -- CoinGunResultCode
+    uint8_t  allBronze;  // 1 -- Sold only: 1 when the host saw the whole mint and every coin was under 25 points
+    uint8_t  _pad[2];    // 2
+    int32_t  points;     // 4 -- the price the host minted (Sold only; 0 on every refusal)
+    uint32_t seq;        // 4 -- the ask's number, from CoinGunSell
 };
-static_assert(sizeof(CoinGunResultPayload) == 8, "CoinGunResultPayload must be 8 bytes");
+static_assert(sizeof(CoinGunResultPayload) == 12, "CoinGunResultPayload must be 12 bytes");
 
 // A coin collect (CoinCollect): the coin's host-band eid is its whole identity, since a coin is a
 // host-minted world actor with no save key; the client echoes the id the host issued.

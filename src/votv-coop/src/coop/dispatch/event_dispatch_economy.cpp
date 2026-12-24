@@ -53,8 +53,7 @@ bool HandleEconomyEvent(net::Session& session,
         // with the coin gun. The payload NAMES the prop (save key first, ElementId as the keyless
         // fallback) and nothing else; the host prices the sale from its OWN copy and mints through
         // the game's own `sell`. HOST-TERMINAL -- never relayed, because the host authors every
-        // consequence itself (coins via WorldActorSpawn, the prop's removal via the client's own
-        // unchanged PropDestroy, which arrives right behind this on the same lane).
+        // consequence itself (coins via WorldActorSpawn, the sold prop's removal via PropDestroy).
         // CLIENT->HOST: slot 0 is the host, which never sends itself a sale. Drop at the boundary
         // rather than routing an unassigned slot under a sentinel.
         if (msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers) {

@@ -154,38 +154,43 @@ msgstr "Игрок %1$s не смог заказать: слишком мног�
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that"
-msgstr "Игрок %1$s не смог это продать"
+msgid "%1$s could not sell that, and the item stays"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: it was already sold"
-msgstr "Игрок %1$s не смог это продать: оно уже продано"
+msgid "%1$s could not sell that, and the item stays: it was already sold"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся: оно уже продано"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: no coin gun exists in the host's world"
-msgstr "Игрок %1$s не смог это продать: в мире хоста нет монетной пушки"
+msgid "%1$s could not sell that, and the item stays: no coin gun exists in the host's world"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся: в мире хоста нет монетной пушки"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: the host does not have it"
-msgstr "Игрок %1$s не смог это продать: у хоста этого нет"
+msgid "%1$s could not sell that, and the item stays: the host does not have it"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся: у хоста этого нет"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: the host does not see you next to it"
-msgstr "Игрок %1$s не смог это продать: хост не видит вас рядом с этим предметом"
+msgid "%1$s could not sell that, and the item stays: the host does not see you next to it"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся: хост не видит вас рядом с этим предметом"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: the host hit an internal error"
-msgstr "Игрок %1$s не смог это продать: у хоста произошла внутренняя ошибка"
+msgid "%1$s could not sell that, and the item stays: the host hit an internal error"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся: у хоста произошла внутренняя ошибка"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: the host's store will not take it"
-msgstr "Игрок %1$s не смог это продать: магазин хоста это не принимает"
+msgid "%1$s could not sell that, and the item stays: the host's store will not take it"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся: магазин хоста это не принимает"
+
+#: src/coop/comms/peer_action_feed.cpp
+#, c-format
+msgid "%1$s could not sell that, and the item stays: too many sales at once"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся: слишком много продаж сразу"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format

@@ -648,9 +648,6 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     coop::subsystems::devices::Tick(session);  // the PC, the signal catcher, the disc crate, the containers, the desk, the oven, the email and signal libraries, the meadow database and the refiner
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:voice"}; coop::voice_chat::Tick(); }  // voice frame pump (mic drain -> send; inbox -> jitter; positions; state edges)
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:order"}; coop::order_sync::Tick(); }  // drone economy: host commits assembled client orders; the queue mirror's retry
-    // The barrier for coingun_sync: the client's own coins are captured inside the gun's verb
-    // bracket (reads only; an engine call mid-bytecode corrupts) and destroyed here, one pump tick
-    // later, where a dispatch is safe.
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:coingun"}; coop::coingun_sync::Tick(); }
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:window"}; coop::window_sync::Tick(); }  // base-window clean: deferred-apply retry (wipes go at the verb)
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:window_draw_stream"}; coop::window_draw_stream::Tick(); }  // bay window: the host numbers and sends its draws, a client sends its own dabs and replays the host's

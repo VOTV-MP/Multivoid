@@ -205,19 +205,6 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
         actor = ResolveLiveActorByEid(payload.elementId);
     }
     if (!actor && !keyW.empty()) {
-        // The arbiter echo short-circuit: if we destroyed this key ourselves as the authority's
-        // half of a transaction a client asked for, the client's own destroy behind it is the echo of
-        // one already done, and resolving its key would find any other prop that shares it (the level's
-        // clone families share one key) and destroy that too. One-shot, so only the echo is
-        // short-circuited and a later destroy of a re-placed prop under the same key resolves
-        // normally.
-        if (coop::prop_echo_suppress::ConsumeArbiterConsumedKey(keyW)) {
-            UnregisterPropMirror(payload.elementId);
-            UE_LOGI("remote_prop::OnDestroy: key '%ls' eid=%u -- ECHO of a destroy this host already "
-                    "performed as the arbiter; the key is not resolved, so no prop sharing it is destroyed",
-                    keyW.c_str(), payload.elementId);
-            return DestroyApply::NotFound;
-        }
         // The re-apply keeps its attempt while the key index cannot answer yet (a prop still loading
         // may hold the key, for at most the index's 5 s bound per birth), within the queue's own bound
         // for that; the wire path takes it as no holder, which Find counts.

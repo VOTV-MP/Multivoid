@@ -24,7 +24,6 @@
 #include "coop/props/glowstick_sync.h"  // NoteDestroyed
 #include "coop/player/hand_item.h"  // IsLocalHandViewActor
 #include "coop/props/prop_drop_intent.h"
-#include "coop/items/coingun_sync.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/props/prop_element_tracker.h"
@@ -238,20 +237,6 @@ void DestroySeamBody(void* self, HandView handView) {
                 keyless ? " (eid-only: trash clump)" : "");
     else
         UE_LOGI("prop_destroy_seam: %p destroyed by a granted take or use -- the host sends its destroy", self);
-    // If this prop is dying inside the coin gun's verb bracket, the sale is authored first, on
-    // this same lane, so FIFO delivers it while the host's copy is still alive, which the mint
-    // requires: the sale positions its coins from the sold prop's component. After every gate
-    // above, so the load episode and the reconcile window are inherited and a joining client's
-    // churn can never author a sale. The capture of the client's own coins is unconditional (it
-    // keys on the bracket) while the authorization is decided later and elsewhere, so a refusal
-    // takes the local coins too; the destroy below is unchanged, so a refusal costs the item, the
-    // same economic outcome as before the sale lane, and the host answers the refusal with a
-    // result, so the seller is told. The sale carries the same identity pair as this destroy, the
-    // key first and the eid as the keyless fallback: a client mints no Element row for its own
-    // save-loaded keyed prop, so the eid alone was 0 for exactly the props a player shoots.
-    if (coop::coingun_sync::IsInCoinGunVerb())
-        coop::coingun_sync::SendSaleForDyingProp(keyless ? std::wstring() : keyStr, dp.elementId);
-
     if (!actLatched) {
         s->SendPropDestroy(dp);  // channel queues internally; always accepted
         coop::dev::dronesack_drill::NoteBroadcast(self);

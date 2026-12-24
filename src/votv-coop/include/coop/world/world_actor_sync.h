@@ -101,11 +101,6 @@ void NoteMirrorActor(void* actor, bool add);
 // read as a mirror). Any thread.
 void ClearMirrorActors();
 
-// True while this thread is inside a mirror materialisation (the deferred begin through the
-// finish, inclusive), exactly the window in which a mirror's begin-play runs and its
-// delegates bind.
-bool IsMaterializingMirror();
-
 // The element id of the mirror this thread is materialising right now, or 0 outside the
 // window. Knowing the window is open is not enough for a consumer that must name the actor
 // being born: the collect lane suppressed a pickup on mirror-or-materialising and then

@@ -150,37 +150,42 @@ msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that"
+msgid "%1$s could not sell that, and the item stays"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: it was already sold"
+msgid "%1$s could not sell that, and the item stays: it was already sold"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: no coin gun exists in the host's world"
+msgid "%1$s could not sell that, and the item stays: no coin gun exists in the host's world"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: the host does not have it"
+msgid "%1$s could not sell that, and the item stays: the host does not have it"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: the host does not see you next to it"
+msgid "%1$s could not sell that, and the item stays: the host does not see you next to it"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: the host hit an internal error"
+msgid "%1$s could not sell that, and the item stays: the host hit an internal error"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that: the host's store will not take it"
+msgid "%1$s could not sell that, and the item stays: the host's store will not take it"
+msgstr ""
+
+#: src/coop/comms/peer_action_feed.cpp
+#, c-format
+msgid "%1$s could not sell that, and the item stays: too many sales at once"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp

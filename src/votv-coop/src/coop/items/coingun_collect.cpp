@@ -200,18 +200,6 @@ bool OnCollectPre(void* self, void* params) {
         return true;                             // cancel: no local addPoints, no local destroy
     }
 
-    // Our own pre-barrier coins: the ones our shot just spawned, held by the barrier. Crediting for
-    // them is a phantom whenever the shot authors a sale (the host mints the real ones).
-    // Suppressed, nothing forwarded (there is no eid to name); if the shot authors nothing, the
-    // barrier releases the coin and it is pickable again.
-    if (I::IsCapturedCoin(self)) {
-        UE_LOGI("coingun[client collect]: SUPPRESSED on OUR OWN pre-barrier coin=%p (tripped by %p) "
-                "-- our shot spawned it and the barrier still holds it. If the shot authors a sale "
-                "the host mints the real coins; if it does not, the barrier releases this one and it "
-                "is pickable again.", self, other);
-        return true;
-    }
-
     if (byPuppet) {
         // A map-placed coin tripped by someone else's body: their event, not ours. Suppressed,
         // nothing forwarded.
@@ -255,9 +243,6 @@ sg::Verdict OnCollectVerb(const sg::Call& b) {
 
     g_seenPressClient.fetch_add(1, std::memory_order_relaxed);
 
-    // The sale barrier owns unpublished local coins, just as on the overlap entry. A successful
-    // sale replaces them with host coins; otherwise the barrier releases them for a later pickup.
-    if (I::IsCapturedCoin(b.object)) return sg::Verdict::Cancel;
     if (!IsHostOwnedCoin(b.object)) return sg::Verdict::Run;  // map-placed coin
     ForwardCollectToHost(b.object, L"press");
     // Drill red (pr64_coin_local_credit_red, read only while the pr64 drill is set): the press is let through after the

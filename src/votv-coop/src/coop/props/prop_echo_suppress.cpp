@@ -8,9 +8,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
-#include <string>
 #include <unordered_map>
-#include <unordered_set>
 
 namespace coop::prop_echo_suppress {
 namespace {
@@ -77,26 +75,6 @@ void MarkIncomingDestroy(void* actor) {
 bool IsIncomingDestroy(void* actor) {
     UE_ASSERT_GAME_THREAD("prop_echo_suppress::IsIncomingDestroy");
     return Has(g_incomingDestroys, actor);
-}
-
-// ---- the ARBITER-CONSUMED key set ---------------------------------------------------------------
-// Keyed by save KEY, not by object, because the whole point is that the actor is already gone: the
-// sets above cannot express "a destroy naming THIS KEY is an echo of one I performed myself".
-constexpr size_t kArbiterKeyCap = 256;
-std::unordered_set<std::wstring> g_arbiterConsumedKeys;
-
-void MarkArbiterConsumedKey(const std::wstring& key) {
-    if (key.empty()) return;
-    if (g_arbiterConsumedKeys.size() >= kArbiterKeyCap) g_arbiterConsumedKeys.clear();
-    g_arbiterConsumedKeys.insert(key);
-}
-
-bool ConsumeArbiterConsumedKey(const std::wstring& key) {
-    if (key.empty()) return false;
-    auto it = g_arbiterConsumedKeys.find(key);
-    if (it == g_arbiterConsumedKeys.end()) return false;
-    g_arbiterConsumedKeys.erase(it);
-    return true;
 }
 
 ScopedMirrorSpawn::ScopedMirrorSpawn()  { ++g_mirrorSpawnDepth; }

@@ -15,7 +15,6 @@
 
 #pragma once
 
-#include <string>
 
 namespace coop::prop_echo_suppress {
 
@@ -28,22 +27,6 @@ bool IsMirrorSpawn(void* actor);
 // marked before the destroy, whose observer asks.
 void MarkIncomingDestroy(void* actor);
 bool IsIncomingDestroy(void* actor);
-
-// ---- the ARBITER-CONSUMED key ---------------------------------------------------------------
-//
-// "I, the host, already destroyed the prop with this save key myself, as the authority's half of a
-// transaction a client asked for. The client's own destroy for it is following behind me on the
-// same lane, and it is an ECHO."
-//
-// KEYED BY SAVE KEY, not by actor pointer: by the time the echo arrives the actor is gone, so there
-// is no pointer left to mark. Without it the echo reaches the destroy receiver's key fallback, which
-// finds any other live prop that shares the key (the level's clone families share one key) and
-// destroys it too.
-//
-// One-shot, and cleared whole at its cap of 256: an entry lost that way, or never consumed, lets that
-// one echo resolve its key, which destroys nothing unless another prop shares it. Game thread only.
-void MarkArbiterConsumedKey(const std::wstring& key);
-bool ConsumeArbiterConsumedKey(const std::wstring& key);
 
 // Mirror-spawn re-entrancy scope. The receiver's BeginDeferred UFunction call dispatches through
 // ProcessEvent, so the BeginDeferred POST observers -- host_spawn_watcher's ambient broadcaster

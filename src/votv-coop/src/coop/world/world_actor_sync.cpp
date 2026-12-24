@@ -583,8 +583,6 @@ void NoteMirrorActor(void* actor, bool add) {
     else     g_mirrorActors.erase(actor);
 }
 
-bool IsMaterializingMirror() { return t_materializeDepth > 0; }
-
 // Thread-local alongside the depth, saved and restored rather than assigned, so a nested
 // materialisation cannot leave the outer scope naming the inner one's eid.
 thread_local unsigned int t_materializeEid = 0;

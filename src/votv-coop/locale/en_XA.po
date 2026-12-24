@@ -123,32 +123,36 @@ msgid "%1$s could not order: too many items in one order"
 msgstr "[[%1$s could not order: too many items in one order]]"
 
 #, c-format
-msgid "%1$s could not sell that"
-msgstr "[[%1$s could not sell that]]"
+msgid "%1$s could not sell that, and the item stays"
+msgstr "[[%1$s could not sell that, and the item stays]]"
 
 #, c-format
-msgid "%1$s could not sell that: it was already sold"
-msgstr "[[%1$s could not sell that: it was already sold]]"
+msgid "%1$s could not sell that, and the item stays: it was already sold"
+msgstr "[[%1$s could not sell that, and the item stays: it was already sold]]"
 
 #, c-format
-msgid "%1$s could not sell that: no coin gun exists in the host's world"
-msgstr "[[%1$s could not sell that: no coin gun exists in the host's world]]"
+msgid "%1$s could not sell that, and the item stays: no coin gun exists in the host's world"
+msgstr "[[%1$s could not sell that, and the item stays: no coin gun exists in the host's world]]"
 
 #, c-format
-msgid "%1$s could not sell that: the host does not have it"
-msgstr "[[%1$s could not sell that: the host does not have it]]"
+msgid "%1$s could not sell that, and the item stays: the host does not have it"
+msgstr "[[%1$s could not sell that, and the item stays: the host does not have it]]"
 
 #, c-format
-msgid "%1$s could not sell that: the host does not see you next to it"
-msgstr "[[%1$s could not sell that: the host does not see you next to it]]"
+msgid "%1$s could not sell that, and the item stays: the host does not see you next to it"
+msgstr "[[%1$s could not sell that, and the item stays: the host does not see you next to it]]"
 
 #, c-format
-msgid "%1$s could not sell that: the host hit an internal error"
-msgstr "[[%1$s could not sell that: the host hit an internal error]]"
+msgid "%1$s could not sell that, and the item stays: the host hit an internal error"
+msgstr "[[%1$s could not sell that, and the item stays: the host hit an internal error]]"
 
 #, c-format
-msgid "%1$s could not sell that: the host's store will not take it"
-msgstr "[[%1$s could not sell that: the host's store will not take it]]"
+msgid "%1$s could not sell that, and the item stays: the host's store will not take it"
+msgstr "[[%1$s could not sell that, and the item stays: the host's store will not take it]]"
+
+#, c-format
+msgid "%1$s could not sell that, and the item stays: too many sales at once"
+msgstr "[[%1$s could not sell that, and the item stays: too many sales at once]]"
 
 #, c-format
 msgid "%1$s deleted an email: %2$s"

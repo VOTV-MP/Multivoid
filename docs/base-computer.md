@@ -104,17 +104,20 @@ a change counts as applied only when the queue moved by exactly one.
 ### The coin gun
 
 Shooting a prop with the coin gun sells it: the game destroys the prop and mints coins whose
-material is their denomination. A client's shot is uncancellable, so the lane captures the
-client's own coins at their birth and releases or destroys them at the next barrier, sends a sale
-intent naming the prop by key ahead of the client's ordinary destroy on the same lane, and the
-host resolves the prop in its own world, prices it from its own copy, mints through the gun's own
-sell function and destroys the sold prop itself; the coins are host-owned world actors that the
-event-actor mirror carries, and whoever's body trips one on the host credits the host, a client's
-puppet included (`coop/items/coingun_sync`). The client is told the result.
+material is their denomination. A client's shot sells nothing on its own machine: a watch on
+`lib_C::sellObject`, inside the gun's shot, cancels it with "not sold" and asks the host, naming
+the prop by key and numbering the ask. The host resolves the prop in its own world, prices it from
+its own copy, mints through the gun's own sell function and ends the sold prop on every machine,
+the seller's too; a sale it refuses leaves the prop where it stands. A second shot at a prop whose
+answer is awaited asks nothing, and an ask with no answer in 10 s ends. A sender has a budget of
+sales. The coins are host-owned world actors that the event-actor mirror carries, and whoever's
+body trips one on the host credits the host, a client's puppet included (`coop/items/coingun_sync`).
+The answer carries the price, or why nothing was minted, and whether every coin was bronze; the
+seller hears the coin slot and earns the bronze-coins achievement as the game gates it. [?]
 
 For host-owned coins, the client's overlap and E-press entries both forward a collect intent and
 cancel local credit and destruction. A refused request or failed send leaves the coin available
-for retry without a phantom balance. A client's unpublished sale coins stay under the sale barrier.
+for retry without a phantom balance.
 `[V]` `.github/ci/coingun_collect_drill.py` executes the production E-press callback against isolated
 boundaries; real-client collection is a separate acceptance check.
 
@@ -231,7 +234,7 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 | a GPU mining rig's slots, GPUs, coolers, powered flag, points and heat | the host | on change, the points and heat alone at most once a second; a client's use of an item and its claim are intents the host judges |
 | the upgrade levels | the host | the struct whole, on change; a purchase is an intent |
 | an order | the client names the row; the host performs and prices | an intent |
-| a coin gun sale | the client names the prop; the host prices, mints and destroys | an intent ahead of the destroy |
+| a coin gun sale | the client names the prop; the host prices, mints and destroys | an ask; the client sells nothing itself |
 | a device's floppy slot | the host | a 1 Hz digest-gated poll; a peer claims the outcome of its own insert or eject, and the host's canonical is the answer |
 
 ## Wire messages
@@ -245,7 +248,7 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 | `UpgradeIntent` | a client to the host | the panel row's index, whether it is a level row or a module row, and whether it is a buy or a sell |
 | `OrderRequest`, `OrderRefused` | a client to the host; the host to one client | the items by row; a refusal and its reason |
 | `OrderQueue` | the host to all | a change to the delivery queue: a reset, an order queued (its items by row or by class), the first one taken off |
-| `CoinGunSell`, `CoinGunResult`, `CoinCollect` | a client to the host; the host to one client; a client to the host | the sold prop's key; the outcome; a coin the client tripped |
+| `CoinGunSell`, `CoinGunResult`, `CoinCollect` | a client to the host; the host to one client; a client to the host | the prop's key and the ask's number; the outcome; a coin the client tripped |
 | `FloppySlotState` | a peer to the host with a claim; the host to all with the canonical | one device's slot, or a set of them -- the server boxes' and the laptop's: the type, the writes, the rows and the save JSON, and the laptop's generation |
 
 ## Late join
@@ -272,7 +275,6 @@ an error line.
 
 | Limit | Evidence |
 |---|---|
-| A refused coin-gun sale has already destroyed the prop on the client, and no heal re-asserts it: a client authors that destruction before the arbiter answers, as its generator install does, whose refusal refunds the upgrade. The host rebuilds its key index periodically, so a refusal is rare | `[V]` `coop/items/coingun_sync` |
 | Map-placed coins are not enrolled as host-owned world actors. Their local collection can temporarily credit only the client until the host's balance changes | `[RD]` `coop/items/coingun_collect` leaves non-mirrored map coins native |
 | A coin mirror whose host coin is already gone is not cleared by a press: the press forwards, the host finds nothing to collect and answers nothing, and the mirror stays until the world actor's destroy removes it | `[RD]` `coop/items/coingun_collect` cancels the press and the host's unresolved branch only logs |
 | A client's earnings from a chest or an achievement reach only its own machine and are erased by the host's next broadcast | `[V]` `coop/world/balance_sync` is one-way |

@@ -31,12 +31,11 @@ struct Call { void* object; bool fromOurCode; };
 namespace fixture {
 coop::net::Session session;
 coop::net::Session* active = &session;
-bool coin = true, mirrored = true, captured = false, sendOk = true;
+bool coin = true, mirrored = true, sendOk = true;
 int forwarded = 0;
 }
 namespace I {
 bool IsCoinActor(void*) { return fixture::coin; }
-bool IsCapturedCoin(void*) { return fixture::captured; }
 coop::net::Session* Session() { return fixture::active; }
 }
 bool IsHostOwnedCoin(void*) { return fixture::mirrored; }
@@ -75,11 +74,6 @@ int main() {
     fixture::sendOk = true;
 
     fixture::mirrored = false;
-    fixture::captured = true;
-    const int before = fixture::forwarded;
-    check(localCollect(), "pre-barrier sale coin cannot grant phantom credit");
-    check(fixture::forwarded == before, "unpublished sale coin sends no intent");
-    fixture::captured = false;
     check(OnCollectVerb(press) == sg::Verdict::Run, "map coin retains native collection");
     fixture::mirrored = true;
     fixture::session.side = coop::net::Role::Host;

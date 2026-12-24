@@ -32,17 +32,19 @@ constexpr Row kRows[] = {
     {Action::UsingDevice, L10N_MARK("%1$s is using %2$s"), nullptr, Kind::Name},
     {Action::SoldFor, L10N_MARK_N("%1$s sold it for %2$lld point (the host's price)",
                                   "%1$s sold it for %2$lld points (the host's price)"), Kind::Count},
-    {Action::SellNoSuchProp, L10N_MARK("%1$s could not sell that: the host does not have it"), nullptr, Kind::None},
-    {Action::SellAlreadySold, L10N_MARK("%1$s could not sell that: it was already sold"), nullptr, Kind::None},
-    {Action::SellNoGun, L10N_MARK("%1$s could not sell that: no coin gun exists in the host's world"), nullptr,
+    {Action::SellNoSuchProp, L10N_MARK("%1$s could not sell that, and the item stays: the host does not have it"), nullptr, Kind::None},
+    {Action::SellAlreadySold, L10N_MARK("%1$s could not sell that, and the item stays: it was already sold"), nullptr, Kind::None},
+    {Action::SellNoGun, L10N_MARK("%1$s could not sell that, and the item stays: no coin gun exists in the host's world"), nullptr,
      Kind::None},
-    {Action::SellNotSellable, L10N_MARK("%1$s could not sell that: the host's store will not take it"), nullptr,
+    {Action::SellNotSellable, L10N_MARK("%1$s could not sell that, and the item stays: the host's store will not take it"), nullptr,
      Kind::None},
-    {Action::SellHostInternal, L10N_MARK("%1$s could not sell that: the host hit an internal error"), nullptr,
+    {Action::SellHostInternal, L10N_MARK("%1$s could not sell that, and the item stays: the host hit an internal error"), nullptr,
      Kind::None},
-    {Action::SellTooFarAway, L10N_MARK("%1$s could not sell that: the host does not see you next to it"), nullptr,
+    {Action::SellTooFarAway, L10N_MARK("%1$s could not sell that, and the item stays: the host does not see you next to it"), nullptr,
      Kind::None},
-    {Action::SellRefused, L10N_MARK("%1$s could not sell that"), nullptr, Kind::None},
+    {Action::SellTooFast, L10N_MARK("%1$s could not sell that, and the item stays: too many sales at once"), nullptr,
+     Kind::None},
+    {Action::SellRefused, L10N_MARK("%1$s could not sell that, and the item stays"), nullptr, Kind::None},
     {Action::OrderTooMany, L10N_MARK("%1$s could not order: too many items in one order"), nullptr, Kind::None},
     {Action::OrderUnknownItem, L10N_MARK("%1$s could not order: an item was not in the host's store"), nullptr,
      Kind::None},
@@ -92,6 +94,7 @@ coop::hint_feed::Kind KindOf(Action a) {
         return coop::hint_feed::Kind::Notice;
     case Action::UsingDevice:
     case Action::SellNoSuchProp:
+    case Action::SellTooFast:
     case Action::SellAlreadySold:
     case Action::SellNoGun:
     case Action::SellNotSellable:

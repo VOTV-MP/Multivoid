@@ -1,8 +1,8 @@
 // coop/items/coingun_sync.cpp -- the sale lane: a client shoots a prop, and the host prices and
-// mints. This file is the client half (the gun verb bracket, the coin capture, the
-// commit-or-release barrier, the outbound sale, the result the seller reads) plus the coin
-// birth instrument; the host's receiver is coingun_arbiter.cpp and the pickup is
-// coingun_collect.cpp. See coop/items/coingun_sync.h.
+// mints. This file is the client half (the gun verb bracket, the sale ask in place of the game's own
+// sellObject, the hint it mutes, the awaited asks, the result the seller reads) plus the coin birth
+// instrument; the host's receiver is coingun_arbiter.cpp and the pickup is coingun_collect.cpp. See
+// coop/items/coingun_sync.h.
 
 #include "coop/items/coingun_sync.h"
 
@@ -10,12 +10,13 @@
 
 #include "coop/comms/peer_action_feed.h"
 #include "coop/element/registry.h"
+#include "coop/net/net_clock.h"       // NowMs: an awaited ask's age
 #include "coop/props/prop_key_index.h"  // the key index, for the NoSuchProp diagnosis
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/net/wire_key_util.h"
 #include "coop/player/players_registry.h"
-#include "coop/session/world_load_episode.h"
-#include "coop/world/world_actor_sync.h"
+#include "coop/props/prop_act_lines.h"   // the host could not be asked
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -23,10 +24,11 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
-#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/profile.h"
 
 #include <atomic>
 #include <chrono>
@@ -52,7 +54,8 @@ namespace sg = ue_wrap::script_gate;
 const wchar_t* const kVerbNameCollect = L"actionOptionIndex";
 
 UE_FACT_FN(kRowPlayerHandUseLmb, "coingun_sync", nullptr, L"playerHandUse_LMB", AnyClass);
-UE_FACT_FN(kRowFinishSpawningActor, "coingun_sync", L"GameplayStatics", L"FinishSpawningActor", Declared);
+UE_FACT_FN(kRowSellObject, "coingun_sync", L"lib_C", L"sellObject", Declared);
+UE_FACT_FN(kRowAddHint, "coingun_sync", nullptr, L"addHint", AnyClass);
 
 namespace {
 
@@ -61,36 +64,31 @@ inline coop::net::Session* LoadSession() { return g_session.load(std::memory_ord
 
 std::atomic<bool> g_installed{false};
 std::atomic<bool> g_verbTried{false};
+bool g_sellTried = false;   // game thread: the watch on sellObject was asked, once
 
 // Resolved once at Install. The two classes are kept for the process: both are imports of the props
 // table, loaded with the boot menu, and a measured same-process rejoin kept each one's class object.
-ue_wrap::facts::Resolved g_finishSpawn;
 void* g_coinClass     = nullptr;
 void* g_gunClass      = nullptr;   // prop_coingun_C, the context gate
 
-// Diagnostics; they ride the event logs.
-std::atomic<unsigned long long> g_capturedCoins{0};
-std::atomic<unsigned long long> g_barrierDestroyed{0};
-std::atomic<unsigned long long> g_anomalyBirths{0};
-std::atomic<unsigned long long> g_salesSent{0};
-// The barrier queue: the client's coins captured inside the gun bracket, resolved at the next
-// pump tick. World-scoped objects crossing a frame boundary, so CachedObjRef. The capture is
-// per shot and conditional: a shot opens a group at the verb bracket, its coins land in it, and
-// the group is destroyed only if that shot sent a sale; a shot that authored nothing (the
-// world-load episode, the reconcile window, the kerfur capture, no name to send) releases its
-// coins rather than eating them, since a local artifact must not be suppressed until the
-// authoritative one is confirmed. A released coin is a client-local non-mirror: picking it up
-// credits this client only, a phantom the host's next balance move erases, while the prop's
-// destroy still replicates. So a release keeps the coins and loses the payment: better than
-// losing the prop, the coins and the explanation, not harmless.
-struct PendingShot {
-    std::vector<ue_wrap::CachedObjRef> coins;
-    bool authored = false;
+constexpr int kTagSell = 0x43475345;   // 'CGSE'
+constexpr int kTagHint = 0x43474854;   // 'CGHT'
+constexpr size_t kMaxAwaited = 8;      // sales asked and not yet answered
+constexpr uint64_t kAnswerBoundMs = 10000;   // an answer past this was lost: the bound of coop/props/prop_act_request.h
+
+// CLIENT, game thread: the sales asked and not yet answered, found by their number. One per prop, so a
+// second shot at a prop whose answer is awaited asks nothing.
+struct Awaited {
+    uint32_t seq = 0;
+    ue_wrap::CachedObjRef prop;
+    uint64_t atMs = 0;
 };
-std::mutex g_pendingMu;
-std::vector<PendingShot> g_pendingShots;
-
-
+std::vector<Awaited> g_awaited;
+uint32_t g_seq = 0;
+// Set while the running gun verb had its sellObject cancelled: the one "Cannot sell" hint the verb then
+// raises is not this sale's answer. Ends with the verb.
+bool g_muteSellHint = false;
+uint32_t g_asked = 0, g_answered = 0, g_unanswered = 0;
 
 }  // namespace
 
@@ -115,82 +113,99 @@ bool InVerb(const sg::Active& av, const wchar_t* name) {
 
 void*   CoinClass()        { return g_coinClass; }
 
-bool IsCapturedCoin(void* coin) {
-    if (!coin) return false;
-    std::lock_guard<std::mutex> lk(g_pendingMu);
-    for (const auto& shot : g_pendingShots)
-        for (const auto& ref : shot.coins)
-            if (ref.Get() == coin) return true;
-    return false;
-}
-
 }  // namespace internal
 
 namespace {
 
-using internal::IsCoinActor;
 using internal::InVerb;
 
-// The coin birth: a Func-thunk post on FinishSpawningActor, firing mid-bytecode inside the gun's
-// still-open bracket. Reads only: an engine call here corrupts, and sell applies an impulse to
-// this very coin after Finish returns.
-void OnFinishSpawnPost(void* /*context*/, void* /*sourceObject*/, void* spawned) {
-    if (!IsCoinActor(spawned)) return;
-
-    auto* s = LoadSession();
-    const bool isClient = s && s->connected() && s->role() == coop::net::Role::Client;
-    if (!isClient) return;                       // the HOST's coins are the real ones -- never touch
-
+// Whether this thread is inside the coin gun's own shot: a name watch matches on the verb's name alone, and
+// playerHandUse_LMB is declared by every hand-usable tool, so the context's class decides.
+bool InGunVerb() {
     const sg::Active av = sg::CurrentThreadCall();
-    const bool inGunVerb = InVerb(av, kRowPlayerHandUseLmb.Name());
-
-    if (inGunVerb) {
-        {
-            std::lock_guard<std::mutex> lk(g_pendingMu);
-            // The verb entry opens the group; a coin arriving with none open gets one rather than
-            // being dropped.
-            if (g_pendingShots.empty()) g_pendingShots.emplace_back();
-            g_pendingShots.back().coins.emplace_back();
-            g_pendingShots.back().coins.back().Set(spawned);   // a read + a stamp; no dispatch
-        }
-        g_capturedCoins.fetch_add(1, std::memory_order_relaxed);
-        UE_LOGI("coingun[client birth]: captured coin %p from our own shot -- held for the barrier, "
-                "which destroys it ONLY if this shot actually authored a sale", spawned);
-        return;
-    }
-
-    // Not our shot. A wire materialisation of a host coin is common; anything else fails open and
-    // must be loud: this gate keys on the verb and the collect cancel on mirror-ness, so a wrong or
-    // unresolved verb name fails them independently and would leave a client-local coin neither
-    // destroyed nor cancelled, crediting locally in silence.
-    if (coop::world_actor_sync::IsMaterializingMirror()) return;
-    if (coop::world_load_episode::InEpisode()) return;   // world-rebuild churn is not a signal
-
-    g_anomalyBirths.fetch_add(1, std::memory_order_relaxed);
-    UE_LOGE("coingun[ANOMALY]: a baocoin_C was born on this CLIENT outside BOTH the gun verb bracket "
-            "and a mirror materialization (actor=%p). Either the verb name stopped resolving (check "
-            "the gate's stats) or a producer we never censused exists. This coin will credit LOCALLY "
-            "and diverge.", spawned);
+    return InVerb(av, kRowPlayerHandUseLmb.Name()) && av.object && g_gunClass && R::ClassOf(av.object) == g_gunClass;
 }
 
-// The gun verb, observe-only. The collect verb has its own watch and callback in
-// coingun_collect.cpp.
-sg::Verdict OnVerbEntry(const sg::Call& b) {
-    // Open a shot group; the birth seam appends to it, the destroy seam marks it authored, and the
-    // barrier destroys its coins only if a sale went out. The context gate is not optional:
-    // a name watch matches on the verb name, and playerHandUse_LMB is declared by every hand-usable
-    // tool, so without it every knife swing would open and release an empty group. Read-only on the
-    // gun class, never resolved here: Install resolves it on the tick it becomes resident, and does not
-    // finish until it has. Until then no group opens and no birth seam is installed yet, so a shot's
-    // coins stay and nothing is sold, the safe direction; and both this gate and IsInCoinGunVerb must
-    // read rather than resolve, or they could disagree inside one shot.
-    auto* s = LoadSession();
-    if (!s || !s->connected() || s->role() != coop::net::Role::Client) return sg::Verdict::Run;
-    if (!b.object || !g_gunClass) return sg::Verdict::Run;
-    if (R::ClassOf(b.object) != g_gunClass) return sg::Verdict::Run;
-    std::lock_guard<std::mutex> lk(g_pendingMu);
-    g_pendingShots.emplace_back();
+// The gun verb's two edges: what a cancelled sale muted lasts for one verb.
+sg::Verdict OnVerbEntry(const sg::Call&) {
+    g_muteSellHint = false;
     return sg::Verdict::Run;
+}
+void OnVerbExit(const sg::Call&) { g_muteSellHint = false; }
+
+// CLIENT: the shot's sale is asked of the host instead of run here.
+void AskSale(coop::net::Session& s, void* prop) {
+    std::wstring key = prop ? ue_wrap::prop::GetInteractableKeyString(prop) : std::wstring();
+    if (key == L"None" || key.size() >= sizeof(coop::net::WireKey::data)) key.clear();
+    const coop::element::ElementId eid =
+        prop ? coop::element::Registry::Get().EidForActor(prop) : coop::element::kInvalidId;
+    coop::net::CoinGunSellPayload p{};
+    if (!key.empty()) coop::net::WireKeyFromString(key, p.key);
+    p.elementId = eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
+    if (key.empty() && p.elementId == 0u) {
+        // Neither a key nor an element id: no other player's world holds it, so there is no one to ask and the
+        // game's own "Cannot sell" is the answer.
+        UE_LOGI("coingun[client sale]: the shot's prop is not shared -- it is not sold");
+        return;
+    }
+    g_muteSellHint = true;
+    for (const Awaited& a : g_awaited)
+        if (a.prop.Is(prop)) return;
+    if (g_awaited.size() >= kMaxAwaited) {
+        UE_LOGW("coingun[client sale]: %zu sales await the host's answer -- this shot is not asked", g_awaited.size());
+        return;
+    }
+    p.seq = ++g_seq;
+    if (!s.SendReliable(coop::net::ReliableKind::CoinGunSell, &p, sizeof(p))) {
+        UE_LOGW("coingun[client sale]: CoinGunSell #%u did not send", p.seq);
+        coop::prop_act_lines::ShowNotAsked();
+        return;
+    }
+    Awaited a;
+    a.seq = p.seq;
+    a.prop.Set(prop);
+    a.atMs = coop::net::NowMs();
+    g_awaited.push_back(a);
+    ++g_asked;
+    UE_LOGI("coingun[client sale]: asked the host to sell key='%ls' eid=%u (#%u)", key.empty() ? L"None" : key.c_str(),
+            p.elementId, p.seq);
+}
+
+// lib_C::sellObject, run by the gun's shot on a client: the host prices and sells, so the body is cancelled and
+// the gun reads "not sold", on which it mints nothing and destroys nothing. A cancelled body leaves the caller's
+// out values as they were, so both are written here.
+sg::Verdict OnSellObjectPre(const sg::Call& c) {
+    auto* s = LoadSession();
+    if (!s || !s->connected() || s->role() != coop::net::Role::Client || !c.locals || !InGunVerb()) return sg::Verdict::Run;
+    static R::ParamOffset s_object{L"objectToSell"}, s_points{L"points"}, s_sold{L"sold"};
+    const int32_t oObject = s_object.Of(c.function), oPoints = s_points.Of(c.function), oSold = s_sold.Of(c.function);
+    uint8_t* points = oPoints >= 0 ? sg::OutParamPtr(c, oPoints) : nullptr;
+    uint8_t* sold = oSold >= 0 ? sg::OutParamPtr(c, oSold) : nullptr;
+    if (points) *reinterpret_cast<int32_t*>(points) = 0;
+    if (sold) *sold = 0;
+    if (!points || !sold) UE_LOGE("coingun[client sale]: sellObject's out values are not in its frame");
+    AskSale(*s, oObject >= 0 ? *reinterpret_cast<void* const*>(c.locals + oObject) : nullptr);
+    return sg::Verdict::Cancel;
+}
+
+// The gun's own "Cannot sell" after a cancelled sellObject: the one hint its graph raises in that verb.
+sg::Verdict OnAddHintPre(const sg::Call& c) {
+    if (c.tag != kTagHint || !g_muteSellHint || c.fromOurCode || !c.callerObject || !g_gunClass ||
+        R::ClassOf(c.callerObject) != g_gunClass)
+        return sg::Verdict::Run;
+    g_muteSellHint = false;
+    return sg::Verdict::Cancel;
+}
+
+// What the game's sell() does for the player who sold, on the seller's machine: the coin slot's sound and, for a
+// mint of bronze coins alone worth 100 points or more, the achievement the game gates on exactly that.
+void SellersOwnShare(int32_t points, bool allBronze) {
+    void* const sound = E::FindSound(L"SoundWave /Game/audio/effects/coinslot.coinslot");
+    void* const me = coop::players::Registry::Get().Local();
+    if (sound && me) E::PlaySound2D(me, sound, 1.f, 1.f, 0.f, true);
+    else UE_LOGW("coingun[client]: the coin slot's sound did not resolve");
+    if (points >= 100 && allBronze && !ue_wrap::profile::ProgressAchievement(L"bronzedog"))
+        UE_LOGW("coingun[client]: the bronzedog achievement did not progress");
 }
 
 // Host helpers.
@@ -205,6 +220,7 @@ coop::peer_action_feed::Action RefusalAction(coop::net::CoinGunResultCode code) 
         case coop::net::CoinGunResultCode::NotSellable:  return A::SellNotSellable;
         case coop::net::CoinGunResultCode::HostInternal: return A::SellHostInternal;
         case coop::net::CoinGunResultCode::TooFarAway:   return A::SellTooFarAway;
+        case coop::net::CoinGunResultCode::TooFast:      return A::SellTooFast;
         case coop::net::CoinGunResultCode::Sold:         break;
     }
     return A::SellRefused;
@@ -346,53 +362,6 @@ void DescribeCoin(void* coin, int32_t& outPoints, std::wstring& outMaterial) {
     outMaterial = R::ToString(R::NameOf(mat));
 }
 
-bool IsInCoinGunVerb() {
-    const sg::Active av = sg::CurrentThreadCall();
-    if (!InVerb(av, kRowPlayerHandUseLmb.Name())) return false;
-    // The correctness gate: a name watch matches on the verb name alone, and playerHandUse_LMB is
-    // declared by every hand-usable tool (the knife, the hacksaw, the flamethrower, the toolgun);
-    // without this a client destroying a keyed prop with any of them would author a sale and the
-    // host would mint coins for it. Read-only on the gun class, as in OnVerbEntry: the two gates
-    // must agree within a single bracket, so both read the value Install publishes.
-    if (!av.object || !g_gunClass) return false;
-    return R::ClassOf(av.object) == g_gunClass;
-}
-
-void SendSaleForDyingProp(const std::wstring& key, uint32_t elementId) {
-    auto* s = LoadSession();
-    if (!s || !s->connected()) return;
-    if (s->role() != coop::net::Role::Client) return;      // the host's own sale needs no wire
-    const uint32_t eid =
-        (elementId == static_cast<uint32_t>(coop::element::kInvalidId)) ? 0u : elementId;
-    if (key.empty() && eid == 0u) {
-        // The one "nothing to name" case: a keyless prop with no element row is unnameable in both
-        // identity domains. If this line appears for an ordinary keyed prop, the destroy seam's key
-        // read is the defect.
-        UE_LOGW("coingun[client sale]: the gun's victim has neither a save key nor an element id -- "
-                "nothing to name, so no sale is authored (the destroy still goes, i.e. today's "
-                "behaviour). If this line appears for an ordinary keyed prop, the destroy seam's "
-                "key read is the defect, not this lane.");
-        return;
-    }
-    coop::net::CoinGunSellPayload p{};
-    p.key.len = 0;
-    for (size_t i = 0; i < key.size() && i < sizeof(p.key.data); ++i)
-        p.key.data[p.key.len++] = static_cast<char>(key[i]);
-    p.elementId = eid;
-    s->SendReliable(coop::net::ReliableKind::CoinGunSell, &p, sizeof(p));
-    g_salesSent.fetch_add(1, std::memory_order_relaxed);
-    // This authorises the barrier to destroy the coins this shot spawned: set only after the send
-    // happened, on the group this shot opened, so every path that returned before here leaves its
-    // coins to be released.
-    {
-        std::lock_guard<std::mutex> lk(g_pendingMu);
-        if (!g_pendingShots.empty()) g_pendingShots.back().authored = true;
-    }
-    UE_LOGI("coingun[client sale]: sent CoinGunSell(key='%ls' eid=%u) -- rides IN FRONT of our own "
-            "unchanged PropDestroy on this lane, so the host mints while its copy is still alive",
-            key.empty() ? L"None" : key.c_str(), eid);
-}
-
 void Tick() {
     // The host's key index, periodically: every NoSuchProp refusal is a lookup into it, and the
     // refusal alone cannot say whether the key was wrong or the index not seeded. On the tick rather
@@ -419,46 +388,16 @@ void Tick() {
         if ((sSweepN++ % 125u) == 0u) internal::SweepSoldSet();
     }
 
-    // The barrier: commit or release, per shot. The bracket that opened each group completed
-    // synchronously on this thread before this runs, so `authored` is final.
-    std::vector<PendingShot> shots;
-    {
-        std::lock_guard<std::mutex> lk(g_pendingMu);
-        if (g_pendingShots.empty()) return;
-        shots.swap(g_pendingShots);
-    }
-    size_t destroyed = 0, released = 0, releasedShots = 0;
-    for (auto& shot : shots) {
-        if (!shot.authored) {
-            // No sale went out for this shot, so there is no authoritative coin to defer to; ours
-            // are left alone, and they credit locally.
-            released += shot.coins.size();
-            ++releasedShots;
-            continue;
-        }
-        for (auto& ref : shot.coins) {
-            void* actor = ref.Get();             // null if dead, or if the world moved on
-            if (!actor) continue;
-            E::DestroyActor(actor);
-            ++destroyed;
-            g_barrierDestroyed.fetch_add(1, std::memory_order_relaxed);
-        }
-    }
-    if (released) {
-        UE_LOGW("coingun[barrier]: RELEASED %zu coin(s) from %zu shot(s) that authored NO sale -- they "
-                "stay in the world, and picking them up credits THIS CLIENT ONLY (a phantom the "
-                "host's next balance move erases -- residual A13), while the prop's own destroy still "
-                "replicates. So this degrades to the pre-A37 LOSS, not to single-player: strictly "
-                "better than eating the coins too, not harmless. If this fires, the sale was blocked "
-                "upstream (world-load episode / reconcile window / kerfur capture / no name to send) "
-                "and THAT is the thing to fix.", released, releasedShots);
-    }
-    if (destroyed) {
-        UE_LOGI("coingun[barrier]: destroyed %zu of our own client-side coins across %zu authored "
-                "shot(s) (captured=%llu, total destroyed=%llu)", destroyed,
-                shots.size() - releasedShots,
-                g_capturedCoins.load(std::memory_order_relaxed),
-                g_barrierDestroyed.load(std::memory_order_relaxed));
+    // The client half: an ask with no answer past the bound ends, so its prop can be shot again. A late answer
+    // still says its sentence.
+    if (g_awaited.empty()) return;
+    const uint64_t now = coop::net::NowMs();
+    for (auto it = g_awaited.begin(); it != g_awaited.end();) {
+        if (now - it->atMs < kAnswerBoundMs) { ++it; continue; }
+        ++g_unanswered;
+        UE_LOGW("coingun[client sale]: no answer to sale #%u in %llu ms -- its prop can be shot again", it->seq,
+                static_cast<unsigned long long>(kAnswerBoundMs));
+        it = g_awaited.erase(it);
     }
 }
 
@@ -474,6 +413,9 @@ void OnReliableResult(const uint8_t* payload, int len) {
     coop::net::CoinGunResultPayload r{};
     std::memcpy(&r, payload, sizeof(r));
     const auto code = static_cast<coop::net::CoinGunResultCode>(r.code);
+    ++g_answered;
+    for (auto it = g_awaited.begin(); it != g_awaited.end(); ++it)
+        if (it->seq == r.seq) { g_awaited.erase(it); break; }
 
     // Feedback about the player's own action: a confirmation or a refusal, which no setting hides.
     const auto local = static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId());
@@ -483,62 +425,54 @@ void OnReliableResult(const uint8_t* payload, int len) {
         // sell printed can name a different number than the host minted, and saying the host's
         // makes that visible.
         coop::peer_action_feed::AnnounceCount(local, coop::peer_action_feed::Action::SoldFor, r.points);
-        UE_LOGI("coingun[client]: CoinGunResult code=%u points=%d -- sold", static_cast<unsigned>(r.code),
-                r.points);
+        SellersOwnShare(r.points, r.allBronze != 0);
+        UE_LOGI("coingun[client]: CoinGunResult #%u code=%u points=%d allBronze=%u -- sold", r.seq,
+                static_cast<unsigned>(r.code), r.points, static_cast<unsigned>(r.allBronze));
     } else {
         const auto action = RefusalAction(code);
         coop::peer_action_feed::Announce(local, action);
-        UE_LOGI("coingun[client]: CoinGunResult code=%u points=%d -- refused", static_cast<unsigned>(r.code),
-                r.points);
+        UE_LOGI("coingun[client]: CoinGunResult #%u code=%u -- refused", r.seq, static_cast<unsigned>(r.code));
     }
 }
 
 void OnDisconnect() {
     // The session summary: one grep answers whether this lane did anything at all this run.
-    UE_LOGI("coingun[sale]: SESSION SUMMARY -- salesSent=%llu coins{captured=%llu "
-            "barrierDestroyed=%llu anomalyBirths=%llu} pendingShots=%zu",
-            g_salesSent.load(std::memory_order_relaxed),
-            g_capturedCoins.load(std::memory_order_relaxed),
-            g_barrierDestroyed.load(std::memory_order_relaxed),
-            g_anomalyBirths.load(std::memory_order_relaxed),
-            g_pendingShots.size());
+    UE_LOGI("coingun[sale]: SESSION SUMMARY -- asked=%u answered=%u unanswered=%u awaiting=%zu", g_asked, g_answered,
+            g_unanswered, g_awaited.size());
     internal::OnDisconnectCollect();   // the collect lane dumps its own half
 
-    // Every world-scoped thing goes; the resolved class, function and CDO pointers stay, and the
-    // counters stay monotonic so the summary spans the whole process.
+    // Every world-scoped thing goes; the resolved class, function and CDO pointers stay.
     internal::OnDisconnectArbiter();   // the host half clears its own world-scoped state
-    {
-        std::lock_guard<std::mutex> lk(g_pendingMu);
-        g_pendingShots.clear();
-    }
+    g_awaited.clear();
+    g_muteSellHint = false;
 }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    // Both lanes must be done before this stops running: the sale lane needs FinishSpawningActor
-    // and sellObject, the collect lane the coin's overlap delegate, so either can resolve first,
-    // and gating on one latch alone would strand the other.
+    // Both lanes must be done before this stops running: the sale lane needs sellObject and the host half's
+    // resolves, the collect lane the coin's overlap delegate, so either can resolve first, and gating on one latch
+    // alone would strand the other.
     if (g_installed.load(std::memory_order_acquire) && internal::CollectInstalled()) return;
     // The coin and gun classes are one index lookup each, every tick until found: one still loading
     // answers null and is asked for again. The resolves below them are bound to one tick in 125, about
-    // every 2 s: the arbiter's lib_C default object and GameplayStatics are found by walking the whole
-    // array, which a miss would pay on every tick at the pump rate.
+    // every 2 s: the lib_C default object and GameplayStatics are found by walking the whole array, which a
+    // miss would pay on every tick at the pump rate.
     if (!g_coinClass) g_coinClass = ue_wrap::object_index::ClassByName(kCoinClassName);
     if (!g_gunClass)  g_gunClass  = ue_wrap::object_index::ClassByName(kGunClassName);
     static uint32_t sResolveN = 0;
     if ((sResolveN++ % 125u) != 0u) return;
 
     internal::InstallArbiter();   // the HOST half's own resolves, inside this same throttle
-    if (!g_finishSpawn) g_finishSpawn = ue_wrap::facts::Resolve(kRowFinishSpawningActor);
-    // The gun verb's name watch is asked once; the collect verb has its own registration in the collect lane.
+    // The name watches are asked once: a refusal is final for this game build.
     if (!g_verbTried.exchange(true, std::memory_order_acq_rel)) {
-        // A refusal is final for this game build: one attempt, the outcome said once.
-        if (sg::WatchName(kRowPlayerHandUseLmb, kVerbCoinGunUse, &OnVerbEntry, nullptr))
+        if (sg::WatchName(kRowPlayerHandUseLmb, kVerbCoinGunUse, &OnVerbEntry, &OnVerbExit))
             UE_LOGI("coingun[sale]: the verb '%ls' (tag=%d) is registered at the script-body gate",
                     kRowPlayerHandUseLmb.Name(), kVerbCoinGunUse);
         else
-            UE_LOGE("coingun[sale]: the gate refused the verb '%ls' -- the gun's shot is not bracketed",
-                    kRowPlayerHandUseLmb.Name());
+            UE_LOGE("coingun[sale]: the gate refused the verb '%ls' -- the gun's shot is not bracketed, and a client's "
+                    "sale runs on its own machine", kRowPlayerHandUseLmb.Name());
+        if (!sg::WatchName(kRowAddHint, kTagHint, &OnAddHintPre, nullptr))
+            UE_LOGE("coingun[sale]: the gate refused the watch on addHint -- the gun says \"Cannot sell\" on an asked sale");
     }
 
     // The collect lane's install runs after the class resolve above (it reads CoinClass) and
@@ -547,20 +481,20 @@ void Install(coop::net::Session* session) {
     internal::InstallCollect();
 
     if (g_installed.load(std::memory_order_acquire)) return;          // sale lane already done
-    // The client barrier's install is gated on the host arbiter's sellObject resolve, which it does
-    // not depend on; a client whose lib_C CDO never resolves gets no barrier. Filed as its own
-    // item.
-    // The gun class too: the verb's gate reads it, and nothing resolves it once this is done.
-    if (!g_coinClass || !g_gunClass || !g_finishSpawn || !internal::ArbiterResolved()) return;
-
-    if (!ue_wrap::ufunction_hook::InstallPostHook(g_finishSpawn, &OnFinishSpawnPost)) {
-        UE_LOGE("coingun[sale]: FinishSpawningActor POST install FAILED -- the client-coin barrier is "
-                "DISABLED, so a client's own coins would survive its shot");
-        return;
+    if (!g_sellTried) {
+        const ue_wrap::facts::Resolved sellObject = ue_wrap::facts::Resolve(kRowSellObject);
+        if (sellObject) {
+            g_sellTried = true;
+            if (sg::Watch(sellObject, kTagSell, &OnSellObjectPre, nullptr))
+                UE_LOGI("coingun[sale]: the watch on lib_C::sellObject is registered");
+            else
+                UE_LOGE("coingun[sale]: the gate refused the watch on lib_C::sellObject -- a client's sale runs on its "
+                        "own machine");
+        }
     }
-    g_installed.store(true, std::memory_order_release);
-    UE_LOGI("coingun[sale]: installed -- verb bracket + FinishSpawningActor POST. baocoin_C is on the "
-            "WorldActor allowlist and prop_coingun_C on the EX-spawn source list.");
+    // The gun class too: the verb's gate reads it, and nothing resolves it once this is done.
+    if (g_coinClass && g_gunClass && g_sellTried && internal::ArbiterResolved())
+        g_installed.store(true, std::memory_order_release);
 }
 
 }  // namespace coop::coingun_sync
