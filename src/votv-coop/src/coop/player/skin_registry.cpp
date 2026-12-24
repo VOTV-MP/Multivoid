@@ -23,10 +23,12 @@ namespace fs = std::filesystem;
 std::vector<SkinEntry> g_entries;
 bool g_scanned = false;
 
-// Builtin skins: the game's own anthro-kerfur bodies, loaded by asset path. No pak, and materials
+// The shipped skins, by number. APPEND ONLY: a number never moves and is never reused.
+
+// The built-in ones are the game's own anthro-kerfur bodies, loaded by asset path. No pak, and materials
 // ship WITH the mesh, so client_model applies no 'tex' MID override for them.
 //
-// Every entry passed the four-check census: the Skeleton import is kerfurOmegaV1_Skeleton (the
+// Every built-in entry passed the four-check census: the Skeleton import is kerfurOmegaV1_Skeleton (the
 // player-body rig), refskel bone 0 is rootKerfur, every refskel bone exists in the skeleton asset,
 // and exactly one SkeletalMesh export is named for the stem (the LoadObject path). Sharing the
 // Skeleton asset is not enough -- sk/assbreather points at the same skeleton but its root bone is
@@ -36,49 +38,66 @@ bool g_scanned = false;
 // Re-check those four properties at every game-version re-target before trusting this table.
 // kerfurOmega_KelSkin is deliberately absent: dr_kel already provides that look through the
 // pristine native mesh.
-struct BuiltinSkin { const char* name; const wchar_t* path; };
-constexpr BuiltinSkin kBuiltinSkins[] = {
-    { "kerfur_omega",          L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1.kerfurOmegaV1" },
-    { "kerfur_omega_h",        L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_h.kerfurOmegaV1_h" },
-    { "kerfur_omega_m",        L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_m.kerfurOmegaV1_m" },
-    { "kerfur_omega_nc",       L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_nc.kerfurOmegaV1_nc" },
-    { "kerfur_maid",           L"/Game/meshes/kerfurAnthro/sk/KerfurO_maid.KerfurO_maid" },
-    { "kerfur_ariral",         L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_ariralSkin.kerfurOmega_ariralSkin" },
-    { "kerfur_ariral_suit",    L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_ariralSuitSkin.kerfurOmega_ariralSuitSkin" },
-    { "kerfur_keljoy",         L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_keljoySkin.kerfurOmega_keljoySkin" },
-    { "kerfur_mannequin",      L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_mannequinSkin.kerfurOmega_mannequinSkin" },
-    { "skerfuro",              L"/Game/meshes/kerfurAnthro/sk/skerfuro.skerfuro" },
-    { "scrappy_keith",         L"/Game/meshes/kerfurAnthro/sk/ScrappyKeith.ScrappyKeith" },
-    { "kerfur_antibreather",   L"/Game/meshes/antibreather/kerfurOmega_antibreatherSkin.kerfurOmega_antibreatherSkin" },
-    { "kerfur_argplush",       L"/Game/meshes/arg/oskin/kerfurOmega_argplushSkin.kerfurOmega_argplushSkin" },
-    { "kerfur_alien",          L"/Game/meshes/ayyLmaoFigure/kerfurOmega_alienSkin.kerfurOmega_alienSkin" },
-    { "kerfur_fleshly",        L"/Game/meshes/bonerman/kerfurOmega_fleshlySkin.kerfurOmega_fleshlySkin" },
-    { "kerfur_skeleton",       L"/Game/meshes/bonerman/kerfurOmega_skeletonSkin.kerfurOmega_skeletonSkin" },
-    { "kerfur_vargskeleton",   L"/Game/meshes/bonerman/kerfurOmega_vargskeletonSkin.kerfurOmega_vargskeletonSkin" },
-    { "kerfur_maxwell",        L"/Game/meshes/dingus/kerfurOmega_maxwellskin.kerfurOmega_maxwellskin" },
-    { "kerfur_erie",           L"/Game/meshes/eriePlush/kerfurOmega_erieSkin.kerfurOmega_erieSkin" },
-    { "kerfur_erie_v4",        L"/Game/meshes/eriev4/kerfurOmega_erieV4Skin.kerfurOmega_erieV4Skin" },
-    { "kerfur_igetis",         L"/Game/meshes/igetis/kerfurOmega_igetisSkin.kerfurOmega_igetisSkin" },
-    { "kerfur_monique",        L"/Game/meshes/kerfurAnthro/kerfurOmega_moniqueSkin.kerfurOmega_moniqueSkin" },
-    { "kerfur_krampus",        L"/Game/meshes/krampus/kerfurOmega_krampusSkin.kerfurOmega_krampusSkin" },
-    { "kerfur_mynet",          L"/Game/meshes/mynetSkin/kerfurOmega_mynetSkin.kerfurOmega_mynetSkin" },
-    { "kerfur_furfur",         L"/Game/meshes/wendussy/kerfurOmega_furfurSkin.kerfurOmega_furfurSkin" },
+constexpr ShippedSkin kShipped[] = {
+    {  1, kNativeSkinName,       nullptr, nullptr },
+    {  2, "kerfur_omega",        L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1.kerfurOmegaV1", nullptr },
+    {  3, "kerfur_omega_h",      L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_h.kerfurOmegaV1_h", nullptr },
+    {  4, "kerfur_omega_m",      L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_m.kerfurOmegaV1_m", nullptr },
+    {  5, "kerfur_omega_nc",     L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_nc.kerfurOmegaV1_nc", nullptr },
+    {  6, "kerfur_maid",         L"/Game/meshes/kerfurAnthro/sk/KerfurO_maid.KerfurO_maid", nullptr },
+    {  7, "kerfur_ariral",       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_ariralSkin.kerfurOmega_ariralSkin",
+       nullptr },
+    {  8, "kerfur_ariral_suit",
+       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_ariralSuitSkin.kerfurOmega_ariralSuitSkin", nullptr },
+    {  9, "kerfur_keljoy",       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_keljoySkin.kerfurOmega_keljoySkin",
+       nullptr },
+    { 10, "kerfur_mannequin",
+       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_mannequinSkin.kerfurOmega_mannequinSkin", nullptr },
+    { 11, "skerfuro",            L"/Game/meshes/kerfurAnthro/sk/skerfuro.skerfuro", nullptr },
+    { 12, "scrappy_keith",       L"/Game/meshes/kerfurAnthro/sk/ScrappyKeith.ScrappyKeith", nullptr },
+    { 13, "kerfur_antibreather",
+       L"/Game/meshes/antibreather/kerfurOmega_antibreatherSkin.kerfurOmega_antibreatherSkin", nullptr },
+    { 14, "kerfur_argplush",     L"/Game/meshes/arg/oskin/kerfurOmega_argplushSkin.kerfurOmega_argplushSkin",
+       nullptr },
+    { 15, "kerfur_alien",        L"/Game/meshes/ayyLmaoFigure/kerfurOmega_alienSkin.kerfurOmega_alienSkin",
+       nullptr },
+    { 16, "kerfur_fleshly",      L"/Game/meshes/bonerman/kerfurOmega_fleshlySkin.kerfurOmega_fleshlySkin",
+       nullptr },
+    { 17, "kerfur_skeleton",     L"/Game/meshes/bonerman/kerfurOmega_skeletonSkin.kerfurOmega_skeletonSkin",
+       nullptr },
+    { 18, "kerfur_vargskeleton",
+       L"/Game/meshes/bonerman/kerfurOmega_vargskeletonSkin.kerfurOmega_vargskeletonSkin", nullptr },
+    { 19, "kerfur_maxwell",      L"/Game/meshes/dingus/kerfurOmega_maxwellskin.kerfurOmega_maxwellskin",
+       nullptr },
+    { 20, "kerfur_erie",         L"/Game/meshes/eriePlush/kerfurOmega_erieSkin.kerfurOmega_erieSkin", nullptr },
+    { 21, "kerfur_erie_v4",      L"/Game/meshes/eriev4/kerfurOmega_erieV4Skin.kerfurOmega_erieV4Skin", nullptr },
+    { 22, "kerfur_igetis",       L"/Game/meshes/igetis/kerfurOmega_igetisSkin.kerfurOmega_igetisSkin", nullptr },
+    { 23, "kerfur_monique",      L"/Game/meshes/kerfurAnthro/kerfurOmega_moniqueSkin.kerfurOmega_moniqueSkin",
+       nullptr },
+    { 24, "kerfur_krampus",      L"/Game/meshes/krampus/kerfurOmega_krampusSkin.kerfurOmega_krampusSkin",
+       nullptr },
+    { 25, "kerfur_mynet",        L"/Game/meshes/mynetSkin/kerfurOmega_mynetSkin.kerfurOmega_mynetSkin", nullptr },
+    { 26, "kerfur_furfur",       L"/Game/meshes/wendussy/kerfurOmega_furfurSkin.kerfurOmega_furfurSkin",
+       nullptr },
+    // The four starter scientists ship as one bundle, scientists.pak. UE mounts every pak under
+    // LogicMods and assets resolve by their internal package paths, so all the registry needs from a
+    // bundle is which skin names its presence vouches for. The bundle stem itself is never offered.
+    { 27, "walter_v1sc",         nullptr, "scientists" },
+    { 28, "sci_v1sc",            nullptr, "scientists" },
+    { 29, "rvi_scientist_v1sc",  nullptr, "scientists" },
+    { 30, "luther_v1sc",         nullptr, "scientists" },
 };
 
-// Bundle paks: one .pak carrying several skins -- the four starter scientists ship as one
-// scientists.pak. UE mounts every pak under LogicMods and assets resolve by their internal
-// package paths, so all the registry needs from a bundle is which skin names its presence
-// vouches for. The bundle stem itself is never offered as a skin.
-struct SkinBundle { const char* pakStem; const char* members[8]; };
-constexpr SkinBundle kSkinBundles[] = {
-    { "scientists", { "walter_v1sc", "sci_v1sc", "rvi_scientist_v1sc",
-                      "luther_v1sc", nullptr } },
-};
-
-const SkinBundle* BundleForStem(const std::string& stem) {
-    for (const auto& b : kSkinBundles)
-        if (stem == b.pakStem) return &b;
+const ShippedSkin* FindShipped(const std::string& name) {
+    for (const ShippedSkin& s : kShipped)
+        if (name == s.name) return &s;
     return nullptr;
+}
+
+bool IsBundleStem(const std::string& stem) {
+    for (const ShippedSkin& s : kShipped)
+        if (s.bundle && stem == s.bundle) return true;
+    return false;
 }
 
 // The pak in `dirW` that provides `skin`: its own <skin>.pak, or the bundle pak listing it; empty when the directory has none.
@@ -87,13 +106,10 @@ fs::path PakProvidingSkin(const std::wstring& dirW, const char* skin) {
     fs::path own = fs::path(dirW) / skin;
     own += L".pak";
     if (fs::is_regular_file(own, ec)) return own;
-    for (const auto& b : kSkinBundles) {
-        for (const char* const* m = b.members; *m; ++m) {
-            if (std::string(*m) != skin) continue;
-            fs::path bp = fs::path(dirW) / b.pakStem;
-            bp += L".pak";
-            if (fs::is_regular_file(bp, ec)) return bp;
-        }
+    if (const ShippedSkin* s = FindShipped(skin); s && s->bundle) {
+        fs::path bp = fs::path(dirW) / s->bundle;
+        bp += L".pak";
+        if (fs::is_regular_file(bp, ec)) return bp;
     }
     return {};
 }
@@ -112,10 +128,22 @@ bool IsValidSkinName(const std::string& name) {
     return true;
 }
 
-const wchar_t* BuiltinSkinPath(const std::string& name) {
-    for (const auto& b : kBuiltinSkins)
-        if (name == b.name) return b.path;
+std::span<const ShippedSkin> ShippedSkins() { return kShipped; }
+
+uint8_t ShippedNumber(const std::string& name) {
+    const ShippedSkin* s = FindShipped(name);
+    return s ? s->number : 0;
+}
+
+const char* ShippedName(uint8_t number) {
+    for (const ShippedSkin& s : kShipped)
+        if (s.number == number) return s.name;
     return nullptr;
+}
+
+const wchar_t* BuiltinSkinPath(const std::string& name) {
+    const ShippedSkin* s = FindShipped(name);
+    return s ? s->builtinPath : nullptr;
 }
 
 std::vector<std::wstring> PakDirs();  // defined below (the LogicMods subdir scan)
@@ -209,7 +237,8 @@ const std::vector<SkinEntry>& Entries(bool rescan) {
 
     // Builtin kerfur skins: always offered (game assets, no pak).
     std::error_code ec;
-    for (const auto& b : kBuiltinSkins) g_entries.push_back({b.name});
+    for (const ShippedSkin& s : kShipped)
+        if (s.builtinPath) g_entries.push_back({s.name});
 
     if (dirs.empty()) {
         UE_LOGW("skin_registry: no LogicMods pak subdirectory found -- dr_kel + builtins only");
@@ -246,9 +275,10 @@ const std::vector<SkinEntry>& Entries(bool rescan) {
                 continue;
             }
             // A bundle pak contributes its MEMBER skins, never its own stem.
-            if (const SkinBundle* bundle = BundleForStem(stem)) {
-                for (const char* const* m = bundle->members; *m; ++m) {
-                    std::string member(*m);
+            if (IsBundleStem(stem)) {
+                for (const ShippedSkin& s : kShipped) {
+                    if (!s.bundle || stem != s.bundle) continue;
+                    std::string member(s.name);
                     if (std::find(seen.begin(), seen.end(), member) != seen.end())
                         continue;
                     seen.push_back(member);

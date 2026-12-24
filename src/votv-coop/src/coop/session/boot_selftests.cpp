@@ -7,6 +7,7 @@
 #include "coop/interactables/atv_seat_table.h"
 #include "coop/net/beat_gap.h"
 #include "coop/player/nickname_arbiter.h"
+#include "coop/player/skin_registry.h"
 #include "coop/props/active_drive.h"
 #include "coop/props/prop_drive_rules.h"
 #include "coop/props/prop_record_claims.h"
@@ -56,6 +57,9 @@ void RunOnce() {
     static const bool kSeatRowsOk = coop::atv_seat_table::RunRowsSelftest();
     // And the bound on the lobby heartbeat's asked beats, from given times: a drill would need a clock to see it.
     static const bool kBeatGapOk = coop::net::RunBeatGapSelftest();
+    // And the shipped skins' numbers, which peers of other versions read: each pinned to its name.
+    static const bool kShippedSkinsOk = coop::skins::RunSelftest();
+    (void)kShippedSkinsOk;
     (void)kBeatGapOk;
     (void)kSeatRowsOk;
     (void)kJoinDrainingOk;

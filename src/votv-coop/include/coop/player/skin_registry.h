@@ -5,7 +5,7 @@
 // by game asset path, so no pak is needed; converter paks under LogicMods carry the rest,
 // a single-skin pak's stem being both the skin name and the package name the runtime
 // loads. A BUNDLE pak carries several skins, and since assets are addressed by their
-// internal paths its filename says nothing: kSkinBundles maps a stem to its members. A skin's
+// internal paths its filename says nothing: the shipped table names a bundle's members. A skin's
 // picture is not read from a file beside the pak: ui/skin_thumbs shoots it from the preview mannequin.
 //
 // The catalog half is filesystem only and Entries() has game-thread callers only (the Profile
@@ -16,6 +16,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,26 @@ namespace coop::skins {
 // The native (pak-less) skin: Dr. Kel, the stock player body.
 inline constexpr const char* kNativeSkinName = "dr_kel";
 
+// A shipped skin: one that every install of this game and mod has a name for. Its number crosses the wire, so it is
+// written beside the name and the table is append-only: a number never moves and is never reused, since a host may admit
+// another mod version. Numbers do not follow what lies on the disk: a scientist's number stands where the scientists'
+// pak is missing.
+struct ShippedSkin {
+    uint8_t number;
+    const char* name;
+    const wchar_t* builtinPath;  // the game's own body mesh; nullptr for the stock body and a pak skin
+    const char* bundle;          // the stem of the bundle pak that carries it; nullptr for every other
+};
+
+// The table, in number order; the number of a name (0 = not shipped); the name of a number (nullptr = a number this
+// build does not know). Pure table lookups, any thread.
+std::span<const ShippedSkin> ShippedSkins();
+uint8_t ShippedNumber(const std::string& name);
+const char* ShippedName(uint8_t number);
+
+// The boot selftest (once per process): every number that exists, pinned to its name. Logs
+// `skin_registry selftest: N/N PASS` or the first failing case. Returns the verdict.
+bool RunSelftest();
 
 // Pick a random skin for a NEW player identity from the curated starter list, filtered to
 // what the installed paks actually PROVIDE. "Provides" is the load-bearing word: it asks
