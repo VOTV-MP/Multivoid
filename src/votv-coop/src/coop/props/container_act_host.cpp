@@ -14,7 +14,6 @@
 #include "coop/net/session.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/container_act_wire.h"
-#include "coop/props/pack_handover.h"
 #include "coop/props/prop_record_wire.h"
 #include "coop/props/container_record_edit.h"
 #include "coop/props/container_slice_wire.h"
@@ -106,6 +105,7 @@ struct VerdictCount {
     uint32_t gones = 0;
 };
 bool g_holdReplies = false;
+EquipFamily g_equip{};
 bool g_noEscrow = false;
 int g_insertNotReady = 0;   // dev: 1 a put's insert (Source::Wire) answers NotReady; 2 a restore (Source::Host) too
 std::vector<QueuedReply> g_queuedReplies;
@@ -282,11 +282,12 @@ void SendTruth(uint8_t slot, uint32_t eid) { coop::props::container_truth::SendT
 void ReadInputs(uint8_t slot, const caw::Request& q, internal::Inputs& in, uint16_t& foundIndex) {
     in.worldReady = g_session->IsSlotWorldReady(slot);
     if (!in.worldReady) return;
-    in.served = q.family >= static_cast<uint8_t>(ContainerActFamily::Take) &&
-                q.family <= static_cast<uint8_t>(ContainerActFamily::Equip);
-    if (!in.served) return;
     const bool equip = q.family == static_cast<uint8_t>(ContainerActFamily::Equip);
-    in.holdsWait = equip ? coop::props::pack_handover::Waits(q.eid)
+    in.served = equip ? g_equip.judged != nullptr
+                      : q.family == static_cast<uint8_t>(ContainerActFamily::Take) ||
+                            q.family == static_cast<uint8_t>(ContainerActFamily::PutRecord);
+    if (!in.served) return;
+    in.holdsWait = equip ? g_equip.waits(q.eid)
                          : cas::Live().WaitsOnHolds(q.family != static_cast<uint8_t>(ContainerActFamily::Take), q.eid, slot);
     if (in.holdsWait) return;
     in.reach = cr::Judge(*g_session, slot, q.eid).reach;
@@ -297,7 +298,7 @@ void ReadInputs(uint8_t slot, const caw::Request& q, internal::Inputs& in, uint1
         default:                        in.container = internal::Container::Gone; break;
     }
     if (in.container != internal::Container::Ready || in.reach == cr::Reach::Unreachable) return;
-    if (equip) in.found = coop::props::pack_handover::IsPack(q.eid);
+    if (equip) in.found = g_equip.isPack(q.eid);
     if (q.family != static_cast<uint8_t>(ContainerActFamily::Take)) return;
     // Past Probe the only failure of the read is Unreadable, a count over the cap: permanent, so the record is gone.
     std::vector<SR::SaveRecord> recs;
@@ -438,7 +439,7 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& item) {
 
     NoteWaited(slot, item);
     coop::net::ContainerActReplyPayload reply = ReplyOf(v, q.id);
-    if (equip && coop::props::pack_handover::Judged(slot, q.eid, reply)) v = internal::Verdict::Refused;
+    if (equip && g_equip.judged && g_equip.judged(slot, q.eid, reply)) v = internal::Verdict::Refused;
     bool sent = true;
     if (v == internal::Verdict::Grant && g_holdReplies) g_queuedReplies.push_back(QueuedReply{slot, reply});
     else sent = Answer(slot, reply);
@@ -527,6 +528,8 @@ void Install(coop::net::Session* session) {
     g_session = session;
     overlap::Install(session);
 }
+
+void SetEquipFamily(const EquipFamily& family) { g_equip = family; }
 
 bool OwesRestore(uint32_t eid) {
     return std::any_of(g_restoreOwed.begin(), g_restoreOwed.end(), [eid](const Owed& o) { return o.hold.eid == eid; });

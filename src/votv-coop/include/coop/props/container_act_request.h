@@ -35,6 +35,7 @@ void Tick();            // settles the take watch; sends the commits the transpo
 void OnDisconnect();    // the pending record, the replay latch, the expired list, the unsent commits, both seq counters,
                         // the line timers
 void OnReply(const coop::net::ContainerActReplyPayload& p);
+void SetEquipGranted(void (*granted)());   // what the owner of the Equip family does when an equip is granted
 
 // True while a granted act's replay runs on this peer; the verb watch reads it. Game thread.
 bool InReplay();

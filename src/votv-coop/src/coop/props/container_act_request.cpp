@@ -13,7 +13,6 @@
 #include "coop/props/container_contents_io.h"
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/container_slice_wire.h"
-#include "coop/props/pack_handover.h"
 #include "coop/session/net_pump.h"
 
 #include "l10n/l10n.h"
@@ -77,6 +76,7 @@ Latch g_latch;
 uint32_t g_takeDoneUnread = 0;   // takes committed done although the press's count could not be read back
 uint32_t g_staleGrantAborts = 0; // grants aborted for their age instead of replayed
 uint8_t g_lastRefusal = 0;       // the reason of the refusal of the open or last ask, 0 when none
+void (*g_equipGranted)() = nullptr;
 bool g_holdReplay = false;       // dev (dev:: below): a take's or a put's grant parks its replay
 bool g_doubleAbort = false;      // dev: a take's abort commit is sent twice
 dev::Take g_lastTake;            // the last take's commit as it was sent; the drills read it
@@ -614,7 +614,7 @@ void OnReply(const coop::net::ContainerActReplyPayload& p) {
             ReplayPut();
             break;
         case ContainerActFamily::Equip:
-            coop::props::pack_handover::OnGranted();
+            if (g_equipGranted) g_equipGranted();
             break;
         default:
             SendCommit(g_rec.id, g_rec.eid, 0);
@@ -624,6 +624,8 @@ void OnReply(const coop::net::ContainerActReplyPayload& p) {
         return;
     }
 }
+
+void SetEquipGranted(void (*granted)()) { g_equipGranted = granted; }
 
 void OnDisconnect() {
     Close();

@@ -248,12 +248,60 @@ ContainerActReason HandOver(uint8_t slot, uint32_t eid, uint32_t& serial, const 
     return ContainerActReason::Granted;
 }
 
+// The host granted the ask. Only the dev row pack_hold_profile acts on it: the last profile sent before the ask goes once
+// more, and 'pack_handover: held profile answered' follows when the host has taken it.
+void OnGranted() {
+    if (!g_holding) return;  // [dev] pack_hold_profile alone
+    const uint32_t eid = g_eid;
+    const bool sent = PST::ResendLast([eid](bool done, uint32_t serial) {
+        if (done) UE_LOGI("pack_handover: held profile answered eid=%u serial=%u", eid, serial);
+        else UE_LOGW("pack_handover: the held profile was not taken eid=%u serial=%u", eid, serial);
+    });
+    if (!sent) UE_LOGW("pack_handover: no held profile to send eid=%u", eid);
+}
+
+// Whether the ask for the pack `eid` waits: a hold or a slot's reservation stands on it, a record is still owed back into
+// it, or its contents have not arrived.
+bool Waits(uint32_t eid) {
+    for (int slot = 1; slot < coop::net::kMaxPeers; ++slot)
+        if (coop::prop_hold::ReservedEid(slot) == eid) return true;
+    return coop::props::container_act_state::Live().HoldOn(eid) || coop::props::container_act_host::OwesRestore(eid) ||
+           coop::props::container_birth::Awaited(EL::LivePropActor(eid), 0);
+}
+
+bool IsPack(uint32_t eid) {
+    void* const actor = EL::LivePropActor(eid);
+    return actor && IsPackClass(R::ClassOf(actor));
+}
+
+// The end of one judged ask, before its reply goes: on a grant the pack is handed over in this call. True when that could
+// not be done and `reply`, a grant, was turned into a refusal.
+bool Judged(uint8_t slot, uint32_t eid, coop::net::ContainerActReplyPayload& reply) {
+    const bool granted = reply.granted != 0;
+    uint32_t serial = 0;
+    const char* why = "the ask did not pass";
+    if (granted) {
+        const ContainerActReason reason = HandOver(slot, eid, serial, why);
+        if (reason == ContainerActReason::Granted) {
+            UE_LOGI("pack_handover: granted eid=%u serial=%u (slot %u)", eid, serial, static_cast<unsigned>(slot));
+            return false;
+        }
+        reply.granted = 0;
+        reply.reason = static_cast<uint8_t>(reason);
+    }
+    UE_LOGI("pack_handover: refused eid=%u serial=0 (slot %u reason %u: %s)", eid, static_cast<unsigned>(slot),
+            static_cast<unsigned>(reply.reason), why);
+    return granted;
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session = session;
     PST::SetNewsHandler(&OnNews);
     PST::SetOutgoingFn(&CompleteOutgoing);
+    coop::props::container_act_request::SetEquipGranted(&OnGranted);
+    coop::props::container_act_host::SetEquipFamily({&Waits, &IsPack, &Judged});
     static bool s_watched = false;
     if (s_watched) return;
     s_watched = true;
@@ -284,51 +332,11 @@ void Tick() {
     coop::player_inventory_sync::SendProfileNow(g_session);
 }
 
-void OnGranted() {
-    if (!g_holding) return;  // [dev] pack_hold_profile alone
-    const uint32_t eid = g_eid;
-    const bool sent = PST::ResendLast([eid](bool done, uint32_t serial) {
-        if (done) UE_LOGI("pack_handover: held profile answered eid=%u serial=%u", eid, serial);
-        else UE_LOGW("pack_handover: the held profile was not taken eid=%u serial=%u", eid, serial);
-    });
-    if (!sent) UE_LOGW("pack_handover: no held profile to send eid=%u", eid);
-}
-
 void OnDisconnect() {
     g_held.reset();
     g_kept.clear();
     g_eid = 0;
     g_holding = false;
-}
-
-bool Waits(uint32_t eid) {
-    for (int slot = 1; slot < coop::net::kMaxPeers; ++slot)
-        if (coop::prop_hold::ReservedEid(slot) == eid) return true;
-    return coop::props::container_act_state::Live().HoldOn(eid) || coop::props::container_act_host::OwesRestore(eid) ||
-           coop::props::container_birth::Awaited(EL::LivePropActor(eid), 0);
-}
-
-bool IsPack(uint32_t eid) {
-    void* const actor = EL::LivePropActor(eid);
-    return actor && IsPackClass(R::ClassOf(actor));
-}
-
-bool Judged(uint8_t slot, uint32_t eid, coop::net::ContainerActReplyPayload& reply) {
-    const bool granted = reply.granted != 0;
-    uint32_t serial = 0;
-    const char* why = "the ask did not pass";
-    if (granted) {
-        const ContainerActReason reason = HandOver(slot, eid, serial, why);
-        if (reason == ContainerActReason::Granted) {
-            UE_LOGI("pack_handover: granted eid=%u serial=%u (slot %u)", eid, serial, static_cast<unsigned>(slot));
-            return false;
-        }
-        reply.granted = 0;
-        reply.reason = static_cast<uint8_t>(reason);
-    }
-    UE_LOGI("pack_handover: refused eid=%u serial=0 (slot %u reason %u: %s)", eid, static_cast<unsigned>(slot),
-            static_cast<unsigned>(reply.reason), why);
-    return granted;
 }
 
 }  // namespace coop::props::pack_handover

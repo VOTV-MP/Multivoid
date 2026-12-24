@@ -39,6 +39,17 @@ void OnCommitChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 void NoteBadSender();                             // the dispatcher saw a sender outside 1..kMaxPeers-1
 void NoteShortPayload(uint8_t senderSlot);        // the dispatcher saw a short payload
 bool OwesRestore(uint32_t eid);                   // a record owed back into container `eid` is not written yet
+
+// The terms and the step of the Equip family, given by its owner (coop/props/pack_handover) at its Install; without them
+// an Equip is a family nobody serves.
+struct EquipFamily {
+    bool (*waits)(uint32_t eid);    // the ask waits: something still has a claim on the pack
+    bool (*isPack)(uint32_t eid);   // `eid` names a backpack
+    // The end of one judged ask, before its reply goes. True when a step could not be taken and `reply`, a grant, was
+    // turned into a refusal.
+    bool (*judged)(uint8_t slot, uint32_t eid, coop::net::ContainerActReplyPayload& reply);
+};
+void SetEquipFamily(const EquipFamily& family);
 void RunSelftest();                               // the pure decisions, once per start; NOT the game thread
 
 // The host's dev counters (TallyOf). The Put* terms are the put's refusals, each by name; ReservationLapsed counts
