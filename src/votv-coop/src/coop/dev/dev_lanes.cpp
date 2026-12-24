@@ -98,6 +98,7 @@
 #include "coop/dev/stat_order_drill.h"  // [dev] the host orders and queries a client's stats and effects and checks every answer
 #include "coop/dev/chat_drill.h"  // [dev] the chat checks, judged in memory
 #include "coop/dev/drill_chat.h"  // [dev] the drills' queued chat lines, paced to the host's talk rule
+#include "coop/dev/mirror_sim_census.h"  // [dev] the guest's prop copies that do not simulate
 #include "coop/net/net_clock.h"
 #include "coop/dev/l10n_drill.h"  // [dev] the interface language, judged on each peer
 #include "coop/dev/cheat_drill.h"  // [dev] the host's and the players' cheat tools, end to end
@@ -358,6 +359,7 @@ void EndSession() {
     coop::dev::seated_view_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::atv_part_drill::OnDisconnect();  // [dev] back to the first step, the spawned ATV forgotten
     coop::dev::drill_chat::Reset();  // [dev] the queued lines and the talk budget belong to one session
+    coop::dev::mirror_sim_census::OnDisconnect();  // [dev] an unended census says INVALID; the host's two props stay
     coop::dev::fall_drill::OnDisconnect();  // [dev] the drop belongs to one session
     coop::dev::remover_drill::OnDisconnect();  // [dev] the props and the toolgun belong to one session
     coop::dev::prop_act_drill::OnDisconnect();  // [dev] the steps, the target and the walk belong to one session
@@ -507,6 +509,7 @@ void TickLoadWindow(coop::net::Session& session) {
 
 void TickDrills(coop::net::Session& session) {
     coop::dev::drill_chat::Pump(coop::net::NowMs());  // [dev] the drills' queued chat lines, one per the host's talk pace (an empty-queue check when idle)
+    coop::dev::mirror_sim_census::Tick(session);  // [dev] the client's two counts, the host's two props (a latched read when off)
     coop::dev::flashlight_setup::Tick();  // [dev] the rig flashlight's slow charge top-up (a latched enum read when off)
     coop::dev::rng_roll_census::Tick();  // [dev] the roll censuses (a single bool read when off)
     coop::dev::server_breaker_census::Tick();  // [dev] the server breaker census (a single bool read when off)

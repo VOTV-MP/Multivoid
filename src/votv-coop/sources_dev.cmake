@@ -89,6 +89,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/join_window_pos_trace.cpp
     src/coop/dev/rng_roll_census.cpp
     src/coop/dev/server_breaker_census.cpp
+    src/coop/dev/mirror_sim_census.cpp
     src/coop/dev/death_write_diff.cpp
     src/coop/dev/desk_diag.cpp
     src/coop/dev/rollover_watch.cpp

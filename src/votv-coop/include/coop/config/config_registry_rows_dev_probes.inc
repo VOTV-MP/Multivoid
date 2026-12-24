@@ -500,3 +500,8 @@ CFG_FLAG(bury_trash_throw_refuse, "bury_trash_throw_refuse", "dev", false, "VOTV
     "Developer red arm of the bury drill's pile_fill arm: never set; the host. The host denies every client's throw of a carried trash "
     "clump as it denies one from a sender that does not hold the clump (the clump stays in the hold), so the hole stands and the "
     "client says 'rig: VERDICT bury-drill FAIL' at the host's mark of the refused throw.")
+CFG_FLAG(mirror_sim_census, "mirror_sim_census", "dev", false, "VOTVCOOP_MIRROR_SIM_CENSUS",
+    "Diagnostic census (both roles): the client counts the prop copies that do not simulate, at its settled world "
+    "and 60 s later, and names by class those with no reason to: not static, frozen or asleep by its own flag, not "
+    "parked, not under a drive, not attached. The host, before any peer is connected, stands a backpack and night "
+    "glasses by the KPP gate and tells a world-ready guest their keys. Ends with 'mirror_sim: DONE PASS|FAIL|INVALID'.")
