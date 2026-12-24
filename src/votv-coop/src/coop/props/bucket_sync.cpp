@@ -174,8 +174,9 @@ std::unordered_set<uint32_t> g_warnedRefused;
 std::unordered_set<std::wstring> g_warnedRefusedKeys;
 bool g_peersReady = false;   // a world-ready peer was there at the tick's start
 
-// The host's row of a copy that had no element id when a refusal owed it to a slot. The mint of an id is announced from any thread
-// (prop_element_tracker), so the callback only says one happened; the next HostTick sends the rows whose copies have an id now.
+// The host's row of a copy that had no element id when a refusal owed it to a slot. The mint of an id is announced by
+// prop_element_tracker, whose callback only says one happened; the next HostTick sends the rows whose copies have an
+// id now.
 struct Owed {
     int slot;
     ue_wrap::CachedObjRef actor;

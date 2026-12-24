@@ -37,7 +37,7 @@ namespace GT = ue_wrap::game_thread;
 
 namespace {
 
-// The session pointer (atomic for the parallel-anim worker dispatch shape).
+// The session pointer.
 std::atomic<coop::net::Session*> g_session_ptr{nullptr};
 
 coop::net::Session* LoadSession() {

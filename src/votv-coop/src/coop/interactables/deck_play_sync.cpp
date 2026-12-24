@@ -41,8 +41,7 @@ std::atomic<bool> g_armed{false};
 
 // The fin() PE bracket depth: >0 while the desk's OnAudioFinished delegate
 // callback is executing on this peer (its synchronous stopSound -> Deactivate
-// is the NATURAL end -- swallowed, never broadcast). Atomic per the
-// "sometimes a task-graph worker" PE-detour note (residual d).
+// is the NATURAL end -- swallowed, never broadcast).
 std::atomic<int> g_finDepth{0};
 
 // GEN GUARD state (GT-only writes: detour + Tick + apply all run on GT).

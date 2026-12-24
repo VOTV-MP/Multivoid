@@ -35,8 +35,8 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 
-// The session pointer the destroy observer reads role() and Send*() through; an atomic, since it
-// fires from parallel-anim workers while the harness may SetSession(nullptr) at shutdown.
+// The session pointer the destroy observer reads role() and Send*() through; an atomic, since the
+// harness may SetSession(nullptr) at shutdown.
 std::atomic<coop::net::Session*> g_session_ptr{nullptr};
 
 inline coop::net::Session* LoadSession() {
@@ -50,13 +50,13 @@ using coop::element::NpcMirrors;   // canonical accessor (coop/element/mirror_ma
 
 // The reverse map, live actor to ElementId, filled at enrolment; the K2_DestroyActor PRE's O(1)
 // lookup is the gate for "an NPC we own". Host bookkeeping, not identity, so not the manager's.
-// Guarded: the PRE runs on parallel-anim workers. A leaf lock: the destroy paths release it before
-// NpcMirrors().Take or an Npc destructor, and AllocAndInstall never touches it.
+// Guarded by a leaf lock: the destroy paths release it before NpcMirrors().Take or an Npc destructor,
+// and AllocAndInstall never touches it.
 std::mutex g_actorToNpcIdMutex;
 std::unordered_map<void*, coop::element::ElementId> g_actorToNpcId;
 
-// The listeners told of a host NPC retire. The retire bodies run on parallel-anim workers, so each slot is an atomic
-// written once by compare-exchange and read with acquire; no count exists to race.
+// The listeners told of a host NPC retire. Each slot is an atomic written once by compare-exchange and read with
+// acquire; no count exists to race.
 using RetireFn = void (*)(uint32_t);
 constexpr int kMaxRetireListeners = 2;
 std::atomic<RetireFn> g_retireListeners[kMaxRetireListeners] = {};
@@ -84,10 +84,9 @@ void NpcDestroy_PRE(void* self, void* /*function*/, void* /*params*/) {
         eid = it->second;
         g_actorToNpcId.erase(it);
     }
-    // Drain the Element and defer its destruction to the game-thread flush (this PRE may run on a
-    // worker); the leaf lock is released above, so Take's mutex and the deferred FreeId's never
-    // nest with it. Take returns null on an already drained eid (a double destroy, or a disconnect
-    // race).
+    // Drain the Element and defer its destruction to the game-thread flush; the leaf lock is
+    // released above, so Take's mutex and the deferred FreeId's never nest with it. Take returns
+    // null on an already drained eid (a double destroy, or a disconnect race).
     coop::element::RetireMirror(eid);
     NotifyHostNpcRetired(eid);
     // A kerfur reaching this seam died for good: a conversion destroys its old form from inside

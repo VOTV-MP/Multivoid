@@ -70,9 +70,9 @@ the post observers (`ue_wrap/core/game_thread.h` declares them). `[V]`
 | the script-body gate (`ue_wrap/core/script_gate`) | at the entry of a Blueprint function's body, on every route; a pre callback answers run or cancel, a post callback reads the result | the instance, the evaluated parameters, the caller's frame; a `ProcessEvent` call, an `EX_Local*` call, a call through `EX_Context` and an ubergraph entry alike; a seam can read a watched script body's scope mark while the body runs (`script_gate::ScopeBits`) | a native function; a watched body on a worker thread is counted and passed through |
 | polling | a throttled tick | the observable result of anything | the moment of the verb |
 
-**The thread rule.** An observer or interceptor can fire on a parallel animation worker. A
-callback that dereferences an actor or calls an engine function either posts itself to the game
-thread and re-validates liveness there, or reads only its parameters. `[V]`
+**The thread rule.** An interceptor, an observer, a native-seam callback and a gate callback run on the
+game thread only: a watched call from another thread passes without them, so no callback tests the
+thread itself. `[?]`
 
 **The pump rule.** A posted task runs at the next outermost dispatch on the game thread -- one
 nested in no other, so never in the middle of a Blueprint body or inside an observer, seam or gate

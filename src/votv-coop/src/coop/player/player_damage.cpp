@@ -65,11 +65,8 @@ void*    g_impactFns[3] = {};
 bool     g_impactInterceptorsDone = false;
 uint32_t g_canceled = 0;   // rate-latched log counter
 
-// The LOCAL possessed player, published by Tick (game thread) for the interceptor's any-thread
-// compare. The interceptor may not reach the registry: Registry::Local() mutates game-thread-only
-// cache state, and a ProcessEvent interceptor can fire on a parallel-anim worker (game_thread.h's
-// own contract). A published atomic keeps the CANCEL effective on every dispatching thread with one
-// acquire load and no registry access.
+// The LOCAL possessed player, published by Tick for the interceptor's compare: one acquire load and
+// no registry access.
 std::atomic<void*> g_localPawn{nullptr};
 
 // PRE cancel: a physical impact dispatched on a mainPlayer BODY that is NOT the local possessed
@@ -512,7 +509,7 @@ uint32_t FireHitsDelivered() { return g_fireDelivered.load(std::memory_order_rel
 uint32_t MirrorHitCount() { return g_mirrorHits.load(std::memory_order_relaxed); }
 
 void Tick() {
-    // Publish the local pawn for the interceptor's any-thread compare (GT here;
+    // Publish the local pawn for the interceptor's compare (GT here;
     // Registry::Local() is GT-only and cached).
     g_localPawn.store(coop::players::Registry::Get().Local(), std::memory_order_release);
     InstallSound();

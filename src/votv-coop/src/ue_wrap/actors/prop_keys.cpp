@@ -45,7 +45,7 @@ inline void* ActorSaveCls() {
 // The four building-piece roots, each a one-name class_ready group made on the game thread at the first ask: a group's
 // ready publishes the root and its gone withdraws it, so a root that is not loaded yet is published when it loads and a class
 // the index unlists, which may come back at the same address, is never read freed ("not a piece" until published again).
-// Another thread reads the published pointers only, so GetInteractableKey stays callable from a script-gate observer on a worker.
+// Another thread reads the published pointers only.
 constexpr const wchar_t* kPieceRootNames[] = {L"nail_C", L"customWall_C", L"customWall_unfinished_C", L"poster_C"};
 constexpr int kPieceRootCount = static_cast<int>(sizeof(kPieceRootNames) / sizeof(kPieceRootNames[0]));
 std::atomic<void*> g_pieceRoot[kPieceRootCount];
@@ -77,8 +77,8 @@ void WatchPieceRoots() {
     g_pieceRootsWatched.store(all, std::memory_order_release);
 }
 
-// The per-class GetKey cache, under a mutex: observers on a parallel-anim worker would race the
-// game thread, and lookups are per spawn or destroy.
+// The per-class GetKey cache, under a mutex: any thread may ask for a key, and lookups are per spawn
+// or destroy.
 std::mutex g_getKeyFnMutex;
 std::unordered_map<void*, void*> g_getKeyFnByClass;  // UClass* -> UFunction*
 

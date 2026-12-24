@@ -227,7 +227,7 @@ Overwrite g_ow;
 
 // After a native IsOverlappingActor: writes the host's answer into the result, one byte (the native's bool), only for
 // the call the replayed notify makes on this Octa's minSphere from its own graph in the frame the pass ran. Any other
-// call passes untouched, and so does any call off the game thread: natives are reached from other threads.
+// call passes untouched.
 void OnOverlapPost(void* context, void* /*source*/, void* /*result*/) {
     if (!g_ow.armed || context != g_ow.minSphere) return;
     const UH::CallerFrame frame = UH::CurrentCallerFrame();

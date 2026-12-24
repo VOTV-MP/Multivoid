@@ -86,7 +86,7 @@ bool RedIs(Red r) { return RedOf() == r; }
 
 const dev::Observer* g_observer = nullptr;
 
-// The births the host's callback saw, any thread, drained on the game thread.
+// The births the host's callback saw, drained at the tick.
 constexpr size_t kBornCap = 16;
 struct Born {
     void* actor;
@@ -160,7 +160,7 @@ void OnTouchPost(const sg::Call& c) {
 
 // ---- the host's births ---------------------------------------------------------------------------------------------------
 
-// MarkPropElement's callback, any thread: a dingus is recognised by its class pointer alone and queued with its element id.
+// MarkPropElement's callback: a dingus is recognised by its class pointer alone and queued with its element id.
 // Anything else costs a pointer compare.
 void OnExpressed(void* actor, EL::ElementId eid) {
     if (!D::IsDingus(actor)) return;

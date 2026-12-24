@@ -29,10 +29,9 @@ namespace ue_wrap::ufunction_hook {
 // failed spawn. Fires AFTER the original Func returns, so `spawnedResult` is populated. Raw
 // UObject*s.
 //
-// THREADING: native UFunction dispatch, UWorld::SpawnActor among it, is GAME-THREAD only, so this
-// runs on the game thread -- but DEEP inside an engine call, so it MUST be cheap and MUST NOT
-// throw. The facility SEH-wraps it as a crash backstop, the same firewall contract the ProcessEvent
-// observers have.
+// THREADING: the game thread only, a call from another thread passes without the callback. It runs DEEP
+// inside an engine call, so it MUST be cheap and MUST NOT throw; the facility SEH-wraps it as a crash
+// backstop, the same firewall contract the ProcessEvent observers have.
 using PostNativeCallback = void(*)(void* context, void* sourceObject, void* spawnedResult);
 
 // The frame the call a callback (post or pre) is reporting executes in: for a call from bytecode

@@ -99,7 +99,7 @@ bool g_streamSaid = false;
 uint32_t g_unplaced = 0;                       // mounds whose class reads and place does not: no row can be made
 uint32_t g_waitGaveUp = 0;                     // grab rows still waiting for their prop's element id when the prop snapshot ended
 uint32_t g_forceWaitId = 0;                    // the grab row the forcing row holds (0: none yet)
-std::atomic<uint32_t> g_minted{0};             // the prop lane's mints since the last tick (its callback may run on any thread)
+std::atomic<uint32_t> g_minted{0};             // the prop lane's mints since the last tick
 
 UE_FACT_FN(kRowPullOut, "bury", L"dirthole_item_C", L"pullOut", Declared);
 constexpr int kTagPullOut = 0x4252504F;  // 'BRPO'
@@ -504,7 +504,8 @@ void DrainSlot(int slot) {
     coop::bury_hole_host::OnMoundsLive(slot);   // its holes follow its mounds
 }
 
-// The prop lane's mint of a host prop's element id, any thread: it only says "a mint happened"; the tick asks the grab mounds that wait.
+// The prop lane's mint of a host prop's element id: it only says "a mint happened"; the tick asks the grab mounds
+// that wait.
 void OnPropMinted(void*, coop::element::ElementId) { g_minted.store(1, std::memory_order_release); }
 bool g_mintSubscribed = false;
 

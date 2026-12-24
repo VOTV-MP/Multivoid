@@ -56,8 +56,7 @@ struct Slot {
 // (the EX_* inner calls, the post-BUA AnimBP overrides), so its user count grows with the mod.
 // Each slot owns a distinct STAMPED thunk that closes over its slot index as a compile-time
 // constant: no per-call table lookup, and no dependence on FFrame's current-native-function
-// field. Installs happen on the game thread and native dispatch is on the game thread, so
-// there is no cross-thread race.
+// field. A call from another thread forwards without the callback.
 //
 // Capacity is a compile-time bound, since stamped thunks need one, and the thunk table below
 // is GENERATED from this constant, so growing it means editing this one line. Size it for the
@@ -105,7 +104,7 @@ int RunPreCbSEH(PreNativeCallback cb, void* context, void* src, const uint8_t* p
 // convert only re-binds the element and queues a reliable -- but if one ever did, its deferred
 // spawn would re-enter this thunk, so the callback is skipped on re-entry and a nested spawn
 // can never double-fire. The forward ALWAYS runs: a re-entrant spawn must still proceed.
-// Thread-local, though native dispatch is game-thread anyway.
+// Thread-local, though only the game thread reaches a callback.
 //
 // The guard is GLOBAL across ALL slots, not per-slot, so a hooked native dispatched from
 // inside another slot's callback would have its own callback skipped too. That is safe only

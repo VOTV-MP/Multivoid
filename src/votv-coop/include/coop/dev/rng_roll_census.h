@@ -10,9 +10,8 @@
 // ticker_base_C descendants; (d) a log-only QuitGame guard; (e) a world blueprint-actor
 // histogram whose residue is a new actor with no registry binding, off the hand axis and
 // outside the join episode. Records carry the role, the join episode, and whether our own
-// dispatch produced them. The Note* callbacks fire on the ProcessEvent-dispatching thread,
-// possibly a parallel-animation worker, so their state is mutex-guarded counters and GNames
-// reads only, with no engine dispatch off-thread; Tick() is game thread.
+// dispatch produced them. The Note* callbacks and Tick() run on the game thread; a callback runs
+// inside the engine's call, so it counts and reads GNames and dispatches nothing.
 
 #pragma once
 

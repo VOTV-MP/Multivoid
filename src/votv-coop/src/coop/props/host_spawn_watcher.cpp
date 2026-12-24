@@ -120,10 +120,6 @@ void WatchSpawnedProp(void* actor, uint32_t eid) {
 // its own forest drops and broadcasts them, the firefly authority shape on the prop spawn
 // pipeline. It fires for every deferred spawn (NPCs, lightning, every prop), filtered fast by
 // an exact class-pointer match against the small ambient set before any actor dereference.
-// The game-thread gate: actor spawning is game-thread-only in the engine, so a deferred-spawn
-// POST is always on the game thread, the guard never misses a real spawn, and it is safe to
-// dispatch UFunctions and mutate the game-thread-only watch list (the NPC POST, by contrast,
-// reads only params and tolerates the parallel-animation worker dispatch).
 void OnSpawnPost(void* /*self*/, void* /*function*/, void* params) {
     if (!params || g_classParamOff < 0 || g_returnParamOff < 0 || g_xformParamOff < 0) return;
 

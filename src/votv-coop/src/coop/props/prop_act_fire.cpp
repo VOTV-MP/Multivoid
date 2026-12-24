@@ -112,9 +112,9 @@ std::vector<uint32_t> g_taken;   // the game thread's copy: swapped with g_born,
 std::atomic<size_t> g_bornPending{0};
 bool g_bornSubscribed = false;
 
-// MarkPropElement's callback, which may run off the game thread (its own comment: "this can run on a worker"): the eid is queued and
-// nothing else is read here, since the fire is read on the game thread. A prop's `ignite_s` POST tells nothing while the prop has no
-// element, so this is the one place its fire is found. The queue grows and is drained whole, so no birth is dropped.
+// MarkPropElement's callback: the eid is queued and nothing else is read here, since the fire is read at the tick. A
+// prop's `ignite_s` POST tells nothing while the prop has no element, so this is the one place its fire is found. The
+// queue grows and is drained whole, so no birth is dropped.
 void OnExpressed(void* /*actor*/, EL::ElementId eid) {
     std::lock_guard<std::mutex> lk(g_bornMutex);
     g_born.push_back(static_cast<uint32_t>(eid));

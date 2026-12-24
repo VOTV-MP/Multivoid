@@ -36,9 +36,7 @@ void Install();
 
 // Session pointer carrier. Mirrors the prop_lifecycle::SetSession pattern
 // so the interceptors can read the live role (host vs client) without
-// touching engine state. Stored as atomic to be safe against the
-// parallel-anim-worker ProcessEvent dispatch shape per
-// ue_wrap/core/game_thread.h:118-120.
+// touching engine state.
 void SetSession(coop::net::Session* session);
 
 // The garbage container bodies cancelled in this process, for coop/dev/garbage_rejoin_drill.

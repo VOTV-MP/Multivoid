@@ -159,7 +159,7 @@ std::atomic<bool> g_accepting{false};
 bool g_subscribed = false;
 bool g_subscribeSaid = false;
 
-// MarkPropElement's callback, any thread: a prop of a state family is recognised by its class pointer alone and its eid queued, as
+// MarkPropElement's callback: a prop of a state family is recognised by its class pointer alone and its eid queued, as
 // dingus_sync does (anything else costs a pointer compare); the state is read on the game thread, never here. Nothing is queued
 // while no client is connected: the host's own world load expresses every prop, and a joiner is sent its snapshot. The queue
 // grows and is drained whole, so no birth is dropped.
@@ -293,7 +293,7 @@ void Tick() {
     const bool host = IsHost();
     g_accepting.store(host && g_session->connected(), std::memory_order_release);
     // The classes' resolution follows the class index each tick (a descendant's first instance, a class that finished loading), so
-    // the births' class test off the game thread reads a set that has it.
+    // the births' class test reads a set that has it.
     PF::RefreshStateClasses();
     if (!host) return;
     UE_ASSERT_GAME_THREAD("prop_act_state::Tick");

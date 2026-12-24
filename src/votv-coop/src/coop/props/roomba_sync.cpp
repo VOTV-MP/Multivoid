@@ -78,7 +78,7 @@ bool DriveClaimOff() {
 }
 // [dev red] roomba_exact_class (both peers): a cleaner is the plain class alone, as the lane took it before the MX cleaner
 // was added, so the MX cleaner is enrolled, sent and bound by nobody and a press of it is refused. Read once, at Install,
-// on the game thread: the enrol seam asks it from any thread.
+// on the game thread: the enrol seam asks it.
 std::atomic<bool> g_exactClass{false};
 
 // Is `cls` the cleaner class `base` or, outside the red, a subclass of it.
@@ -119,9 +119,8 @@ uint32_t EidOf(void* roomba) {
 bool IsLiveRoomba(void* obj) { return obj && R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__"); }
 
 // A cleaner is a prop_roomba_C or a subclass of it: prop_roomba_mx_C, the MX cleaner, has no body of its own and runs
-// the cleaner's graph, and an exact match left it on each peer alone. The base class is looked up by name, so this is
-// the game thread's; the enrol seam, which runs on any thread, tests against the cached base pointer through
-// IsCleanerOf.
+// the cleaner's graph, and an exact match left it on each peer alone. The base class is looked up by name here; the
+// enrol seam tests against the cached base pointer through IsCleanerOf.
 bool IsCleanerClass(void* cls) { return IsCleanerOf(cls, OI::ClassByName(L"prop_roomba_C")); }
 
 // A joiner's snapshot is the one scan: nothing announces what a joiner missed. The object index lists each class's own
@@ -255,7 +254,7 @@ void Announce(void* roomba) {
     Drive(roomba, active, *k);
 }
 
-// ---- the enrol seam (any thread): the host's prop births, queued for the game thread ------------------------------------
+// ---- the enrol seam: the host's prop births, queued for the tick --------------------------------------------------
 constexpr size_t kBornCap = 16;
 struct Born { void* actor; EL::ElementId eid; };
 std::mutex g_bornMutex;
@@ -275,7 +274,7 @@ void RefreshClass() {
     g_roombaClass.store(OI::ClassByName(L"prop_roomba_C"), std::memory_order_release);
 }
 
-// MarkPropElement's callback, any thread: a cleaner is recognised by its class pointer and queued.
+// MarkPropElement's callback: a cleaner is recognised by its class pointer and queued.
 void OnExpressed(void* actor, EL::ElementId eid) {
     void* const cls = g_roombaClass.load(std::memory_order_acquire);
     if (!actor || !IsCleanerOf(R::ClassOf(actor), cls)) return;

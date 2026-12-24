@@ -7,12 +7,10 @@
 // Lua SmartPointer carve-out, no recursive child delete, no per-VM cleanup -- just park the
 // unique_ptr and destroy it later at one controlled game-thread point.
 //
-// WHY DEFER, the root reason this exists for us: our ProcessEvent observer and interceptor
-// callbacks can dispatch on parallel-anim task-graph WORKER threads and not only on the game
-// thread. So an Element's owner map -- npc_sync's g_npcElements, a MirrorManager<T> -- may drop its
-// unique_ptr, and therefore run ~Element and Registry::FreeId, on a worker the instant a
-// K2_DestroyActor PRE fires, racing any in-flight raw pointer to that Element. Routing the drained
-// unique_ptr through here moves the free to one game-thread Flush point.
+// WHY DEFER, the root reason this exists for us: a destroy watcher runs inside the engine call that
+// destroys, which may stand under code still holding a raw pointer to that Element. So an owner map (a
+// MirrorManager<T>) may drop its unique_ptr there, but ~Element and Registry::FreeId wait for one
+// game-thread Flush point.
 
 #pragma once
 
@@ -39,8 +37,7 @@ public:
     // the implicit unique_ptr<T> to unique_ptr<Element> upcast, and Element's destructor is
     // virtual, so destroying through the base pointer is correct.
     //
-    // Callable from any thread -- the owner-map drain thread, possibly a worker -- and it takes the
-    // internal mutex only across the queue push.
+    // Callable from any thread; it takes the internal mutex only across the queue push.
     //
     // Deferring is a STRICT improvement over destructing immediately after the Take; it does not by
     // itself make a read that races the Flush safe. The IsBeingDeleted() gate at each resolve site

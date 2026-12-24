@@ -134,10 +134,9 @@ void OnRideOutcome(uint32_t eid, int outcome, const std::wstring& key, float sit
         coop::dev::atv_riders_join_hold::NoteRideEid(eid, outcome != coop::npc_ride::kHeldUnbound);
 }
 
-// The host retired an NPC element, on whichever thread its body ran: the table is the game thread's, so the work is posted on
-// every retire (a retire is a cold path, and a gate read on this thread could miss a rider named after it), and the task finds
-// the ATV that names that eid and ends its ride. The eid's free is deferred to the element flush, so it is not re-issued before
-// the task runs.
+// The host retired an NPC element: the work is posted on every retire (a retire is a cold path, and a gate read here
+// could miss a rider named after it), and the task finds the ATV that names that eid and ends its ride. The eid's
+// free is deferred to the element flush, so it is not re-issued before the task runs.
 void OnNpcRetired(uint32_t eid) {
     ue_wrap::game_thread::Post([eid] {
         coop::net::Session* s = g_session.load(std::memory_order_acquire);

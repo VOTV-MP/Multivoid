@@ -45,8 +45,7 @@ bool IsInstalled();
 bool IsHostNpcSyncDisabled();
 
 // The reverse lookup, a live or just-destroyed NPC actor to its eid, from the map the destroy
-// observer gates on; kInvalidId when untracked. Mutex-guarded, any thread (kerfur_convert
-// reads it inside an interceptor on a parallel-anim worker).
+// observer gates on; kInvalidId when untracked. Mutex-guarded, any thread.
 coop::element::ElementId GetNpcIdForActor(void* actor);
 
 // Insert or overwrite the reverse-map entry GetNpcIdForActor reads. The world enumeration
@@ -70,8 +69,8 @@ void SyncDestroyedNpcByEid(coop::element::ElementId eid, void* actorKey);
 // Registers a function told the eid of every NPC element the host retires: the destroy PRE, the pose walk's dead-actor
 // retire and the turn-off converge's silent release (not the prop-form paths that release a kerfur's id). Called right
 // after the element is drained, before any session check, so a host with no client is told too. Capacity 2; the same
-// function twice is ignored (true); a full list returns false and says so once. The bodies may run on a worker thread, so
-// a listener runs on whichever thread retired the NPC and only posts; registration may come from any thread.
+// function twice is ignored (true); a full list returns false and says so once. A listener runs on the game thread and
+// only posts; registration may come from any thread.
 bool OnHostNpcRetired(void (*fn)(uint32_t eid));
 
 // The host kerfur conversion: register the turn-on output as a host Npc Element at its verb's

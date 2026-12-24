@@ -43,9 +43,10 @@ struct ClassSets {
     std::vector<Member> members[kMaxFamilies];   // by the family's place in the table
 };
 std::atomic<const ClassSets*> g_sets{nullptr};
-// A replaced set is kept until no reader holds it: a reader off the game thread (the births' class test) counts itself in before it
-// loads the published set and out after it has read it, and the game thread frees the retired sets each tick while the count is zero.
-// A reader that counted in after the swap loaded the new set, and one that loaded the old set is still counted in.
+// A replaced set is kept until no reader holds it: a reader (the births' class test among them) counts itself in
+// before it loads the published set and out after it has read it, and the game thread frees the retired sets each
+// tick while the count is zero. A reader that counted in after the swap loaded the new set, and one that loaded the
+// old set is still counted in.
 std::atomic<uint32_t> g_readers{0};
 std::vector<const ClassSets*> g_retired;
 // The names the last resolution could not find: a class that has not loaded answers null, and finishing moves no number, so

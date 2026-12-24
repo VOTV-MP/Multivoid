@@ -41,7 +41,7 @@ void NoteOwnDrive(void* actor);
 // world, so that client's row for it is the one the host takes, once, at its enrolment. Game thread.
 void NoteClientBrought(void* actor, uint8_t senderSlot);
 
-// prop_element_tracker::MarkPropElement enrolled `actor` as `eid` (any thread; handled at the next Tick).
+// prop_element_tracker::MarkPropElement enrolled `actor` as `eid` (handled at the next Tick).
 void OnEnrolled(void* actor, uint32_t eid);
 
 // remote_prop::RegisterPropMirror bound `actor` to `eid`, the prop of the peer at `senderSlot`. Game thread.

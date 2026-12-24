@@ -40,9 +40,7 @@ UE_FACT_FN(kRowGrabUpdateFunc, "grab_observer", L"mainPlayer_C", L"grab__UpdateF
 UE_FACT_FN(kRowGrabFinishedFunc, "grab_observer", L"mainPlayer_C", L"grab__FinishedFunc", Declared);
 
 // The idempotency flag for Install: the pump tick calls every frame until it is true, then
-// the body short-circuits. Atomic per the install pattern, since observers may run from
-// task-graph workers under parallel animation and a cross-thread caller needs an ordered
-// latch.
+// the body short-circuits.
 std::atomic<bool> g_installed{false};
 // The retry throttle: while the classes have not resolved (the splash window, tens of
 // seconds), a class find walks the full object array with a string allocation per entry,
@@ -65,9 +63,7 @@ void GrabObserver_PHC_GrabWithRotation(void* self, void* /*function*/, void* /*p
 void GrabObserver_PHC_SetTarget(void* self, void* /*function*/, void* /*params*/) {
     // The per-tick driver, firing every frame the blueprint moves the held prop. Hot: log the
     // first three calls and every thirtieth after, so a short test still sees activity but a
-    // real grab does not drown the log. Atomic because ProcessEvent can dispatch from a
-    // task-graph worker under parallel animation; the relaxed increment is cheap and the counter
-    // tolerates it.
+    // real grab does not drown the log.
     static std::atomic<uint64_t> sCount{0};
     const uint64_t n = sCount.fetch_add(1, std::memory_order_relaxed) + 1;
     if (n <= 3 || (n % 30) == 0) {

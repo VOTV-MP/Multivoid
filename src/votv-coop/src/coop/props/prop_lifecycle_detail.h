@@ -16,8 +16,7 @@
 
 namespace coop::prop_lifecycle {
 
-// Cached session pointer (set on Install via SetSession). Atomic because the
-// observers fire from parallel-anim worker threads; defined in prop_lifecycle.cpp.
+// Cached session pointer (set on Install via SetSession); defined in prop_lifecycle.cpp.
 extern std::atomic<coop::net::Session*> g_session_ptr;
 
 inline coop::net::Session* LoadSession() {

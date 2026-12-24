@@ -29,7 +29,7 @@ namespace P = profile;
 namespace R = reflection;
 
 // One class test asked off the game thread while its class is unresolved says so once per lookup,
-// so the rig learns whether a worker ever reaches the path. `tail` says what the answer was built
+// so the rig learns whether another thread ever reaches the path. `tail` says what the answer was built
 // from: a base is answered from what is published, a verdict is never read off the game thread.
 void SayAskedOffThread(std::atomic<bool>& said, const char* tail) {
     if (said.load(std::memory_order_relaxed)) return;
@@ -100,9 +100,8 @@ namespace {
 // Per-class sticky resolution: each pointer is set once on the first successful lookup and
 // never asked again. A class not loaded yet is asked again on each call, at one class-index lookup
 // per base; the index can trail the object array while a world loads. A base is resolved on the
-// game thread (or before the game thread's id is known); another thread (a ProcessEvent observer
-// on an animation worker) reads the published pointers only, and says so once while a base is
-// still missing.
+// game thread (or before the game thread's id is known); another thread reads the published pointers
+// only, and says so once while a base is still missing.
 std::atomic<void*> g_trashBitsPileCls{nullptr};
 std::atomic<void*> g_garbageClumpCls{nullptr};
 std::atomic<void*> g_actorChipPileCls{nullptr};

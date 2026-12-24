@@ -169,11 +169,11 @@ void UnmarkKnownKeyedProp(void* actor) {
     // (an address recycle that re-tracked a newer prop is left intact).
     EraseTrackedKeyForActor_(actor);
     // Resolve the local eid through the Registry reverse (locals only: a mirror actor is not ours
-    // to drain), then Take the Element and route it through the ElementDeleter: this observer can
-    // fire on a parallel-anim worker, and a worker-instant ~Prop and FreeId would race any
-    // in-flight raw pointer. The deferred eid stays allocated until the flush, so a concurrent
-    // AllocAndInstall cannot re-pop it. The reverse entry clears in ~Element at the flush, and
-    // IsBeingDeleted gates a second Unmark on the same actor.
+    // to drain), then Take the Element and route it through the ElementDeleter: a destroy can come
+    // under code still holding a raw pointer to it, which an instant ~Prop would free. The deferred
+    // eid stays allocated until the flush, so an AllocAndInstall before it cannot re-pop it. The
+    // reverse entry clears in ~Element at the flush, and IsBeingDeleted gates a second Unmark on the
+    // same actor.
     const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(actor);
     if (eid == coop::element::kInvalidId) return;
     coop::element::Element* el = coop::element::Registry::Get().Get(eid);
@@ -337,8 +337,8 @@ std::wstring MarkPropElement(void* actor, const std::wstring& key, const std::ws
     }
     // Re-check after the alloc window: AllocAndInstall wrote the reverse at id assignment, and if a
     // concurrent mint of this actor won it, ours is taken back out and routed through the
-    // ElementDeleter (this can run on a worker, so no inline FreeId). Exactly one of two racers'
-    // writes wins, so exactly one survives.
+    // ElementDeleter, as every drained Element is. Exactly one of two racers' writes wins, so exactly
+    // one survives.
     if (coop::element::Registry::Get().EidForActor(actor) != eid) {
         if (auto taken = PropMirrors().Take(eid))
             coop::element::ElementDeleter::Get().Enqueue(std::move(taken));

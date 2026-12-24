@@ -82,10 +82,10 @@ bool IsGameThread();
 // false-positive at boot. The predicate ue_wrap/core/hot_path_guard.h fires on.
 bool IsDefinitelyOffGameThread();
 
-// Asked where a call the engine makes has matched one of our watches: true off the game thread, where the watcher must
-// not run, since it reads our tables and the engine, and neither may be read there. The first such call of each function
-// is said in the log by its name (an error when `mayCancel`: the game's own function then runs although a watcher might
-// have refused it). `kind` is a literal. Any thread.
+// Asked where a call the engine makes has matched one of our watches: true off the game thread, where the watcher
+// must not run, since it reads our tables and the engine, and neither may be read there. The first such call of each
+// function is said in the log by its name (an error when `mayCancel`: the game's own function then runs although a
+// watcher might have refused it). `kind` is a literal. Any thread.
 bool SkipOffThread(void* function, const char* kind, bool mayCancel);
 
 // The boot check of the test above, on a made-up function: a watcher and a canceller run on this thread, stay silent on
@@ -119,15 +119,14 @@ class DrainHold {
 // one dispatch fault and reads the delta around it.
 uint32_t AbsorbedFaultsOnThisThread();
 
-// The pre-dispatch interceptor: when ProcessEvent fires for `targetUFunction` the detour calls
-// `cb(self, params)`, and a true return skips the original for this dispatch, replacing the
-// UFunction's body; false runs it normally. A fixed-size table keyed on the (target, cb) pair,
-// so several interceptors may target one UFunction, and any one returning true cancels. Used to
-// substitute a body for specific objects (filtered on `self` inside cb): suppressing client-side
-// NPC spawns, cancelling the client's weather schedulers. Per dispatch the cost is a Bloom
-// rejection for a non-intercepted function and a count-bounded walk on a hit. Registration is
-// an atomic store. It is asked on the game thread only (SkipOffThread). An interceptor may post tasks, which run at the next outermost dispatch; a
-// UFunction it calls dispatches nested in the one it intercepts, and fires the interceptors again.
+// The pre-dispatch interceptor: when ProcessEvent fires for `targetUFunction` the detour calls `cb(self, params)`,
+// and a true return skips the original for this dispatch, replacing the UFunction's body; false runs it normally. A
+// fixed-size table keyed on the (target, cb) pair, so several interceptors may target one UFunction, and any one
+// returning true cancels. Used to substitute a body for specific objects (filtered on `self` inside cb): suppressing
+// client-side NPC spawns, cancelling the client's weather schedulers. Per dispatch the cost is a Bloom rejection for
+// a non-intercepted function and a count-bounded walk on a hit. Registration is an atomic store. The callback is
+// asked on the game thread only (SkipOffThread). An interceptor may post tasks, which run at the next outermost
+// dispatch; a UFunction it calls dispatches nested in the one it intercepts, and fires the interceptors again.
 using UFunctionInterceptor = bool(*)(void* self, void* params);
 // Capacity is registration-time only; the per-dispatch walk is count-bounded behind the Bloom
 // reject, so headroom costs memory (16 bytes a slot), not hot-path time. A static census cannot

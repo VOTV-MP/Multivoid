@@ -31,9 +31,8 @@ namespace R = ue_wrap::reflection;
 
 namespace {
 
-// g_inEpisode is atomic: Arm() runs on the harness timeline thread, the destroy seam reads on the
-// game thread, and the roll census tags records from ProcessEvent worker threads. Advisory, so
-// staleness is fine.
+// g_inEpisode is atomic: Arm() runs on the harness timeline thread and the destroy seam reads on the
+// game thread. Advisory, so staleness is fine.
 std::atomic<bool> g_inEpisode{false};
 
 // A world change's replay must return within this. MTA's constants bound the connect and the

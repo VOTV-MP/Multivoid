@@ -71,8 +71,7 @@ std::atomic<size_t> g_pending{0};  // g_queueCount, readable without the lock
 std::atomic<bool>   g_overflowSaid{false};
 
 // The walker's class as this session resolved it: null until a group's ready (or the session's start, with the class listed)
-// runs ResolveClass, and null again once the class is unlisted. The pointer the subscriber compares on whichever thread
-// MarkPropElement runs.
+// runs ResolveClass, and null again once the class is unlisted. The subscriber compares this pointer.
 std::atomic<void*>          g_walkerClass{nullptr};
 ue_wrap::class_ready::Group* g_group = nullptr;
 bool                        g_sessionStarted = false;  // the session's first Tick has posted its resolve
@@ -286,7 +285,7 @@ void Hold(void* actor) {
     Rearm();
 }
 
-// MarkPropElement's callback, any thread: a non-walker is rejected by the class pointers (its parent chain, raw: the
+// MarkPropElement's callback: a non-walker is rejected by the class pointers (its parent chain, raw: the
 // wAlien subclasses run the walker's graph), a walker is queued.
 void OnExpressed(void* actor, coop::element::ElementId eid) {
     void* const cls = g_walkerClass.load(std::memory_order_acquire);

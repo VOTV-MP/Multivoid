@@ -88,12 +88,11 @@ void*   g_finishSpawnFn = nullptr;
 void*   g_gsCdo = nullptr;
 void*   g_k2DestroyFn = nullptr;
 
-// The bypass slot for wire-received spawns on the client: set on the game thread right before
-// BeginDeferred, read and cleared in the interceptor, which can run on a parallel-anim worker.
-// The same atomic shape as npc_sync's.
+// The bypass slot for wire-received spawns on the client: set right before BeginDeferred, read and
+// cleared in the interceptor. The same atomic shape as npc_sync's.
 std::atomic<void*> g_incomingWorldActorClass{nullptr};
 
-// The observer-install latches; idempotent re-Install, read on a worker thread.
+// The observer-install latches; idempotent re-Install.
 std::atomic<bool> g_postObserverInstalled{false};
 std::atomic<bool> g_destroyObserverInstalled{false};
 
@@ -101,9 +100,8 @@ std::atomic<bool> g_destroyObserverInstalled{false};
 // mirrors, never both, as with NPCs.
 using coop::element::WaMirrors;   // canonical accessor (coop/element/mirror_managers.h)
 
-// The host-side reverse lookup, live actor to eid, the destroy gate. Guarded, since the POST
-// and the destroy PRE run on parallel-anim workers; a leaf lock, never nested under the
-// registry mutex (the destroy path releases it before the take).
+// The host-side reverse lookup, live actor to eid, the destroy gate. Guarded by a leaf lock, never
+// nested under the registry mutex (the destroy path releases it before the take).
 std::mutex g_actorToWaIdMutex;
 std::unordered_map<void*, coop::element::ElementId> g_actorToWaId;
 

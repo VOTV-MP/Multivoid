@@ -227,7 +227,7 @@ void DestroySeamBody(void* self, HandView handView) {
         s->role() == coop::net::Role::Host ? "HOST" : "CLIENT";
     // The payload carries both the wire key (the receiver's lookup) and the element id (the
     // routing by id). The id lookup is best-effort: the actor may already be unmarked by the time
-    // we get here (a parallel-anim race), in which case it is invalid.
+    // we get here, in which case it is invalid.
     coop::net::PropDestroyPayload dp{};
     dp.key = wk;
     // The invalid id becomes 0 on the wire, the protocol's sender-had-no-Element sentinel.

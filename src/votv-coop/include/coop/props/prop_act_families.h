@@ -194,9 +194,8 @@ bool InStateClasses(const Family& family, void* actor);
 // The classes are resolved by name to class pointers, with every loaded descendant of each, and the sets grow as the class index lists
 // more classes (RefreshStateClasses, game thread, each tick and by the lookups above; it reads only the classes listed since its last
 // look, and starts over when a class unloads or a missing name loads). A set is built apart and published by one
-// atomic swap, the old one kept until no reader holds it: StateFamilyOfClass reads the published set alone and may run on any thread,
-// which is how a host's prop births are told apart off the game thread. A class that two level families' sets both hold goes to the
-// earlier family, said once.
+// atomic swap, the old one kept until no reader holds it: StateFamilyOfClass reads the published set alone and may
+// run on any thread. A class that two level families' sets both hold goes to the earlier family, said once.
 void RefreshStateClasses();
 const Family* StateFamilyOfClass(void* cls);
 // The names of the classes in the family's resolved set (its own and its loaded descendants'), a copy; empty for a family with none.

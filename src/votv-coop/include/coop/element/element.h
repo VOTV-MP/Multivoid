@@ -9,8 +9,7 @@
 // registry on construction. Fields are not internally synchronised: the registry owns
 // inter-thread visibility for alloc and free, and a subsystem writes an Element's fields once
 // at the publishing moment (the spawn observer writing the actor right after the engine
-// spawned it), which can run on a parallel-anim worker; a cross-feature reader treats them as
-// best-effort.
+// spawned it), on the game thread; a reader on another thread treats them as best-effort.
 
 #pragma once
 

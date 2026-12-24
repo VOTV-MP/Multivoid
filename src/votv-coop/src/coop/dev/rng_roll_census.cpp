@@ -49,7 +49,7 @@ const char* const kNativeName[kNativeCount] = {
     "TickInterval", "SPAWN-PASSTHROUGH", "QUITGAME",
 };
 
-// ---- per-owner-class stats (mutex-guarded; callbacks fire on anim workers too) -------------------
+// ---- per-owner-class stats (mutex-guarded) ---------------------------------------------------------
 struct ClassStats {
     std::wstring name;                    // resolved once at first sight (GNames read)
     uint64_t cnt[kNativeCount]     = {};  // total records

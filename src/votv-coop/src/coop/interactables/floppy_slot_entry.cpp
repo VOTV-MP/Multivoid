@@ -211,13 +211,10 @@ void OnBeginDeferredSpawn(void* /*context*/, void* /*sourceObject*/, void* spawn
 
 // The overlap entry, one interceptor for every device kind and both roles.
 //
-// On the thread rule: an interceptor CAN fire off the game thread, and this one reads a table the
-// spawn seams write, so it would not be safe if it did. It does not -- a component reports its
-// overlaps from UpdateOverlaps and both spawn seams are actor spawns, all three game-thread only,
-// so the table has one writer and one reader on one thread. The transit verdict calls no engine
-// function and touches no actor memory; the settled-disc verdict reads the disc the delegate has
-// just handed over, which is live for the length of the dispatch, and the drive table, which is
-// game-thread only as well.
+// The interceptor runs on the game thread, as do the spawn seams that write the table it reads. The
+// transit verdict calls no engine function and touches no actor memory; the settled-disc verdict reads
+// the disc the delegate has just handed over, which is live for the length of the dispatch, and the
+// drive table, which is game-thread only as well.
 bool OnSlotOverlapPre(void* self, void* params) {
     if (!params) return false;
     // The delegate signature is (UPrimitiveComponent* Overlapped, AActor* OtherActor, ...): the
