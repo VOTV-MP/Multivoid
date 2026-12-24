@@ -8,27 +8,23 @@
 #include "coop/dev/container_route_census.h"
 #include "coop/dev/director/input_stub.h"
 #include "coop/dev/drill_chat.h"
-#include "coop/element/registry.h"
+#include "coop/dev/drill_packs.h"
+#include "coop/dev/drill_peer.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
-#include "coop/props/join_membership_sweep.h"
 #include "coop/props/prop_drive_stream.h"
-#include "coop/session/join_progress.h"
-#include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 #include "ue_wrap/actors/begin_equipment.h"
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/container_view.h"
 #include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/prop.h"
-#include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
@@ -38,14 +34,12 @@
 
 #include <windows.h>
 
-#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
-#include <utility>
 #include <vector>
 
 UE_FACT_FN(kRowEquip, "dev.pack_probe", L"prop_backpack_C", L"equip", Declared);
@@ -62,20 +56,24 @@ namespace SR  = ue_wrap::save_record;
 namespace sg  = ue_wrap::script_gate;
 namespace CF  = coop::dev::container_fixture;
 namespace DC  = coop::dev::drill_chat;
+namespace DP  = coop::dev::drill_packs;
 namespace RV  = coop::rig_verdict;
+
+using DP::EidOf;
+using DP::ForEachPack;
+using DP::kBoxClass;
+using DP::kBoxPath;
+using DP::kDiscClass;
+using DP::kDiscPath;
+using DP::kDriveClass;
+using DP::kOptionEquip;
+using DP::kOptionOpen;
+using DP::kPackClass;
+using DP::kPackPath;
+using DP::Tree;
 
 constexpr const char* kTag = "pack-probe";
 
-constexpr const wchar_t* kPackPath  = L"/Game/objects/prop_backpack.prop_backpack_C";
-constexpr const wchar_t* kPackClass = L"prop_backpack_C";
-constexpr const wchar_t* kBoxPath   = L"/Game/objects/prop_container_gembox.prop_container_gembox_C";
-constexpr const wchar_t* kBoxClass  = L"prop_container_gembox_C";
-constexpr const wchar_t* kDiscPath  = L"/Game/objects/prop_floppyDisc_R.prop_floppyDisc_R_C";
-constexpr const wchar_t* kDiscClass = L"prop_floppyDisc_R_C";
-constexpr const wchar_t* kDriveClass = L"prop_drive_C";
-
-constexpr uint8_t kOptionOpen  = 0x4;   // the pack's "open" option, which equips while the run key is down
-constexpr uint8_t kOptionEquip = 0xC;   // the pack's "equip" option
 constexpr int     kTagEquip    = 0x504B5052;   // 'PKPR'
 
 constexpr size_t   kMaxRecords    = 512;
@@ -93,24 +91,6 @@ bool Enabled() {
 
 // ---- what both halves read --------------------------------------------------------------------
 
-// "2x prop_drive_C, 1x prop_container_gembox_C{3x prop_floppyDisc_R_C}"; "nothing" for none.
-std::wstring Tree(const std::vector<SR::SaveRecord>& recs) {
-    std::vector<std::pair<std::wstring, int>> kinds;
-    for (const auto& r : recs) {
-        std::wstring k = r.className;
-        if (r.nestedCarried) k += L"{" + Tree(r.nested) + L"}";
-        const auto it = std::find_if(kinds.begin(), kinds.end(), [&k](const auto& v) { return v.first == k; });
-        if (it == kinds.end()) kinds.emplace_back(std::move(k), 1);
-        else ++it->second;
-    }
-    std::wstring out;
-    for (const auto& k : kinds) {
-        if (!out.empty()) out += L", ";
-        out += std::to_wstring(k.second) + L"x " + k.first;
-    }
-    return out.empty() ? std::wstring(L"nothing") : out;
-}
-
 // The slot a container record names and what is in it, nested containers too.
 std::wstring SlotOf(const SR::SaveRecord& r) {
     int32_t index = -1;
@@ -126,21 +106,6 @@ bool OnlyOf(const std::vector<SR::SaveRecord>& recs, const wchar_t* cls, size_t 
     for (const auto& r : recs)
         if (r.className != cls) return false;
     return true;
-}
-
-uint32_t EidOf(void* actor) {
-    const auto eid = coop::element::Registry::Get().EidForActor(actor);
-    return eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
-}
-
-template <class F>
-void ForEachPack(F&& fn) {
-    void* cls = ue_wrap::object_index::ClassByName(kPackClass);
-    if (!cls) return;
-    ue_wrap::object_index::ForEachInstance(cls, [](void* c, void* obj, int32_t) {
-        if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
-        (*static_cast<F*>(c))(obj);
-    }, &fn);
 }
 
 // ---- the HOST's half --------------------------------------------------------------------------
@@ -171,9 +136,7 @@ void StepStand(coop::net::Session* s) {
     ue_wrap::FVector at{};
     if (!puppet || !R::IsLive(puppet) || !E::TryGetActorLocation(puppet, at)) return;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(puppet);
-    auto spot = [&](float ahead, float side) {
-        return ue_wrap::FVector{at.X + fwd.X * ahead + fwd.Y * side, at.Y + fwd.Y * ahead - fwd.X * side, at.Z + 30.f};
-    };
+    auto spot = [&](float ahead, float side) { return DP::SpotBefore(at, fwd, ahead, side, 30.f); };
     void* a = Stand(kPackPath, spot(100.f, -105.f));
     void* b = Stand(kPackPath, spot(100.f, -35.f));
     void* c = Stand(kPackPath, spot(100.f, 35.f));
@@ -293,8 +256,7 @@ bool g_m4Seen = false, g_m4Alive = false, g_m4Unchanged = false;
 std::wstring g_m4Caller;
 
 // M3.
-int g_boxes = 0;
-float g_boxVol = 0.f;
+DP::ListFill g_fill;
 uint64_t g_lostAt = 0;
 int g_n0 = 0, g_k0 = 0, g_n1 = 0, g_k1 = 0, g_namesRaw = 0, g_recordsRaw = 0, g_names1 = 0;
 float g_volFull = 0.f, g_volRaw = 0.f, g_vol1 = 0.f, g_max1 = 0.f;
@@ -452,14 +414,7 @@ void StepWaitB() {
     if (g_step != Step::Done) Next(Step::UseC);
 }
 
-// The pack's own option entry, the one a press reaches (actionOptionIndex).
-bool Press(void* player, void* pack, uint8_t option) {
-    ue_wrap::FVector at{};
-    E::TryGetActorLocation(pack, at);
-    return ue_wrap::prop_use::CallActionOptionIndex(pack, player, nullptr, at, option, nullptr);
-}
-
-// The same with the run key down, pressed and released by the game's own input events. False, `why` set, when it was
+// The pack's own option with the run key down, pressed and released by the game's own input events. False, `why` set, when it was
 // not down or the option did not run.
 bool PressWithRun(void* player, void* pack, const char*& why) {
     static coop::director::InputStub down{L"InpActEvt_run_K2Node_InputActionEvent_8"};
@@ -467,7 +422,7 @@ bool PressWithRun(void* player, void* pack, const char*& why) {
     if (!coop::director::PressInputEvent(player, down)) { why = "the run key's input event did not run"; return false; }
     bool run = false;
     E::ReadInputRun(player, run);
-    const bool ran = run && Press(player, pack, kOptionOpen);
+    const bool ran = run && DP::PressOption(player, pack, kOptionOpen);
     coop::director::PressInputEvent(player, up);
     if (!run) why = "the run key did not set input_run";
     else if (!ran) why = "the pack's option did not run";
@@ -484,7 +439,7 @@ void StepUseC() {
     if (!pack) { Invalid("M2 equip option", "pack C's mirror died before the use"); return; }
     const bool sim = E::IsActorRootSimulatingPhysics(pack);
     g_gate = Gate{pack, false};
-    const bool ran = Press(player, pack, kOptionEquip);
+    const bool ran = DP::PressOption(player, pack, kOptionEquip);
     g_gate.target = nullptr;
     if (!ran) { Invalid("M2 equip option", "the pack's option did not run"); return; }
     g_m2Equip = g_gate.calls > 0 ? 1 : 0;
@@ -509,12 +464,6 @@ void StepUseD() {
             "after=%d, worn key=%ls (before it %ls)", g_m2First.c_str(), g_gate.calls, g_gate.caller.c_str(),
             g_mD.Get() ? 1 : 0, WornKey().c_str(), wornBefore.c_str());
     Next(Step::Cancel);
-}
-
-uint64_t LogSize() {
-    ue_wrap::log::Flush();
-    std::ifstream f(std::filesystem::path(ue_wrap::log::CurrentPath()), std::ios::binary | std::ios::ate);
-    return f ? static_cast<uint64_t>(f.tellg()) : 0;
 }
 
 // The warnings and errors this process logged past byte `from` of its log, and the first of them.
@@ -543,7 +492,7 @@ void StepCancel() {
     void* pack = g_mA.Get();
     if (!pack) { Invalid("M4 cancel", "pack A's mirror died before the use"); return; }
     const std::wstring wornBefore = WornKey();
-    g_logFrom = LogSize();
+    g_logFrom = coop::dev::drill_peer::LogSize();
     g_gate = Gate{pack, true};
     const char* why = "";
     const bool ran = PressWithRun(player, pack, why);
@@ -591,50 +540,17 @@ void StepAfter() {
             g_m4Seen ? 1 : 0, g_m4Caller.c_str(), g_m4Alive ? 1 : 0, g_m4Unchanged ? 1 : 0, g_m4GoneMs, g_eidA,
             g_keyA.c_str(), static_cast<unsigned long long>(kWatchMs), g_m4Remade, noise.warns, noise.errors,
             noise.first.empty() ? "" : " first: ", noise.first.c_str());
-    g_boxes = 0;
-    g_boxVol = 0.f;
+    g_fill = DP::ListFill{};
     Next(Step::FillList);
 }
 
 // The list filled by the game's own addObject until it refuses a gem box for volume.
 void StepFillList() {
-    void* own = ue_wrap::container_view::OwnInventory();
-    void* boxCls = ue_wrap::asset_load::LoadObjectByPath(kBoxPath);
-    ue_wrap::FVector at{};
-    if (!own || !boxCls || !E::TryGetActorLocation(own, at)) {
-        Invalid("M3 fill", "the player's own inventory or the gem box class is missing");
-        return;
-    }
-    for (int i = 0; i < kBoxesPerTick; ++i) {
-        ci::PutTerms before{}, after{};
-        if (!ci::ReadPutTerms(own, before)) { Invalid("M3 fill", "the inventory's volume does not read"); return; }
-        bool took = false;
-        {
-            coop::dev::container_route_census::Quiet quiet;
-            void* box = E::SpawnActor(boxCls, {at.X, at.Y, at.Z + 200.f});
-            if (!box) { Invalid("M3 fill", "a gem box did not spawn"); return; }
-            took = CF::AddObject(own, box);
-            E::DestroyActor(box);
-        }
-        if (!ci::ReadPutTerms(own, after)) { Invalid("M3 fill", "the inventory's volume does not read"); return; }
-        if (took) {
-            g_boxVol = after.currVol - before.currVol;
-            if (++g_boxes % 20 == 0)
-                UE_LOGI("pack_probe: M3 filling: %d gem boxes, volume %.0f of %.0f", g_boxes, after.currVol, after.maxVol);
-            if (g_boxes >= kMaxBoxes) { Invalid("M3 fill", "the list still took gem boxes at the drill's cap"); return; }
-            continue;
-        }
-        if (g_boxes == 0 || before.currVol + g_boxVol <= before.maxVol) {
-            char why[160];
-            std::snprintf(why, sizeof(why), "addObject refused a gem box with room left (%d in, volume %.0f of %.0f)",
-                          g_boxes, before.currVol, before.maxVol);
-            Invalid("M3 fill", why);
-            return;
-        }
-        g_volFull = before.currVol;
-        Next(Step::Write);
-        return;
-    }
+    const DP::FillStep step = DP::FillOwnList(g_fill, kBoxesPerTick, kMaxBoxes, "pack_probe: M3");
+    if (step == DP::FillStep::Failed) { Invalid("M3 fill", g_fill.why); return; }
+    if (step != DP::FillStep::Full) return;
+    g_volFull = g_fill.fullVol;
+    Next(Step::Write);
 }
 
 // The list's records, and how many of them are B's pack.
@@ -721,17 +637,10 @@ void StepKeep() {
             "names=%d for %d records, volume %.0f; after it names=%d, volume %.0f of %.0f | kept ten seconds=%d (first "
             "loss at %llu ms) | after updateEquipment: records=%d names=%d B's pack=%d packs of its key standing=%d, "
             "volume %.0f of %.0f",
-            g_boxes, g_boxVol, g_volFull, g_n0, g_n1, g_k0, g_k1, g_placedWhole ? 1 : 0, g_namesRaw, g_recordsRaw,
+            g_fill.boxes, g_fill.boxVol, g_volFull, g_n0, g_n1, g_k0, g_k1, g_placedWhole ? 1 : 0, g_namesRaw, g_recordsRaw,
             g_volRaw, g_names1, g_vol1, g_max1, g_m3Kept, static_cast<unsigned long long>(g_lostAt), n2, names, k2,
             standing, vol, max);
     Verdict();
-}
-
-// The client is a player in a settled world, and the streams and the load's tail are done.
-bool Settled() {
-    return coop::net_pump::HasAnnouncedWorldReady() &&
-           coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle && coop::net_pump::IsWorldSettled() &&
-           coop::join_membership_sweep::HasLoadTailQuiesced();
 }
 
 void ClientTick() {
@@ -748,7 +657,7 @@ void ClientTick() {
     switch (g_step) {
     case Step::Settle:
         if (!g_stepMs) g_stepMs = ::GetTickCount64();
-        if (Settled() && DC::SeenHas("PACK staged")) {
+        if (coop::dev::drill_peer::ClientSettled() && DC::SeenHas("PACK staged")) {
             UE_LOGI("pack_probe: client: settled, the host's packs are staged");
             Next(Step::Find);
         } else if (Expired(kSettleBoundMs)) {

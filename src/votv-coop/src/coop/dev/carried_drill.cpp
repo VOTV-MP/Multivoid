@@ -9,6 +9,7 @@
 #include "coop/dev/container_fixture.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_hand.h"
+#include "coop/dev/drill_packs.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -75,7 +76,7 @@ void Census(const char* when) {
 }
 
 ue_wrap::FVector Offset(const ue_wrap::FVector& at, const ue_wrap::FVector& fwd, float side) {
-    return {at.X + fwd.X * kAheadCm + fwd.Y * side, at.Y + fwd.Y * kAheadCm - fwd.X * side, at.Z + kDropCm};
+    return coop::dev::drill_packs::SpotBefore(at, fwd, kAheadCm, side, kDropCm);
 }
 
 void* SpawnContainer(const wchar_t* path, const ue_wrap::FVector& at) {

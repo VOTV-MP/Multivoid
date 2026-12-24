@@ -6,22 +6,18 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_peer.h"
 #include "coop/items/player_inventory_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/join_membership_sweep.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_drive_stream.h"
-#include "coop/session/join_progress.h"
-#include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
-#include "harness/session_runtime.h"
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -132,14 +128,6 @@ std::string Say(const Read& r) {
 }
 
 void LogRead(const char* life, const Read& r) { UE_LOGI("[CARRIED-DRILL] client %s: %s", life, Say(r).c_str()); }
-
-// The client is a player in a settled world, and the streams and the load's tail are done, so every container here has
-// bound its slot.
-bool Settled() {
-    return coop::net_pump::HasAnnouncedWorldReady() &&
-           coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle && coop::net_pump::IsWorldSettled() &&
-           coop::join_membership_sweep::HasLoadTailQuiesced();
-}
 
 // The two mirrors that hold exactly their fills, at rest of the host's drive.
 struct Found {
@@ -336,11 +324,7 @@ void StepFlush() {
     }
     UE_LOGI("[CARRIED-DRILL] CLIENT LIFE DONE: the host has the profile with both records");
     g_step = Step::Done;
-    // As a rejoin drill leaves: its own task, since the flee tears the session down under this tick.
-    ue_wrap::game_thread::Post([] {
-        auto& session = harness::session_runtime::Session();
-        if (session.running()) coop::net_pump::FleeAfterGameTravel(session, "carried drill: life 1 leaves for the rejoin");
-    });
+    coop::dev::drill_peer::LeaveForRejoin("carried drill: life 1 leaves for the rejoin");
 }
 
 // The second life: the profile was applied before the world loaded, so the records stand once the world is settled.
@@ -386,7 +370,7 @@ void ClientTick(coop::net::Session* s) {
     switch (g_step) {
     case Step::Settle:
         if (!g_stepMs) g_stepMs = ::GetTickCount64();
-        if (!Settled()) {
+        if (!coop::dev::drill_peer::ClientSettled()) {
             if (Expired(kSettleBoundMs)) End(RV::Outcome::Invalid, "this peer's world never settled");
         } else if (SecondLife()) {
             Next(Step::Back);

@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_wearables.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/join_membership_sweep.h"
@@ -14,11 +15,7 @@
 
 #include "ue_wrap/actors/begin_equipment.h"
 #include "ue_wrap/actors/inventory.h"
-#include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/script_gate.h"
-#include "ue_wrap/facts/function_row.h"
 
 #include <windows.h>
 
@@ -30,24 +27,7 @@
 namespace coop::dev::equip_drill {
 namespace {
 
-namespace R  = ue_wrap::reflection;
-namespace sg = ue_wrap::script_gate;
-
-// Every Blueprint addHint: AddEquipment says why it refused, and only "Not enough space" is the game finding no free slot.
-// The other refusals ("This type is already equipped", "This item is already equipped") are the list's, not the game's.
-UE_FACT_FN(kRowHint, "dev.equip_drill", nullptr, L"addHint", AnyClass);
-constexpr int kTagHint = 0x45514450;   // 'EQDP'
-constexpr const wchar_t* kNoSpace = L"Not enough space";
-
-// More wearables than a player has slots, so every free slot is offered one. The second fanny pack fits beside the first;
-// a second flashlight of another kind is the game's "type already equipped". A list that runs out of acceptable
-// wearables before the slots are full says INVALID, never FAIL.
-constexpr const wchar_t* kWearables[] = {
-    L"prop_equipment_watches_C",     L"prop_equipment_fannypack_C",    L"prop_equipment_fannypack_C",
-    L"prop_equipment_flashlight_b_C", L"prop_equipment_headphones_C",  L"prop_equipment_emf_C",
-    L"prop_equipment_geiger_C",      L"prop_equipment_goldMedallion_C", L"prop_equipment_pearlBracelet_C",
-    L"prop_equipment_mittens_C",     L"prop_equipment_woolboots_C",    L"prop_equipment_bunnyears_C",
-};
+namespace WEAR = coop::dev::drill_wearables;
 
 // The bound on a world that never settles, a hint watch that never goes live, or an equipment that never reads: it says
 // INVALID and nothing else.
@@ -61,27 +41,6 @@ bool Enabled() {
 bool g_done = false;
 int g_session = 1;
 uint64_t g_startMs = 0;
-bool g_hintWatch = false;
-bool g_noSpaceSeen = false;
-
-sg::Verdict OnHintPre(const sg::Call& c) {
-    static R::ParamOffset sText{L"InText"};
-    const int32_t o = sText.Of(c.function);
-    if (o >= 0 && c.locals && ue_wrap::ftext_utils::FTextToString(c.locals + o) == kNoSpace) g_noSpaceSeen = true;
-    return sg::Verdict::Run;
-}
-
-bool HintWatchLive() {
-    if (!g_hintWatch) g_hintWatch = sg::WatchName(kRowHint, kTagHint, &OnHintPre, nullptr);
-    if (!g_hintWatch) return false;
-    return sg::NameWatchLive(kRowHint, kTagHint);
-}
-
-void HintWatchOff() {
-    if (!g_hintWatch) return;
-    sg::UnwatchName(kRowHint, kTagHint, &OnHintPre, nullptr);
-    g_hintWatch = false;
-}
 
 // The peer is a player in a settled world: the host's own world has finished starting, a client's streams run. The hand-back
 // is written into the save object before the world loads, so nothing after this changes the slots the drill reads.
@@ -117,7 +76,7 @@ void Finish(const char* tag, coop::rig_verdict::Outcome outcome, const char* fmt
     va_start(args, fmt);
     std::vsnprintf(why, sizeof(why), fmt, args);
     va_end(args);
-    HintWatchOff();
+    WEAR::UnwatchNoSpace();
     g_done = true;
     coop::rig_verdict::Say(tag, outcome, "session %d: %s", g_session, why);
 }
@@ -133,7 +92,7 @@ void Tick(coop::net::Session* s) {
     if (!g_startMs) g_startMs = now;
     // A wait on states nothing announces to this peer (its world's settling, the watch's resolve, a field the game writes
     // in place); each is a latched read per tick, and the bound says INVALID only.
-    const bool ready = WorldReady(s) && HintWatchLive();
+    const bool ready = WorldReady(s) && WEAR::WatchNoSpace();
     const Slots before = ready ? Read() : Slots{};
     if (!ready || before.count < 0) {
         if (now - g_startMs > kReadyBoundMs)
@@ -148,13 +107,13 @@ void Tick(coop::net::Session* s) {
     UE_LOGI("[EQUIP-DRILL] %s: %d slots, %d empty:%ls", role, before.count, before.empty, before.line.c_str());
     // Each offer while a slot stands empty. A refusal is the game's only when it said "Not enough space" with a slot
     // empty; a type or item already worn is the list's, and the next wearable is offered.
-    for (const wchar_t* c : kWearables) {
+    for (const wchar_t* c : WEAR::kWearables) {
         const Slots now0 = Read();
         if (now0.count < 0 || now0.empty == 0) break;
-        g_noSpaceSeen = false;
+        WEAR::ClearNoSpace();
         const bool ok = ue_wrap::begin_equipment::GiveFromClass(c);
-        UE_LOGI("[EQUIP-DRILL] %s: equip %ls -> %s", role, c, ok ? "fit" : g_noSpaceSeen ? "refused, no space" : "refused");
-        if (!ok && g_noSpaceSeen) {
+        UE_LOGI("[EQUIP-DRILL] %s: equip %ls -> %s", role, c, ok ? "fit" : WEAR::SawNoSpace() ? "refused, no space" : "refused");
+        if (!ok && WEAR::SawNoSpace()) {
             const Slots after = Read();
             UE_LOGI("[EQUIP-DRILL] %s: after the refusal, %d empty:%ls", role, after.empty, after.line.c_str());
             Finish(tag, coop::rig_verdict::Outcome::Fail,
@@ -174,7 +133,7 @@ void Tick(coop::net::Session* s) {
 
 void OnDisconnect() {
     if (!Enabled()) return;
-    HintWatchOff();
+    WEAR::UnwatchNoSpace();
     ++g_session;
     g_startMs = 0;
     g_done = false;

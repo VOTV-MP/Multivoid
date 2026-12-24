@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "coop/dev/drill_packs.h"
 #include "coop/session/rig_verdict.h"
 #include "ue_wrap/actors/save_record.h"
 
@@ -17,12 +18,12 @@ namespace coop::dev::carried_drill::detail {
 
 inline constexpr const char* kTag = "carried";
 
-inline constexpr const wchar_t* kPackPath  = L"/Game/objects/prop_backpack.prop_backpack_C";
-inline constexpr const wchar_t* kPackClass = L"prop_backpack_C";
+using coop::dev::drill_packs::kPackPath;
+using coop::dev::drill_packs::kPackClass;
 // The one pocketed is a gem box: a second backpack does not fit in the player's inventory.
-inline constexpr const wchar_t* kBoxPath   = L"/Game/objects/prop_container_gembox.prop_container_gembox_C";
-inline constexpr const wchar_t* kBoxClass  = L"prop_container_gembox_C";
-inline constexpr const wchar_t* kDiscPath  = L"/Game/objects/prop_floppyDisc_R.prop_floppyDisc_R_C";
+using coop::dev::drill_packs::kBoxPath;
+using coop::dev::drill_packs::kBoxClass;
+using coop::dev::drill_packs::kDiscPath;
 
 // A container's fill: the class of its records and how many. The two differ in both, so a record says which one it was.
 struct Fill {
