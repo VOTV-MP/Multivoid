@@ -38,6 +38,7 @@ namespace CP = ue_wrap::creature_presenter;
 constexpr size_t kMaxHeldCreatures = 64;
 constexpr size_t kMaxHeld = 16;  // states held for one creature
 constexpr float kNear = 10000.f;  // 100 m: how far from the copy a show's place may be
+constexpr float kFrameSeconds = 1.f / 60.f;
 
 // Why a show that passed the receive check was not played.
 enum class Miss : uint8_t {
@@ -242,16 +243,24 @@ void Apply(void* mirror, const N::CreatureShowPayload& p) {
     if (!ran) Refuse(Miss::Failed, p);
 }
 
-// A montage that waited `seconds` for its copy goes on from where the host's has come to; false when it has ended
-// there. A looping one is played as sent. MTA sends the time its running animation has had
+// A montage that waited `seconds` for its copy goes on from where the host's has come to, along its own sections; false
+// when it has ended there. Once aged it is placed by position alone, for a named section moves the montage to that
+// section's start and the position is lost; so a named one is aged from that start. A looping one, one held under a
+// frame and one whose sections do not read are played as sent. MTA sends the time its running animation has had
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CEntityAddPacket.cpp:954-980) and a client runs it only
 // while it is still in progress (reference/mtasa-blue/Client/mods/deathmatch/logic/CClientPed.cpp:5780-5794).
 bool Aged(const T::Lists& lists, N::CreatureShowPayload& p, float seconds) {
-    if (p.op != N::kCreatureShowMontage || (p.flags & N::kCreatureShowLooping) != 0 || p.tag != lists.tag) return true;
-    p.position = p.position + seconds * p.pitch;
+    if (p.op != N::kCreatureShowMontage || (p.flags & N::kCreatureShowLooping) != 0 || p.tag != lists.tag ||
+        seconds < kFrameSeconds)
+        return true;
     void* const montage = AssetAt(lists, p.asset, T::AssetKind::Montage);
-    const float length = montage ? CP::MontageLength(montage) : -1.f;
-    return length < 0.f || p.position < length;
+    const int section = p.section == N::kCreatureShowNone ? -1 : p.section;
+    CP::MontageWalk walk{};
+    if (!montage || !(p.pitch > 0.f) || !CP::WalkMontage(montage, section, p.position, seconds * p.pitch, walk))
+        return true;
+    p.position = walk.position;
+    p.section = N::kCreatureShowNone;
+    return !walk.ended;
 }
 
 void DropHeld() {

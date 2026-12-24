@@ -43,8 +43,19 @@ reflection::FName MontageSectionName(void* montage, int section);
 int MontageSectionIndex(void* montage, reflection::FName name);
 // Is section `section` followed by itself (FCompositeSection::NextSectionName)? False outside the montage's sections.
 bool MontageSectionLoops(void* montage, int section);
-// The montage's length in its own seconds (UAnimSequenceBase::SequenceLength), -1 when it does not read.
-float MontageLength(void* montage);
+// Where section `section` starts and ends in the montage's own seconds: it starts at its FCompositeSection's
+// LinkValue and ends where the next one in time starts, the last at the montage's length. False outside the sections,
+// or when they do not read.
+bool MontageSectionSpan(void* montage, int section, float& start, float& end);
+
+// Where a montage stands `seconds` of its own time after it stood at the start of section `section`, or, with `section`
+// under 0, at `position`. A section that ends goes on in the one its NextSectionName names; when it names none the
+// montage ends with it. False when the sections do not read, or after more sections than a walk passes.
+struct MontageWalk {
+    bool ended;
+    float position;  // meaningless when ended
+};
+bool WalkMontage(void* montage, int section, float position, float seconds, MontageWalk& out);
 
 // UPlayMontageCallbackProxy::CreateProxyObjectForPlayMontage, the Blueprint node's own call: `montage` on `mesh` at
 // `rate`, from `position` seconds, from `section` (None for the start). False when the call did not run.

@@ -94,6 +94,7 @@ struct SoundMembers {
 SoundMembers g_soundMembers[16];
 
 constexpr float kEndless = 9999.f;  // INDEFINITELY_LOOPING_DURATION is 10000
+constexpr int kMaxWalk = 64;        // sections one walk passes: chains that go round never end it by themselves
 
 // A function of the anim instance class, resolved once.
 struct AnimFn {
@@ -128,6 +129,7 @@ struct SectionLayout {
     int32_t stride = 0;
     int32_t name = -1;
     int32_t next = -1;
+    int32_t start = -1;  // LinkValue, of the struct FCompositeSection derives from
 };
 SectionLayout g_sections;
 
@@ -141,6 +143,7 @@ bool SectionsOf(void* montage, const uint8_t*& data, int32_t& num) {
         found.array = R::FindPropertyOffset(cls, L"CompositeSections");
         found.name = R::FindPropertyOffset(element, L"SectionName");
         found.next = R::FindPropertyOffset(element, L"NextSectionName");
+        found.start = R::FindPropertyOffset(element, L"LinkValue");
         found.stride = R::StructSize(element);
         if (found.array < 0 || found.name < 0 || found.stride <= 0) return false;
         g_sections = found;
@@ -154,6 +157,16 @@ bool SectionsOf(void* montage, const uint8_t*& data, int32_t& num) {
     if (sections.num < 0 || sections.num > 1024 || (sections.num > 0 && !sections.data)) return false;
     data = sections.data;
     num = sections.num;
+    return true;
+}
+
+// The member at `off` of section `section`; false outside the sections or when the member does not read.
+template <class V>
+bool SectionMember(void* montage, int section, int32_t SectionLayout::*off, V& out) {
+    const uint8_t* data = nullptr;
+    int32_t num = 0;
+    if (!SectionsOf(montage, data, num) || section < 0 || section >= num || g_sections.*off < 0) return false;
+    out = *reinterpret_cast<const V*>(data + static_cast<size_t>(section) * g_sections.stride + g_sections.*off);
     return true;
 }
 
@@ -213,11 +226,9 @@ int MontageSections(void* montage) {
 }
 
 R::FName MontageSectionName(void* montage, int section) {
-    const uint8_t* data = nullptr;
-    int32_t num = 0;
-    if (!SectionsOf(montage, data, num) || section < 0 || section >= num) return R::FName{};
-    return *reinterpret_cast<const R::FName*>(data + static_cast<size_t>(section) * g_sections.stride +
-                                              g_sections.name);
+    R::FName name{};
+    SectionMember(montage, section, &SectionLayout::name, name);
+    return name;
 }
 
 int MontageSectionIndex(void* montage, R::FName name) {
@@ -231,17 +242,54 @@ int MontageSectionIndex(void* montage, R::FName name) {
 }
 
 bool MontageSectionLoops(void* montage, int section) {
-    const uint8_t* data = nullptr;
-    int32_t num = 0;
-    if (!SectionsOf(montage, data, num) || section < 0 || section >= num || g_sections.next < 0) return false;
-    const R::FName next = *reinterpret_cast<const R::FName*>(data + static_cast<size_t>(section) * g_sections.stride +
-                                                             g_sections.next);
-    return MontageSectionIndex(montage, next) == section;
+    R::FName next{};
+    return SectionMember(montage, section, &SectionLayout::next, next) && MontageSectionIndex(montage, next) == section;
 }
 
-float MontageLength(void* montage) {
+bool MontageSectionSpan(void* montage, int section, float& start, float& end) {
     static R::InstanceOffset s_length{L"SequenceLength"};
-    return Member<float>(montage, montage ? s_length.Of(montage) : -1, -1.f);
+    const float length = Member<float>(montage, montage ? s_length.Of(montage) : -1, -1.f);
+    if (!(length > 0.f) || !SectionMember(montage, section, &SectionLayout::start, start)) return false;
+    end = length;
+    float other = 0.f;
+    // The array need not be in time order.
+    for (int i = 0; SectionMember(montage, i, &SectionLayout::start, other); ++i)
+        if (other > start && other < end) end = other;
+    return true;
+}
+
+bool WalkMontage(void* montage, int section, float position, float seconds, MontageWalk& out) {
+    float start = 0.f, end = 0.f;
+    if (section >= 0) {
+        if (!MontageSectionSpan(montage, section, position, end)) return false;
+    } else {  // the section `position` lies in: of those that start at or before it, the latest
+        float latest = -1.f;
+        for (int i = 0; MontageSectionSpan(montage, i, start, end); ++i) {
+            if (start <= position && start > latest) {
+                latest = start;
+                section = i;
+            }
+        }
+    }
+    for (int passed = 0; passed < kMaxWalk; ++passed) {
+        R::FName next{};
+        if (!MontageSectionSpan(montage, section, start, end) ||
+            !SectionMember(montage, section, &SectionLayout::next, next))
+            return false;
+        const float left = end > position ? end - position : 0.f;
+        if (seconds < left) {
+            out = {false, position + seconds};
+            return true;
+        }
+        seconds -= left;
+        section = MontageSectionIndex(montage, next);
+        if (section < 0) {
+            out = {true, end};
+            return true;
+        }
+        if (!MontageSectionSpan(montage, section, position, end)) return false;
+    }
+    return false;
 }
 
 bool PlayMontage(void* mesh, void* montage, float rate, float position, R::FName section) {
