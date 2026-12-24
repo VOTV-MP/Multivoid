@@ -27,7 +27,7 @@ On a client the mirror is the game's actor with its brain parked: the AI timers 
 the movement tick off, with the actor tick kept where the class's tick is per-viewer cosmetic,
 such as the wisp's fade and bob (`ue_wrap/actors/kerfur`, `ue_wrap/actors/wisp`). The zombie family, the fossilhound
 and the eight coloured wisps go further: a mirror's event graph is refused but for what a viewer sees (the footstep, the
-hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brain`; the wisps' effects on a guest, `wisp_field` and `wisp_touch` `[V]`). What a parked
+zombie's climb, the hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brain`; the wisps' effects on a guest, `wisp_field` and `wisp_touch` `[V]`). What a parked
 creature shows on the host from inside a run its mirror refuses (a sound, an effect, a montage, an audio
 component's play or stop, a particle burst) crosses as `CreatureShow` and is played on the mirror `[V]` (`show_drill`)
 (`creature_show_host`, `creature_show_copy`). A blow's own sound and effect, placed at the struck point, go to every
@@ -35,7 +35,8 @@ guest but the one who struck, whose machine has played them `[?]`. The zombie fa
 cross as looks, each a place in the class's own asset list, so every guest sees the host's `[?]`, and a helmeted zombie's
 armour crosses as one, so its helmet falls on every guest `[V]`. Whether a zombie or a fossilhound is hidden and solid is
 the host's as well, its spawn already saying a hidden one, so a creature that waits under the ground is not seen on any
-screen `[?]`; a zombie's climb out of the ground is not shown, it stands when the host's shows `[?]`. The Geom Octa is parked the other way
+screen `[?]`. A zombie's climb out of the ground is told as where its timeline stands; the copy starts its own there and
+the mesh climbs as the host's does, a guest who joins in the middle of it included `[?]`. The Geom Octa is parked the other way
 round: its BeginPlay, tick, timelines and sounds run on a mirror, with its actor tick kept for the turn toward its
 target, and only the twelve entries that decide (the wander, the target, the leave, the fire verdict) are refused
 `[V]` (`octa_drill`). What the host decides crosses as `GeomOctaEvent` (`coop/creatures/geom_octa_sync` on the

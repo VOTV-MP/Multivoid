@@ -31,6 +31,9 @@ void OnMirrorEnded(uint32_t eid);
 // Session end: the held states and the host's words go, and what was refused is said.
 void OnDisconnect();
 
+// A boot check of what a held timeline look is aged to and of what counts as news of a look.
+bool RunSelftest();
+
 // [dev] The drill's seams. InApply: a show is being played on a copy now, so the drill's hooks tell the copy's own
 // calls from the host's. Received: how many CreatureShows for `eid` have come to this guest while the drill is on.
 bool InApply();

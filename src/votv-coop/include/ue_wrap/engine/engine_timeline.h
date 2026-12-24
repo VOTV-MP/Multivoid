@@ -1,6 +1,6 @@
-// ue_wrap/engine/engine_timeline.h -- a UTimelineComponent as a device's lever keeps it: whether it runs, which
-// way, and where, read in place, and the two verbs that start it. Engine-wrapper layer (principle 7): no
-// gameplay, network or coop state. Game thread.
+// ue_wrap/engine/engine_timeline.h -- a UTimelineComponent: whether it runs, which way, and where, read in place, and
+// the verbs that start, move and stop it. Engine-wrapper layer (principle 7): no gameplay, network or coop state.
+// Game thread.
 // Implementation: src/ue_wrap/engine/engine_timeline.cpp.
 
 #pragma once
@@ -23,5 +23,15 @@ bool Read(void* timeline, State& out);
 // UTimelineComponent::PlayFromStart and ReverseFromEnd, as a device's graph calls them.
 bool PlayFromStart(void* timeline);
 bool ReverseFromEnd(void* timeline);
+
+// UTimelineComponent::SetPlaybackPosition: it stands at `seconds`. With `events` the events on the way fire; with
+// `update` its update runs in this very call and moves what the timeline moves.
+bool SetPlaybackPosition(void* timeline, float seconds, bool events, bool update);
+
+// UTimelineComponent::Stop: it stays where it is.
+bool Stop(void* timeline);
+
+// UTimelineComponent::GetTimelineLength, in seconds; false when the call did not run.
+bool Length(void* timeline, float& seconds);
 
 }  // namespace ue_wrap::engine_timeline

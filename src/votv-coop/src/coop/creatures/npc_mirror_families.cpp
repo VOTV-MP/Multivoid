@@ -59,6 +59,9 @@ constexpr int32_t kZombie[] = {
     // step: the walk's footstep notify reaches it through the animation-events interface. It calls the library's
     // step (a footstep sound and emitter) and the zombie's own empty `stepped`; it spawns nothing.
     19490,
+    // riseTL's update: the mesh raised out of the ground by the timeline's place. The climb's look starts the copy's
+    // own timeline; its finish, which makes the zombie solid and walking, stays refused.
+    24548,
 };
 
 // npc_zombie_alienSummoner_C, npc_zombie_corpse_C and npc_zombie_skerfuro_C own a graph of their own and allow none
@@ -161,12 +164,13 @@ constexpr int32_t kWispGReplayed[] = {3021};
 
 bool SetUpZombie(void* actor, bool) { return ue_wrap::zombie::ApplyBeginPlayPresentation(actor); }
 
-// What the zombie family shows that each machine would pick for itself or never learn, in the order of writing: the skin
-// (the construction script picks one of `randomZombieSkin` on every machine), the gait the animation walks with, the
-// animation's `rise` while it climbs out of the ground, whether it is solid and whether it is hidden (it waits in the
-// ground until it rises), and the armour a helmeted zombie takes its hits on, which only its refused addDamage lowers, so
-// without the host's value a copy keeps its helmet and answers its player's every hit with the helmet's clang. An asset
-// that is in no list of the class (a child's fixed skin) sends no row.
+// What the zombie family shows that each machine would pick for itself or never learn, in the order of writing: the
+// skin (the construction script picks one of `randomZombieSkin` on every machine), the gait the animation walks with,
+// the animation's `rise` and the climb out of the ground (before the hidden row, so the mesh is down when the copy
+// shows), whether it is solid and whether it is hidden (it waits in the ground until it rises), and the armour a
+// helmeted zombie takes its hits on, which only its refused addDamage lowers, so without the host's value a copy keeps
+// its helmet and answers its player's every hit with the helmet's clang. An asset that is in no list of the class (a
+// child's fixed skin) sends no row.
 constexpr int32_t kLastAsset = 32767;
 constexpr Look kZombieLooks[] = {
     {Look::Where::Mesh, L"SkeletalMesh", Look::Kind::Asset, 0, kLastAsset, nullptr,
@@ -174,6 +178,7 @@ constexpr Look kZombieLooks[] = {
     {Look::Where::Anim, L"walk_blend", Look::Kind::Asset, 0, kLastAsset, nullptr,
      coop::creature_show_table::AssetKind::BlendSpace},
     {Look::Where::Anim, L"rise", Look::Kind::Bool, 0, 1, nullptr},
+    {Look::Where::Actor, L"riseTL", Look::Kind::Timeline, -1, kTimelineMaxMs, nullptr},
     {Look::Where::Actor, nullptr, Look::Kind::ActorSolid, 0, 1, nullptr},
     {Look::Where::Actor, nullptr, Look::Kind::ActorHidden, 0, 1, nullptr},
     {Look::Where::Actor, L"headArmor", Look::Kind::Float, 0, 1000, L"updHeadArmor"},

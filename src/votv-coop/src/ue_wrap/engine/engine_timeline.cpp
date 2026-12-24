@@ -2,6 +2,7 @@
 
 #include "ue_wrap/engine/engine_timeline.h"
 
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -49,6 +50,13 @@ bool EnsureResolved() {
     return false;
 }
 
+// A function of the engine's timeline class, found once it is loaded.
+void* TimelineFn(void*& slot, const wchar_t* name) {
+    if (!slot)
+        if (void* const cls = object_index::ClassByName(L"TimelineComponent")) slot = R::FindFunction(cls, name);
+    return slot;
+}
+
 }  // namespace
 
 bool Read(void* timeline, State& out) {
@@ -65,6 +73,29 @@ bool PlayFromStart(void* timeline) {
 
 bool ReverseFromEnd(void* timeline) {
     return timeline && R::IsLive(timeline) && component_calls::CallParamlessNamed(timeline, L"ReverseFromEnd");
+}
+
+bool SetPlaybackPosition(void* timeline, float seconds, bool events, bool update) {
+    static void* s_fn = nullptr;
+    if (!timeline || !R::IsLive(timeline) || !TimelineFn(s_fn, L"SetPlaybackPosition")) return false;
+    ParamFrame frame(s_fn);
+    frame.Set<float>(L"NewPosition", seconds);
+    frame.Set<bool>(L"bFireEvents", events);
+    frame.Set<bool>(L"bFireUpdate", update);
+    return Call(timeline, frame);
+}
+
+bool Stop(void* timeline) {
+    return timeline && R::IsLive(timeline) && component_calls::CallParamlessNamed(timeline, L"Stop");
+}
+
+bool Length(void* timeline, float& seconds) {
+    static void* s_fn = nullptr;
+    if (!timeline || !R::IsLive(timeline) || !TimelineFn(s_fn, L"GetTimelineLength")) return false;
+    ParamFrame frame(s_fn);
+    if (!Call(timeline, frame)) return false;
+    seconds = frame.Get<float>(L"ReturnValue");
+    return true;
 }
 
 }  // namespace ue_wrap::engine_timeline

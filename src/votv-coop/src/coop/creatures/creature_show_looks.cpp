@@ -44,7 +44,7 @@ bool Send(void* creature, uint32_t eid, const B::Family& family, int slot, bool 
         ++g_cost.reads;
         if (!coop::creature_look::Read(creature, look, way.lists, value)) continue;
         const uint8_t bit = static_cast<uint8_t>(1u << i);
-        if (!all && (told.sent & bit) && told.values[i] == value) continue;
+        if (!all && (told.sent & bit) && coop::creature_look::Same(look.kind, told.values[i], value)) continue;
         if (value < look.min || value > look.max) {
             way.invalid();
             continue;

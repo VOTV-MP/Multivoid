@@ -10,6 +10,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine_anim.h"
 #include "ue_wrap/engine/engine_component.h"  // SetSkeletalMesh
+#include "ue_wrap/engine/engine_timeline.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,6 +23,7 @@ namespace {
 namespace B = coop::npc_mirror_brain;
 namespace R = ue_wrap::reflection;
 namespace T = coop::creature_show_table;
+namespace TL = ue_wrap::engine_timeline;
 
 // Where a look's property sits, once per class and look.
 struct LookAt {
@@ -51,7 +53,8 @@ const LookAt* PlaceOf(void* target, const B::Look& look) {
     for (const LookAt& at : g_lookAt)
         if (at.cls == cls && at.look == &look) return at.offset < 0 ? nullptr : &at;
     LookAt at{cls, &look, -1, 0};
-    if (look.kind == B::Look::Kind::Int || look.kind == B::Look::Kind::Float || look.kind == B::Look::Kind::Asset) {
+    if (look.kind == B::Look::Kind::Int || look.kind == B::Look::Kind::Float || look.kind == B::Look::Kind::Asset ||
+        look.kind == B::Look::Kind::Timeline) {
         at.offset = R::FindPropertyOffset(cls, look.property);
     } else {
         const wchar_t* const name = look.kind == B::Look::Kind::ActorHidden  ? L"bHidden"
@@ -80,6 +83,31 @@ bool WriteAsset(void* mirror, const B::Family& family, const B::Look& look, void
     return !family.setUp || family.setUp(mirror, /*adopted=*/true);
 }
 
+// The timeline a Timeline look names on `creature`; null when the class has no such member.
+void* TimelineOf(void* creature, const B::Look& look) {
+    void* const target = HolderOf(creature, look);
+    const LookAt* const at = target ? PlaceOf(target, look) : nullptr;
+    return at ? ObjectAt(target, at->offset) : nullptr;
+}
+
+// The copy's timeline set to the host's: one already running goes on by itself, so a look told again restarts nothing;
+// a resting one is started and moved to the host's place, its update moving what it moves in this very call. The host's
+// at rest ends one still running here, and one that never ran is not touched.
+bool WriteTimeline(void* mirror, const B::Look& look, int32_t value) {
+    void* const timeline = TimelineOf(mirror, look);
+    TL::State state;
+    if (!TL::Read(timeline, state)) return false;
+    if (value >= 0) {
+        if (state.playing) return true;
+        return TL::PlayFromStart(timeline) &&
+               TL::SetPlaybackPosition(timeline, static_cast<float>(value) / 1000.f, /*events=*/false, /*update=*/true);
+    }
+    if (!state.playing) return true;
+    float seconds = 0.f;
+    return TL::Length(timeline, seconds) && TL::SetPlaybackPosition(timeline, seconds, false, true) &&
+           TL::Stop(timeline);
+}
+
 }  // namespace
 
 bool Read(void* creature, const B::Look& look, const T::Lists* lists, int32_t& out) {
@@ -100,6 +128,12 @@ bool Read(void* creature, const B::Look& look, const T::Lists* lists, int32_t& o
         const int index = lists ? T::AssetIndex(*lists, ObjectAt(target, at->offset)) : -1;
         if (index < 0 || lists->assets[index].kind != look.asset) return false;
         out = index;
+    } else if (look.kind == B::Look::Kind::Timeline) {
+        TL::State state;
+        if (!TL::Read(ObjectAt(target, at->offset), state) || !std::isfinite(state.position)) return false;
+        out = state.playing
+                  ? std::clamp(static_cast<int32_t>(std::lround(state.position * 1000.f)), 0, look.max)
+                  : -1;
     } else {
         out = (*value & at->mask) != 0 ? 1 : 0;
     }
@@ -113,6 +147,8 @@ bool Write(void* mirror, uint32_t eid, const B::Family& family, const B::Look& l
         coop::mirror_defer::SetHostSolid(eid, mirror, value != 0);
     } else if (look.kind == B::Look::Kind::Asset) {
         if (!WriteAsset(mirror, family, look, asset)) return false;
+    } else if (look.kind == B::Look::Kind::Timeline) {
+        if (!WriteTimeline(mirror, look, value)) return false;
     } else {
         void* const target = HolderOf(mirror, look);
         namespace F = ue_wrap::field_io;
@@ -124,6 +160,23 @@ bool Write(void* mirror, uint32_t eid, const B::Family& family, const B::Look& l
         if (!written) return false;
     }
     return !look.after || ue_wrap::component_calls::CallParamlessNamed(mirror, look.after);
+}
+
+bool Same(B::Look::Kind kind, int32_t a, int32_t b) {
+    return kind == B::Look::Kind::Timeline ? (a < 0) == (b < 0) : a == b;
+}
+
+int32_t AgedPlace(int32_t value, uint64_t waitedMs, int32_t lengthMs) {
+    if (value < 0) return -1;
+    const uint64_t at = static_cast<uint64_t>(value) + waitedMs;
+    if (lengthMs > 0 && at >= static_cast<uint64_t>(lengthMs)) return -1;
+    return static_cast<int32_t>(std::min<uint64_t>(at, B::kTimelineMaxMs));
+}
+
+int32_t LengthMs(void* creature, const B::Look& look) {
+    float seconds = 0.f;
+    if (!TL::Length(TimelineOf(creature, look), seconds) || !std::isfinite(seconds) || !(seconds > 0.f)) return 0;
+    return static_cast<int32_t>(std::min(std::lround(seconds * 1000.f), static_cast<long>(B::kTimelineMaxMs)));
 }
 
 void Forget() { g_lookAt.clear(); }

@@ -21,6 +21,16 @@ bool Read(void* creature, const coop::npc_mirror_brain::Look& look, const coop::
 bool Write(void* mirror, uint32_t eid, const coop::npc_mirror_brain::Family& family,
            const coop::npc_mirror_brain::Look& look, int32_t value, void* asset);
 
+// Whether two values of a look of `kind` tell a guest the same: a timeline's, by running or not; another's, by value.
+bool Same(coop::npc_mirror_brain::Look::Kind kind, int32_t a, int32_t b);
+
+// A timeline look that waited `waitedMs` for its copy: where the host's has come to, or -1 (at rest, at the end) from
+// `lengthMs` on; a resting one stays. A length of 0 is not known and ends nothing.
+int32_t AgedPlace(int32_t value, uint64_t waitedMs, int32_t lengthMs);
+
+// The length of the timeline a Timeline look names on `creature`, ms; 0 when it cannot be read.
+int32_t LengthMs(void* creature, const coop::npc_mirror_brain::Look& look);
+
 // The kept places go: a class of another world may stand where one of this world did.
 void Forget();
 

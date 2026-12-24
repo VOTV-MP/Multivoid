@@ -24,7 +24,9 @@ struct Look {
     // Float crosses as the whole number above it, held inside min and max, so what is above zero stays above zero.
     // Asset crosses as the place, in the class's asset list (creature_show_table), of the asset the property holds.
     // ActorHidden and ActorSolid are the actor's own flags, its hidden one and whether its collision is on.
-    enum class Kind : uint8_t { Bool, Int, ActorHidden, Float, Asset, ActorSolid };
+    // Timeline crosses as where the member timeline the property names stands while it runs, in ms, or -1 at rest;
+    // it is told again when it starts or stops, as the copy's own timeline runs on by itself.
+    enum class Kind : uint8_t { Bool, Int, ActorHidden, Float, Asset, ActorSolid, Timeline };
     Where where;
     const wchar_t* property;  // unused for ActorHidden and ActorSolid
     Kind kind;
@@ -33,6 +35,9 @@ struct Look {
     // What an Asset look holds; a value of another kind is never read or written.
     coop::creature_show_table::AssetKind asset = coop::creature_show_table::AssetKind::None;
 };
+
+// The longest place a Timeline look carries, ms.
+inline constexpr int32_t kTimelineMaxMs = 600000;
 
 struct Family {
     const wchar_t* cls;

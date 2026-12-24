@@ -74,6 +74,7 @@ std::unordered_map<uint32_t, std::vector<Held>> g_held;
 struct HeldLooks {
     uint8_t has = 0;  // a bit per place
     N::CreatureShowPayload at[N::kCreatureShowLooks];
+    uint64_t since[N::kCreatureShowLooks] = {};  // when each came
 };
 static_assert(N::kCreatureShowLooks <= 8, "HeldLooks' mask holds a bit per place");
 std::unordered_map<uint32_t, HeldLooks> g_heldLooks;
@@ -120,6 +121,7 @@ void Hold(const N::CreatureShowPayload& p) {
             UE_LOGI("creature_show: CLIENT eid=%u has no bound copy -- its looks wait for the bind", p.eid);
         HeldLooks& looks = g_heldLooks[p.eid];
         looks.at[p.section] = p;
+        looks.since[p.section] = coop::net::NowMs();
         looks.has |= static_cast<uint8_t>(1u << p.section);
         return;
     }
@@ -301,6 +303,15 @@ bool Aged(const T::Lists& lists, N::CreatureShowPayload& p, float seconds) {
     return !walk.ended;
 }
 
+// A held timeline look is aged by the time it waited, as a held montage is.
+void AgeLook(void* mirror, N::CreatureShowPayload& p, uint64_t waitedMs) {
+    const coop::npc_mirror_brain::Family* const family = coop::npc_mirror_brain::ParkedFamilyOf(R::ClassOf(mirror));
+    if (!family || p.section >= family->lookCount) return;
+    const coop::npc_mirror_brain::Look& look = family->looks[p.section];
+    if (look.kind != coop::npc_mirror_brain::Look::Kind::Timeline) return;
+    p.value = coop::creature_look::AgedPlace(p.value, waitedMs, coop::creature_look::LengthMs(mirror, look));
+}
+
 void DropHeld() {
     g_held.clear();
     g_heldLooks.clear();
@@ -310,6 +321,31 @@ void DropHeld() {
 void OnWorldChange() noexcept { DropHeld(); }
 
 }  // namespace
+
+bool RunSelftest() {
+    using Kind = coop::npc_mirror_brain::Look::Kind;
+    namespace L = coop::creature_look;
+    int checks = 0, failed = 0;
+    const auto holds = [&](const char* what, bool held) {
+        ++checks;
+        if (held) return;
+        ++failed;
+        UE_LOGE("creature_show_copy selftest FAIL: %s", what);
+    };
+    holds("a resting timeline stays at rest however long it waited", L::AgedPlace(-1, 9000, 5000) == -1);
+    holds("a running one that did not wait keeps its place", L::AgedPlace(0, 0, 5000) == 0);
+    holds("one that waited goes on by that time", L::AgedPlace(1200, 800, 5000) == 2000);
+    holds("one a millisecond short of its length still runs", L::AgedPlace(4800, 199, 5000) == 4999);
+    holds("one that reached its length is at rest", L::AgedPlace(4800, 200, 5000) == -1);
+    holds("an unknown length ends nothing", L::AgedPlace(4800, 900, 0) == 5700);
+    holds("two places of a running timeline are the same news", L::Same(Kind::Timeline, 0, 4000));
+    holds("a timeline that started or stopped is news",
+          !L::Same(Kind::Timeline, -1, 0) && !L::Same(Kind::Timeline, 4000, -1));
+    holds("two resting timelines are the same news", L::Same(Kind::Timeline, -1, -1));
+    holds("another look is compared by its value", L::Same(Kind::Int, 3, 3) && !L::Same(Kind::Int, 3, 4));
+    if (failed == 0) UE_LOGI("creature_show_copy selftest: ALL PASS (%d checks)", checks);
+    return failed == 0;
+}
 
 void Install(N::Session* session) {
     g_session = session;
@@ -348,9 +384,12 @@ void OnMirrorBound(uint32_t eid) {
     if (lit != g_heldLooks.end()) {
         const HeldLooks looks = lit->second;
         g_heldLooks.erase(lit);
+        const uint64_t now = coop::net::NowMs();
         for (int i = 0; i < N::kCreatureShowLooks; ++i) {
             if (!(looks.has & (1u << i))) continue;
-            Apply(mirror, looks.at[i]);
+            N::CreatureShowPayload p = looks.at[i];
+            if (!coop::dev::show_red::PlaysHeldAsSent()) AgeLook(mirror, p, now - looks.since[i]);  // [dev] red aged
+            Apply(mirror, p);
             ++played;
             ++held;
         }
