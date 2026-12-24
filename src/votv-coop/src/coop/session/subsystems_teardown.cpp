@@ -89,6 +89,7 @@
 #include "coop/dev/dev_lanes.h"  // the developer drills, probes and selftests, wired in one place
 #include "coop/save/save_transfer.h"
 #include "coop/custom_picture/custom_picture.h"
+#include "coop/printer_model/printer_model.h"
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/content_policy/host_list.h"  // the end of the list, owed to a joiner
 #include "coop/content_policy/offer.h"   // what a host offers, and the window about it
@@ -359,6 +360,8 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // The pictures held and the host's table go as at a new world. A host whose last client left keeps both: his world stands,
     // and a drop would read and encode every picture in it again.
     if (edge == DisconnectEdge::SessionEnd) coop::custom_picture::OnWorldChange();
+    // The printer's model files likewise: a host keeps what it made for the guest who comes next.
+    if (edge == DisconnectEdge::SessionEnd) coop::printer_model::OnSessionEnd();
     coop::content_policy::OnDisconnect();  // the host's key and this session's answers go; the gates are shut until the next connect
     coop::content_policy::offer::OnDisconnect();  // what the host offered, and the window about it
     coop::content_policy::host_list::OnDisconnect();  // the joiners owed the end of the list

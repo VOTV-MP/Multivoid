@@ -609,6 +609,10 @@ msgstr ""
 msgid "10 minutes"
 msgstr ""
 
+#: src/ui/content_offer_dialog.cpp
+msgid "3D printer models"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
 msgstr ""
@@ -1938,6 +1942,10 @@ msgstr ""
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
+msgstr ""
+
+#: src/ui/content_offer_dialog.cpp
+msgid "Models the host prints on the 3D printer. Without them you see a grey box."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp

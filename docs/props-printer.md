@@ -33,8 +33,8 @@ the model folder's files except its `icon.png`, which the game writes when there
 the model's selection on a printer or at a printed object's first send, and only while a peer is connected [?]. A client
 that lacks the model, or holds another copy,
 gets a box of the host's bounds instead, with collision and physics on, in the printing mesh of the mirror and in the
-object (`ue_wrap/engine/engine_procmesh`). Nothing swaps it for the real model in this lane: the bytes of a model are not
-sent. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to
+object (`ue_wrap/engine/engine_procmesh`). The host makes one checked file of each model a job or a printed object names
+and a client who said yes is sent it (`coop/printer_model/`); nothing swaps the box for it yet [?]. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to
 all, as the appliance lane does; its bite is told to the host the same way. The host tracks an object when the game's own
 `load` or the printer's `loadFromPrinter` has built it, or at a joiner's world-ready for those built while no peer was
 connected; a printed object's end is the death seam's, and a record whose actor is gone with no word from it is dropped by
@@ -61,7 +61,7 @@ and what `alpha` does in the print material (`inst_3dPrint_pbr`).
   client holds one job at a time), and the client's own, that its earlier ask has not been answered or begun its job yet. A
   press on a printer that has no element id on the client is cancelled with "The host does not know that printer".
 - **A client that lacks a model builds a box.** A stand-in is a box of the host's announced bounds, with collision, on the
-  printing mesh of the mirror and on the printed object. It stays a box for the session: the bytes of a model are not sent.
+  printing mesh of the mirror and on the printed object. It stays a box for the session: nothing swaps it for the model file the host sends [?].
 
 ## The second paths
 
@@ -108,5 +108,5 @@ ends on `rig: VERDICT printer-drill PASS|FAIL|INVALID`.
 
 - Widening the prop family so a printed object crosses as a prop of its own (an express message behind the spawn row), with the
   500 ms rest read measured against it.
-- Model bytes crossing from the host (a bundle id in place of the hash), and the player's policy over what may cross.
+- A client's box swapped for the model file the host sent.
 - The desktop printer (`3dPrinter_desktop_C`) takes the same lane through its own change.

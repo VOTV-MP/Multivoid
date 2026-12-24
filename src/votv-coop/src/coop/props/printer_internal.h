@@ -7,6 +7,7 @@
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
+#include "coop/printer_model/printer_model.h"
 #include "coop/props/printer_models.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/reflection.h"
@@ -48,7 +49,8 @@ bool IsClient();
 coop::net::Session* Live();
 
 // A model's identity as the host takes it: once, from the folder as it is at the first call that finds a peer connected;
-// with no peer nothing is read. A job keeps it from its printer's selection, and its printed object copies it.
+// with no peer nothing is read. A job keeps it from its printer's selection, and its printed object copies it. A hash taken
+// is told to coop/printer_model, which makes the model's file for the guests who lack it.
 struct TakenHash {
     uint64_t value = 0;  // 0 while not taken, and for a folder that holds no model
     bool taken = false;
@@ -56,6 +58,7 @@ struct TakenHash {
         if (!taken && Live()) {
             value = coop::printer_models::ModelHash(name);
             taken = true;
+            coop::printer_model::Want(value, name, coop::printer_models::ModelDir(name));
         }
         return value;
     }

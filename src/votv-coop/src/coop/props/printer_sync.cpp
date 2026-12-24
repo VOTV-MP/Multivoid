@@ -8,6 +8,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/printer_model/printer_model.h"
 #include "coop/props/printer_models.h"
 #include "printer_internal.h"
 #include "ue_wrap/core/call.h"
@@ -232,6 +233,7 @@ void Tick() {
 
 void SendJoin(int slot) {
     if (!D::IsHost()) return;
+    coop::printer_model::SendRows(slot);  // the files made of the models, ahead of what names them
     D::SendObjects(slot);
     D::SendJobs(slot);
 }

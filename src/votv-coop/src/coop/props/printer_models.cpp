@@ -82,12 +82,17 @@ bool IsPlainName(const std::wstring& name) {
     return !u.empty() && u.size() <= 95;
 }
 
-bool HasModel(const std::wstring& name) {
-    if (!IsPlainName(name)) return false;
+fs::path ModelDir(const std::wstring& name) {
+    if (!IsPlainName(name)) return {};
     const fs::path root = AssetFolder();
-    if (root.empty()) return false;
+    return root.empty() ? fs::path() : root / L"meshes" / L"printer" / name;
+}
+
+bool HasModel(const std::wstring& name) {
+    const fs::path dir = ModelDir(name);
+    if (dir.empty()) return false;
     std::error_code ec;
-    return fs::is_regular_file(root / L"meshes" / L"printer" / name / (name + L".obj"), ec);
+    return fs::is_regular_file(dir / (name + L".obj"), ec);
 }
 
 uint64_t ModelHash(const std::wstring& name) {
@@ -103,10 +108,8 @@ uint64_t ModelHash(const std::wstring& name) {
 
 namespace {
 uint64_t ModelHashOnDisc(const std::wstring& name) {
-    if (name.empty()) return 0;
-    const fs::path root = AssetFolder();
-    if (root.empty()) return 0;
-    const fs::path dir = root / L"meshes" / L"printer" / name;
+    const fs::path dir = ModelDir(name);
+    if (dir.empty()) return 0;
     // The folder is listed and signed on each call; its bytes are read only when that signature is new. A read is on the
     // game thread, in the event that asked (a print's start, a printed object's state); it is bounded by one model's folder
     // and happens once per signature.

@@ -31,6 +31,8 @@ public:
     const std::filesystem::path& Folder() const { return folder_; }
     // Writes `bytes` at `rel` under the folder, making the folders between. False past a bound or on a disk error.
     bool Write(const std::filesystem::path& rel, const std::vector<uint8_t>& bytes);
+    // The file at `rel`, of exactly `size` bytes.
+    bool Read(const std::filesystem::path& rel, uint32_t size, std::vector<uint8_t>& out) const;
     // Removes the file at `rel`.
     void Remove(const std::filesystem::path& rel);
     // Removes everything but the lock.

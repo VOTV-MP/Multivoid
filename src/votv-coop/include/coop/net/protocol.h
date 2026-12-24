@@ -1841,6 +1841,10 @@ enum class ReliableKind : uint16_t {
     // player until a "no", its end or this player's leave, which takes the wisp when the last word was "yes"; an answer
     // still queued as the link closes is lost, and the wisp stays. Never relayed; not pre-world.
     WispTouchAnswer = 454,
+    // HOST->CLIENTS: a printer model this host made into one file: the model folder's hash, which jobs and printed objects
+    // carry, and the file's SHA-256 and length (PrinterModelRow, PrinterModelRowPayload). To all when the file is made, to
+    // a joiner before its printed objects. The file is asked for by FileWant. Never relayed; not pre-world.
+    PrinterModelRow = 455,
     // HOST->CLIENTS: a level building's own prop (a bunkhouse door, built by its parent on every machine and so with no
     // element) broke on the host; a client destroys its copy (coop/props/child_prop_break). Named by class and portable key.
     // Late join: at its world-ready a joiner is sent every one broken in this world. Host authored: a client's copy is
@@ -2970,6 +2974,14 @@ struct PrintReplyPayload {
     uint8_t  pad[3];      // 3, zero
 };
 static_assert(sizeof(PrintReplyPayload) == 8, "PrintReplyPayload must be 8 bytes");
+// PrinterModelRow. A guest takes it from the host alone, of exactly this size, with a hash that is not 0 and a length of
+// 1 byte to the model file's bound (coop/printer_model/model_rows).
+struct PrinterModelRowPayload {
+    uint64_t hash;    // 8
+    uint8_t  id[32];  // 32 -- the file's SHA-256
+    uint32_t bytes;   // 4
+};
+static_assert(sizeof(PrinterModelRowPayload) == 44, "PrinterModelRowPayload must be 44 bytes");
 // PrintedState. op kPrintedBorn: a printed object as the host holds it, where it rests; op kPrintedGone: destroyed on
 // the host (eid alone). The hash is the host's model folder's, so a client tells its own copy from it.
 inline constexpr uint8_t kPrintedBorn = 0;

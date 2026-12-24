@@ -1,0 +1,226 @@
+// coop/printer_model/printer_model_host.cpp -- the host's side of the kind (see coop/printer_model/printer_model.h): the
+// files it has made of its models, the rows it tells its guests and the bytes it gives out. A conversion and a read of a
+// made file run on the module's worker; everything else is the game thread's.
+
+#include "printer_model_detail.h"
+
+#include "coop/content_fetch/content_fetch.h"
+#include "coop/content_policy/host_offer.h"
+#include "coop/net/session.h"
+#include "coop/printer_model/model_convert.h"
+#include "coop/printer_model/model_rows.h"
+#include "coop/printer_model/model_worker.h"
+#include "coop/printer_model/printer_model.h"
+#include "ue_wrap/core/log.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <memory>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace coop::printer_model::detail::host {
+namespace {
+
+namespace CF = coop::content_fetch;
+namespace N  = coop::net;
+using Bytes = N::bulk::Bytes;
+using BytesPtr = N::bulk::BytesPtr;
+
+constexpr size_t   kHeldFiles = 2;       // read and not yet on their way
+constexpr uint64_t kHeldStaleMs = 5000;  // a held file nobody has asked about for this long may make room
+
+// A file read for a guest's ask, held until its stream takes it.
+struct Held {
+    Id id{};
+    BytesPtr bytes;  // null while the read is out
+    uint64_t asked = 0;
+};
+
+HostRows g_rows;
+std::unordered_set<uint64_t> g_pending;  // hashes whose conversion is out
+std::unordered_set<uint64_t> g_spent;    // hashes that failed or were put out: not converted again this session
+std::vector<Held> g_held;
+uint32_t g_generation = 1;               // a result of an ended session is dropped
+
+uint64_t NowMs() {
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                     std::chrono::steady_clock::now().time_since_epoch())
+                                     .count());
+}
+
+bool IsHost() {
+    N::Session* const s = Sess();
+    return s && s->running() && s->role() == N::Role::Host;
+}
+
+bool ServedNow(const Id& id) { return CF::IsServing(kFileKind, id); }
+
+std::filesystem::path FileRel(const Id& id) { return std::filesystem::path(L"out") / (HexName(id) + L".vpm"); }
+
+Held* FindHeld(const Id& id) {
+    for (Held& h : g_held)
+        if (h.id == id) return &h;
+    return nullptr;
+}
+
+void DropHeld(const Id& id) {
+    g_held.erase(std::remove_if(g_held.begin(), g_held.end(), [&id](const Held& h) { return h.id == id; }), g_held.end());
+}
+
+// A row that left the table: its file goes unless another row names the same bytes.
+void Retire(const HostRow& row) {
+    g_spent.insert(row.hash);
+    if (g_rows.ById(row.id)) return;
+    DropHeld(row.id);
+    worker::Post([rel = FileRel(row.id)] { WorkTree().Remove(rel); });
+}
+
+N::PrinterModelRowPayload Payload(const HostRow& row) {
+    N::PrinterModelRowPayload p{};
+    p.hash = row.hash;
+    std::memcpy(p.id, row.id.data(), row.id.size());
+    p.bytes = row.bytes;
+    return p;
+}
+
+void SendUnsent() {
+    N::Session* const s = Sess();
+    if (!IsHost() || !s->connected()) return;
+    for (HostRow& row : g_rows.All()) {
+        if (row.sent) continue;
+        const N::PrinterModelRowPayload p = Payload(row);
+        row.sent = s->SendReliable(N::ReliableKind::PrinterModelRow, &p, sizeof(p));
+    }
+}
+
+void OnConverted(uint64_t hash, const std::wstring& name, const Converted& made) {
+    g_pending.erase(hash);
+    if (made.end != Converted::End::Ready) {
+        g_spent.insert(hash);
+        UE_LOGI("printer_model: '%ls' (hash %016llx) gives no file (%s)", name.c_str(),
+                static_cast<unsigned long long>(hash),
+                made.end == Converted::End::Changed      ? "its folder changed or could not be read"
+                : made.end == Converted::End::NotWritten ? "the work area did not take it"
+                                                         : RefusalName(made.why));
+        return;
+    }
+    HostRow row;
+    row.hash = hash;
+    std::memcpy(row.id.data(), made.id, row.id.size());
+    row.bytes = made.bytes;
+    row.file = made.file;
+    const bool first = g_rows.Empty();
+    std::vector<HostRow> out;
+    g_rows.Add(std::move(row), &ServedNow, out);
+    for (const HostRow& gone : out) Retire(gone);
+    if (first) coop::content_policy::host_offer::NotifyHostOfferChanged();
+    UE_LOGI("printer_model: '%ls' (hash %016llx) is a file of %u bytes", name.c_str(),
+            static_cast<unsigned long long>(hash), made.bytes);
+    SendUnsent();
+}
+
+}  // namespace
+
+void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& dir) {
+    if (!IsHost() || hash == 0 || dir.empty() || g_rows.ByHash(hash) || g_pending.count(hash) || g_spent.count(hash)) return;
+    const std::filesystem::path root = WorkRoot();
+    if (root.empty()) return;
+    g_pending.insert(hash);
+    worker::Post([order = ConvertOrder{dir, name, hash}, root, generation = g_generation] {
+        Converted made;
+        if (WorkTree().Open(root)) made = Convert(order, WorkTree());
+        else made.end = Converted::End::NotWritten;
+        worker::PostDone([made, name = order.name, hash = order.hash, generation] {
+            if (generation == g_generation) OnConverted(hash, name, made);
+        });
+    });
+}
+
+void SendRows(int slot) {
+    N::Session* const s = Sess();
+    if (!IsHost() || !s->connected()) return;
+    int sent = 0;
+    for (HostRow& row : g_rows.All()) {
+        const N::PrinterModelRowPayload p = Payload(row);
+        if (s->SendReliableToSlot(slot, N::ReliableKind::PrinterModelRow, &p, sizeof(p))) ++sent;
+        else row.sent = false;  // told to all again
+    }
+    if (sent) UE_LOGI("printer_model: %d row(s) sent to joiner slot %d", sent, slot);
+}
+
+void Tick() { SendUnsent(); }
+
+void Clear() {
+    ++g_generation;
+    const bool had = !g_rows.Empty();
+    g_rows.Clear();
+    g_pending.clear();
+    g_spent.clear();
+    g_held.clear();
+    if (had) coop::content_policy::host_offer::NotifyHostOfferChanged();
+}
+
+uint32_t SizeOf(const Id& id) {
+    const HostRow* const row = g_rows.ById(id);
+    return row ? row->bytes : 0;
+}
+
+CF::Ready ReadyOf(const Id& id) {
+    const HostRow* const row = g_rows.ById(id);
+    if (!row) return CF::Ready::Gone;
+    const uint64_t now = NowMs();
+    if (Held* const held = FindHeld(id)) {
+        held->asked = now;
+        return held->bytes ? CF::Ready::Yes : CF::Ready::Reading;
+    }
+    if (g_held.size() >= kHeldFiles) {
+        const auto stale = std::find_if(g_held.begin(), g_held.end(), [now](const Held& h) {
+            return h.bytes && now - h.asked > kHeldStaleMs;
+        });
+        if (stale == g_held.end()) return CF::Ready::Reading;
+        g_held.erase(stale);
+    }
+    g_held.push_back(Held{id, nullptr, now});
+    worker::Post([id, rel = FileRel(id), size = row->bytes, hash = row->hash, generation = g_generation] {
+        auto bytes = std::make_shared<Bytes>();
+        const bool read = WorkTree().Read(rel, size, *bytes);
+        worker::PostDone([id, hash, generation, bytes = read ? BytesPtr(std::move(bytes)) : BytesPtr()] {
+            if (generation != g_generation) return;
+            Held* const held = FindHeld(id);
+            if (!held) return;
+            if (bytes) {
+                held->bytes = bytes;
+                return;
+            }
+            UE_LOGW("printer_model: a made file (hash %016llx) could not be read back -- its row goes",
+                    static_cast<unsigned long long>(hash));
+            DropHeld(id);
+            g_spent.insert(hash);
+            g_rows.Erase(hash);
+        });
+    });
+    return CF::Ready::Reading;
+}
+
+BytesPtr BytesOf(const Id& id) {
+    Held* const held = FindHeld(id);
+    if (!held || !held->bytes) return {};
+    BytesPtr bytes = std::move(held->bytes);
+    DropHeld(id);
+    return bytes;
+}
+
+bool HasOffer() { return !g_rows.Empty(); }
+
+bool AllAnnounced() {
+    if (!IsHost()) return true;
+    if (!g_pending.empty()) return false;
+    for (const HostRow& row : g_rows.All())
+        if (!row.sent) return false;
+    return true;
+}
+
+}  // namespace coop::printer_model::detail::host

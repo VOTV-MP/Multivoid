@@ -3,9 +3,9 @@
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
 // (WoodchipperState, WoodchipperIntent), a state family's prop (PropActState: the chest, the bee box, the switches, the butter churn), the host's
 // picture table (PictureId), a file of custom content asked for and denied (FileWant, FileDeny), the end of the host's list
-// of that content (ContentListEnd), a placed radio or TV (MediaDeviceState, one kind both ways), a player's metal
-// detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others) and a level
-// building's own prop (ChildPropBreak, ChildPropHitAsk). Each case
+// of that content (ContentListEnd), a printer model's file (PrinterModelRow), a placed radio or TV (MediaDeviceState, one
+// kind both ways), a player's metal detector check (DetectorPulse, one kind both ways: a client's to the host, the host's
+// to the others) and a level building's own prop (ChildPropBreak, ChildPropHitAsk). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
@@ -13,6 +13,7 @@
 
 #include "coop/content_fetch/content_fetch.h"  // a file asked for by its hash: FileWant, FileDeny
 #include "coop/content_policy/offer.h"  // the host has announced every file it offers: ContentListEnd
+#include "coop/printer_model/printer_model.h"  // a printer model's file, as the host made it: PrinterModelRow
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
 #include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
 #include "coop/custom_picture/custom_picture.h"        // the host's picture table: PictureId
@@ -239,6 +240,10 @@ bool HandlePropDeviceEvent(net::Session& session,
         ::coop::content_policy::offer::OnListEnd();
         break;
     }
+    case net::ReliableKind::PrinterModelRow:
+        // HOST->CLIENTS (coop/printer_model/printer_model): the module judges the way, the sender, the length and the bounds.
+        ::coop::printer_model::OnRow(msg.senderPeerSlot, session.role() == net::Role::Client, msg.payload, msg.payloadLen);
+        break;
     case net::ReliableKind::RoombaState:
     case net::ReliableKind::RoombaIntent: {
         // RoombaState HOST->ALL, RoombaIntent CLIENT->HOST (coop/props/roomba_sync). Exact length.

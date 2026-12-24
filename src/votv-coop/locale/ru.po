@@ -625,6 +625,10 @@ msgstr "от 1 до %d"
 msgid "10 minutes"
 msgstr "10 минут"
 
+#: src/ui/content_offer_dialog.cpp
+msgid "3D printer models"
+msgstr "Модели 3D-принтера"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
 msgstr "НЛО сбрасывает тело в другом месте; пока оно лежит, керфур может лишиться детали."
@@ -1961,6 +1965,10 @@ msgstr "Режим: %s. Хост меняет эти правила в меню 
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "Режим: %s. Вы меняете эти правила в меню «Начать игру», до загрузки мира."
+
+#: src/ui/content_offer_dialog.cpp
+msgid "Models the host prints on the 3D printer. Without them you see a grey box."
+msgstr "Модели, которые хост печатает на 3D-принтере. Без них вы видите серый ящик."
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "Moderator"

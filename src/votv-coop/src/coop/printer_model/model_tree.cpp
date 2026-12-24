@@ -116,6 +116,23 @@ bool Tree::Write(const fs::path& rel, const std::vector<uint8_t>& bytes) {
     return true;
 }
 
+bool Tree::Read(const fs::path& rel, uint32_t size, std::vector<uint8_t>& out) const {
+    if (!lock_) return false;
+    const HANDLE h = ::CreateFileW(Long(folder_ / rel).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                   FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER disk{};
+    bool whole = ::GetFileSizeEx(h, &disk) && disk.QuadPart == size;
+    if (whole) out.resize(size);
+    for (uint32_t at = 0; whole && at < size;) {
+        DWORD got = 0;
+        whole = ::ReadFile(h, out.data() + at, size - at, &got, nullptr) && got != 0;
+        at += got;
+    }
+    ::CloseHandle(h);
+    return whole;
+}
+
 void Tree::Remove(const fs::path& rel) {
     if (!lock_) return;
     const std::wstring path = Long(folder_ / rel);

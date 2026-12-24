@@ -514,8 +514,16 @@ bool RunSelftest() {
         check(CleanNick("\xFF\xFE").empty(), "a nick that is not UTF-8 is empty");
         check(IsCleanNick(CleanNick("x|y\n" + std::string(50, 'z'))), "what the cleaner gives, the reader accepts");
         check(IsHostKey(a) && !IsHostKey("") && !IsHostKey(a + "0"), "the host key's shape");
-        check(FindKind("pictures") == 0 && FindKind("sounds") == -1 && kKindTokens[kKindCount - 1] != nullptr,
+        check(FindKind("pictures") == 0 && FindKind("models") == 1 && FindKind("sounds") == -1 &&
+                  kKindTokens[kKindCount - 1] != nullptr,
               "every kind has a token");
+        {
+            Report rep;
+            const std::vector<Row> rows = Parse(a + "|models=yes,pictures=no" + tail + "\n", rep);
+            check(rows.size() == 1 && rep.skipped == 0 && rows[0].answers[0] == Answer::No &&
+                      rows[0].answers[1] == Answer::Yes,
+                  "each kind's answer is read by its token");
+        }
 
         if (pass == total)
             UE_LOGI("server_memory selftest: ALL PASS (%d checks)", total);

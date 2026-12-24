@@ -612,6 +612,10 @@ msgstr "1 到 %d"
 msgid "10 minutes"
 msgstr "10 分钟"
 
+#: src/ui/content_offer_dialog.cpp
+msgid "3D printer models"
+msgstr "3D 打印机模型"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
@@ -2253,6 +2257,10 @@ msgstr "模式：%s。房主在世界加载前于 Start game 中更改这些规�
 #, fuzzy, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "模式：%s。你在世界加载前于 Start game 中更改这些规则。"
+
+#: src/ui/content_offer_dialog.cpp
+msgid "Models the host prints on the 3D printer. Without them you see a grey box."
+msgstr "主机在 3D 打印机上打印的模型。没有它们，你只能看到一个灰色方块。"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy

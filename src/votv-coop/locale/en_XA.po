@@ -493,6 +493,9 @@ msgstr "[[1 to %d]]"
 msgid "10 minutes"
 msgstr "[[10 minutes]]"
 
+msgid "3D printer models"
+msgstr "[[3D printer models]]"
+
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
 msgstr "[[A UFO drops a body at another spot; a kerfur may lose a part while it is there.]]"
 
@@ -1499,6 +1502,9 @@ msgstr "[[Mode: %s. The host changes these in Start game, before the world is lo
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "[[Mode: %s. You change these in Start game, before the world is loaded.]]"
+
+msgid "Models the host prints on the 3D printer. Without them you see a grey box."
+msgstr "[[Models the host prints on the 3D printer. Without them you see a grey box.]]"
 
 msgid "Moderator"
 msgstr "[[Moderator]]"
