@@ -36,9 +36,10 @@ physics on. The host takes a hash once, at the model's selection on a printer or
 while a peer is connected; a folder that gives none is read again at the next send [?]. The host makes one checked file of
 each model a job or a printed object takes to a client, not of one only selected, and starts no queued one once its last
 client has left [?], a client who said yes is sent it (`coop/printer_model/`) and writes it out into its own work folder, and the load then reads that folder
-as the asset folder for its two readers alone (`ue_wrap/devices/asset_folder_scope`), with the game's two hints of a failed
+as the asset folder for its two readers alone (`ue_wrap/devices/asset_folder_scope`), with the game's hints of a failed
 load cancelled and the printer screen's `createConfig` too, so no `properties.cfg` of it goes into the player's own
-folder [?]. A client whose own folder is the host's is offered nothing, and the content list's end waits for that
+folder; while that screen still holds a host's model, after a mirror built from the host's file, its button writes none
+either [?]. A client whose own folder is the host's is offered nothing, and the content list's end waits for that
 check [?]. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to
 all, as the appliance lane does; its bite is told to the host the same way. The host tracks an object when the game's own
 `load` or the printer's `loadFromPrinter` has built it, or at a joiner's world-ready for those built while no peer was
@@ -70,9 +71,9 @@ mid-job, and what `alpha` does in the print material
 - **A client that lacks a model builds a box, and the box becomes the model.** A stand-in is a box of the host's announced
   bounds, on the printing mesh of the mirror and, with collision, on the printed object. On the printed object the host's file,
   once written out, takes its place on the same actor, so a hand keeps it; any other change (the player's content policy
-  shut, another model) makes the copy anew once nobody holds it, pose and velocities kept [?]. Changes are made one at a
+  shut, another model) makes the copy anew once no player holds or carries it and nothing drives it, pose and velocities kept [?]. Changes are made one at a
   time, the nearest first: under the join cover one a tick, in play no sooner than 250 ms, or three times the last one's
-  time, after it ended. A session loads at most 64 M texture pixels, and a load that builds nothing leaves a box for the
+  time, after it ended. A session loads at most 64 M texture pixels of the host's files (the player's own are not bounded), and a load that builds nothing leaves a box for the
   rest of the session [?]. The printing mesh of a mirror follows the same standing, and is built again ahead of the objects'
   changes when it moves [?].
 

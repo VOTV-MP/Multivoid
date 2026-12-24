@@ -3,10 +3,11 @@
 // Every read of a player's custom content asks lib_C::GetAssetFolder first (a printed object's model, its textures, its
 // properties.cfg). While a Scope lives, the model loader's two callers (loadPrinterMesh, gatherConfigInfo) are answered
 // at the script gate with the scope's folder and the body is not run: no property is written, so nothing is left to
-// restore, and the game builds no folder tree there. Everybody else gets the player's own folder. The two hints of a
-// failed load (the loader's and load's; one names a full path) are cancelled, and so is ui_printer_C.createConfig,
-// which would write a default properties.cfg into the player's own folder. The watches and the gate are held only
-// while a scope lives. Scopes nest, the innermost answering. Engine-wrapper layer (principle 7). Game thread only.
+// restore, and the game builds no folder tree there. Everybody else gets the player's own folder. The hints of a
+// failed load (the loader's, one naming a full path; load's) and the printer's own are cancelled, and so is
+// ui_printer_C.createConfig, which would write a properties.cfg into the player's own folder. The watches and the gate
+// are held only while a scope lives. Scopes nest, the innermost answering. Engine-wrapper layer (principle 7). Game
+// thread only.
 
 #pragma once
 
@@ -55,6 +56,10 @@ private:
     Tally tally_;
     bool active_ = false;
 };
+
+// The printer screen keeps the last model selected on it, and its button writes that model's properties.cfg into the
+// player's own folder with no scope open: while held, ui_printer_C.createConfig is cancelled. Returns what was held.
+bool HoldScreenConfig(bool on);
 
 // What GetAssetFolder answers now, by a reflected call that asks the game to build nothing (skipCreation). False when
 // the call did not run. `worldContext` is any live actor of the world.

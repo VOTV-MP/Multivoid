@@ -23,8 +23,12 @@ UE_FACT_FN(kRowCreateConfig, "asset_folder_scope", L"ui_printer_C", L"createConf
 constexpr int kTag = 0x41465331;      // 'AFS1'
 constexpr int kTagHint = 0x41465348;  // 'AFSH'
 constexpr int kTagCfg = 0x41465343;   // 'AFSC'
+constexpr int kTagScreen = 0x41465350;  // 'AFSP'
 
 Scope* g_top = nullptr;  // game thread: the innermost living scope
+bool g_screenHeld = false;  // game thread: HoldScreenConfig
+
+sg::Verdict OnHeldConfigPre(const sg::Call&) { return sg::Verdict::Cancel; }
 
 // Whether the Blueprint frame that made `call` is a function named `name`.
 bool From(const sg::Call& call, const wchar_t* name) {
@@ -61,9 +65,12 @@ sg::Verdict Scope::OnGetAssetFolderPre(const sg::Call& call) {
     return sg::Verdict::Cancel;
 }
 
-// A failed load raises two hints, the loader's own (its message names the file by its full path) and load's.
+// A failed load raises two hints, the loader's own (its message names the file by its full path) and load's; the
+// printer's selectMesh and print raise their own from its ubergraph (the import errors, and the import's success toast).
 sg::Verdict Scope::OnAddHintPre(const sg::Call& call) {
-    if (!g_top || (!From(call, L"loadPrinterMesh") && !From(call, L"load"))) return sg::Verdict::Run;
+    if (!g_top || (!From(call, L"loadPrinterMesh") && !From(call, L"load") &&
+                   !From(call, L"ExecuteUbergraph_3dPrinterAnim")))
+        return sg::Verdict::Run;
     return sg::Verdict::Cancel;
 }
 
@@ -94,6 +101,19 @@ Scope::~Scope() {
     sg::UnwatchName(kRowGetAssetFolder, kTag, &Scope::OnGetAssetFolderPre, nullptr);
     sg::UnwatchName(kRowAddHint, kTagHint, &Scope::OnAddHintPre, nullptr);
     sg::UnwatchName(kRowCreateConfig, kTagCfg, &Scope::OnCreateConfigPre, nullptr);
+}
+
+bool HoldScreenConfig(bool on) {
+    const bool was = g_screenHeld;
+    if (on == was) return was;
+    if (!on) {
+        sg::UnwatchName(kRowCreateConfig, kTagScreen, &OnHeldConfigPre, nullptr);
+    } else if (!sg::WatchName(kRowCreateConfig, kTagScreen, &OnHeldConfigPre, nullptr)) {
+        UE_LOGW("asset_folder_scope: the gate refused the held createConfig watch -- the screen's button still writes");
+        return was;
+    }
+    g_screenHeld = on;
+    return was;
 }
 
 bool Ask(void* worldContext, std::wstring& folder) {

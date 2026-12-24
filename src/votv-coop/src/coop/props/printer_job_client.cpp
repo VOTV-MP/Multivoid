@@ -20,6 +20,7 @@
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/devices/asset_folder_scope.h"
 #include "ue_wrap/engine/engine_component.h"
 
 #include <algorithm>
@@ -39,6 +40,7 @@ namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
+namespace AF = ue_wrap::asset_folder_scope;
 namespace N  = coop::net;
 namespace PM = coop::printer_models;
 namespace sg = ue_wrap::script_gate;
@@ -246,6 +248,9 @@ void BuildMirror(Mirror& m, const Want& w) {
     bool sel = false, ran = false;
     if (w.shown != Shown::Box) {
         const char* const why = LoadShown(p.hash, m.name, w, [&] {
+            // selectMesh leaves the model on the printer screen, whose button writes its properties.cfg: held after a
+            // host's model, the game's own behaviour again once a model of the player's own stands there.
+            const bool held = AF::HoldScreenConfig(w.shown == Shown::Host);
             sel = SelectMesh(printer, m.name);
             ran = sel && CallNoArgs(printer, L"print");
             if (const int32_t off = Off(printer, L"dynmats"); off >= 0 && Get<uint8_t>(printer, L"active", 0)) {
@@ -254,6 +259,7 @@ void BuildMirror(Mirror& m, const Want& w) {
                 for (int32_t i = 0; arr->data && i < arr->num; ++i)
                     m.mids.push_back(reinterpret_cast<void* const*>(arr->data)[i]);
             }
+            if (w.shown == Shown::Own && m.mids.empty()) AF::HoldScreenConfig(held);  // the screen may keep the last
             return !m.mids.empty();  // the game may refuse a model, as the Custom Content rule or a file may make it
         });
         if (why) {
@@ -445,6 +451,7 @@ void ResetClientJobs() {
     g_mirrors.clear();
     g_outcomes.clear();
     g_mirrorsDue = false;
+    AF::HoldScreenConfig(false);
     g_picked.clear();
     g_askPrinter = 0;
     g_asksSent = g_repliesHeard = g_jobsMirrored = g_samplesApplied = 0;

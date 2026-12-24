@@ -1,18 +1,18 @@
 // coop/props/printed_object_swap.cpp -- what a client's copy of a printed object shows, and its changes: a box of the
 // host's bounds, or the model of this player's own folder or of the host's file written out (coop/printer_model's
 // standing of the model). The printer's mirror takes its standing and its load here too. A box turns into the model on
-// the same actor, so a hand keeps it; any other change makes the copy anew from its kept state once nobody holds it. An
-// actor runs the game's load once. A load that builds nothing leaves a box, and that model is not tried again this
-// session. Changes are queued by element id and made one at a time, a due mirror first, then the nearest copy: under the
-// join cover one a tick, in play spaced by the last one's time. A session loads a bounded count of texture pixels. A
-// client's alone: the host keeps no copy. Game thread.
+// the same actor, so a hand keeps it; any other change makes the copy anew from its kept state once no player holds or
+// carries it and nothing drives it. An actor runs the game's load once. A load that builds nothing leaves a box, and that
+// model is not tried again this session. Changes are queued by element id and made one at a time, a due mirror first,
+// then the nearest copy: under the join cover one a tick, in play spaced by the last one's time. A session loads a bounded
+// count of texture pixels of the host's files. A client's alone: the host keeps no copy. Game thread.
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/identity_create.h"
 #include "coop/player/players_registry.h"
 #include "coop/printer_model/printer_model.h"
-#include "coop/props/printer_models.h"
+#include "coop/props/remote_prop.h"
 #include "coop/session/join_curtain_state.h"
 #include "printer_internal.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -21,7 +21,6 @@
 #include "ue_wrap/devices/printed_model.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
-#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_physics.h"
 #include "ue_wrap/engine/engine_procmesh.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -46,7 +45,6 @@ namespace {
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace N  = coop::net;
-namespace PM = coop::printer_models;
 namespace PW = coop::printer_model;
 namespace PD = ue_wrap::printed_model;
 namespace AF = ue_wrap::asset_folder_scope;
@@ -57,7 +55,7 @@ using ue_wrap::FVector;
 
 // In play the next change waits this long after the last one, or three times what that one took.
 constexpr Clock::duration kGap = std::chrono::milliseconds(250);
-// The texture pixels a session loads over all models: the importer keeps each file's texture for the process.
+// The texture pixels of the host's files a session loads: the importer keeps each file's texture for the process.
 constexpr uint64_t kPixelsMax = 64ull << 20;
 
 struct Copy {
@@ -135,9 +133,9 @@ uint64_t PngPixels(const fs::path& folder) {
     return sum;
 }
 
-// Whether the session still has room for the textures of `w`'s model; counted here when it has.
-bool TexturesFit(const std::wstring& name, const Want& w) {
-    const fs::path folder = w.shown == Shown::Host ? w.root / L"meshes" / L"printer" / name : PM::ModelDir(name);
+// Whether the session still has room for the textures of a host's model in `folder`; counted here when it has. The
+// player's own models are never bounded by us.
+bool TexturesFit(const fs::path& folder) {
     if (g_counted.count(folder.wstring())) return true;
     const uint64_t pixels = PngPixels(folder);
     if (g_pixels + pixels > kPixelsMax) return false;
@@ -156,7 +154,8 @@ void Spend(Clock::time_point from) {
 void Dress(void* actor, const Copy& c) {
     Put<int32_t>(actor, L"bites", c.state.bites);
     Put<uint8_t>(actor, L"lightActive", c.state.light);
-    if (Get<uint8_t>(actor, L"loaded", 0)) CallNoArgs(actor, L"updLight");
+    // A box is lit too: ApplyState then finds the flag already written and asks for no update.
+    if (Get<uint8_t>(actor, L"loaded", 0) || c.state.light) CallNoArgs(actor, L"updLight");
 }
 
 // A copy made anew in `old`'s place and bound to its element, nothing built yet. `old` goes (the game may have taken it
@@ -227,7 +226,7 @@ void* Raise(uint32_t eid, Copy& c, void* actor, const Want& w, const Pose& pose)
 // The change of a copy to `w`: a box takes the model on its own actor, anything else is made anew.
 void Change(uint32_t eid, Copy& c, void* actor, const Want& w) {
     const Pose pose = ReadPose(actor);
-    if (c.ran || w.shown == Shown::Box) {
+    if (c.stale || c.ran || w.shown == Shown::Box) {  // a stale actor carries the old model's name
         if (!(actor = MakeAnew(eid, c, actor, pose))) return;
     } else {
         static const bool keep = coop::config::ResolveFlag(coop::config_registry::rows::prn_hull_keep);
@@ -251,7 +250,7 @@ const char* LoadShown(uint64_t hash, const std::wstring& name, const Want& w, co
     static const bool noFolder = coop::config::ResolveFlag(coop::config_registry::rows::prn_resolver_off);
     const Clock::time_point from = Clock::now();
     const char* why = nullptr;
-    if (!TexturesFit(name, w)) {
+    if (w.shown == Shown::Host && !TexturesFit(w.root / L"meshes" / L"printer" / name)) {
         why = "is past the session's texture pixels";
     } else {
         std::optional<AF::Scope> scope;
@@ -351,8 +350,8 @@ void CopiesTick() {
             continue;
         }
         ++it;
-        // A copy made anew would leave a hand holding nothing: it waits to be put down.
-        if ((c.ran || w.shown == Shown::Box) && me && E::IsMainPlayerGrabbing(me, actor)) continue;
+        // A copy made anew would leave a hand or a drive holding nothing: it waits until it rests.
+        if ((c.stale || c.ran || w.shown == Shown::Box) && coop::remote_prop::IsOwnedHere(actor)) continue;
         float apart = 0.f;
         if (FVector at{}; placed && E::TryGetActorLocation(actor, at)) {
             const float x = at.X - eye.X, y = at.Y - eye.Y, z = at.Z - eye.Z;
