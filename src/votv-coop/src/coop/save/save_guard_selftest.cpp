@@ -1,6 +1,7 @@
 // coop/save/save_guard_selftest.cpp -- the selftest of the save backup (coop/save/save_guard.h):
-// which backups are pruned, and the copy: on a scratch tree of made-up files, the player key's folder gives the
-// backup the players' saved inventories and nothing else, and no file of a key arrives from anywhere.
+// which backups are pruned, and the copy: on a scratch tree of made-up files, the mod's data folder gives
+// the backup the players' saved inventories and nothing else, taken from the folder named and not from a
+// folder called so among the saves, and no file of a key arrives from anywhere.
 
 #include "coop/save/save_guard.h"
 
@@ -109,30 +110,43 @@ bool RunSelftest() {
                                 L"multivoid.old/multivoid_identity.key", L"multivoid.old/coop_players/slot/guid.json",
                                 L"multivoid - Copy/multivoid_identity.key", L"multivoid_identity.key",
                                 L"_bin/deep/Multivoid_Identity_0123.key.1.tmp", L"a.sav", L"_bin/b.sav",
-                                L"coop_backup/old/c.sav"})
+                                L"coop_backup/old/c.sav", L"multivoid/multivoid.ini",
+                                L"multivoid/content_servers.txt", L"multivoid/multivoid-players.txt",
+                                L"multivoid/multivoid_servers/s/bans.json"})
         planted = Put(saves / file) && planted;
+    // A data folder outside the saves, as a game run with another saves folder leaves it.
+    const fs::path elsewhere = scratch / L"data";
+    for (const wchar_t* file : {L"coop_players/slot/other.json", L"multivoid.ini", L"multivoid_identity.key"})
+        planted = Put(elsewhere / file) && planted;
+    const fs::path away = scratch / L"backup-away";
     fs::create_directories(into, ec);
+    fs::create_directories(away, ec);
 
     size_t files = 0;
     uintmax_t bytes = 0;
-    const bool whole = CopySaves(saves, into, files, bytes);
+    const bool whole = CopySaves(saves, saves / L"multivoid", into, files, bytes);
+    const bool wholeAway = CopySaves(saves, elsewhere, away, files, bytes);
     // A folder that stands where a file has to go: the copy goes on and says that it is not whole.
     const fs::path blocked = scratch / L"blocked";
     fs::create_directories(blocked / L"a.sav", ec);
-    const bool partSaid = !CopySaves(saves, blocked, files, bytes, true) && fs::is_regular_file(blocked / L"_bin/b.sav", ec);
+    const bool partSaid = !CopySaves(saves, saves / L"multivoid", blocked, files, bytes, true) &&
+                          fs::is_regular_file(blocked / L"_bin/b.sav", ec);
 
     const std::vector<std::wstring> want = {L"_bin/b.sav", L"a.sav", L"multivoid.old/coop_players/slot/guid.json",
                                             L"multivoid/coop_players/slot/guid.json"};
+    const std::vector<std::wstring> wantAway = {L"_bin/b.sav", L"a.sav", L"multivoid.old/coop_players/slot/guid.json",
+                                                L"multivoid/coop_players/slot/other.json"};
     const std::vector<std::wstring> got = FilesUnder(into);
+    const bool awayRight = FilesUnder(away) == wantAway;
     fs::remove_all(scratch, ec);
-    if (planted && got == want && whole && partSaid) {
-        UE_LOGI("save_guard selftest: PASS -- a backup holds the saves and the saved inventories, no key");
+    if (planted && got == want && awayRight && whole && wholeAway && partSaid) {
+        UE_LOGI("save_guard selftest: PASS -- a backup holds the saves and the saved inventories, no key and no setting");
         return true;
     }
     UE_LOGE("save_guard selftest FAIL: the scratch tree was %s, the backup holds %zu file(s) instead of %zu, "
-            "a copy %s whole, a blocked one %s",
-            planted ? "planted" : "not planted", got.size(), want.size(), whole ? "is" : "is not",
-            partSaid ? "is said" : "is not said");
+            "the one of a data folder elsewhere is %s, a copy %s whole, a blocked one %s",
+            planted ? "planted" : "not planted", got.size(), want.size(), awayRight ? "right" : "wrong",
+            whole && wholeAway ? "is" : "is not", partSaid ? "is said" : "is not said");
     return false;
 }
 

@@ -13,29 +13,26 @@ namespace coop::player_data {
 namespace {
 
 std::mutex g_mu;
-State g_state = State::Unknown;  // under g_mu
+bool g_published = false;        // under g_mu
+State g_state = State::Unusable; // under g_mu
 std::wstring g_root;             // under g_mu
 
-// The first answer stands: a reader that has acted on it never sees another. True when this was it.
-bool Set(State state, const std::wstring& root) {
+// The first answer stands: a reader that has acted on it never sees another.
+void Set(State state, const std::wstring& root) {
     std::lock_guard<std::mutex> hold(g_mu);
-    if (g_state != State::Unknown) return false;
+    if (g_published) return;
+    g_published = true;
     g_state = state;
     g_root = root;
-    return true;
 }
 
 }  // namespace
 
-void Publish(const std::wstring& named, const std::wstring& saveGamesDir) {
-    std::wstring dir;
-    if (!named.empty())
-        dir = named;
-    else if (!saveGamesDir.empty())
-        dir = saveGamesDir + kFolderName;
+void Publish(const std::wstring& named) {
+    std::wstring dir = named;
     while (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) dir.pop_back();
     if (dir.empty()) {
-        UE_LOGW("player_data: the engine named no SaveGames folder -- nothing of the player's is written there");
+        UE_LOGW("player_data: no folder could be named -- nothing of the player's is written there");
         Set(State::Unusable, {});
         return;
     }
@@ -55,11 +52,6 @@ State Root(std::wstring& out) {
     std::lock_guard<std::mutex> hold(g_mu);
     if (g_state == State::Ready) out = g_root;
     return g_state;
-}
-
-PublishOnExit::~PublishOnExit() {
-    if (Set(State::Unusable, {}))
-        UE_LOGW("player_data: the folder was never published -- nothing of the player's is written there");
 }
 
 }  // namespace coop::player_data

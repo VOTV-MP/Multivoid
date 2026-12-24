@@ -31,13 +31,12 @@ inline constexpr int kSigBytes     = 64;  // Ed25519 signature
 using PubKey = std::array<uint8_t, kPubKeyBytes>;
 using Sig    = std::array<uint8_t, kSigBytes>;
 
-// Load the durable keypair, generating and persisting one on first launch. One thread, once, at boot:
-// it waits, before taking any lock, for the player data folder to be published (coop/player_data),
-// asking `stopping` (the process is going down; may be null) each 50 ms. A file that may hold the key
-// and cannot be read, or a place that refuses the write, leaves a key for this session only. False
-// only when no key could be established at all, in which case the session must not start, since an
-// identity-less peer cannot be admitted anywhere.
-bool Load(bool (*stopping)());
+// Load the durable keypair, generating and persisting one on first launch. One thread, once, at boot,
+// after the player data folder is settled (coop/player_data). A file that may hold the key and cannot be
+// read, or a place that refuses the write, leaves a key for this session only. False only when no key
+// could be established at all, in which case the session must not start, since an identity-less peer
+// cannot be admitted anywhere.
+bool Load();
 
 // What the player is told after Load (ui/identity_notice): the key is this session's only because a
 // file that may hold the player's could not be read, or because a new one could not be saved; and what

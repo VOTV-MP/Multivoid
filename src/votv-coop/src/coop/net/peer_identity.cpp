@@ -84,15 +84,11 @@ bool RandomBytes(void* out, size_t len) {
     return st == 0;  // STATUS_SUCCESS
 }
 
-bool Load(bool (*stopping)()) {
+bool Load() {
     if (g_loaded.load(std::memory_order_acquire)) return true;
-    // The player data folder is the engine's answer, published by the game thread at boot; waited for
-    // before any lock is taken. A folder that cannot be used leaves `dataDir` empty.
+    // The player data folder was settled at the boot. One that cannot be used leaves `dataDir` empty.
     std::wstring dataDir;
-    while (coop::player_data::Root(dataDir) == coop::player_data::State::Unknown) {
-        if (stopping && stopping()) return false;
-        ::Sleep(50);
-    }
+    coop::player_data::Root(dataDir);
     // Where the seed comes from (or where a new one goes) is the key file's; what it means is ours.
     const identity_key_file::Resolved found = identity_key_file::Resolve(g_priv, dataDir);
     if (!found.keyed) {

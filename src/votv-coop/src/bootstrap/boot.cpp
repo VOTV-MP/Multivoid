@@ -20,6 +20,7 @@
 #include "coop/build_trust/build_trust.h"  // ComputeSelf -- this DLL's hash and type
 #include "coop/game_build/game_build.h"    // which game build runs, and what it means for us
 #include "coop/net/protocol.h"  // kProtocolVersion -- the b<N> build rev in the banner
+#include "coop/player_data/folder_settle.h"  // SettleFolder: before the first setting is read
 #include "coop/version.h"
 #include "harness/compat_boot.h"  // the compat report's boot sections
 #include "harness/harness.h"
@@ -204,6 +205,9 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
     // The Paper-pair identity line: game target + build number (= kProtocolVersion).
     UE_LOGI("boot: Multivoid %s b%u", coop::version::kGameTarget,
             static_cast<unsigned>(coop::net::kProtocolVersion));
+    // The folder the mod's data lives in, settled before anything below reads a setting: the settings stand
+    // in it. Nothing of the engine is asked.
+    coop::player_data::SettleFolder();
     // Build triage lines: the compile time below, then build_trust's line with this DLL's own hash
     // and its type (official, signed by the test key, or unofficial and why). The exe identity
     // beside kGameTarget makes an install-skew report (mod built for cook X running on exe Y)

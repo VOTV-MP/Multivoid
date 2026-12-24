@@ -58,7 +58,7 @@
 #include "coop/mod_data/legacy_note.h"      // the old-place notices, the empty-folder warning
 #include "coop/net/master_slots.h"         // the master list and the chosen slot
 #include "coop/net/peer_identity.h"        // the durable Ed25519 identity
-#include "coop/player_data/player_data_dir.h"  // Publish: the folder the identity's load waits for
+#include "coop/player_data/folder_settle.h"    // CompareWithEngine: the computed folder beside the engine's
 #include "coop/player_data/slot_pass.h"        // StartPass: the players' files move to that folder
 #include "coop/player/player_profile_store.h"  // MoveRow: the stored inventories
 #include "coop/net/announce_facts.h"       // the facts the host tells the master, wired at boot
@@ -228,9 +228,8 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // The durable player identity: an Ed25519 keypair whose public key is the network identity and
     // whose 32-character guid (the key of the host-side inventory) is derived from it, replacing an
     // ini value the peer chose for itself and every host believed (coop/net/peer_identity.h).
-    // Loaded at boot, so a failure is visible before any session. It waits for the player data folder, which the
-    // game thread publishes.
-    if (!coop::net::peer_identity::Load(&coop::shutdown::IsShuttingDown)) {
+    // Loaded at boot, so a failure is visible before any session.
+    if (!coop::net::peer_identity::Load()) {
         UE_LOGE("harness: no durable identity could be established -- coop sessions "
                 "will refuse to start (see the peer_identity log line above)");
     } else if (const auto key = coop::net::peer_identity::LocalKeyHealth();
@@ -610,14 +609,10 @@ void Start() {
     coop::join_window_baseline::Install(&session_runtime::Session());
     // The SaveGames directory the engine names is asked once, on the game thread, and every other thread (the bulk worker that
     // stages a received save, the session-start backup) reads the kept answer; the sweep is posted behind that ask.
-    // The player data folder is published from that answer, and the identity's load waits for it. The pass over the
-    // players' files starts on its own worker behind it, and a host start waits for its end.
+    // The pass over the players' files starts on its own worker behind that answer, and a host start waits for its end.
     ue_wrap::game_thread::Post([] {
         const coop::player_data::SettleOnExit settled;    // a host start's wait ends however this task does
-        const coop::player_data::PublishOnExit answered;  // the load's wait ends however this task does
-        const std::string named = cfg::ResolveString(coop::config_registry::rows::player_data_dir);
-        coop::player_data::Publish(coop::text::FromUtf8Lossy(named.data(), named.size()),
-                                   ue_wrap::save_browser::SaveGamesDir());
+        coop::player_data::CompareWithEngine(ue_wrap::save_browser::SaveGamesDir());
         coop::player_data::PassInput pass;
         pass.items = {coop::player_profile_store::MoveRow()};
         pass.savesDir = ue_wrap::save_browser::SaveGamesDir();

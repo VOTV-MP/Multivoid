@@ -1,9 +1,10 @@
-# votv-coop/sources_player_data.cmake -- the DLL's units that move the players' saved data into the
-# player data folder, hold a hosted save and back the saves up, one per line. The folder's own unit is in
-# the net library's list (sources.cmake), since the identity waits for it; the profile store's selftest of
-# the same files stands here too.
+# votv-coop/sources_player_data.cmake -- the DLL's units that settle the player data folder, move the
+# players' saved data into it, hold a hosted save and back the saves up, one per line. The folder's own
+# unit is in the net library's list (sources_net.cmake), since the identity reads it; the profile store's
+# selftest of the same files stands here too.
 
 list(APPEND VOTVCOOP_SOURCES
+    src/coop/player_data/folder_settle.cpp
     src/coop/player_data/slot_lock.cpp
     src/coop/player_data/slot_move.cpp
     src/coop/player_data/slot_pass.cpp

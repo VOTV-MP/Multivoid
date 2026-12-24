@@ -199,9 +199,9 @@ int main(int argc, char** argv) {
     }
     if (parsed == 2) return 2;
 
-    // A session starts on a loaded identity. There is no game to name a player data folder.
-    coop::player_data::Publish(std::wstring(), std::wstring());
-    if (!coop::net::peer_identity::Load(nullptr)) {
+    // A session starts on a loaded identity. There is no game, so there is no player data folder.
+    coop::player_data::Publish(std::wstring());
+    if (!coop::net::peer_identity::Load()) {
         std::printf("loadpeer %d: no identity\n", a.index);
         return 1;
     }
