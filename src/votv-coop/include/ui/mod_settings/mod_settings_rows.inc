@@ -48,8 +48,8 @@ MS_TEXT(net_master_custom, kConnection, L10N_MARK("Custom server list"),
 // A host's rules of the game: MS_SERVER_CHECK / _ENUM / _METRES / _PICK / _TEXT / _NUMBER (row, section[, options]) are the labelled
 // server rows of the registry, each in the section of its own subject: label and description are the registry's own, and a
 // change is written as /set writes it. ENUM is a combo over an enum row (a fail-closed one too), METRES a combo of distances
-// over a float row (its token is centimetres), PICK a combo over a string row (the host reads its own choice, not the
-// session's), TEXT a text box, NUMBER a text box over an int row (what the row refuses is not taken).
+// over a float row (its token is centimetres), PICK a combo over a string row (it reads the value in force), TEXT a text box,
+// NUMBER a text box over an int row (what the row refuses is not taken).
 MS_SECTION(kHosting, L10N_MARK_C("settings section", "Multiplayer: Hosting"))
 MS_SERVER_ENUM(net_max_players, kHosting, OptionsPlayerLimit)
 MS_SERVER_TEXT(net_description, kHosting)

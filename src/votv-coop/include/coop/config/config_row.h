@@ -94,7 +94,7 @@ enum RowFlag : unsigned {
     kRowNotify = 1u << 4,
     kRowPersonName = 1u << 5,  // its value is a player's name: ValueForLog marks it unless it is the row's default
     kRowPersonText = 1u << 6,  // its value is text a person wrote or named: marked the same way, as text
-    kRowGrantsCheats = 1u << 7,  // its value opens or closes cheats: of all callers, the operator alone sets it by command
+    kRowGrantsCheats = 1u << 7,  // opens or closes cheats: by command, the operator or a holder of multivoid.set.cheats
     // What the mod's own logic came to on the host: sent to the clients and written by that logic alone
     // (config::SetResultRow). No setter, command, file line or environment variable gives it a value, and it has no
     // label, notify or place a player changes it at.
