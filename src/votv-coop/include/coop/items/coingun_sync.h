@@ -30,7 +30,7 @@ void Tick();
 // up. Authorisation next: the named prop must be within the sender's reach, measured on the host's
 // copy of the sender's puppet (the gun traces from the sender's camera; the prop's bounds and the
 // pose-staleness budget widen it), fail closed with no live puppet (TooFarAway, and the seller is
-// told). Consumption: the host ends the sold prop itself after `sell` (coop/props/host_prop_end).
+// told). Consumption: the host ends the sold prop itself after `sell` (remote_prop::EndJudged).
 // The residual: the reach anchors on the sender's own reported position, which ValidatePose admits
 // with no delta-per-time check, so a peer teleporting its pose to each prop can still sell it; the
 // closure is a movement validator on the pose lane, not a second gate here. The eid is range-checked

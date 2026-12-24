@@ -20,7 +20,6 @@
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/props/remote_prop.h"      // IsDrivenBy: whether a slot's held-pose stream moves a prop
-#include "coop/props/saw_cut_host.h"     // the host makes a client's cut
 #include "coop/session/net_pump.h"
 
 #include "ue_wrap/actors/container_inventory.h"
@@ -69,6 +68,7 @@ constexpr coop::net::IntentBudget kReplyBudget{4.0f, 2.0f};
 constexpr const wchar_t* kSawClass = L"prop_hacksaw_C";
 
 std::atomic<coop::net::Session*> g_session{nullptr};
+CutFn g_cut = nullptr;   // set before the session a request is served with; game thread
 std::vector<Payload> g_outbox;                                         // CLIENT
 std::vector<std::pair<Payload, std::chrono::steady_clock::time_point>> g_sent;   // CLIENT: hits and fires sent lately, not refused
 coop::roster_ledger::PerSlotState<std::vector<Payload>> g_inbox;       // HOST: each client's requests, in arrival order
@@ -255,7 +255,7 @@ void Refuse(coop::net::Session& s, int slot, const std::wstring& key, const Payl
 // HOST: one request, judged in the order the checks cost. An impact is taken when the sender authors the container; a
 // cut when the sender lives and a hacksaw is in its hand as the hand lane applied it (its target is the saw's, which need
 // not be authored, and any keyed prop may be sawn). Both stand within reach. A cut that passes is made here, whole
-// (coop/props/saw_cut_host), and answered Done.
+// (Install's `cut`), and answered Done.
 // A budget or a queue spent by an impact is dropped without a word (the bucket's contract: a sender past its budget
 // costs no answer); a cut's request is answered, since its saw waits for the word, and a reply has a budget of its own.
 void Judge(coop::net::Session& s, int slot, const Payload& p) {
@@ -307,7 +307,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
         return;
     }
     if (p.sawn) {
-        const uint8_t refused = coop::props::saw_cut_host::Cut(s, slot, c, key);
+        const uint8_t refused = g_cut(s, slot, c, key);
         if (refused != 0) { Refuse(s, slot, key, p, refused); return; }
         ++g_cuts;
         char line[400];
@@ -366,7 +366,10 @@ Put Enqueue(const Payload& p) {
 
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(coop::net::Session* session, CutFn cut) {
+    g_cut = cut;
+    g_session.store(session, std::memory_order_release);
+}
 
 // An unkeyed container is not shared state (no peer holds a copy to agree with), so its local break stays. A keyed one
 // never breaks on this copy: with the queue full the hit is dropped and logged, not run (a client-first break would put

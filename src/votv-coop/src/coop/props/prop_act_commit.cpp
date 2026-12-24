@@ -11,7 +11,6 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/host_prop_end.h"
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_act_destroyed.h"
 #include "coop/props/prop_act_families.h"
@@ -169,11 +168,11 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     ue_wrap::CachedObjRef before;
     before.Set(actor);
     coop::prop_act_destroyed::Note(senderSlot, p.eid, actor);   // a verb the client asks after the use names the prop gone
-    coop::host_prop_end::Ending ending;
+    coop::remote_prop::JudgedEnding ending;
     ending.payload.elementId = p.eid;
     ending.prop = before;
     // The sender is left out of the send: its own replay destroyed its copy.
-    const bool destroyed = coop::host_prop_end::End(*g_session, ending, senderSlot,
+    const bool destroyed = coop::remote_prop::EndJudged(*g_session, ending, senderSlot,
                                                     static_cast<PropActFamily>(g_slots[senderSlot].grantedFamily), senderSlot);
     if (internal::AfterDestroy(destroyed) == internal::AfterStep::FanOut) {
         if (unpackRolled) coop::prop_sound::PlayMreOpenAt(coop::players::Registry::Get().Local(), unpackAt);

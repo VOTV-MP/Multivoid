@@ -23,8 +23,12 @@ class Session;
 
 namespace coop::props::container_break {
 
-// Store the session. Idempotent; called every load tick.
-void Install(coop::net::Session* session);
+// Makes the cut of `prop` (keyed `key`) that `slot`'s saw completed: zero, or the kContainerBreak* reason it is not made.
+using CutFn = uint8_t (*)(coop::net::Session& session, int slot, void* prop, const std::wstring& key);
+
+// Store the session and the host's maker of a judged cut (coop/props/saw_cut_host), handed in so that this lane judges a
+// request without knowing what a cut does. Idempotent; called every load tick.
+void Install(coop::net::Session* session, CutFn cut);
 
 // CLIENT: whether `owner` is a container this lane breaks on the host; when it is, the request is queued and the
 // caller cancels the local call. `fire` names a fireDamage. Game thread.

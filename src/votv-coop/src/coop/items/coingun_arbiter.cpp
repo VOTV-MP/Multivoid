@@ -21,7 +21,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"   // PerSlotState: the refusal throttle leaves with its sender
 #include "coop/player/remote_player.h"   // the sender's puppet body, its reach
-#include "coop/props/host_prop_end.h"   // the sold prop's end
+#include "coop/props/remote_prop.h"   // the sold prop's end
 #include "coop/props/prop_hold.h"       // who holds or has reserved it
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
@@ -354,7 +354,7 @@ void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot) {
         return;
     }
     // The sold prop's name on the wire, read before the mint touches it.
-    const coop::host_prop_end::Ending ending = coop::host_prop_end::Read(prop);
+    const coop::remote_prop::JudgedEnding ending = coop::remote_prop::ReadEnding(prop);
 
     // Mint through the game's own verb. `comp` is the sold prop's static mesh: sell casts it and
     // derives the spawn location from it.
@@ -401,7 +401,7 @@ void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot) {
     // after the sell call, not inside sell, so it runs here, in the native order, on the host's own prop,
     // and its destroy goes to every peer, the seller too, whose copy stands until then. What the guard
     // covers is the failed destroy: minted, and still resolvable.
-    if (!coop::host_prop_end::End(*s, ending, senderSlot, coop::net::PropActFamily::Use))
+    if (!coop::remote_prop::EndJudged(*s, ending, senderSlot, coop::net::PropActFamily::Use))
         UE_LOGE("coingun[host]: the sold prop '%ls' stands after its sale", artifact.c_str());
 
     // The coins the mint spawns are caught by the world-actor enumerator's Func thunk and enrolled

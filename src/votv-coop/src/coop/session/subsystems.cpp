@@ -120,6 +120,7 @@
 #include "coop/interactables/atv_riders.h"
 #include "coop/interactables/garbage_bin_sync.h"
 #include "coop/props/container_break.h"
+#include "coop/props/saw_cut_host.h"
 #include "coop/props/hacksaw_cut.h"
 #include "coop/props/prop_food_sync.h"
 #include "coop/player/hand_record_sync.h"  // a held item's own record on its hand mirrors
@@ -396,7 +397,7 @@ void Install(coop::net::Session& session) {
     coop::atv_passenger::Install(&session);  // the local rider: a client asks for a passenger seat and sits in it on the accept
     coop::puppet_passenger::Install();  // a remote rider's body in its passenger seat, on every other peer
     coop::garbage_bin_sync::Install(&session);  // what a garbage container holds, and its pickup, are the host's
-    coop::props::container_break::Install(&session);  // a container a client breaks breaks on the host
+    coop::props::container_break::Install(&session, &coop::props::saw_cut_host::Cut);  // a client's break and cut are the host's
     coop::props::hacksaw_cut::Install(&session);  // a client's saw asks the host before its cut completes
     coop::props::prop_food_sync::Install(&session);  // a world food's one author, the host
     coop::hand_record_sync::Install(&session);  // a held item's record: its owner sends it, each mirror takes it

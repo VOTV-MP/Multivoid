@@ -4,7 +4,7 @@
 
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/props/host_prop_end.h"
+#include "coop/props/remote_prop.h"   // EndJudged
 #include "coop/props/prop_hold.h"
 #include "prop_act_kit.h"   // SpawnRow: the host's spawn of a prop row, which reaches every player
 
@@ -95,7 +95,7 @@ uint8_t Cut(coop::net::Session& session, int slot, void* prop, const std::wstrin
                 scrap ? ", and its volume or its box did not read" : " is not one the saw takes");
         return coop::net::kContainerBreakNotTaken;
     }
-    const coop::host_prop_end::Ending ending = coop::host_prop_end::Read(prop);
+    const coop::remote_prop::JudgedEnding ending = coop::remote_prop::ReadEnding(prop);
     const int amount = AmountOf(cm3);
     int born = 0;
     for (int i = 0; i < amount; ++i)
@@ -107,7 +107,7 @@ uint8_t Cut(coop::net::Session& session, int slot, void* prop, const std::wstrin
     // The prop's own `broken`: a container spills what it holds, and the spill is the host's.
     if (!ue_wrap::component_calls::CallParamlessNamed(prop, L"broken"))
         UE_LOGW("saw_cut_host: the `broken` of '%ls' did not run", key.c_str());
-    if (!coop::host_prop_end::End(session, ending, slot, coop::net::PropActFamily::Use))
+    if (!coop::remote_prop::EndJudged(session, ending, slot, coop::net::PropActFamily::Use))
         UE_LOGE("saw_cut_host: '%ls' stands after its cut, beside its scraps", key.c_str());
     UE_LOGI("saw_cut_host: slot %d's saw cut '%ls' (surface %ls): %d of %d %ls born", slot, key.c_str(), surface.c_str(),
             born, amount, scrap);

@@ -13,6 +13,7 @@
 
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -191,6 +192,23 @@ DestroyApply TryApplyDestroy(const coop::net::PropDestroyPayload& payload);
 // after, as the remover's judge does. Every judged destroy whose eid names a live actor announces itself to the
 // subscribers below, in a pair. Game thread.
 DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int senderSlot, coop::net::PropActFamily family);
+
+// The prop a judged destroy is to end, as the destroy names it, and the actor the name was read from, both taken while the
+// prop is whole. A caller that names the prop by its eid alone leaves no key for a same-key sibling to answer to.
+struct JudgedEnding {
+    coop::net::PropDestroyPayload payload{};
+    ue_wrap::CachedObjRef prop;
+};
+
+// Name `prop` by its key and its eid. Read before anything of the act touches it.
+JudgedEnding ReadEnding(void* prop);
+
+// The host ends a prop that `senderSlot`'s act of `family` ended (a granted take or use, a saw's cut, a sale): the judged
+// destroy, or, when the act's own game call already ended the actor, its row drained. Once the actor is dead its destroy goes
+// to every peer but `skipSlot` (-1: none, so the asker's copy ends too); the destroy seam stays quiet for a judged
+// destroy, so the send is made here. False when the prop still stands, and nothing is sent. Game thread, host.
+bool EndJudged(coop::net::Session& session, const JudgedEnding& ending, int senderSlot, coop::net::PropActFamily family,
+               int skipSlot = -1);
 
 // A consumer of the host's judged destroys. Called on the game thread, twice for one destroy: Before, with the actor live and
 // `key` its key string (empty when the actor has none); After, with `actor` null, the same `key`, and `destroyed` whether the

@@ -22,7 +22,9 @@
 #include "coop/element/mirror_managers.h"     // PropMirrors() (UnregisterPropMirror)
 #include "coop/element/quiescence_drain.h"    // ArmPendingDestroy (destroy-before-load capture)
 #include "coop/props/join_membership_sweep.h" // HasLoadTailQuiesced (steady-state vs load-tail gate for the defer)
-#include "coop/creatures/kerfur_entity.h"     // ForgetKerfurPropMirror (mirror-teardown choke-point)
+#include "coop/creatures/kerfur_entity.h"     // ForgetKerfurPropMirror (mirror teardown), ReleaseKerfurForEid (EndJudged)
+#include "coop/net/session.h"                  // SendReliable (EndJudged)
+#include "coop/net/wire_key_util.h"
 #include "coop/player/players_registry.h"     // players::Registry::Get().Local() (TryApplyDestroy)
 #include "coop/props/prop_echo_suppress.h"    // MarkIncomingDestroy
 #include "coop/props/prop_element_tracker.h"
@@ -352,6 +354,31 @@ DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int sen
     for (size_t i = 0; i < g_judgedSubs.size(); ++i)
         g_judgedSubs[i](senderSlot, family, payload.elementId, nullptr, key, destroyed, JudgedPhase::After);
     return applied;
+}
+
+JudgedEnding ReadEnding(void* prop) {
+    JudgedEnding e;
+    e.prop.Set(prop);
+    const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(prop);
+    e.payload.elementId = eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(prop);
+    if (key != L"None") coop::net::WireKeyFromString(key, e.payload.key);
+    return e;
+}
+
+bool EndJudged(coop::net::Session& session, const JudgedEnding& ending, int senderSlot, coop::net::PropActFamily family,
+               int skipSlot) {
+    if (void* const actor = ending.prop.Get()) {
+        DestroyJudged(ending.payload, senderSlot, family);
+        if (ending.prop.Is(actor)) return false;
+    } else {
+        // Already ended by the act's own call. No judged destroy: with the actor gone, its key would find a sibling that
+        // shares it.
+        UnregisterPropMirror(ending.payload.elementId);
+    }
+    coop::kerfur_entity::ReleaseKerfurForEid(ending.payload.elementId);
+    session.SendReliable(coop::net::ReliableKind::PropDestroy, &ending.payload, sizeof(ending.payload), skipSlot);
+    return true;
 }
 
 void ConsumeLocalActor(void* actor) {

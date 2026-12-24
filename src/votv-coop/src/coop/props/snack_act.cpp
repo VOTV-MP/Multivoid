@@ -7,7 +7,7 @@
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
-#include "coop/props/host_prop_end.h"
+#include "coop/props/remote_prop.h"   // EndJudged
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/props/prop_snapshot.h"
@@ -198,10 +198,10 @@ void EndOnEveryPeer(coop::net::Session* s, void* actor, const coop::net::PropAct
         UE_LOGE("snack_act: eid %u -- the last use's wrapper could not be born on the host", static_cast<unsigned>(p.eid));
     // Named by its eid alone, so no sibling that shares a key answers for it. A requester whose copy ended already has
     // nothing to destroy; one whose copy lived has it destroyed here.
-    coop::host_prop_end::Ending ending;
+    coop::remote_prop::JudgedEnding ending;
     ending.prop.Set(actor);
     ending.payload.elementId = p.eid;
-    if (!coop::host_prop_end::End(*s, ending, senderSlot, coop::net::PropActFamily::Use,
+    if (!coop::remote_prop::EndJudged(*s, ending, senderSlot, coop::net::PropActFamily::Use,
                                   p.committed == 1 ? senderSlot : -1))
         UE_LOGE("snack_act: the host could not destroy eid %u for slot %u -- the snack stands", static_cast<unsigned>(p.eid),
                 static_cast<unsigned>(senderSlot));
