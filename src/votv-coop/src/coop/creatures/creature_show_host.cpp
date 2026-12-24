@@ -527,10 +527,16 @@ void SendState(void* creature, uint32_t eid, const T::Lists& lists, size_t index
 
 // The row's looks: the changed ones to every guest, or all of them to the joiner of `slot` or behind a birth.
 void SendLooks(void* creature, uint32_t eid, const B::Family& family, int slot, bool all) {
-    const T::Lists* const lists = family.lookCount ? T::Peek(R::ClassOf(creature)) : nullptr;
-    if (!lists) return;
+    if (!family.lookCount) return;
     Creature& record = RecordOf(eid, creature);
-    const L::Way way{lists->tag, record.states, kCreatureBudget,
+    // While any guest is still owed the whole set, no single row goes ahead of it: the retry gives everybody the set.
+    if (!all && record.looksMarked) {
+        record.looksMarked |= 1u;
+        g_anyMarked = true;
+        return;
+    }
+    const T::Lists* const lists = T::Peek(R::ClassOf(creature));
+    const L::Way way{lists ? lists->tag : uint16_t{0}, record.states, kCreatureBudget,
                      [](const N::CreatureShowPayload& p, int to) { return Put(p, to); },
                      [] { Drop(Why::Invalid); }};
     if (!L::Send(creature, eid, family, slot, all, record.told, way)) {
@@ -541,9 +547,9 @@ void SendLooks(void* creature, uint32_t eid, const B::Family& family, int slot, 
 
 // Everything the creature holds as a state, read from it.
 void SendStates(void* creature, uint32_t eid, const B::Family& family, int slot) {
+    if (slot >= 0 && coop::dev::show_red::DropsStates()) return;
     const T::Lists* const lists = T::Peek(R::ClassOf(creature));
-    if (!lists || (slot >= 0 && coop::dev::show_red::DropsStates())) return;
-    if (!family.ownStates)
+    if (lists && !family.ownStates)
         for (size_t i = 0; i < lists->components.size() && i < kMaxComponents; ++i)
             SendState(creature, eid, *lists, i, slot, /*marked=*/false);
     SendLooks(creature, eid, family, slot, /*all=*/true);
@@ -575,11 +581,12 @@ void ReadMarked() {
             const bool looks = (record.looksMarked & (1u << who)) != 0;
             record.marked[who] = 0;
             record.looksMarked &= static_cast<uint16_t>(~(1u << who));
-            if (!lists || !family) continue;
+            if (!family) continue;
             const int slot = who ? who : -1;
-            for (size_t i = 0; i < lists->components.size() && i < kMaxComponents; ++i)
-                if (marked & (uint64_t{1} << i)) SendState(creature, eid, *lists, i, slot, /*marked=*/true);
-            if (looks) SendLooks(creature, eid, *family, slot, /*all=*/slot >= 0);
+            if (lists)
+                for (size_t i = 0; i < lists->components.size() && i < kMaxComponents; ++i)
+                    if (marked & (uint64_t{1} << i)) SendState(creature, eid, *lists, i, slot, /*marked=*/true);
+            if (looks) SendLooks(creature, eid, *family, slot, /*all=*/true);
         }
     }
 }
@@ -592,7 +599,8 @@ void OnSpawnSent(uint32_t eid, void* actor, const char* /*className*/, size_t /*
     if (!g_armed || !actor) return;
     void* const cls = R::ClassOf(actor);
     const B::Family* const family = cls ? B::ParkedFamilyOf(cls) : nullptr;
-    if (!family || !T::Of(cls)) return;
+    if (!family) return;
+    T::Of(cls);  // a class whose lists fail still sends its asset-less looks
     RecordOf(eid, actor);
     if (slot < 0) {
         for (auto b = g_births.begin(); b != g_births.end();) {
@@ -728,7 +736,9 @@ void OnDisconnect() {
         B::SetShowMarks(false);
         uint32_t dropped = 0;
         for (uint32_t n : g_dropped) dropped += n;
-        UE_LOGI("creature_show: HOST disarmed -- %u show(s) sent, %u not sent", g_sent, dropped);
+        const L::Cost cost = L::TakeCost();
+        UE_LOGI("creature_show: HOST disarmed -- %u show(s) sent, %u not sent; %u look(s) read in %llu us", g_sent,
+                dropped, cost.reads, static_cast<unsigned long long>(cost.nanos / 1000));
     }
     for (uint32_t& n : g_dropped) n = 0;
     g_sent = 0;

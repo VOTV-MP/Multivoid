@@ -214,6 +214,7 @@ bool RunSelftest() {
     want("an audio component's stop", Check(stop), Reject::None);
     want("a burst", Check(burst), Reject::None);
     want("a look", Check(look), Reject::None);
+    want("a look at the last place", Check(Look(kEid, kTag, N::kCreatureShowLooks - 1, 1)), Reject::None);
 
     // Each bad message is a good one with one field spoilt.
     const auto spoilt = [](N::CreatureShowPayload p, auto&& spoil) {

@@ -68,6 +68,16 @@ struct Held {
 // eid -> the states waiting for its copy, the newest of each place.
 std::unordered_map<uint32_t, std::vector<Held>> g_held;
 
+// The looks waiting for a copy, by their place in its family's row, the newest of each. Outside the caps on held
+// states, as a row that hides or shows a creature must not be lost to them; the host-allocated ids bound how many there
+// are.
+struct HeldLooks {
+    uint8_t has = 0;  // a bit per place
+    N::CreatureShowPayload at[N::kCreatureShowLooks];
+};
+static_assert(N::kCreatureShowLooks <= 8, "HeldLooks' mask holds a bit per place");
+std::unordered_map<uint32_t, HeldLooks> g_heldLooks;
+
 void Refuse(Miss why, const N::CreatureShowPayload& p) {
     const uint32_t n = ++g_missed[static_cast<int>(why)];
     if (n != 1 && n != 2 && n != 4 && n != 8) return;
@@ -86,10 +96,9 @@ bool IsState(const N::CreatureShowPayload& p) {
            (p.op == N::kCreatureShowAudioPlay && (p.flags & N::kCreatureShowLooping) != 0);
 }
 
-// Which of a creature's states a message replaces: a montage or a sound by its component, a look by its place.
+// Which of a creature's states a message replaces: a montage or a sound, each by its component.
 uint32_t PlaceOf(const N::CreatureShowPayload& p) {
     if (p.op == N::kCreatureShowMontage) return 0x10000u | p.component;
-    if (p.op == N::kCreatureShowLook) return 0x30000u | p.section;
     return 0x20000u | p.component;
 }
 
@@ -105,6 +114,15 @@ void Unhold(std::vector<Held>& states, uint32_t place) {
 // CPedRPCs.cpp:250-251), its state rides in the add packet; here a copy binds after its spawn.
 void Hold(const N::CreatureShowPayload& p) {
     if (coop::dev::show_red::DropsHeld()) return;
+    if (p.op == N::kCreatureShowLook) {
+        if (p.section >= N::kCreatureShowLooks) return Refuse(Miss::Look, p);
+        if (!g_heldLooks.count(p.eid))
+            UE_LOGI("creature_show: CLIENT eid=%u has no bound copy -- its looks wait for the bind", p.eid);
+        HeldLooks& looks = g_heldLooks[p.eid];
+        looks.at[p.section] = p;
+        looks.has |= static_cast<uint8_t>(1u << p.section);
+        return;
+    }
     auto it = g_held.find(p.eid);
     if (it == g_held.end()) {
         if (g_held.size() >= kMaxHeldCreatures) {
@@ -163,6 +181,8 @@ void Apply(void* mirror, const N::CreatureShowPayload& p) {
             ? coop::npc_mirror_brain::ParkedFamilyOf(R::ClassOf(mirror))
             : nullptr;
     if (!family) return Refuse(Miss::NotAMirror, p);
+    // Before the lists are asked for: a look that names no asset needs none, so a machine whose lists differ shows it.
+    if (p.op == N::kCreatureShowLook) return ApplyLook(mirror, *family, p);
     void* const cls = R::ClassOf(mirror);
     const T::Lists* const lists = T::Of(cls);
     if (!lists) return Refuse(Miss::NoLists, p);
@@ -173,7 +193,6 @@ void Apply(void* mirror, const N::CreatureShowPayload& p) {
                     static_cast<unsigned>(p.tag), static_cast<unsigned>(lists->tag));
         return Refuse(Miss::Tag, p);
     }
-    if (p.op == N::kCreatureShowLook) return ApplyLook(mirror, *family, p);
 
     ue_wrap::FVector place{p.place[0], p.place[1], p.place[2]};
     bool ran = false;
@@ -265,6 +284,7 @@ bool Aged(const T::Lists& lists, N::CreatureShowPayload& p, float seconds) {
 
 void DropHeld() {
     g_held.clear();
+    g_heldLooks.clear();
     coop::mirror_defer::ForgetAllHostHidden();
 }
 
@@ -298,28 +318,44 @@ void OnMirrorBound(uint32_t eid) {
     void* const cls = mirror ? R::ClassOf(mirror) : nullptr;
     const T::Lists* const lists = cls && coop::npc_mirror_brain::ParkedFamilyOf(cls) ? T::Of(cls) : nullptr;
     const auto it = g_held.find(eid);
-    if (it == g_held.end()) return;
+    const auto lit = g_heldLooks.find(eid);
+    if (it == g_held.end() && lit == g_heldLooks.end()) return;
     if (!mirror) {
         UE_LOGW("creature_show: CLIENT eid=%u has no live copy at its bind -- its states stay held", eid);
         return;
     }
-    const std::vector<Held> states = std::move(it->second);
-    g_held.erase(it);
-    const uint64_t now = coop::net::NowMs();
-    size_t played = 0;
-    for (const Held& held : states) {
-        N::CreatureShowPayload p = held.p;
-        if (lists && !coop::dev::show_red::PlaysHeldAsSent() &&  // [dev] red aged
-            !Aged(*lists, p, static_cast<float>(now - held.at) / 1000.f))
-            continue;
-        Apply(mirror, p);
-        ++played;
+    size_t played = 0, held = 0;
+    // The looks first, in the row's order: no state is played on the creature before its look.
+    if (lit != g_heldLooks.end()) {
+        const HeldLooks looks = lit->second;
+        g_heldLooks.erase(lit);
+        for (int i = 0; i < N::kCreatureShowLooks; ++i) {
+            if (!(looks.has & (1u << i))) continue;
+            Apply(mirror, looks.at[i]);
+            ++played;
+            ++held;
+        }
     }
-    UE_LOGI("creature_show: CLIENT eid=%u bound -- %zu of %zu held state(s) played", eid, played, states.size());
+    if (it != g_held.end()) {
+        const std::vector<Held> states = std::move(it->second);
+        g_held.erase(it);
+        const uint64_t now = coop::net::NowMs();
+        held += states.size();
+        for (const Held& state : states) {
+            N::CreatureShowPayload p = state.p;
+            if (lists && !coop::dev::show_red::PlaysHeldAsSent() &&  // [dev] red aged
+                !Aged(*lists, p, static_cast<float>(now - state.at) / 1000.f))
+                continue;
+            Apply(mirror, p);
+            ++played;
+        }
+    }
+    UE_LOGI("creature_show: CLIENT eid=%u bound -- %zu of %zu held state(s) played", eid, played, held);
 }
 
 void OnMirrorEnded(uint32_t eid) {
     if (!g_held.empty()) g_held.erase(eid);
+    if (!g_heldLooks.empty()) g_heldLooks.erase(eid);
     coop::mirror_defer::ForgetHostHidden(eid);
 }
 
@@ -329,9 +365,9 @@ void OnDisconnect() {
         missed += n;
         n = 0;
     }
-    if (missed > 0 || !g_held.empty())
+    if (missed > 0 || !g_held.empty() || !g_heldLooks.empty())
         UE_LOGI("creature_show: CLIENT session end -- %u show(s) not played (%u state(s) past the hold's bounds), %zu "
-                "creature(s) still held", missed, g_heldDropped, g_held.size());
+                "creature(s) still held, %zu with looks", missed, g_heldDropped, g_held.size(), g_heldLooks.size());
     g_heldDropped = 0;
     g_tagSaid.clear();
     g_received.clear();

@@ -27,9 +27,17 @@ struct Way {
     void (*invalid)();                                              // a value outside its row's range was read
 };
 
-// The family's looks of `creature`, read now: the changed ones to every guest (`slot` -1), or all of them (`all`) to the
-// guest of `slot` or behind a birth. False when one did not go: the caller reads them again.
+// The family's looks of `creature`, read now, in the table's order: the changed ones to every guest (`slot` -1), a
+// token each, or all of them (`all`) for one token, to the guest of `slot` or behind a birth. False when one did not
+// go; none after it was sent, and the caller reads the whole set again.
 bool Send(void* creature, uint32_t eid, const coop::npc_mirror_brain::Family& family, int slot, bool all, Told& told,
           const Way& way);
+
+// The rows read since the last take and the time their sends took.
+struct Cost {
+    uint32_t reads = 0;
+    uint64_t nanos = 0;
+};
+Cost TakeCost();
 
 }  // namespace coop::creature_show_looks

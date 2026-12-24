@@ -10,6 +10,7 @@
 #include "coop/dev/show_red.h"              // [dev] the drill: the hound's row with a look
 #include "coop/element/mirror_managers.h"     // NpcMirrors
 #include "coop/element/npc.h"
+#include "coop/net/protocol.h"              // kCreatureShowLooks
 
 #include "ue_wrap/actors/fossilhound.h"
 #include "ue_wrap/actors/kerfur.h"
@@ -249,6 +250,17 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_Deer, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmDeerFloor},
 };
 static_assert(std::size(kFamilies) == kFamilyCount);
+
+namespace {
+
+constexpr bool LooksFit() {
+    for (const Family& f : kFamilies)
+        if (f.lookCount > coop::net::kCreatureShowLooks) return false;
+    return true;
+}
+static_assert(LooksFit(), "a family holds more looks than CreatureShow has places for");
+
+}  // namespace
 
 namespace {
 
