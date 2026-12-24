@@ -69,7 +69,7 @@ constexpr const char* kLanguageRow = "Mod language";
 constexpr const char* kPlayers = "Players";
 constexpr const char* kOnePlayer = "%d player";
 constexpr const char* kBack = "Back";
-constexpr const char* kUnofficial = "(unofficial build)";
+constexpr const char* kUnsigned = "(unsigned build)";
 constexpr const char* kUntested = "(untested game version)";
 
 // A picture's frame is held still this long, for the runner's capture of the line that asks for it.
@@ -99,14 +99,14 @@ bool ReadsJoin() { return Reads(ButtonWord(MM::JoinButton()), Wide(l10n::T(kJoin
 // The version line carries the mark this build wears, in every wording of the update check, so the catalogue's own word
 // for the mark is in the line whatever else it says.
 bool ReadsVersion() {
-    const char* const mark = !coop::build_trust::ClaimIsSigned() ? kUnofficial
+    const char* const mark = !coop::build_trust::ClaimIsSigned() ? kUnsigned
                              : coop::game_build::Running().kind != coop::game_build::Kind::Target ? kUntested
                                                                                                   : nullptr;
     std::wstring have;
     void* const label = MM::VersionLabel();
     if (!mark || !label || !MS::calls::GetText(label, L"TextBlock", L"GetText", have)) {
         D::Finish(RV::Outcome::Invalid, mark ? "the version line could not be read"
-                  : "the version line of an official build on its own game carries no word to judge");
+                  : "the version line of a release build on its own game carries no word to judge");
         return false;
     }
     const std::wstring want = Wide(l10n::T(mark));

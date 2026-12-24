@@ -182,14 +182,14 @@ void ComputeSelf() {
     const BuildIdentity& id = g_self;
     const std::string sha8 = HexLower(id.sha256, 4);
     if (id.step == SelfStep::SigPresent && SignatureVerifies(id.sig, false)) {
-        UE_LOGI("boot: build official (key %u) sha %s in %llu ms", static_cast<unsigned>(id.sig.keyId),
+        UE_LOGI("boot: build release (key %u) sha %s in %llu ms", static_cast<unsigned>(id.sig.keyId),
                 sha8.c_str(), ms);
     } else if (id.step == SelfStep::SigPresent && id.sig.keyId == kTestKeyId &&
                SignatureVerifies(id.sig, true)) {
         UE_LOGI("boot: build signed by the test key sha %s in %llu ms", sha8.c_str(), ms);
     } else {
         const char* why = id.step == SelfStep::SigPresent ? "bad signature" : StepName(id.step);
-        UE_LOGI("boot: build unofficial sha %s (%s) in %llu ms", sha8.c_str(), why, ms);
+        UE_LOGI("boot: build unsigned sha %s (%s) in %llu ms", sha8.c_str(), why, ms);
     }
 }
 

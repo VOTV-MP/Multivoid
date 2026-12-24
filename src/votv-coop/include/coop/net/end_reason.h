@@ -121,8 +121,8 @@ enum class EndReason : uint8_t {
     AcceptFailed,
     HostClosed,             // a close with no code of ours behind it; the text says what it said
     ConnectFlood,           // over the per-source connection cap; refused before any handshake
-    UnofficialClientRefused, // an official host, a client of another build, and the host's setting off
-    OfficialClientRefused,   // a modified host, an official client of another build, and the setting off
+    UnsignedClientRefused,   // a release host, an unsigned client of another build, and the host's setting off
+    ReleaseClientRefused,    // an unsigned host, a release client of another build, and the setting off
     ReliableFlood,           // past the host's bound on a client's messages, or refused for a while after
     RepeatedRequest,         // asked the host for its world save a second time in one visit (no join does)
     RepeatedWorldReady,      // said its world was ready more times than any join does (a flood past the burst)

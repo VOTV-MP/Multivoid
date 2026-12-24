@@ -222,7 +222,7 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
                                 !coop::dev::data_drill::SkipsSealJudging());
     }
     // Build triage lines: the compile time below, then build_trust's line with this DLL's own hash
-    // and its type (official, signed by the test key, or unofficial and why). The exe identity
+    // and its type (release, signed by the test key, or unsigned and why). The exe identity
     // beside kGameTarget makes an install-skew report (mod built for cook X running on exe Y)
     // one-look diagnosable from the log.
     UE_LOGI("boot: compiled %s %s", __DATE__, __TIME__);

@@ -108,7 +108,7 @@ bool ClaimIsSigned() {
 
 bool TrustsTestKey() { return coop::config::ResolveFlag(coop::config_registry::rows::build_trust_test_key); }
 
-const char* StatusSuffix() { return ClaimIsSigned() ? "" : l10n::T("(unofficial build)"); }
+const char* StatusSuffix() { return ClaimIsSigned() ? "" : l10n::T("(unsigned build)"); }
 
 BuildClaim ReadBuildClaim() {
     BuildClaim c;

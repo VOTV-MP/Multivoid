@@ -339,13 +339,13 @@ msgstr "%1$s 被拒绝加入：加入请求格式有误（缺少版本字段）[
 
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
-msgid "%1$s was turned away: official build %2$s [%3$s]"
-msgstr "%1$s 被拒绝加入：官方版本 %2$s [%3$s]"
+msgid "%1$s was turned away: release build %2$s [%3$s]"
+msgstr "%1$s 被拒绝加入：正式版 %2$s [%3$s]"
 
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
-msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
-msgstr "%1$s 被拒绝加入：非官方版本 %2$s [%3$s]"
+msgid "%1$s was turned away: unsigned build %2$s [%3$s]"
+msgstr "%1$s 被拒绝加入：未签名版本 %2$s [%3$s]"
 
 #: src/ui/host_tools/event_words.cpp
 #, c-format
@@ -557,7 +557,7 @@ msgstr "%s 服务器列表的地址无效"
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "%s, unsigned build"
-msgstr ""
+msgstr "%s（未签名版本）"
 
 #: src/ui/multiplayer_menu.cpp
 #, c-format
@@ -605,8 +605,8 @@ msgid "(unnamed)"
 msgstr "（未命名）"
 
 #: src/coop/build_trust/build_claim.cpp
-msgid "(unofficial build)"
-msgstr "（非官方版本）"
+msgid "(unsigned build)"
+msgstr "（未签名版本）"
 
 #: src/coop/session/session_manager.cpp
 msgid "(untested game version)"
@@ -831,8 +831,8 @@ msgid "All of them are the game's defaults."
 msgstr "全部为游戏默认值。"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Allow other mod versions"
-msgstr "允许其他模组版本"
+msgid "Allow other mod builds"
+msgstr "允许混用正式版与未签名版"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Allow the backrooms"
@@ -1933,8 +1933,8 @@ msgid "Let them run the game"
 msgstr "让对方管理游戏"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
-msgstr "当你使用官方版本时，允许使用非官方模组版本的玩家加入，反之亦然。游戏版本和构建号仍须一致。"
+msgid "Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match."
+msgstr "允许正式版与未签名版本的玩家一起联机。游戏版本和构建号仍须一致。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Lime"
@@ -3995,7 +3995,7 @@ msgstr "这可能会毁掉存档。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "This copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same. It says nothing about the player."
-msgstr ""
+msgstr "该玩家的模组没有 Multivoid 正式版的签名，自行编译的版本也会这样显示。这与该玩家本人无关。"
 
 #: src/ui/host_tools/event_words.cpp
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
@@ -4059,8 +4059,8 @@ msgid "This player is banned. Unban is on the Banned tab."
 msgstr "该玩家已被封禁。可在“已封禁”标签页解除封禁。"
 
 #: src/coop/net/end_reason.cpp
-msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
-msgstr "这个服务器只接受官方 Multivoid 版本。请安装官方发布版（整个压缩包）。"
+msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
+msgstr "这个服务器只接受 Multivoid 正式版。请到发布页面下载完整压缩包并安装。"
 
 #: src/coop/player/plate_right.cpp
 msgid "This server does not let you hide your nameplate."
@@ -4091,12 +4091,12 @@ msgid "This server needs a password."
 msgstr "这个服务器需要密码。"
 
 #: src/coop/net/end_reason.cpp
-msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
-msgstr "这个服务器运行的是修改过的（非官方）Multivoid 版本，只接受修改版。"
+msgid "This server runs an unsigned Multivoid build and admits only unsigned builds."
+msgstr "这个服务器用的是未签名的 Multivoid 版本，只接受未签名版本。"
 
 #: src/ui/server_browser_pane.cpp
 msgid "This server's copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same."
-msgstr ""
+msgstr "该服务器的模组没有 Multivoid 正式版的签名，自行编译的版本也会这样显示。"
 
 #: src/ui/content_offer_dialog.cpp
 msgid "This server's identity is not known, so an answer cannot be remembered."
@@ -5203,7 +5203,7 @@ msgstr "未知"
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "unsigned build"
-msgstr ""
+msgstr "未签名版本"
 
 #: src/ui/net_stats_panel.cpp
 #, c-format

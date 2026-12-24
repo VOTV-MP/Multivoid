@@ -339,12 +339,12 @@ msgstr ""
 
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
-msgid "%1$s was turned away: official build %2$s [%3$s]"
+msgid "%1$s was turned away: release build %2$s [%3$s]"
 msgstr ""
 
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
-msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
+msgid "%1$s was turned away: unsigned build %2$s [%3$s]"
 msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
@@ -611,7 +611,7 @@ msgid "(unnamed)"
 msgstr ""
 
 #: src/coop/build_trust/build_claim.cpp
-msgid "(unofficial build)"
+msgid "(unsigned build)"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
@@ -837,7 +837,7 @@ msgid "All of them are the game's defaults."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Allow other mod versions"
+msgid "Allow other mod builds"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -1932,7 +1932,7 @@ msgid "Let them run the game"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
+msgid "Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
@@ -4053,7 +4053,7 @@ msgid "This player is banned. Unban is on the Banned tab."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
+msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
 msgstr ""
 
 #: src/coop/player/plate_right.cpp
@@ -4085,7 +4085,7 @@ msgid "This server needs a password."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
+msgid "This server runs an unsigned Multivoid build and admits only unsigned builds."
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp

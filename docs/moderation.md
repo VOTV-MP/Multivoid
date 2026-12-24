@@ -79,7 +79,7 @@ whatever nodes anyone holds. `<who>` is a number (`#2`) or a full id, never a na
 group, context or wildcard entry still decides otherwise.
 
 The host's server settings -- today the voice range, `voice.distance_cm`, in centimetres, and
-"Allow other mod versions", `net.allow_other_builds`, which admits players on another Multivoid build
+"Allow other mod builds", `net.allow_other_builds`, which admits players on another Multivoid build
 ([join.md](join.md)), and "Allow the backrooms", `world.backrooms` (see [Another map: the
 backrooms](players.md#another-map-the-backrooms)) -- change with
 `/set <setting> <value>` and go back to their default with `/reset <setting>`; every peer follows

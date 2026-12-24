@@ -93,7 +93,7 @@ CFG_FLAG(selftest_break_build_trust, "selftest_break_build_trust", "dev", false,
     "Makes the build-trust selftest fail one check on purpose (a red arm).")
 CFG_FLAG(build_trust_test_key, "build_trust_test_key", "dev", false, "VOTVCOOP_BUILD_TRUST_TEST_KEY",
     "Trust the build-trust selftest's TEST key as a release key on this peer, so a rig build signed with it reads "
-    "as official here. Never set on a player's install.")
+    "as a release here. Never set on a player's install.")
 CFG_STRING(build_claim_file, "build_claim_file", "dev", "", "VOTVCOOP_BUILD_CLAIM_FILE", false,
     "What this peer says about its build, in place of its own main.dll.sig. none: its hash with no signature. An "
     "absolute path: the hash and signature of that file, taken only when the test key signed it over a hash that "

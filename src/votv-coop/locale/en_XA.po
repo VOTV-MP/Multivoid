@@ -275,12 +275,12 @@ msgid "%1$s was turned away: malformed join (version field missing) [%2$s]"
 msgstr "[[%1$s was turned away: malformed join (version field missing) [%2$s]]]"
 
 #, c-format
-msgid "%1$s was turned away: official build %2$s [%3$s]"
-msgstr "[[%1$s was turned away: official build %2$s [%3$s]]]"
+msgid "%1$s was turned away: release build %2$s [%3$s]"
+msgstr "[[%1$s was turned away: release build %2$s [%3$s]]]"
 
 #, c-format
-msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
-msgstr "[[%1$s was turned away: unofficial build %2$s [%3$s]]]"
+msgid "%1$s was turned away: unsigned build %2$s [%3$s]"
+msgstr "[[%1$s was turned away: unsigned build %2$s [%3$s]]]"
 
 #, c-format
 msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."
@@ -495,8 +495,8 @@ msgstr "[[(now: %s)]]"
 msgid "(unnamed)"
 msgstr "[[(unnamed)]]"
 
-msgid "(unofficial build)"
-msgstr "[[(unofficial build)]]"
+msgid "(unsigned build)"
+msgstr "[[(unsigned build)]]"
 
 msgid "(untested game version)"
 msgstr "[[(untested game version)]]"
@@ -665,8 +665,8 @@ msgstr "[[Against a griefer use Ban.]]"
 msgid "All of them are the game's defaults."
 msgstr "[[All of them are the game's defaults.]]"
 
-msgid "Allow other mod versions"
-msgstr "[[Allow other mod versions]]"
+msgid "Allow other mod builds"
+msgstr "[[Allow other mod builds]]"
 
 msgid "Allow the backrooms"
 msgstr "[[Allow the backrooms]]"
@@ -1499,8 +1499,8 @@ msgstr "[[Let players use cheats]]"
 msgid "Let them run the game"
 msgstr "[[Let them run the game]]"
 
-msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
-msgstr "[[Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match.]]"
+msgid "Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match."
+msgstr "[[Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match.]]"
 
 msgid "Lime"
 msgstr "[[Lime]]"
@@ -3109,8 +3109,8 @@ msgstr "[[This paper is still being saved.]]"
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr "[[This player is banned. Unban is on the Banned tab.]]"
 
-msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
-msgstr "[[This server admits only the official Multivoid build. Install the official release (the whole zip).]]"
+msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
+msgstr "[[This server admits only the Multivoid release build. Install it from the releases page (the whole zip).]]"
 
 msgid "This server does not let you hide your nameplate."
 msgstr "[[This server does not let you hide your nameplate.]]"
@@ -3133,8 +3133,8 @@ msgstr "[[This server needs a password, and nothing told this machine which host
 msgid "This server needs a password."
 msgstr "[[This server needs a password.]]"
 
-msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
-msgstr "[[This server runs a modified (unofficial) Multivoid build and admits only modified builds.]]"
+msgid "This server runs an unsigned Multivoid build and admits only unsigned builds."
+msgstr "[[This server runs an unsigned Multivoid build and admits only unsigned builds.]]"
 
 msgid "This server's copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same."
 msgstr "[[This server's copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same.]]"

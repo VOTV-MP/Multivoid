@@ -1,7 +1,7 @@
 // coop/build_trust/build_trust.h -- is this main.dll one the release key signed?
 //
 // A COMPATIBILITY check, not a security mechanism: a peer states its own build, and a build changed
-// on purpose can state the official one. What it catches is the honest case -- a fork, a home build,
+// on purpose can send a release's claim. What it catches is the honest case -- a fork, a home build,
 // a half-updated install. Engine-free: no engine call, no wire; it takes only the version constants.
 //
 // The signed message is "multivoid-build-v1" || u8 len || target || u32le build || sha256(main.dll).
@@ -104,7 +104,7 @@ bool ClaimPublished();             // any thread
 const BuildIdentity& Claim();      // any thread; before the publish: NotComputed, and one [ERROR]
 bool ClaimIsSigned();              // the claim's signature verifies; answered once, at the publish
 bool TrustsTestKey();              // the dev row build_trust_test_key
-const char* StatusSuffix();        // "" when ClaimIsSigned(), else "(unofficial build)"; the caller adds the space
+const char* StatusSuffix();        // "" when ClaimIsSigned(), else "(unsigned build)"; the caller adds the space
 
 // Why the file build_claim_file names may not stand for the claim, or nullptr when it may: its key must be
 // the test key (so a release signature copied from someone is refused) and its hash must begin with the

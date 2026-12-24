@@ -141,7 +141,7 @@ void RunAll() {
     // order nobody sent.
     coop::stat_orders::RunSelftest();
     // And the build's own type: a parser that accepts a bent line, or a verifier that trusts an
-    // unknown key, makes a fork read as official.
+    // unknown key, makes a fork read as a release.
     coop::build_trust::RunSelftest();
     // And the per-slot hand history: a ring that forgets a held class early, or keeps one forever,
     // answers "held it within N ms" wrongly in both directions, and no honest run notices.

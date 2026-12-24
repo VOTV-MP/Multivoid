@@ -584,12 +584,12 @@ CFG_PLACE(chat_player_cheats, Settings)
 CFG_ROWFLAGS(chat_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(chat_player_cheats, L10N_MARK("Tell everyone when a player uses cheats"))
 CFG_FLAG(net_allow_other_builds, "net.allow_other_builds", "net", false, "VOTVCOOP_NET_ALLOW_OTHER_BUILDS",
-    L10N_MARK("Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game "
-              "version and build number must still match."))
+    L10N_MARK("Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. "
+              "The game version and build number must still match."))
 CFG_SCOPE(net_allow_other_builds, Host)
 CFG_PLACE(net_allow_other_builds, Settings)
 CFG_ROWFLAGS(net_allow_other_builds, kRowServer | kRowReplicated | kRowLive | kRowNotify)
-CFG_LABEL(net_allow_other_builds, L10N_MARK("Allow other mod versions"))
+CFG_LABEL(net_allow_other_builds, L10N_MARK("Allow other mod builds"))
 CFG_ENUM(net_max_players, "net.max_players", "net", "2", "2|4|8|16", "VOTVCOOP_NET_MAX_PLAYERS",
     L10N_MARK("How many can play at once, you included. A lower number removes nobody who is already in."))
 CFG_SCOPE(net_max_players, Host)

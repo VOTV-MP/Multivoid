@@ -40,7 +40,7 @@ namespace {
 // verdict is also the wire reason, the dedup key and the log line, so the host's feed line is
 // composed from this in the player's language and never from translating the verdict.
 // GameMismatch: arg1 the server's game, arg2 the client's. The build kinds: arg1 the hash prefix.
-enum class RefuseKind : uint8_t { Malformed, MalformedPrefs, GameMismatch, UnofficialBuild, OfficialBuild };
+enum class RefuseKind : uint8_t { Malformed, MalformedPrefs, GameMismatch, UnsignedBuild, ReleaseBuild };
 struct RefuseLine {
     RefuseKind  kind = RefuseKind::Malformed;
     std::string arg1;
@@ -105,11 +105,11 @@ int FormatRefuseLine(char* buf, size_t size, const std::string& nickUtf8, const 
                          l10n::T("%1$s was turned away: Game version mismatch: server plays VOTV %2$s, "
                                  "client has VOTV %3$s. [%4$s]"),
                          nickUtf8.c_str(), r.arg1.c_str(), r.arg2.c_str(), code);
-    case RefuseKind::UnofficialBuild:
-        return l10n::Fmt(buf, size, l10n::T("%1$s was turned away: unofficial build %2$s [%3$s]"),
+    case RefuseKind::UnsignedBuild:
+        return l10n::Fmt(buf, size, l10n::T("%1$s was turned away: unsigned build %2$s [%3$s]"),
                          nickUtf8.c_str(), r.arg1.c_str(), code);
-    case RefuseKind::OfficialBuild:
-        return l10n::Fmt(buf, size, l10n::T("%1$s was turned away: official build %2$s [%3$s]"),
+    case RefuseKind::ReleaseBuild:
+        return l10n::Fmt(buf, size, l10n::T("%1$s was turned away: release build %2$s [%3$s]"),
                          nickUtf8.c_str(), r.arg1.c_str(), code);
     case RefuseKind::MalformedPrefs:
         return l10n::Fmt(buf, size,
@@ -189,7 +189,7 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
     // kind differs in the branch and is refused as DIFFERENT_BRANCH (CGame.cpp:2036-2039). Here the
     // host holds the branch rule. net.allow_other_builds is a deliberate divergence: no MTA setting
     // relaxes its kind check (the nearest is minclientversion, a version floor); kept so a self-built
-    // host can host friends on the official build. A client judges no host.
+    // host can host friends on the release build. A client judges no host.
     bool admittedOther = false;
     bool peerSigned = false;  // the signature this connection sent ahead of its Join verifies
     if (verdict.empty() && session.role() == net::Role::Host) {
@@ -197,24 +197,24 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
         const bool sameBytes =
             std::memcmp(peerSha, coop::build_trust::Claim().sha256, coop::build_trust::kShaBytes) == 0;
         // The kinds are compared only for a differing hash: a same-build join cannot change the
-        // verdict. An official host refuses any other hash, a modified host an official client.
-        bool hostOfficial = false;
+        // verdict. A release host refuses any other hash, an unsigned host a release client.
+        bool hostSigned = false;
         bool refusedKind = false;
         if (!sameBytes) {
-            hostOfficial = coop::build_trust::ClaimIsSigned();
-            refusedKind = hostOfficial || peerSigned;
+            hostSigned = coop::build_trust::ClaimIsSigned();
+            refusedKind = hostSigned || peerSigned;
         }
         if (refusedKind) {
             if (coop::config::ResolveFlag(coop::config_registry::rows::net_allow_other_builds)) {
                 admittedOther = true;
-            } else if (hostOfficial) {
-                verdict = "unofficial build " + ShaPrefixHex(peerSha);
-                feedLine = {RefuseKind::UnofficialBuild, ShaPrefixHex(peerSha), {}};
-                code = net::EndReason::UnofficialClientRefused;
+            } else if (hostSigned) {
+                verdict = "unsigned build " + ShaPrefixHex(peerSha);
+                feedLine = {RefuseKind::UnsignedBuild, ShaPrefixHex(peerSha), {}};
+                code = net::EndReason::UnsignedClientRefused;
             } else {
-                verdict = "official build " + ShaPrefixHex(peerSha);
-                feedLine = {RefuseKind::OfficialBuild, ShaPrefixHex(peerSha), {}};
-                code = net::EndReason::OfficialClientRefused;
+                verdict = "release build " + ShaPrefixHex(peerSha);
+                feedLine = {RefuseKind::ReleaseBuild, ShaPrefixHex(peerSha), {}};
+                code = net::EndReason::ReleaseClientRefused;
             }
         }
     }

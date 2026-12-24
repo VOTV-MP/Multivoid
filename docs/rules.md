@@ -57,7 +57,7 @@ the players live by.
 
 | Setting | ini key | What it does |
 |---|---|---|
-| Allow other mod versions | `net.allow_other_builds` | Lets players whose Multivoid build differs from the server's join. Applies to the next joins. |
+| Allow other mod builds | `net.allow_other_builds` | Lets players whose Multivoid build differs from the server's join. Applies to the next joins. |
 | Player limit | `net.max_players` | How many players the server seats, the host included. A lower number never removes anyone. |
 | Show the players of my game in the list | `net.list_names` | Whether the server list shows who is playing. A password-locked server never shows names. |
 | Server description | `net.description` | A few words shown in the server list, up to 240 bytes. |
@@ -74,7 +74,7 @@ the players live by.
 | (no label; ini only) | `net.reliable_burst` | How many messages one player may send at once. |
 | (no label; ini only) | `net.reliable_rate` | How many messages a second one player may send over time. A player past both is disconnected. |
 
-Allow other mod versions and Player limit are the host values that are also sent to joiners; a joiner does not see the host's rows in Settings.
+Allow other mod builds and Player limit are the host values that are also sent to joiners; a joiner does not see the host's rows in Settings.
 "ini only" means the setting lives in `multivoid.ini`, in the [folder beside the game's saves](install.md#your-files), and has no page.
 
 ## Your player choices
@@ -110,7 +110,7 @@ rows are not listed one by one here.
   "Turn cheats on and off" does the same for the two cheat rows. `[?]` The World rules button on the pause
   menu's Players page lists the server rules with the host's values, Voice range among them `[V]`. The cheat tools show up as the Items, Economy and Events pages under Player
   tools for a player the host gives them to.
-- **Host settings.** They are the host's alone and joiners do not see them, except Allow other mod versions
+- **Host settings.** They are the host's alone and joiners do not see them, except Allow other mod builds
   and Player limit.
 - **Player choices.** They are yours. The host checks a name and a skin when you join, and can remove
   a player; the table above says which rows have a limit today.
@@ -124,7 +124,7 @@ rows are not listed one by one here.
   - Profile: your name, skin, name colour, and whether server lists show your name.
   - Connection: Online services, Your address, Custom server list.
   - Hosting (the host's): Player limit, Server description, Port (UDP), Show the players of my game in the
-    list, Allow other mod versions.
+    list, Allow other mod builds.
   - Co-op rules (the host's): Cheats, Let players use cheats (shown while Cheats is on, and in a loaded Sandbox
     game `[?]`), Time speeds up while sleeping, Slower hunger in larger groups, Holidays, Allow the backrooms, Fallen
     players look like the plush Kel.
@@ -147,7 +147,7 @@ rows are not listed one by one here.
   friend given `multivoid.set` may change the co-op rules for the running game, and one given
   `multivoid.set.cheats` the cheat switches (a `multivoid.*` wildcard does not give it, and only the host writes a new
   yes for it), never the host's file or the host's own settings. A friend's change is told to everyone under his name. Most changes apply to the session
-  at once (a few, such as Allow other mod versions, from the next join); the host's own are kept as his own value
+  at once (a few, such as Allow other mod builds, from the next join); the host's own are kept as his own value
   for the games he hosts next. `[?]`
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
   picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen

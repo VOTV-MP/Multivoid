@@ -345,13 +345,13 @@ msgstr "%1$s: вход отклонён, некорректное подключ
 
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
-msgid "%1$s was turned away: official build %2$s [%3$s]"
-msgstr "%1$s: вход отклонён, официальная сборка %2$s [%3$s]"
+msgid "%1$s was turned away: release build %2$s [%3$s]"
+msgstr "%1$s: вход отклонён, релизная сборка %2$s [%3$s]"
 
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
-msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
-msgstr "%1$s: вход отклонён, неофициальная сборка %2$s [%3$s]"
+msgid "%1$s was turned away: unsigned build %2$s [%3$s]"
+msgstr "%1$s: вход отклонён, сборка %2$s без подписи [%3$s]"
 
 #: src/ui/host_tools/event_words.cpp
 #, c-format
@@ -573,7 +573,7 @@ msgstr "Адрес списка серверов %s недействителен
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "%s, unsigned build"
-msgstr ""
+msgstr "%s, сборка без подписи"
 
 #: src/ui/multiplayer_menu.cpp
 #, c-format
@@ -627,8 +627,8 @@ msgid "(unnamed)"
 msgstr "(без названия)"
 
 #: src/coop/build_trust/build_claim.cpp
-msgid "(unofficial build)"
-msgstr "(неофициальная сборка)"
+msgid "(unsigned build)"
+msgstr "(сборка без подписи)"
 
 #: src/coop/session/session_manager.cpp
 msgid "(untested game version)"
@@ -853,8 +853,8 @@ msgid "All of them are the game's defaults."
 msgstr "У всех правил значения игры по умолчанию."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Allow other mod versions"
-msgstr "Разрешить другие версии мода"
+msgid "Allow other mod builds"
+msgstr "Разрешить другие сборки мода"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Allow the backrooms"
@@ -1957,8 +1957,8 @@ msgid "Let them run the game"
 msgstr "Доверить вести игру"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
-msgstr "Пускает игроков с неофициальной сборкой мода, когда у вас официальная, и наоборот. Версия игры и номер сборки всё равно должны совпадать."
+msgid "Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match."
+msgstr "Пускает игроков со сборкой мода без подписи, когда у вас релизная, и наоборот. Версия игры и номер сборки всё равно должны совпадать."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Lime"
@@ -4021,7 +4021,7 @@ msgstr "Это может испортить сохранение."
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "This copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same. It says nothing about the player."
-msgstr ""
+msgstr "У этой сборки нет подписи релиза Multivoid. Так же выглядит мод, собранный самостоятельно. Об игроке это ничего не говорит."
 
 #: src/ui/host_tools/event_words.cpp
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
@@ -4085,8 +4085,8 @@ msgid "This player is banned. Unban is on the Banned tab."
 msgstr "Этот игрок забанен. Разбанить можно на вкладке «Забаненные»."
 
 #: src/coop/net/end_reason.cpp
-msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
-msgstr "Этот сервер допускает только официальную сборку Multivoid. Установите официальный выпуск (zip-архив целиком)."
+msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
+msgstr "На этот сервер пускают только с релизной сборкой Multivoid. Скачайте её со страницы релизов и установите всё, что есть в zip-архиве."
 
 #: src/coop/player/plate_right.cpp
 msgid "This server does not let you hide your nameplate."
@@ -4117,12 +4117,12 @@ msgid "This server needs a password."
 msgstr "Этому серверу нужен пароль."
 
 #: src/coop/net/end_reason.cpp
-msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
-msgstr "Этот сервер использует изменённую (неофициальную) сборку Multivoid и допускает только изменённые сборки."
+msgid "This server runs an unsigned Multivoid build and admits only unsigned builds."
+msgstr "На этом сервере сборка Multivoid без подписи. Войти можно только со сборкой без подписи."
 
 #: src/ui/server_browser_pane.cpp
 msgid "This server's copy of the mod carries no signature of a Multivoid release. A build someone compiled themselves looks the same."
-msgstr ""
+msgstr "У сборки на этом сервере нет подписи релиза Multivoid. Так же выглядит мод, собранный самостоятельно."
 
 #: src/ui/content_offer_dialog.cpp
 msgid "This server's identity is not known, so an answer cannot be remembered."
@@ -5231,7 +5231,7 @@ msgstr "неизвестно"
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "unsigned build"
-msgstr ""
+msgstr "сборка без подписи"
 
 #: src/ui/net_stats_panel.cpp
 #, c-format
