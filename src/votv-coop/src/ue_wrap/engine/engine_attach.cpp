@@ -292,7 +292,10 @@ bool AttachActorToComponentSocket(void* actor, void* component, const wchar_t* s
     f.Set<uint8_t>(L"RotationRule", uint8_t{2});       // SnapToTarget (follow the socket orientation)
     f.Set<uint8_t>(L"ScaleRule",    uint8_t{1});       // KeepWorld (do NOT inherit the wisp scale)
     f.Set<bool>(L"bWeldSimulatedBodies", false);
-    return Call(actor, f);
+    if (!Call(actor, f)) return false;
+    // The attach answers nothing and the engine may refuse it: the parent read back is the answer.
+    void* root = RootComponentOf(actor);
+    return root && ReadPtrAt(root, P::off::USceneComponent_AttachParent) == component;
 }
 
 bool AttachActorToActorKeepWorld(void* actor, void* parent, bool weld) {
@@ -305,7 +308,9 @@ bool AttachActorToActorKeepWorld(void* actor, void* parent, bool weld) {
     f.Set<uint8_t>(L"RotationRule", uint8_t{1});
     f.Set<uint8_t>(L"ScaleRule",    uint8_t{1});
     f.Set<bool>(L"bWeldSimulatedBodies", weld);
-    return Call(actor, f);
+    if (!Call(actor, f)) return false;
+    void* now = nullptr;   // read back, as for the socket attach
+    return GetAttachParentActor(actor, now) && now == parent;
 }
 
 bool DetachActorFromParent(void* actor) {

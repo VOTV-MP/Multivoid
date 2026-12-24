@@ -14,14 +14,15 @@
 namespace ue_wrap::engine {
 
 // Attach `actor` to `component` at a socket, SnapToTarget (the Killer Wisp grab-hold);
-// DetachActorFromParent reverses it. Game thread.
+// DetachActorFromParent reverses it. True when `actor`'s root reads `component` back as its parent. Game thread.
 bool AttachActorToComponentSocket(void* actor, void* component, const wchar_t* socket);
 
 bool DetachActorFromParent(void* actor);
 
 // Attach `actor`'s root to `parent`'s root through AActor::K2_AttachToActor, every rule KeepWorld (the actor stays
-// where it is and follows `parent` from there), no socket; `weld` is the call's bWeldSimulatedBodies. False for a dead
-// actor or parent, an unresolved function or a call that did not run. DetachActorFromParent reverses it. Game thread.
+// where it is and follows `parent` from there), no socket; `weld` is the call's bWeldSimulatedBodies. True when `actor`
+// reads `parent` back as the actor it is attached to; false for a dead actor or parent, an unresolved function, a call
+// that did not run or an attach the engine refused. DetachActorFromParent reverses it. Game thread.
 bool AttachActorToActorKeepWorld(void* actor, void* parent, bool weld);
 
 // AActor::GetAttachParentActor: the actor `actor`'s root is attached to, or null in `parent` when it is attached to

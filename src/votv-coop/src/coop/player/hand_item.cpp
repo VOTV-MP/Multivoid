@@ -74,12 +74,10 @@ bool CopyLoose() {
 }
 
 // The copy attached to the puppet's root, as the game attaches its held item to its player; one already there is left.
-// Read back, since the engine's attach answers nothing.
 bool AttachToPuppet(void* copy, void* puppet) {
     void* parent = nullptr;
     if (E::GetAttachParentActor(copy, parent) && parent == puppet) return true;
-    E::AttachActorToActorKeepWorld(copy, puppet, /*weld=*/false);
-    return E::GetAttachParentActor(copy, parent) && parent == puppet;
+    return E::AttachActorToActorKeepWorld(copy, puppet, /*weld=*/false);
 }
 
 // Owner-side change detection.

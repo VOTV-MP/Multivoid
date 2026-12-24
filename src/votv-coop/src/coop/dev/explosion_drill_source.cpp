@@ -381,13 +381,11 @@ void SaltIgnite(const LegDef& d) {
     if (d.kind == Kind::SaltAttached) {
         void* pr = g_src.parent.Get();
         void* root = pr ? E::RootComponentOf(pr) : nullptr;
-        void* now = nullptr;
         // The fuse reaches explode() only under a parent whose root simulates physics; any other parent measures the
         // detach route, whatever the line says.
         r.parentSim = pr && E::IsActorRootSimulatingPhysics(pr) ? 1 : 0;
         if (r.parentSim == 0) return Skip("the parent does not simulate physics: the fuse would detach, not explode");
         if (!root || !E::AttachActorToComponentSocket(rk, root, nullptr)) return Skip("the rocket could not attach");
-        if (!E::GetAttachParentActor(rk, now) || now != pr) return Skip("the rocket did not attach to its parent");
     }
     r.rain0 = ReadRain();
     r.rain1 = r.rain0;

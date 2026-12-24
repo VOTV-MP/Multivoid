@@ -114,7 +114,7 @@ void Seat(int slot, SlotState& s, RemotePlayer& p, void* body) {
             UE_LOGI("puppet_seat: slot %d seated on %ls (attached)", slot, s.key.c_str());
         } else {
             s.atvAttached = nullptr;
-            WarnOnce(slot, s, "the attach to the ATV did not run");
+            WarnOnce(slot, s, "the attach to the ATV did not take");
         }
     }
     E::SetActorEnableCollision(body, false);
