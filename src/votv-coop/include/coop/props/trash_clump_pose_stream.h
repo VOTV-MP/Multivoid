@@ -27,6 +27,10 @@ namespace coop::trash_clump_pose_stream {
 // when no batch. Game thread.
 void TickApplyAndDrive(coop::net::Session& s);
 
+// Every live carry drive advanced along its buffered poses, with nothing drained and no drive dropped. TickApplyAndDrive
+// ends with it. Game thread.
+void StepDrives();
+
 // Drop the per-eid carry drive for `eid` (the carry ended: a ToPile land convert, or the proxy retired).
 // Idempotent. Game thread.
 void ClearDriveForEid(coop::element::ElementId eid);

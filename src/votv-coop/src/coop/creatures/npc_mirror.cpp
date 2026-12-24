@@ -570,6 +570,17 @@ int DestroyUntrackedClientNpcs() {
     return destroyed;
 }
 
+void StepMirrors() {
+    auto* s = coop::npc_sync::GetSession();
+    if (!s || s->role() == coop::net::Role::Host) return;  // client-only
+    // The scratch vector is reused, so nothing is allocated.
+    static std::vector<coop::element::Npc*> elems;
+    NpcMirrors().Snapshot(elems);
+    ue_wrap::ScopedWalkTimer _w{"npc_client:mirrors"};
+    for (coop::element::Npc* el : elems)
+        if (el && el->IsMirror()) el->Tick();
+}
+
 void TickClientNpcs() {
     auto* s = coop::npc_sync::GetSession();
     if (!s || s->role() == coop::net::Role::Host) return;  // client-only (the host streams, it doesn't drive mirrors)
@@ -602,15 +613,8 @@ void TickClientNpcs() {
             UE_LOGI("npc-pose: client applying %zu NPC pose(s) (first batch)", batch.size()); }
     }
 
-    // 2. Advance and drive every live mirror every frame. The scratch vector is reused, so the tick
-    // does not allocate.
-    static std::vector<coop::element::Npc*> elems;
-    NpcMirrors().Snapshot(elems);
-    {
-        ue_wrap::ScopedWalkTimer _w{"npc_client:mirrors"};
-        for (coop::element::Npc* el : elems)
-            if (el && el->IsMirror()) el->Tick();
-    }
+    // 2. Advance and drive every live mirror.
+    StepMirrors();
 
     // 3. The deferred adoption of save-persisted NPCs and the one-shot ghost sweep, both owned by
     // npc_adoption; a single compare once converged.

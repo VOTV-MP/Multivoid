@@ -6,9 +6,9 @@
 // against its own player and its local wisp mirror, every other peer holds the victim's PUPPET at
 // the wisp's 'playerGrab' socket.
 //
-// That hold is a per-tick SetActorLocation follow, not an engine attach, because the puppet pose
-// apply would fight an attach every frame; it overwrites after it instead, so Tick() must run after
-// the puppet Tick loop in puppet_drive::DriveTick -- the call site IS the ordering. Nothing sends a
+// That hold is a SetActorLocation follow, not an engine attach, because the puppet pose apply would
+// fight an attach every frame; it overwrites after it instead, so PlaceHeld() must run after the
+// puppet Tick loop in puppet_drive::StepBodies -- the call site IS the ordering. Nothing sends a
 // release: the hold ends on its own liveness guards, and the victim window on the kill deadline it
 // rode in with. wisp_attack_sync owns WHO is attacked and the host lift, wisp_tear_mirror the
 // montage and the death; this owns only placement. Game-thread only.
@@ -34,10 +34,14 @@ void EngagePuppet(uint32_t wispEid, uint8_t victimSlot);
 // not engaged. Game thread.
 void ReleaseSelf();
 
-// Per-tick pump: victim-side attach retry + every puppet hold (resolve wisp + puppet,
-// snap the puppet to the socket, self-release on liveness misses). MUST be called
-// AFTER the puppet pose apply loop (see the header note). Cheap no-op when idle.
+// Per-tick pump: victim-side attach retry, and the end of a puppet hold whose wisp or puppet
+// is gone. Cheap no-op when idle.
 void Tick();
+
+// Every held puppet snapped to its wisp's socket; a hold whose wisp or puppet is gone is left for
+// Tick to end. MUST be called AFTER the puppet pose apply loop (see the header note). Cheap no-op
+// when nothing is held.
+void PlaceHeld();
 
 // The local player's hold ended (ReleaseSelf ran, whether the grab had attached or was still waiting to): `fn` is called after
 // the release, so a module that waited for the player's `held` flag to clear (an unsit that returned at once) can run. One

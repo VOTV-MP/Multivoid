@@ -52,6 +52,13 @@ void* ResolveWispActor(uint32_t wispEid) {
     return actor;
 }
 
+// The live puppet body of `slot`, or null.
+void* LivePuppetActor(uint8_t slot) {
+    coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(slot);
+    void* puppet = (rp && rp->valid()) ? rp->GetActor() : nullptr;
+    return puppet && R::IsLive(puppet) ? puppet : nullptr;
+}
+
 // One victim-side attach attempt. True once attached (latched by the caller).
 bool TryAttachSelf() {
     void* wisp = ResolveWispActor(g_selfWispEid);
@@ -113,28 +120,33 @@ void Tick() {
             g_selfAttached = true;
         }
     }
-    // Puppet holds: snap each held puppet to its wisp's socket. Runs AFTER the puppet
-    // pose apply (puppet_drive::DriveTick ordering), so this write is the one the frame renders.
-    if (g_holds.empty()) return;
+    // The end of a puppet hold: its wisp or its puppet is gone.
     for (auto it = g_holds.begin(); it != g_holds.end();) {
-        void* wisp = ResolveWispActor(it->wispEid);
-        if (!wisp) {
+        if (!ResolveWispActor(it->wispEid)) {
             UE_LOGI("wisp_hold: wispEid=%u gone -- released puppet slot=%u (pose stream "
                     "resumes)", it->wispEid, it->slot);
             it = g_holds.erase(it);
             continue;
         }
-        coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(it->slot);
-        void* puppet = (rp && rp->valid()) ? rp->GetActor() : nullptr;
-        if (!puppet || !R::IsLive(puppet)) {
+        if (!LivePuppetActor(it->slot)) {
             UE_LOGI("wisp_hold: puppet slot=%u gone -- dropping its hold", it->slot);
             it = g_holds.erase(it);
             continue;
         }
+        ++it;
+    }
+}
+
+void PlaceHeld() {
+    // Each held puppet snapped to its wisp's socket. Runs AFTER the puppet pose apply
+    // (puppet_drive::StepBodies ordering), so this write is the one the frame renders.
+    for (const Hold& h : g_holds) {
+        void* wisp = ResolveWispActor(h.wispEid);
+        void* puppet = wisp ? LivePuppetActor(h.slot) : nullptr;
+        if (!puppet) continue;
         ue_wrap::FVector sock{};
         if (ue_wrap::wisp::GrabSocketWorldLocation(wisp, sock))
             E::SetActorLocation(puppet, sock);
-        ++it;
     }
 }
 

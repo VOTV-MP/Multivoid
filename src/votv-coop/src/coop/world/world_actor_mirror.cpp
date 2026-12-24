@@ -391,8 +391,14 @@ void TickClientWorldActors() {
             UE_LOGI("world-actor-pose: client applying %zu WorldActor pose(s) (first batch)", batch.size()); }
     }
 
-    // Second, advance the interpolation and drive every live mirror, every frame (smooth between
-    // packets). Reused scratch, no per-tick heap allocation; client game thread only.
+    // Second, advance the interpolation and drive every live mirror.
+    StepMirrors();
+}
+
+void StepMirrors() {
+    auto* s = D::Session();
+    if (!s || s->role() == coop::net::Role::Host) return;  // client-only
+    // Smooth between packets. Reused scratch, no heap allocation; game thread only.
     static std::vector<coop::element::WorldActor*> elems;
     WaMirrors().Snapshot(elems);
     for (coop::element::WorldActor* el : elems) {

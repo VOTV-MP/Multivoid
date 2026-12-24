@@ -35,6 +35,11 @@ uint32_t PosesTaken(int slot);
 // on the game thread in the same Tick. Game thread.
 void DriveTick(coop::net::Session& session, bool worldReadyAnnounced);
 
+// The part of the drive that only moves what is shown: the live puppets' interpolation Tick, the wisp grab hold's
+// placement over it, then the hand copies on the bodies. Nothing is read off the wire, spawned or dropped. DriveTick
+// calls it. Game thread.
+void StepBodies();
+
 // Destroy the puppet (its actor if one is live; a hurt flash and a stale body's effect actors either way), then drop
 // `slot`'s registration and Player Element from the registry -- the destroy first, so the puppet is registered through its end of play, and the
 // drop unconditional because it is right either way: a slot that never spawned a puppet may still

@@ -34,6 +34,10 @@ namespace coop::prop_drive_stream {
 // parked. Nothing to drain on the host.
 void TickApplyAndDrive(coop::net::Session& s);
 
+// Every live drive advanced along its buffered poses, with nothing drained and nothing judged: a drive whose actor is
+// dead or in a hand, or whose mesh simulates, is left untouched for TickApplyAndDrive. Game thread.
+void StepDrives();
+
 // HOST, game thread: a pose of `e.elementId` the host admitted from the prop's syncing client (the key is
 // the host's own): parks the host's copy on the first of its generation, a drive target after. Admission
 // is prop_syncer_host's; this is the same apply the client runs on the host's batch.

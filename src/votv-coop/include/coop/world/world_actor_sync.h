@@ -56,6 +56,10 @@ void TickPoseStream();
 // and drive every live mirror. A no-op on the host. Game thread.
 void TickClientWorldActors();
 
+// Client: the drive alone, every live mirror advanced and driven (the pyramid's component writes after its Tick),
+// with no batch taken. A no-op on the host. TickClientWorldActors calls it. Game thread.
+void StepMirrors();
+
 // Host: re-send the spawn (the class and the current transform) for every already-spawned
 // actor to a freshly connected client, so a joiner mirrors actors that spawned before it
 // joined. Game thread.

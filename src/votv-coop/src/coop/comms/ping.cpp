@@ -176,15 +176,21 @@ void RunAsked() {
     g_lastSentMs = now;
 }
 
-// The live marks to the screen, as the nameplates project theirs.
+// The marks past their life end.
+void EndExpired() {
+    const uint64_t now = Now();
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+        if (g_live[slot].on && AgeSec(g_live[slot], now) >= kLifeSec) End(slot, "expired");
+    }
+}
+
+// The live marks to the screen, as the nameplates project theirs; a mark past its life is left out.
 void Project() {
     g_marks.count = 0;
     const uint64_t now = Now();
     bool any = false;
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
-        if (!g_live[slot].on) continue;
-        if (AgeSec(g_live[slot], now) >= kLifeSec) End(slot, "expired");
-        else any = true;
+        if (g_live[slot].on && AgeSec(g_live[slot], now) < kLifeSec) any = true;
     }
     if (!any) return;
     void* const pc = WI::LocalController();  // not the pawn's: a seated player's body has none
@@ -197,7 +203,7 @@ void Project() {
     const FVector up{-sp * cy, -sp * sy, cp};
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
         const Live& l = g_live[slot];
-        if (!l.on) continue;
+        if (!l.on || AgeSec(l, now) >= kLifeSec) continue;
         // A visited map lies under the main one: a mark across that floor is another place, not shown here.
         if ((cam.Z < coop::level_visit::kVisitFloorZ) != (l.at.Z < coop::level_visit::kVisitFloorZ)) continue;
         Mark& m = g_marks.marks[g_marks.count++];
@@ -250,8 +256,11 @@ void Update() {
         g_asked = false;
         RunAsked();
     }
+    EndExpired();
     Project();
 }
+
+void ProjectMarks() { Project(); }
 
 void NoteRefused(int senderSlot, Refusal why) {
     ++g_refused[static_cast<int>(why)];

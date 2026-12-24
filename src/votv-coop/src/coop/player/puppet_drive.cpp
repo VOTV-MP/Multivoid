@@ -82,6 +82,20 @@ bool DestroySlot(int slot) {
     return had;
 }
 
+void StepBodies() {
+    UE_ASSERT_GAME_THREAD("g_puppets (puppet_drive::StepBodies)");
+    // Every live puppet, whether or not a fresh pose arrived: the interpolation is what moves it between poses.
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+        if (g_puppets[slot].valid()) g_puppets[slot].Tick();
+    }
+    // Killer-wisp grab-window body placement. MUST run AFTER the puppet Tick loop above: a held
+    // victim puppet is snapped to the wisp's 'playerGrab' socket, overwriting the streamed pose
+    // for the hold window. Cheap no-op when nothing is held.
+    coop::wisp_grab_hold::PlaceHeld();
+    // The hand copies go on after the bodies that carry them have moved.
+    coop::hand_item::PlaceMirrors();
+}
+
 void DriveTick(coop::net::Session& session, bool worldReadyAnnounced) {
     UE_ASSERT_GAME_THREAD("g_puppets (puppet_drive::DriveTick)");
     namespace PP = coop::dev::perf_probe;
@@ -212,21 +226,12 @@ void DriveTick(coop::net::Session& session, bool worldReadyAnnounced) {
         }
     }
 
-    // Tick every live puppet (independent of which slot received pose data
-    // this frame -- the per-puppet interpolation needs Tick every frame even
-    // when no fresh pose arrived).
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
-        if (g_puppets[slot].valid()) g_puppets[slot].Tick();
-        else g_puppets[slot].ReleaseHurtFlash();  // a body gone mid-flash: its pins go with it
+        if (!g_puppets[slot].valid()) g_puppets[slot].ReleaseHurtFlash();  // a body gone mid-flash: its pins go with it
     }
-
-    // Killer-wisp grab-window body placement. MUST run AFTER the puppet Tick loop above: a held
-    // victim puppet is snapped to the wisp's 'playerGrab' socket, overwriting the streamed pose
-    // for the hold window (the module's own liveness guards release it). Cheap no-op when
-    // nothing is held.
+    StepBodies();
+    // The grab's own upkeep: the victim's attach retry and the end of a hold whose wisp or puppet is gone.
     coop::wisp_grab_hold::Tick();
-    // The hand copies go on after the bodies that carry them have moved.
-    coop::hand_item::PlaceMirrors();
 
     // Pose-apply diagnostic emit (once/sec). target = the latest pose received for this slot;
     // puppet = its rendered location AFTER this frame's interp Tick; trail = how far the

@@ -30,8 +30,11 @@ void Install(coop::net::Session* session);
 void SubscribeRows();
 // The local player pressed the key: the next Update traces and sends. The window procedure calls it on the game thread.
 void Ask();
-// Every frame: the asked ping, the marks' ends and their projection.
+// Every tick: the asked ping, the marks' ends and their projection.
 void Update();
+// The projection alone, for a frame without an Update: nothing is asked, sent or ended, and a mark past its life is
+// left out.
+void ProjectMarks();
 
 // HOST: a client's ask, from `senderSlot`. CLIENT: the host's mark.
 void OnAsk(int senderSlot, const coop::net::PingAskPayload& p);
@@ -58,7 +61,7 @@ struct Marks {
     int  count = 0;
     Mark marks[coop::players::kMaxPeers];
 };
-// The marks of this tick's Update.
+// The marks of the last Update or ProjectMarks.
 const Marks& Current();
 
 // For drills: the asks refused for `why` this session, and the point of `slot`'s live mark (false when it has none).

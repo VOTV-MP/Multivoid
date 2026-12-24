@@ -453,6 +453,18 @@ void TickApplyAndDrive(coop::net::Session& s) {
     coop::prop_wire_parity::FlushCorrectionSummary(nowMs);   // the 30 s tally of every path that moved a copy
 }
 
+void StepDrives() {
+    UE_ASSERT_GAME_THREAD("prop_drive_stream::StepDrives");
+    const uint64_t nowMs = AD::NowMs();
+    for (auto& [eid, dr] : g_drives) {
+        void* actor = dr.d.LiveActor();
+        // Whatever the tick has to judge (a dead actor, a hand that took it, simulation switched back on) is left to it.
+        if (!actor || coop::prop_drive_host::InAHand(actor)) continue;
+        if (dr.d.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(dr.d.mesh)) continue;
+        AD::AdvanceLerp(dr.d, nowMs);
+    }
+}
+
 namespace {
 constexpr uint16_t kEndKind = static_cast<uint16_t>(coop::net::ReliableKind::PropDriveEnd);
 
