@@ -1244,8 +1244,8 @@ msgstr "已复制"
 
 #: src/ui/data_folder_dialog.cpp
 #, c-format
-msgid "Copied, but this PC hosts server %1$s: %2$s."
-msgstr ""
+msgid "Copied: %2$s. They do not apply to %1$s, the server this PC hosts."
+msgstr "已复制：%2$s。这些内容不适用于这台电脑主持的服务器 %1$s。"
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Copy"

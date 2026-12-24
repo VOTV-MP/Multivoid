@@ -978,8 +978,8 @@ msgid "Copied"
 msgstr "[[Copied]]"
 
 #, c-format
-msgid "Copied, but this PC hosts server %1$s: %2$s."
-msgstr "[[Copied, but this PC hosts server %1$s: %2$s.]]"
+msgid "Copied: %2$s. They do not apply to %1$s, the server this PC hosts."
+msgstr "[[Copied: %2$s. They do not apply to %1$s, the server this PC hosts.]]"
 
 msgid "Copy"
 msgstr "[[Copy]]"

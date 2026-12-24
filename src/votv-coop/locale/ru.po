@@ -1266,8 +1266,8 @@ msgstr "Скопировано"
 
 #: src/ui/data_folder_dialog.cpp
 #, c-format
-msgid "Copied, but this PC hosts server %1$s: %2$s."
-msgstr "Скопировано, но на этом компьютере открывается сервер %1$s: %2$s."
+msgid "Copied: %2$s. They do not apply to %1$s, the server this PC hosts."
+msgstr "Скопировано: %2$s. К серверу %1$s, который открывается на этом компьютере, это не относится."
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Copy"

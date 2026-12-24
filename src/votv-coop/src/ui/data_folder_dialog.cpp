@@ -186,7 +186,8 @@ void Others() {
         spec.body.push_back({Fill(l10n::T("This install had others, and they are not in use: %s."),
                                   Names(pending.differ)), ND::Tone::Body});
     if (!elsewhere.empty())
-        spec.body.push_back({Fill(l10n::T("Copied, but this PC hosts server %1$s: %2$s."), hosted, Names(elsewhere)),
+        spec.body.push_back({Fill(l10n::T("Copied: %2$s. They do not apply to %1$s, the server this PC hosts."), hosted,
+                                  Names(elsewhere)),
                              ND::Tone::Body});
     spec.body.push_back({Fill(l10n::T("In use: %s."), Folder(DH::DataFolder())), ND::Tone::Detail});
     if (!pending.differ.empty()) {
