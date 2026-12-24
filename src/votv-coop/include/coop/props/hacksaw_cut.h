@@ -31,6 +31,9 @@ void Install(coop::net::Session* session);
 void OnDone(const std::wstring& propKey);
 void OnRefused(const std::wstring& propKey);
 
+// The saws whose target was gone that the PRE cancelled, once for each saw and cut (the drills read it).
+uint32_t GoneTargetCancels();
+
 // What the PRE on the saw's ReceiveTick has seen on this client since the session began: calls, and those it cancelled.
 uint32_t TickCalls();
 uint32_t TickCancels();

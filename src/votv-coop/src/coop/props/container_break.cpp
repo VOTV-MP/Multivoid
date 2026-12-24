@@ -415,6 +415,7 @@ bool RequestSaw(const std::wstring& propKey, uint32_t elementId) {
 
 uint32_t AskedCount() { return g_asked; }
 
+uint32_t DoneAnswerCount() { return g_doneAnswers; }
 uint32_t RefusedAnswerCount() { return g_refusedAnswers; }
 uint8_t LastRefusalReason() { return g_lastRefusal; }
 

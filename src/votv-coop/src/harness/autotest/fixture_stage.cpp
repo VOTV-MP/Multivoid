@@ -3,9 +3,11 @@
 #include "fixture_stage.h"
 
 #include "coop/dev/director/aim_fan.h"
+#include "coop/dev/director/aimed_grab.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/prop_hold.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/world_load_episode.h"
@@ -23,6 +25,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <sstream>
 
 namespace harness::autotest::fixture_stage {
@@ -260,6 +263,38 @@ bool AimAt(const Target& t) {
         return false;
     }
     return true;
+}
+
+bool HostTakes(Target& t) {
+    std::unique_ptr<coop::director::AimedGrab> grab;
+    auto state = coop::director::GrabState::Working;
+    if (!Wait("the host's hand takes the prop", 60, [&] {
+            OnGameThread([&] {
+                void* me = coop::players::Registry::Get().Local();
+                void* prop = FindProp(t);
+                if (!grab && me && prop) grab = std::make_unique<coop::director::AimedGrab>(me, prop);
+                if (grab) state = grab->Tick();
+            });
+            return state != coop::director::GrabState::Working;
+        }))
+        return false;
+    if (state == coop::director::GrabState::Failed) {
+        Verdict(RV::Outcome::Invalid, "the host could not take '%ls' into its hand: %s", t.cls.c_str(), grab->Why());
+        return false;
+    }
+    OnGameThread([&] {
+        if (void* prop = FindProp(t)) ue_wrap::engine::TryGetActorLocation(prop, t.at);
+    });
+    return true;
+}
+
+bool HostHolds(const Target& t) {
+    bool holds = false;
+    OnGameThread([&] {
+        void* prop = FindProp(t);
+        holds = prop && coop::prop_hold::HostHolds(prop);
+    });
+    return holds;
 }
 
 }  // namespace harness::autotest::fixture_stage

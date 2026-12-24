@@ -3,6 +3,7 @@
 #include "hacksaw_drill.h"
 
 #include "coop/dev/drill_hand.h"
+#include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
@@ -32,7 +33,7 @@ namespace RV = coop::rig_verdict;
 constexpr const wchar_t* kDeskPath = L"/Game/objects/prop_container_desk.prop_container_desk_C";
 constexpr const wchar_t* kDiscPath = L"/Game/objects/prop_floppyDisc_R.prop_floppyDisc_R_C";
 constexpr float kNearCm = 400.f;
-constexpr float kCutSec = 0.5f;   // the saw's cut lasts this long once started (its own is the prop's volume times its density)
+constexpr float kNextTickSec = 0.001f;   // a cut this long is completed by one tick
 
 void* g_saw = nullptr;  // the saw in this peer's hand, from TakeSaw to the cut
 
@@ -133,7 +134,7 @@ bool TakeSaw(bool client) {
     return true;
 }
 
-bool FireCut(const fs::Target& t) {
+bool FireCut(const fs::Target& t, float seconds) {
     bool started = false, took = false;
     fs::OnGameThread([&] {
         void* me = coop::players::Registry::Get().Local();
@@ -143,11 +144,11 @@ bool FireCut(const fs::Target& t) {
         started = me && prop && fn && f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(g_saw, f);
         if (!started) return;
         // The saw's start of a cut, once its gates pass, sets `time` from the prop's volume and material (the Blueprint, at
-        // the label after its gates): a drill would not wait those seconds out, so the duration is shortened after it.
+        // the label after its gates): a drill sets the duration it wants after it.
         const float own = SawFloat(L"time");
-        WriteField<float>(g_saw, L"time", kCutSec);
-        UE_LOGI("hacksaw: the saw started its cut: its time after the start was %.1f s (shortened to %.1f), sawingProp %p, "
-                "complete %.2f", own, kCutSec, prop, SawFloat(L"complete"));
+        WriteField<float>(g_saw, L"time", seconds);
+        UE_LOGI("hacksaw: the saw started its cut: its time after the start was %.1f s (set to %.1f), sawingProp %p, "
+                "complete %.2f", own, seconds, prop, SawFloat(L"complete"));
         LogStartGates(prop);
         took = SawTarget() != nullptr;
     });
@@ -170,10 +171,27 @@ float SawFloatNow(const wchar_t* name) {
     return v;
 }
 
+bool SawEndedHere() { return g_saw && R::IsLive(g_saw) && SawTarget() == nullptr; }
+
 bool SawEnded() {
     bool ended = false;
-    fs::OnGameThread([&] { ended = g_saw && R::IsLive(g_saw) && SawTarget() == nullptr; });
+    fs::OnGameThread([&] { ended = SawEndedHere(); });
     return ended;
+}
+
+void CompleteOnNextTick() {
+    if (g_saw && R::IsLive(g_saw) && SawTarget()) WriteField<float>(g_saw, L"time", kNextTickSec);
+}
+
+int ScrapsNotMirroredHere() {
+    int n = 0;
+    for (void* p : R::FindObjectsByClass(L"prop_C")) {
+        if (!R::IsLive(p) || !IsScrap(p)) continue;
+        const coop::element::Element* el =
+            coop::element::Registry::Get().Get(coop::element::Registry::Get().EidForActor(p));
+        if (!el || !el->IsMirror()) ++n;
+    }
+    return n;
 }
 
 int TickEnabled() {
@@ -256,11 +274,20 @@ bool Watch(const char* me, const fs::Target& t, const Reading& before, void* cop
         fs::Verdict(RV::Outcome::Fail, "this peer's copy of '%ls' went by its own act, not by the host's destroy", t.cls.c_str());
         return false;
     }
-    if (!fs::Wait("the scrap and the spill settled", fs::kStepSec, [&] {
+    if (!want) {
+        // The host makes a cut in one game-thread call (the scraps, `broken`, the destroy): with the prop gone the counts
+        // are final, so a short one is the answer.
+        out.scrap = ScrapNear(t.at) - before.scrap;
+        out.others = OthersNear(t) - before.others;
+        if (out.scrap < 1 || out.others < 2) {
+            fs::Verdict(RV::Outcome::Fail, "the cut of '%ls' left %d scrap and %d other props, where it owes a scrap and the two "
+                        "discs", t.cls.c_str(), out.scrap, out.others);
+            return false;
+        }
+    } else if (!fs::Wait("the scrap and the spill settled", fs::kStepSec, [&] {
             out.scrap = ScrapNear(t.at) - before.scrap;
             out.others = OthersNear(t) - before.others;
-            if (want) return out.scrap >= want->scrap && out.others >= want->others;
-            return out.scrap >= 1 && out.others >= 2;
+            return out.scrap >= want->scrap && out.others >= want->others;
         }))
         return false;
     UE_LOGI("hacksaw: %hs the prop is gone, new within %.0f m: scrap %d, other props %d", me, kNearCm / 100.f, out.scrap,

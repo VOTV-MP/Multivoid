@@ -275,8 +275,10 @@ void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot) {
 
     // A prop another player holds, hooks, throws or has reserved is not sold: it would end in his hands, or be taken and
     // paid for. MTA's server checks the claimant before it acts (CGame.cpp:3152).
+    // The coinsale drill's heldsale red: the sale is made whoever holds the prop.
+    static const bool s_heldOff = coop::config::ResolveFlag(coop::config_registry::rows::coinsale_held_off);
     if (const coop::prop_hold::Holder holder = coop::prop_hold::WhoHolds(prop, senderSlot);
-        holder != coop::prop_hold::Holder::None) {
+        holder != coop::prop_hold::Holder::None && !s_heldOff) {
         if (Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::Held))
             UE_LOGW("coingun[host]: REFUSED slot=%u artifact='%ls' -- REASON=held (%s)", senderSlot, artifact.c_str(),
                     coop::prop_hold::HolderWhy(holder));

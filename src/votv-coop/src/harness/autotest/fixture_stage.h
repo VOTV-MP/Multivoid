@@ -70,6 +70,11 @@ bool SpawnInFront(int slot, const wchar_t* classPath, Target& t);
 // False after a verdict.
 bool AimAt(const Target& t);
 
+// HOST: its hand takes the target as its use key would, and `t` receives where the target then is. False after a verdict.
+bool HostTakes(Target& t);
+// Whether the host's own grab or hold is on the target.
+bool HostHolds(const Target& t);
+
 template <class Pred>
 bool Wait(const char* what, int seconds, Pred pred) {
     bool byPeer = false;

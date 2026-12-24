@@ -1,6 +1,6 @@
 // harness/autotest/hacksaw_drill.h -- TEST-ONLY: what the hacksaw drill's arms share: the saw in the local player's hand,
-// its cut started by its own use verb, its end, the count of what stands near the prop, and the desk it saws. The arm that
-// needs three games is autotest_hacksaw_two.cpp; the others are autotest_hacksaw.cpp.
+// its cut started by its own use verb, its end, the count of what stands near the prop, and the desk it saws. The arms that
+// need three games are autotest_hacksaw_two.cpp; the others are autotest_hacksaw.cpp.
 
 #pragma once
 
@@ -14,18 +14,24 @@ namespace harness::autotest::hacksaw_drill {
 namespace fs = harness::autotest::fixture_stage;
 
 inline constexpr const char* kTag = "hacksaw";
+inline constexpr float kCutSec = 0.5f;   // the saw's cut lasts this long once started (its own is the prop's volume times its density)
 
 // The saw in the local hand, by the game's own hold; a client then waits for its hand lane to announce it, so the host
 // judges its cut against that hand. False after a verdict.
 bool TakeSaw(bool client);
 
 // The saw's own use verb on what the player is aimed at: the saw runs its gates and takes its target, and the cut's
-// duration is shortened. False after a verdict, an INVALID when the saw took no target.
-bool FireCut(const fs::Target& t);
+// duration set to `seconds`. False after a verdict, an INVALID when the saw took no target.
+bool FireCut(const fs::Target& t, float seconds = kCutSec);
 bool StartCut(const fs::Target& t);   // the aim, then FireCut
 
 float SawFloatNow(const wchar_t* name);   // -1 when it does not read
 bool SawEnded();   // its completeSaw clears `sawingProp`
+bool SawEndedHere();   // the same, asked on the game thread
+// Game thread: the running cut's duration cut short, so the saw's next tick completes it. Nothing when it has no target.
+void CompleteOnNextTick();
+// Game thread: the scraps of this world that are no mirror of another peer's, so what this machine made.
+int ScrapsNotMirroredHere();
 int TickEnabled();   // 1, 0, -1 when it did not run
 
 // HOST: a desk in front of the player in `slot`, filled with two discs so a cut has a spill to compare. False after a
@@ -49,5 +55,7 @@ bool Watch(const char* me, const fs::Target& t, const Reading& before, void* cop
 
 void RunTwoHost();     // the arm `two`, both peers' halves
 void RunTwoClient();
+void RunLateHost();    // the arm `late`, both peers' halves
+void RunLateClient();
 
 }  // namespace harness::autotest::hacksaw_drill

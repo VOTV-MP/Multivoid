@@ -39,6 +39,9 @@ bool RequestSaw(const std::wstring& propKey, uint32_t elementId);
 // The requests this client has asked of the host since the session began (the drills read it).
 uint32_t AskedCount();
 
+// The host's "the cut is made" answers this client has had since the session began (the drills read it).
+uint32_t DoneAnswerCount();
+
 // The host's refusals this client has been answered since the session began: the event a drill's arm that expects a
 // refusal reads (the drills read it).
 uint32_t RefusedAnswerCount();

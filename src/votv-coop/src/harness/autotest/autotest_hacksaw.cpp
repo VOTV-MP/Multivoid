@@ -6,6 +6,8 @@
 //            own act, a scrap is born of a client, the peers count different scraps, or the spill is not once.
 //   refused  the host answers Done to a cut it was to refuse, the desk goes, or the saw does not end its cut.
 //   held     Done for a desk the host holds, the desk leaves its hand or goes, or scrap is born.
+//   late     the second client's saw, whose cut was not asked, completes on a desk the first cut had ended: it makes a
+//            scrap of its own (red: the row hacksaw_gone_off) (autotest_hacksaw_two.cpp).
 //   two      not one Done and one refusal, more than one set of scraps, or a scrap born of a client
 //            (autotest_hacksaw_two.cpp).
 
@@ -14,12 +16,10 @@
 #include "hacksaw_drill.h"
 
 #include "coop/config/config.h"
-#include "coop/dev/director/aimed_grab.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/container_break.h"
 #include "coop/props/hacksaw_cut.h"
-#include "coop/props/prop_hold.h"
 #include "harness/autotest/meet.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
@@ -27,7 +27,6 @@
 #include <windows.h>
 
 #include <cmath>
-#include <memory>
 #include <string>
 
 // How to run each, as mp.py arguments (give every run its own VOTVCOOP_CAN_DIR):
@@ -36,6 +35,7 @@
 //   refused   VOTVCOOP_HACKSAW_ARM=refused  and  --host-config sawn_refuse_all=1
 //   held      VOTVCOOP_HACKSAW_ARM=held
 //   two       VOTVCOOP_HACKSAW_ARM=two  and  --clients 2
+//   late      VOTVCOOP_HACKSAW_ARM=late  and  --clients 2; its red adds  --client-config hacksaw_gone_off=1
 // VOTVCOOP_HACKSAW_WHO=host makes the host saw its own desk (the done arm only): the client counts.
 
 namespace harness::autotest {
@@ -54,45 +54,12 @@ std::string Arm() {
 
 bool HostActs() { return coop::config::ReadEnv("VOTVCOOP_HACKSAW_WHO") == "host"; }
 
-// HOST: its hand takes the desk as its use key would, and `t` receives where the desk then is.
-bool HostTakesDesk(fs::Target& t) {
-    std::unique_ptr<coop::director::AimedGrab> grab;
-    auto state = coop::director::GrabState::Working;
-    if (!fs::Wait("the host's hand takes the desk", 60, [&] {
-            fs::OnGameThread([&] {
-                void* me = coop::players::Registry::Get().Local();
-                void* desk = fs::FindProp(t);
-                if (!grab && me && desk) grab = std::make_unique<coop::director::AimedGrab>(me, desk);
-                if (grab) state = grab->Tick();
-            });
-            return state != coop::director::GrabState::Working;
-        }))
-        return false;
-    if (state == coop::director::GrabState::Failed) {
-        fs::Verdict(RV::Outcome::Invalid, "the host could not take the desk into its hand: %s", grab->Why());
-        return false;
-    }
-    fs::OnGameThread([&] {
-        if (void* desk = fs::FindProp(t)) ue_wrap::engine::TryGetActorLocation(desk, t.at);
-    });
-    return true;
-}
-
-// Whether the host's own grab or hold is on the desk.
-bool HostHoldsDesk(const fs::Target& t) {
-    bool holds = false;
-    fs::OnGameThread([&] {
-        void* desk = fs::FindProp(t);
-        holds = desk && coop::prop_hold::HostHolds(desk);
-    });
-    return holds;
-}
-
 // The client's saw cut, after the host counted: the saw asks the host (an event), and the host makes it, so the prop goes
 // on this copy by the host's destroy; or the host refuses it and the saw ends its cut with the prop whole.
 bool ClientCuts(const fs::Target& t, bool expectRefusal) {
     const uint32_t asked = cb::AskedCount();
     const uint32_t refused = cb::RefusedAnswerCount();
+    const uint32_t done = cb::DoneAnswerCount();
     if (!hd::StartCut(t)) return false;
     int polls = 0;
     if (!fs::Wait("the saw asks the host, or the prop goes, or the saw ends its cut", fs::kStepSec, [&] {
@@ -129,7 +96,8 @@ bool ClientCuts(const fs::Target& t, bool expectRefusal) {
         fs::Verdict(RV::Outcome::Fail, "the host made the cut of '%ls' that it was to refuse", t.cls.c_str());
         return false;
     }
-    return true;
+    // The cut is made: the host's Done has to reach the saw that asked.
+    return expectRefusal || fs::Wait("the host's Done", fs::kStepSec, [&] { return cb::DoneAnswerCount() != done; });
 }
 
 void RunClient() {
@@ -207,7 +175,7 @@ void RunHost() {
     std::string text;
     if (HostActs() && !hd::TakeSaw(false)) return;
     if (!hd::SpawnDesk(t, HostActs() || held ? 0 : 1)) return;
-    if (held && !HostTakesDesk(t)) return;
+    if (held && !fs::HostTakes(t)) return;
     PS::Mark("picked", fs::Encode(t));
     const hd::Reading before{hd::ScrapNear(t.at), hd::OthersNear(t)};
     PS::Mark("host_counted");
@@ -218,7 +186,7 @@ void RunHost() {
         // The client reports the refusal it was answered and the saw's end of the cut; the desk stands on this copy too.
         if (!fs::WaitText("client_refused_ok", text)) return;
         const bool whole = fs::StillThere(t);
-        const bool inHand = !held || HostHoldsDesk(t);
+        const bool inHand = !held || fs::HostHolds(t);
         const int born = hd::ScrapNear(t.at) - before.scrap;
         fs::Verdict(whole && inHand && born == 0 ? RV::Outcome::Pass : RV::Outcome::Fail,
                     "the host refused the client's cut of '%ls': the saw ended its cut; on the host the desk is %s%s, %d scrap born",
@@ -257,6 +225,9 @@ DWORD WINAPI HacksawThread(LPVOID /*arg*/) {
     if (s_arm == "two") {
         if (IsClientRole()) hd::RunTwoClient();
         else hd::RunTwoHost();
+    } else if (s_arm == "late") {
+        if (IsClientRole()) hd::RunLateClient();
+        else hd::RunLateHost();
     } else if (s_arm != "done" && s_arm != "refused" && s_arm != "held") {
         fs::Verdict(RV::Outcome::Invalid, "VOTVCOOP_HACKSAW_ARM names no arm");
     } else if (IsClientRole()) {

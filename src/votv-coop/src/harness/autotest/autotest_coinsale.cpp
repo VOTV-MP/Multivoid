@@ -7,6 +7,8 @@
 //   refused  the refused item is gone (red: the row coinsale_ask_off), the answer is not the store's refusal, the seller
 //            is not told, or the second shot, after the drill lifts the refusal, does not sell it.
 //   twice    two shots before the answer send other than one ask, or the gun says "Cannot sell" to either.
+//   heldsale the host sells the coal it holds (red: the row coinsale_held_off), a coin is born, or the coal leaves its
+//            hand or the client is not told somebody holds it.
 
 #include "harness/autotest.h"
 
@@ -15,13 +17,13 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_hand.h"
+#include "harness/autotest/meet.h"
 #include "coop/items/coingun_sync.h"
 #include "coop/net/protocol.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/world/world_actor_sync.h"
-#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -35,14 +37,15 @@
 #include <cstdint>
 #include <string>
 
-// The HOST spawns the coal in front of the client's body and a gun in its own world (the arbiter sells with any live
-// one); the client takes a gun into its hand, turns its camera until its own trace is on the coal, and shoots by the
-// gun's use verb. How to run each arm, as mp.py arguments (give every run its own VOTVCOOP_CAN_DIR):
+// The HOST spawns the coal in front of the client's body; in heldsale in front of its own, and takes it into its hand. The
+// client takes a gun into its own (walking to the coal first in heldsale), turns its camera until its own trace is on the
+// coal, and shoots by the gun's use verb. How to run each arm, as mp.py arguments (give every run its own VOTVCOOP_CAN_DIR):
 //   VOTVCOOP_RUN_COINSALE=1 VOTVCOOP_CAN_DIR=<folder> mp.py smoke --done-marker "rig: VERDICT coinsale PASS" --duration 600
 //   sold      as above
 //   refused   VOTVCOOP_COINSALE_ARM=refused  and  --host-config coinsale_refuse_all=1; its red adds
 //             --client-config coinsale_ask_off=1
 //   twice     VOTVCOOP_COINSALE_ARM=twice
+//   heldsale  VOTVCOOP_COINSALE_ARM=heldsale; its red adds  --host-config coinsale_held_off=1
 
 namespace harness::autotest {
 namespace {
@@ -55,7 +58,6 @@ namespace coin = coop::coingun_sync;
 
 constexpr const char* kTag = "coinsale";
 constexpr const wchar_t* kCoalPath = L"/Game/objects/prop_coal.prop_coal_C";
-constexpr const wchar_t* kGunPath = L"/Game/objects/prop_coingun.prop_coingun_C";
 constexpr const wchar_t* kGunClass = L"prop_coingun_C";
 constexpr const wchar_t* kCoinClass = L"baocoin_C";
 constexpr float kCoinNearCm = 1000.f;   // a minted coin is thrown from the sold prop
@@ -218,6 +220,10 @@ void RunClient() {
     std::string text;
     if (!fs::WaitText("picked", text) || !fs::Decode(text, t)) return;
     if (!fs::Wait("the fixture's copy binds here", fs::kStepSec, [&] { return fs::StillThere(t); })) return;
+    if (arm == "heldsale" && !meet::WalkToPoint(kTag, t.at, 150.f, "the coal the host holds")) {
+        fs::Verdict(RV::Outcome::Invalid, "the client could not walk to the coal the host holds");
+        return;
+    }
     void* gun = nullptr;
     if (!TakeGun(gun) || !fs::AimAt(t)) return;
     void* copy = nullptr;
@@ -227,7 +233,8 @@ void RunClient() {
     const int shots = arm == "twice" ? 2 : 1;
     Shot s = Fire(gun, t, shots);
     if (!OneAsk(s, shots)) return;
-    if (arm == "refused") {
+    if (arm == "refused" || arm == "heldsale") {
+        const auto refusal = arm == "heldsale" ? coop::net::CoinGunResultCode::Held : coop::net::CoinGunResultCode::NotSellable;
         coin::SaleSeen seen;
         if (!Answered(s, t, seen)) return;
         bool same = false;
@@ -236,8 +243,9 @@ void RunClient() {
             fs::Verdict(RV::Outcome::Fail, "the refused item is gone");
             return;
         }
-        if (seen.lastCode != static_cast<uint8_t>(coop::net::CoinGunResultCode::NotSellable)) {
-            fs::Verdict(RV::Outcome::Fail, "the host answered %u, not the store's refusal", seen.lastCode);
+        if (seen.lastCode != static_cast<uint8_t>(refusal)) {
+            fs::Verdict(RV::Outcome::Fail, "the host answered %u, not the refusal %u", seen.lastCode,
+                        static_cast<unsigned>(refusal));
             return;
         }
         if (!fs::Wait("the seller reads the refusal", fs::kStepSec, [&] {
@@ -247,6 +255,11 @@ void RunClient() {
             }))
             return;
         PS::Mark("client_refused_ok");
+        if (arm == "heldsale") {
+            fs::Wait("the host's verdict", fs::kStepSec, [&] { return PS::Peek("host_done", text); });
+            UE_LOGI("coinsale: DONE on client (%s arm)", arm.c_str());
+            return;
+        }
         if (!fs::Wait("the host lifted its refusal", fs::kStepSec, [&] { return PS::Peek("lifted", text); })) return;
         if (!fs::AimAt(t)) return;
         coins = CoinsNear(t.at);
@@ -260,20 +273,6 @@ void RunClient() {
     UE_LOGI("coinsale: DONE on client (%s arm)", arm.c_str());
 }
 
-// HOST: a gun of its own world, beside its own body, for the arbiter to sell with.
-bool SpawnGun() {
-    bool spawned = false;
-    fs::OnGameThread([&] {
-        void* me = coop::players::Registry::Get().Local();
-        void* cls = ue_wrap::asset_load::LoadObjectByPath(kGunPath);
-        ue_wrap::FVector at{};
-        if (me && cls && ue_wrap::engine::TryGetActorLocation(me, at))
-            spawned = ue_wrap::engine::SpawnActor(cls, {at.X, at.Y, at.Z + 100.f}) != nullptr;
-    });
-    if (!spawned) fs::Verdict(RV::Outcome::Invalid, "the host's coin gun could not be spawned");
-    return spawned;
-}
-
 void RunHost() {
     const std::string arm = Arm();
     if (arm == "refused" && !coop::config::ResolveFlag(coop::config_registry::rows::coinsale_refuse_all)) {
@@ -282,11 +281,25 @@ void RunHost() {
     }
     if (!fs::HostWorldUp() || !fs::Wait("the client", 480, [] { std::string s; return PS::Peek("client_ready", s); })) return;
     fs::Target t;
-    if (!fs::SpawnInFront(1, kCoalPath, t) || !SpawnGun()) return;
+    const bool heldsale = arm == "heldsale";
+    if (!fs::SpawnInFront(heldsale ? 0 : 1, kCoalPath, t) || (heldsale && !fs::HostTakes(t))) return;
     const Coins coins = CoinsNear(t.at);
     const int points = Points();
     PS::Mark("picked", fs::Encode(t));
     std::string text;
+    if (heldsale) {
+        if (!fs::WaitText("client_refused_ok", text)) return;
+        const bool whole = fs::StillThere(t);
+        const bool inHand = fs::HostHolds(t);
+        const Coins now = CoinsNear(t.at);
+        const int born = now.hosts + now.own - coins.hosts - coins.own;
+        fs::Verdict(whole && inHand && born == 0 && Points() == points ? RV::Outcome::Pass : RV::Outcome::Fail,
+                    "a client's shot at the coal the host holds: refused as held; on the host the coal is %s and %s its hand, "
+                    "%d coin(s) born", whole ? "whole" : "gone", inHand ? "in" : "out of", born);
+        PS::Mark("host_done");
+        UE_LOGI("coinsale: DONE on host (%s arm)", arm.c_str());
+        return;
+    }
     if (arm == "refused") {
         if (!fs::WaitText("client_refused_ok", text)) return;
         if (!fs::StillThere(t)) {
@@ -318,7 +331,7 @@ DWORD WINAPI CoinsaleThread(LPVOID /*arg*/) {
     if (!PS::Begin(kTag)) return 0;
     static const std::string s_arm = Arm();
     fs::Begin(kTag, s_arm.c_str());
-    if (s_arm != "sold" && s_arm != "refused" && s_arm != "twice") fs::Verdict(RV::Outcome::Invalid, "VOTVCOOP_COINSALE_ARM names no arm");
+    if (s_arm != "sold" && s_arm != "refused" && s_arm != "twice" && s_arm != "heldsale") fs::Verdict(RV::Outcome::Invalid, "VOTVCOOP_COINSALE_ARM names no arm");
     else if (IsClientRole()) RunClient();
     else RunHost();
     return 0;

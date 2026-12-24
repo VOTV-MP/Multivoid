@@ -102,6 +102,10 @@ sg::Verdict TickVerdict(const sg::Call& c) {
     // spawn the scraps of a thing that is not there, so the tick stays cancelled on every peer of a shared world, asked or
     // not, until the saw ends the cut (its own timer, the host's answer or the trigger's release).
     if (!prop || !R::IsLive(prop)) {
+        // The drill's red: only the cut this client has asked about is held.
+        static const bool s_goneOff = coop::config::ResolveFlag(coop::config_registry::rows::hacksaw_gone_off);
+        if (s_goneOff)
+            return g_cut.active && g_cut.saw.Is(c.object) && AllWatchesLive() ? sg::Verdict::Cancel : sg::Verdict::Run;
         if (!SharedSession()) return sg::Verdict::Run;
         if (!g_goneSaw.Is(c.object)) {
             g_goneSaw.Set(c.object);
@@ -311,6 +315,7 @@ void OnRefused(const std::wstring& propKey) {
     if (saw) AnswerRefusal(saw);
 }
 
+uint32_t GoneTargetCancels() { return g_goneCancels; }
 uint32_t TickCalls() { return g_tickCalls; }
 uint32_t TickCancels() { return g_tickCancels; }
 
