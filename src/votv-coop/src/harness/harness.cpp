@@ -58,6 +58,7 @@
 #include "coop/mod_data/legacy_note.h"      // the old-place notices, the empty-folder warning
 #include "coop/net/master_slots.h"         // the master list and the chosen slot
 #include "coop/net/peer_identity.h"        // the durable Ed25519 identity
+#include "coop/player_data/adoption.h"         // RunSelftest: the taking over of an older install's files
 #include "coop/player_data/folder_settle.h"    // CompareWithEngine: the computed folder beside the engine's
 #include "coop/player_data/slot_pass.h"        // StartPass: the players' files move to that folder
 #include "coop/player/player_profile_store.h"  // MoveRow: the stored inventories
@@ -218,6 +219,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // The store of downloaded files, on a store of its own in a scratch folder.
     coop::content_store::RunSelftest(&coop::net::Sha256);
     coop::player_data::RunPassSelftest();  // the move of the players' files, on scratch folders
+    coop::data_home::RunSelftest(&coop::net::Sha256);  // the settings, bans and rights taken over, on scratch folders
     coop::player_profile_store::RunSetSelftest();  // a set meeting a save name again, on scratch folders
     // Which data layout these bytes keep and where the mod's data folder is: the line a rig run reads
     // to know the bytes it is measuring (dl2: what the mod keeps for itself is in the mod folder, except

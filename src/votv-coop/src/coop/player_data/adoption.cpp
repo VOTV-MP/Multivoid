@@ -1,0 +1,397 @@
+// coop/player_data/adoption.cpp -- see coop/player_data/adoption.h.
+
+#include "coop/player_data/adoption.h"
+
+#include "coop/atomic_file/atomic_file.h"
+#include "ue_wrap/core/log.h"
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+#include <algorithm>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <system_error>
+#include <utility>
+
+namespace coop::data_home {
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr const wchar_t* kMarkFile = L"adopted.txt";
+constexpr const wchar_t* kAdopting = L".adopting-";
+
+// One line of the mark: <unit> TAB <data folder> TAB <digest> TAB <told|untold>, in UTF-8.
+struct Mark {
+    std::string unit, folder, digest;
+    bool told = false;
+};
+
+struct Marks {
+    fs::path file;  // "" when there is no mod folder
+    std::vector<Mark> rows;
+    bool readable = true;  // a mark that is there and cannot be read is never written over
+    bool failed = false;   // a write was refused and said
+};
+
+std::string Utf8(const std::wstring& w) {
+    const int n = ::WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+    if (n <= 0) return {};
+    std::string out(static_cast<size_t>(n), '\0');
+    ::WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
+std::wstring Wide(const std::string& s) {
+    const int n = ::MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    if (n <= 0) return {};
+    std::wstring out(static_cast<size_t>(n), L'\0');
+    ::MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), n);
+    return out;
+}
+
+bool SameName(std::wstring_view a, std::wstring_view b) {
+    return a.size() == b.size() && ::_wcsnicmp(a.data(), b.data(), a.size()) == 0;
+}
+
+bool Listed(const std::vector<std::wstring>& list, std::wstring_view unit) {
+    return std::any_of(list.begin(), list.end(), [unit](const std::wstring& u) { return SameName(u, unit); });
+}
+
+bool Slurp(const fs::path& file, std::string& out) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) return false;
+    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return !in.bad();
+}
+
+// What stands at a unit's path: nothing, the unit (a file, or a server's folder), or something else.
+enum class Kind { Absent, Right, Wrong };
+
+Kind KindOf(const fs::path& path, bool tree) {
+    std::error_code ec;
+    const fs::file_type type = fs::status(path, ec).type();
+    if (type == fs::file_type::not_found) return Kind::Absent;
+    return type == (tree ? fs::file_type::directory : fs::file_type::regular) ? Kind::Right : Kind::Wrong;
+}
+
+// The files under `root`, each with its path from there, sorted by it. False when the tree cannot be read.
+bool FilesUnder(const fs::path& root, std::vector<std::pair<std::wstring, fs::path>>& out) {
+    std::error_code ec;
+    for (fs::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code entry;
+        const bool regular = it->is_regular_file(entry);
+        if (entry) return false;
+        if (regular) out.emplace_back(it->path().lexically_relative(root).generic_wstring(), it->path());
+    }
+    std::sort(out.begin(), out.end());
+    return !ec;
+}
+
+// The unit's bytes hashed, as lower-case hex: a file's content, or a folder's files each with its name and
+// length before it.
+bool Digest(const fs::path& unit, bool tree, HashFn hash, std::string& out) {
+    std::string all;
+    if (!tree) {
+        if (!Slurp(unit, all)) return false;
+    } else {
+        std::vector<std::pair<std::wstring, fs::path>> files;
+        if (!FilesUnder(unit, files)) return false;
+        for (const auto& [name, path] : files) {
+            std::string bytes;
+            if (!Slurp(path, bytes)) return false;
+            all += Utf8(name) + '\0' + std::to_string(bytes.size()) + '\0' + bytes;
+        }
+    }
+    uint8_t digest[32];
+    if (!hash(all.data(), all.size(), digest)) return false;
+    static const char kHex[] = "0123456789abcdef";
+    out.clear();
+    for (const uint8_t b : digest) {
+        out += kHex[b >> 4];
+        out += kHex[b & 15];
+    }
+    return true;
+}
+
+bool WriteNew(const fs::path& file, const std::string& bytes) {
+    return atomic_file::Write(file, bytes, atomic_file::Mode::CreateOnly, atomic_file::Sync::ToDisk).ok();
+}
+
+bool CopyUnit(const fs::path& from, const fs::path& to, bool tree) {
+    std::string bytes;
+    if (!tree) return Slurp(from, bytes) && WriteNew(to, bytes);
+    std::error_code ec;
+    if (!fs::create_directory(to, ec)) return false;
+    for (fs::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+        const fs::path target = to / it->path().lexically_relative(from);
+        std::error_code entry;
+        if (it->is_directory(entry)) {
+            fs::create_directories(target, entry);
+        } else if (it->is_regular_file(entry)) {
+            if (!Slurp(it->path(), bytes) || !WriteNew(target, bytes)) return false;
+        }
+        if (entry) return false;
+    }
+    return !ec;
+}
+
+void Step(const Seams& seams, char done, const fs::path& at) {
+    if (seams.after) seams.after(done, at);
+}
+
+// The unit copied into `<nw>.adopting-<pid>`, compared with its source and renamed `nw`, which is never
+// replaced: null, or why not. The source is left as it is, and a folder made for the copy goes again.
+const char* CopyIn(const fs::path& old, const fs::path& nw, bool tree, const std::string& digest, HashFn hash,
+                   const Seams& seams) {
+    const fs::path temp = fs::path(nw.native() + kAdopting + std::to_wstring(::GetCurrentProcessId()));
+    std::error_code ec;
+    const bool madeParent = fs::create_directories(nw.parent_path(), ec);
+    const char* why = nullptr;
+    std::string copied;
+    if (ec) why = "its folder cannot be made";
+    else if (!CopyUnit(old, temp, tree)) why = "it cannot be copied";
+    else if (!Digest(temp, tree, hash, copied) || copied != digest) why = "the copy differs from its source";
+    if (!why) {
+        Step(seams, 'a', temp);
+        if (!atomic_file::Commit(temp, nw, atomic_file::Mode::CreateOnly).ok()) why = "the copy cannot take its name";
+    }
+    if (why) {
+        fs::remove_all(temp, ec);  // ours: made above
+        if (madeParent) fs::remove(nw.parent_path(), ec);  // only an empty one goes
+        return why;
+    }
+    Step(seams, 'c', nw);
+    return nullptr;
+}
+
+// What a game that is gone left of a copy half made: `<unit>.adopting-<pid>`, and the temporary of a file
+// writing into it. Ours by that name, so it goes.
+void SweepHalfCopies(const fs::path& folder) {
+    std::vector<fs::path> gone;
+    std::error_code ec;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::wstring name = it->path().filename().wstring();
+        const size_t mark = name.find(kAdopting);
+        if (mark == std::wstring::npos || mark == 0) continue;
+        const size_t digits = mark + std::wcslen(kAdopting);
+        const size_t rest = name.find_first_not_of(L"0123456789", digits);
+        if (digits >= name.size() || rest == digits || (rest != std::wstring::npos && name[rest] != L'.')) continue;
+        const unsigned long long pid = std::wcstoull(name.c_str() + digits, nullptr, 10);
+        if (pid > 0xFFFFFFFFull) continue;
+        const unsigned long id = static_cast<unsigned long>(pid);
+        // One with our own id is from a process before us: nothing of ours is under way yet.
+        if (id == ::GetCurrentProcessId() || !atomic_file::ProcessRunning(id)) gone.push_back(it->path());
+    }
+    for (const fs::path& p : gone) fs::remove_all(p, ec);
+}
+
+Marks ReadMarks(const std::wstring& modDir) {
+    Marks marks;
+    if (modDir.empty()) return marks;
+    marks.file = fs::path(modDir) / kMarkFile;
+    if (KindOf(marks.file, false) == Kind::Absent) return marks;
+    std::string text;
+    if (!Slurp(marks.file, text)) {
+        marks.readable = false;
+        return marks;
+    }
+    for (size_t at = 0; at < text.size();) {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(at, end - at);
+        at = end + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        const size_t a = line.find('\t');
+        const size_t b = a == std::string::npos ? a : line.find('\t', a + 1);
+        const size_t c = b == std::string::npos ? b : line.find('\t', b + 1);
+        if (c == std::string::npos || a == 0) continue;
+        const std::string state = line.substr(c + 1);
+        if (state != "told" && state != "untold") continue;
+        marks.rows.push_back({line.substr(0, a), line.substr(a + 1, b - a - 1), line.substr(b + 1, c - b - 1),
+                              state == "told"});
+    }
+    return marks;
+}
+
+Mark* Find(Marks& marks, const std::string& unit, const std::string& folder) {
+    for (Mark& m : marks.rows)
+        if (::_stricmp(m.unit.c_str(), unit.c_str()) == 0 && ::_stricmp(m.folder.c_str(), folder.c_str()) == 0)
+            return &m;
+    return nullptr;
+}
+
+bool WriteMarks(Marks& marks, bool quiet) {
+    if (marks.file.empty()) return false;
+    atomic_file::Result r;
+    if (marks.readable) {
+        std::string text;
+        for (const Mark& m : marks.rows)
+            text += m.unit + '\t' + m.folder + '\t' + m.digest + '\t' + (m.told ? "told" : "untold") + '\n';
+        r = atomic_file::Write(marks.file, text, atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
+        if (r.ok()) return true;
+    }
+    if (!marks.failed && !quiet)
+        UE_LOGW("data_home: %ls cannot be %s -- what stands in the mod's folder is compared again at each start",
+                marks.file.c_str(), marks.readable ? "written" : "read, so it is not written over");
+    marks.failed = true;
+    return false;
+}
+
+// The line of `unit` for this data folder, replaced or added, and written when it changed.
+void Record(Marks& marks, const std::string& unit, const std::string& folder, const std::string& digest, bool told,
+            bool quiet) {
+    Mark* m = Find(marks, unit, folder);
+    if (m && m->digest == digest && m->told == told) return;
+    if (!m) m = &marks.rows.emplace_back();
+    *m = {unit, folder, digest, told};
+    WriteMarks(marks, quiet);
+}
+
+void UseOld(Table& table, const std::wstring& unit, const char* why, bool quiet) {
+    table.fromMod.push_back(unit);
+    if (!quiet)
+        UE_LOGW("data_home: %ls is not taken into %ls (%s) -- it is used from the mod's folder this start",
+                unit.c_str(), table.data.c_str(), why);
+}
+
+// One unit that the mod's folder holds: taken over when the data folder has none, else compared with what
+// stands there, unless its line says this has been done.
+void TakeUnit(Table& table, Marks& marks, const std::wstring& unit, bool tree, HashFn hash, const Seams& seams,
+              bool quiet) {
+    const fs::path old = fs::path(table.mod) / unit;
+    const fs::path nw = fs::path(table.data) / unit;
+    const Kind was = KindOf(old, tree);
+    if (was == Kind::Absent) return;
+    const Kind there = KindOf(nw, tree);
+    std::string digest;
+    if (was != Kind::Right || !Digest(old, tree, hash, digest)) {
+        if (there != Kind::Right) UseOld(table, unit, "it cannot be read", quiet);
+        return;
+    }
+    const std::string name = Utf8(unit), folder = Utf8(table.data);
+    const Mark* mark = Find(marks, name, folder);
+    const bool met = mark && mark->digest == digest;
+    if (met) {
+        if (there == Kind::Absent) {
+            table.pending.gone.push_back(unit);
+            if (!quiet)
+                UE_LOGW("data_home: %ls was taken into %ls before and is not there -- a fresh one is used, and the "
+                        "one in the mod's folder is left", unit.c_str(), table.data.c_str());
+            return;
+        }
+        if (mark->told || there != Kind::Right) return;
+    } else if (there == Kind::Wrong) {
+        UseOld(table, unit, "something else stands at its place", quiet);
+        return;
+    } else if (there == Kind::Absent) {
+        // A copy that fails beside a unit which appeared meanwhile (two games starting) is compared with it.
+        if (const char* why = CopyIn(old, nw, tree, digest, hash, seams); why && KindOf(nw, tree) != Kind::Right) {
+            UseOld(table, unit, why, quiet);
+            return;
+        } else if (!why && !quiet) {
+            UE_LOGI("data_home: %ls copied into %ls; the one in the mod's folder is left", unit.c_str(),
+                    table.data.c_str());
+        }
+    }
+    std::string other;
+    if (!Digest(nw, tree, hash, other)) return;  // compared at a later start
+    const bool same = other == digest;
+    // A file that equals this install's has nothing to say; a server folder is named however it came.
+    Record(marks, name, folder, digest, same && !tree, quiet);
+    Step(seams, 'd', marks.file);
+    if (!same) {
+        table.pending.differ.push_back(unit);
+        if (!quiet)
+            UE_LOGW("data_home: %ls in %ls is in use; this install's differs and is not used", unit.c_str(),
+                    table.data.c_str());
+    } else if (tree) {
+        table.pending.copiedServers.push_back(unit);
+    }
+}
+
+// Whether a file can be made in `folder`; it goes with its handle.
+bool Writable(const fs::path& folder) {
+    const fs::path probe = folder / (L"multivoid.probe." + std::to_wstring(::GetCurrentProcessId()));
+    const HANDLE h = ::CreateFileW(probe.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    ::CloseHandle(h);
+    return true;
+}
+
+bool Readable(const fs::path& folder) {
+    std::error_code ec;
+    fs::directory_iterator it(folder, ec);
+    return !ec;
+}
+
+}  // namespace
+
+Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const Seams& seams, bool quiet) {
+    Table table;
+    table.mod = modDir;
+    Marks marks = ReadMarks(modDir);
+    if (dataDir.empty() || !Readable(dataDir)) {
+        table.pending.unusable = true;
+        for (const Mark& m : marks.rows) {
+            const std::wstring unit = Wide(m.unit);
+            std::error_code ec;
+            if (!unit.empty() && !Listed(table.pending.oldCopies, unit) && fs::exists(fs::path(modDir) / unit, ec))
+                table.pending.oldCopies.push_back(unit);
+        }
+        if (!quiet)
+            UE_LOGW("data_home: the data folder cannot be made or read -- everything is used from the mod's folder, "
+                    "%zu part(s) of it an old copy", table.pending.oldCopies.size());
+        return table;
+    }
+    table.data = dataDir;
+    std::error_code ec;
+    if (modDir.empty() || fs::equivalent(modDir, dataDir, ec)) return table;
+    table.pending.readOnly = !Writable(dataDir);
+    if (table.pending.readOnly && !quiet)
+        UE_LOGW("data_home: %ls can be read and not written -- what is in it is used, and changes are not saved",
+                dataDir.c_str());
+    SweepHalfCopies(dataDir);
+    SweepHalfCopies(fs::path(dataDir) / kServersUnit);
+    for (const wchar_t* unit : {kIniUnit, kContentServersUnit, kSeenPlayersUnit})
+        TakeUnit(table, marks, unit, false, hash, seams, quiet);
+    const fs::path servers = fs::path(modDir) / kServersUnit;
+    if (KindOf(servers, true) == Kind::Absent) return table;
+    std::vector<std::wstring> ids;
+    for (fs::directory_iterator it(servers, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code entry;
+        if (it->is_directory(entry)) ids.push_back(it->path().filename().wstring());
+    }
+    if (ec) UseOld(table, kServersUnit, "its server folders cannot be listed", quiet);
+    else
+        for (const std::wstring& id : ids) TakeUnit(table, marks, ServerUnit(id), true, hash, seams, quiet);
+    return table;
+}
+
+Home HomeIn(const Table& table, std::wstring_view unit) {
+    if (table.data.empty()) return {table.mod, Listed(table.pending.oldCopies, unit)};
+    const std::wstring allServers = ServerUnit({});
+    const bool aServer =
+        unit.size() > allServers.size() && SameName(unit.substr(0, allServers.size()), allServers);
+    if (Listed(table.fromMod, unit) || (aServer && Listed(table.fromMod, kServersUnit))) return {table.mod, false};
+    return {table.data, false};
+}
+
+bool Told(Table& table, const std::wstring& unit) {
+    Marks marks = ReadMarks(table.mod);
+    Mark* m = Find(marks, Utf8(unit), Utf8(table.data));
+    if (!m) return false;
+    m->told = true;
+    if (!WriteMarks(marks, false)) return false;
+    for (std::vector<std::wstring>* list : {&table.pending.differ, &table.pending.copiedServers})
+        list->erase(std::remove_if(list->begin(), list->end(),
+                                   [&unit](const std::wstring& u) { return SameName(u, unit); }),
+                    list->end());
+    return true;
+}
+
+}  // namespace coop::data_home

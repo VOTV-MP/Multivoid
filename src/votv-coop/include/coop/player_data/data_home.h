@@ -1,0 +1,29 @@
+// coop/player_data/data_home.h -- where each of the mod's settings, bans and rights lives this run: the
+// player data folder, or the mod's folder when the data folder cannot take it. Settled once, on the boot
+// thread before the first setting is read, and constant for the process; every builder of such a path asks
+// here. The taking over of an older install's files is coop/player_data/adoption.h.
+
+#pragma once
+
+#include "coop/player_data/adoption.h"
+
+#include <string>
+
+namespace coop::data_home {
+
+// Once. `modDir` "" takes nothing over.
+void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash);
+
+// Any thread. Nowhere before Settle.
+Home Of(const std::wstring& unit);
+
+// `folder\unit` by Of, "" when the unit has no home. Any thread.
+std::wstring PathOf(const std::wstring& unit);
+
+// What is still to be told or asked. Any thread.
+Pending ToTell();
+
+// The player closed the notice about `unit`. Any thread.
+void MarkTold(const std::wstring& unit);
+
+}  // namespace coop::data_home

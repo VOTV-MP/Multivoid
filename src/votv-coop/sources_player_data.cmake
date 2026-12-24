@@ -4,6 +4,7 @@
 # selftest of the same files stands here too.
 
 list(APPEND VOTVCOOP_SOURCES
+    src/coop/player_data/adoption_selftest.cpp
     src/coop/player_data/folder_settle.cpp
     src/coop/player_data/slot_lock.cpp
     src/coop/player_data/slot_move.cpp

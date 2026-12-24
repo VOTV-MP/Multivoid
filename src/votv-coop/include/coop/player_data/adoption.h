@@ -1,0 +1,80 @@
+// coop/player_data/adoption.h -- the settings, bans and rights of an install taken into the player data
+// folder, once. A unit is copied there and the one in the mod's folder is left as it was, so that an update
+// which empties the mod's folder, a rollback or a failed copy loses nothing; a unit that cannot be copied is
+// used where it is. A mark beside the old files (adopted.txt) holds, for each unit and data folder, the
+// digest of the old bytes that were met and whether the player was told. Engine-free: the caller names the
+// two folders and the hash. coop/player_data/data_home.h keeps the process's answer.
+
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace coop::data_home {
+
+// The units, each a path under the folder it lives in. Every folder of kServersUnit is a unit of its own.
+inline constexpr const wchar_t* kIniUnit = L"multivoid.ini";
+inline constexpr const wchar_t* kContentServersUnit = L"content_servers.txt";
+inline constexpr const wchar_t* kSeenPlayersUnit = L"multivoid-players.txt";
+inline constexpr const wchar_t* kServersUnit = L"multivoid_servers";
+inline std::wstring ServerUnit(std::wstring_view id) {
+    std::wstring unit = kServersUnit;
+    unit += L'\\';
+    unit += id;
+    return unit;
+}
+
+// SHA-256 as the net library offers it (coop/net/sha256.h), handed in so this stands below that module.
+using HashFn = bool (*)(const void* data, size_t len, uint8_t out[32]);
+
+struct Home {
+    std::wstring folder;    // the unit stands at folder\unit; empty: there is nowhere
+    bool oldCopy = false;   // the mod's folder, read because the data folder cannot be, after the unit was taken over
+};
+
+// What the player has to be told or asked.
+struct Pending {
+    bool unusable = false;  // the data folder cannot be made or read: everything is in the mod's folder
+    bool readOnly = false;  // it can be read and not written
+    std::vector<std::wstring> differ;         // the data folder's unit is in use, this install's differs: not told
+    std::vector<std::wstring> copiedServers;  // server folders that stand in the data folder as copies: not told
+    std::vector<std::wstring> gone;           // met before and no longer in the data folder: a fresh one is used
+    std::vector<std::wstring> oldCopies;      // read from the mod's folder, where only an old copy is
+};
+
+// The answer for every unit.
+struct Table {
+    std::wstring mod;                   // the mod's folder, "" when there is none
+    std::wstring data;                  // the data folder, "" when it cannot be made or read
+    std::vector<std::wstring> fromMod;  // units, or kServersUnit for all of them, used from the mod's folder
+    Pending pending;
+};
+
+// A selftest's hook: called after step 'a' (the copy stands under its temporary name), 'c' (at its place)
+// and 'd' (its line written), with the path that step made.
+struct Seams {
+    std::function<void(char, const std::filesystem::path&)> after;
+};
+
+// Takes every unit of `modDir` that `dataDir` has not met into it, and answers where each one lives.
+// `dataDir` "" or one that cannot be read: nothing is taken. The two the same folder: nothing to take.
+// `quiet` keeps a selftest's runs out of the log.
+Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const Seams& seams = {},
+            bool quiet = false);
+
+// Where `unit` lives by `table`.
+Home HomeIn(const Table& table, std::wstring_view unit);
+
+// The player closed the notice about `unit`: its line turns to told and it leaves the lists. False when the
+// line could not be written, so the notice comes again.
+bool Told(Table& table, const std::wstring& unit);
+
+// Boot selftest: the taking over on scratch folders of made-up files in the mod's data folder.
+bool RunSelftest(HashFn hash);
+
+}  // namespace coop::data_home

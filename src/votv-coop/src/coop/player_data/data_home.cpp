@@ -1,0 +1,47 @@
+// coop/player_data/data_home.cpp -- see coop/player_data/data_home.h.
+
+#include "coop/player_data/data_home.h"
+
+#include <atomic>
+#include <mutex>
+
+namespace coop::data_home {
+namespace {
+
+// Written once before g_settled is set and read freely after it; the lists of what is still to be told
+// change later, under g_mu, and no home is answered from them.
+Table g_table;
+std::atomic<bool> g_settled{false};
+std::mutex g_mu;
+
+}  // namespace
+
+void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash) {
+    if (g_settled.load(std::memory_order_acquire)) return;
+    g_table = Adopt(modDir, dataDir, hash);
+    g_settled.store(true, std::memory_order_release);
+}
+
+Home Of(const std::wstring& unit) {
+    if (!g_settled.load(std::memory_order_acquire)) return {};
+    return HomeIn(g_table, unit);
+}
+
+std::wstring PathOf(const std::wstring& unit) {
+    const Home home = Of(unit);
+    return home.folder.empty() ? std::wstring() : home.folder + L"\\" + unit;
+}
+
+Pending ToTell() {
+    if (!g_settled.load(std::memory_order_acquire)) return {};
+    std::lock_guard<std::mutex> hold(g_mu);
+    return g_table.pending;
+}
+
+void MarkTold(const std::wstring& unit) {
+    if (!g_settled.load(std::memory_order_acquire)) return;
+    std::lock_guard<std::mutex> hold(g_mu);
+    Told(g_table, unit);
+}
+
+}  // namespace coop::data_home
