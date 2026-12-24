@@ -54,6 +54,7 @@ bool g_announced = false;
 const char* g_case = "-";
 Run g_run;
 std::vector<std::string> g_unmeasured;
+const char* g_differs = nullptr;  // the first canon case whose loads differed
 std::vector<std::wstring> g_hints;  // raised since the last load
 size_t g_hintsSaid = 0;
 ue_wrap::FVector g_spot{};
@@ -101,6 +102,11 @@ void CleanUp() {
 void Finish() {
     CleanUp();
     g_done = true;
+    if (g_differs) {
+        RV::Say(kTag, RV::Outcome::Fail, "%s DIFFERS from its raw files (first such case); %zu unmeasured", g_differs,
+                g_unmeasured.size());
+        return;
+    }
     if (g_unmeasured.empty()) {
         RV::Say(kTag, RV::Outcome::Pass, "all %d cases measured", g_index);
         return;
@@ -182,6 +188,10 @@ void Note(const char* fmt, ...) {
     std::vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
     UE_LOGI("model_import_probe: [%s] %s", g_case, buf);
+}
+
+void Differs() {
+    if (!g_differs) g_differs = g_case;
 }
 
 Status Skip(Run& run, const char* fmt, ...) {
@@ -290,6 +300,7 @@ void ResetAll() {
     g_index = 0;
     g_case = "-";
     g_unmeasured.clear();
+    g_differs = nullptr;
     g_hints.clear();
     g_hintsSaid = 0;
 }

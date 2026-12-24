@@ -3,7 +3,8 @@
 // the Custom Content rule (new_game_rules=customContent=1). Every model it reads is one it wrote under its own folder,
 // <mod data>\dev\import_probe, named to the game by ue_wrap/devices/asset_folder_scope; it removes those files at the end.
 // Its answers are the `model_import_probe: [case] ...` lines. It ends on `rig: VERDICT model_import_probe PASS` when every
-// case was measured (a failed load is a measurement), else INVALID naming the unmeasured ones.
+// case was measured (a failed load is a measurement), else INVALID naming the unmeasured ones. A canon case whose two loads
+// differ makes it FAIL, naming the first such case; the run still goes on to its end.
 
 #pragma once
 

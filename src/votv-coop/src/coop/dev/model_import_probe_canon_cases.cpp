@@ -119,12 +119,10 @@ bool Near(const FVector& a, const FVector& b) {
     return std::fabs(a.X - b.X) <= 0.01f && std::fabs(a.Y - b.Y) <= 0.01f && std::fabs(a.Z - b.Z) <= 0.01f;
 }
 
-void Compare(void* raw, void* canonical, bool config) {
+// False when an object could not be read, so nothing was compared.
+bool Compare(void* raw, void* canonical, bool config) {
     Shape a, b;
-    if (!ReadShape(raw, a) || !ReadShape(canonical, b)) {
-        Note("canon: NOT COMPARED, an object's shape could not be read");
-        return;
-    }
+    if (!ReadShape(raw, a) || !ReadShape(canonical, b)) return false;
     Note("canon: bounds raw centre (%.2f %.2f %.2f) half (%.2f %.2f %.2f), canonical centre (%.2f %.2f %.2f) half "
          "(%.2f %.2f %.2f)", a.centre.X, a.centre.Y, a.centre.Z, a.half.X, a.half.Y, a.half.Z, b.centre.X, b.centre.Y,
          b.centre.Z, b.half.X, b.half.Y, b.half.Z);
@@ -145,10 +143,13 @@ void Compare(void* raw, void* canonical, bool config) {
                "lamp");
         differ(a.state.physicalMaterial == b.state.physicalMaterial && a.state.edible == b.state.edible, "physical material");
     }
-    if (differs.empty())
+    if (differs.empty()) {
         Note("canon: SAME, %d sections, %d hulls", b.state.sections, b.state.hulls);
-    else
+    } else {
         Note("canon: DIFFERS in %s", differs.c_str());
+        Differs();
+    }
+    return true;
 }
 
 // ---- models at the bounds ---------------------------------------------------------------------------------------------
@@ -165,21 +166,33 @@ void Triangle(std::string& obj, int a, int b, int c) {
     obj += line;
 }
 
-// 32 boxes in a row, each a section of its own material.
-void SectionsModel(std::string& obj, std::string& mtl) {
+// The i-th of 32 small closed boxes in a row: its vertices, `lines`, its faces.
+void Box(std::string& obj, int i, const std::string& lines) {
     static const int kFaces[12][3] = {{1, 4, 3}, {1, 3, 2}, {5, 6, 7}, {5, 7, 8}, {1, 2, 6}, {1, 6, 5},
                                       {2, 3, 7}, {2, 7, 6}, {3, 4, 8}, {3, 8, 7}, {4, 1, 5}, {4, 5, 8}};
+    const float x = static_cast<float>(i) * 12.f - 186.f;
+    for (int k = 0; k < 8; ++k)
+        Vertex(obj, x + (k == 1 || k == 2 || k == 5 || k == 6 ? 5.f : -5.f), k == 2 || k == 3 || k == 6 || k == 7 ? 5.f : -5.f,
+               k < 4 ? 0.f : 10.f);
+    obj += lines;
+    for (const auto& f : kFaces) Triangle(obj, i * 8 + f[0], i * 8 + f[1], i * 8 + f[2]);
+}
+
+// 32 boxes in a row, each a section of its own material.
+void SectionsModel(std::string& obj, std::string& mtl) {
     obj = "mtllib a.mtl\n";
     for (int i = 0; i < 32; ++i) {
-        const float x = static_cast<float>(i) * 12.f - 186.f;
-        for (int k = 0; k < 8; ++k)
-            Vertex(obj, x + (k == 1 || k == 2 || k == 5 || k == 6 ? 5.f : -5.f),
-                   k == 2 || k == 3 || k == 6 || k == 7 ? 5.f : -5.f, k < 4 ? 0.f : 10.f);
         const std::string name = "s" + std::to_string(i);
-        obj += "usemtl " + name + "\n";
-        for (const auto& f : kFaces) Triangle(obj, i * 8 + f[0], i * 8 + f[1], i * 8 + f[2]);
+        Box(obj, i, "usemtl " + name + "\n");
         mtl += "newmtl " + name + "\nKd 0.8 0.8 0.8\n";
     }
+}
+
+// 32 boxes in a row, each an o part, all of one material.
+void ObjectsModel(std::string& obj, std::string& mtl) {
+    obj = "mtllib a.mtl\n";
+    for (int i = 0; i < 32; ++i) Box(obj, i, "o p" + std::to_string(i) + "\nusemtl m\n");
+    mtl = "newmtl m\nKd 0.8 0.8 0.8\n";
 }
 
 // The probe's cube as the visible part, and 16 UCX_ rings of 256 vertices and 512 triangles each around it.
@@ -210,7 +223,8 @@ void HullsModel(std::string& obj, std::string& mtl) {
 bool WriteBound(Run& run, int which, const std::wstring& model) {
     std::string raw, rawMtl, mtl;
     if (which == kBoundSections) SectionsModel(raw, rawMtl);
-    else HullsModel(raw, rawMtl);
+    else if (which == kBoundHulls) HullsModel(raw, rawMtl);
+    else ObjectsModel(raw, rawMtl);
     VPM::ObjText obj;
     VPM::Refusal why = VPM::ReadObj(raw, true, obj);
     if (why != VPM::Refusal::None) return Refused(run, "obj", why);
@@ -286,13 +300,13 @@ Status Canon(Run& run, int fx) {
         return Status::Running;
     default:
         LogState("canonical", run.second.Get());
-        Compare(run.actor.Get(), run.second.Get(), config);
+        if (!Compare(run.actor.Get(), run.second.Get(), config)) return Skip(run, "a loaded shape could not be read: not compared");
         return Status::Measured;
     }
 }
 
 Status Bound(Run& run, int which) {
-    const std::wstring model = which == kBoundSections ? L"bsec" : L"bhull";
+    const std::wstring model = which == kBoundSections ? L"bsec" : which == kBoundHulls ? L"bhull" : L"bobj";
     switch (run.phase) {
     case 0:
         run.root = CaseDir(model);

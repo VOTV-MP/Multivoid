@@ -79,6 +79,13 @@ std::string Sections(int count) {
     return s;
 }
 
+// `count` o lines, one face after each.
+std::string Parts(int count, bool oneName) {
+    std::string s = kThree;
+    for (int i = 0; i < count; ++i) s += "o p" + (oneName ? std::string() : std::to_string(i)) + "\nf 1 2 3\n";
+    return s;
+}
+
 void ObjRows(Checker& check) {
     const std::string cube =
         "\xEF\xBB\xBF# comment\nmtllib a b.mtl\no box\r\n  v 0 0 0 1\nv +10 0 -0\nv 10 10 5e-1\nv 0 10 0\nvt 0 0 0\n"
@@ -137,6 +144,13 @@ void ObjRows(Checker& check) {
     std::string hulls;
     for (uint32_t i = 0; i <= kObjMaxHulls; ++i) hulls += "o UCX_" + std::to_string(i) + "\n";
     check.Is(Obj(hulls), Refusal::TooManyHulls, "17 UCX_ objects");
+
+    check.Is(Obj(Parts(32, false)), Refusal::None, "32 o lines with faces");
+    check.Is(Obj(Parts(33, false)), Refusal::TooManyObjects, "33 o lines with faces");
+    check.Is(Obj(Parts(33, true)), Refusal::TooManyObjects, "33 o lines of one repeated name");
+    check.Is(Obj(Parts(32, false) + "g q\nf 1 2 3\n"), Refusal::TooManyObjects, "a g line with a face counts too");
+    check.Is(Obj(Parts(32, false) + "o bare\no UCX_a\nf 1 2 3\ng in\nf 1 2 3\n"), Refusal::None,
+             "neither a line with no face nor one of a UCX_ object counts");
 
     std::string many = kThree;
     for (int i = 0; i < 20; ++i) many += Fan(10002);

@@ -72,7 +72,7 @@ bool SpawnAndLoad(Run& run, ue_wrap::CachedObjRef& ref, const std::wstring& mode
 // ---- model_import_probe_canon_cases.cpp ------------------------------------------------------------------------------
 
 constexpr int kCanonConfig = -1;       // Canon's arg for the lamp model; else a One
-constexpr int kBoundSections = 0, kBoundHulls = 1;
+constexpr int kBoundSections = 0, kBoundHulls = 1, kBoundObjects = 2;
 // The grey box cleared, then the model loaded on the same actor.
 Status ClearLoad(Run& run, int arg);
 // A case's raw files, and the same passed through the model readers, loaded side by side and compared.
@@ -82,6 +82,8 @@ Status Bound(Run& run, int which);
 
 // ---- model_import_probe.cpp ------------------------------------------------------------------------------------------
 
+// The case in progress found its two loads differing: the verdict is FAIL, naming the first such case.
+void Differs();
 // One log line of the case in progress.
 void Note(const char* fmt, ...);
 // Unmeasured, with the reason.

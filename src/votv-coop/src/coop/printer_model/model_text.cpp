@@ -118,7 +118,11 @@ private:
         const size_t triangles = corners_.size() - 2;
         if (triangles > kObjMaxTriangles - out_.triangles) return Refusal::TooManyTriangles;
         out_.triangles += static_cast<uint32_t>(triangles);
-        if (Hull* const h = CurrentHull()) {
+        Hull* const h = CurrentHull();
+        // The importer makes a mesh of each o and g line with faces, a repeated name too: counted at its first face.
+        if (partOpen_ && !h && ++objects_ > kObjMaxObjects) return Refusal::TooManyObjects;
+        partOpen_ = false;
+        if (h) {
             if (triangles > kObjMaxHullTriangles - h->triangles) return Refusal::HullTriangles;
             h->triangles += static_cast<uint32_t>(triangles);
             for (const Corner& c : corners_) {
@@ -146,6 +150,7 @@ private:
         if (!name.empty() && CheckName(name) != Refusal::None) return Refusal::BadName;
         if (++groupLines_ > kObjMaxGroupLines) return Refusal::TooManyGroupLines;
         const bool object = word == "o", group = word == "g";
+        if (object || group) partOpen_ = true;
         if (object) {
             sawO_ = true;
             object_ = name;
@@ -198,7 +203,8 @@ private:
 
     const bool keepMtllib_;
     ObjText& out_;
-    uint32_t v_ = 0, vt_ = 0, vn_ = 0, groupLines_ = 0;
+    uint32_t v_ = 0, vt_ = 0, vn_ = 0, groupLines_ = 0, objects_ = 0;
+    bool partOpen_ = false;  // an o or g line with no face after it yet
     bool sawO_ = false, sawG_ = false;
     std::string_view object_, group_, firstGroup_;  // views into the input
     std::unordered_set<std::string_view> sections_;

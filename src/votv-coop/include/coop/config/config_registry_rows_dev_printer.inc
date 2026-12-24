@@ -34,4 +34,4 @@ CFG_ENUM(model_import_probe, "model_import_probe", "dev", "off", "off|on", "VOTV
     "Developer probe (the host alone, default off; a fresh game with new_game_rules=customContent=1 and rig_asset_folder "
     "set): measures what the game's model importer does with models it writes under the mod's own folder, dev/import_probe, "
     "which the game is told is its asset folder for the length of one load. It removes what it wrote and ends on rig: VERDICT "
-    "model_import_probe PASS, or INVALID naming the unmeasured cases. It MUTATES the world (printed objects, then destroyed).")
+    "model_import_probe PASS, INVALID naming the unmeasured cases, or FAIL naming the first canon case that differs. It MUTATES the world (printed objects, then destroyed).")

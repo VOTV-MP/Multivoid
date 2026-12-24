@@ -23,6 +23,7 @@ enum class Refusal : uint8_t {
     TooManyTriangles,
     TooManySections,
     TooManyGroupLines,  // o, g and usemtl lines
+    TooManyObjects,     // o and g lines with faces after them, UCX_ ones apart
     TooManyHulls,       // UCX_ objects
     HullVertices,       // of one UCX_ object
     HullTriangles,      // of one UCX_ object

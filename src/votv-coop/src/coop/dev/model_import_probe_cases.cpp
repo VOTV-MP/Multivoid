@@ -560,6 +560,7 @@ const Case kCases[] = {
     {"canon-config", &Canon, kCanonConfig},
     {"bound-sections", &Bound, kBoundSections},
     {"bound-hulls", &Bound, kBoundHulls},
+    {"bound-objects", &Bound, kBoundObjects},
     {"fail-rubbish", &OneLoad, kRubbish},
     {"fail-empty", &OneLoad, kEmpty},
     {"fail-nan", &OneLoad, kNan},
