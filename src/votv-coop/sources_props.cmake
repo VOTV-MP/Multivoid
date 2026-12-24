@@ -151,6 +151,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/clump_birth.cpp
     src/coop/props/prop_drive_host.cpp
     src/coop/props/prop_drive_rules_selftest.cpp
+    src/coop/props/active_drive_selftest.cpp
     src/coop/props/prop_drive_stream.cpp
     src/coop/props/prop_syncer_host.cpp
     src/coop/props/prop_syncer_client.cpp

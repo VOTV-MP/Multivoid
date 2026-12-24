@@ -5,7 +5,7 @@
 // destroyed, announced or counted down, and every step reads a wall clock, so more calls change no result.
 // As in reference/source-sdk-2013/src/game/client/cdll_client_int.cpp:2156 and reference/mtasa-blue/Client/mods/deathmatch/logic/CClientPed.cpp:2873.
 // Left out, small, slow or mixed with judging: drone, roaches, dishes, printer heads, vent swing, shot copies, desk
-// cursor; and a prop in another player's hand has no step between its packets.
+// cursor.
 
 #pragma once
 
@@ -19,7 +19,8 @@ namespace coop::frame_step {
 void NoteTick(bool mayStep);
 
 // One frame without a tick, in the tick's order: the driven props, the creature and world-actor copies, the trash
-// clumps, then the players' bodies. Returns unless open and the session runs. Game thread.
+// clumps, the players' bodies, then what is in another player's hand. Returns unless open and the session runs.
+// Game thread.
 void Run(coop::net::Session& session);
 
 }  // namespace coop::frame_step

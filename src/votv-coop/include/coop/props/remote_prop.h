@@ -1,8 +1,8 @@
 // coop/props/remote_prop.h -- the receiver-side held-prop driver, RemotePlayer's shape for
 // physics-prop grab replication: on the first pose of a new hold the local prop is looked up
 // by key string, woken and unfrozen as the holder's grab did, its mesh stops simulating so
-// physics leaves it alone, and the pointer is cached for the hold; each later pose writes the
-// location and rotation on the cached actor;
+// physics leaves it alone, and the pointer is cached for the hold; each later pose is
+// slid to, two pose intervals behind (coop/props/active_drive.h);
 // a release (or a pose gap over half a second, an implicit release) re-enables simulation,
 // applies the launch velocity and clears the cache. The MTA-style ownership transfer: the
 // sender is authoritative for the held prop and the receiver displays it kinematically; on
@@ -28,6 +28,11 @@ namespace coop::remote_prop {
 // writes after), and handles the timeout-implicit release when the stream stops. Idempotent;
 // runs only while the session is connected.
 void Tick(coop::net::Session& session);
+
+// A frame without a session tick (coop/session/frame_step): every slot's drive slides on. A drive at rest, of a dead
+// actor or whose mesh simulates is left alone, as by the tick's own slide; the tick parks a simulating copy again and
+// writes it back. Game thread.
+void StepDrives();
 
 // Handle an incoming reliable release: the receiver closes the hold it names and, unless another
 // owner moves the prop now (this peer's own grab, another slot's drive, the host's driven-prop
@@ -96,6 +101,9 @@ bool IsDrivenBy(void* actor, int slot);
 // heavy prop (a big gas can) goes no hotbar hand and is carried by the grab alone, so a host judging what a client pours
 // with asks this beside hand_item::HeldClassIsA. Game thread only.
 bool CarriesClassA(int slot, const wchar_t* base);
+
+// The actor the drive of `slot` moves, slot-validated, or null when it has none. Game thread.
+void* DrivenActorOf(int slot);
 
 // The prop `slot` carries, when it is of the class named `base` or below (CarriesClassA's question), else null: the host
 // reads what the carried can can hold from it. Game thread only.

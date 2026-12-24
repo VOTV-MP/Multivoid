@@ -334,7 +334,6 @@ void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who
     dr.d.actor    = actor;
     dr.d.actorIdx = R::InternalIndexOf(actor);
     dr.d.mesh     = PR::GetStaticMesh(actor);
-    dr.d.isTrashMirror = true;  // the fixed-delay follow of a carried clump: freeze on a gap
     dr.d.lastEid  = eid;
     dr.gen        = e.ctx;
     dr.physicsParked = false;
@@ -436,6 +435,7 @@ void TickApplyAndDrive(coop::net::Session& s) {
         if (dr.d.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(dr.d.mesh)) {
             coop::prop_park::Park(actor, dr.d.mesh);
             dr.physicsParked = true;
+            AD::WriteShown(dr.d);   // back from where the game's physics took it
             if (++dr.relatches == 1) {
                 UE_LOGI("[PROP-DRIVE] CLIENT eid=%u -- the game turned simulation back on under the park; "
                         "re-latched kinematic", it->first);

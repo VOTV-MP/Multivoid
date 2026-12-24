@@ -55,8 +55,8 @@ join cap (the cap less the let-go and push reserve) waits, and is opened when a 
 its rest pose still travels the row End; a tied pair moved with no cause at all is not covered `[?]`: every arm of the
 constraint-join drill moves its pair by a hand, so none reads that case. Every later correction of a copy's resting place is logged with its distance as
 `[PROP-CORRECT]`, each one and a 30 s summary (`coop/props/prop_wire_parity`). A receiver parks the prop on the first
-pose and follows the stream the way a carried trash clump is followed -- the fixed-delay interpolation, frozen at the
-last pose across a gap -- where a held prop snaps to each pose; a reliable end edge carries the final pose, the host's
+pose and follows the stream the way a held prop and a carried trash clump are followed -- the delayed interpolation,
+frozen at the last pose across a gap; a reliable end edge carries the final pose, the host's
 physics flags and the velocity once the prop has rested or a hand has taken it, and closes the stream's generation so
 a pose still in flight cannot park the prop again (`coop/props/prop_drive_stream`). An end that carries no velocity leaves
 the copy asleep at its pose, on the host after a client's row as on every receiver, so no second simulation settles it a

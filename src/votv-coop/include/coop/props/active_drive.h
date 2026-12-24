@@ -1,24 +1,26 @@
-// coop/props/active_drive.h -- the FIXED-DELAY SNAPSHOT INTERPOLATION primitive.
+// coop/props/active_drive.h -- the DELAYED SNAPSHOT INTERPOLATION primitive.
 //
-// One implementation of one concept, shared by the two pose streams that drive a local
-// actor from a remote peer's transform. It renders the mirror BEHIND the newest pose by the
-// measured inter-pose interval, advancing on an INDEPENDENT render clock -- MTA's
-// CClientVehicle::UpdateTargetPosition, whose fAlpha is Unlerp(start, now, finish).
+// One implementation of one concept, shared by the three pose streams that drive a local actor from a remote peer's
+// transform. A drive keeps its last few poses with their arrival times and shows the copy two of its stream's pose
+// intervals behind them, between the two round that moment, on a clock of its own; a stopped stream is reached and
+// held. The shape is MTA's (CClientVehicle::UpdateTargetPosition) and Source's (a render time behind the newest sample).
 //
-// TWO consumers, same primitive:
+// THREE consumers, same primitive:
 //   * remote_prop_drive.cpp -- a std::array<ActiveDrive, kMaxPeers> g_drives, ONE per peer slot,
 //                        each client kinematically driving its own held prop.
+//   * prop_drive_stream.cpp -- a std::unordered_map<eid, Drive>, ONE per prop the host streams.
 //   * trash_clump_pose_stream.cpp -- a std::unordered_map<eid, ActiveDrive>, ONE per
 //                        host-driven trash clump.
-// Both feed BeginLerpToPose (record a new target) and AdvanceLerp (advance one tick, EVERY
-// tick). GAME-THREAD only: SetActorLocation and SetActorRotation are UFunction dispatches.
+// All feed BeginLerpToPose (record a pose) and AdvanceLerp (show, EVERY tick and every frame between two,
+// coop/session/frame_step). GAME-THREAD only: SetActorLocation and SetActorRotation are UFunction dispatches.
 
 #pragma once
 
 #include "ue_wrap/engine/engine.h"      // SetActorLocation / SetActorRotation
 #include "ue_wrap/core/reflection.h"  // IsLive
-#include "ue_wrap/core/types.h"       // FVector / FRotator / NormalizeAxis
+#include "ue_wrap/core/types.h"       // FVector / FRotator
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -28,6 +30,49 @@ namespace coop::active_drive {
 
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
+
+// A copy is shown two of its stream's pose intervals behind its poses, as Source renders cl_interp_ratio (2) send
+// intervals behind (cdll_bounded_cvars.cpp:134), so one late or lost pose is ridden out. The interval is the one the
+// stream really has, averaged over its arrivals: poses leave on ticks and share a send's rows, so it is 17 ms for a
+// held prop and 50 ms for each of 24 rolling clumps. A gap past kStopGapMs is a stop, not a rate.
+constexpr float    kFirstIntervalMs = 1000.f / 60.f;  // until the arrivals say otherwise
+constexpr float    kIntervalWeight  = 0.05f;          // of one arrival's gap in the average
+constexpr uint64_t kStopGapMs       = 250;
+constexpr float    kMinDelayMs      = 35.f;           // two sends of 60 a second, rounded up
+constexpr float    kMaxDelayMs      = 200.f;
+constexpr int      kSlidePoses      = 8;       // seven gaps, more than the two the delay spans at a steady rate
+constexpr float    kSnapDist        = 500.f;   // 5 m: a pose further from the newest than this is set, not slid to
+constexpr float    kSnapDistSq      = kSnapDist * kSnapDist;
+// The write gate: a step below both is not written, and accumulates until one is crossed. At 240 frames a second a
+// carry over 12 cm/s moves on each frame.
+constexpr float    kLerpEpsLocSq  = 0.05f * 0.05f;  // 0.05 cm
+constexpr float    kLerpEpsRotDeg = 0.1f;           // the angle between the two orientations, degrees
+
+// One received pose and when it arrived.
+struct PoseSample {
+    uint64_t          ms = 0;
+    ue_wrap::FVector  loc{};
+    ue_wrap::FRotator rot{};
+};
+
+// The last kSlidePoses of them, 0 the oldest; no heap.
+struct PoseRing {
+    PoseSample at[kSlidePoses];
+    int head = 0;    // the oldest's place in `at`
+    int count = 0;
+
+    const PoseSample& Get(int i) const { return at[(head + i) % kSlidePoses]; }
+    const PoseSample& Newest() const { return Get(count - 1); }
+    void Clear() { head = count = 0; }
+    // A pose of the newest one's millisecond replaces it.
+    void Push(const PoseSample& p) {
+        if (!count || Newest().ms != p.ms) {
+            if (count == kSlidePoses) head = (head + 1) % kSlidePoses;
+            else ++count;
+        }
+        at[(head + count - 1) % kSlidePoses] = p;
+    }
+};
 
 // State of one driven actor. `actor` is the LOCAL actor pointer (a mirror in this
 // process). lastKey/lastEid cache the identity the per-slot receiver resolved (so a same-Key
@@ -54,40 +99,12 @@ struct ActiveDrive {
     // explicit reliable edge (OnRelease throw / OnConvert ToPile / disconnect). Anything else
     // Aprop_C held item keeps the 500 ms timeout (no such reliable end-of-carry guarantee).
     bool         isTrashMirror = false;
-    // FIXED-DELAY SNAPSHOT INTERP (scoped to a trash mirror; an ordinary Aprop_C is EXEMPT and
-    // keeps its teleport-to-latest snap). Render between the two MOST RECENT timestamped poses,
-    // a small fixed delay behind the newest -- the measured inter-pose interval -- so the render
-    // clock (nowMs) advances INDEPENDENTLY of pose arrival. The first pose primes (snap), a far
-    // jump re-primes (snap), otherwise interpolate prev->last. On a stream STOP the render clock
-    // advances past `last`'s timestamp, alpha clamps to 1, and the mirror reaches the last pose
-    // and FREEZES: no extrapolation, control released at the reliable edge.
-    //
-    // The obvious scheme cannot work here, and it was the carry-jank root: lerping
-    // renderedLoc toward the latest pose over the measured interval resets lerpStartMs to nowMs
-    // on every pose, and AdvanceLerp samples that same nowMs on that tick, so alpha is 0 and
-    // nothing moves. At vsync 60, where the pose rate is about the tick rate, nearly every tick
-    // is a new-pose tick.
-    bool              lerpSeeded   = false;  // identity primed (first pose snapped)
-    bool              haveTwoSnaps = false;  // >=2 buffered poses -> interpolate (else sit at the single snap)
-    ue_wrap::FVector  prevLoc{}, lastLoc{}, renderedLoc{};
-    ue_wrap::FRotator prevRot{}, lastRot{}, renderedRot{};
-    uint64_t          prevPoseMs = 0;  // arrival time (ms) of the OLDER buffered pose
-    uint64_t          lastPoseMs = 0;  // arrival time (ms) of the NEWEST buffered pose
+    PoseRing          ring;           // empty: the next pose is set, not slid to
+    float             intervalMs = kFirstIntervalMs;  // the pose interval, averaged over this ring's arrivals
+    uint64_t          shownMs = 0;    // the moment last shown, which never goes back
+    ue_wrap::FVector  renderedLoc{};  // the transform last written
+    ue_wrap::FRotator renderedRot{};
 };
-
-// Interpolation tuning. The pose interval is measured per-stream and clamped: below kLerpMinMs a
-// tick-fast stream effectively snaps; above kLerpMaxMs a slow/gappy stream caps the lerp window
-// so a long stall doesn't produce a multi-second crawl. A jump larger than kSnapDist (cm) is a
-// teleport / post-gap catch-up -> snap, don't crawl across.
-constexpr uint64_t kLerpMinMs   = 16;     // ~one 60 fps frame
-constexpr uint64_t kLerpMaxMs   = 200;    // ~5 Hz floor (a gappy stream still converges)
-constexpr float    kSnapDist    = 500.f;  // 5 m: beyond this, snap instead of interpolate
-constexpr float    kSnapDistSq  = kSnapDist * kSnapDist;
-// Per-tick dirty-gate epsilons: at ~60 Hz the interp step is often sub-visible -- a held-but-still
-// clump, or a sub-cm creep. Skip the engine write below these (the skipped delta accumulates until
-// it crosses). Conservative so a slow drift still steps invisibly (sub-pixel at gameplay scale).
-constexpr float    kLerpEpsLocSq = 0.25f * 0.25f;  // 0.25 cm
-constexpr float    kLerpEpsRotDeg = 0.1f;          // summed |axis delta|, degrees
 
 inline uint64_t NowMs() {
     using namespace std::chrono;
@@ -95,10 +112,71 @@ inline uint64_t NowMs() {
         duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
 }
 
-// Shortest-path angular interpolation (handles the +/-180 wrap so a yaw crossing 179 -> -179
-// lerps 2 deg, not 358).
-inline float LerpAngle(float a, float b, float t) {
-    return a + ue_wrap::NormalizeAxis(b - a) * t;
+// The turn `t` of the way from `a` to `b` (0 to 1), by the shorter quaternion arc: a held prop is turned freely, and
+// near pitch 90 two close rotations have far yaw and roll, so a blend axis by axis swings wide of both. At 0 and 1 the
+// pose's own rotator is returned.
+inline ue_wrap::FRotator TurnAt(const ue_wrap::FRotator& a, const ue_wrap::FRotator& b, float t) {
+    if (t <= 0.f) return a;
+    if (t >= 1.f) return b;
+    float qa[4], qb[4], q[4];
+    E::RotatorToQuat(a.Pitch, a.Yaw, a.Roll, qa[0], qa[1], qa[2], qa[3]);
+    E::RotatorToQuat(b.Pitch, b.Yaw, b.Roll, qb[0], qb[1], qb[2], qb[3]);
+    E::QuatBlend(qa, qb, t, q);
+    return E::QuatToRotator(q[0], q[1], q[2], q[3]);
+}
+
+// How far behind its poses the drive shows the copy.
+inline uint64_t SlideDelayMs(const ActiveDrive& d) {
+    return static_cast<uint64_t>(std::clamp(2.f * d.intervalMs, kMinDelayMs, kMaxDelayMs));
+}
+
+// The moment the drive shows at `nowMs`: the delay before it, and never one earlier than it has shown, so a delay that
+// grows holds the copy instead of stepping it back.
+inline uint64_t MomentAt(const ActiveDrive& d, uint64_t nowMs) {
+    const uint64_t delay = SlideDelayMs(d);
+    return std::max(d.shownMs, nowMs > delay ? nowMs - delay : uint64_t{0});
+}
+
+// Record a pose received at `nowMs`. The first of an empty ring starts the interval over; each later arrival moves it.
+// A copy that rests on the newest pose (the moment now shown is past it) gets that pose again as of that moment, so it
+// slides to the new one from where it stands.
+inline void AddPose(ActiveDrive& d, uint64_t nowMs, const ue_wrap::FVector& loc, const ue_wrap::FRotator& rot) {
+    PoseRing& ring = d.ring;
+    if (!ring.count) {
+        d.intervalMs = kFirstIntervalMs;
+        d.shownMs = 0;
+    } else {
+        const uint64_t gap = nowMs - ring.Newest().ms;
+        if (gap <= kStopGapMs) d.intervalMs += kIntervalWeight * (static_cast<float>(gap) - d.intervalMs);
+        const uint64_t moment = MomentAt(d, nowMs);
+        if (ring.Newest().ms < moment) {
+            const PoseSample rest{moment, ring.Newest().loc, ring.Newest().rot};
+            ring.Push(rest);
+        }
+    }
+    ring.Push(PoseSample{nowMs, loc, rot});
+}
+
+// The pose of `moment` from a ring that holds at least one, between the two poses round it. Past the newest it is the
+// newest, before the oldest the oldest.
+inline PoseSample SampleRing(const PoseRing& ring, uint64_t moment) {
+    if (moment >= ring.Newest().ms) return ring.Newest();
+    int i = ring.count - 1;
+    while (i > 0 && ring.Get(i - 1).ms > moment) --i;
+    const PoseSample& b = ring.Get(i);
+    if (i == 0) return b;
+    const PoseSample& a = ring.Get(i - 1);
+    const float t = static_cast<float>(moment - a.ms) / static_cast<float>(b.ms - a.ms);
+    return PoseSample{moment,
+                      {a.loc.X + (b.loc.X - a.loc.X) * t, a.loc.Y + (b.loc.Y - a.loc.Y) * t,
+                       a.loc.Z + (b.loc.Z - a.loc.Z) * t},
+                      TurnAt(a.rot, b.rot, t)};
+}
+
+// The pose shown at `nowMs`, by a drive that holds at least one; the moment it is of is kept.
+inline PoseSample ShowAt(ActiveDrive& d, uint64_t nowMs) {
+    d.shownMs = MomentAt(d, nowMs);
+    return SampleRing(d.ring, d.shownMs);
 }
 
 // Reset a drive to idle. ONE implementation -- every clear site funnels here, so the lerp + trash
@@ -111,91 +189,82 @@ inline void ResetDriveState(ActiveDrive& d) {
     d.lastKey.clear();
     d.lastEid    = 0;
     d.isTrashMirror = false;
-    d.lerpSeeded   = false;
-    d.haveTwoSnaps = false;   // drop the interpolation buffer -> a re-acquire re-primes (snaps) cleanly
+    d.ring.Clear();   // a re-acquire sets its first pose
 }
 
-// Record a new host pose (world loc + rot) as the lerp TARGET. First pose for an identity (or a
-// far jump) snaps; otherwise interpolate from the CURRENT rendered transform over the measured
-// pose interval. Game thread. (Decoupled from any wire struct so BOTH the PropPose receiver and
-// the TrashCarryPose receiver feed it.)
+// Record a new pose (world loc + rot) of the drive's stream. The first pose of an identity, or one a long way from the
+// newest (a teleport, a gap across the map), is set at once; any other is slid to. Game thread. (Decoupled from any wire
+// struct so BOTH the PropPose receiver and the TrashCarryPose receiver feed it.)
 inline void BeginLerpToPose(ActiveDrive& d, const ue_wrap::FVector& nloc,
                             const ue_wrap::FRotator& nrot, uint64_t nowMs) {
-    // Distance from the LAST RECEIVED pose (not the rendered position): detects a teleport / post-gap
-    // catch-up that should snap rather than crawl across the map. (Comparing to renderedLoc would mistake
-    // a normal render-delay lag for a teleport.)
-    const float dx = nloc.X - d.lastLoc.X, dy = nloc.Y - d.lastLoc.Y, dz = nloc.Z - d.lastLoc.Z;
-    // An ordinary Aprop_C held item ALWAYS snaps (its proven teleport-to-latest behavior). A trash mirror snaps
-    // only to PRIME (first pose) or on a far jump (gap / teleport -- crawling across the map looks worse).
-    if (!d.isTrashMirror || !d.lerpSeeded || (dx * dx + dy * dy + dz * dz) > kSnapDistSq) {
-        // Snap + prime BOTH buffer slots at the pose, so the next pose has a valid `prev` to interpolate from.
-        d.prevLoc = d.lastLoc = d.renderedLoc = nloc;
-        d.prevRot = d.lastRot = d.renderedRot = nrot;
-        d.prevPoseMs = d.lastPoseMs = nowMs;
-        d.haveTwoSnaps = false;     // only one distinct sample -> sit at it until the next pose
-        d.lerpSeeded   = true;
-        if (void* a = d.LiveActor()) {
-            E::SetActorLocation(a, nloc);
-            E::SetActorRotation(a, nrot);
-        }
-        return;
+    bool set = !d.ring.count;
+    if (!set) {
+        // From the newest pose received, not from the shown transform, which runs behind it.
+        const ue_wrap::FVector& last = d.ring.Newest().loc;
+        const float dx = nloc.X - last.X, dy = nloc.Y - last.Y, dz = nloc.Z - last.Z;
+        set = (dx * dx + dy * dy + dz * dz) > kSnapDistSq;
     }
-    // Trash steady state: shift the newest sample to `prev` and append this pose as `last`. Both carry their
-    // REAL arrival timestamps; AdvanceLerp interpolates prev->last by the render clock (now - span).
-    d.prevLoc = d.lastLoc; d.prevRot = d.lastRot; d.prevPoseMs = d.lastPoseMs;
-    d.lastLoc = nloc;      d.lastRot = nrot;      d.lastPoseMs = nowMs;
-    d.haveTwoSnaps = true;
+    if (set) d.ring.Clear();
+    AddPose(d, nowMs, nloc, nrot);
+    if (!set) return;
+    d.renderedLoc = nloc;
+    d.renderedRot = nrot;
+    if (void* a = d.LiveActor()) {
+        E::SetActorLocation(a, nloc);
+        E::SetActorRotation(a, nrot);
+    }
 }
 
 // Whether two transforms are within the write gate's epsilons of each other.
 inline bool WithinLerpEps(const ue_wrap::FVector& a, const ue_wrap::FRotator& ar, const ue_wrap::FVector& b,
                           const ue_wrap::FRotator& br) {
     const float dl = (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z);
-    const float dr = std::fabs(ue_wrap::NormalizeAxis(ar.Pitch - br.Pitch))
-                   + std::fabs(ue_wrap::NormalizeAxis(ar.Yaw   - br.Yaw))
-                   + std::fabs(ue_wrap::NormalizeAxis(ar.Roll  - br.Roll));
-    return dl < kLerpEpsLocSq && dr < kLerpEpsRotDeg;
+    return dl < kLerpEpsLocSq && E::RotatorAngleDeg(ar, br) < kLerpEpsRotDeg;
 }
 
-// Whether AdvanceLerp still has a way to go: two poses buffered and the written transform short of the newest one.
+// Whether AdvanceLerp still has a way to go: a pose is held and the written transform is short of the newest one.
 inline bool LerpInFlight(const ActiveDrive& d) {
-    return d.isTrashMirror && d.haveTwoSnaps && !WithinLerpEps(d.renderedLoc, d.renderedRot, d.lastLoc, d.lastRot);
+    return d.ring.count && !WithinLerpEps(d.renderedLoc, d.renderedRot, d.ring.Newest().loc, d.ring.Newest().rot);
 }
 
-// Advance an in-progress lerp one tick (called EVERY tick, not only on a new pose, so the follow is
-// smooth and a stream gap FREEZES at the target rather than dropping). No-op when no lerp is active
-// (frozen) or the actor died. Game thread.
+// Write the copy where the delayed clock now stands (called EVERY tick and frame, not only on a new pose). No-op without
+// a pose or a live actor. Game thread.
 inline void AdvanceLerp(ActiveDrive& d, uint64_t nowMs) {
-    if (!d.actor) return;
-    if (!d.LiveActor()) { d.haveTwoSnaps = false; return; }
-    if (!d.isTrashMirror || !d.haveTwoSnaps) return;   // others snapped in BeginLerp; <2 samples -> sit at the pose
-    // Render `span` BEHIND the newest pose. span = the REAL interval between the two buffered poses (clamped).
-    uint64_t span = (d.lastPoseMs > d.prevPoseMs) ? (d.lastPoseMs - d.prevPoseMs) : kLerpMinMs;
-    if (span < kLerpMinMs) span = kLerpMinMs;
-    if (span > kLerpMaxMs) span = kLerpMaxMs;
-    const uint64_t renderTime = (nowMs > span) ? (nowMs - span) : 0;
-    // alpha by REAL timestamps. renderTime >= last (stream STOP / caught up) clamps to 1 -> reach `last` and
-    // FREEZE (no extrapolation -- there is no velocity term; control is released at the reliable edge).
-    float alpha;
-    if (renderTime <= d.prevPoseMs)      alpha = 0.f;
-    else if (renderTime >= d.lastPoseMs) alpha = 1.f;
-    else alpha = static_cast<float>(renderTime - d.prevPoseMs) /
-                 static_cast<float>(d.lastPoseMs - d.prevPoseMs);
-    const ue_wrap::FVector loc{
-        d.prevLoc.X + (d.lastLoc.X - d.prevLoc.X) * alpha,
-        d.prevLoc.Y + (d.lastLoc.Y - d.prevLoc.Y) * alpha,
-        d.prevLoc.Z + (d.lastLoc.Z - d.prevLoc.Z) * alpha };
-    const ue_wrap::FRotator rot{
-        LerpAngle(d.prevRot.Pitch, d.lastRot.Pitch, alpha),
-        LerpAngle(d.prevRot.Yaw,   d.lastRot.Yaw,   alpha),
-        LerpAngle(d.prevRot.Roll,  d.lastRot.Roll,  alpha) };
+    if (!d.ring.count) return;
+    void* const a = d.LiveActor();
+    if (!a) return;
+    const PoseSample shown = ShowAt(d, nowMs);
     // Dirty-gate: skip the SetActorLocation/Rotation (each a ParamFrame heap alloc + ProcessEvent) when
-    // neither position nor any axis moved beyond an epsilon since the LAST WRITTEN transform.
-    if (WithinLerpEps(loc, rot, d.renderedLoc, d.renderedRot)) return;   // no redundant write
-    E::SetActorLocation(d.actor, loc);
-    E::SetActorRotation(d.actor, rot);
-    d.renderedLoc = loc;
-    d.renderedRot = rot;
+    // neither position nor orientation moved beyond an epsilon since the LAST WRITTEN transform.
+    if (WithinLerpEps(shown.loc, shown.rot, d.renderedLoc, d.renderedRot)) return;   // no redundant write
+    E::SetActorLocation(a, shown.loc);
+    E::SetActorRotation(a, shown.rot);
+    d.renderedLoc = shown.loc;
+    d.renderedRot = shown.rot;
 }
+
+// Write the copy where the drive last showed it, for a copy the game has moved since: the write gate compares with our
+// last write, not with the actor, so the slide alone would leave it where the game put it. Game thread.
+inline void WriteShown(const ActiveDrive& d) {
+    if (!d.ring.count) return;
+    void* const a = d.LiveActor();
+    if (!a) return;
+    E::SetActorLocation(a, d.renderedLoc);
+    E::SetActorRotation(a, d.renderedRot);
+}
+
+// Write the newest pose where the slide has not reached it, for a drive that ends with no pose of its own: the copy
+// lets go from the last pose, not from short of it. The caller asks first that no other owner has the copy. Game thread.
+inline void SettleAtNewest(ActiveDrive& d) {
+    if (!LerpInFlight(d)) return;
+    d.renderedLoc = d.ring.Newest().loc;
+    d.renderedRot = d.ring.Newest().rot;
+    WriteShown(d);
+}
+
+// The boot selftest of the slide, on drives and rotators with no actor: a steady motion with uneven arrivals or a slow
+// rate neither stands nor steps back, a pose after a gap is slid to, a stopped stream is held, the ends are exact; a turn
+// past pitch 90 stays between its ends, a yaw across 180 goes through it, one orientation written two ways is no turn.
+bool RunSlideSelftest();
 
 }  // namespace coop::active_drive

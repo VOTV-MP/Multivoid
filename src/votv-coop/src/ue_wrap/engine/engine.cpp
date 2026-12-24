@@ -664,6 +664,22 @@ FRotator QuatToRotator(float x, float y, float z, float w) {
     return r;
 }
 
+void QuatBlend(const float a[4], const float b[4], float t, float out[4]) {
+    float apart = 0.f, together = 0.f;  // b and -b are one orientation: the nearer of the two is mixed in
+    for (int i = 0; i < 4; ++i) {
+        apart    += (a[i] - b[i]) * (a[i] - b[i]);
+        together += (a[i] + b[i]) * (a[i] + b[i]);
+    }
+    const float toB = apart <= together ? t : -t;
+    float lengthSq = 0.f;
+    for (int i = 0; i < 4; ++i) {
+        out[i] = a[i] * (1.f - t) + b[i] * toB;
+        lengthSq += out[i] * out[i];
+    }
+    const float length = std::sqrt(lengthSq);  // never 0: the nearer of b and -b is at most a right angle away in 4D
+    for (int i = 0; i < 4; ++i) out[i] /= length;
+}
+
 float RotatorAngleDeg(const FRotator& a, const FRotator& b) {
     float p[4], q[4];
     RotatorToQuat(a.Pitch, a.Yaw, a.Roll, p[0], p[1], p[2], p[3]);

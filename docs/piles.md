@@ -76,7 +76,7 @@ performs the grab on the requester's puppet natively, which engages and holds on
 pawn. The puppet's own tick is dead, so the host drives the held clump to the
 puppet's hand each tick (`coop/player/puppet_carry_drive`) and streams the clump's pose as a
 host-originated per-id batch to every client, the requester included
-(`coop/props/trash_clump_pose_stream`), rendered with the same fixed-delay interpolation as a
+(`coop/props/trash_clump_pose_stream`), rendered with the same delayed interpolation as a
 held prop. A second E press is the release toggle and the left button a hard throw with a
 direction; both are throw intents the host performs. Landing is an atomic convert from the host:
 the pile materialises at the landing pose under the same id and the clump retires after it.

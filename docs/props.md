@@ -139,8 +139,8 @@ picks the subject on its own, which today is the client's pile cone described in
 While a prop is held, its holder owns it. The holder streams the held prop's world transform every
 frame, unreliable and newest-wins, under a generation it mints at the grab
 (`coop/player/local_streams`). A receiver resolves the prop by key, turns its physics off, and
-follows the stream with a fixed-delay snapshot interpolation that renders one interval behind the
-newest pose on its own clock (`coop/props/remote_prop`, `coop/props/active_drive`). A grab changes
+follows the stream with a snapshot interpolation that shows the copy two pose intervals (35 to 200 ms)
+behind on its own clock (`coop/props/remote_prop`, `coop/props/active_drive`). A grab changes
 the prop as well as moving it, on the grabbing machine only: the base prop's grab prelude clears its
 lifespan, broadcasts that it was touched and wakes and unfreezes it, and a prop carrying the
 wall-attach component runs the component's unstick instead. So the first pose of a hold runs the

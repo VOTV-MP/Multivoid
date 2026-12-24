@@ -77,28 +77,6 @@ bool Put(void* comp, const float loc[3], const ue_wrap::FRotator& rot) {
 
 void ToQuat(const ue_wrap::FRotator& r, float q[4]) { E::RotatorToQuat(r.Pitch, r.Yaw, r.Roll, q[0], q[1], q[2], q[3]); }
 
-// The shorter arc from a to b; a near-parallel pair is lerped and normalised, as UE's FQuat::Slerp does.
-void Slerp(const float a[4], const float b[4], float t, float out[4]) {
-    float cosom = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-    const float sign = cosom < 0.f ? -1.f : 1.f;
-    cosom *= sign;
-    float sa = 1.f - t, sb = t;
-    if (cosom < 0.9999f) {
-        const float omega = std::acos(cosom);
-        const float inv = 1.f / std::sin(omega);
-        sa = std::sin((1.f - t) * omega) * inv;
-        sb = std::sin(t * omega) * inv;
-    }
-    sb *= sign;
-    float n = 0.f;
-    for (int i = 0; i < 4; ++i) {
-        out[i] = sa * a[i] + sb * b[i];
-        n += out[i] * out[i];
-    }
-    n = n > 0.f ? 1.f / std::sqrt(n) : 1.f;
-    for (int i = 0; i < 4; ++i) out[i] *= n;
-}
-
 void SetOne(const Target& t) {
     const float to[3] = {t.to.x, t.to.y, t.to.z};
     if (g_devOn) {
@@ -156,7 +134,7 @@ void Frame(long long nowMs) {
         float at[3];
         for (int i = 0; i < 3; ++i) at[i] = g.from[i] + (g.to[i] - g.from[i]) * a;
         float q[4];
-        Slerp(g.qa, g.qb, a, q);
+        E::QuatBlend(g.qa, g.qb, a, q);
         if (!Put(g.comp, at, E::QuatToRotator(q[0], q[1], q[2], q[3]))) continue;
         Count(g.last, at);
         for (int i = 0; i < 3; ++i) g.last[i] = at[i];

@@ -12,7 +12,7 @@
 #include "coop/dev/swinger_drill.h"     // NotePropPose, NotePropUnresolved
 #include "coop/interactables/atv_drill_events.h"    // NoteMirrorBound: the ATV drill's arrival event
 #include "coop/interactables/swinger_join_pose.h"   // Forget: a release supersedes a parked connect pose
-#include "coop/props/active_drive.h"   // the fixed-delay snapshot interp, shared with the trash carry stream
+#include "coop/props/active_drive.h"   // the delayed snapshot interp, shared with the trash carry stream
 #include "coop/props/prop_hold_claim.h"  // OnSlotLeft: the leaver's wait line is forgotten with its hold gate
 #include "coop/props/prop_sound.h"
 #include "coop/props/trash_mirror.h"   // Retire (a trash mirror retires whole, pin released after the destroy)
@@ -79,10 +79,45 @@ float    g_lastReleaseLaunch = 0.f;
 ReleaseListener g_releaseListener = nullptr;   // [dev] a drill's, told at a client's release on the host
 namespace E = ue_wrap::engine;
 
-// ActiveDrive, BeginLerpToPose, AdvanceLerp, ResetDriveState, LerpAngle, NowMs and the lerp
+// ActiveDrive, BeginLerpToPose, AdvanceLerp, ResetDriveState, NowMs and the lerp
 // constants come from coop/props/active_drive.h; the drive cache, the hold gate and the drive
 // start live in remote_prop_drive.cpp.
 using namespace coop::active_drive;
+
+// [dev] held_step_off, the red of tick_probe_held: an ordinary held prop snaps to each pose.
+bool HeldStepOff_() {
+    static const bool s_off = [] {
+        const bool off = coop::config::ResolveFlag(::coop::config_registry::rows::held_step_off);
+        if (off) UE_LOGW("remote_prop: RED ARM held_step_off -- an ordinary held prop snaps to each pose");
+        return off;
+    }();
+    return s_off;
+}
+
+// What the tick's slide and the frame step's ask before they write a copy: a pose is still ahead of it, and the game
+// is not moving it. A mesh that simulates is the tick's to re-latch, or is dragged by this peer's own player.
+bool SlideMayWrite(const ActiveDrive& drive) {
+    if (!LerpInFlight(drive) || !drive.LiveActor()) return false;   // at rest or gone: nothing is asked of the engine
+    return !(drive.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(drive.mesh));
+}
+
+// The owners a copy can have besides the drive of `slot`: another slot's drive or the host's driven-prop channel
+// parking it, and a player's own grab on this peer.
+bool DrivenElsewhere(void* actor, int slot) {
+    return actor && (IsActorDrivenByOtherThan(actor, slot) || coop::prop_drive_stream::IsParked(actor));
+}
+bool GrabbedBy(void* player, void* actor) {
+    return actor && player && ue_wrap::engine::IsMainPlayerGrabbing(player, actor);
+}
+
+// How a drive that ends with no release of its own gives its copy back, at a switch, the session's end and a leaver: a
+// copy driven elsewhere is not touched, as at a release; one in this player's hand gets its physics back and is not
+// written; any other lets go from the newest pose.
+void GiveBackAtEnd(ActiveDrive& drive, void* actor, int slot, bool simulate) {
+    if (DrivenElsewhere(actor, slot)) return;
+    if (simulate && !GrabbedBy(coop::players::Registry::Get().Local(), actor)) SettleAtNewest(drive);
+    coop::prop_park::Unpark(actor, drive.mesh, simulate);
+}
 
 }  // namespace
 
@@ -132,8 +167,8 @@ void Tick(coop::net::Session& session) {
                     // physics unless a stick froze it mid-hold.
                     UE_LOGI("remote_prop: slot %d implicit release (peer switched to a new key/eid)", slot);
                     void* liveA = drive.LiveActor();
-                    coop::prop_park::Unpark(liveA, drive.mesh,
-                                            !StickHoldsPhysicsOff(liveA) && !HostAuthorsTrashBody(liveA));
+                    const bool back = !StickHoldsPhysicsOff(liveA) && !HostAuthorsTrashBody(liveA);
+                    GiveBackAtEnd(drive, liveA, slot, back);
                 } else if (drive.actor) {
                     UE_LOGI("remote_prop: slot %d hold %u takes the prop of hold %u before that hold's release",
                             slot, static_cast<unsigned>(pose.holdGen), static_cast<unsigned>(hold.driveGen));
@@ -147,7 +182,8 @@ void Tick(coop::net::Session& session) {
                 EndSlotDrive(slot, /*released=*/false);   // the local drag took it; the hand has not let go
             }
             if (drive.LiveActor()) {
-                // The pose is the new lerp target; AdvanceLerp moves the actor toward it each tick.
+                // The pose joins the drive's poses; AdvanceLerp shows the copy a moment behind them.
+                if (HeldStepOff_() && !drive.isTrashMirror) drive.ring.Clear();   // every pose is set: a snap
                 BeginLerpToPose(drive, ue_wrap::FVector{pose.x, pose.y, pose.z},
                                 ue_wrap::FRotator{pose.pitch, pose.yaw, pose.roll}, nowMs);
                 drive.lastApplyMs = nowMs;
@@ -169,7 +205,7 @@ void Tick(coop::net::Session& session) {
         }
         // The interpolation advances every tick, pose or no pose: a smooth follow between sends,
         // and a stream gap freezes at the last target.
-        AdvanceLerp(drive, nowMs);
+        if (SlideMayWrite(drive)) AdvanceLerp(drive, nowMs);
         // The stream-stop release, for a held item that is not a trash mirror: 500 ms of silence is a release.
         // A trash mirror freezes through a gap and releases only on the reliable edge (a throw, a
         // ToPile convert, a disconnect), so a hitch mid-walk no longer drops the carried pile.
@@ -186,10 +222,11 @@ void Tick(coop::net::Session& session) {
         // Blueprints call SetSimulatePhysics directly too (the drive's own eject among them), so the
         // state is read each tick rather than one verb hooked: one call per driven prop, a tick's lag.
         // The prop drive only: the clump has no such verb. A door the local player drags is simulating
-        // because that drag turned it on, so it is left alone until the next pose's drag check ends the drive.
+        // because that drag turned it on, so the re-latch leaves it until the next pose's drag check ends the drive.
         if (drive.mesh && drive.LiveActor() && ue_wrap::engine::IsComponentSimulatingPhysics(drive.mesh) &&
             !LocalDragsDoor(drive.LiveActor(), slot, hold.driveGen)) {
             coop::prop_park::Park(drive.LiveActor(), drive.mesh);
+            WriteShown(drive);   // back from where the game's physics took it
             if (++hold.relatches == 1) {
                 UE_LOGI("remote_prop: slot %d hold %u -- the game turned simulation back on under the drive; "
                         "re-latched kinematic", slot, static_cast<unsigned>(hold.driveGen));
@@ -199,6 +236,14 @@ void Tick(coop::net::Session& session) {
                         static_cast<unsigned>(hold.relatches));
             }
         }
+    }
+}
+
+void StepDrives() {
+    UE_ASSERT_GAME_THREAD("g_drives (remote_prop::StepDrives)");
+    const uint64_t nowMs = NowMs();
+    for (ActiveDrive& drive : g_drives) {
+        if (SlideMayWrite(drive)) AdvanceLerp(drive, nowMs);
     }
 }
 
@@ -313,9 +358,8 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
     // driven-prop channel parking it: that owner has its physics and its flags, and this release
     // closes its own hold, clears its own drive and moves nothing. This slot's drive left the copy
     // kinematic, which this peer's own grab cannot hold, so a grab here gets its body back.
-    const bool localGrab = propActor && localPlayer && ue_wrap::engine::IsMainPlayerGrabbing(localPlayer, propActor);
-    const bool otherOwner = propActor && (IsActorDrivenByOtherThan(propActor, releasedSlot) ||
-                                          coop::prop_drive_stream::IsParked(propActor));
+    const bool localGrab = GrabbedBy(localPlayer, propActor);
+    const bool otherOwner = DrivenElsewhere(propActor, releasedSlot);
     if (localGrab || otherOwner) {
         UE_LOGI("remote_prop: RELEASE of hold %u for %p, which %s has now -- nothing to apply",
                 static_cast<unsigned>(payload.holdGen), propActor,
@@ -356,6 +400,9 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
         if (heldEid != coop::element::kInvalidId && heldEid != 0u)
             coop::element::quiescence_drain::SupersedePosCorrection(heldEid, "hold release");
     }
+    // A release with no pose of its own lets go from the newest one, not from where the slide stands.
+    if (releasedSlot >= 0 && !payload.hasPose && !HostAuthorsTrashBody(propActor) && !StickHoldsPhysicsOff(propActor))
+        SettleAtNewest(g_drives[releasedSlot]);
     if (StickHoldsPhysicsOff(propActor)) {
         // The prop froze while held -- a wall-attachable's stick, a slot's insert, a mount: no
         // physics re-enable and no velocity, it stays where it froze; the drive cache still clears,
@@ -617,8 +664,11 @@ void ForceRelease() {
         // holder's death-watch is gone). IsLiveByIndex: on the quit-to-menu path the world is dying
         // and a recycled slot passes plain IsLive, landing the physics call on a foreign occupant.
         if (R::IsLiveByIndex(d.actor, d.actorIdx)) {
-            if (d.mesh) coop::prop_park::Unpark(d.actor, d.mesh, /*rootSimulates=*/true);
-            else        ConsumeLocalActor(d.actor);
+            if (d.mesh) {
+                GiveBackAtEnd(d, d.actor, s, /*simulate=*/true);
+            } else {
+                ConsumeLocalActor(d.actor);
+            }
         }
         EndSlotDrive(s, /*released=*/true);
         ++released;
@@ -650,7 +700,7 @@ void EndLeaversDrive(int peerSlot) {
     if (d.mesh && R::IsLiveByIndex(d.actor, d.actorIdx)) {
         // A world prop goes back to physics and persists; by-index, for the recycled-slot hazard
         // above.
-        coop::prop_park::Unpark(d.actor, d.mesh, /*rootSimulates=*/true);
+        GiveBackAtEnd(d, d.actor, peerSlot, /*simulate=*/true);
         UE_LOGI("remote_prop: peer slot %d disconnected -- releasing held prop (key='%s')",
                 peerSlot, d.lastKey.c_str());
     } else if (d.mesh) {

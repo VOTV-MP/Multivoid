@@ -4,7 +4,7 @@
 // lands (coop/creatures/roach_sync). Set straight onto each snapshot, a walking roach jumps a step at every one.
 // The glide carries each copy from where it stands to the snapshot's pose over the time the host takes between
 // snapshots, one frame at a time: the client draws the host's roach one snapshot late and never steps it. A roach
-// walks walls and ceilings, so the pose is the whole rotation as well, and its turn is a quaternion slerp.
+// walks walls and ceilings, so the pose is the whole rotation as well, and its turn is blended as a quaternion.
 // Engine access goes through ue_wrap; this is the client's drawing only and sends nothing.
 
 #pragma once

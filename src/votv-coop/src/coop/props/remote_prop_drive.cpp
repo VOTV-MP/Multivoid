@@ -8,7 +8,7 @@
 #include "coop/dev/swinger_drill.h"     // NotePropUnresolved
 #include "coop/interactables/interactable_sync.h"  // ContainerActor: a dragged swinger's key to its actor
 #include "coop/interactables/swinger_join_pose.h"   // Forget: a stream or release supersedes a parked connect pose
-#include "coop/props/active_drive.h"   // the fixed-delay snapshot interp, shared with the trash carry stream
+#include "coop/props/active_drive.h"   // the delayed snapshot interp, shared with the trash carry stream
 #include "coop/props/glowstick_sync.h"  // OnHoldBegin: a stuck glowstick is freed at a hold's begin
 #include "coop/props/prop_sound.h"
 #include "coop/props/trash_mirror.h"   // WeMade
@@ -47,7 +47,7 @@ namespace coop::remote_prop {
 namespace R = ue_wrap::reflection;
 
 namespace {
-// ActiveDrive, BeginLerpToPose, AdvanceLerp, ResetDriveState, LerpAngle, NowMs and the lerp
+// ActiveDrive, BeginLerpToPose, AdvanceLerp, ResetDriveState, NowMs and the lerp
 // constants come from coop/props/active_drive.h.
 using namespace coop::active_drive;
 }  // namespace
@@ -92,6 +92,12 @@ bool IsDrivenBy(void* actor, int slot) {
     UE_ASSERT_GAME_THREAD("remote_prop::IsDrivenBy");
     if (!actor || slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return false;
     return g_drives[slot].actor == actor;
+}
+
+void* DrivenActorOf(int slot) {
+    UE_ASSERT_GAME_THREAD("remote_prop::DrivenActorOf");
+    if (slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return nullptr;
+    return g_drives[slot].LiveActor();
 }
 
 void* CarriedActorOfClassA(int slot, const wchar_t* base) {
@@ -359,7 +365,7 @@ void ResolveAndStartDrive(int slot, const coop::net::PropPoseSnapshot& pose) {
     // A copy that rests elsewhere here than where the holder took it from is snapped to the holder's pose by the
     // first row: the correction tally says how far.
     coop::prop_wire_parity::NoteCorrection(prop, ue_wrap::FVector{pose.x, pose.y, pose.z}, "hold-first-pose");
-    // Simulation off so the per-packet SetActorLocation sticks: a kinematic follow, the clump
+    // Simulation off so the drive's SetActorLocation sticks: a kinematic follow, the clump
     // through the generic root toggle, and a Character welded on the prop stopped (prop_park.h).
     coop::prop_park::Park(prop, mesh);
     coop::swinger_join_pose::Forget(keyW);   // the stream is newer than a connect pose parked for this lid
@@ -374,15 +380,14 @@ void ResolveAndStartDrive(int slot, const coop::net::PropPoseSnapshot& pose) {
     hold.relatches = 0;
     coop::prop_drive_stream::OnRemoteHandStarted(prop);
     // A host-authoritative trash mirror freezes on a stream gap instead of timing out; it releases
-    // only on the explicit reliable edge, and it interpolates rather than snapping. The test is
+    // only on the explicit reliable edge. The test is
     // whether the host authors this body (HostAuthorsTrashBody), not what class it is: a client's
     // own save-loaded PILE is bound as a mirror too, and suppressing its 500 ms implicit release
     // would leave it kinematic and drive-held for the session if the reliable edge never arrived.
     g_drives[slot].isTrashMirror = HostAuthorsTrashBody(prop);
-    // A fresh identity: the next pose primes (a snap, no drift-in from the rest position), later
-    // poses interpolate.
-    g_drives[slot].lerpSeeded   = false;
-    g_drives[slot].haveTwoSnaps = false;
+    // A fresh identity: the next pose is set (a snap, no drift-in from the rest position), later
+    // poses are slid to.
+    g_drives[slot].ring.Clear();
     // The timeout clock starts now; at zero the 500 ms stream-stop check in Tick would fire on the
     // first late packet after a fresh grab.
     g_drives[slot].lastApplyMs = NowMs();

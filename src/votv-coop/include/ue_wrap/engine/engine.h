@@ -218,6 +218,11 @@ void RotatorToQuat(float pitchDeg, float yawDeg, float rollDeg,
 // engine does, at +-90 degrees). The quaternion is taken as a unit one.
 FRotator QuatToRotator(float qx, float qy, float qz, float qw);
 
+// The orientation `t` of the way from `a` to `b` (both unit, {x, y, z, w}): the two mixed by weight, `b` with the sign
+// that lies nearer to `a`, and brought back to unit length. Its turning speed is not quite even, which two
+// neighbouring poses of one stream do not show.
+void QuatBlend(const float a[4], const float b[4], float t, float out[4]);
+
 // The angle between two orientations, degrees, 0 to 180: 2*acos(|dot|) of their quaternions, computed in double
 // on quaternions re-normalised there, so two reads of one orientation give 0 and not the float rounding of a
 // near-1 dot (about 0.05 degrees). Rotators near pitch +-90 degrees are not unique per orientation, so this is

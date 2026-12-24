@@ -59,7 +59,6 @@ void TickApplyAndDrive(coop::net::Session& s) {
                 AD::ResetDriveState(d);
                 d.actor    = mirror;
                 d.actorIdx = R::InternalIndexOf(mirror);  // rooted + live here; cache for IsLiveByIndex
-                d.isTrashMirror = true;       // host-authoritative follower: freeze on a gap, never drop to physics
                 d.lastEid  = snap.eid;
             }
             AD::BeginLerpToPose(d, ue_wrap::FVector{snap.x, snap.y, snap.z},
