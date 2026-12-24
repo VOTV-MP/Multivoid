@@ -8,6 +8,7 @@
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/reflection.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <map>
@@ -30,12 +31,14 @@ struct CachedAsset {
     int32_t  idx = -1;
     bool     tried = false;
     uint64_t lastTryMs = 0;
+    uint64_t retryMs = 0;  // how long the last miss is kept; 0 = none since the last hit or ForgetMisses
 };
 
-// A missing asset re-probes at most this often (a burst of puppet spawns costs
-// one LoadObjectByPath per name per window; a transient join-window miss heals
-// on the next apply/converge pass instead of sticking for the session).
+// A missing asset is asked for again after this long, and after each further miss in a row twice as
+// long, up to the cap: a transient join-window miss heals in seconds, and a pak another player wears
+// and this machine lacks costs one load a minute.
 constexpr uint64_t kMissRetryMs = 5000;
+constexpr uint64_t kMissRetryMaxMs = 60000;
 
 uint64_t NowMs() {
     using namespace std::chrono;
@@ -50,8 +53,22 @@ std::wstring Widen(const std::string& ascii) {
     return std::wstring(ascii.begin(), ascii.end());  // names are validated ASCII
 }
 
+// A builtin kerfur skin's own asset path, else the pak's: package <name>, object kerfurOmega_KelSkin. The converter
+// splices every model into the kel-skin template and does not rename the export under its own package; the package
+// path disambiguates from the game's own kerfurOmega_KelSkin.
+std::wstring MeshPathOf(const std::string& name) {
+    if (const wchar_t* builtin = coop::skins::BuiltinSkinPath(name)) return builtin;
+    return L"/Game/Mods/VOTVCoop/" + Widen(name) + L".kerfurOmega_KelSkin";
+}
+
+std::wstring TexturePathOf(const std::string& name) {
+    const std::wstring w = Widen(name);
+    return L"/Game/Mods/VOTVCoop/tex_" + w + L".tex_" + w;
+}
+
+// The path is built for a real probe alone: local_body asks each tick, and a hit or a kept miss builds no string.
 void* ResolveCached(std::map<std::string, CachedAsset>& cache, const std::string& name,
-                    const std::wstring& path, const char* what) {
+                    std::wstring (*pathOf)(const std::string&), const char* what) {
     namespace R = ue_wrap::reflection;
     CachedAsset& c = cache[name];
     if (c.ptr && R::IsLiveByIndex(c.ptr, c.idx)) return c.ptr;
@@ -61,16 +78,18 @@ void* ResolveCached(std::map<std::string, CachedAsset>& cache, const std::string
         c.tried = false;  // the asset existed before; re-probe
     }
     const uint64_t now = NowMs();
-    if (c.tried && (now - c.lastTryMs) < kMissRetryMs) return nullptr;  // known-missing: throttled
+    if (c.tried && (now - c.lastTryMs) < c.retryMs) return nullptr;  // known-missing: throttled
     c.tried = true;
     c.lastTryMs = now;
-    c.ptr = ue_wrap::asset_load::LoadObjectByPath(path.c_str());
+    c.ptr = ue_wrap::asset_load::LoadObjectByPath(pathOf(name).c_str());
     if (c.ptr) {
         c.idx = R::InternalIndexOf(c.ptr);
+        c.retryMs = 0;
         UE_LOGI("client_model: skin '%s' %s ready (%p)", name.c_str(), what, c.ptr);
     } else {
-        UE_LOGW("client_model: skin '%s' %s NOT loadable (pak absent on this machine?) -- "
-                "native kel fallback", name.c_str(), what);
+        if (c.retryMs == 0)
+            UE_LOGW("client_model: skin '%s' %s NOT loadable (pak absent on this machine?)", name.c_str(), what);
+        c.retryMs = c.retryMs == 0 ? kMissRetryMs : std::min(c.retryMs * 2, kMissRetryMaxMs);
     }
     return c.ptr;
 }
@@ -83,54 +102,29 @@ bool IsNativeSkin(const std::string& name) {
 
 void* GetSkinMesh(const std::string& name) {
     if (IsNativeSkin(name) || !coop::skins::IsValidSkinName(name)) return nullptr;
-    // Builtin kerfur skins: the game's own kerfurOmegaV1_Skeleton bodies,
-    // loaded by asset path (no pak; materials ship with the mesh).
-    if (const wchar_t* builtin = coop::skins::BuiltinSkinPath(name))
-        return ResolveCached(g_meshCache, name, builtin, "mesh");
-    const std::wstring w = Widen(name);
-    // Package <name>, object kerfurOmega_KelSkin: the converter splices every
-    // model into the kel-skin template and does not rename the export
-    // under its own package; the package path disambiguates from the
-    // game's own kerfurOmega_KelSkin.
-    return ResolveCached(g_meshCache, name,
-                         L"/Game/Mods/VOTVCoop/" + w + L".kerfurOmega_KelSkin", "mesh");
+    // Builtin kerfur skins are the game's own kerfurOmegaV1_Skeleton bodies (no pak; materials ship with the mesh).
+    return ResolveCached(g_meshCache, name, &MeshPathOf, "mesh");
 }
 
 void* GetSkinTexture(const std::string& name) {
     if (IsNativeSkin(name) || !coop::skins::IsValidSkinName(name)) return nullptr;
     if (coop::skins::BuiltinSkinPath(name)) return nullptr;  // builtins carry their own materials
-    const std::wstring w = Widen(name);
-    return ResolveCached(g_texCache, name,
-                         L"/Game/Mods/VOTVCoop/tex_" + w + L".tex_" + w, "texture");
+    return ResolveCached(g_texCache, name, &TexturePathOf, "texture");
 }
 
-namespace {
-// Did the resolver DECLINE to ask, rather than ask and fail? Mirrors ResolveCached's own
-// throttle test, so the two cannot drift into different ideas of "known missing".
-bool ProbeWasThrottled(std::map<std::string, CachedAsset>& cache, const std::string& name) {
-    auto it = cache.find(name);
-    if (it == cache.end()) return false;           // never asked at all -> a real answer follows
-    const CachedAsset& c = it->second;
-    return !c.ptr && c.tried && (NowMs() - c.lastTryMs) < kMissRetryMs;
-}
-}  // namespace
-
-Wearable CanWearSkin(const std::string& name) {
+bool CanWearSkin(const std::string& name) {
     // Ships with the game: no pak to be missing.
-    if (IsNativeSkin(name) || coop::skins::BuiltinSkinPath(name)) return Wearable::Yes;
-    // SAMPLED BEFORE THE PROBE, and the order is the whole point. `GetSkinMesh` REFRESHES
-    // the throttle stamp when it asks and fails, so asking afterwards always says "throttled"
-    // -- which made this function answer `Unknown` forever for a genuinely absent skin and
-    // `No` never. Measured on a real run: a host whose ini named a missing pak never degraded
-    // its body and never told the player.
-    const bool meshDeclined = ProbeWasThrottled(g_meshCache, name);
-    if (!GetSkinMesh(name)) return meshDeclined ? Wearable::Unknown : Wearable::No;
+    if (IsNativeSkin(name) || coop::skins::BuiltinSkinPath(name)) return true;
     // THE ATOMIC PAIR the apply insists on -- see ApplySkinToBody: a pak skin's mesh without
     // its atlas renders in the kel material, so the apply defers, and a gate that stopped at
     // the mesh would promise something the apply refuses.
-    const bool texDeclined = ProbeWasThrottled(g_texCache, name);
-    if (!GetSkinTexture(name)) return texDeclined ? Wearable::Unknown : Wearable::No;
-    return Wearable::Yes;
+    return GetSkinMesh(name) && GetSkinTexture(name);
+}
+
+void ForgetMisses() {
+    for (std::map<std::string, CachedAsset>* cache : {&g_meshCache, &g_texCache})
+        for (auto& [name, asset] : *cache)
+            if (!asset.ptr) asset.tried = false, asset.retryMs = 0;
 }
 
 bool ApplySkinToBody(void* mainPlayerActor, const std::string& name, void* nativeMesh) {

@@ -45,24 +45,6 @@ clock::time_point g_lastConverge{};
 // one per tick for as long as a pak stays missing.
 std::string g_lastUnwearable;
 
-// Whether a name resolves here, judged once a NAME and kept: `Unknown` never overturns a verdict, and a
-// new name is judged afresh.
-struct StickyVerdict {
-    std::string forName;
-    coop::client_model::Wearable verdict = coop::client_model::Wearable::Unknown;
-
-    coop::client_model::Wearable Look(const std::string& name) {
-        if (forName != name) {
-            forName = name;
-            verdict = coop::client_model::Wearable::Unknown;
-        }
-        if (const auto w = coop::client_model::CanWearSkin(name); w != coop::client_model::Wearable::Unknown)
-            verdict = w;
-        return verdict;
-    }
-};
-StickyVerdict g_pickVerdict, g_backupVerdict;
-
 std::mutex  g_uiMutex;          // guards g_skinUi and g_backupUi
 std::string g_skinUi, g_backupUi;
 
@@ -129,10 +111,9 @@ void RequestSkin(const std::string& name) {
         // that works.
         // THE SAME PREDICATE THE APPLY ENFORCES: asking for the mesh alone is weaker, since a
         // pak with a mesh but no atlas passes here and then fails to apply on the next tick.
-        // Refused only on a DEFINITE No: `Unknown` means the resolver declined to ask inside
-        // its retry window, and refusing a legitimate pick on a throttle would be a worse
-        // failure than letting the apply heal it.
-        if (coop::client_model::CanWearSkin(name) == coop::client_model::Wearable::No) {
+        // A click deserves a real question: a miss kept from an earlier one is asked of the disk again.
+        coop::client_model::ForgetMisses();
+        if (!coop::client_model::CanWearSkin(name)) {
             UE_LOGW("local_body: skin '%s' cannot be worn on this machine -- keeping '%s'; "
                     "not persisted and not announced", name.c_str(), g_skin.c_str());
             char line[256];
@@ -197,6 +178,8 @@ void Tick() {
         g_native = nullptr;
         g_nativeIdx = -1;
         g_applied = false;
+        // A miss kept from the load of this world says nothing of the world that stands now.
+        coop::client_model::ForgetMisses();
     }
     if (!g_native) {
         void* mesh = Pup::GetMeshPlayerVisibleAsset(local);
@@ -214,19 +197,13 @@ void Tick() {
     // in the join window, a deferral the resolver expects a retry to heal, would destroy the
     // player's saved skin and take it off every peer that COULD render it.
     //
-    // Only a DEFINITE `No` degrades the body. `Unknown` means the resolver declined to ask
-    // inside its retry window, so we keep trying the real choice and let the apply heal.
-    // THE VERDICT IS STICKY PER CHOICE, and `Unknown` never overturns one. The resolver
-    // refuses to re-probe inside a 5 s window, so a plain per-tick read alternates
-    // No -> Unknown -> No forever, and the worn body flip-flops between the fallback and a
-    // doomed re-apply every five seconds, warning the player each time. A decision this
-    // expensive to reach is kept until the CHOICE changes or the asset turns up.
+    // The question is asked each tick and its answer is the last probe's for a few seconds, so
+    // a missing pak keeps the body on the backup: it moves to the pick only when a probe finds it.
     static const std::string stock(coop::skins::kNativeSkinName);
-    const bool cannotWear = g_pickVerdict.Look(g_skin) == coop::client_model::Wearable::No;
+    const bool cannotWear = !coop::client_model::CanWearSkin(g_skin);
     // Where the choice cannot be worn here, the body wears the backup, and dr_kel where that cannot either.
     const std::string* body = &g_skin;
-    if (cannotWear)
-        body = g_backupVerdict.Look(g_backup) == coop::client_model::Wearable::No ? &stock : &g_backup;
+    if (cannotWear) body = coop::client_model::CanWearSkin(g_backup) ? &g_backup : &stock;
     const std::string& worn = *body;
     if (cannotWear && g_lastUnwearable != g_skin) {
         // ONCE PER CHOICE, not per tick: this is reached every tick while a chosen pak is

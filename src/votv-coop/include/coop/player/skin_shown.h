@@ -17,7 +17,7 @@
 
 namespace coop::skin_shown {
 
-// What this machine knows of a pak name: whether it can be worn here, None while the resolver has not answered.
+// What this machine knows of a pak name: whether it can be worn here, None for one not asked (past the bound).
 enum class Verdict : uint8_t { None, Yes, No };
 
 struct Shown {
@@ -25,8 +25,9 @@ struct Shown {
     bool notHere = false;  // the pak they wear cannot be worn here
 };
 
-// Pure: nothing said -> ""; a shipped skin -> it; a pak with Yes -> the pak; else the backup, `notHere` with No.
-Shown ShownOf(const coop::net::SkinRecord& record, Verdict verdict);
+// Pure: nothing said -> ""; a pak with Yes -> the pak; else the backup (a shipped skin is its own), dr_kel where that
+// cannot be worn either (`backupHere`), `notHere` with No.
+Shown ShownOf(const coop::net::SkinRecord& record, Verdict verdict, bool backupHere);
 
 // The pak names asked for one occupant of a slot, bounded so one player cannot make this machine ask without end.
 inline constexpr size_t kAskedNamesMax = 32;

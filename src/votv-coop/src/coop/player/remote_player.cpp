@@ -150,8 +150,7 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
     // The puppet wears the name skin_shown decided (docs/players.md): where this machine lacks a pak, that is its
     // wearer's backup. Every converter pak shares the kerfurOmegaV1 skeleton, so the local AnimClass drives it. The raw
     // mesh swap here is only for a skin that goes on whole, so a body whose picture did not load is never half dressed.
-    if (!coop::client_model::IsNativeSkin(skinName) &&
-        coop::client_model::CanWearSkin(skinName) == coop::client_model::Wearable::Yes) {
+    if (!coop::client_model::IsNativeSkin(skinName) && coop::client_model::CanWearSkin(skinName)) {
         if (void* customMesh = coop::client_model::GetSkinMesh(skinName)) {
             skin = customMesh;
             UE_LOGI("RemotePlayer::Spawn: skin '%s' -> mesh %p (anthro AnimClass %p kept)",

@@ -22,8 +22,8 @@ bool RunSelftest() {
             else if (firstFail.empty()) firstFail = what;
         };
         const auto shows = [&](const coop::net::SkinRecord& record, Verdict seen, const char* name, bool notHere,
-                               const std::string& what) {
-            const Shown s = ShownOf(record, seen);
+                               const std::string& what, bool backupHere = true) {
+            const Shown s = ShownOf(record, seen, backupHere);
             expect(s.name == name && s.notHere == notHere, what);
         };
         const coop::net::SkinRecord nothing{};
@@ -39,6 +39,8 @@ bool RunSelftest() {
         shows(pak, Verdict::None, "kerfur_maid", false, "a pak not asked yet shows the backup");
         shows(pak, Verdict::Yes, "hl_einstein_v1sc", false, "a pak found here shows");
         shows(pak, Verdict::No, "kerfur_maid", true, "a pak not here shows the backup");
+        shows(pak, Verdict::No, "dr_kel", true, "a backup that is not here either gives the stock body", false);
+        shows(shipped, Verdict::None, "dr_kel", false, "a shipped skin that is not here gives the stock body", false);
 
         AskedNames first;
         bool room = true;

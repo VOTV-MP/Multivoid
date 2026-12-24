@@ -22,8 +22,8 @@ bool IsNativeSkin(const std::string& name);
 // GUObjectArray-slot liveness revalidation: a level-change GC can collect a pak asset, so a cached
 // hit is IsLiveByIndex-checked and re-loaded when stale -- a plain IsLive would miss the
 // recycled-address case, since it dereferences the maybe-freed object itself. Null when the pak or
-// asset is missing, and the NULL result is cached too, so a missing pak is not re-probed per puppet
-// spawn; a rescue re-probe happens if the name is requested again after a Refresh-driven re-apply.
+// asset is missing. A miss is kept for a few seconds, so a missing pak is not asked of the disk per
+// puppet or per tick, and every caller inside them hears the same null (ForgetMisses ends it at once).
 void* GetSkinMesh(const std::string& name);
 
 // The skin's atlas texture (tex_<name> package), same cache discipline. Null
@@ -38,12 +38,13 @@ void* GetSkinTexture(const std::string& name);
 // very next tick -- two contradictory chat lines and two wire announces in consecutive
 // frames. A gate that does not ask what the operation asks is not a gate.
 //
-// `Unknown` is a THIRD value on purpose and never means "bad": the resolver returns null
-// WITHOUT asking inside its retry window, so treating a throttled miss as an absence would
-// hide an installed skin from the picker until the player found the Refresh button. A caller
-// deciding whether to REFUSE must act on `No` alone. Game thread (it may load).
-enum class Wearable : uint8_t { Unknown, Yes, No };
-Wearable CanWearSkin(const std::string& name);
+// One answer for everyone: true for a skin that ships with the game, else whether both halves of
+// the pak skin load, a kept miss answering as the last probe did. Game thread (it may load).
+bool CanWearSkin(const std::string& name);
+
+// The next question about a name that missed asks the disk again: a rescan of the installed skins
+// and a player's own pick say so. A loaded asset is left as it is.
+void ForgetMisses();
 
 // THE apply path -- local pawn, fresh puppet and mid-session change all route here. Writes BOTH
 // body slots, mesh_playerVisible and the inherited ACharacter::Mesh, which is the two-body

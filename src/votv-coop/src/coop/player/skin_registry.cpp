@@ -335,6 +335,7 @@ void RequestUsabilityScan(std::vector<std::string> names) {
     UE_ASSERT_GAME_THREAD("skins::RequestUsabilityScan");
     g_pendingNames = std::move(names);
     g_verdicts.clear();   // a rescan re-asks: the paks on disk may have changed
+    coop::client_model::ForgetMisses();
 }
 
 Usable UsabilityOf(const std::string& name) {
@@ -345,7 +346,6 @@ Usable UsabilityOf(const std::string& name) {
 
 void ResolvePending(int budget) {
     UE_ASSERT_GAME_THREAD("skins::ResolvePending (LoadObject)");
-    std::vector<std::string> deferred;   // throttled this pass; put back at the END (see below)
     while (budget > 0) {
         if (g_pendingNames.empty()) break;
         std::string name = std::move(g_pendingNames.back());
@@ -362,31 +362,12 @@ void ResolvePending(int budget) {
         // apply: a pak carrying a mesh but no `tex_<name>` passes it and then fails to
         // apply, which would show the skin in the picker and refuse it on click. One
         // predicate for the gate, the picker and the fallback.
-        const coop::client_model::Wearable w = coop::client_model::CanWearSkin(name);
-        if (w == coop::client_model::Wearable::Unknown) {
-            // A THROTTLED MISS IS NOT AN ABSENCE. `GetSkinMesh` returns null without asking
-            // inside its retry window, and recording that as `No` would hide a perfectly
-            // installed skin until the player found the Refresh button.
-            //
-            // DEFERRED TO THE END, NOT PUT BACK AND ABANDONED. The queue pops from the back, so
-            // returning a throttled name to the back re-popped the same one next tick and stalled
-            // the WHOLE pass for the length of the retry window -- and the most reliable source of
-            // that throttle is local_body's own per-tick probe of the player's current skin, i.e.
-            // exactly the state this feature exists for. Hold it aside and keep going.
-            deferred.push_back(std::move(name));
-            continue;
-        }
-        const bool ok = (w == coop::client_model::Wearable::Yes);
+        const bool ok = coop::client_model::CanWearSkin(name);
         if (!ok)
             UE_LOGI("skin_registry: '%s' is listed by a pak but cannot be worn here -- hidden "
                     "from the picker (another mod's pak, or a skin pak for a different game "
                     "version)", name.c_str());
         g_verdicts[std::move(name)] = ok ? Usable::Yes : Usable::No;
-    }
-    if (!deferred.empty()) {
-        g_pendingNames.insert(g_pendingNames.begin(),
-                              std::make_move_iterator(deferred.begin()),
-                              std::make_move_iterator(deferred.end()));
     }
 }
 

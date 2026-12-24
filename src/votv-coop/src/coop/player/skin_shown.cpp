@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <map>
 
 namespace coop::skin_shown {
 namespace {
@@ -32,37 +31,18 @@ struct Slot {
 
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
-// The verdicts, by pak name, for the process.
-std::map<std::string, Verdict> g_verdicts;
-
 std::vector<ChangedFn>& Subscribers() {
     static std::vector<ChangedFn> v;
     return v;
 }
 
-// The verdict of a pak name, asked for when none is held, and again for a No when `recheck`. The resolver declining to
-// ask (Unknown, inside its own retry window) leaves the last verdict standing.
-Verdict VerdictOf(const std::string& name, bool recheck) {
-    const auto it = g_verdicts.find(name);
-    const Verdict held = it == g_verdicts.end() ? Verdict::None : it->second;
-    if (held == Verdict::Yes || (held == Verdict::No && !recheck)) return held;
-    const coop::client_model::Wearable answer = coop::client_model::CanWearSkin(name);
-    if (answer == coop::client_model::Wearable::Unknown) return held;
-    const Verdict now = answer == coop::client_model::Wearable::Yes ? Verdict::Yes : Verdict::No;
-    g_verdicts[name] = now;
-    return now;
-}
-
-// The shown name on a slot's puppet.
+// The shown name on a slot's puppet. What is decided here can be worn; an apply that fails is left to the next
+// converge.
 void PutOnBody(coop::RemotePlayer& puppet, const State& state) {
-    if (state.shown.empty() || puppet.ApplySkin(state.shown)) return;
-    // A pak found wearable is left to the next converge; a backup that does not go on (its pak is missing here) gives
-    // the stock body.
-    const bool pakShown = state.record.tag == 1 && state.shown == state.record.value;
-    if (!pakShown) puppet.ApplySkin(coop::skins::kNativeSkinName);
+    if (!state.shown.empty()) puppet.ApplySkin(state.shown);
 }
 
-void Decide(int slot, bool recheck) {
+void Decide(int slot) {
     UE_ASSERT_GAME_THREAD("skin_shown::Decide");
     if (slot < 0 || slot >= coop::roster_ledger::kMaxSlots) return;
     const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);
@@ -79,14 +59,17 @@ void Decide(int slot, bool recheck) {
     Verdict verdict = Verdict::None;
     if (record.tag == 1) {
         if (s.asked.Admit(record.value)) {
-            verdict = VerdictOf(record.value, recheck);
+            verdict = coop::client_model::CanWearSkin(record.value) ? Verdict::Yes : Verdict::No;
         } else if (!s.boundSaid) {
             s.boundSaid = true;
             UE_LOGW("skin_shown: slot %d has named more than %zu pak skins -- the rest show their backup", slot,
                     kAskedNamesMax);
         }
     }
-    Shown shown = ShownOf(record, verdict);
+    // A backup nobody will see is not asked of the disk.
+    const bool backupHere =
+        verdict == Verdict::Yes || coop::client_model::CanWearSkin(coop::skins::BackupName(record.backup));
+    Shown shown = ShownOf(record, verdict, backupHere);
     std::string worn = coop::net::WornName(record, &coop::skins::BackupName);
     const bool changed = worn != s.state.worn || shown.name != s.state.shown || shown.notHere != s.state.notHere;
     s.state.worn = std::move(worn);
@@ -100,19 +83,20 @@ void Decide(int slot, bool recheck) {
     for (ChangedFn fn : Subscribers()) fn(slot);
 }
 
-void OnRecord(int slot, const coop::net::SkinRecord&) { Decide(slot, false); }
+void OnRecord(int slot, const coop::net::SkinRecord&) { Decide(slot); }
 
 // The ledger cleared this slot's state before it told this: the new occupant starts from its own record.
 void OnReplaced(int slot, const coop::roster_ledger::Row&, const coop::roster_ledger::Row& incoming) {
-    if (incoming.occupied()) Decide(slot, false);
+    if (incoming.occupied()) Decide(slot);
 }
 
 }  // namespace
 
-Shown ShownOf(const coop::net::SkinRecord& record, Verdict verdict) {
+Shown ShownOf(const coop::net::SkinRecord& record, Verdict verdict, bool backupHere) {
     if (record == coop::net::SkinRecord{}) return {};
     if (record.tag == 1 && verdict == Verdict::Yes) return {record.value, false};
-    return {coop::skins::BackupName(record.backup), record.tag == 1 && verdict == Verdict::No};
+    const char* backup = backupHere ? coop::skins::BackupName(record.backup) : coop::skins::kNativeSkinName;
+    return {backup, record.tag == 1 && verdict == Verdict::No};
 }
 
 bool AskedNames::Admit(const std::string& name) {
@@ -129,7 +113,7 @@ const State& Of(int slot) {
 }
 
 void Converge() {
-    for (int slot = 0; slot < coop::roster_ledger::kMaxSlots; ++slot) Decide(slot, true);
+    for (int slot = 0; slot < coop::roster_ledger::kMaxSlots; ++slot) Decide(slot);
 }
 
 void Subscribe(ChangedFn fn) {
