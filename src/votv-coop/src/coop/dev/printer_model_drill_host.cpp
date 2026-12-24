@@ -25,6 +25,7 @@
 #include "ue_wrap/engine/engine_procmesh.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -43,7 +44,7 @@ namespace PX  = ue_wrap::engine::procmesh;
 namespace {
 
 constexpr uint32_t kSamplesALine = 100;  // about ten seconds of a print
-constexpr float kPrinterAsideCm = 200.f;  // off: from the printer asked to print to the one the screen looks at
+constexpr float kPrinterGapCm = 100.f;  // off: between the printer asked to print and the one the screen looks at
 
 enum class H {
     Start, Lone, Guest, Picture, Press, Job, End, Held, Leaving, Alone, AlonePrint, Rejoin,  // print (Picture, Press: join too)
@@ -150,9 +151,15 @@ bool Print(const char* key) {
 // later, which would print a model picked on it by then.
 bool StandPrinters() {
     g_askedOn.Set(PDD::SpawnPrinter());
-    g_watched.Set(PDD::SpawnPrinter(kPrinterAsideCm));
-    if (g_askedOn.Get() && g_watched.Get()) return true;
-    Invalid("the host's two printers did not spawn");
+    ue_wrap::FVector at{}, size{};
+    if (!g_askedOn.Get() || !E::GetActorBounds(g_askedOn.Get(), true, at, size)) {
+        Invalid("the host's printer did not spawn, or its size was not read");
+        return false;
+    }
+    // Clear of the first whichever way the host looks: twice the half diagonal, and the gap.
+    g_watched.Set(PDD::SpawnPrinter(2.f * std::hypot(size.X, size.Y) + kPrinterGapCm));
+    if (g_watched.Get()) return true;
+    Invalid("the host's second printer did not spawn");
     return false;
 }
 

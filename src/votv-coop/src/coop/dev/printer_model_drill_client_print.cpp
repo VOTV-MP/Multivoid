@@ -67,6 +67,7 @@ std::optional<D::AimedGrab> g_grab;
 float g_speed = 0.f;
 bool g_bLanded = false, g_cLanded = false, g_answeredKept = false;
 int g_settled = 0;
+int g_unseen = 0;                       // ticks since the host said its objects with one of them not here
 
 // ---- the job ------------------------------------------------------------------------------------------------------------
 
@@ -314,7 +315,11 @@ void Kept() {
     Shape shape[3];
     for (int i = 0; i < 3; ++i) {
         if (!Here(tags[i], obj[i], shape[i])) {
-            Late("the host's three objects never stood again", kJoinBoundMs);
+            // What the host holds was sent ahead of its word about the last of the three.
+            std::string rest;
+            if (!Ended() && Rest("tex c ", &rest) && ++g_unseen > kFollowTicks)
+                Fail("the host's object %c has no copy here after the rejoin", tags[i]);
+            Late("the host never said its three objects again", kJoinBoundMs);
             return;
         }
     }
@@ -449,7 +454,7 @@ void PrintReset() {
     g_wantSections = 0;
     g_speed = 0.f;
     g_bLanded = g_cLanded = g_answeredKept = false;
-    g_settled = 0;
+    g_settled = g_unseen = 0;
 }
 
 }  // namespace coop::dev::printer_model_drill::detail::guest
