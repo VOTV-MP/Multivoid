@@ -182,6 +182,7 @@ const FunctionCheck kFunctions[] = {
     {P::name::ActorClass,               P::name::SetActorLocationFn,         Severity::Critical, "pose apply (puppet drive)"},
     {P::name::ActorClass,               P::name::GetActorRotationFn,         Severity::Critical, "pose yaw read"},
     {P::name::ActorClass,               P::name::SetActorRotationFn,         Severity::Critical, "pose yaw apply"},
+    {P::name::ActorClass,               P::name::SetActorLocationAndRotationFn, Severity::Critical, "every streamed copy's place and turn"},
     {P::name::PawnClassName,            P::name::GetControllerFn,            Severity::Critical, "controller resolution"},
     // --- Important: gameplay UFunctions ---
     {P::name::ActorClass,               P::name::SetActorTickEnabledFn,      Severity::Important, "puppet tick gating"},

@@ -62,7 +62,7 @@ public:
 
 private:
     void AdvanceInterp();   // advance the open window to now (mirrors RemotePlayer::AdvanceInterp)
-    bool ApplyToEngine();   // SetActorLocation + SetActorRotation + DriveCharacterMovement; false if a transform write failed
+    bool ApplyToEngine();   // the place and turn + DriveCharacterMovement; false if a transform write failed
     void RefreshFloor(void* actor);  // a floor mirror: the engine's floor at curPos_, when the mirror has moved enough
 
     // Receiver-side interpolation state (game thread only; the engine path is single-threaded).
@@ -75,7 +75,7 @@ private:
     ue_wrap::FVector errorPos_{};            // cached (target - cur) at packet arrival; applied dAlpha/frame
     float            errorYaw_       = 0.f;
     float            curBodyYaw_     = 0.f;   // interpolated VISIBLE-body (ACharacter::Mesh) world yaw
-    float            targetBodyYaw_  = 0.f;   //   (driven onto the mirror mesh each frame after SetActorRotation)
+    float            targetBodyYaw_  = 0.f;   //   (driven onto the mirror mesh each frame after the actor's own turn)
     float            errorBodyYaw_   = 0.f;   //   cached (target-cur) at packet; applied dAlpha/frame (shortest-arc)
     coop::LerpWindow window_;                // shared interp timing (same one RemotePlayer owns)
     ue_wrap::FVector curLookAt_{};           // streamed kerfur head-look WORLD target (NOT interpolated --

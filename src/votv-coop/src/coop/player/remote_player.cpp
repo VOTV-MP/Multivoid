@@ -561,10 +561,9 @@ void RemotePlayer::ApplyToEngine() {
         // The wire carries the source's actor Z (the capsule centre, MTA's vPos shape, unaffected by BP
         // init transients), and the puppet's actor is the wire pose unchanged: both ends are
         // mainPlayer_C, so no actor-level Z or yaw offset exists.
-        E::SetActorLocation(actor_, WorldPosForWrite());
-        // bodyYaw_ (the presentation), not curYaw_ (the wire truth): standing, the body holds so the
+        // The yaw is bodyYaw_ (the presentation), not curYaw_ (the wire truth): standing, the body holds so the
         // head can lead.
-        E::SetActorRotation(actor_, ue_wrap::FRotator{0.f, shownYaw, 0.f});
+        E::SetActorLocationAndRotation(actor_, WorldPosForWrite(), ue_wrap::FRotator{0.f, shownYaw, 0.f});
     }
 
     // The flashlight cone: drive the puppet's lag_fl spring arm pitch so the cone points where the

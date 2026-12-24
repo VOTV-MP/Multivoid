@@ -291,20 +291,6 @@ FRotator BoltFacingAt(const Copy& c, float t) {
     return FacingOf(unit);
 }
 
-// AActor::K2_SetActorLocationAndRotation as a teleport (no sweep): one call for a bolt's place and facing. Each call builds
-// its own frame (ParamFrame allocates it), so nothing here is reused between calls.
-bool MoveBolt(void* actor, const FVector& at, const FRotator& facing) {
-    void* fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"K2_SetActorLocationAndRotation");
-    if (!fn) return false;
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid()) return false;
-    f.SetRaw(L"NewLocation", &at, sizeof(at));
-    f.SetRaw(L"NewRotation", &facing, sizeof(facing));
-    f.Set<bool>(L"bSweep", false);
-    f.Set<bool>(L"bTeleport", true);
-    return ue_wrap::Call(actor, f);
-}
-
 float Dist3(const FVector& a, const FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -353,7 +339,7 @@ const char* Advance(Copy& c, void* actor, uint64_t age, uint64_t now) {
     if (c.hit && age >= c.hitMs) {
         if (!bolt) return kWhyImpact;
         const FVector at{c.hitAt[0], c.hitAt[1], c.hitAt[2]};
-        MoveBolt(actor, at, BoltFacingAt(c, static_cast<float>(c.hitMs) / 1000.0f));
+        ue_wrap::engine::SetActorLocationAndRotation(actor, at, BoltFacingAt(c, static_cast<float>(c.hitMs) / 1000.0f));
         c.stuck   = true;
         c.stuckMs = now;
         return nullptr;
@@ -361,7 +347,7 @@ const char* Advance(Copy& c, void* actor, uint64_t age, uint64_t now) {
     const float   t  = static_cast<float>(age) / 1000.0f;
     const FVector at = PositionAt(c, t);
     if (bolt)
-        MoveBolt(actor, at, BoltFacingAt(c, t));
+        ue_wrap::engine::SetActorLocationAndRotation(actor, at, BoltFacingAt(c, t));
     else
         E::SetActorLocation(actor, at);
     return nullptr;

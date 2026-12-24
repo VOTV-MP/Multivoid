@@ -12,11 +12,11 @@
 //   * trash_clump_pose_stream.cpp -- a std::unordered_map<eid, ActiveDrive>, ONE per
 //                        host-driven trash clump.
 // All feed BeginLerpToPose (record a pose) and AdvanceLerp (show, EVERY tick and every frame between two,
-// coop/session/frame_step). GAME-THREAD only: SetActorLocation and SetActorRotation are UFunction dispatches.
+// coop/session/frame_step). GAME-THREAD only: SetActorLocationAndRotation is a UFunction dispatch.
 
 #pragma once
 
-#include "ue_wrap/engine/engine.h"      // SetActorLocation / SetActorRotation
+#include "ue_wrap/engine/engine.h"      // SetActorLocationAndRotation
 #include "ue_wrap/core/reflection.h"  // IsLive
 #include "ue_wrap/core/types.h"       // FVector / FRotator
 
@@ -210,8 +210,7 @@ inline void BeginLerpToPose(ActiveDrive& d, const ue_wrap::FVector& nloc,
     d.renderedLoc = nloc;
     d.renderedRot = nrot;
     if (void* a = d.LiveActor()) {
-        E::SetActorLocation(a, nloc);
-        E::SetActorRotation(a, nrot);
+        E::SetActorLocationAndRotation(a, nloc, nrot);
     }
 }
 
@@ -234,11 +233,10 @@ inline void AdvanceLerp(ActiveDrive& d, uint64_t nowMs) {
     void* const a = d.LiveActor();
     if (!a) return;
     const PoseSample shown = ShowAt(d, nowMs);
-    // Dirty-gate: skip the SetActorLocation/Rotation (each a ParamFrame heap alloc + ProcessEvent) when
+    // Dirty-gate: skip the write (a ParamFrame heap alloc + ProcessEvent) when
     // neither position nor orientation moved beyond an epsilon since the LAST WRITTEN transform.
     if (WithinLerpEps(shown.loc, shown.rot, d.renderedLoc, d.renderedRot)) return;   // no redundant write
-    E::SetActorLocation(a, shown.loc);
-    E::SetActorRotation(a, shown.rot);
+    E::SetActorLocationAndRotation(a, shown.loc, shown.rot);
     d.renderedLoc = shown.loc;
     d.renderedRot = shown.rot;
 }
@@ -249,8 +247,7 @@ inline void WriteShown(const ActiveDrive& d) {
     if (!d.ring.count) return;
     void* const a = d.LiveActor();
     if (!a) return;
-    E::SetActorLocation(a, d.renderedLoc);
-    E::SetActorRotation(a, d.renderedRot);
+    E::SetActorLocationAndRotation(a, d.renderedLoc, d.renderedRot);
 }
 
 // Write the newest pose where the slide has not reached it, for a drive that ends with no pose of its own: the copy

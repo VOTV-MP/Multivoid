@@ -138,6 +138,10 @@ bool SetActorLocation(void* actor, const FVector& location);
 // AActor::K2_SetActorRotation (bTeleportPhysics=true). Game thread.
 bool SetActorRotation(void* actor, const FRotator& rotation);
 
+// AActor::K2_SetActorLocationAndRotation (bSweep=false, bTeleport=true): both in one move of the root and everything
+// attached to it, where the two calls above are two moves. For a copy written every frame. Game thread.
+bool SetActorLocationAndRotation(void* actor, const FVector& location, const FRotator& rotation);
+
 // USceneComponent::K2_GetComponentRotation (world); zero on failure. Game thread.
 FRotator GetComponentWorldRotation(void* component);
 

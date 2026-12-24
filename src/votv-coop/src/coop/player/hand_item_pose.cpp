@@ -112,8 +112,7 @@ void DriveMirror(void* mirrorActor, coop::RemotePlayer* pup, const float relPos[
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
             W[i][j] = Q[i][0] * V[0][j] + Q[i][1] * V[1][j] + Q[i][2] * V[2][j];
-    E::SetActorLocation(mirrorActor, pos);
-    E::SetActorRotation(mirrorActor, RotatorFromRows(W));
+    E::SetActorLocationAndRotation(mirrorActor, pos, RotatorFromRows(W));
 }
 
 }  // namespace coop::hand_item_pose

@@ -324,8 +324,7 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
     if (it != g_mirrors.end()) {
         // Keepalive re-announce of a known entity: refresh the pose.
         if (R::IsLiveByIndex(it->second.actor, it->second.idx)) {
-            E::SetActorLocation(it->second.actor, {p.x, p.y, p.z});
-            E::SetActorRotation(it->second.actor, {0.f, p.yaw, 0.f});
+            E::SetActorLocationAndRotation(it->second.actor, {p.x, p.y, p.z}, {0.f, p.yaw, 0.f});
             return;
         }
         g_mirrors.erase(it);   // dead mirror (engine reclaim) -- respawn below
@@ -422,8 +421,7 @@ void OnPoseMsg(const coop::net::OwnerEntityPosePayload& p, int senderPeerSlot) {
     auto it = g_mirrors.find(Key(senderPeerSlot, p.seq));
     if (it == g_mirrors.end()) return;  // unknown: the keepalive Spawn re-delivers
     if (!R::IsLiveByIndex(it->second.actor, it->second.idx)) { g_mirrors.erase(it); return; }
-    E::SetActorLocation(it->second.actor, {p.x, p.y, p.z});
-    E::SetActorRotation(it->second.actor, {0.f, p.yaw, 0.f});
+    E::SetActorLocationAndRotation(it->second.actor, {p.x, p.y, p.z}, {0.f, p.yaw, 0.f});
 }
 
 void OnDestroyMsg(const coop::net::OwnerEntityDestroyPayload& p, int senderPeerSlot) {

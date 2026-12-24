@@ -174,6 +174,7 @@ void* g_getUpFn = nullptr;
 void* g_getRotFn = nullptr;
 void* g_getVelFn = nullptr;
 void* g_setRotFn = nullptr;
+void* g_setLocRotFn = nullptr;
 void* g_setTickFn = nullptr;
 void* g_isTickFn = nullptr;
 void* g_getScaleFn = nullptr;
@@ -192,6 +193,7 @@ bool ResolveActorFns() {
         if (!g_getRotFn) g_getRotFn = R::FindFunction(g_actorClass, P::name::GetActorRotationFn);
         if (!g_getVelFn) g_getVelFn = R::FindFunction(g_actorClass, P::name::GetActorVelocityFn);
         if (!g_setRotFn) g_setRotFn = R::FindFunction(g_actorClass, P::name::SetActorRotationFn);
+        if (!g_setLocRotFn) g_setLocRotFn = R::FindFunction(g_actorClass, P::name::SetActorLocationAndRotationFn);
         if (!g_setTickFn) g_setTickFn = R::FindFunction(g_actorClass, P::name::SetActorTickEnabledFn);
         if (!g_isTickFn) g_isTickFn = R::FindFunction(g_actorClass, P::name::IsActorTickEnabledFn);
         if (!g_getScaleFn) g_getScaleFn = R::FindFunction(g_actorClass, P::name::GetActorScale3DFn);
@@ -388,6 +390,20 @@ bool SetActorRotation(void* actor, const FRotator& rotation) {
     ParamFrame f(g_setRotFn);
     f.SetRaw(L"NewRotation", &rotation, sizeof(rotation));
     f.Set<bool>(L"bTeleportPhysics", true);
+    if (!Call(actor, f)) return false;
+    return f.Get<bool>(L"ReturnValue");
+}
+
+bool SetActorLocationAndRotation(void* actor, const FVector& location, const FRotator& rotation) {
+    if (!actor || !ResolveActorFns() || !g_setLocRotFn) {
+        UE_LOGE("engine: SetActorLocationAndRotation unresolved (fn=%p)", g_setLocRotFn);
+        return false;
+    }
+    ParamFrame f(g_setLocRotFn);
+    f.SetRaw(L"NewLocation", &location, sizeof(location));
+    f.SetRaw(L"NewRotation", &rotation, sizeof(rotation));
+    f.Set<bool>(L"bSweep", false);
+    f.Set<bool>(L"bTeleport", true);
     if (!Call(actor, f)) return false;
     return f.Get<bool>(L"ReturnValue");
 }

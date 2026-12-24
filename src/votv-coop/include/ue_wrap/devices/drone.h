@@ -37,7 +37,7 @@ bool IsActive(void* drone);
 // pose. Game thread.
 bool ReadPose(void* drone, FVector& loc, FRotator& rot);
 
-// CLIENT mirror: snap the drone to the streamed transform. SetActorLocation + SetActorRotation.
+// CLIENT mirror: snap the drone to the streamed transform, in one move.
 bool DriveMirror(void* drone, const FVector& loc, const FRotator& rot);
 
 // CLIENT mirror: stop the drone's own ReceiveTick (its flight integrator) so it can't fly on its

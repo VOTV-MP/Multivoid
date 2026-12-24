@@ -78,7 +78,7 @@ private:
     float sentPitch_ = 0.f, sentYaw_ = 0.f, sentRoll_ = 0.f;
 
     void AdvanceInterp();   // advance the open window to now (mirrors Npc::AdvanceInterp)
-    void ApplyToEngine();   // SetActorLocation + SetActorRotation (FULL rotation; no CMC, no kerfur)
+    void ApplyToEngine();   // the place and turn (FULL rotation; no CMC, no kerfur)
 
     // Receiver-side interpolation state (game thread only; the engine path is single-threaded).
     ue_wrap::FVector curPos_{};
@@ -103,11 +103,9 @@ private:
     bool             dirty_   = true;  // unapplied change to push to the engine
 
     // [WA-TRACE client-drive] state: a 1 Hz per-mirror step and state log, plus the engine-write
-    // RESULTS. K2_SetActorLocation and K2_SetActorRotation CAN fail silently -- a static-mobility
-    // root does exactly that -- and an earlier ApplyToEngine discarded both returns.
-    uint64_t dbgLastLogMs_   = 0;
-    bool     lastApplyLocOk_ = true;
-    bool     lastApplyRotOk_ = true;
+    // RESULT: the engine's move CAN fail silently, and a static-mobility root does exactly that.
+    uint64_t dbgLastLogMs_ = 0;
+    bool     lastApplyOk_  = true;
 };
 
 }  // namespace coop::element

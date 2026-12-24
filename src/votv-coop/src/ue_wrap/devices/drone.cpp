@@ -166,10 +166,7 @@ bool ReadPose(void* drone, FVector& loc, FRotator& rot) {
 }
 
 bool DriveMirror(void* drone, const FVector& loc, const FRotator& rot) {
-    if (!drone) return false;
-    bool ok = E::SetActorLocation(drone, loc);
-    ok = E::SetActorRotation(drone, rot) && ok;
-    return ok;
+    return drone && E::SetActorLocationAndRotation(drone, loc, rot);
 }
 
 namespace {

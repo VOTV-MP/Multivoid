@@ -576,6 +576,7 @@ void ActStep(coop::net::Session& s, void* player) {
         }
         coop::director::CallOnPlayer(player, L"dropGrabObject");
         LogTarget("DROPPED");
+        if (g_lapsLeft > 0) { Invalid("a walk of the long carry did not arrive"); return; }
         Go(Step::Rest);
         return;
     case Step::Rest: {
