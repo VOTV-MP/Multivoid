@@ -43,6 +43,7 @@
 #include "coop/interactables/desk_short_sync.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/interactables/drone_sync.h"
+#include "coop/world/easter_sync.h"
 #include "coop/world/event_cue_sync.h"
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/creatures/walker_lanes.h"
@@ -285,6 +286,7 @@ void ConnectReplayForSlot(int slot) {
     // The cue lane's late-join answer: re-send the live cosmetic cue emitters, so a mid-shower
     // joiner replays the emitter.
     coop::event_cue_sync::QueueConnectBroadcastForSlot(slot);
+    coop::easter_sync::QueueConnectBroadcastForSlot(slot);  // where the ominous bunny stands with its eggs
     coop::ambient_creature_sync::QueueConnectBroadcastForSlot(slot);  // every tree again
     coop::ambient_fixture_sync::QueueConnectBroadcastForSlot(slot);  // every hole, branch and warp arrow again
     coop::walker_lanes::OnPeerWorldReady(slot);  // every held walker's pose and the player it hunts, to the joiner alone: its copy holds the state until it is born

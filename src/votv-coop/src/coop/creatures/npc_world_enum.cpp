@@ -186,7 +186,14 @@ constexpr const wchar_t* kFireballGunOutputs[] = {L"fireball_C", nullptr};
 constexpr const wchar_t* kEvilErieOutputs[] = {L"erieDrag_C", nullptr};
 // A thrown plunger's projectile; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kPlungerOutputs[] = {L"plungerProjectile_C", nullptr};
+// An eaten bunny egg's spawner and the ominous bunny's end with its eggs still out mint the angry bunny, and that its lasers. A
+// client's bunny mints none (coop/world/spawn_authority). The ominous bunny itself is coop/world/easter_sync's to enrol.
+constexpr const wchar_t* kAngryBunny[] = {L"superHolyShitAngryBunny_C", nullptr};
+constexpr const wchar_t* kAngryBunnyOutputs[] = {L"doohickeyLazer_red_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
+    {L"bunnySpawner_C",          kAngryBunny},        // an eaten bunny egg's angry bunny
+    {L"ominousBunny_C",          kAngryBunny},        // the angry bunny its end brings
+    {L"superHolyShitAngryBunny_C", kAngryBunnyOutputs},  // the angry bunny's lasers
     {L"prop_bombBottle_C",       kFireOutputs},       // a bomb bottle's ground fires
     {L"cig_C",                   kFireOutputs},       // a cigarette's fire in the bed
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
