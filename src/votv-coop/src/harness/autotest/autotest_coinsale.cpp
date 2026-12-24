@@ -8,7 +8,10 @@
 //            is not told, or the second shot, after the drill lifts the refusal, does not sell it.
 //   twice    two shots before the answer send other than one ask, or the gun says "Cannot sell" to either.
 //   heldsale the host sells the coal it holds (red: the row coinsale_held_off), a coin is born, or the coal leaves its
-//            hand or the client is not told somebody holds it.
+//            hand or the client is not told somebody holds it. No shot: a guest's trace goes through its copy of a prop the
+//            host holds, so no guest can aim at one and the host's check is for a race. With the gun in its hand the guest
+//            sends the ask by the lane's own function.
+// A step of the drill's own that did not happen (a shot that reached no sale, an ask not sent) is INVALID.
 
 #include "harness/autotest.h"
 
@@ -21,6 +24,7 @@
 #include "coop/items/coingun_sync.h"
 #include "coop/net/protocol.h"
 #include "coop/notice/hint_feed.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/world/world_actor_sync.h"
@@ -38,8 +42,9 @@
 #include <string>
 
 // The HOST spawns the coal in front of the client's body; in heldsale in front of its own, and takes it into its hand. The
-// client takes a gun into its own (walking to the coal first in heldsale), turns its camera until its own trace is on the
-// coal, and shoots by the gun's use verb. How to run each arm, as mp.py arguments (give every run its own VOTVCOOP_CAN_DIR):
+// client takes a gun into its own, turns its camera until its own trace is on the coal, and shoots by the gun's use verb
+// (in heldsale it walks to the coal first and asks without aim or shot). How to run each arm, as mp.py arguments (give
+// every run its own VOTVCOOP_CAN_DIR):
 //   VOTVCOOP_RUN_COINSALE=1 VOTVCOOP_CAN_DIR=<folder> mp.py smoke --done-marker "rig: VERDICT coinsale PASS" --duration 600
 //   sold      as above
 //   refused   VOTVCOOP_COINSALE_ARM=refused  and  --host-config coinsale_refuse_all=1; its red adds
@@ -110,7 +115,7 @@ bool TakeGun(void*& gun) {
     });
 }
 
-// What the client's shots at the prop left, read in the task that fired them, before any answer can arrive.
+// What the client's shots at the prop left (in heldsale, its ask), read in the task that fired them, before any answer can arrive.
 struct Shot {
     coin::SaleSeen before, after;
     uint64_t seqBefore = 0;   // the hint feed's newest row
@@ -136,6 +141,25 @@ Shot Fire(void* gun, const fs::Target& t, int shots) {
     return s;
 }
 
+// CLIENT, the arm heldsale: the ask of a sale of the prop, sent by the lane's own function with no shot, once the hand
+// lane has announced the gun the host judges it against. False after a verdict.
+bool AskOfHeld(const fs::Target& t, Shot& s) {
+    if (!fs::Wait("the hand lane's announce of the gun", 60, [] {
+            bool a = false;
+            fs::OnGameThread([&] { a = coop::hand_item::OwnAnnounced(kGunClass); });
+            return a;
+        }))
+        return false;
+    fs::OnGameThread([&] {
+        void* prop = fs::FindProp(t);
+        s.before = coin::Sales();
+        s.seqBefore = coop::hint_feed::NewestSeq();
+        s.ran = coin::AskSaleOf(prop);
+    });
+    if (!s.ran) fs::Verdict(RV::Outcome::Invalid, "the ask of a sale of the held '%ls' was not sent", t.cls.c_str());
+    return s.ran;
+}
+
 // The shots sent one ask and the gun said nothing of them. False after a verdict.
 bool OneAsk(const Shot& s, int shots) {
     if (!s.ran) {
@@ -143,8 +167,12 @@ bool OneAsk(const Shot& s, int shots) {
         return false;
     }
     const uint32_t asked = s.after.asked - s.before.asked;
-    if (asked == 0 && !s.stands) {
-        fs::Verdict(RV::Outcome::Fail, "the refused item is gone: the shot sold it on the client and asked the host nothing");
+    if (asked == 0) {
+        if (s.stands)
+            fs::Verdict(RV::Outcome::Invalid, "%d shot(s) at one prop asked nothing and it stands: no shot reached a sale of it",
+                        shots);
+        else
+            fs::Verdict(RV::Outcome::Fail, "the refused item is gone: the shot sold it on the client and asked the host nothing");
         return false;
     }
     if (asked != 1) {
@@ -224,17 +252,23 @@ void RunClient() {
         fs::Verdict(RV::Outcome::Invalid, "the client could not walk to the coal the host holds");
         return;
     }
+    const bool heldsale = arm == "heldsale";
     void* gun = nullptr;
-    if (!TakeGun(gun) || !fs::AimAt(t)) return;
+    if (!TakeGun(gun) || (!heldsale && !fs::AimAt(t))) return;
     void* copy = nullptr;
     fs::OnGameThread([&] { copy = fs::FindProp(t); });
     Coins coins = CoinsNear(t.at);
     int points = Points();
     const int shots = arm == "twice" ? 2 : 1;
-    Shot s = Fire(gun, t, shots);
-    if (!OneAsk(s, shots)) return;
-    if (arm == "refused" || arm == "heldsale") {
-        const auto refusal = arm == "heldsale" ? coop::net::CoinGunResultCode::Held : coop::net::CoinGunResultCode::NotSellable;
+    Shot s;
+    if (heldsale) {
+        if (!AskOfHeld(t, s)) return;
+    } else {
+        s = Fire(gun, t, shots);
+        if (!OneAsk(s, shots)) return;
+    }
+    if (arm == "refused" || heldsale) {
+        const auto refusal = heldsale ? coop::net::CoinGunResultCode::Held : coop::net::CoinGunResultCode::NotSellable;
         coin::SaleSeen seen;
         if (!Answered(s, t, seen)) return;
         bool same = false;
@@ -255,7 +289,7 @@ void RunClient() {
             }))
             return;
         PS::Mark("client_refused_ok");
-        if (arm == "heldsale") {
+        if (heldsale) {
             fs::Wait("the host's verdict", fs::kStepSec, [&] { return PS::Peek("host_done", text); });
             UE_LOGI("coinsale: DONE on client (%s arm)", arm.c_str());
             return;
@@ -294,7 +328,7 @@ void RunHost() {
         const Coins now = CoinsNear(t.at);
         const int born = now.hosts + now.own - coins.hosts - coins.own;
         fs::Verdict(whole && inHand && born == 0 && Points() == points ? RV::Outcome::Pass : RV::Outcome::Fail,
-                    "a client's shot at the coal the host holds: refused as held; on the host the coal is %s and %s its hand, "
+                    "a client's ask to sell the coal the host holds: refused as held; on the host the coal is %s and %s its hand, "
                     "%d coin(s) born", whole ? "whole" : "gone", inHand ? "in" : "out of", born);
         PS::Mark("host_done");
         UE_LOGI("coinsale: DONE on host (%s arm)", arm.c_str());

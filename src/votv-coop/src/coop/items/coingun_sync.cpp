@@ -412,6 +412,15 @@ void Tick() {
 
 SaleSeen Sales() { return SaleSeen{g_asked, g_answered, g_muted, g_lastCode, g_lastPoints}; }
 
+bool AskSaleOf(void* prop) {
+    auto* s = LoadSession();
+    if (!prop || !s || !s->connected() || s->role() != coop::net::Role::Client) return false;
+    const uint32_t before = g_asked;
+    AskSale(*s, prop);
+    g_muteSellHint = false;   // no gun verb runs here, so no "Cannot sell" follows
+    return g_asked != before;
+}
+
 void OnReliableResult(const uint8_t* payload, int len) {
     // From the host alone: the host's receive edge refuses a client's copy (client_authorship.h). With the lane not
     // installed there is nothing to apply.

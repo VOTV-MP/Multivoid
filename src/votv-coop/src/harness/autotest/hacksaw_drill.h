@@ -45,7 +45,8 @@ std::string Show(const Reading& r);
 bool Parse(const std::string& s, Reading& r);
 
 int ScrapNear(const ue_wrap::FVector& at);
-int OthersNear(const fs::Target& t);   // every prop near but the target and the scrap: what a spill adds
+// Every prop near but the target, the scrap and what a player's hand shows: what a spill adds.
+int OthersNear(const fs::Target& t);
 // HOST: the scraps near that a client's process gave their element id, a birth this peer did not make.
 int GuestBornScrapNear(const ue_wrap::FVector& at);
 

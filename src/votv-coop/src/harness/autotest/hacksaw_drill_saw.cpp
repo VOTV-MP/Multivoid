@@ -252,7 +252,9 @@ int OthersNear(const fs::Target& t) {
                 ue_wrap::prop::FindNearest(t.at, false, nullptr, nullptr, {seen.data(), seen.size()});
             if (!r.prop || r.dist > kNearCm) break;
             seen.push_back(r.prop);
-            if (r.keyString == t.key || IsScrap(r.prop)) continue;
+            // What a hand shows (this peer's held item, the mirrors of the others') is no spill, and a hand fills
+            // between a count and its reading.
+            if (r.keyString == t.key || IsScrap(r.prop) || coop::hand_item::IsHandAxisActor(r.prop)) continue;
             ++n;
         }
     });

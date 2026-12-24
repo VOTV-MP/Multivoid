@@ -5,7 +5,9 @@
 //   done     the saw cuts on the client's copy and asks nothing (red: the row hacksaw_request_off), the copy goes by its
 //            own act, a scrap is born of a client, the peers count different scraps, or the spill is not once.
 //   refused  the host answers Done to a cut it was to refuse, the desk goes, or the saw does not end its cut.
-//   held     Done for a desk the host holds, the desk leaves its hand or goes, or scrap is born.
+//   held     a saw's ask for a desk the host holds is not refused, the desk leaves the host's hand or goes, or scrap is
+//            born. The guest does not aim: its trace goes through its copy of a prop the host holds, so no guest can aim at
+//            one and the host's check is for a race. With the saw in its hand it sends the ask by the lane's own function.
 //   late     the second client's saw, whose cut was not asked, completes on a desk the first cut had ended: it makes a
 //            scrap of its own (red: the row hacksaw_gone_off) (autotest_hacksaw_two.cpp).
 //   two      not one Done and one refusal, more than one set of scraps, or a scrap born of a client
@@ -16,6 +18,8 @@
 #include "hacksaw_drill.h"
 
 #include "coop/config/config.h"
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/container_break.h"
@@ -100,6 +104,42 @@ bool ClientCuts(const fs::Target& t, bool expectRefusal) {
     return expectRefusal || fs::Wait("the host's Done", fs::kStepSec, [&] { return cb::DoneAnswerCount() != done; });
 }
 
+// CLIENT, the arm `held`: the saw's ask for the desk the host holds, sent by the lane's own function with no aim and no
+// cut, and the host's refusal of it. False after a verdict.
+bool AsksOfHeld(const fs::Target& t) {
+    const uint32_t refused = cb::RefusedAnswerCount();
+    const uint32_t done = cb::DoneAnswerCount();
+    bool queued = false;
+    fs::OnGameThread([&] {
+        void* copy = fs::FindProp(t);
+        if (!copy) return;
+        const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(copy);
+        queued = cb::RequestSaw(t.key, eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid));
+    });
+    if (!queued) {
+        fs::Verdict(RV::Outcome::Invalid, "the saw's ask for the held '%ls' was not queued", t.cls.c_str());
+        return false;
+    }
+    if (!fs::Wait("the host's answer", fs::kStepSec, [&] {
+            return cb::RefusedAnswerCount() != refused || cb::DoneAnswerCount() != done || !fs::StillThere(t);
+        }))
+        return false;
+    if (cb::RefusedAnswerCount() == refused) {
+        fs::Verdict(RV::Outcome::Fail, "the host made the cut of '%ls' that it was to refuse", t.cls.c_str());
+        return false;
+    }
+    if (!fs::StillThere(t)) {
+        fs::Verdict(RV::Outcome::Fail, "the cut the host refused took '%ls' on the client's copy", t.cls.c_str());
+        return false;
+    }
+    if (cb::LastRefusalReason() != coop::net::kContainerBreakNotFound) {
+        fs::Verdict(RV::Outcome::Invalid, "the host refused the cut for another reason (%u) than its hold",
+                    cb::LastRefusalReason());
+        return false;
+    }
+    return true;
+}
+
 void RunClient() {
     if (!fs::HostPuppetUp()) return;
     PS::Mark("client_ready");
@@ -131,20 +171,15 @@ void RunClient() {
     PS::Mark("client_counted");
     if (!HostActs()) {
         if (!fs::Wait("the host counted", fs::kStepSec, [&] { return PS::Peek("host_counted", text); })) return;
-        if (!ClientCuts(t, keeps)) return;
+        if (!(held ? AsksOfHeld(t) : ClientCuts(t, keeps))) return;
         if (keeps) {
-            // The refusal is the event: the prop is whole here, and the saw's own end of the cut ran.
-            if (!fs::StillThere(t)) {
+            // `refused`: the refusal is the event, the prop is whole here and the saw's own end of the cut ran.
+            if (!held && !fs::StillThere(t)) {
                 fs::Verdict(RV::Outcome::Fail, "the cut the host refused took '%ls' on the client's copy", t.cls.c_str());
                 return;
             }
-            if (!hd::SawEnded()) {
+            if (!held && !hd::SawEnded()) {
                 fs::Verdict(RV::Outcome::Fail, "the saw did not end its cut after the host's refusal of '%ls'", t.cls.c_str());
-                return;
-            }
-            if (held && cb::LastRefusalReason() != coop::net::kContainerBreakNotFound) {
-                fs::Verdict(RV::Outcome::Invalid, "the host refused the cut for another reason (%u) than its hold",
-                            cb::LastRefusalReason());
                 return;
             }
             PS::Mark("client_refused_ok");
@@ -183,15 +218,15 @@ void RunHost() {
         if (!fs::Wait("the client counted", fs::kStepSec, [] { std::string s; return PS::Peek("client_counted", s); })) return;
         if (!hd::StartCut(t)) return;
     } else if (keeps) {
-        // The client reports the refusal it was answered and the saw's end of the cut; the desk stands on this copy too.
+        // The client reports the refusal it was answered; the desk stands on this copy too.
         if (!fs::WaitText("client_refused_ok", text)) return;
         const bool whole = fs::StillThere(t);
         const bool inHand = !held || fs::HostHolds(t);
         const int born = hd::ScrapNear(t.at) - before.scrap;
         fs::Verdict(whole && inHand && born == 0 ? RV::Outcome::Pass : RV::Outcome::Fail,
-                    "the host refused the client's cut of '%ls': the saw ended its cut; on the host the desk is %s%s, %d scrap born",
-                    t.cls.c_str(), whole ? "whole" : "gone", held ? (inHand ? " and in its hand" : " and out of its hand") : "",
-                    born);
+                    "the host refused the client's cut of '%ls': %s; on the host the desk is %s%s, %d scrap born", t.cls.c_str(),
+                    held ? "asked while the host held it" : "the saw ended its cut", whole ? "whole" : "gone",
+                    held ? (inHand ? " and in its hand" : " and out of its hand") : "", born);
         PS::Mark("host_done");
         UE_LOGI("hacksaw: DONE on host (%s arm)", arm.c_str());
         return;

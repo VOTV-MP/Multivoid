@@ -70,6 +70,10 @@ struct SaleSeen {
 };
 SaleSeen Sales();
 
+// CLIENT, dev: the ask a shot at `prop` sends, with no shot (the coinsale drill's arm heldsale: a guest cannot aim at a
+// prop the host holds). False when no ask was sent. Game thread.
+bool AskSaleOf(void* prop);
+
 // HOST, dev: ends the refusal of every sale that the row coinsale_refuse_all arms (the coinsale drill's second shot).
 // Game thread.
 void LiftSaleRefusal();
