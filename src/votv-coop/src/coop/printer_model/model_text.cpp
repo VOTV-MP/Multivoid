@@ -10,7 +10,6 @@
 #include <charconv>
 #include <cmath>
 #include <new>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -124,19 +123,12 @@ private:
         if (triangles > kObjMaxTriangles - out_.triangles) return Refusal::TooManyTriangles;
         out_.triangles += static_cast<uint32_t>(triangles);
         Hull* const h = CurrentHull();
-        // The importer makes a mesh of each o and g line with faces, a repeated name too: counted at its first face.
+        // The importer makes a mesh of each o and g line with faces and of each change of material, a repeated name too:
+        // counted at its first face. A material named again without a change is counted as well, so this is never under.
         if (partOpen_) {
-            if (h && ++hullParts_ > kObjMaxHulls) return Refusal::TooManyHulls;
-            if (!h && ++objects_ > kObjMaxObjects) return Refusal::TooManyObjects;
             partOpen_ = false;
-        }
-        // A usemtl name counts at its first face, a UCX_ one too: that prefix means a hull on a model's name alone.
-        if (materialOpen_) {
-            materialOpen_ = false;
-            if (sections_.insert(material_).second) {
-                if (sections_.size() > kObjMaxSections) return Refusal::TooManySections;
-                out_.sections = static_cast<uint32_t>(sections_.size());
-            }
+            if (h && ++hullParts_ > kObjMaxHulls) return Refusal::TooManyHulls;
+            if (!h && ++out_.parts > kObjMaxParts) return Refusal::TooManyParts;
         }
         if (!h) visible_ = true;
         if (h) {
@@ -167,7 +159,7 @@ private:
         if (!name.empty() && CheckName(name) != Refusal::None) return Refusal::BadName;
         if (++groupLines_ > kObjMaxGroupLines) return Refusal::TooManyGroupLines;
         const bool object = word == "o", group = word == "g";
-        if (object || group) partOpen_ = true;
+        partOpen_ = true;
         if (object) {
             sawO_ = true;
             object_ = name;
@@ -176,9 +168,6 @@ private:
             if (!sawG_) firstGroup_ = name;
             sawG_ = true;
             group_ = name;
-        } else {
-            material_ = name;
-            materialOpen_ = true;
         }
         if ((object || group) && IsCollisionName(name) &&
             std::none_of(hulls_.begin(), hulls_.end(), [name](const Hull& h) { return h.name == name; })) {
@@ -221,13 +210,10 @@ private:
     const bool keepMtllib_;
     ObjText& out_;
     uint32_t v_ = 0, vt_ = 0, vn_ = 0, groupLines_ = 0;
-    uint32_t objects_ = 0, hullParts_ = 0;  // o and g lines with faces: the visible ones, the UCX_ ones
-    bool partOpen_ = false;  // an o or g line with no face after it yet
+    uint32_t hullParts_ = 0;  // the UCX_ parts
+    bool partOpen_ = true;    // no face since the last o, g or usemtl line
     bool sawO_ = false, sawG_ = false;
     std::string_view object_, group_, firstGroup_;  // views into the input
-    std::string_view material_;              // the last usemtl line's name
-    bool materialOpen_ = false;              // with no face after it yet
-    std::unordered_set<std::string_view> sections_;
     std::vector<Hull> hulls_;
     std::vector<Corner> corners_;
     bool visible_ = false;                   // a face outside the UCX_ objects

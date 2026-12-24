@@ -18,9 +18,8 @@ const char* RefusalName(Refusal why) {
     case Refusal::TooManyCorners: return "a face of too many corners";
     case Refusal::TooManyVertices: return "too many vertices";
     case Refusal::TooManyTriangles: return "too many triangles";
-    case Refusal::TooManySections: return "too many sections";
     case Refusal::TooManyGroupLines: return "too many o, g and usemtl lines";
-    case Refusal::TooManyObjects: return "too many o and g parts";
+    case Refusal::TooManyParts: return "too many o, g and usemtl parts";
     case Refusal::TooManyHulls: return "too many UCX_ objects";
     case Refusal::HullVertices: return "too many vertices in a UCX_ object";
     case Refusal::HullTriangles: return "too many triangles in a UCX_ object";

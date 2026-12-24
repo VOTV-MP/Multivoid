@@ -21,11 +21,10 @@ inline constexpr size_t   kObjMaxLineBytes = 64u << 10;
 inline constexpr float    kObjMaxCoordinateCm = 1000.f;
 inline constexpr uint32_t kObjMaxTriangles = 200000;
 inline constexpr uint32_t kObjMaxAttributes = 400000;  // of v, of vt and of vn, each
-inline constexpr uint32_t kObjMaxSections = 32;        // distinct usemtl names with faces, UCX_ ones too
 inline constexpr uint32_t kObjMaxFaceCorners = 1024;
-inline constexpr uint32_t kObjMaxObjects = 32;         // o and g lines with faces after them, each counted, UCX_ apart
+inline constexpr uint32_t kObjMaxParts = 64;           // o, g and usemtl lines with faces after them, each counted, UCX_ apart
 inline constexpr uint32_t kObjMaxGroupLines = 4096;    // o, g and usemtl lines
-inline constexpr uint32_t kObjMaxHulls = 16;           // UCX_: distinct names, and o and g lines with faces after them
+inline constexpr uint32_t kObjMaxHulls = 16;           // UCX_: distinct names, and lines that open a part of one
 inline constexpr uint32_t kObjMaxHullVertices = 256;
 inline constexpr uint32_t kObjMaxHullTriangles = 512;
 
@@ -33,7 +32,7 @@ struct ObjText {
     std::string text;            // canonical; empty unless the read answered None
     bool sawMtllib = false;      // the input had a mtllib line
     uint32_t triangles = 0;
-    uint32_t sections = 0;       // the distinct usemtl names with faces
+    uint32_t parts = 0;          // what the game may make a mesh of, UCX_ apart
     uint32_t hulls = 0;
 };
 

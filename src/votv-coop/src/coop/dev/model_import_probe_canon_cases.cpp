@@ -238,7 +238,7 @@ bool WriteBound(Run& run, int which, const std::wstring& model) {
     if (why != VPM::Refusal::None) return Refused(run, "obj", why);
     why = VPM::ReadMtl(rawMtl, mtl);
     if (why != VPM::Refusal::None) return Refused(run, "mtl", why);
-    Note("canonical obj %zu bytes: %u sections, %u UCX_ objects, %u triangles", obj.text.size(), obj.sections, obj.hulls,
+    Note("canonical obj %zu bytes: %u parts, %u UCX_ objects, %u triangles", obj.text.size(), obj.parts, obj.hulls,
          obj.triangles);
     return Write(run, ObjPath(run.root, model), obj.text) && Write(run, ModelDir(run.root, model) + L"\\m.mtl", mtl);
 }

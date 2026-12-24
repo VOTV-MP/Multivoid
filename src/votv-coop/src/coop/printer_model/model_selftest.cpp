@@ -73,9 +73,10 @@ std::string Fan(uint32_t corners) {
     return f + "\n";
 }
 
-std::string Sections(int count) {
+// `count` usemtl lines, one face after each, over `names` names in turn.
+std::string Materials(int count, int names) {
     std::string s = kThree;
-    for (int i = 0; i < count; ++i) s += "usemtl m" + std::to_string(i) + "\nf 1 2 3\n";
+    for (int i = 0; i < count; ++i) s += "usemtl m" + std::to_string(i % names) + "\nf 1 2 3\n";
     return s;
 }
 
@@ -95,7 +96,7 @@ void ObjRows(Checker& check) {
         "f 1/1/1 2/1/1 3//1 4\ns off\n";
     ObjText out;
     check.Is(ReadObj(cube, true, out), Refusal::None, "an obj with negative indices reads");
-    check(out.text == canonical && out.sawMtllib && out.triangles == 2 && out.sections == 1,
+    check(out.text == canonical && out.sawMtllib && out.triangles == 2 && out.parts == 1,
           "the canonical text: positive indices, extra values and other lines gone, the first mtllib renamed");
     ObjText again;
     check(ReadObj(out.text, true, again) == Refusal::None && again.text == out.text, "a canonical obj reads as itself");
@@ -123,11 +124,11 @@ void ObjRows(Checker& check) {
     check.Is(Obj("#" + std::string(kObjMaxLineBytes, 'a') + "\n"), Refusal::LineTooLong, "a line over 64 KiB");
     check.Is(Obj(std::string(kObjMaxBytes + 1, '\n')), Refusal::TooLarge, "an obj over 32 MiB");
 
-    check.Is(Obj(Sections(32)), Refusal::None, "32 distinct sections");
-    check.Is(Obj(Sections(33)), Refusal::TooManySections, "33 distinct sections");
-    std::string repeated = kThree;
-    for (int i = 0; i < 100; ++i) repeated += "usemtl m\nf 1 2 3\n";
-    check(ReadObj(repeated, false, out) == Refusal::None && out.sections == 1, "a usemtl of one name again is one section");
+    check(ReadObj(Materials(64, 64), false, out) == Refusal::None && out.parts == 64, "64 materials");
+    check.Is(Obj(Materials(65, 65)), Refusal::TooManyParts, "65 materials");
+    check(ReadObj(Materials(64, 2), false, out) == Refusal::None && out.parts == 64, "two materials in turn, 64 times");
+    check.Is(Obj(Materials(65, 2)), Refusal::TooManyParts, "two materials in turn, 65 times");
+    check.Is(Obj(Materials(65, 1)), Refusal::TooManyParts, "one material named 65 times");
     std::string groups;
     for (uint32_t i = 0; i <= kObjMaxGroupLines; ++i) groups += "usemtl m\n";
     check.Is(Obj(groups), Refusal::TooManyGroupLines, "4097 usemtl lines");
@@ -150,19 +151,19 @@ void ObjRows(Checker& check) {
     check.Is(Obj(same + body), Refusal::None, "16 o lines of one UCX_ name with faces");
     check.Is(Obj(same + "o UCX_a\nf 1 2 3\n"), Refusal::TooManyHulls, "17 o lines of one UCX_ name with faces");
 
-    check.Is(Obj(Parts(32, false)), Refusal::None, "32 o lines with faces");
-    check.Is(Obj(Parts(33, false)), Refusal::TooManyObjects, "33 o lines with faces");
-    check.Is(Obj(Parts(33, true)), Refusal::TooManyObjects, "33 o lines of one repeated name");
-    check.Is(Obj(Parts(32, false) + "g q\nf 1 2 3\n"), Refusal::TooManyObjects, "a g line with a face counts too");
-    check.Is(Obj(Parts(32, false) + "o bare\no UCX_a\nf 1 2 3\ng in\nf 1 2 3\n"), Refusal::None,
+    check.Is(Obj(Parts(64, false)), Refusal::None, "64 o lines with faces");
+    check.Is(Obj(Parts(65, false)), Refusal::TooManyParts, "65 o lines with faces");
+    check.Is(Obj(Parts(65, true)), Refusal::TooManyParts, "65 o lines of one repeated name");
+    check.Is(Obj(Parts(64, false) + "g q\nf 1 2 3\n"), Refusal::TooManyParts, "a g line with a face counts too");
+    check.Is(Obj(Parts(64, false) + "o bare\no UCX_a\nf 1 2 3\ng in\nf 1 2 3\n"), Refusal::None,
              "neither a line with no face nor one of a UCX_ object counts");
 
     std::string materials = kThree;
-    for (int i = 0; i < 33; ++i) materials += "usemtl UCX_" + std::to_string(i) + "\nf 1 2 3\n";
-    check.Is(Obj(materials), Refusal::TooManySections, "33 usemtl names that start UCX_");
+    for (int i = 0; i < 65; ++i) materials += "usemtl UCX_" + std::to_string(i) + "\nf 1 2 3\n";
+    check.Is(Obj(materials), Refusal::TooManyParts, "65 usemtl names that start UCX_");
     std::string idle = kThree;
     for (int i = 0; i < 100; ++i) idle += "usemtl m" + std::to_string(i) + "\n";
-    check(ReadObj(idle + "f 1 2 3\n", false, out) == Refusal::None && out.sections == 1, "a usemtl with no face is no section");
+    check(ReadObj(idle + "f 1 2 3\n", false, out) == Refusal::None && out.parts == 1, "a usemtl with no face is no part");
     check(ReadObj(three + "g UCX_box\nf 1 2 3\no body\n" + Fan(515), false, out) == Refusal::None && out.hulls == 1,
           "an o line ends the g name before it");
     check(ReadObj(three + Fan(kObjMaxFaceCorners), false, out) == Refusal::None &&
