@@ -178,6 +178,7 @@ bool ApplyStates() {
     size_t n = 0;
     const Entry* entries = Entries(n);
     bool areaHasRow[kSectionCount] = {};
+    bool rowStands[kSectionCount] = {};   // the same before the search has its say: what a head line asks
     bool filterFailed = false;
     for (size_t i = 0; i < n; ++i) {
         void* const row = sec.row[i].Get();
@@ -211,6 +212,7 @@ bool ApplyStates() {
         }
         uint8_t vis = kCollapsed;
         if (st.shown) {
+            rowStands[entries[i].section] = true;
             vis = kSelfHitTestInvisible;
             if (searching) {
                 if (!sec.filterKnown[i]) {
@@ -241,7 +243,7 @@ bool ApplyStates() {
     for (int s = 0; s < kSectionCount; ++s) {
         void* const head = sections[s].head ? sec.head[s].Get() : nullptr;
         if (!head) continue;
-        const HeadText line = sections[s].head(side);
+        const HeadText line = sections[s].head(side, rowStands[s]);
         SetVisibility(head, sec.headVis[s], line.msgid ? kSelfHitTestInvisible : kCollapsed);
         if (!line.msgid) sec.headShown[s] = nullptr;
         if (!line.msgid || (line.msgid == sec.headShown[s] && line.name == sec.headName[s])) continue;

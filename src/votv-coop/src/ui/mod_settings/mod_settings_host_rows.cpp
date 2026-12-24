@@ -44,7 +44,7 @@ void OptionsSleep(std::vector<Option>& out) { Fill(CR::rows::world_sleep_speedup
 void OptionsRange(std::vector<Option>& out) { Fill(CR::rows::voice_distance_cm.row, Metres<CR::rows::voice_distance_cm>::Read(), out); }
 void OptionsHolidays(std::vector<Option>& out) { Fill(CR::rows::world_holidays.row, Pick<CR::rows::world_holidays>::Read(), out); }
 
-HeadText HostingHead(CF::SessionSide side) {
+HeadText HostingHead(CF::SessionSide side, bool /*rowStands*/) {
     switch (side) {
     case CF::SessionSide::None:
         return {L10N_MARK("For the games you host. Name, password and visibility are asked when you start one. Reset all does "
@@ -60,16 +60,12 @@ HeadText HostingHead(CF::SessionSide side) {
     return {};
 }
 
-HeadText CoopRulesHead(CF::SessionSide side) {
+HeadText CoopRulesHead(CF::SessionSide side, bool rowStands) {
     if (side != CF::SessionSide::Client) return {L10N_MARK("For everyone in the games you host. Reset all does not change these."), {}};
-    size_t n = 0;
-    const Entry* entries = Entries(n);
-    for (size_t i = 0; i < n; ++i)
-        if (entries[i].section == kCoopRules && ScopeState(entries[i], side).shown)
-            return {L10N_MARK("Co-op rules of %1$s's game. What you change here changes this game for everyone; your own "
-                              "settings stay as they are."),
-                    coop::text::ToUtf8(coop::roster_ledger::DisplayName(0))};
-    return {};
+    if (!rowStands) return {};
+    return {L10N_MARK("Co-op rules of %1$s's game. What you change here changes this game for everyone; your own "
+                      "settings stay as they are."),
+            coop::text::ToUtf8(coop::roster_ledger::DisplayName(0))};
 }
 
 }  // namespace ui::mod_settings::detail::host_rows

@@ -90,8 +90,8 @@ void OptionsHolidays(std::vector<Option>& out);
 
 // The line at the head of the Hosting section and of the Co-op rules section, by the session's side. A Client sees no
 // Hosting section, and the Co-op rules one only where the host trusts him with a row of it: its line names the host.
-HeadText HostingHead(CF::SessionSide side);
-HeadText CoopRulesHead(CF::SessionSide side);
+HeadText HostingHead(CF::SessionSide side, bool rowStands);
+HeadText CoopRulesHead(CF::SessionSide side, bool rowStands);
 
 // What a rule's name carries beside its label (LabelOf): the msgid that a change of it is for everyone, and the one of the
 // value it holds now, its %s.

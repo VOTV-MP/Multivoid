@@ -144,7 +144,9 @@ struct HeadText {
 
 struct SectionInfo {
     const char* header;      // msgid
-    HeadText (*head)(coop::config::SessionSide side);   // null for a section with no head line
+    // The head line by the session's side and by whether a row of the section stands on it, a search aside; null for a
+    // section with none.
+    HeadText (*head)(coop::config::SessionSide side, bool rowStands);
 };
 
 // The table, in the order the .inc lists it. Built once; read from the game thread.
