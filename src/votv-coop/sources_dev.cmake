@@ -590,6 +590,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/save_backups_selftest.cpp
     src/coop/dev/pi3_observer.cpp
     src/coop/dev/drill_turns.cpp
+    src/coop/dev/dish_server_drill.cpp
+    src/coop/dev/dish_server_drill_table.cpp
     src/coop/dev/births_red.cpp
     src/coop/dev/births_drill.cpp
     src/coop/dev/births_drill_world.cpp

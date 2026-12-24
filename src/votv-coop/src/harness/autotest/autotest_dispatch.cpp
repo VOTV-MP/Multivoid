@@ -27,6 +27,7 @@
 #include "coop/dev/show_drill.h"
 #include "coop/dev/backup_skin_drill.h"
 #include "coop/dev/wisp_drill.h"
+#include "coop/dev/dish_server_drill.h"
 #include "coop/dev/lobby_facts_drill.h"
 #include "coop/dev/native_dialog_drill.h"
 #include "coop/dev/report_window_drill.h"
@@ -346,6 +347,11 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     if (!cfg::ResolveString(coop::config_registry::rows::wisp_drill).empty()) {
         UE_LOGI("harness: wisp_drill set (%s) -- spawning wisp drill thread", RoleStr(role));
         if (HANDLE h = ::CreateThread(nullptr, 0, &coop::dev::wisp_drill::Thread, nullptr, 0, nullptr)) ::CloseHandle(h);
+    }
+    // What the servers' respawn button does to the farm, read on both peers.
+    if (!cfg::ResolveString(coop::config_registry::rows::dish_server_drill).empty()) {
+        UE_LOGI("harness: dish_server_drill set (%s) -- spawning dish server drill thread", RoleStr(role));
+        if (HANDLE h = ::CreateThread(nullptr, 0, &coop::dev::dish_server_drill::Thread, nullptr, 0, nullptr)) ::CloseHandle(h);
     }
     // Who bears a creature in a two-player game: both peers, or the host alone.
     const std::string births = cfg::ResolveString(coop::config_registry::rows::births_drill);
