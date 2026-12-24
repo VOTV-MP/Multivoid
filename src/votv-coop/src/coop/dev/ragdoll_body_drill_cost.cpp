@@ -142,7 +142,6 @@ int CountAsleep() {
 
 // Every spawned puppet destroyed, the frame clock stopped, the console variables given back. False when they could not be.
 bool Cleanup() {
-    FG::Stop();
     for (int i = 0; i < kBodies; ++i) {
         if (void* const actor = g_actor[i].Get()) {
             g_rag[i].TeardownForDestroy();
@@ -151,7 +150,9 @@ bool Cleanup() {
         g_actor[i].Reset();
     }
     g_spawned = 0;
+    // Every session's end comes here, and the frame clock is every drill's: only the uncap starts it for this one.
     if (!g_uncapped) return true;
+    FG::Stop();
     g_uncapped = false;
     if (!g_cvarsRead) {
         Fact("the console variables were not read before the uncap: t.MaxFPS and r.VSync stay as the uncap left them");
