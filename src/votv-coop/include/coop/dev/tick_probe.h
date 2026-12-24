@@ -2,10 +2,11 @@
 // counted at the probe's slots of its detour, before and after each tick of the game's world (ue_wrap/core/world_tick).
 // Once a second one `tick-probe:` line: ticks by menu, gameplay or other world, frames presented, the mod's frames that
 // ran inside a tick and between two, session ticks, the class tests answered before their class was listed
-// (ue_wrap/core/late_class), and how the first other player's body and one moving creature copy moved from tick to tick.
-// It changes nothing of the mod; its rows tick_probe_fps, tick_probe_minimize and tick_probe_turn change the run it
-// measures. With tick_probe_turn the name plates are set beside their heads too (coop/dev/tick_probe_plate). Above
-// sixty frames a second the verdict judges what the frames between two ticks show (coop/session/frame_step).
+// (ue_wrap/core/late_class), and how the first other player's body, one moving creature copy and the prop in another
+// player's hand moved from tick to tick. It changes nothing of the mod; its rows tick_probe_fps, tick_probe_minimize,
+// tick_probe_turn and tick_probe_held change the run it measures. With tick_probe_turn the name plates are set beside
+// their heads too (coop/dev/tick_probe_plate). Above sixty frames a second the verdict judges what the frames between
+// two ticks show (coop/session/frame_step).
 
 #pragma once
 

@@ -15,6 +15,7 @@
 #include "coop/element/npc.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/remote_prop.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_ready.h"
 #include "coop/session/rig_verdict.h"
@@ -62,7 +63,9 @@ constexpr int kWorldSlots = 8;
 constexpr size_t kCreatureSlots = 64;          // the creature copies, first in the mirrors' order, one is taken from
 constexpr long kTickRate = 60;                 // above this cap some frames have no tick, and they are judged
 constexpr double kStillShare = 0.05;           // of a moving copy's frames, the share it may stand still on
-constexpr uint32_t kCreatureSamples = 200;     // fewer moving frames of a creature copy say nothing
+constexpr uint32_t kCopySamples = 200;         // fewer moving frames of a creature copy or a held prop say nothing
+constexpr uint32_t kHeldVerdictSamples = 600;  // with tick_probe_held, the moving frames of a held prop the verdict waits for
+constexpr int kHeldDeadlineSeconds = 240;      // and the seconds of gameplay without that verdict, after which it is INVALID
 constexpr double kPlatePx = 0.5;               // the name plates' mean distance off their heads from which it fails
 constexpr double kHeldMs = 100.0;              // frames without a move count when the copy moves again within this
 
@@ -76,8 +79,8 @@ struct Track {
     double   movedMs = -1e18;  // when it last moved; far back until it is seen to
 };
 
-// The moving frames of a shown copy, the first other player's body or a creature copy. Frames without a move are held
-// back until it moves again: a stand between two moves counts, a start, a stop and a pause do not.
+// The moving frames of a shown copy: the first other player's body, a creature copy or a held prop. Frames without a
+// move are held back until it moves again: a stand between two moves counts, a start, a stop and a pause do not.
 struct Steps {
     uint32_t seen = 0;               // frames on which it was read again, moved or not
     uint32_t samples = 0, same = 0;  // moving frames, and those of them it stood still on
@@ -123,6 +126,7 @@ struct Total {
     Counts     counts;
     Steps      moving;    // the seconds in which the body moved
     Steps      creature;  // the seconds in which the creature copy moved
+    Steps      held;      // the seconds in which the held prop moved
     PL::Errors plates;    // gameplay only
 };
 
@@ -132,6 +136,7 @@ struct Window {
     Counts   counts;
     Steps    body;
     Steps    creature;
+    Steps    held;
     PL::Errors plates;
     void*    worlds[kWorldSlots] = {};
     int      worldCount = 0;
@@ -147,6 +152,7 @@ std::atomic<ULONGLONG> g_readyAtMs{0};  // the first world-ready milestone, said
 long g_fpsCap = 0;
 bool g_minimize = false;
 bool g_walk = false;
+bool g_heldRow = false;  // tick_probe_held
 int g_blindLines = 0;
 int g_turnDegrees = 0;  // a second; 0 = the plates are not measured
 
@@ -170,6 +176,10 @@ struct Place {
 coop::element::ElementId g_creature = coop::element::kInvalidId;  // the copy that is sampled
 Track g_creatureTrack;
 Place g_places[kCreatureSlots];  // while none is: each copy's place, by its place in the mirrors' order
+const void* g_held = nullptr;    // the driven prop whose place was read at the tick before
+Track g_heldTrack;
+int g_heldSeconds = 0;           // with tick_probe_held, the seconds of gameplay without its verdict
+bool g_heldJudged = false;       // with tick_probe_held, the verdict was said
 Window g_win;
 Total g_total[kKinds];
 uint64_t g_saidTicks = 0;
@@ -223,6 +233,24 @@ void SampleBody(double nowMs) {
         return;
     }
     g_body = nullptr;
+}
+
+// The prop another player's drive moves, the first slot's that has one: the actor's own place, it has no shown one.
+void SampleHeld(double nowMs) {
+    const uint8_t self = coop::players::Registry::Get().LocalPeerId();
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+        if (slot == self) continue;
+        void* const actor = coop::remote_prop::DrivenActorOf(slot);
+        ue_wrap::FVector at{};
+        if (!actor || !E::TryGetRootLocationRaw(actor, at)) continue;
+        if (g_held == actor)
+            g_win.held.Take(g_heldTrack, at, nowMs);
+        else
+            g_heldTrack = Track{at};
+        g_held = actor;
+        return;
+    }
+    g_held = nullptr;
 }
 
 // The sampled creature copy is let go, and the places seen before it was taken with it.
@@ -317,9 +345,14 @@ bool SayBetweenTicks(const Total& t) {
                                t.moving.same, t.moving.samples, t.moving.StillPercent());
         return true;
     }
-    if (t.creature.samples >= kCreatureSamples && t.creature.StoodStill()) {
+    if (t.creature.samples >= kCopySamples && t.creature.StoodStill()) {
         coop::rig_verdict::Say(kTag, Outcome::Fail, "the creature copy stood still on %u of %u moving frames (%.1f%%)",
                                t.creature.same, t.creature.samples, t.creature.StillPercent());
+        return true;
+    }
+    if (t.held.samples >= kCopySamples && t.held.StoodStill()) {
+        coop::rig_verdict::Say(kTag, Outcome::Fail, "the held prop stood still on %u of %u moving frames (%.1f%%)",
+                               t.held.same, t.held.samples, t.held.StillPercent());
         return true;
     }
     if (g_turnDegrees > 0 && t.plates.MeanPx() >= kPlatePx) {
@@ -327,10 +360,11 @@ bool SayBetweenTicks(const Total& t) {
                                t.plates.MeanPx(), t.plates.n);
         return true;
     }
-    if (!t.moving.samples && t.creature.samples < kCreatureSamples && !t.plates.n) {
+    if (!t.moving.samples && t.creature.samples < kCopySamples && t.held.samples < kCopySamples && !t.plates.n) {
         coop::rig_verdict::Say(kTag, Outcome::Invalid,
-                               "nothing was there to judge: no moving body, no creature copy with %u moving frames, no plate",
-                               kCreatureSamples);
+                               "nothing was there to judge: no moving body, no creature copy or held prop with %u moving "
+                               "frames, no plate",
+                               kCopySamples);
         return true;
     }
     return false;
@@ -349,13 +383,36 @@ void SayVerdict() {
                            "%d s of gameplay: %.0f ticks/s, drains inside %llu between %llu, max gap %.0f ms; "
                            "body moving n=%u same=%u max %.1f mean %.1f cm; "
                            "plates off their head n=%u mean %.2f max %.1f px, under 2 px %.1f%%; "
-                           "creature moving n=%u same=%u max %.1f mean %.1f cm",
+                           "creature moving n=%u same=%u max %.1f mean %.1f cm; "
+                           "held moving n=%u same=%u max %.1f mean %.1f cm",
                            g_gameplayLines, t.counts.ms > 0 ? t.counts.ticks * 1000.0 / t.counts.ms : 0.0,
                            static_cast<unsigned long long>(t.counts.drainsInside),
                            static_cast<unsigned long long>(t.counts.drainsBetween), t.counts.maxGapMs, t.moving.samples,
                            t.moving.same, t.moving.maxCm, t.moving.MeanCm(), t.plates.n, t.plates.MeanPx(), t.plates.maxPx,
                            t.plates.Under2Percent(), t.creature.samples, t.creature.same, t.creature.maxCm,
-                           t.creature.MeanCm());
+                           t.creature.MeanCm(), t.held.samples, t.held.same, t.held.maxCm, t.held.MeanCm());
+}
+
+// A second of gameplay toward the verdict, which is said here once enough of them count. With the plates asked for, a
+// second in which no frame of theirs was measured does not count, and a stand that shows none ends the run.
+void CountToVerdict(double elapsedMs) {
+    if (g_turnDegrees > 0 && !g_win.plates.n) {
+        if (g_win.body.seen && ++g_blindLines == kBlindLines)
+            coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
+                                   "%d s beside another player with no name plate in view", kBlindLines);
+        return;
+    }
+    if (g_win.ticks[kGameplay] * 1000.0 / elapsedMs > g_fpsCap * 0.75) ++g_fastLines;
+    ++g_gameplayLines;
+    if (g_heldRow) {
+        if (!g_heldJudged && g_total[kGameplay].held.samples >= kHeldVerdictSamples) {
+            g_heldJudged = true;
+            SayVerdict();
+        }
+        return;
+    }
+    const int enough = g_minimize ? kVerdictLinesWithMinimize : g_turnDegrees > 0 ? kVerdictLinesWithTurn : kVerdictLines;
+    if (g_gameplayLines == enough) SayVerdict();
 }
 
 // One second of a copy's steps in words. It moves when its path over the second is longer than the walking floor, and
@@ -376,37 +433,36 @@ void SayLine(double elapsedMs) {
     for (int k = 1; k < kKinds; ++k)
         if (g_win.ticks[k] > g_win.ticks[most]) most = static_cast<Kind>(k);
 
-    char body[128], creature[128];
+    char body[128], creature[128], held[128];
     const Steps& s = g_win.body;
     const bool moving = DescribeSecond(s, elapsedMs, g_total[most].moving, body, sizeof body);
     if (!DescribeSecond(g_win.creature, elapsedMs, g_total[most].creature, creature, sizeof creature) &&
         g_win.creature.seen)
         DropCreature();  // it stood: the next copy found moving is taken
+    DescribeSecond(g_win.held, elapsedMs, g_total[most].held, held, sizeof held);
 
     HWND const window = coop::dev::game_window::GameWindow();
     const Counts& c = g_win.counts;
     UE_LOGI("tick-probe: %.2fs ticks menu=%u gameplay=%u other=%u worlds=%d sameframe=%u maxgap=%.0fms | "
             "frames=%llu%s | drains inside=%llu between=%llu | session=%llu | "
-            "late walker=%llu clump=%llu | plates n=%u mean=%.2fpx max=%.1fpx under2=%.1f%% | body %s | creature %s",
+            "late walker=%llu clump=%llu | plates n=%u mean=%.2fpx max=%.1fpx under2=%.1f%% | body %s | creature %s | held %s",
             elapsedMs / 1000.0, g_win.ticks[kMenu], g_win.ticks[kGameplay], g_win.ticks[kOther], g_win.worldCount,
             g_win.sameFrame, c.maxGapMs, static_cast<unsigned long long>(c.frames),
             window && ::IsIconic(window) ? " (window minimized)" : "",
             static_cast<unsigned long long>(c.drainsInside), static_cast<unsigned long long>(c.drainsBetween),
             static_cast<unsigned long long>(c.sessionTicks), Late(LC::Reader::Walker), Late(LC::Reader::Clump), g_win.plates.n,
-            g_win.plates.MeanPx(), g_win.plates.maxPx, g_win.plates.Under2Percent(), body, creature);
+            g_win.plates.MeanPx(), g_win.plates.maxPx, g_win.plates.Under2Percent(), body, creature, held);
 
-    // With the plates asked for, a second in which no frame of theirs was measured does not count, and a stand that
-    // shows none ends the run.
-    if (most != kGameplay || (g_walk && !moving)) return;
-    if (g_turnDegrees > 0 && !g_win.plates.n) {
-        if (s.seen && ++g_blindLines == kBlindLines)
-            coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
-                                   "%d s beside another player with no name plate in view", kBlindLines);
-        return;
+    if (most != kGameplay) return;
+    if (!g_walk || moving) CountToVerdict(elapsedMs);
+    // A time bound says only INVALID, after this second's own chance at the verdict: the held prop was not judged in
+    // the whole of it.
+    if (g_heldRow && !g_heldJudged && ++g_heldSeconds == kHeldDeadlineSeconds) {
+        g_heldJudged = true;
+        coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
+                               "no verdict in %d s of gameplay: %u moving samples of a prop in another player's hand, of %u",
+                               kHeldDeadlineSeconds, g_total[kGameplay].held.samples, kHeldVerdictSamples);
     }
-    if (g_win.ticks[kGameplay] * 1000.0 / elapsedMs > g_fpsCap * 0.75) ++g_fastLines;
-    const int enough = g_minimize ? kVerdictLinesWithMinimize : g_turnDegrees > 0 ? kVerdictLinesWithTurn : kVerdictLines;
-    if (++g_gameplayLines == enough) SayVerdict();
 }
 
 void Add(Counts& into, const Counts& tick) {
@@ -455,6 +511,7 @@ void AfterTick(void* world, float deltaSeconds) {
     const double sampledMs = Qpc() * g_qpcMs;
     SampleBody(sampledMs);
     SampleCreature(sampledMs);
+    SampleHeld(sampledMs);
     if (g_kind == kGameplay)
         g_playWorld = world;
     else if (world == g_playWorld)
@@ -492,6 +549,7 @@ void OnBoot() {
     g_fpsCap = coop::config::ResolveInt(::coop::config_registry::rows::tick_probe_fps);
     g_minimize = coop::config::ResolveFlag(::coop::config_registry::rows::tick_probe_minimize);
     g_walk = coop::config::ResolveFlag(::coop::config_registry::rows::tick_probe_walk);
+    g_heldRow = coop::config::ResolveFlag(::coop::config_registry::rows::tick_probe_held);
     g_turnDegrees = coop::config::ResolveInt(::coop::config_registry::rows::tick_probe_turn);
     LARGE_INTEGER frequency{};
     ::QueryPerformanceFrequency(&frequency);
@@ -506,7 +564,8 @@ void OnBoot() {
         coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Fail, "the detour of the world's tick was refused");
         return;
     }
-    UE_LOGI("tick-probe: ON (fps cap %ld, minimize %d, turn %d deg/s)", g_fpsCap, g_minimize ? 1 : 0, g_turnDegrees);
+    UE_LOGI("tick-probe: ON (fps cap %ld, minimize %d, turn %d deg/s, held %d)", g_fpsCap, g_minimize ? 1 : 0,
+            g_turnDegrees, g_heldRow ? 1 : 0);
 }
 
 void NoteFrame() {
