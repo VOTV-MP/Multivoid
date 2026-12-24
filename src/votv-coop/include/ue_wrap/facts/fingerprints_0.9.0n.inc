@@ -24,6 +24,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"marsstruct_build_skeleton_animblueprint_c", L"blueprintupdateanimation", L"marsstruct_build_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x5a8d57c8e02c417full},
     {L"marsstruct_test1_skeleton_animblueprint_c", L"blueprintupdateanimation", L"marsstruct_test1_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x0ffc590698427747ull},
     {L"mmann_rigg_skeleton_animblueprint_c", L"blueprintupdateanimation", L"mmann_rigg_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xe4ee9b42fe7fe767ull},
+    {L"particlesystemcomponent", L"setbeamtargetpoint", L"particlesystemcomponent.setbeamtargetpoint", 0xc91bd9ee74716f56ull, 0xcbf29ce484222325ull},
     {L"piramid_sk_prot_skeleton_animblueprint_c", L"blueprintupdateanimation", L"piramid_sk_prot_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x967dd224b19e6260ull},
     {L"rufus_skeleton_animblueprint_c", L"blueprintupdateanimation", L"rufus_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf4ab9b5d37adac21ull},
     {L"shitduende_c", L"receivebeginplay", L"shitduende_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0x1762096b8a89f83bull},
