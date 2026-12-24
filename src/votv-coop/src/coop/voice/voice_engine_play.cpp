@@ -50,6 +50,7 @@ double NowMs() {
 bool FeedOff()  { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_feed_off);  return v; }
 bool FloorOff() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_floor_off); return v; }
 bool RadioIgnoresMute() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_radio_ignores_mute); return v; }
+bool ClassOff() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_class_off); return v; }
 bool GainOff()  { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_gain_off);  return v; }
 
 struct Voice {
@@ -154,6 +155,24 @@ void EndSpurt(int slot, bool drain) {
     v.prime.clear();
 }
 
+// Voice goes in the game's own cl_ui sound class (under cl_master, so the game's volume applies). A streaming wave carries none, and the
+// engine's default is one the game all but silences indoors (a radio by the base's bed read 0.4% of one at the gate). Looked up at a
+// spurt's open until found, then kept.
+void SetVoiceClass(void* wave) {
+    static const int32_t off = R::FindPropertyOffset(R::ClassOf(wave), L"SoundClassObject");
+    static ue_wrap::CachedObjRef s_class;
+    static bool s_said = false;
+    if (off < 0 || ClassOff()) return;
+    if (!s_class.Get()) {
+        if (void* const c = R::FindObject(L"cl_ui", L"SoundClass")) s_class.Set(c);
+        else if (!s_said) {
+            s_said = true;
+            UE_LOGW("voice_engine: the game's cl_ui sound class is not loaded yet: this spurt keeps the engine's default");
+        }
+    }
+    if (void* const c = s_class.Get()) *reinterpret_cast<void**>(static_cast<uint8_t*>(wave) + off) = c;
+}
+
 // A radio spurt is never attached: no puppet is looked for, and the 2D component's gain is the master and per-player volumes alone.
 bool OpenSpurt(const Playback& playback, int slot, double now, bool radio) {
     Voice& v = g_voices[slot];
@@ -165,6 +184,7 @@ bool OpenSpurt(const Playback& playback, int slot, double now, bool radio) {
         return false;
     }
     v.wave.Pin(wave);
+    SetVoiceClass(wave);
     ES::SetStreamingWaveShape(wave, kRate, 1);
     const float gain = GainNow(playback, slot, mesh != nullptr, radio);
     ES::SpawnSoundStage stage = ES::SpawnSoundStage::Spawned;

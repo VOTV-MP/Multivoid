@@ -139,6 +139,7 @@ void Restore() {
     if (g.throughSet) coop::config::ResetValue(::coop::config_registry::rows::voice_through_game);
     g.rangeSet = g.throughSet = false;
     RadioRestore();
+    IndoorRestore();
     if (g.analysing) {
         if (void* const player = coop::players::Registry::Get().Local()) E::StopMasterAnalysis(player);
         g.analysing = false;

@@ -438,6 +438,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/voice_engine_drill.cpp
     src/coop/dev/voice_engine_drill_camcorder.cpp
     src/coop/dev/voice_engine_drill_host.cpp
+    src/coop/dev/voice_engine_drill_indoor.cpp
     src/coop/dev/voice_engine_drill_radio.cpp
     src/coop/dev/voice_engine_drill_walk.cpp
     src/coop/dev/radio_rule_drill.cpp

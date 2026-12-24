@@ -38,8 +38,11 @@ CFG_FLAG(voice_jam_edge_off, "voice_jam_edge_off", "dev", false, "VOTVCOOP_VOICE
 CFG_FLAG(voice_jam_drops_all, "voice_jam_drops_all", "dev", false, "VOTVCOOP_VOICE_JAM_DROPS_ALL",
     "Developer red arm of the voice engine drill (the HOST): never set. A jam drops every voice frame, proximity voice too, not only radio; "
     "the drill's jam_proximity arm must say FAIL.")
+CFG_FLAG(voice_class_off, "voice_class_off", "dev", false, "VOTVCOOP_VOICE_CLASS_OFF",
+    "Developer red arm of the voice engine drill (the listener's peer, the host): never set. A voice wave keeps the engine's default sound "
+    "class, which the game all but silences indoors; the drill's radio_indoor arm must say FAIL.")
 CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
-    "off|near|latency|far|return|mute|switch|camcorder|radio|radio_far|radio_jam|jam_ends|jam_proximity|host_radio", "VOTVCOOP_VOICE_ENGINE_DRILL",
+    "off|near|latency|far|return|mute|switch|camcorder|radio_indoor|radio|radio_far|radio_jam|jam_ends|jam_proximity|host_radio", "VOTVCOOP_VOICE_ENGINE_DRILL",
     "Drill (BOTH peers, default off; mp.py smoke --clients 2 on a fresh game): voices played by the engine's own audio. The first client "
     "speaks a test tone in spurts through the real capture and send path (its voice.test_tone, voice.mode=activation and the "
     "voice_engine_tone_* rows: 3000 Hz, 2000 ms on, 1000 ms off), the second client mutes its microphone, and the host listens: it reads "
@@ -51,7 +54,8 @@ CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
     "heard within 300 ms of the expected reading crossing 3x the baseline. mute -- the speaker muted for me: silent through a spurt, "
     "heard within 300 ms of the unmute. switch -- voice.through_game turned off mid-session: no engine voice for the next spurt, the "
     "master mix silent while the speaker is heard talking. camcorder -- the host records with the game's camcorder while the speaker "
-    "speaks: PASS when the camcorder's wav holds the tone. The radio arms (the speaker's peer: voice.test_tone, voice.mode=ptt, the tone "
+    "speaks: PASS when the camcorder's wav holds the tone. radio_indoor -- (the speaker's voice_radio_hold on) the host reads the radio at "
+    "the KPP gate, then beside the base's bed: PASS when the bed's level is at least half the gate's (red: voice_class_off). The radio arms (the speaker's peer: voice.test_tone, voice.mode=ptt, the tone "
     "at voice_engine_tone_hz 3000; the listener the host, but in host_radio): each is a burst of exactly 50 frames after the listener's "
     "`voice-drill: go`, judged by the frames counted from it, by mode, at the stop marker or the first wrong frame. radio -- the burst "
     "plays as radio, 50 frames in one 2D spurt, none positional, and with the engine voice a second burst, the speaker muted for me, plays "
