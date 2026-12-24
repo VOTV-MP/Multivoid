@@ -105,6 +105,15 @@ holidays once per load and the host's load comes before its session; everything 
 holds the row's set. A client that joins with the row still `auto`, or a text that names no holiday, runs the game's own
 date logic and says so once. `[?]` the rig's drill (`coop/dev/holiday_drill`: join, broom, atv) has not run on this build.
 
+### The Easter event
+
+Seven carrots in the old well launch the ominous bunny out of it (`easterZone_C`). It lays its eggs around the map after its
+first talk, takes them back one by one, and goes after its goodbye; an eaten egg brings the angry bunny instead. All of it is
+the host's (`coop/world/easter_sync`): the bunnies are world actors and the eggs and gifts the host's props. A client's talk
+end and its egg are asked of the host (`EasterAsk`), which runs the bunny's own body for them; each step goes to every player
+(`EventCue` 180) and a joiner is told where the bunny stands. A reply to an egg is spoken to a player within 15 m, and every
+player gets the achievement at the goodbye. `[V]` (`easter_drill`: run, join, rocket).
+
 ### Who rolls
 
 A connected client ticks no shared-world spawner and rolls no shared-world spawn
@@ -477,6 +486,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | the Bad Sun's existence | the host | its spawn and its copy's `remove()` sent as they return, a client's own spawn refused; each peer's copy runs by the shared clock and its harm is local |
 | fireflies | each peer | peer-symmetric union |
 | ambient spawners | the host | refused on clients at the script-body gate; the camera-anchored ones per peer |
+| the Easter event | the host | its bunnies mirrored, its steps sent; a client's talk and egg asked |
 | a scheduled or story event | the host | observed at its verb; replayed on the client per row |
 | the in-flight registry | the game, on each peer | mirrored to a joiner as a snapshot |
 | an event's actors | the host | the world-actor mirror |
@@ -530,6 +540,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 
 | Limit | Evidence |
 |---|---|
+| The angry Easter bunny hunts and hits the host's player alone | `[RD]` its tick and its shots read player 0 |
 | The sky's earth teleport plays its two sounds on every client (`coop/world/world_sound_sync`, EventCue ids from 100, found by the sound the host's `PlaySound2D` is given); its black hole and its light ride SkyState | `[?]` `harness/autotest/autotest_world_sound.cpp`: the cue received and the play call made on the client (the rewritten drill has not run yet); `[RD]` for the rest |
 | The alien sounds are each player's own: the event is replayed, and each peer's three noisers walk around its own player, sound and leave when that player sees one. A player does not hear the noisers around another. A joiner whose world is up while the host's noisers are out is sent the event once at its ready edge (the join snapshot, one row for the three noisers) and gets noisers of its own | `[?]` `harness/autotest/autotest_world_sound.cpp`: three noisers on each peer, and on a rejoined client (the rewritten drill has not run yet) |
 | Another player's harvest sounds here: the plant's own `harvestSound` is called on a copy whose crop ends or whose bush empties in a `PlantState`, and on the host's copy of a bush a client emptied; no cue crosses, and a join's snapshot sounds nothing (it carries no end) | `[?]` `harness/autotest/autotest_farm_harvest.cpp` counts the calls (`GetHarvestCounts().sounds`: one for the host's take and one for the client's asked crop on the client, one for the client's bush on the host); red `plant_harvest_sound_off`; a ripe crop that ends otherwise sounds as a harvest too, since a `PlantState` end does not name its cause |
