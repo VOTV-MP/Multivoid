@@ -82,12 +82,14 @@ std::string Names(const std::vector<std::wstring>& names) {
     return out.empty() ? "none" : out;
 }
 
+// Each texture's width, and the first one's filter. The game's print sets the filter of every section, its `load` (a save's
+// restore, a guest's copy) only that of the first, so the later ones differ on the host itself before and after a restore.
 std::string Textures(const PD::State& s) {
     std::string out;
     for (size_t i = 0; i < s.diffuseSizes.size(); ++i) {
         if (!out.empty()) out += '|';
-        out += std::to_string(s.diffuseSizes[i]) + "," +
-               std::to_string(i < s.diffuseFilters.size() ? s.diffuseFilters[i] : -1);
+        out += std::to_string(s.diffuseSizes[i]);
+        if (i == 0) out += "," + std::to_string(s.diffuseFilters.empty() ? -1 : s.diffuseFilters[0]);
     }
     return out.empty() ? "none" : out;
 }
@@ -242,7 +244,7 @@ bool DiffShape(char tag, const Shape& here, std::string* diff) {
         return true;
     }
     if (names != Names(s.sectionNames)) *diff = "section names are " + Names(s.sectionNames) + " here and " + names + " on the host";
-    else if (tex != Textures(s)) *diff = "textures (width,filter) are " + Textures(s) + " here and " + tex + " on the host";
+    else if (tex != Textures(s)) *diff = "textures (width, the first with its filter) are " + Textures(s) + " here and " + tex + " on the host";
     return true;
 }
 

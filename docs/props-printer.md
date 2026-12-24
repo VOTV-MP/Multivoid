@@ -77,6 +77,13 @@ mid-job, and what `alpha` does in the print material
   rest of the session [?]. The printing mesh of a mirror follows the same standing, and is built again ahead of the objects'
   changes when it moves [?].
 
+- **A print a guest asked for takes the model's own settings.** The game has one printer screen for all printers and reads a
+  chosen model's settings (physical material, lamp) by the printer that screen was last opened at. For an asked print the
+  screen looks at the asked printer for the length of the call, then at the one it had (`ue_wrap/devices/printed_model`).
+- **Texture smoothing may differ until the host loads his save.** The game's print sets the smoothing of every texture of
+  a model, its load only that of the first section. A guest's copy is made by the load, so it looks as the host's own thing
+  will after his next load.
+
 ## The second paths
 
 | Verb | On a client | Why |
