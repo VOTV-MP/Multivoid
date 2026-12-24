@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/printer_model/model_names.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
@@ -91,9 +92,7 @@ std::wstring Lower(std::wstring s) {
 bool IsPlainName(const std::wstring& name) {
     if (name.empty() || name == L"." || name.find(L"..") != std::wstring::npos) return false;
     for (wchar_t c : name)
-        if (c < 0x20 || c == L'/' || c == L'\\' || c == L':' || c == L'*' || c == L'?' || c == L'"' || c == L'<' ||
-            c == L'>' || c == L'|')
-            return false;
+        if (coop::printer_model::IsRefusedPathChar(c)) return false;
     const std::string u = ToUtf8(name);
     return !u.empty() && u.size() <= 95;
 }

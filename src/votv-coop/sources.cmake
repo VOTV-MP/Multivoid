@@ -9,9 +9,9 @@
 # own (sources_dev.cmake), as are the native UI screens (sources_ui.cmake), the cheat tools
 # (sources_cheats.cmake), the props lanes (sources_props.cmake), the world lanes (sources_world.cmake), the items
 # lanes (sources_items.cmake), the object-content lane (sources_object_content.cmake), the commands with their
-# rights and moderation (sources_commands.cmake) and the shot mechanism (sources_shots.cmake), appended at the
-# end. The net library's units are a list of their own too (sources_net.cmake), included last and appended to
-# nothing.
+# rights and moderation (sources_commands.cmake), the shot mechanism (sources_shots.cmake) and the printer model
+# (sources_printer_model.cmake), appended at the end. The net library's units are a list of their own too
+# (sources_net.cmake), included last and appended to nothing.
 # The src/ue_wrap/ lines are two lists in sources_ue_wrap.cmake, expanded in place.
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_ue_wrap.cmake)
@@ -649,5 +649,7 @@ list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_COMMANDS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_shots.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SHOTS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_player_data.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_printer_model.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_PRINTER_MODEL_SOURCES})
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_net.cmake)

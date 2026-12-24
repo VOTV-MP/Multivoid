@@ -1,0 +1,10 @@
+# votv-coop/sources_printer_model.cmake -- the printer model that crosses to a guest (src/coop/printer_model/), one per line.
+#
+# sources.cmake includes this and appends VOTVCOOP_PRINTER_MODEL_SOURCES to VOTVCOOP_SOURCES.
+
+set(VOTVCOOP_PRINTER_MODEL_SOURCES
+    src/coop/printer_model/model_refusal.cpp
+    src/coop/printer_model/model_names.cpp
+    src/coop/printer_model/model_text.cpp
+    src/coop/printer_model/model_cfg.cpp
+)
