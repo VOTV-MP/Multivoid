@@ -34,6 +34,30 @@ void* In(const std::vector<Box>& farm, uint32_t id);
 
 // ---- the pure rules --------------------------------------------------------------------------------------------
 
+// Whether a wire page of entries, each with its box's `id`, is taken: its count within what a page holds, and no id
+// twice. A page that fails is refused whole.
+template <class Entry>
+bool PageWellFormed(const Entry* entries, int count, int cap) {
+    if (count < 0 || count > cap) return false;
+    for (int i = 0; i < count; ++i)
+        for (int j = i + 1; j < count; ++j)
+            if (entries[i].id == entries[j].id) return false;
+    return true;
+}
+
+// Hand each entry of a page to `apply(box, entry)` with the box of its id in `farm`. An id with no box here is skipped
+// and touches nothing; returns how many were.
+template <class Entry, class Fn>
+int ApplyByName(const std::vector<Box>& farm, const Entry* entries, int count, Fn&& apply) {
+    int skipped = 0;
+    for (int i = 0; i < count; ++i) {
+        const Entry entry = entries[i];  // a copy: a wire entry is packed
+        if (void* const box = In(farm, entry.id)) apply(box, entry);
+        else ++skipped;
+    }
+    return skipped;
+}
+
 // The id of a save key; 0 for an empty key and for "None".
 uint32_t IdOfKey(const std::wstring& key);
 

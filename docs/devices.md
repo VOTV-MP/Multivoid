@@ -496,14 +496,14 @@ own best time (30, or 100) in the same step as the fix, and a repair it refuses 
 lol mode and the solve time are the client's report, which the host cannot check: a time under a
 second settles no record, and the host's best rides the server row to every peer, so each widget
 judges a record against the best the host pays from. The repair count stays the player's; the
-points total is the host's, its payment counting it. The host polls each box's broken and
-damaged flags, the repair type its break rolled, and the three totals the gamemode keeps for the
-farm, broadcasts a change at once after a repair and within a second otherwise, and a client writes
-the flags and the type and calls the box's own re-skin, which is notify-free and so repaints
-without firing the notice a real break fires. The box list, the verbs, the label, the break state
-and the repair widget resolve in one engine wrapper (`ue_wrap/devices/serverbox`); the lane beside
-it owns the wire half -- the row, its width, the poll, the repair intent and who may author any of
-it (`coop/interactables/serverbox_sync`).
+points total is the host's, its payment counting it. A box is named on the wire by its id, a hash of its
+save key, over the live farm (`coop/interactables/server_farm`). The host polls each box's broken and
+damaged flags, the repair type its break rolled, and the farm's three totals on the gamemode, broadcasts
+a change, in pages, at once after a repair and within a second otherwise, and a client writes the flags
+and the type and calls the box's own re-skin, which is notify-free and so repaints without firing the
+notice a real break fires. The farm, the verbs, the label, the break state and the repair widget resolve
+in one engine wrapper (`ue_wrap/devices/serverbox`); the lane beside it owns the wire half -- the pages,
+the poll, the repair intent and who may author any of it (`coop/interactables/serverbox_sync`).
 
 A box also takes up to three physical upgrades, a count of its own that its break dice weigh. A player
 installs one by using a held upgrade on the box, which destroys the upgrade, and takes one out with E at

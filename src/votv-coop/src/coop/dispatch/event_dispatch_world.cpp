@@ -166,8 +166,8 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         // The host-authoritative signal-server state, host to clients only; the client drives the
         // real actor (a raw write of the broken flag and the reflected check). A client's copy is
         // refused at the host's receive edge (client_authorship.h).
-        if (msg.payloadLen < sizeof(net::ServerStatePayload)) {
-            UE_LOGW("event_feed: ServerState payload too short (%zu < %zu)",
+        if (msg.payloadLen != sizeof(net::ServerStatePayload)) {
+            UE_LOGW("event_feed: ServerState payload of the wrong size (%zu, not %zu)",
                     static_cast<size_t>(msg.payloadLen), sizeof(net::ServerStatePayload));
             break;
         }
@@ -179,8 +179,8 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
     case net::ReliableKind::ServerRepair: {
         // A client's finished repair of a server box, client to host only; the module runs it or answers the
         // presser with the state row, and drops it on a client.
-        if (msg.payloadLen < sizeof(net::ServerRepairPayload)) {
-            UE_LOGW("event_feed: ServerRepair payload too short (%zu < %zu)", static_cast<size_t>(msg.payloadLen),
+        if (msg.payloadLen != sizeof(net::ServerRepairPayload)) {
+            UE_LOGW("event_feed: ServerRepair payload of the wrong size (%zu, not %zu)", static_cast<size_t>(msg.payloadLen),
                     sizeof(net::ServerRepairPayload));
             break;
         }

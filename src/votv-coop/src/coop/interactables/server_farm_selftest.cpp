@@ -32,6 +32,19 @@ bool RunChecks() {
     boxes = {{&a, 7}, {&c, 7}};
     check(KeepNamed(boxes, said).empty() && boxes.empty(), "a doubled id is said once, and its boxes stay unnamed");
 
+    struct Entry { uint32_t id; int value; };
+    const Entry page[] = {{7, 1}, {8, 2}, {9, 3}};
+    check(PageWellFormed(page, 3, 3), "a full page is taken");
+    check(!PageWellFormed(page, 3, 2), "a page past its cap is refused");
+    const Entry twice[] = {{7, 1}, {8, 2}, {7, 3}};
+    check(!PageWellFormed(twice, 3, 3), "a page naming an id twice is refused");
+    const std::vector<Box> here = {{&a, 7}, {&b, 9}};  // the box of id 8 is not here
+    int got = 0;
+    const int skipped = ApplyByName(here, page, 3, [&](void* box, const Entry& e) {
+        got += box == &a ? e.value * 10 : box == &b ? e.value * 100 : 1000;
+    });
+    check(skipped == 1 && got == 310, "an unknown id is skipped and the rest of the page applies");
+
     if (pass == total) {
         UE_LOGI("server_farm selftest: ALL PASS (%d checks)", total);
         return true;

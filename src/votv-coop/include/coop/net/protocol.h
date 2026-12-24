@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 391;
+inline constexpr uint16_t kProtocolVersion = 392;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -511,9 +511,9 @@ enum class ReliableKind : uint16_t {
     // PropDropIntentPayload.
     PropDropIntent = 90,
 
-    // Host to all, on change at about 1 Hz and to a joiner: the signal-server simulation (broken
-    // mask and aggregates) and the repair record the host pays against; the client writes the state
-    // and re-skins. ServerStatePayload.
+    // Host to all, on change at about 1 Hz and to a joiner: the signal-server simulation, the farm's
+    // totals and each box's state under its id, in as many pages as the farm needs, and the repair record
+    // the host pays against; the client writes the state and re-skins. ServerStatePayload.
     ServerState = 91,
 
     // Host to all: the roach infestation as a paged snapshot; the client applies by ordinal.
@@ -1008,7 +1008,7 @@ enum class ReliableKind : uint16_t {
     // clear. Late join: the next progress snapshot or the ending. DeskPingVerdictPayload.
     DeskPingVerdict = 163,
 
-    // Client to host: my player finished the repair minigame on this server box, by its servers[] index; the
+    // Client to host: my player finished the repair minigame on this server box, by its id; the
     // host runs the box's fix when it is broken and within the player's reach, and a refusal is answered to the
     // presser alone with the state row (ServerState). It carries the minigame's lol mode and solve time, the
     // client's own report, which the host pays the reward from; a time under a second settles no record.
@@ -3656,33 +3656,47 @@ struct AlarmStatePayload {
 };
 static_assert(sizeof(AlarmStatePayload) == 4, "AlarmStatePayload must be 4 bytes");
 
-// The signal-server simulation (ServerState), host to all: the aggregates and, by the servers' save-stable
-// array index (up to 64; a larger farm logs and caps), each box's broken and damaged bits and the repair
-// minigame type its break rolled, which the gamemode's repair widget enters with.
-struct ServerStatePayload {
-    int32_t  brokenServers;   // 4  -- mainGamemode.brokenServers (aggregate mirror)
-    float    effCalc;         // 4  -- serverEfficiency_calc
-    float    effDownl;        // 4  -- serverEfficiency_downl
-    uint8_t  serverCount;     // 1  -- servers[].Num at send (bounds; <=64 carried in the mask)
-    uint8_t  _pad[3];         // 3  -- zeroed (isBrokenMask is 8-aligned at offset 16)
-    uint64_t isBrokenMask;    // 8  -- bit i = servers[i].IsBroken (up to 64 servers)
-    uint64_t damagedMask;     // 8  -- bit i = servers[i].damaged (a break from damage pays no repair points)
-    uint8_t  minigame[64];    // 64 -- servers[i].minigame, the repair type (0..255; the game rolls a small index)
-    float    timeBest;        // 4  -- saveSlot.servertimeBest: the repair record the host pays against (0 = none)
+// The signal-server simulation (ServerState), host to all: the farm's totals, and box by box the broken and damaged
+// flags and the repair minigame type a break rolled, which the gamemode's repair widget enters with. A box is named by
+// its id (coop/interactables/server_farm, a hash of its save key). A farm goes out in as many pages as it needs; a
+// page stands alone and means nothing beyond its own entries, and one with no entries carries the totals. A page whose
+// count is past what it holds, or that names an id twice, is refused whole.
+inline constexpr int kServerStatePageBoxes = 34;
+inline constexpr uint8_t kServerBroken  = 0x01;  // flags: the box's IsBroken
+inline constexpr uint8_t kServerDamaged = 0x02;  // flags: its damaged (a break from damage pays no repair points)
+struct ServerStateEntry {
+    uint32_t id;        // 4 -- the box
+    uint8_t  flags;     // 1 -- kServerBroken, kServerDamaged
+    uint8_t  minigame;  // 1 -- the repair type (0..255; the game rolls a small index)
 };
-static_assert(sizeof(ServerStatePayload) == 100, "ServerStatePayload must be 100 bytes");
+static_assert(sizeof(ServerStateEntry) == 6, "ServerStateEntry must be 6 bytes");
+struct ServerStatePayload {
+    int32_t  brokenServers;                          // 4   -- mainGamemode.brokenServers (aggregate mirror)
+    float    effCalc;                                // 4   -- serverEfficiency_calc
+    float    effDownl;                               // 4   -- serverEfficiency_downl
+    float    timeBest;                               // 4   -- saveSlot.servertimeBest: the repair record (0 = none)
+    uint8_t  count;                                  // 1   -- the entries in use, 0..kServerStatePageBoxes
+    uint8_t  _pad[3];                                // 3   -- zeroed
+    ServerStateEntry boxes[kServerStatePageBoxes];   // 204
+};
+static_assert(sizeof(ServerStatePayload) == 224, "ServerStatePayload must be 224 bytes");
+static_assert(sizeof(ServerStatePayload) <= 256 - 20 - 8,
+              "ServerStatePayload must fit in one reliable datagram (kMaxReliablePayload)");
 
-// A player's finished repair (ServerRepair), client to host: the box by its servers[] index, and what the
-// minigame's own reward reads -- its lol mode and the solve time -- so the host pays it in the same step as
-// the fix. A sender without the reward fields leaves the bytes zero and kRepairSettles clear: fix only.
+// A player's finished repair (ServerRepair), client to host: the box by its id, and what the minigame's own reward
+// reads -- its lol mode and the solve time -- so the host pays it in the same step as the fix. A sender without the
+// reward fields leaves the bytes zero and kRepairSettles clear: fix only.
 inline constexpr uint8_t kRepairSettles = 0x01;  // flags: the reward fields are filled
 inline constexpr uint8_t kRepairLol     = 0x02;  // flags: the widget ran in lol mode (the larger rewards)
 struct ServerRepairPayload {
-    uint8_t  box;     // 1 -- servers[] index
+    uint32_t id;      // 4 -- the box (coop/interactables/server_farm)
     uint8_t  flags;   // 1 -- kRepair* bits
+    uint8_t  _pad;    // 1 -- zeroed
     uint16_t timeDs;  // 2 -- the solve time in tenths of a second, saturated; 0 = none
 };
-static_assert(sizeof(ServerRepairPayload) == 4, "ServerRepairPayload must be 4 bytes");
+static_assert(sizeof(ServerRepairPayload) == 8, "ServerRepairPayload must be 8 bytes");
+static_assert(sizeof(ServerRepairPayload) <= 256 - 20 - 8,
+              "ServerRepairPayload must fit in one reliable datagram (kMaxReliablePayload)");
 
 // A client's opened point sack (PointSackRedeem): the sack by key, the eid as the keyless fallback. Nothing
 // else is trusted: the host reads the amount from its own copy.

@@ -1,12 +1,14 @@
 // coop/interactables/serverbox_sync.cpp -- see coop/interactables/serverbox_sync.h.
 //
 // The engine's break state -- the box's IsBroken, damaged and minigame, the notify-free check() it re-skins from, the
-// farm's three totals, the verbs and the repair widget -- is ue_wrap/devices/serverbox's; this lane owns the wire half:
-// the row, its width, the poll, the repair intent and who may author any of it.
+// farm's three totals, the verbs and the repair widget -- is ue_wrap/devices/serverbox's, and a box's name across peers
+// is coop/interactables/server_farm's; this lane owns the wire half: the pages, the poll, the repair intent and who may
+// author any of it.
 
 #include "coop/interactables/serverbox_sync.h"
 
 #include "coop/element/intent_authority.h"  // IntentTarget: a repair's presser within reach of its box
+#include "coop/interactables/server_farm.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
@@ -36,11 +38,11 @@ namespace R  = ue_wrap::reflection;
 namespace GT = ue_wrap::game_thread;
 namespace SB = ue_wrap::serverbox;
 namespace sg = ue_wrap::script_gate;
+namespace FM = coop::server_farm;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 Counts g_counts;
 
-constexpr int       kMaxServers     = 64;    // the row's width; a base runs ~54 boxes
 constexpr long long kPollIntervalMs = 1000;
 constexpr float     kRepairReachUU  = 400.0f;  // the repair widget is used standing at the box
 constexpr auto      kSayEvery       = std::chrono::seconds(10);
@@ -67,44 +69,39 @@ long long NowMs() {
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
-// The box list has one owner, ue_wrap/devices/serverbox: this lane keeps only its own cap, the row's width.
-int32_t ReadServers(std::vector<void*>& out) {
-    out.clear();
-    const int32_t num = static_cast<int32_t>(SB::ReadServers(out));
-    if (num > kMaxServers) out.resize(kMaxServers);
-    return num;
-}
+// The farm's state as one read: the totals, and an entry for each box in farm order.
+struct Table {
+    int32_t brokenServers = 0;
+    float   effCalc = 0.f, effDownl = 0.f, timeBest = 0.f;
+    std::vector<coop::net::ServerStateEntry> boxes;
+};
 
-// The current row from the live gamemode. False if not readable yet. The repair group's fields ride when it resolved.
-bool ReadState(coop::net::ServerStatePayload& p) {
+// The current state from the live gamemode and farm. False if not readable yet. The repair group's fields ride when it
+// resolved.
+bool ReadState(Table& t) {
     SB::Aggregates agg;
     if (!SB::ReadAggregates(agg)) return false;
-    std::vector<void*> servers;
-    const int32_t num = ReadServers(servers);
-    if (num > kMaxServers) {
-        static bool warned = false;
-        if (!warned) { warned = true; UE_LOGW("serverbox_sync: %d servers > cap %d -- syncing first %d only",
-                                              num, kMaxServers, kMaxServers); }
-    }
-    std::memset(&p, 0, sizeof(p));
+    static std::vector<FM::Box> farm;  // game thread; reused, so a poll allocates nothing in the steady state
+    FM::Read(farm);
+    t.boxes.clear();
     const bool repair = SB::EnsureRepairResolved();
-    for (size_t i = 0; i < servers.size(); ++i) {
-        void* sb = servers[i];
-        if (!sb || !R::IsLive(sb)) continue;
-        if (SB::ReadIsBroken(sb)) p.isBrokenMask |= (1ull << i);
+    for (const FM::Box& b : farm) {
+        coop::net::ServerStateEntry e{};
+        e.id = b.id;
+        if (SB::ReadIsBroken(b.box)) e.flags |= coop::net::kServerBroken;
         SB::RepairState r;
-        if (repair && SB::ReadRepairState(sb, r)) {
-            if (r.damaged) p.damagedMask |= (1ull << i);
-            p.minigame[i] = static_cast<uint8_t>(r.minigame);
+        if (repair && SB::ReadRepairState(b.box, r)) {
+            if (r.damaged) e.flags |= coop::net::kServerDamaged;
+            e.minigame = static_cast<uint8_t>(r.minigame);
         }
+        t.boxes.push_back(e);
     }
-    p.brokenServers = agg.brokenServers;
-    p.effCalc  = agg.efficiencyCalc;
-    p.effDownl = agg.efficiencyDownload;
-    p.serverCount = static_cast<uint8_t>(servers.size());
+    t.brokenServers = agg.brokenServers;
+    t.effCalc  = agg.efficiencyCalc;
+    t.effDownl = agg.efficiencyDownload;
     // A best that does not read, or reads as no number, goes out as none: a NaN never equals the last
-    // row and would send one every poll.
-    if (!SB::ReadRepairBest(p.timeBest) || !std::isfinite(p.timeBest)) p.timeBest = 0.f;
+    // state and would send one every poll.
+    if (!SB::ReadRepairBest(t.timeBest) || !std::isfinite(t.timeBest)) t.timeBest = 0.f;
     return true;
 }
 
@@ -112,40 +109,80 @@ bool ReadState(coop::net::ServerStatePayload& p) {
 uint32_t g_polledWorldGen = 0;
 void* g_polledGm = nullptr;  // the gamemode the baseline was read from; an identity, never dereferenced
 bool  g_primed = false;
-coop::net::ServerStatePayload g_last{};
+Table g_last;
 long long g_lastPollMs = 0;
 
-// The flags, the types and the broken count are the edges; the efficiencies also move off one (a download ramps
-// serverEfficiency_downl), so they count with a small epsilon and the SAT console's sv.*/tw.* reads stay fresh.
-bool StateChanged(const coop::net::ServerStatePayload& p) {
-    return p.isBrokenMask != g_last.isBrokenMask || p.damagedMask != g_last.damagedMask ||
-           p.brokenServers != g_last.brokenServers || p.serverCount != g_last.serverCount ||
-           std::memcmp(p.minigame, g_last.minigame, sizeof(p.minigame)) != 0 ||
-           std::fabs(p.effCalc  - g_last.effCalc)  > 0.005f ||
-           std::fabs(p.effDownl - g_last.effDownl) > 0.005f || p.timeBest != g_last.timeBest;
+// The boxes' entries are compared in farm order; another order sends the pages once more, which harms nobody.
+bool BoxesChanged(const Table& t) {
+    return t.boxes.size() != g_last.boxes.size() ||
+           (!t.boxes.empty() && std::memcmp(t.boxes.data(), g_last.boxes.data(),
+                                            t.boxes.size() * sizeof(t.boxes[0])) != 0);
 }
 
-// HOST: the row to every client, on a change of the baseline.
+// The broken count is an edge; the efficiencies also move off one (a download ramps serverEfficiency_downl), so they
+// count with a small epsilon and the SAT console's sv.*/tw.* reads stay fresh.
+bool TotalsChanged(const Table& t) {
+    return t.brokenServers != g_last.brokenServers || std::fabs(t.effCalc - g_last.effCalc) > 0.005f ||
+           std::fabs(t.effDownl - g_last.effDownl) > 0.005f || t.timeBest != g_last.timeBest;
+}
+
+// The table as pages, to one slot, or to every client for a slot below 0. `withBoxes` false sends the totals alone.
+// True when every page was accepted.
+bool SendPages(coop::net::Session* s, const Table& t, int slot, bool withBoxes) {
+    const size_t n = withBoxes ? t.boxes.size() : 0;
+    size_t first = 0;
+    bool whole = true;
+    do {
+        coop::net::ServerStatePayload p{};
+        p.brokenServers = t.brokenServers;
+        p.effCalc  = t.effCalc;
+        p.effDownl = t.effDownl;
+        p.timeBest = t.timeBest;
+        const size_t left = n - first;
+        const size_t take = left < static_cast<size_t>(coop::net::kServerStatePageBoxes)
+                                ? left : static_cast<size_t>(coop::net::kServerStatePageBoxes);
+        p.count = static_cast<uint8_t>(take);
+        if (take) std::memcpy(p.boxes, t.boxes.data() + first, take * sizeof(p.boxes[0]));
+        const bool sent = slot < 0 ? s->SendReliable(coop::net::ReliableKind::ServerState, &p, sizeof(p))
+                                   : s->SendReliableToSlot(slot, coop::net::ReliableKind::ServerState, &p, sizeof(p));
+        whole = sent && whole;
+        first += take;
+    } while (first < n);
+    return whole;
+}
+
+// HOST: the state to every client, on a change of the baseline.
 void BroadcastIfChanged(coop::net::Session* s, const char* why) {
-    coop::net::ServerStatePayload p{};
-    if (!ReadState(p) || !StateChanged(p)) return;
-    g_last = p;
-    if (s->SendReliable(coop::net::ReliableKind::ServerState, &p, sizeof(p)))
-        UE_LOGI("serverbox_sync: host broadcast, %s (broken=%d mask=0x%llX damaged=0x%llX count=%d)", why,
-                p.brokenServers, static_cast<unsigned long long>(p.isBrokenMask),
-                static_cast<unsigned long long>(p.damagedMask), p.serverCount);
+    static Table now;  // game thread; reused
+    if (!ReadState(now)) return;
+    const bool boxes = BoxesChanged(now);
+    if (!boxes && !TotalsChanged(now)) return;
+    g_last = now;
+    int broken = 0, damaged = 0;
+    for (const coop::net::ServerStateEntry& e : now.boxes) {
+        if (e.flags & coop::net::kServerBroken) ++broken;
+        if (e.flags & coop::net::kServerDamaged) ++damaged;
+    }
+    if (SendPages(s, now, -1, boxes))
+        UE_LOGI("serverbox_sync: host broadcast, %s (broken=%d, %zu box(es): %d broken, %d damaged%s)", why,
+                now.brokenServers, now.boxes.size(), broken, damaged, boxes ? "" : ", the totals alone");
     else
-        UE_LOGW("serverbox_sync: host broadcast send FAILED (broken=%d mask=0x%llX)", p.brokenServers,
-                static_cast<unsigned long long>(p.isBrokenMask));
+        UE_LOGW("serverbox_sync: host broadcast send FAILED (broken=%d, %zu box(es))", now.brokenServers,
+                now.boxes.size());
 }
 
 bool SendStateTo(coop::net::Session* s, int slot) {
-    coop::net::ServerStatePayload p{};
-    return ReadState(p) && s->SendReliableToSlot(slot, coop::net::ReliableKind::ServerState, &p, sizeof(p));
+    static Table t;  // game thread; reused
+    return ReadState(t) && SendPages(s, t, slot, true);
 }
 
 // ---- client apply ---------------------------------------------------------------------------------
 void ApplyState(const coop::net::ServerStatePayload& p) {
+    if (!FM::PageWellFormed(p.boxes, p.count, coop::net::kServerStatePageBoxes)) {
+        UE_LOGW("serverbox_sync: a ServerState page of %u box(es) is malformed (past %d, or an id twice) -- refused",
+                p.count, coop::net::kServerStatePageBoxes);
+        return;
+    }
     // The totals, so the SAT console's sv.*/tw.* queries read the host's.
     SB::Aggregates agg;
     agg.brokenServers      = p.brokenServers;
@@ -153,32 +190,29 @@ void ApplyState(const coop::net::ServerStatePayload& p) {
     agg.efficiencyDownload = p.effDownl;
     if (!SB::WriteAggregates(agg)) return;
     // The record the host pays against, so this peer's repair widget judges a record (its sound, its own best write)
-    // against the same best the host's payment does. The widget still writes its own solve here first; this row,
+    // against the same best the host's payment does. The widget still writes its own solve here first; this state,
     // broadcast after the host's repair, puts the host's answer over it.
     if (std::isfinite(p.timeBest) && p.timeBest >= 0.f) SB::WriteRepairBest(p.timeBest);
-    std::vector<void*> servers;
-    ReadServers(servers);
+    if (p.count == 0) return;
+    static std::vector<FM::Box> farm;  // game thread; reused
+    FM::Read(farm);
     const bool repair = SB::EnsureRepairResolved();
     int reskinned = 0;
-    const int32_t n = static_cast<int32_t>(servers.size());
-    const int32_t take = n < p.serverCount ? n : p.serverCount;
-    for (int32_t i = 0; i < take && i < kMaxServers; ++i) {
-        void* sb = servers[i];
-        if (!sb || !R::IsLive(sb)) continue;
+    const int skipped = FM::ApplyByName(farm, p.boxes, p.count, [&](void* sb, const coop::net::ServerStateEntry& e) {
         if (repair) {
             // What the repair widget reads: the type it enters with, and whether the repair pays.
             SB::RepairState r;
-            r.damaged = (p.damagedMask >> i) & 1ull;
-            r.minigame = p.minigame[i];
+            r.damaged = (e.flags & coop::net::kServerDamaged) != 0;
+            r.minigame = e.minigame;
             SB::WriteRepairState(sb, r);
         }
-        const bool desired = (p.isBrokenMask >> i) & 1ull;
-        if (SB::ReadIsBroken(sb) == desired) continue;   // already matches -> no re-skin
+        const bool desired = (e.flags & coop::net::kServerBroken) != 0;
+        if (SB::ReadIsBroken(sb) == desired) return;   // already matches -> no re-skin
         if (SB::ApplyBreak(sb, desired)) ++reskinned;
-    }
-    if (reskinned)
-        UE_LOGI("serverbox_sync: client applied host state (broken=%d mask=0x%llX, %d server(s) re-skinned)",
-                p.brokenServers, static_cast<unsigned long long>(p.isBrokenMask), reskinned);
+    });
+    if (reskinned || skipped)
+        UE_LOGI("serverbox_sync: client applied host state (broken=%d, %d server(s) re-skinned, %d of %u with no box "
+                "here)", p.brokenServers, reskinned, skipped, p.count);
 }
 
 // ---- the verbs at the gate ------------------------------------------------------------------------
@@ -276,17 +310,17 @@ sg::Verdict OnFixPre(const sg::Call& call) {
                     "host's", CallerName(call).c_str(), static_cast<unsigned long long>(g_counts.refusedFixes));
         return sg::Verdict::Cancel;
     }
-    const int32_t box = SB::IndexOf(call.object);
-    if (box < 0 || box >= kMaxServers) {
-        UE_LOGW("serverbox_sync: this player's repair names a box outside the server list (index %d) -- not sent", box);
+    const uint32_t box = FM::IdOf(call.object);
+    if (box == 0) {
+        UE_LOGW("serverbox_sync: this player's repair is of a box with no id in the farm -- not sent");
         return sg::Verdict::Cancel;
     }
     coop::net::ServerRepairPayload p{};
-    p.box = static_cast<uint8_t>(box);
+    p.id = box;
     ReadWidgetReward(call.callerObject, p);
     g_counts.lastSentLol = (p.flags & coop::net::kRepairLol) != 0;
     if (s->SendReliableToSlot(0, coop::net::ReliableKind::ServerRepair, &p, sizeof(p))) ++g_counts.repairsSent;
-    UE_LOGI("serverbox_sync: this player's repair of box %d sent to the host (%llu sent)", box,
+    UE_LOGI("serverbox_sync: this player's repair of box %08x sent to the host (%llu sent)", box,
             static_cast<unsigned long long>(g_counts.repairsSent));
     return sg::Verdict::Cancel;
 }
@@ -344,9 +378,8 @@ void Tick() {
     const uint32_t gen = ue_wrap::world_identity::Generation();
     void* const gm = ue_wrap::world_singleton::Gamemode();
     if (gen != g_polledWorldGen || gm != g_polledGm || !g_primed) {
-        coop::net::ServerStatePayload p{};
-        if (!ReadState(p)) return;
-        g_polledWorldGen = gen; g_polledGm = gm; g_primed = true; g_last = p;
+        if (!ReadState(g_last)) return;
+        g_polledWorldGen = gen; g_polledGm = gm; g_primed = true;
         return;
     }
     BroadcastIfChanged(s, "a change");
@@ -356,7 +389,7 @@ void QueueConnectBroadcastForSlot(int slot) {
     auto* s = HostSession();
     if (!s || slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
     if (!SB::EnsureBreakResolved()) return;  // no world yet -> the first transition delivers state
-    // Unconditional (even all-healthy): the joiner's load ran none of the verbs; this row is its state.
+    // Unconditional (even all-healthy): the joiner's load ran none of the verbs; these pages are its state.
     if (SendStateTo(s, slot)) UE_LOGI("serverbox_sync: connect-snapshot sent to slot %d", slot);
     else UE_LOGW("serverbox_sync: connect-snapshot to slot %d send FAILED", slot);
 }
@@ -385,12 +418,10 @@ void OnRepair(const coop::net::ServerRepairPayload& payload, int senderPeerSlot)
     if (!s || senderPeerSlot < 1 || senderPeerSlot >= static_cast<int>(coop::players::kMaxPeers)) return;
     if (!SB::EnsureBreakResolved() || !SB::EnsureRepairResolved()) return;
     const uint8_t slot = static_cast<uint8_t>(senderPeerSlot);
-    std::vector<void*> servers;
-    ReadServers(servers);
-    void* box = payload.box < servers.size() ? servers[payload.box] : nullptr;
+    void* const box = FM::ById(payload.id);
     const char* why = nullptr;
     SB::RepairState repair{};   // the damage flag the reward reads, taken before the fix clears it
-    if (!box || !R::IsLive(box)) why = "no such box";
+    if (!box) why = "no such box";
     else if (!SB::ReadIsBroken(box)) why = "the box is not broken here";
     else {
         const auto token = coop::element::IntentTarget::ForClientIntent(*s, slot, kRepairReachUU);
@@ -404,8 +435,8 @@ void OnRepair(const coop::net::ServerRepairPayload& payload, int senderPeerSlot)
         ++g_counts.repairsRefused;
         SendStateTo(s, slot);
         if (SayNow(g_nextRefusedSay[slot]))
-            UE_LOGI("serverbox_sync: slot %u's repair of box %u refused (%s) -- answered with the host's row", slot,
-                    payload.box, why);
+            UE_LOGI("serverbox_sync: slot %u's repair of box %08x refused (%s) -- answered with the host's state", slot,
+                    payload.id, why);
         return;
     }
     ++g_counts.repairsRun;
@@ -414,7 +445,7 @@ void OnRepair(const coop::net::ServerRepairPayload& payload, int senderPeerSlot)
     g_counts.lastPaid = reward;
     g_counts.lastRecord = record;
     g_counts.lastPaidLol = (payload.flags & coop::net::kRepairLol) != 0;
-    UE_LOGI("serverbox_sync: HOST ran slot %u's repair of box %u (reward %d, record %d%s)", slot, payload.box,
+    UE_LOGI("serverbox_sync: HOST ran slot %u's repair of box %08x (reward %d, record %d%s)", slot, payload.id,
             reward, record, (payload.flags & coop::net::kRepairSettles) ? "" : ", the sender sent no reward fields");
     BroadcastIfChanged(s, "a client's repair");
 }
@@ -430,7 +461,7 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(g_counts.repairsRefused));
     g_counts = Counts{};
     g_polledWorldGen = 0; g_polledGm = nullptr; g_primed = false;
-    g_last = coop::net::ServerStatePayload{};
+    g_last = Table{};
     g_lastPollMs = 0;
     g_session.store(nullptr, std::memory_order_release);
 }
