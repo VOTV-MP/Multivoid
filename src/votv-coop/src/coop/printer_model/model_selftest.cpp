@@ -144,6 +144,10 @@ void ObjRows(Checker& check) {
     std::string hulls;
     for (uint32_t i = 0; i <= kObjMaxHulls; ++i) hulls += "o UCX_" + std::to_string(i) + "\n";
     check.Is(Obj(hulls), Refusal::TooManyHulls, "17 UCX_ objects");
+    std::string same = kThree;
+    for (uint32_t i = 0; i < kObjMaxHulls; ++i) same += "o UCX_a\nf 1 2 3\n";
+    check.Is(Obj(same), Refusal::None, "16 o lines of one UCX_ name with faces");
+    check.Is(Obj(same + "o UCX_a\nf 1 2 3\n"), Refusal::TooManyHulls, "17 o lines of one UCX_ name with faces");
 
     check.Is(Obj(Parts(32, false)), Refusal::None, "32 o lines with faces");
     check.Is(Obj(Parts(33, false)), Refusal::TooManyObjects, "33 o lines with faces");

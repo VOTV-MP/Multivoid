@@ -120,8 +120,11 @@ private:
         out_.triangles += static_cast<uint32_t>(triangles);
         Hull* const h = CurrentHull();
         // The importer makes a mesh of each o and g line with faces, a repeated name too: counted at its first face.
-        if (partOpen_ && !h && ++objects_ > kObjMaxObjects) return Refusal::TooManyObjects;
-        partOpen_ = false;
+        if (partOpen_) {
+            if (h && ++hullParts_ > kObjMaxHulls) return Refusal::TooManyHulls;
+            if (!h && ++objects_ > kObjMaxObjects) return Refusal::TooManyObjects;
+            partOpen_ = false;
+        }
         if (h) {
             if (triangles > kObjMaxHullTriangles - h->triangles) return Refusal::HullTriangles;
             h->triangles += static_cast<uint32_t>(triangles);
@@ -203,7 +206,8 @@ private:
 
     const bool keepMtllib_;
     ObjText& out_;
-    uint32_t v_ = 0, vt_ = 0, vn_ = 0, groupLines_ = 0, objects_ = 0;
+    uint32_t v_ = 0, vt_ = 0, vn_ = 0, groupLines_ = 0;
+    uint32_t objects_ = 0, hullParts_ = 0;  // o and g lines with faces: the visible ones, the UCX_ ones
     bool partOpen_ = false;  // an o or g line with no face after it yet
     bool sawO_ = false, sawG_ = false;
     std::string_view object_, group_, firstGroup_;  // views into the input

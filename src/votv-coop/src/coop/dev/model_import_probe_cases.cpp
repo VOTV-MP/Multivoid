@@ -561,6 +561,7 @@ const Case kCases[] = {
     {"bound-sections", &Bound, kBoundSections},
     {"bound-hulls", &Bound, kBoundHulls},
     {"bound-objects", &Bound, kBoundObjects},
+    {"alternate-usemtl", &Bound, kAlternateUsemtl},
     {"fail-rubbish", &OneLoad, kRubbish},
     {"fail-empty", &OneLoad, kEmpty},
     {"fail-nan", &OneLoad, kNan},

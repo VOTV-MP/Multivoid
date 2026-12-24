@@ -166,7 +166,7 @@ void Triangle(std::string& obj, int a, int b, int c) {
     obj += line;
 }
 
-// The i-th of 32 small closed boxes in a row: its vertices, `lines`, its faces.
+// The i-th small closed box of a row: its vertices, `lines`, its faces.
 void Box(std::string& obj, int i, const std::string& lines) {
     static const int kFaces[12][3] = {{1, 4, 3}, {1, 3, 2}, {5, 6, 7}, {5, 7, 8}, {1, 2, 6}, {1, 6, 5},
                                       {2, 3, 7}, {2, 7, 6}, {3, 4, 8}, {3, 8, 7}, {4, 1, 5}, {4, 5, 8}};
@@ -193,6 +193,13 @@ void ObjectsModel(std::string& obj, std::string& mtl) {
     obj = "mtllib a.mtl\n";
     for (int i = 0; i < 32; ++i) Box(obj, i, "o p" + std::to_string(i) + "\nusemtl m\n");
     mtl = "newmtl m\nKd 0.8 0.8 0.8\n";
+}
+
+// 64 boxes in a row, each a usemtl run of its own, the two materials in turn.
+void AlternateModel(std::string& obj, std::string& mtl) {
+    obj = "mtllib a.mtl\n";
+    for (int i = 0; i < 64; ++i) Box(obj, i, i % 2 ? "usemtl b\n" : "usemtl a\n");
+    mtl = "newmtl a\nKd 0.8 0.8 0.8\nnewmtl b\nKd 0.2 0.2 0.2\n";
 }
 
 // The probe's cube as the visible part, and 16 UCX_ rings of 256 vertices and 512 triangles each around it.
@@ -224,7 +231,8 @@ bool WriteBound(Run& run, int which, const std::wstring& model) {
     std::string raw, rawMtl, mtl;
     if (which == kBoundSections) SectionsModel(raw, rawMtl);
     else if (which == kBoundHulls) HullsModel(raw, rawMtl);
-    else ObjectsModel(raw, rawMtl);
+    else if (which == kBoundObjects) ObjectsModel(raw, rawMtl);
+    else AlternateModel(raw, rawMtl);
     VPM::ObjText obj;
     VPM::Refusal why = VPM::ReadObj(raw, true, obj);
     if (why != VPM::Refusal::None) return Refused(run, "obj", why);
@@ -306,7 +314,8 @@ Status Canon(Run& run, int fx) {
 }
 
 Status Bound(Run& run, int which) {
-    const std::wstring model = which == kBoundSections ? L"bsec" : which == kBoundHulls ? L"bhull" : L"bobj";
+    static const wchar_t* const kModels[] = {L"bsec", L"bhull", L"bobj", L"balt"};  // by `which`
+    const std::wstring model = kModels[which];
     switch (run.phase) {
     case 0:
         run.root = CaseDir(model);

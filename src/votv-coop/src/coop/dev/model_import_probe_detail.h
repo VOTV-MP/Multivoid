@@ -72,7 +72,7 @@ bool SpawnAndLoad(Run& run, ue_wrap::CachedObjRef& ref, const std::wstring& mode
 // ---- model_import_probe_canon_cases.cpp ------------------------------------------------------------------------------
 
 constexpr int kCanonConfig = -1;       // Canon's arg for the lamp model; else a One
-constexpr int kBoundSections = 0, kBoundHulls = 1, kBoundObjects = 2;
+constexpr int kBoundSections = 0, kBoundHulls = 1, kBoundObjects = 2, kAlternateUsemtl = 3;
 // The grey box cleared, then the model loaded on the same actor.
 Status ClearLoad(Run& run, int arg);
 // A case's raw files, and the same passed through the model readers, loaded side by side and compared.

@@ -24,7 +24,7 @@ inline constexpr uint32_t kObjMaxAttributes = 400000;  // of v, of vt and of vn,
 inline constexpr uint32_t kObjMaxSections = 32;        // distinct names of usemtl and g lines, UCX_ ones apart
 inline constexpr uint32_t kObjMaxObjects = 32;         // o and g lines with faces after them, each counted, UCX_ apart
 inline constexpr uint32_t kObjMaxGroupLines = 4096;    // o, g and usemtl lines
-inline constexpr uint32_t kObjMaxHulls = 16;           // distinct UCX_ objects
+inline constexpr uint32_t kObjMaxHulls = 16;           // UCX_: distinct names, and o and g lines with faces after them
 inline constexpr uint32_t kObjMaxHullVertices = 256;
 inline constexpr uint32_t kObjMaxHullTriangles = 512;
 
