@@ -14,6 +14,7 @@ bool DropsStates();     // red states: a joiner is sent none of a creature's sta
 bool DropsHeld();       // red held, once the drill has said so: no state is kept for a copy not bound
 bool DropsBirthActs();  // red birth: an act kept for a birth is not put on the wire
 bool RevealsHidden();   // red reveal: the curtain lift shows a copy the host hides
+bool PlaysHeldAsSent(); // red aged: a montage held for a copy is played as it was sent
 
 // The guest's drill, once its rejoin's join is over: from here the red `held` bites.
 void ArmHeld();

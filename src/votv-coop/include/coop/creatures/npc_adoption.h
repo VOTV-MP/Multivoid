@@ -78,4 +78,8 @@ void OnSessionEnd();
 // birth drill's read. Game thread.
 bool BoundTwin(uint32_t eid);
 
+// Whether an announced creature of the class `classW` still waits here for its local twin: the creature shows' drill
+// holds the join's curtain for it. Game thread.
+bool Awaits(const wchar_t* classW);
+
 }  // namespace coop::npc_adoption

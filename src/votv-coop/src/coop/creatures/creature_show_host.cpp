@@ -299,9 +299,12 @@ int SwingerOf(const void* creature, const Act& act) {
 bool Put(const N::CreatureShowPayload& p, int slot, int skip = -1) {
     N::Session* const s = g_session;
     if (!s) return false;
-    if (skip >= 1 && !s->AnyWorldReadyPeer(skip)) return true;  // the striker is the only guest
+    if (skip >= 1) {
+        if (g_observer) g_observer(p, skip, /*held=*/true);
+        if (!s->AnyWorldReadyPeer(skip)) return true;  // the striker is the only guest
+    }
     if (g_losing || coop::dev::show_red::SendsNothing()) {
-        if (g_observer) g_observer(p, slot);
+        if (g_observer) g_observer(p, slot, /*held=*/false);
         return true;
     }
     const int length = static_cast<int>(sizeof(p));
@@ -312,7 +315,7 @@ bool Put(const N::CreatureShowPayload& p, int slot, int skip = -1) {
         if (!s->SendReliable(N::ReliableKind::CreatureShow, &p, length, skip)) return false;
     }
     ++g_sent;
-    if (g_observer) g_observer(p, slot);
+    if (g_observer) g_observer(p, slot, /*held=*/false);
     return true;
 }
 

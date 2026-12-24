@@ -10,8 +10,9 @@ CFG_ENUM(show_drill, "show_drill", "dev", "off",
     "with no guest) end with `rig: VERDICT show PASS|FAIL|INVALID`. With the row not off the fossilhound's row has "
     "one look, its hidden flag.")
 CFG_ENUM(show_drill_red, "show_drill_red", "dev", "none",
-    "none|mark|nosend|states|held|birth|reveal",
+    "none|mark|nosend|states|held|birth|reveal|aged",
     "VOTVCOOP_SHOW_DRILL_RED",
     "[dev] The red arms of show_drill, honoured only in a process the test rig started: mark (an entry the copy runs "
-    "is shown too), nosend (no show goes on the wire), states (no state is read), held (a guest holds no state for a "
-    "copy not bound), birth (an act kept for a birth is not sent), reveal (the curtain shows a hidden copy).")
+    "is shown too), nosend (no show goes on the wire), states (a joiner is sent no state), held (a guest holds no "
+    "state for a copy not bound), birth (an act kept for a birth is not sent), reveal (the curtain shows a hidden "
+    "copy), aged (a montage held for a copy is played as it was sent).")

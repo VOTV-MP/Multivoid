@@ -30,8 +30,9 @@ bool HostUp();      // the host's player in a settled world, or a verdict is sai
 bool GuestAlive();  // the guest ready in the world and saying hello, or a verdict is said
 bool Night();       // a time of day with the sun low, or a verdict is said
 
-// Game thread: the place `cm` ahead of `of`, on the NavMesh where one is near. False when `of` cannot be read.
-bool PlaceAhead(void* of, float cm, ue_wrap::FVector& out);
+// Game thread: the place `cm` from `of`, `turn` degrees off its front, on the NavMesh where one is near. False when `of`
+// cannot be read.
+bool PlaceAhead(void* of, float cm, ue_wrap::FVector& out, float turn = 0.f);
 
 // Game thread: `cls`, loaded from `path`, stood at `want` on the host. `spawned`, when given, runs between the spawn
 // and the drain that enrols it. `actor` is the body when one was spawned; true when it has its element too.

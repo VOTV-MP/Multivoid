@@ -8,7 +8,9 @@
 
 #include "coop/creatures/creature_show_copy.h"  // Received
 #include "coop/creatures/creature_show_table.h"
+#include "coop/creatures/npc_adoption.h"  // Awaits
 #include "coop/dev/show_red.h"
+#include "coop/element/mirror_defer.h"  // the join's curtain
 #include "coop/element/mirror_managers.h"
 #include "coop/element/npc.h"
 
@@ -16,12 +18,14 @@
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/creature_presenter.h"  // AudioPitch
 #include "ue_wrap/engine/engine_component.h"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <unordered_set>
 
 namespace coop::dev::show_drill {
 namespace {
@@ -37,6 +41,13 @@ std::string g_wavePath;  // the host's signal, once it is there
 ue_wrap::GcPin g_wave;           // the sound it names, pinned and set to loop
 ue_wrap::GcPin g_classes[kClasses];  // no collection takes a class before its creature's spawn
 bool g_waveWas = false;
+std::unordered_set<uint32_t> g_shown;  // the copies a reveal of the curtain passed. Game thread
+
+// The curtain waits for the hound the host hides. Its copy is made once the save's creatures are all in, which is after
+// the last reveal, so without the wait no reveal ever passes a copy the host hides.
+bool HoundAwaited() { return coop::npc_adoption::Awaits(kClass[kHound].cls); }
+
+void OnShown(uint32_t eid) { g_shown.insert(eid); }
 
 // Before this life joins, the sound the host set to loop loops here too, so that the joiner's state plays as sent. Game
 // thread, at each ask whether the guest is ready.
@@ -54,6 +65,17 @@ bool Ready() {
 void* Mirror(uint32_t eid) {
     coop::element::Npc* const el = coop::element::NpcMirrors().Get(static_cast<coop::element::ElementId>(eid));
     return el && el->IsMirror() ? el->LiveActor() : nullptr;
+}
+
+// Whether the hound's copy plays the loop as the host does. Game thread.
+bool LoopsAsHost(uint32_t eid) {
+    void* const scream = ComponentNamed(Mirror(eid), L"scr");
+    if (!scream) return false;
+    const bool playing = E::IsAudioComponentPlaying(scream);
+    const float pitch = ue_wrap::creature_presenter::AudioPitch(scream);
+    UE_LOGI("show: the loop on the copy of eid=%u plays %d at pitch %.2f (host %.2f)", eid, playing ? 1 : 0, pitch,
+            kWavePitch);
+    return playing && std::fabs(pitch - kWavePitch) < 0.001f;
 }
 
 std::string Load() {
@@ -119,24 +141,27 @@ std::string Check(uint32_t hound, uint32_t zombie, uint32_t houndSent, uint32_t 
         return "INVALID the mirrors or their states never came";
     // The curtain's lift shows every held mirror in one pass, the hidden one included were it not the host's word.
     if (!TU::Poll("the curtain to show the zombie's mirror", 60, [&] {
+            coop::mirror_defer::ResumeHeldLift();
             bool hidden = true;
             return ReadHidden(Mirror(zombie), hidden) && !hidden;
         }))
         return "INVALID the zombie's mirror was never shown";
+    bool passed = false;
+    TU::OnGT([&] { passed = g_shown.count(hound) != 0; });
+    if (!passed) return "INVALID no reveal of the curtain passed the hidden hound's mirror";
     ST::Frames(10);
     bool playing = false, montage = false, read = false, hidden = false;
     int here = -1;
     float at = 0.f;
     TU::OnGT([&] {
         void* const h = Mirror(hound);
-        void* const scream = ComponentNamed(h, L"scr");
-        playing = scream && E::IsAudioComponentPlaying(scream);
+        playing = LoopsAsHost(hound);
         montage = ReadMontage(ComponentNamed(Mirror(zombie), L"Mesh"), here, at);
         read = ReadHidden(h, hidden);
     });
     UE_LOGI("show: on the mirrors the loop plays %d, the montage %d at section %d %.2f s (host %d %.2f s), hidden %d",
             playing ? 1 : 0, montage ? 1 : 0, here, at, section, position, hidden ? 1 : 0);
-    if (!playing) return "FAIL the hound's loop does not play on its mirror";
+    if (!playing) return "FAIL the hound's loop does not play on its mirror as the host plays it";
     if (!montage) return "FAIL the zombie's mirror plays no montage";
     if (here != section) return TU::Text("FAIL the zombie's mirror is in section %d, the host's in %d", here, section);
     if (std::fabs(at - position) > kPositionSlack)
@@ -160,11 +185,45 @@ std::string Release(uint32_t eid, uint32_t sent) {
         return "INVALID the mirror never stood once its class was let go";
     ST::Frames(10);
     bool playing = false;
+    TU::OnGT([&] { playing = LoopsAsHost(eid); });
+    return playing ? "ok" : "FAIL the loop kept through the class wait does not play on the mirror as the host plays it";
+}
+
+// Two montages held behind the class: the long one goes on where the host's stands, the ended one does not play.
+std::string Montages(uint32_t going, uint32_t goingSent, uint32_t over, uint32_t overSent, int section,
+                     float position) {
+    if (!TU::Poll("the states of the held zombies", 60, [&] {
+            return coop::creature_show_copy::Received(going) >= goingSent &&
+                   coop::creature_show_copy::Received(over) >= overSent;
+        }))
+        return "INVALID the states of the held zombies never came";
+    bool stood = false;
     TU::OnGT([&] {
-        void* const scream = ComponentNamed(Mirror(eid), L"scr");
-        playing = scream && E::IsAudioComponentPlaying(scream);
+        stood = Mirror(going) != nullptr || Mirror(over) != nullptr;
+        CR::SetDevHold(nullptr);
     });
-    return playing ? "ok" : "FAIL the loop kept through the class wait does not play on the mirror";
+    if (stood) return "INVALID a mirror stood while its class was held";
+    if (!TU::Poll("the held zombies' mirrors", 60, [&] { return Mirror(going) && Mirror(over); }))
+        return "INVALID a mirror never stood once its class was let go";
+    ST::Frames(10);
+    bool read = false, plays = false, replays = false;
+    int here = -1, there = -1;
+    float at = 0.f, thereAt = 0.f;
+    TU::OnGT([&] {
+        void* const longMesh = ComponentNamed(Mirror(going), L"Mesh");
+        void* const shortMesh = ComponentNamed(Mirror(over), L"Mesh");
+        read = longMesh && shortMesh;
+        plays = read && ReadMontage(longMesh, here, at);
+        replays = read && ReadMontage(shortMesh, there, thereAt);
+    });
+    if (!read) return "INVALID a mirror's mesh could not be read";
+    UE_LOGI("show: on the mirrors the long montage %d at section %d %.2f s (host %d %.2f s), the ended one %d",
+            plays ? 1 : 0, here, at, section, position, replays ? 1 : 0);
+    if (!plays) return "FAIL the held montage does not play on its mirror";
+    if (here != section) return TU::Text("FAIL the held montage is in section %d, the host's in %d", here, section);
+    if (std::fabs(at - position) > kPositionSlack)
+        return TU::Text("FAIL the held montage is at %.2f s on its mirror, the host's at %.2f s", at, position);
+    return replays ? "FAIL the flinch that ended on the host plays on its mirror" : "ok";
 }
 
 std::string Run(int, const std::string& command) {
@@ -175,10 +234,14 @@ std::string Run(int, const std::string& command) {
     float f = 0.f;
     if (command == "load") return Load();
     if (command == "rejoin") return "ok";
-    if (std::sscanf(command.c_str(), "seen %u", &a) == 1)
-        return TU::Poll("the creature's mirror", 60, [&] { return Mirror(a) != nullptr; })
-                   ? "ok"
-                   : "INVALID no mirror of the creature";
+    if (std::sscanf(command.c_str(), "seen %u", &a) == 1) {
+        if (!TU::Poll("the creature's mirror", 60, [&] { return Mirror(a) != nullptr; }))
+            return "INVALID no mirror of the creature";
+        std::string mesh;
+        TU::OnGT([&] { mesh = MeshName(Mirror(a)); });
+        UE_LOGI("show: the copy of eid=%u stands, mesh %s", a, mesh.c_str());
+        return "ok";
+    }
     if (command.compare(0, 6, "judge ") == 0) {
         const size_t cls = command.find(' ', 6), list = cls == std::string::npos ? cls : command.find(' ', cls + 1);
         if (list == std::string::npos) return "INVALID a judge with no list";
@@ -189,13 +252,16 @@ std::string Run(int, const std::string& command) {
     if (std::sscanf(command.c_str(), "helmet %u %u", &a, &b) == 2) return Helmet(a, b);
     if (std::sscanf(command.c_str(), "check %u %u %u %u %d %f", &a, &b, &c, &d, &i, &f) == 6)
         return Check(a, b, c, d, i, f);
-    if (command == "hold") {
-        TU::OnGT([] {
-            CR::SetDevHold(kClass[kHound].cls);
+    if (std::sscanf(command.c_str(), "hold %u", &a) == 1 && a < kClasses) {
+        TU::OnGT([a] {
+            CR::SetDevHold(kClass[a].cls);
             coop::dev::show_red::ArmHeld();  // the rejoin's join is over
         });
         return "ok";
     }
+    unsigned e = 0;
+    if (std::sscanf(command.c_str(), "montages %u %u %u %u %d %f", &a, &b, &c, &e, &i, &f) == 6)
+        return Montages(a, b, c, e, i, f);
     if (std::sscanf(command.c_str(), "release %u %u", &a, &b) == 2) return Release(a, b);
     if (command == "restore") {
         TU::OnGT([] {
@@ -215,6 +281,10 @@ void SayReady() { UE_LOGI("show: the guest is ready to rejoin"); }
 
 void RunGuestSide() {
     if (!PS::Begin(TU::Tag())) return;  // Ready reads a signal before the turns begin
+    TU::OnGT([] {
+        coop::mirror_defer::OnReveal(&OnShown);
+        coop::mirror_defer::SetLiftHold(&HoundAwaited);
+    });
     TU::RunGuest(&Ready, "rejoin", &SayReady, &Run);
 }
 

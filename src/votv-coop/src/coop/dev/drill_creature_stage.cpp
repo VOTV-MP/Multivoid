@@ -195,12 +195,12 @@ bool Night() {
 
 // At the body's own height, as creature_hit_drill does: a new game's players stand metres above the nearest NavMesh,
 // and a creature under their floor neither sees nor reaches them.
-bool PlaceAhead(void* of, float cm, FVector& out) {
+bool PlaceAhead(void* of, float cm, FVector& out, float turn) {
     void* const me = PL::Registry::Get().Local();
     FVector at{};
     ue_wrap::FRotator rot{};
     if (!of || !me || !E::TryGetActorLocation(of, at) || !E::TryGetActorRotation(of, rot)) return false;
-    const float yaw = rot.Yaw * 0.0174533f;
+    const float yaw = (rot.Yaw + turn) * 0.0174533f;
     out = {at.X + cm * std::cos(yaw), at.Y + cm * std::sin(yaw), at.Z};
     FVector ground{};
     if (E::ProjectToNav(me, out, {300.f, 300.f, 150.f}, &ground)) out = {ground.X, ground.Y, ground.Z + 100.f};

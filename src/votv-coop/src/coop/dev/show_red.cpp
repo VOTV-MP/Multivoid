@@ -12,7 +12,7 @@
 namespace coop::dev::show_red {
 namespace {
 
-enum class Arm : uint8_t { None, Mark, NoSend, States, Held, Birth, Reveal };
+enum class Arm : uint8_t { None, Mark, NoSend, States, Held, Birth, Reveal, Aged };
 
 bool g_heldArmed = false;
 
@@ -31,6 +31,7 @@ Arm Red() {
         if (v == "states") return Arm::States;
         if (v == "held") return Arm::Held;
         if (v == "birth") return Arm::Birth;
+        if (v == "aged") return Arm::Aged;
         return Arm::Reveal;
     }();
     return arm;
@@ -49,6 +50,7 @@ bool DropsStates() { return Red() == Arm::States; }
 bool DropsHeld() { return g_heldArmed && Red() == Arm::Held; }
 bool DropsBirthActs() { return Red() == Arm::Birth; }
 bool RevealsHidden() { return Red() == Arm::Reveal; }
+bool PlaysHeldAsSent() { return Red() == Arm::Aged; }
 
 void ArmHeld() { g_heldArmed = true; }
 

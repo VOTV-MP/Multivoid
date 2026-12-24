@@ -1,7 +1,7 @@
 // coop/dev/show_drill_host.cpp -- the host's steps of the creature shows' drill, the one host with no guest, and the
 // thread of both roles. The host raises a creature, waits for what the step expects it to send, destroys it and has the
-// guest judge the counts. Then a hound and a zombie holding states wait through a rejoin, and a hound is raised for a
-// guest that holds its class. Every wait ends on an event; a bound says INVALID. No player is moved.
+// guest judge the counts. The steps of what a creature holds are in show_drill_states.cpp. Every wait ends on an
+// event; a bound says INVALID. No player is moved.
 
 #include "coop/dev/show_drill.h"
 
@@ -20,28 +20,30 @@
 #include "coop/dev/presented_frame.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
+#include "coop/player/hit_judge.h"  // StaticSight
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/asset_load.h"
-#include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/kismet_timer.h"
-#include "ue_wrap/core/object_path.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/creature_presenter.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_nav.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_physics.h"
+#include "ue_wrap/facts/function_row.h"
 
 #include <cmath>
 #include <cwctype>
 #include <string>
+#include <vector>
 
 namespace coop::dev::show_drill {
 namespace {
@@ -54,23 +56,26 @@ namespace T  = coop::creature_show_table;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace CP = ue_wrap::creature_presenter;
+namespace sg = ue_wrap::script_gate;
 using ue_wrap::FVector;
+
+// The graphs of the bodies that must do nothing of their own: a hound bites whatever stands near it, a tree too.
+UE_FACT_FN(kRowHoundGraph, "show_drill", L"fossilhound_C", L"ExecuteUbergraph_fossilhound", Declared);
+UE_FACT_FN(kRowZombieGraph, "show_drill", L"npc_zombie_C", L"ExecuteUbergraph_npc_zombie", Declared);
+constexpr int kTagIdle = 0x53444944;  // 'SDID'
+const void* g_idle[2] = {};           // compared by address only; Destroy clears its own. Game thread
+
+sg::Verdict OnIdleGraph(const sg::Call& call) {
+    for (const void* const body : g_idle)
+        if (body && call.object == body) return sg::Verdict::Cancel;
+    return sg::Verdict::Run;
+}
 
 constexpr float kFarCm = 4000.f;       // the idle bodies' and the prop's Octa's distance from both players
 constexpr float kOutOfSphereCm = 1600.f;  // past the Octa's own sphere of 1000 cm
 constexpr float kNearOctaCm = 900.f;   // inside that sphere, when the far Octa gets no hum
 constexpr float kThrowCmPerSec = 1500.f;
-constexpr wchar_t kWaveMember[] = L"scr";  // the hound's scream component
-
-struct Body {
-    ue_wrap::CachedObjRef ref;
-    uint32_t eid = 0;
-    void* cls = nullptr;
-    Cls kind = kZombie;
-};
-
-ue_wrap::GcPin g_wave;  // the sound set to loop, pinned while it is
-bool g_waveWas = false;
+constexpr uint32_t kAloneSounds = 10;  // audio starts of its own that show the lone zombie fought
 
 // ---- places ----
 
@@ -90,52 +95,126 @@ bool Away(float cm, float turn, FVector& out) {
            std::hypot(out.X - guest.X, out.Y - guest.Y) >= cm - 100.f;
 }
 
-// A place kFarCm from both players, a different side for each `which`; a verdict when none is found.
+}  // namespace
+
 bool FarSpot(int which, FVector& out) {
     bool found = false;
     TU::OnGT([&] {
         constexpr float kTurns[] = {0.f, 180.f, 60.f, -60.f, 120.f, -120.f, 30.f, -30.f, 90.f, -90.f};
         constexpr int kCount = static_cast<int>(sizeof(kTurns) / sizeof(kTurns[0]));
-        for (int i = 0; i < kCount && !found; ++i) found = Away(kFarCm, kTurns[(which + i) % kCount], out);
+        constexpr float kClearCm = 1000.f;
+        static std::vector<FVector> s_given;
+        // The NavMesh draws several sides to one spot, so a further ring is tried after the first.
+        for (int i = 0; i < 3 * kCount && !found; ++i) {
+            found = Away(kFarCm * (1.f + 0.4f * static_cast<float>(i / kCount)), kTurns[(which + i) % kCount], out);
+            for (const FVector& at : s_given) found = found && std::hypot(out.X - at.X, out.Y - at.Y) >= kClearCm;
+        }
+        if (found) s_given.push_back(out);
     });
     if (!found) TU::Invalid("no place %.0f cm from both players was found", kFarCm);
     return found;
 }
 
+namespace {
+
+// The place `cm` from the guest nearest to its front from which nothing static hides it: a creature goes for what it sees.
 bool Ahead(float cm, FVector& out) {
     bool found = false;
-    TU::OnGT([&] { found = ST::PlaceAhead(ST::Puppet(), cm, out); });
-    if (!found) TU::Invalid("the guest's puppet could not be read");
+    TU::OnGT([&] {
+        FVector guest{};
+        void* const puppet = ST::Puppet();
+        if (!puppet || !E::TryGetActorLocation(puppet, guest)) return;
+        for (const float turn : {0.f, 30.f, -30.f, 60.f, -60.f, 90.f, -90.f, 135.f, -135.f, 180.f}) {
+            const char* why = nullptr;
+            if (ST::PlaceAhead(puppet, cm, out, turn) && std::hypot(out.X - guest.X, out.Y - guest.Y) >= cm * 0.7f &&
+                coop::hit_judge::StaticSight(1, out, guest, why)) {
+                found = true;
+                return;
+            }
+        }
+    });
+    if (!found) TU::Invalid("no place %.0f cm from the guest from which it is seen", cm);
     return found;
 }
 
+}  // namespace
+
 // ---- bodies ----
 
-bool Raise(Cls kind, const FVector& want, Body& out, void (*spawned)(void*) = nullptr) {
+namespace {
+
+bool RaiseBody(Cls kind, const FVector& want, Body& out, void (*spawned)(void*), bool idle) {
     void* actor = nullptr;
-    bool element = false;
+    bool element = false, held = !idle;
     TU::OnGT([&] {
         element = ST::StandAt(kClass[kind].cls, kClass[kind].path, want, actor, spawned);
+        for (const void*& body : g_idle) {
+            if (held || !actor || body) continue;
+            body = actor;
+            held = sg::WatchName(kind == kHound ? kRowHoundGraph : kRowZombieGraph, kTagIdle, &OnIdleGraph, nullptr);
+        }
         if (!element) return;
         out.ref.Set(actor);
         out.eid = static_cast<uint32_t>(coop::element::Registry::Get().EidForActor(actor));
         out.cls = R::ClassOf(actor);
         out.kind = kind;
+        out.born = StatOf(out.eid).outside;
     });
+    if (element && !held) {
+        TU::Invalid("the graph of the %ls could not be held", kClass[kind].cls);
+        return false;
+    }
     if (element) {
-        UE_LOGI("show: a %ls stands, eid=%u", kClass[kind].cls, out.eid);
+        std::string mesh;
+        TU::OnGT([&] { mesh = MeshName(out.ref.Get()); });
+        UE_LOGI("show: a %ls stands, eid=%u, mesh %s", kClass[kind].cls, out.eid, mesh.c_str());
         return true;
     }
     TU::Invalid("no %ls stood (%s)", kClass[kind].cls, actor ? "no element" : "not spawned");
     return false;
 }
 
+}  // namespace
+
+bool Raise(Cls kind, const FVector& want, Body& out, void (*spawned)(void*)) {
+    return RaiseBody(kind, want, out, spawned, /*idle=*/false);
+}
+
+bool RaiseIdle(Cls kind, const FVector& want, Body& out, void (*spawned)(void*)) {
+    return RaiseBody(kind, want, out, spawned, /*idle=*/true);
+}
+
 bool Seen(const Body& b) { return TU::Asked("seen " + std::to_string(b.eid), 90); }
 
 void Destroy(const Body& b) {
     TU::OnGT([&] {
-        if (void* const actor = b.ref.Get()) E::DestroyActor(actor);
+        void* const actor = b.ref.Get();
+        if (!actor) return;
+        for (const void*& body : g_idle)
+            if (body == actor) body = nullptr;
+        E::DestroyActor(actor);
     });
+}
+
+namespace {
+
+// Where a creature stands and what it goes for: it may see the host's player before the guest's. Game thread.
+void SayChase(const Body& b) {
+    void* const actor = b.ref.Get();
+    FVector at{}, guest{}, host{};
+    if (!actor || !E::TryGetActorLocation(actor, at) || !E::TryGetActorLocation(ST::Puppet(), guest) ||
+        !E::TryGetActorLocation(PL::Registry::Get().Local(), host))
+        return;
+    static R::InstanceOffset s_chase{L"chaseActor"};
+    const int32_t offset = s_chase.Of(actor);
+    void* const chased = offset < 0 ? nullptr : *reinterpret_cast<void**>(static_cast<uint8_t*>(actor) + offset);
+    UE_LOGI("show: eid=%u stands at (%.0f, %.0f, %.0f), %.0f cm from the guest and %.0f from the host, and goes for %s",
+            b.eid, at.X, at.Y, at.Z, std::hypot(at.X - guest.X, at.Y - guest.Y),
+            std::hypot(at.X - host.X, at.Y - host.Y),
+            !chased                                 ? "nobody"
+            : chased == ST::Puppet()                ? "the guest"
+            : chased == PL::Registry::Get().Local() ? "the host"
+                                                    : "another");
 }
 
 void Say(const Body& b) {
@@ -144,6 +223,7 @@ void Say(const Body& b) {
     TU::OnGT([&] {
         said = SaySent(b.eid, b.cls);
         stat = StatOf(b.eid);
+        SayChase(b);
     });
     UE_LOGI("show: eid=%u %ls sent %hs, in %u messages", b.eid, kClass[b.kind].cls, said.c_str(), stat.messages);
 }
@@ -393,131 +473,6 @@ bool StepBirth() {
     return true;
 }
 
-// ---- e: a joiner's states ----
-
-// The hound's scream set to loop and started, hidden; the zombie's attack montage, very slow; both outside any run.
-bool GiveStates(const Body& hound, const Body& zombie, std::string& wavePath) {
-    bool given = false;
-    TU::OnGT([&] {
-        void* const h = hound.ref.Get();
-        void* const z = zombie.ref.Get();
-        void* const scream = ComponentNamed(h, kWaveMember);
-        void* const sound = scream ? CP::AudioSound(scream) : nullptr;
-        void* const mesh = ComponentNamed(z, L"Mesh");
-        const T::Lists* const lists = z ? T::Of(R::ClassOf(z)) : nullptr;
-        void* montage = nullptr;
-        for (size_t i = 0; lists && i < lists->assets.size() && !montage; ++i) {
-            std::wstring path = lists->assets[i].path;
-            for (wchar_t& c : path) c = static_cast<wchar_t>(std::towlower(c));
-            if (lists->assets[i].kind == T::AssetKind::Montage && path.find(L"attack") != std::wstring::npos)
-                montage = lists->assets[i].object;
-        }
-        if (!sound || !mesh || !montage || !SetLooping(sound, true, &g_waveWas)) return;
-        if (!g_wave.Pin(sound)) return;
-        wavePath = Narrow(ue_wrap::object_path::Of(sound));
-        given = E::PlayAudioComponent(scream) &&
-                CP::PlayMontage(mesh, montage, 0.02f, 0.f, CP::MontageSectionName(montage, 0)) &&
-                E::SetActorHiddenInGame(h, true);
-    });
-    if (!given) TU::Invalid("the hound's loop or the zombie's montage could not be started");
-    return given;
-}
-
-void RestoreWave() {
-    TU::OnGT([] {
-        if (!g_wave.Held()) return;
-        SetLooping(g_wave.Raw(), g_waveWas, nullptr);
-        g_wave.Release();
-    });
-}
-
-bool Rejoined() {
-    if (!TU::Asked("rejoin", 60)) return false;
-    if (!TU::Poll("the guest to leave", 300, [] { return !harness::session_runtime::Session().IsSlotWorldReady(1); })) {
-        TU::Invalid("the guest never left (the rig's --rejoin)");
-        return false;
-    }
-    if (!ST::GuestAlive()) return false;
-    return TU::Asked("guard", 900);  // answered by the new life once its join is done
-}
-
-bool StepRejoin() {
-    TU::StepIs("e");
-    Body hound, zombie;
-    FVector houndAt{}, zombieAt{};
-    if (!FarSpot(1, houndAt) || !Raise(kHound, houndAt, hound)) return false;
-    if (!FarSpot(2, zombieAt) || !Raise(kZombie, zombieAt, zombie) || !Seen(hound) || !Seen(zombie)) return false;
-    std::string wavePath;
-    if (!GiveStates(hound, zombie, wavePath)) return false;
-    if (!TU::Poll("the hidden hound's look to be sent", 30, [&] { return StatOf(hound.eid).lastLook == 1; })) {
-        TU::Invalid("no hidden look was sent for the hound");
-        return false;
-    }
-    PS::Mark(kWaveMark, wavePath);
-    if (!Rejoined()) return false;
-
-    bool playing = false, montage = false, hidden = false;
-    int section = -1;
-    float position = 0.f;
-    SentStat h, z;
-    TU::OnGT([&] {
-        void* const actor = hound.ref.Get();
-        void* const scream = ComponentNamed(actor, kWaveMember);
-        playing = scream && E::IsAudioComponentPlaying(scream);
-        montage = ReadMontage(ComponentNamed(zombie.ref.Get(), L"Mesh"), section, position);
-        if (!ReadHidden(actor, hidden)) hidden = false;
-        h = StatOf(hound.eid);
-        z = StatOf(zombie.eid);
-    });
-    if (!playing || !montage || !hidden) {
-        TU::Invalid("on the host itself: the loop plays %d, the montage plays %d, the hound is hidden %d",
-                    playing ? 1 : 0, montage ? 1 : 0, hidden ? 1 : 0);
-        return false;
-    }
-    if (h.outside || z.outside) {
-        TU::Invalid("an idle body acted: %u sends of the hound's, %u of the zombie's", h.outside, z.outside);
-        return false;
-    }
-    UE_LOGI("show: on the host the loop plays, the montage stands at section %d %.2f s, the hound is hidden", section,
-            position);
-    const std::string check = "check " + std::to_string(hound.eid) + " " + std::to_string(zombie.eid) + " " +
-                              std::to_string(h.toJoiner) + " " + std::to_string(z.toJoiner) + " " +
-                              std::to_string(section) + " " + std::to_string(position);
-    if (!TU::Asked(check, 180)) return false;
-    Destroy(hound);
-    Destroy(zombie);
-    TU::StepPassed();
-    return true;
-}
-
-// ---- f: a state for a copy that is not there yet ----
-
-void StartLoop(void* actor) {
-    if (void* const scream = ComponentNamed(actor, kWaveMember)) E::PlayAudioComponent(scream);
-}
-
-bool StepHeld() {
-    TU::StepIs("f");
-    if (!TU::Asked("hold", 60)) return false;
-    Body h;
-    FVector want{};
-    // Started between the spawn and the drain, so that the state goes right behind the spawn.
-    if (!FarSpot(3, want) || !Raise(kHound, want, h, &StartLoop)) return false;
-    uint32_t sent = 0, plays = 0;
-    TU::OnGT([&] {
-        sent = StatOf(h.eid).messages;
-        if (void* const actor = h.ref.Get()) plays = CountSent(h.eid, actor, Want::Plays);
-    });
-    if (!plays) {
-        TU::Invalid("the host sent no playing sound behind the hound's spawn");
-        return false;
-    }
-    if (!TU::Asked("release " + std::to_string(h.eid) + " " + std::to_string(sent), 180)) return false;
-    Destroy(h);
-    TU::StepPassed();
-    return true;
-}
-
 }  // namespace
 
 void RunHost() {
@@ -529,7 +484,7 @@ void RunHost() {
     if (!held) TU::Invalid("startInvinc would not hold on the host");
     if (!held || !TU::Asked("guard", 60)) return;
     const bool passed = StepZombie() && StepHelmet() && StepHound() && StepOcta() && StepBirth() &&
-                        StepRejoin() && StepHeld();
+                        StepRejoin() && StepHeld() && StepHeldMontages();
     RestoreWave();
     if (passed && TU::Asked("restore", 60)) TU::PassAll();
 }
@@ -551,22 +506,20 @@ void RunAlone() {
         if (void* const actor = z.ref.Get()) ue_wrap::kismet_timer::Clear(actor, ST::kStuckTimer);
         return AloneCounts();
     };
-    if (!TU::Poll("a sound of the zombie's own", 60, [&] { return fighting().seen > 0; })) {
-        TU::Invalid("no audio component of the zombie started in 60 s");
-        return;
-    }
-    // 20 s of its own shows: the window ends the run unless one is taken from it first.
-    TU::Poll("20 s of the zombie's fight", 20,
-             [&] { return fighting().marked > 0 || coop::npc_mirror_brain::HostRunBit() != 0; });
     Alone counts;
     uintptr_t bit = 0;
-    TU::OnGT([&] {
-        counts = AloneCounts();
+    const bool fought = TU::Poll("ten sounds of the zombie's own", 90, [&] {
+        counts = fighting();
         bit = coop::npc_mirror_brain::HostRunBit();
+        return counts.marked > 0 || bit != 0 || counts.seen >= kAloneSounds;
     });
     if (counts.marked || bit) {
         TU::Fail("with no guest the shows are armed=%d and %u of %u zombie sounds were in a marked run", bit ? 1 : 0,
                  counts.marked, counts.seen);
+        return;
+    }
+    if (!fought) {
+        TU::Invalid("the zombie started %u sounds in 90 s, not %u", counts.seen, kAloneSounds);
         return;
     }
     UE_LOGI("show: alone, %u zombie sounds, none marked, the shows never armed", counts.seen);

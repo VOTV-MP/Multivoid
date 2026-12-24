@@ -309,7 +309,9 @@ void OnMirrorBound(uint32_t eid) {
     size_t played = 0;
     for (const Held& held : states) {
         N::CreatureShowPayload p = held.p;
-        if (lists && !Aged(*lists, p, static_cast<float>(now - held.at) / 1000.f)) continue;
+        if (lists && !coop::dev::show_red::PlaysHeldAsSent() &&  // [dev] red aged
+            !Aged(*lists, p, static_cast<float>(now - held.at) / 1000.f))
+            continue;
         Apply(mirror, p);
         ++played;
     }

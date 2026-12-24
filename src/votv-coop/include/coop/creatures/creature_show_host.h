@@ -50,9 +50,10 @@ private:
 };
 
 // [dev] The drill's seam: `observer` is called for each show put on the wire, and under a red arm that keeps one off it
-// for the show that would have gone, with the slot it went to, -1 for a fan-out to the ready guests. Null for none;
-// off, a send costs one pointer test.
-using SentObserver = void (*)(const coop::net::CreatureShowPayload& p, int slot);
+// for the show that would have gone, with the slot it went to, -1 for a fan-out to the ready guests. With `held` it
+// tells instead of a show kept from the striker of `slot`, whether or not another guest was there to be sent it. Null
+// for none; off, a send costs one pointer test.
+using SentObserver = void (*)(const coop::net::CreatureShowPayload& p, int slot, bool held);
 void SetSentObserver(SentObserver observer);
 
 // [dev] True while the observer is called for an act a birth kept.

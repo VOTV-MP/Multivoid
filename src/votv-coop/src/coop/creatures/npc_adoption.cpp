@@ -362,4 +362,11 @@ void OnSessionEnd() {
 
 bool BoundTwin(uint32_t eid) { return g_boundTwins.count(eid) != 0; }
 
+bool Awaits(const wchar_t* classW) {
+    UE_ASSERT_GAME_THREAD("npc_adoption::Awaits");
+    for (const Pending& e : g_pending)
+        if (e.classW == classW) return true;
+    return false;
+}
+
 }  // namespace coop::npc_adoption

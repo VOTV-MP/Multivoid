@@ -13,6 +13,7 @@
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/element/registry.h"
 
+#include "ue_wrap/actors/puppet.h"  // GetComponentSkeletalMeshAsset
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -52,6 +53,7 @@ struct Row {
     uint16_t index;
     uint32_t variant;  // a sound at a place: its volume and pitch in hundredths
     uint32_t sent, kept;  // the host's
+    uint32_t held;        // the host's: kept from the striker, whose own machine plays it
     uint32_t ours, own;   // the guest's
 };
 constexpr int kRows = 256;
@@ -91,12 +93,18 @@ Row* RowFor(uint32_t eid, uint8_t op, uint16_t index, uint32_t variant) {
         return nullptr;
     }
     Row& r = g_rows[g_rowCount++];
-    r = Row{eid, op, index, variant, 0, 0, 0, 0};
+    r = Row{eid, op, index, variant, 0, 0, 0, 0, 0};
     return &r;
 }
 
 // The host half's observer: one show put for a creature.
-void OnSent(const N::CreatureShowPayload& p, int slot) {
+void OnSent(const N::CreatureShowPayload& p, int slot, bool held) {
+    const uint32_t variant = p.op == N::kCreatureShowSoundAt ? VariantOf(p.volume, p.pitch) : 0;
+    const uint16_t index = ByAsset(p.op) ? p.asset : static_cast<uint16_t>(p.component);
+    if (held) {  // not a send: the striker was spared it
+        if (Row* const r = RowFor(p.eid, p.op, index, variant)) ++r->held;
+        return;
+    }
     Stat* stat = nullptr;
     for (int i = 0; i < g_statCount && !stat; ++i)
         if (g_stats[i].eid == p.eid) stat = &g_stats[i];
@@ -114,9 +122,9 @@ void OnSent(const N::CreatureShowPayload& p, int slot) {
         stat->sent.lastLook = p.value;
         return;
     }
+    if (p.op == N::kCreatureShowMontage) stat->sent.montageAt = p.position;
     if (slot < 0) ++stat->sent.outside;
-    const uint32_t variant = p.op == N::kCreatureShowSoundAt ? VariantOf(p.volume, p.pitch) : 0;
-    Row* const r = RowFor(p.eid, p.op, ByAsset(p.op) ? p.asset : static_cast<uint16_t>(p.component), variant);
+    Row* const r = RowFor(p.eid, p.op, index, variant);
     if (!r) return;
     ++r->sent;
     if (HS::SendingKept()) ++r->kept;
@@ -327,6 +335,12 @@ bool Hook(const ue_wrap::facts::Function& row, const ue_wrap::facts::Resolved& f
 
 std::string Narrow(const std::wstring& s) { return std::string(s.begin(), s.end()); }
 
+std::string MeshName(void* actor) {
+    void* const body = actor ? ComponentNamed(actor, L"Mesh") : nullptr;
+    void* const mesh = body && CP::IsMeshComponent(body) ? ue_wrap::puppet::GetComponentSkeletalMeshAsset(body) : nullptr;
+    return mesh ? Narrow(R::ToString(R::NameOf(mesh))) : "none";
+}
+
 void ListenSent() { HS::SetSentObserver(&OnSent); }
 
 SentStat StatOf(uint32_t eid) {
@@ -339,17 +353,24 @@ uint32_t CountSent(uint32_t eid, void* actor, Want want) { return Count(eid, act
 uint32_t CountKept(uint32_t eid, void* actor, Want want) { return Count(eid, actor, want, true); }
 
 std::string SentList(uint32_t eid, bool octa) {
-    std::map<std::tuple<uint8_t, uint16_t, uint32_t>, uint32_t> sent;
+    struct Told {
+        uint32_t sent = 0, held = 0;
+    };
+    std::map<std::tuple<uint8_t, uint16_t, uint32_t>, Told> sent;
     for (int i = 0; i < g_rowCount; ++i) {
         const Row& r = g_rows[i];
-        if (r.eid == eid && r.sent) sent[{r.op, r.index, octa ? r.variant : 0}] += r.sent;
+        if (r.eid != eid || (!r.sent && !r.held)) continue;
+        Told& t = sent[{r.op, r.index, octa ? r.variant : 0}];
+        t.sent += r.sent;
+        t.held += r.held;
     }
     std::string out;
     for (const auto& [key, n] : sent) {
         char text[64];
-        std::snprintf(text, sizeof(text), "%s%u.%u.%u=%u", out.empty() ? "" : ",",
+        std::snprintf(text, sizeof(text), "%s%u.%u.%u=%u/%u", out.empty() ? "" : ",",
                       static_cast<unsigned>(std::get<0>(key)), static_cast<unsigned>(std::get<1>(key)),
-                      static_cast<unsigned>(std::get<2>(key)), static_cast<unsigned>(n));
+                      static_cast<unsigned>(std::get<2>(key)), static_cast<unsigned>(n.sent),
+                      static_cast<unsigned>(n.held));
         out += text;
     }
     return out.empty() ? "-" : out;
@@ -360,9 +381,10 @@ std::string SaySent(uint32_t eid, void* cls) {
     std::string out;
     for (int i = 0; i < g_rowCount; ++i) {
         const Row& r = g_rows[i];
-        if (r.eid != eid || !r.sent) continue;
+        if (r.eid != eid || (!r.sent && !r.held)) continue;
         out += (out.empty() ? "" : ", ") + Described(lists, r.op, r.index, r.variant) + " x" + std::to_string(r.sent);
         if (r.kept) out += " (" + std::to_string(r.kept) + " kept for its birth)";
+        if (r.held) out += " (" + std::to_string(r.held) + " held back from the striker)";
     }
     return out.empty() ? "nothing but looks" : out;
 }
@@ -395,20 +417,23 @@ std::string Judge(uint32_t eid, const std::wstring& cls, const std::string& list
     const bool octa = cls == kClass[kOcta].cls;
 
     struct Played {
-        uint32_t sent = 0, ours = 0, own = 0;
+        uint32_t sent = 0, held = 0, ours = 0, own = 0;
     };
     std::map<std::tuple<uint8_t, uint16_t, uint32_t>, Played> keys;
     for (size_t at = 0; at < list.size() && list != "-";) {
-        unsigned op = 0, index = 0, variant = 0, n = 0;
-        if (std::sscanf(list.c_str() + at, "%u.%u.%u=%u", &op, &index, &variant, &n) != 4)
+        unsigned op = 0, index = 0, variant = 0, n = 0, held = 0;
+        if (std::sscanf(list.c_str() + at, "%u.%u.%u=%u/%u", &op, &index, &variant, &n, &held) != 5)
             return "INVALID the host's list does not parse";
-        keys[{static_cast<uint8_t>(op), static_cast<uint16_t>(index), variant}].sent += n;
+        Played& k = keys[{static_cast<uint8_t>(op), static_cast<uint16_t>(index), variant}];
+        k.sent += n;
+        k.held += held;
         const size_t comma = list.find(',', at);
         at = comma == std::string::npos ? list.size() : comma + 1;
     }
     for (int i = 0; i < g_rowCount; ++i) {
         const Row& r = g_rows[i];
         if (r.eid != eid) continue;
+        if (!r.ours && !r.own) continue;
         UE_LOGI("show: eid=%u played %hs: for the host %u, the copy itself %u", eid,
                 Described(lists, r.op, r.index, r.variant).c_str(), r.ours, r.own);
         Played& k = keys[{r.op, r.index, octa ? r.variant : 0}];
@@ -416,11 +441,13 @@ std::string Judge(uint32_t eid, const std::wstring& cls, const std::string& list
         k.own += r.own;
     }
     for (const auto& [key, k] : keys) {
-        if (k.ours == k.sent && (!k.sent || !k.own)) continue;
+        // What was sent is played once for the host and not again by the copy; what was held back, the copy played.
+        if (k.ours == k.sent && k.own >= k.held && (!k.sent || k.own <= k.held)) continue;
         char text[256];
-        std::snprintf(text, sizeof(text), "FAIL %s %s: sent %u, played %u, the copy itself %u", Narrow(cls).c_str(),
+        std::snprintf(text, sizeof(text), "FAIL %s %s: sent %u, played %u, held back %u, the copy itself %u",
+                      Narrow(cls).c_str(),
                       Described(lists, std::get<0>(key), std::get<1>(key), std::get<2>(key)).c_str(), k.sent, k.ours,
-                      k.own);
+                      k.held, k.own);
         return text;
     }
     return "ok";
