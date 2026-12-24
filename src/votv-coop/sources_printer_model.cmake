@@ -9,4 +9,6 @@ set(VOTVCOOP_PRINTER_MODEL_SOURCES
     src/coop/printer_model/model_cfg.cpp
     src/coop/printer_model/model_file.cpp
     src/coop/printer_model/model_png.cpp
+    src/coop/printer_model/model_selftest.cpp
+    src/coop/printer_model/model_selftest_file.cpp
 )

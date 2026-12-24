@@ -45,6 +45,7 @@
 #include "coop/player/hand_history.h"
 #include "coop/player/plate_style.h"
 #include "coop/player/stat_orders_wire.h"
+#include "coop/printer_model/model_selftest.h"
 #include "coop/props/container_act_host.h"
 #include "coop/props/container_birth.h"
 #include "coop/props/container_park.h"
@@ -156,6 +157,8 @@ void RunAll() {
     coop::object_content::RunSelftest();
     // And the custom picture kind's, its own for the same reason.
     coop::custom_picture::RunSelftest();
+    // And the printer model's readers and writers: the bytes of a stranger they refuse never come from an honest host.
+    coop::printer_model::RunSelftest();
     // And the chat line's one shaping, which decides what the whole lobby records: a line of only
     // separators, a space between two of them, a cap landing mid-character -- none of which a typed
     // drill line reaches.
