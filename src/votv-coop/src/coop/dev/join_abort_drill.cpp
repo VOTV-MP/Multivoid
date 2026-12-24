@@ -52,7 +52,7 @@ Arm WhichArm() {
     return a;
 }
 
-// Game thread state (the pump composite / PostMenuTick composite), except g_pressed, g_heard and g_done, which the
+// Game thread state (the frame's body), except g_pressed, g_heard and g_done, which the
 // inventory wait's two ends read and set on the thread driving the join.
 bool g_joinSeen = false;        // a join became active once -- so an end before a press is judged, not idle
 std::atomic<bool> g_pressed{false};  // the press was posted at the arm's window

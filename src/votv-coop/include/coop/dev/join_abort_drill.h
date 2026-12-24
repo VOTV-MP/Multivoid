@@ -15,7 +15,7 @@
 //     line and the reds: the config rows join_abort and join_abort_red.
 #pragma once
 
-// The press rides TickFrameTail (which runs in BOTH the menu-mode join's waits, via PostMenuTick,
+// The press rides TickFrameTail (which runs in BOTH the menu-mode join's waits, the frames' Menu phase,
 // and the play loop, so it covers any window whichever loop is active) -- OnFrameTail. The judge
 // and the rejoin dial ride the play loop's no-session branch -- OnNoSession -- which runs only after
 // the stop site returned, so after EndClientSession's synchronous teardown, on the seam's bytes. Both
@@ -59,8 +59,7 @@ bool SkipsCoverOnWayOut();
 
 // Judge the abort, and (world and inventory arms) where the player ended; the world arm then dials the
 // rejoin. From the play loop's no-session branch, after the stop. `leaving`: whether a leave of this world
-// for the menu was under way when the play loop posted this pass (harness::join_leave::Active, read on the
-// thread that owns it). Game thread.
+// for the menu is under way (harness::join_leave says it to the frames as one begins and ends). Game thread.
 void OnNoSession(bool leaving);
 
 }  // namespace coop::dev::join_abort_drill

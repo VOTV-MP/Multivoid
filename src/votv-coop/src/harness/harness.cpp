@@ -8,6 +8,7 @@
 #include "harness/language_wiring.h"
 #include "harness/browser_click_arm.h"
 
+#include "harness/play_tick.h"
 #include "harness/pump.h"
 #include "harness/session_runtime.h"
 #include "harness/world_boot.h"
@@ -631,9 +632,9 @@ void Start() {
     coop::roster::SetSession(&session_runtime::Session());
     // The host intent asks whether a session runs when its world is ready.
     coop::host_intent::SetSession(&session_runtime::Session());
-    // And the per-tick pump, for the same reason and in the same place: it is handed the session
-    // rather than reaching back into the lifecycle driver that drives it.
-    pump::SetSession(&session_runtime::Session());
+    // And the frame's pump, for the same reason and in the same place: it is handed the session and the
+    // play loop's body rather than reaching back into the lifecycle driver.
+    pump::Start(&session_runtime::Session(), &play_tick::Run);
     // The prop key index's watches and object-index listener, on the first game-thread task, so whether they
     // were taken is known before any session can start (coop::host_state::SubstrateRefusal reads it);
     // the frame tail drives their names on after.
@@ -758,7 +759,7 @@ void Start() {
     // window itself is found and subclassed by coop/input/game_window_proc from the frame tail.
     coop::shutdown::SetSession(&session_runtime::Session());
     // The game window's one subclass, from boot: the window usually exists by now, and a close or a
-    // native text field must not wait for the first play-loop composite (about 1.5 s into the
+    // native text field must not wait for the play loop's first frame (about 1.5 s into the
     // menu scenario). If it is not there yet, the frame tail's Tick finds it. Called once here,
     // before the timeline thread that drives the pump exists, so Tick's state has one writer at a time.
     coop::input::game_window_proc::Tick();

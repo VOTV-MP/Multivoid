@@ -71,18 +71,15 @@ std::atomic<bool>     g_seamReady{false};      // run_end_travel can cancel a ru
 std::wstring g_pendingAuthorClass;
 bool         g_pendingAuthorIsLocalPawn = false;
 
-// The readiness window. Every field here is ATOMIC, and not because two threads compete for it
-// in the steady state -- Tick owns them all and Tick is game-thread only -- but because the RESET
-// is not on that thread: `OnSessionStart` is called straight out of `StartCoopSession`, which the
-// harness runs on the TimelineThread (`harness/session_runtime.cpp:362`), so a Stop/Start can zero
-// these while an already-dequeued pump composite is still in Tick. Relaxed is enough: nothing is
-// published through them, the drills only read the span, and what is being bought is a whole read
-// rather than an ordering. The four per-term stamps exist so the window's own line says WHICH term
-// the wait was spent on -- a total alone cannot be acted on, and this is the number a fix moves.
-// The module's OLDER per-session fields (`g_wasDead`, `g_cancelAtMs`, `g_reviveRanThisDeath`,
-// `g_screenCleanupLeft`, `g_pendingAuthorClass`) are plain and are reset down that same path: the
-// same race, pre-dating this window, and its root is that a game-thread module's per-session reset
-// is invoked from the session's thread rather than posted. Named here, not quietly inherited.
+// The readiness window. Every field here is ATOMIC, not for competition in the steady state -- Tick owns
+// them all and is game-thread only -- but because the RESET is not on that thread: `OnSessionStart` is
+// called straight out of `StartCoopSession`, on the TimelineThread. No session tick runs meanwhile (the
+// start holds the frames' Off phase), and the atomics give any other game-thread reader a whole value.
+// Relaxed is enough: nothing is published through them and the drills only read the span. The four
+// per-term stamps let the window's line say WHICH term the wait was spent on; a total alone cannot be
+// acted on. The module's OLDER per-session fields (`g_wasDead`, `g_cancelAtMs`, `g_reviveRanThisDeath`,
+// `g_screenCleanupLeft`, `g_pendingAuthorClass`) are plain and are reset down that same path, written
+// from the session's thread rather than posted. Named here, not quietly inherited.
 std::atomic<uint64_t>  g_pawnFirstMs{0};
 std::atomic<long long> g_armReadyAfterPawnMs{-1};
 std::atomic<long long> g_tSeam{-1}, g_tVerbs{-1}, g_tSession{-1}, g_tDeadOff{-1};
@@ -766,7 +763,7 @@ void Watchdog() {
     // if that stops between the cancel and the revive, the pending flag is never consumed, the
     // pump's deadline never starts, and the player is stranded in a world we refused to leave,
     // with no pause menu. A failure of Tick cannot be covered inside Tick, nor inside the same
-    // posted composite, so this runs on the thread that posts it.
+    // frame's body, so this runs on the timeline thread.
     if (!g_revivePending.load(std::memory_order_acquire)) return;
     const uint64_t at = g_cancelAtMsAtomic.load(std::memory_order_acquire);
     if (at == 0) return;

@@ -70,6 +70,8 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/shutdown.h"
+#include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/log.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/chat/chat_lines.h"
 #include "ui/event_binds.h"
@@ -87,19 +89,67 @@
 
 #include <atomic>
 #include <cstdint>
-#include <utility>
+#include <mutex>
 
 namespace harness::pump {
 namespace {
 
-namespace GT = ue_wrap::game_thread;
-
-std::atomic<bool> g_queued{false};
-uint64_t g_lastDrain = 0;   // game thread
-
-// The session this pump ticks, handed over at boot rather than reached for: the pump is a leaf,
-// and a module that calls up into the lifecycle driver that calls it is a cycle nothing needs.
+// The session this pump ticks and the play loop's body, handed over at boot rather than reached for:
+// the pump is a leaf, and a module that calls up into the lifecycle driver that calls it is a cycle
+// nothing needs.
 std::atomic<coop::net::Session*> g_session{nullptr};
+PlayBody g_play = nullptr;  // written before the callback is registered
+
+std::atomic<Phase> g_phase{Phase::Off};
+std::mutex         g_body;           // held by the callback while a body runs
+bool               g_scopeHolds = false;  // [dev] red: the outermost scope keeps g_body
+int                g_openScopes = 0;      // timeline thread: the red's open scopes
+
+// The barrier of a phase change: taken and let go at once, so a body now running has ended.
+void WaitForBody() { const std::lock_guard<std::mutex> lock(g_body); }
+
+// The session tick's pace, at most sixty a second whatever the frame rate. A frame takes a slot when it lies nearer
+// to it than the next frame would, so sixty frames a second give sixty ticks. At most one slot is carried, so a
+// stall ends in one tick and at most one more at the next frame, never a run of them. Game thread.
+bool PaceDue() {
+    constexpr double kPeriod = 1.0 / 60.0;
+    static LARGE_INTEGER s_freq{}, s_last{};
+    static double s_acc = 0.0;
+    LARGE_INTEGER now{};
+    ::QueryPerformanceCounter(&now);
+    if (!s_freq.QuadPart) {
+        ::QueryPerformanceFrequency(&s_freq);
+        s_last = now;
+    }
+    const double dt = static_cast<double>(now.QuadPart - s_last.QuadPart) / static_cast<double>(s_freq.QuadPart);
+    s_last = now;
+    s_acc += dt;
+    const bool due = s_acc + dt / 2 >= kPeriod;
+    if (due) s_acc -= kPeriod;
+    if (s_acc > kPeriod) s_acc = kPeriod;
+    return due;
+}
+
+// The frame's callback. It tries the body's mutex, so a phase change under way skips the tick, and reads
+// the phase under it.
+void OnFrame() {
+    if (!PaceDue()) return;
+    const std::unique_lock<std::mutex> body(g_body, std::try_to_lock);
+    if (!body.owns_lock()) return;
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s) return;
+    switch (g_phase.load(std::memory_order_acquire)) {
+    case Phase::Off:
+        return;
+    case Phase::Menu:
+        coop::net_pump::Tick(*s);
+        TickFrameTail();
+        return;
+    case Phase::Play:
+        if (g_play) g_play(*s);
+        return;
+    }
+}
 
 // The shutdown hooks, run every tick regardless of possession and idempotent: the window title
 // must work before the local player exists. The
@@ -120,7 +170,7 @@ void TickShutdownHooks() {
 
 // Republishes "does the game own typed text" on two cadences (coop/input/input_owner.h): the cheap
 // path at ~10 Hz, the GUObjectArray walk at ~1 Hz. Driven from the frame tail, so it runs at the
-// menu and in a world alike with no present involved; the tail is a game-thread task, which is
+// menu and in a world alike with no present involved; the tail runs on the game thread, which is
 // where the tick's UFunction calls belong. Game thread only, so plain state.
 void TickInputOwner() {
     static ULONGLONG sNextFast = 0, sNextFull = 0;
@@ -134,31 +184,35 @@ void TickInputOwner() {
 
 }  // namespace
 
-bool BeginComposite() {
-    bool idle = false;
-    return g_queued.compare_exchange_strong(idle, true, std::memory_order_acq_rel);
-}
-
-void EndComposite() { g_queued.store(false, std::memory_order_release); }
-
-bool CompositeDrainIsNew() {
-    const uint64_t drain = GT::DrainSerial();
-    if (drain == g_lastDrain) return false;
-    g_lastDrain = drain;
-    return true;
-}
-
-void SetSession(coop::net::Session* session) {
+void Start(coop::net::Session* session, PlayBody play) {
+    g_scopeHolds = coop::config::ResolveFlag(::coop::config_registry::rows::phase_scope_held);
+    if (g_scopeHolds)
+        UE_LOGW("pump: RED ARM phase_scope_held -- the outermost quiet scope keeps the frame's tick out");
+    g_play = play;
     g_session.store(session, std::memory_order_release);
+    ue_wrap::game_thread::SetFrameCallback(&OnFrame);
 }
 
-void PostMenuTick() {
-    PostComposite([] {
-        coop::net::Session* s = g_session.load(std::memory_order_acquire);
-        if (!s) return;
-        coop::net_pump::Tick(*s);
-        TickFrameTail();
-    });
+void SetPhase(Phase phase) {
+    g_phase.store(phase, std::memory_order_release);
+    WaitForBody();
+}
+
+PhaseScope::PhaseScope(Phase phase) : found_(g_phase.exchange(phase, std::memory_order_acq_rel)) {
+    if (!g_scopeHolds) {
+        WaitForBody();
+        return;
+    }
+    if (g_openScopes++ == 0) g_body.lock();
+}
+
+PhaseScope::~PhaseScope() {
+    g_phase.store(found_, std::memory_order_release);
+    if (!g_scopeHolds) {
+        WaitForBody();
+        return;
+    }
+    if (--g_openScopes == 0) g_body.unlock();
 }
 
 void TickFrameTail() {

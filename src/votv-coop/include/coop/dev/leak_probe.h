@@ -19,7 +19,7 @@
 namespace coop::dev::leak_probe {
 
 // Self-gated (reads ini `leak_probe` once, cached) + self-throttled (~4 s). Safe to call
-// every frame from the pump composite; a no-op until armed and between intervals.
+// every frame from the frame's body; a no-op until armed and between intervals.
 void Tick();
 
 }  // namespace coop::dev::leak_probe

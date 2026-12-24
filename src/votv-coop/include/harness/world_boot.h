@@ -1,8 +1,8 @@
 // harness/world_boot.h -- WHICH gameplay world this process brings up, by whichever route, and
 // what happens when one will not come up. Two routes, one concept: the story save this peer
 // boots into, and the world a joiner downloads from its host. Both block the TimelineThread on a
-// level load and pump the game thread while they wait (harness/pump.h). A hosted Play is not
-// here: the game's own Start game loads that world, and coop/session/host_intent follows it.
+// level load; the join's waits before it hold the frames' Menu phase (harness/pump.h). A hosted
+// Play is not here: the game's own Start game loads that world, and coop/session/host_intent follows it.
 // Starting a SESSION is not this module's business (harness/session_runtime.h).
 
 #pragma once

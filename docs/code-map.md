@@ -86,7 +86,7 @@ are `src/votv-coop/locale/<ll_CC>.po`, embedded by name, beside the template `mu
 
 ## `harness/` — boot glue and scripted tests
 
-`harness` (the scenario runner), `language_wiring` (the one list of the surfaces told when the mod's language changes) `[?]`, `session_runtime`, `host_slot_gate` (a host start's wait for the players' files and its hold of the hosted save), `session_selftests` (the un-gated module selftests a session start runs), `autotest` + `autotest_dispatch` and `harness/autotest/`
+`harness` (the scenario runner), `language_wiring` (the one list of the surfaces told when the mod's language changes) `[?]`, `session_runtime`, `pump` (the frame's callback: the session tick's pace and its phase, the watchdogs), `play_tick` (the play loop's body of a frame), `host_slot_gate` (a host start's wait for the players' files and its hold of the hosted save), `session_selftests` (the un-gated module selftests a session start runs), `autotest` + `autotest_dispatch` and `harness/autotest/`
 (one file per scenario: join churn, grab, ragdoll, weather, events, death, damage, pause guard, save UI,
 scan parity and more), `sdk_check`, `fingerprint_census` + `fingerprint_capture` (every watched or hooked game function checked
 against the build the mod was made for, [bytecode-fingerprint.md](bytecode-fingerprint.md); the dev capture), `compat_report`

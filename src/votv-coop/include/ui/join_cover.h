@@ -24,8 +24,8 @@ enum class Step {
 };
 const char* StepName(Step step);   // in the log's words
 
-// Each tick, from both game-thread composites and from the world boot's wait: raises, writes, fades and drops the
-// cover. Returns at once while no cover is up and nothing asks for one.
+// Each tick, from the frame tail (harness/pump.h) and from the world boot around its load: raises, writes,
+// fades and drops the cover. Returns at once while no cover is up and nothing asks for one.
 void Tick();
 
 bool Up();             // the cover is held

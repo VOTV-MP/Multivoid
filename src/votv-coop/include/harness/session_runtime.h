@@ -1,8 +1,8 @@
 // harness/session_runtime.h -- the coop-session LIFECYCLE DRIVER, on the TimelineThread. It
 // owns THE production session object and everything per Start and Stop: session bringup
-// (StartCoopSession wiring) and the unified 60 Hz play loop (browser-start drain, pump
-// composite, abort and death edges). WHICH world comes up is harness/world_boot.h; the one
-// task posted to the game thread per tick is harness/pump.h. harness.cpp keeps the PROCESS
+// (StartCoopSession wiring) and the unified play loop (browser-start drain, abort and death
+// edges, the watchdogs). WHICH world comes up is harness/world_boot.h; what each frame of the
+// game runs is harness/pump.h, the loop's body harness/play_tick.h. harness.cpp keeps the PROCESS
 // boot -- the one-shot installs -- and the scenario timeline; it reaches the session object
 // through Session() and drives the lifecycle through the functions below. The scenario and UX
 // glue (the join-progress cover, the server-browser reopen) is harness-side by principle 7: a
@@ -62,7 +62,7 @@ void CoverTheWayOut();
 void SpawnSecondPlayerWhenReady();
 
 // The main loop (TimelineThread): browser-start drain +
-// the coalesced 60 Hz pump composite + the client-abort / host-death edges.
+// the client-abort / host-death edges, the frames held in their Play phase.
 // Install the sources of the lobby heartbeat's player count and its players' links (this module
 // owns the session object they read). Call ONCE at boot, ABOVE the scenario branch and so before
 // every announce site on every lane -- see the call site's comment for why no per-scenario location

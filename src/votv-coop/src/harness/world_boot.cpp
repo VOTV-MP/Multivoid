@@ -49,6 +49,7 @@ coop::net::Session& S() { return harness::session_runtime::Session(); }
 // the abort branch's, deliberately -- the difference between a player cancelling and a world refusing
 // to load is what the dialog says, not what the harness does.
 void FailJoinNoWorld_(coop::net::EndReason code, const char* detail) {
+    const harness::pump::PhaseScope quiet(harness::pump::Phase::Off);  // no session tick between the steps
     coop::join_progress::Fail(code, detail);  // stash the notice and win the abort
     harness::session_runtime::CoverTheWayOut();
     coop::join_progress::Reset();             // this drains the abort flag too
@@ -57,12 +58,13 @@ void FailJoinNoWorld_(coop::net::EndReason code, const char* detail) {
 }
 
 // A join the player cancelled or the watchdog failed while this thread was still driving it, before the level open.
-// The cover first: a tick posted before this drain must not find the join active over a session the stop below has
-// already driven to Disconnected, and fail it. The player is still at the menu here, so the end opens the browser at
+// Quiet first: no session tick may find the join active over a session the stop below has already driven to
+// Disconnected, and fail it. The player is still at the menu here, so the end opens the browser at
 // once. A link lost in the inventory wait comes through here too, but the pump has already ended that session and its
 // flee reloads the menu: then this end does nothing, and no browser opens.
 // `where` is a literal naming the wait; the log and the session's end both carry it.
 void AbortJoin_(const char* where) {
+    const harness::pump::PhaseScope quiet(harness::pump::Phase::Off);
     UE_LOGI("harness: %s", where);
     coop::join_progress::Reset();  // the join state goes, the cover with it; this drains the abort flag too
     harness::session_runtime::EndClientSession(where);
@@ -206,30 +208,32 @@ void DriveMenuModeJoinWorldBoot() {
     // nothing: it declared the host's save "unavailable/failed" while the host was still streaming
     // it, and the joiner ended up standing in a world that was not the host's.
     bool aborted = false;
-    for (;;) {
-        const ST::ClientState st = ST::GetClientState();
-        if (st == ST::ClientState::ReadySlotWritten ||
-            st == ST::ClientState::NoSaveAvailable ||
-            st == ST::ClientState::Failed) break;
-        if (coop::shutdown::IsShuttingDown()) return;
-        if (coop::join_progress::TakeAbortRequest()) { aborted = true; break; }
-        if (!coop::join_progress::Active()) { aborted = true; break; }  // the cover came down
-        if (!S().running()) { aborted = true; break; }                  // connect died
-        // Feed the join's cover the download's real progress, polled here (this loop runs at ~60
-        // Hz on the timeline thread for the whole transfer) rather than pushed from the chunk sink,
-        // so the net thread gains no per-chunk work. Without it the longest phase of a join, ~17 s
-        // at 1 MB/s, showed a marquee.
-        {
-            uint32_t doneB = 0, totalB = 0;
-            coop::save_transfer::GetProgress(doneB, totalB);
-            coop::join_progress::NoteDownload(doneB, totalB);
+    {
+        // The transfer lives in the session tick (the connect edge sends the Request, event_feed delivers Begin,
+        // the host pumps chunks), so the frames run it during this wait: without it the join stands at
+        // "Connecting".
+        const harness::pump::PhaseScope pumped(harness::pump::Phase::Menu);
+        for (;;) {
+            const ST::ClientState st = ST::GetClientState();
+            if (st == ST::ClientState::ReadySlotWritten ||
+                st == ST::ClientState::NoSaveAvailable ||
+                st == ST::ClientState::Failed) break;
+            if (coop::shutdown::IsShuttingDown()) return;
+            if (coop::join_progress::TakeAbortRequest()) { aborted = true; break; }
+            if (!coop::join_progress::Active()) { aborted = true; break; }  // the cover came down
+            if (!S().running()) { aborted = true; break; }                  // connect died
+            // Feed the join's cover the download's real progress, polled here (this loop runs at ~60
+            // Hz on the timeline thread for the whole transfer) rather than pushed from the chunk sink,
+            // so the net thread gains no per-chunk work. Without it the longest phase of a join, ~17 s
+            // at 1 MB/s, showed a marquee.
+            {
+                uint32_t doneB = 0, totalB = 0;
+                coop::save_transfer::GetProgress(doneB, totalB);
+                coop::join_progress::NoteDownload(doneB, totalB);
+            }
+            harness::pump::TickWatchdogs();
+            ::Sleep(16);  // ~60 Hz, same cadence as the play loop
         }
-        // This loop blocks the thread that posts the session tick, and the transfer lives in that
-        // tick (the connect edge sends the Request, event_feed delivers Begin, the host pumps
-        // chunks): pump it here or the join deadlocks at "Connecting".
-        harness::pump::PostMenuTick();
-        harness::pump::TickWatchdogs();
-        ::Sleep(16);  // ~60 Hz, same cadence as the play loop
     }
     if (aborted) {
         AbortJoin_("menu-mode join aborted during the save transfer");
@@ -243,7 +247,7 @@ void DriveMenuModeJoinWorldBoot() {
     // draw it: otherwise the panel stands on the finished download for the whole load.
     GT::RunAndWait([](std::atomic<int>& done) { ui::join_cover::Tick(); done.store(1); });
     ::Sleep(100);
-    // Wait, pumping, for the host's per-player inventory blob before the load, so the
+    // Wait, the session tick running, for the host's per-player inventory blob before the load, so the
     // pre-materialise hook has this client's inventory at load time. The host pushes it the moment
     // our guid arrives, so it has almost always landed during the transfer wait; this is the safety
     // barrier.
@@ -253,6 +257,7 @@ void DriveMenuModeJoinWorldBoot() {
         namespace PIS = coop::player_inventory_sync;
         namespace BK = coop::net::bulk;
         if (PIS::HasPendingApply()) return true;
+        const harness::pump::PhaseScope pumped(harness::pump::Phase::Menu);  // the profile arrives in the session tick
         ULONGLONG heardAt = ::GetTickCount64();  // the wait's start, then each look that found more of the profile than before
         uint64_t mostBytes = 0, sawBytes = 0, sawTotal = 0;
         const bool deaf = coop::dev::join_abort_drill::WaitIgnoresAbort();  // [dev] the drill's red
@@ -295,7 +300,6 @@ void DriveMenuModeJoinWorldBoot() {
                 FailJoinNoWorld_(coop::net::EndReason::ProfileNotSent, detail.c_str());
                 return false;
             }
-            harness::pump::PostMenuTick();
             harness::pump::TickWatchdogs();
             ::Sleep(16);
         }

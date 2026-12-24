@@ -64,9 +64,8 @@ void NotePeerPuppetRunEndCancelled();
 // Nothing else of a revive runs. Any thread.
 void NoteSubLevelTravelRefused();
 
-// The unconditional watchdog, driven from the thread that POSTS the pump composite rather than
-// from inside it -- a lens found it riding in the composite, where a stalled game thread stops
-// the watchdog and the task it watches together. If a travel was cancelled and no revive has run
+// The unconditional watchdog, driven from the timeline thread rather than from the frame's body:
+// inside it a stalled game thread stops the watchdog and the tick it watches together. If a travel was cancelled and no revive has run
 // within its deadline, this leaves the world
 // rather than strand a dead player who cannot open the pause menu. It must not live behind
 // any of the gates the revive itself depends on: covering a failure of the pump is its whole

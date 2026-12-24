@@ -79,7 +79,7 @@ constexpr int kRed = kStyleCount;
 constexpr uint64_t kStyleBoundMs = 60000;   // from a style's rows written to its plate rebuilt, laid out, caught up and under a still head
 constexpr uint64_t kHurtBoundMs = 120000;   // from the host's cue to client 1's plate showing the hurt health, its flash seen and over
 // Ticks running, with client 1 in view, after which a plate that has not followed the style is a failure. The drill and the plates
-// tick once each in the same game-thread composite, so by then the plates have had the row's change many times over.
+// tick once each in the same frame, so by then the plates have had the row's change many times over.
 constexpr int kOffSettleTicks = 30;
 
 // What custom holds in a run, before an entry's own health and place: every element on, the health a bar, the terminal face on white,

@@ -359,7 +359,7 @@ void Tick(coop::net::Session& session) {
     // guard at the top covers everything below.
     UE_ASSERT_GAME_THREAD("net_pump::Tick (puppet drive + ElementDeleter::Flush)");
     // A session's tick: a stopped session has none. Its end is TearDownSession's, run by whoever stopped
-    // it, so a composite posted before a stop and run after it finds nothing to do here.
+    // it, so a frame run between a stop and that teardown finds nothing to do here.
     if (!session.running()) return;
     ++g_tickSerial;
     // Scope the Session for the ledger's teardown subscriber (g_tickSession); RAII, so an early

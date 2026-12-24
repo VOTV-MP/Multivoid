@@ -729,7 +729,7 @@ void PostIfDue() {
             ~Clear() { g_posted.store(false, std::memory_order_release); }
         } clear;
         // One Tick a drain: a drain runs every task posted while it runs, so a stall ends in one slice, not a
-        // run of them back to back (harness/pump.h's composite, the same rule).
+        // run of them back to back.
         const uint64_t drain = GT::DrainSerial();
         if (drain == g_lastDrain) return;
         g_lastDrain = drain;

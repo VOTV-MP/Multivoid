@@ -87,7 +87,7 @@ void Update() {
     auto& reg = coop::players::Registry::Get();
     void* lp = nullptr;                 // local player -- resolved lazily WITH pc below: at the
                                         // menu (no puppets) this never touches Registry::Local(),
-                                        // so the per-tick composite can't trigger rescans there
+                                        // so the per-tick body can't trigger rescans there
                                         // (menu-window balloon fix; the TTL bounds the rest)
     void* pc = nullptr;                 // local PlayerController -- resolved lazily (only if a puppet exists)
     ue_wrap::FVector viewer{};

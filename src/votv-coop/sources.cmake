@@ -482,6 +482,7 @@ set(VOTVCOOP_SOURCES
     src/harness/session_selftests.cpp
     src/harness/join_leave.cpp
     src/harness/pump.cpp
+    src/harness/play_tick.cpp
     src/harness/hint_feed_wiring.cpp
     src/harness/language_wiring.cpp
     src/harness/world_boot.cpp

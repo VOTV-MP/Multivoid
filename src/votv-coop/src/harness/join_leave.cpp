@@ -5,6 +5,7 @@
 #include "coop/net/session.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/shutdown.h"
+#include "harness/play_tick.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine_save.h"     // ReturnToMainMenu: the game mode's transition to the menu
@@ -51,6 +52,7 @@ void End() {
         g_ask.reset();
     }
     g_active = false;
+    harness::play_tick::SetLeaving(false);
     g_return = false;
     g_cfg = coop::net::Config{};
 }
@@ -85,6 +87,7 @@ Outcome Fail() {
 
 void Arm(bool ret, const coop::net::Config& cfg) {
     g_active = true;
+    harness::play_tick::SetLeaving(true);  // at once: a return begins inside the stop's quiet scope
     g_return = ret;
     g_cfg = cfg;
     g_beganMs = ::GetTickCount64();

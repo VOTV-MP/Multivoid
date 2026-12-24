@@ -240,3 +240,5 @@
 #include "coop/config/config_registry_rows_dev_engine_holes.inc"
 // The tick probe and its two rows: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_tick_probe.inc"
+// The red of the frame's phase scopes: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_frame.inc"
