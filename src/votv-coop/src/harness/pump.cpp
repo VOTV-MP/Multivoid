@@ -108,6 +108,14 @@ int                g_openScopes = 0;      // timeline thread: the red's open sco
 // The barrier of a phase change: taken and let go at once, so a body now running has ended.
 void WaitForBody() { const std::lock_guard<std::mutex> lock(g_body); }
 
+// A phase change asked on the game thread is refused its wait: inside the frame's body that wait is for the body's own
+// lock. The caller has stored the phase, the place is named in the log, and nothing is waited for or held.
+bool RefusedOnGameThread(const char* place) {
+    if (!ue_wrap::game_thread::IsGameThread()) return false;
+    UE_LOGE("pump: %s was asked on the game thread -- the phase is stored, the frame's body is not waited for", place);
+    return true;
+}
+
 // The session tick's pace, at most sixty a second whatever the frame rate. A frame takes a slot when it lies nearer
 // to it than the next frame would, so sixty frames a second give sixty ticks. At most one slot is carried, so a
 // stall ends in one tick and at most one more at the next frame, never a run of them. Game thread.
@@ -195,10 +203,12 @@ void Start(coop::net::Session* session, PlayBody play) {
 
 void SetPhase(Phase phase) {
     g_phase.store(phase, std::memory_order_release);
+    if (RefusedOnGameThread("SetPhase")) return;
     WaitForBody();
 }
 
 PhaseScope::PhaseScope(Phase phase) : found_(g_phase.exchange(phase, std::memory_order_acq_rel)) {
+    if (RefusedOnGameThread("PhaseScope's opening")) return;
     if (!g_scopeHolds) {
         WaitForBody();
         return;
@@ -208,6 +218,7 @@ PhaseScope::PhaseScope(Phase phase) : found_(g_phase.exchange(phase, std::memory
 
 PhaseScope::~PhaseScope() {
     g_phase.store(found_, std::memory_order_release);
+    if (RefusedOnGameThread("PhaseScope's end")) return;
     if (!g_scopeHolds) {
         WaitForBody();
         return;

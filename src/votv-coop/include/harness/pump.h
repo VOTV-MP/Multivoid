@@ -20,7 +20,8 @@ using PlayBody = void (*)(coop::net::Session& session);
 void Start(coop::net::Session* session, PlayBody play);
 
 // The phase from here on. Returns after a callback now running has ended, so nothing of the old phase
-// runs later. Timeline thread.
+// runs later. Timeline thread; asked on the game thread (PhaseScope too), the phase is stored without the
+// wait and the call is logged as an error.
 void SetPhase(Phase phase);
 
 // SetPhase for a stretch of the timeline thread, putting back at its end the phase it found, with the
