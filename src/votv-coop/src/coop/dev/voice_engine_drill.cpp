@@ -36,6 +36,7 @@ Arm ArmOf() {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::voice_engine_drill);
         return v == "near" ? Arm::Near : v == "latency" ? Arm::Latency : v == "far" ? Arm::Far : v == "return" ? Arm::Return
              : v == "mute" ? Arm::Mute : v == "switch" ? Arm::Switch : v == "camcorder" ? Arm::Camcorder
+             : v == "radio_indoor" ? Arm::RadioIndoor
              : v == "radio" ? Arm::Radio : v == "radio_far" ? Arm::RadioFar : v == "radio_jam" ? Arm::RadioJam
              : v == "jam_ends" ? Arm::JamEnds : v == "jam_proximity" ? Arm::JamProximity : v == "host_radio" ? Arm::HostRadio : Arm::Off;
     }();
@@ -51,6 +52,7 @@ const char* ArmName() {
     case Arm::Mute:      return "mute";
     case Arm::Switch:    return "switch";
     case Arm::Camcorder: return "camcorder";
+    case Arm::RadioIndoor:  return "radio_indoor";
     case Arm::Radio:        return "radio";
     case Arm::RadioFar:     return "radio_far";
     case Arm::RadioJam:     return "radio_jam";
@@ -153,6 +155,7 @@ void Tick(coop::net::Session* session) {
     if (!session || !session->connected() || detail::Over()) return;
     if (coop::roster::LocalIsHost()) {
         if (detail::IsRadioArm()) detail::RadioHostTick(*session);
+        else if (detail::ArmOf() == detail::Arm::RadioIndoor) detail::IndoorHostTick(*session);
         else detail::HostTick(*session);
         return;
     }
@@ -179,6 +182,7 @@ void OnDisconnect() {
     detail::CamcorderReset();
     detail::ToneReset();
     detail::RadioReset();
+    detail::IndoorReset();
     detail::Rearm();
     g_bystanderMuted = false;
     g_speakerSaid = false;

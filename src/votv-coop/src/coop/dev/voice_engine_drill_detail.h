@@ -12,7 +12,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::voice_engine_drill::detail {
 
-enum class Arm : uint8_t { Off, Near, Latency, Far, Return, Mute, Switch, Camcorder,
+enum class Arm : uint8_t { Off, Near, Latency, Far, Return, Mute, Switch, Camcorder, RadioIndoor,
                            Radio, RadioFar, RadioJam, JamEnds, JamProximity, HostRadio };
 Arm ArmOf();
 const char* ArmName();
@@ -75,6 +75,12 @@ void RadioHostTick(coop::net::Session& session);
 void RadioClientTick(coop::net::Session& session);
 void RadioRestore();
 void RadioReset();
+
+// ---- the radio_indoor arm (voice_engine_drill_indoor.cpp) ----
+
+void IndoorHostTick(coop::net::Session& session);
+void IndoorRestore();
+void IndoorReset();
 
 // ---- the host (voice_engine_drill_host.cpp) ----
 
