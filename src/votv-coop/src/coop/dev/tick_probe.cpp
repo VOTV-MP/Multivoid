@@ -52,6 +52,8 @@ namespace WI = ue_wrap::world_identity;
 constexpr const char* kTag = "tick-probe";
 constexpr float kMovingCmPerS = 50.f;
 constexpr int kVerdictLines = 60;
+constexpr int kVerdictLinesWithTurn = 20;  // a plate gives a sample a frame: twenty seconds are over a thousand
+constexpr int kBlindLines = 15;            // seconds beside another player's body with no plate in view: not measured
 constexpr int kVerdictLinesWithMinimize = 75;
 constexpr ULONGLONG kMinimizeAfterMs = 20000;
 constexpr DWORD kMinimizedMs = 6000;
@@ -113,6 +115,7 @@ std::atomic<ULONGLONG> g_readyAtMs{0};  // the first world-ready milestone, said
 long g_fpsCap = 0;
 bool g_minimize = false;
 bool g_walk = false;
+int g_blindLines = 0;
 int g_turnDegrees = 0;  // a second; 0 = the plates are not measured
 
 // Game thread only.
@@ -326,10 +329,18 @@ void SayLine(double elapsedMs) {
             static_cast<unsigned long long>(c.refused), Late(LC::Reader::Walker), Late(LC::Reader::Clump), g_win.plates.n,
             g_win.plates.MeanPx(), g_win.plates.maxPx, g_win.plates.Under2Percent(), body);
 
-    // With the plates asked for, a second in which no frame of theirs was measured does not count.
-    if (most != kGameplay || (g_walk && !moving) || (g_turnDegrees > 0 && !g_win.plates.n)) return;
+    // With the plates asked for, a second in which no frame of theirs was measured does not count, and a stand that
+    // shows none ends the run.
+    if (most != kGameplay || (g_walk && !moving)) return;
+    if (g_turnDegrees > 0 && !g_win.plates.n) {
+        if (s.samples && ++g_blindLines == kBlindLines)
+            coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
+                                   "%d s beside another player with no name plate in view", kBlindLines);
+        return;
+    }
     if (g_win.ticks[kGameplay] * 1000.0 / elapsedMs > g_fpsCap * 0.75) ++g_fastLines;
-    if (++g_gameplayLines == (g_minimize ? kVerdictLinesWithMinimize : kVerdictLines)) SayVerdict();
+    const int enough = g_minimize ? kVerdictLinesWithMinimize : g_turnDegrees > 0 ? kVerdictLinesWithTurn : kVerdictLines;
+    if (++g_gameplayLines == enough) SayVerdict();
 }
 
 void Add(Counts& into, const Counts& tick) {

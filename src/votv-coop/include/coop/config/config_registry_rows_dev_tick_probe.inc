@@ -21,4 +21,5 @@ CFG_INT(tick_probe_turn, "tick_probe_turn", "dev", 0, 0, 720, "VOTVCOOP_TICK_PRO
     "With tick_probe, on a peer that sees another: its view's yaw sweeps at <n> degrees a second, 40 degrees each side "
     "of the bearing to the other player's head, and before each world tick every shown name plate's last written place is "
     "set beside the head projected again (frames in which the head moved on the screen). Only seconds with such a frame "
-    "then count to the verdict. 0 is off.")
+    "then count to the verdict, which takes 20 of them; 15 s beside another player with no plate in view are INVALID. "
+    "0 is off.")
