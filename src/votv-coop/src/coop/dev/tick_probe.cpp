@@ -2,7 +2,8 @@
 //
 // Both functions of the detour run inside the engine's frame with no script on the stack, so a UFunction called from
 // them would be an outermost dispatch and would run the drain there, moving what is measured. They only read memory;
-// the console commands go through a posted task and the window calls are asynchronous.
+// the console commands go through a posted task and the window calls are asynchronous. The plate measure does call
+// the engine, from before the tick, and holds the drain while it does (coop/dev/tick_probe_plate).
 
 #include "coop/dev/tick_probe.h"
 
@@ -10,6 +11,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/game_window.h"
 #include "coop/dev/presented_frame.h"
+#include "coop/dev/tick_probe_plate.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/net_pump.h"
@@ -42,6 +44,7 @@ namespace {
 namespace E  = ue_wrap::engine;
 namespace GT = ue_wrap::game_thread;
 namespace LC = ue_wrap::late_class;
+namespace PL = coop::dev::tick_probe_plate;
 namespace R  = ue_wrap::reflection;
 namespace WI = ue_wrap::world_identity;
 
@@ -77,8 +80,9 @@ struct Counts {
 };
 
 struct Total {
-    Counts counts;
-    Steps  moving;  // the seconds in which the body moved
+    Counts     counts;
+    Steps      moving;  // the seconds in which the body moved
+    PL::Errors plates;  // gameplay only
 };
 
 struct Dispatch {
@@ -91,6 +95,7 @@ struct Window {
     uint32_t ticks[kKinds] = {};
     Counts   counts;
     Steps    body;
+    PL::Errors plates;
     Dispatch dispatch[kDispatchSlots] = {};  // the functions that ran a drain between two ticks
     uint32_t unnamed = 0;                    // drains between two ticks with no function kept
     void*    worlds[kWorldSlots] = {};
@@ -107,6 +112,7 @@ std::atomic<ULONGLONG> g_readyAtMs{0};  // the first world-ready milestone, said
 long g_fpsCap = 0;
 bool g_minimize = false;
 bool g_walk = false;
+int g_turnDegrees = 0;  // a second; 0 = the plates are not measured
 
 // Game thread only.
 double g_qpcMs = 0.0;  // milliseconds per QPC tick
@@ -124,6 +130,7 @@ Window g_win;
 Total g_total[kKinds];
 uint64_t g_saidTicks = 0;
 bool g_played = false;  // a gameplay world has ticked, and no menu world since
+void* g_playWorld = nullptr;  // the gameplay world as last ticked
 int g_gameplayLines = 0;
 int g_fastLines = 0;      // of g_gameplayLines, those that ran near the asked cap
 bool g_fpsAsked = false;
@@ -152,7 +159,7 @@ void NoteDispatch(void* fn, uint64_t drains) {
     g_win.unnamed += static_cast<uint32_t>(drains);
 }
 
-void BeforeTick(void*, float) {
+void BeforeTick(void* world, float) {
     const LONGLONG now = Qpc();
     g_gapMs = g_prevStartQpc ? (now - g_prevStartQpc) * g_qpcMs : 0.0;
     g_prevStartQpc = now;
@@ -161,6 +168,11 @@ void BeforeTick(void*, float) {
     g_between = g_seeded ? drain - g_drainAtAfter : 0;
     if (g_between) NoteDispatch(GT::LastDrainDispatch(), g_between);
     g_drainAtBefore = drain;
+    if (g_turnDegrees > 0 && world == g_playWorld) {
+        const PL::Errors plates = PL::BeforeTick(g_turnDegrees);
+        g_win.plates.Add(plates);
+        g_total[kGameplay].plates.Add(plates);
+    }
 }
 
 void SampleBody() {
@@ -265,12 +277,14 @@ void SayVerdict() {
     }
     coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Pass,
                            "%d s of gameplay: %.0f ticks/s, drains inside %llu between %llu, max gap %.0f ms; "
-                           "body moving n=%u same=%u max %.1f mean %.1f cm; spawns refused at %llu of %llu ticks",
+                           "body moving n=%u same=%u max %.1f mean %.1f cm; spawns refused at %llu of %llu ticks; "
+                           "plates off their head n=%u mean %.2f max %.1f px, under 2 px %.1f%%",
                            g_gameplayLines, t.counts.ms > 0 ? t.counts.ticks * 1000.0 / t.counts.ms : 0.0,
                            static_cast<unsigned long long>(t.counts.drainsInside),
                            static_cast<unsigned long long>(t.counts.drainsBetween), t.counts.maxGapMs, t.moving.samples,
                            t.moving.same, t.moving.maxCm, t.moving.MeanCm(), static_cast<unsigned long long>(refused),
-                           static_cast<unsigned long long>(ticks));
+                           static_cast<unsigned long long>(ticks), t.plates.n, t.plates.MeanPx(), t.plates.maxPx,
+                           t.plates.Under2Percent());
 }
 
 void SayLine(double elapsedMs) {
@@ -297,15 +311,17 @@ void SayLine(double elapsedMs) {
     const Counts& c = g_win.counts;
     UE_LOGI("tick-probe: %.2fs ticks menu=%u gameplay=%u other=%u worlds=%d sameframe=%u maxgap=%.0fms | "
             "frames=%llu%s | drains inside=%llu between=%llu [%s] unnamed=%u | session=%llu | refused=%llu | "
-            "late walker=%llu clump=%llu | body %s",
+            "late walker=%llu clump=%llu | plates n=%u mean=%.2fpx max=%.1fpx under2=%.1f%% | body %s",
             elapsedMs / 1000.0, g_win.ticks[kMenu], g_win.ticks[kGameplay], g_win.ticks[kOther], g_win.worldCount,
             g_win.sameFrame, c.maxGapMs, static_cast<unsigned long long>(c.frames),
             window && ::IsIconic(window) ? " (window minimized)" : "",
             static_cast<unsigned long long>(c.drainsInside), static_cast<unsigned long long>(c.drainsBetween),
             dispatches, g_win.unnamed, static_cast<unsigned long long>(c.sessionTicks),
-            static_cast<unsigned long long>(c.refused), Late(LC::Reader::Walker), Late(LC::Reader::Clump), body);
+            static_cast<unsigned long long>(c.refused), Late(LC::Reader::Walker), Late(LC::Reader::Clump), g_win.plates.n,
+            g_win.plates.MeanPx(), g_win.plates.maxPx, g_win.plates.Under2Percent(), body);
 
-    if (most != kGameplay || (g_walk && !moving)) return;
+    // With the plates asked for, a second in which no frame of theirs was measured does not count.
+    if (most != kGameplay || (g_walk && !moving) || (g_turnDegrees > 0 && !g_win.plates.n)) return;
     if (g_win.ticks[kGameplay] * 1000.0 / elapsedMs > g_fpsCap * 0.75) ++g_fastLines;
     if (++g_gameplayLines == (g_minimize ? kVerdictLinesWithMinimize : kVerdictLines)) SayVerdict();
 }
@@ -356,6 +372,10 @@ void AfterTick(void* world, float deltaSeconds) {
     ++g_win.ticks[g_kind];
     NoteWorld(world, deltaSeconds);
     SampleBody();
+    if (g_kind == kGameplay)
+        g_playWorld = world;
+    else if (world == g_playWorld)
+        g_playWorld = nullptr;
     // A quit to the menu says the totals, with or without a session to end.
     if (g_kind == kGameplay) g_played = true;
     if (g_kind == kMenu && g_played) {
@@ -389,6 +409,7 @@ void OnBoot() {
     g_fpsCap = coop::config::ResolveInt(::coop::config_registry::rows::tick_probe_fps);
     g_minimize = coop::config::ResolveFlag(::coop::config_registry::rows::tick_probe_minimize);
     g_walk = coop::config::ResolveFlag(::coop::config_registry::rows::tick_probe_walk);
+    g_turnDegrees = coop::config::ResolveInt(::coop::config_registry::rows::tick_probe_turn);
     LARGE_INTEGER frequency{};
     ::QueryPerformanceFrequency(&frequency);
     g_qpcMs = 1000.0 / static_cast<double>(frequency.QuadPart);
@@ -402,7 +423,7 @@ void OnBoot() {
         coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Fail, "the detour of the world's tick was refused");
         return;
     }
-    UE_LOGI("tick-probe: ON (fps cap %ld, minimize %d)", g_fpsCap, g_minimize ? 1 : 0);
+    UE_LOGI("tick-probe: ON (fps cap %ld, minimize %d, turn %d deg/s)", g_fpsCap, g_minimize ? 1 : 0, g_turnDegrees);
 }
 
 void NoteFrame() {
@@ -429,6 +450,9 @@ void SayTotals() {
     }
     UE_LOGI("tick-probe: SUMMARY late class answers: walker=%llu clump=%llu", Late(LC::Reader::Walker),
             Late(LC::Reader::Clump));
+    const PL::Errors& plates = g_total[kGameplay].plates;
+    UE_LOGI("tick-probe: SUMMARY plates off their head: n=%u mean=%.2fpx max=%.1fpx under2=%.1f%%", plates.n,
+            plates.MeanPx(), plates.maxPx, plates.Under2Percent());
 }
 
 }  // namespace coop::dev::tick_probe

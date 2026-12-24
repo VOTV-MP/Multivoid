@@ -17,3 +17,8 @@ CFG_FLAG(tick_probe_minimize, "tick_probe_minimize", "dev", false, "VOTVCOOP_TIC
 CFG_FLAG(tick_probe_walk, "tick_probe_walk", "dev", false, "VOTVCOOP_TICK_PROBE_WALK",
     "With tick_probe: only the seconds in which the other player's body moves count to the verdict, so the run lasts until a "
     "minute of walking is measured.")
+CFG_INT(tick_probe_turn, "tick_probe_turn", "dev", 0, 0, 720, "VOTVCOOP_TICK_PROBE_TURN",
+    "With tick_probe, on a peer that sees another: its view's yaw sweeps at <n> degrees a second, 40 degrees each side "
+    "of the bearing to the other player's head, and before each world tick every shown name plate's last written place is "
+    "set beside the head projected again (frames in which the head moved on the screen). Only seconds with such a frame "
+    "then count to the verdict. 0 is off.")

@@ -46,4 +46,14 @@ struct Parts {
 // False when the slot has no live plate. Game thread.
 bool PartsOf(int slot, Parts& out);
 
+// [dev] Where a slot's plate was last put, for the tick probe to set beside the head it projects now.
+struct Placement {
+    float writtenX = 0.f, writtenY = 0.f;  // the position last written, in viewport pixels
+    float heldX = 0.f, heldY = 0.f;        // the asked point after the hold that keeps a plate on the screen
+    bool  shown = false;                   // on the viewport and visible
+};
+// `x`, `y` are a head's projection. False when the slot has no live plate, none was placed yet or the viewport's size is
+// not to be had. Changes nothing. Game thread.
+bool PlacementOf(int slot, float x, float y, Placement& out);
+
 }  // namespace ui::nameplate_widget

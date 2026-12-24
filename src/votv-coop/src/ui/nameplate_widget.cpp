@@ -254,13 +254,26 @@ bool Apply(Plate& p, const coop::nameplate::Plate& pl) {
     return changed;
 }
 
+bool NearEdge(float x, float y, const FVector2D& viewport) {
+    return x < kEdgeBandPx || x > viewport.X - kEdgeBandPx || y < kEdgeBandPx || y > viewport.Y - kEdgeBandPx;
+}
+
+// Holds the point so that a plate of the size last read stays on the screen; a size not read yet holds nothing.
+void HoldOnScreen(const Plate& p, float& x, float& y, const FVector2D& viewport) {
+    const float m = kMarginPx;
+    if (p.size.X <= 0.f || p.size.Y <= 0.f) return;
+    const float w = p.size.X * std::max(p.scale, 0.2f), h = p.size.Y * std::max(p.scale, 0.2f);
+    const float lo = m + w * 0.5f, hi = viewport.X - m - w * 0.5f;
+    if (lo <= hi) x = std::clamp(x, lo, hi);
+    const float top = m + h, bottom = viewport.Y - m;
+    if (top <= bottom) y = std::clamp(y, top, bottom);
+}
+
 // Keeps the whole plate on the screen: a peer whose head sits past an edge still shows its label at
 // the edge. The plate's size is Slate's last arranged one, asked only when the head is near an edge and the content changed
 // since it was last read (after a couple of ticks, for Slate to arrange the change); between, the size read is kept.
 void Clamp(Plate& p, float& x, float& y, const FVector2D& viewport) {
-    const float m = kMarginPx;
-    const bool nearEdge = x < kEdgeBandPx || x > viewport.X - kEdgeBandPx || y < kEdgeBandPx || y > viewport.Y - kEdgeBandPx;
-    if (!nearEdge) return;
+    if (!NearEdge(x, y, viewport)) return;
     if (p.sizeDirty && p.sizeWait <= 0) {
         FVector2D topLeft{}, size{};
         if (U::WidgetScreenRect(p.root, topLeft, size) && size.X > 0.f && size.Y > 0.f) {
@@ -268,12 +281,7 @@ void Clamp(Plate& p, float& x, float& y, const FVector2D& viewport) {
             p.sizeDirty = false;
         }
     }
-    if (p.size.X <= 0.f || p.size.Y <= 0.f) return;
-    const float w = p.size.X * std::max(p.scale, 0.2f), h = p.size.Y * std::max(p.scale, 0.2f);
-    const float lo = m + w * 0.5f, hi = viewport.X - m - w * 0.5f;
-    if (lo <= hi) x = std::clamp(x, lo, hi);
-    const float top = m + h, bottom = viewport.Y - m;
-    if (top <= bottom) y = std::clamp(y, top, bottom);
+    HoldOnScreen(p, x, y, viewport);
 }
 
 // Every row a plate's look depends on tells the next Tick to build the plates again: the spec (and the text size baked into
@@ -413,6 +421,20 @@ bool PartsOf(int slot, Parts& out) {
     out.spec = c.spec;
     out.healthApplied = c.healthApplied;
     out.shownTicks = p.shown;
+    return true;
+}
+
+bool PlacementOf(int slot, float x, float y, Placement& out) {
+    if (slot < 0 || slot >= kMaxSlots) return false;
+    const Plate& p = g_plates[slot];
+    FVector2D viewport{};
+    if (!Alive(p) || p.posX <= -1e8f || !E::GetViewportSize(viewport)) return false;
+    out.writtenX = p.posX;
+    out.writtenY = p.posY;
+    if (NearEdge(x, y, viewport)) HoldOnScreen(p, x, y, viewport);
+    out.heldX = x;
+    out.heldY = y;
+    out.shown = p.inViewport && p.vis == kVisible;
     return true;
 }
 

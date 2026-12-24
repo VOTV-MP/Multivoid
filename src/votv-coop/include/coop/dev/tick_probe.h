@@ -2,8 +2,9 @@
 // counted at a detour of it (ue_wrap/core/world_tick). Once a second one `tick-probe:` line: world ticks by the kind of
 // world, frames presented, the drains of the posted-task queue inside a tick and between two, session ticks, ticks at
 // which the world refuses spawns, the class tests answered before their class was listed (ue_wrap/core/late_class), and
-// how the first other player's body moved from tick to tick. It changes nothing of the mod; its rows tick_probe_fps and
-// tick_probe_minimize change the run it measures.
+// how the first other player's body moved from tick to tick. It changes nothing of the mod; its rows tick_probe_fps,
+// tick_probe_minimize and tick_probe_turn change the run it measures. With tick_probe_turn the name plates are set
+// beside their heads too (coop/dev/tick_probe_plate).
 
 #pragma once
 
