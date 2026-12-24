@@ -34,6 +34,7 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/game_mode.h"
 #include "ue_wrap/world/world_singleton.h"
+#include "ui/join_cover.h"
 
 #include <windows.h>
 
@@ -575,7 +576,10 @@ int LastStep() { return ArmNow() == Arm::Sandbox ? 8 : 2; }
 
 void ClientTick() {
     if (g.step == 0) {
-        if (!coop::net_pump::HasAnnouncedWorldReady() || !DC::SeenHas("rightsdrill go 1")) return;
+        // A posted key under the join cover is lost, so the first press waits until the cover is off the screen.
+        bool covered = false;
+        if (!coop::net_pump::HasAnnouncedWorldReady() || !DC::SeenHas("rightsdrill go 1") || ui::join_cover::Up() ||
+            (ui::join_cover::ReadInViewport(covered) && covered)) return;
         if (!ReadKeys()) { Invalid(false, "the game binds no plain key to spawnmenu or cheatmenu"); return; }
         Step(1);
     }
