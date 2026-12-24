@@ -28,17 +28,16 @@ The host gives a printed object a keyless prop element. The drive stream and the
 `prop_C` (`prop_drive_host.cpp`, `prop_syncer_host.cpp`), so the host sends its key, model, hash, bounds, light, bites
 and rest when they change (`PrintedState`); whether the held-prop stream carries it while held is `[?]` (the table below). A client spawns it or adopts its save-loaded copy by key.
 The game's own `load` never runs on a client for the session: a save's printed object stays still and invisible until its
-state arrives, and then it is built from the client's own file when the hash is the host's (`coop/props/printer_models`:
-the model folder's files except its `icon.png`, which the game writes when there is none). The host takes a hash once, at
-the model's selection on a printer or at a printed object's first send, and only while a peer is connected; a folder that
-gives none is read again at the next send [?]. A client
-that lacks the model, or holds another copy,
-gets a box of the host's bounds instead, with collision and physics on, in the printing mesh of the mirror and in the
-object (`ue_wrap/engine/engine_procmesh`). The host makes one checked file of each model a job or a printed object takes
-to a client, not of one only selected, and starts no queued one once its last client has left [?],
-and a client who said yes is sent it (`coop/printer_model/`), writes it out into its own work folder, and logs that the
-model now stands as the host's file; nothing swaps the box for it yet [?]. A client whose own folder is the host's is
-offered nothing, and the content list's end waits for that check [?]. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to
+state arrives, and then it shows what the model stands as (`coop/props/printed_object_swap`): the client's own file when
+the folder hash is the host's (`coop/props/printer_models`: the model folder's files except its `icon.png`, which the game
+writes when there is none), else the host's file once written out, else a box of the host's bounds with collision and
+physics on. The host takes a hash once, at the model's selection on a printer or at a printed object's first send, and only
+while a peer is connected; a folder that gives none is read again at the next send [?]. The host makes one checked file of
+each model a job or a printed object takes to a client, not of one only selected, and starts no queued one once its last
+client has left [?], a client who said yes is sent it (`coop/printer_model/`) and writes it out into its own work folder, and the load then reads that folder
+as the asset folder for its two readers alone (`ue_wrap/devices/asset_folder_scope`), with the game's two hints of a failed
+load cancelled [?]. A client whose own folder is the host's is offered nothing, and the content list's end waits for that
+check [?]. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to
 all, as the appliance lane does; its bite is told to the host the same way. The host tracks an object when the game's own
 `load` or the printer's `loadFromPrinter` has built it, or at a joiner's world-ready for those built while no peer was
 connected; a printed object's end is the death seam's, and a record whose actor is gone with no word from it is dropped by
@@ -46,7 +45,8 @@ the rest read. Only where each rests is still read, as nothing announces a body 
 round-robin, none twice within 500 ms.
 
 Not measured `[?]`: a held throw, a client's light and bite, a differing copy's box and its collision, a joiner mid-print,
-and what `alpha` does in the print material (`inst_3dPrint_pbr`).
+a box turning into the model (held or not) and a copy made anew, and what `alpha` does in the print material
+(`inst_3dPrint_pbr`).
 
 ## Who owns what
 
@@ -64,15 +64,20 @@ and what `alpha` does in the print material (`inst_3dPrint_pbr`).
   refuses. `busy` means one of two things: the host's, that the asker's slot already has a running job on any printer (a
   client holds one job at a time), and the client's own, that its earlier ask has not been answered or begun its job yet. A
   press on a printer that has no element id on the client is cancelled with "The host does not know that printer".
-- **A client that lacks a model builds a box.** A stand-in is a box of the host's announced bounds, with collision, on the
-  printing mesh of the mirror and on the printed object. It stays a box for the session: nothing swaps it for the model file the host sends [?].
+- **A client that lacks a model builds a box, and the box becomes the model.** A stand-in is a box of the host's announced
+  bounds, with collision, on the printing mesh of the mirror and on the printed object. On the printed object the host's file,
+  once written out, takes its place on the same actor, so a hand keeps it; any other change (the player's content policy
+  shut, another model) makes the copy anew once nobody holds it, pose and velocities kept [?]. Changes are made one at a
+  time, the nearest first: under the join cover one a tick, in play no sooner than 250 ms, or three times the last one's
+  time, after it ended. A session loads at most 64 M texture pixels, and a load that builds nothing leaves a box for the
+  rest of the session [?]. The printing mesh of a mirror stays a box for a model the client has no folder of.
 
 ## The second paths
 
 | Verb | On a client | Why |
 |---|---|---|
 | a printer's `selectMesh`, `print`, `finish`, `ReceiveTick` | cancelled for the session (the press is the ask) | one author of a print: the host |
-| a printed object's own `load` | cancelled for the session | the host's `PrintedState` expresses it once, from the client's file or as a box |
+| a printed object's own `load` | cancelled for the session | the host's `PrintedState` expresses it: a box, or one load of a model on each actor |
 | a printed object's light | the body runs on the pressing peer; the bool is sent (`PrintedIntent`) | the appliance lane's shape |
 | a printed object's bite | the body runs on the pressing peer; the bite is sent (`PrintedIntent`) | `FoodBite` cannot cover it: `printedObject_C` is an `AActor`, not a `prop_food_C` |
 | the mass removals, `broken`, `impactDamage`, `ignite` | not censused here `[?]` | no refusal of them is written in this lane |
@@ -112,5 +117,6 @@ ends on `rig: VERDICT printer-drill PASS|FAIL|INVALID`.
 
 - Widening the prop family so a printed object crosses as a prop of its own (an express message behind the spawn row), with the
   500 ms rest read measured against it.
-- A client's box swapped for the model file the host sent.
+- The printing mesh of a mirror built from the host's file: the printer's `selectMesh` also asks to write the model's
+  `properties.cfg` into the player's own asset folder, which the folder scope does not answer.
 - The desktop printer (`3dPrinter_desktop_C`) takes the same lane through its own change.
