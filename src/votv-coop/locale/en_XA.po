@@ -841,6 +841,9 @@ msgstr "[[Cannot sit]]"
 msgid "Careful"
 msgstr "[[Careful]]"
 
+msgid "Change the co-op rules"
+msgstr "[[Change the co-op rules]]"
+
 msgid "Change with tool gun"
 msgstr "[[Change with tool gun]]"
 
@@ -2910,6 +2913,9 @@ msgstr "[[They are refused whenever they come back, until you unban them.]]"
 msgid "They can come back."
 msgstr "[[They can come back.]]"
 
+msgid "They can then turn cheats on for everyone, themselves included, and choose who may use them."
+msgstr "[[They can then turn cheats on for everyone, themselves included, and choose who may use them.]]"
+
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
 msgstr "[[This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version.]]"
@@ -3055,6 +3061,9 @@ msgstr "[[Try again]]"
 msgid "Try again in a moment."
 msgstr "[[Try again in a moment.]]"
 
+msgid "Turn cheats on and off"
+msgstr "[[Turn cheats on and off]]"
+
 msgid "Type /help for the commands."
 msgstr "[[Type /help for the commands.]]"
 
@@ -3124,6 +3133,9 @@ msgstr "[[Voice icon]]"
 
 msgid "Voice range"
 msgstr "[[Voice range]]"
+
+msgid "Voice range, the radio and which messages everybody sees are among them. Only for this game: your own settings stay."
+msgstr "[[Voice range, the radio and which messages everybody sees are among them. Only for this game: your own settings stay.]]"
 
 msgid "Volume"
 msgstr "[[Volume]]"
@@ -3589,6 +3601,9 @@ msgstr "[[ban players]]"
 msgid "bring players to you"
 msgstr "[[bring players to you]]"
 
+msgid "change the co-op rules"
+msgstr "[[change the co-op rules]]"
+
 msgid "change things with the tool gun"
 msgstr "[[change things with the tool gun]]"
 
@@ -3798,6 +3813,9 @@ msgstr "[[too many triangles]]"
 
 msgid "trigger"
 msgstr "[[trigger]]"
+
+msgid "turn cheats on and off"
+msgstr "[[turn cheats on and off]]"
 
 msgid "unknown"
 msgstr "[[unknown]]"

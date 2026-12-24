@@ -1,18 +1,17 @@
 // coop/commands/settings_commands.h -- the server-setting verbs as commands: /set and /reset.
 //
-// A domain's command bindings, built as the moderation commands are: this file registers the roots
-// into a Registry and the handlers call the domain through the PORTS handed in, captured by value,
-// so no file static holds them. The production registry is given the real ports (coop/config,
-// command_sync); the selftest gives its own Registry fakes that record what they receive. The
-// dispatcher has already decided who may run a command: a handler here never asks the permission
-// system. A setting is named by its key, as Source finds a cvar by its name
+// A domain's command bindings, built as the moderation commands are: the roots go into a Registry
+// and the handlers call the domain through the PORTS handed in, captured by value. The production
+// registry is given the real ports (command_sync); the selftest gives fakes that record. The
+// dispatcher has decided who may run the command; which of its two rights the named row needs, the
+// handler asks. A setting is named by its key, as Source finds a cvar by its name
 // (reference/source-sdk-2013/src/tier1/convar.cpp:1269), and only a server-scope row can be named:
 // the real ports answer no row for a local one, so no command changes a player's own setting. Of the server's rows
-// a caller who is not the operator changes only the rules of the game, and none that opens cheats; what he changes holds
-// for this game alone and no line of the host's file is written or removed. A typed row is given the parsed value.
+// a caller who is not the operator changes only the rules of the game, those that open cheats by a right of their own;
+// what he changes holds for this game alone and no line of the host's file is written or removed. A typed row is given
+// the parsed value.
 //
-// Engine-free like the model files: it reaches coop/config only for the row and result types, and
-// coop/permissions for the action record.
+// Engine-free like the model files: it reaches coop/config for the row and result types alone.
 
 #pragma once
 
@@ -47,7 +46,8 @@ struct Ports {
     void (*log)(const coop::permissions::Action& action) = nullptr;
 };
 
-// Registers /set, then /reset (which names /set's node), into `reg`. False (and the registry as it
+// Registers /set, then /reset (which names /set's node), into `reg`, which already declares the cheats switch's node
+// (RegisterBuiltins). False (and the registry as it
 // was after the last root that registered) when a root is refused.
 bool Register(Registry& reg, const Ports& p);
 

@@ -9,6 +9,7 @@
 #include "coop/commands/moderation_commands.h"
 #include "coop/commands/mute_commands.h"
 #include "coop/commands/mv_commands.h"
+#include "coop/commands/settings_commands.h"
 #include "coop/permissions/permission_edit.h"
 #include "coop/permissions/resolution.h"
 #include "coop/permissions/rights_lines.h"
@@ -165,7 +166,8 @@ std::string Still(const char* may, const char* line) {
 void TableCases(Checker& check) {
     Registry reg;
     check(RegisterBuiltins(reg) && moderation::Register(reg, moderation::Ports{}) &&
-              mute::Register(reg, mute::Ports{}) && mv::Register(reg, MakePorts()),
+              mute::Register(reg, mute::Ports{}) && settings::Register(reg, settings::Ports{}) &&
+              mv::Register(reg, MakePorts()),
           "rights: the trees register");
     bool declared = true, usual = true;
     for (const perm::rights::Line& line : perm::rights::kLines) {
@@ -277,6 +279,36 @@ void PressCases(Checker& check) {
           "rights: what a take-back leaves is every such line, and none when the take-back is whole");
 }
 
+// The cheats switch is given by an entry that names it: no wildcard gives or takes it, in the check or on the page.
+void NamedOnlyCases(Checker& check) {
+    namespace R = perm::rights;
+    namespace V = perm::rights_view;
+    const R::Line& line = *R::Find("cheats-switch");
+    const size_t at = static_cast<size_t>(&line - R::kLines);
+    const std::string id = Id('c');
+    const auto answer = [&](const char* node, bool value, bool owner) {
+        perm::Model model;
+        model.SetNode(perm::HolderKind::User, id, perm::Node{node, value});
+        return perm::Evaluate(*perm::Resolve(model, id, Subject(), kNow), line.node, owner).value;
+    };
+    bool wild = true;
+    for (const char* node : {"*", "multivoid.*", "multivoid.set.*"}) {
+        wild = wild && answer(node, true, false) == perm::Tristate::Undefined &&
+               answer(node, false, true) == perm::Tristate::True;
+        perm::Model model;
+        model.SetNode(perm::HolderKind::User, id, perm::Node{node, true});
+        const V::State page = V::Read(model, id, Subject(), kNow)[at];
+        wild = wild && !page.inForce && !page.without && std::string_view(V::PressWord(page.inForce, page.without)) == "yes";
+    }
+    check(wild, "rights: no wildcard gives the cheats switch or takes it from the host, and the page shows it not held");
+    perm::Model named;
+    named.SetNode(perm::HolderKind::User, id, perm::Node{"multivoid.*", false});
+    named.SetNode(perm::HolderKind::User, id, perm::Node{line.node, true});
+    check(answer(line.node, true, false) == perm::Tristate::True && answer(line.node, false, true) == perm::Tristate::False &&
+              V::Read(named, id, Subject(), kNow)[at].inForce,
+          "rights: an entry that names the cheats switch gives it and takes it");
+}
+
 void WriteCases(Checker& check, const Registry& reg) {
     S() = Store{};
     const std::string cy = Id('c');
@@ -288,8 +320,9 @@ void WriteCases(Checker& check, const Registry& reg) {
           "rights: a line yes writes one entry, is logged and told, and the reply names number and short id");
     r = Run(reg, "mv user #5 rights run");
     check(Has(r, kWhoCy + "run.") && Given("multivoid.kick") && Given("multivoid.ban") && Given("multivoid.mute") &&
-              Given("multivoid.cremate") && Given("multivoid.tphere") && r.replies.size() == 2,
-          "rights: run gives every line that runs the session");
+              Given("multivoid.cremate") && Given("multivoid.tphere") && Given("multivoid.set") &&
+              !Given("multivoid.set.cheats") && r.replies.size() == 2,
+          "rights: run gives every line that runs the session, the cheats switch not among them");
     check(Run(reg, "mv user #5 rights run").replies.size() == 2 && S().told.empty(),
           "rights: run again changes nothing and still says so");
     r = Run(reg, "mv user #5 rights print no");
@@ -361,7 +394,7 @@ void WhoCases(Checker& check, const Registry& reg) {
 void WordCases(Checker& check, const Registry& reg) {
     const std::string usage =
         "Cy #5 (cccccccc): use rights <line> yes|no|default, rights run or rights clear. Lines: kick, ban, mute, "
-        "cremate, bring, print, tool-remove, tool-change, cheats.";
+        "cremate, bring, rules, cheats-switch, print, tool-remove, tool-change, cheats.";
     S() = Store{};
     for (const char* words : {"kik yes", "kick", "kick maybe", "run yes", "clear no"})
         check(Only(Run(reg, std::string("mv user #5 rights ") + words), usage) && S().applies == 0,
@@ -385,6 +418,7 @@ void RightsCases(Checker& check) {
     TableCases(check);
     ToldCases(check);
     PressCases(check);
+    NamedOnlyCases(check);
     Registry reg;
     check(RegisterBuiltins(reg) && mv::Register(reg, MakePorts()), "rights: the tree registers");
     WriteCases(check, reg);

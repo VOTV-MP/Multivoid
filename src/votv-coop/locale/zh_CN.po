@@ -1179,6 +1179,11 @@ msgstr "小心"
 
 #: include/coop/permissions/rights_lines.h
 #, fuzzy
+msgid "Change the co-op rules"
+msgstr "修改联机规则"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
 msgid "Change with tool gun"
 msgstr "用工具枪修改"
 
@@ -4529,6 +4534,11 @@ msgstr "在你解除封禁之前，该玩家每次回来都会被拒绝。"
 msgid "They can come back."
 msgstr "他们可以重新加入。"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "They can then turn cheats on for everyone, themselves included, and choose who may use them."
+msgstr "之后他们可以为所有人（包括自己）开启作弊，并选择谁可以使用。"
+
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
@@ -4764,6 +4774,11 @@ msgstr "重试"
 msgid "Try again in a moment."
 msgstr "请稍后再试。"
 
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Turn cheats on and off"
+msgstr "开启和关闭作弊"
+
 #: include/coop/commands/command_dispatcher.h
 #, fuzzy
 msgid "Type /help for the commands."
@@ -4872,6 +4887,11 @@ msgstr "语音图标"
 #, fuzzy
 msgid "Voice range"
 msgstr "语音范围"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "Voice range, the radio and which messages everybody sees are among them. Only for this game: your own settings stay."
+msgstr "其中包括语音范围、无线电，以及所有人能看到哪些消息。仅对本局游戏有效：你自己的设置保持不变。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -5607,6 +5627,11 @@ msgstr "把玩家传送到你身边"
 
 #: include/coop/permissions/rights_lines.h
 #, fuzzy
+msgid "change the co-op rules"
+msgstr "修改联机规则"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
 msgid "change things with the tool gun"
 msgstr "用工具枪修改物品"
 
@@ -5932,6 +5957,11 @@ msgstr "三角面过多"
 #, fuzzy
 msgid "trigger"
 msgstr "触发"
+
+#: include/coop/permissions/rights_lines.h
+#, fuzzy
+msgid "turn cheats on and off"
+msgstr "开启和关闭作弊"
 
 #: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
 #, fuzzy

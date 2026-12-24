@@ -119,6 +119,12 @@ bool Passes(const Registry& reg, const Policy& policy, const Caller& caller, std
     return policy.check(caller, node, d != nullptr && d->defaultGranted);
 }
 
+// Whether the caller may run `spec` at all: by its node, or by the second one it names.
+bool MayRun(const Registry& reg, const Policy& policy, const Caller& caller, const CommandSpec& spec) {
+    return Passes(reg, policy, caller, reg.NodeOf(spec)) ||
+           (!spec.alsoNode.empty() && Passes(reg, policy, caller, spec.alsoNode));
+}
+
 DispatchResult Said(std::string line) {
     DispatchResult r;
     r.replies.push_back(std::move(line));
@@ -232,7 +238,7 @@ void HelpHandler(Context& ctx) {
     if (!ctx.given[0]) {
         ctx.Reply("Commands you can use:");
         for (const CommandSpec* v : ctx.registry.AllVerbs()) {
-            if (!Passes(ctx.registry, ctx.policy, ctx.caller, ctx.registry.NodeOf(*v))) continue;
+            if (!MayRun(ctx.registry, ctx.policy, ctx.caller, *v)) continue;
             ctx.Reply(ctx.registry.Usage(*v) + " -- " + v->description);
         }
         return;
@@ -249,6 +255,10 @@ void HelpHandler(Context& ctx) {
 }
 
 }  // namespace
+
+bool Holds(const Context& ctx, std::string_view node) {
+    return Passes(ctx.registry, ctx.policy, ctx.caller, node);
+}
 
 std::string NotGiven(std::string_view subject) {
     const size_t at = kNotGiven.find("%s");
@@ -279,7 +289,7 @@ DispatchResult Dispatch(const Registry& reg, const Caller& caller, std::string_v
     if (spec.handler == nullptr) return Said("Usage: " + reg.Usage(spec));
 
     const std::string node = reg.NodeOf(spec);
-    if (!Passes(reg, policy, caller, node)) {
+    if (!MayRun(reg, policy, caller, spec)) {
         const coop::permissions::rights::Line* right = coop::permissions::rights::OfNode(node);
         return Said(NotGiven(right ? std::string(right->phrase) : "/" + reg.PathOf(spec)));
     }

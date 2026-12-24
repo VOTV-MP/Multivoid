@@ -8,6 +8,8 @@
 
 #include "coop/commands/action_source.h"
 #include "coop/commands/command_dispatcher.h"
+#include "coop/permissions/explicit_only.h"
+#include "coop/permissions/rights_lines.h"
 
 #include <string>
 #include <utility>
@@ -21,12 +23,14 @@ std::string NotChangedHere(const char* key) {
     return std::string(key) + " holds a credential; it is not set by a command.";
 }
 
-// What a caller who is not the operator may change: a rule of the game (a row declared Server), never one that opens
-// cheats. The host's own settings are the operator's.
-bool OpenToGuests(const config_registry::Row* row) {
+// The node a caller who is not the operator needs for a rule of the game (a row declared Server): the cheats' own for a
+// row that opens or closes them, else /set's. Null for the host's own settings, which are the operator's alone.
+const char* RightNodeFor(const config_registry::Row* row) {
     config_registry::RowScope scope{};
-    return config_registry::ScopeOf(row, scope) && scope == config_registry::RowScope::Server &&
-           (config_registry::RowFlags(row) & config_registry::kRowGrantsCheats) == 0;
+    if (!config_registry::ScopeOf(row, scope) || scope != config_registry::RowScope::Server) return nullptr;
+    return (config_registry::RowFlags(row) & config_registry::kRowGrantsCheats) != 0
+               ? coop::permissions::kCheatsSwitchNode
+               : "multivoid.set";
 }
 
 // The row the first argument names, when this caller may change it; else null with the reply already made.
@@ -41,8 +45,15 @@ const config_registry::Row* NamedRow(const Ports& p, Context& ctx) {
         ctx.Reply("No server setting is named " + word + ".");
         return nullptr;
     }
-    if (!ctx.caller.isOperator && !OpenToGuests(row)) {
+    if (ctx.caller.isOperator) return row;
+    const char* const node = RightNodeFor(row);
+    if (node == nullptr) {
         ctx.Reply("Only the host can change " + std::string(row->key) + ".");
+        return nullptr;
+    }
+    if (!Holds(ctx, node)) {
+        const coop::permissions::rights::Line* right = coop::permissions::rights::OfNode(node);
+        ctx.Reply(NotGiven(right ? std::string(right->phrase) : std::string(row->key)));
         return nullptr;
     }
     return row;
@@ -121,17 +132,19 @@ CommandSpec SetSpec(const Ports& p) {
     CommandSpec c;
     c.name = "set";
     c.description = "Changes a server setting.";
+    c.alsoNode = coop::permissions::kCheatsSwitchNode;
     c.args = {{"setting", ArgKind::Word, false}, {"value", ArgKind::Rest, false}};
     c.handler = SetHandler(p);
     return c;
 }
 
-// /reset shares /set's node, so a grant of `multivoid.set` covers both verbs.
+// /reset shares /set's nodes, so a grant of either covers both verbs.
 CommandSpec ResetSpec(const Ports& p) {
     CommandSpec c;
     c.name = "reset";
     c.description = "Puts a server setting back to its default.";
     c.nodeOf = "multivoid.set";
+    c.alsoNode = coop::permissions::kCheatsSwitchNode;
     c.args = {{"setting", ArgKind::Word, false}};
     c.handler = ResetHandler(p);
     return c;

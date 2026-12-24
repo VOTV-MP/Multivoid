@@ -67,7 +67,8 @@ void ResolveInheritedNodes(const Model& m, const Holder& start, const ContextSet
 std::shared_ptr<const Resolved> Resolve(const Model& m, std::string_view playerId, const ContextSet& subject,
                                         int64_t now);
 
-// Const and allocation-free for any query a declared node can be (up to 256 bytes). The declared
+// Const and allocation-free for any query a declared node can be (up to 256 bytes). A node of
+// explicit_only.h is answered by an entry that names it alone, no wildcard. The declared
 // default of a node is applied by the caller after this, not inside the chain. With `owner`, the
 // answer a chain left undefined is True from `owner`.
 Decision Evaluate(const Resolved& r, std::string_view permission, bool owner);

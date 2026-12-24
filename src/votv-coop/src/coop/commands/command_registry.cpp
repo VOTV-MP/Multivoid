@@ -196,6 +196,8 @@ struct TreeCheck {
                 return Fail("'" + s.name + "': a notHost Player or PlayerOrId argument needs an Exempt qualifier");
         }
 
+        if (!s.alsoNode.empty() && !IsDeclared(s.alsoNode))
+            return Fail("'" + s.name + "': alsoNode names the undeclared node '" + s.alsoNode + "'");
         std::string node;
         if (!s.nodeOf.empty()) {
             if (!IsDeclared(s.nodeOf))

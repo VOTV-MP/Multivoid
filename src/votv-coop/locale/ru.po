@@ -1086,6 +1086,10 @@ msgid "Careful"
 msgstr "Осторожно"
 
 #: include/coop/permissions/rights_lines.h
+msgid "Change the co-op rules"
+msgstr "Менять правила коопа"
+
+#: include/coop/permissions/rights_lines.h
 msgid "Change with tool gun"
 msgstr "Менять тулганом"
 
@@ -3827,6 +3831,10 @@ msgstr "Этого игрока не пустят, когда бы он ни в�
 msgid "They can come back."
 msgstr "Исключённые смогут вернуться."
 
+#: include/coop/permissions/rights_lines.h
+msgid "They can then turn cheats on for everyone, themselves included, and choose who may use them."
+msgstr "Они смогут включить читы для всех, в том числе для себя, и выбрать, кому можно ими пользоваться."
+
 #: src/ui/game_build_dialog.cpp
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
@@ -4019,6 +4027,10 @@ msgstr "Повторить"
 msgid "Try again in a moment."
 msgstr "Повторите через мгновение."
 
+#: include/coop/permissions/rights_lines.h
+msgid "Turn cheats on and off"
+msgstr "Включать и выключать читы"
+
 #: include/coop/commands/command_dispatcher.h
 msgid "Type /help for the commands."
 msgstr "Введите /help, чтобы увидеть команды."
@@ -4109,6 +4121,10 @@ msgstr "Значок голоса"
 #: include/coop/config/config_registry_rows.inc
 msgid "Voice range"
 msgstr "Дальность голоса"
+
+#: include/coop/permissions/rights_lines.h
+msgid "Voice range, the radio and which messages everybody sees are among them. Only for this game: your own settings stay."
+msgstr "В их числе дальность голоса, рация и то, какие сообщения видят все. Только для этой игры: ваши настройки остаются."
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Volume"
@@ -4722,6 +4738,10 @@ msgid "bring players to you"
 msgstr "переносить игроков к себе"
 
 #: include/coop/permissions/rights_lines.h
+msgid "change the co-op rules"
+msgstr "менять правила коопа"
+
+#: include/coop/permissions/rights_lines.h
 msgid "change things with the tool gun"
 msgstr "менять предметы тулганом"
 
@@ -4996,6 +5016,10 @@ msgstr "слишком много треугольников"
 #: src/ui/host_tools/event_words.cpp
 msgid "trigger"
 msgstr "по триггеру"
+
+#: include/coop/permissions/rights_lines.h
+msgid "turn cheats on and off"
+msgstr "включать и выключать читы"
 
 #: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
 msgid "unknown"

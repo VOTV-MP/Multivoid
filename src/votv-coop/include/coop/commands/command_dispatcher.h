@@ -79,6 +79,9 @@ struct Context {
     void Reply(std::string line) { replies.push_back(std::move(line)); }
 };
 
+// Whether the caller holds `node`, asked as Dispatch asks it: for a handler whose answer depends on what its line names.
+bool Holds(const Context& ctx, std::string_view node);
+
 // The reply of a command that acts only inside a running hosted session, run outside one: the one
 // definition, used by every domain's handlers.
 inline constexpr const char* kNoSession = "There is no hosted session.";

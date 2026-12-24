@@ -2,6 +2,7 @@
 
 #include "coop/permissions/grants_core.h"
 
+#include "coop/permissions/explicit_only.h"
 #include "coop/permissions/gameplay_nodes.h"
 
 namespace coop::permissions::grants {
@@ -35,6 +36,10 @@ const Entry kProjected[static_cast<size_t>(Projected::Count)] = {
     {gameplay_nodes::kToolgunRemove.node, nullptr, gameplay_nodes::kToolgunRemove.defaultGranted, Origin::Gameplay},
     {gameplay_nodes::kToolgunPropProps.node, nullptr, gameplay_nodes::kToolgunPropProps.defaultGranted,
      Origin::Gameplay},
+    // The two rights to change the game's rules: /set's own node, and the one that opens its cheat rows.
+    {"multivoid.set", nullptr, false, Origin::Command},
+    {kCheatsSwitchNode, "Turn cheats on and off, and choose who may use them. A wildcard does not give it.", false,
+     Origin::Right},
 };
 
 CheatRow CheatRowOfToken(std::string_view token) {

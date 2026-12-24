@@ -10,6 +10,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/permissions/action_log.h"
+#include "coop/permissions/explicit_only.h"
 
 #include <string>
 #include <string_view>
@@ -304,9 +305,9 @@ std::string OtherValue(const reg_ns::Row* row) {
     }
 }
 
-// Who changes what, over the real table: a guest holding the node changes a row declared Server that grants no cheats,
-// and nothing else, through the session's setters alone; the operator changes every server row through the file's. The
-// two cheat rows are named here, not read from their flag.
+// Who changes what, over the real table: a guest holding both rights changes every row declared Server, and nothing else,
+// through the session's setters alone; the operator changes every server row through the file's. The two cheat rows are
+// named here, not read from their flag.
 void CallerRowCases(Checker& check, const Registry& reg) {
     using F = Fakes<1>;
     const Caller guest{1, 7, false};
@@ -314,14 +315,15 @@ void CallerRowCases(Checker& check, const Registry& reg) {
     size_t count = 0;
     const reg_ns::Row* rows = reg_ns::Rows(count);
     int rules = 0, hosts = 0, cheats = 0;
-    bool rulesPass = true, hostsRefused = true, cheatsRefused = true, operatorPasses = true;
+    bool rulesPass = true, hostsRefused = true, cheatsPass = true, operatorPasses = true;
     for (size_t i = 0; i < count; ++i) {
         const reg_ns::Row* row = &rows[i];
-        if (!reg_ns::IsServerScope(row) || reg_ns::IsCredentialKey(row->key)) continue;
+        // A result row is no setting: no port finds it.
+        if (!reg_ns::IsServerScope(row) || reg_ns::IsCredentialKey(row->key) || reg_ns::IsResultRow(row)) continue;
         reg_ns::RowScope scope = reg_ns::RowScope::Dev;
         reg_ns::ScopeOf(row, scope);
         const bool cheat = row == reg_ns::rows::net_cheats.row || row == reg_ns::rows::net_allow_player_cheats.row;
-        const bool open = !cheat && scope == reg_ns::RowScope::Server;
+        const bool open = scope == reg_ns::RowScope::Server;
         const std::string key = row->key;
         const std::string refusal = "Only the host can change " + key + ".";
         bool ran = true, refused = true;
@@ -342,7 +344,7 @@ void CallerRowCases(Checker& check, const Registry& reg) {
         }
         if (cheat) {
             ++cheats;
-            cheatsRefused = cheatsRefused && refused;
+            cheatsPass = cheatsPass && ran && open;
         } else if (open) {
             ++rules;
             rulesPass = rulesPass && ran;
@@ -351,11 +353,60 @@ void CallerRowCases(Checker& check, const Registry& reg) {
             hostsRefused = hostsRefused && refused;
         }
     }
-    check(rules > 0 && rulesPass, "settings: a guest holding the node sets and resets every co-op rule");
-    check(hosts > 0 && hostsRefused, "settings: a guest holding the node changes no host setting, by /set or /reset");
-    check(cheats == 2 && cheatsRefused, "settings: a guest holding the node changes neither cheat row, by /set or /reset");
+    check(rules > 0 && rulesPass, "settings: a guest holding both rights sets and resets every co-op rule");
+    check(hosts > 0 && hostsRefused, "settings: a guest holding both rights changes no host setting, by /set or /reset");
+    check(cheats == 2 && cheatsPass, "settings: a guest holding both rights sets and resets both cheat rows");
     check(!reg_ns::rows::net_cheats.row->defB, "settings: net.cheats is off by default");
     check(operatorPasses, "settings: the operator sets and resets every server row");
+}
+
+// The nodes the guest of RightCases holds.
+bool g_holdsSet = false, g_holdsSwitch = false;
+bool HeldCheck(const Caller& caller, std::string_view node, bool declared) {
+    if (caller.isOperator) return true;
+    if (node == "multivoid.set") return g_holdsSet;
+    if (node == coop::permissions::kCheatsSwitchNode) return g_holdsSwitch;
+    return declared;
+}
+
+// Each of the two rights against a rule, a cheat row and a host's own setting, and what /help lists for it.
+void RightCases(Checker& check, const Registry& reg) {
+    using F = Fakes<1>;
+    const Caller guest{1, 7, false};
+    const std::string rules = NotGiven("change the co-op rules"), cheats = NotGiven("turn cheats on and off");
+    const std::string hosts = "Only the host can change net.description.";
+    struct Line {
+        const reg_ns::Row* row;
+        const char* line;
+    };
+    const Line lines[] = {{reg_ns::rows::voice_distance_cm.row, "set voice.distance_cm 6000"},
+                          {reg_ns::rows::net_cheats.row, "set net.cheats 1"},
+                          {reg_ns::rows::net_description.row, "set net.description theirs"}};
+    bool table = true, help = true;
+    for (const bool set : {false, true}) {
+        for (const bool sw : {false, true}) {
+            g_holdsSet = set;
+            g_holdsSwitch = sw;
+            for (const Line& l : lines) {
+                F::R() = Rec{};
+                F::R().found = l.row;
+                const DispatchResult r = Dispatch(reg, guest, l.line, {}, PolicyWith(&HeldCheck));
+                const int session = F::R().sessionSets;
+                if (!set && !sw) table = table && !r.ran && session == 0 && r.replies == std::vector<std::string>{rules};
+                else if (l.row == lines[2].row) table = table && session == 0 && Said(r, hosts.c_str());
+                else if (l.row == lines[0].row) table = table && (set ? session == 1 : session == 0 && Said(r, rules.c_str()));
+                else table = table && (sw ? session == 1 : session == 0 && Said(r, cheats.c_str()));
+                table = table && F::R().sets == 0;
+            }
+            const DispatchResult h = Dispatch(reg, guest, "help", {}, PolicyWith(&HeldCheck));
+            int listed = 0;
+            for (const std::string& said : h.replies)
+                listed += said.starts_with("/set ") || said.starts_with("/reset ") ? 1 : 0;
+            help = help && listed == (set || sw ? 2 : 0);
+        }
+    }
+    check(table, "settings: a rule takes /set's right, a cheat row the cheats switch's, a host setting neither");
+    check(help, "settings: /help lists /set and /reset for the holder of either right");
 }
 
 // What a guest changes and what a value equal to the one in force does, on the voice range (a Server row), and the
@@ -405,7 +456,7 @@ void SettingsCases(Checker& check) {
     const bool breakActionLog =
         coop::config::ResolveFlag(coop::config_registry::rows::selftest_break_action_log);
     Registry reg;
-    check(settings::Register(reg, Fakes<1>::MakePorts()), "settings: the two roots register");
+    check(RegisterBuiltins(reg) && settings::Register(reg, Fakes<1>::MakePorts()), "settings: the two roots register");
     check(reg.FindRoot("set", nullptr) != nullptr && reg.FindRoot("reset", nullptr) != nullptr,
           "settings: /set and /reset are roots");
     {
@@ -425,6 +476,7 @@ void SettingsCases(Checker& check) {
     ResetCases(check, reg);
     RefusalCases(check, reg);
     CallerRowCases(check, reg);
+    RightCases(check, reg);
     GuestValueCases(check, reg);
 
     {
@@ -436,7 +488,8 @@ void SettingsCases(Checker& check) {
     }
     {
         Registry other;
-        check(settings::Register(other, Fakes<2>::MakePorts()), "settings: a second registry registers");
+        check(RegisterBuiltins(other) && settings::Register(other, Fakes<2>::MakePorts()),
+              "settings: a second registry registers");
         Fakes<1>::R() = Rec{};
         Fakes<2>::R() = Rec{};
         const DispatchResult a =

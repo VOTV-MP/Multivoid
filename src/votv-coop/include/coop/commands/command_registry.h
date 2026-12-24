@@ -98,6 +98,9 @@ struct CommandSpec {
     // declared for it, and defaultGranted is unused (the declared node's default is what a check
     // is given). `/r` names `multivoid.msg`.
     std::string nodeOf;
+    // A second node, declared before this tree, whose holder may run the command as well; the handler asks which of the
+    // two the line it was given needs (command_dispatcher's Holds). Empty: none.
+    std::string alsoNode;
     // A handler's arguments, in order; on a targeted parent (Targeted) its one argument, the target
     // its sub-verbs act on.
     std::vector<ArgSpec> args;
