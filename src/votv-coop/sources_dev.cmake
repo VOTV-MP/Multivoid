@@ -2,7 +2,8 @@
 # Split from sources.cmake when that list passed the 800-line cap: these are the instruments a
 # run arms by a [dev] row or a drill name, not the mod's own lanes, and they grow with every
 # drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES. The drills of the mod's own
-# screens are in sources_dev_ui.cmake, those of custom content in sources_dev_content.cmake.
+# screens are in sources_dev_ui.cmake, those of custom content in sources_dev_content.cmake, the creatures' in
+# sources_dev_creatures.cmake.
 
 set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/force_overdestroy_test.cpp
@@ -55,7 +56,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/building_state_drill_nail_host.cpp
     src/coop/dev/building_state_drill_nail_hit_host.cpp
     src/coop/dev/feedback_probe.cpp
-    src/coop/dev/kerfur_seat_probe.cpp
     src/coop/dev/requester_feedback_exercise.cpp
     src/coop/dev/host_settle_drill.cpp
     src/coop/dev/spawn_match_probe.cpp
@@ -99,13 +99,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/badsun_drill_clock.cpp
     src/coop/dev/badsun_drill_lane.cpp
     src/coop/dev/event_relay_drill.cpp
-    src/coop/dev/creature_hit_drill.cpp
     src/coop/dev/drill_hand.cpp
     src/coop/dev/drill_hold.cpp
-    src/coop/dev/octa_drill.cpp
-    src/coop/dev/octa_drill_births.cpp
-    src/coop/dev/octa_drill_host.cpp
-    src/coop/dev/octa_probe.cpp
     src/coop/dev/announce_hold.cpp
     src/coop/dev/hostile_drill.cpp
     src/coop/dev/hostile_drill_act.cpp
@@ -153,8 +148,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/wa_keep_drill.cpp
     src/coop/dev/host_keep_drill.cpp
     src/coop/dev/host_keep_things.cpp
-    src/coop/dev/kerfur_menu_drill.cpp
-    src/coop/dev/kerfur_convert_drill.cpp
     src/coop/dev/kerfus_drill.cpp
     src/coop/dev/kerfus_throw_drill.cpp
     src/coop/dev/desk_crossing_drill.cpp
@@ -206,10 +199,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/desk_verb_drill.cpp
     src/coop/dev/desk_verb_drill_desk.cpp
     src/coop/dev/desk_verb_drill_refiner.cpp
-    src/coop/dev/kerfur_serve_drill.cpp
-    src/coop/dev/kerfur_serve_drill_disc.cpp
-    src/coop/dev/kerfur_serve_drill_disc_judge.cpp
-    src/coop/dev/kerfur_serve_drill_steps.cpp
     src/coop/dev/load_reroll_watch.cpp
     src/coop/dev/radio_tower_probe.cpp
     src/coop/dev/container_selftest.cpp
@@ -420,7 +409,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hookdrag_selftest.cpp
     src/coop/dev/hook_plant.cpp
     src/coop/dev/roster_token_selftest.cpp
-    src/coop/dev/kerfur_census.cpp
     src/coop/dev/food_clock_probe.cpp
     src/coop/dev/garbage_rejoin_drill.cpp
     src/coop/dev/lookat_churn_probe.cpp
@@ -594,7 +582,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/restore_vitals.cpp
     src/coop/dev/vitals_keepalive.cpp
     src/coop/dev/set_clock.cpp
-    src/coop/dev/spawn_npc.cpp
     src/coop/dev/menu_proceed.cpp
     src/coop/dev/object_overlay.cpp
     src/coop/dev/pi1_selftest.cpp
@@ -602,9 +589,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/save_kit_selftest.cpp
     src/coop/dev/save_backups_selftest.cpp
     src/coop/dev/pi3_observer.cpp
-    src/coop/dev/wisp_drill.cpp
-    src/coop/dev/wisp_drill_guest.cpp
-    src/coop/dev/wisp_drill_host.cpp
     src/coop/dev/drill_turns.cpp
     src/coop/dev/births_red.cpp
     src/coop/dev/births_drill.cpp
@@ -622,7 +606,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/bulk_record_drill.cpp
     src/coop/dev/bulk_record_drill_put.cpp
     src/coop/dev/drive_deny_drill.cpp
-    src/coop/dev/roach_drill.cpp
     src/coop/dev/a1_drill.cpp
     src/coop/dev/lobby_facts_drill.cpp
     src/coop/dev/dingus_drill.cpp
@@ -763,6 +746,7 @@ set(VOTVCOOP_DEV_SOURCES
 )
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_ui.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_content.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_creatures.cmake)
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../ignore_folder/local_dev/local/sources.local.cmake OPTIONAL)
