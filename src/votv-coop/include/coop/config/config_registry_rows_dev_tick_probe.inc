@@ -5,9 +5,13 @@ CFG_FLAG(tick_probe, "tick_probe", "dev", false, "VOTVCOOP_TICK_PROBE",
     "Probe (any peer, changes nothing of the mod): reads before and after each tick of the game's world and logs one "
     "'tick-probe:' line a second: ticks by menu, gameplay or other world, frames presented, the mod's frames inside a "
     "tick and between two, session ticks, the longest gap between ticks, and how the first other player's body moved "
-    "from tick to tick; the class tests answered before their class was listed; 'tick-probe: SUMMARY' lines at a session's end and at the "
-    "quit to the menu. Says 'rig: VERDICT tick-probe PASS' after 60 "
-    "seconds of gameplay lines (75 with tick_probe_minimize), FAIL when the detour is refused.")
+    "from tick to tick, and how one moving creature copy did; the class tests answered before their class was listed; "
+    "'tick-probe: SUMMARY' lines at a session's end and at the quit to the menu. Says 'rig: VERDICT tick-probe PASS' after "
+    "60 seconds of gameplay lines (75 with tick_probe_minimize), FAIL when the detour is refused. With tick_probe_fps above "
+    "60 the verdict is also FAIL when the body, or a creature copy with 200 moving samples or more, stood still on over 5% "
+    "of its moving frames, or the name plates were turned and 0.5 px or more off their heads in the mean; INVALID when none "
+    "of the three was there to judge. A frame without a move counts only when the copy moves again within 100 ms, so a "
+    "start, a stop and a pause do not.")
 CFG_INT(tick_probe_fps, "tick_probe_fps", "dev", 0, 0, 1000, "VOTVCOOP_TICK_PROBE_FPS",
     "With tick_probe: in gameplay r.VSync 0 and t.MaxFPS <n> are held. 0 leaves the cap as it is.")
 CFG_FLAG(tick_probe_minimize, "tick_probe_minimize", "dev", false, "VOTVCOOP_TICK_PROBE_MINIMIZE",

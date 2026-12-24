@@ -40,6 +40,14 @@ public:
     // Game thread only.
     void Tick();
 
+    // CLIENT mirror: the place this copy is shown at, as its drive last advanced it. False before its first pose. Game
+    // thread only.
+    bool TryGetShownPosition(ue_wrap::FVector& out) const {
+        if (!hasPose_) return false;
+        out = curPos_;
+        return true;
+    }
+
     // Wisp mirror: a swarm or coloured wisp's fade-in fires at a tick-driven landing edge a CMC-parked
     // mirror can never compute (CurrentFloor stays stale) -- the pose drive replays it
     // (ue_wrap::wisp::DriveWispLanding) once the streamed pose reads grounded. Armed by the mirror's

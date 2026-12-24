@@ -11,6 +11,8 @@
 #include "coop/dev/game_window.h"
 #include "coop/dev/presented_frame.h"
 #include "coop/dev/tick_probe_plate.h"
+#include "coop/element/mirror_managers.h"
+#include "coop/element/npc.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/net_pump.h"
@@ -36,6 +38,7 @@
 #include <cstring>
 #include <cwchar>
 #include <string>
+#include <vector>
 
 namespace coop::dev::tick_probe {
 namespace {
@@ -56,16 +59,53 @@ constexpr int kVerdictLinesWithMinimize = 75;
 constexpr ULONGLONG kMinimizeAfterMs = 20000;
 constexpr DWORD kMinimizedMs = 6000;
 constexpr int kWorldSlots = 8;
+constexpr size_t kCreatureSlots = 64;          // the creature copies, first in the mirrors' order, one is taken from
+constexpr long kTickRate = 60;                 // above this cap some frames have no tick, and they are judged
+constexpr double kStillShare = 0.05;           // of a moving copy's frames, the share it may stand still on
+constexpr uint32_t kCreatureSamples = 200;     // fewer moving frames of a creature copy say nothing
+constexpr double kPlatePx = 0.5;               // the name plates' mean distance off their heads from which it fails
+constexpr double kHeldMs = 100.0;              // frames without a move count when the copy moves again within this
 
 enum Kind { kMenu, kGameplay, kOther, kKinds };
 constexpr const char* kKindName[kKinds] = {"menu", "gameplay", "other"};
 
-// The shown body of the first other player, from tick to tick.
+// A sampled copy as of the tick before.
+struct Track {
+    ue_wrap::FVector at{};
+    uint32_t held = 0;       // frames without a move since it last moved
+    double   movedMs = -1e18;  // when it last moved; far back until it is seen to
+};
+
+// The moving frames of a shown copy, the first other player's body or a creature copy. Frames without a move are held
+// back until it moves again: a stand between two moves counts, a start, a stop and a pause do not.
 struct Steps {
-    uint32_t samples = 0, same = 0;
+    uint32_t seen = 0;               // frames on which it was read again, moved or not
+    uint32_t samples = 0, same = 0;  // moving frames, and those of them it stood still on
     float    maxCm = 0.f;
     double   sumCm = 0.0;
+    void Take(Track& t, const ue_wrap::FVector& to, double nowMs) {
+        const float dx = to.X - t.at.X, dy = to.Y - t.at.Y, dz = to.Z - t.at.Z;
+        t.at = to;
+        ++seen;
+        if (dx == 0.f && dy == 0.f && dz == 0.f) {
+            ++t.held;
+            return;
+        }
+        if (nowMs - t.movedMs <= kHeldMs) {
+            samples += t.held;
+            same += t.held;
+        }
+        t.held = 0;
+        t.movedMs = nowMs;
+        const float step = std::sqrt(dx * dx + dy * dy + dz * dz);
+        ++samples;
+        sumCm += step;
+        if (step > maxCm) maxCm = step;
+    }
+    bool StoodStill() const { return same > samples * kStillShare; }
+    double StillPercent() const { return samples ? 100.0 * same / samples : 0.0; }
     void Add(const Steps& o) {
+        seen += o.seen;
         samples += o.samples;
         same += o.same;
         sumCm += o.sumCm;
@@ -81,8 +121,9 @@ struct Counts {
 
 struct Total {
     Counts     counts;
-    Steps      moving;  // the seconds in which the body moved
-    PL::Errors plates;  // gameplay only
+    Steps      moving;    // the seconds in which the body moved
+    Steps      creature;  // the seconds in which the creature copy moved
+    PL::Errors plates;    // gameplay only
 };
 
 // One second of ticks.
@@ -90,6 +131,7 @@ struct Window {
     uint32_t ticks[kKinds] = {};
     Counts   counts;
     Steps    body;
+    Steps    creature;
     PL::Errors plates;
     void*    worlds[kWorldSlots] = {};
     int      worldCount = 0;
@@ -119,7 +161,15 @@ float g_prevDelta = 0.f;
 void* g_kindWorld = nullptr;  // the world g_kind was read for; dropped each second, so it is read again
 Kind g_kind = kOther;
 const void* g_body = nullptr;  // the puppet whose place was read at the tick before
-ue_wrap::FVector g_bodyAt{};
+Track g_bodyTrack;
+// A creature copy's shown place at the tick before.
+struct Place {
+    coop::element::ElementId id = coop::element::kInvalidId;
+    ue_wrap::FVector at{};
+};
+coop::element::ElementId g_creature = coop::element::kInvalidId;  // the copy that is sampled
+Track g_creatureTrack;
+Place g_places[kCreatureSlots];  // while none is: each copy's place, by its place in the mirrors' order
 Window g_win;
 Total g_total[kKinds];
 uint64_t g_saidTicks = 0;
@@ -157,7 +207,7 @@ void BeforeTick(void* world, float) {
     }
 }
 
-void SampleBody() {
+void SampleBody(double nowMs) {
     coop::players::Registry& registry = coop::players::Registry::Get();
     const uint8_t self = registry.LocalPeerId();
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
@@ -165,20 +215,48 @@ void SampleBody() {
         coop::RemotePlayer* const puppet = registry.Puppet(static_cast<uint8_t>(slot));
         ue_wrap::FVector at{};
         if (!puppet || !puppet->TryGetStreamedLocation(at)) continue;
-        if (g_body == puppet) {
-            const float dx = at.X - g_bodyAt.X, dy = at.Y - g_bodyAt.Y, dz = at.Z - g_bodyAt.Z;
-            const float step = std::sqrt(dx * dx + dy * dy + dz * dz);
-            Steps& s = g_win.body;
-            ++s.samples;
-            if (dx == 0.f && dy == 0.f && dz == 0.f) ++s.same;
-            s.sumCm += step;
-            if (step > s.maxCm) s.maxCm = step;
-        }
+        if (g_body == puppet)
+            g_win.body.Take(g_bodyTrack, at, nowMs);
+        else
+            g_bodyTrack = Track{at};
         g_body = puppet;
-        g_bodyAt = at;
         return;
     }
     g_body = nullptr;
+}
+
+// The sampled creature copy is let go, and the places seen before it was taken with it.
+void DropCreature() {
+    g_creature = coop::element::kInvalidId;
+    for (Place& p : g_places) p = Place{};
+}
+
+// One creature copy with a pose: the first in the mirrors' order found moved since the tick before, kept until a second
+// in which it did not move (SayLine).
+void SampleCreature(double nowMs) {
+    static std::vector<coop::element::Npc*> s_copies;  // reused: no allocation once grown
+    coop::element::NpcMirrors().Snapshot(s_copies);
+    ue_wrap::FVector at{};
+    if (g_creature != coop::element::kInvalidId) {
+        for (const coop::element::Npc* copy : s_copies) {
+            if (copy->GetId() != g_creature || !copy->TryGetShownPosition(at)) continue;
+            g_win.creature.Take(g_creatureTrack, at, nowMs);
+            return;
+        }
+        DropCreature();
+    }
+    for (size_t i = 0; i < s_copies.size() && i < kCreatureSlots; ++i) {
+        const coop::element::Npc* const copy = s_copies[i];
+        if (!copy->IsMirror() || !copy->TryGetShownPosition(at)) continue;
+        Place& seen = g_places[i];
+        const bool moved = seen.id == copy->GetId() && (at.X != seen.at.X || at.Y != seen.at.Y || at.Z != seen.at.Z);
+        seen = {copy->GetId(), at};
+        if (moved) {
+            g_creature = seen.id;
+            g_creatureTrack = Track{at, 0, nowMs};
+            return;
+        }
+    }
 }
 
 DWORD WINAPI RestoreWindow(LPVOID window) {
@@ -230,6 +308,34 @@ void DriveFpsCap() {
 
 unsigned long long Late(LC::Reader reader) { return static_cast<unsigned long long>(LC::Total(reader)); }
 
+// Above sixty frames a second the frames between two ticks are judged too: a moving copy may stand still on few of them,
+// and a name plate stays at its head. True when the FAIL or the INVALID was said.
+bool SayBetweenTicks(const Total& t) {
+    using coop::rig_verdict::Outcome;
+    if (t.moving.StoodStill()) {
+        coop::rig_verdict::Say(kTag, Outcome::Fail, "the body stood still on %u of %u moving frames (%.1f%%)",
+                               t.moving.same, t.moving.samples, t.moving.StillPercent());
+        return true;
+    }
+    if (t.creature.samples >= kCreatureSamples && t.creature.StoodStill()) {
+        coop::rig_verdict::Say(kTag, Outcome::Fail, "the creature copy stood still on %u of %u moving frames (%.1f%%)",
+                               t.creature.same, t.creature.samples, t.creature.StillPercent());
+        return true;
+    }
+    if (g_turnDegrees > 0 && t.plates.MeanPx() >= kPlatePx) {
+        coop::rig_verdict::Say(kTag, Outcome::Fail, "the name plates were %.2f px off their heads in the mean (n=%u)",
+                               t.plates.MeanPx(), t.plates.n);
+        return true;
+    }
+    if (!t.moving.samples && t.creature.samples < kCreatureSamples && !t.plates.n) {
+        coop::rig_verdict::Say(kTag, Outcome::Invalid,
+                               "nothing was there to judge: no moving body, no creature copy with %u moving frames, no plate",
+                               kCreatureSamples);
+        return true;
+    }
+    return false;
+}
+
 void SayVerdict() {
     const Total& t = g_total[kGameplay];
     if (g_fpsCap > 0 && g_fastLines * 2 < g_gameplayLines) {
@@ -238,15 +344,31 @@ void SayVerdict() {
                                g_gameplayLines, g_fpsCap);
         return;
     }
+    if (g_fpsCap > kTickRate && SayBetweenTicks(t)) return;
     coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Pass,
                            "%d s of gameplay: %.0f ticks/s, drains inside %llu between %llu, max gap %.0f ms; "
                            "body moving n=%u same=%u max %.1f mean %.1f cm; "
-                           "plates off their head n=%u mean %.2f max %.1f px, under 2 px %.1f%%",
+                           "plates off their head n=%u mean %.2f max %.1f px, under 2 px %.1f%%; "
+                           "creature moving n=%u same=%u max %.1f mean %.1f cm",
                            g_gameplayLines, t.counts.ms > 0 ? t.counts.ticks * 1000.0 / t.counts.ms : 0.0,
                            static_cast<unsigned long long>(t.counts.drainsInside),
                            static_cast<unsigned long long>(t.counts.drainsBetween), t.counts.maxGapMs, t.moving.samples,
                            t.moving.same, t.moving.maxCm, t.moving.MeanCm(), t.plates.n, t.plates.MeanPx(), t.plates.maxPx,
-                           t.plates.Under2Percent());
+                           t.plates.Under2Percent(), t.creature.samples, t.creature.same, t.creature.maxCm,
+                           t.creature.MeanCm());
+}
+
+// One second of a copy's steps in words. It moves when its path over the second is longer than the walking floor, and
+// only then does the second go to the totals.
+bool DescribeSecond(const Steps& s, double elapsedMs, Steps& total, char* out, size_t size) {
+    const bool moving = s.sumCm * 1000.0 / elapsedMs > kMovingCmPerS;
+    if (moving) {
+        total.Add(s);
+        std::snprintf(out, size, "moving n=%u same=%u max=%.1fcm mean=%.1fcm", s.samples, s.same, s.maxCm, s.MeanCm());
+    } else {
+        std::snprintf(out, size, s.seen ? "still n=%u" : "none", s.seen);
+    }
+    return moving;
 }
 
 void SayLine(double elapsedMs) {
@@ -254,35 +376,30 @@ void SayLine(double elapsedMs) {
     for (int k = 1; k < kKinds; ++k)
         if (g_win.ticks[k] > g_win.ticks[most]) most = static_cast<Kind>(k);
 
-    // The body moves when its path over the second is longer than the walking floor.
-    char body[128];
+    char body[128], creature[128];
     const Steps& s = g_win.body;
-    const bool moving = s.sumCm * 1000.0 / elapsedMs > kMovingCmPerS;
-    if (moving) {
-        g_total[most].moving.Add(s);
-        std::snprintf(body, sizeof body, "moving n=%u same=%u max=%.1fcm mean=%.1fcm", s.samples, s.same, s.maxCm,
-                      s.MeanCm());
-    } else {
-        std::snprintf(body, sizeof body, s.samples ? "still n=%u" : "none", s.samples);
-    }
+    const bool moving = DescribeSecond(s, elapsedMs, g_total[most].moving, body, sizeof body);
+    if (!DescribeSecond(g_win.creature, elapsedMs, g_total[most].creature, creature, sizeof creature) &&
+        g_win.creature.seen)
+        DropCreature();  // it stood: the next copy found moving is taken
 
     HWND const window = coop::dev::game_window::GameWindow();
     const Counts& c = g_win.counts;
     UE_LOGI("tick-probe: %.2fs ticks menu=%u gameplay=%u other=%u worlds=%d sameframe=%u maxgap=%.0fms | "
             "frames=%llu%s | drains inside=%llu between=%llu | session=%llu | "
-            "late walker=%llu clump=%llu | plates n=%u mean=%.2fpx max=%.1fpx under2=%.1f%% | body %s",
+            "late walker=%llu clump=%llu | plates n=%u mean=%.2fpx max=%.1fpx under2=%.1f%% | body %s | creature %s",
             elapsedMs / 1000.0, g_win.ticks[kMenu], g_win.ticks[kGameplay], g_win.ticks[kOther], g_win.worldCount,
             g_win.sameFrame, c.maxGapMs, static_cast<unsigned long long>(c.frames),
             window && ::IsIconic(window) ? " (window minimized)" : "",
             static_cast<unsigned long long>(c.drainsInside), static_cast<unsigned long long>(c.drainsBetween),
             static_cast<unsigned long long>(c.sessionTicks), Late(LC::Reader::Walker), Late(LC::Reader::Clump), g_win.plates.n,
-            g_win.plates.MeanPx(), g_win.plates.maxPx, g_win.plates.Under2Percent(), body);
+            g_win.plates.MeanPx(), g_win.plates.maxPx, g_win.plates.Under2Percent(), body, creature);
 
     // With the plates asked for, a second in which no frame of theirs was measured does not count, and a stand that
     // shows none ends the run.
     if (most != kGameplay || (g_walk && !moving)) return;
     if (g_turnDegrees > 0 && !g_win.plates.n) {
-        if (s.samples && ++g_blindLines == kBlindLines)
+        if (s.seen && ++g_blindLines == kBlindLines)
             coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
                                    "%d s beside another player with no name plate in view", kBlindLines);
         return;
@@ -335,7 +452,9 @@ void AfterTick(void* world, float deltaSeconds) {
     Add(g_total[g_kind].counts, tick);
     ++g_win.ticks[g_kind];
     NoteWorld(world, deltaSeconds);
-    SampleBody();
+    const double sampledMs = Qpc() * g_qpcMs;
+    SampleBody(sampledMs);
+    SampleCreature(sampledMs);
     if (g_kind == kGameplay)
         g_playWorld = world;
     else if (world == g_playWorld)
