@@ -32,6 +32,8 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // Game-thread-owned state (boot-thread SetInitialSkin runs before the pump
 // ticks -- the SetLocalNickname discipline). The UI reads via the mutex copy.
 std::string g_skin;             // the DESIRED local skin
+std::string g_backup;           // the shipped skin peers show where g_skin cannot be worn
+coop::net::SkinRecord g_record; // what peers are told: RecordOf(g_skin, g_backup)
 std::string g_appliedSkin;      // what's applied to the current pawn generation
 bool        g_applied = false;
 void*       g_pawn = nullptr;   // current pawn generation
@@ -51,19 +53,23 @@ std::string g_skinUi;
 
 void SetSkinInternal(const std::string& name) {
     g_skin = name;
+    g_record = coop::skins::RecordOf(g_skin, g_backup);
     std::lock_guard<std::mutex> lk(g_uiMutex);
     g_skinUi = name;
 }
 
 }  // namespace
 
-void SetInitialSkin(const std::string& name) {
+void SetInitialSkin(const std::string& pick, const std::string& backup) {
     // A MALFORMED ini value falls back to the STOCK BODY. The retired `kDefaultSkinName`
     // named a PAK skin, so on an install not carrying it the "default" was one more name
     // that cannot load. `dr_kel` ships with the game and always resolves.
-    SetSkinInternal(coop::skins::IsValidSkinName(name) ? name
+    g_backup = backup;
+    SetSkinInternal(coop::skins::IsValidSkinName(pick) ? pick
                                                        : std::string(coop::skins::kNativeSkinName));
 }
+
+const coop::net::SkinRecord& LocalSkinRecord() { return g_record; }
 
 const std::string& LocalSkinName() { return g_skin; }
 
@@ -111,11 +117,19 @@ void RequestSkin(const std::string& name) {
         // Persist only what resolved. (File IO from the game thread is what the ordering
         // costs; it is one ini write per deliberate skin change, not a hot path.)
         coop::config::WriteIniValue(coop::config_registry::rows::player_skin, name.c_str());
+        const coop::net::SkinRecord before = g_record;
+        // A shipped pick is what peers without a later pak pick are to see.
+        if (coop::skins::ShippedNumber(name) != 0) {
+            coop::config::SetValue(coop::config_registry::rows::player_backup_skin, name.c_str());
+            g_backup = name;
+        }
         SetSkinInternal(name);
         g_applied = false;  // Tick re-applies to the local pawn (also un-latches a pak-missing skip)
         UE_LOGI("local_body: skin -> '%s' (persisted; applying to local body + announcing)", name.c_str());
-        if (coop::net::Session* s = g_session.load(std::memory_order_acquire))
-            coop::player_handshake::AnnounceLocalSkin(*s, name);
+        if (g_record != before) {
+            if (coop::net::Session* s = g_session.load(std::memory_order_acquire))
+                coop::player_handshake::AnnounceLocalSkin(*s, g_record);
+        }
     });
 }
 

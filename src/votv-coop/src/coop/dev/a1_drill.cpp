@@ -247,7 +247,10 @@ bool SetHostSwitch(const char* value) {
 }
 
 void AnnounceSkin() {
-    OnGT([] { PH::AnnounceLocalSkin(harness::session_runtime::Session(), coop::skins::kNativeSkinName); });
+    OnGT([] {
+        const coop::net::SkinRecord stock = coop::skins::RecordOf(coop::skins::kNativeSkinName, {});
+        PH::AnnounceLocalSkin(harness::session_runtime::Session(), stock);
+    });
 }
 
 // HOST: one phase's announce, once the client has armed its read; the client's answer is its mark's first byte.

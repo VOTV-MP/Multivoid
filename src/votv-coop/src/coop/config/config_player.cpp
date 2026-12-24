@@ -1,5 +1,5 @@
-// coop/config/config_player.cpp -- the readers of the player's own rows, nickname and body skin,
-// and the durability flag of the skin mint. They name game modules (the skin registry, the
+// coop/config/config_player.cpp -- the readers of the player's own rows, nickname, body skin and
+// backup skin, and the durability flag of the skin mint. They name game modules (the skin registry, the
 // handshake's nickname cap), so they are the DLL's: the rest of the config reader core has no
 // game behind it and is linked into the net library.
 
@@ -8,7 +8,7 @@
 #include "config_ini_read.h"
 #include "config_internal.h"
 #include "coop/config/config_registry.h"
-#include "coop/player/skin_registry.h"  // IsValidSkinName and PickRandomStarterSkin
+#include "coop/player/skin_registry.h"  // skin names, the shipped table and PickRandomStarterSkin
 #include "coop/session/player_handshake.h"  // kNickMaxChars
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
@@ -69,12 +69,29 @@ std::string ReadPlayerSkin() {
             // The log says whether the persist happened; on a locked file it does not.
             const bool persisted = WriteIniValue(config_registry::rows::player_skin, skin.c_str());
             if (!persisted) g_identityNotDurable.store(true, std::memory_order_relaxed);
+            // A rolled shipped skin is the backup too.
+            if (coop::skins::ShippedNumber(skin) != 0)
+                SetValue(config_registry::rows::player_backup_skin, skin.c_str());
             UE_LOGI("config: player_skin absent/invalid -> random starter '%s' (%s)",
                     shownSkin.c_str(),
                     persisted ? "persisted to multivoid.ini" : "SESSION-ONLY -- ini write failed");
         }
     }
     return skin;
+}
+
+// A stored value that is not a shipped skin counts as absent: the backup is then the pick, persisted, when the pick is
+// shipped, else the stock body, not persisted (coop::skins::BackupFrom).
+std::string ReadBackupSkin(const std::string& pick) {
+    IniScan st = IniScan::Ok;
+    IniFault fault = IniFault::None;
+    const std::string stored =
+        internal::ReadLiveIniWithScan(config_registry::rows::player_backup_skin.row->key, st, fault);
+    const std::string backup = coop::skins::BackupFrom(stored, pick);
+    // An old settings file has none: a shipped pick becomes it. Nothing is written over an unreadable ini.
+    if (coop::skins::ShippedNumber(stored) == 0 && coop::skins::ShippedNumber(pick) != 0 && st != IniScan::Unreadable)
+        SetValue(config_registry::rows::player_backup_skin, backup.c_str());
+    return backup;
 }
 
 bool IdentityNotDurable() { return g_identityNotDurable.load(std::memory_order_relaxed); }

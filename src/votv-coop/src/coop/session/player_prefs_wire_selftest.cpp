@@ -4,10 +4,12 @@
 
 #include "coop/session/player_prefs_wire.h"
 
+#include "coop/player/skin_registry.h"
 #include "ue_wrap/core/log.h"
 
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace coop::player_prefs_wire {
@@ -30,20 +32,52 @@ const char* ColorHasOf(const uint8_t* p, size_t n, Mode mode) { return n == 1 ? 
 // The row's tail has no Legacy mode, so the table's mode column does not reach it.
 const char* RosterTailOf(const uint8_t* p, size_t n, Mode) { return CheckRosterTail(p, n); }
 
-Bytes Skin(uint8_t slot, size_t declared, size_t actual) {
-    Bytes b{slot, static_cast<uint8_t>(declared)};
+// A skin record written by hand, so a false layout can be stated: `actual` value bytes of 'a' behind a declared length.
+Bytes Record(uint8_t backup, uint8_t tag, size_t declared, size_t actual) {
+    Bytes b{backup, tag, static_cast<uint8_t>(declared)};
     b.insert(b.end(), actual, 'a');
     return b;
 }
 
-// A roster row's tail: nick of `nick` bytes, skin of `skin` bytes, the prefs byte, the colour field (its `has` byte given).
-Bytes Tail(size_t nick, size_t skin, uint8_t prefs, uint8_t has = 0) {
+// A SkinChange: the slot and a record.
+Bytes Skin(uint8_t slot, const Bytes& record) {
+    Bytes b{slot};
+    b.insert(b.end(), record.begin(), record.end());
+    return b;
+}
+
+Bytes Longer(Bytes b) {
+    b.push_back(0);
+    return b;
+}
+
+Bytes Shorter(Bytes b) {
+    b.pop_back();
+    return b;
+}
+
+// A roster row's tail: nick of `nick` bytes, the skin record, the prefs byte, the colour field (its `has` byte given).
+Bytes Tail(size_t nick, const Bytes& record, uint8_t prefs, uint8_t has = 0) {
     Bytes b{static_cast<uint8_t>(nick)};
     b.insert(b.end(), nick, 'n');
-    b.push_back(static_cast<uint8_t>(skin));
-    b.insert(b.end(), skin, 's');
+    b.insert(b.end(), record.begin(), record.end());
     b.push_back(prefs);
     b.insert(b.end(), {has, 0, 0, 0});
+    return b;
+}
+
+// One case of the judge: the bytes, the verdict, the bytes consumed, and what the record read is.
+struct JudgeCase {
+    const char* what;
+    Bytes bytes;
+    SkinVerdict want;
+    size_t used;
+    coop::net::SkinRecord record;
+};
+
+Bytes Named(uint8_t backup, const char* value) {
+    Bytes b{backup, 1, static_cast<uint8_t>(std::strlen(value))};
+    b.insert(b.end(), value, value + std::strlen(value));
     return b;
 }
 
@@ -80,17 +114,22 @@ bool RunSelftest() {
             {"colour: legacy takes a byte more", CheckNickColor, L, {2, 1, 9, 8, 7, 0}, nullptr},
             {"colour: legacy takes flag 2", CheckNickColor, L, {2, 2, 9, 8, 7}, nullptr},
 
-            {"skin: well-formed", CheckSkin, E, Skin(1, 3, 3), nullptr},
-            {"skin: the longest name", CheckSkin, E, Skin(1, kMaxSkinNameBytes, kMaxSkinNameBytes), nullptr},
-            {"skin: an empty name is the registry's to refuse", CheckSkin, E, Skin(1, 0, 0), nullptr},
-            {"skin: one byte long", CheckSkin, E, Skin(1, 3, 4), "name length"},
-            {"skin: one byte short", CheckSkin, E, Skin(1, 3, 2), "name length"},
-            {"skin: length 49", CheckSkin, E, Skin(1, kMaxSkinNameBytes + 1, kMaxSkinNameBytes + 1), "name length"},
-            {"skin: length 255 with no name", CheckSkin, E, Skin(1, 255, 0), "name length"},
-            {"skin: slot byte only", CheckSkin, E, {1}, "size"},
+            {"skin: a pak", CheckSkin, E, Skin(1, Record(2, 1, 3, 3)), nullptr},
+            {"skin: a shipped one", CheckSkin, E, Skin(1, Record(2, 0, 0, 0)), nullptr},
+            {"skin: nothing said", CheckSkin, E, Skin(1, Record(0, 0, 0, 0)), nullptr},
+            {"skin: the longest value", CheckSkin, E, Skin(1, Record(1, 1, 48, 48)), nullptr},
+            {"skin: one byte long", CheckSkin, E, Longer(Skin(1, Record(2, 1, 3, 3))), "size"},
+            {"skin: one byte short", CheckSkin, E, Shorter(Skin(1, Record(2, 1, 3, 3))), "record"},
+            {"skin: length 49", CheckSkin, E, Skin(1, Record(1, 1, 49, 49)), "record"},
+            {"skin: length 255 with no value", CheckSkin, E, Skin(1, Record(1, 1, 255, 0)), "record"},
+            {"skin: tag 2", CheckSkin, E, Skin(1, Record(1, 2, 3, 3)), "record"},
+            {"skin: a value with tag 0", CheckSkin, E, Skin(1, Record(1, 0, 3, 3)), "record"},
+            {"skin: tag 1 with no value", CheckSkin, E, Skin(1, Record(1, 1, 0, 0)), "record"},
+            {"skin: backup 0 with a pak", CheckSkin, E, Skin(1, Record(0, 1, 3, 3)), "record"},
+            {"skin: slot byte and half a record", CheckSkin, E, {1, 2, 0}, "size"},
             {"skin: empty", CheckSkin, E, {}, "size"},
-            {"skin: slot 255", CheckSkin, E, Skin(255, 3, 3), "slot"},
-            {"skin: legacy takes a byte more", CheckSkin, L, Skin(1, 3, 4), nullptr},
+            {"skin: slot 255", CheckSkin, E, Skin(255, Record(2, 0, 0, 0)), "slot"},
+            {"skin: legacy takes a byte more", CheckSkin, L, Longer(Skin(1, Record(2, 1, 3, 3))), nullptr},
 
             {"prefs byte: none", PrefsByteOf, E, {0x00}, nullptr},
             {"prefs byte: visible and hide-name", PrefsByteOf, E, {0x03}, nullptr},
@@ -110,15 +149,18 @@ bool RunSelftest() {
             {"colour has: 255", ColorHasOf, E, {255}, "flag"},
             {"colour has: legacy takes 2", ColorHasOf, L, {2}, nullptr},
 
-            {"row tail: empty nick and skin", RosterTailOf, E, Tail(0, 0, 1), nullptr},
-            {"row tail: a nick and a skin", RosterTailOf, E, Tail(5, 12, 5), nullptr},
-            {"row tail: a custom colour", RosterTailOf, E, Tail(5, 12, 5, 1), nullptr},
-            {"row tail: one byte long", RosterTailOf, E, [] { Bytes b = Tail(5, 12, 1); b.push_back(0); return b; }(), "size"},
-            {"row tail: one byte short", RosterTailOf, E, [] { Bytes b = Tail(5, 12, 1); b.pop_back(); return b; }(), "size"},
-            {"row tail: a nick length past the row", RosterTailOf, E, {200, 'a'}, "size"},
-            {"row tail: prefs hide-name", RosterTailOf, E, Tail(5, 12, 0x02), "unknown bits"},
-            {"row tail: colour flag 2", RosterTailOf, E, Tail(5, 12, 1, 2), "flag"},
-            {"row tail: colour flag 255", RosterTailOf, E, Tail(0, 0, 1, 255), "flag"},
+            {"row tail: a pak record", RosterTailOf, E, Tail(3, Record(2, 1, 4, 4), 0x05, 1), nullptr},
+            {"row tail: a shipped record", RosterTailOf, E, Tail(3, Record(2, 0, 0, 0), 0x01), nullptr},
+            {"row tail: an empty slot's", RosterTailOf, E, Tail(0, Record(0, 0, 0, 0), 0), nullptr},
+            {"row tail: one byte long", RosterTailOf, E, Longer(Tail(3, Record(2, 0, 0, 0), 1)), "size"},
+            {"row tail: one byte short", RosterTailOf, E, Shorter(Tail(3, Record(2, 0, 0, 0), 1)), "size"},
+            {"row tail: the nick length lies", RosterTailOf, E, {200, 'n'}, "size"},
+            {"row tail: the record's length lies", RosterTailOf, E, {0, 1, 1, 48, 'a', 0, 0, 0, 0, 0}, "record"},
+            {"row tail: a record of tag 2", RosterTailOf, E, Tail(3, Record(2, 2, 0, 0), 1), "record"},
+            {"row tail: empty", RosterTailOf, E, {}, "size"},
+            {"row tail: an unknown prefs bit", RosterTailOf, E, Tail(3, Record(2, 0, 0, 0), 0x08), "unknown bits"},
+            {"row tail: the hide-name bit", RosterTailOf, E, Tail(3, Record(2, 0, 0, 0), 0x02), "unknown bits"},
+            {"row tail: the colour flag 2", RosterTailOf, E, Tail(3, Record(2, 0, 0, 0), 1, 2), "flag"},
         };
         int pass = 0;
         const char* firstFail = nullptr;
@@ -127,9 +169,49 @@ bool RunSelftest() {
             if (Same(got, c.want)) ++pass;
             else if (!firstFail) firstFail = c.what;
         }
+        // The judge: each form, each false content (read over, so what stands behind it is still found), a false
+        // layout, and a number no build of today knows, which stands.
+        const std::vector<JudgeCase> judged = {
+            {"judge: nothing said", Record(0, 0, 0, 0), SkinVerdict::Good, 3, {}},
+            {"judge: a shipped skin", Record(2, 0, 0, 0), SkinVerdict::Good, 3, {2, 0, ""}},
+            {"judge: a pak", Named(2, "hl_einstein_v1sc"), SkinVerdict::Good, 19, {2, 1, "hl_einstein_v1sc"}},
+            {"judge: a number this build does not know", Record(250, 0, 0, 0), SkinVerdict::Good, 3, {250, 0, ""}},
+            {"judge: no skin name", Named(2, "a b"), SkinVerdict::FalseContent, 6, {}},
+            {"judge: a path", Named(2, "../x"), SkinVerdict::FalseContent, 7, {}},
+            {"judge: a shipped name as a pak's", Named(2, "walter_v1sc"), SkinVerdict::FalseContent, 14, {}},
+            {"judge: the stock body's name as a pak's", Named(2, "dr_kel"), SkinVerdict::FalseContent, 9, {}},
+            {"judge: a false layout", Record(0, 1, 3, 3), SkinVerdict::FalseLayout, 0, {}},
+            {"judge: nothing", {}, SkinVerdict::FalseLayout, 0, {}},
+        };
+        for (const JudgeCase& c : judged) {
+            coop::net::SkinRecord record{9, 0, ""};
+            size_t used = 99;
+            const SkinVerdict got = JudgeSkinRecord(c.bytes.data(), c.bytes.size(), &record, &used);
+            if (got == c.want && used == c.used && record == c.record) ++pass;
+            else if (!firstFail) firstFail = c.what;
+        }
+        // The writer and the reader, there and back: every shipped number, a pak with the longest value, and tag 0 with
+        // a value of its own, which is not written.
+        int there = 0;
+        std::vector<coop::net::SkinRecord> records = {{}, {1, 1, std::string(48, 'a')}, {200, 1, "a"}};
+        for (const coop::skins::ShippedSkin& s : coop::skins::ShippedSkins()) records.push_back({s.number, 0, ""});
+        for (const coop::net::SkinRecord& r : records) {
+            Bytes b;
+            coop::net::AppendSkinRecord(b, r);
+            coop::net::SkinRecord back{9, 0, ""};
+            const bool ok = coop::net::ReadSkinRecord(b.data(), b.size(), &back) == b.size() && back == r;
+            if (ok) ++there;
+            else if (!firstFail) firstFail = "a record there and back";
+        }
+        Bytes unwritten;
+        coop::net::AppendSkinRecord(unwritten, {2, 0, "x"});
+        if (unwritten == Bytes{2, 0, 0}) ++pass;
+        else if (!firstFail) firstFail = "a value with tag 0 is not written";
+        const int total = static_cast<int>(cases.size() + judged.size() + records.size()) + 1;
+        pass += there;
         verdict = firstFail == nullptr;
-        if (verdict) UE_LOGI("player_prefs_wire selftest: %d/%d PASS", pass, static_cast<int>(cases.size()));
-        else UE_LOGE("player_prefs_wire selftest FAIL: %s (%d of %d passed)", firstFail, pass, static_cast<int>(cases.size()));
+        if (verdict) UE_LOGI("player_prefs_wire selftest: %d/%d PASS", pass, total);
+        else UE_LOGE("player_prefs_wire selftest FAIL: %s (%d of %d passed)", firstFail, pass, total);
     });
     return verdict;
 }

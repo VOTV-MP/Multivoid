@@ -17,6 +17,7 @@
 #pragma once
 
 #include "coop/net/link_kind.h"
+#include "coop/net/skin_record.h"
 #include "coop/session/player_prefs_wire.h"
 
 #include <cstddef>
@@ -28,16 +29,14 @@ namespace coop::net { class Session; }
 
 namespace coop::player_handshake {
 
-// Store + live-apply a peer's skin: writes the roster ledger's Row::skin
-// (change-gated) and re-skins the slot's puppet if already spawned.
-// Game thread only.
-void StoreSkinForSlot(int slot, std::string name);
+// Store + live-apply a peer's skin record: writes the roster ledger's Row::record
+// (change-gated) and re-skins the slot's puppet if already spawned. A backup number this
+// build does not know is said once an occupancy. Game thread only.
+void StoreSkinForSlot(int slot, coop::net::SkinRecord record);
 
-// Parse one [u8 len][ASCII] skin field. Returns bytes consumed (0 =
-// malformed/absent); `out` untouched unless a well-formed non-empty field
-// validated as a skin name (IsValidSkinName -- it becomes a LoadObject
-// package path component). Logs nothing; the caller says an invalid name.
-size_t ParseSkinField(const uint8_t* p, size_t remaining, std::string* out);
+// A received record whose content the judge found false counts as nothing said; said once an
+// occupancy of the slot. Game thread only.
+void NoteFalseSkin(int slot);
 
 // The display prefs' refusal log closed at a session's reset, its open window's sum said (defined in
 // player_handshake_prefs.cpp).
@@ -53,13 +52,13 @@ void RefuseRosterRow(const char* why);
 
 // The wire builders of the player-choice packets and the roster row (defined in player_handshake_prefs.cpp and
 // player_handshake_roster.cpp), shared so the boot selftest runs each one's bytes through its receive check.
-std::vector<uint8_t> BuildSkinChangePayload(uint8_t slot, const std::string& name);
+std::vector<uint8_t> BuildSkinChangePayload(uint8_t slot, const coop::net::SkinRecord& record);
 std::vector<uint8_t> BuildNameplateChangePayload(uint8_t slot, bool visible);
 std::vector<uint8_t> BuildNickColorChangePayload(uint8_t slot, uint32_t packed);
 std::vector<uint8_t> BuildRosterRowPayload(uint8_t slot, uint16_t playerNo, uint32_t eid,
                                            coop::net::LinkKind linkKind, int16_t pingMs,
                                            uint8_t originContext, const std::wstring& nick,
-                                           const std::string& skin, uint8_t prefsFlags, uint32_t packedColor);
+                                           const coop::net::SkinRecord& skin, uint8_t prefsFlags, uint32_t packedColor);
 
 // A roster row's fixed prefix: slot, playerNo, eid, link kind, ping and the occupancy's context. The connection facts
 // and the context widened the prefix rather than the tail: the tail (where the nick field starts) is checked whole

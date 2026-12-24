@@ -11,7 +11,6 @@
 namespace coop::net {
 
 namespace {
-constexpr size_t kSkinMax = 48;
 constexpr size_t kGameMax = 23;
 constexpr size_t kShaBytes = coop::build_trust::kShaBytes;
 
@@ -28,7 +27,7 @@ std::vector<uint8_t> EncodeJoin(const JoinFields& f) {
     // Capped on a character boundary: a raw resize manufactures the ill-formed tail the receive
     // boundary refuses.
     PutText(out, coop::text::CapUtf8Bytes(f.nick, coop::text::kNickMaxBytes), coop::text::kNickMaxBytes);
-    PutText(out, f.skin, kSkinMax);
+    AppendSkinRecord(out, f.skin);
     out.push_back(f.prefsFlags);
     out.push_back(f.colorCustom ? 1 : 0);
     out.push_back(f.colorR);
@@ -57,12 +56,12 @@ bool ExtractJoinVersionFields(const uint8_t* payload, size_t len, std::string* o
         }
         off += 1 + n;
     }
-    // [u8 skinlen][skin]
+    // [skin record]
     {
-        if (off + 1 > len) return false;
-        const size_t n = payload[off];
-        if (off + 1 + n > len) return false;
-        off += 1 + n;
+        SkinRecord skin;
+        const size_t used = ReadSkinRecord(payload + off, len - off, &skin);
+        if (used == 0) return false;
+        off += used;
     }
     // [u8 flags] + [u8 has][r][g][b]
     if (off + 1 + 4 > len) return false;

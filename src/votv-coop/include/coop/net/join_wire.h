@@ -9,12 +9,13 @@
 // length, ran off the end and refused every Join with "version field missing" on both peers; the
 // pose stream then never started. The failure is loud but names the wrong field.
 //
-// The chain: [u32 eid][u8 nicklen][nick UTF-8][u8 skinlen][skin][u8 prefs flags][u8 has][r][g][b]
-// [u8 gamelen][game][sha256 32][u8 build flags][u8 keylen][game build key].
+// The chain: [u32 eid][u8 nicklen][nick UTF-8][skin record][u8 prefs flags][u8 has][r][g][b]
+// [u8 gamelen][game][sha256 32][u8 build flags][u8 keylen][game build key]; the record is coop/net/skin_record.h.
 
 #pragma once
 
 #include "coop/build_trust/build_trust.h"  // kShaBytes (constants only)
+#include "coop/net/skin_record.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -24,12 +25,12 @@
 namespace coop::net {
 
 // What a peer says about itself. EncodeJoin caps each text field on the wire's own limit: the nick
-// at coop::text::kNickMaxBytes on a character boundary, the skin at 48 bytes, the game target at
-// 23. `nick` is UTF-8.
+// at coop::text::kNickMaxBytes on a character boundary, the skin record's value at kSkinValueMaxBytes,
+// the game target at 23. `nick` is UTF-8.
 struct JoinFields {
     uint32_t eid = 0;
     std::string nick;
-    std::string skin;
+    SkinRecord skin;            // nothing said by default (the load peer names none)
     uint8_t prefsFlags = 0;     // bit 0 = nameplate visible, bit 1 = hide this name from the server list
     bool colorCustom = false;   // the [has] byte; r, g, b ride either way
     uint8_t colorR = 0;
@@ -48,7 +49,8 @@ std::vector<uint8_t> EncodeJoin(const JoinFields& f);
 // pointer into `payload` and its official bit), the game build key, the prefs flags byte and the colour field's `has`
 // byte (whose values the caller judges: this walk only reads them). False on a malformed chain,
 // any length prefix overrunning the payload, so a caller refuses it; `len` must be at least 4
-// (checked by the caller). Whether the key has a key's shape is the caller's to judge.
+// (checked by the caller). Whether the key has a key's shape is the caller's to judge, and so is what the
+// skin record says: the walk only reads over it, and fails on a false layout.
 bool ExtractJoinVersionFields(const uint8_t* payload, size_t len, std::string* outGame,
                               std::string* outNickUtf8, bool* outNickGiven, const uint8_t** outSha,
                               bool* outOfficial, std::string* outGameBuild, uint8_t* outPrefsFlags,

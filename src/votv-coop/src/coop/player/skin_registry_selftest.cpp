@@ -1,6 +1,7 @@
 // coop/player/skin_registry_selftest.cpp -- the boot selftest of the shipped skin table. A shipped number crosses the
 // wire to peers that may run another mod version, so every number that exists is pinned here to its name: a row moved,
-// renamed or reused fails, and a new row is added to the pins with its number.
+// renamed or reused fails, and a new row is added to the pins with its number. With them, the record a pick and a
+// backup make and the backup a stored value gives, from stated inputs: an old settings file has no stored backup.
 
 #include "coop/player/skin_registry.h"
 
@@ -48,6 +49,22 @@ bool RunSelftest() {
         expect(ShippedName(0) == nullptr, "number 0");
         expect(ShippedName(static_cast<uint8_t>(std::size(kPins) + 1)) == nullptr, "the next number not yet given");
         expect(ShippedName(255) == nullptr, "number 255");
+        expect(std::string(BackupName(27)) == "walter_v1sc" && std::string(BackupName(255)) == kNativeSkinName,
+               "a backup number, known and not");
+        const auto record = [](uint8_t backup, uint8_t tag, const char* value) {
+            return coop::net::SkinRecord{backup, tag, value};
+        };
+        expect(RecordOf("sci_v1sc", "kerfur_omega") == record(28, 0, ""), "a shipped pick is sent as its number");
+        expect(RecordOf("hl_einstein_v1sc", "kerfur_omega") == record(2, 1, "hl_einstein_v1sc"),
+               "a pak pick names the backup");
+        expect(RecordOf("hl_einstein_v1sc", "") == record(1, 1, "hl_einstein_v1sc"), "a pak pick with no backup");
+        expect(RecordOf("hl_einstein_v1sc", "another_pak") == record(1, 1, "hl_einstein_v1sc"),
+               "a backup that is not shipped");
+        expect(RecordOf("", "kerfur_omega") == coop::net::SkinRecord{}, "no pick");
+        expect(BackupFrom("", "sci_v1sc") == "sci_v1sc", "no stored backup, a shipped pick");
+        expect(BackupFrom("", "hl_einstein_v1sc") == kNativeSkinName, "no stored backup, a pak pick");
+        expect(BackupFrom("another_pak", "sci_v1sc") == "sci_v1sc", "a stored value that is not shipped");
+        expect(BackupFrom("kerfur_maid", "sci_v1sc") == "kerfur_maid", "a stored backup stays");
         verdict = firstFail.empty();
         if (verdict) UE_LOGI("skin_registry selftest: %d/%d PASS", pass, total);
         else UE_LOGE("skin_registry selftest FAIL: %s (%d of %d passed)", firstFail.c_str(), pass, total);

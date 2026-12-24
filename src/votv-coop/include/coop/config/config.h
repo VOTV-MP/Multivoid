@@ -249,9 +249,9 @@ coop::net::Config ReadNetConfig(bool& enabled);
 // variable, then the ini value, then the registry's my-name default.
 std::wstring ReadNickname();
 
-// The persisted body-skin choice (the ini's player_skin). Absent or invalid, the default is
-// assigned and persisted.
+// The persisted skin pick (player_skin, assigned when absent) and the shipped backup for where `pick` cannot be worn.
 std::string ReadPlayerSkin();
+std::string ReadBackupSkin(const std::string& pick);
 
 // The file operations behind the boot sweep and its tidy.
 

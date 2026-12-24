@@ -245,7 +245,8 @@ DWORD WINAPI TimelineThread(LPVOID param) {
         ui::identity_notice::Tell(key.trouble == coop::net::peer_identity::KeyTrouble::Unsaved, key.where);
     }
     // The persisted body skin; local_body owns it and the Join reads it from there.
-    coop::local_body::SetInitialSkin(cfg::ReadPlayerSkin());
+    const std::string skin = cfg::ReadPlayerSkin();
+    coop::local_body::SetInitialSkin(skin, cfg::ReadBackupSkin(skin));
     // The boot file-versus-schema sweep, after the mints above so the post-mint file is what is
     // reviewed; it never rewrites. The Settings file dialog then says the findings at the main menu.
     coop::config_review::RunBootSweep();

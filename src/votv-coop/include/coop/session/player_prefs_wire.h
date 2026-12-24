@@ -1,6 +1,7 @@
 // coop/session/player_prefs_wire.h -- the exact receive check of the player-choice packets (SkinChange, NameplateChange,
-// NickColorChange), of the prefs flags byte the Join and the roster row carry, and of the roster row's tail. Pure: bytes
-// in, a reason out, no engine and no session, so the handlers and the boot selftest read the same rules.
+// NickColorChange), of the prefs flags byte the Join and the roster row carry, of the roster row's tail, and the one
+// judge of the skin record. Pure: bytes in, a verdict out, no engine and no session, so the handlers and the boot
+// selftest read the same rules.
 //
 // CONTRIBUTING rule 4: a packet is checked before it is read -- the exact payload size, the sender's slot field and every
 // field with a limited range. Each check returns a short static reason, or nullptr when the bytes are good. Whether the
@@ -8,6 +9,7 @@
 
 #pragma once
 
+#include "coop/net/skin_record.h"
 #include "coop/player/slot_count.h"
 
 #include <cstddef>
@@ -25,9 +27,6 @@ inline constexpr uint8_t kRowMuted = 0x04;
 inline constexpr uint8_t kJoinPrefsBits = kPrefNameplateVisible | kPrefHideName;
 inline constexpr uint8_t kRowPrefsBits = kPrefNameplateVisible | kRowMuted;
 
-// A skin name's wire cap: the builders cap at it, the check refuses past it.
-inline constexpr size_t kMaxSkinNameBytes = 48;
-
 inline constexpr size_t kNameplateBytes = 2;   // [u8 slot][u8 visible]
 inline constexpr size_t kNickColorBytes = 5;   // [u8 slot][u8 has][u8 r][u8 g][u8 b]
 
@@ -44,10 +43,19 @@ const char* CheckNameplate(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 // Reasons: "size", "slot", "flag".
 const char* CheckNickColor(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 
-// SkinChange's frame: at least two bytes, a slot below kMaxPeers, a name length of at most kMaxSkinNameBytes, and the
-// payload exactly 2 + that length. The name itself is then the skin registry's to validate.
-// Reasons: "size", "slot", "name length".
+// SkinChange's frame: [u8 slot][skin record], a slot below kMaxPeers, a record of a true layout and nothing after it.
+// What the record says is then JudgeSkinRecord's.
+// Reasons: "size", "slot", "record".
 const char* CheckSkin(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
+
+// The one judge of a received skin record, for the host's Join and SkinChange and for a client's roster row and
+// SkinChange. FalseLayout: the bytes are not a record. FalseContent: the value of a pak record is no skin name, or a
+// shipped one's. A number this build does not know is Good: it is another mod version's.
+enum class SkinVerdict : uint8_t { Good, FalseLayout, FalseContent };
+
+// Reads a record at the front of `p` and judges it. `used` is the bytes it took, 0 with FalseLayout, so a reader goes
+// on behind a FalseContent record; `out` is then "nothing said".
+SkinVerdict JudgeSkinRecord(const uint8_t* p, size_t n, coop::net::SkinRecord* out, size_t* used);
 
 // The Join's prefs flags byte: no bit past kJoinPrefsBits. Reason: "unknown bits".
 const char* CheckJoinPrefsByte(uint8_t b, Mode mode = Mode::Exact);
@@ -59,11 +67,17 @@ const char* CheckRowPrefsByte(uint8_t b);
 // Reason: "flag".
 const char* CheckColorHas(uint8_t b, Mode mode = Mode::Exact);
 
-// A roster row's tail from its nick field on: [u8 nicklen][nick][u8 skinlen][skin][u8 prefs][u8 has][r][g][b], and nothing
-// after it. The row is a fixed layout its one builder always writes in full, so a short, a long or a lying length is
-// refused whole, before any field is applied, and so is a prefs byte with an unknown bit or a `has` over 1.
-// Reasons: "size", "unknown bits", "flag".
-const char* CheckRosterTail(const uint8_t* p, size_t n);
+// Where the fields of a checked roster row's tail stand, from the tail's start.
+struct RosterTail {
+    size_t recordAt = 0;  // the skin record
+    size_t prefsAt = 0;   // the prefs byte, the colour field behind it
+};
+
+// A roster row's tail from its nick field on: [u8 nicklen][nick][skin record][u8 prefs][u8 has][r][g][b], and nothing
+// after it. The row is a fixed layout its one builder always writes in full, so a short, a long or a lying length or a
+// record of a false layout is refused whole, before any field is applied, and so is a prefs byte with an unknown bit or
+// a `has` over 1. `found` is written when the tail is good. Reasons: "size", "record", "unknown bits", "flag".
+const char* CheckRosterTail(const uint8_t* p, size_t n, RosterTail* found = nullptr);
 
 // The boot selftest over the checks above (once per process, pinned inputs): logs `player_prefs_wire selftest: N/N PASS`
 // or the first failing case. Returns the verdict.

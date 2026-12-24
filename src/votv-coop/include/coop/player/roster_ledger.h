@@ -17,6 +17,7 @@
 #pragma once
 
 #include "coop/net/link_kind.h"            // how this occupant's traffic reaches the session
+#include "coop/net/skin_record.h"          // what this occupant wears
 #include "coop/player/players_registry.h"  // kMaxPeers
 
 #include <array>
@@ -40,7 +41,7 @@ struct Row {
     uint8_t     originContext = 0;   // the host's number for this occupancy, which its relay stamps
     std::wstring nick;               // sanitized display name; empty = not yet known
     std::string guid;                // per-player inventory identity (host-side)
-    std::string skin;                // body-skin name; empty = the native body
+    coop::net::SkinRecord record;    // the skin record they sent; default = nothing said
     bool        joinAnnounced = false;  // their "joined the game" line already fired
     bool        otherBuild = false;     // host: admitted under net.allow_other_builds (another build)
     bool        showName = true;        // host: this player lets the server list show their name (set at the Join)
@@ -113,13 +114,13 @@ uint16_t MintPlayerNo();
 // Host: seed row 0, ourselves, with the host's own local prefs. Idempotent and role-gated; a
 // precondition of anything that needs the host to have an identity, rather than something the
 // pump is trusted to have ticked first. The prefs are arguments so occupancy and prefs land
-// together. The skin is written on every call, like the nick: this row is what the roster
-// snapshot sends a joining client, and every other writer of the skin field is an inbound path
+// together. The skin record is written on every call, like the nick: this row is what the roster
+// snapshot sends a joining client, and every other writer of the record is an inbound path
 // (a Join, a SkinChange, a roster row), which a host never produces for itself; writing it
 // every call is also what makes a mid-session re-skin reach a peer who joins afterwards. Game
 // thread.
 void EnsureRowZeroSeeded(const coop::net::Session& session, const std::wstring& localNick,
-                         const std::string& localSkin);
+                         const coop::net::SkinRecord& localSkin);
 
 // Field writes: no occupancy change, ignored for an empty slot.
 
@@ -129,7 +130,7 @@ void SetOtherBuild(int slot);
 // Host: whether this slot's occupant lets the server list show their name, from the Join's prefs flags; the default,
 // and an old client's, is yes. A change tells the SubscribeShowName subscribers.
 void SetShowName(int slot, bool show);
-void SetSkin(int slot, std::string skin);
+void SetRecord(int slot, const coop::net::SkinRecord& record);
 void SetJoinAnnounced(int slot, bool announced);
 // Whether this slot's occupant is muted on this server: the host's mute gate sets it, a client takes it from the
 // roster row. A change tells the SubscribeMutedOnServer subscribers.
@@ -167,11 +168,11 @@ void SubscribeSlotReplaced(SlotReplacedFn fn);
 using NickChangedFn = void (*)(int slot, const std::wstring& nick);
 void SubscribeNick(NickChangedFn fn);
 
-// A slot's skin changed while its occupant stayed: SetSkin and the host's own re-skin in EnsureRowZeroSeeded go
-// through one private store, which tells these subscribers when the value moved. Row 0's birth is the
-// SlotReplaced fanout's. Registered once per function, game thread; called on the game thread.
-using SkinChangedFn = void (*)(int slot, const std::string& skin);
-void SubscribeSkin(SkinChangedFn fn);
+// A slot's skin record changed while its occupant stayed: SetRecord and the host's own re-skin in EnsureRowZeroSeeded
+// go through one private store, which tells these subscribers when the value moved. Row 0's birth is the SlotReplaced
+// fanout's. Registered once per function, game thread; called on the game thread.
+using RecordChangedFn = void (*)(int slot, const coop::net::SkinRecord& record);
+void SubscribeRecord(RecordChangedFn fn);
 
 // A slot's showName changed while its occupant stayed (SetShowName), told the same way.
 using ShowNameChangedFn = void (*)(int slot, bool show);
@@ -185,7 +186,7 @@ void SubscribeMutedOnServer(MutedChangedFn fn);
 // Per-slot state that cannot be forgotten at teardown: declaring state through this type
 // registers its own clear in the constructor, so coverage is by construction. Which container:
 // a Row holds a fact the wire row carries, that has a consumer only once an occupant is
-// identified, and whose write is re-issued if dropped (nick, skin, the link facts); a
+// identified, and whose write is re-issued if dropped (nick, the skin record, the link facts); a
 // PerSlotState holds a fact that exists before anyone is identified, or whose write is a
 // one-shot latch nothing retries (the host's Join-sent latch: the host's Join to a slot goes
 // before that slot's row is born, and clears when the occupant changes so a recycled slot

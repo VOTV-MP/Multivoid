@@ -11,6 +11,7 @@
 #pragma once
 
 #include "coop/net/session.h"
+#include "coop/net/skin_record.h"
 
 #include <cstdint>
 #include <string>
@@ -63,18 +64,18 @@ const std::string& GuidForSlot(int slot);
 // directory. Used at the wire boundary and in the path builder. Pure; any thread.
 bool IsValidGuid(const std::string& guid);
 
-// The skin name peer `slot` announced (a Join field or a SkinChange); empty until known, in
-// which case the puppet spawns with the native body and is re-skinned when the name lands.
+// The name of the skin peer `slot` said it wears (a Join field or a SkinChange); empty until known, in
+// which case the puppet spawns with the native body and is re-skinned when the record lands.
 // Game thread only.
-const std::string& SkinForSlot(int slot);
+std::string SkinForSlot(int slot);
 
-// Announce the local player's skin change mid-session: client to host, host to every ready
-// client. The at-join announce needs no call; the Join builder reads local_body::LocalSkinName.
+// Announce the local player's skin record mid-session: client to host, host to every ready
+// client. The at-join announce needs no call; the Join builder reads local_body::LocalSkinRecord.
 // Game thread only.
-void AnnounceLocalSkin(coop::net::Session& session, const std::string& name);
+void AnnounceLocalSkin(coop::net::Session& session, const coop::net::SkinRecord& record);
 
-// Handle a delivered SkinChange ([u8 slot][u8 len][name]). Host: the sender must match the
-// slot; an unchanged name costs a compare, and a changed one is stored, applied to the slot's
+// Handle a delivered SkinChange ([u8 slot][skin record]). Host: the sender must match the
+// slot; an unchanged record costs a compare, and a changed one is stored, applied to the slot's
 // puppet and re-sent to the other clients at the kind's pace, the newest kept past it (TickPrefs).
 // Client: host-only sender, stored, applied. True when recognised.
 bool HandleSkinChange(coop::net::Session& session,

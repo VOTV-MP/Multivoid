@@ -269,6 +269,12 @@ CFG_IDENTITY(player_skin, "player_skin", "player",
 CFG_SCOPE(player_skin, Player)
 CFG_PLACE(player_skin, Settings)
 CFG_BOUND(player_skin, Validated, "IsValidSkinName")
+CFG_STRING(player_backup_skin, "player_backup_skin", "player", "", nullptr, false,
+    "The built-in skin other players see on you where your own skin is a pak they do not have. Empty: the last "
+    "built-in skin you picked, else the stock body. Picking a built-in skin sets it.")
+CFG_SCOPE(player_backup_skin, Player)
+CFG_FILE_ONLY(player_backup_skin, "written by every built-in skin pick; no row in Settings chooses it apart yet")
+CFG_BOUND(player_backup_skin, Validated, "ShippedNumber")
 CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
     "Show my name above my head. Off: other players no longer see the floating name and health over your "
     "head, including players who join later (also a row in Settings > Multiplayer: Nameplates).")

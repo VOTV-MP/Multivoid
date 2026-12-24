@@ -143,7 +143,7 @@ void Update(net::Session& session, void* localPlayer) {
     // and be dropped. Row zero is seeded here as a precondition rather than left to the pump;
     // idempotent and role-gated, it also keeps the host's name current.
     coop::roster_ledger::EnsureRowZeroSeeded(session, coop::player_handshake::LocalNickname(),
-                                             coop::local_body::LocalSkinName());
+                                             coop::local_body::LocalSkinRecord());
     coop::roster_ledger::ReconcileFromSession(session);   // host: conform to the generations
     coop::player_handshake::PulseRosterRows(session);     // host: re-assert to clients
     // Host: the newest client display changes that arrived past their budget, applied once it allows. Here, after the

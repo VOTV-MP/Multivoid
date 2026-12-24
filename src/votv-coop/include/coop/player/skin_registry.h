@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "coop/net/skin_record.h"
+
 #include <cstdint>
 #include <span>
 #include <string>
@@ -26,9 +28,9 @@ namespace coop::skins {
 inline constexpr const char* kNativeSkinName = "dr_kel";
 
 // A shipped skin: one that every install of this game and mod has a name for. Its number crosses the wire, so it is
-// written beside the name and the table is append-only: a number never moves and is never reused, since a host may admit
-// another mod version. Numbers do not follow what lies on the disk: a scientist's number stands where the scientists'
-// pak is missing.
+// written beside the name and the table is append-only: a number never moves and is never reused, since a host may
+// admit another mod version. Numbers do not follow what lies on the disk: a scientist's number stands where the
+// scientists' pak is missing.
 struct ShippedSkin {
     uint8_t number;
     const char* name;
@@ -42,7 +44,18 @@ std::span<const ShippedSkin> ShippedSkins();
 uint8_t ShippedNumber(const std::string& name);
 const char* ShippedName(uint8_t number);
 
-// The boot selftest (once per process): every number that exists, pinned to its name. Logs
+// The name a record's backup number stands for: the shipped one, and dr_kel for a number this build does not know (a
+// record from another mod version).
+const char* BackupName(uint8_t number);
+
+// The record a peer sends about its pick and its backup: a shipped pick as {its number, 0}; a pak pick as the backup's
+// number with the pak's name (a backup that is not shipped counts as dr_kel). No pick = nothing said.
+coop::net::SkinRecord RecordOf(const std::string& pick, const std::string& backup);
+
+// The backup a player has: the stored one when it is shipped, else the pick when that is, else dr_kel.
+std::string BackupFrom(const std::string& stored, const std::string& pick);
+
+// The boot selftest (once per process): every number that exists, pinned to its name, and the two rules above. Logs
 // `skin_registry selftest: N/N PASS` or the first failing case. Returns the verdict.
 bool RunSelftest();
 

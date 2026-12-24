@@ -2,7 +2,7 @@
 // element id, nickname, skin, display prefs, nick colour, game target, build claim and game build), how
 // the receiver writes it into the roster ledger, the host's roster relay, the connect and joined lines,
 // and the slot assignment. See coop/session/player_handshake.h.
-// The Join's chain: [u32 eid][nick][skin][flags][colour][game][build claim: sha256 32, u8 flags][game build].
+// The Join's chain: [u32 eid][nick][skin record][flags][colour][game][build claim: sha256 32, u8 flags][game build].
 // Its encoder and the version gate's walker are coop/net/join_wire.h; this file applies the first fields.
 
 #include "coop/session/player_handshake.h"
@@ -23,6 +23,7 @@
 #include "coop/net/announce_facts.h"  // SelfHideRed: the lobby-facts drill's red arm
 #include "coop/net/join_wire.h"
 #include "coop/net/session.h"
+#include "coop/net/skin_record.h"
 #include "coop/player/local_body.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/hand_item.h"  // hand-item mirrors: reset and slot disconnect
@@ -85,17 +86,33 @@ coop::roster_ledger::PerSlotState<bool> g_joinRefuseLineSaid;
 // Host: the Joins from each slot's occupant that passed the version gate and were answered.
 coop::roster_ledger::PerSlotState<uint32_t> g_joinsAnswered;
 
+// The skin record's two lines, each said once for a slot's occupant: a content the judge found false, and a backup
+// number this build does not know.
+coop::roster_ledger::PerSlotState<bool> g_falseSkinSaid;
+coop::roster_ledger::PerSlotState<bool> g_unknownBackupSaid;
+
 }  // namespace
 
-// Stores the skin and applies it now if the slot's puppet is already spawned (a mid-session
+// Stores the skin record and applies its name now if the slot's puppet is already spawned (a mid-session
 // SkinChange, or a Join that raced the first pose). External linkage: HandleSkinChange lives in
 // player_handshake_prefs.cpp.
-void StoreSkinForSlot(int slot, std::string name) {
+void StoreSkinForSlot(int slot, coop::net::SkinRecord record) {
     if (slot < 0 || slot >= net::kMaxPeers) return;
-    if (coop::roster_ledger::Get(slot).skin == name) return;
-    coop::roster_ledger::SetSkin(slot, std::move(name));
+    if (record.backup != 0 && !coop::skins::ShippedName(record.backup) && !g_unknownBackupSaid[slot]) {
+        g_unknownBackupSaid[slot] = true;
+        UE_LOGI("player_handshake: slot %d names shipped skin %u, which this build does not know -- shown as '%s'",
+                slot, static_cast<unsigned>(record.backup), coop::skins::kNativeSkinName);
+    }
+    if (coop::roster_ledger::Get(slot).record == record) return;
+    coop::roster_ledger::SetRecord(slot, record);
     if (RemotePlayer* p = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot)))
-        p->ApplySkin(coop::roster_ledger::Get(slot).skin);
+        if (const std::string worn = SkinForSlot(slot); !worn.empty()) p->ApplySkin(worn);
+}
+
+void NoteFalseSkin(int slot) {
+    if (slot < 0 || slot >= net::kMaxPeers || g_falseSkinSaid[slot]) return;
+    g_falseSkinSaid[slot] = true;
+    UE_LOGW("handshake: slot %d sent a skin record with a value no pak skin has -- ignored", slot);
 }
 
 void TickSkinConverge() {
@@ -110,29 +127,14 @@ void TickSkinConverge() {
     for (int slot = 0; slot < net::kMaxPeers; ++slot) {
         RemotePlayer* p = reg.Puppet(static_cast<uint8_t>(slot));
         if (!p) continue;
-        const std::string& skin = coop::roster_ledger::Get(slot).skin;
+        const std::string skin = SkinForSlot(slot);
         if (!skin.empty()) p->ApplySkin(skin);  // early-out when already applied
     }
 }
 
-// One [u8 len][ASCII] field; returns the bytes consumed (0 if malformed or absent), and writes
-// `out` only for a well-formed non-empty name that validates as a skin. Logs nothing: a caller
-// says an invalid name at the rate its own message comes.
-size_t ParseSkinField(const uint8_t* p, size_t remaining, std::string* out) {
-    if (remaining < 1) return 0;
-    const int len = p[0];
-    if (1 + len > static_cast<int>(remaining)) return 0;
-    if (len > 0) {
-        std::string name(reinterpret_cast<const char*>(p + 1), static_cast<size_t>(len));
-        // The name becomes a LoadObject package path component.
-        if (coop::skins::IsValidSkinName(name)) *out = std::move(name);
-    }
-    return 1 + static_cast<size_t>(len);
-}
-
 namespace {
 
-// The display-prefs flags byte (after the skin field in Join and PlayerJoined): its bits are
+// The display-prefs flags byte (after the skin record in Join and RosterRow): its bits are
 // coop::player_prefs_wire's. Bit 1 rides the Join alone: the host's roster rows never carry it (PrefsFlagsForSlot), and
 // only the host reads it (HandleJoinMessage).
 using coop::player_prefs_wire::kPrefHideName;
@@ -185,8 +187,9 @@ const std::string& GuidForSlot(int slot) {
     return coop::roster_ledger::Get(slot).guid;  // GT-asserted inside the ledger
 }
 
-const std::string& SkinForSlot(int slot) {
-    return coop::roster_ledger::Get(slot).skin;  // GT-asserted inside the ledger
+std::string SkinForSlot(int slot) {
+    const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);  // GT-asserted inside the ledger
+    return coop::net::WornName(row.record, &coop::skins::BackupName);
 }
 
 void Reset() {
@@ -208,9 +211,9 @@ void BuildJoinPayload(uint32_t selfEid, std::vector<uint8_t>& joinPayload) {
     f.nick = coop::text::ToUtf8(RequestedNickname());
     // No guid on the wire: the host keyed a peer's inventory file by a guid the peer named itself, which the receive
     // boundary could only check the shape of. The host derives it from the public key the peer proved at admission
-    // (Session::ProvedGuidForSlot); with no reader left the field cannot come back. The skin is the at-join announce
-    // of local_body's choice.
-    f.skin = coop::local_body::LocalSkinName();
+    // (Session::ProvedGuidForSlot); with no reader left the field cannot come back. The skin record is the at-join
+    // announce of local_body's pick and backup.
+    f.skin = coop::local_body::LocalSkinRecord();
     // The prefs flags (bit 0 = nameplate visible), so a late joiner agrees with a peer that hid its plate before
     // they arrived; then the nick colour.
     f.prefsFlags = BuildLocalPrefsFlags();
@@ -407,20 +410,19 @@ bool HandleJoinMessage(net::Session& session,
                     "inventory cannot be found (admission changed shape?)", senderSlot);
         }
     }
-    // The skin follows the nick. Tolerated absent: a malformed field leaves the slot's skin empty
-    // (the native body) until a SkinChange lands.
+    // The skin record follows the nick. A false content counts as nothing said and the walk goes on behind it; a false
+    // layout ends the walk, so the prefs and the colour behind it are not read.
     size_t skinFieldLen = 0;
     if (nickFieldLen > 0 && nickFieldLen < nickRemaining) {
-        std::string skin;
-        skinFieldLen = ParseSkinField(nickStart + nickFieldLen,
-                                      nickRemaining - nickFieldLen, &skin);
-        if (skinFieldLen > 0 && !skin.empty()) {
+        coop::net::SkinRecord skin;
+        const auto verdict = coop::player_prefs_wire::JudgeSkinRecord(
+            nickStart + nickFieldLen, nickRemaining - nickFieldLen, &skin, &skinFieldLen);
+        if (verdict == coop::player_prefs_wire::SkinVerdict::FalseContent)
+            NoteFalseSkin(senderSlot);
+        else if (skin != coop::net::SkinRecord{})
             StoreSkinForSlot(senderSlot, std::move(skin));
-        } else if (skinFieldLen > 1) {
-            UE_LOGW("handshake: peer sent an invalid skin name (%zu bytes) -- ignored", skinFieldLen - 1);
-        }
     }
-    // The prefs flags follow the skin; absent, the defaults (visible) stand.
+    // The prefs flags follow the record; absent, the defaults (visible) stand.
     if (skinFieldLen > 0 && nickFieldLen + skinFieldLen < nickRemaining) {
         const uint8_t prefsFlags = nickStart[nickFieldLen + skinFieldLen];
         if (session.role() == net::Role::Host) {

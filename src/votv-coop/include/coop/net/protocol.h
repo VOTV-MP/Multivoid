@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 390;
+inline constexpr uint16_t kProtocolVersion = 391;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -141,7 +141,7 @@ inline constexpr size_t kReliableKindSpace = 1024;
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
     // Each peer to the other, once after admission: the sender's Player element id, then the nick,
-    // the skin, the display flags, the nick colour, the game target, the build claim (the build's
+    // the skin record, the display flags, the nick colour, the game target, the build claim (the build's
     // SHA-256, 32 bytes, then a flags byte whose bit 0 is "this build verified its own release
     // signature") and the game build the sender runs (coop/game_build's key), parsed field by field.
     // The receiver compares the game target, then the game build, with its own and refuses the
@@ -221,7 +221,7 @@ enum class ReliableKind : uint16_t {
 
     // Host to all: the current occupant of one slot, as state, re-sent by a repair pulse; it may
     // describe slot 0 and the receiver's own slot. Parsed field by field: the slot, the player number,
-    // the element id, the link kind and ping, the nick, the skin, the display flags (with the host's mute of
+    // the element id, the link kind and ping, the nick, the skin record, the display flags (with the host's mute of
     // the player) and the colour. A
     // player number of 0 means the slot is empty (that is how a departure arrives); a changed number
     // is a replacement, and the receiver drains the outgoing occupant first.
@@ -469,8 +469,8 @@ enum class ReliableKind : uint16_t {
     // now; snap your bound native to it at the quiescence sweep. PropSnapPosPayload.
     PropSnapPos = 81,
 
-    // A player picked a body skin: [u8 slot][u8 nameLen][name]. Client to host with its own slot
-    // (anything else is refused), then host to everyone else; host to all with slot 0 for its own.
+    // A player's skin changed: [u8 slot][skin record] (coop/net/skin_record.h). Client to host with its own
+    // slot (anything else is refused), then host to everyone else; host to all with slot 0 for its own.
     // The at-join skin rides Join and RosterRow. Pre-world sendable.
     SkinChange = 82,
 

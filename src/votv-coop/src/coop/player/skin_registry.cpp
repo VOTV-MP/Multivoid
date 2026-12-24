@@ -141,6 +141,24 @@ const char* ShippedName(uint8_t number) {
     return nullptr;
 }
 
+const char* BackupName(uint8_t number) {
+    const char* name = ShippedName(number);
+    return name ? name : kNativeSkinName;
+}
+
+coop::net::SkinRecord RecordOf(const std::string& pick, const std::string& backup) {
+    if (pick.empty()) return {};
+    if (const uint8_t number = ShippedNumber(pick)) return {number, 0, {}};
+    const uint8_t number = ShippedNumber(backup);
+    return {number ? number : ShippedNumber(kNativeSkinName), 1, pick};
+}
+
+std::string BackupFrom(const std::string& stored, const std::string& pick) {
+    if (ShippedNumber(stored) != 0) return stored;
+    if (ShippedNumber(pick) != 0) return pick;
+    return kNativeSkinName;
+}
+
 const wchar_t* BuiltinSkinPath(const std::string& name) {
     const ShippedSkin* s = FindShipped(name);
     return s ? s->builtinPath : nullptr;

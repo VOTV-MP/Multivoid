@@ -37,8 +37,8 @@ std::vector<NickChangedFn>& NickSubscribers() {
     static std::vector<NickChangedFn> v;
     return v;
 }
-std::vector<SkinChangedFn>& SkinSubscribers() {
-    static std::vector<SkinChangedFn> v;
+std::vector<RecordChangedFn>& RecordSubscribers() {
+    static std::vector<RecordChangedFn> v;
     return v;
 }
 std::vector<ShowNameChangedFn>& ShowNameSubscribers() {
@@ -65,22 +65,13 @@ void StoreNick(int slot, const std::wstring& nick) {
     for (NickChangedFn fn : NickSubscribers()) fn(slot, g_rows[slot].nick);
 }
 
-// The ONE writer of a stayed occupant's skin, as StoreNick is of the nick: a value that moved is stored and told to the
-// skin subscribers, one that did not is a no-op. The slot is occupied; the callers checked.
-void TellSkin(int slot) {
-    for (SkinChangedFn fn : SkinSubscribers()) fn(slot, g_rows[slot].skin);
-}
-
-void StoreSkin(int slot, const std::string& skin) {
-    if (g_rows[slot].skin == skin) return;
-    g_rows[slot].skin = skin;
-    TellSkin(slot);
-}
-
-void StoreSkin(int slot, std::string&& skin) {
-    if (g_rows[slot].skin == skin) return;
-    g_rows[slot].skin = std::move(skin);
-    TellSkin(slot);
+// The ONE writer of a stayed occupant's skin record, as StoreNick is of the nick: a value that moved is stored and told
+// to the record subscribers, one that did not is a no-op (and copies nothing: the host re-asserts its own every tick).
+// The slot is occupied; the callers checked.
+void StoreRecord(int slot, const coop::net::SkinRecord& record) {
+    if (g_rows[slot].record == record) return;
+    g_rows[slot].record = record;
+    for (RecordChangedFn fn : RecordSubscribers()) fn(slot, g_rows[slot].record);
 }
 
 // The ONE place a row's occupant changes. Snapshots both sides FIRST, then
@@ -218,7 +209,7 @@ uint16_t MintPlayerNo() {
 }
 
 void EnsureRowZeroSeeded(const coop::net::Session& session, const std::wstring& localNick,
-                         const std::string& localSkin) {
+                         const coop::net::SkinRecord& localSkin) {
     UE_ASSERT_GAME_THREAD("g_rows (roster_ledger::EnsureRowZeroSeeded)");
     if (session.role() != coop::net::Role::Host) return;  // a client's row 0 is the HOST, wire-born
     if (g_rows[0].playerNo != kHostPlayerNo) {
@@ -226,14 +217,14 @@ void EnsureRowZeroSeeded(const coop::net::Session& session, const std::wstring& 
         me.playerNo = kHostPlayerNo;
         me.bornGeneration = 0;  // host-self is seeded, never connection-derived
         me.nick = localNick;
-        me.skin = localSkin;
+        me.record = localSkin;
         Transition(0, me);
         return;
     }
     // Already seeded: keep the local prefs current (the host can rename or re-skin
     // mid-session) without disturbing occupancy.
     StoreNick(0, localNick);
-    StoreSkin(0, localSkin);
+    StoreRecord(0, localSkin);
 }
 
 void SetNick(int slot, std::wstring nick) {
@@ -273,10 +264,10 @@ void SetOtherBuild(int slot) {
     UE_LOGI("roster_ledger: slot %d marked other build", slot);
 }
 
-void SetSkin(int slot, std::string skin) {
-    UE_ASSERT_GAME_THREAD("g_rows (roster_ledger::SetSkin)");
+void SetRecord(int slot, const coop::net::SkinRecord& record) {
+    UE_ASSERT_GAME_THREAD("g_rows (roster_ledger::SetRecord)");
     if (!ValidSlot(slot) || !g_rows[slot].occupied()) return;
-    StoreSkin(slot, std::move(skin));
+    StoreRecord(slot, record);
 }
 
 void SetJoinAnnounced(int slot, bool announced) {
@@ -351,10 +342,10 @@ void SubscribeNick(NickChangedFn fn) {
     NickSubscribers().push_back(fn);
 }
 
-void SubscribeSkin(SkinChangedFn fn) {
+void SubscribeRecord(RecordChangedFn fn) {
     if (!fn) return;
-    for (SkinChangedFn existing : SkinSubscribers()) if (existing == fn) return;
-    SkinSubscribers().push_back(fn);
+    for (RecordChangedFn existing : RecordSubscribers()) if (existing == fn) return;
+    RecordSubscribers().push_back(fn);
 }
 
 void SubscribeShowName(ShowNameChangedFn fn) {

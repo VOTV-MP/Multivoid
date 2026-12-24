@@ -8,6 +8,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/player/skin_registry.h"
 #include "coop/voice/voice_chat.h"
 
 #include <algorithm>
@@ -75,7 +76,7 @@ Entry FromRow(const coop::roster::Row& r) {
     e.slot = r.slot;
     e.playerNo = r.playerNo;
     e.nick = r.nick;
-    e.skin = RL::Get(r.slot).skin;
+    e.skin = coop::net::WornName(RL::Get(r.slot).record, &coop::skins::BackupName);
     e.color = r.isLocal ? coop::nick_color::LocalPacked() : coop::nick_color::PackedForSlot(r.slot);
     e.ping = r.ping;
     e.link = r.linkKind;

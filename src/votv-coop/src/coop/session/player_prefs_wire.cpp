@@ -2,6 +2,10 @@
 
 #include "coop/session/player_prefs_wire.h"
 
+#include "coop/player/skin_registry.h"
+
+#include <utility>
+
 namespace coop::player_prefs_wire {
 namespace {
 
@@ -25,12 +29,27 @@ const char* CheckNickColor(const uint8_t* p, size_t n, Mode mode) {
 }
 
 const char* CheckSkin(const uint8_t* p, size_t n, Mode mode) {
-    if (n < 2) return "size";
+    if (n < 1 + coop::net::kSkinRecordMinBytes) return "size";
     if (p[0] >= coop::players::kMaxPeers) return "slot";
     if (mode == Mode::Legacy) return nullptr;
-    const size_t len = p[1];
-    if (len > kMaxSkinNameBytes || n != 2 + len) return "name length";
+    coop::net::SkinRecord record;
+    const size_t used = coop::net::ReadSkinRecord(p + 1, n - 1, &record);
+    if (used == 0) return "record";
+    if (n != 1 + used) return "size";
     return nullptr;
+}
+
+SkinVerdict JudgeSkinRecord(const uint8_t* p, size_t n, coop::net::SkinRecord* out, size_t* used) {
+    coop::net::SkinRecord record;
+    *used = coop::net::ReadSkinRecord(p, n, &record);
+    *out = {};
+    if (*used == 0) return SkinVerdict::FalseLayout;
+    // A pak skin's name becomes a LoadObject package path component, and a shipped skin is sent by its number.
+    const bool pak = record.tag == 1;
+    if (pak && (!coop::skins::IsValidSkinName(record.value) || coop::skins::ShippedNumber(record.value) != 0))
+        return SkinVerdict::FalseContent;
+    *out = std::move(record);
+    return SkinVerdict::Good;
 }
 
 const char* CheckJoinPrefsByte(uint8_t b, Mode mode) {
@@ -47,18 +66,22 @@ const char* CheckColorHas(uint8_t b, Mode mode) {
     return nullptr;
 }
 
-const char* CheckRosterTail(const uint8_t* p, size_t n) {
-    size_t off = 0;
-    // [u8 len][bytes], twice: the nick, then the skin.
-    for (int field = 0; field < 2; ++field) {
-        if (off + 1 > n || off + 1 + p[off] > n) return "size";
-        off += 1 + p[off];
-    }
+const char* CheckRosterTail(const uint8_t* p, size_t n, RosterTail* found) {
+    // [u8 len][nick]
+    if (n < 1 || 1u + p[0] > n) return "size";
+    const size_t recordAt = 1u + p[0];
+    // [skin record]
+    coop::net::SkinRecord record;
+    const size_t used = coop::net::ReadSkinRecord(p + recordAt, n - recordAt, &record);
+    if (used == 0) return "record";
     // [u8 prefs][u8 has][r][g][b]
+    const size_t prefsAt = recordAt + used;
     constexpr size_t kTail = 1 + 4;
-    if (off + kTail != n) return "size";
-    if (const char* why = CheckRowPrefsByte(p[off])) return why;
-    return CheckColorHas(p[off + 1]);
+    if (prefsAt + kTail != n) return "size";
+    if (const char* why = CheckRowPrefsByte(p[prefsAt])) return why;
+    if (const char* why = CheckColorHas(p[prefsAt + 1])) return why;
+    if (found) *found = {recordAt, prefsAt};
+    return nullptr;
 }
 
 }  // namespace coop::player_prefs_wire

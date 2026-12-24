@@ -10,6 +10,7 @@
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/player/skin_registry.h"
 #include "coop/props/prop_lifecycle.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
@@ -89,8 +90,8 @@ void PickClass(void* ctx, void* /*cls*/, void* anyInstance) {
 
 // The wire forms (player_handshake_prefs.cpp, hand_item.cpp BuildPayload).
 std::vector<uint8_t> SkinPayload(uint8_t slot, const char* name) {
-    std::vector<uint8_t> out{slot, static_cast<uint8_t>(std::strlen(name))};
-    out.insert(out.end(), name, name + std::strlen(name));
+    std::vector<uint8_t> out{slot};
+    coop::net::AppendSkinRecord(out, coop::skins::RecordOf(name, {}));
     return out;
 }
 std::vector<uint8_t> PlatePayload(uint8_t slot, bool visible) { return {slot, static_cast<uint8_t>(visible ? 1 : 0)}; }
@@ -138,7 +139,7 @@ uint32_t Applied(int slot, int i) {
 
 bool LatestLanded(int i) {
     switch (i) {
-    case 0:  return coop::roster_ledger::Get(g_slot).skin == kSkinC;
+    case 0:  return coop::roster_ledger::Get(g_slot).record == coop::skins::RecordOf(kSkinC, {});
     case 1:  return coop::nameplate::VisibleForSlot(g_slot) == !g_plateAtArm;
     case 2:  return coop::nick_color::PackedForSlot(g_slot) == kColorC;
     default: return !coop::hand_item::HoldsItem(static_cast<uint8_t>(g_slot));

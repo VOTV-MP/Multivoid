@@ -10,6 +10,7 @@
 #include "coop/moderation/seen_players.h"
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/player/skin_registry.h"
 #include "coop/session/host_code.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/rig_ready.h"
@@ -207,7 +208,8 @@ void RequestSkins() {
 }
 
 // Always registered; acts only while the page is shown.
-void OnSkin(int slot, const std::string& skin) {
+void OnSkin(int slot, const coop::net::SkinRecord& record) {
+    const std::string skin = coop::net::WornName(record, &coop::skins::BackupName);
     Validate();
     if (!g_owner.Shown() || !g_pageBuilt) return;
     if (!skin.empty()) ui::skin_thumbs::Request({skin});
@@ -579,7 +581,7 @@ void Install() {
     ui::world_rules_window::Install();
     coop::host_code::changed.Add(&OnHostCodeChanged);
     page_state::SetPageProbes(&PageLive, &PageShown);
-    coop::roster_ledger::SubscribeSkin(&OnSkin);
+    coop::roster_ledger::SubscribeRecord(&OnSkin);
     coop::session::local_grants::AddBitsObserver(&OnBits);
     coop::content_policy::offer::OnCanReopen(&OnCanReopenChanged);
     coop::session_ended::surfaces.Add(&OnSessionEnd);

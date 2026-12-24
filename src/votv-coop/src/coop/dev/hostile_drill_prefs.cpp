@@ -9,6 +9,7 @@
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/player/skin_registry.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/player_handshake.h"
@@ -55,9 +56,10 @@ bool SendRaw(coop::net::Session* s, Kind kind, const Bytes& bytes) {
     return s->SendReliableToSlot(0, kind, bytes.data(), static_cast<int>(bytes.size()));
 }
 
-Bytes SkinOf(uint8_t slot, const std::string& name) {
-    Bytes out{slot, static_cast<uint8_t>(name.size())};
-    out.insert(out.end(), name.begin(), name.end());
+// A SkinChange's bytes: the slot and a record.
+Bytes SkinOf(uint8_t slot, const coop::net::SkinRecord& record) {
+    Bytes out{slot};
+    coop::net::AppendSkinRecord(out, record);
     return out;
 }
 
@@ -76,7 +78,7 @@ uint32_t          g_appliedBase[3] = {};
 uint32_t          g_refusedBase[3] = {};
 uint32_t          g_answeredBase[3] = {};
 bool              g_plateAtArm = true;
-std::string       g_skinAtArm;
+coop::net::SkinRecord g_skinAtArm;
 uint32_t          g_colorAtArm = 0;
 
 uint32_t Applied(int i) { return coop::player_handshake::PrefApplies(g_slot, kKinds[i]) - g_appliedBase[i]; }
@@ -103,12 +105,13 @@ void ArmHost(coop::net::Session* s, Arm a) {
         g_answeredBase[i] = coop::player_handshake::PrefAnswers(g_slot, kKinds[i]);
     }
     g_plateAtArm = coop::nameplate::VisibleForSlot(g_slot);
-    g_skinAtArm = coop::roster_ledger::Get(g_slot).skin;
+    g_skinAtArm = coop::roster_ledger::Get(g_slot).record;
     g_colorAtArm = coop::nick_color::PackedForSlot(g_slot);
     g_armAt = Clock::now();
     g_step = Step::WaitSentinel;
     UE_LOGI("[HOSTILE-DRILL] %s armed on slot %d (plate %s, skin '%s', colour %06x)", ArmName(a), g_slot,
-            g_plateAtArm ? "visible" : "hidden", g_skinAtArm.c_str(), static_cast<unsigned>(g_colorAtArm));
+            g_plateAtArm ? "visible" : "hidden", coop::net::WornName(g_skinAtArm, &coop::skins::BackupName).c_str(),
+            static_cast<unsigned>(g_colorAtArm));
 }
 
 // The sentinel is the one well-formed nameplate change, sent behind the malformed packets on the same ordered lane, so
@@ -143,7 +146,8 @@ void Judge(Arm a) {
             return;
         }
     }
-    if (coop::roster_ledger::Get(g_slot).skin != g_skinAtArm || coop::nick_color::PackedForSlot(g_slot) != g_colorAtArm) {
+    if (coop::roster_ledger::Get(g_slot).record != g_skinAtArm ||
+        coop::nick_color::PackedForSlot(g_slot) != g_colorAtArm) {
         Verdict(a, false, "the stored skin or nick colour moved");
         return;
     }
@@ -166,13 +170,16 @@ void TickClient(coop::net::Session* s, Arm a) {
     g_sent = true;
     const uint8_t plateWant = coop::nameplate::LocalVisible() ? 0 : 1;
     const uint32_t color = coop::nick_color::LocalPacked() == kColorA ? kColorB : kColorA;
-    const std::string skin = coop::local_body::LocalSkinName() == kSkinA ? kSkinB : kSkinA;
+    const coop::net::SkinRecord skin =
+        coop::skins::RecordOf(coop::local_body::LocalSkinName() == kSkinA ? kSkinB : kSkinA, {});
 
     Bytes skinLong = SkinOf(self, skin);
     skinLong.push_back('a');
     Bytes skinShort = SkinOf(self, skin);
     skinShort.pop_back();
-    Bytes skinLen49 = SkinOf(self, std::string(pw::kMaxSkinNameBytes + 1, 'a'));
+    // A pak record whose length lies past the cap, written by hand: the builder cuts at the cap.
+    Bytes skinLen49{self, 1, 1, static_cast<uint8_t>(coop::net::kSkinValueMaxBytes + 1)};
+    skinLen49.insert(skinLen49.end(), coop::net::kSkinValueMaxBytes + 1, 'a');
     Bytes colorLong = ColorOf(self, 1, color);
     colorLong.push_back(0);
     Bytes colorShort = ColorOf(self, 1, color);
@@ -215,7 +222,7 @@ void OnDisconnect() {
     g_armAt = {};
     for (int i = 0; i < 3; ++i) g_appliedBase[i] = g_refusedBase[i] = g_answeredBase[i] = 0;
     g_plateAtArm = true;
-    g_skinAtArm.clear();
+    g_skinAtArm = {};
     g_colorAtArm = 0;
 }
 
