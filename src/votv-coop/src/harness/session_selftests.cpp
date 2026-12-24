@@ -157,7 +157,7 @@ void RunAll() {
     coop::object_content::RunSelftest();
     // And the custom picture kind's, its own for the same reason.
     coop::custom_picture::RunSelftest();
-    // And the printer model's readers and writers: the bytes of a stranger they refuse never come from an honest host.
+    // And the printer model's readers, writers and tables: the bytes of a stranger they refuse never come from an honest host.
     coop::printer_model::RunSelftest();
     // And the chat line's one shaping, which decides what the whole lobby records: a line of only
     // separators, a space between two of them, a cap landing mid-character -- none of which a typed

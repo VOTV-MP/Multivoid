@@ -20,4 +20,5 @@ set(VOTVCOOP_PRINTER_MODEL_SOURCES
     src/coop/printer_model/printer_model_guest.cpp
     src/coop/printer_model/model_selftest.cpp
     src/coop/printer_model/model_selftest_file.cpp
+    src/coop/printer_model/model_selftest_rows.cpp
 )

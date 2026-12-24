@@ -1,4 +1,4 @@
-// coop/printer_model/model_selftest_detail.h (the src tree, private) -- what the selftest's two files share: the count of
+// coop/printer_model/model_selftest_detail.h (the src tree, private) -- what the selftest's files share: the count of
 // rows and the rows of each file.
 
 #pragma once
@@ -34,5 +34,7 @@ struct Checker {
 // model_selftest_file.cpp: the picture reader and writer, and the model file.
 void PictureRows(Checker& check);
 void FileRows(Checker& check);
+// model_selftest_rows.cpp: the receive boundary, both tables and the work area.
+void CrossingRows(Checker& check);
 
 }  // namespace coop::printer_model::selftest

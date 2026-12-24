@@ -260,6 +260,7 @@ bool Body() {
     CfgRows(check);
     selftest::PictureRows(check);
     selftest::FileRows(check);
+    selftest::CrossingRows(check);
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
     if (check.pass == check.total) {
         UE_LOGI("printer_model selftest: ALL PASS (%d checks, %lld ms)", check.total, static_cast<long long>(ms));
