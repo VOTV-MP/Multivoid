@@ -1,8 +1,8 @@
 // ue_wrap/engine/screen_state.h -- what covers this machine's view: the black screens and the blood-loss blurs on
 // the viewport, and the view target. A census read now and then (after a revive), never per frame: it reads the
-// object index, drained to the instant. The camera fade is not read: no Blueprint of the game starts or sets one
-// (StartCameraFade, SetManualCameraFade appear in none), and its FadeAmount / bEnableFading are not reflected in this
-// engine build.
+// object index, drained to the instant. The camera fade is not read: the game's Blueprints start and set none
+// (StartCameraFade, SetManualCameraFade appear in none), the mod starts one after a revive (camera_fade.h), and its
+// FadeAmount / bEnableFading are not reflected in this engine build.
 
 #pragma once
 

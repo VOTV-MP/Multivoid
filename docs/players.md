@@ -262,7 +262,9 @@ pause-quit`; its red `leave_in_event_red` switches the answer off and must FAIL)
 A refused run-ending is answered with a revive in its place: a floor point beside the base's bed (the base gate when no bed or NavMesh point is found, which is open sky `[?]`),
 health, the dead flag, the ragdoll, the pause an ending set, and the screen artifacts the travel
 used to dispose of -- the damage quadrants, the red overlay and the blood-loss effect
-(`coop/player/death_revive`). A host that dies is revived the same way, so a host death does not
+(`coop/player/death_revive`, `coop/player/death_screen`). The picture then comes up out of black over
+1.5 s: the engine's own camera fade, started as the black screen is taken off (`ue_wrap/engine/camera_fade`) `[?]`.
+A host that dies is revived the same way, so a host death does not
 end the session; a revive that fails returns to the menu, and on a host that ends the lobby.
 Other peers see the death through the ragdoll bit.
 
@@ -497,7 +499,7 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
 | a held item's record on its mirrors, and what the host counts of the player's items | `coop/player/hand_record_sync`, `coop/items/item_contents` ([fuel-machines.md](fuel-machines.md)), `coop/player/player_profile_store` (the amender) |
 | an extinguisher's foam | `coop/props/fireext_sync`, `coop/props/fireext_thrust_sync`, `coop/props/fireext_runaway_ask` |
-| damage and death | `coop/player/player_damage`, `coop/player/death_revive`, `coop/player/run_end_travel`, `coop/player/ragdoll_gate` |
+| damage and death | `coop/player/player_damage`, `coop/player/death_revive`, `coop/player/death_screen`, `coop/player/run_end_travel`, `coop/player/ragdoll_gate` |
 | a trip to another level: refused, or taken by a host alone | `coop/player/run_end_travel`, `coop/net/host_alone` |
 | leaving during an event | `coop/player/leave_in_event` |
 | sleep | `coop/player/sleep_sync`, `coop/player/sleep_rest`, `coop/player/nightmare_roll`, `harness/autotest/autotest_nightmare.cpp` (the drill) |

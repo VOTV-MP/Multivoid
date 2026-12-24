@@ -5,6 +5,7 @@
 #include "coop/player/death_revive.h"
 
 #include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/player/death_screen.h"
 #include "coop/player/local_death_edge.h"
@@ -16,6 +17,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/camera_fade.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_player_verbs.h"
 
@@ -36,6 +38,9 @@ namespace V = ue_wrap::vitals;
 // How close to the chosen target the player must land for the reposition to count. The teleport
 // either lands or falls through its tiers, so this is an assertion, not a drift tolerance.
 constexpr float kAtTargetToleranceCm = 300.f;
+
+// How long the picture takes to come up out of black after a revive.
+constexpr float kFadeInSeconds = 1.5f;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 std::atomic<int32_t>  g_deadByte{-1};
@@ -245,6 +250,18 @@ bool RunRevive(coop::net::Session& session, void* pawn) {
     return ok;
 }
 
+// The picture comes up out of black. Called in the pump task that took the black screen off, so no frame is drawn
+// between the two. Whether it started never changes whether the revive counts as done.
+void FadeInAfterRevive() {
+    static const bool red = coop::config::ResolveFlag(coop::config_registry::rows::death_fade_red);
+    if (red) {
+        UE_LOGI("death_revive: fade from black NOT started (death_fade_red=on)");
+        return;
+    }
+    const bool started = ue_wrap::engine::FadeInFromBlack(kFadeInSeconds);
+    UE_LOGI("death_revive: fade from black over %.1f s, started=%d", kFadeInSeconds, started ? 1 : 0);
+}
+
 // The black screen a peer's puppet's false death left on this viewport: its own window, so this
 // machine's revive state is never touched by it.
 std::atomic<bool> g_puppetResidue{false};
@@ -441,8 +458,9 @@ void Tick(coop::net::Session& session, void* localPawn) {
         g_revivePending.store(false, std::memory_order_release);
         g_reviveRanThisDeath = true;
         g_lastReviveOk = RunRevive(session, localPawn);
-        if (g_lastReviveOk) coop::revive_protection::Begin(localPawn);
         if (g_lastReviveOk) {
+            coop::revive_protection::Begin(localPawn);
+            FadeInAfterRevive();
             g_armed.store(false, std::memory_order_release);
             g_cancelAtMs = 0;
             g_cancelAtMsAtomic.store(0, std::memory_order_release);

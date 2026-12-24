@@ -246,3 +246,5 @@
 #include "coop/config/config_registry_rows_dev_tick_probe.inc"
 // The red of the frame's phase scopes: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_frame.inc"
+// The red of the fade after a revive: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_death_fade.inc"
