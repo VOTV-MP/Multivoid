@@ -280,6 +280,11 @@ well, leaving that client a gun of its own beside the host's. A client's own cop
 `coop/world/event_box_authority` is refused, so only the host's runs. `[V]` on the fork's build of the same change:
 slot 1's walk-in into its own garage box left it a gun nobody else had; after, its box was refused and it had none.
 
+The teleport chamber's trigger (`trigger_tpChamberSpawn_C`) also runs on every machine that sees the walk-in: 43 s on it
+makes the chamber, which makes its gravity gun, shakes and flashes the screen and cuts the power. Each client's run left it
+a chamber and a gun of its own beside the host's. A client's run keeps its show and only its chamber's spawn is refused
+(`event_box_authority`; drill `chamber_drill`, red `chamber_refuse_off`). `[V]`
+
 The sixth week's flyovers, the peeping UFO (`morningUfo_C`), the Rozital mothership (`rozitBorg_C`) and the drop
 saucers (`ufoDropper_body_C`, `ufoDropper_car_C`), are spawned by the dispatcher on the host alone, and reached no
 client. They are now among its mirrored outputs, and `coop/world/flyover_sync` carries what the actor pose does not.
