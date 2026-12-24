@@ -490,7 +490,7 @@ void OnGuestShow(int slot, bool show) {
 // signal goes when the master has answered a beat that carried the new word. False when the step did not hold.
 bool FlipCheats() {
     const uint64_t askedBefore = sm::RequestedBeatsSent();
-    const uint32_t answeredBefore = sm::LastAnsweredBeat().count;
+    const uint64_t answeredBefore = sm::LastAnsweredBeat().count;
     bool on = false, flipped = false;
     int64_t flippedMs = 0, flippedSysMs = 0;
     OnGT([&] {
