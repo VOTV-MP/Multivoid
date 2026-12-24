@@ -287,6 +287,13 @@ bool SpawnRow(const R::FName& row) {
 
 void* Widget() { return FindSpawnMenuWidget(); }
 
+bool ReadToolRow(void* menu, R::FName& row) {
+    const int32_t off = menu ? R::FindPropertyOffset(R::ClassOf(menu), L"toolgunSpawn") : -1;
+    if (off < 0) return false;
+    row = *reinterpret_cast<const R::FName*>(static_cast<const uint8_t*>(menu) + off);
+    return true;
+}
+
 bool AltHeld(void* localPlayer) { return localPlayer && BoolMember(localPlayer, L"input_alt"); }
 
 bool HideToolHalf(void* menu) {

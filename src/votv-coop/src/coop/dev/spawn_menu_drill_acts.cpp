@@ -227,9 +227,9 @@ void RefusedSlots(int& total, int& drawn) {
 }
 
 R::FName ToolgunSpawn() {
-    void* const menu = SM::Widget();
-    const int32_t off = menu ? R::FindPropertyOffset(R::ClassOf(menu), L"toolgunSpawn") : -1;
-    return off < 0 ? R::FName{} : *reinterpret_cast<const R::FName*>(static_cast<const uint8_t*>(menu) + off);
+    R::FName row{};
+    SM::ReadToolRow(SM::Widget(), row);
+    return row;
 }
 
 // The click on the cube's slot with Alt held, as the slot's own button runs it.

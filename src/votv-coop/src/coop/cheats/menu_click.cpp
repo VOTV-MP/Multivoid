@@ -5,16 +5,21 @@
 #include "coop/cheats/cheat_request.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/creature_class.h"
 #include "coop/dev/dev_gate.h"
-#include "coop/net/protocol.h"
 #include "coop/notice/hint_feed.h"
-#include "coop/session/net_pump.h"
+#include "coop/permissions/grants_core.h"
+#include "coop/player/level_visit.h"
+#include "coop/session/local_grants.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/spawn_menu.h"
 #include "ue_wrap/world/votv_lib.h"
+
+#include <cstring>
 
 namespace coop::cheats::menu_click {
 namespace {
@@ -44,6 +49,13 @@ bool AskBroken() {
         return true;
     }();
     return broken;
+}
+
+// Whether the row spawns a creature, told by the class the game's list names for it.
+bool RowIsCreature(const sg::Call& call, const R::FName& row) {
+    ue_wrap::votv_lib::PropObject obj;
+    return call.object && ue_wrap::votv_lib::PropToObject(row, call.object, obj) &&
+           coop::creature_class::IsCreature(obj.objectClass);
 }
 
 }  // namespace
@@ -77,6 +89,25 @@ bool Row(const sg::Call& call, R::FName& out) {
     return true;
 }
 
+bool Pin(const sg::Call& call, ue_wrap::FTransform& out) {
+    static void* sFn = nullptr;
+    static int32_t sPinOff = -1;
+    static bool sSaid = false;
+    if (call.function != sFn) {
+        sFn = call.function;
+        sPinOff = R::FindParamOffset(call.function, L"InputPin");
+    }
+    if (sPinOff < 0 || !call.locals) {
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGW("menu_click: the spawn verb's InputPin is not found -- the menu's point is not read (said once)");
+        }
+        return false;
+    }
+    std::memcpy(&out, call.locals + sPinOff, sizeof(out));
+    return true;
+}
+
 Vehicle VehicleOf(const sg::Call& call, const R::FName& row) {
     ue_wrap::votv_lib::PropObject obj;
     if (!call.object || !ue_wrap::votv_lib::PropToObject(row, call.object, obj) || !obj.objectClass) return Vehicle::None;
@@ -88,23 +119,33 @@ Vehicle VehicleOf(const sg::Call& call, const R::FName& row) {
 std::string RowName(const R::FName& row) { return coop::text::ToUtf8(R::ToString(row)); }
 
 sg::Verdict OnGuestClick(const sg::Call& call) {
-    // "We opened it" is the engine layer's own word; only a client of a running session is a guest.
-    if (!ue_wrap::spawn_menu::IsOpen() || coop::dev_gate::Allowed() || AskBroken()) return sg::Verdict::Run;
+    // In another map nothing is asked: what a guest's menu makes there is his own, and the host cannot make it for him.
+    if (coop::level_visit::Visiting()) return sg::Verdict::Run;
+    // Only a client of a running session is a guest.
+    if (coop::dev_gate::Allowed() || AskBroken()) return sg::Verdict::Run;
+    // "We opened it" is the engine layer's own word.
+    const bool ours = ue_wrap::spawn_menu::IsOpen();
     R::FName row{};
-    // A row that cannot be read cannot be asked for, and the guest's own spawn is not the way round.
-    if (!Row(call, row)) return sg::Verdict::Cancel;
+    // A row that cannot be read cannot be asked for, and our menu's own spawn is not the way round; the game's own menu is
+    // not ours to stop.
+    if (!Row(call, row)) return ours ? sg::Verdict::Cancel : sg::Verdict::Run;
     if (VehicleOf(call, row) != Vehicle::None) return sg::Verdict::Run;   // the ATV ask's own
+    // In the game's own menu only a creature is the host's: an item stays the player's own birth there.
+    if (!ours && !(coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats) &&
+                   RowIsCreature(call, row)))
+        return sg::Verdict::Run;
     if (!CanAsk()) {
-        Status s;
-        s.valid = true;
-        s.reason = coop::net_pump::IsWorldSettled() ? coop::net::CheatReason::Rate : coop::net::CheatReason::NotReady;
-        coop::hint_feed::Say(StatusLine(s), coop::hint_feed::Kind::Refusal);
+        coop::hint_feed::Say(StatusLine(HeldBack()), coop::hint_feed::Kind::Refusal);
         UE_LOGI("menu_click: this player's click is held back here (not ready, or too many at once)");
         return sg::Verdict::Cancel;
     }
+    ue_wrap::FTransform pin;
+    if (!Pin(call, pin)) return ours ? sg::Verdict::Cancel : sg::Verdict::Run;
     const std::string name = RowName(row);
-    UE_LOGI("menu_click: this player's click on '%s' is asked of the host", name.c_str());
-    SpawnItem(name, 1, coop::net::kCheatInFront);
+    UE_LOGI("menu_click: this player's click on '%s' is asked of the host at (%.0f, %.0f, %.0f)", name.c_str(), pin.TX,
+            pin.TY, pin.TZ);
+    SpawnItemAt(name, ue_wrap::FVector{pin.TX, pin.TY, pin.TZ},
+                ue_wrap::engine::QuatToRotator(pin.RotX, pin.RotY, pin.RotZ, pin.RotW).Yaw);
     return sg::Verdict::Cancel;
 }
 

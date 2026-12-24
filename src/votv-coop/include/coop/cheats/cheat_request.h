@@ -18,6 +18,7 @@
 
 #include "coop/net/protocol.h"
 #include "coop/subscription/subscriber_list.h"
+#include "ue_wrap/core/types.h"
 
 #include <cstdint>
 #include <functional>
@@ -41,6 +42,8 @@ using HostRanFn = std::function<void(coop::net::CheatReason)>;
 // Ask for a cheat. Any thread. `target` is coop::net::kCheatInFront or the slot of the player to spawn at. `onRun` is
 // called for a spawn run on this machine (the host, or a solo game); a client's request never calls it.
 void SpawnItem(const std::string& name, int count, int target, HostRanFn onRun = {});
+// Ask for one of the row `name` at `at`, facing `yaw`: where the player's own spawn menu or spawn tool chose. Any thread.
+void SpawnItemAt(const std::string& name, const ue_wrap::FVector& at, float yaw);
 void AddPoints(int amount);
 void FireEvent(const std::string& name);
 
@@ -55,6 +58,9 @@ struct Status {
 Status LastStatus();
 // LastStatus changed. Raised on the game thread.
 extern subscription::SubscriberList<> statusChanged;
+
+// What a press that CanAsk holds back is told: too many at once, or this player's world is not settled. Any thread.
+Status HeldBack();
 
 // The status as one line in the player's language. Any thread.
 std::string StatusLine(const Status& s);

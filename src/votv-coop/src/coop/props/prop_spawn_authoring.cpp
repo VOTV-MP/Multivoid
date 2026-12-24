@@ -92,7 +92,7 @@ bool GunShotFrame(void* fn) {
 // bracket, and `BirthIsPlayerAuthored` reads it. This callback only asks whether the menu's spawn()
 // is the caller (coop/cheats/menu_click), counts the two columns the run is judged on, and lets the
 // menu's call be cancelled: an ATV row asked of the host (atv_spawn_ask), the click of a client
-// without the right refused (coop/cheats/sandbox_gate), a click in a menu this mod opened asked of
+// without the right refused (coop/cheats/sandbox_gate), a click that is the host's to make asked of
 // the host (menu_click); no other call is refused.
 sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
     if (coop::cheats::menu_click::FromMenu(call)) {
@@ -100,7 +100,7 @@ sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
         if (coop::atv_spawn_ask::OnMenuSpawn(call) == sg::Verdict::Cancel) return sg::Verdict::Cancel;
         // Any other row, for a client the host has not given the menu. Asked after the ATV, whose ask says its own no.
         if (coop::cheats::sandbox_gate::OnMenuClick() == sg::Verdict::Cancel) return sg::Verdict::Cancel;
-        // A guest in a menu this mod opened: the host makes the prop.
+        // A guest in a menu this mod opened, or a creature in the game's own with the cheats: the host makes it.
         if (coop::cheats::menu_click::OnGuestClick(call) == sg::Verdict::Cancel) return sg::Verdict::Cancel;
         ++g_verbFromMenu;
     } else {

@@ -153,25 +153,9 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     // its menu ATV. A client not yet connected is judged below, once the row is known to be an ATV.
     if (!g_session || !g_session->running() || g_session->role() != N::Role::Client || !c.object || !c.locals || !c.function)
         return sg::Verdict::Run;
-    // The verb's frame: the row it spawns (menu_click) and the transform it spawns at. The offset is resolved again when a
-    // world reload has made the function a new object.
-    static void* sFn = nullptr;
-    static int32_t sXformOff = -1;
-    static bool sSaidNoFrame = false;
-    if (c.function != sFn) {
-        sFn = c.function;
-        sXformOff = R::FindParamOffset(c.function, L"InputPin");
-    }
+    // The verb's frame: the row it spawns and the transform it spawns at (menu_click).
     R::FName prop{};
     if (!coop::cheats::menu_click::Row(c, prop)) return sg::Verdict::Run;
-    if (sXformOff < 0) {
-        if (!sSaidNoFrame) {
-            sSaidNoFrame = true;
-            UE_LOGW("atv_spawn_ask: the spawn verb's transform parameter is not found -- a spawn-menu ATV on this client "
-                    "stays its own (said once)");
-        }
-        return sg::Verdict::Run;
-    }
     const auto vehicle = coop::cheats::menu_click::VehicleOf(c, prop);
     if (vehicle == coop::cheats::menu_click::Vehicle::None) return sg::Verdict::Run;
     // The witch broom is an ATV's subclass: the ask names which, so the host makes the same one.
@@ -185,7 +169,8 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
                 "client's own spawn %s", CancelOff() ? "left to run (the red arm)" : "cancelled");
         return CancelOff() ? sg::Verdict::Run : sg::Verdict::Cancel;
     }
-    const auto& x = *reinterpret_cast<const ue_wrap::FTransform*>(c.locals + sXformOff);
+    ue_wrap::FTransform x;
+    if (!coop::cheats::menu_click::Pin(c, x)) return sg::Verdict::Run;   // a frame with no point: this client's own ATV
     const ue_wrap::FRotator rot = E::QuatToRotator(x.RotX, x.RotY, x.RotZ, x.RotW);
     const N::AtvSpawnAskPayload p{x.TX, x.TY, x.TZ, rot.Yaw, kind, {}};
     const bool cancel = !CancelOff();

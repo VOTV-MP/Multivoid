@@ -229,6 +229,16 @@ void SpawnItem(const std::string& name, int count, int target, HostRanFn onRun) 
     Route(std::move(r), std::move(onRun));
 }
 
+void SpawnItemAt(const std::string& name, const ue_wrap::FVector& at, float yaw) {
+    Request r;
+    r.op = CheatOp::SpawnItem;
+    r.name = name;
+    r.target = coop::net::kCheatAtPoint;
+    r.at = at;
+    r.yaw = yaw;
+    Route(std::move(r));
+}
+
 void AddPoints(int amount) {
     Request r;
     r.op = CheatOp::Points;
@@ -246,6 +256,13 @@ void FireEvent(const std::string& name) {
 Status LastStatus() {
     std::lock_guard<std::mutex> lock(g_statusMutex);
     return g_status;
+}
+
+Status HeldBack() {
+    Status s;
+    s.valid = true;
+    s.reason = coop::net_pump::IsWorldSettled() ? CheatReason::Rate : CheatReason::NotReady;
+    return s;
 }
 
 std::string StatusLine(const Status& s) {

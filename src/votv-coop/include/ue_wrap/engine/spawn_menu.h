@@ -59,6 +59,10 @@ bool Visible();
 // This world's menu widget, drawn or not; null before the game has made it. GAME THREAD ONLY.
 void* Widget();
 
+// The row `menu`'s spawn tool spawns, its toolgunSpawn, into `row`; the name None when nothing is picked. False when the
+// member is not found. GAME THREAD ONLY.
+bool ReadToolRow(void* menu, ue_wrap::reflection::FName& row);
+
 // Whether `localPlayer` holds Alt, as a catalog slot's click reads it (its input_alt). GAME THREAD ONLY.
 bool AltHeld(void* localPlayer);
 

@@ -1,6 +1,6 @@
 // ui/host_tools/spawn_menu_guest.h -- the menu a guest gets when this mod opens it (not in Sandbox): no toolgun half,
 // no row a player is not offered, and an Alt-click that sets nothing. Its items are asked of the host at the click
-// (coop/cheats/menu_click). A Sandbox game's own menu is not touched: the mod never opens it there. Game thread.
+// (coop/cheats/menu_click). A Sandbox game's own menu is not trimmed: the mod never opens it there. Game thread.
 
 #pragma once
 

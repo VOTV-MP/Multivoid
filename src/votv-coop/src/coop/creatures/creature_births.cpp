@@ -14,11 +14,13 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"  // IsActorClass
 
 #include <cstdint>
+#include <cstring>
 #include <unordered_map>
 
 namespace coop::creature_births {
@@ -48,6 +50,7 @@ constexpr Each kEach[] = {
 };
 
 int32_t g_classOff = -1;  // ActorClass in the call's parameters
+int32_t g_xformOff = -1;  // SpawnTransform: the point a guest's refused press chose
 bool    g_hooked = false;
 
 // The guest's refusals by the creature's class name, packed; each is said at its 1st, 2nd, 4th, 8th... Game thread.
@@ -103,7 +106,9 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     if (saveLoad || SourceIsVisited(source) || OwnOf(source, cls, frame) != Own::Hosts)
         return SG::Verdict::Run;
     CountRefusal(cls, source);
-    coop::cheats::creature_press::Refused(cls, source, frame);
+    ue_wrap::FTransform at;
+    if (g_xformOff >= 0) std::memcpy(&at, parms + g_xformOff, sizeof(at));
+    coop::cheats::creature_press::OnRefusedBirth(cls, source, frame, g_xformOff >= 0 ? &at : nullptr);
     return SG::Verdict::Cancel;
 }
 
@@ -112,6 +117,7 @@ void InstallHook() {
     if (g_hooked) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowBeginDeferred);
     g_classOff = fn ? R::FindParamOffset(fn.Fn(), L"ActorClass") : -1;
+    g_xformOff = fn ? R::FindParamOffset(fn.Fn(), L"SpawnTransform") : -1;
     if (g_classOff >= 0 && UH::InstallPreHook(fn, &OnBirth, /*armed=*/true)) {
         g_hooked = true;
         UE_LOGI("creature-births: the guest's refusal is live on BeginDeferredActorSpawnFromClass");
