@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/printer_model/model_folder.h"
 #include "coop/printer_model/model_names.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/field_io.h"
@@ -16,7 +17,6 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <map>
 #include <system_error>
 #include <vector>
@@ -27,12 +27,6 @@ namespace {
 namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
 namespace fs = std::filesystem;
-
-constexpr uint64_t kFnvBasis = 0xcbf29ce484222325ull, kFnvPrime = 0x100000001b3ull;
-void Mix(uint64_t& h, const void* data, size_t n) {
-    const auto* b = static_cast<const uint8_t*>(data);
-    for (size_t i = 0; i < n; ++i) h = (h ^ b[i]) * kFnvPrime;
-}
 
 // The game's gamemode, found through the object index (no walk of the object array) and kept until its slot says it is gone.
 void* Gamemode() {
@@ -61,20 +55,10 @@ fs::path AssetFolder() {
     return fs::path(buf) / L"VotV" / L"Assets";
 }
 
-struct FileRow {
-    std::wstring rel;  // lower case, '/' separated
-    fs::path path;
-    uint64_t size;
-    int64_t time;
-};
-
-// The signature of a model folder from outside: each file's path inside it, its size and its change time, subfolders
-// included, in path order (the listing reads each file's attributes with the directory entry, so a call is one listing and
-// no read of a file). A model whose signature is the one its hash was made under has the same hash, so N printed objects of
-// one model, and every later event naming it, hash once; any file of the folder rewritten in place (a texture, a material,
-// a file in a subfolder) moves its size or time and so the signature. The model's own `icon.png` is left out: the game
-// renders and writes it when the folder has none, so it is not the model's identity. `properties.cfg` is in: it changes how
-// the model loads.
+// The signature of a model folder from outside (coop/printer_model/model_folder): a listing reads each file's attributes
+// with the directory entry, so a call is one listing and no read of a file. A model whose signature is the one its hash was
+// made under has the same hash, so N printed objects of one model, and every later event naming it, hash once; any file of
+// the folder rewritten in place (a texture, a material, a file in a subfolder) moves its size or time and so the signature.
 struct Cached {
     uint64_t signature = 0;
     uint64_t hash = 0;
@@ -126,53 +110,19 @@ uint64_t ModelHashOnDisc(const std::wstring& name) {
     // The folder is listed and signed on each call; its bytes are read only when that signature is new. A read is on the
     // game thread, in the event that asked (a print's start, a printed object's state); it is bounded by one model's folder
     // and happens once per signature.
-    std::error_code ec;
-    std::vector<FileRow> files;
-    for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
-         !ec && it != end; it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
-        FileRow f;
-        f.path = it->path();
-        std::wstring rel = fs::relative(f.path, dir, ec).generic_wstring();
-        if (ec) continue;
-        f.rel = Lower(rel);
-        if (f.rel == L"icon.png") continue;  // the game writes it itself when it is missing: not the model's identity
-        f.size = static_cast<uint64_t>(it->file_size(ec));
-        f.time = static_cast<int64_t>(it->last_write_time(ec).time_since_epoch().count());
-        files.push_back(std::move(f));
-    }
-    if (ec) return 0;
-    const std::wstring meshFile = Lower(name) + L".obj";
-    if (std::none_of(files.begin(), files.end(), [&](const FileRow& f) { return f.rel == meshFile; })) return 0;
-    std::sort(files.begin(), files.end(), [](const FileRow& a, const FileRow& b) { return a.rel < b.rel; });
-    uint64_t sig = kFnvBasis;
-    for (const FileRow& f : files) {
-        Mix(sig, f.rel.data(), f.rel.size() * sizeof(wchar_t));
-        Mix(sig, &f.size, sizeof(f.size));
-        Mix(sig, &f.time, sizeof(f.time));
-    }
+    std::vector<coop::printer_model::FolderFile> files;
+    if (!coop::printer_model::ListFolder(dir, name, files)) return 0;
+    const uint64_t sig = coop::printer_model::ListSignature(files);
     Cached& c = g_cache[Lower(name)];
     if (c.hash && c.signature == sig) return c.hash;
-    // The bytes: each file's path inside the folder (not its time, which a copy changes), its size and its contents.
-    uint64_t h = kFnvBasis;
-    std::vector<char> buf(1 << 16);
-    for (const FileRow& f : files) {
-        const std::string rel = ToUtf8(f.rel);
-        Mix(h, rel.data(), rel.size());
-        Mix(h, &f.size, sizeof(f.size));
-        std::ifstream in(f.path, std::ios::binary);
-        if (!in) return 0;
-        while (in) {
-            in.read(buf.data(), static_cast<std::streamsize>(buf.size()));
-            Mix(h, buf.data(), static_cast<size_t>(in.gcount()));
-        }
-    }
-    if (!h) h = 1;
+    coop::printer_model::FolderHash hash;
+    for (const coop::printer_model::FolderFile& f : files)
+        if (!hash.Add(f)) return 0;
     c.signature = sig;
-    c.hash = h;
+    c.hash = hash.Value();
     UE_LOGI("printer_models: '%ls' is %zu file(s), hash %016llx", name.c_str(), files.size(),
-            static_cast<unsigned long long>(h));
-    return h;
+            static_cast<unsigned long long>(c.hash));
+    return c.hash;
 }
 }  // namespace
 

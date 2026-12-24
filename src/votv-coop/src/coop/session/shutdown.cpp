@@ -7,6 +7,7 @@
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "coop/input/game_window_proc.h"
 #include "coop/net/session.h"
+#include "coop/printer_model/model_worker.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hook.h"
 #include "ue_wrap/core/log.h"
@@ -109,6 +110,7 @@ void DoShutdown() {
 
     if (g_session) g_session->Stop();
     coop::content_store::Stop();  // its thread is detached: told to end, never joined
+    coop::printer_model::worker::Stop();  // likewise
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // quitting skips the teardown, so DisconnectAll never says it
     ::Sleep(100);  // let detached pollers observe g_shuttingDown
     ue_wrap::game_thread::Uninstall();
