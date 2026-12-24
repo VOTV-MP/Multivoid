@@ -9,7 +9,7 @@
 # cases, that it stays quiet when it should.
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$sandbox = Join-Path ([IO.Path]::GetTempPath()) 'ledger_lint_drill'
+$sandbox = Join-Path ([IO.Path]::GetTempPath()) "ledger_lint_drill_$PID"  # its own: two runs at once emptied each other's
 
 $files = @(
     '.github/ci/ledger_lint.ps1',
