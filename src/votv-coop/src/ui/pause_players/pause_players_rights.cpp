@@ -416,7 +416,8 @@ bool BuildLine(Block& b, void* column, size_t i) {
     U::SetSizeBoxHeight(sized, kLineH);
     U::SetContent(sized, frame);
     if (void* s = U::AddChild(column, sized)) NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 2.f);
-    if (!NS::AddText(hb, Wide(l10n::T(line.label)).c_str(), 12, NS::Text(), NS::kJustLeft, 0.f)) return false;
+    // The label takes what the mark and the check leave and is cut at its edge, so both stay inside a narrow column.
+    if (!NS::AddText(hb, Wide(l10n::T(line.label)).c_str(), 12, NS::Text(), NS::kJustLeft, 1.f)) return false;
     const std::string on = line.hover ? l10n::T(line.hover) : "";
     std::string off = on;
     if (line.offHover) off += (off.empty() ? "" : "\n") + std::string(l10n::T(line.offHover));
@@ -427,8 +428,6 @@ bool BuildLine(Block& b, void* column, size_t i) {
         // One hover for both answers: the mark always stands, and the painting leaves it alone.
         if (void* const mark = HelpMark(hb, on)) E::SetWidgetVisibility(mark, kVisible);
     }
-    void* const fill = NS::Spawn(L"SizeBox", hb);
-    if (fill) NS::AddHFill(hb, fill, 1.f, NS::kFill, NS::kCenter);
     NR::Row row;
     row.controls = hb;
     out.button = NR::BuildCheckButton(row, &out.image);
