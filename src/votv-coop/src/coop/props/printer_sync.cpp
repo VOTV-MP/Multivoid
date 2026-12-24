@@ -242,7 +242,8 @@ void SendJoin(int slot) {
     D::SendJobs(slot);
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;
     // What this process read of model folders for others: none while no guest was connected.
     static uint64_t sFolders = 0, sScopes = 0;
     const uint64_t folders = coop::printer_models::FoldersRead(), scopes = ue_wrap::asset_folder_scope::ScopesOpened();

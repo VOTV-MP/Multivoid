@@ -222,9 +222,16 @@ void HostObjectsTick() {
     SendState(-1, it->first, t);
 }
 
-// Every printed object the host holds, to a joiner: those its game built while no peer was connected are tracked first.
+// Every printed object the host holds, to a joiner: one with no record yet is tracked first. It is known by its built
+// mesh, since the game sets `loaded` only in a save's load and never on what a printer made.
 void SendObjects(int slot) {
-    for (void* a : AllPrinted()) NoteLoaded(a);
+    for (void* a : AllPrinted()) {
+        const ElementId e = EidOf(a);
+        if (e != coop::element::kInvalidId && g_tracked.count(static_cast<uint32_t>(e))) continue;
+        FVector centre{}, half{};
+        if (PX::LocalBounds(Get<void*>(a, L"ProceduralMesh", nullptr), centre, half) && half.X + half.Y + half.Z > 0.f)
+            Track(a, nullptr);
+    }
     int sent = 0;
     for (auto& [eid, t] : g_tracked) {
         if (!R::IsLiveByIndex(t.actor, t.idx)) continue;

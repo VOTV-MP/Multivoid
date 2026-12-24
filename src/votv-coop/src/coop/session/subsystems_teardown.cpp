@@ -309,7 +309,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::generator_sync::OnDisconnect();
     coop::atv_spawn_ask::OnDisconnect();  // the asks' pace and tally
     coop::soltomia_sync::OnDisconnect();
-    coop::printer_sync::OnDisconnect();
+    coop::printer_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its printed objects and its jobs
     coop::upgrade_sync::OnDisconnect();  // and its own upgrade panel buys locally again
     coop::device_occupancy::OnDisconnect(edge);
     coop::notebook_sync::OnDisconnect();  // and its last-published text

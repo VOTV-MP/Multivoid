@@ -14,6 +14,8 @@
 // Game thread.
 #pragma once
 
+#include "coop/session/disconnect_edge.h"
+
 #include <cstdint>
 #include <string>
 
@@ -45,7 +47,9 @@ void OnIntent(int senderSlot, const coop::net::PrintedIntentPayload& p);        
 // HOST: every printed object and every running job, to a joiner at its world-ready.
 void SendJoin(int slot);
 
-void OnDisconnect();
+// At a session's end everything goes. When the last guest leaves, the host keeps its printed objects and its jobs: the next
+// guest is handed them as they stand.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // The 3D printer drill's reads of the lane (coop/dev/printer_drill). Game thread.
 namespace dev {
