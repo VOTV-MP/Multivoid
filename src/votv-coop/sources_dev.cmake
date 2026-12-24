@@ -2,7 +2,7 @@
 # Split from sources.cmake when that list passed the 800-line cap: these are the instruments a
 # run arms by a [dev] row or a drill name, not the mod's own lanes, and they grow with every
 # drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES. The drills of the mod's own
-# screens are in sources_dev_ui.cmake.
+# screens are in sources_dev_ui.cmake, those of custom content in sources_dev_content.cmake.
 
 set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/force_overdestroy_test.cpp
@@ -69,7 +69,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/connwords_drill.cpp
     src/coop/dev/offline_drill.cpp
     src/coop/dev/hint_feed_drill.cpp
-    src/coop/dev/picture_drill_line.cpp
     src/coop/dev/voice_lines_drill.cpp
     src/coop/dev/hurt_tint_drill.cpp
     src/coop/dev/hurt_tint_drill_checks.cpp
@@ -79,7 +78,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/ping_perf.cpp
     src/coop/dev/mods_drill.cpp
     src/coop/dev/world_rules_drill.cpp
-    src/coop/dev/content_button_drill.cpp
     src/coop/dev/world_kind_probe.cpp
     src/coop/dev/drill_cursor.cpp
     src/coop/dev/posted_click.cpp
@@ -518,26 +516,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/craft_drill.cpp
     src/coop/dev/craft_drill_client.cpp
     src/coop/dev/craft_drill_host.cpp
-    src/coop/dev/content_measure.cpp
-    src/coop/dev/content_measure_boards.cpp
-    src/coop/dev/content_measure_firstdraw.cpp
-    src/coop/dev/content_measure_formats.cpp
-    src/coop/dev/content_measure_formats_walk.cpp
-    src/coop/dev/content_measure_pixels.cpp
-    src/coop/dev/content_measure_ready.cpp
-    src/coop/dev/content_measure_replay.cpp
-    src/coop/dev/content_measure_watch.cpp
-    src/coop/dev/content_proof.cpp
-    src/coop/dev/content_proof_board.cpp
-    src/coop/dev/content_proof_host.cpp
-    src/coop/dev/content_proof_host_legs.cpp
-    src/coop/dev/content_proof_client.cpp
-    src/coop/dev/content_proof_forge.cpp
-    src/coop/dev/content_proof_hostile.cpp
-    src/coop/dev/content_proof_noise.cpp
-    src/coop/dev/content_proof_paper.cpp
-    src/coop/dev/content_proof_paper_legs.cpp
-    src/coop/dev/content_proof_share.cpp
     src/coop/dev/client_model_probe.cpp
     src/coop/dev/atv_eject_drill.cpp
     src/coop/dev/seated_view_drill.cpp
@@ -679,17 +657,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/printer_drill.cpp
     src/coop/dev/printer_drill_host.cpp
     src/coop/dev/printer_drill_client.cpp
-    src/coop/dev/model_import_fixtures.cpp
-    src/coop/dev/model_import_probe.cpp
-    src/coop/dev/model_import_probe_cases.cpp
-    src/coop/dev/model_import_probe_canon_cases.cpp
-    src/coop/dev/printer_model_drill.cpp
-    src/coop/dev/printer_model_drill_fixtures.cpp
-    src/coop/dev/printer_model_drill_host.cpp
-    src/coop/dev/printer_model_drill_client.cpp
-    src/coop/dev/printer_model_drill_client_print.cpp
-    src/coop/dev/printer_model_drill_client_arms.cpp
-    src/coop/dev/printer_model_forge.cpp
     src/coop/dev/rig_asset_folder.cpp
     src/coop/dev/basedmove_drill.cpp
     src/coop/dev/basedmove_drill_host.cpp
@@ -761,15 +728,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/cremator_fuel_drill.cpp
     src/coop/dev/cremator_fuel_drill_client.cpp
     src/coop/dev/cremator_fuel_drill_host.cpp
-    src/coop/dev/picture_drill.cpp
-    src/coop/dev/picture_drill_clear.cpp
-    src/coop/dev/picture_drill_consent.cpp
-    src/coop/dev/picture_drill_client.cpp
-    src/coop/dev/picture_drill_fixtures.cpp
-    src/coop/dev/picture_drill_host.cpp
-    src/coop/dev/picture_drill_hostile.cpp
-    src/coop/dev/picture_drill_shown.cpp
-    src/coop/dev/picture_drill_twolife.cpp
     src/coop/dev/claims_drill.cpp
     src/coop/dev/claims_drill_client.cpp
     src/coop/dev/claims_drill_host.cpp
@@ -799,6 +757,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/add_component_probe.cpp
 )
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_ui.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_content.cmake)
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../ignore_folder/local_dev/local/sources.local.cmake OPTIONAL)
