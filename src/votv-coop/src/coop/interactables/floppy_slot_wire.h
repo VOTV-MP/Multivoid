@@ -2,7 +2,7 @@
 // travels as. Impl-private: nothing outside coop/interactables includes this. Game thread.
 //
 // head [u8 op][u8 deviceKind]; op 0=claim{[u32 id][slot]}, 1=canonical{[u32 generation][u16 n]{[u32 id][slot]}}
-// The id names the device within its kind (DeviceKey, floppy_slot_eject_back.h).
+// The id names the device within its kind (DeviceKey, coop/interactables/floppy_device_key.h).
 // The generation counts the host's changes of the laptop's occupancy (0 for the boxes): the laptop's file quad carries
 // it too, so the two lanes agree which disc an edit belongs to.
 // slot [i32 type][i32 rw][u8 zip][u32 nametypeLen][utf8][u32 jsonLen][utf8][u16 rows]{[u32 len][utf8]}

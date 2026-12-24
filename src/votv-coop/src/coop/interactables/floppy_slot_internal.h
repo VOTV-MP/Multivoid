@@ -6,7 +6,7 @@
 
 #include "floppy_slot_wire.h"
 
-#include "coop/interactables/floppy_slot_eject_back.h"  // DeviceKey
+#include "coop/interactables/floppy_device_key.h"
 
 #include "ue_wrap/devices/floppy_slot.h"
 
