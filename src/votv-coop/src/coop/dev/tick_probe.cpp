@@ -18,6 +18,7 @@
 #include "coop/session/session_ended.h"
 
 #include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/late_class.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/world_tick.h"
@@ -40,6 +41,7 @@ namespace {
 
 namespace E  = ue_wrap::engine;
 namespace GT = ue_wrap::game_thread;
+namespace LC = ue_wrap::late_class;
 namespace R  = ue_wrap::reflection;
 namespace WI = ue_wrap::world_identity;
 
@@ -121,6 +123,7 @@ ue_wrap::FVector g_bodyAt{};
 Window g_win;
 Total g_total[kKinds];
 uint64_t g_saidTicks = 0;
+bool g_played = false;  // a gameplay world has ticked, and no menu world since
 int g_gameplayLines = 0;
 int g_fastLines = 0;      // of g_gameplayLines, those that ran near the asked cap
 bool g_fpsAsked = false;
@@ -245,8 +248,15 @@ void NameDispatches(char* out, size_t size) {
     }
 }
 
+unsigned long long Late(LC::Reader reader) { return static_cast<unsigned long long>(LC::Total(reader)); }
+
 void SayVerdict() {
     const Total& t = g_total[kGameplay];
+    uint64_t refused = 0, ticks = 0;  // of every kind of world: the menu's and a load's count
+    for (const Total& each : g_total) {
+        refused += each.counts.refused;
+        ticks += each.counts.ticks;
+    }
     if (g_fpsCap > 0 && g_fastLines * 2 < g_gameplayLines) {
         coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
                                "only %d of %d s ran near the asked %ld fps, so nothing is said of that rate", g_fastLines,
@@ -255,11 +265,12 @@ void SayVerdict() {
     }
     coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Pass,
                            "%d s of gameplay: %.0f ticks/s, drains inside %llu between %llu, max gap %.0f ms; "
-                           "body moving n=%u same=%u max %.1f mean %.1f cm",
+                           "body moving n=%u same=%u max %.1f mean %.1f cm; spawns refused at %llu of %llu ticks",
                            g_gameplayLines, t.counts.ms > 0 ? t.counts.ticks * 1000.0 / t.counts.ms : 0.0,
                            static_cast<unsigned long long>(t.counts.drainsInside),
                            static_cast<unsigned long long>(t.counts.drainsBetween), t.counts.maxGapMs, t.moving.samples,
-                           t.moving.same, t.moving.maxCm, t.moving.MeanCm());
+                           t.moving.same, t.moving.maxCm, t.moving.MeanCm(), static_cast<unsigned long long>(refused),
+                           static_cast<unsigned long long>(ticks));
 }
 
 void SayLine(double elapsedMs) {
@@ -285,13 +296,14 @@ void SayLine(double elapsedMs) {
     HWND const window = coop::dev::game_window::GameWindow();
     const Counts& c = g_win.counts;
     UE_LOGI("tick-probe: %.2fs ticks menu=%u gameplay=%u other=%u worlds=%d sameframe=%u maxgap=%.0fms | "
-            "frames=%llu%s | drains inside=%llu between=%llu [%s] unnamed=%u | session=%llu | refused=%llu | body %s",
+            "frames=%llu%s | drains inside=%llu between=%llu [%s] unnamed=%u | session=%llu | refused=%llu | "
+            "late walker=%llu clump=%llu | body %s",
             elapsedMs / 1000.0, g_win.ticks[kMenu], g_win.ticks[kGameplay], g_win.ticks[kOther], g_win.worldCount,
             g_win.sameFrame, c.maxGapMs, static_cast<unsigned long long>(c.frames),
             window && ::IsIconic(window) ? " (window minimized)" : "",
             static_cast<unsigned long long>(c.drainsInside), static_cast<unsigned long long>(c.drainsBetween),
             dispatches, g_win.unnamed, static_cast<unsigned long long>(c.sessionTicks),
-            static_cast<unsigned long long>(c.refused), body);
+            static_cast<unsigned long long>(c.refused), Late(LC::Reader::Walker), Late(LC::Reader::Clump), body);
 
     if (most != kGameplay || (g_walk && !moving)) return;
     if (g_win.ticks[kGameplay] * 1000.0 / elapsedMs > g_fpsCap * 0.75) ++g_fastLines;
@@ -344,6 +356,12 @@ void AfterTick(void* world, float deltaSeconds) {
     ++g_win.ticks[g_kind];
     NoteWorld(world, deltaSeconds);
     SampleBody();
+    // A quit to the menu says the totals, with or without a session to end.
+    if (g_kind == kGameplay) g_played = true;
+    if (g_kind == kMenu && g_played) {
+        g_played = false;
+        SayTotals();
+    }
     if (g_fpsCap > 0 && g_kind == kGameplay) DriveFpsCap();
     if (g_minimize) DriveMinimize();
 
@@ -378,7 +396,8 @@ void OnBoot() {
     coop::rig_ready::milestones.Add(&OnMilestone);
     coop::session_ended::surfaces.Add(&SayTotals);
     g_armed.store(true, std::memory_order_release);
-    if (!ue_wrap::world_tick::Install(&BeforeTick, &AfterTick)) {
+    LC::SetCounting(true);
+    if (!ue_wrap::world_tick::SetProbe(&BeforeTick, &AfterTick)) {
         g_armed.store(false, std::memory_order_release);
         coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Fail, "the detour of the world's tick was refused");
         return;
@@ -408,6 +427,8 @@ void SayTotals() {
                 static_cast<unsigned long long>(c.sessionTicks), static_cast<unsigned long long>(c.refused), s.samples,
                 s.same, s.maxCm, s.MeanCm());
     }
+    UE_LOGI("tick-probe: SUMMARY late class answers: walker=%llu clump=%llu", Late(LC::Reader::Walker),
+            Late(LC::Reader::Clump));
 }
 
 }  // namespace coop::dev::tick_probe

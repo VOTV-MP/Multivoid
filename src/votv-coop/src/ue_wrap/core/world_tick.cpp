@@ -19,10 +19,17 @@ namespace {
 // UWorld::Tick(ELevelTick, float): this in rcx, the tick type in edx, the delta in xmm2.
 using TickFn = void(__fastcall*)(void* world, int tickType, float deltaSeconds);
 
-// Written once by Install, before the hook is enabled.
+// Written once, before the hook is enabled.
 TickFn g_original = nullptr;
-BeforeFn g_before = nullptr;
-AfterFn g_after = nullptr;
+
+// One pair of slots. Atomic: a pair may be filled after the other one put the hook in.
+struct Slots {
+    std::atomic<BeforeFn> before{nullptr};
+    std::atomic<AfterFn> after{nullptr};
+    bool taken = false;  // filled once
+};
+Slots g_own;
+Slots g_probe;
 
 // A stack overflow passes on, as the ProcessEvent firewall passes it: the guard page is gone for the thread.
 int Filter(unsigned long code) {
@@ -44,10 +51,17 @@ void CallSEH(void (*fn)(void*, float), void* world, float deltaSeconds, const ch
     }
 }
 
+void Run(const std::atomic<BeforeFn>& slot, void* world, float deltaSeconds, const char* which) {
+    if (BeforeFn const fn = slot.load(std::memory_order_acquire)) CallSEH(fn, world, deltaSeconds, which);
+}
+
+// The probe's pair is outermost, so it sees what the other pair did.
 void __fastcall TickDetour(void* world, int tickType, float deltaSeconds) {
-    if (g_before) CallSEH(g_before, world, deltaSeconds, "before");
+    Run(g_probe.before, world, deltaSeconds, "before");
+    Run(g_own.before, world, deltaSeconds, "before");
     g_original(world, tickType, deltaSeconds);
-    if (g_after) CallSEH(g_after, world, deltaSeconds, "after");
+    Run(g_own.after, world, deltaSeconds, "after");
+    Run(g_probe.after, world, deltaSeconds, "after");
 }
 
 bool Hook() {
@@ -69,17 +83,21 @@ bool Hook() {
     return true;
 }
 
+// Fills `slots` once, then puts the hook in if no call did yet.
+bool Fill(Slots& slots, BeforeFn before, AfterFn after) {
+    if (!slots.taken) {
+        slots.taken = true;
+        slots.before.store(before, std::memory_order_release);
+        slots.after.store(after, std::memory_order_release);
+    }
+    static const bool s_hooked = Hook();
+    return s_hooked;
+}
+
 }  // namespace
 
-bool Install(BeforeFn before, AfterFn after) {
-    static bool s_tried = false;
-    static bool s_ok = false;
-    if (s_tried) return s_ok;
-    s_tried = true;
-    g_before = before;
-    g_after = after;
-    s_ok = Hook();
-    return s_ok;
-}
+bool Install(BeforeFn before, AfterFn after) { return Fill(g_own, before, after); }
+
+bool SetProbe(BeforeFn before, AfterFn after) { return Fill(g_probe, before, after); }
 
 }  // namespace ue_wrap::world_tick

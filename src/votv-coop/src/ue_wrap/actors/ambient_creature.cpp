@@ -7,6 +7,7 @@
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/late_class.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -328,7 +329,10 @@ bool IsWalker(void* actor) {
     if (!game_thread::IsDefinitelyOffGameThread() && !g_walkerGroup)
         g_walkerGroup = class_ready::Watch(kNames, 1, &OnWalkerReady, &OnWalkerGone, nullptr);
     void* cls = g_walkerCls.load(std::memory_order_acquire);
-    if (!cls) return false;
+    if (!cls) {
+        if (late_class::Counting()) late_class::Note(late_class::Reader::Walker, R::ClassOf(actor), kNames[0], 8);
+        return false;
+    }
     if (g_walkerExactOnly.load(std::memory_order_relaxed)) return R::ClassOf(actor) == cls;
     return R::IsDescendantOfAny(R::ClassOf(actor), &cls, 1, 8);   // the wAlien subclasses too
 }

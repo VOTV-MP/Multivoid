@@ -6,7 +6,8 @@ CFG_FLAG(tick_probe, "tick_probe", "dev", false, "VOTVCOOP_TICK_PROBE",
     "world ticks by menu, gameplay or other world, frames presented, the drains of the posted-task queue inside a tick "
     "and between two (with the commonest functions that ran the latter), session ticks, ticks at which the world "
     "refuses spawns, the longest gap between ticks, and how the first other player's body moved from tick to tick; "
-    "'tick-probe: SUMMARY' lines at a session's end. Says 'rig: VERDICT tick-probe PASS' after 60 "
+    "the class tests answered before their class was listed; 'tick-probe: SUMMARY' lines at a session's end and at the "
+    "quit to the menu. Says 'rig: VERDICT tick-probe PASS' after 60 "
     "seconds of gameplay lines (75 with tick_probe_minimize), FAIL when the detour is refused.")
 CFG_INT(tick_probe_fps, "tick_probe_fps", "dev", 0, 0, 1000, "VOTVCOOP_TICK_PROBE_FPS",
     "With tick_probe: at the first gameplay world, r.VSync 0 and t.MaxFPS <n> once. 0 leaves the cap as it is.")

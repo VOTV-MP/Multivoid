@@ -8,6 +8,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"  // IsDefinitelyOffGameThread: where a base may resolve
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/core/late_class.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/object_index.h"  // the fuzzy dedupe: one class and its instances
@@ -144,6 +145,14 @@ inline void* TrashBitsPileCls() { return g_trashBitsPileCls.load(std::memory_ord
 inline void* GarbageClumpCls()  { return g_garbageClumpCls.load(std::memory_order_acquire); }
 inline void* ActorChipPileCls() { return g_actorChipPileCls.load(std::memory_order_acquire); }
 
+// Whether `cls` descends from the clump class. While that class is not listed the answer is no.
+bool DescendsFromClump(void* cls) {
+    void* const clump = GarbageClumpCls();
+    if (!clump && late_class::Counting())
+        late_class::Note(late_class::Reader::Clump, cls, L"prop_garbageClump_C", 16);
+    return WalksToBase(cls, clump);
+}
+
 // The per-class-name trash kind: a spawn burst asks this once per prop, so each distinct class
 // name resolves once the verdict is kept; a name the resolver does not hold is asked again (the
 // resolver remembers a known absence per world). Game-thread
@@ -174,7 +183,7 @@ TrashClassKind ResolveTrashClassKind(const std::wstring& className, class_resolv
     // the base resolves, which are their own class-index lookups while a trash base is unloaded.
     ResolveExtraBases();
     TrashClassKind k;
-    k.isClump = WalksToBase(cls, GarbageClumpCls());
+    k.isClump = DescendsFromClump(cls);
     k.isTrash = k.isClump || WalksToBase(cls, ActorChipPileCls());
     // A clump match cannot turn false; any other verdict stands only when both bases it was judged
     // against are known, since the class index can trail FindClass during a world load.
@@ -224,7 +233,7 @@ bool IsClassKeyedInteractable(void* cls) {
     if (IsClassDescendantOfProp(cls)) return true;
     ResolveExtraBases();
     return WalksToBase(cls, TrashBitsPileCls())
-        || WalksToBase(cls, GarbageClumpCls())
+        || DescendsFromClump(cls)
         || WalksToBase(cls, ActorChipPileCls());
 }
 
@@ -249,7 +258,7 @@ bool IsChipPile(void* obj) {
 bool IsGarbageClump(void* obj) {
     if (!obj) return false;
     ResolveExtraBases();
-    return WalksToBase(R::ClassOf(obj), GarbageClumpCls());
+    return DescendsFromClump(R::ClassOf(obj));
 }
 
 bool IsTrashActor(void* obj) {
