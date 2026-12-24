@@ -57,13 +57,13 @@ enum class Step { WaitReady, WaitMenu, Settle, Down, Up, WaitShown, Hand, Done }
 
 const char* StepWaits(Step s) {
     switch (s) {
-    case Step::WaitReady: return "the world's player, the pause menu and the watches to be up (the server arm: its session's milestone too)";
+    case Step::WaitReady: return "the world's player, the pause menu and the watches to be up (an arm's session milestone too)";
     case Step::WaitMenu:  return "the pause menu to open after the player's Escape event";
     case Step::Settle:    return "the pause menu's Settings button to be laid out and the posted pointer to be on it";
     case Step::Down:      return "the button-down message to be posted";
     case Step::Up:        return "the button to read pressed, and the button-up message to be posted";
     case Step::WaitShown: return "the settings screen to be shown by the pause menu and given the sections";
-    case Step::Hand:      return "the server arm";
+    case Step::Hand:      return "the arm the screen was handed to";
     case Step::Done:      return "nothing";
     }
     return "?";
@@ -72,8 +72,8 @@ const char* StepWaits(Step s) {
 // Game thread only: OnFrameTail is the pump's.
 Step      g_step = Step::WaitReady;
 uint64_t  g_stepMs = 0;
-bool      g_server = false;   // the server arm is on: it judges the screen once it stands
-bool      g_ready = false;    // the server arm's session milestone was said: hosting at the host, joined at a client
+void (*g_arm)() = nullptr;    // the arm the screen is handed to once it stands, null for the pause arm alone
+bool      g_ready = false;    // the arm's session milestone was said: hosting at the host, joined at a client
 PC::Aim   g_aim;
 ue_wrap::CachedObjRef g_menu;     // the pause menu, held once it is seen so its loss is told
 
@@ -153,8 +153,8 @@ void JudgeHandledClick(void* shown, void* active) {
 }
 
 void Tick() {
-    if (g_step == Step::Hand) {   // the server arm keeps its own bounds
-        server::Tick();
+    if (g_step == Step::Hand) {   // the arm keeps its own bounds
+        g_arm();
         return;
     }
     if (g_step == Step::Done) return;
@@ -172,7 +172,7 @@ void Tick() {
 
     switch (g_step) {
     case Step::WaitReady: {
-        if (g_server && !g_ready) return;   // the Escape would open the menu in a world that is still loading
+        if (g_arm && !g_ready) return;   // the Escape would open the menu in a world that is still loading
         if (!coop::players::Registry::Get().Local()) return;
         void* menu = ue_wrap::ui_menu::PauseMenu();
         if (!menu) return;
@@ -265,8 +265,8 @@ void Tick() {
             if (PC::ClickHandled(g_aim)) JudgeHandledClick(shown, active);
             return;
         }
-        if (g_server) {
-            UE_LOGI("%s: pause: the screen %p stands with the sections; the server arm takes over", kTag, shown);
+        if (g_arm) {
+            UE_LOGI("%s: pause: the screen %p stands with the sections; the arm takes over", kTag, shown);
             Go(Step::Hand);
             return;
         }
@@ -313,9 +313,17 @@ void OnMilestone(const char* milestone) {
     if (m == "hosting" || m == "joined") g_ready = true;
 }
 
-void OnFrameTail(bool server) {
-    g_server = server;
+void OnFrameTail(void (*arm)()) {
+    g_arm = arm;
     Tick();
+}
+
+void Reopen() {
+    g_ready = false;
+    g_menu.Reset();
+    ui::native_pointer::Release();
+    PC::Forget(g_aim);
+    Go(Step::WaitReady);
 }
 
 }  // namespace coop::dev::mod_settings_drill::detail::pause

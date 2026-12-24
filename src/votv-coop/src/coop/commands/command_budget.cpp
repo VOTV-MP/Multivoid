@@ -16,14 +16,17 @@ namespace {
 constexpr coop::net::IntentBudget kLines{3.0f, 2.0f};
 // One press of Apply sends a /set for each rule he moved; after every rule at once, one line in three seconds.
 constexpr float kRulesPerSecond = 1.0f / 3.0f;
+bool g_devOneBudget = false;   // game thread, as every Take
 
 }  // namespace
+
+void DevOneBudget(bool on) { g_devOneBudget = on; }
 
 bool SenderBudget::Take(const Registry& reg, std::string_view line, uint64_t nowMs) {
     const ParsedLine parsed = SplitLine(line);
     const Alias* alias = nullptr;
     const CommandSpec* const root = parsed.words.empty() ? nullptr : reg.FindRoot(parsed.words[0], &alias);
-    if (root != nullptr && (root->name == "set" || root->name == "reset"))
+    if (root != nullptr && (root->name == "set" || root->name == "reset") && !g_devOneBudget)
         return rules_.Take({static_cast<float>(coop::config_registry::ServerRuleCount()), kRulesPerSecond}, nowMs);
     return lines_.Take(kLines, nowMs);
 }

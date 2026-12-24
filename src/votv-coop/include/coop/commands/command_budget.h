@@ -12,6 +12,9 @@ namespace coop::commands {
 
 class Registry;
 
+// Dev: while on, every line takes from the lines' bucket, a /set too (a drill's red arm).
+void DevOneBudget(bool on);
+
 class SenderBudget {
 public:
     // One line at `nowMs`, its command found in `reg` as the dispatcher finds it. False: over the budget, nothing spent.

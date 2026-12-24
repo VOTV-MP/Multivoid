@@ -1,11 +1,12 @@
 // ui/mod_settings/mod_settings_state.cpp -- what each row of the mod's sections shows and allows, in ONE pass (ApplyStates). The
 // rule is StateFor (mod_settings_detail.h), a pure function of the session's side, what the row's config declares and whether
-// this player holds the right to it; this file is the only place that applies it, and the game's search box is read here too, so a row has exactly one writer of its
-// visibility per pass. See ui/mod_settings/mod_settings.h. Game thread.
+// this player holds the right to it; this file is the only place that applies it, and the game's search box is read here
+// too, so a row has exactly one writer of its visibility per pass. See ui/mod_settings/mod_settings.h. Game thread.
 
 #include "ui/mod_settings/mod_settings.h"
 
 #include "mod_settings_detail.h"
+#include "mod_settings_host_rows.h"
 #include "mod_settings_part.h"
 
 #include "coop/config/config.h"
@@ -313,6 +314,8 @@ void SubscribeStates() {
 }
 
 }  // namespace detail
+
+void DevPageWritesOwnFile(bool on) { detail::host_rows::DevOwnWrite(on); }
 
 void DevStatesOff(bool off) { detail::g_devStatesOff = off; }
 void DevServerRowsOff(bool off) { detail::g_devRowsOff = off; }

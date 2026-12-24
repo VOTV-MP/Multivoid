@@ -23,6 +23,7 @@
 #include "ue_wrap/core/log.h"
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -68,6 +69,8 @@ SetResult RefuseResult(const char* what, const Row* row) {
     UE_LOGW("config: %s %s REFUSED -- it is what the mod came to, and the mod alone writes it", what, row->key);
     return SetResult::Refused;
 }
+
+std::atomic<bool> g_devClientDoor{false};
 
 // A joined player changes a rule by a line to the host, which the host may refuse: no door by name writes his own file.
 SetResult RefuseJoined(const char* what, const Row* row) {
@@ -376,9 +379,11 @@ SetResult ResetValue(const config_registry::StringRow& row) {
     return internal::ResetValueAt(internal::LiveIniPath(), row.row);
 }
 
+void DevOpenClientDoor(bool on) { g_devClientDoor.store(on); }
+
 SetResult SetServerRow(const config_registry::Row* row, const char* value) {
     if (!config_registry::IsServerScope(row)) return SetResult::Refused;
-    if (SessionLayerSide() == SessionSide::Client) return RefuseJoined("SET", row);
+    if (SessionLayerSide() == SessionSide::Client && !g_devClientDoor.load()) return RefuseJoined("SET", row);
     return internal::SetValueAt(internal::LiveIniPath(), row, value);
 }
 SetResult ResetServerRow(const config_registry::Row* row) {

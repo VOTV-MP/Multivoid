@@ -12,6 +12,9 @@ inline constexpr const char* kCheatsSwitchNode = "multivoid.set.cheats";
 
 inline constexpr const char* kExplicitOnly[] = {kCheatsSwitchNode};
 
+// Dev: while on, a wildcard opens these nodes too (a drill's red arm).
+void DevWildcardOpensExplicit(bool on);
+
 // `node` is compared as given: lower-case, as Evaluate holds it.
 inline constexpr bool IsExplicitOnly(std::string_view node) {
     for (const char* only : kExplicitOnly)

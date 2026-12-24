@@ -246,6 +246,8 @@ void  DevForgetNothing(bool on);
 void DevStatesOff(bool off);
 // Dev: while on, the config's notice that the server rows changed reaches nobody: the open screen does not follow a put.
 void DevServerRowsOff(bool off);
+// Dev: while on, a joined player's Apply writes a rule through SetServerRow instead of sending it (a drill's red arm).
+void DevPageWritesOwnFile(bool on);
 // The game's search box takes `text` and its change handler runs, as typing does; empty clears it. False when it cannot be done.
 bool DevSetSearch(const wchar_t* text);
 // The screen's "I'm feeling lucky" and Reset buttons, pressed as their bound events: false when the call was refused.

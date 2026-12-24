@@ -24,13 +24,19 @@ void Fill(const CR::Row* row, const std::string& now, std::vector<Option>& out) 
 const char* ForEveryoneWords() { return L10N_MARK("(for everyone)"); }
 const char* NowWords() { return L10N_MARK("(now: %s)"); }
 
+namespace {
+bool g_devWritesOwnFile = false;
+}  // namespace
+
 bool Put(const CR::Row* row, const std::string& token) {
-    if (CF::SessionLayerSide() == CF::SessionSide::Client) {
+    if (CF::SessionLayerSide() == CF::SessionSide::Client && !g_devWritesOwnFile) {
         coop::command_sync::Submit("set " + std::string(row->key) + " " + token);
         return true;
     }
     return CF::SetServerRow(row, token.c_str()) != CF::SetResult::Refused;
 }
+
+void DevOwnWrite(bool on) { g_devWritesOwnFile = on; }
 
 void OptionsPlayerLimit(std::vector<Option>& out) { Fill(CR::rows::net_max_players.row, {}, out); }
 void OptionsCheats(std::vector<Option>& out) { Fill(CR::rows::net_allow_player_cheats.row, {}, out); }

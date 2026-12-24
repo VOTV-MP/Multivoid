@@ -63,9 +63,11 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 // away, for the binds arm, or the boot's return before the menu is installed, or the thanks roll left shown under its row, for
 // the menuline arm, or the state function kept off, for the server arm, or two rows of the expected order swapped, an act staged
 // as a value, the microphone row kept up or the Forget answer clearing nothing, for the headers arm, or the preview drawn under
-// the style Off, for the nameplates arm.
+// the style Off, for the nameplates arm; for the guestrules arm a guest's page writing his own file with the config's door
+// open, a wildcard opening the cheats switch, or one budget for every command line.
 enum class RedArm {
-    Off, Back, Binds, Escape, Owned, MenuLine, Thanks, Server, Headers, ActStaged, MeterAlways, OffDraws, ForgetNothing
+    Off, Back, Binds, Escape, Owned, MenuLine, Thanks, Server, Headers, ActStaged, MeterAlways, OffDraws, ForgetNothing,
+    GuestOwnWrite, CheatsWildcard, GuestBudget
 };
 RedArm RedNow();
 
@@ -213,10 +215,13 @@ void OnFrameTail();
 // The pause arm: the drill that opens the pause menu in a gameplay world, presses its Settings button, and says whether the screen
 // that is shown took the sections. Once per frame tail while the arm is on. Game thread.
 namespace pause {
-// `server`: the arm hands over to server::Tick once the sections stand in the screen it opened, instead of ending on the pause verdict.
-void OnFrameTail(bool server);
-// A session milestone (rig_ready.h): the server arm sends its Escape only after `hosting` (the host) or `joined` (a client).
+// `arm`: called once per frame tail once the sections stand in the screen it opened, instead of ending on the pause verdict;
+// null for the pause arm alone.
+void OnFrameTail(void (*arm)());
+// A session milestone (rig_ready.h): an arm's Escape is sent only after `hosting` (the host) or `joined` (a client).
 void OnMilestone(const char* milestone);
+// The screen is opened again after a new milestone, for an arm whose session ended under it and begins anew.
+void Reopen();
 // The player's Escape event, which opens the pause menu; false when the local player has no such event.
 bool SendEscape();
 // The game's own resume, which closes it; false when there is no pause menu or it has no such event.
@@ -227,6 +232,14 @@ bool Resume();
 // Settings at the host and at the client of one run, and says `rig: VERDICT mod-settings-server`. Feed gives it the process's session, once per frame tail; Tick is one step, called by the pause arm
 // once the sections stand. Game thread.
 namespace server {
+void Feed(coop::net::Session* session);
+void Tick();
+}
+
+// The guestrules arm (mod_settings_drill_guestrules.cpp and _guest.cpp): a guest the host trusts with the co-op rules changes
+// them from his own Settings, on a host and a client of one session; `rig: VERDICT mod-settings-guestrules`. Feed gives the
+// session and pumps the two peers' chat lines, once per frame tail; Tick is one step, called by the pause arm.
+namespace guestrules {
 void Feed(coop::net::Session* session);
 void Tick();
 }

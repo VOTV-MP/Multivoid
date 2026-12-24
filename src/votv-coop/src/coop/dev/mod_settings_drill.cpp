@@ -142,7 +142,7 @@ const char* StepWaits(Step s) {
     return "?";
 }
 
-enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Pictures, Nameplates, MenuLine, Server };
+enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Pictures, Nameplates, MenuLine, Server, GuestRules };
 
 Mode ModeNow() {
     static const Mode m = [] {
@@ -150,7 +150,7 @@ Mode ModeNow() {
         return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : v == "binds" ? Mode::Binds
              : v == "binds_pause" ? Mode::BindsPause : v == "profile" ? Mode::Profile : v == "headers" ? Mode::Headers
              : v == "pictures" ? Mode::Pictures : v == "nameplates" ? Mode::Nameplates : v == "menuline" ? Mode::MenuLine
-             : v == "server" ? Mode::Server : Mode::Off;
+             : v == "server" ? Mode::Server : v == "guestrules" ? Mode::GuestRules : Mode::Off;
     }();
     return m;
 }
@@ -692,7 +692,12 @@ void OnFrameTail(coop::net::Session* session) {
     if (mode == Mode::Off) return;
     if (mode == Mode::Pause || mode == Mode::Server) {
         detail::server::Feed(session);
-        detail::pause::OnFrameTail(mode == Mode::Server);
+        detail::pause::OnFrameTail(mode == Mode::Server ? &detail::server::Tick : nullptr);
+        return;
+    }
+    if (mode == Mode::GuestRules) {
+        detail::guestrules::Feed(session);
+        detail::pause::OnFrameTail(&detail::guestrules::Tick);
         return;
     }
     if (mode == Mode::Binds || mode == Mode::BindsPause) {
@@ -726,7 +731,9 @@ RedArm RedNow() {
              : v == "menuline" ? RedArm::MenuLine : v == "thanks" ? RedArm::Thanks : v == "server" ? RedArm::Server
              : v == "headers" ? RedArm::Headers : v == "act_staged" ? RedArm::ActStaged
              : v == "meter_always" ? RedArm::MeterAlways : v == "off_draws" ? RedArm::OffDraws
-             : v == "red_forget_nothing" ? RedArm::ForgetNothing : RedArm::Off;
+             : v == "red_forget_nothing" ? RedArm::ForgetNothing : v == "guest_rules_own_write" ? RedArm::GuestOwnWrite
+             : v == "cheats_switch_wildcard" ? RedArm::CheatsWildcard : v == "guest_rules_budget" ? RedArm::GuestBudget
+             : RedArm::Off;
     }();
     return r;
 }

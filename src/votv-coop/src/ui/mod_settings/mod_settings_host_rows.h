@@ -23,6 +23,7 @@ namespace CF = coop::config;
 // A rule's new value. The host's goes to his own file and this game; a joined player's is a line to the host, and the page
 // shows what the host then holds. False when the writer refused it.
 bool Put(const CR::Row* row, const std::string& token);
+void DevOwnWrite(bool on);   // Put writes a joined player's own file (a drill's red arm)
 
 // What a row's value is read as and written as. The game's Reset leaves every one of these rows alone (they are rules other people
 // live under), so none has a reset.

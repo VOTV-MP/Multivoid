@@ -110,9 +110,9 @@ SetResult ResetValue(const config_registry::StringRow& row);
 // in the table, a row that is not server-scope (no local row is set by name), or on a joined client.
 SetResult SetServerRow(const config_registry::Row* row, const char* value);
 SetResult ResetServerRow(const config_registry::Row* row);
-// SetForSession for such a row, and its undo: the session's value goes back to what this install gives under it
-// (BelowSessionText, sanitised), with no line of the ini written or removed. Host in a session only; a later SetValue or
-// ResetValue of the row replaces it. HeldNotSaved when taken. `by`, for the line that announces it: a guest's slot, or 0.
+void DevOpenClientDoor(bool on);
+// SetForSession for such a row, and its undo: back to BelowSessionText (sanitised), no line of the ini written. Host in a
+// session only; a later SetValue or ResetValue replaces it. HeldNotSaved when taken. `by`: the guest's slot, or 0.
 SetResult SetServerRowForSession(const config_registry::Row* row, const char* value, uint8_t by = 0);
 SetResult ResetServerRowForSession(const config_registry::Row* row, uint8_t by = 0);
 

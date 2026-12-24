@@ -4,9 +4,12 @@
 
 #include "coop/permissions/explicit_only.h"
 
+#include <atomic>
+
 namespace coop::permissions {
 namespace {
 
+std::atomic<bool> g_devWildcardOpens{false};
 constexpr size_t kStackQueryBytes = 256;
 
 char LowerAscii(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c; }
@@ -59,6 +62,8 @@ Decision RunChain(const Resolved& r, std::string_view query) {
 }
 
 }  // namespace
+
+void DevWildcardOpensExplicit(bool on) { g_devWildcardOpens.store(on); }
 
 // Ported from LuckPerms common/src/main/java/me/lucko/luckperms/common/model/PermissionHolder.java:284-297 (MIT, THIRD-PARTY-NOTICES.md).
 void ResolveInheritedNodes(const Model& m, const Holder& start, const ContextSet& subject, int64_t now,
@@ -123,7 +128,7 @@ Decision Evaluate(const Resolved& r, std::string_view permission, bool owner) {
         query = heapBuf;
     }
 
-    Decision d = IsExplicitOnly(query) ? Direct(r, query) : RunChain(r, query);
+    Decision d = IsExplicitOnly(query) && !g_devWildcardOpens.load() ? Direct(r, query) : RunChain(r, query);
     // Ported from LuckPerms common/minecraft/src/main/java/me/lucko/luckperms/common/minecraft/calculator/ServerOwnerProcessor.java:36-48 (MIT, THIRD-PARTY-NOTICES.md).
     if (d.value == Tristate::Undefined && owner) {
         d.value = Tristate::True;

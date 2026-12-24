@@ -96,7 +96,7 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
-CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|pictures|nameplates|menuline|server", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
+CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|pictures|nameplates|menuline|server|guestrules", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
     "Drill (one peer, drill_cursor on). menu (solo, at the main menu): opens the game's settings screen through the main "
     "menu's own Settings handler and changes four of the mod's rows (a checkbox, a float slider, a combo, a text row) with "
     "posted mouse messages and keys, presses Apply and judges that the config holds each new value, each row's subscriber "
@@ -147,8 +147,12 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "stops following with the subscriber off, Reset all leaves them; at the client none is shown and the Hosting and Co-op "
     "rules areas are hidden (the control finds them with the state function off), a direct write and a sent ServerSetting leave "
     "the session's value, the search finds only rows of ours and the lucky button changes none; takes the pictures server-host "
-    "and server-client; ends on the client's 'rig: VERDICT mod-settings-server'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|owned|menuline|thanks|server|headers|act_staged|meter_always|off_draws|red_forget_nothing", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+    "and server-client; ends on the client's 'rig: VERDICT mod-settings-server'. "
+    "guestrules (host and client of one session, in a world, drill_cursor on both): the guest's Settings with no right "
+    "show no rule row; the host grants the rights and the guest moves all the rules and presses Apply; a row moved under "
+    "him, a right taken and given, `multivoid.*` with three refused lines, a join again and the game's end follow; ends on "
+    "the guest's 'rig: VERDICT mod-settings-guestrules' PASS, or either peer's FAIL or INVALID.")
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|owned|menuline|thanks|server|headers|act_staged|meter_always|off_draws|red_forget_nothing|guest_rules_own_write|cheats_switch_wildcard|guest_rules_budget", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
@@ -164,7 +168,11 @@ CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|ba
     "value for the act, so the drill must FAIL at the press. meter_always (with headers): the microphone row is kept up in "
     "Push to talk, so the drill must FAIL at that row. off_draws (with nameplates): the preview draws a plate under "
     "the style Off, so the drill must FAIL at the Off step. red_forget_nothing (with headers): the Forget dialog's Forget "
-    "clears nothing, so the drill must FAIL at that step.")
+    "clears nothing, so the drill must FAIL at that step. guest_rules_own_write (with guestrules): the guest's Apply writes "
+    "through the row's own writer with its door open, so his own file changes and the drill must FAIL right after Apply. "
+    "cheats_switch_wildcard (with guestrules): a wildcard opens the cheats switch too, so the drill must FAIL at "
+    "`multivoid.*`. guest_rules_budget (with guestrules): every line takes from one budget, so the host drops some of the "
+    "guest's Apply and the drill must FAIL on its line.")
 CFG_FLAG(drill_drop_first_press, "drill_drop_first_press", "dev", false, "VOTVCOOP_DRILL_DROP_FIRST_PRESS",
     "Developer red arm of the posted-click press check (never set otherwise): the first button-down a drill posts in the run "
     "is not posted, as a press Slate never took. A drill that waits for its button to read pressed (the mod-settings drills) "
