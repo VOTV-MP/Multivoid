@@ -954,7 +954,6 @@ msgid "Backdrop"
 msgstr "底框"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "Backup skin"
 msgstr "备用皮肤"
 
@@ -1773,7 +1772,6 @@ msgid "How many can play at once, you included. A lower number removes nobody wh
 msgstr "可同时游玩的人数，包括你。调低人数不会踢出已经在游戏中的玩家。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "How you look. Players who don't have a skin mod see your backup skin."
 msgstr "你的外观。没有安装对应皮肤模组的玩家会看到你的备用皮肤。"
 
@@ -2612,9 +2610,8 @@ msgid "Players (%1$d/%2$d)"
 msgstr "玩家（%1$d/%2$d）"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "Players who don't have your skin see this one."
-msgstr "没有你所用皮肤的玩家会看到这个皮肤。"
+msgstr "未安装你当前皮肤的玩家会看到这个皮肤。"
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Playing"
@@ -3060,6 +3057,10 @@ msgstr "皮肤"
 #, c-format
 msgid "Skin '%s' is not installed here -- keeping your current one"
 msgstr "这里没有安装皮肤“%s”——继续使用你当前的皮肤"
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Skin (not installed)"
+msgstr "皮肤（未安装）"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Skin change messages"

@@ -211,9 +211,10 @@ void RequestSkins() {
 void OnSkin(int slot) {
     Validate();
     if (!g_owner.Shown() || !g_pageBuilt) return;
-    const std::string& shown = coop::skin_shown::Of(slot).shown;
-    if (!shown.empty()) ui::skin_thumbs::Request({shown});
-    Redraw(M::ApplySkin(slot));
+    const M::Change change = M::ApplySkin(slot);
+    const M::Entry* e = M::At(M::RankOfSlot(slot));
+    if (e && !e->shown.empty()) ui::skin_thumbs::Request({e->shown});
+    Redraw(change);
 }
 
 // ---- the page's close work -----------------------------------------------------------------------------------------

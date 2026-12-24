@@ -23,6 +23,9 @@ void SetInitialSkin(const std::string& pick, const std::string& backup);
 // The local skin name (game thread -- the Join builder / puppet baseline path).
 const std::string& LocalSkinName();
 
+// The name this body wears here: the pick, else the backup, else the stock body (game thread; it may load).
+const std::string& BodySkin();
+
 // Render-thread-safe copy of LocalSkinName.
 std::string LocalSkinNameCopy();
 

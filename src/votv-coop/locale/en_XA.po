@@ -2352,6 +2352,9 @@ msgstr "[[Skin]]"
 msgid "Skin '%s' is not installed here -- keeping your current one"
 msgstr "[[Skin '%s' is not installed here -- keeping your current one]]"
 
+msgid "Skin (not installed)"
+msgstr "[[Skin (not installed)]]"
+
 msgid "Skin change messages"
 msgstr "[[Skin change messages]]"
 

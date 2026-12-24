@@ -21,7 +21,7 @@ struct Entry {
     unsigned short playerNo = 0;
     std::string    nick;        // UTF-8
     std::string    worn;        // the skin their record says they wear; empty = nothing said
-    std::string    shown;       // the skin on their body and picture (coop/player/skin_shown); empty = the native body
+    std::string    shown;       // the skin on their body and picture (one's own from local_body); "" = the native body
     bool           notHere = false;  // the pak they wear cannot be worn on this machine
     uint32_t       color = 0;   // nick_color's packed colour; 0 = the default
     int            ping = -1;

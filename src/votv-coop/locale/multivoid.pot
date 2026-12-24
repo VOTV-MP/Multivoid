@@ -3051,6 +3051,10 @@ msgstr ""
 msgid "Skin '%s' is not installed here -- keeping your current one"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Skin (not installed)"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Skin change messages"
 msgstr ""

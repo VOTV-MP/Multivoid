@@ -29,12 +29,13 @@ inline void* FramedRow(void* col, const ue_wrap::FLinearColor& fill, void** outB
 }
 
 // A framed row whose left text is `label` and whose right text is the value, the label `labelWeight` wide to the value's 1.
-// Returns the value's text block.
-inline void* ValueRow(void* col, const wchar_t* label, void** outBox, float labelWeight = 1.f) {
+// Returns the value's text block, and the label's in `outLabel` for a label that changes.
+inline void* ValueRow(void* col, const wchar_t* label, void** outBox, float labelWeight = 1.f, void** outLabel = nullptr) {
     namespace NS = ui::native_screen;
     void* const hb = FramedRow(col, NS::RowBg(), outBox);
     if (!hb) return nullptr;
-    NS::AddText(hb, label, 12, NS::Text(), NS::kJustLeft, labelWeight);
+    void* const labelText = NS::AddText(hb, label, 12, NS::Text(), NS::kJustLeft, labelWeight);
+    if (outLabel) *outLabel = labelText;
     return NS::AddText(hb, L"", 12, NS::Value(), NS::kJustLeft, 1.f);
 }
 

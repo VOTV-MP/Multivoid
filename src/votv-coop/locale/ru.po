@@ -976,7 +976,6 @@ msgid "Backdrop"
 msgstr "Подложка"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "Backup skin"
 msgstr "Запасной скин"
 
@@ -1797,9 +1796,8 @@ msgid "How many can play at once, you included. A lower number removes nobody wh
 msgstr "Сколько человек может играть одновременно, считая вас. Если уменьшить, уже вошедшие останутся."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "How you look. Players who don't have a skin mod see your backup skin."
-msgstr "Так вы выглядите. Игроки без мода с этим скином видят ваш запасной скин."
+msgstr "Так вы выглядите. Те, у кого нет мода с этим скином, видят ваш запасной скин."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
@@ -2636,7 +2634,6 @@ msgid "Players (%1$d/%2$d)"
 msgstr "Игроки (%1$d/%2$d)"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "Players who don't have your skin see this one."
 msgstr "Его видят игроки, у которых нет вашего скина."
 
@@ -3084,6 +3081,10 @@ msgstr "Скин"
 #, c-format
 msgid "Skin '%s' is not installed here -- keeping your current one"
 msgstr "Скин «%s» здесь не установлен -- остаётся текущий"
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Skin (not installed)"
+msgstr "Скин (не установлен)"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Skin change messages"

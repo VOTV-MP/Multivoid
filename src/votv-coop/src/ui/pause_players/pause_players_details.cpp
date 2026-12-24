@@ -73,6 +73,7 @@ struct Widgets {
     void* connection = nullptr;
     void* ping = nullptr;
     void* skin = nullptr;
+    void* skinLabel = nullptr;     // says so while the skin cannot be worn here: the column has no room for another row
     void* voiceHead = nullptr;     // the sub-head, the volume row (another player's only) and the mute row under it
     void* voiceHeadText = nullptr;
     void* volumeBox = nullptr;
@@ -106,7 +107,7 @@ struct Held {
     int                         ownVis = -1;
     int                         slot = -1;
     float                       volume = -1.f;
-    std::optional<std::wstring> title, connection, ping, skin, percent, voiceHead, muteLabel, own, desc;
+    std::optional<std::wstring> title, connection, ping, skin, skinLabel, percent, voiceHead, muteLabel, own, desc;
 };
 Held g_held;
 
@@ -338,11 +339,11 @@ bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn, void* donor
     void *b1, *b2, *b3;
     g_w.connection = kit::ValueRow(col, Wide(l10n::T("Connection")).c_str(), &b1);
     g_w.ping = kit::ValueRow(col, Wide(l10n::T("Ping")).c_str(), &b2);
-    g_w.skin = kit::ValueRow(col, Wide(l10n::T("Skin")).c_str(), &b3);
+    g_w.skin = kit::ValueRow(col, Wide(l10n::T("Skin")).c_str(), &b3, 1.f, &g_w.skinLabel);
     void* headFrame = nullptr;
     void* const headHb = kit::FramedRow(col, NS::RowBg(), &headFrame);
     g_w.voiceHeadText = headHb ? NS::AddText(headHb, L"", 12, NS::Accent(), NS::kJustLeft, 1.f) : nullptr;
-    if (!g_w.title || !g_w.connection || !g_w.ping || !g_w.skin || !g_w.voiceHeadText) {
+    if (!g_w.title || !g_w.connection || !g_w.ping || !g_w.skin || !g_w.skinLabel || !g_w.voiceHeadText) {
         UE_LOGE("pause_players: the details column did not build");
         return false;
     }
@@ -410,6 +411,8 @@ void DetailsRefresh() {
     ui::link_format::FormatPing(e->ping, e->link, ping, sizeof(ping));
     cache::PutText(g_w.ping, g_held.ping, noLink ? std::wstring(L"-") : Wide(ping));
     cache::PutText(g_w.skin, g_held.skin, Wide(e->worn.empty() ? l10n::T("Default") : e->worn.c_str()));
+    cache::PutText(g_w.skinLabel, g_held.skinLabel,
+                   Wide(e->notHere ? l10n::T("Skin (not installed)") : l10n::T("Skin")));
     ShowRightsBlock();
 
     const M::Entry* voice = VoiceTarget();

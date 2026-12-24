@@ -3,11 +3,14 @@
 #include "ui/pause_players/pause_players_model.h"
 
 #include "coop/moderation/moderation.h"
+#include "coop/net/skin_record.h"
 #include "coop/permissions/permission_host.h"
+#include "coop/player/local_body.h"
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/player/skin_registry.h"
 #include "coop/player/skin_shown.h"
 #include "coop/voice/voice_chat.h"
 
@@ -72,9 +75,17 @@ bool Moderator(int slot, unsigned short playerNo) {
     return !id.empty() && coop::permissions::host::ModeratesOf(id);
 }
 
-// The skin facts of a slot, as coop/player/skin_shown decided them.
-void TakeShown(Entry& e, int slot) {
-    const coop::skin_shown::State& s = coop::skin_shown::Of(slot);
+// The skin facts of a row: one's own from the body's owner (coop/player/local_body), since a guest's own ledger row
+// holds no record; another player's as coop/player/skin_shown decided them.
+void TakeShown(Entry& e) {
+    if (e.isLocal) {
+        const coop::net::SkinRecord& record = coop::local_body::LocalSkinRecord();
+        e.worn = coop::net::WornName(record, &coop::skins::BackupName);
+        e.shown = coop::local_body::BodySkin();
+        e.notHere = record.tag == 1 && e.shown != record.value;
+        return;
+    }
+    const coop::skin_shown::State& s = coop::skin_shown::Of(e.slot);
     e.worn = s.worn;
     e.shown = s.shown;
     e.notHere = s.notHere;
@@ -85,12 +96,12 @@ Entry FromRow(const coop::roster::Row& r) {
     e.slot = r.slot;
     e.playerNo = r.playerNo;
     e.nick = r.nick;
-    TakeShown(e, r.slot);
     e.color = r.isLocal ? coop::nick_color::LocalPacked() : coop::nick_color::PackedForSlot(r.slot);
     e.ping = r.ping;
     e.link = r.linkKind;
     e.isHost = r.isHost;
     e.isLocal = r.isLocal;
+    TakeShown(e);
     e.worldReady = r.worldReady;
     e.muted = r.muted;
     e.moderator = g_viewerIsHost && !r.isHost && Moderator(r.slot, r.playerNo);
@@ -186,7 +197,7 @@ Change ApplySkin(int slot) {
     const int i = IndexOfSlot(slot);
     if (i < 0) return {};
     Entry e = g_rows[static_cast<size_t>(i)];
-    TakeShown(e, slot);
+    TakeShown(e);
     return Apply(e);
 }
 

@@ -78,6 +78,17 @@ const coop::net::SkinRecord& LocalSkinRecord() { return g_record; }
 
 const std::string& LocalSkinName() { return g_skin; }
 
+// THE CHOICE AND THE WORN BODY ARE TWO VALUES. `g_skin` is what the player CHOSE: it is persisted, announced and
+// restored from the ini, and nothing local may overwrite it. What this body can put on is DERIVED from whether the
+// choice resolves here: writing a fallback back into `g_skin` would turn a momentary observation (a texture not yet
+// loaded in the join window) into a permanent verdict and take the skin off every peer that could render it.
+// The answer is the last probe's for a few seconds, so a missing pak keeps the body on the backup until one finds it.
+const std::string& BodySkin() {
+    static const std::string stock(coop::skins::kNativeSkinName);
+    if (coop::client_model::CanWearSkin(g_skin)) return g_skin;
+    return coop::client_model::CanWearSkin(g_backup) ? g_backup : stock;
+}
+
 std::string LocalSkinNameCopy() {
     std::lock_guard<std::mutex> lk(g_uiMutex);
     return g_skinUi;
@@ -189,22 +200,9 @@ void Tick() {
         UE_LOGI("local_body: native kel mesh captured (%p) for pawn %p", g_native, g_pawn);
     }
 
-    // THE CHOICE AND THE WORN BODY ARE TWO VALUES. `g_skin` is what the player CHOSE: it is
-    // persisted, announced and restored from the ini, and nothing local may overwrite it.
-    // What this body can actually put on is DERIVED every tick from whether the choice
-    // resolves here. Writing a fallback back into `g_skin` would turn a local, momentary
-    // observation into a global, permanent verdict: a texture that had not finished loading
-    // in the join window, a deferral the resolver expects a retry to heal, would destroy the
-    // player's saved skin and take it off every peer that COULD render it.
-    //
-    // The question is asked each tick and its answer is the last probe's for a few seconds, so
-    // a missing pak keeps the body on the backup: it moves to the pick only when a probe finds it.
-    static const std::string stock(coop::skins::kNativeSkinName);
-    const bool cannotWear = !coop::client_model::CanWearSkin(g_skin);
-    // Where the choice cannot be worn here, the body wears the backup, and dr_kel where that cannot either.
-    const std::string* body = &g_skin;
-    if (cannotWear) body = coop::client_model::CanWearSkin(g_backup) ? &g_backup : &stock;
-    const std::string& worn = *body;
+    // Asked each tick (BodySkin): the body moves to the pick once a probe finds it.
+    const std::string& worn = BodySkin();
+    const bool cannotWear = worn != g_skin;
     if (cannotWear && g_lastUnwearable != g_skin) {
         // ONCE PER CHOICE, not per tick: this is reached every tick while a chosen pak is
         // missing, and the peers are told nothing because the CHOICE still stands -- one that
