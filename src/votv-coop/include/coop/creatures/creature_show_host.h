@@ -7,6 +7,7 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "ue_wrap/core/types.h"
 
 namespace coop::net {
 class Session;
@@ -31,9 +32,26 @@ void OnPeerLeft(int slot);
 // The last guest left, or the session ended: the hooks and the marks go off, and everything kept goes.
 void OnDisconnect();
 
+// A guest that struck a creature may have played the blow's own look already (hit_target_creature), so the host's
+// copy of it goes to every other guest. Held round the creature's addDamage: a sound or an effect of `creature` placed
+// exactly at `struck` passes the guest of `slot` by; everything else of that run goes to all. A slot under 1 holds
+// nothing back. The hold-back goes by the place alone, not by what the striker's machine played. Game thread.
+class ScopedSwing {
+public:
+    ScopedSwing(const void* creature, const ue_wrap::FVector& struck, int slot);
+    ~ScopedSwing();
+    ScopedSwing(const ScopedSwing&) = delete;
+    ScopedSwing& operator=(const ScopedSwing&) = delete;
+
+private:
+    const void* before_;  // what was held before this one
+    ue_wrap::FVector beforeStruck_;
+    int beforeSlot_;
+};
+
 // [dev] The drill's seam: `observer` is called for each show put on the wire, and under a red arm that keeps one off it
-// for the show that would have gone, with the slot it went to, -1 for every ready guest. Null for none; off, a send
-// costs one pointer test.
+// for the show that would have gone, with the slot it went to, -1 for a fan-out to the ready guests. Null for none;
+// off, a send costs one pointer test.
 using SentObserver = void (*)(const coop::net::CreatureShowPayload& p, int slot);
 void SetSentObserver(SentObserver observer);
 

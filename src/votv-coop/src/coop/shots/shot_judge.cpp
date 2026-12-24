@@ -404,7 +404,7 @@ void ApplyEntry(uint8_t slot, SlotState& st, const Row& row, ring::Entry& sh, co
     uint32_t done = 0;
     if (isCreature) {
         for (uint8_t i = 0; i < e.count; ++i) {
-            if (!coop::hit_target_creature::HostApply(e.targetEid, p)) break;
+            if (!coop::hit_target_creature::HostApply(e.targetEid, p, slot)) break;
             ++done;
             if (!coop::hit_target_creature::HostTarget(e.targetEid)) break;   // it died: no more calls
         }

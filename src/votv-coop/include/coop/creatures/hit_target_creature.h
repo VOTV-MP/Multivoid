@@ -30,9 +30,9 @@ uint32_t ClientClaim(const ue_wrap::script_gate::Call& c, coop::hit_intent::Swin
 // HOST: the live parked-family creature the element id names, else null.
 void* HostTarget(uint32_t eid);
 
-// HOST: run the creature's own addDamage with a null damager, with the damage the judge allowed. False when the call
-// did not run.
-bool HostApply(uint32_t eid, const coop::net::HitIntentPayload& judged);
+// HOST: run the creature's own addDamage with a null damager, with the damage the judge allowed. `swinger` is the guest
+// the host's copy of the blow's own look is held back from, -1 for none. False when the call did not run.
+bool HostApply(uint32_t eid, const coop::net::HitIntentPayload& judged, int swinger);
 
 // Net disconnect: the once-per-session log latch is forgotten.
 void OnDisconnect();

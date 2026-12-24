@@ -2,6 +2,7 @@
 
 #include "coop/creatures/hit_target_creature.h"
 
+#include "coop/creatures/creature_show_host.h"  // ScopedSwing
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -41,18 +42,22 @@ void SayPredicted(const wchar_t* function) {
     UE_LOGI("creature_hit_intent: predicted %ls", function);
 }
 
-// The cosmetic half of a hit: the family's feedback at once, so the swing does not wait on the host. Only the zombie
-// family has one; the fossilhound's single hit sound sits in a refused resume.
+// The creatures whose feedback a swinger's machine plays at once: the zombie family. The fossilhound's single hit sound
+// sits in a refused resume.
+bool FeedbackPredicted(void* creature) {
+    void* zombie = ue_wrap::object_index::ClassByName(P::name::NpcClass_Zombie);
+    return zombie && R::IsDescendantOfAny(R::ClassOf(creature), &zombie, 1);
+}
+
+// The cosmetic half of a hit: the family's feedback at once, so the swing does not wait on the host.
 // Source plays a melee swing's impact effect on both sides and its damage on the server alone
 // (reference/source-sdk-2013/src/game/shared/hl2mp/weapon_hl2mpbasebasebludgeon.cpp:149-172), and withholds the
 // server's copy of the shooter's own sounds from the shooter (reference/source-sdk-2013/src/game/shared/
-// basecombatweapon_shared.cpp:1925-1930). This takes the first half: the swinger's feedback is local, health and
-// death are the host's. The second half, delivering the server's copy to every peer but the swinger, is not taken: the
-// host's own call plays its own feedback, a third client sees none, and a swing the host refuses has already shown its
-// feedback.
+// basecombatweapon_shared.cpp:1925-1930). Both halves are taken, for a swing and for a gun's hit: the striker's
+// feedback is local, health and death are the host's, and the host's copy of that feedback goes to every other guest
+// (creature_show_host::ScopedSwing). A hit the host refuses has already shown its feedback.
 void Predict(void* mirror, const FVector& hitLoc) {
-    void* zombie = ue_wrap::object_index::ClassByName(P::name::NpcClass_Zombie);
-    if (!zombie || !R::IsDescendantOfAny(R::ClassOf(mirror), &zombie, 1)) return;
+    if (!FeedbackPredicted(mirror)) return;
     if (const wchar_t* played = ue_wrap::zombie::PlayHitFeedback(mirror, hitLoc)) SayPredicted(played);
 }
 
@@ -80,11 +85,13 @@ uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing) {
 
 void* HostTarget(uint32_t eid) { return CreatureOf(eid); }
 
-bool HostApply(uint32_t eid, const coop::net::HitIntentPayload& judged) {
+bool HostApply(uint32_t eid, const coop::net::HitIntentPayload& judged, int swinger) {
     void* creature = CreatureOf(eid);
     if (!creature) return false;
     const FVector hitLoc{judged.hitLoc[0], judged.hitLoc[1], judged.hitLoc[2]};
     const FVector impact{judged.impact[0], judged.impact[1], judged.impact[2]};
+    const coop::creature_show_host::ScopedSwing swing(creature, hitLoc,
+                                                      FeedbackPredicted(creature) ? swinger : -1);
     return ue_wrap::int_objects::InvokeAddDamage(creature, nullptr, judged.damage, hitLoc, impact);
 }
 

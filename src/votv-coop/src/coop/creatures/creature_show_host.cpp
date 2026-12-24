@@ -168,6 +168,9 @@ size_t g_unlistedSaid = 0;
 N::IntentBucket g_allActs;
 bool g_anyMarked = false;
 uint32_t g_sent = 0;
+const void* g_struck = nullptr;  // the creature a swing is held round (ScopedSwing)
+ue_wrap::FVector g_struckAt{};
+int g_swinger = -1;              // that swing's guest; under 1 none
 SentObserver g_observer = nullptr;  // [dev] the drill's
 bool g_sendingKept = false;         // [dev] an act a birth kept is going out
 bool g_losing = false;              // [dev] red birth: that act is not put on the wire
@@ -284,11 +287,19 @@ bool Encode(const T::Lists& lists, void* creature, uint32_t eid, const Act& act,
     return false;
 }
 
-// To `slot`, or to every world-ready guest (-1). With no world-ready guest there is nobody to tell: a joiner reads the
-// states.
-bool Put(const N::CreatureShowPayload& p, int slot) {
+// The guest a show passes by: the swinger, for a sound or an effect of the creature he struck placed where he struck.
+int SwingerOf(const void* creature, const Act& act) {
+    if (g_swinger < 1 || creature != g_struck) return -1;
+    if (act.op != N::kCreatureShowSoundAt && act.op != N::kCreatureShowEffectAt) return -1;
+    return std::memcmp(act.place, &g_struckAt, sizeof(act.place)) == 0 ? g_swinger : -1;
+}
+
+// To `slot`, or to every world-ready guest (-1) but `skip`. With no world-ready guest there is nobody to tell: a joiner
+// reads the states.
+bool Put(const N::CreatureShowPayload& p, int slot, int skip = -1) {
     N::Session* const s = g_session;
     if (!s) return false;
+    if (skip >= 1 && !s->AnyWorldReadyPeer(skip)) return true;  // the striker is the only guest
     if (g_losing || coop::dev::show_red::SendsNothing()) {
         if (g_observer) g_observer(p, slot);
         return true;
@@ -297,8 +308,8 @@ bool Put(const N::CreatureShowPayload& p, int slot) {
     if (slot >= 0) {
         if (!s->SendReliableToSlot(slot, N::ReliableKind::CreatureShow, &p, length)) return false;
     } else {
-        if (!s->AnyWorldReadyPeer()) return true;
-        if (!s->SendReliable(N::ReliableKind::CreatureShow, &p, length)) return false;
+        if (!s->AnyWorldReadyPeer(skip)) return true;
+        if (!s->SendReliable(N::ReliableKind::CreatureShow, &p, length, skip)) return false;
     }
     ++g_sent;
     if (g_observer) g_observer(p, slot);
@@ -317,7 +328,7 @@ void Send(void* creature, uint32_t eid, const Act& act, int slot) {
     const bool state = IsState(act);
     const bool affordable = state ? record.states.Take(kCreatureBudget, now)
                                   : record.acts.Take(kCreatureBudget, now) && g_allActs.Take(kAllBudget, now);
-    if (affordable && Put(p, slot)) return;
+    if (affordable && Put(p, slot, slot < 0 ? SwingerOf(creature, act) : -1)) return;
     if (!state) return Drop(affordable ? Why::Refused : Why::Budget);
     if (p.component < kMaxComponents) record.marked[slot < 0 ? 0 : slot] |= uint64_t{1} << p.component;
     g_anyMarked = true;
@@ -740,6 +751,19 @@ void OnPeerLeft(int slot) {
         record.marked[slot] = 0;
         record.looksMarked &= static_cast<uint16_t>(~(1u << slot));
     }
+}
+
+ScopedSwing::ScopedSwing(const void* creature, const ue_wrap::FVector& struck, int slot)
+    : before_(g_struck), beforeStruck_(g_struckAt), beforeSlot_(g_swinger) {
+    g_struck = creature;
+    g_struckAt = struck;
+    g_swinger = slot;
+}
+
+ScopedSwing::~ScopedSwing() {
+    g_struck = before_;
+    g_struckAt = beforeStruck_;
+    g_swinger = beforeSlot_;
 }
 
 void SetSentObserver(SentObserver observer) { g_observer = observer; }

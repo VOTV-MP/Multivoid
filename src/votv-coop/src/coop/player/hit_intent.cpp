@@ -265,7 +265,7 @@ bool Serve(coop::net::Session& s, int slot, const Queued& q) {
         name = R::ClassNameOf(target);
     }
     const bool applied = kind == TargetKind::Piece ? coop::hit_target_building::HostApply(p.targetEid, judged)
-                                                  : coop::hit_target_creature::HostApply(p.targetEid, judged);
+                                                  : coop::hit_target_creature::HostApply(p.targetEid, judged, slot);
     if (!applied) return Refuse(slot, "addDamage did not run");
     ++g_applied;
     if (say) {
