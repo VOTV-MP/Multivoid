@@ -197,4 +197,36 @@ bool SetScreenModel(const std::wstring& name) {
     return off >= 0 && ue_wrap::field_io::WriteFStringField(screen, off, name);
 }
 
+bool SetScreenPrinter(void* printer) {
+    void* const screen = Screen();
+    const int32_t off = Off(screen, L"printer");
+    if (off < 0) return false;
+    std::memcpy(static_cast<uint8_t*>(screen) + off, &printer, sizeof(printer));
+    return true;
+}
+
+ScreenAt::ScreenAt(void* printer) {
+    if (!ScreenModel(name_)) return;
+    was_ = Get<void*>(Screen(), L"printer");
+    if (was_ && !R::IsLive(was_)) was_ = nullptr;
+    wasIdx_ = was_ ? R::InternalIndexOf(was_) : -1;
+    set_ = was_ != printer && SetScreenPrinter(printer);
+}
+
+ScreenAt::~ScreenAt() {
+    if (!set_) return;
+    if (was_ && !R::IsLiveByIndex(was_, wasIdx_)) was_ = nullptr;
+    SetScreenPrinter(was_);
+    SetScreenModel(name_);
+    // The screen's own `info` writes the name and the counts of its printer's model; without a model it has none to read.
+    const int32_t verts = Off(was_, L"sumOfVerts");
+    const int32_t model = Off(was_, L"meshName");
+    if (verts < 0 || model < 0 || At<ArrayWords>(was_, model).num <= 1) return;
+    void* const screen = Screen();
+    void* const fn = screen ? R::FindDispatchFunctionCached(R::ClassOf(screen), L"info") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    const ArrayWords words = At<ArrayWords>(was_, verts);
+    if (fn && f.valid() && f.SetRaw(L"totalVerts", &words, sizeof(words))) ue_wrap::Call(screen, f);
+}
+
 }  // namespace ue_wrap::printed_model

@@ -62,4 +62,24 @@ bool Import(const std::wstring& path, Imported& out);
 bool ScreenModel(std::wstring& name);
 bool SetScreenModel(const std::wstring& name);
 
+// The game has one printer screen for all printers and keeps in it the printer it was last opened at; selectMesh takes the
+// model's settings (its physical material, its lamp) by the name of THAT printer's model. Opening the screen does this.
+bool SetScreenPrinter(void* printer);
+
+// For a print no player started at the screen: it looks at `printer` for the scope's life, then at the one it had, whose
+// model's name and counts it shows again.
+class ScreenAt {
+public:
+    explicit ScreenAt(void* printer);
+    ~ScreenAt();
+    ScreenAt(const ScreenAt&) = delete;
+    ScreenAt& operator=(const ScreenAt&) = delete;
+
+private:
+    void* was_ = nullptr;
+    int32_t wasIdx_ = -1;
+    std::wstring name_;
+    bool set_ = false;
+};
+
 }  // namespace ue_wrap::printed_model

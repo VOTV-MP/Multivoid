@@ -22,6 +22,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
+#include "ue_wrap/devices/printed_model.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_procmesh.h"
@@ -412,8 +413,8 @@ void OnAsk(int senderSlot, const coop::net::PrintAskPayload& p) {
     }
     // The host's printer takes the model as the client's did, from the host's own file, and prints it.
     g_asker = senderSlot;
-    const bool sel = SelectMesh(printer, name);
-    const bool ran = sel && CallNoArgs(printer, L"print");
+    bool ran = false;
+    const bool sel = PrintUnattended(printer, name, &ran);
     g_asker = -1;
     ++g_printsRun;
     const bool started = g_jobs.count(printer) != 0;
@@ -422,6 +423,17 @@ void OnAsk(int senderSlot, const coop::net::PrintAskPayload& p) {
             p.printerEid, sel ? 1 : 0, ran ? 1 : 0, started ? 1 : 0);
     Reply(senderSlot, p.printerEid, started ? N::kPrintReplyPrinting : N::kPrintReplyNoModel);
 }
+
+namespace detail {
+
+bool PrintUnattended(void* printer, const std::wstring& name, bool* ran) {
+    const ue_wrap::printed_model::ScreenAt at(printer);
+    const bool sel = SelectMesh(printer, name);
+    *ran = sel && CallNoArgs(printer, L"print");
+    return sel;
+}
+
+}  // namespace detail
 
 namespace dev {
 
@@ -438,6 +450,12 @@ bool HostLastEnd(HostEndView& out) {
     if (!g_hasEnd) return false;
     out = g_lastEnd;
     return true;
+}
+
+bool PrintAsAsked(uint32_t printerEid, const std::wstring& name) {
+    bool ran = false;
+    void* const printer = ActorOf(printerEid);
+    return printer && PrintUnattended(printer, name, &ran) && ran;
 }
 
 bool SlotInReach(int slot, uint32_t printerEid) {

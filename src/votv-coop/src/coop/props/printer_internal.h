@@ -98,6 +98,9 @@ void* ActorOf(uint32_t eid);
 // The game's own selectMesh on `printer` with `name`, run as this lane's (the gates let it through). False when it did not
 // dispatch.
 bool SelectMesh(void* printer, const std::wstring& name);
+// HOST: selects and prints for somebody who is not at this machine's printer screen, with the model's own settings. Whether
+// the choice ran; `ran` whether the print did.
+bool PrintUnattended(void* printer, const std::wstring& name, bool* ran);
 
 template <size_t M>
 uint8_t PutText(char (&dst)[M], const std::string& s) {

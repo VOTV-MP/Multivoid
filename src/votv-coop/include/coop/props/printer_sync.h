@@ -15,6 +15,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace coop::net {
 class Session;
@@ -72,6 +73,9 @@ bool HostLastEnd(HostEndView& out);
 
 // HOST: whether the puppet of `slot` stands within the printer's reach of the printer with element id `printerEid`.
 bool SlotInReach(int slot, uint32_t printerEid);
+
+// HOST: prints `name` on that printer by the road of a guest's ask, past the checks of the asker. Whether the print ran.
+bool PrintAsAsked(uint32_t printerEid, const std::wstring& name);
 
 // CLIENT: the mirror of the host's job, when one stands. `real` is built from a folder that holds the model, else a
 // box. `drawn` is the reveal the first section material holds now (`drawnRead` false when there is none or it is
