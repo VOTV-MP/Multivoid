@@ -5244,7 +5244,7 @@ static_assert(sizeof(CrematorHitPayload) == 40, "CrematorHitPayload must be 40 b
 static_assert(sizeof(CrematorHitPayload) <= 256 - 20 - 8, "CrematorHitPayload must fit in one reliable datagram");
 
 // WispGrab, host to one victim: the host's wisp is grabbing this client's puppet; the host
-// neutralized its own false grab and tells the victim to ragdoll-die after a fixed delay. The
+// tells the victim to ragdoll-die after a fixed delay. The
 // receiver requires slot 0 as sender and its own element id as victim.
 struct WispGrabPayload {
     uint32_t victimElementId;  // the addressed peer's Player Element id (self-verify == own)

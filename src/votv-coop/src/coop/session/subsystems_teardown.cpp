@@ -44,7 +44,7 @@
 #include "coop/player/level_visit.h"
 #include "coop/player/puppet_hide.h"
 #include "coop/player/sleep_sync.h"
-#include "coop/creatures/wisp_attack_sync.h"  // Killer Wisp coop: host detect + neutralize + relay
+#include "coop/creatures/wisp_attack_sync.h"  // Killer Wisp coop: the host's pick, close and relay
 #include "coop/creatures/wisp_grab_hold.h"  // Killer Wisp: grab-window body placement (per-slot/full teardown)
 #include "coop/creatures/wisp_tear_mirror.h"  // Killer Wisp coop: victim kill + tear mirror
 #include "coop/items/player_inventory_sync.h"  // per-player inventory (host file scaffold)
@@ -335,7 +335,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::level_visit::OnDisconnect(edge);
     coop::puppet_hide::OnDisconnect();  // every copy hidden for a dream or a visit is shown
     coop::sleep_rest::OnDisconnect(edge);  // the session ended: a rest goes back; a host's last client left: its sleep is declared again
-    coop::wisp_attack_sync::OnDisconnect(edge);  // the damage refusal, the picks and windows; on LastPeerLeft the pending despawns stay
+    coop::wisp_attack_sync::OnDisconnect(edge);  // the picks and the victims taken; on LastPeerLeft the open grab windows stay
     coop::wisp_tear_mirror::OnDisconnect();  // clear any armed victim-death deadline
     coop::wisp_grab_hold::OnDisconnect();  // release a live self-grab (un-strand MOVE_None) and drop the holds
     coop::player_inventory_sync::OnDisconnect();  // client: clear the send-dedup and any pending apply; host: nothing
