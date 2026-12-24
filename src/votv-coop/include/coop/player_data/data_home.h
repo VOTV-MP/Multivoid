@@ -11,14 +11,18 @@
 
 namespace coop::data_home {
 
-// Once. `modDir` "" takes nothing over.
-void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash);
+// Once. `modDir` "" takes nothing over. `binding` is this PC's (coop/net/machine_id.h).
+void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const std::string& binding);
 
 // Any thread. Nowhere before Settle.
 Home Of(const std::wstring& unit);
 
 // `folder\unit` by Of, "" when the unit has no home. Any thread.
 std::wstring PathOf(const std::wstring& unit);
+
+// What the rights of the server folder `unit` are judged by (adoption's SealRuleIn). Judges nothing before
+// Settle. Any thread.
+home_seal::Rule SealRuleOf(const std::wstring& unit);
 
 // What is still to be told or asked. Any thread.
 Pending ToTell();

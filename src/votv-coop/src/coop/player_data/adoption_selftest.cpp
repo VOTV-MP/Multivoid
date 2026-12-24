@@ -30,7 +30,7 @@ struct Case {
     fs::path Old(const wchar_t* rel) const { return root / L"old" / rel; }
     fs::path New(const wchar_t* rel) const { return root / L"new" / rel; }
     Table Start(const Seams& seams = {}) const {
-        return Adopt((root / L"old").native(), (root / L"new").native(), hash, seams, true);
+        return Adopt((root / L"old").native(), (root / L"new").native(), hash, "pc", seams, true);
     }
     // The mod's folder without the mark.
     Files OldFiles() const {
@@ -38,10 +38,11 @@ struct Case {
         std::erase_if(files, [](const std::string& f) { return f.starts_with("adopted.txt="); });
         return files;
     }
-    // The data folder's files, with the time cut off a renamed-aside name.
+    // The data folder's files but the server folders' seals, with the time cut off a renamed-aside name.
     Files NewFiles() const {
         const std::string mark = ".replaced-";
         Files files = Tree(New(L""));
+        std::erase_if(files, [](const std::string& f) { return f.find("/home=") != std::string::npos; });
         for (std::string& f : files)
             if (const size_t at = f.find(mark); at != std::string::npos)
                 f.erase(at + mark.size() - 1, f.find_first_of("/=", at) - (at + mark.size() - 1));
@@ -173,9 +174,24 @@ bool RunSelftest(HashFn hash) {
     {
         const Case c = Make(scratch, L"same", hash);
         PutInstall(c);
-        const Table t = Adopt(c.Old(L"").native(), c.Old(L"").native(), hash, {}, true);
-        check(Quiet(t) && InData(t, kIniUnit) && Tree(c.Old(L"")) == kInstall,
-              "one folder under both names takes nothing over and writes no mark");
+        const Table t = Adopt(c.Old(L"").native(), c.Old(L"").native(), hash, "pc", {}, true);
+        check(Quiet(t) && InData(t, kIniUnit) && Tree(c.Old(L"")) == kInstall && !SealRuleIn(t, kServer).judged,
+              "one folder under both names takes nothing over, writes no mark and judges no seal");
+    }
+    {
+        const Case c = Make(scratch, L"seal", hash);
+        Put(c.Old(L"multivoid_servers/s1/bans.json"), "b");
+        Put(c.Old(L"multivoid_servers/s1/home"), "bound=elsewhere\n");
+        Table t = c.Start();
+        const fs::path sealed = c.New(L"multivoid_servers/s1");
+        check(home_seal::Read(sealed, "pc") == home_seal::Seal::Own && SealRuleIn(t, kServer).judged &&
+                  !SealRuleIn(t, kServer).oldCopy && t.pending.copiedServers == Units{kServer},
+              "a server folder's copy is sealed as this PC's, not as its old folder was, and is judged");
+        Put(c.Old(L"multivoid_servers/s1/home"), "bound=another\n");
+        t = c.Start();
+        check(t.pending.copiedServers == Units{kServer} && t.pending.differ.empty() &&
+                  home_seal::Read(c.Old(L"multivoid_servers/s1"), "another") == home_seal::Seal::Own,
+              "a seal is no part of a server folder's digest, and the old one's is left as it is");
     }
     {
         const Case c = Make(scratch, L"emptied", hash);
@@ -335,10 +351,11 @@ bool RunSelftest(HashFn hash) {
         Put(c.Old(L"multivoid.ini"), "i");
         c.Start();
         Put(c.Old(L"content_servers.txt"), "c");
-        const Table t = Adopt(c.Old(L"").native(), std::wstring(), hash, {}, true);
+        const Table t = Adopt(c.Old(L"").native(), std::wstring(), hash, "pc", {}, true);
         check(t.pending.unusable && HomeIn(t, kIniUnit).folder == t.mod && HomeIn(t, kIniUnit).oldCopy &&
                   HomeIn(t, kContentServersUnit).folder == t.mod && !HomeIn(t, kContentServersUnit).oldCopy &&
-                  c.NewFiles() == Files{"multivoid.ini=i"},
+                  c.NewFiles() == Files{"multivoid.ini=i"} && !SealRuleIn(t, kServer).judged &&
+                  !SealRuleIn(t, kServer).oldCopy && SealRuleIn(t, kIniUnit).oldCopy,
               "with no data folder all is the mod's, and what was taken over is an old copy");
     }
     fs::remove_all(scratch, ec);

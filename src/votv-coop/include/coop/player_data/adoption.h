@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "coop/player_data/home_seal.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -53,6 +55,8 @@ struct Table {
     std::wstring mod;                   // the mod's folder, "" when there is none
     std::wstring data;                  // the data folder, "" when it cannot be made or read
     std::vector<std::wstring> fromMod;  // units, or kServersUnit for all of them, used from the mod's folder
+    std::string binding;                // this PC's, which a server folder's seal is written and judged with
+    bool oneFolder = false;             // the data folder is the mod's own: its seals are not judged
     Pending pending;
 };
 
@@ -65,12 +69,17 @@ struct Seams {
 
 // Takes every unit of `modDir` that `dataDir` has not met into it, and answers where each one lives.
 // `dataDir` "" or one that cannot be read: nothing is taken. The two the same folder: nothing to take.
-// `quiet` keeps a selftest's runs out of the log.
-Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const Seams& seams = {},
-            bool quiet = false);
+// A server folder's copy is sealed with `binding` (coop/player_data/home_seal.h); the seal is no part of a
+// unit's digest, and the old folder's own is not carried over. `quiet` keeps a selftest's runs out of the log.
+Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const std::string& binding,
+            const Seams& seams = {}, bool quiet = false);
 
 // Where `unit` lives by `table`.
 Home HomeIn(const Table& table, std::wstring_view unit);
+
+// What the rights of the server folder `unit` are judged by: its seal counts where it stands in the data
+// folder and that is not the mod's own; an old copy is shut.
+home_seal::Rule SealRuleIn(const Table& table, std::wstring_view unit);
 
 // The player closed the notice about `unit`: its line turns to done and it leaves the lists. False when
 // nothing of it waited to be told or the line could not be written, so the notice comes again.

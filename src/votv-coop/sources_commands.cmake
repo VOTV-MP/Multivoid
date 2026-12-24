@@ -62,6 +62,7 @@ set(VOTVCOOP_COMMANDS_SOURCES
     src/coop/permissions/permissions_selftest.cpp
     src/coop/permissions/permissions_cases_context.cpp
     src/coop/permissions/permissions_cases_store.cpp
+    src/coop/permissions/permissions_cases_seal.cpp
     src/coop/permissions/permissions_cases_inheritance.cpp
     src/coop/permissions/permissions_cases_resolution.cpp
     src/coop/permissions/permissions_cases_files.cpp

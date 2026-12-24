@@ -16,6 +16,7 @@
 #include "coop/permissions/action_log.h"
 #include "coop/permissions/permission_edit.h"
 #include "coop/permissions/rights_view.h"
+#include "coop/player_data/home_seal.h"
 
 #include <cstdint>
 #include <functional>
@@ -31,7 +32,10 @@ namespace coop::permissions::host {
 // LuckPerms does, so that subject has no server) and the folder. The store loads whole or not at all
 // (ShouldLoad): with any problem the published model is empty and BROKEN, and every check but the
 // console's is refused until the store is fixed (`Reload` after fixing it). A server with no store
-// is not broken: the defaults apply. `serverId` is the hosted server's id. TimelineThread.
+// is not broken: the defaults apply. A store that is SEALED OUT (coop/player_data/home_seal.h: its rights
+// are not this PC's) is not read; it answers every check as a broken one, and no edit or reload reads it
+// either. A server folder with an empty store is sealed as this PC's. `serverId` is the hosted server's
+// id. TimelineThread.
 void OnHostStart(const std::wstring& serverDir, std::string serverId);
 
 // The decision for `playerId` (32 hex) on `node`: the resolved chain's True / False, else
@@ -79,8 +83,9 @@ struct ApplyResult {
 };
 
 // One edit of one holder, in this order: no running hosted session (NoSession); adopt a pending
-// publish; no server folder; read the store's texts from DISK (a folder or a file it cannot read,
-// a stem that is no group name or player id, each refuse the edit before anything else); PlanEdit
+// publish; no server folder; read the store's texts from DISK (a sealed out store, a folder or a
+// file it cannot read, a stem that is no group name or player id, each refuse the edit before
+// anything else); PlanEdit
 // with the host's own id as the owner and the live subject; then NoChange publishes the disk's
 // reading, a refusal answers its reason, a change is written (one file, whole), published (the
 // loader's reading of the files), logged and appended to `<folder>\permissions\actions.jsonl` as
@@ -95,8 +100,8 @@ ApplyResult Apply(const HolderKey& key, const std::function<bool(Model& copy, st
 
 // Reads the store from disk and, when it loads whole, makes it the live model (and clears the
 // broken flag): the lines say "Reloaded: <g> groups, <u> users." or the problems, the live model
-// kept. Empty when there is no running hosted session: the caller answers that. `actorId` is
-// logged. GAME THREAD.
+// kept. A sealed out store is refused and not read. Empty when there is no running hosted session:
+// the caller answers that. `actorId` is logged. GAME THREAD.
 std::vector<std::string> Reload(const std::string& actorId);
 
 // The live model, for `info` and `listgroups`. Valid until the next Apply, Reload or adoption: read
@@ -104,8 +109,17 @@ std::vector<std::string> Reload(const std::string& actorId);
 // empty one. GAME THREAD.
 const Model& Live();
 
-// The live model is the empty one of a store that did not load at the host start (and no reload has
-// loaded it since). GAME THREAD.
+// The live model is the empty one of a store that is not in force: it did not load at the host start (and
+// no reload has loaded it since), or it is sealed out. GAME THREAD.
 bool StoreBroken();
+
+// Whether the live store is sealed out, and why: rights made on another PC, or an old copy read because
+// the data folder cannot be. GAME THREAD.
+enum class Sealed : uint8_t { No, Foreign, OldCopy };
+Sealed StoreSealed();
+
+// The host says the rights in `serverDir` are his: the folder is sealed as this PC's by `seal`, and the
+// running session that hosts it reads them. False when the seal cannot be written. GAME THREAD.
+bool UseSealedRights(const std::wstring& serverDir, const home_seal::Rule& seal);
 
 }  // namespace coop::permissions::host

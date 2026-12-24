@@ -102,7 +102,7 @@ bool FilesUnder(const fs::path& root, std::vector<std::pair<std::wstring, fs::pa
 }
 
 // The unit's bytes hashed, as lower-case hex: a file's content, or a folder's files each with its name and
-// length before it.
+// length before it, the folder's own seal left out.
 bool Digest(const fs::path& unit, bool tree, HashFn hash, std::string& out) {
     std::string all;
     if (!tree) {
@@ -111,6 +111,7 @@ bool Digest(const fs::path& unit, bool tree, HashFn hash, std::string& out) {
         std::vector<std::pair<std::wstring, fs::path>> files;
         if (!FilesUnder(unit, files)) return false;
         for (const auto& [name, path] : files) {
+            if (SameName(name, home_seal::kFile)) continue;
             std::string bytes;
             if (!Slurp(path, bytes)) return false;
             all += Utf8(name) + '\0' + std::to_string(bytes.size()) + '\0' + bytes;
@@ -137,11 +138,12 @@ bool CopyUnit(const fs::path& from, const fs::path& to, bool tree) {
     std::error_code ec;
     if (!fs::create_directory(to, ec)) return false;
     for (fs::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
-        const fs::path target = to / it->path().lexically_relative(from);
+        const fs::path relative = it->path().lexically_relative(from);
+        const fs::path target = to / relative;
         std::error_code entry;
         if (it->is_directory(entry)) {
             fs::create_directories(target, entry);
-        } else if (it->is_regular_file(entry)) {
+        } else if (it->is_regular_file(entry) && !SameName(relative.native(), home_seal::kFile)) {
             if (!Slurp(it->path(), bytes) || !WriteNew(target, bytes)) return false;
         }
         if (entry) return false;
@@ -153,10 +155,11 @@ void Step(const Seams& seams, char done, const fs::path& at) {
     if (seams.after) seams.after(done, at);
 }
 
-// The unit copied into `<nw>.adopting-<pid>`, compared with its source and renamed `nw`, which is never
-// replaced: null, or why not. The source is left as it is, and a folder made for the copy goes again.
+// The unit copied into `<nw>.adopting-<pid>`, compared with its source, a server folder then sealed, and
+// renamed `nw`, which is never replaced: null, or why not. The source is left as it is, and a folder made for
+// the copy goes again.
 const char* CopyIn(const fs::path& old, const fs::path& nw, bool tree, const std::string& digest, HashFn hash,
-                   const Seams& seams) {
+                   const std::string& binding, const Seams& seams) {
     const fs::path temp = fs::path(nw.native() + kAdopting + std::to_wstring(::GetCurrentProcessId()));
     std::error_code ec;
     const bool madeParent = fs::create_directories(nw.parent_path(), ec);
@@ -165,6 +168,7 @@ const char* CopyIn(const fs::path& old, const fs::path& nw, bool tree, const std
     if (ec) why = "its folder cannot be made";
     else if (!CopyUnit(old, temp, tree)) why = "it cannot be copied";
     else if (!Digest(temp, tree, hash, copied) || copied != digest) why = "the copy differs from its source";
+    else if (tree && !home_seal::Write(temp, binding)) why = "the copy cannot be sealed";
     if (!why) {
         Step(seams, 'a', temp);
         if (!atomic_file::Commit(temp, nw, atomic_file::Mode::CreateOnly).ok()) why = "the copy cannot take its name";
@@ -305,7 +309,7 @@ void TakeOld(Table& table, Marks& marks, const std::wstring& unit, bool tree, co
         }
         Step(seams, 'r', aside);
     }
-    if (const char* why = CopyIn(old, nw, tree, digest, hash, seams)) {
+    if (const char* why = CopyIn(old, nw, tree, digest, hash, table.binding, seams)) {
         if (!aside.empty() && atomic_file::Commit(aside, nw, atomic_file::Mode::CreateOnly).ok()) {
             if (!quiet)
                 UE_LOGW("data_home: %ls is not taken from the mod's folder (%s) -- what stood in the data folder "
@@ -360,7 +364,7 @@ void TakeUnit(Table& table, Marks& marks, const std::wstring& unit, bool tree, H
     bool compare = true;
     if (there == Kind::Absent) {
         // A copy that fails beside a unit which appeared meanwhile (two games starting) is compared with it.
-        if (const char* why = CopyIn(old, nw, tree, digest, hash, seams)) {
+        if (const char* why = CopyIn(old, nw, tree, digest, hash, table.binding, seams)) {
             if (KindOf(nw, tree) != Kind::Right) {
                 UseOld(table, unit, why, quiet);
                 return;
@@ -403,9 +407,11 @@ bool Readable(const fs::path& folder) {
 
 }  // namespace
 
-Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const Seams& seams, bool quiet) {
+Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const std::string& binding,
+            const Seams& seams, bool quiet) {
     Table table;
     table.mod = modDir;
+    table.binding = binding;
     Marks marks = ReadMarks(modDir);
     if (dataDir.empty() || !Readable(dataDir)) {
         table.pending.unusable = true;
@@ -422,7 +428,9 @@ Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash
     }
     table.data = dataDir;
     std::error_code ec;
-    if (modDir.empty() || fs::equivalent(modDir, dataDir, ec)) return table;
+    if (modDir.empty()) return table;
+    table.oneFolder = fs::equivalent(modDir, dataDir, ec);
+    if (table.oneFolder) return table;
     table.pending.readOnly = !Writable(dataDir);
     if (table.pending.readOnly && !quiet)
         UE_LOGW("data_home: %ls can be read and not written -- what is in it is used, and changes are not saved",
@@ -457,6 +465,12 @@ Home HomeIn(const Table& table, std::wstring_view unit) {
         unit.size() > allServers.size() && SameName(unit.substr(0, allServers.size()), allServers);
     if (Listed(table.fromMod, unit) || (aServer && Listed(table.fromMod, kServersUnit))) return {table.mod, false};
     return {table.data, false};
+}
+
+home_seal::Rule SealRuleIn(const Table& table, std::wstring_view unit) {
+    const Home home = HomeIn(table, unit);
+    const bool judged = !home.oldCopy && !table.data.empty() && !table.oneFolder && home.folder == table.data;
+    return {judged, home.oldCopy, table.binding};
 }
 
 bool Told(Table& table, const std::wstring& unit) {

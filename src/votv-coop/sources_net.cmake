@@ -24,6 +24,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/player_data/player_data_dir.cpp
     src/coop/player_data/adoption.cpp
     src/coop/player_data/data_home.cpp
+    src/coop/player_data/home_seal.cpp
     src/coop/net/session.cpp
     src/coop/net/session_receive.cpp
     src/coop/net/session_streams.cpp

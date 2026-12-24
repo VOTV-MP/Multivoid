@@ -84,7 +84,8 @@ void ReplyTo(const coop::commands::Caller& to, std::string_view line);
 void OnReply(const coop::net::CommandReplyPayload& p);
 
 // The words this machine shows for a reply line, which travels in English: its own language for the replies the mod
-// translates where they are read (the cheats being off, a right not given), else `asItCame`. Any thread.
+// translates where they are read (the cheats being off, a right not given, rights sealed out), else `asItCame`.
+// Any thread.
 std::wstring Worded(std::string_view line, const std::wstring& asItCame);
 
 // The observers of every delivered reply line: the Players page, which shows the answer to its own press, and the dev

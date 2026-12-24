@@ -35,6 +35,7 @@
 #include "coop/net/session.h"
 #include "coop/permissions/action_log.h"
 #include "coop/permissions/moderators.h"
+#include "coop/permissions/permission_files.h"
 #include "coop/permissions/permission_host.h"
 #include "coop/permissions/rights_lines.h"
 #include "coop/player/players_registry.h"
@@ -279,6 +280,7 @@ coop::commands::mv::Ports RealMvPorts() {
     p.reload = &coop::permissions::host::Reload;
     p.live = &coop::permissions::host::Live;
     p.storeBroken = &coop::permissions::host::StoreBroken;
+    p.storeSealed = [] { return coop::permissions::host::StoreSealed() != coop::permissions::host::Sealed::No; };
     p.recordNick = &RecordNick;
     p.allows = &coop::permissions::host::Allows;
     p.hostHoldsLog = &HostHoldsLog;
@@ -434,7 +436,8 @@ void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_relea
 std::wstring Worded(std::string_view line, const std::wstring& asItCame) {
     for (const std::string_view whole :
          {coop::commands::kCheatsOff, coop::commands::kGetOutFirst, coop::commands::kNoFirmGround,
-          coop::permissions::rights::kOnlyHostGives})
+          coop::permissions::rights::kOnlyHostGives,
+          coop::permissions::kSealedRefusal})
         if (line == whole) return Shown(whole);
     std::string_view subject;
     if (!coop::commands::NotGivenSubject(line, subject)) return asItCame;

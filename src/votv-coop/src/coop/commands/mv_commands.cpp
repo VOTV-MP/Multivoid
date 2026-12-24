@@ -17,6 +17,7 @@
 #include "coop/permissions/node.h"
 #include "coop/permissions/action_log.h"
 #include "coop/permissions/permission_edit.h"
+#include "coop/permissions/permission_files.h"
 #include "mv_edit.h"
 #include "mv_rights.h"
 
@@ -218,11 +219,12 @@ Handler GroupLifeLeaf(const Ports& p, bool create) {
 constexpr const char* kBrokenStore =
     "The permission files did not load at the host start: fix them, then /mv reload.";
 
-// `info` of a user or a group: the stored holder of the live model, read within this call. A broken
-// store has loaded nothing, so there is nothing to show.
+// `info` of a user or a group: the stored holder of the live model, read within this call. A broken or
+// sealed out store has loaded nothing, so there is nothing to show.
 Handler InfoLeaf(const Ports& p, bool isUser) {
     return [p, isUser](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
+        if (p.storeSealed()) { ctx.Reply(std::string(coop::permissions::kSealedRefusal)); return; }
         if (p.storeBroken()) { ctx.Reply(kBrokenStore); return; }
         Edit holder;
         std::string refusal;
@@ -235,6 +237,7 @@ Handler InfoLeaf(const Ports& p, bool isUser) {
 Handler ListGroupsLeaf(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
+        if (p.storeSealed()) { ctx.Reply(std::string(coop::permissions::kSealedRefusal)); return; }
         if (p.storeBroken()) { ctx.Reply(kBrokenStore); return; }
         for (const std::string& line : ListGroupLines(p.live(), p.now())) ctx.Reply(line);
     };

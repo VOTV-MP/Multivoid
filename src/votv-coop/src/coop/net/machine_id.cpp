@@ -2,6 +2,8 @@
 
 #include "coop/net/machine_id.h"
 
+#include "identity_crypto.h"
+
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -33,6 +35,13 @@ std::string Read() {
     }
     ::SecureZeroMemory(buf, sizeof(buf));
     return out;
+}
+
+std::string Binding() {
+    std::string id = Read();
+    const std::string bound = identity_crypto::BindingValue(id);
+    if (!id.empty()) ::SecureZeroMemory(&id[0], id.size());
+    return bound;
 }
 
 }  // namespace coop::net::machine_id

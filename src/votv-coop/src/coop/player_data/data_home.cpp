@@ -16,9 +16,9 @@ std::mutex g_mu;
 
 }  // namespace
 
-void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash) {
+void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const std::string& binding) {
     if (g_settled.load(std::memory_order_acquire)) return;
-    g_table = Adopt(modDir, dataDir, hash);
+    g_table = Adopt(modDir, dataDir, hash, binding);
     g_settled.store(true, std::memory_order_release);
 }
 
@@ -30,6 +30,11 @@ Home Of(const std::wstring& unit) {
 std::wstring PathOf(const std::wstring& unit) {
     const Home home = Of(unit);
     return home.folder.empty() ? std::wstring() : home.folder + L"\\" + unit;
+}
+
+home_seal::Rule SealRuleOf(const std::wstring& unit) {
+    if (!g_settled.load(std::memory_order_acquire)) return {};
+    return SealRuleIn(g_table, unit);
 }
 
 Pending ToTell() {

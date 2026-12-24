@@ -19,6 +19,7 @@
 #include "ui/game_build_dialog.h"    // the popup naming a game this Multivoid was not made for
 #include "coop/build_trust/build_trust.h"  // ComputeSelf -- this DLL's hash and type
 #include "coop/game_build/game_build.h"    // which game build runs, and what it means for us
+#include "coop/net/machine_id.h"  // the binding handed to data_home, for the server folders' seals
 #include "coop/net/protocol.h"  // kProtocolVersion -- the b<N> build rev in the banner
 #include "coop/net/sha256.h"    // the hash handed to data_home
 #include "coop/player_data/data_home.h"      // Settle: where each setting, ban and right lives this run
@@ -214,7 +215,7 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
     {
         std::wstring data;  // stays "" when the folder cannot be used
         coop::player_data::Root(data);
-        coop::data_home::Settle(ue_wrap::paths::ModDataDir(), data, &coop::net::Sha256);
+        coop::data_home::Settle(ue_wrap::paths::ModDataDir(), data, &coop::net::Sha256, coop::net::machine_id::Binding());
     }
     // Build triage lines: the compile time below, then build_trust's line with this DLL's own hash
     // and its type (official, signed by the test key, or unofficial and why). The exe identity

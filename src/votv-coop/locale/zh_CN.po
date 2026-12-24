@@ -3724,6 +3724,10 @@ msgstr "报告中包含你在世界中的位置。"
 msgid "The rights file cannot be read, so nothing is given."
 msgstr "权限文件无法读取，因此没有授予任何权限。"
 
+#: include/coop/permissions/permission_files.h
+msgid "The rights of this server came from another PC. Answer the question on the Players page first."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "用代码表示的同一颜色，例如 #FF8900。留空为默认颜色。"

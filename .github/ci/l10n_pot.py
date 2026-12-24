@@ -62,6 +62,7 @@ ALLOWLIST = [
     "include/coop/config/config_registry_rows.inc",
     "include/coop/net/lobby_code.h",
     "include/coop/net/master_slots.h",
+    "include/coop/permissions/permission_files.h",
     "include/coop/permissions/rights_lines.h",
     "include/ui/browser_code_window.h",
     "include/ui/mod_settings/mod_settings_rows.inc",

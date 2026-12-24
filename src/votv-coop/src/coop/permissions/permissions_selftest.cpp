@@ -82,6 +82,7 @@ static bool RunSelftestBody() {
     RunResolutionCases(sink);
     RunFilesCases(sink, scratch);
     RunActionLogCases(sink, scratch);
+    RunSealCases(sink, scratch);
     RunEditCases(sink);
     RunGrantsCases(sink);
     RunModeratorCases(sink);

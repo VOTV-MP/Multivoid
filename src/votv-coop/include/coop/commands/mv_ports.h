@@ -27,6 +27,7 @@ struct Ports {
     // handler call, never kept.
     const coop::permissions::Model& (*live)() = nullptr;
     bool (*storeBroken)() = nullptr;
+    bool (*storeSealed)() = nullptr;  // that model is empty because the store is sealed out
     // The nick a seen-players record holds for an id, to name an offline player; empty when none.
     std::string (*recordNick)(std::string_view id) = nullptr;
     // The answer in force for a player on a node (`host::Allows`), which `rights` asks again after its edit.
