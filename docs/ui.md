@@ -33,17 +33,17 @@ shares, `ui/native_row_list`; a header click sorts, a second one reverses,
 and the order moves only on a header click or Refresh), a 292 px pane at the right (`ui/server_browser_pane`:
 About with the name, the day, the version and the host's description, then the folding Players and More info
 sections, one open at a time; the players and the description come from the master's detail of the picked row,
-asked for when it is picked), an include row and a
+asked for when it is picked; More info says whether the host's cheats are on, or that it did not say), an include row and a
 footer (Back, Join by IP, Join by code, Open Settings while Online services are off `[?]`, the status line, Join). A row shows a lock mark, the name,
-the players and the version, red with a "!" when it differs from ours, which always means the connect
+the word "cheats" while the host's cheats are on `[?]`, the players and the version, red with a "!" when it differs from ours, which always means the connect
 will be refused. Search, the include boxes and the sort run on the whole list (up to 512) before the
 table's 64-row cut. Typing in the search box narrows the list by server name; Enter on 3 to 20 characters
 also asks the master which listed server has a player with that name (`coop/net/lobby_find`), and those
-servers join the name matches. Four include boxes (No guests yet, Full, Locked, Other versions) show or leave out
+servers join the name matches. Five include boxes (No guests yet, Full, Locked, With cheats, Other versions) show or leave out
 that class; the summary row between the table and the include row says how many are left out (one dim line:
 the count and its age, or "Showing N of M" when the table cut), and the footer's status line shows a box's
 explanation while the pointer is on it. They are remembered in `browser.include.no_guests`, `browser.include.full`,
-`browser.include.locked` and `browser.include.other_versions` (`ui/server_browser_filter`; all four
+`browser.include.locked`, `browser.include.cheats` and `browser.include.other_versions` (`ui/server_browser_filter`; all five
 start checked), and "Other versions" stands for the Join gate's own test,
 `session_manager::VersionMismatchTier`. A double click or Enter on a row joins it, Up and Down move the
 pick, Esc goes back. Two tabs

@@ -1,8 +1,8 @@
 // ui/server_browser_table.h -- THE SERVER TABLE of the browser: the header (Server, Players, Version) and the 32 px rows under
 // it, painted from the model in ui/server_browser_rows. The rows stand in a windowed list (ui/native_row_list), which carries
 // their events, hover, double click and scroll position. The Settings shape's strip is the row: a 2 px divider, a name that
-// turns yellow under the pointer, the players green (grey when full) and the version in the value colour (red with a mark when
-// it differs from yours); a picked row is dark amber. The Server and Players headers sort, and the arrow that says which way is
+// turns yellow under the pointer, a grey "cheats" before the players while the host's cheats are on, the players green (grey
+// when full) and the version in the value colour (red with a mark when it differs from yours); a picked row is dark amber. The Server and Players headers sort, and the arrow that says which way is
 // drawn from tinted rects, since font_ui has no arrow glyph. Game thread only.
 
 #pragma once

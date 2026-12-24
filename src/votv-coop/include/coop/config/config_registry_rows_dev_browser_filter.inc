@@ -15,7 +15,7 @@ CFG_FLAG(browser_pane_red, "browser_pane_red", "dev", false, "VOTVCOOP_BROWSER_P
     "catching their clicks, so the self-check's click on More info folds nothing and the verdict says FAIL.")
 
 CFG_FLAG(browser_include_red, "browser_include_red", "dev", false, "VOTVCOOP_BROWSER_INCLUDE_RED",
-    "The server browser self-check's red arm for INCLUDE: the four include boxes are built without catching their clicks, so "
+    "The server browser self-check's red arm for INCLUDE: the five include boxes are built without catching their clicks, so "
     "the self-check's click on a box changes nothing and the verdict says FAIL.")
 
 CFG_FLAG(browser_dblclick_red, "browser_dblclick_red", "dev", false, "VOTVCOOP_BROWSER_DBLCLICK_RED",

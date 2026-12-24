@@ -75,6 +75,9 @@ struct RowW {
     void*       face = nullptr;
     void*       lock = nullptr;
     void*       name = nullptr;
+    void*       cheats = nullptr;       // the cell of the cheats word, collapsed unless the host's cheats are on
+    void*       cheatsText = nullptr;
+    int         cheatsShown = -1;
     void*       players = nullptr;
     void*       version = nullptr;
     std::string lastName, lastPlayers, lastVersion;
@@ -212,6 +215,21 @@ void* AddCell(void* hb, float widthPx, int32_t px, void** outText) {
     return box;
 }
 
+// The cell between the name and the players: as wide as its word, born collapsed, so with cheats off or not said the name keeps
+// the width.
+bool AddCheatsCell(void* hb, RowW& w) {
+    w.cheats = NS::Spawn(L"SizeBox", hb);
+    if (!w.cheats) return false;
+    w.cheatsText = NS::AddText(w.cheats, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "cheats")).c_str(), kCellPx,
+                               NS::Dim(), kJustLeft, 0.f);
+    if (!w.cheatsText) return false;
+    if (void* s = NS::AddHFill(hb, w.cheats, 0.f, kFill, kCenter))
+        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kCellInsetPx, 0.f);
+    E::SetWidgetVisibility(w.cheats, 1);
+    w.cheatsShown = 0;
+    return true;
+}
+
 // One row in the list's flat button (the source of the row's hover and click events, drawing nothing of its own): a UOverlay
 // of the face, the cells and the divider. The images are HitTestInvisible, so the whole strip is the button's.
 bool BuildRow(void* btn, RowW& w) {
@@ -248,6 +266,7 @@ bool BuildRow(void* btn, RowW& w) {
     if (!w.name) return false;
     if (void* s = NS::SlotOf(w.name))
         NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kCellInsetPx, 0.f);
+    if (!AddCheatsCell(hb, w)) return false;
     if (!AddCell(hb, kPlayersW, kCellPx, &w.players) || !AddCell(hb, kVersionW, kCellPx, &w.version)) return false;
 
     // The button takes the overlay as its one child, flat.
@@ -282,6 +301,11 @@ void WriteRow(RowW& w, const Row& r) {
     // The tag is its own msgid: a name has no place in a translator's sentence, and a long name must never cut the tag off.
     if (own) { nameText += "   "; nameText += l10n::T("(your server)"); }
     SetText(w.name, w.lastName, nameText);
+    const int cheats = r.cheats == 1 ? 1 : 0;
+    if (cheats != w.cheatsShown) {
+        w.cheatsShown = cheats;
+        E::SetWidgetVisibility(w.cheats, cheats ? 0 : 1);
+    }
     char players[64];
     l10n::Fmt(players, sizeof(players), r.Full() ? l10n::T("%1$d/%2$d full") : l10n::T("%1$d/%2$d"), r.playersCur,
               r.playersMax);
@@ -301,6 +325,7 @@ void PaintRow(RowW& w, const Row& r, bool picked, bool hovered) {
     w.look = look;
     // The dispatch variant, never the raw write: UMG bakes the property into the Slate widget at attach.
     E::SetTextBlockColorDispatch(w.name, Faded(lit ? NS::Hover() : (mismatch ? NS::Dim() : NS::Text()), stale));
+    E::SetTextBlockColorDispatch(w.cheatsText, Faded(NS::Dim(), stale));
     E::SetTextBlockColorDispatch(w.players, Faded(full ? NS::Dim() : kGreen, stale));
     E::SetTextBlockColorDispatch(w.version, Faded(mismatch ? NS::Bad() : NS::Value(), stale));
     U::SetImageTint(w.face, picked ? NS::RowSel() : NS::RowBg());

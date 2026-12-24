@@ -1,4 +1,5 @@
-// ui/server_browser_filter.h -- the server browser's four include boxes: "No guests yet", "Full", "Locked" and "Other versions".
+// ui/server_browser_filter.h -- the server browser's five include boxes: "No guests yet", "Full", "Locked", "With cheats" and
+// "Other versions".
 //
 // A checked box shows that class of servers in the list; an unchecked one leaves them out. "Other versions" stands for every
 // lobby the join gate would refuse (coop::session_manager::VersionMismatchTier, the gate's own test). Each choice is remembered
@@ -17,7 +18,7 @@ struct LobbyRow;
 
 namespace ui::server_browser_filter {
 
-enum class Include { NoGuests, Full, Locked, OtherVersions };
+enum class Include { NoGuests, Full, Locked, Cheats, OtherVersions };
 
 // Whether the list shows this class. Any thread.
 bool Includes(Include f);

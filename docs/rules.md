@@ -11,7 +11,7 @@ is not in that table is not covered here. Developer-only rows are left out.
 | Server rule | the host | everyone in the session, the same for all | 13 |
 | Host setting | the host | the host's own machine and who may get in | 16 |
 | Your player choices | each player, for their own player | what other players see or hear of you | 8 |
-| Your own machine | each player | only your own screen, sound, input and connection | 42 |
+| Your own machine | each player | only your own screen, sound, input and connection | 69 |
 
 A value is sorted by its effect, not by the screen it sits on. The key you press to talk reaches
 nobody else, so it is yours alone. The voice you send reaches everyone, so how it is sent is a player

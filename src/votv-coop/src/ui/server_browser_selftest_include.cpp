@@ -29,7 +29,8 @@ namespace sm  = coop::session_manager;
 namespace PC  = coop::dev::posted_click;
 using Row = coop::net::lobby::LobbyRow;
 
-constexpr F::Include kBoxes[] = {F::Include::Locked, F::Include::Full, F::Include::NoGuests, F::Include::OtherVersions};
+constexpr F::Include kBoxes[] = {F::Include::Locked, F::Include::Full, F::Include::NoGuests, F::Include::OtherVersions,
+                                 F::Include::Cheats};
 
 F::Include g_box        = F::Include::Locked;
 int        g_before     = 0;   // the rows the list matches before the first click
@@ -44,6 +45,7 @@ bool InClass(const Row& r, F::Include c) {
     case F::Include::NoGuests: return r.playersCur <= 1;
     case F::Include::Full: return r.Full();
     case F::Include::Locked: return r.locked;
+    case F::Include::Cheats: return r.cheats == 1;
     case F::Include::OtherVersions:
         return sm::VersionMismatchTier(r.game, r.proto, r.gameBuild) != sm::VersionTier::Compatible;
     }

@@ -1807,6 +1807,9 @@ msgstr "[[Not ready yet, try again in a moment.]]"
 msgid "Not removable right now"
 msgstr "[[Not removable right now]]"
 
+msgid "Not said"
+msgstr "[[Not said]]"
+
 msgid "Nothing"
 msgstr "[[Nothing]]"
 
@@ -2323,6 +2326,9 @@ msgstr "[[Shows servers that have no seat left.]]"
 
 msgid "Shows servers that run a different game version or mod build than yours, which the Join button would refuse."
 msgstr "[[Shows servers that run a different game version or mod build than yours, which the Join button would refuse.]]"
+
+msgid "Shows servers where cheats are on."
+msgstr "[[Shows servers where cheats are on.]]"
 
 msgid "Shows servers with nobody in them but the host."
 msgstr "[[Shows servers with nobody in them but the host.]]"
@@ -4136,6 +4142,14 @@ msgstr "[[Server name, or a player's name and Enter]]"
 msgctxt "server_browser"
 msgid "Version"
 msgstr "[[Version]]"
+
+msgctxt "server_browser"
+msgid "With cheats"
+msgstr "[[With cheats]]"
+
+msgctxt "server_browser"
+msgid "cheats"
+msgstr "[[cheats]]"
 
 msgctxt "setting_value"
 msgid "Off"

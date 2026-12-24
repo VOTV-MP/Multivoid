@@ -1115,7 +1115,7 @@ msgstr "聊天文字大小"
 msgid "Cheat menu"
 msgstr "作弊菜单"
 
-#: include/coop/config/config_registry_rows.inc
+#: include/coop/config/config_registry_rows.inc src/ui/server_browser_pane.cpp
 msgid "Cheats"
 msgstr "作弊"
 
@@ -2339,6 +2339,10 @@ msgstr "还没准备好，请稍后再试。"
 msgid "Not removable right now"
 msgstr "目前无法移除"
 
+#: src/ui/server_browser_pane.cpp
+msgid "Not said"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Nothing"
 msgstr "不保留"
@@ -3020,6 +3024,10 @@ msgstr "显示没有空位的服务器。"
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers that run a different game version or mod build than yours, which the Join button would refuse."
 msgstr "显示游戏版本或模组版本与你不同的服务器（无法加入）。"
+
+#: src/ui/server_browser_filter.cpp
+msgid "Shows servers where cheats are on."
+msgstr ""
 
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers with nobody in them but the host."
@@ -5398,12 +5406,22 @@ msgctxt "server_browser"
 msgid "Version"
 msgstr "版本"
 
-#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
+#: src/ui/server_browser_filter.cpp
+msgctxt "server_browser"
+msgid "With cheats"
+msgstr ""
+
+#: src/ui/server_browser_table.cpp
+msgctxt "server_browser"
+msgid "cheats"
+msgstr ""
+
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "Off"
 msgstr "关"
 
-#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "On"
 msgstr "开"

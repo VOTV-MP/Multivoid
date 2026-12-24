@@ -54,6 +54,7 @@ Control g_controls[] = {
     {coop::config_registry::rows::browser_include_no_guests, L10N_MARK_C("server_browser", "No guests yet"), "servers with no guests"},
     {coop::config_registry::rows::browser_include_full, L10N_MARK_C("server_browser", "Full"), "full servers"},
     {coop::config_registry::rows::browser_include_locked, L10N_MARK_C("server_browser", "Locked"), "locked servers"},
+    {coop::config_registry::rows::browser_include_cheats, L10N_MARK_C("server_browser", "With cheats"), "servers with cheats on"},
     {coop::config_registry::rows::browser_include_other_versions, L10N_MARK_C("server_browser", "Other versions"), "servers of other versions"},
 };
 
@@ -92,6 +93,7 @@ const char* Explain(Include f) {
     case Include::NoGuests: return l10n::T("Shows servers with nobody in them but the host.");
     case Include::Full: return l10n::T("Shows servers that have no seat left.");
     case Include::Locked: return l10n::T("Shows servers that ask for a password.");
+    case Include::Cheats: return l10n::T("Shows servers where cheats are on.");
     case Include::OtherVersions:
         return l10n::T("Shows servers that run a different game version or mod build than yours, which the Join button "
                        "would refuse.");
@@ -175,7 +177,7 @@ bool Includes(Include f) { return Read(Of(f)); }
 bool Leaves(const coop::net::lobby::LobbyRow& r) {
     // The Join gate's own test, not a second copy of it: what Join would refuse is what "Other versions" stands for.
     return (r.playersCur <= 1 && !Includes(Include::NoGuests)) || (r.Full() && !Includes(Include::Full)) ||
-           (r.locked && !Includes(Include::Locked)) ||
+           (r.locked && !Includes(Include::Locked)) || (r.cheats == 1 && !Includes(Include::Cheats)) ||
            (!Includes(Include::OtherVersions) &&
             coop::session_manager::VersionMismatchTier(r.game, r.proto, r.gameBuild) !=
                 coop::session_manager::VersionTier::Compatible);

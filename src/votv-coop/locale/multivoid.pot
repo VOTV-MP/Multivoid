@@ -1118,7 +1118,7 @@ msgstr ""
 msgid "Cheat menu"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc
+#: include/coop/config/config_registry_rows.inc src/ui/server_browser_pane.cpp
 msgid "Cheats"
 msgstr ""
 
@@ -2338,6 +2338,10 @@ msgstr ""
 msgid "Not removable right now"
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+msgid "Not said"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Nothing"
 msgstr ""
@@ -3012,6 +3016,10 @@ msgstr ""
 
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers that run a different game version or mod build than yours, which the Join button would refuse."
+msgstr ""
+
+#: src/ui/server_browser_filter.cpp
+msgid "Shows servers where cheats are on."
 msgstr ""
 
 #: src/ui/server_browser_filter.cpp
@@ -5388,12 +5396,22 @@ msgctxt "server_browser"
 msgid "Version"
 msgstr ""
 
-#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
+#: src/ui/server_browser_filter.cpp
+msgctxt "server_browser"
+msgid "With cheats"
+msgstr ""
+
+#: src/ui/server_browser_table.cpp
+msgctxt "server_browser"
+msgid "cheats"
+msgstr ""
+
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "Off"
 msgstr ""
 
-#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "On"
 msgstr ""

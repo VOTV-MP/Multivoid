@@ -219,7 +219,7 @@ Move Run(int step, const Frame& f) {
                 return Jump(kShotAfter);
             }
             UE_LOGW("server_browser_native: PANE SHOT MORE -- the pane shows picked lobby '%s' with More info open: Connection, "
-                    "Already in, Game, Multivoid, World, Mode, Custom content, Host key, Listed.", g_shotId.c_str());
+                    "Already in, Game, Multivoid, World, Mode, Cheats, Custom content, Host key, Listed.", g_shotId.c_str());
             holdUntilMs = nowMs + kShotHoldMs;
             break;
         case kShotMoreHold:

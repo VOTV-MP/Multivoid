@@ -1137,7 +1137,7 @@ msgstr "Размер текста чата"
 msgid "Cheat menu"
 msgstr "Меню читов"
 
-#: include/coop/config/config_registry_rows.inc
+#: include/coop/config/config_registry_rows.inc src/ui/server_browser_pane.cpp
 msgid "Cheats"
 msgstr "Читы"
 
@@ -1838,8 +1838,6 @@ msgid "Items"
 msgstr "Предметы"
 
 #: include/coop/config/config_registry_rows.inc
-#, fuzzy
-#| msgid "Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
 msgid ""
 "Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
@@ -2364,6 +2362,10 @@ msgstr "Пока не готово, повторите через мгновен
 #: src/coop/props/remover_request.cpp
 msgid "Not removable right now"
 msgstr "Сейчас нельзя удалить"
+
+#: src/ui/server_browser_pane.cpp
+msgid "Not said"
+msgstr "Не указано"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Nothing"
@@ -3046,6 +3048,10 @@ msgstr "Показывает серверы, на которых не остал
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers that run a different game version or mod build than yours, which the Join button would refuse."
 msgstr "Показывает серверы с другой версией игры или сборкой мода, чем у вас, -- кнопка «Присоединиться» туда не пустит."
+
+#: src/ui/server_browser_filter.cpp
+msgid "Shows servers where cheats are on."
+msgstr "Показывает серверы, где включены читы."
 
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers with nobody in them but the host."
@@ -5428,12 +5434,22 @@ msgctxt "server_browser"
 msgid "Version"
 msgstr "Версия"
 
-#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
+#: src/ui/server_browser_filter.cpp
+msgctxt "server_browser"
+msgid "With cheats"
+msgstr "С читами"
+
+#: src/ui/server_browser_table.cpp
+msgctxt "server_browser"
+msgid "cheats"
+msgstr "читы"
+
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "Off"
 msgstr "Выкл"
 
-#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/world_rules_window.cpp
+#: src/coop/config/setting_words.cpp src/ui/host_tools/host_tools_myself.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "On"
 msgstr "Вкл"

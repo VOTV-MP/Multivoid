@@ -128,7 +128,8 @@ Header  g_playersH, g_moreH;
 void*   g_playersBody = nullptr;
 void*   g_moreBody    = nullptr;
 Txt     g_name, g_facts, g_day, g_version, g_desc, g_playersNote, g_playersFoot;
-Fact    g_fDesc, g_fName, g_fConnection, g_fIn, g_fGame, g_fMultivoid, g_fWorld, g_fMode, g_fCustom, g_fKey, g_fListed;
+Fact    g_fDesc, g_fName, g_fConnection, g_fIn, g_fGame, g_fMultivoid, g_fWorld, g_fMode, g_fCheats, g_fCustom, g_fKey,
+        g_fListed;
 PlayerRow g_players[LD::kMaxPlayers];
 int     g_picked = -1;   // 1 a row is shown, 0 the empty state
 bool    g_headersBound = false;
@@ -380,6 +381,7 @@ bool Build(void* parent, void* barDonor, float heightPx, WC::Handler onHeaderCli
         !BuildFact(moreScroll, l10n::T("Connection"), g_fConnection) || !BuildFact(moreScroll, l10n::T("Already in"), g_fIn) ||
         !BuildFact(moreScroll, l10n::T("Game"), g_fGame) || !BuildFact(moreScroll, l10n::T("Multivoid"), g_fMultivoid) ||
         !BuildFact(moreScroll, l10n::T("World"), g_fWorld) || !BuildFact(moreScroll, l10n::T("Mode"), g_fMode) ||
+        !BuildFact(moreScroll, l10n::T("Cheats"), g_fCheats) ||
         !BuildFact(moreScroll, l10n::T("Custom content"), g_fCustom) || !BuildFact(moreScroll, l10n::T("Host key"), g_fKey) ||
         !BuildFact(moreScroll, l10n::T("Listed"), g_fListed) || !BuildFact(moreScroll, l10n::T("Description"), g_fDesc))
         return false;
@@ -406,7 +408,8 @@ void Forget() {
     g_playersH = g_moreH = Header{};
     g_playersBody = g_moreBody = nullptr;
     g_name = g_facts = g_day = g_version = g_desc = g_playersNote = g_playersFoot = Txt{};
-    g_fDesc = g_fName = g_fConnection = g_fIn = g_fGame = g_fMultivoid = g_fWorld = g_fMode = g_fCustom = g_fKey = g_fListed = Fact{};
+    g_fDesc = g_fName = g_fConnection = g_fIn = g_fGame = g_fMultivoid = g_fWorld = g_fMode = g_fCheats = g_fCustom = g_fKey =
+        g_fListed = Fact{};
     for (PlayerRow& p : g_players) p = PlayerRow{};
     g_open = Section::Players;
     g_openApplied = -1;
@@ -478,8 +481,8 @@ void Sync() {
         g_desc.Set(std::string());
         g_playersH.label.Set(l10n::Tc("server_browser", "Players"));
         ClearPlayers();
-        for (Fact* f : {&g_fDesc, &g_fName, &g_fConnection, &g_fIn, &g_fGame, &g_fMultivoid, &g_fWorld, &g_fMode, &g_fCustom,
-                        &g_fKey, &g_fListed})
+        for (Fact* f : {&g_fDesc, &g_fName, &g_fConnection, &g_fIn, &g_fGame, &g_fMultivoid, &g_fWorld, &g_fMode, &g_fCheats,
+                        &g_fCustom, &g_fKey, &g_fListed})
             f->Show(false);
         g_picked = 0;
         ApplyOpen();
@@ -533,6 +536,10 @@ void Sync() {
     g_fWorld.Set(r.world.empty() ? l10n::T("(unnamed)") : r.world);
     g_fMode.Show(r.mode >= 0);
     g_fMode.Set(r.mode >= 0 ? ModeName(r.mode) : std::string());
+    // Always a line: a host that said nothing of cheats reads "Not said", never "Off".
+    g_fCheats.Show(true);
+    g_fCheats.Set(r.cheats < 0 ? l10n::T("Not said")
+                               : r.cheats == 1 ? l10n::Tc("setting_value", "On") : l10n::Tc("setting_value", "Off"));
     g_fCustom.Show(r.custom >= 0);
     g_fCustom.Set(r.custom == 1 ? l10n::T("Yes") : l10n::T("No"));
     g_fKey.Show(true);
