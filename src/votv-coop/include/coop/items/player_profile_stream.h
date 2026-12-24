@@ -41,6 +41,11 @@ void Install(coop::net::Session* session, const Handlers& handlers);
 using NewsFn = bool (*)(uint32_t serial, Arrived& arrived);
 void SetNewsHandler(NewsFn fn);
 
+// What is added to the items of a profile about to be sent; false holds the send. Registered once.
+using OutgoingFn = bool (*)(ue_wrap::inventory::PlayerInventory& items);
+void SetOutgoingFn(OutgoingFn fn);
+bool CompleteOutgoing(ue_wrap::inventory::PlayerInventory& items);
+
 // ---- client: this player's profile, to the host ----
 
 // Whether a profile of identity `hash` is due: a new one at once; the one on its way not again; an applied one again

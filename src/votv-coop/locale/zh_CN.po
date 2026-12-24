@@ -3801,6 +3801,11 @@ msgstr "Victor 卫星天线的服务器发生故障。"
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
 msgstr "另一个服务器列表的地址，例如你社团的列表。然后在“加入游戏”中选择“自定义”标签页。重启游戏后生效。"
 
+#: src/coop/props/pack_handover.cpp
+#, fuzzy
+msgid "The backpack will be in your inventory when you join again."
+msgstr "重新加入后，背包会出现在你的库存中。"
+
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."

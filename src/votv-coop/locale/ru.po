@@ -3232,6 +3232,10 @@ msgstr "Сервер тарелки Victor выходит из строя."
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
 msgstr "Адрес другого списка серверов, например вашего клуба. Затем выберите вкладку «Свои» в «Присоединиться к игре». Применяется после перезапуска игры."
 
+#: src/coop/props/pack_handover.cpp
+msgid "The backpack will be in your inventory when you join again."
+msgstr "Рюкзак окажется в вашем инвентаре, когда вы зайдёте снова."
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "В файле банов есть записи, которые эта версия не может прочитать, поэтому новые баны действуют только до остановки сервера. Подробности в журнале."

@@ -31,6 +31,7 @@ constexpr auto kPushAgain  = std::chrono::seconds(1);
 coop::net::Session* g_session = nullptr;
 Handlers g_handlers;
 NewsFn g_newsFn = nullptr;
+OutgoingFn g_outgoingFn = nullptr;
 
 // ---- the serial -----------------------------------------------------------------------------------------------
 
@@ -370,6 +371,8 @@ bool PushToSlot(int slot, std::vector<uint8_t> blob, uint8_t emptied, std::funct
 }
 
 void SetNewsHandler(NewsFn fn) { g_newsFn = fn; }
+void SetOutgoingFn(OutgoingFn fn) { g_outgoingFn = fn; }
+bool CompleteOutgoing(ue_wrap::inventory::PlayerInventory& items) { return !g_outgoingFn || g_outgoingFn(items); }
 
 void Cover(uint32_t serial) {
     if (Older(g_coveredSerial, serial)) g_coveredSerial = serial;

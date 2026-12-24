@@ -106,6 +106,7 @@ ALLOWLIST = [
     "src/coop/player/sleep_sync.cpp",
     "src/coop/player/vidcam_hint.cpp",
     "src/coop/props/container_act_request.cpp",
+    "src/coop/props/pack_handover.cpp",
     "src/coop/props/printer_job_client.cpp",
     "src/coop/props/prop_act_lines.cpp",
     "src/coop/props/prop_tool_flags.cpp",

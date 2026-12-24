@@ -179,5 +179,6 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/container_slice_wire.cpp
     src/coop/props/container_truth.cpp
     src/coop/props/container_view_close.cpp
+    src/coop/props/pack_handover.cpp
     src/coop/props/container_writer_watch.cpp
 )

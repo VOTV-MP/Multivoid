@@ -216,6 +216,7 @@ bool Refuse(uint64_t itemsHash, const char* why) {
 static bool SendProfile(ue_wrap::inventory::PlayerInventory& items, uint64_t itemsHash, CI::NestRead met,
                         std::function<void(bool)> ended) {
     ReadWhole(items, met);
+    if (!PST::CompleteOutgoing(items)) return false;  // a hand-over's kept pack joins here, after the live read
     if (met == CI::NestRead::TooMany) return Refuse(itemsHash, "a container holds more records than a profile carries");
     if (met == CI::NestRead::TooDeep) return Refuse(itemsHash, "containers lie inside one another too deep");
     if (coop::inventory_wire::NestedCount(items) > coop::inventory_wire::kMaxNestedRecords)
@@ -250,9 +251,8 @@ static bool SendProfile(ue_wrap::inventory::PlayerInventory& items, uint64_t ite
     return true;
 }
 
-// Client: poll the carried, worn and held items at 1 Hz and stream the profile to the host. A
-// change of the items goes at once; the vitals and the pose alone go at VitalsCadence, and are
-// not even read on a poll that will not send.
+// Client: poll the carried, worn and held items at 1 Hz and stream the profile to the host. A change of the items goes
+// at once; the vitals and the pose alone go at VitalsCadence, and are not even read on a poll that will not send.
 void ClientStreamTick() {
     const Clock::time_point now = Clock::now();
     if (now - g_lastPoll < kClientPoll) return;

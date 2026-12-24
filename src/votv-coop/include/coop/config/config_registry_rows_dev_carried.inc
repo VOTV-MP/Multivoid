@@ -40,3 +40,8 @@ CFG_FLAG(pack_stale_ok, "pack_stale_ok", "dev", false, "VOTVCOOP_PACK_STALE_OK",
 CFG_INT(pack_news_fail, "pack_news_fail", "dev", 0, 0, 1000, "VOTVCOOP_PACK_NEWS_FAIL",
     "Developer arm (the HOST) of the backpack hand-over: the first N sends of the news to the guest answer as ones that "
     "could not be queued.")
+CFG_FLAG(pack_file_fail, "pack_file_fail", "dev", false, "VOTVCOOP_PACK_FILE_FAIL",
+    "Developer arm (the CLIENT) of the backpack hand-over: placing the pack's contents into this world's save object "
+    "refuses, so the pack is kept and added to the profiles sent.")
+CFG_FLAG(pack_file_fail_drop, "pack_file_fail_drop", "dev", false, "VOTVCOOP_PACK_FILE_FAIL_DROP",
+    "Developer red arm (the CLIENT) of the backpack hand-over: a kept pack is not added to the profiles sent.")
