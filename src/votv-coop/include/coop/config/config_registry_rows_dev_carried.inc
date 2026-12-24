@@ -1,5 +1,6 @@
 // coop/config/config_registry_rows_dev_carried.inc -- the [dev] rows of the carried drill (coop/dev/carried_drill): the drill,
-// which life of the client this process is, its red arms, and the row of the backpack measurements (coop/dev/pack_probe).
+// which life of the client this process is, its red arms, the row of the backpack measurements (coop/dev/pack_probe) and
+// the rows of the backpack hand-over's arms (coop/props/pack_handover, coop/items/player_profile_stream).
 // Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(carried_drill, "carried_drill", "dev", "off", "off|run|drift|display|hand|old", "VOTVCOOP_CARRIED_DRILL",
@@ -33,3 +34,9 @@ CFG_FLAG(pack_probe, "pack_probe", "dev", false, "VOTVCOOP_PACK_PROBE",
     "writes the captured record into a full inventory. Each measurement is one 'pack_probe: M<n>' line; "
     "'rig: VERDICT pack-probe PASS' when all four have an answer, whatever it is, INVALID at the step that could not be "
     "measured.")
+CFG_FLAG(pack_stale_ok, "pack_stale_ok", "dev", false, "VOTVCOOP_PACK_STALE_OK",
+    "Developer red arm (the HOST) of the backpack hand-over: a guest's profile older than the hand-over is stored all "
+    "the same.")
+CFG_INT(pack_news_fail, "pack_news_fail", "dev", 0, 0, 1000, "VOTVCOOP_PACK_NEWS_FAIL",
+    "Developer arm (the HOST) of the backpack hand-over: the first N sends of the news to the guest answer as ones that "
+    "could not be queued.")
