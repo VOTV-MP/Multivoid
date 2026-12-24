@@ -480,7 +480,7 @@ Status Build(const Form& form, const Capture& cap) {
     meta["game_build"] = coop::game_build::Running().id.key;
     meta["game_build_text"] = coop::game_build::Describe();
     meta["build"] = coop::net::kProtocolVersion;
-    meta["build_official"] = coop::build_trust::SelfIsOfficial();
+    meta["build_official"] = coop::build_trust::SelfIsRelease();
     meta["build_sha"] = coop::build_trust::SelfShaHex();
     meta["role"] = cap.role;
     meta["slot"] = cap.slot < 0 ? Json(nullptr) : Json(cap.slot);

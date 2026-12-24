@@ -194,13 +194,13 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
     bool admittedOther = false;
     if (verdict.empty() && session.role() == net::Role::Host) {
         const bool sameBytes =
-            std::memcmp(peerSha, coop::build_trust::Self().sha256, coop::build_trust::kShaBytes) == 0;
-        // The signature check runs only for a differing hash: a same-build join cannot change the
+            std::memcmp(peerSha, coop::build_trust::Claim().sha256, coop::build_trust::kShaBytes) == 0;
+        // The kinds are compared only for a differing hash: a same-build join cannot change the
         // verdict. An official host refuses any other hash, a modified host an official client.
         bool hostOfficial = false;
         bool refusedKind = false;
         if (!sameBytes) {
-            hostOfficial = coop::build_trust::SelfIsOfficial();
+            hostOfficial = coop::build_trust::ClaimIsSigned();
             refusedKind = hostOfficial || peerOfficial;
         }
         if (refusedKind) {

@@ -621,7 +621,7 @@ msgstr "(сейчас: %s)"
 msgid "(unnamed)"
 msgstr "(без названия)"
 
-#: src/coop/build_trust/self_identity.cpp
+#: src/coop/build_trust/build_claim.cpp
 msgid "(unofficial build)"
 msgstr "(неофициальная сборка)"
 

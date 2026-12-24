@@ -212,14 +212,10 @@ void BuildJoinPayload(uint32_t selfEid, std::vector<uint8_t>& joinPayload) {
     // version). The receiver checks it by byte equality at the top of HandleJoinMessage, the wire-level gate that
     // also covers direct connect and env boot, where no browser pre-flight ran.
     f.game = coop::version::kGameTarget;
-    // The build claim: the hash and whether this build verified its own release signature, read when the payload is
-    // built. A host judges it at the Join seam (player_handshake_version.cpp); a client reads nothing of the host's.
-    // build_claim_foreign flips the hash's first byte so a host reads this peer as another build (the build-trust
-    // drill's arm).
-    std::memcpy(f.buildSha, coop::build_trust::Self().sha256, sizeof(f.buildSha));
-    if (coop::config::ResolveFlag(coop::config_registry::rows::build_claim_foreign))
-        f.buildSha[0] ^= 0xFF;
-    f.buildFlags = coop::build_trust::SelfIsOfficial() ? 1 : 0;
+    // The build claim: the hash and whether its signature verifies. A host judges it at the Join seam
+    // (player_handshake_version.cpp); a client reads nothing of the host's.
+    std::memcpy(f.buildSha, coop::build_trust::Claim().sha256, sizeof(f.buildSha));
+    f.buildFlags = coop::build_trust::ClaimIsSigned() ? 1 : 0;
     // The game build this peer runs, the key coop/game_build compares. The receiver checks it after the game target:
     // a 0.9.0n player and a 0.10.0 player with one Multivoid share a target and a build number, and only this tells
     // them apart.

@@ -154,6 +154,16 @@ void RunParser(Tally& check) {
     check(!Parses(l), "parse: a seventh line was accepted");
 }
 
+// The claim file a drill's row names (build_claim.cpp): what may stand for this peer's claim.
+void RunClaimFile(Tally& check) {
+    SigFile f = Vector();
+    std::memcpy(f.sha256, "TEST", 4);
+    check(ClaimFileRefusal(f) == nullptr, "claim file: a test-key file over a TEST hash was refused");
+    f.keyId = 1;
+    check(ClaimFileRefusal(f) != nullptr, "claim file: a release key's file was taken");
+    check(ClaimFileRefusal(Vector()) != nullptr, "claim file: a hash without TEST was taken");
+}
+
 void RunTable(Tally& check) {
     bool noTestKey = true;
     for (size_t i = 0; i < ReleaseKeyCount(); ++i)
@@ -181,6 +191,7 @@ bool RunSelftestBody() {
     const bool breakIt = coop::config::ResolveFlag(coop::config_registry::rows::selftest_break_build_trust);
     RunMessage(check, breakIt);
     RunParser(check);
+    RunClaimFile(check);
     RunTable(check);
     if (check.pass == check.total) {
         UE_LOGI("build_trust selftest: ALL PASS (%d checks, %zu release key(s))", check.total,

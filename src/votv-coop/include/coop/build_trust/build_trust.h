@@ -81,11 +81,35 @@ struct BuildIdentity {
 
 void ComputeSelf();                // boot thread, once, before harness::Start
 const BuildIdentity& Self();       // any thread
-// Unlatched: one ini read and one signature verify per call; a caller that wants it often latches it.
-bool SelfIsOfficial();             // step == SigPresent && SignatureVerifies(sig, ResolveFlag(rows::build_trust_test_key))
+bool SelfIsRelease();              // Self() verifies under a release key; the test key never counts
 const char* StepName(SelfStep step);
-const char* StatusSuffix();        // "" when SelfIsOfficial(), else "(unofficial build)"; the caller adds the space
 std::string SelfShaHex();          // 64 lowercase hex of Self().sha256
-std::string SelfSigHex();          // 128 lowercase hex of Self().sig.sig when step == SigPresent, else ""
+
+// --- what this process says about its build (build_claim.cpp) ---------------------------------------
+// The claim is Self(), or what the dev row build_claim_file puts in its place. The Join, the lobby
+// announce, the menu label and the host's verdict speak of the claim; the bug report and the boot line
+// keep the file's truth, Self().
+
+void PublishClaim();               // the harness, once, when the settings are readable
+bool ClaimPublished();             // any thread
+const BuildIdentity& Claim();      // any thread; before the publish: NotComputed, and one [ERROR]
+bool ClaimIsSigned();              // the claim's signature verifies; answered once, at the publish
+bool TrustsTestKey();              // the dev row build_trust_test_key
+const char* StatusSuffix();        // "" when ClaimIsSigned(), else "(unofficial build)"; the caller adds the space
+
+// Why the file build_claim_file names may not stand for the claim, or nullptr when it may: its key must be
+// the test key (so a release signature copied from someone is refused) and its hash must begin with the
+// bytes TEST (so it is never a release's own hash). Pure.
+const char* ClaimFileRefusal(const SigFile& file);
+
+// The claim as the lobby announce sends it: the build's hash, its signing key's id (0 when unsigned) and
+// its signature, sent as read, verified or not.
+struct BuildClaim {
+    bool present = false;  // false: the hash was never computed, which must not read as an unsigned build
+    std::string sha;
+    unsigned key = 0;
+    std::string sig;
+};
+BuildClaim ReadBuildClaim();
 
 }  // namespace coop::build_trust

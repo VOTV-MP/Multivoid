@@ -599,7 +599,7 @@ msgstr "（当前：%s）"
 msgid "(unnamed)"
 msgstr "（未命名）"
 
-#: src/coop/build_trust/self_identity.cpp
+#: src/coop/build_trust/build_claim.cpp
 msgid "(unofficial build)"
 msgstr "（非官方版本）"
 

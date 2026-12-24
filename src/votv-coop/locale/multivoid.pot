@@ -605,7 +605,7 @@ msgstr ""
 msgid "(unnamed)"
 msgstr ""
 
-#: src/coop/build_trust/self_identity.cpp
+#: src/coop/build_trust/build_claim.cpp
 msgid "(unofficial build)"
 msgstr ""
 

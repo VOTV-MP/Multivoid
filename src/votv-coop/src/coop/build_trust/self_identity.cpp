@@ -3,16 +3,15 @@
 //
 // ComputeSelf runs once on the boot thread, before anything can host or join, and publishes the
 // record through an atomic pointer; every other thread reads it with Self(). No config is read on the
-// boot thread (the rows are unmeasured there): the test-key knob is read by SelfIsOfficial, which
-// runs only after the harness has started.
+// boot thread (the rows are unmeasured there): what a config row changes is the claim's
+// (build_claim.cpp), made once the harness has started.
 
 #include "coop/build_trust/build_trust.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
+#include "self_identity_detail.h"
+
 #include "coop/net/protocol.h"  // kProtocolVersion -- the build number a signature must name
 #include "coop/version.h"
-#include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -33,17 +32,6 @@ constexpr size_t kSigFileMax = 1024;
 
 BuildIdentity g_self;
 std::atomic<const BuildIdentity*> g_published{nullptr};
-
-std::string ToHex(const uint8_t* p, size_t n) {
-    static const char kHex[] = "0123456789abcdef";
-    std::string s;
-    s.reserve(n * 2);
-    for (size_t i = 0; i < n; ++i) {
-        s.push_back(kHex[p[i] >> 4]);
-        s.push_back(kHex[p[i] & 0xF]);
-    }
-    return s;
-}
 
 // The path of the module this code lives in, by the address of one of its own functions.
 bool OwnModulePath(std::wstring* path) {
@@ -100,10 +88,20 @@ SelfStep HashFile(const std::wstring& path, uint8_t out[kShaBytes]) {
     return result;
 }
 
-// <path>.sig, whole, into *text. NoSigFile when it does not exist, SigMalformed when it cannot be
-// read or is over 1 KiB; SigPresent means *text holds the file.
-SelfStep ReadSigFile(const std::wstring& path, std::string* text) {
-    const std::wstring sigPath = path + L".sig";
+}  // namespace
+
+std::string HexLower(const uint8_t* p, size_t n) {
+    static const char kHex[] = "0123456789abcdef";
+    std::string s;
+    s.reserve(n * 2);
+    for (size_t i = 0; i < n; ++i) {
+        s.push_back(kHex[p[i] >> 4]);
+        s.push_back(kHex[p[i] & 0xF]);
+    }
+    return s;
+}
+
+SelfStep ReadSigText(const std::wstring& sigPath, std::string* text) {
     HANDLE f = ::CreateFileW(sigPath.c_str(), GENERIC_READ,
                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -131,6 +129,8 @@ SelfStep ReadSigFile(const std::wstring& path, std::string* text) {
     return result;
 }
 
+namespace {
+
 // The step the process ends on, with g_self.sha256 filled from NoSigFile on.
 SelfStep Resolve(BuildIdentity* id) {
     std::wstring path;
@@ -142,7 +142,7 @@ SelfStep Resolve(BuildIdentity* id) {
     std::memcpy(id->sha256, sha, kShaBytes);
 
     std::string text;
-    const SelfStep read = ReadSigFile(path, &text);
+    const SelfStep read = ReadSigText(path + L".sig", &text);
     if (read != SelfStep::SigPresent) return read;
 
     SigFile sig;
@@ -180,7 +180,7 @@ void ComputeSelf() {
     g_published.store(&g_self, std::memory_order_release);
 
     const BuildIdentity& id = g_self;
-    const std::string sha8 = ToHex(id.sha256, 4);
+    const std::string sha8 = HexLower(id.sha256, 4);
     if (id.step == SelfStep::SigPresent && SignatureVerifies(id.sig, false)) {
         UE_LOGI("boot: build official (key %u) sha %s in %llu ms", static_cast<unsigned>(id.sig.keyId),
                 sha8.c_str(), ms);
@@ -199,23 +199,11 @@ const BuildIdentity& Self() {
     return p != nullptr ? *p : kNotComputed;
 }
 
-bool SelfIsOfficial() {
+bool SelfIsRelease() {
     const BuildIdentity& id = Self();
-    if (id.step != SelfStep::SigPresent) return false;
-    return SignatureVerifies(id.sig,
-                             coop::config::ResolveFlag(coop::config_registry::rows::build_trust_test_key));
+    return id.step == SelfStep::SigPresent && SignatureVerifies(id.sig, false);
 }
 
-const char* StatusSuffix() { return SelfIsOfficial() ? "" : l10n::T("(unofficial build)"); }
-
-std::string SelfShaHex() {
-    const BuildIdentity& id = Self();
-    return ToHex(id.sha256, kShaBytes);
-}
-
-std::string SelfSigHex() {
-    const BuildIdentity& id = Self();
-    return id.step == SelfStep::SigPresent ? ToHex(id.sig.sig, kSigBytes) : std::string();
-}
+std::string SelfShaHex() { return HexLower(Self().sha256, kShaBytes); }
 
 }  // namespace coop::build_trust

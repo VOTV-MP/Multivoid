@@ -101,10 +101,13 @@ std::string DisplayVersion() {
     static unsigned s_wordedAt = 0;
     const unsigned revision = l10n::Revision();
     std::lock_guard<std::mutex> lk(s_mu);
-    if (s_label.empty() || s_wordedAt != revision) {
+    // The build's mark is the claim's, published after the menu can first ask: a label worded before that is not kept.
+    static bool s_marked = false;
+    if (!s_marked || s_wordedAt != revision) {
         // A tag follows the build number after one space, joined here so that no msgid carries the space.
         const auto spaced = [](const char* tag) { return *tag ? std::string(" ") + tag : std::string(); };
-        const std::string unofficial = spaced(coop::build_trust::StatusSuffix());
+        const bool published = coop::build_trust::ClaimPublished();
+        const std::string unofficial = spaced(published ? coop::build_trust::StatusSuffix() : "");
         const std::string untested = spaced(coop::game_build::Running().kind == coop::game_build::Kind::Target
                                                 ? "" : l10n::T("(untested game version)"));
         char label[160];
@@ -112,6 +115,7 @@ std::string DisplayVersion() {
                   static_cast<int>(net::kProtocolVersion), unofficial.c_str(), untested.c_str());
         s_label = label;
         s_wordedAt = revision;
+        s_marked = published;
     }
     return s_label;
 }

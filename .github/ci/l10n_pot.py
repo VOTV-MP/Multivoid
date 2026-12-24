@@ -70,7 +70,7 @@ ALLOWLIST = [
     "src/coop/bug_report/report_files.cpp",
     "src/coop/bug_report/report_form.cpp",
     "src/coop/building/building_inert.cpp",
-    "src/coop/build_trust/self_identity.cpp",
+    "src/coop/build_trust/build_claim.cpp",
     "src/coop/cheats/cheat_request.cpp",
     "src/coop/cheats/cheat_told.cpp",
     "src/coop/cheats/creature_press.cpp",

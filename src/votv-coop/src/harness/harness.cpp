@@ -60,6 +60,7 @@
 #include "coop/session/teleport_client.h"
 #include "coop/player/players_registry.h"
 #include "coop/config/config.h"
+#include "coop/build_trust/build_trust.h"   // PublishClaim
 #include "coop/config/config_review.h"      // RunBootSweep, the settings check
 #include "coop/mod_data/legacy_note.h"      // the old-place notices, the empty-folder warning
 #include "coop/net/master_slots.h"         // the master list and the chosen slot
@@ -253,6 +254,9 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // reviewed; it never rewrites. The Settings file dialog then says the findings at the main menu.
     coop::config_review::RunBootSweep();
     ui::settings_check_dialog::Arm();
+    // What this process says about its build, made now that the settings are readable and before anything hosts,
+    // joins or lists.
+    coop::build_trust::PublishClaim();
 
     // The census of the other mods in this process: file-system reads, posted so a slow disk cannot
     // stall the boot thread. Above the scenario branch, since every scenario reaches this line;

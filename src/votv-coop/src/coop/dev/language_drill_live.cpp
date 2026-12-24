@@ -99,7 +99,7 @@ bool ReadsJoin() { return Reads(ButtonWord(MM::JoinButton()), Wide(l10n::T(kJoin
 // The version line carries the mark this build wears, in every wording of the update check, so the catalogue's own word
 // for the mark is in the line whatever else it says.
 bool ReadsVersion() {
-    const char* const mark = !coop::build_trust::SelfIsOfficial() ? kUnofficial
+    const char* const mark = !coop::build_trust::ClaimIsSigned() ? kUnofficial
                              : coop::game_build::Running().kind != coop::game_build::Kind::Target ? kUntested
                                                                                                   : nullptr;
     std::wstring have;

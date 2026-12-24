@@ -447,6 +447,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/stat_orders.cpp
     src/coop/player/stat_orders_wire.cpp
     src/coop/player/stat_orders_wire_selftest.cpp
+    src/coop/build_trust/build_claim.cpp
     src/coop/build_trust/build_trust.cpp
     src/coop/build_trust/build_trust_selftest.cpp
     src/coop/build_trust/self_identity.cpp

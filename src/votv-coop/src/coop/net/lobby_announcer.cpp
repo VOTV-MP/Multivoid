@@ -32,30 +32,13 @@ namespace {
 
 namespace J = coop::net::jsonu;
 
-// The build claim: this binary's own hash, its signing key's id (0 when unsigned) and its
-// signature, announced as read, verified or not -- the master records it and verifies nothing.
+// The build claim (coop/build_trust) is announced as read; the master records it and verifies nothing.
 // The master-list reply of MTA's ASE QueryLight carries the build type and number among the
 // server's fields (reference/mtasa-blue/Server/mods/deathmatch/logic/ASE.cpp:429-466, pushed at
 // reference/mtasa-blue/Server/mods/deathmatch/utils/CMasterServerAnnouncer.h:96-109);
 // this one carries the host's whole signed claim.
-struct BuildClaim {
-    bool present = false;
-    std::string sha;
-    unsigned key = 0;
-    std::string sig;
-};
-
-// A hash that was never computed is no claim: it must not read as an unsigned build.
-BuildClaim ReadBuildClaim() {
-    BuildClaim c;
-    if (coop::build_trust::Self().step < coop::build_trust::SelfStep::NoSigFile) return c;
-    c.present = true;
-    c.sha = coop::build_trust::SelfShaHex();
-    c.key = (coop::build_trust::Self().step == coop::build_trust::SelfStep::SigPresent)
-                ? static_cast<unsigned>(coop::build_trust::Self().sig.keyId) : 0u;
-    c.sig = coop::build_trust::SelfSigHex();
-    return c;
-}
+using coop::build_trust::BuildClaim;
+using coop::build_trust::ReadBuildClaim;
 
 // The shape of a body: a hidden row's is the short one, except under the drill's control-fields defect, which sends the listed body for it.
 bool ListedShape(bool listed) {
