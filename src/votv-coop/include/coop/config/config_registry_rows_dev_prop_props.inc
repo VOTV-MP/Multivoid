@@ -116,6 +116,9 @@ CFG_ENUM(fireext_drill, "fireext_drill", "dev", "off", "off|carry|short|client|j
     "running away before the client is launched (the rig's client-after), and the joiner must show both once its join is "
     "done and show the spray's end: rig: VERDICT fireext-spray-join PASS, FAIL or INVALID. Both peers print every "
     "extinguisher they have and every move of one.")
+CFG_INT(fireext_carry_laps, "fireext_carry_laps", "dev", 0, 0, 40, "VOTVCOOP_FIREEXT_CARRY_LAPS",
+    "With fireext_drill=carry, on the host: after its first walk the host goes <n> more times between the mount and that walk's "
+    "end with the extinguisher in its hand, so that a watching peer has a long carry to measure.")
 CFG_ENUM(miner_drill, "miner_drill", "dev", "off", "off|use|claim|record|join", "VOTVCOOP_MINER_DRILL",
     "Drill (BOTH peers): a GPU mining rig, each arm ending on rig: VERDICT miner-<arm> PASS, FAIL or INVALID, said by the host. "
     "use: a client uses a GPU on a rig and the host grants it; a forged use with an empty hand is refused and the client's "

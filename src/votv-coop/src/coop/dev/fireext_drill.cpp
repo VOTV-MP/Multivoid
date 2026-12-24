@@ -439,6 +439,14 @@ bool PickTarget(void* player, const char*& why) {
     return true;
 }
 
+// The carry arm's walks after the first, with the extinguisher in the hand all the while.
+int CarryLaps() {
+    static const int laps = static_cast<int>(coop::config::ResolveInt(coop::config_registry::rows::fireext_carry_laps));
+    return laps;
+}
+int g_lapsLeft = 0;
+ue_wrap::FVector g_carryEnd{};
+
 // A point the NavMesh routes to, some metres from the mount: the route's own last point is on the
 // mesh by construction, which a computed offset is not.
 bool PickCarryEnd(void* player, ue_wrap::FVector& out, const char*& why) {
@@ -549,6 +557,8 @@ void ActStep(coop::net::Session& s, void* player) {
                 Invalid(why);
                 return;
             }
+            g_carryEnd = end;
+            g_lapsLeft = ArmOf() == Arm::Carry ? CarryLaps() : 0;
             StartWalk(end, 80.f, /*carry=*/true);
             Go(Step::WalkAway);
             return;
@@ -559,6 +569,11 @@ void ActStep(coop::net::Session& s, void* player) {
         if (WalkState() == 0) return;
         if (coop::director::Grabbing(player) != g_target.Get()) { Invalid("the hand lost the extinguisher on the way"); return; }
         LogTarget("CARRIED");
+        if (WalkState() == 1 && g_lapsLeft > 0) {  // back to the mount or out again, the hand still full
+            --g_lapsLeft;
+            StartWalk(g_lapsLeft % 2 == CarryLaps() % 2 ? g_carryEnd : g_mountPos, kReachCm, /*carry=*/true);
+            return;
+        }
         coop::director::CallOnPlayer(player, L"dropGrabObject");
         LogTarget("DROPPED");
         Go(Step::Rest);
