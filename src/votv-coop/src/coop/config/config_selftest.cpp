@@ -512,6 +512,21 @@ SelftestTally SelftestSettingWords() {
                                      !takes("none,easter") && !takes("christmas ;and more"), std::string());
     const std::string kept = ResolvedText(*holidays, " Halloween , EASTER ");
     expect("holiday words in one spelling", kept == "halloween,easter" && ResolvedText(*holidays, "junk") == "auto", kept);
+    const std::string once = ResolvedText(*holidays, "easter, Halloween,EASTER,easter");
+    expect("each holiday once, in the declared order", once == "halloween,easter", once);
+    const std::string set = internal::NormalizeValue(holidays, " Easter , easter ");
+    expect("a setter keeps the one spelling", set == "easter" && internal::NormalizeValue(holidays, " A sentence ") ==
+                                                                     " A sentence ", set);
+    const std::wstring dataDir = ue_wrap::paths::ModDataDir();
+    const std::wstring scratch = dataDir + L"\\multivoid.selftest-words.ini";
+    FILE* file = nullptr;
+    if (!dataDir.empty() && _wfopen_s(&file, scratch.c_str(), L"wb") == 0 && file) {
+        std::fputs("world.holidays=Easter, halloween,EASTER\n", file);
+        std::fclose(file);
+    }
+    const std::string read = SelftestResolveStringAt(scratch, reg::rows::world_holidays);
+    expect("the file's reader reads the one spelling", read == "halloween,easter", read);
+    if (!dataDir.empty()) ::DeleteFileW(scratch.c_str());
     expect("a changed choice is announced, another spelling is not",
            ShouldAnnounce(*holidays, "auto", "christmas") && !ShouldAnnounce(*holidays, "christmas", " Christmas "),
            std::string());

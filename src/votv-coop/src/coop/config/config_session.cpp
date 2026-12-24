@@ -78,8 +78,8 @@ void MarkAnnouncement(std::vector<Announcement>& pending, const Row* row, uint8_
 
 void SessionLayerPutNoNotify(const Row* row, const std::string& raw, uint8_t by) {
     std::lock_guard<std::mutex> lk(LayerMutex());
-    // A row absent from the map is not marked: SessionLayerBegin fills every server-scope row
-    // before the session's role is set, so a host-side put never misses. The old value is read
+    // A row absent from the map is not marked: SessionLayerBegin fills every server-scope row but a
+    // result row before the session's role is set, and a result row is not notify. The old value is read
     // from the map, never through RawBelowSession, which reads the ini and the ini is never read
     // under the layer lock. ShouldAnnounce is pure.
     const auto it = g_sessionLayer.find(row);
@@ -155,7 +155,7 @@ bool SessionLayerPut(const Row* row, const std::string& text) {
     }
     // A refused value of a fail-closed row is held as its fail value, so this install's own value does not answer in
     // the host's place.
-    const std::string put = valid ? text : std::string(row->failS);
+    const std::string put = valid ? internal::KeptText(row, text) : std::string(row->failS);
     bool held = false;
     {
         std::lock_guard<std::mutex> lk(internal::LayerMutex());

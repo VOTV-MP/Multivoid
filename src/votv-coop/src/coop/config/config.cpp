@@ -220,17 +220,33 @@ bool internal::CanonicalWords(const config_registry::RowWords& words, const std:
         out = whole;
         return true;
     }
-    std::string list;
+    std::vector<std::string> named;
     for (size_t from = 0;;) {
         const size_t comma = whole.find(',', from);
         const std::string name = LowerTrimmed(whole.substr(from, comma == std::string::npos ? comma : comma - from));
         if (!InTokens(words.list, name)) return false;
-        list += (list.empty() ? "" : ",") + name;
+        named.push_back(name);
         if (comma == std::string::npos) break;
         from = comma + 1;
     }
+    // Each name once, in the order the row declares them.
+    std::string list;
+    for (const char* t = words.list; t && *t;) {
+        const char* const bar = std::strchr(t, '|');
+        const std::string word(t, bar ? static_cast<size_t>(bar - t) : std::strlen(t));
+        if (std::find(named.begin(), named.end(), word) != named.end()) list += (list.empty() ? "" : ",") + word;
+        if (!bar) break;
+        t = bar + 1;
+    }
     out = list;
     return true;
+}
+
+std::string internal::KeptText(const config_registry::Row* row, std::string text) {
+    std::string canonical;
+    if (const config_registry::RowWords* words = row ? config_registry::WordsOf(row) : nullptr)
+        if (CanonicalWords(*words, text, canonical)) return canonical;
+    return text;
 }
 
 // The one reader-equivalent validation (config.h), shared by the writer's refusal and the sweep:
@@ -445,7 +461,7 @@ bool PickRawLayered(const config_registry::Row* row, std::string& raw, bool* fro
     if (row->envVar) {
         const std::string e = ReadEnv(row->envVar);
         if (!e.empty()) {
-            raw = e;
+            raw = KeptText(row, e);
             if (fromEnvOut) *fromEnvOut = true;
             return true;
         }

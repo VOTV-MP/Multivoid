@@ -78,7 +78,7 @@ bool WriteIniValueAt(const std::wstring& path, const char* key, const char* valu
     // string-keyed machinery), is trimmed and never quoted.
     const config_registry::Row* r = config_registry::FindRow(key);
     const bool stringRow = r && r->kind == config_registry::Kind::String;
-    const std::string safe = internal::NormalizeValue(value, !stringRow);
+    const std::string safe = internal::NormalizeValue(r, value);
     // What this function may LOG. The value still goes to the file -- that is the whole job -- but
     // both lines below name the key and the outcome, and a lobby password printed beside them
     // outlives the session in every pasted log. ValueForLog is the one printed form every config
@@ -240,11 +240,12 @@ namespace internal {
 // key line and corrupt the next key on read-back), then edge-trim when `trimEdges`: the typed
 // rows' validators need the trim, a String row keeps its edges (the writer quotes them). Interior
 // spaces are part of the value (device names) and round-trip unchanged.
-std::string NormalizeValue(const char* value, bool trimEdges) {
+std::string NormalizeValue(const config_registry::Row* row, const char* value) {
     std::string safe;
     for (const char* p = value; *p; ++p)
         if (*p != '\n' && *p != '\r') safe.push_back(*p);
-    return trimEdges ? TrimEdgesStr(safe) : safe;
+    if (!row || row->kind != config_registry::Kind::String) safe = TrimEdgesStr(safe);
+    return KeptText(row, std::move(safe));
 }
 
 // The writer's half of the quoted-value grammar (CookIniValue, config.cpp): quote exactly when

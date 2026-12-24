@@ -87,9 +87,14 @@ bool PickRawLayered(const config_registry::Row* row, std::string& raw,
                     bool* fromEnvOut = nullptr, IniScan* scanOut = nullptr,
                     IniFault* faultOut = nullptr);
 
-// `text` in the one spelling a row of declared words is kept in: lower-case, each word trimmed, a list joined by ','. False,
-// with `out` unchanged, when the text is not made of the row's words. Defined in config.cpp.
+// `text` in the one spelling a row of declared words is kept in: lower-case, each word trimmed, a list joined by ',' with
+// each name once, in the declared order. False, with `out` unchanged, when the text is not made of the row's words.
+// Defined in config.cpp.
 bool CanonicalWords(const config_registry::RowWords& words, const std::string& text, std::string& out);
+
+// `text` as `row` keeps it, which every setter and the readers of the file and the environment pass it through: CanonicalWords
+// for a row of declared words; any other row, a null row and a text not made of the words are unchanged. Defined in config.cpp.
+std::string KeptText(const config_registry::Row* row, std::string text);
 
 // A value for a log line: printable ASCII only (anything else becomes '?') and capped at 64
 // characters, so a stored or wire-supplied value can never break the line. Defined in
@@ -113,9 +118,9 @@ std::string DefaultText(const config_registry::Row& r);
 void RawBelowSession(const std::wstring& iniPath, const config_registry::Row* row,
                      std::string& raw);
 
-// The writer's normalisation: CR and LF removed, and the edges trimmed when `trimEdges` (every
-// row but a String row; config_ini_write.cpp).
-std::string NormalizeValue(const char* value, bool trimEdges);
+// The writer's normalisation: CR and LF removed, the edges trimmed for every row but a String row (a null `row` is trimmed
+// too), then KeptText (config_ini_write.cpp).
+std::string NormalizeValue(const config_registry::Row* row, const char* value);
 // A String row's value as its ini line holds it: `safe` itself unless the reader could not return
 // it whole (it begins with '"' or ';', contains a space or tab before ';', or has an edge space or
 // tab), then quoted with '\' and '"' escaped. Any other row kind (`stringRow` false) is never

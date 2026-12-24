@@ -177,8 +177,7 @@ SetResult SetValueAt(const std::wstring& iniPath, const Row* row, const char* va
                 "never sets a row", row->key);
         return SetResult::Refused;
     }
-    const std::string v =
-        NormalizeValue(value, row->kind != config_registry::Kind::String);
+    const std::string v = NormalizeValue(row, value);
     if (!ValueValidForKey(row->key, v, nullptr)) {
         UE_LOGW("config: SET %s REFUSED", row->key);
         return SetResult::Refused;
@@ -270,7 +269,7 @@ SetResult PutForSession(const Row* row, const char* value, uint8_t by = 0) {
         UE_LOGW("config: SESSION-SET %s REFUSED -- called from inside a change notification", row->key);
         return SetResult::Refused;
     }
-    const std::string v = internal::NormalizeValue(value, row->kind != config_registry::Kind::String);
+    const std::string v = internal::NormalizeValue(row, value);
     if (!config_registry::IsServerScope(row) || !ValueValidForKey(row->key, v, nullptr)) {
         UE_LOGW("config: SESSION-SET %s REFUSED -- not a server setting, or not a valid value", row->key);
         return SetResult::Refused;
