@@ -1806,6 +1806,11 @@ msgstr "加入码（公开列表）"
 msgid "Game rules"
 msgstr "游戏规则"
 
+#: include/coop/commands/command_dispatcher.h
+#, fuzzy
+msgid "Get out first: nobody was brought into a vehicle."
+msgstr "请先下车：不会把任何人传送到载具里。"
+
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
 msgid "Getting a code..."
@@ -5195,6 +5200,11 @@ msgstr "你没有拿着工具枪"
 #, fuzzy
 msgid "You are not holding that plate."
 msgstr "你没有拿着那个盘子。"
+
+#: include/coop/commands/command_dispatcher.h
+#, fuzzy
+msgid "You are not on open, firm ground: nobody was brought."
+msgstr "你没有站在开阔的实地上：没有传送任何人。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 #, fuzzy

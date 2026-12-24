@@ -2,17 +2,21 @@
 
 #include "coop/moderation/moderation.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/seen_players.h"
 #include "coop/session/teleport_client.h"
 #include "coop/net/link_kind.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/firm_ground.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/player/players_registry.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/types.h"
 
 #include <windows.h>
 
@@ -42,6 +46,14 @@ std::string MakerNick(const char* by) {
     coop::seen_players::Entry maker;
     if (!by || !by[0] || !coop::seen_players::FindByGuid(by, maker)) return {};
     return maker.nick;
+}
+
+// [dev] bring_floor_off, the red of coop/dev/helper_drill's bringfloor arm: a guest's claim is taken as it stands, and
+// only in a process the test rig started, which carries the run's epoch.
+bool FloorRuleOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::bring_floor_off) &&
+                            !coop::config::ReadEnv("VOTVCOOP_CAN_EPOCH").empty();
+    return off;
 }
 
 std::string LowerAscii(const char* s) {
@@ -269,6 +281,23 @@ ModResult TeleportPlayerTo(const TeleportEnd& subject, const TeleportEnd& dest) 
     if (!coop::teleport_client::PoseOfSlot(dest.slot, pose)) {
         UE_LOGW("moderation: teleport to slot %d failed -- its pose could not be read", dest.slot);
         return ModResult::NoPosition;
+    }
+    if (dest.guestsClaim && !FloorRuleOff()) {
+        namespace FG = coop::firm_ground;
+        const ue_wrap::FVector claim{pose.locX, pose.locY, pose.locZ};
+        ue_wrap::FVector stand{};
+        const FG::Refusal r =
+            FG::FirmGround(dest.slot, coop::teleport_client::SubjectSeated(dest.slot), claim, &stand);
+        if (r != FG::Refusal::None) {
+            const bool blind = r == FG::Refusal::Untraced;  // this host's fault, not the guest's place
+            ue_wrap::log::Write(blind ? ue_wrap::log::Level::Warn : ue_wrap::log::Level::Info,
+                                "moderation: teleport refused -- slot %d claims (%.0f,%.0f,%.0f): %s", dest.slot,
+                                claim.X, claim.Y, claim.Z, FG::Why(r));
+            return r == FG::Refusal::Seated ? ModResult::CallerSeated : ModResult::NoFirmGround;
+        }
+        pose.locX = stand.X;
+        pose.locY = stand.Y;
+        pose.locZ = stand.Z;
     }
     using MR = coop::teleport_client::MoveResult;
     switch (coop::teleport_client::MoveSlotTo(subject.slot, subject.generation, pose)) {

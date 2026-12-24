@@ -86,6 +86,11 @@ inline constexpr const char* kNoSession = "There is no hosted session.";
 // The reply of a command that net.cheats holds back. Marked for translation: each peer shows it in its own language.
 inline constexpr std::string_view kCheatsOff = L10N_MARK("Cheats are off in this game.");
 
+// A guest's /tphere the host refused over the guest's own place (coop/player/firm_ground): the guest sits in a vehicle,
+// or stands on no firm ground. Marked for translation as above.
+inline constexpr std::string_view kGetOutFirst = L10N_MARK("Get out first: nobody was brought into a vehicle.");
+inline constexpr std::string_view kNoFirmGround = L10N_MARK("You are not on open, firm ground: nobody was brought.");
+
 // The refusal of a command whose node the caller does not hold. Its %s is the guest's words for a right of the rights
 // table (coop/permissions/rights_lines.h), else the command's path. Marked for translation: each peer shows it in its
 // own language.

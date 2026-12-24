@@ -52,6 +52,7 @@ public:
     // Whether a network pose has placed the puppet. Before the first it stands at its spawn
     // placeholder, in front of the local player, which says nothing of where the peer is.
     bool HasPose() const { return hasPose_; }
+    bool Crouched() const { return (curStateBits_ & coop::net::kStateBitCrouched) != 0; }  // by the last pose applied
 
     // Receiver-side interpolation, two calls on the game thread. SetTargetPose on each new pose
     // from the wire: computes the error from the current applied pose and opens a kInterpWindowMs

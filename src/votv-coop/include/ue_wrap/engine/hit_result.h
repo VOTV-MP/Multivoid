@@ -37,11 +37,16 @@ struct Hit {
     void*   physMaterial = nullptr;
     FVector location{};
     FVector normal{};
+    float   distance = 0.f;       // how far the traced shape went
+    bool    startInside = false;  // it began inside what it hit
 };
 
 // Can Parse read an FHitResult at all (the struct and every member it reads resolve)? Lets a caller refuse
 // before it runs a call whose hit it could not read afterwards. Game thread.
 bool Readable();
+
+// And its `distance` and `startInside` too, without which a shape let down says nothing. Game thread.
+bool SweepReadable();
 
 // Read the FHitResult of `bytes` bytes at `hit` (a trace's OutHit, a frame's local) into `out`. False when
 // the struct does not resolve or `bytes` cannot hold it. Game thread.

@@ -1600,6 +1600,10 @@ msgstr "Код игры (публичный список)"
 msgid "Game rules"
 msgstr "Правила игры"
 
+#: include/coop/commands/command_dispatcher.h
+msgid "Get out first: nobody was brought into a vehicle."
+msgstr "Сначала выйдите из транспорта: в него никого не переносят."
+
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Getting a code..."
 msgstr "Получение кода..."
@@ -4369,6 +4373,10 @@ msgstr "У вас в руках нет тулгана"
 #: src/coop/world/cover_sync.cpp
 msgid "You are not holding that plate."
 msgstr "Вы не держите эту тарелку."
+
+#: include/coop/commands/command_dispatcher.h
+msgid "You are not on open, firm ground: nobody was brought."
+msgstr "Здесь нет открытой твёрдой земли: никого не перенесли."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "You are too far from that kerfur."

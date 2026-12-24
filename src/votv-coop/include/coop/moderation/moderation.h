@@ -68,8 +68,11 @@ inline PlayerToken TokenFor(int slot, uint16_t playerNo, uint32_t generation) {
 // NoPosition: a teleport whose destination has no readable position. Seated: a teleport whose subject occupies a
 // seat in the host's own table (a seat is left by the player, never by a move). NotMuted: an unmute
 // of an id that was not muted. HostsRecord: a guest's mute, ban or lift against a record the host made.
+// CallerSeated, NoFirmGround: a teleport to a place a guest claims, whose guest holds a seat, or whose claim is no
+// firm ground (coop/player/firm_ground).
 enum class ModResult : uint8_t {
-    Done, NoSession, Gone, NoId, NotBanned, Failed, Same, NoPosition, Seated, NotMuted, HostsRecord
+    Done, NoSession, Gone, NoId, NotBanned, Failed, Same, NoPosition, Seated, NotMuted, HostsRecord, CallerSeated,
+    NoFirmGround
 };
 
 // The reason a kick or a ban carries when none was typed: it rides the close and a ban's record
@@ -188,6 +191,8 @@ struct TeleportEnd {
     int      slot = -1;
     uint16_t playerNo = 0;
     uint32_t generation = 0;
+    // A destination only: the place is a pose a guest claims, so the subject lands only on firm ground there.
+    bool     guestsClaim = false;
 };
 
 // Whether two ends are one player: the slot names the seat, and a client end that went stale is
@@ -197,8 +202,10 @@ inline bool SameEnd(const TeleportEnd& a, const TeleportEnd& b) { return a.slot 
 // Move `subject` to where `dest` stands now. Each client end is validated like a token, against the session's
 // generation and the ledger's playerNo, and the generation is read again where the order is sent, so a successor
 // admitted after the call is never moved. In order: NoSession, Gone for a stale end, Same for one player, Seated for a
-// subject in a seat, NoPosition when the destination's pose cannot be read, Failed when the move was not made (the
-// host's own body cannot take it, or the order was not sent), Done once the move is made or the order is sent.
+// subject in a seat, NoPosition when the destination's pose cannot be read, then for a guest's claim CallerSeated and
+// NoFirmGround (the subject is put on the floor the host's own world holds under the claim, not at the claimed
+// height), Failed when the move was not made (the host's own body cannot take it, or the order was not sent), Done
+// once the move is made or the order is sent.
 ModResult TeleportPlayerTo(const TeleportEnd& subject, const TeleportEnd& dest);
 
 }  // namespace coop::moderation

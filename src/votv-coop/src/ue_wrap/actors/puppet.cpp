@@ -510,6 +510,14 @@ bool ReadCharacterIsCrouched(void* actor) {
     return sOff >= 0 && (static_cast<const uint8_t*>(actor)[sOff] & sMask) != 0;
 }
 
+float ReadCharacterCrouchedHalfHeight(void* actor) {
+    void* cmc = LiveCmc(actor);
+    if (!cmc) return 0.f;
+    static int32_t sOff = -2;
+    if (sOff == -2) sOff = R::FindPropertyOffset(R::ClassOf(cmc), L"CrouchedHalfHeight");
+    return sOff >= 0 ? ReadAt<float>(cmc, sOff) : 0.f;
+}
+
 bool ReadCharacterIsWalking(void* actor, bool& walking) {
     void* cmc = LiveCmc(actor);
     if (!cmc) return false;

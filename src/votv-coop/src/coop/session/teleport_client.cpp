@@ -182,9 +182,10 @@ bool PoseOfSlot(int slot, coop::net::TeleportClientPayload& out) {
         }
     } else {
         // A client's pose is its puppet's, which the client streamed: the movement ledger only
-        // measures it, and no zone is checked. So both verbs are trust grants: /tphere places a
-        // player at a pose that player claimed, and /tp lands its caller on a pose the other
-        // player claimed (a client's, or the host's own, wherever the host stands). The moved
+        // measures it, and nothing here checks a zone. /tp lands its caller on a pose the other
+        // player claimed (a client's, or the host's own, wherever the host stands), a trust
+        // grant; a guest's /tphere asks the host's level about the claim first
+        // (coop/player/firm_ground), and a claim on real ground is still believed. The moved
         // player owes the ledger the distance. MTA's server clears that with SetTeleported
         // (CStaticFunctionDefinitions.cpp:1303-1311, consumed in CPlayerPuresyncPacket.cpp:150-165,
         // both under reference/mtasa-blue/Server/mods/deathmatch/logic); nothing consumes the

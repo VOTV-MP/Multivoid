@@ -1579,6 +1579,10 @@ msgstr ""
 msgid "Game rules"
 msgstr ""
 
+#: include/coop/commands/command_dispatcher.h
+msgid "Get out first: nobody was brought into a vehicle."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Getting a code..."
 msgstr ""
@@ -4334,6 +4338,10 @@ msgstr ""
 
 #: src/coop/world/cover_sync.cpp
 msgid "You are not holding that plate."
+msgstr ""
+
+#: include/coop/commands/command_dispatcher.h
+msgid "You are not on open, firm ground: nobody was brought."
 msgstr ""
 
 #: src/coop/creatures/kerfur_command_answer.cpp

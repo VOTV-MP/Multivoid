@@ -27,6 +27,8 @@ const char* ResultName(ModResult r) {
         case ModResult::Seated: return "Seated";
         case ModResult::NotMuted: return "NotMuted";
         case ModResult::HostsRecord: return "HostsRecord";
+        case ModResult::CallerSeated: return "CallerSeated";
+        case ModResult::NoFirmGround: return "NoFirmGround";
     }
     return "?";
 }

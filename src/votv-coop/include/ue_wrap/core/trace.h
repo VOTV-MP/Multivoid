@@ -4,7 +4,7 @@
 // line trace. NO network logic, NO gameplay state.
 //
 // One owner of the trace primitive: LineHitForObjects, over any object-type set and ignore list; LineHitChannel is the same
-// line over one trace channel (the one the player's swing uses).
+// line over one trace channel (the one the player's swing uses), and CapsuleDrop a capsule let down over one collision profile.
 // The {WorldStatic, WorldDynamic} helpers below are that call with the native canReach's own set;
 // wisp.cpp's canReach parity trace, nameplate occlusion, and the director's stuck line and slope
 // detour use them.
@@ -39,6 +39,8 @@ struct Hit {
     void*   physMaterial = nullptr;
     FVector point{};
     FVector normal{};
+    float   distance = 0.f;       // how far the traced shape went
+    bool    startInside = false;  // it began inside what it hit
 };
 
 // The same trace as LineBlockedStatDyn, over the object types `objectTypes[0..nTypes)` (EObjectTypeQuery
@@ -50,6 +52,14 @@ struct Hit {
 // Game thread only.
 bool LineHitForObjects(void* worldCtx, const FVector& start, const FVector& end, const uint8_t* objectTypes,
                        int32_t nTypes, void* const* ignore, int32_t nIgnore, Hit* out);
+
+// A body let straight down: a capsule of `radius` and `halfCm` swept from `centre` by `downCm`, stopped by what blocks the
+// "Pawn" collision profile (KismetSystemLibrary::CapsuleTraceSingleByProfile), so by what holds a player up or stands in
+// one's way. By profile and not by object type: a trigger volume overlaps a player and does not hold one, and an
+// object-type trace meets it. A mesh asked by its triangles answers at its surface only: a hollow wider than the capsule
+// is free. As LineHitChannel otherwise. Game thread only.
+bool CapsuleDrop(void* worldCtx, const FVector& centre, float radius, float halfCm, float downCm, void* const* ignore,
+                 int32_t nIgnore, Hit* out);
 
 // The line trace of one TRACE channel, not of object types: KismetSystemLibrary::LineTraceSingle, the call the player's own
 // swing makes (mainPlayer_C::attack, channel 0 = TraceTypeQuery1, the Visibility channel), so the first blocking hit is the one

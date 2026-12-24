@@ -3,6 +3,7 @@
 #include "ue_wrap/core/trace.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/hit_result.h"
@@ -77,6 +78,8 @@ int Read(ParamFrame& f, void* worldCtx, void* const* ignore, int32_t nIgnore, Hi
     if (!f.GetRaw(L"OutHit", raw, size) || !hit_result::Parse(raw, size, &hit)) return -1;
     out->point = hit.location;
     out->normal = hit.normal;
+    out->distance = hit.distance;
+    out->startInside = hit.startInside;
     out->actor = hit.actor;
     out->component = hit.component;
     out->physMaterial = hit.physMaterial;
@@ -91,6 +94,44 @@ int Read(ParamFrame& f, void* worldCtx, void* const* ignore, int32_t nIgnore, Hi
                 "ActorsToIgnore did not take effect for this trace", out->actor);
     }
     return 1;
+}
+
+// A KismetSystemLibrary trace asked by one parameter of its own (a channel, a profile): the function and its OutHit
+// parameter's size, each read once.
+struct KeyedLine {
+    const wchar_t* function;
+    const wchar_t* keyParam;
+    void*          fn = nullptr;
+    int32_t        outHit = 0;
+};
+
+// That trace from `start` to `end`, asked by `key`; `radius` and `halfCm` are a capsule trace's, 0 for a line. False as
+// LineHitForObjects.
+template <class Key>
+bool Keyed(KeyedLine& line, const Key& key, void* worldCtx, const FVector& start, const FVector& end,
+           void* const* ignore, int32_t nIgnore, Hit* out, float radius = 0.f, float halfCm = 0.f) {
+    if (!worldCtx || !out || nIgnore < 0 || (nIgnore > 0 && !ignore)) return false;
+    if (!g_kslCdo) g_kslCdo = R::FindClassDefaultObject(L"KismetSystemLibrary");
+    if (!line.fn)
+        if (void* kc = R::FindClass(L"KismetSystemLibrary")) line.fn = R::FindFunction(kc, line.function);
+    if (!line.fn || !g_kslCdo) return false;
+    if (line.outHit <= 0) line.outHit = R::FindParamSize(line.fn, L"OutHit");
+    if (line.outHit <= 0 || line.outHit > kHitBytes || !hit_result::Readable()) return false;
+    ParamFrame f(line.fn);
+    if (!f.valid()) return false;
+    f.Set<void*>(L"WorldContextObject", worldCtx);
+    f.Set<ue_wrap::FVector>(L"Start", start);
+    f.Set<ue_wrap::FVector>(L"End", end);
+    if (!f.Set<Key>(line.keyParam, key)) return false;  // unasked, the trace would answer for another key
+    if (radius > 0.f && (!f.Set<float>(L"Radius", radius) || !f.Set<float>(L"HalfHeight", halfCm))) return false;
+    f.Set<bool>(L"bTraceComplex", false);
+    if (nIgnore > 0) {
+        TArrayControl ignored{const_cast<void**>(ignore), nIgnore, nIgnore};
+        f.SetRaw(L"ActorsToIgnore", &ignored, sizeof(ignored));
+    }
+    f.Set<bool>(L"bIgnoreSelf", true);
+    if (!ue_wrap::Call(g_kslCdo, f)) return false;
+    return Read(f, worldCtx, ignore, nIgnore, out, line.outHit) >= 0;
 }
 
 // The trace: 1 blocked, 0 clear, -1 unresolvable (also a bad argument, or a blocking hit whose FHitResult did
@@ -119,31 +160,21 @@ bool LineHitForObjects(void* worldCtx, const FVector& start, const FVector& end,
     return out && Cast(worldCtx, start, end, objectTypes, nTypes, ignore, nIgnore, out) >= 0;
 }
 
+bool CapsuleDrop(void* worldCtx, const FVector& centre, float radius, float halfCm, float downCm, void* const* ignore,
+                 int32_t nIgnore, Hit* out) {
+    static const R::FName s_pawn = fname_utils::StringToFName(L"Pawn");
+    // NAME_None is no profile to ask by.
+    if (s_pawn.ComparisonIndex == 0 || !(radius > 0.f) || halfCm < radius || !(downCm > 0.f) || !hit_result::SweepReadable())
+        return false;
+    static KeyedLine s_line{L"CapsuleTraceSingleByProfile", L"ProfileName"};
+    return Keyed(s_line, s_pawn, worldCtx, centre, {centre.X, centre.Y, centre.Z - downCm}, ignore, nIgnore, out, radius,
+                 halfCm);
+}
+
 bool LineHitChannel(void* worldCtx, const FVector& start, const FVector& end, uint8_t channel, void* const* ignore,
                     int32_t nIgnore, Hit* out) {
-    if (!worldCtx || !out || nIgnore < 0 || (nIgnore > 0 && !ignore)) return false;
-    if (!g_kslCdo) g_kslCdo = R::FindClassDefaultObject(L"KismetSystemLibrary");
-    static void* s_channelFn = nullptr;   // LineTraceSingle
-    if (!s_channelFn)
-        if (void* kc = R::FindClass(L"KismetSystemLibrary")) s_channelFn = R::FindFunction(kc, L"LineTraceSingle");
-    if (!s_channelFn || !g_kslCdo) return false;
-    static int32_t s_outHit = 0;   // the OutHit parameter's size, read once
-    if (s_outHit <= 0) s_outHit = R::FindParamSize(s_channelFn, L"OutHit");
-    if (s_outHit <= 0 || s_outHit > kHitBytes || !hit_result::Readable()) return false;
-    ParamFrame f(s_channelFn);
-    if (!f.valid()) return false;
-    f.Set<void*>(L"WorldContextObject", worldCtx);
-    f.Set<ue_wrap::FVector>(L"Start", start);
-    f.Set<ue_wrap::FVector>(L"End", end);
-    f.Set<uint8_t>(L"TraceChannel", channel);
-    f.Set<bool>(L"bTraceComplex", false);
-    if (nIgnore > 0) {
-        TArrayControl ignored{const_cast<void**>(ignore), nIgnore, nIgnore};
-        f.SetRaw(L"ActorsToIgnore", &ignored, sizeof(ignored));
-    }
-    f.Set<bool>(L"bIgnoreSelf", true);
-    if (!ue_wrap::Call(g_kslCdo, f)) return false;
-    return Read(f, worldCtx, ignore, nIgnore, out, s_outHit) >= 0;
+    static KeyedLine s_line{L"LineTraceSingle", L"TraceChannel"};
+    return Keyed(s_line, channel, worldCtx, start, end, ignore, nIgnore, out);
 }
 
 bool SphereHitForObjects(void* worldCtx, const FVector& start, const FVector& end, float radius, const uint8_t* objectTypes,

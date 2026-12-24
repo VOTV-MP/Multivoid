@@ -143,6 +143,10 @@ bool ReadCharacterIsFalling(void* actor);
 // actor, or a class without the bit.
 bool ReadCharacterIsCrouched(void* actor);
 
+// The capsule half height the character's movement gives it while crouched (CrouchedHalfHeight), or 0 when it cannot be
+// read. Game thread.
+float ReadCharacterCrouchedHalfHeight(void* actor);
+
 // Whether `actor`'s CMC reports MOVE_Walking (not falling, swimming, flying or none): the state the game's
 // save test names "not in mid air". False, `walking` untouched, on a null or dead actor or CMC.
 bool ReadCharacterIsWalking(void* actor, bool& walking);

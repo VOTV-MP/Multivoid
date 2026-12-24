@@ -1228,6 +1228,9 @@ msgstr "[[Game code (public list)]]"
 msgid "Game rules"
 msgstr "[[Game rules]]"
 
+msgid "Get out first: nobody was brought into a vehicle."
+msgstr "[[Get out first: nobody was brought into a vehicle.]]"
+
 msgid "Getting a code..."
 msgstr "[[Getting a code...]]"
 
@@ -3321,6 +3324,9 @@ msgstr "[[You are not holding a toolgun]]"
 
 msgid "You are not holding that plate."
 msgstr "[[You are not holding that plate.]]"
+
+msgid "You are not on open, firm ground: nobody was brought."
+msgstr "[[You are not on open, firm ground: nobody was brought.]]"
 
 msgid "You are too far from that kerfur."
 msgstr "[[You are too far from that kerfur.]]"

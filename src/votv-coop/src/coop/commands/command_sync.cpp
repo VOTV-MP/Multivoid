@@ -437,7 +437,9 @@ void BadRequest(const Caller& caller, uint64_t now) {
 void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_release); }
 
 std::wstring Worded(std::string_view line, const std::wstring& asItCame) {
-    if (line == coop::commands::kCheatsOff) return Shown(coop::commands::kCheatsOff);
+    for (const std::string_view whole :
+         {coop::commands::kCheatsOff, coop::commands::kGetOutFirst, coop::commands::kNoFirmGround})
+        if (line == whole) return Shown(whole);
     std::string_view subject;
     if (!coop::commands::NotGivenSubject(line, subject)) return asItCame;
     // A right's phrase is translated where it is read; a command's path is no word.

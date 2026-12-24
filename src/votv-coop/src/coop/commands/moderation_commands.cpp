@@ -165,7 +165,7 @@ Handler TpHandler(const Ports& p) {
 }
 
 // /tphere: the player named comes to the caller. They are told who brought them, and every other player reads of it,
-// as anyone moved by another is never moved silently.
+// as anyone moved by another is never moved silently. A guest's place is the guest's own claim, so the verb judges it.
 Handler TphereHandler(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
@@ -179,15 +179,17 @@ Handler TphereHandler(const Ports& p) {
                       std::to_string(mod::bring_limit::kGapSeconds - ago) + " s.");
             return;
         }
-        const ModResult r = p.teleport(EndOf(*v), EndOf(*caller));
+        coop::moderation::TeleportEnd to = EndOf(*caller);
+        to.guestsClaim = !ctx.caller.isOperator;
+        const ModResult r = p.teleport(EndOf(*v), to);
         switch (r) {
             case ModResult::Done: {
                 if (limited) mod::bring_limit::Note(v->playerId, now);
                 ctx.Reply("Teleported " + v->nick + " to you.");
-                Caller to;
-                to.slot = v->slot;
-                to.generation = v->generation;
-                p.notify(to, caller->nick + " brought you to them.");
+                Caller moved;
+                moved.slot = v->slot;
+                moved.generation = v->generation;
+                p.notify(moved, caller->nick + " brought you to them.");
                 for (const PlayerView& other : ctx.players) {
                     if (other.slot == v->slot || other.slot == caller->slot) continue;
                     Caller also;
@@ -200,6 +202,8 @@ Handler TphereHandler(const Ports& p) {
             }
             case ModResult::Same: ctx.Reply(v->nick + " is already here."); break;
             case ModResult::Seated: ctx.Reply(v->nick + " is seated: they get out first."); break;
+            case ModResult::CallerSeated: ctx.Reply(std::string(kGetOutFirst)); break;
+            case ModResult::NoFirmGround: ctx.Reply(std::string(kNoFirmGround)); break;
             case ModResult::NoPosition: ctx.Reply(v->nick + " has no position yet."); break;
             case ModResult::Gone: ctx.Reply(v->nick + " already left."); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;
