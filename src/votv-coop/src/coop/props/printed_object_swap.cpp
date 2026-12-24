@@ -317,15 +317,14 @@ void NoteStanding(uint64_t hash, const std::wstring& name) {
                                    : "a box");
     for (const auto& [eid, c] : g_copies)
         if (c.state.hash == hash && c.name == name) g_queue.insert(eid);
-    MarkMirrors(hash, name);
 }
 
-void CopiesTick() {
-    if (g_queue.empty() && !MirrorsDue()) return;
+void CopiesTick(bool (*mirror)()) {
+    if (g_queue.empty() && !mirror) return;
     const Clock::time_point from = Clock::now();
     const bool covered = coop::join_curtain_state::Get() == coop::join_curtain_state::Request::Shown;
     if (!covered && from < g_nextAt) return;
-    if (RebuildDueMirror()) {  // the running job comes first
+    if (mirror && mirror()) {  // the running job comes first
         Spend(from);
         return;
     }

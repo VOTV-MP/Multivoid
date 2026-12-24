@@ -181,8 +181,9 @@ void KeepCopyState(const coop::net::PrintedStatePayload& p, const std::wstring& 
 void ForgetCopy(uint32_t eid);
 // CLIENT: the model `name` of `hash` is named, or its standing moved: logged, and its copies are looked at again.
 void NoteStanding(uint64_t hash, const std::wstring& name);
-// CLIENT: the copies whose standing moved are changed, per pump tick.
-void CopiesTick();
+// CLIENT: the copies whose standing moved are changed, per pump tick. `mirror` rebuilds one due mirror of a running job and
+// says whether it did, ahead of every copy and at the same pace; null when none is due.
+void CopiesTick(bool (*mirror)());
 void ResetCopies();
 
 // ---- printer_job_host.cpp -------------------------------------------------------------------------------------

@@ -503,6 +503,7 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
         m.t0 = NowMs();
     }
     NoteStanding(p.hash, m.name);
+    MarkMirrors(p.hash, m.name);
     BuildMirror(m, WantOf(p.hash, m.name));
     ++g_jobsMirrored;
     g_mirrors[p.printerEid] = std::move(m);

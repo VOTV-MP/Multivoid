@@ -83,6 +83,7 @@ void Install(coop::net::Session* session) {
     RegisterWatches();
     coop::printer_model::SetOwnFolder(&PM::ModelDir);
     coop::printer_model::OnStandingChange(&D::NoteStanding);
+    coop::printer_model::OnStandingChange(&D::MarkMirrors);
 }
 
 void Tick() {
@@ -94,7 +95,7 @@ void Tick() {
         D::HostObjectsTick();
     } else {
         D::ClientJobTick();
-        D::CopiesTick();
+        D::CopiesTick(D::MirrorsDue() ? &D::RebuildDueMirror : nullptr);
     }
 }
 
