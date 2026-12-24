@@ -80,7 +80,9 @@ bool EnsureResolved() {
     namespace OI = ue_wrap::object_index;
     if (g_cls && OI::ClassListingId(g_cls) == g_clsId) return true;
     g_cls = nullptr;
-    void* cls = OI::ClassByName(L"prop_garbageContainer_C");
+    // [dev] open_container_off, the open container drill's red arm: the garbage container alone, as before.
+    static const bool s_binsOnly = coop::config::ResolveFlag(coop::config_registry::rows::open_container_off);
+    void* cls = OI::ClassByName(s_binsOnly ? L"prop_garbageContainer_C" : L"prop_openContainer_C");
     if (!cls) return false;
     const uint64_t id = OI::ClassListingId(cls);
     if (id == g_failedId) return false;
@@ -91,7 +93,7 @@ bool EnsureResolved() {
     g_offCanCollect = st ? R::FindPropertyOffsetByPrefix(st, L"canCollect_") : -1;
     if (g_offItems < 0 || g_offPropData < 0 || g_offCanHold < 0 || g_offCanCollect < 0) {
         g_failedId = id;
-        UE_LOGE("garbage_bin: prop_garbageContainer_C's itemsInside or propData's canHold/canCollect did not "
+        UE_LOGE("garbage_bin: prop_openContainer_C's itemsInside or propData's canHold/canCollect did not "
                 "resolve (%d, %d, %d, %d) -- not carried", g_offItems, g_offPropData, g_offCanHold, g_offCanCollect);
         return false;
     }
@@ -107,8 +109,7 @@ bool IsBin(void* obj) {
     return cls && R::IsDescendantOfAny(cls, bases, 1);
 }
 
-// The watch is on prop_openContainer_C, whose descendants include the compost bucket, a sibling of the garbage class. A
-// class is walked once; the table goes with the world's generation (a Blueprint class dies with its world).
+// Asked of every actor the destroy seam sees, most of them no container. A class is walked once; the table goes with the world's generation (a Blueprint class dies with its world).
 std::unordered_map<void*, bool> g_classIsBin;
 uint32_t                        g_classGen = 0;
 
@@ -603,8 +604,10 @@ bool TryApply(const std::wstring& binKey, Wanted& w) {
     WriteItems(bin, want);
     ++g_clientApplies;
     ++g_resolved;
-    UE_LOGI("garbage_bin: '%ls' shows the host's %zu prop(s), canHold=%d canCollect=%d", binKey.c_str(), want.size(),
-            (w.flags & coop::net::kGarbageBinCanHold) ? 1 : 0, (w.flags & coop::net::kGarbageBinCanCollect) ? 1 : 0);
+    // A joiner is told of every container, most of them empty and already so here: only one that holds or held is said.
+    if (!want.empty() || !actual.empty())
+        UE_LOGI("garbage_bin: '%ls' shows the host's %zu prop(s), canHold=%d canCollect=%d", binKey.c_str(), want.size(),
+                (w.flags & coop::net::kGarbageBinCanHold) ? 1 : 0, (w.flags & coop::net::kGarbageBinCanCollect) ? 1 : 0);
     return true;
 }
 

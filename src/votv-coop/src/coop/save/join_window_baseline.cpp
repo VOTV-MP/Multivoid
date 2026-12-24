@@ -11,6 +11,7 @@
 #include "ue_wrap/actors/prop.h"     // IsChipPile: a grabbed clump belongs to the convert stream
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"   // the host's current prop position
+#include "ue_wrap/engine/engine_attach.h"  // what a keyed prop is glued to
 
 #include <chrono>
 #include <cmath>     // the drift log
@@ -96,19 +97,40 @@ constexpr auto kHandSettleWindow = std::chrono::seconds(30);
 // A world-ready re-announce during a slot's settle is said once; cleared when the settle ends.
 bool g_settleReannounceSaid[coop::net::kMaxPeers]{};
 
+int FlushKeyedProp_(int peerSlot, const char* phase, coop::element::ElementId eid, const ue_wrap::FVector& savePos);
+
+// What the keyed prop `actor` is glued to goes ahead of it: the client's copy of an open container carries what is glued
+// in it (coop/interactables/garbage_bin_sync), so a container corrected after its contents would move them a second time.
+// Returns the corrections sent for it (its own container's included), or -1 while a hand holds it: its contents'
+// positions are then the hand's too. Asked only of a prop about to be corrected.
+int FlushParentFirst_(int peerSlot, const char* phase, void* actor) {
+    void* parent = nullptr;
+    if (!ue_wrap::engine::GetAttachParentActor(actor, parent) || !parent) return 0;
+    // A plate in a crate: the hand may be on any container up the chain.
+    for (void* up = parent; up;) {
+        if (coop::prop_drive_host::InAHand(up)) return -1;
+        void* next = nullptr;
+        up = ue_wrap::engine::GetAttachParentActor(up, next) ? next : nullptr;
+    }
+    const coop::element::ElementId eid = coop::prop_element_tracker::GetPropElementIdForActor(parent);
+    const auto kit = g_blobKeyedXforms[peerSlot].find(eid);
+    return kit == g_blobKeyedXforms[peerSlot].end() ? 0 : FlushKeyedProp_(peerSlot, phase, eid, kit->second);
+}
+
 // The shared sender: a PropSnapPos at the actor's current transform and physics state, deduped per
-// (slot, eid); true when a correction went out. Once one went out, a prop back at its save position
+// (slot, eid). Returns how many corrections went out (a keyed prop's container goes ahead of it), or -1
+// when the prop's container is in a hand and nothing was sent. Once one went out, a prop back at its save position
 // is a move too: an extinguisher taken off its mount and put back. `kind` is a log tag, `phase` names
 // the pass that sent it.
-bool SendCorrection_(int peerSlot, const char* phase, coop::element::ElementId eid,
-                     const ue_wrap::FVector& savePos, void* actor,
-                     std::unordered_map<coop::element::ElementId, FlushedAt>& lastSent,
-                     const char* kind, int capturedBits) {
+int SendCorrection_(int peerSlot, const char* phase, coop::element::ElementId eid,
+                    const ue_wrap::FVector& savePos, void* actor,
+                    std::unordered_map<coop::element::ElementId, FlushedAt>& lastSent,
+                    const char* kind, int capturedBits) {
     namespace pf = coop::net::propspawn_flags;
     constexpr float kDivergeCm2 = 4.0f * 4.0f;  // >4cm moved (above settle jitter) = a real in-window move
     constexpr float kResendCm2  = 4.0f * 4.0f;  // only re-send when the pos moved >4cm from what we last sent
     ue_wrap::FVector cur{};
-    if (!ue_wrap::engine::TryGetActorLocation(actor, cur)) return false;   // no read, no correction
+    if (!ue_wrap::engine::TryGetActorLocation(actor, cur)) return 0;   // no read, no correction
     const float dx = cur.X - savePos.X, dy = cur.Y - savePos.Y, dz = cur.Z - savePos.Z;
     // The full state is read only for a prop that moved, changed its static, frozen or sleep bits (three raw
     // reads, `capturedBits` -1 for a pile) or was corrected already, never across the whole keyed
@@ -119,17 +141,20 @@ bool SendCorrection_(int peerSlot, const char* phase, coop::element::ElementId e
         const bool moved = dx * dx + dy * dy + dz * dz > kDivergeCm2;
         const bool restated = capturedBits >= 0 &&
                               coop::prop_wire_parity::FlagBitsOf(actor) != static_cast<uint8_t>(capturedBits);
-        if (!moved && !restated) return false;  // unmoved and unchanged (save IS current)
+        if (!moved && !restated) return 0;  // unmoved and unchanged (save IS current)
         flags = coop::prop_wire_parity::PhysFlagsOf(actor);
     } else {
         flags = coop::prop_wire_parity::PhysFlagsOf(actor);
         const float sx = cur.X - it->second.pos.X, sy = cur.Y - it->second.pos.Y, sz = cur.Z - it->second.pos.Z;
         const bool sameState = ((flags ^ it->second.flags) & (pf::kStatic | pf::kFrozen | pf::kSleep)) == 0;
         if (sx * sx + sy * sy + sz * sz <= kResendCm2 && sameState)
-            return false;  // already delivered at this position and state
+            return 0;  // already delivered at this position and state
     }
+    const bool keyed = &lastSent == &g_lastFlushedKeyedPos[peerSlot];
+    const int ahead = keyed ? FlushParentFirst_(peerSlot, phase, actor) : 0;
+    if (ahead < 0) return -1;
     ue_wrap::FRotator rot{};
-    if (!ue_wrap::engine::TryGetActorRotation(actor, rot)) return false;   // no read, no correction
+    if (!ue_wrap::engine::TryGetActorRotation(actor, rot)) return ahead;   // no read, no correction
     coop::net::PropSnapPosPayload p{};
     p.eid = static_cast<uint32_t>(eid);
     p.locX = cur.X; p.locY = cur.Y; p.locZ = cur.Z;
@@ -146,7 +171,7 @@ bool SendCorrection_(int peerSlot, const char* phase, coop::element::ElementId e
             peerSlot, kind, static_cast<unsigned>(eid), savePos.X, savePos.Y, savePos.Z,
             cur.X, cur.Y, cur.Z, std::sqrt(dx * dx + dy * dy + dz * dz), static_cast<unsigned>(flags),
             static_cast<unsigned>(p.driveGen), static_cast<unsigned>(p.driveOpen), phase);
-    return true;
+    return ahead + 1;
 }
 
 // Resting as prop_drive_host reads it (its kRestVelCmS): an unreadable body counts as rest, since
@@ -160,8 +185,8 @@ bool AtRest_(void* actor) {
     return lin2 < kRestVelCmS * kRestVelCmS;
 }
 
-// One keyed prop of the diverged flush, for the keyed scan and for the settle phase alike; true when
-// a correction went out. A prop in a hand is the hand's: its stream is continuous and its release
+// One keyed prop of the diverged flush, for the keyed scan and for the settle phase alike; returns the
+// corrections sent. A prop in a hand is the hand's: its stream is continuous and its release
 // carries the pose, so no correction is read for it now. When a correction for it had already gone
 // out, the prop is noted in g_handSinceSent: that correction was read at the pose the hand then
 // took it from, so the client's last word for it is stale once the hand has moved it. The prop stays
@@ -175,25 +200,27 @@ bool AtRest_(void* actor) {
 // authors the detach: a keyed prop's release here is authored by its holder, which holds no host-side
 // per-eid context to stamp, so the order comes from the Default lane (the follow-up lands behind any
 // stale sample).
-bool FlushKeyedProp_(int peerSlot, const char* phase, coop::element::ElementId eid,
-                     const ue_wrap::FVector& savePos) {
+int FlushKeyedProp_(int peerSlot, const char* phase, coop::element::ElementId eid,
+                    const ue_wrap::FVector& savePos) {
     coop::element::Element* el = coop::element::Registry::Get().Get(eid);
     void* actor = el ? el->LiveActor() : nullptr;  // slot-validated
     auto& handSince = g_handSinceSent[peerSlot];
     // Dead (e.g. a hold-R pickup destroyed it): nothing left to correct, and no follow-up owed.
-    if (!actor) { handSince.erase(eid); return false; }
+    if (!actor) { handSince.erase(eid); return 0; }
     // The keyed path arms only the generic correction (the receiver's pile matcher matches
     // nothing for a keyed eid, so no twin and no dupe risk). A keyed eid resolving to a pile
     // is the pile map's row.
-    if (ue_wrap::prop::IsChipPile(actor)) { handSince.erase(eid); return false; }
+    if (ue_wrap::prop::IsChipPile(actor)) { handSince.erase(eid); return 0; }
     auto& lastSent = g_lastFlushedKeyedPos[peerSlot];
     if (coop::prop_drive_host::InAHand(actor)) {
         if (lastSent.count(eid)) handSince.insert(eid);
-        return false;
+        return 0;
     }
     const auto st = g_blobKeyedState[peerSlot].find(eid);
     const int captured = (st == g_blobKeyedState[peerSlot].end()) ? -1 : st->second;
-    const bool sent = SendCorrection_(peerSlot, phase, eid, savePos, actor, lastSent, "keyed", captured);
+    const int sent = SendCorrection_(peerSlot, phase, eid, savePos, actor, lastSent, "keyed", captured);
+    // Its container is in a hand: the prop waits with it, and is watched as one a hand held.
+    if (sent < 0) { handSince.insert(eid); return 0; }
     // Unsent means it sits within 4 cm of what was last delivered; either way a prop at rest has had
     // its last word.
     if (handSince.count(eid) && AtRest_(actor)) handSince.erase(eid);
@@ -232,8 +259,7 @@ void FlushDivergedPositions_(int peerSlot, bool firstRun) {
         // is a clump on an arc, which the convert stream owns, and chasing its waypoints armed
         // twins at airborne spots and doubled the pile.
         if (!ue_wrap::prop::IsChipPile(actor)) continue;  // grabbed clump / proxy -> the convert stream owns it
-        if (SendCorrection_(peerSlot, phase, eid, savePos, actor, g_lastFlushedPilePos[peerSlot], "pile", -1))
-            ++sentPile;
+        sentPile += SendCorrection_(peerSlot, phase, eid, savePos, actor, g_lastFlushedPilePos[peerSlot], "pile", -1);
     }
 
     // The keyed scan runs on the first run, then every Nth late-arm tick.
@@ -245,7 +271,7 @@ void FlushDivergedPositions_(int peerSlot, bool firstRun) {
     int sentKeyed = 0, checkedKeyed = 0;
     for (auto kit = keyedM.begin(); doKeyed && kit != keyedM.end(); ++kit) {
         ++checkedKeyed;
-        if (FlushKeyedProp_(peerSlot, phase, kit->first, kit->second)) ++sentKeyed;
+        sentKeyed += FlushKeyedProp_(peerSlot, phase, kit->first, kit->second);
     }
 
     if (sentPile > 0 || sentKeyed > 0 || firstRun)

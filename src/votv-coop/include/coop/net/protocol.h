@@ -1516,7 +1516,7 @@ enum class ReliableKind : uint16_t {
     // been received before it. Dropped by the receiver unless a drill row is on (said once); never relayed; not
     // pre-world; no late join. DevDrillMarkerPayload.
     DevDrillMarker = 316,
-    // HOST->ALL: a garbage container's contents (the keys of the props its itemsInside lists) and whether it can be held
+    // HOST->ALL: an open container's contents (the keys of the props its itemsInside lists) and whether it can be held
     // and collected, when any changes, and every container again to a joiner at its ready edge. A client's copy writes the
     // flags and the list and glues the props as the container's own glue does, once every listed prop is here. A chunked
     // blob on the Default lane (a body past the blob ceiling is logged on the host and not sent). Host-authored: refused
@@ -3116,7 +3116,7 @@ struct DeskShortPayload {
 };
 static_assert(sizeof(DeskShortPayload) == 4, "DeskShortPayload must be 4 bytes");
 
-// A garbage container's state (GarbageBinState), a chunked blob (blob_chunks) on the Default lane, little-endian:
+// An open container's state (GarbageBinState), a chunked blob (blob_chunks) on the Default lane, little-endian:
 // [u8 version][u8 key length][key][u8 flags][u16 count][count x ([u8 length][key])]. The container's key and each listed
 // prop's key are ASCII, 1 to 31 chars; the list is every keyed prop its itemsInside holds, in its order. A receiver reads
 // every length from the body and refuses what does not add up to it exactly, a version it does not know, a flag outside

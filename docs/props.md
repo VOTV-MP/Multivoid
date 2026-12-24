@@ -248,8 +248,8 @@ reason and puts its copy back through `prop_C`'s own setter if it differs.
 Every peer that receives `PropPropsState`, the sender included, replays the press on its copy through the same setter
 with the host's four values, each state a press, so the collision follows a static flag and an override runs its own
 path; an element it does not know is dropped. A joiner's save-loaded copy gets a prop's static from the save and from
-the join-window correction (`coop/save/join_window_baseline`), which now compares static as well as frozen and sleep
-and sets it through `prop_C`'s own setter, and frozen and sleep also from its snapshot row. A copy this player holds,
+the join-window correction (`coop/save/join_window_baseline`), which sends an open container ahead of what is glued in it (the copy carries its
+contents), and which now compares static as well as frozen and sleep and sets it through `prop_C`'s own setter, and frozen and sleep also from its snapshot row. A copy this player holds,
 or a drive moves, waits for its release before the newest press is replayed on it (an older state parked for the copy is
 dropped when a newer one reaches it); the drive's end edge converges static as well as frozen and sleep.
 
