@@ -186,6 +186,7 @@
 #include "coop/dev/floppy_fill_drill.h"  // [dev] a box full at first sight shows its discs
 #include "coop/dev/jointed_damage_drill.h"  // [dev] a client's swing breaks the secret wall for everyone
 #include "coop/dev/open_container_drill.h"  // [dev] what an open container holds rides it on every machine
+#include "coop/dev/chamber_drill.h"
 #include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
 #include "coop/dev/child_release_drill.h"  // [dev] a let-go door on a prop that stands still
 #include "coop/dev/disc_take_drill.h"  // [dev] a gripped disc's files reach the pocket
@@ -379,6 +380,7 @@ void EndSession() {
     coop::dev::floppy_fill_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::jointed_damage_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::open_container_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::chamber_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::chipscrap_drill::OnDisconnect();  // [dev] the walk is cancelled; a host that passed waits for the joiner
     coop::dev::child_release_drill::OnDisconnect();  // [dev] the host's claim ends, the steps start over
     coop::dev::disc_take_drill::OnDisconnect();  // [dev] the drill's steps start over

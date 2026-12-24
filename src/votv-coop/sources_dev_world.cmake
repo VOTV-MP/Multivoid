@@ -2,4 +2,5 @@
 # One per line. Split from sources_dev.cmake when that list stood near the 800-line cap; it includes this one.
 
 list(APPEND VOTVCOOP_DEV_SOURCES
+    src/coop/dev/chamber_drill.cpp
 )

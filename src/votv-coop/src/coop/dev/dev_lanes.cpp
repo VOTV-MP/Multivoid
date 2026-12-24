@@ -262,6 +262,7 @@
 #include "coop/dev/oven_progress_drill.h"  // [dev] the oven's screws and lid raised on one screen, read on the other
 #include "coop/dev/vacuum_drill.h"  // [dev] a guest's vacuum takes what it pulls in
 #include "coop/dev/floppy_fill_drill.h"  // [dev] a box full at first sight shows its discs
+#include "coop/dev/chamber_drill.h"  // [dev] the teleport chamber's event makes one chamber
 #include "coop/dev/cookier_drill.h"  // [dev] the Cookier's walk on every machine
 #include "coop/dev/open_container_drill.h"  // [dev] what an open container holds rides it on every machine
 #include "coop/dev/possessor_drill.h"  // [dev] a client's kerfus possessor digs and possesses nothing
@@ -435,6 +436,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::oven_progress_drill::Tick(&session);  // [dev] the oven screen drill (a single read when off)
     coop::dev::vacuum_drill::Tick(&session);  // [dev] the vacuum drill (a latched read when off)
     coop::dev::floppy_fill_drill::Tick(&session);  // [dev] the floppy fill drill (a latched read when off)
+    coop::dev::chamber_drill::Tick(&session);  // [dev] the chamber drill (a latched read when off)
     coop::dev::cookier_drill::Tick(&session);  // [dev] the Cookier drill (a latched read when off)
     coop::dev::open_container_drill::Tick(&session);  // [dev] the open container drill (a latched read when off)
     coop::dev::possessor_drill::Tick(&session);  // [dev] the possessor drill (a single read when off)
