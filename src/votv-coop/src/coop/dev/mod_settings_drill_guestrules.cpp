@@ -1,10 +1,12 @@
 // coop/dev/mod_settings_drill_guestrules.cpp -- the mod-settings drill's guestrules arm: what its two halves share and the
 // host's half (the guest's is in mod_settings_drill_guestrules_guest.cpp). A guest the host trusts changes the co-op rules
 // from his own Settings, on one host and one client of a session, each step ended by a line in the chat:
+// first, the guest moves a row as soon as his screen is up and the host changes another one; then
 // the host sets every rule to a value of its own for the run (the session only, but the cheats switch, which its file
 // holds), sees "By the date" on its holidays row and takes every right from the guest; then grants and takes them as the
 // guest's half asks, picks its own file's value of the cheats switch on its own page over the guest's, changes a row the
-// guest has moved, and ends the game with a row moved on the guest's page.
+// guest has moved, and ends the game with a row moved on the guest's page. The rights are taken back while the session
+// still runs, by the guest's full id, at every ending.
 // The verdict is `mod-settings-guestrules`: the guest says PASS; either peer says FAIL or INVALID.
 
 #include "mod_settings_drill_guestrules.h"
@@ -16,7 +18,9 @@
 #include "coop/dev/drill_chat.h"
 #include "coop/net/session.h"
 #include "coop/permissions/explicit_only.h"
+#include "coop/permissions/permission_host.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/session/grants_sync.h"
 #include "coop/session/rig_verdict.h"
 #include "l10n/l10n.h"
 #include "ui/mod_settings/mod_settings.h"
@@ -55,8 +59,8 @@ constexpr uint64_t kBoundMs = 360000;
 constexpr int      kSettleFrames = 3;
 
 enum Host : int {
-    kBegin, kOne, kTwo, kSixApply, kSixJudge, kThree, kFourTake, kFourGive, kFourTakeAgain, kFive, kFiveJudge, kSeven, kEight,
-    kEnding
+    kGreet, kFirstChange, kFirstTake, kBegin, kOne, kTwo, kSixApply, kSixJudge, kThree, kFourTake, kFourGive, kFourTakeAgain,
+    kFive, kSeven, kEight, kTaking, kEnding
 };
 
 coop::net::Session* g_session = nullptr;
@@ -65,7 +69,8 @@ int   g_side = 0;   // 1 host, 2 guest
 bool  g_done = false;
 Steps g_host;
 Click g_apply;
-uint32_t g_guestNo = 0;          // the guest's player number, by which the permission lines name him
+std::string g_guestId;           // the guest's proved id, by which the permission lines name him, seated or not
+std::string g_port, g_today;     // the host's port and holidays set before the guest's hand-sent lines
 std::string g_cheatsOwn;         // the host's own value of the switch before the run
 bool  g_cheatsWritten = false;
 std::vector<std::string> g_ownAfter;   // the host's own values once it has set the run's up
@@ -73,24 +78,60 @@ std::vector<MS::SavedValue> g_messages;
 uint32_t g_applied = 0;
 
 void Permission(const char* node, bool give) {
-    const std::string line = "mv user #" + std::to_string(g_guestNo) + " permission " + (give ? "set " : "unset ") + node +
+    const std::string line = "mv user " + g_guestId + " permission " + (give ? "set " : "unset ") + node +
                              (give ? " true" : "");
     UE_LOGI("%s: guestrules: host: /%s", kTag, line.c_str());
     CS::Submit(line);
 }
 
 void TakeAll() {
-    if (g_guestNo == 0) return;
+    if (g_guestId.empty()) return;
     Permission("multivoid.set", false);
     Permission("multivoid.set.cheats", false);
     Permission("multivoid.*", false);
 }
 
-void HostBegin() {
+// Whether the store gives the guest neither right.
+bool Taken() {
+    namespace PH = coop::permissions::host;
+    return !PH::Allows(g_guestId, "multivoid.set", false, false) &&
+           !PH::Allows(g_guestId, coop::permissions::kCheatsSwitchNode, false, false);
+}
+
+// The host's values go back and the seams the reds opened are shut; the guest keeps what he holds.
+void HostRestore() {
+    ui::native_pointer::Release();
+    coop::permissions::DevWildcardOpensExplicit(false);
+    coop::commands::DevOneBudget(false);
+    MS::DevDropStage();
+    if (g_cheatsWritten) {
+        g_cheatsWritten = false;
+        const CR::Row* const cheats = CR::rows::net_cheats.row;
+        if (g_cheatsOwn == (cheats->defB ? "1" : "0"))
+            CF::ResetServerRow(cheats);
+        else
+            CF::SetServerRow(cheats, g_cheatsOwn.c_str());
+    }
+    if (!g_messages.empty()) {
+        MS::Restore(g_messages);
+        g_messages.clear();
+    }
+}
+
+// The host's screen and the guest's seat stand: the guest is named, and what a run that died left is taken.
+void HostGreet() {
     if (!MS::Built() || !MS::Screen() || CF::SessionLayerSide() != CF::SessionSide::Host) return;
-    if (!g_session || !g_session->IsSlotWorldReady(1) || coop::roster_ledger::Get(1).playerNo == 0) return;
-    g_guestNo = coop::roster_ledger::Get(1).playerNo;
-    TakeAll();   // what a run that died left
+    if (!g_session || !g_session->IsSlotWorldReady(1)) return;
+    const coop::roster_ledger::Row& seat = coop::roster_ledger::Get(1);
+    if (seat.playerNo == 0) return;
+    g_guestId = g_session->ProvedGuidForSlotWithToken(1, seat.bornGeneration);
+    if (g_guestId.empty() || !DC::SeenHas(kSayUp)) return;
+    TakeAll();
+    Permission("multivoid.set", true);
+    g_host.Go(kFirstChange);
+}
+
+void HostBegin() {
     const CR::Row* const holidays = CR::rows::world_holidays.row;
     if (InForce(holidays) != "auto") {
         Finish(RV::Outcome::Invalid, "the host's holiday choice is '%s', not by the date", InForce(holidays).c_str());
@@ -180,21 +221,36 @@ void HostSixJudge() {
     g_host.Go(kThree);
 }
 
-void HostFiveJudge() {
-    if (!DC::SeenHas(kSayWildcard)) return;
-    if (InForce(CR::rows::net_cheats.row) != "1" || InForce(CR::rows::world_holidays.row) != GuestPick(CR::rows::world_holidays.row)) {
-        Finish(RV::Outcome::Fail, "a refused line moved the host's cheats switch or holidays: '%s', '%s'",
-               InForce(CR::rows::net_cheats.row).c_str(), InForce(CR::rows::world_holidays.row).c_str());
+// What the guest's four hand-sent lines left on the host: nothing moved.
+void HostSevenJudge() {
+    if (!DC::SeenHas(kSayRejoined)) return;
+    if (InForce(CR::rows::net_cheats.row) != "1" || InForce(CR::rows::world_holidays.row) != GuestPick(CR::rows::world_holidays.row) ||
+        InForce(CR::rows::net_port.row) != g_port || InForce(CR::rows::world_holidays_today.row) != g_today) {
+        Finish(RV::Outcome::Fail, "a refused line moved the host's cheats, holidays, port or holiday set: '%s', '%s', '%s', '%s'",
+               InForce(CR::rows::net_cheats.row).c_str(), InForce(CR::rows::world_holidays.row).c_str(),
+               InForce(CR::rows::net_port.row).c_str(), InForce(CR::rows::world_holidays_today.row).c_str());
         return;
     }
-    g_host.Go(kSeven);
+    HostRestore();   // the host's values go back before the guest's last row is moved
+    DC::Say(kSayRestored);
+    g_host.Go(kEight);
+}
+
+// The store holds no right of the guest's: the host ends the game. Permissions are written only while it runs.
+void HostTaking() {
+    if (!Taken()) return;
+    if (!ue_wrap::engine::ReturnToMainMenu()) {
+        Finish(RV::Outcome::Invalid, "the host's return to the main menu could not be asked");
+        return;
+    }
+    g_host.Go(kEnding);
 }
 
 void HostEnding() {
     namespace WI = ue_wrap::world_identity;
     if ((g_session && g_session->running()) || WI::CurrentWorldKind() != WI::WorldKind::Other) return;
-    TakeAll();
-    UE_LOGI("%s: guestrules: HOST DONE the game is ended and the guest's rights are taken", kTag);
+    coop::session::grants_sync::DevForceStaleSend(false);
+    UE_LOGI("%s: guestrules: HOST DONE the guest's rights were taken and the game is ended", kTag);
     g_done = true;
 }
 
@@ -352,22 +408,9 @@ bool Done() { return g_done; }
 coop::net::Session* TheSession() { return g_session; }
 
 void HostCleanUp() {
-    ui::native_pointer::Release();
-    coop::permissions::DevWildcardOpensExplicit(false);
-    coop::commands::DevOneBudget(false);
-    MS::DevDropStage();
-    if (g_cheatsWritten) {
-        g_cheatsWritten = false;
-        const CR::Row* const cheats = CR::rows::net_cheats.row;
-        if (g_cheatsOwn == (cheats->defB ? "1" : "0"))
-            CF::ResetServerRow(cheats);
-        else
-            CF::SetServerRow(cheats, g_cheatsOwn.c_str());
-    }
-    if (!g_messages.empty()) {
-        MS::Restore(g_messages);
-        g_messages.clear();
-    }
+    HostRestore();
+    TakeAll();
+    coop::session::grants_sync::DevForceStaleSend(false);
 }
 
 void HostTick() {
@@ -375,7 +418,6 @@ void HostTick() {
     if (g_host.ms == 0) g_host.ms = ::GetTickCount64();
     if (DC::SeenHas(kSayFailed)) {
         HostCleanUp();
-        TakeAll();
         g_done = true;
         return;
     }
@@ -390,6 +432,16 @@ void HostTick() {
         return true;
     };
     switch (g_host.at) {
+    case kGreet:    HostGreet(); break;
+    case kFirstChange:
+        if (answer(kSayFirstMoved, kFirstTake)) {
+            const CR::Row* const joins = CR::rows::chat_joins.row;
+            CF::SetServerRowForSession(joins, InForce(joins) == "1" ? "0" : "1");
+        }
+        break;
+    case kFirstTake:
+        if (answer(kSayFirstStands, kBegin)) Permission("multivoid.set", false);
+        break;
     case kBegin:    HostBegin(); break;
     case kOne:
         if (answer(kSayNoRight, kTwo)) {
@@ -423,19 +475,21 @@ void HostTick() {
         }
         break;
     case kFive:
-        if (answer(kSayGoneAgain, kFiveJudge)) Permission("multivoid.*", true);
-        break;
-    case kFiveJudge: HostFiveJudge(); break;
-    case kSeven:
-        if (answer(kSayRejoined, kEight)) {
-            HostCleanUp();   // the host's values go back before the guest's last row is moved
-            DC::Say(kSayRestored);
+        if (answer(kSayGoneAgain, kSeven)) {
+            g_port = InForce(CR::rows::net_port.row);
+            g_today = InForce(CR::rows::world_holidays_today.row);
+            Permission("multivoid.*", true);
         }
         break;
+    case kSeven:    HostSevenJudge(); break;
     case kEight:
-        if (answer(kSayEnd, kEnding) && !ue_wrap::engine::ReturnToMainMenu())
-            Finish(RV::Outcome::Invalid, "the host's return to the main menu could not be asked");
+        // The guest keeps the bits he holds until the game ends, so his staged row drops by the change of side alone.
+        if (answer(kSayEnd, kTaking)) {
+            coop::session::grants_sync::DevForceStaleSend(true);
+            TakeAll();
+        }
         break;
+    case kTaking:   HostTaking(); break;
     case kEnding:   HostEnding(); break;
     }
 }

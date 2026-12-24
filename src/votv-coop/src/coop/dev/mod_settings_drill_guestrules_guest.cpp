@@ -1,12 +1,14 @@
 // coop/dev/mod_settings_drill_guestrules_guest.cpp -- the guest's half of the mod-settings drill's guestrules arm (the
 // steps and the host's half: mod_settings_drill_guestrules.cpp). In order, on his own Settings in the pause menu:
+//   first  a row moved as soon as the screen is up, then the host changes another one: the choice stands;
 //   one    with no right, no rule row and no head;
 //   two    with both rights, all the rules moved at once, the cheats switch by the cursor last, and Apply by the cursor:
 //          every rule stands on the host and his own file is as it was;
 //   three  a row moved and not applied, the host changes it: the choice stands and the name says what it is now;
 //   four   the right taken with the row moved: the rows go and the stage drops; given again, the values in force;
-//   five   `multivoid.*` alone: the rule rows but no cheats row, and three hand-sent lines refused;
-//   seven  he leaves and joins again holding the right: the page is right from its first opening;
+//   five   `multivoid.*` alone: the rule rows but no cheats row;
+//   seven  he leaves and joins again holding the right: the page is right from its first opening, and four hand-sent
+//          lines are refused (here, where his line budget is a new one);
 //   eight  the host ends the game with a row moved: the stage drops and his own file is as it was. PASS.
 // Reds: guest_rules_own_write (two), cheats_switch_wildcard (five), guest_rules_budget (two).
 
@@ -28,6 +30,7 @@
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
+#include "ui/pause_menu_state.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine_save.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -63,8 +66,8 @@ constexpr const char* kForEveryone = "(for everyone)";
 constexpr const char* kNow = "(now: %s)";
 
 enum Guest : int {
-    kWaitHost, kOne, kBits, kSwitch, kApply, kApplied, kStand, kHostPage, kThreeStage, kThreeMoved, kFourGone, kFourBack,
-    kFiveGone, kFive, kFiveRefused, kLeave, kDial, kRejoined, kRestored, kEnded
+    kUp, kFirstMove, kFirstHeld, kWaitHost, kOne, kBits, kSwitch, kApply, kApplied, kStand, kHostPage, kThreeStage, kThreeMoved,
+    kFourGone, kFourBack, kFiveGone, kFive, kLeave, kDial, kRejoined, kRefused, kRestored, kEnded
 };
 
 Steps g_step;
@@ -76,6 +79,7 @@ int  g_replies = 0;
 bool g_observing = false;
 bool g_dialed = false;
 std::string g_wildCheats, g_wildHolidays;
+std::string g_firstPick, g_firstOther;   // the token moved first, and the other row's value before the host changed it
 
 void OnReply(std::string_view line) {
     ++g_replies;
@@ -154,6 +158,11 @@ bool PageStands(const char* when, bool cheats) {
 }
 
 bool PageEmpty(const char* when) {
+    // Hidden rows mean something only on a screen that is up: one of the guest's own rows stands on it.
+    if (!MS::Built() || !ui::pause_menu_state::IsPauseMenuOpen() || !Shown(CR::rows::ui_messages_rules.row)) {
+        Finish(RV::Outcome::Invalid, "%s: the settings screen is not up", when);
+        return false;
+    }
     for (const CR::Row* row : Rules()) {
         if (!Shown(row)) continue;
         Finish(RV::Outcome::Fail, "%s: the rule row %s is shown", when, row->key);
@@ -165,6 +174,45 @@ bool PageEmpty(const char* when) {
         return false;
     }
     return true;
+}
+
+void Up() {
+    if (!g_step.Settled(CF::SessionLayerSide() == CF::SessionSide::Client && AllHeld())) return;
+    DC::Say(kSayUp);
+    g_step.Go(kFirstMove);
+}
+
+// The first pick on this screen, before any server row has changed since it was opened.
+void FirstMove() {
+    if (!g_step.Settled(Holds(G::Projected::Rules))) return;
+    const CR::Row* const radio = CR::rows::voice_radio_reach_all.row;
+    g_firstPick = InForce(radio) == "1" ? "0" : "1";
+    g_firstOther = InForce(CR::rows::chat_joins.row);
+    std::string token;
+    if (!Pick(radio, g_firstPick) || !MS::Staged(radio, token)) {
+        Finish(RV::Outcome::Fail, "the first pick staged nothing");
+        return;
+    }
+    DC::Say(kSayFirstMoved);
+    g_step.Go(kFirstHeld);
+}
+
+void FirstHeld() {
+    if (!g_step.Settled(InForce(CR::rows::chat_joins.row) != g_firstOther)) return;
+    const CR::Row* const radio = CR::rows::voice_radio_reach_all.row;
+    std::string token;
+    if (!MS::Staged(radio, token) || token != g_firstPick || Widget(radio) != g_firstPick) {
+        Finish(RV::Outcome::Fail, "the host changed another row and the first pick was dropped: staged '%s', shown '%s'",
+               token.c_str(), Widget(radio).c_str());
+        return;
+    }
+    // Picked back to the value in force: nothing is left staged.
+    if (!Pick(radio, InForce(radio)) || AnyStaged()) {
+        Finish(RV::Outcome::Fail, "the first row could not be put back");
+        return;
+    }
+    DC::Say(kSayFirstStands);
+    g_step.Go(kWaitHost);
 }
 
 void WaitHost() {
@@ -189,11 +237,8 @@ void WaitHost() {
 }
 
 void One() {
-    if (!g_step.Settled(true)) return;
-    if (Holds(G::Projected::Rules) || Holds(G::Projected::CheatsSwitch)) {
-        Finish(RV::Outcome::Invalid, "the guest holds a right before the host gave one");
-        return;
-    }
+    // The right of the first step may still be on its way out.
+    if (!g_step.Settled(!Holds(G::Projected::Rules) && !Holds(G::Projected::CheatsSwitch))) return;
     if (!PageEmpty("with no right")) return;
     UE_LOGI("%s: guestrules: guest: with no right, no rule row and no head", kTag);
     DC::Say(kSayNoRight);
@@ -363,24 +408,6 @@ void Five() {
         return;
     }
     if (!PageStands("with multivoid.*", false)) return;
-    g_wildCheats = InForce(CR::rows::net_cheats.row);
-    g_wildHolidays = InForce(CR::rows::world_holidays.row);
-    Observe(true);
-    CS::Submit("set net.cheats 0");
-    CS::Submit("set net.port 7777");
-    CS::Submit("set world.holidays a day for every swine");
-    g_step.Go(kFiveRefused);
-}
-
-void FiveRefused() {
-    const bool kept = InForce(CR::rows::net_cheats.row) == g_wildCheats && InForce(CR::rows::world_holidays.row) == g_wildHolidays;
-    if (!kept) {
-        Finish(RV::Outcome::Fail, "a hand-sent line the guest may not send moved a value");
-        return;
-    }
-    if (!g_step.Settled(g_replies >= 3)) return;
-    Observe(false);
-    DC::Say(kSayWildcard);
     g_step.Go(kLeave);
 }
 
@@ -408,6 +435,25 @@ void Dial() {
 void Rejoined() {
     if (!g_step.Settled(CF::SessionLayerSide() == CF::SessionSide::Client && AllHeld() && Holds(G::Projected::Rules))) return;
     if (!PageStands("after joining again", false)) return;
+    g_wildCheats = InForce(CR::rows::net_cheats.row);
+    g_wildHolidays = InForce(CR::rows::world_holidays.row);
+    Observe(true);
+    CS::Submit("set net.cheats 0");
+    CS::Submit("set net.port " + std::to_string(CF::ResolveInt(CR::rows::net_port) + 1));   // not the host's port
+    CS::Submit("set world.holidays a day for every swine");
+    CS::Submit("set world.holidays_today halloween");
+    g_step.Go(kRefused);
+}
+
+// Each of the four is answered, and none moves a value; the host judges its own side on the line said here.
+void Refused() {
+    const bool kept = InForce(CR::rows::net_cheats.row) == g_wildCheats && InForce(CR::rows::world_holidays.row) == g_wildHolidays;
+    if (!kept) {
+        Finish(RV::Outcome::Fail, "a hand-sent line the guest may not send moved a value");
+        return;
+    }
+    if (!g_step.Settled(g_replies >= 4)) return;
+    Observe(false);
     DC::Say(kSayRejoined);
     g_step.Go(kRestored);
 }
@@ -480,6 +526,9 @@ void GuestTick() {
         return;
     }
     switch (g_step.at) {
+    case kUp:          Up(); break;
+    case kFirstMove:   FirstMove(); break;
+    case kFirstHeld:   FirstHeld(); break;
     case kWaitHost:    WaitHost(); break;
     case kOne:         One(); break;
     case kBits:        Bits(); break;
@@ -494,10 +543,10 @@ void GuestTick() {
     case kFourBack:    FourBack(); break;
     case kFiveGone:    FiveGone(); break;
     case kFive:        Five(); break;
-    case kFiveRefused: FiveRefused(); break;
     case kLeave:       Leave(); break;
     case kDial:        Dial(); break;
     case kRejoined:    Rejoined(); break;
+    case kRefused:     Refused(); break;
     case kRestored:    Restored(); break;
     case kEnded:       Ended(); break;
     }

@@ -19,6 +19,9 @@ namespace CR = coop::config_registry;
 namespace RV = coop::rig_verdict;
 
 // The lines the peers say: each ends a step, and the other peer waits for it. A line holds no other line's words.
+inline constexpr const char* kSayUp = "gr: screen up";
+inline constexpr const char* kSayFirstMoved = "gr: first moved";
+inline constexpr const char* kSayFirstStands = "gr: first stands";
 inline constexpr const char* kSayHostReady = "gr: host ready";
 inline constexpr const char* kSayNoRight = "gr: one done";
 inline constexpr const char* kSayApplied = "gr: two done";
@@ -28,7 +31,6 @@ inline constexpr const char* kSayMoved = "gr: three done";
 inline constexpr const char* kSayGone = "gr: four gone";
 inline constexpr const char* kSayBack = "gr: four back";
 inline constexpr const char* kSayGoneAgain = "gr: five gone";
-inline constexpr const char* kSayWildcard = "gr: five done";
 inline constexpr const char* kSayRejoined = "gr: seven done";
 inline constexpr const char* kSayRestored = "gr: restored";
 inline constexpr const char* kSayEnd = "gr: eight staged";
@@ -81,7 +83,7 @@ bool Done();
 coop::net::Session* TheSession();
 
 void HostTick();
-void HostCleanUp();
+void HostCleanUp();   // the host's values go back and the guest's rights are taken, while the session still runs
 void GuestTick();
 void GuestCleanUp();
 
