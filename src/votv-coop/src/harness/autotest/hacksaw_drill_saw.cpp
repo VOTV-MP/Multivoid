@@ -134,8 +134,20 @@ bool TakeSaw(bool client) {
     return true;
 }
 
+bool StandsLoose(const fs::Target& t) {
+    return fs::Wait("the desk at rest and loose on this peer", 60, [&t] {
+        bool loose = false;
+        fs::OnGameThread([&] {
+            void* prop = fs::FindProp(t);
+            void* mesh = prop ? ue_wrap::prop::GetStaticMesh(prop) : nullptr;
+            loose = mesh && ue_wrap::engine::IsComponentSimulatingPhysics(mesh);
+        });
+        return loose;
+    });
+}
+
 bool FireCut(const fs::Target& t, float seconds) {
-    bool started = false, took = false;
+    bool started = false, took = false, runs = false;
     fs::OnGameThread([&] {
         void* me = coop::players::Registry::Get().Local();
         void* prop = fs::FindProp(t);
@@ -151,6 +163,7 @@ bool FireCut(const fs::Target& t, float seconds) {
                 "complete %.2f", own, seconds, prop, SawFloat(L"complete"));
         LogStartGates(prop);
         took = SawTarget() != nullptr;
+        runs = BoolCall(g_saw, L"IsActorTickEnabled") == 1;
     });
     if (!started) {
         fs::Verdict(RV::Outcome::Invalid, "the saw's playerHandUse_LMB did not run on '%ls'", t.cls.c_str());
@@ -160,10 +173,14 @@ bool FireCut(const fs::Target& t, float seconds) {
         fs::Verdict(RV::Outcome::Invalid, "the saw's own gates took no target on '%ls'", t.cls.c_str());
         return false;
     }
+    if (!runs) {
+        fs::Verdict(RV::Outcome::Invalid, "the saw's own gates refused '%ls' (its tick stayed off)", t.cls.c_str());
+        return false;
+    }
     return true;
 }
 
-bool StartCut(const fs::Target& t) { return fs::AimAt(t) && FireCut(t); }
+bool StartCut(const fs::Target& t) { return StandsLoose(t) && fs::AimAt(t) && FireCut(t); }
 
 float SawFloatNow(const wchar_t* name) {
     float v = -1.f;

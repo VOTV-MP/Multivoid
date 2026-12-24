@@ -20,10 +20,14 @@ inline constexpr float kCutSec = 0.5f;   // the saw's cut lasts this long once s
 // judges its cut against that hand. False after a verdict.
 bool TakeSaw(bool client);
 
+// The desk at rest on this peer. For the second its host steers a new desk down, a client's copy has no physics of its own
+// and the saw's gates refuse it. False after a verdict.
+bool StandsLoose(const fs::Target& t);
+
 // The saw's own use verb on what the player is aimed at: the saw runs its gates and takes its target, and the cut's
-// duration set to `seconds`. False after a verdict, an INVALID when the saw took no target.
+// duration set to `seconds`. False after a verdict, an INVALID when the saw took no target or its gates refused it.
 bool FireCut(const fs::Target& t, float seconds = kCutSec);
-bool StartCut(const fs::Target& t);   // the aim, then FireCut
+bool StartCut(const fs::Target& t);   // StandsLoose, the aim, then FireCut
 
 float SawFloatNow(const wchar_t* name);   // -1 when it does not read
 bool SawEnded();   // its completeSaw clears `sawingProp`
