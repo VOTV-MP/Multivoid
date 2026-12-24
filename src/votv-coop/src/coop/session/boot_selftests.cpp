@@ -8,6 +8,7 @@
 #include "coop/net/beat_gap.h"
 #include "coop/player/nickname_arbiter.h"
 #include "coop/player/skin_registry.h"
+#include "coop/player/skin_shown.h"
 #include "coop/props/active_drive.h"
 #include "coop/props/prop_drive_rules.h"
 #include "coop/props/prop_record_claims.h"
@@ -59,6 +60,8 @@ void RunOnce() {
     static const bool kBeatGapOk = coop::net::RunBeatGapSelftest();
     // And the shipped skins' numbers, which peers of other versions read: each pinned to its name.
     static const bool kShippedSkinsOk = coop::skins::RunSelftest();
+    // What is shown for each record and verdict, and the bound on the pak names asked for one player.
+    static const bool kShownSkinOk = coop::skin_shown::RunSelftest();
     (void)kShippedSkinsOk;
     (void)kBeatGapOk;
     (void)kSeatRowsOk;

@@ -25,6 +25,7 @@
 #include "coop/net/session.h"
 #include "coop/net/skin_record.h"
 #include "coop/player/local_body.h"
+#include "coop/player/skin_shown.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/hand_item.h"  // hand-item mirrors: reset and slot disconnect
 #include "coop/player/nick_color.h"
@@ -93,9 +94,8 @@ coop::roster_ledger::PerSlotState<bool> g_unknownBackupSaid;
 
 }  // namespace
 
-// Stores the skin record and applies its name now if the slot's puppet is already spawned (a mid-session
-// SkinChange, or a Join that raced the first pose). External linkage: HandleSkinChange lives in
-// player_handshake_prefs.cpp.
+// Stores the skin record; the ledger tells coop/player/skin_shown, which decides what is shown and puts it on the
+// slot's puppet. External linkage: HandleSkinChange lives in player_handshake_prefs.cpp.
 void StoreSkinForSlot(int slot, coop::net::SkinRecord record) {
     if (slot < 0 || slot >= net::kMaxPeers) return;
     if (record.backup != 0 && !coop::skins::ShippedName(record.backup) && !g_unknownBackupSaid[slot]) {
@@ -103,10 +103,7 @@ void StoreSkinForSlot(int slot, coop::net::SkinRecord record) {
         UE_LOGI("player_handshake: slot %d names shipped skin %u, which this build does not know -- shown as '%s'",
                 slot, static_cast<unsigned>(record.backup), coop::skins::kNativeSkinName);
     }
-    if (coop::roster_ledger::Get(slot).record == record) return;
-    coop::roster_ledger::SetRecord(slot, record);
-    if (RemotePlayer* p = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot)))
-        if (const std::string worn = SkinForSlot(slot); !worn.empty()) p->ApplySkin(worn);
+    coop::roster_ledger::SetRecord(slot, record);  // itself change-gated
 }
 
 void NoteFalseSkin(int slot) {
@@ -123,13 +120,7 @@ void TickSkinConverge() {
             std::chrono::steady_clock::now().time_since_epoch()).count());
     if (now - sLastMs < 2000) return;
     sLastMs = now;
-    auto& reg = coop::players::Registry::Get();
-    for (int slot = 0; slot < net::kMaxPeers; ++slot) {
-        RemotePlayer* p = reg.Puppet(static_cast<uint8_t>(slot));
-        if (!p) continue;
-        const std::string skin = SkinForSlot(slot);
-        if (!skin.empty()) p->ApplySkin(skin);  // early-out when already applied
-    }
+    coop::skin_shown::Converge();
 }
 
 namespace {
@@ -185,11 +176,6 @@ size_t ParseNickColorField(const uint8_t* p, size_t remaining, int slot) {
 
 const std::string& GuidForSlot(int slot) {
     return coop::roster_ledger::Get(slot).guid;  // GT-asserted inside the ledger
-}
-
-std::string SkinForSlot(int slot) {
-    const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);  // GT-asserted inside the ledger
-    return coop::net::WornName(row.record, &coop::skins::BackupName);
 }
 
 void Reset() {
@@ -301,6 +287,7 @@ void InstallLedgerSubscribers() {
     // process cannot double-fire every teardown.
     coop::roster_ledger::SubscribeSlotReplaced(&OnSlotReplaced_TearDownPerson);
     InstallRosterPulseSubscriber();  // player_handshake_roster.cpp
+    coop::skin_shown::Install();     // a replaced puppet may still stand: the new row has no record to put on it
 }
 
 

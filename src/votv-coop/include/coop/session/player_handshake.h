@@ -64,20 +64,15 @@ const std::string& GuidForSlot(int slot);
 // directory. Used at the wire boundary and in the path builder. Pure; any thread.
 bool IsValidGuid(const std::string& guid);
 
-// The name of the skin peer `slot` said it wears (a Join field or a SkinChange); empty until known, in
-// which case the puppet spawns with the native body and is re-skinned when the record lands.
-// Game thread only.
-std::string SkinForSlot(int slot);
-
 // Announce the local player's skin record mid-session: client to host, host to every ready
 // client. The at-join announce needs no call; the Join builder reads local_body::LocalSkinRecord.
 // Game thread only.
 void AnnounceLocalSkin(coop::net::Session& session, const coop::net::SkinRecord& record);
 
 // Handle a delivered SkinChange ([u8 slot][skin record]). Host: the sender must match the
-// slot; an unchanged record costs a compare, and a changed one is stored, applied to the slot's
-// puppet and re-sent to the other clients at the kind's pace, the newest kept past it (TickPrefs).
-// Client: host-only sender, stored, applied. True when recognised.
+// slot; an unchanged record costs a compare, and a changed one is stored (coop/player/skin_shown puts
+// what it shows on the puppet) and re-sent to the other clients at the kind's pace, the newest kept
+// past it (TickPrefs). Client: host-only sender, stored. True when recognised.
 bool HandleSkinChange(coop::net::Session& session,
                       const coop::net::Session::ReliableMessage& msg);
 
@@ -207,8 +202,8 @@ void BroadcastRosterFromHost(coop::net::Session& session,
 bool HandleRosterRow(coop::net::Session& session,
                         const coop::net::Session::ReliableMessage& msg);
 
-// Re-assert every live puppet's ledger skin on a 2 s throttle. ApplySkin early-outs when
-// already applied, so a converged slot costs one string compare, and a puppet whose apply
+// Re-decide what each slot shows (coop/player/skin_shown) on a 2 s throttle. ApplySkin early-outs when
+// already applied, so a converged slot costs a few string compares, and a puppet whose apply
 // deferred (the pak still mounting during the join window) heals instead of wearing the wrong
 // body all session. Game thread.
 void TickSkinConverge();

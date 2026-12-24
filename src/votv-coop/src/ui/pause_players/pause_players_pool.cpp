@@ -177,7 +177,7 @@ void Fill(Card& c, int rank) {
     if (!e) return;
     c.rank = rank;
 
-    void* tex = e->synthetic ? nullptr : ui::skin_thumbs::TextureFor(e->skin);
+    void* tex = e->synthetic ? nullptr : ui::skin_thumbs::TextureFor(e->shown);
     c.onPfp = !tex;
     if (!tex) tex = Pfp();
     if (tex) {
@@ -280,7 +280,7 @@ void RebindSkinsReady() {
     for (Card& c : g_cards) {
         if (!c.onPfp || g_list.ButtonOfRank(c.rank) != c.btn) continue;
         const M::Entry* e = M::At(c.rank);
-        if (e && !e->synthetic && ui::skin_thumbs::StateOf(e->skin) == ui::skin_thumbs::State::Ready)
+        if (e && !e->synthetic && ui::skin_thumbs::StateOf(e->shown) == ui::skin_thumbs::State::Ready)
             g_list.RebindRank(c.rank);
     }
 }

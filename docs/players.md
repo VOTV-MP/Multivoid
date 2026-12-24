@@ -190,7 +190,8 @@ surface (plate, chat, the Players page) reads from one store (`coop/player/nick_
 
 ### Skins
 
-Every player carries a body-skin name, kept in the ini, announced in the Join and on change, and
+Every player carries a body-skin name and a backup, one of the shipped skins, kept in the ini,
+announced as one record in the Join and on change (`coop/net/skin_record`), and
 applied through one path to both body slots of a pawn (`coop/player/client_model`). A skin is a
 cooked skeletal mesh on the game's own anthro skeleton, so the animation Blueprint drives any
 skin unchanged; only the mesh and one texture parameter swap. Three sources
@@ -200,7 +201,10 @@ and the particles (`coop/player/skin_effects`); and converter paks under the gam
 folder, where a single-skin pak's file stem is the skin's name. The starter bundle carries four
 scientists, and a new identity rolls one of them at random. The local first-person body wears the
 same skin as the puppet and is re-applied across pawn generations (`coop/player/local_body`).
-A peer without a pak sees the stock body, by design; nothing is downloaded from another peer.
+Where a pak cannot be worn, its player shows their backup, by design, and nothing is downloaded
+from another peer. Each machine decides it for itself: for the other players' bodies in
+`coop/player/skin_shown`, the same code on host and guest, and for its own body in
+`coop/player/local_body`, by the same order: the pick, the backup, the stock body.
 The Settings > Multiplayer: Profile section lists the skins with a picture of each, shot from a live mannequin
 (`coop/player/skin_preview`, `ui/skin_thumbs`). Making a skin from a GoldSrc model, without the editor, is
 a converter that needs no editor; the starter bundle is `assets/paks/README.md`.
@@ -495,7 +499,7 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | the local player's outbound streams | `coop/player/local_streams`, `coop/player/movement_ledger` |
 | identity and the roster | `coop/player/players_registry`, `coop/player/roster_ledger`, `coop/player/roster`, `coop/player/nickname_arbiter` |
 | name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget` |
-| skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skin_thumbs`, `ui/mod_settings/mod_settings_profile`, `assets/paks/` |
+| skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/player/skin_shown`, `coop/net/skin_record`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skin_thumbs`, `ui/mod_settings/mod_settings_profile`, `assets/paks/` |
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
 | a held item's record on its mirrors, and what the host counts of the player's items | `coop/player/hand_record_sync`, `coop/items/item_contents` ([fuel-machines.md](fuel-machines.md)), `coop/player/player_profile_store` (the amender) |
 | an extinguisher's foam | `coop/props/fireext_sync`, `coop/props/fireext_thrust_sync`, `coop/props/fireext_runaway_ask` |

@@ -20,7 +20,9 @@ struct Entry {
     int            slot = -1;
     unsigned short playerNo = 0;
     std::string    nick;        // UTF-8
-    std::string    skin;        // body-skin name; empty = the native body
+    std::string    worn;        // the skin their record says they wear; empty = nothing said
+    std::string    shown;       // the skin on their body and picture (coop/player/skin_shown); empty = the native body
+    bool           notHere = false;  // the pak they wear cannot be worn on this machine
     uint32_t       color = 0;   // nick_color's packed colour; 0 = the default
     int            ping = -1;
     coop::net::LinkKind link = coop::net::LinkKind::Unknown;
@@ -64,7 +66,7 @@ const Entry* ByPlayerNo(unsigned short playerNo, int* rank = nullptr);
 // The row observer's entry: re-reads `slot` from the roster snapshot. The mic and skin entries re-read their one fact.
 Change ApplySlot(int slot);
 Change ApplyMic(int slot);
-Change ApplySkin(int slot, const std::string& skin);
+Change ApplySkin(int slot);
 // The permission answers moved: every row's moderator mark is read again. Rank when any changed.
 Change ApplyModerators();
 

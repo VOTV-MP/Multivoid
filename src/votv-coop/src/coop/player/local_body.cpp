@@ -44,9 +44,24 @@ clock::time_point g_lastConverge{};
 // The choice we have already warned about, so the warning is one per CHOICE and not
 // one per tick for as long as a pak stays missing.
 std::string g_lastUnwearable;
-// The choice the verdict below belongs to, so a NEW choice is judged afresh.
-std::string g_wearVerdictFor;
-coop::client_model::Wearable g_wearVerdict = coop::client_model::Wearable::Unknown;
+
+// Whether a name resolves here, judged once a NAME and kept: `Unknown` never overturns a verdict, and a
+// new name is judged afresh.
+struct StickyVerdict {
+    std::string forName;
+    coop::client_model::Wearable verdict = coop::client_model::Wearable::Unknown;
+
+    coop::client_model::Wearable Look(const std::string& name) {
+        if (forName != name) {
+            forName = name;
+            verdict = coop::client_model::Wearable::Unknown;
+        }
+        if (const auto w = coop::client_model::CanWearSkin(name); w != coop::client_model::Wearable::Unknown)
+            verdict = w;
+        return verdict;
+    }
+};
+StickyVerdict g_pickVerdict, g_backupVerdict;
 
 std::mutex  g_uiMutex;          // guards g_skinUi only
 std::string g_skinUi;
@@ -93,7 +108,7 @@ void RequestSkin(const std::string& name) {
         // is usually one no peer can load either: the skin list offers the stem of every
         // .pak under LogicMods, so another mod's pak is offered as a skin and is a skin
         // nowhere. Persisting and announcing first would send that name out, every peer
-        // would fail the same load and fall back to the native body, while this machine
+        // would fail the same load and show the backup, while this machine
         // kept the skin it was already wearing -- because the apply failed, nothing
         // overwrote it -- so the player would see themselves in one skin and everyone else
         // would see them in another, permanently. A value we have just proven we cannot
@@ -173,29 +188,25 @@ void Tick() {
     // inside its retry window, so we keep trying the real choice and let the apply heal.
     // THE VERDICT IS STICKY PER CHOICE, and `Unknown` never overturns one. The resolver
     // refuses to re-probe inside a 5 s window, so a plain per-tick read alternates
-    // No -> Unknown -> No forever, and the worn body flip-flops between the stock body and a
+    // No -> Unknown -> No forever, and the worn body flip-flops between the fallback and a
     // doomed re-apply every five seconds, warning the player each time. A decision this
     // expensive to reach is kept until the CHOICE changes or the asset turns up.
-    if (g_wearVerdictFor != g_skin) {
-        g_wearVerdictFor = g_skin;
-        g_wearVerdict = coop::client_model::Wearable::Unknown;
-    }
-    if (const auto w = coop::client_model::CanWearSkin(g_skin);
-        w != coop::client_model::Wearable::Unknown) {
-        g_wearVerdict = w;
-    }
-    const bool cannotWear = g_wearVerdict == coop::client_model::Wearable::No;
-    const std::string worn = cannotWear ? std::string(coop::skins::kNativeSkinName) : g_skin;
+    static const std::string stock(coop::skins::kNativeSkinName);
+    const bool cannotWear = g_pickVerdict.Look(g_skin) == coop::client_model::Wearable::No;
+    // Where the choice cannot be worn here, the body wears the backup, and dr_kel where that cannot either.
+    const std::string* body = &g_skin;
+    if (cannotWear)
+        body = g_backupVerdict.Look(g_backup) == coop::client_model::Wearable::No ? &stock : &g_backup;
+    const std::string& worn = *body;
     if (cannotWear && g_lastUnwearable != g_skin) {
         // ONCE PER CHOICE, not per tick: this is reached every tick while a chosen pak is
         // missing, and the peers are told nothing because the CHOICE still stands -- one that
-        // owns the pak renders it correctly, which is the graceful degrade this lane promises
-        // on screen ("Peers WITHOUT that pak see the default kel body instead").
+        // owns the pak renders it correctly, and one without it shows the backup.
         g_lastUnwearable = g_skin;
-        UE_LOGW("local_body: skin '%s' cannot be worn here -- wearing the stock body; the "
+        UE_LOGW("local_body: skin '%s' cannot be worn here -- wearing '%s'; the "
                 "CHOICE is kept (install the pak that carries it under "
                 "Content/Paks/LogicMods -- any subfolder; the four scientists live in "
-                "scientists.pak)", g_skin.c_str());
+                "scientists.pak)", g_skin.c_str(), worn.c_str());
         // NO CHAT LINE HERE, and the distinction is who ACTED. `RequestSkin` says something
         // because the player just clicked a skin and deserves to know their click was
         // refused. This path is reached with the player doing NOTHING -- an ini value whose

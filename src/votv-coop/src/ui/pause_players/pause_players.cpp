@@ -10,7 +10,7 @@
 #include "coop/moderation/seen_players.h"
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
-#include "coop/player/skin_registry.h"
+#include "coop/player/skin_shown.h"
 #include "coop/session/host_code.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/rig_ready.h"
@@ -202,18 +202,18 @@ void RequestSkins() {
     std::vector<std::string> names;
     for (int i = 0; i < M::Count(); ++i) {
         const M::Entry* e = M::At(i);
-        if (e && !e->synthetic && !e->skin.empty()) names.push_back(e->skin);
+        if (e && !e->synthetic && !e->shown.empty()) names.push_back(e->shown);
     }
     if (!names.empty()) ui::skin_thumbs::Request(names);
 }
 
 // Always registered; acts only while the page is shown.
-void OnSkin(int slot, const coop::net::SkinRecord& record) {
-    const std::string skin = coop::net::WornName(record, &coop::skins::BackupName);
+void OnSkin(int slot) {
     Validate();
     if (!g_owner.Shown() || !g_pageBuilt) return;
-    if (!skin.empty()) ui::skin_thumbs::Request({skin});
-    Redraw(M::ApplySkin(slot, skin));
+    const std::string& shown = coop::skin_shown::Of(slot).shown;
+    if (!shown.empty()) ui::skin_thumbs::Request({shown});
+    Redraw(M::ApplySkin(slot));
 }
 
 // ---- the page's close work -----------------------------------------------------------------------------------------
@@ -581,7 +581,7 @@ void Install() {
     ui::world_rules_window::Install();
     coop::host_code::changed.Add(&OnHostCodeChanged);
     page_state::SetPageProbes(&PageLive, &PageShown);
-    coop::roster_ledger::SubscribeRecord(&OnSkin);
+    coop::skin_shown::Subscribe(&OnSkin);
     coop::session::local_grants::AddBitsObserver(&OnBits);
     coop::content_policy::offer::OnCanReopen(&OnCanReopenChanged);
     coop::session_ended::surfaces.Add(&OnSessionEnd);

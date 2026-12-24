@@ -11,6 +11,7 @@
 #include "coop/dev/puppet_head_probe.h"
 #include "coop/player/client_model.h"
 #include "coop/player/local_body.h"
+#include "coop/player/skin_registry.h"
 #include "coop/player/skin_effects.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_seat.h"
@@ -146,10 +147,11 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
     }
     void* animClass = Pup::GetMeshPlayerVisibleAnimClass(local);
 
-    // The puppet wears the skin this peer announced (docs/players.md); every converter pak shares
-    // the kerfurOmegaV1 skeleton, so the local AnimClass drives it. A pak missing on this machine
-    // degrades to the kel baseline.
-    if (!coop::client_model::IsNativeSkin(skinName)) {
+    // The puppet wears the name skin_shown decided (docs/players.md): where this machine lacks a pak, that is its
+    // wearer's backup. Every converter pak shares the kerfurOmegaV1 skeleton, so the local AnimClass drives it. The raw
+    // mesh swap here is only for a skin that goes on whole, so a body whose picture did not load is never half dressed.
+    if (!coop::client_model::IsNativeSkin(skinName) &&
+        coop::client_model::CanWearSkin(skinName) == coop::client_model::Wearable::Yes) {
         if (void* customMesh = coop::client_model::GetSkinMesh(skinName)) {
             skin = customMesh;
             UE_LOGI("RemotePlayer::Spawn: skin '%s' -> mesh %p (anthro AnimClass %p kept)",
@@ -185,7 +187,7 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
     // writes, so a later mesh swap cannot reset the override; ApplySkinToBody's mesh writes are
     // idempotent here.
     appliedSkin_.clear();
-    ApplySkin(skinName);
+    if (!ApplySkin(skinName) && !coop::client_model::IsNativeSkin(skinName)) ApplySkin(coop::skins::kNativeSkinName);
 
     // Resolve the hurt tint's functions and names now, so the first flash walks no object array.
     E::ResolveHurtTintCalls();
@@ -499,13 +501,13 @@ void RemotePlayer::Destroy() {
     window_.Close();
     dirty_ = false;
     bodyYaw_.Reset(0.f);    // clears the latch + dt clock; re-seeded at the next Spawn
-    appliedSkin_.clear();        // the next Spawn re-applies from SkinForSlot
+    appliedSkin_.clear();        // the next Spawn re-applies from skin_shown
     UE_LOGI("RemotePlayer::Destroy: puppet + nameplate gone");
 }
 
-void RemotePlayer::ApplySkin(const std::string& skinName) {
-    if (!valid()) return;  // per-slot skin state lives in player_handshake; next Spawn reads it
-    if (appliedSkin_ == skinName) return;
+bool RemotePlayer::ApplySkin(const std::string& skinName) {
+    if (!valid()) return false;  // the shown name lives in skin_shown; the next Spawn reads it
+    if (appliedSkin_ == skinName) return true;
     // End an active hurt flash before the swap: its saved materials belong to the old rig, and a tint
     // left on an instance a slot keeps would live on as the new skin's, which CreateDynamicMaterialInstance
     // hands back as it finds it.
@@ -516,10 +518,10 @@ void RemotePlayer::ApplySkin(const std::string& skinName) {
     }
     // dr_kel needs the pristine baseline; a custom skin resolves its own mesh.
     void* nativeMesh = coop::local_body::NativeBodyMesh();
-    if (coop::client_model::ApplySkinToBody(actor_, skinName, nativeMesh)) {
-        appliedSkin_ = skinName;
-        ragdoll_.OnSkinChanged(actor_);
-    }
+    if (!coop::client_model::ApplySkinToBody(actor_, skinName, nativeMesh)) return false;
+    appliedSkin_ = skinName;
+    ragdoll_.OnSkinChanged(actor_);
+    return true;
 }
 
 void RemotePlayer::NoteRagdollStopped() {

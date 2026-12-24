@@ -4,7 +4,7 @@
 // -- must wear the SAME skin the player's puppet wears on other peers; otherwise a player sees
 // the stock scientist's torso under their own camera while everyone else sees their chosen
 // skin. This module is the single owner of the LOCAL skin choice: the pick, and the backup, the
-// shipped skin peers show in the pick's place where they cannot wear it.
+// shipped skin shown in the pick's place where it cannot be worn, by peers and by this body.
 
 #pragma once
 

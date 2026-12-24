@@ -222,10 +222,11 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     switch (k) {
     case ReliableKind::Join:
     case ReliableKind::AssignPeerSlot:
-    case ReliableKind::RosterRow:        // roster identity -- engine-free on the receiver
-    // SkinChange is the same roster-identity family, and its receiver only caches the record (the
-    // puppet reads it when it spawns); gated, a skin changed during a joiner's load window would be
-    // dropped, and the joiner would render the old skin all session.
+    case ReliableKind::RosterRow:        // roster identity; its receiver needs no world
+    // SkinChange is the same roster-identity family; its receiver stores the record and asks the skin resolver,
+    // which needs no world either, whether a pak can be worn here (the puppet reads the result when it spawns); gated,
+    // a skin changed during a joiner's load window would be dropped, and the joiner would render the old skin all
+    // session.
     case ReliableKind::SkinChange:
     // The nameplate preference: the same family, a plain per-slot flag store.
     case ReliableKind::NameplateChange:

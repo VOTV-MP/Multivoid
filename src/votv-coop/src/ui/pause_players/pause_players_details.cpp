@@ -409,7 +409,7 @@ void DetailsRefresh() {
     char ping[16];
     ui::link_format::FormatPing(e->ping, e->link, ping, sizeof(ping));
     cache::PutText(g_w.ping, g_held.ping, noLink ? std::wstring(L"-") : Wide(ping));
-    cache::PutText(g_w.skin, g_held.skin, Wide(e->skin.empty() ? l10n::T("Default") : e->skin.c_str()));
+    cache::PutText(g_w.skin, g_held.skin, Wide(e->worn.empty() ? l10n::T("Default") : e->worn.c_str()));
     ShowRightsBlock();
 
     const M::Entry* voice = VoiceTarget();

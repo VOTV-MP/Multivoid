@@ -17,6 +17,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/player/skin_registry.h"
+#include "coop/player/skin_shown.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/teleport_client.h"
 #include "harness/screenshot.h"
@@ -257,8 +258,8 @@ void Run(const coop::net::Session& session, coop::RemotePlayer& puppet) {
             return Within(kBootBoundMs, "the guest's puppet");
         const coop::roster_ledger::Row& row = coop::roster_ledger::Get(kGuest);
         FVector at{};
-        const std::string worn = Worn(row.record);
-        if (!row.occupied() || !puppet.TryGetStreamedLocation(at) || (!worn.empty() && puppet.AppliedSkin() != worn))
+        const std::string& shown = coop::skin_shown::Of(kGuest).shown;
+        if (!row.occupied() || !puppet.TryGetStreamedLocation(at) || (!shown.empty() && puppet.AppliedSkin() != shown))
             return Within(kBootBoundMs, "the puppet's first pose and its skin");
         g_record = row.record;
         g_skinSaved = true;

@@ -29,9 +29,9 @@ namespace coop::net { class Session; }
 
 namespace coop::player_handshake {
 
-// Store + live-apply a peer's skin record: writes the roster ledger's Row::record
-// (change-gated) and re-skins the slot's puppet if already spawned. A backup number this
-// build does not know is said once an occupancy. Game thread only.
+// Store a peer's skin record: writes the roster ledger's Row::record (change-gated), which
+// coop/player/skin_shown hears. A backup number this build does not know is said once an
+// occupancy. Game thread only.
 void StoreSkinForSlot(int slot, coop::net::SkinRecord record);
 
 // A received record whose content the judge found false counts as nothing said; said once an

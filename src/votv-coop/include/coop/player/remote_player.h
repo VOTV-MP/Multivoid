@@ -43,9 +43,9 @@ public:
                uint8_t peerSlot = players::kPeerIdUnknown);
 
     // Re-skin a live puppet (a mid-session SkinChange, or a Join that raced the first pose). A
-    // no-op when the puppet is not spawned (the skin is per-slot state in player_handshake, read by
-    // the next Spawn) or the name is already applied. Game thread only.
-    void ApplySkin(const std::string& skinName);
+    // no-op without a puppet (the next Spawn reads skin_shown) or with the name already applied.
+    // True when the body wears the name. Game thread only.
+    bool ApplySkin(const std::string& skinName);
 
     bool valid() const;
 

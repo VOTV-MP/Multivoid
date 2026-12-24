@@ -18,6 +18,7 @@
 #include "coop/player/puppet_hide.h"
 #include "coop/player/puppet_seat.h"
 #include "coop/player/remote_player.h"
+#include "coop/player/skin_shown.h"
 #include "coop/session/player_handshake.h"
 
 #include "ue_wrap/core/game_thread.h"
@@ -155,13 +156,12 @@ void DriveTick(coop::net::Session& session, bool worldReadyAnnounced) {
                 // The ATV riders drill's hold: the rejoined watcher's driver is born after its first applied ATV stamp.
                 if (coop::dev::atv_riders_join_hold::BirthHeld(static_cast<uint8_t>(slot))) continue;
                 UE_LOGI("net: first remote pose on slot %d -> auto-spawning puppet", slot);
-                // The puppet wears the skin this peer announced (the Join field
-                // or a later SkinChange), any slot incl. the
-                // host. Empty (not yet announced) -> kel baseline; the skin re-applies
-                // live when it lands (player_handshake::StoreSkinForSlot).
+                // The puppet wears the name skin_shown decided from this peer's record,
+                // any slot incl. the host. Empty (nothing said yet) -> kel baseline; the
+                // skin re-applies live when a record lands.
                 // The spawn registers the puppet with the central Registry (peerId == slot directly)
                 // before its BeginPlay.
-                if (!g_puppets[slot].Spawn(coop::player_handshake::SkinForSlot(slot),
+                if (!g_puppets[slot].Spawn(coop::skin_shown::Of(slot).shown,
                                            static_cast<uint8_t>(slot))) {
                     UE_LOGW("net: slot %d puppet spawn failed; will retry in 1 s", slot);
                     sNextSpawnAttempt[slot] = now + seconds(1);

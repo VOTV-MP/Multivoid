@@ -8,7 +8,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
-#include "coop/player/skin_registry.h"
+#include "coop/player/skin_shown.h"
 #include "coop/voice/voice_chat.h"
 
 #include <algorithm>
@@ -32,7 +32,8 @@ bool Before(const Entry& a, const Entry& b) {
 }
 
 bool Same(const Entry& a, const Entry& b) {
-    return a.slot == b.slot && a.playerNo == b.playerNo && a.nick == b.nick && a.skin == b.skin && a.color == b.color &&
+    return a.slot == b.slot && a.playerNo == b.playerNo && a.nick == b.nick && a.worn == b.worn && a.shown == b.shown &&
+           a.notHere == b.notHere && a.color == b.color &&
            a.ping == b.ping && a.link == b.link && a.isHost == b.isHost && a.isLocal == b.isLocal &&
            a.worldReady == b.worldReady && a.talking == b.talking && a.whispering == b.whispering &&
            a.micMuted == b.micMuted && a.micMissing == b.micMissing && a.voiceDisabled == b.voiceDisabled &&
@@ -71,12 +72,20 @@ bool Moderator(int slot, unsigned short playerNo) {
     return !id.empty() && coop::permissions::host::ModeratesOf(id);
 }
 
+// The skin facts of a slot, as coop/player/skin_shown decided them.
+void TakeShown(Entry& e, int slot) {
+    const coop::skin_shown::State& s = coop::skin_shown::Of(slot);
+    e.worn = s.worn;
+    e.shown = s.shown;
+    e.notHere = s.notHere;
+}
+
 Entry FromRow(const coop::roster::Row& r) {
     Entry e;
     e.slot = r.slot;
     e.playerNo = r.playerNo;
     e.nick = r.nick;
-    e.skin = coop::net::WornName(RL::Get(r.slot).record, &coop::skins::BackupName);
+    TakeShown(e, r.slot);
     e.color = r.isLocal ? coop::nick_color::LocalPacked() : coop::nick_color::PackedForSlot(r.slot);
     e.ping = r.ping;
     e.link = r.linkKind;
@@ -173,11 +182,11 @@ Change ApplyMic(int slot) {
     return Apply(e);
 }
 
-Change ApplySkin(int slot, const std::string& skin) {
+Change ApplySkin(int slot) {
     const int i = IndexOfSlot(slot);
     if (i < 0) return {};
     Entry e = g_rows[static_cast<size_t>(i)];
-    e.skin = skin;
+    TakeShown(e, slot);
     return Apply(e);
 }
 
