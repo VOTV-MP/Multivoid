@@ -11,6 +11,7 @@
 #include "coop/dev/perf_probe.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/nightmare_roll.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_events.h"
@@ -224,6 +225,8 @@ void DriveTick(coop::net::Session& session, bool worldReadyAnnounced) {
     // for the hold window (the module's own liveness guards release it). Cheap no-op when
     // nothing is held.
     coop::wisp_grab_hold::Tick();
+    // The hand copies go on after the bodies that carry them have moved.
+    coop::hand_item::PlaceMirrors();
 
     // Pose-apply diagnostic emit (once/sec). target = the latest pose received for this slot;
     // puppet = its rendered location AFTER this frame's interp Tick; trail = how far the

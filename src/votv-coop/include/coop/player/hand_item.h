@@ -47,15 +47,20 @@ void TickOwner(coop::net::Session& session, void* local, void* holdingProp);
 // thread only.
 void AnnounceHeldNow(coop::net::Session& session, void* local, void* holdingProp);
 
-// Receiver side, per tick (same site): lazily spawn/replace/destroy the display mirrors, so a
-// state arriving before the puppet exists (join) or a puppet respawn are absorbed without event
-// ordering. A mirror has its spawn echo suppressed, is held (HoldCopy), and is RE-COMMANDED every
-// tick onto the puppet's head anchor and synced view basis with the owner-measured view-relative
-// transform: the native arms chain (socket weapon_R, camera-anchored through the arms_lag spring
+// Receiver side, per tick (same site): lazily spawn/replace/destroy the display mirrors and take
+// the newest hand pose off the wire, so a state arriving before the puppet exists (join) or a puppet
+// respawn are absorbed without event ordering. A mirror has its spawn echo suppressed, is held
+// (HoldCopy), is placed at its birth and then by PlaceMirrors onto the puppet's head anchor and
+// synced view basis with the owner-measured view-relative transform: the native arms chain (socket weapon_R, camera-anchored through the arms_lag spring
 // arm) is hidden and does not tick on a puppet, so the look has to be reproduced rather than
 // inherited from the attach. A mirror that destroyed itself is not built again until the item or
 // the puppet changes.
 void TickMirrors();
+
+// Puts every live, wanted mirror whose puppet is up on that puppet's view hold, from the hand pose
+// last taken: nothing is built, taken down or read off the wire. Called after the puppets have
+// moved (puppet_drive), so the item does not trail the body. Game thread only.
+void PlaceMirrors();
 
 // The one definition of a display: physics simulation off and collision off, so the copy never falls nor collides, and a
 // container's copy takes no slot in this peer's save (container_inventory::SkipInit), so the item arrays of the peers do not
@@ -119,8 +124,8 @@ bool IsHandAxisActor(void* actor);
 // client's broom stroke -- runs on it. Game thread only.
 void* MirrorActorForSlot(uint8_t slot);
 
-// MirrorActorForSlot, with the mirror of what the hand holds now built in this call where the tick had not come to it yet: a
-// verb asked in the same moment as the hold. Null where none can be built. Game thread only.
+// MirrorActorForSlot, with the mirror of what the hand holds now built in this call where the tick had not come to it yet, and
+// placed in it: a verb asked in the same moment as the hold. Null where none can be built. Game thread only.
 void* MirrorActorNow(uint8_t slot);
 
 // Whether `slot`'s hand holds an item of the class named `cls`, as its owner last announced. A host

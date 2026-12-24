@@ -9,7 +9,7 @@
 
 #include "coop/net/protocol.h"
 #include "coop/player/hand_history.h"
-#include "coop/player/hand_item_pose.h"  // where the mirror sits: the owner's measure, the per-tick drive
+#include "coop/player/hand_item_pose.h"  // where the mirror sits: the owner's measure and the drive
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_echo_suppress.h"
@@ -482,7 +482,28 @@ bool IsHandAxisActor(void* actor) {
 
 namespace {
 
-// One slot's mirror brought to what its hand holds: built, driven, or taken down.
+// The mirror `m` stands for what `want` holds, on the puppet body at `pupIdx`.
+bool SameWant(const Mirror& m, const SlotHand& want, int32_t pupIdx) {
+    return ::_wcsicmp(m.cls.c_str(), want.cls.c_str()) == 0 && m.name == want.name &&
+           m.puppetIdx == pupIdx &&
+           R::SlotSerial(pupIdx) == m.puppetSerial;
+}
+
+// One slot's mirror, live and wanted, put on its puppet's view hold. Nothing is built, taken down or read off the wire.
+void PlaceMirror(uint8_t slot) {
+    auto& reg = coop::players::Registry::Get();
+    if (slot == reg.LocalPeerId()) return;
+    const SlotHand& want = g_hands[slot];
+    const Mirror& m = g_mirrors[slot];
+    if (!want.has || !m.actor || !R::IsLiveByIndex(m.actor, m.idx)) return;
+    coop::RemotePlayer* pup = reg.Puppet(slot);
+    void* puppetActor = (pup && pup->valid()) ? pup->GetActor() : nullptr;
+    if (!puppetActor || !SameWant(m, want, R::InternalIndexOf(puppetActor))) return;
+    coop::hand_item_pose::DriveMirror(m.actor, pup, want.relPos, want.relRot);
+}
+
+// One slot's mirror brought to what its hand holds: built or taken down. A newly built one is placed at once; after
+// that PlaceMirror places it.
 void TickMirror(uint8_t slot) {
     auto& reg = coop::players::Registry::Get();
     if (slot == reg.LocalPeerId()) return;  // never mirror our own hand
@@ -517,10 +538,7 @@ void TickMirror(uint8_t slot) {
             wh.haveRel = true;
         }
     }
-    const int32_t pupIdx = R::InternalIndexOf(puppetActor);
-    const bool sameWant = ::_wcsicmp(m.cls.c_str(), want.cls.c_str()) == 0 && m.name == want.name &&
-                          m.puppetIdx == pupIdx &&
-                          R::SlotSerial(pupIdx) == m.puppetSerial;
+    const bool sameWant = SameWant(m, want, R::InternalIndexOf(puppetActor));
     // A copy that is dead here destroyed itself, or a verb the host ran for its holder consumed it (a torch put into
     // a holder), and the hand's own announce follows; a puppet gone or a new world was taken above. Built again it
     // could do the same each tick, with whatever it does on the way out.
@@ -534,10 +552,7 @@ void TickMirror(uint8_t slot) {
             m.failed = true;
         }
     }
-    if (mirrorLive && sameWant) {
-        coop::hand_item_pose::DriveMirror(m.actor, pup, want.relPos, want.relRot);  // steady state: re-command the view hold
-        return;
-    }
+    if (mirrorLive && sameWant) return;  // steady state: PlaceMirrors places it, after the puppet has moved
     if (m.failed && sameWant) return;  // not built again for this item on this puppet (see Mirror)
     if (mirrorLive || m.actor) DestroyMirror(slot, "state/puppet changed");
     SpawnMirror(slot, puppetActor);
@@ -551,9 +566,14 @@ void TickMirrors() {
     for (uint8_t slot = 0; slot < coop::players::kMaxPeers; ++slot) TickMirror(slot);
 }
 
+void PlaceMirrors() {
+    for (uint8_t slot = 0; slot < coop::players::kMaxPeers; ++slot) PlaceMirror(slot);
+}
+
 void* MirrorActorNow(uint8_t slot) {
     if (slot >= coop::players::kMaxPeers) return nullptr;
     TickMirror(slot);
+    PlaceMirror(slot);  // the caller runs on the copy where the hand is now
     return MirrorActorForSlot(slot);
 }
 
