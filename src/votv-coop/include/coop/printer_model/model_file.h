@@ -3,8 +3,9 @@
 // Little-endian. A header: "VPM1", u16 version, u16 count. Then `count` entries of u8 role, u8 name length, the name,
 // u32 raw length, u32 packed length and the packed bytes, in this order: the obj, the mtl (0 or 1), the cfg (0 or 1),
 // the textures by role and then by name without case. obj, mtl and cfg are the canonical texts of model_text and
-// model_cfg, each a zlib stream, and have no name; a texture is a PNG of the pinned layout (formats/png.h) stored as it
-// is. One reader checks it on both sides. Pure: no engine object, any thread.
+// model_cfg, each a zlib stream, and have no name; a texture is a PNG of the pinned layout
+// (coop/object_content/formats/png.h) stored as it is. One reader checks it on both sides. Pure: no engine object, any
+// thread.
 
 #pragma once
 

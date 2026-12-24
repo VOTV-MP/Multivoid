@@ -1,5 +1,5 @@
 // coop/printer_model/model_png.h -- the pictures of a printer model on the host: a PNG as people have them, read; halved
-// down a ladder of sizes; written in the pinned layout (object_content/formats/png.h) a model file carries.
+// down a ladder of sizes; written in the pinned layout (coop/object_content/formats/png.h) a model file carries.
 //
 // The reader takes colour types 0, 2, 3, 4 and 6 at every bit depth the type has, Adam7 included, honours PLTE and tRNS,
 // and skips other ancillary chunks; every chunk's CRC is checked. It inflates as it reads, so beside the output it holds
