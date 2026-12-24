@@ -25,6 +25,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/world_tick.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_cvar.h"
 #include "ue_wrap/engine/spawn_gate.h"
 #include "ue_wrap/engine/world_identity.h"
 
@@ -133,7 +134,7 @@ bool g_played = false;  // a gameplay world has ticked, and no menu world since
 void* g_playWorld = nullptr;  // the gameplay world as last ticked
 int g_gameplayLines = 0;
 int g_fastLines = 0;      // of g_gameplayLines, those that ran near the asked cap
-bool g_fpsAsked = false;
+uint64_t g_capCheckedAt = 0;
 bool g_minimized = false;
 
 LONGLONG Qpc() {
@@ -227,17 +228,22 @@ void DriveMinimize() {
     ::CloseHandle(thread);
 }
 
-// Asked once the world is ready: the game writes its own cap while a world loads, over one asked for before.
+// The game writes its own cap and vertical sync from its settings (lib_C), more than once: the values are read once a second
+// from the world's readiness on, and asked for again when they are not the row's.
 void DriveFpsCap() {
-    if (g_fpsAsked || !g_readyAtMs.load(std::memory_order_acquire)) return;
-    g_fpsAsked = true;
+    const uint64_t now = ::GetTickCount64();
+    if (!g_readyAtMs.load(std::memory_order_acquire) || now - g_capCheckedAt < 1000) return;
+    g_capCheckedAt = now;
     GT::Post([cap = g_fpsCap] {
+        float fps = -1.f, vsync = -1.f;
+        if (E::ReadConsoleVariableFloat(L"t.MaxFPS", fps) && E::ReadConsoleVariableFloat(L"r.VSync", vsync) &&
+            fps == static_cast<float>(cap) && vsync == 0.f)
+            return;
         wchar_t command[32];
         std::swprintf(command, 32, L"t.MaxFPS %ld", cap);
-        const bool vsync = E::ExecuteConsoleCommand(L"r.VSync 0");
-        const bool fps = E::ExecuteConsoleCommand(command);
-        UE_LOGI("tick-probe: fps row: r.VSync 0 %s, t.MaxFPS %ld %s", vsync ? "taken" : "NOT taken", cap,
-                fps ? "taken" : "NOT taken");
+        const bool ran = E::ExecuteConsoleCommand(L"r.VSync 0") && E::ExecuteConsoleCommand(command);
+        UE_LOGI("tick-probe: fps row: found t.MaxFPS %.0f, r.VSync %.0f; asked for %ld and 0 (%s)", fps, vsync, cap,
+                ran ? "taken" : "NOT taken");
     });
 }
 

@@ -10,7 +10,7 @@ CFG_FLAG(tick_probe, "tick_probe", "dev", false, "VOTVCOOP_TICK_PROBE",
     "quit to the menu. Says 'rig: VERDICT tick-probe PASS' after 60 "
     "seconds of gameplay lines (75 with tick_probe_minimize), FAIL when the detour is refused.")
 CFG_INT(tick_probe_fps, "tick_probe_fps", "dev", 0, 0, 1000, "VOTVCOOP_TICK_PROBE_FPS",
-    "With tick_probe: at the first gameplay world, r.VSync 0 and t.MaxFPS <n> once. 0 leaves the cap as it is.")
+    "With tick_probe: in gameplay r.VSync 0 and t.MaxFPS <n> are held. 0 leaves the cap as it is.")
 CFG_FLAG(tick_probe_minimize, "tick_probe_minimize", "dev", false, "VOTVCOOP_TICK_PROBE_MINIMIZE",
     "With tick_probe: 20 s after the world is ready the game's window is minimized for 6 s without taking the focus, "
     "once, each edge logged.")
