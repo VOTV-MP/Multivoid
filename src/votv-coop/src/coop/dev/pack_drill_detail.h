@@ -35,7 +35,7 @@ bool HeardRest(const char* head, std::string* rest);
 void Verdict(coop::rig_verdict::Outcome outcome, const char* fmt, ...);
 bool Ended();
 
-// What a guest reports of one use of the pack, on the line "out <slot> ..." ("out2" for the second hand-over).
+// What a guest reports of one use of the pack, on the line "out <slot> ..." ("out2" for its second use).
 struct Out {
     char code = '?';   // w worn, l in the list, a granted, g gone, r refused, n taken unasked, e copy ended before the use
     int reason = 0;    // the refusal's ContainerActReason

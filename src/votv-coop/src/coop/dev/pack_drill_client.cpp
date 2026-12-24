@@ -30,7 +30,6 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
-#include <vector>
 
 namespace coop::dev::pack_drill::detail {
 namespace {
@@ -59,7 +58,7 @@ enum class Step : uint8_t {
 Step     g_step = Step::Settle;
 uint64_t g_stepMs = 0;
 uint64_t g_nextMs = 0;
-int      g_round = 1;   // putdown: which of the two hand-overs
+int      g_round = 1;   // putdown and refused: which of the two uses
 std::wstring g_key;
 ue_wrap::CachedObjRef g_mirror;
 std::shared_ptr<DIR::BackgroundWalk> g_walk;
@@ -108,13 +107,8 @@ uint64_t RefusalsSaid() {
     return k.popup + k.chat + k.hidden + k.silenced;
 }
 
-// Whether this peer's copy of the pack stands with what the arm needs it to hold.
+// Whether this peer's copy of the pack stands with its whole fill.
 bool Filled(void* pack) {
-    if (ArmNow() == Arm::Refused) {
-        std::vector<SR::SaveRecord> recs;
-        void* in = ci::InventoryOf(pack);
-        return in && ci::ReadContents(in, recs, 512) && recs.size() == 2;
-    }
     SR::SaveRecord record;
     return SR::CaptureRecord(pack, record) && ci::AttachNested(record) == ci::NestRead::Whole && WholeRecord(record);
 }
@@ -199,10 +193,11 @@ void StepReply() {
         const bool refusedArm = arm == Arm::Refused;
         const bool gone = reason == static_cast<int>(coop::net::ContainerActReason::Gone);
         ReportUse(refusedArm || !gone ? 'r' : 'g', reason, RefusalsSaid() > g_refusals ? 1 : 0);
-        g_step = Step::Done;
+        if (refusedArm && g_round == 1) Next(Step::Again);   // the host lets go of the pack, then asks for a second use
+        else g_step = Step::Done;
         return;
     }
-    if (arm == Arm::Refused) { ReportUse('a'); g_step = Step::Done; return; }
+    if (arm == Arm::Refused && g_round == 1) { ReportUse('a'); g_step = Step::Done; return; }
     if (arm == Arm::Kept || arm == Arm::Held) {
         ReportUse('a');
         Next(arm == Arm::Kept ? Step::Covered : Step::HeldWait);

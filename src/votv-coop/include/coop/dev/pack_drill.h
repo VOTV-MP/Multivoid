@@ -49,7 +49,9 @@ enum class Arm : uint8_t {
     //     --done-marker "rig: VERDICT pack PASS" --fail-marker "rig: VERDICT pack FAIL"
     //     --dead-marker "rig: VERDICT pack INVALID"
     Full,
-    // A gem box lies too deep for a record to carry: the refusal line, the pack stays with its fill.
+    // The host holds the filled pack in its own grab and the guest uses it: refused as not now with its line, no news, the
+    // pack in the host's hand with its fill, nothing stored. The host lets go, the guest uses it again: granted, worn
+    // whole, one pack.
     //   smoke --host-fresh --duration 480 --stall-limit 120 --config pack_drill=refused
     //     --done-marker "rig: VERDICT pack PASS" --fail-marker "rig: VERDICT pack FAIL"
     //     --dead-marker "rig: VERDICT pack INVALID"

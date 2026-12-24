@@ -41,8 +41,9 @@ CFG_ENUM(pack_drill, "pack_drill", "dev", "off", "off|wear|held|kept|race|full|r
     "-- <arm>: ...'. wear: one pack, worn with its whole fill, filed and covered, also after a rejoin. held (the guest with "
     "pack_hold_profile): the profile from before the ask does not take the pack out of the stored one. kept (the guest with "
     "pack_file_fail): the pack stays in the stored profile and comes back after a rejoin. race (two guests): one gets it. "
-    "full: no free equipment slot, no ask. refused: a pack nested too deep to carry is refused with its line. putdown: the "
-    "worn pack is taken off, dropped and then with full pockets, and one pack stands on both peers.")
+    "full: no free equipment slot, no ask. refused: the host holds the pack in its own grab and the use is refused with its "
+    "line; let go, the next use is granted. putdown: the worn pack is taken off, dropped and then with full pockets, and one "
+    "pack stands on both peers.")
 CFG_ENUM(pack_drill_life, "pack_drill_life", "dev", "1", "1|2", "VOTVCOOP_PACK_DRILL_LIFE",
     "Which life of pack_drill's guest this process is: the rig sets 2 when it restarts the client after the line "
     "'[PACK-DRILL] CLIENT LIFE DONE'.")

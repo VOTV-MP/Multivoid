@@ -9,17 +9,22 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/container_fixture.h"
 #include "coop/dev/container_route_census.h"
+#include "coop/dev/director/aimed_grab.h"
+#include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_packs.h"
+#include "coop/dev/drill_peer.h"
 #include "coop/items/inventory_wire.h"
 #include "coop/items/player_profile.h"
 #include "coop/items/player_profile_stream.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/player_profile_store.h"
+#include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/container_birth.h"
+#include "coop/props/prop_hold.h"
 #include "coop/session/player_handshake.h"
 
 #include "ue_wrap/actors/container_inventory.h"
@@ -35,6 +40,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -49,7 +55,9 @@ namespace inv = ue_wrap::inventory;
 namespace SR  = ue_wrap::save_record;
 namespace CF  = coop::dev::container_fixture;
 namespace DC  = coop::dev::drill_chat;
+namespace DIR = coop::director;
 namespace DP  = coop::dev::drill_packs;
+namespace PEER = coop::dev::drill_peer;
 namespace IW  = coop::inventory_wire;
 namespace PP  = coop::player_profile;
 namespace PS  = coop::player_profile_store;
@@ -62,20 +70,30 @@ constexpr int kGuest = 1;          // the slot the pack is staged before, and wh
 constexpr int kSecondGuest = 2;    // race
 constexpr uint64_t kGoLeadMs = 500;
 constexpr uint64_t kRaceLeadMs = 2000;   // the go line reaches both guests before the instant it names
+constexpr float kPackAheadCm = 100.f;    // the pack's place before the guest's puppet
+constexpr float kHandStandCm = 90.f;     // refused: the host stands this far past the pack, so it lies between the two
+constexpr float kHandReachCm = 40.f;     // how near that stand its walk ends; the use key's trace is 200 long
+constexpr int kHandWalkS = 60;
+constexpr const char* kNewsSent = "pack_handover: news sent";
 
 bool g_ended = false;
 
 enum class Step : uint8_t {
-    Ready, Stand, Fill, At, Out, Covered, Lists, HeldSent, Down, World, After, Out2, BackReady, Report, Done
+    Ready, Stand, Fill, HandWalk, HandGrab, At, Out, LetGo, Covered, Lists, HeldSent, Down, World, After, Out2, BackReady,
+    Report, Done
 };
 Step     g_step = Step::Ready;
 uint64_t g_stepMs = 0;
 uint64_t g_nextMs = 0;
 int      g_round = 1;   // putdown: which of the two take-offs
 ue_wrap::CachedObjRef g_pack;
-ue_wrap::CachedObjRef g_box[3];
+ue_wrap::CachedObjRef g_box;
 std::wstring g_key;
 std::string g_signature;   // the pack's contents at the stage, slot by slot
+ue_wrap::FVector g_stand{};   // refused: where the host grabs the pack from
+std::shared_ptr<DIR::BackgroundWalk> g_walk;
+std::unique_ptr<DIR::AimedGrab> g_grab;
+uint64_t g_logFrom = 0;    // this peer's log as the pack was said staged
 
 void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 bool Expired(uint64_t bound) {
@@ -92,7 +110,7 @@ std::string Narrow(const std::wstring& w) {
     return out;
 }
 
-// The contents slot by slot, to any depth a drill stages: the read AttachNested stops short of.
+// The contents slot by slot, containers inside containers read too.
 std::wstring DeepTree(const std::vector<SR::SaveRecord>& recs, int depth) {
     std::wstring out;
     for (const auto& r : recs) {
@@ -165,20 +183,18 @@ void StepStand() {
     }
     const ue_wrap::FVector fwd = E::GetActorForwardVector(puppet);
     void* pack = nullptr;
-    if (CF::Spawn(DP::kPackPath, DP::SpotBefore(at, fwd, 100.f, 0.f, 30.f), pack) != CF::Spawned::Ok) {
+    if (CF::Spawn(DP::kPackPath, DP::SpotBefore(at, fwd, kPackAheadCm, 0.f, 30.f), pack) != CF::Spawned::Ok) {
         Verdict(RV::Outcome::Invalid, "host: the backpack did not spawn as a container");
         return;
     }
     g_pack.Set(pack);
-    const int boxes = ArmNow() == Arm::Refused ? 3 : 1;
-    for (int i = 0; i < boxes; ++i) {
-        void* box = nullptr;
-        if (CF::Spawn(DP::kBoxPath, DP::SpotBefore(at, fwd, 170.f, 60.f * (i - 1), 30.f), box) != CF::Spawned::Ok) {
-            Verdict(RV::Outcome::Invalid, "host: a gem box did not spawn as a container");
-            return;
-        }
-        g_box[i].Set(box);
+    g_stand = DP::SpotBefore(at, fwd, kPackAheadCm + kHandStandCm, 0.f, 0.f);
+    void* box = nullptr;
+    if (CF::Spawn(DP::kBoxPath, DP::SpotBefore(at, fwd, 170.f, -60.f, 30.f), box) != CF::Spawned::Ok) {
+        Verdict(RV::Outcome::Invalid, "host: a gem box did not spawn as a container");
+        return;
     }
+    g_box.Set(box);
     Next(Step::Fill);
 }
 
@@ -196,33 +212,31 @@ bool PutIn(void* container, void* item, const char* what) {
     return true;
 }
 
+// The guests are told the pack's key: from here they may use it.
+void SayStaged() {
+    g_logFrom = PEER::LogSize();
+    Say("staged %s", Narrow(g_key).c_str());
+    Next(Step::At);
+}
+
 void StepFill() {
-    const bool deep = ArmNow() == Arm::Refused;
     void* pack = g_pack.Get();
-    void* boxes[3] = {g_box[0].Get(), g_box[1].Get(), g_box[2].Get()};
-    const int count = deep ? 3 : 1;
+    void* box = g_box.Get();
     if (!pack) { Verdict(RV::Outcome::Invalid, "host: the backpack died before it was filled"); return; }
-    bool bound = CF::SlotBound(pack);
-    for (int i = 0; i < count; ++i) {
-        if (!boxes[i]) { Verdict(RV::Outcome::Invalid, "host: a gem box died before it was filled"); return; }
-        bound = bound && CF::SlotBound(boxes[i]);
+    if (!box) { Verdict(RV::Outcome::Invalid, "host: a gem box died before it was filled"); return; }
+    if (!CF::SlotBound(pack) || !CF::SlotBound(box)) {
+        Waiting(kStepBoundMs, "a container never bound its contents slot");
+        return;
     }
-    if (!bound) { Waiting(kStepBoundMs, "a container never bound its contents slot"); return; }
     void* drive = R::FindClass(DP::kDriveClass);
     void* disc = ue_wrap::asset_load::LoadObjectByPath(DP::kDiscPath);
-    const int discs = deep ? 1 : 3;
-    if (CF::Fill(boxes[count - 1], disc, discs) != discs || CF::Fill(pack, drive, 1) != 1) {
+    if (CF::Fill(box, disc, 3) != 3 || CF::Fill(pack, drive, 1) != 1) {
         Verdict(RV::Outcome::Invalid, "host: a container did not take its discs or its drive");
         return;
     }
-    // Inside out, so each box carries what it holds as it goes in.
-    for (int i = count - 1; i > 0; --i)
-        if (!PutIn(boxes[i - 1], boxes[i], "a gem box did not take a gem box")) return;
-    if (!PutIn(pack, boxes[0], "the backpack did not take the gem box")) return;
+    if (!PutIn(pack, box, "the backpack did not take the gem box")) return;
     SR::SaveRecord record;
-    const bool captured = SR::CaptureRecord(pack, record);
-    const ci::NestRead read = captured ? ci::AttachNested(record) : ci::NestRead::TooDeep;
-    if (!captured || (deep ? read != ci::NestRead::TooDeep : read != ci::NestRead::Whole || !WholeRecord(record))) {
+    if (!SR::CaptureRecord(pack, record) || ci::AttachNested(record) != ci::NestRead::Whole || !WholeRecord(record)) {
         Verdict(RV::Outcome::Invalid, "host: the staged backpack does not read as this arm needs it");
         return;
     }
@@ -231,13 +245,47 @@ void StepFill() {
     if (g_key.empty() || g_key == L"None") { Verdict(RV::Outcome::Invalid, "host: the staged backpack has no key"); return; }
     UE_LOGI("[PACK-DRILL] host: staged a backpack eid=%u key=%ls holding %s", DP::EidOf(pack), g_key.c_str(),
             g_signature.c_str());
-    Say("staged %s", Narrow(g_key).c_str());
-    Next(Step::At);
+    if (ArmNow() == Arm::Refused) Next(Step::HandWalk);
+    else SayStaged();
+}
+
+// ---- refused: the pack in the host's own grab -----------------------------------------------------------------
+
+void StepHandWalk() {
+    void* pack = g_pack.Get();
+    if (!pack) { Verdict(RV::Outcome::Invalid, "host: the backpack died before the host grabbed it"); return; }
+    if (!g_walk) g_walk = DIR::StartBackgroundWalk(g_stand, kHandReachCm, kHandWalkS, /*carry=*/false, pack);
+    const int state = g_walk->state.load();
+    if (state == 0) { Waiting(kStepBoundMs, "the host's walk to the pack never ended"); return; }
+    void* player = coop::players::Registry::Get().Local();
+    if (state != 1 || !player) { Verdict(RV::Outcome::Invalid, "host: the walk to the pack failed"); return; }
+    g_walk.reset();
+    g_grab = std::make_unique<DIR::AimedGrab>(player, pack);
+    Next(Step::HandGrab);
+}
+
+void StepHandGrab() {
+    const DIR::GrabState state = g_grab->Tick();
+    if (state == DIR::GrabState::Failed) {
+        Verdict(RV::Outcome::Invalid, "host: the grab did not take the pack: %s", g_grab->Why());
+        return;
+    }
+    if (state == DIR::GrabState::Working || !coop::prop_hold::HostHolds(g_pack.Get())) {
+        Waiting(kStepBoundMs, "the host's grab of the pack was never read as a hold");
+        return;
+    }
+    g_grab.reset();
+    UE_LOGI("[PACK-DRILL] host: the pack is in the host's own grab");
+    SayStaged();
 }
 
 void StepAt() {
     const bool both = ArmNow() != Arm::Race || Heard("at 2");
     if (!Heard("at 1") || !both) { Waiting(kSettleBoundMs, "the guests never stood at the pack"); return; }
+    if (ArmNow() == Arm::Refused && !coop::prop_hold::HostHolds(g_pack.Get())) {
+        Verdict(RV::Outcome::Invalid, "host: the host's grab of the pack was lost before the guest's use");
+        return;
+    }
     Say("go %llu", static_cast<unsigned long long>(::GetTickCount64() +
                                                    (ArmNow() == Arm::Race ? kRaceLeadMs : kGoLeadMs)));
     Next(Step::Out);
@@ -278,16 +326,44 @@ void JudgeFull() {
             hint, asked, alive, worn, stands ? 1 : 0, stored.packs);
 }
 
+// A use of the pack while the host holds it: refused as not now, nothing changed. The host then lets go.
 void JudgeRefused(const Out& o) {
     Held stored;
     if (!Stored(stored)) return;
-    const bool reason = o.reason == static_cast<int>(coop::net::ContainerActReason::CannotCarry);
-    const bool stands = g_pack.Get() && WorldCount(g_key) == 1 && Signature(g_pack.Get()) == g_signature;
-    const bool pass = o.code == 'r' && reason && o.line == 1 && o.alive == 1 && stands && stored.packs == 0;
-    Verdict(pass ? RV::Outcome::Pass : RV::Outcome::Fail,
-            "the guest's use: %c reason %d, a refusal line=%d, its copy stands=%d; the host's pack stands with its fill=%d, "
-            "packs stored=%d",
-            o.code, o.reason, o.line, o.alive, stands ? 1 : 0, stored.packs);
+    const bool reason = o.reason == static_cast<int>(coop::net::ContainerActReason::NotNow);
+    const bool news = PEER::LoggedSince(g_logFrom, kNewsSent);
+    void* pack = g_pack.Get();
+    const bool held = pack && coop::prop_hold::HostHolds(pack) && WorldCount(g_key) == 1 && Signature(pack) == g_signature;
+    if (o.code != 'r' || !reason || o.line != 1 || o.alive != 1 || news || !held || stored.packs != 0) {
+        Verdict(RV::Outcome::Fail,
+                "the use of the held pack: %c reason %d, a refusal line=%d, the guest's copy stands=%d, news sent=%d; the "
+                "pack in the host's hand with its fill=%d, packs stored=%d",
+                o.code, o.reason, o.line, o.alive, news ? 1 : 0, held ? 1 : 0, stored.packs);
+        return;
+    }
+    UE_LOGI("[PACK-DRILL] host: the held pack was refused as not now and nothing changed; the host lets go");
+    void* player = coop::players::Registry::Get().Local();
+    if (!player || !DIR::CallOnPlayer(player, L"dropGrabObject")) {
+        Verdict(RV::Outcome::Invalid, "host: the grab could not be let go");
+        return;
+    }
+    Next(Step::LetGo);
+}
+
+void StepLetGo() {
+    void* pack = g_pack.Get();
+    if (!pack) { Verdict(RV::Outcome::Invalid, "host: the backpack died as it was let go"); return; }
+    const bool hand = coop::prop_hold::HostHolds(pack);
+    const coop::prop_hold::Holder holder = coop::prop_hold::WhoHolds(pack, kGuest);
+    if (hand || holder != coop::prop_hold::Holder::None) {
+        if (Expired(kStepBoundMs))
+            Verdict(RV::Outcome::Invalid, "host: after the let-go the pack is still held: in the hand=%d, '%s'",
+                    hand ? 1 : 0, coop::prop_hold::HolderWhy(holder));
+        return;
+    }
+    UE_LOGI("[PACK-DRILL] host: let go, nobody holds the pack");
+    Say("again");
+    Next(Step::Out2);
 }
 
 // The grant as the host sees it at once: its actor ended.
@@ -442,6 +518,17 @@ void StepOut2() {
         return;
     }
     if (!PackGone()) return;
+    if (ArmNow() == Arm::Refused) {
+        Held stored;
+        if (!Stored(stored)) return;
+        const int host = HostHeld();
+        const bool one = stored.packs == 1 && stored.Total() == 1 && stored.whole && o.count == 1 && host == 0;
+        Verdict(one ? RV::Outcome::Pass : RV::Outcome::Fail,
+                "refused in the host's hand, granted once let go: the key stored %d times, whole=%d, packs stored=%d, in "
+                "the host's lists %d, in the guest's %d",
+                stored.Total(), stored.whole ? 1 : 0, stored.packs, host, o.count);
+        return;
+    }
     g_round = 2;
     Say("fill");
     Next(Step::Down);
@@ -581,14 +668,19 @@ void* WorldPack(const std::wstring& key) {
 void HostTick(coop::net::Session* s) {
     if (Ended() || g_step == Step::Done) return;
     const uint64_t now = ::GetTickCount64();
-    if (now < g_nextMs) return;
-    g_nextMs = now + kCheckEveryMs;
+    if (g_step != Step::HandGrab) {   // the grab runs every tick; every other step reads a few times a second
+        if (now < g_nextMs) return;
+        g_nextMs = now + kCheckEveryMs;
+    }
     switch (g_step) {
     case Step::Ready:     StepReady(s); return;
     case Step::Stand:     StepStand(); return;
     case Step::Fill:      StepFill(); return;
+    case Step::HandWalk:  StepHandWalk(); return;
+    case Step::HandGrab:  StepHandGrab(); return;
     case Step::At:        StepAt(); return;
     case Step::Out:       StepOut(); return;
+    case Step::LetGo:     StepLetGo(); return;
     case Step::Covered:   StepCovered(); return;
     case Step::Lists:     StepLists(); return;
     case Step::HeldSent:  StepHeld(); return;
@@ -607,7 +699,7 @@ void HostReset() {
     g_step = Step::Ready;
     g_stepMs = g_nextMs = 0;
     g_pack.Reset();
-    for (auto& b : g_box) b.Reset();
+    g_box.Reset();
 }
 
 }  // namespace detail
