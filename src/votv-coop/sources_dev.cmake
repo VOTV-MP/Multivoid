@@ -592,6 +592,11 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/drill_turns.cpp
     src/coop/dev/dish_server_drill.cpp
     src/coop/dev/dish_server_drill_table.cpp
+    src/coop/dev/dish_server_drill_stage.cpp
+    src/coop/dev/dish_server_drill_buttons.cpp
+    src/coop/dev/dish_server_drill_repair.cpp
+    src/coop/dev/dish_server_drill_repair_guest.cpp
+    src/coop/dev/dish_server_drill_alone.cpp
     src/coop/dev/births_red.cpp
     src/coop/dev/births_drill.cpp
     src/coop/dev/births_drill_world.cpp

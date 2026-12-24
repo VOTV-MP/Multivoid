@@ -69,6 +69,7 @@ DenyRec g_denies[kDenyRecs];
 bool g_due = false;      // HOST: levels moved with no verb to tell it; the canonical goes on the next tick
 uint64_t g_adopted = 0;  // canonical pages written into this peer's boxes
 std::map<uint32_t, uint64_t> g_adoptedBox;  // [dev] the same, by each box a page named
+uint64_t g_passes = 0;   // [dev] ticks of this lane, for a drill that waits for one
 HostCounts g_hostCounts{};  // [dev] client ops this host applied and refused
 bool g_debugRefuse = false;  // [dev] the host refuses every client op
 
@@ -336,6 +337,7 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
+    ++g_passes;
     if (!g_due && g_parked.empty()) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
@@ -430,6 +432,8 @@ uint64_t CanonicalsAdopted(uint32_t id) {
     const auto it = g_adoptedBox.find(id);
     return it == g_adoptedBox.end() ? 0 : it->second;
 }
+
+uint64_t DevPasses() { return g_passes; }
 
 HostCounts HostOpCounts() {
     return g_hostCounts;

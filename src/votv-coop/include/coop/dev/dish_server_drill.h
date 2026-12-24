@@ -1,11 +1,17 @@
-// coop/dev/dish_server_drill.h -- [dev] a two-peer drill that measures what the servers' respawn button does to the
-// farm (the dish_server_drill row, VOTVCOOP_DISH_SERVER_DRILL=measure, BOTH peers, VOTVCOOP_CAN_DIR on both). The host
-// drives, the guest runs the host's commands, and each prints the farm as it holds it, lines
-// `dish_server_drill: TABLE <name> box|dish|sum ...`, for the tables start, before, host-in-call (host), after-0s
-// (guest), after-settled, guest-press, one-gone and rejoined. It reads and judges nothing: the host alone says
-// `rig: VERDICT dish_server_drill PASS -- measured`, or INVALID with the step it stopped in. MUTATES the world: a box
-// broken and upgraded, every dish's box respawned on both peers, one box destroyed by the guest.
-// The guest is relaunched once (the rig's --rejoin, at `dish_server_drill: the guest is ready to be relaunched`).
+// coop/dev/dish_server_drill.h -- [dev] the drill of the servers' respawn and the settings' repair buttons (the
+// dish_server_drill row, VOTVCOOP_DISH_SERVER_DRILL). The host drives, the guest runs the host's commands, and the
+// host alone says `rig: VERDICT dish_server_drill`. MUTATES the world. Values:
+//
+//   measure        both peers: reads what the dishes' respawnServer does to the farm, printed as `dish_server_drill:
+//                  TABLE <name> box|dish|sum ...` lines, and judges nothing. The guest's own press is refused unless
+//                  gate_red=1 on it.
+//   repair         both peers: the respawn converges, later changes land, a guest's press changes nothing, the host's
+//                  deletes reach the guest, a box missing on one peer harms nobody, a relaunched guest is current. An
+//                  absence is judged after a marker on a level box. Red arms: farm_red=list, gate_red=1 on the guest.
+//   repair_join    both peers: a press, then the relaunched guest's row alone; under farm_red=list it is that row's red.
+//   repair_alone   a host with no guest: the three presses do the game's work, and it holds after a save and reload.
+//
+// The two-peer values need the rig's --rejoin at `dish_server_drill: the guest is ready to be relaunched`.
 
 #pragma once
 

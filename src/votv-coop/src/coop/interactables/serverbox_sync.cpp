@@ -42,6 +42,7 @@ namespace FM = coop::server_farm;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 Counts g_counts;
+uint64_t g_passes = 0;  // the HOST's polls that compared, for a drill that waits for one
 
 constexpr long long kPollIntervalMs = 1000;
 constexpr float     kRepairReachUU  = 400.0f;  // the repair widget is used standing at the box
@@ -383,6 +384,7 @@ void Tick() {
         return;
     }
     BroadcastIfChanged(s, "a change");
+    ++g_passes;
 }
 
 void QueueConnectBroadcastForSlot(int slot) {
@@ -467,5 +469,6 @@ void OnDisconnect() {
 }
 
 Counts LaneCounts() { return g_counts; }
+uint64_t DevPasses() { return g_passes; }
 
 }  // namespace coop::serverbox_sync

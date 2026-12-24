@@ -46,6 +46,10 @@ void QueueConnectBroadcastForSlot(int slot);
 // of a take-out this host just refused. True consumes the refusal and refuses the birth.
 bool HostShouldReapUpgradeBirth(uint8_t senderSlot);
 
+// [dev] How many times this lane has ticked, each tick sending what was due, so a drill can wait for one that began
+// after its act.
+uint64_t DevPasses();
+
 // [dev] How many canonical pages naming this box this peer has adopted: a client counting them knows the host answered.
 uint64_t CanonicalsAdopted(uint32_t id);
 

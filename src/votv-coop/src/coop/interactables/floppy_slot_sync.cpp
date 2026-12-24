@@ -131,6 +131,7 @@ void NoteLaptopOccupancy(void* laptop) {
 }
 constexpr int kMaxConnectTries = 5;
 uint64_t g_nextSweep = 0;
+uint64_t g_sweeps = 0;   // [dev] the sweeps run, for a drill that waits for one
 coop::blob_chunks::Assembler g_asm;
 uint32_t g_nextSeq = 1;
 
@@ -455,6 +456,7 @@ void Tick() {
     if (host) DrainConnectRetries(s);
 
     for (FS::DeviceKind kind : kKinds) SweepKind(s, kind, host);
+    ++g_sweeps;
 }
 
 void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
@@ -669,6 +671,8 @@ void DevClaimLaptopNow() {
 }
 
 namespace dev {
+uint64_t Sweeps() { return g_sweeps; }
+
 void ResendClaim(DeviceKey key) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || IsHost()) return;

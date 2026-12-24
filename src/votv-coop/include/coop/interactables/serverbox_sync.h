@@ -57,4 +57,8 @@ struct Counts {
 };
 Counts LaneCounts();
 
+// [dev] HOST: how many polls have compared the state and sent what changed, so a drill can wait for one that
+// began after its act.
+uint64_t DevPasses();
+
 }  // namespace coop::serverbox_sync

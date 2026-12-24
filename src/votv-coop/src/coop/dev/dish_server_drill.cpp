@@ -1,10 +1,11 @@
-// coop/dev/dish_server_drill.cpp -- the host's turns and the guest's commands: see coop/dev/dish_server_drill.h. The
-// readings are dish_server_drill_table.cpp's; the turns' signals and the verdict are drill_turns.h's, under the stem
-// `dishsrv`. Every act is a direct call; nobody walks.
+// coop/dev/dish_server_drill.cpp -- the drill's thread and its measure arm, the host's turns and the guest's commands:
+// see coop/dev/dish_server_drill.h. The readings are dish_server_drill_table.cpp's; the turns' signals and the verdict
+// are drill_turns.h's, under the stem `dishsrv`. Every act of this arm is a direct call; nobody walks.
 
 #include "coop/dev/dish_server_drill.h"
 
 #include "dish_server_drill_detail.h"  // the farm's rows (src-local)
+#include "dish_server_drill_repair.h"  // the repair arms (src-local)
 #include "drill_turns.h"               // the two-peer turns (src-local)
 
 #include "harness/autotest.h"  // IsClientRole
@@ -372,14 +373,24 @@ void RunHost() {
 DWORD WINAPI Thread(LPVOID) {
     const std::string arm = coop::config::ResolveString(coop::config_registry::rows::dish_server_drill);
     TU::Open(kTag, "dishsrv");
-    if (arm != "measure") {
-        RV::Say(kTag, RV::Outcome::Invalid, "dish_server_drill '%hs' is not measure", arm.c_str());
-        return 0;
+    const bool guest = harness::autotest::IsClientRole();
+    if (arm == "measure") {
+        if (guest)
+            RunGuest();
+        else
+            RunHost();
+    } else if (arm == "repair" || arm == "repair_join") {
+        if (guest)
+            repair::RunGuest();
+        else
+            repair::RunHost(arm == "repair_join");
+    } else if (arm == "repair_alone" && !guest) {
+        repair::RunAlone();
+    } else {
+        RV::Say(kTag, RV::Outcome::Invalid,
+                "dish_server_drill '%hs' is not measure, repair, repair_join, or repair_alone on a host",
+                arm.c_str());
     }
-    if (harness::autotest::IsClientRole())
-        RunGuest();
-    else
-        RunHost();
     return 0;
 }
 

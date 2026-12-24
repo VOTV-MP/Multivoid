@@ -71,6 +71,9 @@ namespace dev {
 // CLIENT: this device's slot claimed to the host now, held or not, as the lane re-sends an unanswered claim.
 void ResendClaim(DeviceKey key);
 
+// How many sweeps of the devices have run, so a drill can wait for one that began after its act.
+uint64_t Sweeps();
+
 }  // namespace dev
 
 }  // namespace coop::floppy_slot_sync
