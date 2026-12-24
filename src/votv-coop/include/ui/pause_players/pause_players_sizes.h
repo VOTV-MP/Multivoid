@@ -15,6 +15,7 @@ inline constexpr int   kHostCards = 6;          // and the host's
 inline constexpr float kRecordRowH = 48.f;      // a row of the Seen before and Banned lists
 inline constexpr float kRecordListH = 528.f;    // and their height, eleven rows: the lines under the list fit in the panel
 inline constexpr float kActionH = 36.f;         // an action button under a list
+inline constexpr float kLineInsetPx = 8.f;      // a line of text off the frame at its sides
 inline constexpr float kActionGapPx = 6.f;      // between two of them, and above a row of them
 
 }  // namespace ui::pause_players::sizes

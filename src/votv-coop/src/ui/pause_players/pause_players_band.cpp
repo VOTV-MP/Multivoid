@@ -354,7 +354,8 @@ bool BuildReplyLine(void* column) {
     void* const t = NS::AddText(column, L"", 12, NS::BtnLabel(), NS::kJustLeft, 0.f);
     if (!t) return false;
     U::SetAutoWrapText(t, true);
-    if (void* s = NS::SlotOf(t)) NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 4.f, 0.f, 0.f);
+    if (void* s = NS::SlotOf(t))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, sizes::kLineInsetPx, 4.f, sizes::kLineInsetPx, 0.f);
     g_reply = t;
     return true;
 }

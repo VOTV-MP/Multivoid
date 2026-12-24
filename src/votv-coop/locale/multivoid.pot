@@ -1802,7 +1802,10 @@ msgid "Items"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
+msgid ""
+"Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
+"\n"
+"They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
 msgstr ""
 
 #: src/ui/host_tools/host_tools_creatures.cpp

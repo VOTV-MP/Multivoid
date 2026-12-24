@@ -6,6 +6,7 @@
 // reply line under these is the band's.
 
 #include "ui/pause_players/pause_players.h"
+#include "ui/pause_players/pause_players_sizes.h"
 
 #include "coop/input/clipboard.h"
 #include "coop/session/host_state.h"
@@ -186,7 +187,7 @@ bool BuildStatus(void* column, void* donorBtn) {
     void* const line1 = NS::Spawn(L"HorizontalBox", column);
     if (!line1) return false;
     if (void* s = NS::AddVFill(column, line1, 0.f, NS::kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 6.f, 0.f, 0.f);
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, sizes::kLineInsetPx, 6.f, 0.f, 0.f);
     g_w.count = NS::AddText(line1, L"", 12, NS::Text(), NS::kJustLeft, 1.f);
     g_w.listedBox = NS::Spawn(L"HorizontalBox", line1);
     if (!g_w.count || !g_w.listedBox) return false;
@@ -205,7 +206,7 @@ bool BuildStatus(void* column, void* donorBtn) {
     g_w.codeRow = g_w.codeBox ? NS::Spawn(L"HorizontalBox", g_w.codeBox) : nullptr;
     if (!g_w.codeRow) return false;
     if (void* s = NS::AddVFill(column, g_w.codeBox, 0.f, NS::kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 6.f, 0.f, 0.f);
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, sizes::kLineInsetPx, 6.f, 0.f, 0.f);
     NS::AddVFill(g_w.codeBox, g_w.codeRow, 0.f, NS::kFill, NS::kCenter);
     NS::AddText(g_w.codeRow, Wide(l10n::T("Code:")).c_str(), 12, NS::Text(), NS::kJustLeft, 0.f);
     g_w.codeText = NS::AddText(g_w.codeRow, L"", 12, NS::Value(), NS::kJustLeft, 0.f);
@@ -234,7 +235,7 @@ bool BuildStatus(void* column, void* donorBtn) {
     g_w.portRow = NS::Spawn(L"HorizontalBox", column);
     if (!g_w.portRow) return false;
     if (void* s = NS::AddVFill(column, g_w.portRow, 0.f, NS::kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 6.f, 0.f, 0.f);
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, sizes::kLineInsetPx, 6.f, 0.f, 0.f);
     NS::AddText(g_w.portRow, Wide(l10n::T("Port to open:")).c_str(), 12, NS::Text(), NS::kJustLeft, 0.f);
     g_w.portText = NS::AddText(g_w.portRow, L"", 12, NS::Value(), NS::kJustLeft, 0.f);
     if (!g_w.portText) return false;

@@ -2078,8 +2078,15 @@ msgstr "物品"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
-msgstr "物品、金钱、生物、事件和自由视角，都在同一个菜单里。任何模式、任何存档都可用，单人游戏时也一样。联机游戏中会通知所有玩家。"
+#| msgid "Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
+msgid ""
+"Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
+"\n"
+"They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
+msgstr ""
+"物品、金钱、生物、事件和自由视角，都在同一个菜单里。任何模式、任何存档都可用，单人游戏时也一样。联机游戏中会通知所有玩家。\n"
+"\n"
+"作弊只归主机使用。其他玩家能用什么，由下方的“允许玩家使用作弊”决定。"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 #, fuzzy

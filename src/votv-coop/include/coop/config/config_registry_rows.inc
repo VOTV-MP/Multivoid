@@ -656,7 +656,8 @@ CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players look like the plush Kel
 // gate). coop/cheats/world_cheats answers it.
 CFG_FLAG(net_cheats, "net.cheats", "net", false, "VOTVCOOP_NET_CHEATS",
     L10N_MARK("Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every "
-              "save, also when you play alone. In a co-op game every player is told."))
+              "save, also when you play alone. In a co-op game every player is told.\n\nThey are the host's alone. What "
+              "the other players get is set by \"Let players use cheats\" below."))
 CFG_SCOPE(net_cheats, Server)
 CFG_PLACE(net_cheats, Settings)
 CFG_ROWFLAGS(net_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify | kRowGrantsCheats)
