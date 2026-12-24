@@ -35,7 +35,6 @@
 #include "ui/pause_players/pause_players_kit.h"
 #include "ui/pause_players/pause_players_model.h"
 #include "ui/pause_players/pause_players_pool.h"
-#include "ui/pause_players/pause_players_rights.h"
 #include "ui/pause_players/pause_players_state.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ue_wrap/core/log.h"
@@ -228,6 +227,11 @@ void AskBanOfRow(const M::Entry& e) {
     AskBan(std::move(t));
 }
 
+void CremateArmOff() {
+    g_armCremate = 0;
+    PaintCremateLabel();   // a press on the rights block repaints no band, so the label is written here
+}
+
 void OnBandClicked(void* widget, void*) {
     if (!page_state::PageShown()) return;
     const Btn b = ButtonOf(widget);
@@ -239,7 +243,7 @@ void OnBandClicked(void* widget, void*) {
     ShowReply(L"");
     const std::string target = "#" + std::to_string(e->playerNo);
     const bool wasCremate = g_armCremate == e->playerNo;
-    BandClearArms();
+    DropArm();
     switch (b) {
     case kTp:     coop::command_sync::Submit("tp " + target); break;
     case kTphere: coop::command_sync::Submit("tphere " + target); break;
@@ -251,7 +255,10 @@ void OnBandClicked(void* widget, void*) {
     case kStuck:  GetUnstuck(); break;
     case kCremate:
         if (wasCremate || dev::Red("armtwice_crem")) coop::command_sync::Submit("cremate " + target);
-        else g_armCremate = e->playerNo;
+        else {
+            g_armCremate = e->playerNo;
+            HoldArm(&CremateArmOff);
+        }
         break;
     default: break;
     }
@@ -264,7 +271,7 @@ void OnEveryoneClicked(void* widget, void*) {
     if (widget != g_everyone[kBringAll] && widget != g_everyone[kRestoreAll]) return;
     ++g_handled;
     ShowReply(L"");
-    BandClearArms();   // another press
+    DropArm();   // another press
     if (widget == g_everyone[kBringAll]) coop::teleport_client::TeleportClientsToHost();
     else coop::dev::restore_vitals::Restore();
     BandRefresh();
@@ -391,14 +398,8 @@ void BandRefresh() {
     }
 }
 
-void BandClearArms() {
-    g_armCremate = 0;
-    PaintCremateLabel();   // a press on the rights block repaints no band, so the label is written here
-    rights_block::ClearArms();
-}
-
 void BandClose() {
-    BandClearArms();
+    DropArm();
     ShowReply(L"");
 }
 

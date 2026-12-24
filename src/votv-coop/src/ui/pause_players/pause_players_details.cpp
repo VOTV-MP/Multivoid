@@ -256,7 +256,7 @@ void OnEveryoneClicked(void*, void*) {
     const M::Entry* e = MuteTarget();
     if (!e) return;
     ShowReply(L"");
-    BandClearArms();   // another press
+    DropArm();   // another press
     const std::string who = CommandWordOf(e->slot, e->playerNo);
     if (e->muted) {
         coop::command_sync::Submit("unmute " + who);

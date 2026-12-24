@@ -19,6 +19,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/skin_thumbs.cpp
     src/ui/native_screen_picture_list.cpp
     src/ui/pause_players/pause_players.cpp
+    src/ui/pause_players/pause_players_arm.cpp
     src/ui/pause_players/pause_players_band.cpp
     src/ui/pause_players/pause_players_button.cpp
     src/ui/pause_players/pause_players_details.cpp

@@ -59,6 +59,11 @@ void* ButtonNow();                   // [dev] the injected button, null before t
 void FollowHelpBlink(void* menu);    // the pause ticker's tick has run: the label takes Help & Info's colour if it moved
 void HighlightRead(void* menu, dev::HighlightView& out);   // [dev] the four colours as the widgets hold them
 
+// ui/pause_players/pause_players_arm.cpp: a button that asks to be pressed twice is armed by its first press, and at most one
+// is. `drop` takes the arm off its button; another press, another player or the close drops it.
+void HoldArm(void (*drop)());
+void DropArm();
+
 // ui/pause_players/pause_players_band.cpp: the action buttons under the list, the crematorium's arm, the reply line, and
 // the page's ban and unban with their answers.
 bool BuildBand(void* column, void* donorBtn, bool host);   // the host's has the buttons for everyone under it
@@ -71,7 +76,6 @@ std::string CommandWordOf(int slot, unsigned short playerNo);
 // The host unbans `id`; the reply line says so, naming `nick`, or reads the command's own line.
 void SubmitUnban(const std::string& id, const std::string& nick);
 void BandRefresh();           // re-evaluates every button from the pick, the viewer's bits and the role
-void BandClearArms();         // the crematorium's arm is dropped (another press, or the pick changed)
 void BandClose();             // the close work: the arm off, the reply line empty
 void ShowReply(const std::wstring& text);   // the reply line reads `text`
 std::wstring ReplyNow();      // [dev] the reply line as the widget holds it

@@ -317,7 +317,7 @@ void OnCheck(void* widget, void*) {
         if (!b.has) continue;
         for (size_t i = 0; i < kLines; ++i) {
             if (b.lines[i].button != widget) continue;
-            detail::BandClearArms();   // another press
+            detail::DropArm();   // another press
             const V::State& s = b.view[i];
             Asked a{PlaceOf(b), What::Line, b.target, i, !s.inForce};
             Ask(a, std::string(R::kLines[i].token) + " " + V::PressWord(s.inForce, s.without));
@@ -330,7 +330,7 @@ void OnCheats(void* widget, void*) {
     if (!page_state::PageShown()) return;
     Block* const b = BlockOf(widget, &Block::cheats);
     if (!b) return;
-    detail::BandClearArms();
+    detail::DropArm();
     // As in Settings -> Allowed -> Not allowed -> As in Settings.
     Asked a{PlaceOf(*b), What::Cheats, b->target};
     const char* word = "default";
@@ -344,16 +344,25 @@ void OnCheats(void* widget, void*) {
     Ask(a, std::string("cheats ") + word);
 }
 
+void RunArmOff() {
+    for (Block& b : g_blocks) {
+        if (b.armed.empty()) continue;
+        b.armed.clear();
+        b.repaint();   // the note under the block says the press is off
+    }
+}
+
 // The first press arms and shows what it gives; the second asks, as the crematorium's button does.
 void OnRun(void* widget, void*) {
     if (!page_state::PageShown()) return;
     Block* const b = BlockOf(widget, &Block::run);
     if (!b) return;
     const bool wasArmed = b->armed == b->target.id;
-    detail::BandClearArms();   // drops an arm of either block, this one too
+    detail::DropArm();   // drops an arm of either block, this one too
     detail::ShowReply(L"");
     if (!wasArmed) {
         b->armed = b->target.id;
+        detail::HoldArm(&RunArmOff);
         b->repaint();
         return;
     }
@@ -364,7 +373,7 @@ void OnClear(void* widget, void*) {
     if (!page_state::PageShown()) return;
     Block* const b = BlockOf(widget, &Block::clear);
     if (!b) return;
-    detail::BandClearArms();
+    detail::DropArm();
     Ask(Asked{PlaceOf(*b), What::Clear, b->target}, "clear");
 }
 
@@ -540,14 +549,6 @@ std::wstring Note(Place place) {
         return Wide(l10n::T("Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. "
                             "Press again to give."));
     return Wide(l10n::T("What you give here holds for this player on your server until you take it back."));
-}
-
-void ClearArms() {
-    for (Block& b : g_blocks) {
-        if (b.armed.empty()) continue;
-        b.armed.clear();
-        b.repaint();   // the note under the block says the press is off
-    }
 }
 
 void Forget(Place place) {

@@ -163,7 +163,7 @@ void Redraw(const M::Change& c) {
     } else if (c.kind == M::Kind::Row) {
         pool::RowList().RebindRank(c.rank);
         if (c.rank == M::PickedRank()) {
-            if (dev::Red("armkeep")) detail::BandClearArms();   // the drill's red: a change of the row drops the arm
+            if (dev::Red("armkeep")) detail::DropArm();   // the drill's red: a change of the row drops the arm
             detail::BandRefresh();
             detail::DetailsRefresh();
         }
@@ -349,7 +349,7 @@ void OnTabChosen(records::Tab tab) {
     Validate();
     if (!g_owner.Shown() || !g_page.host) return;
     detail::ShowReply(L"");
-    detail::BandClearArms();
+    detail::DropArm();
     ChooseTab(tab);
     RefreshWidgets();
 }
@@ -360,7 +360,7 @@ void OnCardClicked(int rank) {
     const M::Entry* e = M::At(rank);
     if (!e) return;
     M::SetPick(e->playerNo);
-    detail::BandClearArms();
+    detail::DropArm();
     pool::RowList().RepaintAll();
     RefreshWidgets();
 }

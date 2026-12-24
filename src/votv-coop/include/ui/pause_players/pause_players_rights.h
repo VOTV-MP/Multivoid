@@ -36,9 +36,6 @@ bool Follow();
 // The words the pane under the block holds, empty with no block shown.
 std::wstring Note(Place place);
 
-// "Let them run the game" asks to be pressed twice; another press, another player or the close drops the first.
-void ClearArms();
-
 void Forget(Place place);
 
 }  // namespace ui::pause_players::rights_block
