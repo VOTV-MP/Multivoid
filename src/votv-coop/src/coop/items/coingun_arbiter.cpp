@@ -8,6 +8,8 @@
 
 #include "coingun_internal.h"   // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"   // may this sender name it
 #include "coop/element/registry.h"
 #include "coop/net/intent_bucket.h"   // a sender's budget of sales
@@ -71,6 +73,7 @@ struct Mint {
 };
 Mint g_mint;
 bool g_mintHookTried = false;
+bool g_refusalLifted = false;   // the coinsale drill ended the row's refusal
 void* g_finishSpawnFn = nullptr;   // patched and left disarmed; armed while `sell` runs
 
 // FinishSpawningActor, after `sell` wrote the coin's `points`. Reads only: an engine call here corrupts, and
@@ -294,6 +297,14 @@ void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot) {
     }
     const std::wstring propNameStr = ue_wrap::prop::GetPropNameString(prop);
     const R::FName propName = ue_wrap::fname_utils::StringToFName(propNameStr);
+    // The coinsale drill's refused arm: every sale a client asks is refused, the store's answer.
+    static const bool s_refuseAll = coop::config::ResolveFlag(coop::config_registry::rows::coinsale_refuse_all);
+    if (s_refuseAll && !g_refusalLifted) {
+        if (Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::NotSellable))
+            UE_LOGW("coingun[host]: REFUSED slot=%u artifact='%ls' -- REASON=the drill's row", senderSlot, artifact.c_str());
+        return;
+    }
+
     ue_wrap::ParamFrame f(g_sellObjectFn);
     if (!f.valid()) {
         const bool logIt = Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::HostInternal);
@@ -380,6 +391,8 @@ void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot) {
             senderSlot, p.seq, artifact.c_str(), how, propNameStr.c_str(), points, allBronze ? 1 : 0, gun, meshComp);
 }
 
+void LiftSaleRefusal() { g_refusalLifted = true; }
+
 namespace internal {
 
 void InstallArbiter() {
@@ -409,6 +422,7 @@ void OnDisconnectArbiter() {
     g_sold.clear();
     g_gunRef = ue_wrap::CachedObjRef{};
     for (int i = 0; i < g_budget.size(); ++i) g_budget[i].Reset();
+    g_refusalLifted = false;
 }
 
 void SweepSoldSet() {

@@ -42,6 +42,9 @@ uint32_t AskedCount();
 // refusal reads (the drills read it).
 uint32_t RefusedAnswerCount();
 
+// The reason of the last of them (a kContainerBreak* code), 0 before any (the drills read it).
+uint8_t LastRefusalReason();
+
 // The client's queue, and the host's served requests. Game thread.
 void Tick();
 

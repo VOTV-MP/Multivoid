@@ -61,6 +61,19 @@ void OnCoinCollect(const uint8_t* payload, int len, uint8_t senderSlot, void* lo
 // are not world-scoped and stay.
 void OnDisconnect();
 
+// The client's sales as the lane has them, for a drill: the asks sent, the answers taken, the gun's "Cannot
+// sell" rows muted, and the last answer. Game thread.
+struct SaleSeen {
+    uint32_t asked = 0, answered = 0, muted = 0;
+    uint8_t lastCode = 0;   // CoinGunResultCode, 0 before any answer
+    int32_t lastPoints = 0;
+};
+SaleSeen Sales();
+
+// HOST, dev: ends the refusal of every sale that the row coinsale_refuse_all arms (the coinsale drill's second shot).
+// Game thread.
+void LiftSaleRefusal();
+
 // The coin's birth value: baocoin_C's ReceiveBeginPlay picks the material from `points`, once
 // (up to 10 bronze, 11 to 25 silver, 26 and above gold), and `sell` writes that int between
 // BeginDeferredActorSpawnFromClass and FinishSpawningActor, so a mirror born at the CDO default

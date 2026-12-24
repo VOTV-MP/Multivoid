@@ -9,6 +9,8 @@
 #include "coingun_internal.h"   // co-located private header (src tree, not include/)
 
 #include "coop/comms/peer_action_feed.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"       // NowMs: an awaited ask's age
 #include "coop/props/prop_key_index.h"  // the key index, for the NoSuchProp diagnosis
@@ -88,7 +90,9 @@ uint32_t g_seq = 0;
 // Set while the running gun verb had its sellObject cancelled: the one "Cannot sell" hint the verb then
 // raises is not this sale's answer. Ends with the verb.
 bool g_muteSellHint = false;
-uint32_t g_asked = 0, g_answered = 0, g_unanswered = 0;
+uint32_t g_asked = 0, g_answered = 0, g_unanswered = 0, g_muted = 0;
+uint8_t g_lastCode = 0;
+int32_t g_lastPoints = 0;
 
 }  // namespace
 
@@ -177,6 +181,9 @@ void AskSale(coop::net::Session& s, void* prop) {
 sg::Verdict OnSellObjectPre(const sg::Call& c) {
     auto* s = LoadSession();
     if (!s || !s->connected() || s->role() != coop::net::Role::Client || !c.locals || !InGunVerb()) return sg::Verdict::Run;
+    // The coinsale drill's red: the shot's sale runs on this machine.
+    static const bool s_askOff = coop::config::ResolveFlag(coop::config_registry::rows::coinsale_ask_off);
+    if (s_askOff) return sg::Verdict::Run;
     static R::ParamOffset s_object{L"objectToSell"}, s_points{L"points"}, s_sold{L"sold"};
     const int32_t oObject = s_object.Of(c.function), oPoints = s_points.Of(c.function), oSold = s_sold.Of(c.function);
     uint8_t* points = oPoints >= 0 ? sg::OutParamPtr(c, oPoints) : nullptr;
@@ -190,10 +197,10 @@ sg::Verdict OnSellObjectPre(const sg::Call& c) {
 
 // The gun's own "Cannot sell" after a cancelled sellObject: the one hint its graph raises in that verb.
 sg::Verdict OnAddHintPre(const sg::Call& c) {
-    if (c.tag != kTagHint || !g_muteSellHint || c.fromOurCode || !c.callerObject || !g_gunClass ||
-        R::ClassOf(c.callerObject) != g_gunClass)
+    if (c.tag != kTagHint || !g_muteSellHint || !c.callerObject || !g_gunClass || R::ClassOf(c.callerObject) != g_gunClass)
         return sg::Verdict::Run;
     g_muteSellHint = false;
+    ++g_muted;
     return sg::Verdict::Cancel;
 }
 
@@ -402,6 +409,8 @@ void Tick() {
 }
 
 
+SaleSeen Sales() { return SaleSeen{g_asked, g_answered, g_muted, g_lastCode, g_lastPoints}; }
+
 void OnReliableResult(const uint8_t* payload, int len) {
     // From the host alone: the host's receive edge refuses a client's copy (client_authorship.h). With the lane not
     // installed there is nothing to apply.
@@ -414,6 +423,8 @@ void OnReliableResult(const uint8_t* payload, int len) {
     std::memcpy(&r, payload, sizeof(r));
     const auto code = static_cast<coop::net::CoinGunResultCode>(r.code);
     ++g_answered;
+    g_lastCode = r.code;
+    g_lastPoints = r.points;
     for (auto it = g_awaited.begin(); it != g_awaited.end(); ++it)
         if (it->seq == r.seq) { g_awaited.erase(it); break; }
 

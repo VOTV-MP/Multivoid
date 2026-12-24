@@ -75,6 +75,7 @@ coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_budget;   // HOST: 
 coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_replyBudget;   // HOST: spent by every reply sent
 uint32_t g_asked = 0, g_broken = 0, g_cuts = 0, g_refused = 0, g_malformed = 0, g_refusedAnswers = 0;
 uint32_t g_doneAnswers = 0, g_droppedImpacts = 0, g_repliesDropped = 0, g_outboxFull = 0;
+uint8_t g_lastRefusal = 0;
 
 std::wstring KeyOf(void* a) {
     std::wstring key = ue_wrap::prop::GetInteractableKeyString(a);
@@ -396,6 +397,7 @@ bool RequestSaw(const std::wstring& propKey) {
 uint32_t AskedCount() { return g_asked; }
 
 uint32_t RefusedAnswerCount() { return g_refusedAnswers; }
+uint8_t LastRefusalReason() { return g_lastRefusal; }
 
 void Tick() {
     coop::net::Session* s = Live();
@@ -452,6 +454,7 @@ void OnMessage(coop::net::Session& s, int senderSlot, const void* payload, size_
         return;
     }
     ++g_refusedAnswers;
+    g_lastRefusal = p.reason;
     UE_LOGW("container_break: the host refused this client's %s of '%ls' (%s) -- nothing was broken there",
             p.sawn ? "cut" : p.fire ? "fire" : "hit", key.c_str(), ReasonName(p.reason));
     if (p.sawn) {
@@ -472,6 +475,7 @@ void OnDisconnect() {
                 "dropped=%u), answers seen: done=%u refused=%u, queue full=%u, malformed=%u", g_asked, g_broken, g_cuts,
                 g_refused, g_droppedImpacts, g_repliesDropped, g_doneAnswers, g_refusedAnswers, g_outboxFull, g_malformed);
     g_asked = g_broken = g_cuts = g_refused = g_malformed = g_refusedAnswers = 0;
+    g_lastRefusal = 0;
     g_doneAnswers = g_droppedImpacts = g_repliesDropped = g_outboxFull = 0;
     g_outbox.clear();
     g_sent.clear();

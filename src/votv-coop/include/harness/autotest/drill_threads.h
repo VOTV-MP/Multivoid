@@ -266,8 +266,11 @@ DWORD WINAPI RoombaDrillThread(LPVOID arg);
 // VOTVCOOP_RUN_CHIPPER_FEED, both peers -- harness/autotest/autotest_chipper_feed.cpp
 DWORD WINAPI ChipperFeedThread(LPVOID arg);
 
-// VOTVCOOP_RUN_HACKSAW, both peers -- harness/autotest/autotest_hacksaw.cpp
+// VOTVCOOP_RUN_HACKSAW, every peer -- harness/autotest/autotest_hacksaw.cpp
 DWORD WINAPI HacksawThread(LPVOID arg);
+
+// VOTVCOOP_RUN_COINSALE, both peers -- harness/autotest/autotest_coinsale.cpp
+DWORD WINAPI CoinsaleThread(LPVOID arg);
 
 // The row glowstick_drill, both peers -- harness/autotest/autotest_glowstick.cpp
 DWORD WINAPI GlowstickThread(LPVOID arg);

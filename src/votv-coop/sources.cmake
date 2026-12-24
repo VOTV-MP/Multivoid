@@ -571,6 +571,10 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_drone_hover.cpp
     src/harness/autotest/autotest_desk_short.cpp
     src/harness/autotest/autotest_hacksaw.cpp
+    src/harness/autotest/autotest_hacksaw_two.cpp
+    src/harness/autotest/autotest_coinsale.cpp
+    src/harness/autotest/fixture_stage.cpp
+    src/harness/autotest/hacksaw_drill_saw.cpp
     src/harness/autotest/autotest_glowstick.cpp
     src/harness/autotest/glowstick_drill_common.cpp
     src/harness/autotest/glowstick_drill_client.cpp
