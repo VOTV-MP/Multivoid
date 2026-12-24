@@ -191,7 +191,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     coop::legacy_note::WarnIfNoDataFolder();
     coop::legacy_note::Once(coop::legacy_note::LegacyFile::Ini, L"multivoid.ini");
     coop::legacy_note::Once(coop::legacy_note::LegacyFile::IniExample, L"multivoid.ini.example");
-    // multivoid.ini.example regenerates in the mod's folder, every key with its description, default and
+    // multivoid.ini.example regenerates beside multivoid.ini, every key with its description, default and
     // env twin; deterministic, compare-first, fail-soft, and never read back.
     cfg::GenerateExampleCatalog();
     // Stored values a shipped bug wrote are retired (config.h): exact-match, one-shot, and before
@@ -222,9 +222,9 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     coop::data_home::RunSelftest(&coop::net::Sha256);  // the settings, bans and rights taken over, on scratch folders
     coop::player_profile_store::RunSetSelftest();  // a set meeting a save name again, on scratch folders
     // Which data layout these bytes keep and where the mod's data folder is: the line a rig run reads
-    // to know the bytes it is measuring (dl2: what the mod keeps for itself is in the mod folder, except
-    // the player key and the players' saved data, which `multivoid` in SaveGames holds; beside the exe
-    // stay the logs, the reports and what a player authors).
+    // to know the bytes it is measuring (dl2: what the mod can make again is in the mod folder; the player
+    // key, the players' saved data and the settings, bans and rights are in the player data folder, which
+    // the rig makes the mod folder; beside the exe stay the logs, the reports and what a player authors).
     UE_LOGI("data: layout dl2, folder %ls", ue_wrap::paths::ModDataDir().empty()
                                               ? L"(none)" : ue_wrap::paths::ModDataDir().c_str());
     // The durable player identity: an Ed25519 keypair whose public key is the network identity and

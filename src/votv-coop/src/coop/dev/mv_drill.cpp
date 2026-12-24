@@ -335,8 +335,7 @@ void WaitHost(coop::net::Session* s) {
         FailPlain("net.server is empty");
         return;
     }
-    g_dir = std::filesystem::path(coop::server_profile::ServersDir()) /
-            std::wstring(server.begin(), server.end()) / L"permissions";
+    g_dir = std::filesystem::path(coop::server_profile::ServerDir(server)) / L"permissions";
     StartScript();
 }
 

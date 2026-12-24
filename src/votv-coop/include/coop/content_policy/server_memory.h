@@ -1,5 +1,5 @@
 // coop/content_policy/server_memory.h -- the servers a client remembers an answer for: which custom content it said yes
-// or no to, under the host's PROVED key (peer_admission), in ModDataDir()/content_servers.txt.
+// or no to, under the host's PROVED key (peer_admission), in content_servers.txt of the player data folder.
 //
 // The file is the client's own and is never trusted: a line is
 //     gen:<64 lowercase hex>|<kind>=<yes|no>[,<kind>=<yes|no>]...|<nick>|<yyyy-mm-dd>
@@ -39,10 +39,11 @@ void Load();
 Answer Remembered(const std::string& hostKey, Kind kind);
 
 // Sets what is kept for this server to `answers` (Unasked: nothing is kept for that kind; a server left with no answer
-// loses its line) and rewrites the file whole. `confirmed`: the player keeps these answers now, so the line takes `nick`
+// loses its line). The file is read again first and rewritten with only this server's line changed, so an answer taken
+// back in another game is never written back. `confirmed`: the player keeps these answers now, so the line takes `nick`
 // and today's date. `nick` is the host's displayed nick: it is filtered and capped here, so a `|`, a control character or
 // a long nick never reaches the file as it came. False when a confirmed answer's key is not a host key, or the file
-// could not be written (the table in memory holds the answers for this run).
+// could not be read again or written (the table in memory holds the answers for this run).
 bool Store(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount], bool confirmed);
 
 // Drops every remembered server and rewrites the file empty. False when the file could not be written.

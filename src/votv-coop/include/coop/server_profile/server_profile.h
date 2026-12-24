@@ -1,7 +1,7 @@
-// coop/server_profile/server_profile.h -- the server a host runs, as a folder in the mod's own
-// data folder.
+// coop/server_profile/server_profile.h -- the server a host runs, as a folder of the mod's data.
 //
-// A server is one folder, `<mod data dir>\multivoid_servers\<server id>\`, owned by the host: the stores
+// A server is one folder, `multivoid_servers\<server id>\` in the player data folder
+// (coop/player_data/data_home.h says where), owned by the host: the stores
 // a server owns (its settings, permissions, bans, players' profiles) will live under it. MTA's
 // precedent is the one-folder layout of a server's files (mtaserver.conf beside acl.xml and
 // banlist.xml); keeping each server's stores in its own folder inside one install is our choice,
@@ -18,9 +18,9 @@
 
 namespace coop::server_profile {
 
-// `<mod data dir>\multivoid_servers` (ue_wrap::paths::ModDataDir); empty when the mod has no data
-// folder. Creates nothing. Any thread.
-std::wstring ServersDir();
+// The folder of the server `id` (a valid id), where coop/player_data/data_home says it lives this run;
+// empty when it lives nowhere. Creates nothing. Any thread.
+std::wstring ServerDir(std::string_view id);
 
 // True iff `id` is a usable folder name: 1..24 bytes of [a-z0-9-], not starting or ending with
 // '-', and not a Windows device name (con, prn, aux, nul, com1..com9, lpt1..lpt9). Pure.

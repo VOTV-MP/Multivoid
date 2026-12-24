@@ -3,11 +3,11 @@
 #include "coop/content_policy/server_memory.h"
 
 #include "coop/atomic_file/atomic_file.h"
+#include "coop/player_data/data_home.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -29,8 +29,6 @@ constexpr size_t kKeyChars = 68;  // "gen:" + 64 hex
 // What the reader takes of the file at most: every line at its cap and its newline, and a header. A longer file is a
 // forged or a damaged one, and the rest of it is not read.
 constexpr size_t kMaxFileBytes = kMaxLines * (kMaxLineBytes + 2) + 4096;
-constexpr const char* kFileName = "content_servers.txt";
-
 struct Row {
     std::string key;
     Answer      answers[kKindCount] = {};
@@ -240,11 +238,7 @@ const Row* Find(const std::vector<Row>& rows, const std::string& key) {
     return nullptr;
 }
 
-fs::path FilePath() {
-    const std::wstring dir = ue_wrap::paths::ModDataDir();
-    if (dir.empty()) return {};
-    return fs::path(dir) / kFileName;
-}
+fs::path FilePath() { return fs::path(coop::data_home::PathOf(coop::data_home::kContentServersUnit)); }
 
 std::string Today() {
     const std::time_t now = std::time(nullptr);
@@ -255,18 +249,46 @@ std::string Today() {
     return buf;
 }
 
-// The whole file from memory, so disk equals memory. Cached rather than flushed: it is a click's write on the game
-// thread, and a kill before the cache drains costs one more question, never a cut file (the move is one step).
-bool WriteFile() {
-    const fs::path path = FilePath();
-    if (path.empty()) {
-        if (!g_noFolderNoted) {
-            g_noFolderNoted = true;
-            UE_LOGW("content_policy: the mod has no data folder -- the servers you answer for are not kept past this run");
-        }
+void NoFolder() {
+    if (g_noFolderNoted) return;
+    g_noFolderNoted = true;
+    UE_LOGW("content_policy: the mod has no data folder -- the servers you answer for are not kept past this run");
+}
+
+// The file's lines as they stand, into `rows`. False when there is a file and it cannot be read; no file is no lines.
+bool ReadTable(const fs::path& path, std::vector<Row>& rows) {
+    rows.clear();
+    std::error_code ec;
+    if (!fs::exists(path, ec)) return !ec;
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+        UE_LOGW("content_policy: cannot open '%ls'", path.c_str());
         return false;
     }
-    const atomic_file::Result r = atomic_file::Write(path, Serialize(g_rows), atomic_file::Mode::Replace,
+    std::string text(kMaxFileBytes + 1, '\0');
+    f.read(text.data(), static_cast<std::streamsize>(text.size()));
+    if (f.bad()) return false;
+    text.resize(static_cast<size_t>(f.gcount()));
+    const bool tooLong = text.size() > kMaxFileBytes;
+    if (tooLong) text.resize(kMaxFileBytes);
+    Report rep;
+    rows = Parse(text, rep);
+    if (tooLong) rep.Note(0, "the file is longer than it may be; the rest is not read");
+    if (rep.skipped)
+        UE_LOGW("content_policy: %zu line(s) of '%ls' skipped (the first, line %zu: %s)", rep.skipped, path.c_str(),
+                rep.firstLine, rep.firstWhy);
+    return true;
+}
+
+// The whole file from `rows`. Cached rather than flushed: it is a click's write on the game thread, and a kill
+// before the cache drains costs one more question, never a cut file (the move is one step).
+bool WriteFile(const std::vector<Row>& rows) {
+    const fs::path path = FilePath();
+    if (path.empty()) {
+        NoFolder();
+        return false;
+    }
+    const atomic_file::Result r = atomic_file::Write(path, Serialize(rows), atomic_file::Mode::Replace,
                                                      atomic_file::Sync::Cached);
     if (!r.ok())
         UE_LOGW("content_policy: could not write '%ls' (%s) -- the answer holds for this run only", path.c_str(),
@@ -292,22 +314,10 @@ void Load() {
     if (path.empty()) return;
     std::error_code ec;
     if (!fs::exists(path, ec)) return;
-    std::ifstream f(path, std::ios::binary);
-    if (!f) {
-        UE_LOGW("content_policy: cannot open '%ls' -- no server is remembered this run", path.c_str());
+    if (!ReadTable(path, g_rows)) {
+        UE_LOGW("content_policy: no server is remembered this run");
         return;
     }
-    std::string text(kMaxFileBytes + 1, '\0');
-    f.read(text.data(), static_cast<std::streamsize>(text.size()));
-    text.resize(static_cast<size_t>(f.gcount()));
-    const bool tooLong = text.size() > kMaxFileBytes;
-    if (tooLong) text.resize(kMaxFileBytes);
-    Report rep;
-    g_rows = Parse(text, rep);
-    if (tooLong) rep.Note(0, "the file is longer than it may be; the rest is not read");
-    if (rep.skipped)
-        UE_LOGW("content_policy: %zu line(s) of '%ls' skipped (the first, line %zu: %s)", rep.skipped, path.c_str(),
-                rep.firstLine, rep.firstWhy);
     UE_LOGI("content_policy: %zu remembered server(s)", Count());
 }
 
@@ -321,15 +331,36 @@ Answer Remembered(const std::string& hostKey, Kind kind) {
 bool Store(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount], bool confirmed) {
     UE_ASSERT_GAME_THREAD("server_memory::Store");
     if (!IsHostKey(hostKey)) return !confirmed;
-    const bool changed = ApplyStore(g_rows, hostKey, CleanNick(nick), answers, confirmed, Today());
-    if (!changed && !(confirmed && AnyAnswered(answers))) return true;   // no line of the file is touched
-    return WriteFile();
+    const std::string name = CleanNick(nick), date = Today();
+    // The file is read again and only this server's line changes in it: another game's withdrawn yes stays withdrawn.
+    const fs::path path = FilePath();
+    std::vector<Row> rows;
+    const bool read = !path.empty() && ReadTable(path, rows);
+    if (!read) {
+        rows = g_rows;
+        if (path.empty())
+            NoFolder();
+        else
+            UE_LOGW("content_policy: '%ls' cannot be read, so it is not written -- the answer holds for this run only",
+                    path.c_str());
+    }
+    const bool changed = ApplyStore(rows, hostKey, name, answers, confirmed, date);
+    if (!changed && !(confirmed && AnyAnswered(answers))) {   // no line of the file is touched
+        g_rows = std::move(rows);
+        return true;
+    }
+    if (read && WriteFile(rows)) {
+        g_rows = std::move(rows);
+        return true;
+    }
+    ApplyStore(g_rows, hostKey, name, answers, confirmed, date);   // the answer holds for this run
+    return false;
 }
 
 bool ForgetAll() {
     UE_ASSERT_GAME_THREAD("server_memory::ForgetAll");
     g_rows.clear();
-    return WriteFile();
+    return WriteFile(g_rows);
 }
 
 size_t Count() { return g_rows.size(); }
@@ -343,7 +374,7 @@ bool DevPutText(const std::string& text) {
     UE_ASSERT_GAME_THREAD("server_memory::DevPutText");
     Report rep;
     g_rows = Parse(text, rep);
-    const bool written = WriteFile();
+    const bool written = WriteFile(g_rows);
     return written && rep.skipped == 0;
 }
 

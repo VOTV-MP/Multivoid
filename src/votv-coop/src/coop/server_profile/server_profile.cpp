@@ -6,9 +6,9 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/mod_data/legacy_note.h"
+#include "coop/player_data/data_home.h"
 
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #include <filesystem>
 #include <system_error>
@@ -31,10 +31,8 @@ bool IsIdByte(char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') 
 
 }  // namespace
 
-std::wstring ServersDir() {
-    const std::wstring data = ue_wrap::paths::ModDataDir();
-    if (data.empty()) return {};
-    return data + L"\\multivoid_servers";
+std::wstring ServerDir(std::string_view id) {
+    return coop::data_home::PathOf(coop::data_home::ServerUnit(std::wstring(id.begin(), id.end())));
 }
 
 bool IsValidId(std::string_view id) {
@@ -113,8 +111,8 @@ std::wstring EnsureHosted(std::string_view hostNickUtf8) {
                 ue_wrap::log::Text(h.rowText).c_str(), ue_wrap::log::Text(id).c_str());
     }
 
-    const std::wstring root = ServersDir();
-    if (root.empty()) {
+    const std::wstring server = ServerDir(id);
+    if (server.empty()) {
         UE_LOGE("server: the mod has no data folder, so no server folder for '%s' -- this session's "
                 "server stores live in memory and are not saved",
                 ue_wrap::log::Text(id).c_str());
@@ -122,7 +120,7 @@ std::wstring EnsureHosted(std::string_view hostNickUtf8) {
     }
 
     // The error_code overload: a refused write is a state to report, never an exception.
-    const std::filesystem::path dir = std::filesystem::path(root) / std::filesystem::path(id);
+    const std::filesystem::path dir(server);
     std::error_code ec;
     const bool created = std::filesystem::create_directories(dir, ec);
     if (ec) {

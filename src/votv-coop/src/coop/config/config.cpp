@@ -7,7 +7,7 @@
 
 #include "config_ini_read.h"
 #include "config_internal.h"
-#include "ue_wrap/core/paths.h"
+#include "coop/player_data/data_home.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
@@ -92,10 +92,7 @@ static bool ParseIniLine(const std::string& line, std::string& key, std::string&
 // The scan verdict of the ini reader (config_ini_read.h); the enum lives in config_internal.h.
 using IniScan = internal::IniScan;
 
-static std::wstring IniPath() {
-    const std::wstring dir = ue_wrap::paths::ModDataDir();
-    return dir.empty() ? std::wstring{} : dir + L"\\multivoid.ini";
-}
+static std::wstring IniPath() { return coop::data_home::PathOf(coop::data_home::kIniUnit); }
 
 std::wstring SettingsFilePath() { return IniPath(); }
 

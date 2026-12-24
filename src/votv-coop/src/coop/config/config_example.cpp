@@ -24,7 +24,7 @@
 #include "coop/net/protocol.h"   // kDefaultDirectAddr (the retired-value migration)
 #include "coop/version.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
+#include "coop/player_data/data_home.h"
 
 #include <windows.h>
 
@@ -188,7 +188,8 @@ std::string DefaultText(const config_registry::Row& r) {
 }  // namespace internal
 
 void GenerateExampleCatalog() {
-    const std::wstring dir = ue_wrap::paths::ModDataDir();
+    // Beside the settings it describes, wherever they live.
+    const std::wstring dir = coop::data_home::Of(coop::data_home::kIniUnit).folder;
     if (dir.empty()) return;
     const std::wstring path = dir + L"\\multivoid.ini.example";
     const std::vector<std::string> lines = BuildExampleLines();

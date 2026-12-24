@@ -344,7 +344,7 @@ void OpenSample() {
 
 bool Steps() {
     std::string ini, now;
-    const std::wstring live = ue_wrap::paths::ModDataDir() + L"\\multivoid.ini";
+    const std::wstring live = coop::config::SettingsFilePath();
     if (!ReadBytes(live, ini)) return End(RV::Outcome::Invalid, "multivoid.ini could not be read");
 
     // a: retired keys alone.
