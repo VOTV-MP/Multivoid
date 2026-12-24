@@ -3,6 +3,8 @@
 
 #include "coop/element/mirror_defer.h"
 
+#include "coop/dev/show_red.h"              // [dev] the creature shows drill's red arm
+
 #include "ue_wrap/engine/engine.h"          // SetActorHiddenInGame + SetActorEnableCollision
 #include "ue_wrap/engine/engine_attach.h"   // a mirror's primitives: OwnPrimitiveComponents, Get/SetComponentCollisionEnabled
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -69,7 +71,8 @@ void NotifyRevealed(const std::vector<uint32_t>& eids) {
 // whose actor was destroyed by the quiescence sweep (a ghost) is simply dropped, never touched.
 void RevealRec(uint32_t eid, const HiddenRec& r) {
     if (!R::IsLiveByIndex(r.actor, r.idx)) return;  // swept ghost / GC'd -> nothing to reveal
-    if (!g_hostHidden.count(eid)) ue_wrap::engine::SetActorHiddenInGame(r.actor, false);
+    if (!g_hostHidden.count(eid) || coop::dev::show_red::RevealsHidden())  // [dev] red reveal
+        ue_wrap::engine::SetActorHiddenInGame(r.actor, false);
     switch (r.collision) {
     case HideCollision::Keep:
         break;

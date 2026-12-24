@@ -4,6 +4,7 @@
 
 #include "coop/creatures/creature_show_table.h"
 #include "coop/creatures/npc_mirror_brain.h"
+#include "coop/dev/show_red.h"  // [dev] the drill: its counter and a red arm
 #include "coop/element/mirror_defer.h"
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // NpcMirrors
@@ -57,6 +58,9 @@ uint32_t g_missed[static_cast<int>(Miss::Count)] = {};
 uint32_t g_heldDropped = 0;
 std::unordered_set<void*> g_tagSaid;  // classes whose lists differ, each said once
 
+bool g_inApply = false;  // [dev] a show is being played now
+std::unordered_map<uint32_t, uint32_t> g_received;  // [dev] eid -> shows come, while the drill is on
+
 // eid -> the states waiting for its copy, the newest of each place.
 std::unordered_map<uint32_t, std::vector<N::CreatureShowPayload>> g_held;
 
@@ -86,6 +90,7 @@ uint32_t PlaceOf(const N::CreatureShowPayload& p) {
 }
 
 void Hold(const N::CreatureShowPayload& p) {
+    if (coop::dev::show_red::DropsHeld()) return;
     auto it = g_held.find(p.eid);
     if (it == g_held.end()) {
         if (g_held.size() >= kMaxHeldCreatures) {
@@ -156,6 +161,10 @@ void ApplyLook(void* mirror, const coop::npc_mirror_brain::Family& family, const
 
 // Play `p` on `mirror`. Every index is checked against the mirror's own class before anything is done with it.
 void Apply(void* mirror, const N::CreatureShowPayload& p) {
+    struct Applying {  // [dev] InApply
+        Applying() { g_inApply = true; }
+        ~Applying() { g_inApply = false; }
+    } const applying;
     const coop::npc_mirror_brain::Family* const family =
         coop::npc_mirror_brain::IsMarkedMirror(mirror)
             ? coop::npc_mirror_brain::ParkedFamilyOf(R::ClassOf(mirror))
@@ -259,6 +268,7 @@ void Install(N::Session* session) {
 void OnShow(const N::CreatureShowPayload& p) {
     N::Session* const s = g_session;
     if (!s || !s->connected() || s->role() != N::Role::Client) return;
+    if (coop::dev::show_red::DrillOn()) ++g_received[p.eid];
     if (void* const mirror = MirrorActor(p.eid)) return Apply(mirror, p);
     if (IsState(p)) return Hold(p);
     Refuse(Miss::NoCopy, p);
@@ -294,7 +304,15 @@ void OnDisconnect() {
                 "creature(s) still held", missed, g_heldDropped, g_held.size());
     g_heldDropped = 0;
     g_tagSaid.clear();
+    g_received.clear();
     DropHeld();
+}
+
+bool InApply() { return g_inApply; }
+
+uint32_t Received(uint32_t eid) {
+    const auto it = g_received.find(eid);
+    return it == g_received.end() ? 0 : it->second;
 }
 
 }  // namespace coop::creature_show_copy

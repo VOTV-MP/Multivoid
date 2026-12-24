@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "coop/net/protocol.h"
+
 namespace coop::net {
 class Session;
 }  // namespace coop::net
@@ -25,5 +27,14 @@ void Tick();
 
 // The last guest left, or the session ended: the hooks and the marks go off, and everything kept goes.
 void OnDisconnect();
+
+// [dev] The drill's seam: `observer` is called for each show put on the wire, and under a red arm that keeps one off it
+// for the show that would have gone, with the slot it went to, -1 for every ready guest. Null for none; off, a send
+// costs one pointer test.
+using SentObserver = void (*)(const coop::net::CreatureShowPayload& p, int slot);
+void SetSentObserver(SentObserver observer);
+
+// [dev] True while the observer is called for an act a birth kept.
+bool SendingKept();
 
 }  // namespace coop::creature_show_host

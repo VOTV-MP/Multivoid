@@ -83,6 +83,7 @@ struct State {
     std::unordered_map<std::wstring, Asset> assetOf;  // lower-cased asset name -> its Blueprint under kLoadRoot
 };
 State g_s;
+const wchar_t* g_devHold = nullptr;  // [dev] a drill's hold on one class name; null when none
 
 double NowMs() {
     static const double perMs = [] { LARGE_INTEGER f{}; ::QueryPerformanceFrequency(&f); return f.QuadPart / 1000.0; }();
@@ -337,6 +338,7 @@ const Family& AnyFamily() {
 
 static Resolved ResolveCore(const wchar_t* className, const Family& family, Load load) {
     if (!className || !*className) return {};
+    if (g_devHold && std::wcscmp(className, g_devHold) == 0) return {ClassState::Pending, nullptr};
     if (game_thread::IsDefinitelyOffGameThread()) {
         UE_ASSERT_GAME_THREAD("class_resolve::ResolveClass");
         void* c = OI::ClassByName(className);
@@ -482,5 +484,7 @@ std::vector<std::wstring> RegistryClassNames(const wchar_t* prefix) {
 }
 
 void SetRegistryStep(bool on) { g_s.registryStep = on; }
+
+void SetDevHold(const wchar_t* className) { g_devHold = className; }
 
 }  // namespace ue_wrap::class_resolve

@@ -7,6 +7,7 @@
 #include "npc_mirror_families.h"  // src-local: the row type and the lookups
 
 #include "coop/creatures/npc_mirror_brain.h"  // AdoptedKickSkips, defined here beside its count
+#include "coop/dev/show_red.h"              // [dev] the drill: the hound's row with a look
 #include "coop/element/mirror_managers.h"     // NpcMirrors
 #include "coop/element/npc.h"
 
@@ -246,6 +247,24 @@ static_assert(std::size(kFamilies) == kFamilyCount);
 
 namespace {
 
+// [dev] The creature shows' drill: the hound's row with one look, its hidden flag, so that the drill can hide it on the
+// host and see its copy hide. ParkedFamilyOf answers with it while the drill runs; no shipping row has a look. It is
+// no row of kFamilies, so it is never given to ChainHasFamily.
+constexpr size_t kHoundRow = 4;
+constexpr Look kHoundDrillLooks[] = {{Look::Where::Actor, nullptr, Look::Kind::ActorHidden, 0, 1, nullptr}};
+constexpr Family HoundWithLook() {
+    Family f = kFamilies[kHoundRow];
+    f.looks = kHoundDrillLooks;
+    f.lookCount = std::size(kHoundDrillLooks);
+    return f;
+}
+static_assert(kFamilies[kHoundRow].graph == &kRowHound);
+constexpr Family kHoundDrillRow = HoundWithLook();
+
+}  // namespace
+
+namespace {
+
 // Each row's class name as an engine FName, resolved once (the way creature_event_relay.cpp's IsPerViewer holds its
 // classes): a class is told from a row by two integers, never by rendering its name.
 R::FName g_names[kFamilyCount];
@@ -298,7 +317,8 @@ const Family* ParkedFamilyOf(void* cls) {
     for (; cls && hops < 16; cls = R::SuperStructOf(cls), ++hops) {
         const R::FName& name = R::NameOf(cls);
         for (size_t i = 0; i < kFamilyCount; ++i)
-            if (kFamilies[i].graph && Same(name, g_names[i])) return &kFamilies[i];
+            if (kFamilies[i].graph && Same(name, g_names[i]))
+                return i == kHoundRow && coop::dev::show_red::DrillOn() ? &kHoundDrillRow : &kFamilies[i];
     }
     return nullptr;
 }

@@ -13,6 +13,7 @@
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/creatures/npc_sync.h"  // OnHostNpcSpawnSent
 #include "coop/creatures/npc_world_enum.h"  // BirthWaits
+#include "coop/dev/show_red.h"  // [dev] the drill's red arms
 #include "coop/element/registry.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
@@ -139,6 +140,7 @@ struct AudioCall {
 struct BirthAct {
     ue_wrap::CachedObjRef actor;
     Act act;
+    bool lost = false;  // [dev] red birth: it is not put on the wire
 };
 
 constexpr N::IntentBudget kCreatureBudget{12.f, 8.f};  // a creature's acts, and again its states
@@ -162,6 +164,9 @@ size_t g_unlistedSaid = 0;
 N::IntentBucket g_allActs;
 bool g_anyMarked = false;
 uint32_t g_sent = 0;
+SentObserver g_observer = nullptr;  // [dev] the drill's
+bool g_sendingKept = false;         // [dev] an act a birth kept is going out
+bool g_losing = false;              // [dev] red birth: that act is not put on the wire
 
 enum class Why : uint8_t {
     NoLists, Kind, Component, Invalid, Budget, Refused, BirthFull, NotEnrolled, CallsFull, Count
@@ -286,6 +291,10 @@ bool Encode(const T::Lists& lists, void* creature, uint32_t eid, const Act& act,
 bool Put(const N::CreatureShowPayload& p, int slot) {
     N::Session* const s = g_session;
     if (!s) return false;
+    if (g_losing || coop::dev::show_red::SendsNothing()) {
+        if (g_observer) g_observer(p, slot);
+        return true;
+    }
     const int length = static_cast<int>(sizeof(p));
     if (slot >= 0) {
         if (!s->SendReliableToSlot(slot, N::ReliableKind::CreatureShow, &p, length)) return false;
@@ -294,6 +303,7 @@ bool Put(const N::CreatureShowPayload& p, int slot) {
         if (!s->SendReliable(N::ReliableKind::CreatureShow, &p, length)) return false;
     }
     ++g_sent;
+    if (g_observer) g_observer(p, slot);
     return true;
 }
 
@@ -323,6 +333,7 @@ void KeepBirth(void* creature, const Act& act) {
     g_births.emplace_back();
     g_births.back().actor.Set(creature);
     g_births.back().act = act;
+    g_births.back().lost = coop::dev::show_red::DropsBirthActs();
 }
 
 // A show at its call: sent for an enrolled creature, an act kept for one whose birth waits (its states are read from it
@@ -569,7 +580,7 @@ void SendLooks(void* creature, uint32_t eid, const B::Family& family, int slot, 
 // Everything the creature holds as a state, read from it.
 void SendStates(void* creature, uint32_t eid, const B::Family& family, int slot) {
     const T::Lists* const lists = T::Peek(R::ClassOf(creature));
-    if (!lists) return;
+    if (!lists || (slot >= 0 && coop::dev::show_red::DropsStates())) return;
     if (!family.ownStates)
         for (size_t i = 0; i < lists->components.size() && i < kMaxComponents; ++i)
             SendState(creature, eid, *lists, i, slot, /*marked=*/false);
@@ -611,7 +622,13 @@ void OnSpawnSent(uint32_t eid, void* actor, const char* /*className*/, size_t /*
                 ++b;
                 continue;
             }
-            if (sent) Send(actor, eid, b->act, -1);
+            if (sent) {
+                g_sendingKept = true;
+                g_losing = b->lost;
+                Send(actor, eid, b->act, -1);
+                g_sendingKept = false;
+                g_losing = false;
+            }
             b = g_births.erase(b);
         }
     }
@@ -738,5 +755,9 @@ void OnDisconnect() {
     g_sent = 0;
     Clear();
 }
+
+void SetSentObserver(SentObserver observer) { g_observer = observer; }
+
+bool SendingKept() { return g_sendingKept; }
 
 }  // namespace coop::creature_show_host

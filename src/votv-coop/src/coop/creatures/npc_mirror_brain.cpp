@@ -6,6 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/show_red.h"  // [dev] the drill's red arm
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -196,7 +197,8 @@ void MarkHostRun(const sg::Call& call, size_t row) {
     if (!IsHostCreature(call.object)) return;
     const Family& f = kFamilies[row];
     const int32_t entry = EntryOf(g_watches[row], call);
-    const Listing listing = Allowed(f, entry)                            ? Listing::Allowed
+    const bool ownRun = Allowed(f, entry) && !coop::dev::show_red::MarksOwnRuns();  // [dev] red mark
+    const Listing listing = ownRun                                       ? Listing::Allowed
                             : Listed(f.replayed, f.replayedCount, entry) ? Listing::Replayed
                                                                          : Listing::Unlisted;
     bool shown = listing == Listing::Unlisted;

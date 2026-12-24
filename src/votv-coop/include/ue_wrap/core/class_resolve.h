@@ -108,4 +108,8 @@ std::vector<std::wstring> RegistryClassNames(const wchar_t* prefix);
 // shipping code.
 void SetRegistryStep(bool on);
 
+// A drill's hold on one class: ResolveClass answers Pending for exactly `className` until null is passed. The string
+// outlives the hold. Never set by shipping code.
+void SetDevHold(const wchar_t* className);
+
 }  // namespace ue_wrap::class_resolve
