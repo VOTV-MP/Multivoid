@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 388;
+inline constexpr uint16_t kProtocolVersion = 389;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1844,6 +1844,11 @@ enum class ReliableKind : uint16_t {
     // carry, and the file's SHA-256 and length (PrinterModelRow, PrinterModelRowPayload). To all when the file is made, to
     // a joiner before its printed objects. The file is asked for by FileWant. Never relayed; not pre-world.
     PrinterModelRow = 455,
+    // HOST->CLIENTS: one thing a creature of the host's showed, for its mirror to show (CreatureShowPayload,
+    // coop/creatures/creature_show_wire): a sound or an effect at a place, a montage, a component's sound or burst,
+    // or a look. On the Default lane, behind the creature's EntitySpawn, to every world-ready client or to one
+    // joiner. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
+    CreatureShow = 456,
     // HOST->CLIENTS: a level building's own prop (a bunkhouse door, built by its parent on every machine and so with no
     // element) broke on the host; a client destroys its copy (coop/props/child_prop_break). Named by class and portable key.
     // Late join: at its world-ready a joiner is sent every one broken in this world. Host authored: a client's copy is
@@ -5185,6 +5190,44 @@ struct WispTouchAnswerPayload {
     uint8_t  pad[3];  // zero
 };
 static_assert(sizeof(WispTouchAnswerPayload) == 8, "WispTouchAnswerPayload must be exactly 8 bytes");
+
+// A creature's show (CreatureShow). `op` says which fields below it carries (coop/creatures/creature_show_wire); a
+// field its op does not name is zero, an index field 0xFF or 0xFFFF. `asset` and `atten` are places in the asset
+// list of the creature's class and `component` one in its component list (coop/creatures/creature_show_table), and
+// `tag` is that asset list's own, so that a machine whose lists differ drops the message.
+inline constexpr uint8_t kCreatureShowSoundAt = 0;    // a sound at a place
+inline constexpr uint8_t kCreatureShowEffectAt = 1;   // an effect at a place
+inline constexpr uint8_t kCreatureShowMontage = 2;    // a montage of a skeletal mesh component
+inline constexpr uint8_t kCreatureShowAudioPlay = 3;  // an audio component plays
+inline constexpr uint8_t kCreatureShowAudioStop = 4;  // an audio component stops
+inline constexpr uint8_t kCreatureShowBurst = 5;      // a particle component bursts
+inline constexpr uint8_t kCreatureShowLook = 6;       // one value of the creature's look, at place `section`
+inline constexpr uint8_t kCreatureShowOps = 7;
+inline constexpr uint16_t kCreatureShowLooks = 4;     // how many values a creature's look holds at most
+inline constexpr uint8_t kCreatureShowRestart = 0x01;  // the component starts over
+inline constexpr uint8_t kCreatureShowLooping = 0x02;  // the sound loops
+inline constexpr uint8_t kCreatureShowNoComponent = 0xFF;
+inline constexpr uint16_t kCreatureShowNone = 0xFFFF;  // no asset, attenuation or section
+struct CreatureShowPayload {
+    uint32_t eid;       // the creature's Npc element
+    uint8_t  op;        // kCreatureShow*
+    uint8_t  flags;     // kCreatureShowRestart, kCreatureShowLooping
+    uint8_t  component;
+    uint8_t  pad;       // zero
+    uint16_t asset;
+    uint16_t atten;
+    uint16_t section;   // a montage's starting section; a look's place in its row
+    uint16_t tag;
+    float    place[3];  // world; a burst's is relative to the component
+    float    turn[3];   // pitch, yaw, roll
+    float    scale[3];
+    float    volume;
+    float    pitch;     // a montage's play rate
+    float    position;  // a montage's start, in seconds
+    int32_t  value;     // a look's
+    uint32_t pad2;      // zero
+};
+static_assert(sizeof(CreatureShowPayload) == 72, "CreatureShowPayload must be exactly 72 bytes");
 
 // A cremator's hit on a player (CrematorHit), host to the victim's own machine. `key` is the cremator's lane key as
 // KeyedTogglePayload carries it; `verb` is kCrematorHitVerb*; `igniteSeconds` is read for the ignite verb alone.

@@ -15,6 +15,7 @@
 #include "coop/comms/chat_rate.h"
 #include "coop/comms/chat_sync.h"
 #include "coop/comms/mute_notice.h"
+#include "coop/creatures/creature_show_wire.h"
 #include "coop/creatures/kerfur_command_wire.h"
 #include "coop/creatures/walker_target_rule.h"
 #include "coop/element/intent_authority.h"
@@ -111,6 +112,9 @@ void RunAll() {
     // refused (a stray flag, a stray byte, a record on the wrong command, one past the cap, a lying chunk header) and the
     // disc record's bound are asserted here, line by line.
     coop::kerfur_command_wire::RunSelftest();
+    // And a creature's show: one good message of every op is taken and one bad value of every field refused, since a
+    // hostile host's bytes would otherwise reach a mirror's components.
+    coop::creature_show_wire::RunSelftest();
     // And the deferred-destroy table's retire rule: a destroy naming an element leaves with a spawn of
     // that element only, a key-only destroy with a spawn of its key, a None or empty key with nothing.
     coop::element::quiescence_drain::RunDestroyDeferSelftest();

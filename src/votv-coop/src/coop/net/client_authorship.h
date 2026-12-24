@@ -316,6 +316,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::MinerState:
     case ReliableKind::SwingerRestPose:
     case ReliableKind::GeomOctaEvent:
+    case ReliableKind::CreatureShow:   // what a host creature showed: a client authors none
     case ReliableKind::DevLoadFiller:
     case ReliableKind::SpillState:
     case ReliableKind::SpillPour:
