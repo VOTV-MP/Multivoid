@@ -1,9 +1,6 @@
 // coop/content_policy/server_memory.h -- the servers a client remembers an answer for: which custom content it said yes
 // or no to, under the host's PROVED key (peer_admission), in content_servers.txt of the player data folder.
 //
-// An old copy of the file (coop/player_data/data_home.h) may hold a yes taken back since: it gives its noes and no
-// yes, and nothing is written to it, so the player is asked again.
-//
 // The file is the client's own and is never trusted: a line is
 //     gen:<64 lowercase hex>|<kind>=<yes|no>[,<kind>=<yes|no>]...|<nick>|<yyyy-mm-dd>
 // and a line that breaks any rule (the key's shape, a kind this build does not know, a repeated kind, a nick with a
@@ -34,8 +31,10 @@ inline constexpr size_t kMaxNickChars = 32;
 // A host key as the file names it: "gen:" and 64 lowercase hex digits. False for an empty key, which is no memory.
 bool IsHostKey(const std::string& key);
 
-// Reads the file once (boot, game thread) and runs the pure selftest first, once per process. No data folder, no file
-// or a file that cannot be read is an empty table, never an error that stops the boot.
+// Reads the file once (boot, game thread) and runs the selftest first, once per process. No data folder, no file
+// or a file that cannot be read is an empty table, never an error that stops the boot. An old copy of the file
+// (coop/player_data/data_home.h) may hold a yes taken back since: it gives its noes and no yes, and nothing is
+// written to it, so the player is asked again.
 void Load();
 
 // This server's remembered answer for a kind; Unasked when the server or the kind is not in the table.
