@@ -65,6 +65,11 @@ struct NewsLatch {
     Clock::time_point retryAt{};
     std::chrono::seconds wait = kRetryFirst;
 
+    // A new piece of news: what was known of the last one goes.
+    void Owe() {
+        *this = NewsLatch{};
+        owed = true;
+    }
     bool Due(Clock::time_point now) const { return owed && !onWay && now >= retryAt; }
     void Sent() { onWay = true; }
     // True for the first failure of this news, the one that is said.
@@ -416,8 +421,7 @@ uint32_t SendNews(int slot, uint32_t eid, std::vector<uint8_t> blob) {
     h.covered = false;
     h.eid = eid;
     h.blob = std::move(blob);
-    h.latch = NewsLatch{};
-    h.latch.owed = true;
+    h.latch.Owe();
     h.handle = {};
     h.olderSaid = false;
     SendOwedNews(slot);
@@ -482,7 +486,7 @@ bool RunSelftest() {
     check(Older(0xFFFFFFFFu, 1) && !Older(1, 0xFFFFFFFFu), "the order holds across the wrap");
     check(NextSerial(0) == 1 && NextSerial(1) == 2 && NextSerial(0xFFFFFFFFu) == 1, "serials start at 1 and skip 0");
     NewsLatch n;
-    n.owed = true;
+    n.Owe();
     check(n.Due(t0), "owed news is due");
     n.Sent();
     check(!n.Due(t0 + std::chrono::seconds(30)), "news on its way is not sent again");
