@@ -7,6 +7,7 @@
 #include "coop/dev/posted_click.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
+#include "ui/join_cover.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/pause_menu_state.h"
@@ -173,6 +174,7 @@ void Tick() {
     switch (g_step) {
     case Step::WaitReady: {
         if (g_arm && !g_ready) return;   // the Escape would open the menu in a world that is still loading
+        if (ui::join_cover::Up()) return;   // it still fades after `joined`, and takes the clicks
         if (!coop::players::Registry::Get().Local()) return;
         void* menu = ue_wrap::ui_menu::PauseMenu();
         if (!menu) return;
