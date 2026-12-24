@@ -12,14 +12,17 @@ namespace {
 // lists of old copies and of what is used from the mod's folder among it, does not change after that. What is
 // still to be told changes later, under g_mu.
 Table g_table;
+bool g_judgeSeals = true;
 std::atomic<bool> g_settled{false};
 std::mutex g_mu;
 
 }  // namespace
 
-void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const std::string& binding) {
+void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const std::string& binding,
+            bool judgeSeals) {
     if (g_settled.load(std::memory_order_acquire)) return;
     g_table = Adopt(modDir, dataDir, hash, binding);
+    g_judgeSeals = judgeSeals;
     g_settled.store(true, std::memory_order_release);
 }
 
@@ -34,7 +37,7 @@ std::wstring PathOf(const std::wstring& unit) {
 }
 
 home_seal::Rule SealRuleOf(const std::wstring& unit) {
-    if (!g_settled.load(std::memory_order_acquire)) return {};
+    if (!g_settled.load(std::memory_order_acquire) || !g_judgeSeals) return {};
     return SealRuleIn(g_table, unit);
 }
 

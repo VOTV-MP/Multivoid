@@ -13,9 +13,11 @@
 #include "ui/native_dialog.h"
 #include "ui/rights_seal_dialog.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -219,5 +221,9 @@ void OnMainMenuFrame(void* menu) {
 }  // namespace
 
 void Init() { coop::multiplayer_menu::mainFrame.Add(&OnMainMenuFrame); }
+
+bool Looked() {
+    return std::none_of(std::begin(g_due), std::end(g_due), [](bool due) { return due; });
+}
 
 }  // namespace ui::data_folder_dialog

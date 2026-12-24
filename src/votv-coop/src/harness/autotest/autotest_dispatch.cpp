@@ -16,6 +16,7 @@
 #include "coop/dev/atv_riders_drill.h"
 #include "coop/dev/atv_seat_drill.h"
 #include "coop/dev/cremator_drill.h"
+#include "coop/dev/data_drill.h"
 #include "coop/dev/bulk_record_drill.h"
 #include "coop/dev/drive_box_drill.h"
 #include "coop/dev/drive_deny_drill.h"
@@ -373,9 +374,13 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::switch_drill, "switch drill", &SwitchDrillThread, role);
     // The butter churn: the client's crank, pour and take are asked of the host, which keeps the milk and the butter.
     SpawnIfEnum(coop::config_registry::rows::churn_drill, "churn drill", &ChurnDrillThread, role);
+    // Where the settings, bans and rights live, in a hosted world. Its row is read from the environment alone.
+    if (role == coop::net::Role::Host) coop::dev::data_drill::Spawn(/*atMenu=*/false);
 }
 
 void SpawnMenuDrills() {
+    // The dialogs about where the settings, bans and rights live, at the main menu.
+    coop::dev::data_drill::Spawn(/*atMenu=*/true);
     // The lobby-facts drill's client: a peer at the main menu with no net role, which browses and joins by the master's list.
     SpawnIfEnum(coop::config_registry::rows::lobby_facts_drill, "lobby facts drill", &coop::dev::lobby_facts_drill::Thread,
                 coop::net::Role::Client);

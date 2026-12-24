@@ -383,13 +383,16 @@ void Close(const std::string& tag) {
 
 bool IsShown() { return g_active && SF::IsShown(g_cur.surface); }
 
-void* ButtonWidget(Role role) {
+std::string ShownTag() { return IsShown() ? g_cur.spec.tag : std::string(); }
+
+void* ButtonWidgetAt(size_t index) {
     if (!g_active) return nullptr;
-    const size_t want = ButtonOf(g_cur.spec.buttons, role);
     for (size_t k = 0; k < g_cur.buttons.size(); ++k)
-        if (g_cur.specIndex[k] == want) return g_cur.buttons[k];
+        if (g_cur.specIndex[k] == index) return g_cur.buttons[k];
     return nullptr;
 }
+
+void* ButtonWidget(Role role) { return g_active ? ButtonWidgetAt(ButtonOf(g_cur.spec.buttons, role)) : nullptr; }
 
 void* CheckWidget(size_t index) { return g_active && index < g_cur.checks.size() ? g_cur.checks[index].button : nullptr; }
 

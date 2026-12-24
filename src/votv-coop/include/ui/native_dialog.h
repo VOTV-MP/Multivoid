@@ -85,6 +85,10 @@ void Close(const std::string& tag);
 // stands for Back and for Confirm), the widget of its check at this index in Spec::checks, and the window's fill image (its
 // rect is the window's: it takes every click inside it, so a button is pressed only by its half outside), null when none is up.
 bool IsShown();
+// The tag of the dialog up now ("" for none), and the widget of its button at this index of Spec::buttons, for a dialog
+// whose buttons share a role.
+std::string ShownTag();
+void* ButtonWidgetAt(size_t index);
 void* ButtonWidget(Role role);
 void* CheckWidget(size_t index);
 void* WindowWidget();

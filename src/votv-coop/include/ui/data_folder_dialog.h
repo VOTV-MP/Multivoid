@@ -15,4 +15,7 @@ namespace ui::data_folder_dialog {
 // Subscribes to the main menu's tick. Once, from the harness, at boot, after the settings check's.
 void Init();
 
+// For a drill, game thread: a main-menu tick has looked at everything that was due, so what was to open has opened.
+bool Looked();
+
 }  // namespace ui::data_folder_dialog

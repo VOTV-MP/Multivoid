@@ -11,8 +11,10 @@
 
 namespace coop::data_home {
 
-// Once. `modDir` "" takes nothing over. `binding` is this PC's (coop/net/machine_id.h).
-void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const std::string& binding);
+// Once. `modDir` "" takes nothing over. `binding` is this PC's (coop/net/machine_id.h). `judgeSeals` false is a
+// drill's red arm: SealRuleOf then judges nothing.
+void Settle(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash, const std::string& binding,
+            bool judgeSeals = true);
 
 // Any thread. Nowhere before Settle.
 Home Of(const std::wstring& unit);
