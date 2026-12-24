@@ -378,8 +378,6 @@ void DropCapture(Resume& r, const char* why) {
 // Label_554 and Label_638). The chipper's fuel is read here, at the resume; the game read it at the overlap, so a tank that
 // reached 0 between the two frames is eaten by the game's own order and left alone here. A prop is named by its key, or by
 // its element id when it holds none, so a keyless client-held clump is flipped like a keyed paper.
-// This flip is an interim of the tracker row MIRROR-SIMULATING-GATES (a coop copy's simulation differs from what a game
-// check reads); the row's root decision on how a copy simulates retires it, with the same flip on the hacksaw's start.
 void BeginResume(const sg::Call& call, bool busy) {
     // A capture of this chipper at this depth or deeper belongs to a call that is over: its POST never came.
     for (size_t i = g_resumes.size(); i-- > 0;)

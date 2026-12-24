@@ -221,8 +221,8 @@ while it moves, then one reliable end edge with the final pose (`coop/props/prop
 rest rule and the receiver's side are on [prop-coasting.md](prop-coasting.md).
 
 A mirror's physics and collision are set to what the game's own initialisation would have
-produced on this peer (`coop/props/prop_wire_parity`); a fresh mirror starts kinematic while it
-is remote-owned. A spawn or destroy the receiver applied is marked so the symmetric observer
+produced on this peer (`coop/props/prop_wire_parity`): it simulates unless static, frozen or
+asleep by its flag, and is kinematic while a peer drives it. A spawn or destroy the receiver applied is marked so the symmetric observer
 does not broadcast it back (`coop/props/prop_echo_suppress`).
 
 ### Frozen and static by the toolgun

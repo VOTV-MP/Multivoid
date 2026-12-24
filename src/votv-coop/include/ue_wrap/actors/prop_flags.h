@@ -34,8 +34,8 @@ void WriteFrozen(void* prop, bool on);
 bool CallAwakeUnfreeze(void* prop);
 
 // Aprop_C.sleep: true means physics-sleeping. Aprop_C::init sets
-// SimulatePhysics(!(static || frozen || sleep)), so a save-loaded settled prop is non-simulating,
-// and the snapshot mirrors it kinematic on the client. Aprop_C lineage only; the offset is a
+// SimulatePhysics(!(static || frozen || sleep)), so a prop with any of the three does not
+// simulate, and neither does a copy made from its flags. Aprop_C lineage only; the offset is a
 // stray byte elsewhere.
 bool IsSleeping(void* prop);
 

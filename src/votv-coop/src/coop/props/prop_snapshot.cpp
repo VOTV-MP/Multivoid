@@ -375,10 +375,11 @@ bool BuildPropSpawnPayload_(void* obj, coop::element::ElementId eid, int32_t int
     const auto scl = ue_wrap::engine::GetActorScale3D(obj);
     p.scaleX = scl.X; p.scaleY = scl.Y; p.scaleZ = scl.Z;
     // kSimulatePhysics only for an Aprop_C that is positively awake (not static, frozen or asleep,
-    // and its root body not at rest), so a settled prop mirrors kinematic at the host's resting
-    // transform; a non-Aprop_C interactable is kinematic by design. The raw Static, frozen, sleep
-    // and removeWOrespawn bits and the list_props Name go too, so the receiver's init builds the
-    // real prop (mesh, mass, collision), not the CDO cube.
+    // and its root body not at rest): without it a receiver moves its own copy with simulation off.
+    // The copy then simulates unless static, frozen or asleep by its flag (prop_wire_parity); a
+    // non-Aprop_C interactable sends no flags. The raw Static, frozen, sleep and removeWOrespawn
+    // bits and the list_props Name go too, so the receiver's init builds the real prop (mesh, mass,
+    // collision), not the CDO cube.
     p.physFlags = 0;
     p.pryMask = 0;
     p.propName.len = 0;
