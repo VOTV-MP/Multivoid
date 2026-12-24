@@ -20,14 +20,16 @@ namespace ui::mod_settings::detail::host_rows {
 namespace CR = coop::config_registry;
 namespace CF = coop::config;
 
-inline bool Accepted(CF::SetResult r) { return r != CF::SetResult::Refused; }
+// A rule's new value. The host's goes to his own file and this game; a joined player's is a line to the host, and the page
+// shows what the host then holds. False when the writer refused it.
+bool Put(const CR::Row* row, const std::string& token);
 
 // What a row's value is read as and written as. The game's Reset leaves every one of these rows alone (they are rules other people
 // live under), so none has a reset.
 template <const CR::FlagRow& R>
 struct Flag {
     static std::string Read() { return CF::ResolveFlag(R) ? "1" : "0"; }
-    static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
+    static bool Write(const std::string& t) { return Put(R.row, t); }
 };
 
 // An enum row's token. A fail-closed row whose saved value cannot be read shows no choice, as in the player's own sections.
@@ -40,7 +42,7 @@ inline std::string EnumToken(const CR::FailClosedEnumRow& row) {
 template <const auto& R>
 struct Enum {
     static std::string Read() { return EnumToken(R); }
-    static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
+    static bool Write(const std::string& t) { return Put(R.row, t); }
 };
 
 // A float row shown as a combo of distances: its token is the value in centimetres, as the row stores it.
@@ -51,27 +53,27 @@ struct Metres {
         std::snprintf(buf, sizeof(buf), "%.9g", static_cast<double>(CF::ResolveFloat(R)));
         return buf;
     }
-    static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
+    static bool Write(const std::string& t) { return Put(R.row, t); }
 };
 
 // A string row shown as a combo, its token the word of the value in force.
 template <const CR::StringRow& R>
 struct Pick {
     static std::string Read() { return CF::setting_words::Word(CF::ResolveString(R)); }
-    static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
+    static bool Write(const std::string& t) { return Put(R.row, t); }
 };
 
 template <const CR::StringRow& R>
 struct Text {
     static std::string Read() { return CF::ResolveString(R); }
-    static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
+    static bool Write(const std::string& t) { return Put(R.row, t); }
 };
 
 // An int row in a text box. What is not a number of the row's range is refused by the row itself, and the box shows the old value.
 template <const CR::IntRow& R>
 struct Number {
     static std::string Read() { return std::to_string(CF::ResolveInt(R)); }
-    static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
+    static bool Write(const std::string& t) { return Put(R.row, t); }
 };
 
 // The choices of the combos, listed in coop/config/setting_words.
@@ -85,9 +87,14 @@ void OptionsRange(std::vector<Option>& out);
 // label the names joined by ", ". It runs at every fill, so the extra choice leaves with the value.
 void OptionsHolidays(std::vector<Option>& out);
 
-// The line at the head of the Hosting section and of the Co-op rules section, by the session's side: its msgid, null for a
-// Client, who sees neither section.
-const char* HostingHead(CF::SessionSide side);
-const char* CoopRulesHead(CF::SessionSide side);
+// The line at the head of the Hosting section and of the Co-op rules section, by the session's side. A Client sees no
+// Hosting section, and the Co-op rules one only where the host trusts him with a row of it: its line names the host.
+HeadText HostingHead(CF::SessionSide side);
+HeadText CoopRulesHead(CF::SessionSide side);
+
+// What a rule's name carries beside its label (LabelOf): the msgid that a change of it is for everyone, and the one of the
+// value it holds now, its %s.
+const char* ForEveryoneWords();
+const char* NowWords();
 
 }  // namespace ui::mod_settings::detail::host_rows

@@ -115,12 +115,12 @@ msgid "%1$s caught signal '%2$s'"
 msgstr "%1$s 收到了信号“%2$s”"
 
 #: src/coop/session/server_settings_sync.cpp
-#, c-format, fuzzy
+#, fuzzy, c-format
 msgid "%1$s changed a co-op rule: %2$s is now %3$s."
 msgstr "%1$s 更改了联机规则：%2$s 现在是 %3$s。"
 
 #: src/coop/session/server_settings_sync.cpp
-#, c-format, fuzzy
+#, fuzzy, c-format
 msgid "%1$s changed a co-op rule: %2$s: %3$s."
 msgstr "%1$s 更改了联机规则：%2$s：%3$s。"
 
@@ -585,10 +585,20 @@ msgid "%u min"
 msgid_plural "%u min"
 msgstr[0] "%u 分钟"
 
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, fuzzy
+msgid "(for everyone)"
+msgstr "（对所有人）"
+
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "(no nick)"
 msgstr "（无昵称）"
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, fuzzy, c-format
+msgid "(now: %s)"
+msgstr "（现在：%s）"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1143,15 +1153,11 @@ msgstr "按游戏模式"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-#| msgid "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page."
 msgid ""
-"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n"
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
 "\n"
-"You can decide for one player on the Players page."
-msgstr ""
-"按游戏模式：玩家只在沙盒游戏中获得沙盒菜单。是：在任何模式中都可使用沙盒菜单、物品、点数、不会损坏存档的事件，以及传送到你身边。否：以上都没有。\n"
-"\n"
-"你可以在“玩家”页面为单个玩家单独决定。"
+"The host can decide for one player on the Players page."
+msgstr "按游戏模式：玩家只在沙盒游戏中获得沙盒菜单。是：在任何模式中都可使用沙盒菜单、物品、点数、不会损坏存档的事件，以及传送到房主身边。否：以上都没有。\n\n房主可以在“玩家”页面为单个玩家单独决定。"
 
 #: src/coop/config/setting_words.cpp
 #, fuzzy
@@ -1303,6 +1309,11 @@ msgstr "一堆堆垃圾团被倒出来。"
 #, fuzzy
 msgid "Co-op rules"
 msgstr "联机规则"
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, fuzzy, c-format
+msgid "Co-op rules of %1$s's game. What you change here changes this game for everyone; your own settings stay as they are."
+msgstr "%1$s 的游戏的联机规则。你在此做出的更改会为所有人改变这局游戏；你自己的设置保持不变。"
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy, c-format
@@ -1998,9 +2009,8 @@ msgstr "出现敌对的触手球，基地的一个变压器损坏。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-#| msgid "How far a voice carries. A whisper always stays near."
-msgid "How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."
-msgstr "声音能传多远。由房主为他游戏中的所有人设置。耳语永远只能在近处听到。"
+msgid "How far a voice carries. One value for everyone in the game. A whisper always stays near."
+msgstr "声音能传多远。游戏中所有人使用同一个数值。耳语永远只能在近处听到。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2698,8 +2708,9 @@ msgid "Off: nobody in your game sees them, you included. A save that failed is a
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Off: only you are told. On: the other players are too. Your own cheats are not announced."
-msgstr ""
+#, fuzzy
+msgid "Off: only the host is told. On: the other players are too. The host's own cheats are not announced."
+msgstr "关闭：只告知房主。开启：也告知其他玩家。房主自己的作弊不会公布。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -5093,9 +5104,8 @@ msgstr "服务器列表是否在你所在的服务器旁显示你的名字，以
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-#| msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; players who are already in see it when they join again."
-msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things already placed stay. Players who are already in see it when they join again."
-msgstr "世界庆祝哪个节日。“按日期”是游戏本身的方式。你的世界立即改变；已经摆放的东西保持原样。已经在游戏中的玩家重新加入后才能看到。"
+msgid "Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; things already placed stay. Players who are already in see it when they join again."
+msgstr "世界庆祝哪个节日。“按日期”是游戏本身的方式。房主的世界立即改变；已经摆放的东西保持原样。已经在游戏中的玩家重新加入后才能看到。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -5135,9 +5145,8 @@ msgstr "谁可以加入"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-#| msgid "Who must sleep for the night to pass quickly. Host: you alone, as in single player. Everyone: all players at once. Never: the clock always runs as usual."
-msgid "Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
-msgstr "谁睡觉时黑夜才会快速过去。“仅房主睡觉”：只有你，和单人游戏一样。“所有人都在睡觉”：全部玩家同时。“从不”：时间始终照常流逝。"
+msgid "Who must sleep for the night to pass quickly. Only the host sleeping: the host alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
+msgstr "谁睡觉时黑夜才会快速过去。“仅房主睡觉”：只需房主，和单人游戏一样。“所有人都在睡觉”：全部玩家同时。“从不”：时间始终照常流逝。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

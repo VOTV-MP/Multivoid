@@ -1,6 +1,6 @@
 // ui/mod_settings/mod_settings_state.cpp -- what each row of the mod's sections shows and allows, in ONE pass (ApplyStates). The
-// rule is StateFor (mod_settings_detail.h), a pure function of the session's side and what the row's config declares; this file is
-// the only place that applies it, and the game's search box is read here too, so a row has exactly one writer of its
+// rule is StateFor (mod_settings_detail.h), a pure function of the session's side, what the row's config declares and whether
+// this player holds the right to it; this file is the only place that applies it, and the game's search box is read here too, so a row has exactly one writer of its
 // visibility per pass. See ui/mod_settings/mod_settings.h. Game thread.
 
 #include "ui/mod_settings/mod_settings.h"
@@ -9,6 +9,9 @@
 #include "mod_settings_part.h"
 
 #include "coop/config/config.h"
+#include "coop/config/setting_words.h"
+#include "coop/net/session_serial.h"
+#include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -46,6 +49,8 @@ bool g_devStatesOff = false;
 bool g_devRowsOff = false;
 // The dev red arm of the headers arm: a meter's row stands whatever its own rule says.
 bool g_devMeterAlways = false;
+// The session's side the server rows were last told at.
+coop::config::SessionSide g_sideSeen = coop::config::SessionSide::None;
 
 // The text of the game's search box. The box counts as empty when its text is empty or is "None" in any case: the game turns the
 // text into an FName and tests it against "None" (ui_settings.cpp search()).
@@ -87,13 +92,31 @@ std::string ChosenOf(const CR::Row* row) {
     return {};
 }
 
+// Whether a joined player is trusted with the row: the host has sent it, and the bits granted in THIS session hold its
+// right, the cheats switch's for a row that opens or closes cheats. (With no session every bit reads true.)
+bool Held(const Entry& e) {
+    namespace LG = coop::session::local_grants;
+    using coop::permissions::grants::Projected;
+    if (!coop::config::SessionLayerHolds(e.row) || LG::AppliedSerial() != coop::net::session_serial::Current()) return false;
+    const bool cheat = (CR::RowFlags(e.row) & CR::kRowGrantsCheats) != 0;
+    return LG::Has(cheat ? Projected::CheatsSwitch : Projected::Rules);
+}
+
+// What the row's name says of a value that moved under a staged one: the value now, in the screen's words; else nothing.
+std::string MovedTo(size_t i, const Entry& e) {
+    CR::RowScope scope = CR::RowScope::Machine;
+    if (!HasValue(e) || !HasStaged(i) || !CR::ScopeOf(e.row, scope) || !IsHostingScope(scope)) return {};
+    const std::string live = e.read();
+    return live != StagedOver(i) ? coop::config::setting_words::Words(e.row, live) : std::string();
+}
+
 }  // namespace
 
 RowState ScopeState(const Entry& e, coop::config::SessionSide side) {
     if (!HasValue(e)) return {true, true};   // no config row, so no scope: every side sees it
     CR::RowScope scope = CR::RowScope::Machine;
     if (!CR::ScopeOf(e.row, scope)) return {true, true};
-    return StateFor(side, scope);
+    return StateFor(side, scope, side == coop::config::SessionSide::Client && Held(e));
 }
 
 RowState StateOf(const Entry& e, coop::config::SessionSide side) {
@@ -117,7 +140,7 @@ void ForgetApplied() {
     std::memset(sec.headVis, 0, sizeof(sec.headVis));
     std::memset(sec.enabledSet, 0, sizeof(sec.enabledSet));
     for (std::string& t : sec.shownToken) t.clear();
-    for (const char*& h : sec.headShown) h = nullptr;
+    for (const char*& h : sec.headShown) h = nullptr;   // `everyone` and `nowShown` stay: they are what the names read
 }
 
 void FillShown(size_t i) {
@@ -168,6 +191,19 @@ bool ApplyStates() {
             sec.shownToken[i] = want;
             FillShown(i);
         }
+        // The words beside the row's name, before the search reads it.
+        CR::RowScope scope = CR::RowScope::Machine;
+        const bool everyone = side == coop::config::SessionSide::Client && st.shown && HasValue(entries[i]) &&
+                              entries[i].section != kCoopRules && CR::ScopeOf(entries[i].row, scope) &&
+                              scope == CR::RowScope::Server;
+        const std::string now = MovedTo(i, entries[i]);
+        if (everyone != sec.everyone[i] || now != sec.nowShown[i]) {
+            sec.everyone[i] = everyone;
+            sec.nowShown[i] = now;
+            RelabelRow(i);
+            if (entries[i].kind != Kind::Text || HasStaged(i)) FillShown(i);
+            sec.filterKnown[i] = false;
+        }
         uint8_t vis = kCollapsed;
         if (st.shown) {
             vis = kSelfHitTestInvisible;
@@ -200,12 +236,16 @@ bool ApplyStates() {
     for (int s = 0; s < kSectionCount; ++s) {
         void* const head = sections[s].head ? sec.head[s].Get() : nullptr;
         if (!head) continue;
-        const char* const msgid = sections[s].head(side);
-        SetVisibility(head, sec.headVis[s], msgid ? kSelfHitTestInvisible : kCollapsed);
-        if (!msgid) sec.headShown[s] = nullptr;
-        if (!msgid || msgid == sec.headShown[s]) continue;
-        E::SetWidgetText(head, coop::text::FromUtf8Lossy(l10n::T(msgid)).c_str());
-        sec.headShown[s] = msgid;
+        const HeadText line = sections[s].head(side);
+        SetVisibility(head, sec.headVis[s], line.msgid ? kSelfHitTestInvisible : kCollapsed);
+        if (!line.msgid) sec.headShown[s] = nullptr;
+        if (!line.msgid || (line.msgid == sec.headShown[s] && line.name == sec.headName[s])) continue;
+        const char* words = l10n::T(line.msgid);
+        char named[512];
+        if (!line.name.empty() && l10n::Fmt(named, sizeof(named), words, line.name.c_str()) >= 0) words = named;
+        E::SetWidgetText(head, coop::text::FromUtf8Lossy(words).c_str());
+        sec.headShown[s] = line.msgid;
+        sec.headName[s] = line.name;
     }
     part::PassEnds(areaHasRow);
     // An area with no visible row is collapsed, with a search text or without: so Hosting and Co-op rules leave a guest's screen.
@@ -218,10 +258,23 @@ bool ApplyStates() {
 
 void OnServerRows() {
     if (g_devRowsOff) return;
-    Section& sec = Sec();
-    if (!sec.built) return;
     size_t n = 0;
     const Entry* entries = Entries(n);
+    // What was chosen on a rule or a hosting row for one game is not sent into another: a change of the session's side
+    // drops it.
+    const coop::config::SessionSide side = coop::config::SessionLayerSide();
+    if (side != g_sideSeen) {
+        g_sideSeen = side;
+        for (size_t i = 0; i < n; ++i) {
+            CR::RowScope scope = CR::RowScope::Machine;
+            if (!HasStaged(i) || !HasValue(entries[i]) || !CR::ScopeOf(entries[i].row, scope) || !IsHostingScope(scope))
+                continue;
+            DropStaged(i);
+            UE_LOGI("%s: the staged value of %s dropped at the change of the session's side", kTag, entries[i].row->key);
+        }
+    }
+    Section& sec = Sec();
+    if (!sec.built) return;
     for (size_t i = 0; i < n; ++i) {
         if (!HasValue(entries[i])) continue;
         CR::RowScope scope = CR::RowScope::Machine;

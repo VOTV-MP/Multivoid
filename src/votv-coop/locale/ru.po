@@ -604,9 +604,18 @@ msgstr[0] "%u мин"
 msgstr[1] "%u мин"
 msgstr[2] "%u мин"
 
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+msgid "(for everyone)"
+msgstr "(для всех)"
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "(no nick)"
 msgstr "(без ника)"
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, c-format
+msgid "(now: %s)"
+msgstr "(сейчас: %s)"
 
 #: src/ui/server_browser_pane.cpp
 msgid "(unnamed)"
@@ -1058,13 +1067,10 @@ msgstr "По режиму игры"
 
 #: include/coop/config/config_registry_rows.inc
 msgid ""
-"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n"
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
 "\n"
-"You can decide for one player on the Players page."
-msgstr ""
-"По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, события, которые не могут испортить сохранение, и телепорт к вам, в любом режиме. Нет: ничего из этого.\n"
-"\n"
-"Для отдельного игрока это можно решить на странице «Игроки»."
+"The host can decide for one player on the Players page."
+msgstr "По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, события, которые не могут испортить сохранение, и телепорт к хосту, в любом режиме. Нет: ничего из этого.\n\nДля отдельного игрока хост может решить это на странице «Игроки»."
 
 #: src/coop/config/setting_words.cpp
 msgid "By the date"
@@ -1191,6 +1197,11 @@ msgstr "Где-то вываливают кучи мусора."
 #: src/ui/world_rules_window.cpp
 msgid "Co-op rules"
 msgstr "Правила кооператива"
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, c-format
+msgid "Co-op rules of %1$s's game. What you change here changes this game for everyone; your own settings stay as they are."
+msgstr "Правила кооператива игры игрока %1$s. Всё, что вы меняете здесь, меняет эту игру для всех; ваши собственные настройки остаются как есть."
 
 #: src/ui/end_reason_dialog.cpp
 #, c-format
@@ -1757,8 +1768,8 @@ msgid "Hostile tentacle balls appear and a base transformer breaks."
 msgstr "Появляются враждебные шары со щупальцами, а трансформатор на базе ломается."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."
-msgstr "Как далеко слышен голос. Хост задаёт это для всех в своей игре. Шёпот всегда слышен только рядом."
+msgid "How far a voice carries. One value for everyone in the game. A whisper always stays near."
+msgstr "Как далеко слышен голос. Значение одно на всех в игре. Шёпот всегда слышен только рядом."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
@@ -2328,8 +2339,8 @@ msgid "Off: nobody in your game sees them, you included. A save that failed is a
 msgstr "Выкл.: их не видит никто в вашей игре, включая вас. О неудачном сохранении сообщается всегда."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Off: only you are told. On: the other players are too. Your own cheats are not announced."
-msgstr "Выкл.: об этом узнаёте только вы. Вкл.: узнают и остальные игроки. О ваших собственных читах не сообщается."
+msgid "Off: only the host is told. On: the other players are too. The host's own cheats are not announced."
+msgstr "Выкл.: об этом узнаёт только хост. Вкл.: узнают и остальные игроки. О читах самого хоста не сообщается."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Off: other players see no plate over you, neither name nor health."
@@ -4291,8 +4302,8 @@ msgid "Whether the server list shows your name beside the server you are in, and
 msgstr "Видно ли в списке серверов ваше имя рядом с сервером, где вы играете, и можно ли найти вас по имени. Настройка самого сервера тоже действует: имя показывается, только если разрешают обе. Выбор отправляется при входе, поэтому изменение заработает со следующего входа, а если хост вы, то сразу."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things already placed stay. Players who are already in see it when they join again."
-msgstr "Какой праздник отмечает мир. «По дате» — как делает сама игра. Ваш мир меняется сразу; уже расставленные вещи остаются. Уже вошедшие игроки увидят это, когда подключатся заново."
+msgid "Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; things already placed stay. Players who are already in see it when they join again."
+msgstr "Какой праздник отмечает мир. «По дате» — как делает сама игра. Мир хоста меняется сразу; уже расставленные вещи остаются. Уже вошедшие игроки увидят это, когда подключатся заново."
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
@@ -4323,8 +4334,8 @@ msgid "Who may join"
 msgstr "Кто может подключиться"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
-msgstr "Кто должен спать, чтобы ночь прошла быстро. «Спит только хост»: только вы, как в одиночной игре. «Спят все»: все игроки сразу. «Никогда»: часы всегда идут как обычно."
+msgid "Who must sleep for the night to pass quickly. Only the host sleeping: the host alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
+msgstr "Кто должен спать, чтобы ночь прошла быстро. «Спит только хост»: только хост, как в одиночной игре. «Спят все»: все игроки сразу. «Никогда»: часы всегда идут как обычно."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""

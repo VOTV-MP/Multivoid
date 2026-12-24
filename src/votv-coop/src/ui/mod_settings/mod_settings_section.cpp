@@ -4,6 +4,7 @@
 #include "ui/mod_settings/mod_settings.h"
 
 #include "mod_settings_combo_width.h"
+#include "mod_settings_host_rows.h"
 #include "mod_settings_part.h"
 #include "mod_settings_profile.h"
 
@@ -308,7 +309,7 @@ void FillCombo(size_t i, const Entry& e, void* ctl, const std::string& token) {
 
 // One standing row's words written again: its name and description, an act's button, a combo's choices, a fact's value and the
 // skin's label. What the widget holds stays.
-void RelabelRow(size_t i, const Entry& e) {
+void RelabelEntry(size_t i, const Entry& e) {
     Section& sec = Sec();
     void* const row = sec.row[i].Get();
     void* const ctl = sec.ctl[i].Get();
@@ -329,7 +330,23 @@ void RelabelRow(size_t i, const Entry& e) {
 }  // namespace
 
 std::wstring LabelOf(const Entry& e) {
-    return Wide(l10n::T(e.label));
+    size_t n = 0;
+    const size_t i = static_cast<size_t>(&e - Entries(n));
+    std::wstring label = Wide(l10n::T(e.label));
+    if (i >= n) return label;
+    const Section& sec = Sec();
+    if (sec.everyone[i]) label += L" " + Wide(l10n::T(host_rows::ForEveryoneWords()));
+    if (!sec.nowShown[i].empty()) {
+        char now[160];
+        if (l10n::Fmt(now, sizeof(now), l10n::T(host_rows::NowWords()), sec.nowShown[i].c_str()) >= 0) label += L" " + Wide(now);
+    }
+    return label;
+}
+
+void RelabelRow(size_t i) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    if (i < n) RelabelEntry(i, entries[i]);
 }
 
 // A widget of a Blueprint class made the way the game's own tree makes one; null when it was not.
@@ -396,7 +413,7 @@ void Relabel() {
     for (int s = 0; s < kSectionCount; ++s)
         if (void* const header = AreaHeader(sec.area[s].Get()))
             E::SetWidgetText(header, Wide(l10n::Tc(kSectionCtx, sections[s].header)).c_str());
-    for (size_t i = 0; i < n; ++i) RelabelRow(i, entries[i]);
+    for (size_t i = 0; i < n; ++i) RelabelEntry(i, entries[i]);
     part::Relabel();
     std::fill(std::begin(sec.filterKnown), std::end(sec.filterKnown), false);   // the search matches on the labels
 }

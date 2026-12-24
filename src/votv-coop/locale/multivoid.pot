@@ -588,8 +588,17 @@ msgid_plural "%u min"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+msgid "(for everyone)"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "(no nick)"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, c-format
+msgid "(now: %s)"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -1042,9 +1051,9 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid ""
-"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n"
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
 "\n"
-"You can decide for one player on the Players page."
+"The host can decide for one player on the Players page."
 msgstr ""
 
 #: src/coop/config/setting_words.cpp
@@ -1171,6 +1180,11 @@ msgstr ""
 
 #: src/ui/world_rules_window.cpp
 msgid "Co-op rules"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, c-format
+msgid "Co-op rules of %1$s's game. What you change here changes this game for everyone; your own settings stay as they are."
 msgstr ""
 
 #: src/ui/end_reason_dialog.cpp
@@ -1736,7 +1750,7 @@ msgid "Hostile tentacle balls appear and a base transformer breaks."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."
+msgid "How far a voice carries. One value for everyone in the game. A whisper always stays near."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2306,7 +2320,7 @@ msgid "Off: nobody in your game sees them, you included. A save that failed is a
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Off: only you are told. On: the other players are too. Your own cheats are not announced."
+msgid "Off: only the host is told. On: the other players are too. The host's own cheats are not announced."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4260,7 +4274,7 @@ msgid "Whether the server list shows your name beside the server you are in, and
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things already placed stay. Players who are already in see it when they join again."
+msgid "Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; things already placed stay. Players who are already in see it when they join again."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
@@ -4292,7 +4306,7 @@ msgid "Who may join"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
+msgid "Who must sleep for the night to pass quickly. Only the host sleeping: the host alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

@@ -62,15 +62,16 @@ struct RowState {
     }
 };
 
-// THE rule of a row's state, a pure function of the session's side and what the row declares. A Server or Host row is the
-// hosting machine's: a client in a session cannot change it, so it does not see it (no screen where a joined player
-// changes a setting shows a host row; the rules window only reads the server's). Every other row, and every row on the
-// host or with no session, is shown and enabled.
+// THE rule of a row's state, a pure function of the session's side, what the row declares and whether this player holds
+// the right to it. A Server or Host row is the hosting machine's: a client in a session does not see it, but for a Server
+// row he is trusted with (`held`), which is shown and enabled. A Host row is never a client's. Every other row, and every
+// row on the host or with no session, is shown and enabled.
 constexpr bool IsHostingScope(coop::config_registry::RowScope scope) {
     return scope == coop::config_registry::RowScope::Server || scope == coop::config_registry::RowScope::Host;
 }
-constexpr RowState StateFor(coop::config::SessionSide side, coop::config_registry::RowScope scope) {
+constexpr RowState StateFor(coop::config::SessionSide side, coop::config_registry::RowScope scope, bool held = false) {
     if (!IsHostingScope(scope) || side != coop::config::SessionSide::Client) return {true, true};
+    if (scope == coop::config_registry::RowScope::Server && held) return {true, true};
     return {false, false};
 }
 namespace state_check {
@@ -93,6 +94,13 @@ static_assert(StateFor(S::Client, C::Machine) == RowState{true, true}, "a machin
 static_assert(StateFor(S::Client, C::Dev) == RowState{true, true}, "a dev row is a client's to edit");
 static_assert(!StateFor(S::Client, C::Server).keepStaged && StateFor(S::Client, C::Server).token == nullptr,
               "the scope rule drops a staged value when the row leaves and shows the row's own value");
+static_assert(StateFor(S::Client, C::Server, true) == RowState{true, true}, "a trusted client edits a server row");
+static_assert(StateFor(S::Client, C::Host, true) == RowState{false, false}, "no right opens a hosting row to a client");
+static_assert(StateFor(S::Client, C::Player, true) == RowState{true, true}, "a right changes no player row");
+static_assert(StateFor(S::Client, C::Machine, true) == RowState{true, true}, "a right changes no machine row");
+static_assert(StateFor(S::Client, C::Dev, true) == RowState{true, true}, "a right changes no dev row");
+static_assert(StateFor(S::None, C::Server, true) == RowState{true, true} && StateFor(S::Host, C::Server, true) == RowState{true, true},
+              "a right takes nothing from the host or a player alone");
 }  // namespace state_check
 
 // One row of the table, as mod_settings_rows.inc gives it. `read` is the row's value as the stage compares it (a flag "1"/"0", a
@@ -127,11 +135,16 @@ constexpr bool HasValue(const Entry& e) { return e.kind != Kind::Action && e.kin
 // What tells one entry from another: its row's key, else its identifier.
 inline const char* NameOf(const Entry& e) { return HasValue(e) ? e.row->key : e.ident; }
 
+// The line of words at the head of a section's body: its msgid, null when none is shown now, and the name that fills its %1$s,
+// empty for a line with none.
+struct HeadText {
+    const char* msgid = nullptr;
+    std::string name;
+};
+
 struct SectionInfo {
     const char* header;      // msgid
-    // The line of words at the head of the section's body, by the session's side: its msgid, null when none is shown now. Null
-    // for a section with no head line.
-    const char* (*head)(coop::config::SessionSide side);
+    HeadText (*head)(coop::config::SessionSide side);   // null for a section with no head line
 };
 
 // The table, in the order the .inc lists it. Built once; read from the game thread.
@@ -258,6 +271,11 @@ struct Section {
     uint8_t areaVis[kSectionCount] = {};          // the area's visibility + 1
     uint8_t headVis[kSectionCount] = {};          // the head line's visibility + 1
     const char* headShown[kSectionCount] = {};    // the msgid the head line shows
+    std::string headName[kSectionCount];          // and the name in it
+    // The words the row's name carries on its widget besides its label (LabelOf): that a change of it is for everyone, and
+    // what its value is now, where that moved under a staged one.
+    bool everyone[kEntryCount] = {};
+    std::string nowShown[kEntryCount];
     uint8_t enabledSet[kEntryCount] = {};         // 1 enabled, 2 disabled
     std::string shownToken[kEntryCount];          // the token the widget was last filled with by a state's `token`
     // The game's search test per row, for the text it last ran with: a pass with the same text asks the engine nothing.
@@ -316,8 +334,10 @@ bool WidgetToken(size_t index, std::string& out);
 void Relabel();
 // Which row owns this slot object, or -1.
 int RowOfSlot(void* slot);
-// The label a row shows: its msgid's translation.
+// The name a row shows: its msgid's translation, with what the state pass adds to it (Section::everyone, nowShown).
 std::wstring LabelOf(const Entry& e);
+// One standing row's words written again: its name and description, an act's button, a combo's choices.
+void RelabelRow(size_t index);
 
 // The staged values (mod_settings_staged.cpp): what each row's widget changed to and the config does not hold yet. A store that
 // calls nothing above it. A state function reads it for another row: the nameplate section's Custom rows follow the style that is
@@ -327,7 +347,9 @@ bool HasStaged(size_t index);
 bool StagedToken(size_t index, std::string& out);
 // The value the player sees in the row of `e` at `index`: what is staged for it, else what the config holds.
 std::string ChosenToken(size_t index, const Entry& e);
-void PutStaged(size_t index, const std::string& token);
+// `was` is the value in force when the row was first staged, kept until the stage of that row drops.
+void PutStaged(size_t index, const std::string& token, std::string was = {});
+const std::string& StagedOver(size_t index);
 void DropStaged(size_t index);
 // Drops every row's (also for a screen that is replaced).
 void DropStage();

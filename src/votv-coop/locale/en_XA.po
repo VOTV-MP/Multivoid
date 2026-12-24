@@ -478,8 +478,15 @@ msgid_plural "%u min"
 msgstr[0] "[[%u min]]"
 msgstr[1] "[[%u min]]"
 
+msgid "(for everyone)"
+msgstr "[[(for everyone)]]"
+
 msgid "(no nick)"
 msgstr "[[(no nick)]]"
+
+#, c-format
+msgid "(now: %s)"
+msgstr "[[(now: %s)]]"
 
 msgid "(unnamed)"
 msgstr "[[(unnamed)]]"
@@ -819,13 +826,13 @@ msgid "By game mode"
 msgstr "[[By game mode]]"
 
 msgid ""
-"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n"
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
 "\n"
-"You can decide for one player on the Players page."
+"The host can decide for one player on the Players page."
 msgstr ""
-"[[By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n"
+"[[By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
 "\n"
-"You can decide for one player on the Players page.]]"
+"The host can decide for one player on the Players page.]]"
 
 msgid "By the date"
 msgstr "[[By the date]]"
@@ -921,6 +928,10 @@ msgstr "[[Clumps of garbage are dumped.]]"
 
 msgid "Co-op rules"
 msgstr "[[Co-op rules]]"
+
+#, c-format
+msgid "Co-op rules of %1$s's game. What you change here changes this game for everyone; your own settings stay as they are."
+msgstr "[[Co-op rules of %1$s's game. What you change here changes this game for everyone; your own settings stay as they are.]]"
 
 #, c-format
 msgid "Code %s. Include it in a bug report."
@@ -1346,8 +1357,8 @@ msgstr "[[Hosted with]]"
 msgid "Hostile tentacle balls appear and a base transformer breaks."
 msgstr "[[Hostile tentacle balls appear and a base transformer breaks.]]"
 
-msgid "How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."
-msgstr "[[How far a voice carries. The host sets it for everyone in his game. A whisper always stays near.]]"
+msgid "How far a voice carries. One value for everyone in the game. A whisper always stays near."
+msgstr "[[How far a voice carries. One value for everyone in the game. A whisper always stays near.]]"
 
 msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
 msgstr "[[How loud everyone is for you. Volume and mute for one player: the Players page.]]"
@@ -1776,8 +1787,8 @@ msgstr "[[Off: nobody in your game sees them, you included.]]"
 msgid "Off: nobody in your game sees them, you included. A save that failed is always told."
 msgstr "[[Off: nobody in your game sees them, you included. A save that failed is always told.]]"
 
-msgid "Off: only you are told. On: the other players are too. Your own cheats are not announced."
-msgstr "[[Off: only you are told. On: the other players are too. Your own cheats are not announced.]]"
+msgid "Off: only the host is told. On: the other players are too. The host's own cheats are not announced."
+msgstr "[[Off: only the host is told. On: the other players are too. The host's own cheats are not announced.]]"
 
 msgid "Off: other players see no plate over you, neither name nor health."
 msgstr "[[Off: other players see no plate over you, neither name nor health.]]"
@@ -3261,8 +3272,8 @@ msgstr "[[When the host sleeps or saves the game. A save that failed always show
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
 msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host.]]"
 
-msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things already placed stay. Players who are already in see it when they join again."
-msgstr "[[Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things already placed stay. Players who are already in see it when they join again.]]"
+msgid "Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; things already placed stay. Players who are already in see it when they join again."
+msgstr "[[Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; things already placed stay. Players who are already in see it when they join again.]]"
 
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
 msgstr "[[While it is muted, nobody hears you. A key for it can be set in Settings, under Binds.]]"
@@ -3285,8 +3296,8 @@ msgstr "[[White-red]]"
 msgid "Who may join"
 msgstr "[[Who may join]]"
 
-msgid "Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
-msgstr "[[Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual.]]"
+msgid "Who must sleep for the night to pass quickly. Only the host sleeping: the host alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
+msgstr "[[Who must sleep for the night to pass quickly. Only the host sleeping: the host alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual.]]"
 
 msgid ""
 "Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"

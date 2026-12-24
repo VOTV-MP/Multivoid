@@ -221,8 +221,8 @@ void OptionsPlateBackdrop(std::vector<Option>& out) {
 
 // The Nameplates section's head line: the msgid saying the server does not let this player hide their nameplate, else
 // null. It asks nothing of the side.
-const char* NameplatesHead(coop::config::SessionSide /*side*/) {
-    return coop::plate_right::DeniedHere() ? coop::plate_right::DeniedLine() : nullptr;
+HeadText NameplatesHead(coop::config::SessionSide /*side*/) {
+    return {coop::plate_right::DeniedHere() ? coop::plate_right::DeniedLine() : nullptr, {}};
 }
 
 }  // namespace

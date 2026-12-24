@@ -531,7 +531,7 @@ CFG_FLOAT(voice_volume, "voice.volume", "voice", 1.0f, 0, 10, nullptr,
 CFG_SCOPE(voice_volume, Machine)
 CFG_PLACE(voice_volume, Settings)
 CFG_FLOAT(voice_distance_cm, "voice.distance_cm", "voice", 4800.0f, 0, 1000000, nullptr,
-    L10N_MARK("How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."))
+    L10N_MARK("How far a voice carries. One value for everyone in the game. A whisper always stays near."))
 CFG_SCOPE(voice_distance_cm, Server)
 CFG_PLACE(voice_distance_cm, Settings)
 CFG_ROWFLAGS(voice_distance_cm, kRowServer | kRowReplicated | kRowLive | kRowNotify)
@@ -568,7 +568,7 @@ CFG_PLACE(chat_host_rest, Settings)
 CFG_ROWFLAGS(chat_host_rest, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(chat_host_rest, L10N_MARK("Sleeping and saving messages"))
 CFG_FLAG(chat_player_cheats, "chat.player_cheats", "ui", false, nullptr,
-    L10N_MARK("Off: only you are told. On: the other players are too. Your own cheats are not announced."))
+    L10N_MARK("Off: only the host is told. On: the other players are too. The host's own cheats are not announced."))
 CFG_SCOPE(chat_player_cheats, Server)
 CFG_PLACE(chat_player_cheats, Settings)
 CFG_ROWFLAGS(chat_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify)
@@ -618,8 +618,8 @@ CFG_LABEL(world_backrooms, L10N_MARK("Allow the backrooms"))
 // winter and the ATV's April Fools look; things the host's world decided when it loaded keep the date-based holidays, and
 // everything after the session starts, and every joiner, holds this set.
 CFG_STRING(world_holidays, "world.holidays", "world", "auto", "VOTVCOOP_HOLIDAYS", false,
-    L10N_MARK("Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things "
-              "already placed stay. Players who are already in see it when they join again."))
+    L10N_MARK("Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; "
+              "things already placed stay. Players who are already in see it when they join again."))
 CFG_SCOPE(world_holidays, Server)
 CFG_PLACE(world_holidays, Settings)
 CFG_ROWFLAGS(world_holidays, kRowServer | kRowReplicated | kRowLive | kRowNotify)
@@ -639,7 +639,7 @@ CFG_PLACE(net_hunger_shared, Settings)
 CFG_ROWFLAGS(net_hunger_shared, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(net_hunger_shared, L10N_MARK("Slower hunger in larger groups"))
 CFG_ENUM(world_sleep_speedup, "world.sleep_speedup", "world", "everyone", "host|everyone|never", "VOTVCOOP_WORLD_SLEEP_SPEEDUP",
-    L10N_MARK("Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. "
+    L10N_MARK("Who must sleep for the night to pass quickly. Only the host sleeping: the host alone, as in single player. "
               "Everyone asleep: all players at once. Never: the clock always runs as usual."))
 CFG_SCOPE(world_sleep_speedup, Server)
 CFG_PLACE(world_sleep_speedup, Settings)
@@ -664,8 +664,8 @@ CFG_LABEL(net_cheats, L10N_MARK("Cheats"))
 CFG_ENUM_FAILCLOSED(net_allow_player_cheats, "net.allow_player_cheats", "net", "by_mode", "by_mode|yes|no", "no",
     "VOTVCOOP_NET_ALLOW_PLAYER_CHEATS",
     L10N_MARK("By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, "
-              "events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n\nYou can decide "
-              "for one player on the Players page."))
+              "events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n\nThe host "
+              "can decide for one player on the Players page."))
 CFG_SCOPE(net_allow_player_cheats, Server)
 CFG_PLACE(net_allow_player_cheats, Settings)
 CFG_ROWFLAGS(net_allow_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify | kRowGrantsCheats)

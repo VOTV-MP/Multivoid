@@ -23,7 +23,8 @@ bool g_writeThrough = false;
 
 // A row's new value: staged, or unstaged when the row holds it already (the player put it back).
 void Stage(size_t i, const Entry& e, const std::string& token) {
-    if (token != e.read()) PutStaged(i, token);
+    const std::string now = e.read();
+    if (token != now) PutStaged(i, token, now);
     else DropStaged(i);
 }
 
