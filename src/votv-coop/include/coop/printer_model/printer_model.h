@@ -27,6 +27,30 @@ void Tick(coop::net::Session& session);
 // The session ended: every row and the work area's files go. A host whose last guest left keeps them.
 void OnSessionEnd();
 
+// Where a model a job or a printed object names stands on this guest.
+struct Standing {
+    enum class Where : uint8_t {
+        Own,   // the player's own folder is the host's
+        Host,  // the host's file is written out: the game loads `name` with `root` as its asset folder
+        Box,   // neither, or not known yet
+    };
+    Where where = Where::Box;
+    std::filesystem::path root;
+};
+using StandingFn = void (*)(uint64_t hash, const std::wstring& name);
+using OwnFolderFn = std::filesystem::path (*)(const std::wstring& name);
+
+// CLIENT: where the model `name` of the folder hash `hash` stands. The first call of a (hash, name) names it: the check of
+// the player's own folder starts, and the host's row of the hash is offered for download unless the folder is the host's.
+Standing StandingOf(uint64_t hash, const std::wstring& name);
+// `fn` is told on the game thread when the standing of a named (hash, name) may have moved: its check ended, its model
+// was written out, or the content policy changed what may show. Registering the same function again is a no-op.
+void OnStandingChange(StandingFn fn);
+// Boot: how this player's own folder of a model name is found, "" when there is none.
+void SetOwnFolder(OwnFolderFn fn);
+// CLIENT: the host's ContentListEnd: passed on to the content policy once no own folder is being checked.
+void OnListEnd();
+
 // HOST: a job or a printed object carries `hash`, taken just now or earlier from the folder `dir` of the model `name`,
 // while a peer is connected. A hash with no row, not converting and not given up on, is converted.
 void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& dir);

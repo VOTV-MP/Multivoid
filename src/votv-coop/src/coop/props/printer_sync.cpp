@@ -217,6 +217,8 @@ int16_t Cm16(float v) {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     RegisterWatches();
+    coop::printer_model::SetOwnFolder(&PM::ModelDir);
+    coop::printer_model::OnStandingChange(&D::NoteStanding);
 }
 
 void Tick() {

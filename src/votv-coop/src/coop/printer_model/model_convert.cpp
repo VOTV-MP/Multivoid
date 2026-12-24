@@ -213,13 +213,7 @@ Converted Run(const ConvertOrder& order, Tree& tree) {
     Converted out;
     out.end = End::NotWritten;
     if (!coop::net::Sha256(file.data(), file.size(), out.id)) return out;
-    static const wchar_t kHex[] = L"0123456789abcdef";
-    std::wstring leaf;
-    for (const uint8_t byte : out.id) {
-        leaf.push_back(kHex[byte >> 4]);
-        leaf.push_back(kHex[byte & 15]);
-    }
-    const std::filesystem::path rel = std::filesystem::path(L"out") / (leaf + L".vpm");
+    const std::filesystem::path rel = std::filesystem::path(L"out") / (HexName(out.id, sizeof(out.id)) + L".vpm");
     if (!tree.Write(rel, file)) return out;
     out.end = End::Ready;
     out.bytes = static_cast<uint32_t>(file.size());

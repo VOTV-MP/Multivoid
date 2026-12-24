@@ -14,6 +14,7 @@ set(VOTVCOOP_PRINTER_MODEL_SOURCES
     src/coop/printer_model/model_tree.cpp
     src/coop/printer_model/model_convert.cpp
     src/coop/printer_model/model_rows.cpp
+    src/coop/printer_model/model_expand.cpp
     src/coop/printer_model/printer_model.cpp
     src/coop/printer_model/printer_model_host.cpp
     src/coop/printer_model/printer_model_guest.cpp

@@ -62,7 +62,9 @@ bool IsHost() {
 
 bool ServedNow(const Id& id) { return CF::IsServing(kFileKind, id); }
 
-std::filesystem::path FileRel(const Id& id) { return std::filesystem::path(L"out") / (HexName(id) + L".vpm"); }
+std::filesystem::path FileRel(const Id& id) {
+    return std::filesystem::path(L"out") / (HexName(id.data(), id.size()) + L".vpm");
+}
 
 Held* FindHeld(const Id& id) {
     for (Held& h : g_held)

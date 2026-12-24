@@ -29,8 +29,9 @@ bool Make(const std::wstring& folder) {
     return ::CreateDirectoryW(folder.c_str(), nullptr) || ::GetLastError() == ERROR_ALREADY_EXISTS;
 }
 
-// Removes what `folder` holds, `keep` apart; a link goes as the link it is. False when something stayed.
-bool ClearFolder(const std::wstring& folder, std::wstring_view keep) {
+// Removes what `folder` holds, `keep` apart; a link goes as the link it is. False when something stayed. `freed` takes the
+// bytes of the files that went.
+bool ClearFolder(const std::wstring& folder, std::wstring_view keep, uint64_t* freed = nullptr) {
     WIN32_FIND_DATAW fd{};
     const HANDLE h = ::FindFirstFileW((folder + L"\\*").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return false;
@@ -41,9 +42,10 @@ bool ClearFolder(const std::wstring& folder, std::wstring_view keep) {
         const std::wstring path = folder + L"\\" + fd.cFileName;
         if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
             if (!::DeleteFileW(path.c_str())) whole = false;
+            else if (freed) *freed += (static_cast<uint64_t>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
             continue;
         }
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && !ClearFolder(path, {})) whole = false;
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && !ClearFolder(path, {}, freed)) whole = false;
         if (!::RemoveDirectoryW(path.c_str())) whole = false;
     } while (::FindNextFileW(h, &fd));
     ::FindClose(h);
@@ -51,6 +53,16 @@ bool ClearFolder(const std::wstring& folder, std::wstring_view keep) {
 }
 
 }  // namespace
+
+std::wstring HexName(const uint8_t* id, size_t bytes) {
+    static const wchar_t kHex[] = L"0123456789abcdef";
+    std::wstring name;
+    for (size_t i = 0; i < bytes; ++i) {
+        name.push_back(kHex[id[i] >> 4]);
+        name.push_back(kHex[id[i] & 15]);
+    }
+    return name;
+}
 
 void Tree::Sweep(const fs::path& root) {
     const std::wstring base = Long(root);
@@ -103,11 +115,7 @@ bool Tree::Write(const fs::path& rel, const std::vector<uint8_t>& bytes) {
     if (!::GetDiskFreeSpaceExW((Long(folder_) + L"\\").c_str(), &free, nullptr, nullptr) ||
         free.QuadPart < bytes.size() + kTreeKeepFreeBytes)
         return false;
-    fs::path at = folder_;
-    for (const fs::path& part : rel.parent_path()) {
-        at /= part;
-        if (!Make(Long(at))) return false;
-    }
+    if (!MakeParents(rel)) return false;
     const coop::atomic_file::Result r = coop::atomic_file::Write(
         fs::path(Long(folder_ / rel)), std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
         coop::atomic_file::Mode::Replace, coop::atomic_file::Sync::Cached);
@@ -140,6 +148,34 @@ void Tree::Remove(const fs::path& rel) {
     if (!::GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info) || !::DeleteFileW(path.c_str())) return;
     const uint64_t size = (static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
     bytes_ -= size < bytes_ ? size : bytes_;
+}
+
+bool Tree::MakeParents(const fs::path& rel) {
+    fs::path at = folder_;
+    for (const fs::path& part : rel.parent_path()) {
+        at /= part;
+        if (!Make(Long(at))) return false;
+    }
+    return true;
+}
+
+bool Tree::Exists(const fs::path& rel) const {
+    return lock_ && ::GetFileAttributesW(Long(folder_ / rel).c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+bool Tree::Publish(const fs::path& from, const fs::path& to) {
+    return lock_ && MakeParents(to) && ::MoveFileExW(Long(folder_ / from).c_str(), Long(folder_ / to).c_str(), 0);
+}
+
+void Tree::DropFolder(const fs::path& rel) {
+    if (!lock_ || rel.empty()) return;
+    const std::wstring path = Long(folder_ / rel);
+    const DWORD attributes = ::GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY)) return;
+    uint64_t freed = 0;
+    if (!(attributes & FILE_ATTRIBUTE_REPARSE_POINT)) ClearFolder(path, {}, &freed);
+    ::RemoveDirectoryW(path.c_str());
+    bytes_ -= freed < bytes_ ? freed : bytes_;
 }
 
 void Tree::Empty() {

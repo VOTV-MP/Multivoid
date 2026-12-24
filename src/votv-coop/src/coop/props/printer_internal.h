@@ -136,6 +136,8 @@ void OnLoadPost(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnActionPre(const ue_wrap::script_gate::Call& c);
 void OnActionPost(const ue_wrap::script_gate::Call& c);
 void ResetClientObjects();
+// CLIENT: the model `name` of `hash` is named, or its standing moved: what the guest table says of it is logged.
+void NoteStanding(uint64_t hash, const std::wstring& name);
 // A box of the host's bounds on `proceduralMesh` (a printer's or a printed object's): the model of a player whose folder
 // is not the host's. Section 0, with its own instance of the print material set to `colour` and fully revealed (the
 // caller drives `alpha` of a printing mesh), and `collision` its convex hull. `mid` receives that instance, or null when

@@ -7,6 +7,7 @@
 #include "coop/content_fetch/fetch_types.h"
 #include "coop/net/protocol.h"
 #include "coop/printer_model/model_tree.h"
+#include "coop/printer_model/printer_model.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -27,7 +28,6 @@ Tree& WorkTree();
 std::filesystem::path WorkRoot();
 // The session of the last tick, null before one. Game thread.
 coop::net::Session* Sess();
-std::wstring HexName(const Id& id);  // 64 hex digits
 
 namespace host {
 void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& dir);
@@ -42,7 +42,12 @@ bool AllAnnounced();
 }  // namespace host
 
 namespace guest {
+Standing StandingOf(uint64_t hash, const std::wstring& name);
+void OnStandingChange(StandingFn fn);
+void SetOwnFolder(OwnFolderFn fn);
+void OnPolicyChange();
 void OnRow(const coop::net::PrinterModelRowPayload& row);
+void OnListEnd();
 coop::content_fetch::Checked Check(const Id& id, const uint8_t* bytes, size_t len);  // a worker or the store's thread
 coop::content_fetch::Landed Land(const Id& id, void* product);
 void Told(coop::content_fetch::Told what, const Id& id, const char* rule);

@@ -34,7 +34,9 @@ the model's selection on a printer or at a printed object's first send, and only
 that lacks the model, or holds another copy,
 gets a box of the host's bounds instead, with collision and physics on, in the printing mesh of the mirror and in the
 object (`ue_wrap/engine/engine_procmesh`). The host makes one checked file of each model a job or a printed object names
-and a client who said yes is sent it (`coop/printer_model/`); nothing swaps the box for it yet [?]. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to
+and a client who said yes is sent it (`coop/printer_model/`), writes it out into its own work folder, and logs that the
+model now stands as the host's file; nothing swaps the box for it yet [?]. A client whose own folder is the host's is
+offered nothing, and the content list's end waits for that check [?]. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to
 all, as the appliance lane does; its bite is told to the host the same way. The host tracks an object when the game's own
 `load` or the printer's `loadFromPrinter` has built it, or at a joiner's world-ready for those built while no peer was
 connected; a printed object's end is the death seam's, and a record whose actor is gone with no word from it is dropped by

@@ -110,6 +110,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
         }
         coop::element::CreateOrAdoptPropMirror(static_cast<ElementId>(p.eid), actor, L"", R::ClassNameOf(actor), 0,
                                                false);
+        NoteStanding(p.hash, name);
         const uint64_t mine = PM::ModelHash(name);
         bool same = mine && mine == p.hash;
         bool boxed = false;
@@ -253,6 +254,17 @@ void OnActionPost(const sg::Call& c) {
 
 // The game's load has built a printed object: on the host it is tracked from here.
 void OnLoadPost(const sg::Call& c) { NoteLoaded(c.object); }
+
+// The guest table's word on a model (coop/printer_model), logged as it stands: nothing builds from the host's file yet.
+void NoteStanding(uint64_t hash, const std::wstring& name) {
+    using Where = coop::printer_model::Standing::Where;
+    const Where where = coop::printer_model::StandingOf(hash, name).where;
+    UE_LOGI("printer_sync: model '%s' (hash %016llx) stands as %s", ue_wrap::log::Text(name).c_str(),
+            static_cast<unsigned long long>(hash),
+            where == Where::Own    ? "this player's own"
+            : where == Where::Host ? "the host's file, written out"
+                                   : "a box");
+}
 
 void ResetClientObjects() {
     UE_LOGI("printer_sync: client objects at session end (spawned %llu adopted %llu left unbuilt %llu)",

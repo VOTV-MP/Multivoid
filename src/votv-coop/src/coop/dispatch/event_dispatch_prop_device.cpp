@@ -12,8 +12,7 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/content_fetch/content_fetch.h"  // a file asked for by its hash: FileWant, FileDeny
-#include "coop/content_policy/offer.h"  // the host has announced every file it offers: ContentListEnd
-#include "coop/printer_model/printer_model.h"  // a printer model's file, as the host made it: PrinterModelRow
+#include "coop/printer_model/printer_model.h"  // a printer model's file (PrinterModelRow) and the end of the host's list
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
 #include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
 #include "coop/custom_picture/custom_picture.h"        // the host's picture table: PictureId
@@ -237,7 +236,7 @@ bool HandlePropDeviceEvent(net::Session& session,
             ::coop::content_fetch::NoteWireRefusal(msg.senderPeerSlot, "an end of the host's list the wrong way or with a payload");
             break;
         }
-        ::coop::content_policy::offer::OnListEnd();
+        ::coop::printer_model::OnListEnd();  // held while a guest's own model folders are checked, then the policy's
         break;
     }
     case net::ReliableKind::PrinterModelRow:

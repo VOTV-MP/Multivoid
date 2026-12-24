@@ -381,6 +381,7 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
     }
     if (g_askPrinter == p.printerEid) g_askPrinter = 0;  // the ask this client had out for this printer has its job
     const std::wstring name = TextOf(p.name, p.nameLen, N::kPrintNameMax);
+    NoteStanding(p.hash, name);
     const uint64_t mine = PM::ModelHash(name);
     Mirror m;
     m.printer = printer;

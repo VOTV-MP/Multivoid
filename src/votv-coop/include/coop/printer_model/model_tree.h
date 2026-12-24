@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 namespace coop::printer_model {
@@ -14,6 +15,9 @@ namespace coop::printer_model {
 inline constexpr uint64_t kTreeMaxBytes = 1ull << 30;
 inline constexpr uint64_t kTreeKeepFreeBytes = 2ull << 30;
 inline constexpr size_t   kTreeMaxPathChars = 300;
+
+// The first `bytes` of a file's id as hex digits, as the work area names it.
+std::wstring HexName(const uint8_t* id, size_t bytes);
 
 class Tree {
 public:
@@ -35,6 +39,11 @@ public:
     bool Read(const std::filesystem::path& rel, uint32_t size, std::vector<uint8_t>& out) const;
     // Removes the file at `rel`.
     void Remove(const std::filesystem::path& rel);
+    bool Exists(const std::filesystem::path& rel) const;
+    // Moves the folder `from` to `to`, which must not stand, making the folders above it.
+    bool Publish(const std::filesystem::path& from, const std::filesystem::path& to);
+    // Removes the folder `rel` and what it holds.
+    void DropFolder(const std::filesystem::path& rel);
     // Removes everything but the lock.
     void Empty();
     uint64_t Bytes() const { return bytes_; }
@@ -42,6 +51,9 @@ public:
     void Close();
 
 private:
+    // Makes the folders between the process's folder and `rel`'s last part.
+    bool MakeParents(const std::filesystem::path& rel);
+
     std::filesystem::path folder_;
     void*    lock_ = nullptr;
     uint64_t bytes_ = 0;  // written and not removed

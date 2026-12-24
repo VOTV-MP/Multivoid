@@ -7,11 +7,13 @@
 #include "coop/content_fetch/content_fetch.h"
 #include "coop/content_policy/host_list.h"
 #include "coop/content_policy/host_offer.h"
+#include "coop/content_policy/policy.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/printer_model/model_file.h"
 #include "coop/printer_model/model_rows.h"
 #include "coop/printer_model/model_worker.h"
 #include "ue_wrap/core/paths.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <climits>
 
@@ -23,6 +25,14 @@ namespace CP = coop::content_policy;
 
 coop::net::Session* g_session = nullptr;       // game thread
 coop::net::RefusalTally g_tally{"printer_model"};  // game thread
+bool g_worldListening = false;                     // game thread: taken on the first ticks, not at boot
+
+// A guest's rows go with its world: a join sends them again. A host's stand.
+void OnWorldReplaced() noexcept { detail::guest::Clear(); }
+
+void OnPolicyChange(CP::Kind kind) {
+    if (kind == CP::Kind::Models) detail::guest::OnPolicyChange();
+}
 
 }  // namespace
 
@@ -41,16 +51,6 @@ std::filesystem::path WorkRoot() {
 
 coop::net::Session* Sess() { return g_session; }
 
-std::wstring HexName(const Id& id) {
-    static const wchar_t kHex[] = L"0123456789abcdef";
-    std::wstring name;
-    for (const uint8_t byte : id) {
-        name.push_back(kHex[byte >> 4]);
-        name.push_back(kHex[byte & 15]);
-    }
-    return name;
-}
-
 }  // namespace detail
 
 void Install() {
@@ -67,12 +67,14 @@ void Install() {
     CF::Register(row);
     CP::host_offer::RegisterHostOffer(CP::Kind::Models, &detail::host::HasOffer);
     CP::host_list::Register(CP::Kind::Models, &detail::host::AllAnnounced);
+    CP::OnChange(&OnPolicyChange);
     if (const std::filesystem::path root = detail::WorkRoot(); !root.empty())
         worker::Post([root] { Tree::Sweep(root); });
 }
 
 void Tick(coop::net::Session& session) {
     g_session = &session;
+    if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldReplaced);
     worker::Drain();
     detail::host::Tick();
     g_tally.Flush(coop::net::RefusalTally::Clock::now());
@@ -89,6 +91,11 @@ void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& 
 }
 
 void SendRows(int slot) { detail::host::SendRows(slot); }
+
+Standing StandingOf(uint64_t hash, const std::wstring& name) { return detail::guest::StandingOf(hash, name); }
+void OnStandingChange(StandingFn fn) { detail::guest::OnStandingChange(fn); }
+void SetOwnFolder(OwnFolderFn fn) { detail::guest::SetOwnFolder(fn); }
+void OnListEnd() { detail::guest::OnListEnd(); }
 
 void OnRow(int senderSlot, bool isClient, const void* payload, size_t len) {
     coop::net::PrinterModelRowPayload row{};
