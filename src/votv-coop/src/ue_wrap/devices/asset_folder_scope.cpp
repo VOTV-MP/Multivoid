@@ -18,9 +18,16 @@ namespace R = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 
 UE_FACT_FN(kRowGetAssetFolder, "asset_folder_scope", L"lib_C", L"GetAssetFolder", Declared);
-constexpr int kTag = 0x41465331;  // 'AFS1'
+UE_FACT_FN(kRowAddHint, "asset_folder_scope", L"lib_C", L"addHint", Declared);
+constexpr int kTag = 0x41465331;      // 'AFS1'
+constexpr int kTagHint = 0x41465348;  // 'AFSH'
 
 Scope* g_top = nullptr;  // game thread: the innermost living scope
+
+// Whether the Blueprint frame that made `call` is a function named `name`.
+bool From(const sg::Call& call, const wchar_t* name) {
+    return call.callerFunction && R::NameEquals(R::NameOf(call.callerFunction), name);
+}
 
 void Count(Tally& t, void* callerFunction) {
     ++t.calls;
@@ -38,6 +45,8 @@ sg::Verdict Scope::OnGetAssetFolderPre(const sg::Call& call) {
     Scope* const top = g_top;
     if (!top) return sg::Verdict::Run;
     Count(top->tally_, call.callerFunction);
+    // The loader's reads of a model's folder. Everybody else is answered by the game, with the player's own.
+    if (!From(call, L"loadPrinterMesh") && !From(call, L"gatherConfigInfo")) return sg::Verdict::Run;
     static R::ParamOffset sPath{L"path"};
     const int32_t off = sPath.Of(call.function);
     uint8_t* const out = off >= 0 ? sg::OutParamPtr(call, off) : nullptr;
@@ -50,6 +59,12 @@ sg::Verdict Scope::OnGetAssetFolderPre(const sg::Call& call) {
     return sg::Verdict::Cancel;
 }
 
+// A failed load raises two hints, the loader's own (its message names the file by its full path) and load's.
+sg::Verdict Scope::OnAddHintPre(const sg::Call& call) {
+    if (!g_top || (!From(call, L"loadPrinterMesh") && !From(call, L"load"))) return sg::Verdict::Run;
+    return sg::Verdict::Cancel;
+}
+
 Scope::Scope(std::wstring folder) : folder_(std::move(folder)), outer_(g_top) {
     if (outer_) {
         active_ = outer_->active_;
@@ -57,13 +72,17 @@ Scope::Scope(std::wstring folder) : folder_(std::move(folder)), outer_(g_top) {
         active_ = sg::WatchName(kRowGetAssetFolder, kTag, &Scope::OnGetAssetFolderPre, nullptr) &&
                   sg::NameWatchLive(kRowGetAssetFolder, kTag);
         if (!active_) UE_LOGW("asset_folder_scope: the gate refused the GetAssetFolder watch");
+        if (!sg::WatchName(kRowAddHint, kTagHint, &Scope::OnAddHintPre, nullptr))
+            UE_LOGW("asset_folder_scope: the gate refused the addHint watch -- a failed load's hints show");
     }
     g_top = this;
 }
 
 Scope::~Scope() {
     g_top = outer_;
-    if (!outer_) sg::UnwatchName(kRowGetAssetFolder, kTag, &Scope::OnGetAssetFolderPre, nullptr);
+    if (outer_) return;
+    sg::UnwatchName(kRowGetAssetFolder, kTag, &Scope::OnGetAssetFolderPre, nullptr);
+    sg::UnwatchName(kRowAddHint, kTagHint, &Scope::OnAddHintPre, nullptr);
 }
 
 bool Ask(void* worldContext, std::wstring& folder) {

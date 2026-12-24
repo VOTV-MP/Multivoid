@@ -1,10 +1,12 @@
 // ue_wrap/devices/asset_folder_scope.h -- answer the game's asset folder for the length of one call of ours.
 //
 // Every read of a player's custom content asks lib_C::GetAssetFolder first (a printed object's model, its textures, its
-// properties.cfg). While a Scope lives, that question is answered at the script gate with the scope's folder and the body
-// is not run: no property is written, so nothing is left to restore, and the game builds no folder tree there. The watch
-// and the gate are held only while a scope lives. Scopes nest, the innermost answering. Engine-wrapper layer
-// (principle 7). Game thread only, as the calls a scope surrounds are.
+// properties.cfg). While a Scope lives, the model loader's two callers (loadPrinterMesh, gatherConfigInfo) are answered
+// at the script gate with the scope's folder and the body is not run: no property is written, so nothing is left to
+// restore, and the game builds no folder tree there. Everybody else gets the player's own folder. The two hints of a
+// failed load (the loader's and load's; one names a full path) are cancelled. The watches and the gate are held only
+// while a scope lives. Scopes nest, the innermost answering. Engine-wrapper layer (principle 7). Game thread only, as
+// the calls a scope surrounds are.
 
 #pragma once
 
@@ -24,7 +26,7 @@ struct Tally {
         uint32_t calls;
     };
     uint32_t calls = 0;
-    uint32_t answered = 0;   // below `calls` when an out parameter could not be written: that body ran as the game's
+    uint32_t answered = 0;   // below `calls` for a caller not answered, or an out parameter that could not be written
     Caller callers[kCallers] = {};
     int callerCount = 0;
 };
@@ -37,12 +39,14 @@ public:
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
 
-    // The watch is live: false means the game would answer with the player's own folder, so the caller does not read.
+    // The folder watch is live: false means the game would answer with the player's own folder, so the caller does not
+    // read.
     bool Active() const { return active_; }
     const Tally& Seen() const { return tally_; }
 
 private:
     static script_gate::Verdict OnGetAssetFolderPre(const script_gate::Call& call);
+    static script_gate::Verdict OnAddHintPre(const script_gate::Call& call);
 
     script_gate::Hold hold_{"asset_folder_scope"};
     std::wstring folder_;

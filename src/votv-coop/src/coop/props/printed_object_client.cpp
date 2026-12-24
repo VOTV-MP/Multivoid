@@ -14,6 +14,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/devices/printed_model.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_component.h"
@@ -118,9 +119,8 @@ void ApplyState(const N::PrintedStatePayload& p) {
             // The game's own load, the object's one and only (its save load was cancelled): the host's hash is this
             // player's, so its model is the host's.
             if (!Get<uint8_t>(actor, L"loaded", 0)) {
-                void* const fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"load");
-                ue_wrap::ParamFrame f(fn);
-                if (fn && f.valid()) { Ours ours; ue_wrap::Call(actor, f); }  // configInfo false: no printer widget is read
+                Ours ours;
+                ue_wrap::printed_model::Load(actor, true);  // with its properties.cfg, as the game's own loadData does
             }
             if (R::IsLive(actor) && !Get<uint8_t>(actor, L"loaded", 0)) {
                 // The load built nothing though the hash is the host's (the game refused the model): this copy lacks it
