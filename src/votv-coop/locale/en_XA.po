@@ -757,6 +757,9 @@ msgstr "[[Back]]"
 msgid "Backdrop"
 msgstr "[[Backdrop]]"
 
+msgid "Backup skin"
+msgstr "[[Backup skin]]"
+
 msgid "Bad food is thrown to you; do not eat it."
 msgstr "[[Bad food is thrown to you; do not eat it.]]"
 
@@ -1373,8 +1376,8 @@ msgstr "[[How loud you are at this moment. You are heard when it passes the acti
 msgid "How many can play at once, you included. A lower number removes nobody who is already in."
 msgstr "[[How many can play at once, you included. A lower number removes nobody who is already in.]]"
 
-msgid "How other players see you. It changes when you press Apply."
-msgstr "[[How other players see you. It changes when you press Apply.]]"
+msgid "How you look. Players who don't have a skin mod see your backup skin."
+msgstr "[[How you look. Players who don't have a skin mod see your backup skin.]]"
 
 msgid "How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgstr "[[How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles.]]"
@@ -2009,6 +2012,9 @@ msgstr "[[Players]]"
 #, c-format
 msgid "Players (%1$d/%2$d)"
 msgstr "[[Players (%1$d/%2$d)]]"
+
+msgid "Players who don't have your skin see this one."
+msgstr "[[Players who don't have your skin see this one.]]"
 
 msgid "Playing"
 msgstr "[[Playing]]"

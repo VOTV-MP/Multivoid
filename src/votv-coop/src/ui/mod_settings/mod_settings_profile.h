@@ -1,7 +1,7 @@
-// ui/mod_settings/mod_settings_profile.h -- what the Profile section adds to the settings table: the skin row (a picture and a
-// button that opens the kit's picture list), the name colour (a preset combo and an exact text row that stay in step), their
-// values, and the tick that bakes the skin pictures while the section is on screen. A private header of ui/mod_settings (src tree).
-// Game thread.
+// ui/mod_settings/mod_settings_profile.h -- what the Profile section adds to the settings table: the skin and the
+// backup skin rows (each a picture and a button that opens the kit's picture list), the name colour (a preset combo and
+// an exact text row that stay in step), their values, and the tick that bakes the skin pictures while the section is on
+// screen. A private header of ui/mod_settings (src tree). Game thread.
 
 #pragma once
 
@@ -22,6 +22,19 @@ bool SkinWrite(const std::string& token);
 // How many requests the skin row's writer has made of the local body (the dev red arm's skipped ones are not counted).
 uint32_t SkinWrites();
 
+// The backup skin row: the shipped skin others see where they lack the picked one. Its writer is the local body's own.
+std::string BackupRead();
+bool BackupWrite(const std::string& token);
+
+// What a skin row's list offers: every skin that loads here, and for the backup the shipped ones among them.
+void OptionsSkin(std::vector<Option>& out);
+void OptionsBackupSkin(std::vector<Option>& out);
+
+// Whether a row of this section stands now (the backup skin only while others may lack the skin chosen on the screen),
+// and whether a change of `row` moves that.
+bool Shows(const coop::config_registry::Row* row, ChosenFn chosen);
+bool Reads(const coop::config_registry::Row* row);
+
 // The name colour. The combo's token is "default", "custom" or the preset's RRGGBB; its writer sets nothing (the exact row is the
 // only writer of the config row) and its value is derived from the config. The text row's token is "" (the surfaces' own colours)
 // or "#RRGGBB".
@@ -40,15 +53,17 @@ struct LinkAction {
 };
 LinkAction ColourLink(Link changed, const std::string& token);
 
-// The skin row's slot `row` attached to the section's `body` inside a box as tall as its picture, so the rows below move down.
+// A skin row's slot `row` attached to the section's `body` inside a box as tall as its picture, so the rows below move
+// down.
 bool AttachPicture(void* body, void* row);
-// The skin row's widgets: the picture and the skin's label put into the slot's button, and its click bound to the list. `changed`
-// is called with the row's index when a pick in the list changes the row.
-bool BuildPicture(size_t index, void* slot, void* button, ChangedFn changed, const char** why);
-// The row shows `token`: its label, and its picture when there is one.
-void FillPicture(const std::string& token);
-// What the row holds as its token (the skin shown).
-std::string PictureToken();
+// A skin row's widgets: the picture and the skin's label put into the slot's button, and its click bound to that row's
+// list. `e` is the row's entry, whose `options` the list holds; `changed` is called with the row's index when a pick in
+// a list changes the row.
+bool BuildPicture(size_t index, const Entry& e, void* slot, void* button, ChangedFn changed, const char** why);
+// The skin row at table index `index` shows `token`: its label, and its picture when there is one.
+void FillPicture(size_t index, const std::string& token);
+// What that row holds as its token (the skin shown).
+std::string PictureToken(size_t index);
 
 // Whether the settings screen holding the sections is up, the Binds screen over it counting too (the meter rows are read only
 // then). One test while none is up.

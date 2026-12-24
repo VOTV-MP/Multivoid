@@ -953,6 +953,11 @@ msgstr "返回"
 msgid "Backdrop"
 msgstr "底框"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Backup skin"
+msgstr "备用皮肤"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Bad food is thrown to you; do not eat it."
 msgstr "变质食物朝你飞来；别吃。"
@@ -1768,8 +1773,9 @@ msgid "How many can play at once, you included. A lower number removes nobody wh
 msgstr "可同时游玩的人数，包括你。调低人数不会踢出已经在游戏中的玩家。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How other players see you. It changes when you press Apply."
-msgstr "其他玩家看到的你的样子。按下“应用”后生效。"
+#, fuzzy
+msgid "How you look. Players who don't have a skin mod see your backup skin."
+msgstr "你的外观。没有安装对应皮肤模组的玩家会看到你的备用皮肤。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
@@ -2604,6 +2610,11 @@ msgstr "玩家"
 #, c-format
 msgid "Players (%1$d/%2$d)"
 msgstr "玩家（%1$d/%2$d）"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Players who don't have your skin see this one."
+msgstr "没有你所用皮肤的玩家会看到这个皮肤。"
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Playing"

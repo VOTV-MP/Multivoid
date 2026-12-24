@@ -26,6 +26,9 @@ const std::string& LocalSkinName();
 // Render-thread-safe copy of LocalSkinName.
 std::string LocalSkinNameCopy();
 
+// Render-thread-safe copy of the backup: the shipped skin shown where the pick cannot be worn.
+std::string LocalBackupSkinCopy();
+
 // What peers are told about this player's skin, made of the pick and the backup (game thread).
 // Composed when either changes, so a per-tick reader costs no allocation.
 const coop::net::SkinRecord& LocalSkinRecord();
@@ -38,6 +41,10 @@ void* NativeBodyMesh();
 // apply to the game thread, announce SkinChange to the session (if connected). A shipped pick becomes the
 // backup too.
 void RequestSkin(const std::string& name);
+
+// A backup pick (that section's second row): a shipped skin, persisted, worn here where the pick cannot be, and
+// announced when what peers are told changes. False, said, for a name no build ships.
+bool RequestBackupSkin(const std::string& name);
 
 // net_pump wiring (subsystems tick site). Install stores the session pointer
 // (cheap per-tick re-store, the chat_sync shape); Tick applies/converges.

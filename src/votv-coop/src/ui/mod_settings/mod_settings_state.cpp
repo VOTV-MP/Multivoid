@@ -8,6 +8,7 @@
 #include "mod_settings_detail.h"
 #include "mod_settings_host_rows.h"
 #include "mod_settings_part.h"
+#include "mod_settings_profile.h"
 
 #include "coop/config/config.h"
 #include "coop/config/setting_words.h"
@@ -132,6 +133,7 @@ RowState StateOf(const Entry& e, coop::config::SessionSide side) {
         return {Sec().infoShown[index], true};
     }
     if (e.kind == Kind::Meter) return {g_devMeterAlways || e.shown(&ChosenOf), true};
+    if (!profile::Shows(e.row, &ChosenOf)) return {false, false};
     RowState own{true, true};
     return part::State(e, own) ? own : ScopeState(e, side);
 }
@@ -191,6 +193,9 @@ bool ApplyStates() {
             DropStaged(i);
             Fill(i);
         }
+        // A skin row that comes back from collapsed is filled with what it holds now: the backup moves while its row is
+        // hidden (a shipped skin pick writes it). Nothing is typed into a picture row.
+        if (entries[i].kind == Kind::Picture && st.shown && sec.vis[i] == kCollapsed + 1) FillShown(i);
         // A state may ask for a token to be shown instead of the row's own value; the widget is filled when that changes.
         const std::string want = st.token ? st.token : "";
         if (want != sec.shownToken[i]) {

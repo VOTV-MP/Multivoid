@@ -63,14 +63,22 @@ struct StickyVerdict {
 };
 StickyVerdict g_pickVerdict, g_backupVerdict;
 
-std::mutex  g_uiMutex;          // guards g_skinUi only
-std::string g_skinUi;
+std::mutex  g_uiMutex;          // guards g_skinUi and g_backupUi
+std::string g_skinUi, g_backupUi;
 
 void SetSkinInternal(const std::string& name) {
     g_skin = name;
     g_record = coop::skins::RecordOf(g_skin, g_backup);
     std::lock_guard<std::mutex> lk(g_uiMutex);
     g_skinUi = name;
+    g_backupUi = g_backup;
+}
+
+// The one announce: the session is told when what it is told of this player moved from `before`.
+void AnnounceIfChanged(const coop::net::SkinRecord& before) {
+    if (g_record == before) return;
+    if (coop::net::Session* s = g_session.load(std::memory_order_acquire))
+        coop::player_handshake::AnnounceLocalSkin(*s, g_record);
 }
 
 }  // namespace
@@ -91,6 +99,11 @@ const std::string& LocalSkinName() { return g_skin; }
 std::string LocalSkinNameCopy() {
     std::lock_guard<std::mutex> lk(g_uiMutex);
     return g_skinUi;
+}
+
+std::string LocalBackupSkinCopy() {
+    std::lock_guard<std::mutex> lk(g_uiMutex);
+    return g_backupUi;
 }
 
 void* NativeBodyMesh() {
@@ -141,11 +154,28 @@ void RequestSkin(const std::string& name) {
         SetSkinInternal(name);
         g_applied = false;  // Tick re-applies to the local pawn (also un-latches a pak-missing skip)
         UE_LOGI("local_body: skin -> '%s' (persisted; applying to local body + announcing)", name.c_str());
-        if (g_record != before) {
-            if (coop::net::Session* s = g_session.load(std::memory_order_acquire))
-                coop::player_handshake::AnnounceLocalSkin(*s, g_record);
-        }
+        AnnounceIfChanged(before);
     });
+}
+
+bool RequestBackupSkin(const std::string& name) {
+    if (coop::skins::ShippedNumber(name) == 0) {
+        UE_LOGW("local_body: RequestBackupSkin('%s') rejected (not a shipped skin)", name.c_str());
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_uiMutex);
+        g_backupUi = name;   // the row reads it at once; the rest follows on the game thread
+    }
+    ue_wrap::game_thread::Post([name] {
+        const coop::net::SkinRecord before = g_record;
+        coop::config::SetValue(coop::config_registry::rows::player_backup_skin, name.c_str());
+        g_backup = name;
+        SetSkinInternal(g_skin);   // the record is made of both
+        UE_LOGI("local_body: backup skin -> '%s' (persisted)", name.c_str());
+        AnnounceIfChanged(before);
+    });
+    return true;
 }
 
 void Install(coop::net::Session* session) {

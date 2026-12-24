@@ -141,6 +141,8 @@ const char* ShippedName(uint8_t number) {
     return nullptr;
 }
 
+bool OthersMayLack(const std::string& pick) { return !pick.empty() && ShippedNumber(pick) == 0; }
+
 const char* BackupName(uint8_t number) {
     const char* name = ShippedName(number);
     return name ? name : kNativeSkinName;

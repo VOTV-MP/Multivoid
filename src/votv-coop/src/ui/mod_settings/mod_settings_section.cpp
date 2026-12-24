@@ -235,7 +235,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     sec.row[i].Set(row);
     sec.ctl[i].Set(ctl);
     if (!HasValue(e)) return BuildValueless(e, row, ctl, why);
-    return e.kind != Kind::Picture || profile::BuildPicture(i, row, ctl, changed, why);
+    return e.kind != Kind::Picture || profile::BuildPicture(i, e, row, ctl, changed, why);
 }
 
 // The line of words at the head of a section's body: made empty, collapsed and wrapping; the state pass shows it with its text.
@@ -324,7 +324,8 @@ void RelabelEntry(size_t i, const Entry& e) {
     if (e.kind == Kind::Meter) E::SetWidgetVisibility(NS::DonorField(row, L"textbox_value"), kHitTestInvisible);
     if (combo) FillCombo(i, e, ctl, token);
     if (e.kind == Kind::Info) FillInfo(i, e, row);
-    if (e.kind == Kind::Picture) profile::FillPicture(profile::PictureToken());   // beginCalc wrote over the skin's label
+    // beginCalc wrote over the skin's label.
+    if (e.kind == Kind::Picture) profile::FillPicture(i, profile::PictureToken(i));
 }
 
 }  // namespace
@@ -452,7 +453,7 @@ void FillToken(size_t i, const std::string& token) {
         sec.textSeen[i] = true;
         break;
     case Kind::Picture:
-        profile::FillPicture(token);
+        profile::FillPicture(i, token);
         break;
     case Kind::Action:
     case Kind::Info:
@@ -519,7 +520,7 @@ bool WidgetToken(size_t i, std::string& out) {
         return true;
     }
     case Kind::Picture:
-        out = profile::PictureToken();
+        out = profile::PictureToken(i);
         return !out.empty();
     case Kind::Action:
     case Kind::Info:

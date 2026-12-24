@@ -296,8 +296,8 @@ const Entry* Entries(size_t& count) {
 #define MS_ENTRY_KEPT(sec, id, label, desc, ...) \
     {Kind::Text, sec, CR::rows::id.row, label, desc, 0, 0, 0, nullptr, &__VA_ARGS__::Read, &__VA_ARGS__::Write, nullptr, Link::None},
 // The Profile rows have no reset either: the skin is the player's identity like the name, and the colour is what they chose.
-#define MS_SKIN(id, sec, label, desc) \
-    {Kind::Picture, sec, CR::rows::id.row, label, desc, 0, 0, 0, nullptr, &profile::SkinRead, &profile::SkinWrite, nullptr, Link::None},
+#define MS_SKIN(id, sec, label, desc, read, write, list) \
+    {Kind::Picture, sec, CR::rows::id.row, label, desc, 0, 0, 0, &list, &read, &write, nullptr, Link::None},
 #define MS_COLOUR(id, sec, label, desc)                                                                               \
     {Kind::Combo, sec, CR::rows::id.row, label, desc, 0, 0, 0, &profile::OptionsColour, &profile::ColourPresetRead, \
      &profile::ColourPresetWrite, nullptr, Link::ColourPreset},

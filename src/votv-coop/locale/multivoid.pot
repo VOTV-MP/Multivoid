@@ -959,6 +959,10 @@ msgstr ""
 msgid "Backdrop"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Backup skin"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Bad food is thrown to you; do not eat it."
 msgstr ""
@@ -1771,7 +1775,7 @@ msgid "How many can play at once, you included. A lower number removes nobody wh
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How other players see you. It changes when you press Apply."
+msgid "How you look. Players who don't have a skin mod see your backup skin."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2597,6 +2601,10 @@ msgstr ""
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "Players (%1$d/%2$d)"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Players who don't have your skin see this one."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp

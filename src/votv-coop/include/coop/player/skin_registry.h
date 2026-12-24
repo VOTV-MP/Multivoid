@@ -44,6 +44,10 @@ std::span<const ShippedSkin> ShippedSkins();
 uint8_t ShippedNumber(const std::string& name);
 const char* ShippedName(uint8_t number);
 
+// Whether another install may not have the skin a player picked, so that the backup is what others see: a pak skin, a
+// name the shipped table does not hold. Any thread.
+bool OthersMayLack(const std::string& pick);
+
 // The name a record's backup number stands for: the shipped one, and dr_kel for a number this build does not know (a
 // record from another mod version).
 const char* BackupName(uint8_t number);

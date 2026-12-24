@@ -1,6 +1,6 @@
-// ui/mod_settings/mod_settings_profile.cpp -- the Profile section's own rows: the skin (a picture and a button that opens the kit's
-// picture list), the name colour (a preset combo and an exact text row), and the tick that bakes the skin pictures while the
-// section is on screen. See mod_settings_profile.h.
+// ui/mod_settings/mod_settings_profile.cpp -- the Profile section's own rows: the skin and the backup skin (each a
+// picture and a button that opens the kit's picture list), the name colour (a preset combo and an exact text row), and
+// the tick that bakes the skin pictures while the section is on screen. See mod_settings_profile.h.
 
 #include "mod_settings_profile.h"
 
@@ -118,77 +118,107 @@ bool IsPreset(const std::string& hex) {
     return false;
 }
 
-// ---- the skin row's widgets ----
+// ---- the two skin rows' widgets ----
 
-size_t g_row = SIZE_MAX;                  // the skin row's index in the table
-ChangedFn g_changed = nullptr;            // what the watches handed at the build: told when a pick changes the row
-ue_wrap::CachedObjRef g_button, g_text, g_image;
-std::string g_token;                      // the skin the row shows (the staged one, or the worn one)
+// The rows differ in the skins they offer (their entry's `options`) and in what they read and write, so each is one of
+// these: its widgets, the skin it shows and its open list.
+struct Picker {
+    size_t row = SIZE_MAX;                  // the row's index in the table
+    OptionsFn offer = nullptr;              // the skins this row's list holds
+    ue_wrap::CachedObjRef button, text, image;
+    std::string token;                      // the skin the row shows (the staged one, or the one held)
+    bool hasPicture = false;                // the image shows the skin's picture, and not a dark tile
+    NS::PictureList list;
+    std::vector<std::string> names;         // the open list's rows, by skin name
+    std::vector<bool> rowHasPicture;        // which of them show their picture
+    // What the image was last given: the skin and its texture (none: the dark tile). Drawn again only when either
+    // moves.
+    bool drawnValid = false;
+    std::string drawnToken;
+    void* drawnTexture = nullptr;
+};
+
+Picker g_skinPicker, g_backupPicker;
+Picker* const g_pickers[] = {&g_skinPicker, &g_backupPicker};
+ChangedFn g_changed = nullptr;            // what the watches handed at the build: told when a pick changes a row
 std::string g_wrote;                      // the skin Apply asked the local body for, until the body holds it
-bool g_hasPicture = false;                // the image shows the skin's picture, and not a dark tile
-NS::PictureList g_list;
-std::vector<std::string> g_names;         // the open list's rows, by skin name
-std::vector<bool> g_rowHasPicture;        // which of them show their picture
 uint32_t g_skinWrites = 0;                // the requests the writer made of the local body
 bool g_skipSkinWrite = false;             // the dev red arm: the writer takes the pick and asks for nothing
 bool g_skipExpansionBind = false;         // the dev red arm: the area's expansion is left unbound
 
-// What the image was last given: the skin and its texture (none: the dark tile). Drawn again only when either moves.
-bool g_drawnValid = false;
-std::string g_drawnToken;
-void* g_drawnTexture = nullptr;
+// The picker of the table's row `index`; null when that row is no skin row of a built screen.
+Picker* PickerAt(size_t index) {
+    for (Picker* const p : g_pickers)
+        if (p->row == index) return p;
+    return nullptr;
+}
 
 // The row's picture: the skin's own once it has one, a dark tile until then.
-void ShowPicture() {
-    void* const image = g_image.Get();
+void ShowPicture(Picker& p) {
+    void* const image = p.image.Get();
     if (!image) return;
-    void* const texture = ST::TextureFor(g_token);
-    if (g_drawnValid && g_drawnToken == g_token && g_drawnTexture == texture) return;
-    g_drawnValid = true;
-    g_drawnToken = g_token;
-    g_drawnTexture = texture;
+    void* const texture = ST::TextureFor(p.token);
+    if (p.drawnValid && p.drawnToken == p.token && p.drawnTexture == texture) return;
+    p.drawnValid = true;
+    p.drawnToken = p.token;
+    p.drawnTexture = texture;
     if (texture) {
         U::SetImageTint(image, ue_wrap::FLinearColor{1.f, 1.f, 1.f, 1.f});
         U::SetImageTexture(image, texture);
     } else {
         U::SetImageTint(image, NS::Black());
     }
-    g_hasPicture = texture != nullptr;
+    p.hasPicture = texture != nullptr;
 }
 
-void OnPick(int row, void*) {
-    if (row < 0 || static_cast<size_t>(row) >= g_names.size() || g_row == SIZE_MAX) return;
-    FillPicture(g_names[static_cast<size_t>(row)]);
-    if (g_changed) g_changed(g_row);
+// The row shows `skin`: its label, and its picture when there is one.
+void Fill(Picker& p, const std::string& skin) {
+    p.token = skin;
+    if (void* const text = p.text.Get()) E::SetWidgetText(text, LabelOf(skin).c_str());
+    ShowPicture(p);
 }
 
-// The button was pressed: the usable skins, each with its picture or none yet, in the kit's list under the button.
-void OnButton(void* /*widget*/, void*) {
-    g_names.clear();
+void OnPick(int row, void* user) {
+    Picker& p = *static_cast<Picker*>(user);
+    if (row < 0 || static_cast<size_t>(row) >= p.names.size() || p.row == SIZE_MAX) return;
+    Fill(p, p.names[static_cast<size_t>(row)]);
+    if (g_changed) g_changed(p.row);
+}
+
+// The skins the row offers, each with its picture or none yet, in the kit's list under its button.
+void OpenList(Picker& p) {
+    std::vector<Option> offered;
+    if (p.offer) p.offer(offered);
+    p.names.clear();
     std::vector<NS::PictureList::Row> rows;
     int selected = -1;
-    for (const coop::skins::SkinEntry& e : coop::skins::Entries()) {
-        if (coop::skins::UsabilityOf(e.name) != coop::skins::Usable::Yes) continue;
-        if (e.name == g_token) selected = static_cast<int>(g_names.size());
-        g_names.push_back(e.name);
-        rows.push_back({LabelOf(e.name), ST::TextureFor(e.name)});
+    for (const Option& o : offered) {
+        if (o.token == p.token) selected = static_cast<int>(p.names.size());
+        p.names.push_back(o.token);
+        rows.push_back({o.label, ST::TextureFor(o.token)});
     }
     if (rows.empty()) {
         UE_LOGW("%s: the skin list has no usable skin to show yet", kTag);
         return;
     }
-    g_rowHasPicture.assign(rows.size(), false);
-    for (size_t i = 0; i < rows.size(); ++i) g_rowHasPicture[i] = rows[i].texture != nullptr;
-    if (!g_list.Open(g_button.Get(), rows, selected, &OnPick, nullptr)) UE_LOGW("%s: the skin list did not open", kTag);
+    p.rowHasPicture.assign(rows.size(), false);
+    for (size_t i = 0; i < rows.size(); ++i) p.rowHasPicture[i] = rows[i].texture != nullptr;
+    if (!p.list.Open(p.button.Get(), rows, selected, &OnPick, &p)) UE_LOGW("%s: the skin list did not open", kTag);
+}
+
+// A skin row's button was pressed: that row's list.
+void OnButton(void* widget, void*) {
+    for (Picker* const p : g_pickers)
+        if (p->button.Is(widget)) OpenList(*p);
 }
 
 // A picture that came after the list opened goes into its row.
-void FeedList() {
-    for (size_t i = 0; i < g_names.size(); ++i) {
-        if (g_rowHasPicture[i]) continue;
-        if (void* const t = ST::TextureFor(g_names[i])) {
-            g_list.SetTexture(static_cast<int>(i), t);
-            g_rowHasPicture[i] = true;
+void FeedList(Picker& p) {
+    for (size_t i = 0; i < p.names.size(); ++i) {
+        if (p.rowHasPicture[i]) continue;
+        if (void* const t = ST::TextureFor(p.names[i])) {
+            p.list.SetTexture(static_cast<int>(i), t);
+            p.rowHasPicture[i] = true;
         }
     }
 }
@@ -273,6 +303,26 @@ bool SkinWrite(const std::string& token) {
 
 uint32_t SkinWrites() { return g_skinWrites; }
 
+std::string BackupRead() { return coop::local_body::LocalBackupSkinCopy(); }
+
+bool BackupWrite(const std::string& token) { return coop::local_body::RequestBackupSkin(token); }
+
+void OptionsSkin(std::vector<Option>& out) {
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries())
+        if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Yes) out.push_back({e.name, LabelOf(e.name)});
+}
+
+void OptionsBackupSkin(std::vector<Option>& out) {
+    OptionsSkin(out);
+    std::erase_if(out, [](const Option& o) { return coop::skins::ShippedNumber(o.token) == 0; });
+}
+
+bool Shows(const coop::config_registry::Row* row, ChosenFn chosen) {
+    return row != CR::rows::player_backup_skin.row || coop::skins::OthersMayLack(chosen(CR::rows::player_skin.row));
+}
+
+bool Reads(const coop::config_registry::Row* row) { return row == CR::rows::player_skin.row; }
+
 std::string ColourPresetRead() {
     std::string hex;
     if (!ColourHeld(hex)) return kDefaultToken;
@@ -329,11 +379,12 @@ LinkAction ColourLink(Link changed, const std::string& token) {
     return a;
 }
 
-// ---- the skin row ----
+// ---- the skin rows ----
 
-// The skin row's slot, set in a SizeBox of the picture's row height in the section's body. The slot's height is the game's own
-// (its Blueprint root is a canvas whose page switcher is stretched to fill it, so no child of a page makes the row any taller than
-// the 32 its fixed children measure); the box is what lays the row out at kRowPx and moves the rows below down.
+// A skin row's slot, set in a SizeBox of the picture's row height in the section's body. The slot's height is the
+// game's own (its Blueprint root is a canvas whose page switcher is stretched to fill it, so no child of a page makes
+// the row any taller than the 32 its fixed children measure); the box is what lays the row out at kRowPx and moves the
+// rows below down.
 bool AttachPicture(void* body, void* row) {
     void* const box = NS::Spawn(L"SizeBox", body);
     if (!box) return false;
@@ -341,7 +392,8 @@ bool AttachPicture(void* body, void* row) {
     return U::SetContent(box, row) && U::AddChild(body, box);
 }
 
-bool BuildPicture(size_t index, void* row, void* button, ChangedFn changed, const char** why) {
+bool BuildPicture(size_t index, const Entry& e, void* row, void* button, ChangedFn changed, const char** why) {
+    Picker& picker = e.row == CR::rows::player_skin.row ? g_skinPicker : g_backupPicker;
     void* const text = NS::DonorField(Sec().row[index].Get(), L"text_button");
     if (!ExpectClass(text, L"TextBlock", L"text_button", why)) return false;
     void* const box = NS::Spawn(L"HorizontalBox", button);
@@ -393,21 +445,23 @@ bool BuildPicture(size_t index, void* row, void* button, ChangedFn changed, cons
         *why = "the skin row's button refused CanvasPanelSlot::SetPosition or SetSize";
         return false;
     }
-    g_row = index;
+    picker.row = index;
+    picker.offer = e.options;
+    picker.button.Set(button);
+    picker.text.Set(text);
+    picker.image.Set(image);
     g_changed = changed;
-    g_button.Set(button);
-    g_text.Set(text);
-    g_image.Set(image);
     return true;
 }
 
-void FillPicture(const std::string& token) {
-    g_token = token;
-    if (void* const text = g_text.Get()) E::SetWidgetText(text, LabelOf(token).c_str());
-    ShowPicture();
+void FillPicture(size_t index, const std::string& token) {
+    if (Picker* const p = PickerAt(index)) Fill(*p, token);
 }
 
-std::string PictureToken() { return g_token; }
+std::string PictureToken(size_t index) {
+    const Picker* const p = PickerAt(index);
+    return p ? p->token : std::string();
+}
 
 void OnOpened() { g_wrote.clear(); }
 
@@ -447,22 +501,25 @@ void OnUnmade() {
     g_pauseScreen = false;
     g_expanded = false;
     g_expansionBound = false;
-    g_drawnValid = false;
-    g_list.Close();
-    g_button.Reset();
-    g_text.Reset();
-    g_image.Reset();
-    g_row = SIZE_MAX;
+    for (Picker* const p : g_pickers) {
+        p->list.Close();
+        p->button.Reset();
+        p->text.Reset();
+        p->image.Reset();
+        p->row = SIZE_MAX;
+        p->offer = nullptr;
+        p->token.clear();
+        p->names.clear();
+        p->hasPicture = false;
+        p->drawnValid = false;
+    }
     g_changed = nullptr;
-    g_token.clear();
-    g_names.clear();
-    g_hasPicture = false;
     g_shown = false;
 }
 
 // One step of what the Profile section needs each frame: the preview mannequin and the thumbnails' world-change take (every
 // world, sections or not), then, while the Profile section is on screen, the skin verdicts and the bake of the pictures, and the
-// open list's picks.
+// open lists' picks.
 void Tick() {
     SP::Tick();
     const bool shown = EvaluateShown();
@@ -474,13 +531,15 @@ void Tick() {
         RequestUsable();
     }
     ST::Tick(shown);
-    if (!shown) {
-        g_list.Close();
-        return;
+    for (Picker* const p : g_pickers) {
+        if (!shown) {
+            p->list.Close();
+            continue;
+        }
+        if (!p->hasPicture && !p->token.empty()) ShowPicture(*p);
+        if (p->list.IsOpen()) FeedList(*p);
+        p->list.Tick();
     }
-    if (!g_hasPicture && !g_token.empty()) ShowPicture();
-    if (g_list.IsOpen()) FeedList();
-    g_list.Tick();
 }
 
 }  // namespace detail::profile
@@ -499,14 +558,15 @@ bool ProfileAreaExpanded() { return detail::AreaExpanded(detail::Sec().area[deta
 
 void* ProfileHeader() { return detail::AreaHeader(detail::Sec().area[detail::kProfile].Get()); }
 
-bool SkinListOpen() { return detail::profile::g_list.IsOpen(); }
+bool SkinListOpen() { return detail::profile::g_skinPicker.list.IsOpen(); }
 
-size_t SkinListRows() { return detail::profile::g_list.IsOpen() ? detail::profile::g_names.size() : 0; }
+size_t SkinListRows() { return SkinListOpen() ? detail::profile::g_skinPicker.names.size() : 0; }
 
 std::string SkinListName(size_t row) {
-    return row < detail::profile::g_names.size() ? detail::profile::g_names[row] : std::string();
+    const std::vector<std::string>& names = detail::profile::g_skinPicker.names;
+    return row < names.size() ? names[row] : std::string();
 }
 
-void* SkinListButton(size_t row) { return detail::profile::g_list.RowButton(static_cast<int>(row)); }
+void* SkinListButton(size_t row) { return detail::profile::g_skinPicker.list.RowButton(static_cast<int>(row)); }
 
 }  // namespace ui::mod_settings

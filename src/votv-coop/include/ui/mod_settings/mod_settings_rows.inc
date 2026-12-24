@@ -5,7 +5,7 @@
 //   MS_FLOAT(row, section, label, desc, lo, hi, decimals)   a float slider; lo..hi is the slider's range, the row's own clamps
 //   MS_ENUM(row, section, label, desc, options)   a combo over an enum row (MS_FAILCLOSED, MS_PICK: a fail-closed / a free-string
 //                                           row); `options` fills the (token, label) list
-//   MS_SKIN(row, section, label, desc)      the skin: a picture and a button opening the kit's picture list (the button page)
+//   MS_SKIN(row, section, label, desc, read, write, list)   a skin: picture and list button; `list` fills (skin, label)
 //   MS_COLOUR / MS_COLOUR_TEXT(row, section, label, desc)   the name colour: the preset combo and the #RRGGBB box, kept in step
 //   MS_ACTION(ident, section, label, desc, button, onPress)   an act: no row and no value, a button that calls onPress at once
 //   MS_INFO(ident, section, label, desc, read) / MS_METER(ident, section, label, desc, lo, hi, read, shown)   no row: a short
@@ -18,7 +18,12 @@ MS_SECTION(kProfile, L10N_MARK_C("settings section", "Multiplayer: Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
         L10N_MARK("The name other players see. Applies when you next join or host."))
 MS_SKIN(player_skin, kProfile, L10N_MARK("Skin"),
-        L10N_MARK("How other players see you. It changes when you press Apply."))
+        L10N_MARK("How you look. Players who don't have a skin mod see your backup skin."),
+        profile::SkinRead, profile::SkinWrite, profile::OptionsSkin)
+// Stands only while others may lack the skin picked above (profile::Shows).
+MS_SKIN(player_backup_skin, kProfile, L10N_MARK("Backup skin"),
+        L10N_MARK("Players who don't have your skin see this one."),
+        profile::BackupRead, profile::BackupWrite, profile::OptionsBackupSkin)
 MS_COLOUR(nick_color, kProfile, L10N_MARK("Name colour"),
           L10N_MARK("The colour of your name on nameplates, in the chat and in the player list. A player's own "
                     "nameplate style may show it white."))
