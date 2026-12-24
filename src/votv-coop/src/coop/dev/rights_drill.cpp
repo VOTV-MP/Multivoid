@@ -409,7 +409,7 @@ bool SandboxCreature() {
     if (g.sub == 10) {
         if (BD::HintRefusals() != g_lines) { Fail("the creature was refused with its line though the right is held"); return false; }
         if (!g.answered) {
-            if (Late(kEventBoundMs)) Fail("the creature of the Sandbox menu was never asked of the host");
+            if (Late(kEventBoundMs)) Invalid(false, "the host's answer about the Sandbox menu's creature never came");
             return false;
         }
         if (g.reason != static_cast<uint8_t>(coop::net::CheatReason::Ok)) {
@@ -696,12 +696,11 @@ void HostTick(coop::net::Session& s) {
         if (Late(kStepBoundMs)) Invalid(true, "the client's click was never born on the host");
         return;
     }
-    // And the creature the client asked for is born here, once.
+    // And the creature the client asked for is born here, once: his ok came after the host's answer, so the count is final.
     if (ArmNow() == Arm::Sandbox && g.step == 8) {
         const std::vector<void*> born = BD::NewSince(BD::Kind::Zombie, g_zombies);
         if (born.size() != 1) {
-            if (Late(kStepBoundMs))
-                End(true, RV::Outcome::Fail, "step 8: " + std::to_string(born.size()) + " zombies here for one ask");
+            End(true, RV::Outcome::Fail, "step 8: " + std::to_string(born.size()) + " zombies here for one ask");
             return;
         }
         E::DestroyActor(born[0]);

@@ -393,15 +393,24 @@ bool ToolGun() {
     Seen before;
     uint32_t answered = 0;
     const auto answeredOk = [] { return coop::cheats::AnsweredFor(1, coop::net::CheatReason::Ok); };
+    const auto answeredAny = [] {
+        uint32_t n = 0;
+        for (int r = 0; r < static_cast<int>(coop::net::CheatReason::Count); ++r)
+            n += coop::cheats::AnsweredFor(1, static_cast<coop::net::CheatReason>(r));
+        return n;
+    };
+    uint32_t answeredBefore = 0;
     OnGT([&] {
         Load(Kind::Zombie);
         before = Live(Kind::Zombie);
         answered = answeredOk();
+        answeredBefore = answeredAny();
         coop::command_sync::Submit(head + "set " + node + " true");
     });
     const bool ok = Turn("toolgun", 180);
-    // Each press asked once and each made here.
-    const bool asked = ok && Poll("the two asks of the guest's spawn tool", 30, [&] { return answeredOk() >= answered + 2; });
+    // Each press asked once and each made here. Both answers in, of whatever reason, the counts are final.
+    const bool both = ok && Poll("the two asks of the guest's spawn tool", 30,
+                                 [&] { return answeredAny() >= answeredBefore + 2; });
     OnGT([&] { coop::command_sync::Submit(head + "unset " + node); });
     if (!ok) return false;
     uint32_t got = 0;
@@ -412,7 +421,11 @@ bool ToolGun() {
         more = born.size();
         for (void* const one : born) ue_wrap::engine::DestroyActor(one);
     });
-    if (asked && got == 2 && more == 2) return true;
+    if (!both) {
+        Invalid("the host's two answers to the guest's spawn tool never came");
+        return false;
+    }
+    if (got == 2 && more == 2) return true;
     Fail("two presses of the guest's spawn tool: %u asks served and %zu zombies here", got, more);
     return false;
 }

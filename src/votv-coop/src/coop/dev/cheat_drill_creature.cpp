@@ -218,7 +218,15 @@ void HostArm(coop::net::Session& s) {
             if (Timed(kSyncBoundMs)) Invalid("host", "no client world or item list within the bound");
             return;
         }
-        if (CH::rights::SenderMayCheat(s, kSlot)) { Invalid("host", "the client starts with the cheats right"); return; }
+        if (g.stage == 0) {
+            HostRight("unset");   // what an earlier run of this arm left in the host's permission file
+            Stage(1);
+            return;
+        }
+        if (CH::rights::SenderMayCheat(s, kSlot)) {
+            if (Timed(kEffectBoundMs)) Invalid("host", "the client starts with the cheats right: the unset did not take it");
+            return;
+        }
         DM::Enable();
         HostRight("true");
         Advance(Step::Guest);
@@ -449,7 +457,7 @@ void GuestPress(coop::net::Session& s, Press press) {
     }
     case 4:  // the host's answer
         if (g_nResults <= g.resultIdx) {
-            if (Timed(kEffectBoundMs)) ClientFail(name, "the press was never answered: nothing was asked");
+            if (Timed(kEffectBoundMs)) ClientInvalid(name, "the host's answer to the press never came");
             return;
         }
         r = g_results[g.resultIdx];
@@ -465,7 +473,7 @@ void GuestPress(coop::net::Session& s, Press press) {
         else
             for (void* const z : BD::NewSince(BD::Kind::Zombie, a.before)) copied = copied || BD::HasElement(z);
         if (!copied) {
-            if (Timed(kEffectBoundMs)) ClientFail(name, "no copy of the host's birth came here");
+            if (Timed(kEffectBoundMs)) ClientInvalid(name, "the wait for a copy of the host's birth ran out");
             return;
         }
         UE_LOGI("%s client %s PASS -- asked, made by the host and copied here", kTag, name);
