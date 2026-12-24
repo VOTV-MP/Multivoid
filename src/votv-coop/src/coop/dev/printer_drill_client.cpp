@@ -35,6 +35,11 @@ namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
 
+bool ClientMayStart() {
+    return coop::net_pump::HasAnnouncedWorldReady() &&
+           coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
+}
+
 namespace {
 
 enum class CS { WaitReady, WaitGo, Walk, WaitPress, WaitReply, Follow, WaitProduct, WaitJoin };
@@ -49,11 +54,6 @@ unsigned g_endProduct = 0;
 void CGo(CS s) {
     g_c = s;
     Go();
-}
-
-bool ClientMayStart() {
-    return coop::net_pump::HasAnnouncedWorldReady() &&
-           coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
 }
 
 const char* ReasonName(uint8_t r) {

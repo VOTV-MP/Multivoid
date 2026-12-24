@@ -27,6 +27,7 @@ constexpr int kTagScreen = 0x41465350;  // 'AFSP'
 
 Scope* g_top = nullptr;  // game thread: the innermost living scope
 bool g_screenHeld = false;  // game thread: HoldScreenConfig
+uint64_t g_opened = 0;      // game thread: ScopesOpened
 
 sg::Verdict OnHeldConfigPre(const sg::Call&) { return sg::Verdict::Cancel; }
 
@@ -80,10 +81,13 @@ sg::Verdict Scope::OnCreateConfigPre(const sg::Call&) {
     return g_top ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
+uint64_t ScopesOpened() { return g_opened; }
+
 Scope::Scope(std::wstring folder) : folder_(std::move(folder)), outer_(g_top) {
     if (outer_) {
         active_ = outer_->active_;
     } else {
+        ++g_opened;
         active_ = sg::WatchName(kRowGetAssetFolder, kTag, &Scope::OnGetAssetFolderPre, nullptr) &&
                   sg::NameWatchLive(kRowGetAssetFolder, kTag);
         active_ = active_ && sg::WatchName(kRowCreateConfig, kTagCfg, &Scope::OnCreateConfigPre, nullptr) &&

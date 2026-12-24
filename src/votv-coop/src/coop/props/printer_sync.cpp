@@ -17,6 +17,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/devices/asset_folder_scope.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -242,6 +243,13 @@ void SendJoin(int slot) {
 }
 
 void OnDisconnect() {
+    // What this process read of model folders for others: none while no guest was connected.
+    static uint64_t sFolders = 0, sScopes = 0;
+    const uint64_t folders = coop::printer_models::FoldersRead(), scopes = ue_wrap::asset_folder_scope::ScopesOpened();
+    UE_LOGI("printer_sync: at session end, model folders read %llu, asset-folder scopes opened %llu",
+            static_cast<unsigned long long>(folders - sFolders), static_cast<unsigned long long>(scopes - sScopes));
+    sFolders = folders;
+    sScopes = scopes;
     D::ResetHostObjects();
     D::ResetHostJobs();
     D::ResetClientObjects();

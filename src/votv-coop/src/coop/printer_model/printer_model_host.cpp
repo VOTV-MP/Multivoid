@@ -50,6 +50,7 @@ std::unordered_set<std::wstring> g_told;  // the models the host's player was to
 std::vector<Held> g_held;
 uint32_t g_generation = 1;               // a result of an ended session is dropped
 std::atomic<uint32_t> g_round{1};        // a conversion queued before the last guest left is not started
+std::atomic<coop::printer_model::dev::ForgeFn> g_forge{nullptr};  // [dev] the model drill's forge
 
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -170,6 +171,8 @@ void OnConverted(uint64_t hash, const std::wstring& name, const Converted& made)
 
 }  // namespace
 
+void SetForge(coop::printer_model::dev::ForgeFn fn) { g_forge = fn; }
+
 void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& dir) {
     if (!IsHost() || hash == 0 || dir.empty() || g_rows.ByHash(hash) || g_pending.count(hash) || g_spent.count(hash)) return;
     const std::filesystem::path root = WorkRoot();
@@ -180,7 +183,10 @@ void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& 
         Converted made;
         made.end = Converted::End::NotWritten;
         worker::Guarded([&] {
-            if (WorkTree().Open(root)) made = Convert(order, WorkTree());
+            if (!WorkTree().Open(root)) return;
+            made = Convert(order, WorkTree());
+            if (const auto forge = g_forge.load(); forge && made.end == Converted::End::Ready)
+                forge(order.name, WorkTree(), made);
         });
         worker::PostDone([made, name = order.name, hash = order.hash, generation, round] {
             if (generation != g_generation) return;

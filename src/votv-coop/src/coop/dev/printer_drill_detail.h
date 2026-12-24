@@ -57,6 +57,11 @@ bool CallNoArgs(void* obj, const wchar_t* fn);
 // The `n` space-separated numbers a chat line carries; false when it carries fewer or one is not a finite number.
 bool Numbers(const std::string& rest, double* out, int n);
 bool Press(void* printer, const std::wstring& model);
+// The host's guest in slot 1 is up and its join settled; the client's own world is announced and its cover gone.
+bool HostMayStart(coop::net::Session& s);
+bool ClientMayStart();
+// A printer two metres before the host's player, for a world that holds none.
+void SpawnPrinter();
 void ResetAll();
 
 // ---- printer_drill_host.cpp -------------------------------------------------------------------------------------------------

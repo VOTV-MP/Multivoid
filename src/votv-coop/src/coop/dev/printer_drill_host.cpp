@@ -56,6 +56,8 @@ void HGo(HS s) {
 
 std::string PlayerNo() { return "#" + std::to_string(coop::roster_ledger::Get(1).playerNo); }
 
+}  // namespace
+
 bool HostMayStart(coop::net::Session& s) {
     return s.IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) && !coop::join_window_baseline::IsLateWindowOpen(1);
 }
@@ -73,6 +75,8 @@ void SpawnPrinter() {
     const bool ran = a && E::FinishDeferredSpawn(a, to, {});
     Fact("no printer in this world: spawned one two metres ahead (ran %d)", ran ? 1 : 0);
 }
+
+namespace {
 
 // A component's BoxExtent, read off the printer's own component property (the game's `displayBox` writes box_s; box_b is the
 // printer's volume). False when the property or its component is absent.

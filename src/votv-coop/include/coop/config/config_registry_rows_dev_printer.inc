@@ -1,5 +1,5 @@
 // coop/config/config_registry_rows_dev_printer.inc -- the [dev] rows of the 3D printer lane: the model seam of a shared-library
-// rig, the printer drill and its red arms. Included by config_registry_rows_dev_siblings.inc after the roach rows. The entry forms are
+// rig, the printer drill, the printer model drill and their red arms. Included by config_registry_rows_dev_siblings.inc after the roach rows. The entry forms are
 // config_registry_rows.inc's.
 
 CFG_ENUM(printer_model_fake, "printer_model_fake", "dev", "off", "off|missing|differs", "VOTVCOOP_PRINTER_MODEL_FAKE",
@@ -37,6 +37,25 @@ CFG_FLAG(prn_resolver_off, "prn_resolver_off", "dev", false, "VOTVCOOP_PRN_RESOL
 CFG_FLAG(prn_hull_keep, "prn_hull_keep", "dev", false, "VOTVCOOP_PRN_HULL_KEEP",
     "Developer red arm of the printer model drill (a guest): never set. A box that turns into the model keeps its sections "
     "and collision, so the copy carries two hulls and the drill must say FAIL.")
+CFG_ENUM(printer_model_drill, "printer_model_drill", "dev", "none", "none|print|join|off|bad", "VOTVCOOP_PRINTER_MODEL_DRILL",
+    "Drill (BOTH peers, default none; run with mp.py smoke --host-fresh, new_game_rules=customContent=1, each peer its own "
+    "rig_asset_folder, the guest's holding no model; ends on rig: VERDICT printer-model-drill PASS, FAIL or INVALID): the host's "
+    "3D printer models cross to a guest and are judged by what the engine holds. print (content.custom=ask; with --rejoin, "
+    "--rejoin-marker \"printer-model-drill: CLIENT leaving\", --rejoin-env VOTVCOOP_PRINTER_MODEL_DRILL_LIFE=2): a box, the "
+    "model while it prints, the product a model; then files landing on a box in the hand and on a flying one; then the same "
+    "guest again with no byte asked. join (ask): the offer lists pictures and models, models yes, pictures no, and a reopened "
+    "window's Download changes nothing. off (content.custom=all): off shows boxes, all shows models, an edited lamp prints a "
+    "second lamp. bad (content.custom=all, prn_forge=1 on the host): six forged files are each refused by their rule. The drill "
+    "writes its models (pmd<process id>...) into the host's rig folder and removes them.")
+CFG_INT(printer_model_drill_life, "printer_model_drill_life", "dev", 1, 1, 2, "VOTVCOOP_PRINTER_MODEL_DRILL_LIFE",
+    "Which life of the printer_model_drill print arm this CLIENT is in: 1 the first join, 2 the one after it was killed and "
+    "came back. The rig sets it with --rejoin-env.")
+CFG_FLAG(prn_answers_joined, "prn_answers_joined", "dev", false, "VOTVCOOP_PRN_ANSWERS_JOINED",
+    "Developer red arm of the printer model drill's join arm (a guest): never set. Every offered kind takes the pressed "
+    "button's one answer, so pictures the player unticked are downloaded and the drill must say FAIL.")
+CFG_FLAG(prn_forge, "prn_forge", "dev", false, "VOTVCOOP_PRN_FORGE",
+    "Developer forge of the printer model drill's bad arm (the HOST): never set. The file of a model whose folder name ends "
+    "bad1..bad6 is replaced by one that breaks one rule of the model file, which a guest must refuse.")
 CFG_ENUM(model_import_probe, "model_import_probe", "dev", "off", "off|on", "VOTVCOOP_MODEL_IMPORT_PROBE",
     "Developer probe (the host alone, default off; a fresh game with new_game_rules=customContent=1 and rig_asset_folder "
     "set): measures what the game's model importer does with models it writes under the mod's own folder, dev/import_probe, "

@@ -92,6 +92,11 @@ void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& 
     detail::host::Want(hash, name, dir);
 }
 
+namespace dev {
+void SetForge(ForgeFn fn) { detail::host::SetForge(fn); }
+std::vector<std::string> RefusedRules() { return detail::guest::RefusedRules(); }
+}  // namespace dev
+
 void SendRows(int slot) { detail::host::SendRows(slot); }
 
 Standing StandingOf(uint64_t hash, const std::wstring& name) { return detail::guest::StandingOf(hash, name); }

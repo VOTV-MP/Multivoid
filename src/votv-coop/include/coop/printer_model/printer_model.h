@@ -11,12 +11,16 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace coop::net {
 class Session;
 }  // namespace coop::net
 
 namespace coop::printer_model {
+
+class Tree;
+struct Converted;
 
 inline constexpr uint8_t kFileKind = static_cast<uint8_t>(coop::content_policy::Kind::Models);
 
@@ -61,5 +65,14 @@ void SendRows(int slot);
 
 // CLIENT: a PrinterModelRow as it arrived; judged here before any use.
 void OnRow(int senderSlot, bool isClient, const void* payload, size_t len);
+
+// [dev] The model drill's seams (coop/dev/printer_model_drill).
+namespace dev {
+// HOST: told each made file on the worker, before its row; it may put other bytes in its place. Game thread sets it once.
+using ForgeFn = void (*)(const std::wstring& name, Tree& tree, Converted& made);
+void SetForge(ForgeFn fn);
+// CLIENT: the rule of each model file refused since the session began, as the log says it. Game thread.
+std::vector<std::string> RefusedRules();
+}  // namespace dev
 
 }  // namespace coop::printer_model

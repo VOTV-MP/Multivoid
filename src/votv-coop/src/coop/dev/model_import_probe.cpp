@@ -89,11 +89,10 @@ void EndCase() {
 }
 
 void CleanUp() {
-    if (g_started) {
-        EndCase();
-        sg::UnwatchName(kRowAddHint, kHintTag, &OnHintPre, nullptr);
-        sg::Release("model_import_probe");
-    }
+    if (!g_started) return;  // the fixtures' writers are another drill's too: an idle probe takes back nothing
+    EndCase();
+    sg::UnwatchName(kRowAddHint, kHintTag, &OnHintPre, nullptr);
+    sg::Release("model_import_probe");
     size_t left = 0;
     const size_t gone = fixtures::RemoveAll(&left);
     if (gone || left) UE_LOGI("model_import_probe: removed %zu file(s) it wrote, %zu would not go", gone, left);

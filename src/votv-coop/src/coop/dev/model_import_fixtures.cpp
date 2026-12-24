@@ -20,9 +20,11 @@ std::vector<std::wstring> g_folders;  // game thread: made, outermost first
 // The form Win32 takes past MAX_PATH: `path` is absolute with back slashes.
 std::wstring Long(const std::wstring& path) { return L"\\\\?\\" + path; }
 
-// Makes each folder between the data folder and `path`'s own that is missing.
+// Makes each folder of `path` that is missing: from the data folder on for a path under it, from the drive for one
+// elsewhere (a drill's rig folder).
 bool MakeParents(const std::wstring& path, unsigned long* error) {
-    const size_t from = ue_wrap::paths::ModDataDir().size() + 1;
+    const std::wstring data = ue_wrap::paths::ModDataDir();
+    const size_t from = !data.empty() && path.compare(0, data.size(), data) == 0 ? data.size() + 1 : 3;
     for (size_t at = path.find(L'\\', from); at != std::wstring::npos; at = path.find(L'\\', at + 1)) {
         const std::wstring folder = path.substr(0, at);
         if (::CreateDirectoryW(Long(folder).c_str(), nullptr)) {

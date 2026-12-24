@@ -66,6 +66,7 @@ struct Cached {
 std::map<std::wstring, Cached> g_cache;
 
 uint64_t ModelHashOnDisc(const std::wstring& name);
+uint64_t g_foldersRead = 0;  // game thread
 
 std::wstring Lower(std::wstring s) {
     std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return static_cast<wchar_t>(::towlower(c)); });
@@ -95,6 +96,8 @@ bool HasModel(const std::wstring& name) {
     return fs::is_regular_file(dir / (name + L".obj"), ec);
 }
 
+uint64_t FoldersRead() { return g_foldersRead; }
+
 uint64_t ModelHash(const std::wstring& name) {
     if (!IsPlainName(name)) return 0;
     // The rig's seam (the dev row printer_model_fake): its game copies share one asset folder, so a peer is told to read as
@@ -110,6 +113,7 @@ namespace {
 uint64_t ModelHashOnDisc(const std::wstring& name) {
     const fs::path dir = ModelDir(name);
     if (dir.empty()) return 0;
+    ++g_foldersRead;
     // The folder is listed and signed on each call; its bytes are read only when that signature is new. A read is on the
     // game thread, in the event that asked (a print's start, a printed object's state); it is bounded by one model's folder
     // and happens once per signature.

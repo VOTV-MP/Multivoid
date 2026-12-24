@@ -32,6 +32,9 @@ struct Tally {
     int callerCount = 0;
 };
 
+// The scopes that went live since the process began, a nested one counted once with its outer. Game thread.
+uint64_t ScopesOpened();
+
 class Scope {
 public:
     // `folder` is written as the game writes one: back slashes, none at the end.

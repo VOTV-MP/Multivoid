@@ -13,7 +13,7 @@ namespace coop::dev::model_import_probe::fixtures {
 // The probe's own folder, back slashes, none at the end. Empty when the mod has no data folder.
 std::wstring Root();
 
-// Writes `bytes` at `path` (under Root), making the folders it lacks; a path past the Win32 limit is written too. The
+// Writes `bytes` at the absolute `path`, making the folders it lacks; a path past the Win32 limit is written too. The
 // file and each folder made are remembered. False when a step failed (GetLastError in `error`).
 bool Put(const std::wstring& path, const std::string& bytes, unsigned long* error);
 

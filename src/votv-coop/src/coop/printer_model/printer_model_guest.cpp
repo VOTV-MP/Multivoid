@@ -51,6 +51,8 @@ std::map<std::pair<Id, std::wstring>, Written> g_written;
 std::vector<StandingFn> g_listeners;
 OwnFolderFn g_ownFolder = nullptr;
 bool g_saidBound = false;
+constexpr size_t kRulesKept = 64;            // [dev] the refusals the model drill reads
+std::vector<std::string> g_refusedRules;
 uint32_t g_generation = 1;                                 // a result of a cleared table is dropped
 
 fs::path FileRel(const Id& id) { return fs::path(L"in") / (HexName(id.data(), id.size()) + L".vpm"); }
@@ -226,8 +228,12 @@ CF::Landed Land(const Id& id, void* product) {
 }
 
 void Told(CF::Told what, const Id&, const char* rule) {
-    if (what == CF::Told::Refused) UE_LOGW("printer_model: a model file is refused for this connection (%s)", rule);
+    if (what != CF::Told::Refused) return;
+    UE_LOGW("printer_model: a model file is refused for this connection (%s)", rule);
+    if (g_refusedRules.size() < kRulesKept) g_refusedRules.emplace_back(rule ? rule : "");
 }
+
+std::vector<std::string> RefusedRules() { return g_refusedRules; }
 
 bool Holds(const Id& id) { return g_kept.count(id) != 0; }
 
@@ -236,6 +242,7 @@ void Clear() {
     g_table.Clear();
     g_kept.clear();
     g_written.clear();
+    g_refusedRules.clear();
     g_saidBound = false;
 }
 

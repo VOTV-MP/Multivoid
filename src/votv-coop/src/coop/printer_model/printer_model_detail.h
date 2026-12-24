@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace coop::net {
 class Session;
@@ -30,6 +31,7 @@ std::filesystem::path WorkRoot();
 coop::net::Session* Sess();
 
 namespace host {
+void SetForge(coop::printer_model::dev::ForgeFn fn);
 void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& dir);
 void SendRows(int slot);
 void Tick();
@@ -53,6 +55,7 @@ coop::content_fetch::Checked Check(const Id& id, const uint8_t* bytes, size_t le
 coop::content_fetch::Landed Land(const Id& id, void* product);
 void Told(coop::content_fetch::Told what, const Id& id, const char* rule);
 bool Holds(const Id& id);
+std::vector<std::string> RefusedRules();
 void Clear();
 }  // namespace guest
 

@@ -19,6 +19,10 @@ namespace coop::printer_models {
 // hash reads the model's files on the game thread, bounded by one folder.
 uint64_t ModelHash(const std::wstring& name);
 
+// The reads of model folders on this machine since the process began: each listing ModelHash made. A host with no
+// guest makes none. Game thread.
+uint64_t FoldersRead();
+
 // The folder <asset folder>\meshes\printer\<name> on this machine, "" when the name is not plain or there is no asset
 // folder; it need not stand.
 std::filesystem::path ModelDir(const std::wstring& name);

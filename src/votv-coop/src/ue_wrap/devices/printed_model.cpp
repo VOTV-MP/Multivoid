@@ -8,6 +8,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_procmesh.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cstring>
@@ -92,7 +93,7 @@ bool Read(void* actor, State& out) {
     out.hasLight = Get<void*>(actor, L"lightComponent") != nullptr;
     out.bites = Get<int32_t>(actor, L"bites");
     if (void* const mesh = Mesh(actor)) {
-        out.sections = CallInt(mesh, L"GetNumSections");
+        out.sections = E::procmesh::Sections(mesh);
         const int32_t hulls = Off(mesh, L"CollisionConvexElems");
         if (hulls >= 0) out.hulls = At<ArrayWords>(mesh, hulls).num;
     }

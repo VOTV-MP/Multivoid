@@ -111,6 +111,12 @@ bool BuildBox(void* proceduralMesh, int32_t section, const FVector& centre, cons
     return Call(proceduralMesh, h);
 }
 
+int32_t Sections(void* proceduralMesh) {
+    void* const fn = Fn(proceduralMesh, L"GetNumSections");
+    ParamFrame f(fn);
+    return fn && f.valid() && Call(proceduralMesh, f) ? f.Get<int32_t>(L"ReturnValue") : -1;
+}
+
 bool LocalBounds(void* comp, FVector& centre, FVector& half) {
     static BoundsLayout lay;
     static bool said = false;

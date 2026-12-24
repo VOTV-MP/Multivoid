@@ -683,6 +683,13 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/model_import_probe.cpp
     src/coop/dev/model_import_probe_cases.cpp
     src/coop/dev/model_import_probe_canon_cases.cpp
+    src/coop/dev/printer_model_drill.cpp
+    src/coop/dev/printer_model_drill_fixtures.cpp
+    src/coop/dev/printer_model_drill_host.cpp
+    src/coop/dev/printer_model_drill_client.cpp
+    src/coop/dev/printer_model_drill_client_print.cpp
+    src/coop/dev/printer_model_drill_client_arms.cpp
+    src/coop/dev/printer_model_forge.cpp
     src/coop/dev/rig_asset_folder.cpp
     src/coop/dev/basedmove_drill.cpp
     src/coop/dev/basedmove_drill_host.cpp

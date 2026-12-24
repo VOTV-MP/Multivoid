@@ -190,9 +190,15 @@ bool LastingYes(Kind kind) { return answer_rule::KeptYes(StandingNow(static_cast
 
 bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const answer_rule::Click& click, uint32_t upTo) {
     if (!g_client || hostKey != g_hostKey) return false;
+    // [dev] the model drill's red arm: every offered kind takes the button's one answer.
+    static const bool joined = config::ResolveFlag(config_registry::rows::prn_answers_joined);
     answer_rule::Applied applied[kKindCount];
-    for (size_t i = 0; i < kKindCount; ++i)
-        applied[i] = answer_rule::Apply(StandingNow(i), click.kind[i], click.button, click.remember, click.rememberMoved);
+    for (size_t i = 0; i < kKindCount; ++i) {
+        answer_rule::Choice choice = click.kind[i];
+        if (joined && choice.answer != Answer::Unasked)
+            choice.answer = click.button == answer_rule::Button::Download ? Answer::Yes : Answer::No;
+        applied[i] = answer_rule::Apply(StandingNow(i), choice, click.button, click.remember, click.rememberMoved);
+    }
     g_sessionKey = hostKey;
     Answer stored[kKindCount] = {};
     for (size_t i = 0; i < kKindCount; ++i) {
