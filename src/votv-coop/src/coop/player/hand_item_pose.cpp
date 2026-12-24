@@ -91,7 +91,7 @@ bool MeasureLocalHoldRelative(void* local, void* held, float outPos[3], float ou
 // the fallback this degrades to the camera-front placement, facing along the look.
 void DriveMirror(void* mirrorActor, coop::RemotePlayer* pup, const float relPos[3], const float relRot[3]) {
     ue_wrap::FVector eye{};
-    if (!pup->TryGetHeadPosition(eye)) return;   // no anchor this tick: the last placement stays
+    if (!pup->TryGetPlateAnchor(eye)) return;   // no anchor this tick: the last placement stays
     const ue_wrap::FVector fwd = pup->GetSyncedAimDirection();
     // A degenerate near-vertical aim keeps the last tick's placement.
     const float rl = std::sqrt(fwd.X * fwd.X + fwd.Y * fwd.Y);

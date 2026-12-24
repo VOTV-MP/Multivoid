@@ -123,7 +123,7 @@ void Update() {
         }
 
         ue_wrap::FVector head{};
-        if (!p->TryGetHeadPosition(head)) continue;   // no anchor: no plate this pass
+        if (!p->TryGetPlateAnchor(head)) continue;   // no anchor: no plate this pass
         ue_wrap::FVector2D screen{};
         const bool inFront = E::ProjectWorldToScreen(pc, head, screen, false);
 

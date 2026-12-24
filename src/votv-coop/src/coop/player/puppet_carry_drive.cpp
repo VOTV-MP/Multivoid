@@ -184,7 +184,7 @@ void Tick(coop::net::Session& s) {
             void* puppet = rp->GetActor();
             ue_wrap::FVector eye;
             // With neither the camera nor the head readable the handle keeps its last target.
-            if (E::ReadMainPlayerCameraLocation(puppet, eye) || rp->TryGetHeadPosition(eye)) {
+            if (E::ReadMainPlayerCameraLocation(puppet, eye) || rp->TryGetPlateAnchor(eye)) {
                 const ue_wrap::FVector fwd = rp->GetSyncedAimDirection();
                 const ue_wrap::FVector hold{ eye.X + fwd.X * kGrabLenCm,
                                              eye.Y + fwd.Y * kGrabLenCm,

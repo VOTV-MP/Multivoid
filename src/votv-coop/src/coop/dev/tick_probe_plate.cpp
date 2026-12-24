@@ -39,7 +39,7 @@ std::chrono::steady_clock::time_point g_turnedAt{};
 // The head a slot's plate hangs over, as coop/player/nameplate reads it. False for a slot with no puppet.
 bool HeadOf(int slot, ue_wrap::FVector& out) {
     coop::RemotePlayer* const puppet = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
-    return puppet && puppet->valid() && puppet->TryGetHeadPosition(out);
+    return puppet && puppet->valid() && puppet->TryGetPlateAnchor(out);
 }
 
 Errors Measure(void* controller) {

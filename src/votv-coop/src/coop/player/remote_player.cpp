@@ -728,7 +728,7 @@ bool RemotePlayer::TryGetEyePosition(ue_wrap::FVector& out) const {
     return true;
 }
 
-bool RemotePlayer::TryGetHeadPosition(ue_wrap::FVector& out) const {
+bool RemotePlayer::TryGetPlateAnchor(ue_wrap::FVector& out) const {
     out = {};
     if (!valid()) return false;
     // The anchor is the head bone (TryReadHeadBone; a bone-less mesh anchors at the component transform), lifted above
