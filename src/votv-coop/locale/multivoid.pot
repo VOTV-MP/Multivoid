@@ -3816,6 +3816,10 @@ msgstr ""
 msgid "Their volume, for you alone"
 msgstr ""
 
+#: src/coop/cheats/cheat_request.cpp
+msgid "There are too many creatures here already."
+msgstr ""
+
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."

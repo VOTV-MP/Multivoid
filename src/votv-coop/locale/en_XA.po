@@ -2928,6 +2928,9 @@ msgstr "[[Their voice, for you]]"
 msgid "Their volume, for you alone"
 msgstr "[[Their volume, for you alone]]"
 
+msgid "There are too many creatures here already."
+msgstr "[[There are too many creatures here already.]]"
+
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
 msgstr "[[These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember.]]"
