@@ -5349,6 +5349,16 @@ msgstr "接收 %1$s  %2$s"
 
 #: src/coop/content_policy/transfer_hud.cpp
 #, fuzzy, c-format
+msgid "downloading files from the server %1$llu of %2$llu   %3$s of %4$s"
+msgstr "正在从服务器下载文件 %1$llu/%2$llu   %3$s / %4$s"
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy, c-format
+msgid "downloading files from the server %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"
+msgstr "正在从服务器下载文件 %1$llu/%2$llu，失败 %5$llu 个   %3$s / %4$s"
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy, c-format
 msgid "downloading pictures %1$llu of %2$llu   %3$s of %4$s"
 msgstr "正在下载图片 %1$llu/%2$llu   %3$s / %4$s"
 

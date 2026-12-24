@@ -2,8 +2,8 @@
 // 12   2.1 MB of 8.4 MB". ui/net_stats_panel shows it above its own lines, in the game's lower right corner. It shows only
 // while a kind has Wants in flight, and a refusal is never shown as a download: a provider counts what it asked for, and a
 // failed id as failed ("1 failed"). MTA's transfer box has the same shape
-// (reference/mtasa-blue/Client/mods/deathmatch/logic/CTransferBox.cpp:42-65), and a kind that joins later (F1's printed
-// models) reports through the same call, with a sentence of its own.
+// (reference/mtasa-blue/Client/mods/deathmatch/logic/CTransferBox.cpp:42-65). Every kind reports through the same call:
+// pictures moving alone are named, anything else is "files from the server", with the numbers summed over the kinds.
 //
 // A provider PUSHES its numbers when its Wants or streams change (game thread); the panel reads a copy while Active.
 

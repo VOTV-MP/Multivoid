@@ -4498,6 +4498,16 @@ msgstr "приём %1$s  %2$s"
 
 #: src/coop/content_policy/transfer_hud.cpp
 #, c-format
+msgid "downloading files from the server %1$llu of %2$llu   %3$s of %4$s"
+msgstr "загружаются файлы с сервера: %1$llu из %2$llu   %3$s из %4$s"
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, c-format
+msgid "downloading files from the server %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"
+msgstr "загружаются файлы с сервера: %1$llu из %2$llu, не получилось: %5$llu   %3$s из %4$s"
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, c-format
 msgid "downloading pictures %1$llu of %2$llu   %3$s of %4$s"
 msgstr "загружаются картинки: %1$llu из %2$llu   %3$s из %4$s"
 

@@ -3417,6 +3417,14 @@ msgid "down %1$s  %2$s"
 msgstr "[[down %1$s  %2$s]]"
 
 #, c-format
+msgid "downloading files from the server %1$llu of %2$llu   %3$s of %4$s"
+msgstr "[[downloading files from the server %1$llu of %2$llu   %3$s of %4$s]]"
+
+#, c-format
+msgid "downloading files from the server %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"
+msgstr "[[downloading files from the server %1$llu of %2$llu, %5$llu failed   %3$s of %4$s]]"
+
+#, c-format
 msgid "downloading pictures %1$llu of %2$llu   %3$s of %4$s"
 msgstr "[[downloading pictures %1$llu of %2$llu   %3$s of %4$s]]"
 

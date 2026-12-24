@@ -4463,6 +4463,16 @@ msgstr ""
 
 #: src/coop/content_policy/transfer_hud.cpp
 #, c-format
+msgid "downloading files from the server %1$llu of %2$llu   %3$s of %4$s"
+msgstr ""
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, c-format
+msgid "downloading files from the server %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"
+msgstr ""
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, c-format
 msgid "downloading pictures %1$llu of %2$llu   %3$s of %4$s"
 msgstr ""
 

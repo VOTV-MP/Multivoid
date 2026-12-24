@@ -20,6 +20,41 @@ std::atomic<uint32_t> g_revision{0};
 
 bool InFlight(const Progress& p) { return p.total > p.done + p.failed; }
 
+// The line for `count` kinds in Kind order: the pictures are named while they alone move, with their own numbers, else
+// the numbers are summed over the kinds. 0 while nothing moves.
+size_t Write(char* buf, size_t size, const Progress* kinds, size_t count) {
+    constexpr size_t kPictures = static_cast<size_t>(Kind::Pictures);
+    buf[0] = '\0';
+    bool moving = false, others = false;
+    Progress sum;
+    for (size_t i = 0; i < count; ++i) {
+        const Progress& k = kinds[i];
+        sum.total += k.total;
+        sum.done += k.done;
+        sum.failed += k.failed;
+        sum.bytesTotal += k.bytesTotal;
+        sum.bytesDone += k.bytesDone;
+        if (!InFlight(k)) continue;
+        moving = true;
+        others = others || i != kPictures;
+    }
+    if (!moving) return 0;
+    const Progress& p = others ? sum : kinds[kPictures];
+    const std::string done = offer::BytesText(p.bytesDone), total = offer::BytesText(p.bytesTotal);
+    const int n = p.failed == 0
+        ? l10n::Fmt(buf, size,
+                    others ? l10n::T("downloading files from the server %1$llu of %2$llu   %3$s of %4$s")
+                           : l10n::T("downloading pictures %1$llu of %2$llu   %3$s of %4$s"),
+                    static_cast<unsigned long long>(p.done), static_cast<unsigned long long>(p.total), done.c_str(),
+                    total.c_str())
+        : l10n::Fmt(buf, size,
+                    others ? l10n::T("downloading files from the server %1$llu of %2$llu, %5$llu failed   %3$s of %4$s")
+                           : l10n::T("downloading pictures %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"),
+                    static_cast<unsigned long long>(p.done), static_cast<unsigned long long>(p.total), done.c_str(),
+                    total.c_str(), static_cast<unsigned long long>(p.failed));
+    return n < 0 ? 0 : static_cast<size_t>(n);
+}
+
 }  // namespace
 
 void Update(Kind kind, const Progress& progress) {
@@ -36,25 +71,15 @@ bool Active() { return g_active.load(std::memory_order_relaxed); }
 uint32_t Revision() { return g_revision.load(std::memory_order_acquire); }
 
 size_t Line(char* buf, size_t size) {
-    static_assert(kKindCount == 1, "a second kind brings its own sentence, and says how two stand together");
     if (size == 0) return 0;
     buf[0] = '\0';
     if (!Active()) return 0;
-    Progress p;
+    Progress kinds[kKindCount];
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        p = g_progress[static_cast<size_t>(Kind::Pictures)];
+        for (size_t i = 0; i < kKindCount; ++i) kinds[i] = g_progress[i];
     }
-    if (!InFlight(p)) return 0;
-    const std::string done = offer::BytesText(p.bytesDone), total = offer::BytesText(p.bytesTotal);
-    const int n = p.failed == 0
-        ? l10n::Fmt(buf, size, l10n::T("downloading pictures %1$llu of %2$llu   %3$s of %4$s"),
-                    static_cast<unsigned long long>(p.done), static_cast<unsigned long long>(p.total), done.c_str(),
-                    total.c_str())
-        : l10n::Fmt(buf, size, l10n::T("downloading pictures %1$llu of %2$llu, %5$llu failed   %3$s of %4$s"),
-                    static_cast<unsigned long long>(p.done), static_cast<unsigned long long>(p.total), done.c_str(),
-                    total.c_str(), static_cast<unsigned long long>(p.failed));
-    return n < 0 ? 0 : static_cast<size_t>(n);
+    return Write(buf, size, kinds, kKindCount);
 }
 
 bool RunSelftest() {
@@ -92,6 +117,25 @@ bool RunSelftest() {
         Update(Kind::Pictures, p);
         check(!Active() && Line(line, sizeof(line)) == 0, "a kind whose every id finished shows nothing");
         Update(Kind::Pictures, Progress{});
+
+        // Two kinds, on numbers of their own: the pictures first, then a second kind.
+        const auto says = [&line](const Progress (&kinds)[2], const char* what, const char* counts) {
+            const size_t len = Write(line, sizeof(line), kinds, 2);
+            const std::string said = line;
+            return len == said.size() && said.find(what) != std::string::npos && said.find(counts) != std::string::npos;
+        };
+        Progress two[2];
+        two[0].total = 12, two[0].done = 3;
+        two[1].total = 4, two[1].done = 4;
+        check(says(two, "downloading pictures", "3 of 12"), "while pictures alone move, they are named with their own numbers");
+        two[1].done = 2;
+        check(says(two, "files from the server", "5 of 16"), "with a second kind moving too, files, summed over the kinds");
+        two[0].done = 12;
+        check(says(two, "files from the server", "14 of 16"), "with the second kind alone moving, files, summed over the kinds");
+        two[0].failed = 1, two[0].done = 11, two[1].failed = 1, two[1].done = 1;
+        check(says(two, "files from the server", "2 failed"), "the failures are summed too");
+        two[0] = two[1] = Progress{};
+        check(Write(line, sizeof(line), two, 2) == 0 && line[0] == '\0', "with nothing moving there is no line");
 
         if (pass == total)
             UE_LOGI("transfer_hud selftest: ALL PASS (%d checks)", total);
