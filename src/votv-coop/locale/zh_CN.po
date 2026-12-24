@@ -1308,7 +1308,7 @@ msgstr "请关闭占用该文件的程序，然后重新启动游戏。"
 msgid "Clumps of garbage are dumped."
 msgstr "一堆堆垃圾团被倒出来。"
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/pause_players/pause_players_rights.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Co-op rules"
 msgstr "联机规则"

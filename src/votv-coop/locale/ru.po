@@ -1197,14 +1197,14 @@ msgstr "Закройте программу, которая удерживает
 msgid "Clumps of garbage are dumped."
 msgstr "Где-то вываливают кучи мусора."
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/pause_players/pause_players_rights.cpp src/ui/world_rules_window.cpp
 msgid "Co-op rules"
-msgstr "Правила кооператива"
+msgstr "Правила коопа"
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 #, c-format
 msgid "Co-op rules of %1$s's game. What you change here changes this game for everyone; your own settings stay as they are."
-msgstr "Правила кооператива игры игрока %1$s. Всё, что вы меняете здесь, меняет эту игру для всех; ваши собственные настройки остаются как есть."
+msgstr "Правила коопа в игре игрока %1$s. Всё, что вы меняете здесь, меняет эту игру для всех; ваши собственные настройки остаются как есть."
 
 #: src/ui/end_reason_dialog.cpp
 #, c-format

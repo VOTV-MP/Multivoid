@@ -109,7 +109,8 @@ void TellTruth(const Ports& p, Context& ctx, const Who& who, const std::string& 
         if (what == "run" && !line.inRun) continue;
         if (what != "run" && what != "clear" && what != line.token) continue;
         // Back to the usual answer: a line that runs the session and still says yes is worth a word.
-        if (clearing && line.part != rights::Part::Moderation && line.part != rights::Part::Together) continue;
+        const bool runs = line.part != rights::Part::World && line.part != rights::Part::Cheats;
+        if (clearing && !runs) continue;
         const bool asked = !clearing && answer != "no";
         const NodeDecl* decl = ctx.registry.FindNode(line.node);
         if (p.allows(who.id, line.node, decl != nullptr && decl->defaultGranted, false) == asked) continue;

@@ -432,20 +432,23 @@ bool BuildColumns(Block& b, void* body) {
     NS::AddHFill(cols, left, 1.f, NS::kFill, NS::kTop);
     if (void* s = NS::AddHFill(cols, right, 1.f, NS::kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, kColumnGapPx, 0.f, 0.f, 0.f);
-    struct Column {
+    // Two groups stand in the right column, so the two are about as long and the panel is no longer than the list beside it.
+    struct Group {
         void* box;
         const char* title;
+        R::Part first, second;
     };
-    const Column columns[] = {{left, l10n::T("Running the game")}, {right, l10n::T("In the world")}};
-    for (const Column& c : columns) {
-        void* const title = NS::AddText(c.box, Wide(c.title).c_str(), 12, NS::Accent(), NS::kJustLeft, 0.f);
+    const Group groups[] = {{left, l10n::T("Running the game"), R::Part::Moderation, R::Part::Together},
+                            {right, l10n::T("In the world"), R::Part::World, R::Part::World},
+                            {right, l10n::T("Co-op rules"), R::Part::Rules, R::Part::Rules}};
+    for (const Group& g : groups) {
+        void* const title = NS::AddText(g.box, Wide(g.title).c_str(), 12, NS::Accent(), NS::kJustLeft, 0.f);
         if (!title) return false;
         NS::SetSlotPadding(NS::SlotOf(title), P::off::UVerticalBoxSlot_Padding, 8.f, 2.f, 0.f, 2.f);
-    }
-    for (size_t i = 0; i < kLines; ++i) {
-        const R::Part part = R::kLines[i].part;
-        if (part == R::Part::Cheats) continue;
-        if (!BuildLine(b, part == R::Part::World ? right : left, i)) return false;
+        for (size_t i = 0; i < kLines; ++i) {
+            const R::Part part = R::kLines[i].part;
+            if ((part == g.first || part == g.second) && !BuildLine(b, g.box, i)) return false;
+        }
     }
     return true;
 }

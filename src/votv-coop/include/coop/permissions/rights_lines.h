@@ -20,7 +20,7 @@
 namespace coop::permissions::rights {
 
 // Which part of the screen a line stands in.
-enum class Part : uint8_t { Moderation, Together, World, Cheats };
+enum class Part : uint8_t { Moderation, Together, Rules, World, Cheats };
 
 // The answer to anybody but the host whose edit would give a right of coop/permissions/explicit_only.
 inline constexpr std::string_view kOnlyHostGives = L10N_MARK("Only the host gives this right.");
@@ -55,13 +55,13 @@ inline constexpr Line kLines[] = {
     {"bring", "multivoid.tphere", Part::Together, Usual::No, true, grants::Projected::Tphere,
      L10N_MARK("Bring players to them"), L10N_MARK("bring players to you"),
      L10N_MARK("For a friend who is stuck. Everyone is told."), nullptr},
-    {"rules", "multivoid.set", Part::Together, Usual::No, true, grants::Projected::Rules,
+    {"rules", "multivoid.set", Part::Rules, Usual::No, true, grants::Projected::Rules,
      L10N_MARK("Change the co-op rules"), L10N_MARK("change the co-op rules"),
      L10N_MARK("Voice range, the radio and which messages everybody sees are among them. Only for this game: your own "
                "settings stay."),
      nullptr},
     // Not part of `run`: who holds it can turn the cheats on for everyone.
-    {"cheats-switch", kCheatsSwitchNode, Part::Together, Usual::No, false, grants::Projected::CheatsSwitch,
+    {"cheats-switch", kCheatsSwitchNode, Part::Rules, Usual::No, false, grants::Projected::CheatsSwitch,
      L10N_MARK("Turn cheats on and off"), L10N_MARK("turn cheats on and off"),
      L10N_MARK("They can then turn cheats on for everyone, themselves included, and choose who may use them."), nullptr},
     {"print", gameplay_nodes::kPrinterUse.node, Part::World, Usual::Yes, false, grants::Projected::Print,

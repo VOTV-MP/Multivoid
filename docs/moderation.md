@@ -108,11 +108,11 @@ prop is an ordinary host spawn, expressed to every client by the prop lane; a cr
 
 For a guest the host has picked, under the voice part, and under "Player id" on Seen before, the host's page shows
 "What <name> may do in your game" (`ui/pause_players/pause_players_rights`): a check per line of the rights table
-(`coop/permissions/rights_lines`) in two columns, Running the game (kick, ban, mute, the crematorium, bring) and In the
-world (the 3D printer, removing and changing with the tool gun), the cheats row, and two buttons. A check shows what is
+(`coop/permissions/rights_lines`) in two columns, Running the game (kick, ban, mute, the crematorium, bring) beside In the
+world (the 3D printer, removing and changing with the tool gun) and Co-op rules (change them, the cheats switch), the cheats row, and two buttons. A check shows what is
 in force for that player, read by their id; a press asks for the other answer through `mv user <who> rights`, writing
 `default` when the answer without the player's own entry is already the wanted one (`coop/permissions/rights_view`).
-"Let them run the game" is pressed twice and gives the first five; "Take back what I gave" removes what the host gave
+"Let them run the game" is pressed twice and gives the first column and the right to change the co-op rules; "Take back what I gave" removes what the host gave
 that player for good, the permanent yes entries, cheats included, and leaves a no and the timed, context and wildcard
 entries. The reply line under the page says the outcome, or the command's own lines where a group, a context, a
 wildcard or a timed entry still decides; after a take-back those lines stand in place of "Taken back" and name the

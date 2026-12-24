@@ -1178,7 +1178,7 @@ msgstr ""
 msgid "Clumps of garbage are dumped."
 msgstr ""
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/pause_players/pause_players_rights.cpp src/ui/world_rules_window.cpp
 msgid "Co-op rules"
 msgstr ""
 
