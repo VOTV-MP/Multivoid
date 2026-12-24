@@ -43,8 +43,8 @@ CFG_ENUM(printer_model_drill, "printer_model_drill", "dev", "none", "none|print|
     "3D printer models cross to a guest and are judged by what the engine holds. print (content.custom=ask; with --rejoin, "
     "--rejoin-marker \"printer-model-drill: CLIENT leaving\", --rejoin-env VOTVCOOP_PRINTER_MODEL_DRILL_LIFE=2): a box, the "
     "model while it prints, the product a model; then files landing on a box in the hand and on a flying one; then the same "
-    "guest again with no byte asked. join (ask): the offer lists pictures and models, models yes, pictures no, and a reopened "
-    "window's Download changes nothing. off (content.custom=all): off shows boxes, all shows models, an edited lamp prints a "
+    "guest again with no byte asked. join (ask): the offer lists pictures and models, models yes, pictures no, the running "
+    "job's printer shows its model, and a reopened window's Download changes nothing. off (content.custom=all): off shows boxes, all shows models, an edited lamp prints a "
     "second lamp. bad (content.custom=all, prn_forge=1 on the host): six forged files are each refused by their rule. The drill "
     "writes its models (pmd<process id>...) into the host's rig folder and removes them.")
 CFG_INT(printer_model_drill_life, "printer_model_drill_life", "dev", 1, 1, 2, "VOTVCOOP_PRINTER_MODEL_DRILL_LIFE",

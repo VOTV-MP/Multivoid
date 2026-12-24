@@ -1,6 +1,7 @@
 // coop/dev/printer_model_drill_client_arms.cpp -- the guest's steps of the join arm (a window that lists pictures and
-// models, answered apart and held over a reopen), the off arm (boxes under off, models under all, two lamps for an edited
-// cfg) and the bad arm (six broken files refused by rule). See coop/dev/printer_model_drill.h.
+// models, answered apart and held over a reopen, and the running job's mirror), the off arm (boxes under off, models under
+// all, two lamps for an edited cfg) and the bad arm (six broken files refused by rule, with no frame held up by reading
+// them). See coop/dev/printer_model_drill.h.
 
 #include "printer_model_drill_client.h"
 
@@ -15,6 +16,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <deque>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -34,10 +36,14 @@ namespace SM  = coop::content_policy::server_memory;
 namespace {
 
 constexpr double kFrameMaxMs = 100.0;
+constexpr size_t kBaseFrames = 600;   // timed before the host is asked for the six, and the most kept to compare with
 
 bool g_modeSet = false;
 uint32_t g_six[6] = {};
-double g_worstMs = 0.0;
+std::deque<double> g_before;          // ms of the frames before the first forged object stood here, the newest last
+int g_windowFrames = 0;               // frames from that one to the sixth refusal
+double g_windowMs = 0.0;              // and the worst of them
+bool g_baseSaid = false, g_window = false, g_windowShut = false;
 std::optional<std::chrono::steady_clock::time_point> g_lastTick;
 
 // ---- the join arm -----------------------------------------------------------------------------------------------------------
@@ -68,11 +74,16 @@ bool AnswersStand() {
 
 void Applied() {
     if (AnswersStand()) {
-        CGo(C::Models);
+        CGo(C::JoinMirror);
     } else if (Ticks() > kSettleTicks) {
         Fail("models yes, pictures no was answered, and pictures stand %d, models %d (1 yes, 2 no)",
              static_cast<int>(CP::AnswerInForce(CP::Kind::Pictures)), static_cast<int>(CP::AnswerInForce(CP::Kind::Models)));
     }
+}
+
+// After the yes: the mirror of the running job, which this joiner was handed, draws the model on its printer.
+void JoinMirror() {
+    if (JobSaid() && MirrorShows()) CGo(C::Models);
 }
 
 bool BothShow() {
@@ -184,19 +195,36 @@ void OffB() {
 
 // ---- the bad arm ------------------------------------------------------------------------------------------------------------
 
-// The longest gap between two of the drill's ticks, from the arm's start: a frame that read a forged file is one of them.
+// The gap since the drill's last tick: a frame before the first forged object stood here, or one of those from it to the
+// sixth refusal, among them every frame that read a forged file.
 void TimeFrame() {
+    if (g_windowShut) return;
     const auto now = std::chrono::steady_clock::now();
-    if (g_lastTick) g_worstMs = std::max(g_worstMs, std::chrono::duration<double, std::milli>(now - *g_lastTick).count());
+    g_window = g_window || Boxes() > 0;
+    if (g_lastTick) {
+        const double ms = std::chrono::duration<double, std::milli>(now - *g_lastTick).count();
+        if (g_window) {
+            ++g_windowFrames;
+            g_windowMs = std::max(g_windowMs, ms);
+        } else {
+            g_before.push_back(ms);
+            if (g_before.size() > kBaseFrames) g_before.pop_front();
+        }
+    }
     g_lastTick = now;
+    g_windowShut = MD::dev::RefusedRules().size() >= 6;
 }
 
 void Six() {
-    if (!g_lastTick && !MD::dev::RefusedRules().empty()) {
-        Invalid("a forged file was refused before the guest's frames were timed");
+    TimeFrame();
+    if (!g_window && !MD::dev::RefusedRules().empty()) {
+        Invalid("a forged file was refused before any forged object stood here");
         return;
     }
-    TimeFrame();
+    if (!g_baseSaid && g_before.size() >= kBaseFrames) {
+        g_baseSaid = true;
+        Say("bad-timed");
+    }
     std::string rest;
     if (!Rest("six ", &rest)) {
         Late("the host's six objects were never said", kJoinBoundMs);
@@ -215,6 +243,10 @@ void Six() {
 
 void Refused() {
     TimeFrame();
+    if (Landed(CP::Kind::Models)) {  // the six are all this arm offers
+        Fail("a forged file passed the guest's check");
+        return;
+    }
     int models = 0, boxes = 0;
     for (const uint32_t eid : g_six) {
         Shape s;
@@ -248,11 +280,21 @@ void Refused() {
         Fail("%d of the six stayed boxes", boxes);
         return;
     }
-    if (g_worstMs > kFrameMaxMs) {
-        Fail("a frame of %.0f ms while the forged files were read", g_worstMs);
+    // Against the worst of as many frames just before, so a box that hitches anyway is no finding.
+    const size_t n = std::min(static_cast<size_t>(g_windowFrames), g_before.size());
+    if (n == 0) {
+        Invalid("no frame was timed before the first forged object stood here");
         return;
     }
-    Fact("six refused, six boxes, worst frame %.0f ms", g_worstMs);
+    double base = 0.0;
+    for (size_t i = g_before.size() - n; i < g_before.size(); ++i) base = std::max(base, g_before[i]);
+    if (g_windowMs > kFrameMaxMs && g_windowMs > 2.0 * base) {
+        Fail("a frame of %.0f ms while the forged files were read, and %.0f ms at worst in the %zu frames before",
+             g_windowMs, base, n);
+        return;
+    }
+    Fact("six refused, six boxes; worst frame %.0f ms of %d from the first forged object to the sixth refusal, %.0f ms of "
+         "the %zu before", g_windowMs, g_windowFrames, base, n);
     Say("done bad");
     Finish();
 }
@@ -263,6 +305,7 @@ bool ArmsStep(C c) {
     switch (c) {
     case C::Window: Window(); return true;
     case C::Applied: Applied(); return true;
+    case C::JoinMirror: JoinMirror(); return true;
     case C::Models: Models(); return true;
     case C::Reopened: Reopened(); return true;
     case C::Nothing: Nothing(); return true;
@@ -284,7 +327,10 @@ void ArmsCleanup() {
 
 void ArmsReset() {
     for (uint32_t& e : g_six) e = 0;
-    g_worstMs = 0.0;
+    g_before.clear();
+    g_windowFrames = 0;
+    g_windowMs = 0.0;
+    g_baseSaid = g_window = g_windowShut = false;
     g_lastTick.reset();
 }
 

@@ -8,6 +8,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/printer_model_forge.h"
 #include "coop/dev/rig_asset_folder.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -80,8 +81,8 @@ bool RigRoot() {
     return true;
 }
 
-// A printed object of the model of `key`, stood `ahead` and `aside` cm of the host's player and loaded with its own cfg.
-// Its element id, 0 with INVALID said.
+// A printed object of the model of `key`, stood `ahead` and `aside` cm of the host's player and loaded with its own cfg,
+// with the fixture's two sections and a texture on each. Its element id, 0 with INVALID said.
 uint32_t Stand(const char* key, float ahead, float aside) {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
@@ -94,6 +95,11 @@ uint32_t Stand(const char* key, float ahead, float aside) {
     PD::State s;
     if (!a || !PD::Load(a, true) || !PD::Read(a, s) || !s.loaded || s.sections != kModelSections) {
         Invalid("the host's printed object of model %s did not load two sections", key);
+        return 0;
+    }
+    if (s.diffuseSizes.size() != static_cast<size_t>(kModelSections) ||
+        !std::all_of(s.diffuseSizes.begin(), s.diffuseSizes.end(), [](int width) { return width > 0; })) {
+        Invalid("the host's printed object of model %s holds no two textures", key);
         return 0;
     }
     const auto eid = coop::element::Registry::Get().EidForActor(a);
@@ -138,15 +144,15 @@ bool Print(const char* key) {
     return true;
 }
 
-// The running job's line: the printer, the model, and what the host's printer draws.
-void SayJob() {
+// The running job's lines: the printer, the model of `key` it prints, and what the host's printer draws.
+void SayJob(const char* key) {
     Shape mesh;
     void* const m = PrinterMesh(ActorOfEid(g_printer));
     if (!m || PX::Sections(m) != kModelSections || !PX::LocalBounds(m, mesh.centre, mesh.half)) {
         Invalid("the host's printer mesh does not draw the model");
         return;
     }
-    const std::wstring model = ModelName("a");
+    const std::wstring model = ModelName(key);
     char line[220];
     std::snprintf(line, sizeof(line), "pmesh %d %.1f %.1f %.1f", PX::Sections(m), mesh.half.X, mesh.half.Y, mesh.half.Z);
     Say(line);
@@ -175,11 +181,13 @@ void Start(coop::net::Session& s) {
     }
     SweepModels(g_root);
     bool ok = true;
-    if (arm == Arm::Print) ok = WriteModel(g_root, "a", 5000) && WriteModel(g_root, "b", 3000) && WriteModel(g_root, "z", 1000);
-    // c is the larger, so its job outlasts the guest's boot.
+    // a is the small one, so a print of it ends soon; c is the larger, so its job outlasts the guest's boot.
+    if (arm == Arm::Print)
+        ok = WriteModel(g_root, "a", 5000, kPrintedHalfCm) && WriteModel(g_root, "b", 3000) && WriteModel(g_root, "z", 1000);
     if (arm == Arm::Join)
-        ok = WriteModel(g_root, "a", 5000) && WriteModel(g_root, "b", 3000) && WriteModel(g_root, "c", 1500, 25.f);
-    if (arm == Arm::Off) ok = WriteModel(g_root, "a", 5000);
+        ok = WriteModel(g_root, "a", 5000, kPrintedHalfCm) && WriteModel(g_root, "b", 3000) &&
+             WriteModel(g_root, "c", 1500, 25.f);
+    if (arm == Arm::Off) ok = WriteModel(g_root, "a", 5000, kPrintedHalfCm);
     if (arm == Arm::Bad) {
         if (!coop::config::ResolveFlag(::coop::config_registry::rows::prn_forge)) {
             Invalid("the bad arm needs prn_forge=1 on the host");
@@ -219,6 +227,7 @@ void Guest(coop::net::Session& s) {
             Invalid("the running job ended before the guest joined");
             return;
         }
+        SayJob("c");
         SayObjects("ab", kJoinKeys);
         HGo(H::Done);
         return;
@@ -231,6 +240,10 @@ void Guest(coop::net::Session& s) {
         }
         return;
     case Arm::Bad: {
+        if (!Seen("bad-timed")) {  // the guest times its frames before the six, to compare with those of their reading
+            Late("the guest never timed its frames", kJoinBoundMs);
+            return;
+        }
         std::string line = "six";
         const char* const keys[] = {"bad1", "bad2", "bad3", "bad4", "bad5", "bad6"};
         for (int i = 0; i < 6; ++i) {
@@ -262,7 +275,7 @@ void Job(coop::net::Session& s) {
         HGo(H::Guest);
         return;
     }
-    if (ArmOf() == Arm::Print) SayJob();
+    if (ArmOf() == Arm::Print) SayJob("a");
     HGo(H::End);
 }
 
@@ -331,32 +344,36 @@ void Lone(coop::net::Session& s) {
 
 // The guest is gone: the host prints alone.
 void AloneAfter() {
+    g_ticks = 0;
     if (Print("a")) HGo(H::AlonePrint);
 }
 
-// Until the print ends or the guest is back: the print ran with nothing read, and what stood for the guest is as it was.
+// The print alone is watched to its end, and some ticks past it, with no guest: nothing was read, and what stood for the
+// guest is as it was. A guest back sooner leaves the end unwatched.
 void AlonePrint(coop::net::Session& s) {
-    if (!s.connected() && !NothingRead("after the last left")) return;
+    if (s.connected()) {
+        Invalid(g_aloneJob ? "the guest came back before the print alone ended"
+                           : "the guest came back before the host's print alone started");
+        return;
+    }
+    if (!NothingRead("after the last left")) return;
     PS::HostJobView v;
     const bool running = PS::HostJob(v) && v.printerEid == g_printer;
-    if (running) g_aloneJob = true;
-    if (!s.connected() && (running || !g_aloneJob)) {
+    g_aloneJob = g_aloneJob || running;
+    if (running || !g_aloneJob) {
         Late("the host's print alone never ended", kPrintBoundMs);
         return;
     }
-    if (!g_aloneJob) {
-        Invalid("the guest came back before the host's print alone started");
-        return;
-    }
+    if (++g_ticks < kSettleTicks) return;
     for (int i = 0; i < 3; ++i) {
         Shape now;
         if (!ReadShape(ActorOfEid(g_obj[i]), now) || now.s.sections != g_atLeave[i].s.sections ||
-            now.s.hulls != g_atLeave[i].s.hulls || !now.s.loaded) {
+            now.s.hulls != g_atLeave[i].s.hulls) {
             Fail("the host's object %c is not as it was when the guest left", "abc"[i]);
             return;
         }
     }
-    Fact("with no guest after the last left: the host printed, and nothing was read");
+    Fact("with no guest after the last left: the host printed to the end, and nothing was read");
     HGo(H::Rejoin);
 }
 
@@ -372,6 +389,10 @@ void Progress() {
 
 void HostStep(coop::net::Session& s) {
     Progress();
+    if (ArmOf() == Arm::Bad && coop::dev::printer_model_forge::Failed()) {
+        Invalid("a forged file could not be made on the host");
+        return;
+    }
     switch (g_h) {
     case H::Start:
         Start(s);
@@ -428,10 +449,13 @@ void HostStep(coop::net::Session& s) {
         const char* const done = arm == Arm::Print ? "done kept" : arm == Arm::Join ? "done join" : arm == Arm::Off ? "done off" : "done bad";
         if (Seen(done))
             Pass(arm == Arm::Print  ? "a box, the model while it printed, the product a model; landed in the hand and in flight "
-                                      "with one hull; the guest came back with no byte asked; with no guest nothing was read"
-                 : arm == Arm::Join ? "the window listed pictures and models, models yes and pictures no held over a reopen"
+                                      "with one hull; the guest came back with no byte asked; with no guest, before any joined "
+                                      "and through a whole print after the last left, no model folder was read"
+                 : arm == Arm::Join ? "the window listed pictures and models, the running job's mirror showed its model, and "
+                                      "models yes and pictures no held over a reopen"
                  : arm == Arm::Off  ? "off showed boxes, all showed models, the edited lamp printed a second lamp"
-                                    : "six forged files were each refused by their rule, boxes stayed, no frame over 100 ms");
+                                    : "six forged files were each refused by their rule, boxes stayed, and no frame of their "
+                                      "reading was over both 100 ms and twice the worst before");
         else Late("the guest never said it was done", kPrintBoundMs);
         return;
     }

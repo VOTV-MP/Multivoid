@@ -9,4 +9,7 @@ namespace coop::dev::printer_model_forge {
 // Hands coop/printer_model the forge when the knob is on. Game thread, once per install.
 void Install();
 
+// Whether a file the forge should have broken could not be made, so the model's own file goes. Any thread.
+bool Failed();
+
 }  // namespace coop::dev::printer_model_forge

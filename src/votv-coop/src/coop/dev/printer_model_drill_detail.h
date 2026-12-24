@@ -24,6 +24,9 @@ constexpr int kFollowTicks = 600;             // game ticks an effect may take o
 constexpr int kSettleTicks = 30;              // game ticks before a settled thing is read again
 constexpr float kTolCm = 1.f;                 // bounds here against the host's
 constexpr int kModelSections = 2;             // a fixture model's: its obj holds two usemtl runs
+// The half side of model a, the one printed. A print draws each 2.5 cm layer of the model line by line, so its length
+// grows with about the cube of the side: 156 s were measured at 32 cm, and 12 cm comes out near a tenth of that.
+constexpr float kPrintedHalfCm = 6.f;
 
 enum class Arm : uint8_t { None, Print, Join, Off, Bad };
 Arm ArmOf();
@@ -76,8 +79,8 @@ bool DiffShape(char tag, const Shape& here, std::string* diff);
 std::wstring ModelName(const char* key);
 // Removes what a killed run left in the rig's printer folder (the folders pmd<digit>...).
 void SweepModels(const std::wstring& rigRoot);
-// A two-material cube with its mtl, two pictures with a pHYs chunk and a lamp cfg of `lamp` candela. A cube of side s
-// prints in about s^3 / 250 seconds. False with INVALID said.
+// A two-material cube with its mtl, two pictures with a pHYs chunk and a lamp cfg of `lamp` candela. False with INVALID
+// said.
 bool WriteModel(const std::wstring& rigRoot, const char* key, int lamp, float halfCm = 16.f);
 bool WriteLamp(const std::wstring& rigRoot, const char* key, int lamp);
 // A picture hung on a frame the host spawns, ticked: 0 working, 1 hung, -1 INVALID said.

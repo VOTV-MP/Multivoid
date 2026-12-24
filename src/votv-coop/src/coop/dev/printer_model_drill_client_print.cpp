@@ -68,38 +68,10 @@ float g_speed = 0.f;
 bool g_bLanded = false, g_cLanded = false, g_answeredKept = false;
 int g_settled = 0;
 
-// Printed objects here that hold a section but no loaded model: a box.
-int Boxes() {
-    int n = 0;
-    if (void* const cls = OI::ClassByName(L"printedObject_C"))
-        OI::ForEachInstance(cls, [](void* c, void* obj, int32_t) {
-            if (!obj || !R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
-            PD::State s;
-            if (PD::Read(obj, s) && !s.loaded && s.sections >= 1) ++*static_cast<int*>(c);
-        }, &n);
-    return n;
-}
-
 // ---- the job ------------------------------------------------------------------------------------------------------------
 
 void Job() {
-    std::string job, mesh;
-    if (!Rest("job ", &job) || !Rest("pmesh ", &mesh)) {
-        Late("the host's job was never said", kPrintBoundMs);
-        return;
-    }
-    std::istringstream in(job), m(mesh);
-    std::string hash, name;
-    if (!(in >> g_jobEid >> hash >> name) || !(m >> g_wantSections >> g_wantHalf[0] >> g_wantHalf[1] >> g_wantHalf[2])) {
-        Invalid("the host's job line did not parse");
-        return;
-    }
-    g_hash = std::strtoull(hash.c_str(), nullptr, 16);
-    g_name = PM::FromUtf8(name.data(), name.size());
-    if (PM::HasModel(g_name)) {
-        Invalid("the guest's own library holds the printed model");
-        return;
-    }
+    if (!JobSaid()) return;
     if (const int boxes = Boxes()) {
         Invalid("%d box(es) stood in the guest's world before the print", boxes);
         return;
@@ -163,26 +135,7 @@ void Listed() {
 }
 
 void Mirror() {
-    int sections = 0;
-    ue_wrap::FVector half{};
-    bool real = false;
-    if (!MirrorMesh(sections, half, real)) {
-        Invalid("the job ended before its model could be shown on the guest's printer");
-        return;
-    }
-    if (MD::StandingOf(g_hash, g_name).where != MD::Standing::Where::Host) {
-        Late("the printed model never landed", kPrintBoundMs);
-        return;
-    }
-    const float off = std::max<float>({std::fabs(half.X - g_wantHalf[0]), std::fabs(half.Y - g_wantHalf[1]),
-                                std::fabs(half.Z - g_wantHalf[2])});
-    if (sections == g_wantSections && off <= kTolCm) {
-        Fact("the model on the printer while it prints: %d section(s), bounds within %.1f cm of the host's", sections, off);
-        CGo(C::Product);
-    } else if (Ticks() > kMirrorTicks) {
-        Fail("the model landed and the printing mesh holds %d section(s), not %d, %.1f cm off the host's bounds", sections,
-             g_wantSections, off);
-    }
+    if (MirrorShows()) CGo(C::Product);
 }
 
 void Product() {
@@ -310,7 +263,7 @@ void Swap() {
     }
     if (!sc.s.loaded) {
         g_speed = speed;
-        if (speed < kFlyFloorCmS) E::SetComponentLinearVelocity(PD::Mesh(c), 0.f, 0.f, kFlyCmS);
+        if (speed < kFlyFloorCmS && E::SetComponentLinearVelocity(PD::Mesh(c), 0.f, 0.f, kFlyCmS)) g_speed = kFlyCmS;
     }
     if (sb.s.loaded && !g_bLanded) {
         g_bLanded = true;
@@ -406,6 +359,62 @@ void Kept() {
 }
 
 }  // namespace
+
+int Boxes() {
+    int n = 0;
+    if (void* const cls = OI::ClassByName(L"printedObject_C"))
+        OI::ForEachInstance(cls, [](void* c, void* obj, int32_t) {
+            if (!obj || !R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+            PD::State s;
+            if (PD::Read(obj, s) && !s.loaded && s.sections >= 1) ++*static_cast<int*>(c);
+        }, &n);
+    return n;
+}
+
+bool JobSaid() {
+    std::string job, mesh;
+    if (!Rest("job ", &job) || !Rest("pmesh ", &mesh)) {
+        Late("the host's job was never said", kPrintBoundMs);
+        return false;
+    }
+    std::istringstream in(job), m(mesh);
+    std::string hash, name;
+    if (!(in >> g_jobEid >> hash >> name) || !(m >> g_wantSections >> g_wantHalf[0] >> g_wantHalf[1] >> g_wantHalf[2])) {
+        Invalid("the host's job line did not parse");
+        return false;
+    }
+    g_hash = std::strtoull(hash.c_str(), nullptr, 16);
+    g_name = PM::FromUtf8(name.data(), name.size());
+    if (PM::HasModel(g_name)) {
+        Invalid("the guest's own library holds the printed model");
+        return false;
+    }
+    return true;
+}
+
+bool MirrorShows() {
+    int sections = 0;
+    ue_wrap::FVector half{};
+    bool real = false;
+    if (!MirrorMesh(sections, half, real)) {
+        Invalid("the job ended before its model could be shown on the guest's printer");
+        return false;
+    }
+    if (MD::StandingOf(g_hash, g_name).where != MD::Standing::Where::Host) {
+        Late("the printed model never landed", kPrintBoundMs);
+        return false;
+    }
+    const float off = std::max<float>({std::fabs(half.X - g_wantHalf[0]), std::fabs(half.Y - g_wantHalf[1]),
+                                std::fabs(half.Z - g_wantHalf[2])});
+    if (sections == g_wantSections && off <= kTolCm) {
+        Fact("the model on the printer while it prints: %d section(s), bounds within %.1f cm of the host's", sections, off);
+        return true;
+    }
+    if (Ticks() > kMirrorTicks)
+        Fail("the model landed and the printing mesh holds %d section(s), not %d, %.1f cm off the host's bounds", sections,
+             g_wantSections, off);
+    return false;
+}
 
 bool PrintStep(C c) {
     switch (c) {

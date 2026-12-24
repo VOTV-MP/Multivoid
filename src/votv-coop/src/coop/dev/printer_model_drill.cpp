@@ -183,7 +183,9 @@ void* PrinterMesh(void* printer) {
 
 void SayObject(char tag, uint32_t eid, const std::wstring& model) {
     Shape shape;
-    if (!ReadShape(ActorOfEid(eid), shape) || !shape.s.loaded) {
+    // By its sections, not `loaded`: the game builds a printer's product through loadFromPrinter, which leaves that flag
+    // unset, and only `load` (a save's restore, or ours) writes it.
+    if (!ReadShape(ActorOfEid(eid), shape) || shape.s.sections != kModelSections) {
         Invalid("the host's object %c (eid %u) does not hold its model", tag, eid);
         return;
     }

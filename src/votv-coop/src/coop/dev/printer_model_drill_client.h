@@ -1,6 +1,6 @@
 // coop/dev/printer_model_drill_client.h (the src tree, private) -- what the guest's half of the printer model drill shares:
 // printer_model_drill_client (its steps' state, the offer window and what it reads of the host's objects),
-// printer_model_drill_client_print (the print arm: the job, the held and the flying box, the rejoin) and
+// printer_model_drill_client_print (the print arm: the job and its mirror, the held and the flying box, the rejoin) and
 // printer_model_drill_client_arms (join, off, bad). Nothing outside coop/dev includes it.
 
 #pragma once
@@ -19,7 +19,7 @@ enum class C {
     Job, Box, Answer, Listed, Mirror, Product,              // print
     HeldFind, Walk, Grab, HeldListed, Swap, Keep,           // print: a box held and one flying
     Kept,                                                   // print: after the rejoin
-    Window, Applied, Models, Reopened, Nothing,             // join
+    Window, Applied, JoinMirror, Models, Reopened, Nothing, // join
     OffA, OffBox, OffBack, OffB,                            // off
     Six, Refused                                            // bad
 };
@@ -44,6 +44,13 @@ bool ListsUp(coop::content_policy::offer_prompt::Snapshot& snap, bool pictures);
 void Download(const coop::content_policy::offer_prompt::Snapshot& snap, bool pictures, bool models);
 bool StartsTicked(const coop::content_policy::offer_prompt::Snapshot& snap, size_t kind);
 uint32_t Landed(coop::content_policy::Kind kind);
+
+// The running job's mirror on this guest's printer. JobSaid takes the host's two lines of the job, MirrorShows judges the
+// mesh against them once the model has landed. Each is false while it may still come, and with a verdict said.
+bool JobSaid();
+bool MirrorShows();
+// Printed objects here that hold a section but no loaded model: a box.
+int Boxes();
 
 // Each runs its own steps; false for a step that is not its.
 bool PrintStep(C c);

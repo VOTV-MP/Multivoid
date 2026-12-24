@@ -18,6 +18,7 @@
 
 #include "ue_wrap/core/log.h"
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -34,6 +35,8 @@ constexpr uint32_t kShortBy = 16;            // bytes the obj entry announces sh
 constexpr int      kCfgLines = 100000;
 constexpr size_t   kIhdrAt = 16;             // a PNG's width, behind its signature and its IHDR's length and type
 constexpr size_t   kIhdrCrcAt = 29;
+
+std::atomic<bool> g_failed{false};  // written on the module's worker, read by the drill on the game thread
 
 PM::Entry Text(PM::Role role, const std::string& text) {
     PM::Entry e;
@@ -103,6 +106,7 @@ void Forge(const std::wstring& name, PM::Tree& tree, PM::Converted& made) {
                coop::net::Sha256(forged.data(), forged.size(), id) && tree.Write(OutRel(id), forged);
     }
     if (!done) {
+        g_failed = true;
         UE_LOGW("printer_model_forge: model bad%d could not be forged -- its own file goes", k);
         return;
     }
@@ -117,5 +121,7 @@ void Forge(const std::wstring& name, PM::Tree& tree, PM::Converted& made) {
 void Install() {
     if (coop::config::ResolveFlag(coop::config_registry::rows::prn_forge)) PM::dev::SetForge(&Forge);
 }
+
+bool Failed() { return g_failed; }
 
 }  // namespace coop::dev::printer_model_forge
