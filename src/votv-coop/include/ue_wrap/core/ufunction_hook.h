@@ -113,4 +113,8 @@ void DebugForEachHook(HookVisitor visit, void* ctx);
 // Arm or disarm an installed pre hook, as SetArmed does a post hook. Game thread.
 bool SetArmed(void* ufunction, PreNativeCallback cb, bool armed);
 
+// For game_thread::RunOffThreadSelftest: hooks the made-up function `fn`, calls it once through the hook and takes the
+// hook away again. How many times the callback ran, or -1 when the hook was refused.
+int SelftestCall(void* fn);
+
 }  // namespace ue_wrap::ufunction_hook

@@ -36,6 +36,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/core/uobject_listeners.h"
 #include "ue_wrap/engine/actor_end_play.h"
 #include "ue_wrap/engine/save_to_slot_hook.h"
@@ -326,6 +327,7 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
                     tid, bootTid, tid != bootTid ? "DIFFERENT thread -- OK" : "SAME -- WRONG",
                     n);
             UE_LOGI("==== GAME-THREAD CONTEXT: LIVE ====");
+            ue_wrap::game_thread::RunOffThreadSelftest(&ue_wrap::ufunction_hook::SelftestCall);
             // The local boot hook, when this box has one; nothing in the public build.
 #ifdef VOTVCOOP_HAS_LOCAL_BOOT_HOOK
             coop::local_boot::OnGameThreadLive();

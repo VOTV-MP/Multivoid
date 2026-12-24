@@ -151,6 +151,7 @@ void __fastcall NativeThunk(void* context, void* stack, void* result) {
     s.original(context, stack, result);
     // Disarmed, or a re-entrant cb -> skip (no double-convert from a nested spawn).
     if (!s.armed.load(std::memory_order_relaxed) || !s.cb || t_inCb) return;
+    if (ue_wrap::game_thread::SkipOffThread(s.ufunction, "after-native", /*mayCancel=*/false)) return;
     // FFrame::Object is the actor whose bytecode is executing -- the SOURCE entity for a spawn
     // issued from its ubergraph -- and Node and Locals are the function and storage of that
     // frame. Read after the forward: stepping the parameters moves the frame's code pointer and
@@ -446,6 +447,22 @@ bool InstallPreHook(const facts::Resolved& fn, PreNativeCallback cb, bool armed)
     const bool ok = InstallPreHookFn(fn.Fn(), cb, armed);
     fn.Row()->NoteUse(facts::kUseNativeHook, ok);
     return ok;
+}
+
+int SelftestCall(void* fn) {
+    static int s_seen;
+    s_seen = 0;
+    auto* const funcSlot = FuncSlotOf(fn);
+    *funcSlot = [](void*, void*, void*) {};
+    const int n = g_slotCount;
+    if (!InstallPostHookFn(fn, [](void*, void*, void*) { ++s_seen; }, /*armed=*/true)) return -1;
+    (*funcSlot)(nullptr, nullptr, nullptr);
+    g_slots[n].armed.store(false, std::memory_order_relaxed);
+    g_slots[n].ufunction = nullptr;
+    g_slots[n].cb = nullptr;
+    g_slots[n].original = nullptr;
+    g_slotCount = n;
+    return s_seen;
 }
 
 }  // namespace ue_wrap::ufunction_hook

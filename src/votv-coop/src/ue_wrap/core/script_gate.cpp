@@ -198,6 +198,7 @@ __declspec(noinline) std::uintptr_t __fastcall LoopDetour(void* ctx, void* stack
         if (GT::IsGameThread()) g_callsGT.fetch_add(1, std::memory_order_relaxed);
     }
     void* fn = Read<void*>(stack, P::off::FFrame_Node);
+    if (!fn) return g_trampoline(ctx, stack, result);   // a frame that names no function is nobody's watch
     const std::uint64_t fnKey = reinterpret_cast<std::uintptr_t>(fn);
     const Entry* hit = g_fnWatches.load(std::memory_order_relaxed) > 0 ? FirstMatch(g_fnTable, fnKey, fn) : nullptr;
     std::uint64_t nameKey = 0;

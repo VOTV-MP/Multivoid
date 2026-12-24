@@ -23,6 +23,7 @@
 #include <deque>
 #include <mutex>
 #include <string>
+#include <thread>
 
 namespace ue_wrap::game_thread {
 
@@ -201,6 +202,20 @@ void ClearObserverSlot(ObserverSlot table[], std::atomic<int>& activeCounter,
     }
 }
 
+// The functions whose watchers were passed over off the game thread (SkipOffThread), each said once; full, the rest pass
+// unsaid. The selftest's made-up function stands in no line, and its switch lets that function's watchers run anywhere.
+std::atomic<void*> g_offThreadSeen[64]{};
+std::atomic<bool>  g_offThreadTestOff{false};
+alignas(16) uint8_t g_selftestFn[0x200]{};
+
+void SayOffThread(void* function, const char* kind, bool mayCancel) {
+    const std::wstring name = reflection::IsLive(function) ? reflection::ToString(reflection::NameOf(function)) : L"<gone>";
+    if (mayCancel)
+        UE_LOGE("game_thread: '%ls' was called off the game thread; its %s was not asked and the game's function ran", name.c_str(), kind);
+    else
+        UE_LOGW("game_thread: '%ls' was called off the game thread; its %s watcher did not run", name.c_str(), kind);
+}
+
 // The posted-task queue. A task is pulled out under the lock, then run unlocked, so a task
 // may post without deadlocking.
 std::mutex g_queueMutex;
@@ -324,6 +339,7 @@ namespace detail {
 // ends when every live entry was found, so an N-entry table pays N loads instead of the table
 // size. The empty-table and Bloom rejects already ran inline in the detour.
 bool FireInterceptorsMatched(void* self, void* function, void* params) {
+    // The thread is asked once a slot has matched, so a call nobody watches pays nothing for it.
     const int active = g_interceptorActive.load(std::memory_order_acquire);
     int found = 0;
     for (int i = 0; i < kMaxInterceptors && found < active; ++i) {
@@ -331,6 +347,7 @@ bool FireInterceptorsMatched(void* self, void* function, void* params) {
         if (!tgt) continue;
         ++found;
         if (tgt != function) continue;
+        if (SkipOffThread(function, "interceptor", /*mayCancel=*/true)) return false;
         UFunctionInterceptor cb = g_interceptors[i].cb.load(std::memory_order_relaxed);
         if (cb && SafeCallInterceptor(cb, self, params, function)) return true;
     }
@@ -351,6 +368,7 @@ void FireObserversMatched(bool post, void* self, void* function, void* params) {
         if (!tgt) continue;
         ++found;
         if (tgt != function) continue;
+        if (SkipOffThread(function, phase, /*mayCancel=*/false)) return;
         ProcessEventObserverFn cb = table[i].cb.load(std::memory_order_relaxed);
         if (cb) SafeCallObserver(cb, self, function, params, phase);
     }
@@ -411,6 +429,57 @@ void Post(Task task) {
 bool IsGameThread() {
     const unsigned long gt = D::g_gameThreadId.load(std::memory_order_relaxed);
     return gt != 0 && gt == ::GetCurrentThreadId();
+}
+
+bool SkipOffThread(void* function, const char* kind, bool mayCancel) {
+    if (IsGameThread()) return false;
+    if (function == g_selftestFn && g_offThreadTestOff.load(std::memory_order_relaxed)) return false;
+    // Said once a function: the first caller takes the slot, and the game thread reads the name.
+    for (auto& slot : g_offThreadSeen) {
+        void* seen = slot.load(std::memory_order_relaxed);
+        if (seen == nullptr && slot.compare_exchange_strong(seen, function, std::memory_order_relaxed)) {
+            if (function != g_selftestFn) Post([function, kind, mayCancel] { SayOffThread(function, kind, mayCancel); });
+            break;
+        }
+        if (seen == function) break;
+    }
+    return true;
+}
+
+bool RunOffThreadSelftest(int (*nativeSeen)(void* function)) {
+    static int s_seen = 0, s_asked = 0;
+    const ProcessEventObserverFn watch = [](void*, void*, void*) { ++s_seen; };
+    const UFunctionInterceptor cancel = [](void*, void*) { ++s_asked; return true; };
+    void* const fn = g_selftestFn;
+    // A native function by its flags, which is all a registration reads of it.
+    *reinterpret_cast<uint32_t*>(g_selftestFn + ue_wrap::profile::off::UFunction_FunctionFlags) = ue_wrap::profile::off::FUNC_Native;
+    int failed = 0;
+    auto round = [&](const char* where, int want, bool elsewhere) {
+        s_seen = s_asked = 0;
+        bool cancelled = false;
+        int native = -1;
+        auto call = [&] {
+            cancelled = D::FireInterceptorsMatched(nullptr, fn, nullptr);
+            D::FireObserversMatched(true, nullptr, fn, nullptr);
+            native = nativeSeen(fn);
+        };
+        if (elsewhere) std::thread(call).join(); else call();
+        if (s_seen == want && s_asked == want && native == want && cancelled == (want != 0)) return;
+        ++failed;
+        UE_LOGE("game_thread: off-thread selftest FAIL %s: watcher ran %d, canceller ran %d, after-native ran %d (want %d), "
+                "cancelled=%d", where, s_seen, s_asked, native, want, cancelled ? 1 : 0);
+    };
+    if (!SetInterceptorSlot(fn, cancel) ||
+        !SetObserverSlot(g_postObservers, D::g_postObserverActive, D::g_postBloom, fn, watch)) ++failed;
+    round("on the game thread", 1, false);
+    round("on another thread", 0, true);
+    g_offThreadTestOff.store(true, std::memory_order_relaxed);
+    round("on another thread with the test off", 1, true);
+    g_offThreadTestOff.store(false, std::memory_order_relaxed);
+    ClearInterceptorSlot(fn, cancel);
+    ClearObserverSlot(g_postObservers, D::g_postObserverActive, fn, watch);
+    if (!failed) UE_LOGI("game_thread: off-thread selftest ALL PASS (3 rounds)");
+    return failed == 0;
 }
 
 unsigned long long TasksRun() { return g_tasksRun.load(std::memory_order_relaxed); }

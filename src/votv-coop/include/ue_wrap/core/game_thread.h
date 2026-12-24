@@ -82,6 +82,17 @@ bool IsGameThread();
 // false-positive at boot. The predicate ue_wrap/core/hot_path_guard.h fires on.
 bool IsDefinitelyOffGameThread();
 
+// Asked where a call the engine makes has matched one of our watches: true off the game thread, where the watcher must
+// not run, since it reads our tables and the engine, and neither may be read there. The first such call of each function
+// is said in the log by its name (an error when `mayCancel`: the game's own function then runs although a watcher might
+// have refused it). `kind` is a literal. Any thread.
+bool SkipOffThread(void* function, const char* kind, bool mayCancel);
+
+// The boot check of the test above, on a made-up function: a watcher and a canceller run on this thread, stay silent on
+// another, and run there once the test is switched off (so the check is known to see a watcher that runs). `nativeSeen`
+// is ufunction_hook::SelftestCall, the same question asked of an after-native hook. Game thread.
+bool RunOffThreadSelftest(int (*nativeSeen)(void* function));
+
 // The one function the dispatcher runs before each drain's tasks, refusal window or not, under the
 // tasks' own fault firewall: the object index's budgeted drain, so every task from the first after
 // boot reads an index fed by the engine's notifications. Null clears it. Any thread; set at boot.
@@ -115,7 +126,7 @@ uint32_t AbsorbedFaultsOnThisThread();
 // substitute a body for specific objects (filtered on `self` inside cb): suppressing client-side
 // NPC spawns, cancelling the client's weather schedulers. Per dispatch the cost is a Bloom
 // rejection for a non-intercepted function and a count-bounded walk on a hit. Registration is
-// an atomic store. An interceptor may post tasks, which run at the next outermost dispatch; a
+// an atomic store. It is asked on the game thread only (SkipOffThread). An interceptor may post tasks, which run at the next outermost dispatch; a
 // UFunction it calls dispatches nested in the one it intercepts, and fires the interceptors again.
 using UFunctionInterceptor = bool(*)(void* self, void* params);
 // Capacity is registration-time only; the per-dispatch walk is count-bounded behind the Bloom
@@ -141,8 +152,8 @@ void UnregisterInterceptor(void* targetUFunction, UFunctionInterceptor cb);
 // observe one UFunction and every cb fires; keyed on the target alone, a second registrant once
 // silently replaced the first. The hot path walks the table bounded by the live count, with no
 // allocation and no hashing, so the size costs memory only (two tables of 256 slots, 8 KB).
-// Registration is an atomic store. The callback fires on the dispatching thread, which is
-// usually the game thread and sometimes a task-graph worker for parallel animation.
+// Registration is an atomic store. The callback fires on the game thread only: a call from another
+// thread passes without it (SkipOffThread).
 using ProcessEventObserverFn = void(*)(void* self, void* function, void* params);
 inline constexpr int kMaxObservers = 256;
 
