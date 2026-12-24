@@ -520,6 +520,7 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/death_state_probe.cpp
     src/harness/autotest/autotest_death.cpp
     src/harness/autotest/death_badsun_arm.cpp
+    src/harness/autotest/death_fade_arm.cpp
     src/harness/autotest/autotest_puppetframe.cpp
     src/harness/autotest/autotest_ragdoll.cpp
     src/harness/autotest/autotest_ragdoll_spawn_probe.cpp

@@ -13,6 +13,7 @@
 #include "harness/autotest.h"
 
 #include "harness/autotest/death_badsun_arm.h"
+#include "harness/autotest/death_fade_arm.h"
 #include "harness/autotest/death_state_probe.h"
 
 #include "coop/net/session.h"
@@ -398,6 +399,8 @@ DWORD WINAPI DeathTestThread(LPVOID) {
     const uint32_t protEnded0 = coop::revive_protection::EndedCount();
     auto hitDone = std::make_shared<std::atomic<int>>(0);
     auto hitOk = std::make_shared<int>(0);
+    DeathFadeArm fade;  // D19
+    if (coopArm) fade.Start();
     GT::Post([hitDone, hitOk, lethal] {
         void* mp = coop::players::Registry::Get().Local();
         // blood=true: it gates the addEffect('bloodLoss') block, one of the two reds the revive
@@ -464,7 +467,7 @@ DWORD WINAPI DeathTestThread(LPVOID) {
         const long long dt = static_cast<long long>(::GetTickCount64() - tHit);
         if (p.haveState && p.dead && tDead < 0) tDead = dt;
         if (p.haveState && p.isRagdoll && tRagdoll < 0) tRagdoll = dt;
-        if (p.blackScreenInViewport && tBlack < 0) tBlack = dt;
+        if (p.blackScreenInViewport && tBlack < 0) { tBlack = dt; fade.ShootBeforeRevive(); }
         if (tBlack >= 0 && p.blackScreenInViewport) tBlackGone = -1;
         else if (tBlack >= 0 && tBlackGone < 0) tBlackGone = dt;
         if (p.haveWorld && !p.inGameplay && tTravel < 0) tTravel = dt;
@@ -777,6 +780,7 @@ DWORD WINAPI DeathTestThread(LPVOID) {
         }
     }
 
+    fade.Finish(g_pass, g_fail);
     UE_LOGI("death_test: VERDICT %s (%d pass / %d fail) -- health %.2f -> %.2f",
             g_fail == 0 ? "PASS" : "FAIL", g_pass, g_fail, hpBefore, last.health);
     UE_LOGI("death_test: DONE");
