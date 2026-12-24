@@ -27,7 +27,10 @@ On a client the mirror is the game's actor with its brain parked: the AI timers 
 the movement tick off, with the actor tick kept where the class's tick is per-viewer cosmetic,
 such as the wisp's fade and bob (`ue_wrap/actors/kerfur`, `ue_wrap/actors/wisp`). The zombie family, the fossilhound
 and the eight coloured wisps go further: a mirror's event graph is refused but for what a viewer sees (the footstep, the
-hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brain`; the wisps' effects on a guest, `wisp_field` and `wisp_touch` `[V]`). The Geom Octa is parked the other way
+hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brain`; the wisps' effects on a guest, `wisp_field` and `wisp_touch` `[V]`). What a parked
+creature shows on the host from inside a run its mirror refuses (a sound, an effect, a montage, an audio
+component's play or stop, a particle burst) crosses as `CreatureShow` and is played on the mirror `[?]`
+(`creature_show_host`, `creature_show_copy`). The Geom Octa is parked the other way
 round: its BeginPlay, tick, timelines and sounds run on a mirror, with its actor tick kept for the turn toward its
 target, and only the twelve entries that decide (the wander, the target, the leave, the fire verdict) are refused
 `[V]` (`octa_drill`). What the host decides crosses as `GeomOctaEvent` (`coop/creatures/geom_octa_sync` on the
@@ -277,6 +280,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `DingusFound` | the host to all and to a joiner | a dingus's save key: it is found, so each peer marks its copies under it |
 | `KerfurDressState`, `KerfurDressIntent` | the host to all; a client to the host | an Omega's whole outfit (up to eight rows), with a flag for a pat to show; a client's pat (the put-on and take-off ride `PropActRequest`) |
 | `KerfurCommandAnswer` | the host to the requester | the host's refusal of a command (busy, gone, murderous, out of reach, queue full, not an Omega, unavailable) or its wait for a body of the sender, as an enum the client words itself |
+| `CreatureShow` | the host to all and to a joiner | a parked creature's id and one show of it: a sound or an effect at a place, a montage, an audio component's play or stop, a particle burst, a look `[V]` |
 
 ## Late join
 
@@ -286,6 +290,9 @@ and pose after the load tail settles; a kerfur turned on during the window arriv
 whose spawn names the off-prop to retire. The roach infestation is re-sent as pages. A stalker
 that another peer owns keeps announcing itself, so a joiner picks it up on its next keepalive. A
 wisp in flight is transient and owes nothing. Every Omega's outfit is sent to the joiner at its ready edge.
+A creature's running montage, looping sound and look are read from it and sent to the joiner behind its
+spawn; on his side they wait for the mirror's bind, and a montage goes on from where the host's has come
+to `[V]` (`show_drill`).
 
 ## Known limits
 

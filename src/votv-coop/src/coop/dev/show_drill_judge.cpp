@@ -441,15 +441,7 @@ bool ReadMontage(void* mesh, int& section, float& position) {
     CP::PlayingMontage playing{};
     if (!mesh || !CP::ActiveMontage(mesh, playing)) return false;
     position = playing.position;
-    section = -1;
-    const int sections = CP::MontageSections(playing.montage);
-    for (int i = 0; i < sections; ++i) {
-        const R::FName name = CP::MontageSectionName(playing.montage, i);
-        if (name.ComparisonIndex == playing.section.ComparisonIndex && name.Number == playing.section.Number) {
-            section = i;
-            break;
-        }
-    }
+    section = CP::MontageSectionIndex(playing.montage, playing.section);
     return true;
 }
 

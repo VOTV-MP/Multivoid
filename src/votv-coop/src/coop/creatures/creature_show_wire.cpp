@@ -28,7 +28,7 @@ constexpr Spec kSpecs[N::kCreatureShowOps] = {
     // asset atten component section | place turn scale volume pitch position value | flags
     {R, O, U, U, true, false, false, true, true, false, false, 0},    // SoundAt
     {R, U, U, U, true, true, true, false, false, false, false, 0},    // EffectAt
-    {R, U, R, O, false, false, false, false, true, true, false, 0},   // Montage
+    {R, U, R, O, false, false, false, false, true, true, false, N::kCreatureShowLooping},  // Montage
     {O, U, R, U, false, false, false, true, true, false, false,
      N::kCreatureShowRestart | N::kCreatureShowLooping},              // AudioPlay
     {U, U, R, U, false, false, false, false, false, false, false, 0},  // AudioStop
@@ -93,13 +93,14 @@ N::CreatureShowPayload EffectAt(uint32_t eid, uint16_t tag, uint16_t asset, cons
 }
 
 N::CreatureShowPayload Montage(uint32_t eid, uint16_t tag, uint16_t asset, uint8_t component, uint16_t section,
-                               float rate, float position) {
+                               float rate, float position, bool looping) {
     N::CreatureShowPayload p = Base(eid, N::kCreatureShowMontage, tag);
     p.asset = asset;
     p.component = component;
     p.section = section;
     p.pitch = rate;
     p.position = position;
+    p.flags = looping ? N::kCreatureShowLooping : 0;
     return p;
 }
 
@@ -195,7 +196,7 @@ bool RunSelftest() {
     const float scale[3] = {1.f, 1.f, 2.f};
     const N::CreatureShowPayload sound = SoundAt(kEid, kTag, 3, N::kCreatureShowNone, place, 10.f, 1.f);
     const N::CreatureShowPayload effect = EffectAt(kEid, kTag, 2, place, turn, scale);
-    const N::CreatureShowPayload montage = Montage(kEid, kTag, 4, 1, 2, 1.5f, 0.25f);
+    const N::CreatureShowPayload montage = Montage(kEid, kTag, 4, 1, 2, 1.5f, 0.25f, false);
     const N::CreatureShowPayload play = AudioPlay(kEid, kTag, N::kCreatureShowNone, 0, 1.f, 0.5f, true, true);
     const N::CreatureShowPayload stop = AudioStop(kEid, kTag, 0);
     const N::CreatureShowPayload burst = Burst(kEid, kTag, 5, place, true);
@@ -205,8 +206,11 @@ bool RunSelftest() {
     want("a sound with an attenuation", Check(SoundAt(kEid, kTag, 3, 1, place, 1.f, 1.f)), Reject::None);
     want("an effect at a place", Check(effect), Reject::None);
     want("a montage", Check(montage), Reject::None);
-    want("a montage with no section", Check(Montage(kEid, kTag, 4, 1, N::kCreatureShowNone, 1.f, 0.f)), Reject::None);
+    want("a montage with no section", Check(Montage(kEid, kTag, 4, 1, N::kCreatureShowNone, 1.f, 0.f, false)),
+         Reject::None);
+    want("a looping montage", Check(Montage(kEid, kTag, 4, 1, 2, 1.f, 0.f, true)), Reject::None);
     want("an audio component's play", Check(play), Reject::None);
+    want("a play that names an asset", Check(AudioPlay(kEid, kTag, 3, 0, 1.f, 1.f, false, false)), Reject::None);
     want("an audio component's stop", Check(stop), Reject::None);
     want("a burst", Check(burst), Reject::None);
     want("a look", Check(look), Reject::None);
@@ -239,6 +243,16 @@ bool RunSelftest() {
     bad("a sound naming a section", sound, [](P& p) { p.section = 0; }, Reject::Section);
     bad("a look past the last place", look, [](P& p) { p.section = N::kCreatureShowLooks; }, Reject::Section);
     bad("a look of no place", look, [](P& p) { p.section = N::kCreatureShowNone; }, Reject::Section);
+    bad("a peer's eid", sound, [](P& p) { p.eid = coop::element::kHostRangeSize; }, Reject::Eid);
+    bad("an effect naming a component", effect, [](P& p) { p.component = 0; }, Reject::Component);
+    bad("a montage with an attenuation", montage, [](P& p) { p.atten = 0; }, Reject::Atten);
+    bad("a play naming an attenuation", play, [](P& p) { p.atten = 0; }, Reject::Atten);
+    bad("a play naming a section", play, [](P& p) { p.section = 0; }, Reject::Section);
+    bad("a stop with a flag", stop, [](P& p) { p.flags = N::kCreatureShowRestart; }, Reject::Flags);
+    bad("a burst naming an asset", burst, [](P& p) { p.asset = 3; }, Reject::Asset);
+    bad("a look naming an asset", look, [](P& p) { p.asset = 3; }, Reject::Asset);
+    bad("a look naming an attenuation", look, [](P& p) { p.atten = 0; }, Reject::Atten);
+    bad("a look naming a component", look, [](P& p) { p.component = 0; }, Reject::Component);
     bad("a montage with a place", montage, [](P& p) { p.place[0] = 1.f; }, Reject::Unnamed);
     bad("a sound with a turn", sound, [](P& p) { p.turn[1] = 1.f; }, Reject::Unnamed);
     bad("a sound with a scale", sound, [](P& p) { p.scale[2] = 1.f; }, Reject::Unnamed);

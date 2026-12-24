@@ -115,15 +115,18 @@ struct Act {
     float volume = 0.f;
     float pitch = 0.f;
     float position = 0.f;
-    R::FName section{};
+    R::FName section{};  // a montage call's starting section; none for a state, placed by its position
+    R::FName plays{};    // the section a montage plays or starts
 };
 
 // What is kept per creature that has shown something or was enrolled while the hooks are on.
 struct Creature {
     ue_wrap::CachedObjRef actor;
     N::IntentBucket acts, states;
-    uint64_t marked = 0;      // the components whose state is to be read again, by their index in the lists
-    bool looksMarked = false;
+    // What is to be read again, for every guest (place 0) or for the guest of a slot alone.
+    uint64_t marked[N::kMaxPeers] = {};  // components, by their index in the lists
+    uint16_t looksMarked = 0;            // a bit per slot
+    uint64_t nextRead = 0;               // no read of the marked before it
     uint8_t looksSent = 0;    // a bit per look's place that was broadcast
     int32_t looks[N::kCreatureShowLooks] = {};
 };
@@ -134,6 +137,7 @@ struct AudioCall {
     int depth = 0;
     bool restart = false;
     bool stopped = false;
+    bool played = false;  // Play or Activate, with no stop after it
 };
 
 // An act made inside a birth, kept until the creature's EntitySpawn is sent.
@@ -151,6 +155,7 @@ constexpr size_t kMaxBirthActs = 64;
 constexpr size_t kMaxCreatures = 128;  // past it, the ones whose actor died are dropped
 constexpr size_t kMaxUnlisted = 32;
 constexpr size_t kMaxComponents = 64;  // the marks' width
+constexpr uint64_t kRereadMs = 125;    // between two reads of a creature's marked states
 
 N::Session* g_session = nullptr;
 bool g_armed = false;
@@ -218,10 +223,10 @@ Creature& RecordOf(uint32_t eid, void* actor) {
 
 // ---- Encoding and sending ----
 
-// The place of `asset` among the lists' assets of `kind`, -1 when it is in none.
-int ListedAt(const T::Lists& lists, void* asset, T::AssetKind kind) {
+// The place of `asset` among the lists' assets of `kind`, -1 when it is in none; `note` has one in no list named.
+int ListedAt(const T::Lists& lists, void* asset, T::AssetKind kind, bool note = true) {
     const int at = T::AssetIndex(lists, asset);
-    if (at < 0) NoteUnlisted(asset);
+    if (at < 0 && note) NoteUnlisted(asset);
     return at >= 0 && lists.assets[at].kind == kind ? at : -1;
 }
 
@@ -254,22 +259,16 @@ bool Encode(const T::Lists& lists, void* creature, uint32_t eid, const Act& act,
     case N::kCreatureShowMontage: {
         asset = ListedAt(lists, act.asset, T::AssetKind::Montage);
         if (asset < 0) break;
-        uint16_t section = N::kCreatureShowNone;
-        if (act.section.ComparisonIndex != 0 || act.section.Number != 0) {
-            const int sections = CP::MontageSections(act.asset);
-            for (int i = 0; i < sections; ++i) {
-                const R::FName name = CP::MontageSectionName(act.asset, i);
-                if (name.ComparisonIndex != act.section.ComparisonIndex || name.Number != act.section.Number) continue;
-                section = static_cast<uint16_t>(i);
-                break;
-            }
-        }
-        out = W::Montage(eid, tag, static_cast<uint16_t>(asset), at, section, act.pitch, act.position);
+        const int from = CP::MontageSectionIndex(act.asset, act.section);
+        const int plays = CP::MontageSectionIndex(act.asset, act.plays);  // a call that names none starts the first
+        out = W::Montage(eid, tag, static_cast<uint16_t>(asset), at,
+                         from < 0 ? N::kCreatureShowNone : static_cast<uint16_t>(from), act.pitch, act.position,
+                         CP::MontageSectionLoops(act.asset, plays < 0 ? 0 : plays));
         return true;
     }
     case N::kCreatureShowAudioPlay:
         // A sound no list holds is the component's own: the copy plays what its component holds.
-        asset = act.asset ? ListedAt(lists, act.asset, T::AssetKind::Sound) : -1;
+        asset = act.asset ? ListedAt(lists, act.asset, T::AssetKind::Sound, /*note=*/false) : -1;
         out = W::AudioPlay(eid, tag, asset < 0 ? N::kCreatureShowNone : static_cast<uint16_t>(asset), at, act.volume,
                            act.pitch, act.restart, act.looping);
         return true;
@@ -321,7 +320,7 @@ void Send(void* creature, uint32_t eid, const Act& act, int slot) {
                                   : record.acts.Take(kCreatureBudget, now) && g_allActs.Take(kAllBudget, now);
     if (affordable && Put(p, slot)) return;
     if (!state) return Drop(affordable ? Why::Refused : Why::Budget);
-    if (p.component < kMaxComponents) record.marked |= uint64_t{1} << p.component;
+    if (p.component < kMaxComponents) record.marked[slot < 0 ? 0 : slot] |= uint64_t{1} << p.component;
     g_anyMarked = true;
 }
 
@@ -370,9 +369,13 @@ void NoteAudio(int verb, void* creature, void* component, int depth, bool reset)
     }
     if (verb == kAudioStop || verb == kDeactivate) {
         call->stopped = true;
+        call->played = false;
     } else if (verb == kAudioPlay || verb == kActivate) {
         call->stopped = false;
+        call->played = true;
         call->restart = call->restart || verb == kAudioPlay || reset;
+    } else if (!call->restart) {  // SetSound starts a playing component over
+        call->restart = ue_wrap::engine::IsAudioComponentPlaying(component);
     }
 }
 
@@ -420,6 +423,7 @@ void OnCall(int verb, void* context, const uint8_t* parms) {
         act.pitch = H::ReadParam<float>(parms, at[kPitch], 1.f);
         act.position = H::ReadParam<float>(parms, at[kPosition], 0.f);
         act.section = H::ReadParam<R::FName>(parms, at[kSection], R::FName{});
+        act.plays = act.section;
     } else {
         act.op = N::kCreatureShowSoundAt;
         act.volume = H::ReadParam<float>(parms, at[kVolume], 1.f);
@@ -486,8 +490,8 @@ void SendState(void* creature, uint32_t eid, const T::Lists& lists, size_t index
         act.op = N::kCreatureShowMontage;
         act.asset = playing.montage;
         act.pitch = playing.rate;
-        act.position = playing.position;
-        act.section = playing.section;
+        act.position = playing.position;  // absolute in the montage: it places the copy in its section
+        act.plays = playing.section;
     } else if (CP::IsAudioComponent(component)) {
         if (ue_wrap::engine::IsAudioComponentPlaying(component)) {
             act.op = N::kCreatureShowAudioPlay;
@@ -561,14 +565,15 @@ void SendLooks(void* creature, uint32_t eid, const B::Family& family, int slot, 
         if (!ReadLook(creature, look, value)) continue;
         const uint8_t bit = static_cast<uint8_t>(1u << i);
         if (!all && (record.looksSent & bit) && record.looks[i] == value) continue;
+        const int who = slot < 0 ? 0 : slot;
         if (value < look.min || value > look.max) {
             Drop(Why::Invalid);
             continue;
         }
         const N::CreatureShowPayload p = W::Look(eid, lists->tag, static_cast<uint16_t>(i), value);
         if (!record.states.Take(kCreatureBudget, coop::net::NowMs()) || !Put(p, slot)) {
-            record.looksSent &= static_cast<uint8_t>(~bit);  // read again, and sent to all
-            record.looksMarked = true;
+            if (slot < 0) record.looksSent &= static_cast<uint8_t>(~bit);  // read again, and sent to all
+            record.looksMarked |= static_cast<uint16_t>(1u << who);
             g_anyMarked = true;
         } else if (slot < 0) {
             record.looks[i] = value;
@@ -587,22 +592,38 @@ void SendStates(void* creature, uint32_t eid, const B::Family& family, int slot)
     SendLooks(creature, eid, family, slot, /*all=*/true);
 }
 
+bool Marked(const Creature& record) {
+    for (const uint64_t m : record.marked)
+        if (m) return true;
+    return record.looksMarked != 0;
+}
+
+// The marked states, each read for whom it did not reach; a creature's once in kRereadMs at most, asked first.
 void ReadMarked() {
     g_anyMarked = false;
+    const uint64_t now = coop::net::NowMs();
     for (auto& [eid, record] : g_creatures) {
-        if (!record.marked && !record.looksMarked) continue;
+        if (!Marked(record)) continue;
+        if (now < record.nextRead) {
+            g_anyMarked = true;
+            continue;
+        }
+        record.nextRead = now + kRereadMs;
         void* const creature = record.actor.Get();
         if (!creature) continue;
         const T::Lists* const lists = T::Peek(R::ClassOf(creature));
         const B::Family* const family = B::ParkedFamilyOf(R::ClassOf(creature));
-        const uint64_t marked = record.marked;
-        const bool looks = record.looksMarked;
-        record.marked = 0;
-        record.looksMarked = false;
-        if (!lists || !family) continue;
-        for (size_t i = 0; i < lists->components.size() && i < kMaxComponents; ++i)
-            if (marked & (uint64_t{1} << i)) SendState(creature, eid, *lists, i, -1, /*marked=*/true);
-        if (looks) SendLooks(creature, eid, *family, -1, /*all=*/false);
+        for (int who = 0; who < N::kMaxPeers; ++who) {
+            const uint64_t marked = record.marked[who];
+            const bool looks = (record.looksMarked & (1u << who)) != 0;
+            record.marked[who] = 0;
+            record.looksMarked &= static_cast<uint16_t>(~(1u << who));
+            if (!lists || !family) continue;
+            const int slot = who ? who : -1;
+            for (size_t i = 0; i < lists->components.size() && i < kMaxComponents; ++i)
+                if (marked & (uint64_t{1} << i)) SendState(creature, eid, *lists, i, slot, /*marked=*/true);
+            if (looks) SendLooks(creature, eid, *family, slot, /*all=*/slot >= 0);
+        }
     }
 }
 
@@ -651,7 +672,8 @@ void OnRunEnd(void* creature, int depth) {
         if (void* const component = call.component.Get()) {
             Act act;
             act.component = component;
-            if (ue_wrap::engine::IsAudioComponentPlaying(component)) {
+            // A one-shot out of the host's hearing ends at once: it was played all the same.
+            if (call.played || ue_wrap::engine::IsAudioComponentPlaying(component)) {
                 act.op = N::kCreatureShowAudioPlay;
                 act.restart = call.restart;
                 act.asset = CP::AudioSound(component);
@@ -754,6 +776,14 @@ void OnDisconnect() {
     for (uint32_t& n : g_dropped) n = 0;
     g_sent = 0;
     Clear();
+}
+
+void OnPeerLeft(int slot) {
+    if (slot <= 0 || slot >= N::kMaxPeers) return;
+    for (auto& [eid, record] : g_creatures) {
+        record.marked[slot] = 0;
+        record.looksMarked &= static_cast<uint16_t>(~(1u << slot));
+    }
 }
 
 void SetSentObserver(SentObserver observer) { g_observer = observer; }

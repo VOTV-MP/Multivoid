@@ -9,6 +9,7 @@
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // NpcMirrors
 #include "coop/element/npc.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "npc_mirror_families.h"  // ParkedFamilyOf, the row's look
 
@@ -61,8 +62,13 @@ std::unordered_set<void*> g_tagSaid;  // classes whose lists differ, each said o
 bool g_inApply = false;  // [dev] a show is being played now
 std::unordered_map<uint32_t, uint32_t> g_received;  // [dev] eid -> shows come, while the drill is on
 
+// A state waiting for its copy, and when it came.
+struct Held {
+    N::CreatureShowPayload p;
+    uint64_t at;
+};
 // eid -> the states waiting for its copy, the newest of each place.
-std::unordered_map<uint32_t, std::vector<N::CreatureShowPayload>> g_held;
+std::unordered_map<uint32_t, std::vector<Held>> g_held;
 
 void Refuse(Miss why, const N::CreatureShowPayload& p) {
     const uint32_t n = ++g_missed[static_cast<int>(why)];
@@ -89,6 +95,16 @@ uint32_t PlaceOf(const N::CreatureShowPayload& p) {
     return 0x20000u | p.component;
 }
 
+void Unhold(std::vector<Held>& states, uint32_t place) {
+    for (auto s = states.begin(); s != states.end(); ++s) {
+        if (PlaceOf(s->p) != place) continue;
+        states.erase(s);
+        return;
+    }
+}
+
+// MTA's client drops an RPC for an element it lacks (reference/mtasa-blue/Client/mods/deathmatch/logic/rpc/
+// CPedRPCs.cpp:250-251), its state rides in the add packet; here a copy binds after its spawn.
 void Hold(const N::CreatureShowPayload& p) {
     if (coop::dev::show_red::DropsHeld()) return;
     auto it = g_held.find(p.eid);
@@ -98,22 +114,17 @@ void Hold(const N::CreatureShowPayload& p) {
             Refuse(Miss::HeldFull, p);
             return;
         }
-        it = g_held.emplace(p.eid, std::vector<N::CreatureShowPayload>{}).first;
+        it = g_held.emplace(p.eid, std::vector<Held>{}).first;
         UE_LOGI("creature_show: CLIENT eid=%u has no bound copy -- its states wait for the bind", p.eid);
     }
-    std::vector<N::CreatureShowPayload>& states = it->second;
-    const uint32_t place = PlaceOf(p);
-    for (auto s = states.begin(); s != states.end(); ++s) {
-        if (PlaceOf(*s) != place) continue;
-        states.erase(s);
-        break;
-    }
+    std::vector<Held>& states = it->second;
+    Unhold(states, PlaceOf(p));
     if (states.size() >= kMaxHeld) {
         ++g_heldDropped;
         Refuse(Miss::HeldFull, p);
         return;
     }
-    states.push_back(p);
+    states.push_back({p, coop::net::NowMs()});
 }
 
 float DistanceSquared(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
@@ -250,6 +261,18 @@ void Apply(void* mirror, const N::CreatureShowPayload& p) {
     if (!ran) Refuse(Miss::Failed, p);
 }
 
+// A montage that waited `seconds` for its copy goes on from where the host's has come to; false when it has ended
+// there. A looping one is played as sent. MTA sends the time its running animation has had
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CEntityAddPacket.cpp:954-980) and a client runs it only
+// while it is still in progress (reference/mtasa-blue/Client/mods/deathmatch/logic/CClientPed.cpp:5780-5794).
+bool Aged(const T::Lists& lists, N::CreatureShowPayload& p, float seconds) {
+    if (p.op != N::kCreatureShowMontage || (p.flags & N::kCreatureShowLooping) != 0 || p.tag != lists.tag) return true;
+    p.position = p.position + seconds * p.pitch;
+    void* const montage = AssetAt(lists, p.asset, T::AssetKind::Montage);
+    const float length = montage ? CP::MontageLength(montage) : -1.f;
+    return length < 0.f || p.position < length;
+}
+
 void DropHeld() {
     g_held.clear();
     coop::mirror_defer::ForgetAllHostHidden();
@@ -271,21 +294,36 @@ void OnShow(const N::CreatureShowPayload& p) {
     if (coop::dev::show_red::DrillOn()) ++g_received[p.eid];
     if (void* const mirror = MirrorActor(p.eid)) return Apply(mirror, p);
     if (IsState(p)) return Hold(p);
+    // A one-shot sound that replaced a held one: the held one plays on the host no longer.
+    if (p.op == N::kCreatureShowAudioPlay) {
+        const auto it = g_held.find(p.eid);
+        if (it != g_held.end()) Unhold(it->second, PlaceOf(p));
+    }
     Refuse(Miss::NoCopy, p);
 }
 
 void OnMirrorBound(uint32_t eid) {
+    // The class's lists are built at its copy's bind, not at its first show, in the middle of what it does.
+    void* const mirror = MirrorActor(eid);
+    void* const cls = mirror ? R::ClassOf(mirror) : nullptr;
+    const T::Lists* const lists = cls && coop::npc_mirror_brain::ParkedFamilyOf(cls) ? T::Of(cls) : nullptr;
     const auto it = g_held.find(eid);
     if (it == g_held.end()) return;
-    void* const mirror = MirrorActor(eid);
     if (!mirror) {
         UE_LOGW("creature_show: CLIENT eid=%u has no live copy at its bind -- its states stay held", eid);
         return;
     }
-    const std::vector<N::CreatureShowPayload> states = std::move(it->second);
+    const std::vector<Held> states = std::move(it->second);
     g_held.erase(it);
-    UE_LOGI("creature_show: CLIENT eid=%u bound -- %zu held state(s) played", eid, states.size());
-    for (const N::CreatureShowPayload& p : states) Apply(mirror, p);
+    const uint64_t now = coop::net::NowMs();
+    size_t played = 0;
+    for (const Held& held : states) {
+        N::CreatureShowPayload p = held.p;
+        if (lists && !Aged(*lists, p, static_cast<float>(now - held.at) / 1000.f)) continue;
+        Apply(mirror, p);
+        ++played;
+    }
+    UE_LOGI("creature_show: CLIENT eid=%u bound -- %zu of %zu held state(s) played", eid, played, states.size());
 }
 
 void OnMirrorEnded(uint32_t eid) {

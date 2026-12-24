@@ -5206,7 +5206,7 @@ inline constexpr uint8_t kCreatureShowLook = 6;       // one value of the creatu
 inline constexpr uint8_t kCreatureShowOps = 7;
 inline constexpr uint16_t kCreatureShowLooks = 4;     // how many values a creature's look holds at most
 inline constexpr uint8_t kCreatureShowRestart = 0x01;  // the component starts over
-inline constexpr uint8_t kCreatureShowLooping = 0x02;  // the sound loops
+inline constexpr uint8_t kCreatureShowLooping = 0x02;  // the sound loops, or the montage section follows itself
 inline constexpr uint8_t kCreatureShowNoComponent = 0xFF;
 inline constexpr uint16_t kCreatureShowNone = 0xFFFF;  // no asset, attenuation or section
 struct CreatureShowPayload {

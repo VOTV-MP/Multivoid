@@ -127,6 +127,7 @@ struct SectionLayout {
     int32_t array = -1;
     int32_t stride = 0;
     int32_t name = -1;
+    int32_t next = -1;
 };
 SectionLayout g_sections;
 
@@ -139,6 +140,7 @@ bool SectionsOf(void* montage, const uint8_t*& data, int32_t& num) {
         SectionLayout found;
         found.array = R::FindPropertyOffset(cls, L"CompositeSections");
         found.name = R::FindPropertyOffset(element, L"SectionName");
+        found.next = R::FindPropertyOffset(element, L"NextSectionName");
         found.stride = R::StructSize(element);
         if (found.array < 0 || found.name < 0 || found.stride <= 0) return false;
         g_sections = found;
@@ -216,6 +218,30 @@ R::FName MontageSectionName(void* montage, int section) {
     if (!SectionsOf(montage, data, num) || section < 0 || section >= num) return R::FName{};
     return *reinterpret_cast<const R::FName*>(data + static_cast<size_t>(section) * g_sections.stride +
                                               g_sections.name);
+}
+
+int MontageSectionIndex(void* montage, R::FName name) {
+    if (name.ComparisonIndex == 0 && name.Number == 0) return -1;
+    const int sections = MontageSections(montage);
+    for (int i = 0; i < sections; ++i) {
+        const R::FName at = MontageSectionName(montage, i);
+        if (at.ComparisonIndex == name.ComparisonIndex && at.Number == name.Number) return i;
+    }
+    return -1;
+}
+
+bool MontageSectionLoops(void* montage, int section) {
+    const uint8_t* data = nullptr;
+    int32_t num = 0;
+    if (!SectionsOf(montage, data, num) || section < 0 || section >= num || g_sections.next < 0) return false;
+    const R::FName next = *reinterpret_cast<const R::FName*>(data + static_cast<size_t>(section) * g_sections.stride +
+                                                             g_sections.next);
+    return MontageSectionIndex(montage, next) == section;
+}
+
+float MontageLength(void* montage) {
+    static R::InstanceOffset s_length{L"SequenceLength"};
+    return Member<float>(montage, montage ? s_length.Of(montage) : -1, -1.f);
 }
 
 bool PlayMontage(void* mesh, void* montage, float rate, float position, R::FName section) {

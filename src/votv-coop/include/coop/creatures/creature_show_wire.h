@@ -24,7 +24,7 @@ coop::net::CreatureShowPayload SoundAt(uint32_t eid, uint16_t tag, uint16_t asse
 coop::net::CreatureShowPayload EffectAt(uint32_t eid, uint16_t tag, uint16_t asset, const float (&place)[3],
                                         const float (&turn)[3], const float (&scale)[3]);
 coop::net::CreatureShowPayload Montage(uint32_t eid, uint16_t tag, uint16_t asset, uint8_t component, uint16_t section,
-                                       float rate, float position);
+                                       float rate, float position, bool looping);
 coop::net::CreatureShowPayload AudioPlay(uint32_t eid, uint16_t tag, uint16_t asset, uint8_t component, float volume,
                                          float pitch, bool restart, bool looping);
 coop::net::CreatureShowPayload AudioStop(uint32_t eid, uint16_t tag, uint8_t component);
@@ -40,7 +40,8 @@ Reject Check(const coop::net::CreatureShowPayload& p);
 // reason's first, second, fourth and eighth.
 bool Take(const void* bytes, size_t len, coop::net::CreatureShowPayload& out);
 
-// A boot check: one good message of every op is taken, and one bad value of every field is refused for its own reason.
+// A boot check: one good message of every op is taken, and one bad value of every field Check judges is refused for its
+// own reason.
 // Logs "creature_show_wire selftest: ALL PASS (<n> checks)" or one FAIL line per check.
 bool RunSelftest();
 

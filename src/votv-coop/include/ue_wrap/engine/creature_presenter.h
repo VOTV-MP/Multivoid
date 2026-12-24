@@ -39,6 +39,12 @@ bool ActiveMontage(void* mesh, PlayingMontage& out);
 int MontageSections(void* montage);
 // The name of section `section`; None outside the montage's sections.
 reflection::FName MontageSectionName(void* montage, int section);
+// The place of the section named `name` among the montage's sections; -1 when none has it (None too).
+int MontageSectionIndex(void* montage, reflection::FName name);
+// Is section `section` followed by itself (FCompositeSection::NextSectionName)? False outside the montage's sections.
+bool MontageSectionLoops(void* montage, int section);
+// The montage's length in its own seconds (UAnimSequenceBase::SequenceLength), -1 when it does not read.
+float MontageLength(void* montage);
 
 // UPlayMontageCallbackProxy::CreateProxyObjectForPlayMontage, the Blueprint node's own call: `montage` on `mesh` at
 // `rate`, from `position` seconds, from `section` (None for the start). False when the call did not run.

@@ -25,6 +25,9 @@ void Arm();
 // unlisted assets are named.
 void Tick();
 
+// The guest of `slot` left: what was marked for it alone goes.
+void OnPeerLeft(int slot);
+
 // The last guest left, or the session ended: the hooks and the marks go off, and everything kept goes.
 void OnDisconnect();
 
