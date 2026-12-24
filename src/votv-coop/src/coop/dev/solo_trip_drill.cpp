@@ -76,7 +76,7 @@ constexpr auto kStepBound = std::chrono::seconds(120);  // under the rig's stall
 constexpr float kPuddleAside = 3000.f;  // far enough that the puddle's own reach is not on the player
 
 enum class Arm : uint8_t { Off, Caves, Puddle, Event, Visit, Guest };
-enum class Step : uint8_t { Ready, Stop, Arrive, Line, BackDoor, Back, EventOn, Menu, VisitIn, VisitBack, Done };
+enum class Step : uint8_t { Ready, Stop, Arrive, Line, BackDoor, Back, EventOn, Menu, VisitIn, VisitHit, VisitBack, Done };
 
 Arm ArmNow() {
     static const Arm arm = [] {
@@ -129,6 +129,7 @@ const char* StepName(Step s) {
     case Step::EventOn:   return "event the game counts";
     case Step::Menu:      return "pause menu";
     case Step::VisitIn:   return "player in the visited map";
+    case Step::VisitHit:  return "death the hits bring in the visited map";
     case Step::VisitBack: return "player back from the visit";
     case Step::Done:      break;
     }
@@ -459,9 +460,20 @@ void PressMainMenu(coop::net::Session& s, Arm arm, void* menu) {
 void AwaitVisit() {
     if (!LV::Visiting()) return Say(RV::Outcome::Fail, "the visit ended before the player arrived");
     if (!LV::CurrentLevel() || E::GetCameraLocation().Z >= LV::kVisitFloorZ) return;
+    Go(Step::VisitHit);
+}
+
+// The hit again until the player is dead: the game takes none while a new world's player is held unhurt (startInvinc).
+void HitVisitor() {
+    bool ragdoll = false, dead = false;
+    if (!LV::Visiting()) return Say(RV::Outcome::Fail, "the visit ended before the player died in it");
+    if (!Me() || !E::ReadMainPlayerRagdollState(Me(), ragdoll, dead)) return;
+    if (dead) return Go(Step::VisitBack);
+    static Clock::time_point s_next{};
+    if (Clock::now() < s_next) return;
+    s_next = Clock::now() + std::chrono::seconds(1);
     if (!E::InvokeAddPlayerDamage(Me(), 1000.f, /*blood=*/true))
-        return Say(RV::Outcome::Invalid, "the lethal hit that ends the visit did not run");
-    Go(Step::VisitBack);
+        Say(RV::Outcome::Invalid, "the lethal hit that ends the visit did not run");
 }
 
 void AwaitVisitBack(coop::net::Session& s) {
@@ -507,6 +519,7 @@ void Tick(coop::net::Session* s) {
         if (void* const menu = ue_wrap::ui_menu::PauseMenu()) PressMainMenu(*s, arm, menu);
         return;
     case Step::VisitIn:   return AwaitVisit();
+    case Step::VisitHit:  return HitVisitor();
     case Step::VisitBack: return AwaitVisitBack(*s);
     case Step::Done:      return;
     }
