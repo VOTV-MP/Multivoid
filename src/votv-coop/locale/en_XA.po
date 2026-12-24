@@ -3469,8 +3469,8 @@ msgstr "[[Your identity changed during the exchange.]]"
 msgid "Your identity proof did not verify."
 msgstr "[[Your identity proof did not verify.]]"
 
-msgid "Your items are not being saved in this session, so this backpack stays here."
-msgstr "[[Your items are not being saved in this session, so this backpack stays here.]]"
+msgid "Your items are not being saved right now, so this backpack stays here."
+msgstr "[[Your items are not being saved right now, so this backpack stays here.]]"
 
 msgid "Your join code changed"
 msgstr "[[Your join code changed]]"

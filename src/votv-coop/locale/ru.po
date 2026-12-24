@@ -4564,8 +4564,8 @@ msgid "Your identity proof did not verify."
 msgstr "Ваш ключ игрока не прошёл проверку."
 
 #: src/coop/props/pack_handover.cpp
-msgid "Your items are not being saved in this session, so this backpack stays here."
-msgstr "Ваши вещи в этой сессии не сохраняются, поэтому рюкзак остаётся на месте."
+msgid "Your items are not being saved right now, so this backpack stays here."
+msgstr "Ваши вещи сейчас не сохраняются, поэтому рюкзак остаётся на месте."
 
 #: src/coop/session/host_code.cpp
 msgid "Your join code changed"

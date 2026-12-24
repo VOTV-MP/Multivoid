@@ -123,8 +123,8 @@ sg::Verdict PreEquip(const sg::Call& c) {
     const Worn worn = ReadWorn();
     if (worn == Worn::NoRoom) return sg::Verdict::Run;
     if (worn == Worn::Unread || coop::props::container_birth::IsBirthSlice(eid)) return NotYet();
-    if (!coop::player_inventory_sync::ProfileReported()) {   // does not pass by itself
-        coop::hint_feed::Say(std::string(l10n::T("Your items are not being saved in this session, so this backpack "
+    if (!coop::player_inventory_sync::ProfileReported()) {   // passes when the player's items fit again, if at all
+        coop::hint_feed::Say(std::string(l10n::T("Your items are not being saved right now, so this backpack "
                                                  "stays here.")),
                              coop::hint_feed::Kind::Refusal);
         return sg::Verdict::Cancel;
@@ -209,6 +209,11 @@ ContainerActReason HandOver(uint8_t slot, uint32_t eid, uint32_t& serial, const 
     if (!actor) {
         why = "the pack is gone";
         return ContainerActReason::Gone;
+    }
+    const coop::prop_hold::Holder holder = coop::prop_hold::WhoHolds(actor, slot);
+    if (holder != coop::prop_hold::Holder::None) {
+        why = coop::prop_hold::HolderWhy(holder);
+        return ContainerActReason::NotNow;
     }
     SR::SaveRecord pack;
     if (!SR::CaptureRecord(actor, pack) || ci::AttachNested(pack) != ci::NestRead::Whole || !AllCarried(pack)) {

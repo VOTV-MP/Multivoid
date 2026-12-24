@@ -5429,8 +5429,8 @@ msgstr "你的身份证明验证未通过。"
 
 #: src/coop/props/pack_handover.cpp
 #, fuzzy
-msgid "Your items are not being saved in this session, so this backpack stays here."
-msgstr "本次游戏中你的物品不会被保存，所以这个背包留在原地。"
+msgid "Your items are not being saved right now, so this backpack stays here."
+msgstr "你的物品目前无法保存，所以这个背包留在原地。"
 
 #: src/coop/session/host_code.cpp
 #, fuzzy

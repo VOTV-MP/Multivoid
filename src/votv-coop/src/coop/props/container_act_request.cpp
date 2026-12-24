@@ -304,6 +304,8 @@ void NoteStale(const coop::net::ContainerActReplyPayload& p) {
     if (it == g_expired.end()) return;
     if (p.granted == 1 && p.reason == 0 && static_cast<ContainerActFamily>(it->family) != ContainerActFamily::Equip)
         SendCommit(it->id, it->eid, 0);
+    // The expiry of an equip said nothing, so a refusal that comes later is shown.
+    if (p.granted == 0 && static_cast<ContainerActFamily>(it->family) == ContainerActFamily::Equip) ShowRefusal(p.reason);
     g_expired.erase(it);
 }
 
