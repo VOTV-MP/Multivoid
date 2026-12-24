@@ -19,6 +19,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/identity_key_file_selftest.cpp
     src/coop/net/identity_seal.cpp
     src/coop/net/identity_seal_selftest.cpp
+    src/coop/net/machine_id.cpp
     src/coop/net/peer_identity.cpp
     src/coop/player_data/player_data_dir.cpp
     src/coop/player_data/adoption.cpp

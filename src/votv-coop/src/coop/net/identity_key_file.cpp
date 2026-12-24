@@ -6,6 +6,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/mod_data/legacy_note.h"
+#include "coop/net/machine_id.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -79,34 +80,10 @@ std::wstring LeafOf(const std::wstring& path) {
     return sep == std::wstring::npos ? path : path.substr(sep + 1);
 }
 
-// HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid through the 64-bit registry view, as ASCII. Empty
-// when it cannot be read (or is not ASCII, which a GUID never is), and under [dev] keepid_noid.
+// This machine's id (coop/net/machine_id.h); none under [dev] keepid_noid.
 std::string ReadMachineGuid() {
     if (coop::config::ResolveFlag(::coop::config_registry::rows::keepid_noid)) return {};
-    HKEY k = nullptr;
-    if (::RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Cryptography", 0,
-                        KEY_READ | KEY_WOW64_64KEY, &k) != ERROR_SUCCESS)
-        return {};
-    wchar_t buf[128] = {};
-    DWORD size = sizeof(buf) - sizeof(wchar_t);  // the last wchar stays 0
-    DWORD type = 0;
-    const LONG rc = ::RegQueryValueExW(k, L"MachineGuid", nullptr, &type,
-                                       reinterpret_cast<LPBYTE>(buf), &size);
-    ::RegCloseKey(k);
-    std::string out;
-    if (rc == ERROR_SUCCESS && type == REG_SZ) {
-        out.reserve(size / sizeof(wchar_t));
-        for (size_t i = 0; i < size / sizeof(wchar_t) && buf[i] != L'\0'; ++i) {
-            if (buf[i] > 0x7F) {
-                Wipe(out);
-                out.clear();
-                break;
-            }
-            out.push_back(static_cast<char>(buf[i]));
-        }
-    }
-    ::SecureZeroMemory(buf, sizeof(buf));
-    return out;
+    return machine_id::Read();
 }
 
 // Renames `path` to `<path><mark><UTC yyyymmddThhmmssmmmZ>`, `-<n>` appended while that name is taken.
