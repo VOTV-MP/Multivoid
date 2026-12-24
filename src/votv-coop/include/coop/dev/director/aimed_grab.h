@@ -8,6 +8,8 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 
+#include <string>
+
 namespace coop::director {
 
 // The player's physics-grabbed actor, or null.
@@ -37,7 +39,7 @@ public:
     void Fire() { holdAtAim_ = false; }
     bool Aimed() const { return aimed_; }
     // The trace left the prop while held: aim again from the fan's first pose.
-    void Reaim() { aimed_ = false; poses_ = 0; ticks_ = 0; }
+    void Reaim() { aimed_ = false; poses_ = 0; ticks_ = 0; firstActor_.clear(); firstComp_.clear(); }
     const char* Why() const { return why_; }  // the failure, once Failed
     // The failure was that no aim in the fan took the prop (a precondition of the grab, never reached): a drill says INVALID
     // for it. The chain that ran and left the prop out of the hand is a failure of the grab itself.
@@ -60,6 +62,7 @@ private:
     bool chainPre_ = false, chainUse_ = false, chainPost_ = false;
     bool holdAtAim_ = false;
     bool noAim_ = false;
+    std::wstring firstActor_, firstComp_;  // the classes the trace struck at the first pose of the pass
     const char* why_ = "";
 };
 

@@ -87,28 +87,36 @@ GrabState AimedGrab::Tick() {
             return GrabState::Working;
         }
         if (ticks_ % kAimTicksPerPose != 1) return GrabState::Working;
+        if (poses_ == 1) {  // the first pose has had its ticks: the trace's answer to the aim at the centre
+            void* const hitActor = E::ReadMainPlayerHitActor(player);
+            void* const hitComp = E::ReadMainPlayerHitComponent(player);
+            firstActor_ = hitActor ? R::ClassNameOf(hitActor) : L"none";
+            firstComp_ = hitComp ? R::ClassNameOf(hitComp) : L"none";
+        }
         const auto& fan = AimFan();
         if (poses_ >= static_cast<int>(fan.size()) && body_.Get() && pass_ == 0) {
             pass_ = 1;   // the actor's location found no aim: the second fan aims at the body's bounds centre
             poses_ = 0;
             ticks_ = 0;
+            firstActor_.clear();
+            firstComp_.clear();
             return GrabState::Working;
         }
         if (poses_ >= static_cast<int>(fan.size())) {
             why_ = "no aim the player's trace would take";
             noAim_ = true;
             // Said once, so the cause is read and not guessed: where the camera is, where it aimed, and what the trace struck
-            // last (its actor and component) when it was not the prop.
+            // (actor and component) at the first aim, straight at the prop, and last, out at the fan's edge.
             ue_wrap::FVector cam = E::GetCameraLocation(), centre{}, extent{};
             E::GetActorBounds(prop, /*onlyColliding=*/true, centre, extent);
             void* const hitActor = E::ReadMainPlayerHitActor(player);
             void* const hitComp = E::ReadMainPlayerHitComponent(player);
             const float dx = centre.X - cam.X, dy = centre.Y - cam.Y, dz = centre.Z - cam.Z;
             UE_LOGW("aimed_grab: no aim took the prop after %d poses (aim pass %d) -- camera (%.0f, %.0f, %.0f), the prop's bounds centre "
-                    "(%.0f, %.0f, %.0f) extent (%.0f, %.0f, %.0f) %.0f uu away, the last trace hit actor %ls (%p) component "
-                    "%ls (%p)",
+                    "(%.0f, %.0f, %.0f) extent (%.0f, %.0f, %.0f) %.0f uu away, the first aim, at its centre, struck actor %ls "
+                    "component %ls, the last trace hit actor %ls (%p) component %ls (%p)",
                     poses_, pass_, cam.X, cam.Y, cam.Z, centre.X, centre.Y, centre.Z, extent.X, extent.Y, extent.Z,
-                    std::sqrt(dx * dx + dy * dy + dz * dz),
+                    std::sqrt(dx * dx + dy * dy + dz * dz), firstActor_.c_str(), firstComp_.c_str(),
                     hitActor ? R::ClassNameOf(hitActor).c_str() : L"none", hitActor,
                     hitComp ? R::ClassNameOf(hitComp).c_str() : L"none", hitComp);
             return GrabState::Failed;
