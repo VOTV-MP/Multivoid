@@ -499,40 +499,55 @@ std::shared_ptr<const coop::commands::CompletionCatalog> CompletionSnapshot() {
     return nullptr;
 }
 
+namespace {
+
+// Submit's and SubmitToHost's posted body. Game thread.
+void RunSubmitted(const std::string& line, AnswerSink answer, bool hostOnly) {
+    struct AnswerScope {
+        explicit AnswerScope(AnswerSink to) { g_answer = to; }
+        ~AnswerScope() { g_answer = nullptr; }
+    } const scope(answer);
+    coop::net::Session* s = g_session.load(std::memory_order_acquire);
+    const bool inSession = s && s->running();
+    if (hostOnly && !(inSession && s->role() == coop::net::Role::Client)) {
+        UE_LOGW("command_sync: a line meant for the host is dropped -- this process is not a client in a session");
+        return;
+    }
+    // A line the request cannot carry whole is refused on every peer, before the role decides
+    // where it runs: it never runs cut, and a host and a client answer alike.
+    if (line.size() > kLineMax) {
+        const std::string_view tooLong = L10N_MARK("That line is too long.");
+        Deliver(tooLong, Shown(tooLong));
+        return;
+    }
+    if (!inSession || s->role() == coop::net::Role::Host) {
+        DispatchLocal(line);
+        return;
+    }
+    // A client never dispatches: its line runs where its authority is, on the host. A bare `/`
+    // has nothing to send; the hint is local text.
+    if (line.empty()) {
+        const std::string_view hint = coop::commands::kHelpHint;
+        Deliver(hint, Shown(hint));
+        return;
+    }
+    coop::net::CommandRequestPayload p{};
+    p.len = static_cast<uint8_t>(line.size());
+    std::memcpy(p.text, line.data(), line.size());
+    if (!s->SendReliable(coop::net::ReliableKind::CommandRequest, &p, sizeof(p))) {
+        const std::string_view failed = L10N_MARK("Could not send the command.");
+        Deliver(failed, Shown(failed));
+    }
+}
+
+}  // namespace
+
 void Submit(std::string line, AnswerSink answer) {
-    GT::Post([line = std::move(line), answer] {
-        struct AnswerScope {
-            explicit AnswerScope(AnswerSink to) { g_answer = to; }
-            ~AnswerScope() { g_answer = nullptr; }
-        } const scope(answer);
-        coop::net::Session* s = g_session.load(std::memory_order_acquire);
-        const bool inSession = s && s->running();
-        // A line the request cannot carry whole is refused on every peer, before the role decides
-        // where it runs: it never runs cut, and a host and a client answer alike.
-        if (line.size() > kLineMax) {
-            const std::string_view tooLong = L10N_MARK("That line is too long.");
-            Deliver(tooLong, Shown(tooLong));
-            return;
-        }
-        if (!inSession || s->role() == coop::net::Role::Host) {
-            DispatchLocal(line);
-            return;
-        }
-        // A client never dispatches: its line runs where its authority is, on the host. A bare `/`
-        // has nothing to send; the hint is local text.
-        if (line.empty()) {
-            const std::string_view hint = coop::commands::kHelpHint;
-            Deliver(hint, Shown(hint));
-            return;
-        }
-        coop::net::CommandRequestPayload p{};
-        p.len = static_cast<uint8_t>(line.size());
-        std::memcpy(p.text, line.data(), line.size());
-        if (!s->SendReliable(coop::net::ReliableKind::CommandRequest, &p, sizeof(p))) {
-            const std::string_view failed = L10N_MARK("Could not send the command.");
-            Deliver(failed, Shown(failed));
-        }
-    });
+    GT::Post([line = std::move(line), answer] { RunSubmitted(line, answer, false); });
+}
+
+void SubmitToHost(std::string line) {
+    GT::Post([line = std::move(line)] { RunSubmitted(line, nullptr, true); });
 }
 
 void OnRequest(const uint8_t* bytes, size_t len, int slot) {

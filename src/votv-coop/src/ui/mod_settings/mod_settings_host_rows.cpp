@@ -30,7 +30,7 @@ bool g_devWritesOwnFile = false;
 
 bool Put(const CR::Row* row, const std::string& token) {
     if (CF::SessionLayerSide() == CF::SessionSide::Client && !g_devWritesOwnFile) {
-        coop::command_sync::Submit("set " + std::string(row->key) + " " + token);
+        coop::command_sync::SubmitToHost("set " + std::string(row->key) + " " + token);
         return true;
     }
     return CF::SetServerRow(row, token.c_str()) != CF::SetResult::Refused;

@@ -66,6 +66,10 @@ std::shared_ptr<const coop::commands::CompletionCatalog> CompletionSnapshot();
 using AnswerSink = void (*)(std::string_view line);
 void Submit(std::string line, AnswerSink answer = nullptr);
 
+// A line a page of ours sends for a joined player, meant for the host alone: when it runs, a process that is not a client in
+// a session drops it with a warning and never runs it here.
+void SubmitToHost(std::string line);
+
 // HOST: a client's CommandRequest, called by the world dispatcher for the transport slot `slot`.
 // Takes the slot's rate first and only then judges the bytes, so a flood of malformed lines is
 // limited like any other; returns at once on a process that does not host. Game thread.
