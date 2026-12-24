@@ -657,6 +657,11 @@ void OnRunEnd(void* creature, int depth) {
     }
     const B::Family* const family = B::ParkedFamilyOf(R::ClassOf(creature));
     if (!family || !family->lookCount) return;
+    // The looks are read when the creature's whole run is over. A run may run the graph again inside itself (a
+    // timeline's first update comes while the call that plays it is still on the stack), and in the middle of it the
+    // creature is half changed: shown, its climb not yet started. A post runs after its own scope ended, so a marked
+    // run of this creature found here is one above this one.
+    if (sg::FindMarkedScope(creature, g_runBit, nullptr) > 0) return;
     const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(creature);
     if (eid != coop::element::kInvalidId)
         SendLooks(creature, static_cast<uint32_t>(eid), *family, -1, /*all=*/false);
