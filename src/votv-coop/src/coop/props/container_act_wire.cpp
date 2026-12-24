@@ -76,6 +76,8 @@ Parse ParseRequest(const std::vector<uint8_t>& b, Request& out, const char** why
         case ContainerActFamily::PutRecord:
             if (!prw::RdRecordToEnd(b, o, out.record, why)) return Parse::Malformed;
             break;
+        case ContainerActFamily::Equip:
+            break;   // the head alone
         default:
             return Parse::UnknownFamily;
     }

@@ -409,11 +409,11 @@ void RunSelftest() {
               "decide-reply: a matching grant is granted");
         for (uint8_t reason = 1; reason < coop::net::kContainerActReasons; ++reason) {
             check(RQ::DecideReply(true, 5, ContainerActReplyPayload{5, 0, reason}) == RQ::ReplyAction::Refused,
-                  "decide-reply: a refusal with reason 1..8 is refused");
+                  "decide-reply: a refusal with reason 1..10 is refused");
         }
-        check(static_cast<uint8_t>(ContainerActReason::Lapsed) == 8 && coop::net::kContainerActReasons == 9 &&
-                  RQ::DecideReply(true, 5, ContainerActReplyPayload{5, 0, 8}) == RQ::ReplyAction::Refused,
-              "decide-reply: Lapsed is reason 8, the ninth counted, and a refusal");
+        check(static_cast<uint8_t>(ContainerActReason::NotNow) == 10 && coop::net::kContainerActReasons == 11 &&
+                  RQ::DecideReply(true, 5, ContainerActReplyPayload{5, 0, 10}) == RQ::ReplyAction::Refused,
+              "decide-reply: NotNow is reason 10, the eleventh counted, and a refusal");
         check(RQ::DecideReply(true, 5, ContainerActReplyPayload{5, 0, 0}) == RQ::ReplyAction::BadReason,
               "decide-reply: not granted with reason 0 is a bad reason");
         check(RQ::DecideReply(true, 5, ContainerActReplyPayload{5, 0, coop::net::kContainerActReasons}) ==

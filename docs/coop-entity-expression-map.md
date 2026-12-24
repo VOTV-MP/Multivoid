@@ -40,6 +40,7 @@ enrolled or tracked, and only the join sweep and the save-transfer key diff coun
 | a held physics prop | the grab | the new-held edge of the local stream | the key it already had; a keyless one is minted a key at the edge |
 | the hotbar hand item | the hotbar switch | not a world entity: polled as player state | none; display only |
 | a pocket pickup and a place | the destroy seam; the finish-spawning seam | the drop-intent door | the parked key |
+| a guest putting on a backpack | `prop_backpack_C.equip`, inside the Blueprint | the script-body gate on a guest: cancelled and asked of the host (the container act's Equip, `pack_handover`), whose destroy ends the prop | the prop's host id; the pack moves into the guest's stored profile, and the guest files it from the profile stream's news; mid-join: the ask waits for the asker's world `[?]` |
 | characters | a deferred spawn | the native spawn catch, every birth on every route; the object scan | a host id |
 | the wisp swarm | `EX_CallMath` spawns from the swarm trigger's graph | the native spawn catch, as every creature | a host id |
 | the Geom Octa (`geomOcta_C`) | the host's night roll (an Octa, else a night egg); the Tools window's spawn button; the spawn menu's row | the native spawn catch on the host, as every creature | a host id (an NPC element) |
@@ -119,11 +120,10 @@ enrolled or tracked, and only the join sweep and the save-transfer key diff coun
   the host's save and every transferred world for an actor that lives to a save; an actor
   that a save's load destroys and re-creates from its records takes its throwaway key with it.
   A dead incumbent's recreate inherits its identity. Clients never re-key. `[V]`
-- **A client never authors a save-loaded prop.** Three intent doors route around it: the drop
-  intent for a parked key placed after a pickup, the whitelisted births (a reel, a module, a
-  drive, a container extract) the client cannot avoid, and a birth a PLAYER's own spawn verb
-  asked for; the host performs all three. Any other client-born keyed prop is dropped at the
-  door. `[V]`
+- **A client never authors a save-loaded prop.** Three intent doors route around it: the drop intent for a parked key
+  placed after a pickup, the whitelisted births (a reel, a module, a drive, a container extract) the client cannot avoid,
+  and a birth a PLAYER's own spawn verb asked for; the host performs all three. Any other client-born keyed prop is
+  dropped at the door. `[V]`
 - **Who asked, for a client's fresh birth.** The third door cannot be a class list, because the
   spawn menu is the whole catalog and every class on it is also what the world's own spawners,
   morphs and impacts mint for themselves on each peer independently -- a class test would double

@@ -347,9 +347,8 @@ void OnSaveObjectReady(void* saveSlotObject) {
                 "with the host's items and the stream stays shut", saveSlotObject);
         return;
     }
-    // A player who left dead, whose numbers are not numbers, or whose profile holds no vitals
-    // starts a fresh life at the start point: health 0 applied as stored would kill them again on
-    // the first frame.
+    // A player who left dead, whose numbers are not numbers, or whose profile holds no vitals starts a fresh life at the
+    // start point: health 0 applied as stored would kill them again on the first frame.
     ue_wrap::vitals::Snapshot v = g_pendingApply.vitals;
     const bool alive = g_pendingApply.hasVitals && std::isfinite(v.health) &&
                        std::isfinite(v.maxHealth) && std::isfinite(v.food) &&
@@ -589,6 +588,7 @@ bool SendProfileNow(coop::net::Session* s, std::function<void(bool)> ended) {
     return SendProfile(items, itemsHash, met, std::move(ended));
 }
 
+bool ProfileReported() { return g_profileApplied && g_oversizeHash == 0; }
 uint32_t ProfilesReceived() { return g_profilesReceived; }
 
 StreamState StreamReadout() { return {g_polls, g_sends, PST::Applied(g_polledHash)}; }

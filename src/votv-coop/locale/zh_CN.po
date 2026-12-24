@@ -2609,7 +2609,7 @@ msgstr "还不能放置这个。"
 msgid "Not ready yet -- try again in a moment."
 msgstr "还没准备好——请稍后再试。"
 
-#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#: src/coop/props/container_act_request.cpp src/coop/props/pack_handover.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
 msgid "Not ready yet, try again in a moment."
 msgstr "还没准备好，请稍后再试。"
@@ -3644,6 +3644,16 @@ msgstr ""
 #, fuzzy
 msgid "Terminal"
 msgstr "终端"
+
+#: src/coop/props/container_act_request.cpp
+#, fuzzy
+msgid "That backpack can't be carried over; it stays where it is."
+msgstr "这个背包带不走，它留在原地。"
+
+#: src/coop/props/container_act_request.cpp
+#, fuzzy
+msgid "That backpack can't be taken right now; try again in a moment."
+msgstr "现在无法取走这个背包，请稍后再试。"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy

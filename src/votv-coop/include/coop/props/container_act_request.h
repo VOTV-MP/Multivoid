@@ -5,14 +5,14 @@
 //
 // One act is pending at a time. An honest wait ends in milliseconds; the 10 s bound covers a transport that refused
 // the reply. A request whose wait ran out is kept until the host answers it, and a grant that comes after the bound is
-// answered with an abort; one older than the host's 30 s hold deadline is dropped. A refused commit is sent again
-// every 250 ms at most.
+// answered with an abort (an equip's, which holds nothing, with nothing); one older than the host's 30 s hold deadline is
+// dropped. A refused commit is sent again every 250 ms at most.
 //
 // The take and put-record families have a replay: the player's verb is cancelled at its seat (a slot's pressButton;
 // the screen's em_take or the container's playerUsedOn for a put) and asked of the host; on a grant the same verb runs
 // again under the replay latch if it still names the record asked (a take's grant also younger than the host's hold
-// less a margin), and the commit says whether and where the container changed. Any other family's grant is answered
-// with an abort.
+// less a margin), and the commit says whether and where the container changed. An equip's ask (coop/props/pack_handover)
+// takes no commit: the host did the whole step before it answered. Any other family's grant is answered with an abort.
 
 #pragma once
 

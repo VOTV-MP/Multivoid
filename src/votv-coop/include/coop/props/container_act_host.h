@@ -10,8 +10,9 @@
 // is ready, before its body has a pose, or while a hold stands in its way stays at the head of its queue until
 // kWaitBoundMs after it was queued; then it is answered Gone.
 //
-// The Take and PutRecord families are served here. A world prop that a client drives into a container's box asks nothing:
-// the host judges it at its own overlap (namespace overlap, container_act_host_overlap.cpp).
+// The Take, PutRecord and Equip families are served here; an Equip opens no hold, and its step at the reply is
+// coop/props/pack_handover's. A world prop that a client drives into a container's box asks nothing: the host judges it at
+// its own overlap (namespace overlap, container_act_host_overlap.cpp).
 
 #pragma once
 

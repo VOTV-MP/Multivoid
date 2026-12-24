@@ -79,6 +79,10 @@ void OnDisconnect();
 // profile stream ends, told whether the host applied it; a disconnect drops it. Game thread.
 bool SendProfileNow(coop::net::Session* s, std::function<void(bool)> ended = {});
 
+// CLIENT: whether this player's items are reported to the host: this world was built from a host profile and the items,
+// as they stand, are not refused as past what a profile carries. Game thread.
+bool ProfileReported();
+
 // CLIENT: what the stream has done, for a drill that waits on it: the polls decided on and the streams queued since this
 // process began, and whether the host has applied the items the last poll read. Game thread.
 struct StreamState {

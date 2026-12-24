@@ -2367,6 +2367,12 @@ msgstr "[[Tell everyone when a player uses cheats]]"
 msgid "Terminal"
 msgstr "[[Terminal]]"
 
+msgid "That backpack can't be carried over; it stays where it is."
+msgstr "[[That backpack can't be carried over; it stays where it is.]]"
+
+msgid "That backpack can't be taken right now; try again in a moment."
+msgstr "[[That backpack can't be taken right now; try again in a moment.]]"
+
 msgid "That can't be done right now."
 msgstr "[[That can't be done right now.]]"
 

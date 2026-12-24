@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 383;
+inline constexpr uint16_t kProtocolVersion = 384;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1359,15 +1359,16 @@ enum class ReliableKind : uint16_t {
     // CoffeeActionIntentPayload.
     CoffeeActionIntent = 194,
 
-    // CLIENT->HOST: a client asks to take a record out of a world container, or to put one in, before its own verb runs
-    // (coop::props::container_act_host): a chunked blob, coop::props::container_act_wire's request. Never relayed; not
-    // pre-world; rides the Default lane. Late join: a request before the sender's world is ready waits in the host's
+    // CLIENT->HOST: a client asks to take a record out of a world container, to put one in, or to put on a backpack, before
+    // its own verb runs (coop::props::container_act_host): a chunked blob, coop::props::container_act_wire's request. Never
+    // relayed; not pre-world; rides the Default lane. Late join: a request before the sender's world is ready waits in the host's
     // queue. Trust: the host re-judges every field (the family, the container, the record's address, the reach); a
     // put's record is the client's word, bounded at the host's judge.
     ContainerActRequest = 207,
 
     // HOST->CLIENT: the host's answer to one ContainerActRequest: granted (the host holds the record in escrow, or room
-    // in a reservation, for the sender) or refused with a reason. ContainerActReplyPayload. Never relayed; not pre-world.
+    // in a reservation, for the sender; a backpack is already handed over) or refused with a reason.
+    // ContainerActReplyPayload. Never relayed; not pre-world.
     ContainerActReply = 208,
 
     // CLIENT->HOST: the client's verb ran (committed) or did not (aborted), closing the host's hold: a chunked blob,
@@ -3914,16 +3915,20 @@ static_assert(sizeof(PropActCommitPayload) == 8, "PropActCommitPayload must be 8
 // answer (ContainerActReply) and the client's closing word (ContainerActCommit). The request and the commit are
 // chunked blobs (coop::props::container_act_wire), since a put carries a record; only the answer is a fixed payload.
 // `id` is the client's own, nonzero, and pairs the three. The family names the verb, and the host judges each by its
-// own conditions; a family it does not serve is answered WrongFamily.
-enum class ContainerActFamily : uint8_t { Take = 1, PutRecord = 2 };
+// own conditions; a family it does not serve is answered WrongFamily. Equip asks to put on the backpack `eid`: the
+// request is the head alone, a grant opens no hold and takes no commit, and the pack reaches the asker on the profile
+// stream (coop/props/pack_handover).
+enum class ContainerActFamily : uint8_t { Take = 1, PutRecord = 2, Equip = 3 };
 enum class ContainerActReason : uint8_t { Granted = 0, Gone = 1, Reach = 2, NoSpace = 3, Locked = 4, Refused = 5,
-                                          QueueFull = 6, WrongFamily = 7, Lapsed = 8 };
+                                          QueueFull = 6, WrongFamily = 7, Lapsed = 8, CannotCarry = 9, NotNow = 10 };
 // Lapsed: the sender let a reservation of the host's run out its deadline, so its next put is refused for a spell.
-inline constexpr uint8_t kContainerActReasons = 9;   // Granted..Lapsed: the per-reason counter width
+// CannotCarry: the backpack's contents cannot go into the sender's profile whole. NotNow: that profile cannot take a
+// hand-over at this moment.
+inline constexpr uint8_t kContainerActReasons = 11;  // Granted..NotNow: the per-reason counter width
 
 struct ContainerActReplyPayload {
     uint16_t id;       // 2 -- the request's id
-    uint8_t  granted;  // 1 -- 1 with reason 0, or 0 with reason 1..8
+    uint8_t  granted;  // 1 -- 1 with reason 0, or 0 with reason 1..10
     uint8_t  reason;   // 1 -- ContainerActReason
 };
 static_assert(sizeof(ContainerActReplyPayload) == 4, "ContainerActReplyPayload must be 4 bytes");

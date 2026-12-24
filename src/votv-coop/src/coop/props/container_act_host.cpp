@@ -14,6 +14,7 @@
 #include "coop/net/session.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/container_act_wire.h"
+#include "coop/props/pack_handover.h"
 #include "coop/props/prop_record_wire.h"
 #include "coop/props/container_record_edit.h"
 #include "coop/props/container_slice_wire.h"
@@ -129,22 +130,6 @@ namespace detail {
 
 void Bump(Tally t) { ++g_tally[static_cast<int>(t)]; }
 void NoteRefusal(uint8_t slot, const char* why) { g_refusals.Note(slot, why, Now()); }
-
-}  // namespace detail
-
-namespace {
-
-const char* FamilyName(uint8_t family) {
-    switch (static_cast<ContainerActFamily>(family)) {
-        case ContainerActFamily::Take:      return "take";
-        case ContainerActFamily::PutRecord: return "put-record";
-    }
-    return "unknown";
-}
-
-}  // namespace
-
-namespace detail {
 
 // An owed put the host gives up: named, counted, and the host's truth of the container goes back to its sender.
 void GiveUp(const cas::Hold& h, const char* why, const char* cause) {
@@ -299,10 +284,12 @@ void SendTruth(uint8_t slot, uint32_t eid) { coop::props::container_truth::SendT
 void ReadInputs(uint8_t slot, const caw::Request& q, internal::Inputs& in, uint16_t& foundIndex) {
     in.worldReady = g_session->IsSlotWorldReady(slot);
     if (!in.worldReady) return;
-    in.served = q.family == static_cast<uint8_t>(ContainerActFamily::Take) ||
-                q.family == static_cast<uint8_t>(ContainerActFamily::PutRecord);
+    in.served = q.family >= static_cast<uint8_t>(ContainerActFamily::Take) &&
+                q.family <= static_cast<uint8_t>(ContainerActFamily::Equip);
     if (!in.served) return;
-    in.holdsWait = cas::Live().WaitsOnHolds(q.family != static_cast<uint8_t>(ContainerActFamily::Take), q.eid, slot);
+    const bool equip = q.family == static_cast<uint8_t>(ContainerActFamily::Equip);
+    in.holdsWait = equip ? coop::props::pack_handover::Waits(q.eid)
+                         : cas::Live().WaitsOnHolds(q.family != static_cast<uint8_t>(ContainerActFamily::Take), q.eid, slot);
     if (in.holdsWait) return;
     in.reach = cr::Judge(*g_session, slot, q.eid).reach;
     if (in.reach == cr::Reach::NoBody) return;
@@ -312,6 +299,7 @@ void ReadInputs(uint8_t slot, const caw::Request& q, internal::Inputs& in, uint1
         default:                        in.container = internal::Container::Gone; break;
     }
     if (in.container != internal::Container::Ready || in.reach == cr::Reach::Unreachable) return;
+    if (equip) in.found = coop::props::pack_handover::IsPack(q.eid);
     if (q.family != static_cast<uint8_t>(ContainerActFamily::Take)) return;
     // Past Probe the only failure of the read is Unreadable, a count over the cap: permanent, so the record is gone.
     std::vector<SR::SaveRecord> recs;
@@ -416,6 +404,7 @@ std::optional<coop::net::Served> GrantTake(uint8_t slot, const Queued& item, con
 coop::net::Served ServeHead(uint8_t slot, const Queued& item) {
     const caw::Request& q = item.req;
     const bool put = q.family == static_cast<uint8_t>(ContainerActFamily::PutRecord);
+    const bool equip = q.family == static_cast<uint8_t>(ContainerActFamily::Equip);
     // A put that waits is judged again no sooner than kPutRejudgeMs: its reads are many. The bound still ends it.
     if (put && coop::net::NowMs() < item.nextJudgeMs && !internal::WaitExpired(item.queuedMs, coop::net::NowMs()))
         return coop::net::Served::Wait;
@@ -439,7 +428,7 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& item) {
     }
     if (put) detail::NoteDecided(slot, q.id, q.eid, v, pin);
 
-    if (v == internal::Verdict::Grant) {
+    if (v == internal::Verdict::Grant && !equip) {   // an equip opens no hold: its step runs at the reply below
         const std::optional<coop::net::Served> early =
             put ? GrantPut(slot, q) : GrantTake(slot, item, in, foundIndex, v);
         if (early) {
@@ -450,7 +439,8 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& item) {
     if (refusal != Tally::kCount) Bump(refusal);
 
     NoteWaited(slot, item);
-    const coop::net::ContainerActReplyPayload reply = ReplyOf(v, q.id);
+    coop::net::ContainerActReplyPayload reply = ReplyOf(v, q.id);
+    if (equip && coop::props::pack_handover::Judged(slot, q.eid, reply)) v = internal::Verdict::Refused;
     bool sent = true;
     if (v == internal::Verdict::Grant && g_holdReplies) g_queuedReplies.push_back(QueuedReply{slot, reply});
     else sent = Answer(slot, reply);

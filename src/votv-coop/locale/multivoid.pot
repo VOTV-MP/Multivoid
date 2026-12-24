@@ -2229,7 +2229,7 @@ msgstr ""
 msgid "Not ready yet -- try again in a moment."
 msgstr ""
 
-#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#: src/coop/props/container_act_request.cpp src/coop/props/pack_handover.cpp src/coop/props/prop_act_lines.cpp
 msgid "Not ready yet, try again in a moment."
 msgstr ""
 
@@ -3078,6 +3078,14 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Terminal"
+msgstr ""
+
+#: src/coop/props/container_act_request.cpp
+msgid "That backpack can't be carried over; it stays where it is."
+msgstr ""
+
+#: src/coop/props/container_act_request.cpp
+msgid "That backpack can't be taken right now; try again in a moment."
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp

@@ -5,6 +5,7 @@
 // Request: `[u16 id][u8 family][u8 pad=0][u32 eid]`, then by family
 //   1 (take)        `[u16 index][u64 hash]`   the record's address: the index it had, the hash of its wire form
 //   2 (put record)  `[u16 n][n bytes]`        one record in the save_record_wire grammar
+//   3 (equip)       nothing: `eid` is the backpack asked for
 // Commit: `[u16 id][u8 committed][u8 pad=0][u32 eid]`, then iff the commit carries a record
 //   `[u16 index][u16 n][n bytes]`             a put's done: where it landed and the record, as the host stored it
 //

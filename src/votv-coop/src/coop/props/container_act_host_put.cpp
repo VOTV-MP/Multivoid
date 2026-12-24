@@ -93,6 +93,15 @@ cre::EditResult ReadFit(uint32_t eid, const SR::SaveRecord& rec, size_t flagByte
 
 namespace detail {
 
+const char* FamilyName(uint8_t family) {
+    switch (static_cast<coop::net::ContainerActFamily>(family)) {
+        case coop::net::ContainerActFamily::Take:      return "take";
+        case coop::net::ContainerActFamily::PutRecord: return "put-record";
+        case coop::net::ContainerActFamily::Equip:     return "equip";
+    }
+    return "unknown";
+}
+
 // A put's own terms for `record` into the container `eid`, read in DecidePut's order after the common ones; each read
 // stops at the first term that decides. The record is the wire's (a hand item's) or the host's own capture of a world
 // prop; `slowable` is false for the latter, which a sender's lapsed reservation does not slow.

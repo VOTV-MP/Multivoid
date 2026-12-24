@@ -95,9 +95,8 @@ prop census leaves out of its own walk.
 
 ### Who authors a prop
 
-At rest, the host. A client never authors the existence of a shared-world prop: its own fresh
-spawn of a keyed prop is not broadcast. Instead a client's actions become intents the host
-performs (`coop/props/prop_drop_intent`):
+At rest, the host. A client never authors the existence of a shared-world prop: its own fresh spawn of a keyed prop is
+not broadcast. Instead a client's actions become intents the host performs (`coop/props/prop_drop_intent`):
 
 - **Pick up.** The client's pickup destroys the world actor; that destroy crosses the seam, the
   host destroys its copy, and the key is parked, which records that the host holds no copy now.
@@ -123,8 +122,7 @@ the world's own churn, which every peer produces for itself.
 A prop resolves one row of the game's master table when it initialises -- `list_props`, 2,471 rows,
 keyed by the prop's own name -- and copies the whole row into `propData` (all but one path: a prop
 spawned with `ingoreFix` set takes only the mesh from the row and keeps its own flags). Four of
-its seventeen fields are switches the game itself reads on the interaction path: `heavy` picks
-lift versus drag,
+its seventeen fields are switches the game itself reads on the interaction path: `heavy` picks lift versus drag,
 `canHold` refuses the grab with the same "too heavy" hint a heavy prop gets, `canCollect` keeps the
 prop out of the pocket, and `ignoreInteractions` makes the prop no target at all -- the use press
 plays the deny sound and returns, and the look-at prompt never appears over it. In the shipped
@@ -318,7 +316,9 @@ same drive does, until the container changes. A client's own copy of the call on
 calls it (the container's own overlap graph, a drone sack's trigger, a cleaner's own graph, which a client never runs), since the mirror is display only. A joiner needs no replay: the put is one host step, so a joiner seeded
 before it receives the prop's destroy and the container's publication, and one seeded after receives the container with
 the record `[?]`. The open and closed state is a keyed-device channel like a
-door's ([devices.md](devices.md)). The single-slot verbs are reverse-engineered and designed and not built.
+door's ([devices.md](devices.md)). The single-slot verbs are reverse-engineered and designed and not built. A guest
+putting on a backpack asks the host (`coop/props/pack_handover`), which writes the pack with its contents into the guest's
+stored profile and destroys the prop; the guest files it from the profile stream's news `[?]`.
 
 A container that breaks spills its records, then is destroyed. A client's lethal hit on a container it authors is cancelled and sent to the host (`ContainerBreakRequest`), which breaks its own copy when the sender authors it and it is in reach. A client's hacksaw cut (`coop/props/hacksaw_cut`, any keyed prop) is asked before it completes: the saw's ReceiveTick is cancelled on the tick that would finish it, the host grants it (a saw in the sender's applied hand, the prop live and not granted to another slot, its surface within 200 cm + 100 cm of the puppet's eye), and the client's saw runs the scrap, the destroy and its end, the host's copy breaking first when that destroy arrives; a refusal gives the game's own hint and ends the cut `[?]`. `[V]` `autotest_container_gaps`, `autotest_hacksaw`.
 

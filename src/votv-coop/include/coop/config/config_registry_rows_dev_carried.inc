@@ -34,6 +34,11 @@ CFG_FLAG(pack_probe, "pack_probe", "dev", false, "VOTVCOOP_PACK_PROBE",
     "writes the captured record into a full inventory. Each measurement is one 'pack_probe: M<n>' line; "
     "'rig: VERDICT pack-probe PASS' when all four have an answer, whatever it is, INVALID at the step that could not be "
     "measured.")
+CFG_FLAG(pack_gate_off, "pack_gate_off", "dev", false, "VOTVCOOP_PACK_GATE_OFF",
+    "Developer red arm (the CLIENT) of the backpack hand-over: a backpack's equip() runs on the client as the game wrote "
+    "it, and the host is not asked.")
+CFG_FLAG(pack_hold_profile, "pack_hold_profile", "dev", false, "VOTVCOOP_PACK_HOLD_PROFILE",
+    "Developer arm (the CLIENT) of the backpack hand-over: from the first ask on, the client sends the host no profile.")
 CFG_FLAG(pack_stale_ok, "pack_stale_ok", "dev", false, "VOTVCOOP_PACK_STALE_OK",
     "Developer red arm (the HOST) of the backpack hand-over: a guest's profile older than the hand-over is stored all "
     "the same.")

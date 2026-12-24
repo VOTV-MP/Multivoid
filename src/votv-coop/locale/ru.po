@@ -2251,7 +2251,7 @@ msgstr "Пока это нельзя разместить."
 msgid "Not ready yet -- try again in a moment."
 msgstr "Ещё не готово -- попробуйте через секунду."
 
-#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#: src/coop/props/container_act_request.cpp src/coop/props/pack_handover.cpp src/coop/props/prop_act_lines.cpp
 msgid "Not ready yet, try again in a moment."
 msgstr "Пока не готово, повторите через мгновение."
 
@@ -3107,6 +3107,14 @@ msgstr "Сообщать всем о читах игроков"
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Terminal"
 msgstr "Терминал"
+
+#: src/coop/props/container_act_request.cpp
+msgid "That backpack can't be carried over; it stays where it is."
+msgstr "Этот рюкзак не получается забрать, он остаётся на месте."
+
+#: src/coop/props/container_act_request.cpp
+msgid "That backpack can't be taken right now; try again in a moment."
+msgstr "Сейчас этот рюкзак взять нельзя, попробуйте чуть позже."
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "That can't be done right now."

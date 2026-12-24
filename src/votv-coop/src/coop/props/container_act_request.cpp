@@ -89,6 +89,7 @@ struct Expired {
     uint16_t id = 0;
     uint32_t eid = 0;
     uint64_t atMs = 0;
+    uint8_t family = 0;   // an Equip holds nothing on the host: its late grant takes no abort
 };
 
 // A commit the transport refused stays at the head and is sent again, so the host's hold is always ended. The order of
@@ -116,7 +117,7 @@ std::deque<QueuedCommit> g_commits;
 // popups are off reads these in the chat, which has none.
 enum Line : size_t { kLineGone, kLineReach, kLineNoSpace, kLineLocked, kLineRefused, kLineQueueFull, kLineCantNow,
                      kLineNotAsked, kLineNotReady, kLineLapsed, kLineBusy,
-                     kLineEmptyFirst, kLineCount };
+                     kLineEmptyFirst, kLineCannotCarry, kLineNotNow, kLineCount };
 constexpr uint64_t kShowEveryMs = 5000;
 uint64_t g_shownAt[kLineCount] = {};
 bool g_shown[kLineCount] = {};
@@ -167,6 +168,12 @@ void ShowRefusal(uint8_t reason) {
         return;
     case ContainerActReason::Lapsed:
         Show(kLineLapsed, l10n::T("Try again in a moment."));
+        return;
+    case ContainerActReason::CannotCarry:
+        Show(kLineCannotCarry, l10n::T("That backpack can't be carried over; it stays where it is."));
+        return;
+    case ContainerActReason::NotNow:
+        Show(kLineNotNow, l10n::T("That backpack can't be taken right now; try again in a moment."));
         return;
     case ContainerActReason::WrongFamily:
     case ContainerActReason::Granted:
@@ -291,7 +298,8 @@ namespace {
 void NoteStale(const coop::net::ContainerActReplyPayload& p) {
     const auto it = std::find_if(g_expired.begin(), g_expired.end(), [&](const Expired& e) { return e.id == p.id; });
     if (it == g_expired.end()) return;
-    if (p.granted == 1 && p.reason == 0) SendCommit(it->id, it->eid, 0);
+    if (p.granted == 1 && p.reason == 0 && static_cast<ContainerActFamily>(it->family) != ContainerActFamily::Equip)
+        SendCommit(it->id, it->eid, 0);
     g_expired.erase(it);
 }
 
@@ -547,7 +555,7 @@ void Tick() {
     if (waited < container_act_state::kReplyWaitMs) return;
     UE_LOGI("container_act: request id %u eid %u expired after %llu ms", static_cast<unsigned>(g_rec.id),
             static_cast<unsigned>(g_rec.eid), static_cast<unsigned long long>(waited));
-    g_expired.push_back(Expired{g_rec.id, g_rec.eid, now});
+    g_expired.push_back(Expired{g_rec.id, g_rec.eid, now, g_rec.family});
     coop::props::container_contents_sync::ForgetApplied(g_rec.eid);
     ShowNotAsked();
     Close();
@@ -581,8 +589,9 @@ void OnReply(const coop::net::ContainerActReplyPayload& p) {
         Close();
         return;
     case internal::ReplyAction::Granted:
-        // The take and the put-record families replay; any other family has no replay yet, so its grant is answered
-        // with an abort: the host's hold is ended, not kept.
+        // The take and the put-record families replay. An equip's grant opened no hold and takes no commit: the pack comes
+        // by the profile stream. Any other family has no replay yet, so its grant is answered with an abort: the host's
+        // hold is ended, not kept.
         switch (static_cast<ContainerActFamily>(g_rec.family)) {
         case ContainerActFamily::Take:
             g_rec.grantedMs = coop::net::NowMs();
@@ -598,6 +607,8 @@ void OnReply(const coop::net::ContainerActReplyPayload& p) {
                 return;
             }
             ReplayPut();
+            break;
+        case ContainerActFamily::Equip:
             break;
         default:
             SendCommit(g_rec.id, g_rec.eid, 0);

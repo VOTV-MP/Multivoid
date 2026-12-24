@@ -17,6 +17,9 @@
 
 namespace coop::props::container_act_host::detail {
 
+// A request's family as the log names it.
+const char* FamilyName(uint8_t family);
+
 // The host's tally and its refusal log (one line per window, then summed).
 void Bump(Tally t);
 void NoteRefusal(uint8_t slot, const char* why);
