@@ -50,6 +50,11 @@ ue_wrap::FVector SpotBefore(const ue_wrap::FVector& at, const ue_wrap::FVector& 
 // The pack's own option entry, the one a press reaches (actionOptionIndex). False when it could not run.
 bool PressOption(void* player, void* pack, uint8_t option);
 
+// The pack's "open" option with the run key down, pressed and released by the game's own input events: it equips without
+// asking whether the pack lies loose, which the "equip" option does. False, `why` set, when the key was not down or the
+// option did not run.
+bool PressWithRun(void* player, void* pack, const char*& why);
+
 // What a fill of the player's own list has come to.
 struct ListFill {
     int boxes = 0;         // the gem boxes it took

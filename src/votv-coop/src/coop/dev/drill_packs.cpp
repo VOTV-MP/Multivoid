@@ -4,6 +4,7 @@
 
 #include "coop/dev/container_fixture.h"
 #include "coop/dev/container_route_census.h"
+#include "coop/dev/director/input_stub.h"
 #include "coop/element/registry.h"
 
 #include "ue_wrap/actors/container_inventory.h"
@@ -57,6 +58,19 @@ bool PressOption(void* player, void* pack, uint8_t option) {
     ue_wrap::FVector at{};
     E::TryGetActorLocation(pack, at);
     return ue_wrap::prop_use::CallActionOptionIndex(pack, player, nullptr, at, option, nullptr);
+}
+
+bool PressWithRun(void* player, void* pack, const char*& why) {
+    static coop::director::InputStub down{L"InpActEvt_run_K2Node_InputActionEvent_8"};
+    static coop::director::InputStub up{L"InpActEvt_run_K2Node_InputActionEvent_9"};
+    if (!coop::director::PressInputEvent(player, down)) { why = "the run key's input event did not run"; return false; }
+    bool run = false;
+    E::ReadInputRun(player, run);
+    const bool ran = run && PressOption(player, pack, kOptionOpen);
+    coop::director::PressInputEvent(player, up);
+    if (!run) why = "the run key did not set input_run";
+    else if (!ran) why = "the pack's option did not run";
+    return ran;
 }
 
 FillStep FillOwnList(ListFill& fill, int perCall, int cap, const char* tag) {

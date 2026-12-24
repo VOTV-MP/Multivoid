@@ -6,7 +6,6 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/container_fixture.h"
 #include "coop/dev/container_route_census.h"
-#include "coop/dev/director/input_stub.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_packs.h"
 #include "coop/dev/drill_peer.h"
@@ -67,7 +66,6 @@ using DP::kDiscClass;
 using DP::kDiscPath;
 using DP::kDriveClass;
 using DP::kOptionEquip;
-using DP::kOptionOpen;
 using DP::kPackClass;
 using DP::kPackPath;
 using DP::Tree;
@@ -414,21 +412,6 @@ void StepWaitB() {
     if (g_step != Step::Done) Next(Step::UseC);
 }
 
-// The pack's own option with the run key down, pressed and released by the game's own input events. False, `why` set, when it was
-// not down or the option did not run.
-bool PressWithRun(void* player, void* pack, const char*& why) {
-    static coop::director::InputStub down{L"InpActEvt_run_K2Node_InputActionEvent_8"};
-    static coop::director::InputStub up{L"InpActEvt_run_K2Node_InputActionEvent_9"};
-    if (!coop::director::PressInputEvent(player, down)) { why = "the run key's input event did not run"; return false; }
-    bool run = false;
-    E::ReadInputRun(player, run);
-    const bool ran = run && DP::PressOption(player, pack, kOptionOpen);
-    coop::director::PressInputEvent(player, up);
-    if (!run) why = "the run key did not set input_run";
-    else if (!ran) why = "the pack's option did not run";
-    return ran;
-}
-
 void StepUseC() {
     if (!g_watching || !sg::NameWatchLive(kRowEquip, kTagEquip)) {
         if (Expired(kStepBoundMs)) Invalid("M2 watch", "the equip() watch never went live");
@@ -456,7 +439,7 @@ void StepUseD() {
     const std::wstring wornBefore = WornKey();
     g_gate = Gate{pack, false};
     const char* why = "";
-    const bool ran = PressWithRun(player, pack, why);
+    const bool ran = DP::PressWithRun(player, pack, why);
     g_gate.target = nullptr;
     if (!ran) { Invalid("M2 run key", why); return; }
     g_m2Run = g_gate.calls > 0 ? 1 : 0;
@@ -495,7 +478,7 @@ void StepCancel() {
     g_logFrom = coop::dev::drill_peer::LogSize();
     g_gate = Gate{pack, true};
     const char* why = "";
-    const bool ran = PressWithRun(player, pack, why);
+    const bool ran = DP::PressWithRun(player, pack, why);
     g_gate.target = nullptr;
     if (!ran) { Invalid("M4 cancel", why); return; }
     if (g_gate.calls == 0) { Invalid("M4 cancel", "the gate never saw equip(), so nothing was cancelled"); return; }

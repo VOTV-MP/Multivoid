@@ -150,7 +150,9 @@ void LifeDone(const char* what) {
     g_step = Step::Done;
 }
 
-// The use itself, by the pack's own option, never by equip().
+// The use itself, by the pack's own option, never by equip(). A pack in the host's hand is used with the run key down: the
+// "equip" option answers "Cannot equip" by itself while this player's copy does not lie loose. The use after the host let go
+// is that option, so it waits until the copy lies loose again.
 void Press() {
     void* pack = g_mirror.Get();
     void* player = coop::players::Registry::Get().Local();
@@ -163,7 +165,12 @@ void Press() {
     g_refusals = RefusalsSaid();
     g_logFrom = PEER::LogSize();
     WEAR::ClearNoSpace();
-    if (!DP::PressOption(player, pack, DP::kOptionEquip)) { Invalid("the pack's option did not run"); return; }
+    const char* why = "the pack's option did not run";
+    const bool inHand = ArmNow() == Arm::Refused && g_round == 1;
+    if (!(inHand ? DP::PressWithRun(player, pack, why) : DP::PressOption(player, pack, DP::kOptionEquip))) {
+        Invalid(why);
+        return;
+    }
     const bool asked = CAR::dev::PendingId() != 0;
     if (ArmNow() == Arm::Full) {
         Held held;
@@ -268,7 +275,15 @@ void StepWalk() {
     if (state == 0) { Waiting(kStepBoundMs, "the walk to the pack never ended"); return; }
     if (state != 1) { Invalid("the walk to the pack failed"); return; }
     if (ArmNow() == Arm::Full && !WEAR::WatchNoSpace()) { Waiting(kStepBoundMs, "the hint watch never went live"); return; }
-    if (g_round == 2) { Press(); return; }
+    if (g_round == 2) {
+        void* again = g_mirror.Get();
+        if (ArmNow() == Arm::Refused && again && !ue_wrap::engine::IsActorRootSimulatingPhysics(again)) {
+            Waiting(kStepBoundMs, "the pack the host let go never lay loose on this player's side");
+            return;
+        }
+        Press();
+        return;
+    }
     if (ArmNow() == Arm::Race && Slot() == 2) coop::net::fake_link_steps::WriteLagMs(kRaceLagMs);
     Say("at %d", Slot());
     Next(Step::Go);
