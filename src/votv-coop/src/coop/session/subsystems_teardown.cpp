@@ -123,6 +123,7 @@
 #include "coop/world/soltomia_sync.h"   // the garage Soltomia on every machine
 #include "coop/creatures/kerfur_dress_sync.h"   // an Omega's outfit and its pat
 #include "coop/creatures/creature_show_copy.h"  // the states held for unbound mirrors
+#include "coop/creatures/creature_show_host.h"  // the hooks and the marks of the shows
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
 #include "coop/interactables/generator_sync.h"   // a portable generator's fuel and on/off, the host's
 #include "coop/interactables/atv_spawn_ask.h"  // a client's spawn-menu ATV: the asks end with the session
@@ -283,6 +284,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::subsystems::world_events::OnDisconnect(edge);  // the event cues, the ambient creatures and fixtures, the scheduled and active events, the creature relay
     coop::npc_mirror_brain::OnDisconnect();  // what the graph watches refused, and every mark
     coop::creature_show_copy::OnDisconnect();  // the states held for unbound mirrors, the host's hidden words
+    coop::creature_show_host::OnDisconnect();  // the last guest left or the session ended: hooks and marks off
     coop::wisp_field::OnDisconnect();  // the gravity a blue wisp's copy still holds goes back
     coop::walker_lanes::OnDisconnect();  // the walker lanes' records, queue and hooks
     coop::alarm_sync::OnDisconnect();  // drop the cached trigger + poll baseline

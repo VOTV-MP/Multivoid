@@ -7,6 +7,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_anim.h"       // AnimInstanceOf
 #include "ue_wrap/engine/engine_component.h"  // PlayAudioComponent, SetComponentRelativeLocation
 
 #include <cstdint>
@@ -56,7 +57,69 @@ struct Static {
 Static g_emitter{P::name::GameplayStaticsClass, L"SpawnEmitterAtLocation"};
 Static g_montage{L"PlayMontageCallbackProxy", L"CreateProxyObjectForPlayMontage"};
 
-R::InstanceOffset g_sound{L"Sound"};
+// The members a show reads, per component class, since a property is found by rendering names: once per class, so a
+// repeated read renders nothing.
+struct Members {
+    void* cls = nullptr;
+    int32_t sound = -1, effect = -1, volume = -1, pitch = -1;
+};
+Members g_members[32];
+
+const Members& MembersOf(void* component) {
+    static const Members s_none;
+    void* const cls = component ? R::ClassOf(component) : nullptr;
+    if (!cls) return s_none;
+    for (Members& m : g_members) {
+        if (m.cls == cls) return m;
+        if (!m.cls) {
+            m = {cls, R::FindPropertyOffset(cls, L"Sound"), R::FindPropertyOffset(cls, L"Template"),
+                 R::FindPropertyOffset(cls, L"VolumeMultiplier"), R::FindPropertyOffset(cls, L"PitchMultiplier")};
+            return m;
+        }
+    }
+    return s_none;
+}
+
+template <class V>
+V Member(void* object, int32_t off, V fallback) {
+    return object && off >= 0 ? *reinterpret_cast<V*>(static_cast<uint8_t*>(object) + off) : fallback;
+}
+
+// Where a sound class keeps its length and its loop bit.
+struct SoundMembers {
+    void* cls = nullptr;
+    int32_t duration = -1, looping = -1;
+    uint8_t loopingMask = 0;
+};
+SoundMembers g_soundMembers[16];
+
+constexpr float kEndless = 9999.f;  // INDEFINITELY_LOOPING_DURATION is 10000
+
+// A function of the anim instance class, resolved once.
+struct AnimFn {
+    const wchar_t* name;
+    void* fn = nullptr;
+    void* Get() {
+        if (!fn) {
+            if (void* const cls = R::FindClass(L"AnimInstance")) fn = R::FindFunction(cls, name);
+        }
+        return fn;
+    }
+};
+AnimFn g_current{L"GetCurrentActiveMontage"};
+AnimFn g_position{L"Montage_GetPosition"};
+AnimFn g_rate{L"Montage_GetPlayRate"};
+AnimFn g_section{L"Montage_GetCurrentSection"};
+
+// `fn` of the anim instance, asked about `montage`.
+template <class V>
+bool AskMontage(void* anim, AnimFn& fn, void* montage, V& out) {
+    if (!fn.Get()) return false;
+    ParamFrame f(fn.fn);
+    if (!f.valid() || !f.Set<void*>(L"Montage", montage) || !Call(anim, f)) return false;
+    out = f.Get<V>(L"ReturnValue");
+    return true;
+}
 
 // Where a montage keeps its sections: FCompositeSection is a native struct, so one layout for the process, resolved at
 // the first montage asked.
@@ -98,11 +161,47 @@ bool IsAudioComponent(void* component) { return IsA(component, g_audio); }
 bool IsParticleComponent(void* component) { return IsA(component, g_particle); }
 bool IsMeshComponent(void* component) { return IsA(component, g_mesh); }
 
-void* AudioSound(void* component) {
-    if (!component) return nullptr;
-    const int32_t off = g_sound.Of(component);
-    if (off < 0) return nullptr;
-    return *reinterpret_cast<void**>(static_cast<uint8_t*>(component) + off);
+void* AudioSound(void* component) { return Member<void*>(component, MembersOf(component).sound, nullptr); }
+float AudioVolume(void* component) { return Member<float>(component, MembersOf(component).volume, -1.f); }
+float AudioPitch(void* component) { return Member<float>(component, MembersOf(component).pitch, -1.f); }
+void* ParticleTemplate(void* component) { return Member<void*>(component, MembersOf(component).effect, nullptr); }
+
+void ReadSound(void* sound, float& duration, bool& looping) {
+    duration = -1.f;
+    looping = false;
+    void* const cls = sound ? R::ClassOf(sound) : nullptr;
+    if (!cls) return;
+    const SoundMembers* found = nullptr;
+    for (SoundMembers& m : g_soundMembers) {
+        if (m.cls && m.cls != cls) continue;
+        if (!m.cls) {
+            m.cls = cls;
+            m.duration = R::FindPropertyOffset(cls, L"Duration");
+            int32_t off = -1;
+            uint8_t mask = 0;
+            if (R::FindBoolProperty(cls, L"bLooping", off, mask)) {
+                m.looping = off;
+                m.loopingMask = mask;
+            }
+        }
+        found = &m;
+        break;
+    }
+    if (!found) return;
+    duration = Member<float>(sound, found->duration, -1.f);
+    looping = (found->looping >= 0 && (static_cast<uint8_t*>(sound)[found->looping] & found->loopingMask) != 0) ||
+              duration >= kEndless;
+}
+
+bool ActiveMontage(void* mesh, PlayingMontage& out) {
+    void* const animation = anim::AnimInstanceOf(mesh);
+    if (!animation || !g_current.Get()) return false;
+    ParamFrame current(g_current.fn);
+    if (!current.valid() || !Call(animation, current)) return false;
+    out.montage = current.Get<void*>(L"ReturnValue");
+    return out.montage && AskMontage(animation, g_position, out.montage, out.position) &&
+           AskMontage(animation, g_rate, out.montage, out.rate) &&
+           AskMontage(animation, g_section, out.montage, out.section);
 }
 
 int MontageSections(void* montage) {

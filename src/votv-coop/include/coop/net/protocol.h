@@ -1848,6 +1848,7 @@ enum class ReliableKind : uint16_t {
     // coop/creatures/creature_show_wire): a sound or an effect at a place, a montage, a component's sound or burst,
     // or a look. On the Default lane, behind the creature's EntitySpawn, to every world-ready client or to one
     // joiner. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
+    // Mid-join: a joiner is sent the states read from the creature behind its spawn; past acts are not sent again.
     CreatureShow = 456,
     // HOST->CLIENTS: a level building's own prop (a bunkhouse door, built by its parent on every machine and so with no
     // element) broke on the host; a client destroys its copy (coop/props/child_prop_break). Named by class and portable key.

@@ -173,15 +173,21 @@ bool Allowed(const Family& f, int32_t entry) { return Listed(f.allowed, f.count,
 // ---- The host's side of the same table (the show marks) ----
 
 bool            g_showMarks = false;
+int             g_markUsers = 0;
 uintptr_t       g_runBit = 0;    // every graph run of a host creature of a parked family
 uintptr_t       g_shownBit = 0;  // and of those, each the copy does not play
 HostRunListener g_hostRunListener = nullptr;
+HostRunListener    g_showBegin = nullptr;
+HostRunEndListener g_showEnd = nullptr;
+BirthWaitsFn       g_birthWaits = nullptr;
 
-// A host's own creature that has an Npc element: the ones whose copies stand on the guests.
+// A host's own creature that has an Npc element, or will once the drain enrols its birth: the ones whose copies
+// stand on the guests.
 bool IsHostCreature(void* actor) {
     EL::Registry& registry = EL::Registry::Get();
     EL::Element* const el = registry.Get(registry.EidForActor(actor));
-    return el && el->GetType() == EL::ElementType::Npc && !el->IsMirror();
+    if (el) return el->GetType() == EL::ElementType::Npc && !el->IsMirror();
+    return g_birthWaits && g_birthWaits(actor);
 }
 
 // An entry is shown to the others when the copy neither runs it (allowed) nor has it replayed (replayed). An allowed one
@@ -200,6 +206,7 @@ void MarkHostRun(const sg::Call& call, size_t row) {
     }
     sg::MarkScope(call, shown ? (g_runBit | g_shownBit) : g_runBit);
     if (g_hostRunListener) g_hostRunListener(call.object, entry, call.depth, listing, shown);
+    if (g_showBegin) g_showBegin(call.object, entry, call.depth, listing, shown);
 }
 
 // ---- The one-shot pass (ScopedEntryPass) ----
@@ -247,6 +254,11 @@ sg::Verdict OnGraphPre(const sg::Call& call) {
     NoteRefused(row, entry);
     if (g_refusedListener) g_refusedListener(call.object, entry);
     return sg::Verdict::Cancel;
+}
+
+// After a parked class's graph ran: the show lane reads what a host creature's run left to be read.
+void OnGraphPost(const sg::Call& call) {
+    if (g_showMarks && g_showEnd && !IsMarkedMirror(call.object)) g_showEnd(call.object, call.depth);
 }
 
 // ---- The death seam ----
@@ -320,13 +332,21 @@ bool SetShowMarks(bool on) {
         g_runBit = sg::ScopeBitFor(&s_runOwner);
         g_shownBit = sg::ScopeBitFor(&s_shownOwner);
     }
-    g_showMarks = on && g_runBit != 0 && g_shownBit != 0;
-    return !on || g_showMarks;
+    const bool have = g_runBit != 0 && g_shownBit != 0;
+    if (on && have) ++g_markUsers;
+    if (!on && g_markUsers > 0) --g_markUsers;
+    g_showMarks = g_markUsers > 0;
+    return !on || have;
 }
 
 uintptr_t HostRunBit() { return g_runBit; }
 uintptr_t HostShownBit() { return g_shownBit; }
 void SetHostRunListener(HostRunListener listener) { g_hostRunListener = listener; }
+void SetShowRunListeners(HostRunListener begin, HostRunEndListener end) {
+    g_showBegin = begin;
+    g_showEnd = end;
+}
+void SetBirthWaits(BirthWaitsFn fn) { g_birthWaits = fn; }
 
 void MarkMirror(void* actor) {
     UE_ASSERT_GAME_THREAD("npc_mirror_brain::MarkMirror");
@@ -403,7 +423,7 @@ void Install() {
                 leftOut = true;
                 continue;
             }
-            if (sg::WatchName(*graph, kTagBase + static_cast<int>(i), &OnGraphPre, nullptr)) continue;
+            if (sg::WatchName(*graph, kTagBase + static_cast<int>(i), &OnGraphPre, &OnGraphPost)) continue;
             s_watchesTaken = false;
             UE_LOGE("npc_mirror_brain: the graph watch on %ls::%ls was refused -- its mirrors keep their own decisions",
                     graph->Class(), graph->Name());

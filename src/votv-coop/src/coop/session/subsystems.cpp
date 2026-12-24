@@ -230,6 +230,7 @@
 #include "coop/building/building_lifecycle.h"  // the building lane's session
 #include "coop/creatures/creature_births.h"  // a guest's game bears no creature of its own
 #include "coop/creatures/creature_show_copy.h"  // what a host creature showed, on its mirror
+#include "coop/creatures/creature_show_host.h"  // what a host creature shows, sent
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_prop_adoption.h"
 #include "coop/creatures/npc_mirror.h"
@@ -325,6 +326,7 @@ void Install(coop::net::Session& session) {
     coop::subsystems::world_events::Install(session);  // the ambient births, creatures and fixtures, the event cues, the scheduled and active events, the creature events
     coop::npc_mirror_brain::Install();  // a parked family's mirrors: the graph watches and the end of a mirror's mark
     coop::creature_show_copy::Install(&session);  // the states held for a mirror go with the world
+    coop::creature_show_host::Install(&session);  // the spawn sends, the marked runs, the births
     coop::wisp_field::Install(&session);  // the blue wisp's field: each machine lifts its own player
     coop::wisp_touch::Install(&session);  // the other wisps' touch of a guest: the host sees it, the guest runs it
     coop::alarm_sync::Install(&session);  // base radar alarm shared-world toggle (a 1 Hz active poll on both roles)
@@ -715,6 +717,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     { PP::Scope _s{PP::Bucket::Interactable}; coop::kerfus_lanes::Tick(session); }  // the Kerfus lanes' watches; CLIENT: waiting states; HOST: queued verbs
     { PP::Scope _s{PP::Bucket::Interactable}; coop::served_player::Tick(); }  // HOST: the served robots' seams
     { PP::Scope _s{PP::Bucket::Interactable}; coop::spill_sync::Tick(); }  // the spills the hook saw
+    { PP::Scope _s{PP::Bucket::Interactable}; coop::creature_show_host::Tick(); }  // HOST: creature states that did not go
     { PP::Scope _s{PP::Bucket::Interactable}; coop::ground_hose_sync::Tick(); }  // the hoses' drains, and the waiting states' poll
     coop::subsystems::world_events::Tick(session);  // the event lanes, the walking trees, the dirt holes and branches, the sus holes: each leg in its own perf scope
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_tool_flags::Tick(); }  // the init watch's settle, once a second until it is live; HOST: each sender's queued properties-tool press, judged and paced; CLIENT: the states parked behind a hold

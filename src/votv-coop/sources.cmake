@@ -220,6 +220,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/walker_target_rule_selftest.cpp
     src/coop/creatures/creature_births.cpp
     src/coop/creatures/creature_show_copy.cpp
+    src/coop/creatures/creature_show_host.cpp
     src/coop/creatures/creature_show_table.cpp
     src/coop/creatures/creature_show_wire.cpp
     src/coop/creatures/creature_hit.cpp

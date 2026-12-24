@@ -43,6 +43,9 @@ struct Lists {
 // the object index lists no default object of it (said once; asked again next time).
 const Lists* Of(void* cls);
 
+// The lists of `cls` when they were built, else null; builds nothing, so a hook may ask.
+const Lists* Peek(void* cls);
+
 // The index of `asset` among the lists' assets, -1 when it is not listed.
 int AssetIndex(const Lists& lists, void* asset);
 

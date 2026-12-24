@@ -376,6 +376,13 @@ size_t PendingExSpawnCount() {
     return g_pendingExSpawns.size();
 }
 
+bool BirthWaits(void* actor) {
+    std::lock_guard<std::mutex> lk(g_pendingMx);
+    for (const PendingExSpawn& e : g_pendingExSpawns)
+        if (e.actor == actor) return R::IsLiveByIndex(actor, e.internalIdx);
+    return false;
+}
+
 void ClearPendingExSpawns() {
     // The disconnect edge: entries queued in the disconnecting tick must never survive into the
     // next session, since a stale address could recycle into an unrelated live actor and pass

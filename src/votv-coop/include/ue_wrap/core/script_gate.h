@@ -193,6 +193,11 @@ void MarkScope(const Call& call, uintptr_t bits);
 // built, after it ends, and for a body nobody marked.
 uintptr_t ScopeBits(void* function);
 
+// The OR of the scope marks of every body running on this thread's chain, 0 when none is marked: one word, the first
+// question of a seam that matters only while some marked body runs. A PRE reads the bodies above its own, which is
+// not yet built. Any thread reads its own chain.
+uintptr_t ChainBits();
+
 // The nesting depth (CurrentThreadCall's) of the innermost body running on `object` on this thread's chain whose scope
 // mark has a bit of `mask`, 0 when none; `bits`, when given, receives that body's whole mark. For a consumer whose
 // marked functions are shared by many objects, or which marks several functions of one object. Any thread reads its own

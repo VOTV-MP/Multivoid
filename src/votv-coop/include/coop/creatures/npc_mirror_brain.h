@@ -9,7 +9,7 @@
 //   - THE MARK: set when a mirror is born, or when a client's own save-loaded twin is bound; a client's own creature
 //     is never marked and runs whole. It is the actor's slot and the slot's serial, true only while the slot holds
 //     that serial, so a recycled address is never a mirror and a mark nothing removed matches nothing.
-//   - THE WATCHES: a script-gate name watch per class that owns an event graph, before the body.
+//   - THE WATCHES: a script-gate name watch per class that owns an event graph, before the body and after it.
 //   - THE END: the death seam's end of an Npc mirror removes its mark after the engine's own end, so the mirror's
 //     ReceiveDestroyed is still refused.
 // Coop layer; game thread.
@@ -87,7 +87,7 @@ void SetRefusedListener(RefusedListener listener);
 // HostShownBit too when the copy does not play it: an entry neither allowed nor replayed, or an allowed one run inside
 // such a run of the same creature. A show made while script_gate::FindMarkedScope(creature, HostRunBit) finds
 // HostShownBit is one the others do not see. False when the gate has no scope bit left. Nothing is refused on the host.
-// Game thread.
+// The marks are on while some user has them on: each turns them on once and off once. Game thread.
 bool SetShowMarks(bool on);
 uintptr_t HostRunBit();
 uintptr_t HostShownBit();
@@ -99,6 +99,15 @@ enum class Listing : uint8_t { Unlisted, Allowed, Replayed };
 // run, where the row puts the entry and whether the run carries HostShownBit. It only records. Game thread.
 using HostRunListener = void (*)(void* creature, int32_t entry, int depth, Listing listing, bool shown);
 void SetHostRunListener(HostRunListener listener);
+
+// The show lane's two calls around each marked run: `begin` as HostRunListener's, `end` after its body, with the
+// same depth. A run whose body a fault ends has no `end`. Both record or send, and cancel nothing. Game thread.
+using HostRunEndListener = void (*)(void* creature, int depth);
+void SetShowRunListeners(HostRunListener begin, HostRunEndListener end);
+
+// A creature with no element yet is marked as a host one while its birth waits to be enrolled. Game thread.
+using BirthWaitsFn = bool (*)(void* actor);
+void SetBirthWaits(BirthWaitsFn fn);
 
 // A one-shot pass for a lane's own replay into a marked mirror: for the life of the object, each of `entries` of
 // `actor`'s event graph that its family's row names replayed runs ONCE, the first time it is entered on this thread,

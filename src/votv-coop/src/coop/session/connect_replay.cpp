@@ -44,6 +44,7 @@
 #include "coop/interactables/atv_sync.h"
 #include "coop/interactables/drone_sync.h"
 #include "coop/world/event_cue_sync.h"
+#include "coop/creatures/creature_show_host.h"  // the shows' hooks go on before the creatures are sent
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/creatures/walker_lanes.h"
 #include "coop/world/ambient_fixture_sync.h"
@@ -134,6 +135,7 @@ void ConnectReplayForSlot(int slot) {
     if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
     UE_LOGI("net: slot %d world-ready -- replaying snapshot + flashlight + weather + peer states", slot);
     coop::rig_ready::Say("peer-world-ready", slot);
+    coop::creature_show_host::Arm();  // before any creature is sent to the joiner: its states go behind its spawn
     // Before the snapshot, explicit per-key destroys for props this joiner's blob had that the
     // host's live world no longer has (grabbed or destroyed during the download and load), so the
     // client drops exactly those rather than the divergence sweep inferring the deletes. Sent inside the

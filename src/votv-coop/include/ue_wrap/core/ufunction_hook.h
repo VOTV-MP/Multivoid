@@ -18,6 +18,7 @@
 #include "ue_wrap/core/script_gate.h"
 
 #include <cstdint>
+#include <cstring>
 
 namespace ue_wrap::ufunction_hook {
 
@@ -87,6 +88,15 @@ bool SetArmed(void* ufunction, PostNativeCallback cb, bool armed);
 // parameters are consumed from the caller's bytecode as the original's own steps consume them. Same
 // threading and firewall contract as the post callback.
 using PreNativeCallback = script_gate::Verdict (*)(void* context, void* sourceObject, const uint8_t* parms);
+
+// The value at `off` of a hook's parameter frame, or `fallback` when the offset did not resolve.
+template <class V>
+V ReadParam(const uint8_t* parms, int32_t off, V fallback) {
+    if (off < 0 || !parms) return fallback;
+    V value;
+    std::memcpy(&value, parms + off, sizeof(value));
+    return value;
+}
 
 // Patch `ufunction`'s native Func with a forwarder that, armed, reads the call's parameters before the
 // original does. A native thunk steps them off the caller's bytecode into its own locals, one expression each

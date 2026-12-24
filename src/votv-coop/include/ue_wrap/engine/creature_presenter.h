@@ -15,8 +15,25 @@ bool IsAudioComponent(void* component);
 bool IsParticleComponent(void* component);
 bool IsMeshComponent(void* component);  // a skeletal mesh component
 
-// The sound an audio component holds (UAudioComponent::Sound), or null.
+// What a component holds: an audio component's sound and multipliers, a particle component's template. Null, or -1
+// for a multiplier, where the component's class has no such member. A class's offsets are looked up once.
 void* AudioSound(void* component);
+float AudioVolume(void* component);
+float AudioPitch(void* component);
+void* ParticleTemplate(void* component);
+
+// A sound asset's length (USoundBase::Duration, -1 when it does not read) and whether it loops: its own bLooping, or
+// the engine's endless length, which a looping cue reports. A class's offsets are looked up once.
+void ReadSound(void* sound, float& duration, bool& looping);
+
+// The montage the mesh's anim instance plays now, and where it stands in it; false when it plays none.
+struct PlayingMontage {
+    void* montage;
+    float rate;
+    float position;
+    reflection::FName section;
+};
+bool ActiveMontage(void* mesh, PlayingMontage& out);
 
 // The number of sections of a montage (UAnimMontage::CompositeSections), -1 when it does not read.
 int MontageSections(void* montage);

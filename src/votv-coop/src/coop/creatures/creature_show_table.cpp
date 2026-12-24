@@ -111,6 +111,12 @@ AssetKind KindOf(void* asset) {
     return AssetKind::None;
 }
 
+const Lists* Peek(void* cls) {
+    for (const std::unique_ptr<Cached>& c : g_cached)
+        if (c->cls.Is(cls)) return &c->lists;
+    return nullptr;
+}
+
 const Lists* Of(void* cls) {
     UE_ASSERT_GAME_THREAD("creature_show_table::Of");
     if (!cls) return nullptr;

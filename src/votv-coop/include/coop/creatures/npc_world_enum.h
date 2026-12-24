@@ -47,6 +47,9 @@ void InstallExSpawnCatch();
 // spawned in. Cheap no-op when the queue is empty. Game thread.
 void DrainPendingExSpawns();
 
+// Is `actor`, a live actor, a caught birth that waits for the drain? Game thread.
+bool BirthWaits(void* actor);
+
 // Drop any queued-but-undrained entries. Disconnect edge (npc_sync::OnDisconnect): a stale
 // queued address must never survive into the next session. Any thread.
 void ClearPendingExSpawns();

@@ -22,6 +22,7 @@
 #include "ue_wrap/core/script_calls.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/engine/creature_presenter.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <algorithm>
@@ -37,6 +38,7 @@ namespace T  = coop::creature_show_table;
 namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace H  = ue_wrap::ufunction_hook;
+namespace CP = ue_wrap::creature_presenter;
 
 UE_FACT_FN(kRowPlayAt, "show_census", L"GameplayStatics", L"PlaySoundAtLocation", Declared);
 UE_FACT_FN(kRowSpawnSoundAt, "show_census", L"GameplayStatics", L"SpawnSoundAtLocation", Declared);
@@ -215,56 +217,6 @@ void* CreatureOf(void* o) {
     return Creature(outer) ? outer : nullptr;
 }
 
-template <class V>
-V Param(const uint8_t* parms, int32_t off, V fallback) {
-    if (off < 0 || !parms) return fallback;
-    V v;
-    std::memcpy(&v, parms + off, sizeof(v));
-    return v;
-}
-
-// The members a component verb reads, per component class, since a property is found by rendering names: once per
-// class, so a repeated call renders nothing.
-struct Members {
-    void* cls = nullptr;
-    int32_t sound = -1, effect = -1, volume = -1, pitch = -1;
-};
-Members g_members[32];
-
-const Members& MembersOf(void* component) {
-    static const Members s_none;
-    void* const cls = component ? R::ClassOf(component) : nullptr;
-    if (!cls) return s_none;
-    for (Members& m : g_members) {
-        if (m.cls == cls) return m;
-        if (!m.cls) {
-            m = {cls, R::FindPropertyOffset(cls, L"Sound"), R::FindPropertyOffset(cls, L"Template"),
-                 R::FindPropertyOffset(cls, L"VolumeMultiplier"), R::FindPropertyOffset(cls, L"PitchMultiplier")};
-            return m;
-        }
-    }
-    return s_none;
-}
-
-template <class V>
-V Member(void* obj, int32_t off, V fallback) {
-    return obj && off >= 0 ? *reinterpret_cast<V*>(static_cast<uint8_t*>(obj) + off) : fallback;
-}
-
-// The sound asset's length and whether it loops (a cue that loops reports the endless length). First occurrence only.
-void ReadSound(void* sound, float& duration, bool& looping) {
-    duration = -1.f;
-    looping = false;
-    if (!sound || T::KindOf(sound) != T::AssetKind::Sound) return;
-    void* const cls = R::ClassOf(sound);
-    duration = Member<float>(sound, R::FindPropertyOffset(cls, L"Duration"), -1.f);
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (R::FindBoolProperty(cls, L"bLooping", off, mask) && off >= 0)
-        looping = (static_cast<uint8_t*>(sound)[off] & mask) != 0;
-    if (duration >= 9999.f) looping = true;
-}
-
 ClassStat& StatOf(void* cls, int32_t index) {
     for (ClassStat& s : g_classes)
         if (s.cls == index) {
@@ -311,19 +263,18 @@ void Note(int v, void* creature, void* context, const uint8_t* parms, uint64_t n
     const int32_t clsIndex = R::NameOf(cls).ComparisonIndex;
 
     void* component = nullptr;
-    void* asset = Param<void*>(parms, in.asset, nullptr);
+    void* asset = H::ReadParam<void*>(parms, in.asset, nullptr);
     // The call's volume and pitch (a montage's: none and its play rate), a component's own for the verbs on it.
-    float vol = Param<float>(parms, in.vol, -1.f);
-    float pitch = Param<float>(parms, in.pitch, -1.f);
+    float vol = H::ReadParam<float>(parms, in.vol, -1.f);
+    float pitch = H::ReadParam<float>(parms, in.pitch, -1.f);
     if (verb.owner == Owner::Self) {
         component = context;
-        const Members& m = MembersOf(component);
-        if (!asset) asset = Member<void*>(component, m.sound, nullptr);
-        if (!asset) asset = Member<void*>(component, m.effect, nullptr);
-        vol = Member<float>(component, m.volume, -1.f);
-        pitch = Member<float>(component, m.pitch, -1.f);
+        if (!asset) asset = CP::AudioSound(component);
+        if (!asset) asset = CP::ParticleTemplate(component);
+        vol = CP::AudioVolume(component);
+        pitch = CP::AudioPitch(component);
     } else if (verb.owner != Owner::World) {
-        component = Param<void*>(parms, in.owner, nullptr);
+        component = H::ReadParam<void*>(parms, in.owner, nullptr);
     }
 
     // Where the call stands: in a graph run of this creature that the host marked, or outside every one.
@@ -381,12 +332,14 @@ void Note(int v, void* creature, void* context, const uint8_t* parms, uint64_t n
     r.assetPath = asset ? ue_wrap::object_path::Of(asset) : L"-";
     r.callerName = caller ? R::ToString(R::NameOf(caller)) : L"-";
     // The socket a sound or emitter attaches to, a montage's starting section.
-    r.attached = verb.attachParam ? R::ToString(Param<R::FName>(parms, in.attach, R::FName{})) : L"-";
+    r.attached = verb.attachParam ? R::ToString(H::ReadParam<R::FName>(parms, in.attach, R::FName{})) : L"-";
     const T::Lists* const lists = T::Of(cls);
     r.inList = lists && asset && T::AssetIndex(*lists, asset) >= 0;
     r.component = lists && component ? T::ComponentIndex(*lists, creature, component) : -1;
     r.componentName = component ? R::ToString(R::NameOf(component)) : L"-";
-    ReadSound(asset, r.duration, r.looping);
+    r.duration = -1.f;
+    r.looping = false;
+    if (asset && T::KindOf(asset) == T::AssetKind::Sound) CP::ReadSound(asset, r.duration, r.looping);
     r.element = coop::element::Registry::Get().EidForActor(creature) != coop::element::kInvalidId;
     g_records.push_back(std::move(r));
     Say(g_records.back());
@@ -400,7 +353,8 @@ void OnShow(int v, void* context, const uint8_t* parms) {
     ++n.calls;
     Rate(nowMs, n.second, n.inSecond, n.peak);
     const Verb& verb = kVerb[v];
-    void* const subject = verb.owner == Owner::Self ? context : Param<void*>(parms, g_hook[v].owner, nullptr);
+    void* const subject =
+        verb.owner == Owner::Self ? context : H::ReadParam<void*>(parms, g_hook[v].owner, nullptr);
     if (void* const creature = CreatureOf(subject)) {
         ++n.owned;
         Note(v, creature, context, parms, nowMs);
