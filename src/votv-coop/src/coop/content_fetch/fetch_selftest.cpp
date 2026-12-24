@@ -177,6 +177,71 @@ void TestFailures(Checker& check) {
           "with the red a stream no ask names is admitted, lands nowhere and is told");
 }
 
+// ---- which waiting file goes next ----
+
+void TestOrder(Checker& check) {
+    constexpr uint32_t kBig = FetchTable::kBigBytes + 1;
+    {
+        Client c(B::kFileMaxBytes);
+        c.t.Need(kA, Mk(1), kBig);
+        c.t.Need(kA, Mk(2), 3 * kSize);
+        c.t.Need(kA, Mk(3), kSize);
+        c.t.Need(kB, Mk(4), kSize);
+        c.Pump();
+        check(c.wants.size() == 4 && c.wants[0].id == Mk(3) && c.wants[1].id == Mk(4) && c.wants[2].id == Mk(2) &&
+                  c.wants[3].id == Mk(1),
+              "the smallest waiting file is asked for first, the oldest among equals");
+    }
+    {
+        Client c(B::kFileMaxBytes);
+        c.t.Need(kA, Mk(1), FetchTable::kBigBytes);
+        c.t.Need(kA, Mk(2), FetchTable::kBigBytes);
+        c.Pump();
+        check(c.wants.size() == 2, "a file of 2 MB is not a big one");
+    }
+    {
+        Client c(B::kFileMaxBytes);
+        c.t.Need(kA, Mk(1), kBig);
+        c.t.Need(kB, Mk(2), kBig);
+        c.Pump();
+        check(c.wants.size() == 1 && c.t.Outstanding() == 1 && c.t.Waiting() == 1, "big files take one slot between them");
+        c.Pump();
+        check(c.t.Asleep(), "with only big files waiting and their slot taken, Pump sleeps");
+        c.t.Need(kA, Mk(3), kSize);
+        c.Pump();
+        check(c.wants.size() == 2 && c.wants[1].id == Mk(3), "a small file does not wait behind the big ones");
+        check(c.Whole(Mk(1), kBig), "the first big file arrives");
+        c.Pump();
+        check(c.wants.size() == 2, "and holds the big slot until it lands");
+        c.Land();
+        c.Pump();
+        check(c.wants.size() == 3 && c.wants[2].id == Mk(2), "then the second is asked for");
+    }
+    {
+        Client c(B::kFileMaxBytes);
+        c.Keep(Mk(1));
+        c.Keep(Mk(2));
+        c.t.Need(kA, Mk(1), kBig);
+        c.t.Need(kA, Mk(2), kBig);
+        c.Pump();
+        check(c.reads.size() == 1 && c.wants.empty(), "a kept big file is read one at a time too");
+    }
+    {
+        Client c(B::kFileMaxBytes);
+        c.t.Need(kA, Mk(1), kBig);
+        for (uint16_t n = 2; n < 8; ++n) c.t.Need(kA, Mk(n), kSize);
+        c.Pump();
+        bool smalls = c.wants.size() == FetchTable::kSlotsMax;
+        for (size_t i = 0; smalls && i < FetchTable::kSlotsMax; ++i) {
+            smalls = !(c.wants[i].id == Mk(1)) && c.Whole(c.wants[i].id);
+            c.Land();
+        }
+        c.Pump();
+        check(smalls && c.wants.size() == 7 && c.wants.back().id == Mk(1),
+              "a big file is asked for once the small ones run out");
+    }
+}
+
 // ---- the bounds ----
 
 void TestBounds(Checker& check) {
@@ -244,6 +309,7 @@ bool RunSelftestBody() {
     Checker check;
     TestStates(check);
     TestFailures(check);
+    TestOrder(check);
     TestBounds(check);
     TestBook(check);
     TestKept(check);

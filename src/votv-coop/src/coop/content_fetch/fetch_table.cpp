@@ -32,7 +32,7 @@ void FetchTable::SetWantcheckOff(bool off) {
 void FetchTable::SetState_(Entry& e, State state) {
     const auto count = [this](State s, int by) {
         if (s == State::Waiting) waiting_ += static_cast<size_t>(by);
-        if (s == State::Reading || s == State::Asked || s == State::Ready) held_ += static_cast<size_t>(by);
+        if (Holds_(s)) held_ += static_cast<size_t>(by);
         if (s == State::Ready) ready_ += static_cast<size_t>(by);
     };
     count(e.state, -1);
@@ -122,6 +122,20 @@ FetchTable::Entries_::iterator FetchTable::Oldest_(State state,
     for (auto it = entries_.begin(); it != entries_.end(); ++it) {
         if (it->second.state != state || (best != entries_.end() && it->second.order >= best->second.order)) continue;
         if (fits(it->first, it->second)) best = it;
+    }
+    return best;
+}
+
+// `fits` is asked only of a file that would go before the best so far, so its last yes is the one returned.
+FetchTable::Entries_::iterator FetchTable::Smallest_(const std::function<bool(const FileKey&, const Entry&)>& fits) {
+    auto best = entries_.end();
+    for (auto it = entries_.begin(); it != entries_.end(); ++it) {
+        const Entry& e = it->second;
+        if (e.state != State::Waiting) continue;
+        if (best != entries_.end() &&
+            (e.bytes > best->second.bytes || (e.bytes == best->second.bytes && e.order >= best->second.order)))
+            continue;
+        if (fits(it->first, e)) best = it;
     }
     return best;
 }
@@ -221,11 +235,15 @@ void FetchTable::Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const
     Settle_();
     while (held_ < kSlotsMax) {
         uint64_t reserved = 0;   // the rest of the asks whose streams have not begun
-        for (const auto& kv : entries_)
+        bool bigHeld = false;    // a slot has a file past kBigBytes
+        for (const auto& kv : entries_) {
             if (kv.second.state == State::Asked && !kv.second.streaming) reserved += RestOf(kv.second.asked);
-        bool read = false;   // how the oldest that can move moves: the last yes is the oldest's
-        const auto it = Oldest_(State::Waiting, [&](const FileKey& k, const Entry& e) {
+            if (Holds_(kv.second.state) && kv.second.bytes > kBigBytes) bigHeld = true;
+        }
+        bool read = false;   // how the pick moves: the last yes is its own
+        const auto it = Smallest_([&](const FileKey& k, const Entry& e) {
             if (((stopped_ >> k.kind) & 1u) || !gates.Shows(k.kind)) return false;
+            if (bigHeld && e.bytes > kBigBytes) return false;
             // A missed file is asked for. Where it may not be, the disk is all there is, and a miss can be for a moment
             // (another program held the file, a job threw): it is read again after a wait.
             const bool downloads = ((gates.all >> k.kind) & 1u) != 0 ||
@@ -300,6 +318,11 @@ void FetchTable::Sleep_(uint64_t nowMs) {
 bool FetchTable::Quiet() const {
     std::lock_guard<std::mutex> lk(mu_);
     return asleep_ && !dirty_ && held_ == 0;
+}
+
+bool FetchTable::Asleep() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return asleep_ && !dirty_;
 }
 
 void FetchTable::ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> product, const char* refusal,

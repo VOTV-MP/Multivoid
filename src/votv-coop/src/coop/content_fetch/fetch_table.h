@@ -71,6 +71,7 @@ class FetchTable {
 public:
     static constexpr size_t   kEntriesMax = 512;       // over all kinds
     static constexpr size_t   kSlotsMax = 4;           // Reading, Asked and Ready, over all kinds
+    static constexpr uint32_t kBigBytes = 2u << 20;    // files past it take at most one of the slots between them
     static constexpr uint16_t kRefusedPerKind = 256;   // at this many the kind asks for nothing more
     static constexpr uint64_t kRetryMs = 30'000;
     static constexpr uint8_t  kFaultsMax = 3;
@@ -102,16 +103,19 @@ public:
     uint32_t StandingRevision() const;
 
     // ---- the asks and the reads (game thread) ----
-    // While a slot is free, takes the oldest waiting id of a kind that may show and can move: a kept file is read, whether or
-    // not it may be downloaded, and else it is asked for where the kind's gates and `allowed` let it. Which kinds may download
-    // is kept for Admit. When nothing can move it sleeps: it looks again after an entry, the gates or the store's answers
-    // changed, a wait is over, or Wake. A file that may not be downloaded has only the disk: one a read missed is read again
-    // after kRetryMs.
+    // While a slot is free, takes the smallest waiting file (the oldest among equals) of a kind that may show and can move: a
+    // kept file is read, whether or not it may be downloaded, and else it is asked for where the kind's gates and `allowed`
+    // let it. While a file past kBigBytes holds a slot no other such file moves, so a small one waits for one at most. Which
+    // kinds may download is kept for Admit. When nothing can move it sleeps: it looks again after an entry, the gates or the
+    // store's answers changed, a wait is over, or Wake. A file that may not be downloaded has only the disk: one a read missed
+    // is read again after kRetryMs.
     void Pump(uint64_t nowMs, Gates gates, const StoreGate& store, const AllowedFn& allowed, const SendWant& send);
     // What `allowed` answers may have changed: the next Pump looks again.
     void Wake();
     // Asleep and no slot held: nothing will move until something changes.
     bool Quiet() const;
+    // Asleep and nothing changed since: Pump does nothing before its wake.
+    bool Asleep() const;
     // A read's answer, by the ticket Pump gave `read`; one no entry holds is thrown away.
     enum class ReadEnd : uint8_t { Product, Miss, Refused };
     void ReadDone(uint64_t ticket, ReadEnd end, std::shared_ptr<void> product, const char* refusal, uint64_t nowMs);
@@ -204,6 +208,9 @@ private:
     void Sleep_(uint64_t nowMs);
     void ClearWorld_();
     Entries_::iterator Oldest_(State state, const std::function<bool(const FileKey&, const Entry&)>& fits);
+    // The waiting file Pump takes next: the smallest that fits, the oldest among equals.
+    Entries_::iterator Smallest_(const std::function<bool(const FileKey&, const Entry&)>& fits);
+    static bool Holds_(State s) { return s == State::Reading || s == State::Asked || s == State::Ready; }
     Counts* CountsFor_(uint8_t kind);
     bool Known_(uint8_t kind) const { return kind < kMaxKinds && largest_[kind] != 0; }
 
