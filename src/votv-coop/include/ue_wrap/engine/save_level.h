@@ -36,9 +36,10 @@ enum class Result { Resolved, Retry, Refused };
 Result Resolve(void* save, Opening& out, std::wstring& refusal);
 
 // Opens `level` by calling lib_C::loadLevel(level, <the game's option>, clearSubArea = true) on the game's own function
-// library, the call ui_saveSlots makes for its Load button. False when the function or the live gamemode (its world
+// library, the call ui_saveSlots makes for its Load button. `author` is the actor that asks, the call's world context; the
+// live gamemode when null. False when the function or the live gamemode (its world
 // context) does not resolve, said as an error and never answered with a console `open`; true when the call was made (the
 // travel itself runs after, on the engine's next frame). Game thread.
-bool OpenLevelAsTheGameDoes(const std::wstring& level);
+bool OpenLevelAsTheGameDoes(const std::wstring& level, void* author = nullptr);
 
 }  // namespace ue_wrap::save_level

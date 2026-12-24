@@ -72,7 +72,7 @@ bool SublevelAllowed(const std::wstring& level, bool& known) {
 
 }  // namespace
 
-bool OpenLevelAsTheGameDoes(const std::wstring& level) {
+bool OpenLevelAsTheGameDoes(const std::wstring& level, void* author) {
     // The function library's CDO and the verb, resolved once and again only when the CDO is gone.
     static CachedObjRef s_lib;
     static void* s_fn = nullptr;
@@ -107,6 +107,7 @@ bool OpenLevelAsTheGameDoes(const std::wstring& level) {
         return false;
     }
     s_saidNoName = false;
+    void* const context = author ? author : gamemode;
     wchar_t option[sizeof(kLoadLevelOption) / sizeof(wchar_t)];
     std::memcpy(option, kLoadLevelOption, sizeof(option));
     R::FString fs{};
@@ -116,7 +117,7 @@ bool OpenLevelAsTheGameDoes(const std::wstring& level) {
     void* const lib = s_lib.Get();
     ParamFrame f(s_fn);
     if (!f.valid() || !f.SetRaw(L"level", &name, sizeof(name)) || !f.SetRaw(L"option", &fs, sizeof(fs)) ||
-        !f.Set<bool>(L"clearSubArea", true) || !f.SetRaw(L"__WorldContext", &gamemode, sizeof(gamemode))) {
+        !f.Set<bool>(L"clearSubArea", true) || !f.SetRaw(L"__WorldContext", &context, sizeof(context))) {
         if (!s_saidParams) UE_LOGE("engine_save: lib_C::loadLevel's parameters did not resolve; the level '%ls' is not "
                                    "opened", level.c_str());
         s_saidParams = true;

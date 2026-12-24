@@ -18,7 +18,6 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
-#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -28,6 +27,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/save_browser.h"
+#include "ue_wrap/engine/save_level.h"
 #include "ue_wrap/engine/save_capture.h"
 #include "ue_wrap/engine/save_to_slot_hook.h"
 #include "ue_wrap/engine/ui_menu.h"
@@ -183,13 +183,10 @@ bool PressDoor(void* door) {
            ue_wrap::Call(door, f);
 }
 
-// The game's one travel function, with `author` as the site that asks.
+// The game's one travel function, with `author` as the site that asks and the option every caller of the game passes:
+// without it a side level's gamemode takes the world for a tampered one and spawns a hundred thousand props.
 bool CallLoadLevel(const wchar_t* level, void* author) {
-    void* const lib = R::FindClassDefaultObject(L"lib_C");
-    void* const fn = lib ? R::FindFunction(R::ClassOf(lib), L"loadLevel") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    return fn && f.valid() && f.Set<R::FName>(L"level", ue_wrap::fname_utils::StringToFName(level)) &&
-           f.Set<bool>(L"clearSubArea", true) && f.Set<void*>(L"__WorldContext", author) && ue_wrap::Call(lib, f);
+    return ue_wrap::save_level::OpenLevelAsTheGameDoes(level, author);
 }
 
 bool StartEvent() {
@@ -288,7 +285,7 @@ void MarkTripAsked() {
     g_sleepsBefore = ue_wrap::game_thread::TransparentBypassesArmed();
 }
 
-void StartGuestEvent(coop::net::Session& s) {
+void StartGuestEvent() {
     void* const door = FindDoor(kCaves);
     if (!door) return;  // the next tick asks again
     MarkTripAsked();
@@ -305,7 +302,7 @@ void Ready(coop::net::Session& s, Arm arm) {
     if (g_lacks) return;
     g_lacks = arm == Arm::Guest ? "a seated client or the door" : "the arm's door, class or event state";
     if (arm == Arm::Guest) {
-        if (GuestSeated(s)) StartGuestEvent(s);
+        if (GuestSeated(s)) StartGuestEvent();
         return;
     }
     if (s.connectedPeerCount() != 0 || s.pendingPeerCount() != 0)
