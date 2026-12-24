@@ -42,6 +42,10 @@ CFG_FLAG(shots_hosted_cancel_off, "shots_hosted_cancel_off", "dev", false, "VOTV
     "Developer red arm of the shots drill: set on the SHOOTER, never in play. A client's fire body of a cancel row (the "
     "kavotia, Igetis and doohickey guns) is not cancelled, so its shot actor is made on the client too, and the drill's "
     "kavotia arm must say '[SHOTS-DRILL] FAIL shooter arm=kavotia a hosted shot was made on this client (1)'.")
+CFG_FLAG(shots_beam_off, "shots_beam_off", "dev", false, "VOTVCOOP_SHOTS_BEAM_OFF",
+    "Developer red arm of the shots drill: set on BOTH clients, never in play. The kavotia's and the Igetis's beam is not drawn: "
+    "not on a client shooter's own gun, whose fire body that drew it is cancelled, nor on the shooter's hand mirror on a "
+    "watcher, and the drill's kavotia and igetis arms must say FAIL (the shooter drew 0 beams; 0 beams on the mirror).")
 CFG_FLAG(shots_hosted_dissolve_off, "shots_hosted_dissolve_off", "dev", false, "VOTVCOOP_SHOTS_HOSTED_DISSOLVE_OFF",
     "Developer red arm of the shots drill: set on the SHOOTER, never in play. The Erie hold's drag-off born in a client's "
     "own hit is kept, so it stands on the client beside the host's, and the drill's erie arm must say '[SHOTS-DRILL] FAIL "
@@ -106,7 +110,7 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "flare is a prop the gun's own bullet function spawns, so it crosses as a player's birth; the host says DONE PASS at "
     "the flare birth it accepts of the shooter and the watcher at the flare prop's appearing in its world. fireball is the fireball gun fired level 15 m ahead, a hosted row: the host makes its fireball_C, a world actor the watcher must see as a mirror in flight, and its own blast, a native explosion, must be captured on the host and applied on the watcher; the shooter's own fireball is dissolved at the host's confirm. "
     "The hosted arms are the shots only the host makes "
-    "(coop/shots/shot_hosted.h): kavotia, igetis and doohickey (the gun's own fire is cancelled on the shooter), sonic (the "
+    "(coop/shots/shot_hosted.h): kavotia, igetis and doohickey (the gun's own fire is cancelled on the shooter; the kavotia's and the Igetis's beam drawn once a shot on the shooter's gun and on every watcher's mirror of it), sonic (the "
     "host stages a box 2 m ahead of the shooter, whose blast the host makes and which must push it) and erie (the evil "
     "Erie hold set one hit short of its drag-off, then hit at its holder: the drag-off born on the shooter is dissolved). "
     "The host says DONE PASS once each shot is judged, cued and made by the host; the shooter FAILs at once on a hosted "
