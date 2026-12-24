@@ -44,7 +44,7 @@ binary loads on every version that honours the `start_mod()` contract.
 |---|---|
 | Reflection: `GUObjectArray`, `GNames`, `ProcessEvent` | resolved by the mod's own signature scan (`ue_wrap/core/sig_scan`, `ue_wrap/core/reflection`); the algorithms are ported from UE4SS with attribution |
 | Function hooking | a MinHook detour on `ProcessEvent` (`ue_wrap/core/pe_detour`, `ue_wrap/core/hook`) with a relay that composes with UE4SS's own detour; a second detour on the VM's script loop, the one function every Blueprint body runs through (`ue_wrap/core/script_gate`); per-function native hooks (`ue_wrap/core/ufunction_hook`) |
-| Game-thread context | a posted-task pump (`ue_wrap/core/game_thread`); engine calls happen only there |
+| Game-thread context | the mod's frame, after the game world's tick (a detour of `UWorld::Tick`, `ue_wrap/core/world_tick`): a posted-task queue and the frame's callback (`ue_wrap/core/game_thread`); engine calls happen on the game thread only `[?]` |
 | UI | native UMG widgets built through reflection for what the mod draws; the engine's present is hooked only for a developer's frame counters (`coop/dev/presented_frame`) `[?]` |
 | The SDK | a header dump of the game's classes per game version; the offsets the mod relies on live in `ue_wrap/core/sdk_profile` |
 

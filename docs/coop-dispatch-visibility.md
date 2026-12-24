@@ -30,8 +30,7 @@ it on itself.
 the engine lifecycle of dispatched actors (`ReceiveBeginPlay`, `ReceiveTick`) on a class that
 implements the event, RPC-style and native-event entry points, the `GameplayStatics` calls when a native, engine or spawner caller
 issues them, multicast delegate broadcasts (a component hit, a widget click), an engine-initiated
-destroy, and the mod's own reflected calls, which re-enter the detour nested in the dispatch that
-made them, where the pump does not drain. `[V]`
+destroy, and the mod's own reflected calls, which enter the detour as any other caller's do. `[V]`
 
 **Invisible**, routed through the Blueprint VM below the hook: the `EX_LocalVirtualFunction`,
 `EX_VirtualFunction`, `EX_FinalFunction`, `EX_LocalFinalFunction` and `EX_CallMath` opcodes, so
@@ -55,9 +54,11 @@ for the spawner, so catches it for the clump" is a category error. `[V]`
 
 ## The seams
 
-Per dispatch, in order: drain the task pump, then the interceptors (before the call; a `true`
-return skips it), then the pre observers, then the engine's function through the trampoline, then
-the post observers (`ue_wrap/core/game_thread.h` declares them). `[V]`
+Per dispatch, in order: the interceptors (before the call; a `true` return skips it), then the pre
+observers, then the engine's function through the trampoline, then the post observers
+(`ue_wrap/core/game_thread.h` declares them). `[V]` The detour runs no posted task; while a world
+load holds the game thread it applies the object index's share of the waiting object events once
+that many wait (`ue_wrap/core/object_index`). `[?]`
 
 | Seam | Fires | Sees | Blind to |
 |---|---|---|---|
@@ -72,19 +73,20 @@ the post observers (`ue_wrap/core/game_thread.h` declares them). `[V]`
 
 **The thread rule.** An interceptor, an observer, a native-seam callback and a gate callback run on the
 game thread only: a watched call from another thread passes without them, so no callback tests the
-thread itself. `[?]`
+thread itself. `[V]`
 
-**The pump rule.** A posted task runs at the next outermost dispatch on the game thread -- one
-nested in no other, so never in the middle of a Blueprint body or inside an observer, seam or gate
-callback -- and the pump defers while the world refuses `SpawnActor`, which silently returns null
-in a shipping build: an actor's construction, which can itself be an outermost dispatch, and the
-world's teardown. So a task may legally spawn, but it runs only once the body that was running when
-it was posted has returned: a frame later in play, seconds later in a world load, whose tail is one
-body (5.6 to 6.8 s with no drain on a joining client). A queue that a callback fills and
-a tick judges must hold everything such a body produces, and a window a callback opens for a tick to
-close counts session ticks (`TickSerial` in `coop/session/net_pump`), not wall time, since such a
-body costs one tick. Every task posted while a drain runs, from any thread, runs in that drain.
-Never spawn from an observer directly; post it. `[V]`
+**The frame rule.** The mod's own work runs once a frame, after the game world's `UWorld::Tick` has
+returned (`ue_wrap/core/world_tick`, `game_thread::RunFrame`): nothing of the game is on the stack,
+so never in the middle of a Blueprint body or inside an observer, seam or gate callback, and a task
+may legally spawn. A frame applies the object index's share, runs the queued tasks, then the one
+frame callback (`harness/pump`: the session tick, at most 60 a second), then the queue again. Every
+task posted while the queue is being run, from any thread, runs in that run; one posted from inside
+the tick runs after that tick, one posted after the frame waits for the next. A world load holds the
+game thread in one body (5.6 to 6.8 s on a joining client), and no frame runs inside it. A queue that
+a callback fills and a tick judges must hold everything such a body produces, and a window a callback
+opens for a tick to close counts session ticks (`TickSerial` in `coop/session/net_pump`), not wall
+time, since such a body costs one tick; a window counted in ticks stretches below 60 frames a second.
+Never spawn from an observer directly; post it. `[?]`
 
 ## The function table
 
@@ -170,7 +172,7 @@ Never spawn from an observer directly; post it. `[V]`
 | the notebook's page-add verb (`prop_notebook_C::playerUsedOn`: with a torn sheet in the hand it appends the sheet's `text` to the notebook's and destroys the sheet) | the engine's use dispatch into the notebook, and a reflected call of ours | yes to a ProcessEvent hook; the script-body gate sees the body too | the gate watches it Declared on `prop_notebook_C`, PRE and POST (`coop/interactables/notebook_sync`): the PRE counts the pages, or cancels the verb while another peer holds the notebook and the hand holds a torn sheet, and the POST publishes the record when the count grew, from the peer that ran the verb. `[RD]` for the body, `[?]` for the firing |
 | the laptop signal database's writers (`ui_laptop_C::addSignal`, `removeSignal`, `sortSignal`, and the rename window's commit: `ui_signalName_C`'s ubergraph at its button's entry writes a row's name in place) -- every change of the live database; `saveSlot_C::reset_days` clears one only on a save the reset menu loads from disk | Blueprint calls from the laptop's list, its rename window and the desk (its save-to-laptop button, a download's copy with module 5) | no, to the detour | the script-body gate watches each on its own class BY NAME: the entry takes the meadow lane's picture of the database if this world has none, the exit sends what the body changed -- a delete per row that went, an append per row that came, then an order line when the order every peer will hold is not the author's; the lane's own applies run the same verbs inside its scope and send nothing `[V]` (the meadow selftest: the host's two adds, a rename, a move and two removals, the client's add and removal) |
 | a door's state verbs (`doorOpen`, `doorClose`), the one route of every writer of its open state -- the door's own graph (the press, the pry, the autoclose, a jam, a trigger) and other Blueprints (a keypad, a creature) | Blueprint calls | no, to the detour | the script-body gate watches both BY NAME: after the body on the host, the door lane sends the state the verb left; before the body on a client, every call on a door the lane indexes is refused but the lane's own apply to that door. `[V]` for the host's sends and a client's own autoclose close, in the door drill; a creature's or a trigger's call on a client `[RD]` |
-| a door's swing end (`move__FinishedFunc`, the move timeline's finish, which sets `isOpened` from the swing's direction) | the timeline's native tick | no, to the detour | the script-body gate watches it BY NAME, after the body only: on the host the door lane sends the state the swing settled at when the verb's intent did not already (a swing that settled otherwise, or intent fields that did not resolve); a client's copy ends the swings the lane applies, so nothing refuses it `[RD]`. The timeline's final tick stops it, updates it and only then calls this function, and a read between verbs can land in that window, the pump draining at an outermost dispatch: the door's intent reads a swing stopped at the end its dir points to, isMoving still set, as arrived (`TryReadFinishWindow` in `ue_wrap/devices/door`); a probe before each final update read 9 swings' windows `[V]` |
+| a door's swing end (`move__FinishedFunc`, the move timeline's finish, which sets `isOpened` from the swing's direction) | the timeline's native tick | no, to the detour | the script-body gate watches it BY NAME, after the body only: on the host the door lane sends the state the swing settled at when the verb's intent did not already (a swing that settled otherwise, or intent fields that did not resolve); a client's copy ends the swings the lane applies, so nothing refuses it `[RD]`. The timeline's final tick stops it, updates it and only then calls this function, and a read made between them, from a verb's callback, lands in that window, which a read from the mod's frame, after the world's tick, never does: the door's intent reads a swing stopped at the end its dir points to, isMoving still set, as arrived (`TryReadFinishWindow` in `ue_wrap/devices/door`); a probe before each final update read 9 swings' windows `[V]` |
 | a keypad's verbs (`inputNumber`, `open`, `open2`, `reset`, `falseEnterEvent`, `setActive`) and the numpad's entry (`playerAnykey`) -- every change of a keypad goes through one: the E-press reaches `inputNumber` from the keypad's own graph, the numpad reaches `inputNumber` and `open` from `playerAnykey`, a keycard and a pass changer call `open` and `reset`, an eventer `open2` and `falseEnterEvent`, a creature `setActive` | Blueprint calls | no, to the detour | the script-body gate watches all seven BY NAME: before each body on the host the keypad lane sends the verb to every client; after the host's `setActive(false)` it sends the settled state of the keypad and its pair, and after a digit or a reset that started no open, the keypad's (a reset's pair too). Before each body on a client, a call on a keypad the lane indexes runs only as the lane's own replay or a keypad's own `setActive` chain; a player's entry is refused and sent to the host as an intent, the numpad's accept and cancel told apart by the key `playerAnykey` got; the rest are refused. `[V]` in the keypad drill (a four-digit code) for a client's digits on the keys and on the numpad, the accept key, the numpad's accept and cancel, the host's runs, verb sends and settled states, and the client's replay landing the host's verdict on its keypad, its pair and its gated door; a keycard, a pass changer, an eventer's `open2` and `falseEnterEvent`, and a creature's `setActive` `[RD]` |
 | a door's sensor events (`BndEvt__door_sensor_K2Node_ComponentBoundEvent_2_...` the begin, `..._3_...` the end, which build the list the autoclose counts; the names carry `K2Node_`, which the pseudo-C++ drops) | the sensor's overlap delegate, from the engine | yes: the stubs by name, 44 calls on the drill's door over a door drill run, 22 begins and 22 ends (`soak_625e294c_door`), while watches on the pseudo-C++ names match no function and count 0 (`soak_32f310fc_door`); the handlers too, as `ExecuteUbergraph_door` at the stubs' entry points (7956 the begin, 8242 the end), with the event's arguments in the ubergraph's frame: 27 of each on the same door, the five more each a second entry for a `coll` (an end) or a `door_R` (a begin) of a `door_C` (the log names the class, not which door) with no stub call beside it, not yet explained | read there by the door drill, a probe; no lane stands on them. The door's own `coll`, `door_L` and `door_R` begin and end on its sensor as the door moves; the begin handler adds only a prop or a pawn, so they never enter the list. `[V]` on a client |
 | the broom's stroke, the swing montage's notify | a delegate broadcast | yes | the script-body gate refuses it per call on a client, which sends what the stroke read of its holder, and the host runs the notify on its mirror of that client's broom `[V]` |
