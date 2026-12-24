@@ -4213,8 +4213,9 @@ static_assert(sizeof(DeskPingVerdictPayload) <= 228, "DeskPingVerdictPayload mus
 
 // A server-scope setting's session value (ServerSetting): a flags byte, then the row's key and its
 // value as text, `keyLen + valueLen` bytes of `text`, no terminator, sent as
-// `3 + keyLen + valueLen` bytes. Bit 0 of `flags` (kServerSettingAnnounced): the row is a notify row
-// whose value changed, so each peer prints one line; the receiver acts on that bit alone. The bit
+// `4 + keyLen + valueLen` bytes. Bit 0 of `flags` (kServerSettingAnnounced): the row is a notify row
+// whose value changed, so each peer prints one line; `by` is then whose change it was, a guest's slot or 0 for the
+// host's own, and on a message without the bit it is not read. The bit
 // means changed since the last take; a change undone inside one take still announces. Source raises
 // a separate server_cvar event (clientmode_shared.cpp:1235); here the bit rides the value, so the
 // line cannot overtake it. The two limits mirror config_registry::kServerSettingKeyMax (equal) and
@@ -4227,10 +4228,10 @@ struct ServerSettingPayload {
     uint8_t keyLen;
     uint8_t valueLen;
     uint8_t flags;
+    uint8_t by;
     char    text[kServerSettingKeyMax + kServerSettingTextMax];
 };
-static_assert(sizeof(ServerSettingPayload) == 227 && sizeof(ServerSettingPayload) <= 228,
-              "ServerSettingPayload must be 227 bytes and fit the inline reliable buffer");
+static_assert(sizeof(ServerSettingPayload) == 228, "ServerSettingPayload must be 228 bytes, the inline reliable buffer whole");
 
 // GrimeChange's ops (GrimeState). 0 is no op.
 namespace grime_op {

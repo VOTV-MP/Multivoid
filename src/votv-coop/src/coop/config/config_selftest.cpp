@@ -444,6 +444,14 @@ SelftestTally SelftestAnnounce() {
     expect("equal spelling", !ShouldAnnounce(row, "4800", "4800.0"));
     expect("changed", ShouldAnnounce(row, "4800", breakAnnounce ? "4800" : "6000"));
     expect("not notify", !ShouldAnnounce(*reg::rows::net_ratecontrol.row, "0", "1"));
+    // Two writers of one row before the take: one mark, the later one's.
+    std::vector<Announcement> pending;
+    internal::MarkAnnouncement(pending, &row, 2);
+    internal::MarkAnnouncement(pending, reg::rows::world_sleep_speedup.row, 1);
+    internal::MarkAnnouncement(pending, &row, 3);
+    expect("the last writer's mark", pending.size() == 2 && pending[0].row == &row && pending[0].by == 3 && pending[1].by == 1);
+    internal::MarkAnnouncement(pending, &row, 0);
+    expect("the host's write after a guest's", pending.size() == 2 && pending[0].by == 0);
     return tally;
 }
 

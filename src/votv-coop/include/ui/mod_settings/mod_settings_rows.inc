@@ -149,7 +149,7 @@ MS_ENUM(ui_messages_host_rest, kMessages, L10N_MARK("Host sleeping or saving"),
         L10N_MARK("When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."),
         OptionsMessage)
 MS_ENUM(ui_messages_rules, kMessages, L10N_MARK("Changed co-op rules"),
-        L10N_MARK("When the host changes a rule of the game."),
+        L10N_MARK("When a co-op rule is changed. The host always reads what a guest changed."),
         OptionsMessage)
 MS_ENUM(ui_messages_cheats, kMessages, L10N_MARK("Cheats players use"),
         L10N_MARK("Who spawned what, added points or started an event. The host gets these; the other players get them "

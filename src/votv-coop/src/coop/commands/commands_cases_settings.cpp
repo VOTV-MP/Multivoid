@@ -44,6 +44,7 @@ struct Rec {
     std::string setValue;
     std::string resetKey;
     std::string validValue;
+    int by = -1;  // the slot a session setter was given
 };
 
 // Two sets of ports with separate records: `Id` is only a name for the statics. The server row is
@@ -79,14 +80,16 @@ struct Fakes {
         R().changed = true;
         return R().result;
     }
-    static SetResult SetForSession(const reg_ns::Row* row, const char* value) {
+    static SetResult SetForSession(const reg_ns::Row* row, const char* value, uint8_t by) {
+        R().by = by;
         R().sessionSets++;
         R().setKey = row->key;
         R().setValue = value;
         R().changed = true;
         return SetResult::HeldNotSaved;
     }
-    static SetResult ResetForSession(const reg_ns::Row* row) {
+    static SetResult ResetForSession(const reg_ns::Row* row, uint8_t by) {
+        R().by = by;
         R().sessionResets++;
         R().resetKey = row->key;
         R().changed = true;
@@ -420,6 +423,7 @@ void GuestValueCases(Checker& check, const Registry& reg) {
     check(Said(r, "voice.distance_cm is now 6000.") && F::R().sessionSets == 1 && F::R().sets == 0 &&
               F::R().logged.size() == 1,
           "settings: a guest's /set holds for this game and never reaches the file's setter");
+    check(F::R().by == guest.slot, "settings: a guest's /set is given as his slot's change");
     r = RunAs<1>(reg, "reset voice.distance_cm", SetResult::Saved, "4800", "6000", guest, nullptr, "4800");
     check(Said(r, "voice.distance_cm is back to 4800.") && F::R().sessionResets == 1 && F::R().resets == 0,
           "settings: a guest's /reset takes the row back to the file's value, not through the file's resetter");

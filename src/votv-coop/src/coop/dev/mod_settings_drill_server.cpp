@@ -489,7 +489,7 @@ void ClientDirect() {
     p.valueLen = static_cast<uint8_t>(other.size());
     std::memcpy(p.text, key, p.keyLen);
     std::memcpy(p.text + p.keyLen, other.data(), p.valueLen);
-    if (!g_session || !g_session->SendReliableToSlot(0, coop::net::ReliableKind::ServerSetting, &p, 3 + p.keyLen + p.valueLen)) {
+    if (!g_session || !g_session->SendReliableToSlot(0, coop::net::ReliableKind::ServerSetting, &p, 4 + p.keyLen + p.valueLen)) {
         Finish(RV::Outcome::Invalid, "the forged ServerSetting could not be sent to the host");
         return;
     }

@@ -255,7 +255,7 @@ SetResult ResetValueAt(const std::wstring& iniPath, const Row* row) {
 namespace {
 // SetForSession's and SetResultRow's body: SetValueAt's checks and its lock, the session layer's put, no runtime layer,
 // no ini.
-SetResult PutForSession(const Row* row, const char* value) {
+SetResult PutForSession(const Row* row, const char* value, uint8_t by = 0) {
     if (t_notifying) {
         UE_LOGW("config: SESSION-SET %s REFUSED -- called from inside a change notification", row->key);
         return SetResult::Refused;
@@ -276,7 +276,7 @@ SetResult PutForSession(const Row* row, const char* value) {
             UE_LOGW("config: SESSION-SET %s REFUSED -- no host session is running", row->key);
             return SetResult::Refused;
         }
-        internal::SessionLayerPutNoNotify(row, v);
+        internal::SessionLayerPutNoNotify(row, v, by);
     }
     UE_LOGI("config: SESSION-SET %s=%s (this session only; not saved)", row->key,
             config_registry::ValueForLog(row, v).c_str());
@@ -284,8 +284,8 @@ SetResult PutForSession(const Row* row, const char* value) {
     return SetResult::HeldNotSaved;
 }
 
-SetResult SetForSessionAt(const Row* row, const char* value) {
-    return config_registry::IsResultRow(row) ? RefuseResult("SESSION-SET", row) : PutForSession(row, value);
+SetResult SetForSessionAt(const Row* row, const char* value, uint8_t by = 0) {
+    return config_registry::IsResultRow(row) ? RefuseResult("SESSION-SET", row) : PutForSession(row, value, by);
 }
 }  // namespace
 
@@ -301,12 +301,12 @@ SetResult SetForSession(const config_registry::EnumRow& row, const char* value) 
 SetResult SetForSession(const config_registry::FailClosedEnumRow& row, const char* value) { return SetForSessionAt(row.row, value); }
 SetResult SetForSession(const config_registry::StringRow& row, const char* value) { return SetForSessionAt(row.row, value); }
 
-SetResult SetServerRowForSession(const config_registry::Row* row, const char* value) {
+SetResult SetServerRowForSession(const config_registry::Row* row, const char* value, uint8_t by) {
     if (!config_registry::IsServerScope(row)) return SetResult::Refused;
-    return SetForSessionAt(row, value);
+    return SetForSessionAt(row, value, by);
 }
 
-SetResult ResetServerRowForSession(const config_registry::Row* row) {
+SetResult ResetServerRowForSession(const config_registry::Row* row, uint8_t by) {
     if (!config_registry::IsServerScope(row)) return SetResult::Refused;
     if (config_registry::IsResultRow(row)) return RefuseResult("SESSION-RESET", row);
     if (t_notifying) {
@@ -323,7 +323,7 @@ SetResult ResetServerRowForSession(const config_registry::Row* row) {
         std::string raw;
         internal::RawBelowSession(internal::LiveIniPath(), row, raw);
         v = ResolvedText(*row, internal::SessionSafe(row, raw, "session reset"));
-        internal::SessionLayerPutNoNotify(row, v);
+        internal::SessionLayerPutNoNotify(row, v, by);
     }
     UE_LOGI("config: SESSION-RESET %s=%s (this install's value again; no file line touched)", row->key,
             config_registry::ValueForLog(row, v).c_str());

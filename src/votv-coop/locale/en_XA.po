@@ -95,6 +95,14 @@ msgid "%1$s caught signal '%2$s'"
 msgstr "[[%1$s caught signal '%2$s']]"
 
 #, c-format
+msgid "%1$s changed a co-op rule: %2$s is now %3$s."
+msgstr "[[%1$s changed a co-op rule: %2$s is now %3$s.]]"
+
+#, c-format
+msgid "%1$s changed a co-op rule: %2$s: %3$s."
+msgstr "[[%1$s changed a co-op rule: %2$s: %3$s.]]"
+
+#, c-format
 msgid "%1$s changed skin to %2$s"
 msgstr "[[%1$s changed skin to %2$s]]"
 
@@ -3226,6 +3234,9 @@ msgstr "[[What you expected]]"
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr "[[What you give here holds for this player on your server until you take it back.]]"
 
+msgid "When a co-op rule is changed. The host always reads what a guest changed."
+msgstr "[[When a co-op rule is changed. The host always reads what a guest changed.]]"
+
 msgid "When hurt"
 msgstr "[[When hurt]]"
 
@@ -3243,9 +3254,6 @@ msgstr "[[When somebody comes into the game or leaves it. The host can turn thes
 
 msgid "When somebody deletes an email or catches a signal. The host can turn these off for everyone."
 msgstr "[[When somebody deletes an email or catches a signal. The host can turn these off for everyone.]]"
-
-msgid "When the host changes a rule of the game."
-msgstr "[[When the host changes a rule of the game.]]"
 
 msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
 msgstr "[[When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone.]]"

@@ -86,9 +86,8 @@ SetResult SetForSession(const config_registry::EnumRow& row, const char* value);
 SetResult SetForSession(const config_registry::FailClosedEnumRow& row, const char* value);
 SetResult SetForSession(const config_registry::StringRow& row, const char* value);
 
-// A result row (kRowResult): what the host's own game came to. The mod's logic writes it through this and no other way:
-// every other setter refuses it, and neither the file nor the environment is read for it. The host in a session only, for
-// this session; refused for any other row. HeldNotSaved when taken.
+// A result row (kRowResult): what the host's own game came to, written through this and no other setter, and never read
+// from the file or the environment. The host in a session only, for this session. HeldNotSaved when taken.
 SetResult SetResultRow(const config_registry::StringRow& row, const char* value);
 
 // Return a row to its default while the game runs: the runtime layer forgets it, its line leaves
@@ -113,9 +112,9 @@ SetResult SetServerRow(const config_registry::Row* row, const char* value);
 SetResult ResetServerRow(const config_registry::Row* row);
 // SetForSession for such a row, and its undo: the session's value goes back to what this install gives under it
 // (BelowSessionText, sanitised), with no line of the ini written or removed. Host in a session only; a later SetValue or
-// ResetValue of the row replaces it. HeldNotSaved when taken.
-SetResult SetServerRowForSession(const config_registry::Row* row, const char* value);
-SetResult ResetServerRowForSession(const config_registry::Row* row);
+// ResetValue of the row replaces it. HeldNotSaved when taken. `by`, for the line that announces it: a guest's slot, or 0.
+SetResult SetServerRowForSession(const config_registry::Row* row, const char* value, uint8_t by = 0);
+SetResult ResetServerRowForSession(const config_registry::Row* row, uint8_t by = 0);
 
 // Call `onChange` after each SetValue or ResetValue of `row` that was not Refused; it re-resolves
 // what it needs. It runs through the notifier (below): on the game thread in the game. Registering
@@ -181,9 +180,13 @@ void SessionLayerEnd();
 // The one reader of "this peer is a client in a session". Any thread.
 enum class SessionSide : unsigned char { None, Host, Client };
 SessionSide SessionLayerSide();
-// Game thread: the notify rows whose resolved value changed since the last take, in the order first
-// marked; a session's begin and end clear them.
-std::vector<const config_registry::Row*> TakePendingAnnouncements();
+// A notify row whose resolved value changed on the host, and whose change it was: the last writer's `by`.
+struct Announcement {
+    const config_registry::Row* row;
+    uint8_t by;
+};
+// Game thread: one mark a row since the last take, in the order first marked; a session's begin and end clear them.
+std::vector<Announcement> TakePendingAnnouncements();
 
 // The typed layered reads: Resolve(row) is the session's value of a server-scope row while a
 // session runs (the session layer), then a value set while the game runs (the runtime layer),

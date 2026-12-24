@@ -114,6 +114,16 @@ msgstr "%1$s 和 %2$s 加入了游戏"
 msgid "%1$s caught signal '%2$s'"
 msgstr "%1$s 收到了信号“%2$s”"
 
+#: src/coop/session/server_settings_sync.cpp
+#, c-format, fuzzy
+msgid "%1$s changed a co-op rule: %2$s is now %3$s."
+msgstr "%1$s 更改了联机规则：%2$s 现在是 %3$s。"
+
+#: src/coop/session/server_settings_sync.cpp
+#, c-format, fuzzy
+msgid "%1$s changed a co-op rule: %2$s: %3$s."
+msgstr "%1$s 更改了联机规则：%2$s：%3$s。"
+
 #: src/coop/session/player_handshake_prefs.cpp
 #, fuzzy, c-format
 msgid "%1$s changed skin to %2$s"
@@ -5038,6 +5048,11 @@ msgstr "你期望的结果"
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr "这里授予的权限在你的服务器上对这位玩家一直有效，直到你收回。"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "When a co-op rule is changed. The host always reads what a guest changed."
+msgstr "联机规则发生更改时。房主始终能看到访客更改了什么。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "When hurt"
@@ -5064,10 +5079,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When somebody deletes an email or catches a signal. The host can turn these off for everyone."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When the host changes a rule of the game."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

@@ -79,6 +79,9 @@ std::string Parsed(const config_registry::Row* row, const std::string& text) {
     return config::ResolvedText(*row, text);
 }
 
+// A guest's slot, under whose name his change is announced.
+uint8_t By(const Context& ctx) { return ctx.caller.slot > 0 ? static_cast<uint8_t>(ctx.caller.slot) : 0; }
+
 // The operator writes his file; any other caller changes this game's value alone.
 Handler SetHandler(const Ports& p) {
     return [p](Context& ctx) {
@@ -95,7 +98,7 @@ Handler SetHandler(const Ports& p) {
             ctx.Reply(std::string(row->key) + " is now " + value + ".");
             return;
         }
-        const SetResult result = op ? p.set(row, value.c_str()) : p.setForSession(row, value.c_str());
+        const SetResult result = op ? p.set(row, value.c_str()) : p.setForSession(row, value.c_str(), By(ctx));
         if (result == SetResult::Refused) { ctx.Reply(std::string(row->key) + " was not changed."); return; }
         const std::string after = Parsed(row, p.current(row));
         const bool unwritten = op && result == SetResult::HeldNotSaved;
@@ -116,7 +119,7 @@ Handler ResetHandler(const Ports& p) {
             ctx.Reply(std::string(row->key) + " is back to " + before + ".");
             return;
         }
-        const SetResult result = op ? p.reset(row) : p.resetForSession(row);
+        const SetResult result = op ? p.reset(row) : p.resetForSession(row, By(ctx));
         if (result == SetResult::Refused) { ctx.Reply(std::string(row->key) + " was not changed."); return; }
         const std::string after = Parsed(row, p.current(row));
         if (op && result == SetResult::HeldNotSaved)

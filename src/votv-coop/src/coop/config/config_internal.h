@@ -165,7 +165,9 @@ bool SessionLayerGet(const config_registry::Row* row, std::string& raw);
 // The host's in-setter put: SetValueAt and ResetValueAt call it with the set lock held, before
 // their one notification, so it notifies no subscriber; it marks a changed notify row for
 // announcement (TakePendingAnnouncements).
-void SessionLayerPutNoNotify(const config_registry::Row* row, const std::string& raw);
+void SessionLayerPutNoNotify(const config_registry::Row* row, const std::string& raw, uint8_t by = 0);
+// The mark that put leaves: one for a row, and the last writer before the take is whose change it is.
+void MarkAnnouncement(std::vector<Announcement>& pending, const config_registry::Row* row, uint8_t by);
 // The one sanitiser a value passes before it enters the host's session layer (a session's start,
 // a reset): `raw` when the reader accepts it and, for a replicated row, the wire can carry it;
 // else the row's DefaultText, or a fail-closed row's fail value, logged without the value. `why`

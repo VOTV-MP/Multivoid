@@ -113,6 +113,16 @@ msgstr ""
 msgid "%1$s caught signal '%2$s'"
 msgstr ""
 
+#: src/coop/session/server_settings_sync.cpp
+#, c-format
+msgid "%1$s changed a co-op rule: %2$s is now %3$s."
+msgstr ""
+
+#: src/coop/session/server_settings_sync.cpp
+#, c-format
+msgid "%1$s changed a co-op rule: %2$s: %3$s."
+msgstr ""
+
 #: src/coop/session/player_handshake_prefs.cpp
 #, c-format
 msgid "%1$s changed skin to %2$s"
@@ -4213,6 +4223,10 @@ msgstr ""
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When a co-op rule is changed. The host always reads what a guest changed."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "When hurt"
 msgstr ""
@@ -4235,10 +4249,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When somebody deletes an email or catches a signal. The host can turn these off for everyone."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When the host changes a rule of the game."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

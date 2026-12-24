@@ -43,6 +43,7 @@ struct Style {
     std::string actor;          // a Join or Leave line's nick, so a window of them reads as one sentence
     uint64_t delayMs = 0;       // the line is told this much later (the own-join line waits behind the join's cover)
     std::optional<Keep> keep;   // the chat feed's tier when the line goes there; by kind when unset
+    bool     chatIfHidden = false;  // a line this peer has to read: it goes to the chat where its setting hides the kind
     // A peer-action line in the chat feed: the nick's span and colour, drawn in the action colour. Unused for a hint row.
     bool     peerAction = false;
     uint8_t  nickBegin = 0;

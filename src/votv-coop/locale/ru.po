@@ -117,6 +117,16 @@ msgstr "%1$s и %2$s присоединились к игре"
 msgid "%1$s caught signal '%2$s'"
 msgstr "%1$s: пойман сигнал '%2$s'"
 
+#: src/coop/session/server_settings_sync.cpp
+#, c-format
+msgid "%1$s changed a co-op rule: %2$s is now %3$s."
+msgstr "Игрок %1$s изменил правило коопа: %2$s теперь %3$s."
+
+#: src/coop/session/server_settings_sync.cpp
+#, c-format
+msgid "%1$s changed a co-op rule: %2$s: %3$s."
+msgstr "Игрок %1$s изменил правило коопа: %2$s: %3$s."
+
 #: src/coop/session/player_handshake_prefs.cpp
 #, c-format
 msgid "%1$s changed skin to %2$s"
@@ -4244,6 +4254,10 @@ msgstr "Чего вы ожидали"
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr "Выданное здесь действует для этого игрока на вашем сервере, пока вы это не заберёте."
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When a co-op rule is changed. The host always reads what a guest changed."
+msgstr "Когда меняется правило коопа. Хост всегда видит, что изменил гость."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "When hurt"
 msgstr "При ранении"
@@ -4267,10 +4281,6 @@ msgstr "Когда кто-то входит в игру или выходит и
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When somebody deletes an email or catches a signal. The host can turn these off for everyone."
 msgstr "Когда кто-то удаляет письмо или ловит сигнал. Хост может отключить эти сообщения для всех."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When the host changes a rule of the game."
-msgstr "Когда хост меняет правило игры."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."

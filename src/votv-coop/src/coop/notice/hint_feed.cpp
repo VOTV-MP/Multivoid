@@ -145,14 +145,15 @@ bool Say(const std::string& utf8, Kind kind, const Style& style) {
     }
     KindTally& tally = g_byKind[static_cast<size_t>(kind)];
     const Place place = g_wiring.placeOf(kind);
-    if (place == Place::Hidden || place == Place::Silenced) {
+    const bool forced = place == Place::Hidden && style.chatIfHidden;
+    if ((place == Place::Hidden && !forced) || place == Place::Silenced) {
         ++(place == Place::Silenced ? tally.silenced : tally.hidden);
         UE_LOGI("hint_feed: held kind=%s (%s): %s", KindName(kind),
                 place == Place::Silenced ? "the host's rule" : "this player's choice", ue_wrap::log::Text(utf8).c_str());
         return true;
     }
     const Policy policy = g_wiring.policy();
-    if (place == Place::Chat || !GamePopupsOn(policy)) {
+    if (place == Place::Chat || forced || !GamePopupsOn(policy)) {
         ++tally.chat;
         UE_LOGI("hint_feed: say kind=%s, in the chat by the settings: %s", KindName(kind), ue_wrap::log::Text(utf8).c_str());
         ToChat(utf8, kind, style);

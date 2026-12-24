@@ -20,6 +20,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/permissions/action_log.h"
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -35,9 +36,9 @@ struct Ports {
     bool (*valid)(const config_registry::Row* row, const std::string& value, std::string* why) = nullptr;
     config::SetResult (*set)(const config_registry::Row* row, const char* value) = nullptr;
     config::SetResult (*reset)(const config_registry::Row* row) = nullptr;
-    // For a caller who is not the operator: this game's value alone, never a line of the file.
-    config::SetResult (*setForSession)(const config_registry::Row* row, const char* value) = nullptr;
-    config::SetResult (*resetForSession)(const config_registry::Row* row) = nullptr;
+    // For a caller who is not the operator: this game's value alone, never a line of the file. `by` is his slot.
+    config::SetResult (*setForSession)(const config_registry::Row* row, const char* value, uint8_t by) = nullptr;
+    config::SetResult (*resetForSession)(const config_registry::Row* row, uint8_t by) = nullptr;
     // The text the host's own install gives the row, under whatever this game holds.
     std::string (*own)(const config_registry::Row* row) = nullptr;
     // The text the row resolves to now, read before and after a set or a reset.

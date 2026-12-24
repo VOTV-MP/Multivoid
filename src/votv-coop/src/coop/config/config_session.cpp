@@ -42,7 +42,7 @@ std::unordered_map<const Row*, std::string> g_sessionLayer;
 std::atomic<int> g_sessionRole{0};
 // The notify rows whose resolved value a host-side write changed since the last take, in the order
 // first marked. Guarded by internal::LayerMutex(); cleared by a session's begin and end.
-std::vector<const Row*> g_pendingAnnounce;
+std::vector<Announcement> g_pendingAnnounce;
 
 // A value as the logs show it: through the registry's one printed form, after internal::Printable,
 // since the host chose its bytes.
@@ -67,17 +67,23 @@ bool SessionLayerGet(const Row* row, std::string& raw) {
     return true;
 }
 
-void SessionLayerPutNoNotify(const Row* row, const std::string& raw) {
+void MarkAnnouncement(std::vector<Announcement>& pending, const Row* row, uint8_t by) {
+    for (Announcement& a : pending)
+        if (a.row == row) {
+            a.by = by;
+            return;
+        }
+    pending.push_back({row, by});
+}
+
+void SessionLayerPutNoNotify(const Row* row, const std::string& raw, uint8_t by) {
     std::lock_guard<std::mutex> lk(LayerMutex());
     // A row absent from the map is not marked: SessionLayerBegin fills every server-scope row
     // before the session's role is set, so a host-side put never misses. The old value is read
     // from the map, never through RawBelowSession, which reads the ini and the ini is never read
     // under the layer lock. ShouldAnnounce is pure.
     const auto it = g_sessionLayer.find(row);
-    if (it != g_sessionLayer.end() && ShouldAnnounce(*row, it->second, raw) &&
-        std::find(g_pendingAnnounce.begin(), g_pendingAnnounce.end(), row) ==
-            g_pendingAnnounce.end())
-        g_pendingAnnounce.push_back(row);
+    if (it != g_sessionLayer.end() && ShouldAnnounce(*row, it->second, raw)) MarkAnnouncement(g_pendingAnnounce, row, by);
     g_sessionLayer[row] = raw;
 }
 
@@ -210,8 +216,8 @@ SessionSide SessionLayerSide() {
 
 // The accepted limit: a row changed and changed back between two takes (A -> B -> A) stays marked
 // and announces its current value once.
-std::vector<const Row*> TakePendingAnnouncements() {
-    std::vector<const Row*> taken;
+std::vector<Announcement> TakePendingAnnouncements() {
+    std::vector<Announcement> taken;
     std::lock_guard<std::mutex> lk(internal::LayerMutex());
     taken.swap(g_pendingAnnounce);
     return taken;
