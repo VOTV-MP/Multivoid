@@ -7,7 +7,6 @@
 #include "coop/props/trash_roll.h"
 #include "ue_wrap/actors/broom.h"          // IsBroom
 #include "ue_wrap/actors/prop.h"           // IsGarbageClump / IsDescendantOfProp
-#include "ue_wrap/core/game_thread.h"      // IsGameThread
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -66,7 +65,7 @@ void OnSetLinearVelocityPost(void* component, void* sourceObject, void* /*result
 // of the pile. The source is the object whose bytecode made the call, so a spawn nested in a new
 // prop's own BeginPlay, or one of ours through ProcessEvent, is never taken for it.
 void OnDispensedPost(void* /*context*/, void* source, void* spawned) {
-    if (!spawned || !source || source != g_dispensePile || !ue_wrap::game_thread::IsGameThread()) return;
+    if (!spawned || !source || source != g_dispensePile) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
     if (!ue_wrap::prop::IsDescendantOfProp(spawned)) return;

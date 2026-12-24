@@ -50,7 +50,7 @@ bool    g_observerRegistered = false;
 // putObjectInventory2 plays the cue once, on its single success path, so one dispatch that
 // passes all three tests is one collect.
 void OnPlaySound2DPost(void* /*self*/, void* /*function*/, void* params) {
-    if (!GT::IsGameThread() || !params) return;
+    if (!params) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected()) return;
 

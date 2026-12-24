@@ -8,7 +8,6 @@
 
 #include "ue_wrap/actors/ambient_creature.h"
 #include "ue_wrap/actors/kerfur.h"
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -23,7 +22,6 @@
 namespace coop::served_player {
 namespace {
 
-namespace GT = ue_wrap::game_thread;
 namespace K  = ue_wrap::kerfur;
 namespace P  = ue_wrap::profile;
 namespace R  = ue_wrap::reflection;
@@ -91,7 +89,7 @@ bool Served(void* robot, uint8_t seam, void*& pawn) {
 // An absent body leaves the read as written: the Blueprint reads through what these return, and a null
 // would fault its next read.
 void AnswerNative(void* source, uint8_t seam) {
-    if (!source || !GT::IsGameThread()) return;
+    if (!source) return;
     void* pawn = nullptr;
     if (!Served(source, seam, pawn) || !pawn) return;
     if (void* r = UH::CurrentResult()) {

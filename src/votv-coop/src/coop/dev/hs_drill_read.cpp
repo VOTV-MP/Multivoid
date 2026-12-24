@@ -138,10 +138,6 @@ void LogChain(const char* label, void* from) {
 // The slot screen's Construct, after its body: how often, and what the game's menu test reads right then.
 void OnConstructPost(void* self, void*, void*) {
     ++g_constructs;
-    if (!GT::IsGameThread()) {
-        UE_LOGW("hs_drill: M2 ui_saveSlots_C::Construct #%u fired off the game thread", g_constructs);
-        return;
-    }
     const std::wstring level = ue_wrap::engine::CurrentLevelName();
     void* const menu = ue_wrap::ui_menu::GamemodeMenu();
     UE_LOGI("hs_drill: M2 ui_saveSlots_C::Construct #%u on %p ('%ls'): GetCurrentLevelName='%ls' (menu level: %s), gamemode's menu=%p "

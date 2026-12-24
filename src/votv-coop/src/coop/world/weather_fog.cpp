@@ -221,7 +221,7 @@ void WriteNoise(uint8_t* actorBytes, const HostNoise& n) {
 
 // The post of the fog actor's ubergraph, every entry: only the one after the begin play's delay is the roll.
 void OnFogGraphPost(const sg::Call& call) {
-    if (!GT::IsGameThread() || !call.object) return;
+    if (!call.object) return;
     const int32_t off = g_graphEntry.Of(call.function);
     int32_t entry = -1;
     if (off >= 0 && call.locals) std::memcpy(&entry, call.locals + off, sizeof(entry));

@@ -168,7 +168,6 @@ void DropDead() {
 // widget's call passes. One hash probe, and the identity is validated only on the row the probe found.
 template <int FN>
 bool OnCatcher(void* self, void* params) {
-    if (!GT::IsGameThread()) return false;
     const auto it = g_table.find(KeyOf(self, FN));
     if (it == g_table.end() || !it->second.handler || !it->second.ref.Is(self)) return false;
     it->second.handler(self, params);

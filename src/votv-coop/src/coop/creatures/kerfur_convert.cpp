@@ -28,7 +28,6 @@ namespace coop::kerfur_convert {
 namespace {
 
 namespace R  = ue_wrap::reflection;
-namespace GT = ue_wrap::game_thread;
 namespace sg = ue_wrap::script_gate;
 namespace EL = coop::element;
 
@@ -212,7 +211,7 @@ bool TryCaptureKerfurPropDestroy(void* actor, coop::element::ElementId dyingEid)
     if (!actor) return false;
     auto* s = LoadSession();
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return false;
-    if (!g_kerfurPropClass || !GT::IsGameThread()) return false;  // the destroy seam is GT; defensive
+    if (!g_kerfurPropClass) return false;
     void* cls = R::ClassOf(actor);
     if (!cls || !R::IsDescendantOfAny(cls, &g_kerfurPropClass, 1)) return false;
     // Outside a conversion verb this prop form is simply gone, and so is its kerfur's record, or its id

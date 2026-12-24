@@ -125,7 +125,6 @@ void WatchSpawnedProp(void* actor, uint32_t eid) {
 // dispatch UFunctions and mutate the game-thread-only watch list (the NPC POST, by contrast,
 // reads only params and tolerates the parallel-animation worker dispatch).
 void OnSpawnPost(void* /*self*/, void* /*function*/, void* params) {
-    if (!GT::IsGameThread()) return;
     if (!params || g_classParamOff < 0 || g_returnParamOff < 0 || g_xformParamOff < 0) return;
 
     // Any connected peer broadcasts its own ambient spawns, the owner effect. The mirror-scope
@@ -287,7 +286,6 @@ const Family* FamilyOf(void* cls) {
 }
 
 void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
-    if (!GT::IsGameThread()) return;
     auto* s = LoadSession();
     if (!s || !s->connected()) return;
     if (s->role() != coop::net::Role::Host) return;        // host-only broadcaster

@@ -180,10 +180,6 @@ void OnSchedulerPost(void* self, void* function, void* /*params*/) {
         UE_LOGI("weather: OnSchedulerPost ENTRY (self=%p function=%p)", self, function);
     }
 
-    if (!GT::IsGameThread()) {
-        UE_LOGW("weather: OnSchedulerPost fired off-game-thread -- skipping");
-        return;
-    }
     if (!self) {
         if (sLog) UE_LOGI("weather: OnSchedulerPost early -- self null");
         return;

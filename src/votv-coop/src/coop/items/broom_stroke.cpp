@@ -15,7 +15,6 @@
 
 #include "ue_wrap/actors/broom.h"
 #include "ue_wrap/actors/prop.h"             // IsTrashBitsPile / GetInteractableKeyString
-#include "ue_wrap/core/game_thread.h"      // IsGameThread
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -190,8 +189,6 @@ sg::Verdict OnArm(const sg::Call& call) {
 // The host's answers to the push's reads of its holder: the client's heading and velocity, written
 // into the result the broom's graph reads when the call returns.
 void OnHolderForward(void* context, void* source, void* /*result*/) {
-    // A worker thread's animation update reaches these natives too, and is never the stroke.
-    if (!ue_wrap::game_thread::IsGameThread()) return;
     if (!g_sub.open || context != g_sub.holder || source != g_sub.broom) return;
     if (void* r = UH::CurrentResult()) {
         std::memcpy(r, &g_sub.heading, sizeof(g_sub.heading));
@@ -200,7 +197,6 @@ void OnHolderForward(void* context, void* source, void* /*result*/) {
 }
 
 void OnHolderVelocity(void* context, void* source, void* /*result*/) {
-    if (!ue_wrap::game_thread::IsGameThread()) return;
     if (!g_sub.open || context != g_sub.holder || source != g_sub.broom) return;
     if (void* r = UH::CurrentResult()) {
         std::memcpy(r, &g_sub.velocity, sizeof(g_sub.velocity));

@@ -128,7 +128,6 @@ void*    g_parkedTickFn  = nullptr; // the UFunction the registration was made o
 uint64_t g_lastDriverMs  = 0;
 bool     g_saidOwnedFull = false;   // one line, not one per driver tick
 coop::players::SlotMask g_saidSlotFull;   // one line per slot
-std::atomic<uint32_t> g_tickOffThread{0};  // tripwire: see OnHookReceiveTickPre
 
 bool Finite3(float a, float b, float c) {
     return std::isfinite(a) && std::isfinite(b) && std::isfinite(c);
@@ -144,23 +143,7 @@ bool InWorld(float a, float b, float c) {
 // other peers' mirrors in the same class at the same time, so the gate is per-ACTOR, never
 // per-role. What one frame of that body does to a viewer is write their own movement velocity
 // toward someone else's hook and kick them into a fall.
-//
-// THE THREAD ARGUMENT, stated rather than assumed. An interceptor fires on the dispatching thread,
-// which is usually the game thread and sometimes a task-graph worker. ReceiveTick is an ACTOR tick,
-// which the engine drives from the game thread's tick groups, so the scan below is single-threaded
-// against the game-thread-only writers in NoteMirrorActor. That is an argument, not a proof, so an
-// off-thread dispatch is COUNTED and reported rather than assumed away -- and the callback answers
-// "do not cancel" there, because the table it would have to read is not safe to read.
 bool OnHookReceiveTickPre(void* self, void* /*params*/) {
-    if (!GT::IsGameThread()) {
-        const uint32_t n = g_tickOffThread.fetch_add(1, std::memory_order_relaxed) + 1;
-        if (n == 1 || (n % 1000) == 0) {
-            UE_LOGW("hook_sync: hook_C::ReceiveTick dispatched OFF the game thread (#%u) -- the "
-                    "mirror table cannot be read safely there, so the body was NOT cancelled. If "
-                    "this line exists at all, the park's thread argument is wrong.", n);
-        }
-        return false;
-    }
     for (void* a : MirrorActors())
         if (a == self) return true;   // cancel
     return false;

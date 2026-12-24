@@ -132,7 +132,6 @@ void DestroyMirrorActor(void* actor, int32_t idx) {
 // roll or a dev spawn). Mirror spawns are excluded by the mirror scope.
 // GT-only (actor spawning is GT); engine calls are safe here.
 void OnSpawnPost(void* /*self*/, void* /*function*/, void* params) {
-    if (!GT::IsGameThread()) return;
     if (!params || g_classParamOff < 0 || g_returnParamOff < 0 || g_xformParamOff < 0) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!OwnerSide(s)) return;

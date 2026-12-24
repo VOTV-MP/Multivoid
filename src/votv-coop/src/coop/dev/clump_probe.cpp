@@ -174,7 +174,6 @@ void NoteClump(void* actor) {
 // chip pile's only.
 void OnFinish(void* /*context*/, void* /*srcObj*/, void* result) {
     if (!result || !g_session) return;
-    if (!GT::IsGameThread()) return;
     if (!g_session->running() || g_session->role() != coop::net::Role::Host) return;
     const bool clump = ue_wrap::prop::IsGarbageClump(result);
     if (!clump && !ue_wrap::prop::IsChipPile(result)) return;

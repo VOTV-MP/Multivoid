@@ -31,7 +31,6 @@
 #include "ue_wrap/core/cached_obj_ref.h"          // dev::LastClientPlaceSpawn
 #include "ue_wrap/engine/engine.h"                 // BeginDeferredSpawn/FinishDeferredSpawn/SetActorScale3D
 #include "ue_wrap/core/fname_utils.h"            // StringToFName
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"         // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/floppy_disc.h"
@@ -66,7 +65,6 @@ namespace {
 namespace P  = ue_wrap::profile;
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
-namespace GT = ue_wrap::game_thread;
 namespace PT = coop::prop_element_tracker;
 
 // The throw arms' read of what the host gave a thrown copy at its spawn (|v| cm/s of the latest, 0 when none was written).
@@ -158,10 +156,8 @@ std::wstring WireToWide(const uint8_t len, const char* data, size_t cap) {
 
 // The client finish-spawn post-hook: enqueue a fresh, untracked, non-echo keyed prop spawn in
 // a settled session for place detection. Chains after the host spawn watcher's callback on
-// the same UFunction, role-disjoint (that one is host-only, this client-only). Runs on the
-// dispatching thread; the finish spawn is game-thread only in UE4 (actor construction).
+// the same UFunction, role-disjoint (that one is host-only, this client-only).
 void OnClientFinishSpawn(void* /*context*/, void* /*srcObj*/, void* result) {
-    if (!GT::IsGameThread()) return;
     // The probe's birth record comes before the session gates: the menu world's births after a quit
     // happen with no session, and they are what the pause-quit drill measures.
     if (coop::dev::prop_birth_key_probe::IsEnabled() && result && R::IsLive(result) &&

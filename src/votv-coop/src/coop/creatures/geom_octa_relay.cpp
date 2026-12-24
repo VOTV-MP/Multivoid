@@ -14,7 +14,6 @@
 #include "coop/player/remote_player.h"
 
 #include "ue_wrap/actors/geom_octa.h"
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -230,7 +229,6 @@ Overwrite g_ow;
 // the call the replayed notify makes on this Octa's minSphere from its own graph in the frame the pass ran. Any other
 // call passes untouched, and so does any call off the game thread: natives are reached from other threads.
 void OnOverlapPost(void* context, void* /*source*/, void* /*result*/) {
-    if (!ue_wrap::game_thread::IsGameThread()) return;
     if (!g_ow.armed || context != g_ow.minSphere) return;
     const UH::CallerFrame frame = UH::CurrentCallerFrame();
     if (frame.function != g_ow.graph || !frame.locals || frame.locals != B::ScopedEntryPass::Frame()) return;

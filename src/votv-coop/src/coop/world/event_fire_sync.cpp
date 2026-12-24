@@ -467,7 +467,7 @@ bool g_tickObserved = false;  // the pre-observer is registered (once per proces
 bool g_holdUnresolvable = false;  // the save slot's class has no allEvents; said once
 
 void OnCycleTickPre(void* self, void* /*function*/, void* /*params*/) {
-    if (!GT::IsGameThread() || !coop::time_sync::HoldsCycle(self)) return;
+    if (!coop::time_sync::HoldsCycle(self)) return;
     void* ss = ue_wrap::daynightcycle::SaveSlotOfCycle(self);
     if (!ss) return;
     // The list's offset from the live slot's own class, a property lookup with no object-array walk,

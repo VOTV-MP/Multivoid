@@ -51,7 +51,6 @@ uint32_t g_suppressed[kNumClasses] = {};
 // UFunction (role-disjoint with the former, class-disjoint with both).
 void OnFinishSpawnPost(void* /*context*/, void* /*srcObj*/, void* result) {
     if (!g_isClient.load(std::memory_order_acquire)) return;
-    if (!GT::IsGameThread()) return;
     void* actor = result;
     if (!actor) return;
     void* cls = R::ClassOf(actor);

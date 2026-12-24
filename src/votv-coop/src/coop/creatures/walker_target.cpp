@@ -200,7 +200,7 @@ void OnCameraManagerPost(void* /*context*/, void* source, void* /*result*/) {
     const UH::CallerFrame frame = UH::CurrentCallerFrame();
     void* const           graph = g_ubergraph.load(std::memory_order_relaxed);
     if (frame.function != graph || !graph) return;
-    if (!GT::IsGameThread() || (frame.codeOffset != g_ends[0] && frame.codeOffset != g_ends[1])) return;
+    if (frame.codeOffset != g_ends[0] && frame.codeOffset != g_ends[1]) return;
     Walker* w = Find(source);
     void*   slotResult = UH::CurrentResult();
     if (!w || !slotResult) return;

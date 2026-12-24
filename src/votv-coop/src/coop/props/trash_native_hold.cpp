@@ -59,7 +59,7 @@ void OnFinishSpawn(void* /*context*/, void* /*srcObj*/, void* result) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Client || !s->connected()) return;
     if (!coop::world_load_episode::InEpisode()) return;
-    if (!result || !GT::IsGameThread()) return;
+    if (!result) return;
     if (!ue_wrap::prop::IsGarbageClump(result)) return;
     if (!R::IsLive(result)) return;
     // A drill red (ini trash_hold_red=1): hold nothing, so pile_defer_drill=check must fail on orphans.

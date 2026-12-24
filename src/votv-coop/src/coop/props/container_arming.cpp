@@ -17,7 +17,6 @@
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/facts/function_row.h"
 
-#include <atomic>
 #include <cstdint>
 #include <map>
 #include <unordered_map>
@@ -54,7 +53,6 @@ coop::net::Session* g_session = nullptr;
 bool g_hookBound = false;     // installed for this process; a Func patch has no unpatch
 uint32_t g_edges = 0;         // armed-state changes the hook marked for publication
 uint32_t g_mirrorWrites = 0;  // boxes a client's mirror wrote from a host flag
-std::atomic<uint32_t> g_offThread{0};   // hook calls that arrived off the game thread and were skipped
 
 bool IsHost() { return g_session && g_session->role() == coop::net::Role::Host; }
 
@@ -73,10 +71,6 @@ void EraseEntry(std::unordered_map<void*, Watched>::iterator it) {
 // SetElementData); here the game's own Blueprint makes the change, and the native it ends in is where it is caught.
 void OnSetCollision(void* component, void*, void*) {
     if (g_byComponent.empty()) return;
-    if (!ue_wrap::game_thread::IsGameThread()) {   // native dispatch is game-thread only: counted, so a call that is not shows
-        g_offThread.fetch_add(1, std::memory_order_relaxed);
-        return;
-    }
     if (!IsHost()) return;   // the hook is installed whatever the role; a mirror's boxes mark nothing
     const auto it = g_byComponent.find(component);
     if (it == g_byComponent.end()) return;
@@ -143,15 +137,13 @@ void Install(coop::net::Session* session) {
 
 void OnDisconnect() {
     UE_ASSERT_GAME_THREAD("container_arming::OnDisconnect");
-    UE_LOGI("container_arming: session end -- %u arming edge(s) marked, %u mirror box(es) written, %u hook call(s) off the "
-            "game thread skipped", g_edges,
-            g_mirrorWrites, g_offThread.load(std::memory_order_relaxed));
+    UE_LOGI("container_arming: session end -- %u arming edge(s) marked, %u mirror box(es) written", g_edges,
+            g_mirrorWrites);
     g_byComponent.clear();
     g_componentOf.clear();
     g_eidOfOwner.clear();
     g_edges = 0;
     g_mirrorWrites = 0;
-    g_offThread = 0;
     g_session = nullptr;
 }
 

@@ -50,7 +50,6 @@ bool g_spawnPathRefused = false; // GameplayStatics lacks a part of the spawn pa
 // carries NPC and prop spawns); filtered by ActorClass == lightningStrike_C. The strike's actor
 // location IS the SpawnTransform translation.
 void OnSpawnPostLightning(void* /*self*/, void* /*function*/, void* params) {
-    if (!GT::IsGameThread()) return;       // defensive
     if (!params) return;
     if (g_spawnActorClassParamOff < 0 || g_spawnTransformParamOff < 0) return;
     if (!g_lightningStrikeClass) return;

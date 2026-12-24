@@ -206,7 +206,7 @@ void ApplyClockSnapshot(void* cycle, const coop::net::TimeSyncPayload& p, float 
 // arrived since the last was read, or else hold the last: nothing reads the stream before a joined
 // world's cycle does, so that world's first tick reads the host's clock at a zero rate.
 void OnCycleTickPre(void* self, void* /*function*/, void* /*params*/) {
-    if (!GT::IsGameThread() || !HoldsCycle(self)) return;
+    if (!HoldsCycle(self)) return;
     auto* s = g_session.load(std::memory_order_acquire);  // set, since HoldsCycle answered yes
     float t = 0, d = 0, rate = 0;
     if (!DNC::ReadClockOf(self, t, d, rate)) return;

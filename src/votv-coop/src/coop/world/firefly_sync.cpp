@@ -78,7 +78,6 @@ bool Connected() {
 
 // ---- capture: PRE snapshot, POST diff + broadcast (every connected peer) -----
 void OnFireflyTickPre(void* /*self*/, void* /*function*/, void* /*params*/) {
-    if (!GT::IsGameThread()) return;
     g_havePreSnapshot = false;
     if (!Connected()) return;  // nothing to share when solo / not yet connected
     // Defensive: the firefly ReceiveTick is TickInterval=30 s, so this walk is inherently
@@ -94,7 +93,6 @@ void OnFireflyTickPre(void* /*self*/, void* /*function*/, void* /*params*/) {
 }
 
 void OnFireflyTickPost(void* /*self*/, void* /*function*/, void* /*params*/) {
-    if (!GT::IsGameThread()) return;
     if (!g_havePreSnapshot) return;
     g_havePreSnapshot = false;
     auto* s = g_session.load(std::memory_order_acquire);

@@ -205,9 +205,8 @@ bool IsBoundMirrorNative(void* actor) {
 // actor that a save's load then destroys (loadObjects re-creates every actor_save from its
 // records) takes its throwaway key with it, at no cost beyond the mint. A dead incumbent is a
 // loadObjects re-create inheriting its identity, spared by the liveness check. The key index
-// answers whether another live actor holds the key; when it cannot answer (off the game thread,
-// where setKey could not run anyway; before its session seed; with no current world; while a
-// birth is still loading), the actor enrols under its key and such enrolments are counted, the
+// answers whether another live actor holds the key; when it cannot answer (before its session
+// seed; with no current world; while a birth is still loading), the actor enrols under its key and such enrolments are counted, the
 // first and each power of two said.
 std::wstring EnsureUniqueKey(void* actor, const std::wstring& key, const std::wstring& cls, bool contentSource) {
     std::wstring enrollKey = key;
@@ -219,8 +218,7 @@ std::wstring EnsureUniqueKey(void* actor, const std::wstring& key, const std::ws
             const uint64_t n = sUnchecked.fetch_add(1, std::memory_order_relaxed) + 1;
             if ((n & (n - 1)) == 0)
                 UE_LOGW("prop_element_tracker: KEY-UNIQUENESS unchecked -- the key index could not answer for '%ls' "
-                        "on '%ls' (%s); enrolling under its key (%llu unchecked this run)", enrollKey.c_str(),
-                        cls.c_str(), ue_wrap::game_thread::IsGameThread() ? "not ready" : "off the game thread",
+                        "on '%ls'; enrolling under its key (%llu unchecked this run)", enrollKey.c_str(), cls.c_str(),
                         static_cast<unsigned long long>(n));
         } else if (held == coop::prop_key_index::Read::Hit) {
             ue_wrap::FVector dupLoc{};
