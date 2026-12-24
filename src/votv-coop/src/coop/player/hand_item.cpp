@@ -482,69 +482,81 @@ bool IsHandAxisActor(void* actor) {
     return false;
 }
 
-void TickMirrors() {
-    auto& reg = coop::players::Registry::Get();
-    const uint8_t self = reg.LocalPeerId();
-    for (uint8_t slot = 0; slot < coop::players::kMaxPeers; ++slot) {
-        if (slot == self) continue;  // never mirror our own hand
-        const SlotHand& want = g_hands[slot];
-        Mirror& m = g_mirrors[slot];
-        const bool mirrorLive = m.actor && R::IsLiveByIndex(m.actor, m.idx);
+namespace {
 
-        if (!want.has) {
-            if (mirrorLive || m.actor) DestroyMirror(slot, "hand now empty");
-            else if (m.failed) m = Mirror{};  // the failed item left the hand; the next one is tried
-            continue;
-        }
-        coop::RemotePlayer* pup = reg.Puppet(slot);
-        // valid() is IsLiveByIndex on the puppet's captured index, never bare IsLive on the cached
-        // actor.
-        void* puppetActor = (pup && pup->valid()) ? pup->GetActor() : nullptr;
-        if (!puppetActor) {
-            // The puppet not up yet (the join window) or torn down: keep the state, drop any
-            // orphaned mirror, retry next tick.
-            if (mirrorLive || m.actor) DestroyMirror(slot, "puppet gone");
-            continue;
-        }
-        // The freshest streamed hold transform overrides the announce-time one; the announce only
-        // covers the pre-stream frame.
-        if (g_session) {
-            coop::net::HandPoseSnapshot hp;
-            bool isNew = false;
-            if (g_session->TryGetRemoteHandPose(slot, hp, &isNew) && isNew) {
-                SlotHand& wh = g_hands[slot];
-                std::memcpy(wh.relPos, hp.relPos, sizeof(hp.relPos));
-                std::memcpy(wh.relRot, hp.relRot, sizeof(hp.relRot));
-                wh.haveRel = true;
-            }
-        }
-        const int32_t pupIdx = R::InternalIndexOf(puppetActor);
-        const bool sameWant = ::_wcsicmp(m.cls.c_str(), want.cls.c_str()) == 0 && m.name == want.name &&
-                              m.puppetIdx == pupIdx &&
-                              R::SlotSerial(pupIdx) == m.puppetSerial;
-        // A copy that is dead here destroyed itself, or a verb the host ran for its holder consumed it (a torch put into
-        // a holder), and the hand's own announce follows; a puppet gone or a new world was taken above. Built again it
-        // could do the same each tick, with whatever it does on the way out.
-        if (m.actor && !mirrorLive && sameWant) {
-            ++g_copies[slot].destroyedThemselves;
-            if (!CopyAsBefore()) {
-                UE_LOGW("hand_item: slot %u's copy of '%ls' is gone by itself or a verb -- not built again until the item or the "
-                        "puppet changes", static_cast<unsigned>(slot), m.cls.c_str());
-                m.actor = nullptr;
-                m.idx = -1;
-                m.failed = true;
-            }
-        }
-        if (mirrorLive && sameWant) {
-            coop::hand_item_pose::DriveMirror(m.actor, pup, want.relPos, want.relRot);  // steady state: re-command the view hold
-            continue;
-        }
-        if (m.failed && sameWant) continue;  // not built again for this item on this puppet (see Mirror)
-        if (mirrorLive || m.actor) DestroyMirror(slot, "state/puppet changed");
-        SpawnMirror(slot, puppetActor);
-        Mirror& nm = g_mirrors[slot];
-        if (nm.actor) coop::hand_item_pose::DriveMirror(nm.actor, pup, want.relPos, want.relRot);  // no first-frame pop at spawn pos
+// One slot's mirror brought to what its hand holds: built, driven, or taken down.
+void TickMirror(uint8_t slot) {
+    auto& reg = coop::players::Registry::Get();
+    if (slot == reg.LocalPeerId()) return;  // never mirror our own hand
+    const SlotHand& want = g_hands[slot];
+    Mirror& m = g_mirrors[slot];
+    const bool mirrorLive = m.actor && R::IsLiveByIndex(m.actor, m.idx);
+
+    if (!want.has) {
+        if (mirrorLive || m.actor) DestroyMirror(slot, "hand now empty");
+        else if (m.failed) m = Mirror{};  // the failed item left the hand; the next one is tried
+        return;
     }
+    coop::RemotePlayer* pup = reg.Puppet(slot);
+    // valid() is IsLiveByIndex on the puppet's captured index, never bare IsLive on the cached
+    // actor.
+    void* puppetActor = (pup && pup->valid()) ? pup->GetActor() : nullptr;
+    if (!puppetActor) {
+        // The puppet not up yet (the join window) or torn down: keep the state, drop any
+        // orphaned mirror, retry next tick.
+        if (mirrorLive || m.actor) DestroyMirror(slot, "puppet gone");
+        return;
+    }
+    // The freshest streamed hold transform overrides the announce-time one; the announce only
+    // covers the pre-stream frame.
+    if (g_session) {
+        coop::net::HandPoseSnapshot hp;
+        bool isNew = false;
+        if (g_session->TryGetRemoteHandPose(slot, hp, &isNew) && isNew) {
+            SlotHand& wh = g_hands[slot];
+            std::memcpy(wh.relPos, hp.relPos, sizeof(hp.relPos));
+            std::memcpy(wh.relRot, hp.relRot, sizeof(hp.relRot));
+            wh.haveRel = true;
+        }
+    }
+    const int32_t pupIdx = R::InternalIndexOf(puppetActor);
+    const bool sameWant = ::_wcsicmp(m.cls.c_str(), want.cls.c_str()) == 0 && m.name == want.name &&
+                          m.puppetIdx == pupIdx &&
+                          R::SlotSerial(pupIdx) == m.puppetSerial;
+    // A copy that is dead here destroyed itself, or a verb the host ran for its holder consumed it (a torch put into
+    // a holder), and the hand's own announce follows; a puppet gone or a new world was taken above. Built again it
+    // could do the same each tick, with whatever it does on the way out.
+    if (m.actor && !mirrorLive && sameWant) {
+        ++g_copies[slot].destroyedThemselves;
+        if (!CopyAsBefore()) {
+            UE_LOGW("hand_item: slot %u's copy of '%ls' is gone by itself or a verb -- not built again until the item or the "
+                    "puppet changes", static_cast<unsigned>(slot), m.cls.c_str());
+            m.actor = nullptr;
+            m.idx = -1;
+            m.failed = true;
+        }
+    }
+    if (mirrorLive && sameWant) {
+        coop::hand_item_pose::DriveMirror(m.actor, pup, want.relPos, want.relRot);  // steady state: re-command the view hold
+        return;
+    }
+    if (m.failed && sameWant) return;  // not built again for this item on this puppet (see Mirror)
+    if (mirrorLive || m.actor) DestroyMirror(slot, "state/puppet changed");
+    SpawnMirror(slot, puppetActor);
+    Mirror& nm = g_mirrors[slot];
+    if (nm.actor) coop::hand_item_pose::DriveMirror(nm.actor, pup, want.relPos, want.relRot);  // no first-frame pop at spawn pos
+}
+
+}  // namespace
+
+void TickMirrors() {
+    for (uint8_t slot = 0; slot < coop::players::kMaxPeers; ++slot) TickMirror(slot);
+}
+
+void* MirrorActorNow(uint8_t slot) {
+    if (slot >= coop::players::kMaxPeers) return nullptr;
+    TickMirror(slot);
+    return MirrorActorForSlot(slot);
 }
 
 bool HandleHandItem(coop::net::Session& session,

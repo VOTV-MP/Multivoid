@@ -1,9 +1,9 @@
 // coop/items/coingun_arbiter.cpp -- the host's half of a coin-gun sale: shape, budget, a live asker, resolve,
 // authorise, not held by another, guard against replay, the gun in the asker's hand, price from our own copy, mint
 // through the game's own verb, watch what was minted, and end what was paid for. The client asks and the server alone
-// takes it, as MTA's pickup (reference/mtasa-blue/Server/mods/deathmatch/logic/CPickup.cpp:434-438). The client's half (the gun verb bracket, the sale ask and
-// the result the seller reads) is coingun_sync.cpp; the pickup is coingun_collect.cpp. Everything here
-// runs on the host, from the trust boundary, on the game thread.
+// takes it, as MTA's pickup (reference/mtasa-blue/Server/mods/deathmatch/logic/CPickup.cpp:434-438). The client's half
+// (the gun verb bracket, the sale ask and the result the seller reads) is coingun_sync.cpp; the pickup is
+// coingun_collect.cpp. Everything here runs on the host, from the trust boundary, on the game thread.
 
 #include "coop/items/coingun_sync.h"
 
@@ -116,13 +116,9 @@ std::unordered_map<std::wstring, ue_wrap::CachedObjRef> g_sold;
 constexpr float kGunReachUU = 1000.0f;
 
 // The gun the sale runs on: the host's mirror of the coin gun in the sender's hand. `sell` is that gun's own function, and
-// its spawns and sounds take the gun as their world context. Null when the hand, as the hand lane applied it, holds no
-// coin gun, or the mirror of it is not built yet.
-void* SendersGun(coop::net::Session& s, uint8_t slot) {
-    // The hold was announced ahead of this ask on the one ordered lane; an owed state is applied now.
-    coop::hand_item::ApplyOwedNow(s, slot);
-    if (!coop::hand_item::HeldClassIs(slot, kGunClassName)) return nullptr;
-    void* gun = coop::hand_item::MirrorActorForSlot(slot);
+// its spawns and sounds take the gun as their world context. Null when no mirror of it can be built.
+void* SendersGun(uint8_t slot) {
+    void* gun = coop::hand_item::MirrorActorNow(slot);   // a gun drawn and fired in one moment has none yet
     return gun && R::ClassNameOf(gun) == kGunClassName ? gun : nullptr;   // not the mirror of the item before it
 }
 
@@ -297,12 +293,19 @@ void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot) {
         }
     }
 
-    void* gun = SendersGun(*s, senderSlot);
+    // The hold was announced ahead of this ask on the one ordered lane; an owed state is applied now.
+    coop::hand_item::ApplyOwedNow(*s, senderSlot);
+    if (!coop::hand_item::HeldClassIs(senderSlot, kGunClassName)) {
+        if (Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::NoGun))
+            UE_LOGW("coingun[host]: REFUSED slot=%u artifact='%ls' -- REASON=no-coingun-in-hand (the hand holds '%ls')",
+                    senderSlot, artifact.c_str(), coop::hand_item::HeldClass(senderSlot).c_str());
+        return;
+    }
+    void* gun = SendersGun(senderSlot);
     if (!gun) {
-        const bool logIt = Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::NoGun);
-        if (logIt) UE_LOGW("coingun[host]: REFUSED slot=%u artifact='%ls' -- REASON=no-coingun-in-hand (the hand lane "
-                "says '%ls'; the host's mirror of it is %p)", senderSlot, artifact.c_str(),
-                coop::hand_item::HeldClass(senderSlot).c_str(), coop::hand_item::MirrorActorForSlot(senderSlot));
+        if (Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::HostInternal))
+            UE_LOGW("coingun[host]: REFUSED slot=%u artifact='%ls' -- REASON=no-mirror-of-the-held-gun", senderSlot,
+                    artifact.c_str());
         return;
     }
 

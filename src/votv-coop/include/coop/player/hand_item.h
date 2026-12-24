@@ -119,6 +119,10 @@ bool IsHandAxisActor(void* actor);
 // client's broom stroke -- runs on it. Game thread only.
 void* MirrorActorForSlot(uint8_t slot);
 
+// MirrorActorForSlot, with the mirror of what the hand holds now built in this call where the tick had not come to it yet: a
+// verb asked in the same moment as the hold. Null where none can be built. Game thread only.
+void* MirrorActorNow(uint8_t slot);
+
 // Whether `slot`'s hand holds an item of the class named `cls`, as its owner last announced. A host
 // asks it of a client's intent that only a held item can author (a keycard's swipe). Game thread
 // only.
