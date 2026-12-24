@@ -19,7 +19,8 @@ enum class Kind : uint8_t {
 inline constexpr size_t kKindCount = static_cast<size_t>(Kind::Count);
 
 // The token a kind has in content_servers.txt, in Kind order.
-inline constexpr const char* kKindTokens[kKindCount] = {"pictures"};
+inline constexpr const char* kKindTokens[] = {"pictures"};
+static_assert(sizeof(kKindTokens) / sizeof(kKindTokens[0]) == kKindCount, "every content kind needs its token");
 
 inline constexpr const char* KindToken(Kind kind) { return kKindTokens[static_cast<size_t>(kind)]; }
 

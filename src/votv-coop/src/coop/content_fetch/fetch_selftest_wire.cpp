@@ -151,7 +151,8 @@ struct Host {
     std::vector<Stream> started;
     std::vector<std::pair<FileKey, DenyWhy>> denies;
     bool has = true, sends = true, room = true;
-    std::vector<std::pair<FileKey, Ready>> states;   // the made-up kind's reads; a file not named here is ready
+    uint8_t gives = 0;    // the one kind whose files are given out; 0: every kind's
+    std::vector<std::pair<FileKey, Ready>> states;  // the made-up kind's reads; a file not named here is ready
     int  turns = -1;      // how many streams the upload share still lets start; -1: any number
     uint32_t reads = 0;   // how often the bytes were taken
     uint32_t charges = 0;
@@ -164,7 +165,7 @@ struct Host {
     Host() {
         FetchServe::Calls calls;
         calls.known = [](uint8_t kind) { return kind == kA || kind == kB; };
-        calls.sizeOf = [this](uint8_t, const Id&) { return has ? kSize : 0u; };
+        calls.sizeOf = [this](uint8_t kind, const Id&) { return has && (gives == 0 || kind == gives) ? kSize : 0u; };
         calls.bytesOf = [this](uint8_t, const Id&) -> B::BytesPtr {
             ++reads;
             return std::make_shared<const B::Bytes>(kSize, 'g');
@@ -287,6 +288,18 @@ void TestHost(Checker& check) {
         g.started.clear();
     }
     check(turnsOf == std::vector<int>({1, 2, 3, 1, 2, 3}), "a free turn goes to the guest after the one served last");
+
+    // An id given out under one kind is not served under another, not even while it is on its way.
+    Host o;
+    o.gives = kA;
+    check(o.s.OnWant(1, kB, Mk(1)) == Answer::Denied && o.denies.size() == 1 && o.denies[0].first.kind == kB &&
+              o.denies[0].second == DenyWhy::NeverAnnounced,
+          "an id asked under a kind that does not give it out is denied");
+    o.s.OnWant(1, kA, Mk(1));
+    o.s.Tick(100);
+    check(o.started.size() == 1 && o.started[0].file.kind == kA && o.s.OnWant(1, kB, Mk(1)) == Answer::Denied &&
+              o.denies.size() == 2 && !o.s.IsServing(kB, Mk(1)),
+          "on its way under its own kind, it is still denied under the other");
 }
 
 // A kind that reads a file before it can hand it over.

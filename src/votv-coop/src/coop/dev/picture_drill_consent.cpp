@@ -54,7 +54,7 @@ bool          g_clicking = false;   // a posted press is under way
 
 constexpr uint8_t kList = static_cast<uint8_t>(ue_wrap::main_gamemode_pictures::List::PicsH);
 constexpr size_t  kPicturesAt = static_cast<size_t>(CP::Kind::Pictures);
-constexpr size_t  kRememberCheck = CP::kKindCount;   // the box follows the kinds' ticks
+constexpr size_t  kRememberCheck = 1;   // the box follows the offered kinds' ticks, and this host offers pictures alone
 
 void Go(S s) {
     g_s = s;

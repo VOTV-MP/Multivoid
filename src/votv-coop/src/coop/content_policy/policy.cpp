@@ -239,8 +239,9 @@ bool RunSelftest() {
 
         // Before the first resolve both gates are closed, so a fetch or a paint that runs ahead of the row's read
         // finds nothing allowed. (The selftest runs at the start of Init.)
-        check(DownloadsOf(Kind::Pictures) == Downloads::None && !MayShow(Kind::Pictures),
-              "the gates are open before the row was resolved");
+        for (size_t i = 0; i < kKindCount; ++i)
+            check(DownloadsOf(static_cast<Kind>(i)) == Downloads::None && !MayShow(static_cast<Kind>(i)),
+                  "the gates are open before the row was resolved");
 
         // `ask`: this session's answer wins, else the remembered one, and an unasked host is a no. A session yes covers what
         // the window listed, unless it came with Remember ticked.
