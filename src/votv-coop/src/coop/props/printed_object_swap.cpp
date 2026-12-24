@@ -154,8 +154,8 @@ void Spend(Clock::time_point from) {
 void Dress(void* actor, const Copy& c) {
     Put<int32_t>(actor, L"bites", c.state.bites);
     Put<uint8_t>(actor, L"lightActive", c.state.light);
-    // A box is lit too: ApplyState then finds the flag already written and asks for no update.
-    if (Get<uint8_t>(actor, L"loaded", 0) || c.state.light) CallNoArgs(actor, L"updLight");
+    // Only a load makes a copy's light: a box has none, and a model that lands later is dressed with the flag.
+    if (Get<uint8_t>(actor, L"loaded", 0)) CallNoArgs(actor, L"updLight");
 }
 
 // A copy made anew in `old`'s place and bound to its element, nothing built yet. `old` goes (the game may have taken it

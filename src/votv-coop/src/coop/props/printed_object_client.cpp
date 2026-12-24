@@ -94,7 +94,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
     Put<int32_t>(actor, L"bites", p.bites);
     if (Get<uint8_t>(actor, L"lightActive", 0) != p.light) {
         Put<uint8_t>(actor, L"lightActive", p.light);
-        CallNoArgs(actor, L"updLight");
+        if (Get<uint8_t>(actor, L"loaded", 0)) CallNoArgs(actor, L"updLight");  // a box has no light to update
     }
     // Where the host's copy rests, unless this player holds this one.
     if (fresh) return;
