@@ -46,7 +46,20 @@ bool ParseIndex(std::string_view word, uint32_t count, uint32_t& out) {
 
 class Reader {
 public:
-    Reader(bool keepMtllib, ObjText& out) : keepMtllib_(keepMtllib), out_(out) {}
+    static Refusal Read(std::string_view raw, bool keepMtllib, ObjText& out) {
+        if (raw.size() > kObjMaxBytes) return Refusal::TooLarge;
+        lines::SkipBom(raw);
+        out.text.reserve(std::min(raw.size() + 64, kObjMaxBytes));
+        Reader reader(keepMtllib, out);
+        std::string_view line;
+        while (lines::NextLine(raw, line)) {
+            if (line.size() > kObjMaxLineBytes) return Refusal::LineTooLong;
+            const Refusal why = reader.Line(line);
+            if (why != Refusal::None) return why;
+            if (out.text.size() > kObjMaxBytes) return Refusal::TooLarge;
+        }
+        return reader.End();
+    }
 
     // After the last line: a model with no visible face builds nothing in the game.
     Refusal End() const { return visible_ ? Refusal::None : Refusal::NoVisibleFace; }
@@ -65,6 +78,8 @@ public:
     }
 
 private:
+    Reader(bool keepMtllib, ObjText& out) : keepMtllib_(keepMtllib), out_(out) {}
+
     Refusal Vector(std::string_view rest, const char* word, int count, uint32_t& total, bool position) {
         if (total >= kObjMaxAttributes) return Refusal::TooManyVertices;
         out_.text += word;
@@ -219,21 +234,6 @@ private:
     bool visible_ = false;                   // a face outside the UCX_ objects
 };
 
-Refusal Read(std::string_view raw, bool keepMtllib, ObjText& out) {
-    if (raw.size() > kObjMaxBytes) return Refusal::TooLarge;
-    lines::SkipBom(raw);
-    out.text.reserve(std::min(raw.size() + 64, kObjMaxBytes));
-    Reader reader(keepMtllib, out);
-    std::string_view line;
-    while (lines::NextLine(raw, line)) {
-        if (line.size() > kObjMaxLineBytes) return Refusal::LineTooLong;
-        const Refusal why = reader.Line(line);
-        if (why != Refusal::None) return why;
-        if (out.text.size() > kObjMaxBytes) return Refusal::TooLarge;
-    }
-    return reader.End();
-}
-
 }  // namespace
 
 std::string_view FirstMtllib(std::string_view raw) {
@@ -250,7 +250,7 @@ Refusal ReadObj(std::string_view raw, bool keepMtllib, ObjText& out) {
     out = ObjText{};
     Refusal why = Refusal::Memory;
     try {
-        why = Read(raw, keepMtllib, out);
+        why = Reader::Read(raw, keepMtllib, out);
     } catch (const std::bad_alloc&) {
         why = Refusal::Memory;
     }

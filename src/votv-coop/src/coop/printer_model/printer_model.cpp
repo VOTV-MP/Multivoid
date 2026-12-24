@@ -12,7 +12,6 @@
 #include "coop/printer_model/model_file.h"
 #include "coop/printer_model/model_rows.h"
 #include "coop/printer_model/model_worker.h"
-#include "ue_wrap/core/paths.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <climits>
@@ -23,7 +22,6 @@ namespace {
 namespace CF = coop::content_fetch;
 namespace CP = coop::content_policy;
 
-coop::net::Session* g_session = nullptr;       // game thread
 coop::net::RefusalTally g_tally{"printer_model"};  // game thread
 bool g_worldListening = false;                     // game thread: taken on the first ticks, not at boot
 
@@ -35,23 +33,6 @@ void OnPolicyChange(CP::Kind kind) {
 }
 
 }  // namespace
-
-namespace detail {
-
-Tree& WorkTree() {
-    // Never destroyed: the worker may still use it as the process ends, and the lock goes with the process.
-    static Tree* const tree = new Tree;
-    return *tree;
-}
-
-std::filesystem::path WorkRoot() {
-    const std::wstring& data = ue_wrap::paths::ModDataDir();
-    return data.empty() ? std::filesystem::path() : std::filesystem::path(data) / L"printer_models";
-}
-
-coop::net::Session* Sess() { return g_session; }
-
-}  // namespace detail
 
 void Install() {
     CF::KindRow row;
@@ -73,7 +54,7 @@ void Install() {
 }
 
 void Tick(coop::net::Session& session) {
-    g_session = &session;
+    detail::SetSess(&session);
     if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldReplaced);
     worker::Drain();
     detail::host::Tick();

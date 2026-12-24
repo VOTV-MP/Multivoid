@@ -1,13 +1,13 @@
 // coop/printer_model/printer_model_detail.h (the src tree, private) -- what the kind's files share: printer_model (the
-// registration and the lifecycle), printer_model_host (the files the host makes and gives out) and printer_model_guest
-// (the files a guest takes). Nothing outside coop/printer_model includes it.
+// registration and the lifecycle), model_work (the work area and the session), printer_model_host (the files the host
+// makes and gives out) and printer_model_guest (the files a guest takes). Nothing outside coop/printer_model includes it.
 
 #pragma once
 
 #include "coop/content_fetch/fetch_types.h"
 #include "coop/net/protocol.h"
+#include "coop/printer_model/model_kind.h"
 #include "coop/printer_model/model_tree.h"
-#include "coop/printer_model/printer_model.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -29,6 +29,8 @@ Tree& WorkTree();
 std::filesystem::path WorkRoot();
 // The session of the last tick, null before one. Game thread.
 coop::net::Session* Sess();
+// The kind's tick hands its session in. Game thread.
+void SetSess(coop::net::Session* session);
 
 namespace host {
 void SetForge(coop::printer_model::dev::ForgeFn fn);

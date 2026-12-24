@@ -102,10 +102,11 @@ void StartWrite(const Id& id, uint32_t bytes, const std::wstring& name) {
 
 // The row's file, when it is here, is written under every name whose own folder is not the host's.
 void WriteWanted(const GuestRows::Row& row) {
-    const auto kept = row.has ? g_kept.find(row.id) : g_kept.end();
+    const Id* const file = row.File();
+    const auto kept = file ? g_kept.find(*file) : g_kept.end();
     if (kept == g_kept.end()) return;
     for (const GuestRows::Name& n : row.names)
-        if (n.own == Own::No && !g_written.count({row.id, n.name})) StartWrite(row.id, kept->second, n.name);
+        if (n.own == Own::No && !g_written.count({*file, n.name})) StartWrite(*file, kept->second, n.name);
 }
 
 void Apply(const GuestRows::Due& due) {
@@ -163,9 +164,10 @@ Standing StandingOf(uint64_t hash, const std::wstring& name) {
     if (!n || n->own == Own::Checking) return box;  // past the bound on names, or not known yet
     if (n->own == Own::Yes) return Standing{Standing::Where::Own, {}};
     const GuestRows::Row* const row = g_table.Find(hash);
-    if (!row->has || !CP::MayShow(CP::Kind::Models)) return box;
+    const Id* const file = row->File();
+    if (!file || !CP::MayShow(CP::Kind::Models)) return box;
     WriteWanted(*row);
-    const auto written = g_written.find({row->id, name});
+    const auto written = g_written.find({*file, name});
     if (written == g_written.end() || written->second.state != Written::State::Done) return box;
     return Standing{Standing::Where::Host, written->second.root};
 }

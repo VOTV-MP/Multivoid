@@ -11,7 +11,6 @@
 #include "coop/printer_model/model_convert.h"
 #include "coop/printer_model/model_rows.h"
 #include "coop/printer_model/model_worker.h"
-#include "coop/printer_model/printer_model.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"

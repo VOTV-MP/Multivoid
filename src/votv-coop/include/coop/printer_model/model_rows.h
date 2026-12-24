@@ -70,6 +70,8 @@ public:
         uint32_t bytes = 0;
         bool announced = false;
         std::vector<Name> names;
+        // The file the host told, or null while the row is only named.
+        const Id* File() const { return has ? &id : nullptr; }
     };
     // What a call changed, for its caller to act on in this order.
     struct Due {
