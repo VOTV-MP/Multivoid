@@ -230,3 +230,5 @@
 #include "coop/config/config_registry_rows_dev_visit.inc"
 // The carried drill and the life of its client: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_carried.inc"
+// The vacuum drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_vacuum.inc"

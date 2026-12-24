@@ -3,6 +3,9 @@
 #include "coop/props/prop_act_host.h"
 #include "prop_act_host_detail.h"  // co-located private header: the slots, the tallies and the release the commit path shares
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/element/registry.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -16,6 +19,7 @@
 #include "coop/props/prop_act_lines.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_state.h"
+#include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_hold.h"
 #include "coop/props/remote_prop.h"
 #include "coop/requester_feedback/requester_feedback.h"
@@ -265,6 +269,15 @@ std::optional<Tally> UseTraits(void* actor, internal::ActTraits& t) {
     return std::nullopt;
 }
 
+// Is the host's copy moved by a peer? By a live drive, or by a client's own row on it (its push, pickup or vacuum's pull),
+// which parks the copy with its physics off: not taken for driven, that client's own take of it would be refused as fit_physics.
+bool Driven(void* actor) {
+    if (coop::remote_prop::IsActorDrivenByOtherThan(actor, -1)) return true;
+    static const bool s_red = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_parked_off);   // [dev] the vacuum drill's
+    const coop::element::ElementId eid = s_red ? coop::element::kInvalidId : coop::element::Registry::Get().EidForActor(actor);
+    return eid != coop::element::kInvalidId && coop::prop_drive_host::ClientSyncerOf(eid) != 0;
+}
+
 // Does the act the request names fit `actor`, by the game's own conditions for that verb? The trash lanes own the
 // trash actors, so no verb takes them. Nothing is tallied here: `why` gets the first term that refuses, when one is
 // named.
@@ -288,7 +301,7 @@ bool FitCensus(void* actor, uint8_t family, std::optional<Tally>& why) {
             why = Tally::FitNotProp;
             return false;
         }
-        t.driven = coop::remote_prop::IsActorDrivenByOtherThan(actor, -1);
+        t.driven = Driven(actor);
         if (family == static_cast<uint8_t>(PropActFamily::Pocket)) PocketTraits(actor, t);
         else HoldTraits(actor, t);
     }

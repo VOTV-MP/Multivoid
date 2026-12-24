@@ -237,7 +237,8 @@ A physics grab puts the prop in the physics-handle slot; the local stream's new-
 broadcasts it, and a freshly dispensed item born keyless is minted a key there. `[V]` The hotbar
 hand item is not a world entity: the game destroys and respawns it on every switch, so it is
 player expression on [players.md](players.md), excluded from the object scan and the prop
-pipeline. `[V]` A pocket pickup is the destroy seam; a place is the drop intent. `[V]`
+pipeline. `[V]` A pocket pickup is the destroy seam; a place is the drop intent. `[V]` A client's row
+on a prop (push, pickup, vacuum pull) parks the host's copy, and its take then fits as driven (`prop_act_host`; `vacuum_drill`). `[V]`
 
 ## Characters
 
