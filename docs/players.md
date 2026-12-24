@@ -206,7 +206,12 @@ from another peer. Each machine decides it for itself: for the other players' bo
 `coop/player/skin_shown`, the same code on host and guest, and for its own body in
 `coop/player/local_body`, by the same order: the pick, the backup, the stock body.
 The Settings > Multiplayer: Profile section lists the skins with a picture of each, shot from a live mannequin
-(`coop/player/skin_preview`, `ui/skin_thumbs`). Making a skin from a GoldSrc model, without the editor, is
+(`coop/player/skin_preview`, `ui/skin_thumbs`). While the skin picked is one another install may not have, a
+second row under it, "Backup skin", picks the shipped skin seen by players who lack the picked one; a shipped pick
+becomes the backup, and a hidden row keeps its value (`ui/mod_settings/mod_settings_profile`). On the Players
+page a card's picture is the skin on that player's body here and "Skin" names what they wear; while that is a
+pak this machine cannot wear, its label reads "Skin (not installed)". Your own card reads both from
+`coop/player/local_body` [V]. Making a skin from a GoldSrc model, without the editor, is
 a converter that needs no editor; the starter bundle is `assets/paks/README.md`.
 
 ### Vitals, damage and death
