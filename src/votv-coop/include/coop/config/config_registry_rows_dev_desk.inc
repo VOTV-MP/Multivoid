@@ -112,6 +112,9 @@ CFG_STRING(grid_drill, "grid_drill", "dev", "", "VOTVCOOP_GRID_DRILL", false,
     "join, lockout, lockjoin: the blackout at a join, the desk virus's lockout. red, puzzlered: the "
     "controls (the rows applied raw, no puzzle written). Lines tagged [GRID-DRILL]; the "
     "client's DONE line ends it.")
+CFG_STRING(power_page_red, "power_page_red", "dev", "", "VOTVCOOP_POWER_PAGE_RED", false,
+    "Developer red arm (the CLIENT): noclick -- a click on the computer's breaker page is not sent to the host, so a "
+    "breaker clicked at the computer is refused once the player has walked out of reach before the page flips it.")
 CFG_FLAG(tower_fuse_hand, "tower_fuse_hand", "dev", false, "VOTVCOOP_TOWER_FUSE_HAND",
     "Drill (BOTH peers, tower_drill=radiofuse): the client inserts a fuse taken into its own hold slot, as a player takes "
     "one out of the inventory, instead of the host's world fuse; the host hands none. The insert waits for the client's "

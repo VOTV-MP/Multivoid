@@ -11,6 +11,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile_names.h"
 #include "ue_wrap/engine/engine.h"            // TryGetActorLocation
 #include "ue_wrap/engine/engine_audio.h"      // PlaySoundAtLocation
@@ -175,6 +176,16 @@ void* Panel() {
     if (!gm) return nullptr;
     void* p = *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(gm) + g_offPanel);
     return (p && R::IsLive(p) && IsPowerControl(p)) ? p : nullptr;
+}
+
+int PageBreakerBit(void* breakerWidget) {
+    static R::InstanceOffset s_index{L"index"};
+    // 0 calc, 1 downl, 2 coord, 3 play, 4 light, in the page's own order.
+    constexpr int kBitOfIndex[] = {3, 1, 0, 2, 4};
+    const int32_t off = breakerWidget ? s_index.Of(breakerWidget) : -1;
+    if (off < 0) return -1;
+    const int32_t index = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(breakerWidget) + off);
+    return index >= 0 && index < 5 ? kBitOfIndex[index] : -1;
 }
 
 bool ReadPress(void* p, uint8_t& mask) {

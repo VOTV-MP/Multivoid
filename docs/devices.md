@@ -282,7 +282,7 @@ lever or the laptop's breaker page, runs as its prediction, and a client's reach
 caught where the panel's own apply runs. The host takes presses in arrival order, a few a second, from a presser within
 reach of the lever or of the terminal it worked the page through (the laptop, or a portable PC); it runs a lever press
 as the game's own press by the presser's puppet, tutorial gate and click included, and applies a page press's flip,
-whose wait the presser already served. It sends every peer the breakers and the panel's lockout with the last press it
+whose wait the presser already served. That wait can outlast the stay at the terminal, so a client also tells the host of the click: the host judges reach then, and takes that breaker's later press through that terminal from anywhere, once. It sends every peer the breakers and the panel's lockout with the last press it
 took from each, and a refused press to its author alone. A client puts its own untaken presses on top and runs the
 panel's apply only when that differs from what its panel shows, so each machine's own setPower drives its base: the
 desk's units, the laptop, the lights, the servers and the sockets follow the grid everywhere. The desk virus's 60 s

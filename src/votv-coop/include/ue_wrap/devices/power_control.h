@@ -30,6 +30,10 @@ void* Panel();
 // The five breakers as the mask above. False on null or unresolved; `mask` untouched then.
 bool ReadPress(void* p, uint8_t& mask);
 
+// The mask bit of the breaker a widget of the computer's breaker page (ui_breakerComp_C) works, by its `index`; -1 when
+// that does not read. Game thread.
+int PageBreakerBit(void* breakerWidget);
+
 // Write the five breakers from the mask, raw: nothing repaints or powers until ButtonsVisibility. Game thread.
 bool WritePress(void* p, uint8_t mask);
 
