@@ -113,6 +113,13 @@ bool AddHint(const std::wstring& text, uint8_t type, void* worldContext) {
     return raised;
 }
 
+bool SetSettings(void* worldContext) {
+    void* fn = worldContext ? Fn(L"setSettings") : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    return f.valid() && f.Set<void*>(L"__WorldContext", worldContext) && ue_wrap::Call(g_libCdo.Raw(), f);
+}
+
 bool PropToObject(R::FName prop, void* worldContext, PropObject& out) {
     // The row's own member offset inside Fstruct_prop, read once from the struct (the GUID suffix of a Blueprint struct's
     // member moves with a recook, its human prefix does not).

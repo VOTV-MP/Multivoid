@@ -250,7 +250,7 @@ bool IsComponentVisible(void* component) {
 }
 
 namespace {
-// One flag's storage on USceneComponent, which every scene component shares: the byte offset and bit mask
+// One flag's storage on a component class, which every subclass shares: the byte offset and bit mask
 // FindBoolProperty reports, latched at the first read that finds them.
 struct FlagSlot {
     bool resolved = false;
@@ -258,11 +258,11 @@ struct FlagSlot {
     uint8_t mask = 0;
 };
 
-bool ReadSceneFlag(FlagSlot& slot, const wchar_t* name, void* component, bool& out) {
+bool ReadFlag(FlagSlot& slot, const wchar_t* className, const wchar_t* name, void* component, bool& out) {
     if (!component || !R::IsLive(component)) return false;
     if (!slot.resolved) {
-        void* sceneClass = R::FindClass(L"SceneComponent");
-        if (!sceneClass || !R::FindBoolProperty(sceneClass, name, slot.off, slot.mask) || slot.off < 0) return false;
+        void* cls = R::FindClass(className);
+        if (!cls || !R::FindBoolProperty(cls, name, slot.off, slot.mask) || slot.off < 0) return false;
         slot.resolved = true;
     }
     out = (static_cast<const uint8_t*>(component)[slot.off] & slot.mask) != 0;
@@ -272,12 +272,25 @@ bool ReadSceneFlag(FlagSlot& slot, const wchar_t* name, void* component, bool& o
 
 bool ReadComponentVisible(void* component, bool& out) {
     static FlagSlot sSlot;
-    return ReadSceneFlag(sSlot, L"bVisible", component, out);
+    return ReadFlag(sSlot, L"SceneComponent", L"bVisible", component, out);
 }
 
 bool ReadComponentHiddenInGame(void* component, bool& out) {
     static FlagSlot sSlot;
-    return ReadSceneFlag(sSlot, L"bHiddenInGame", component, out);
+    return ReadFlag(sSlot, L"SceneComponent", L"bHiddenInGame", component, out);
+}
+
+bool ReadComponentShadowFlags(void* component, bool& cast, bool& dynamic, bool& hidden) {
+    static FlagSlot sCast, sDynamic, sHidden;
+    bool c = false, d = false, h = false;
+    if (!ReadFlag(sCast, L"PrimitiveComponent", L"CastShadow", component, c) ||
+        !ReadFlag(sDynamic, L"PrimitiveComponent", L"bCastDynamicShadow", component, d) ||
+        !ReadFlag(sHidden, L"PrimitiveComponent", L"bCastHiddenShadow", component, h))
+        return false;
+    cast = c;
+    dynamic = d;
+    hidden = h;
+    return true;
 }
 
 bool SetComponentCastShadow(void* component, bool castShadow) {
@@ -412,6 +425,12 @@ bool SetAnimTickAlways(void* component) {
     if (!component) return false;
     // EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones == 0.
     reinterpret_cast<uint8_t*>(component)[P::off::USkinnedMesh_VisibilityBasedAnimTickOption] = 0;
+    return true;
+}
+
+bool ReadAnimTickOption(void* component, uint8_t& out) {
+    if (!component || !R::IsLive(component)) return false;
+    out = reinterpret_cast<const uint8_t*>(component)[P::off::USkinnedMesh_VisibilityBasedAnimTickOption];
     return true;
 }
 

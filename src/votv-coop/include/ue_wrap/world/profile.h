@@ -46,6 +46,12 @@ bool KeybindDisplayName(const wchar_t* name, std::wstring& out);
 bool ReadSettingsAutoGetup(bool& on);
 bool SetSettingsAutoGetup(bool on);
 
+// save_main.settings' hidePlayermodel, which the settings apply turns into the visibility of both body meshes of every
+// mainPlayer (mainPlayer.cpp:3990). A write is memory only, as autoGetup's is. False when there is no profile or a
+// member does not resolve (said once). Game thread.
+bool ReadSettingsHidePlayermodel(bool& on);
+bool SetSettingsHidePlayermodel(bool on);
+
 // save_main.settings' autoscreenshot, the setting the game's own save reads to store a screenshot as the slot's preview
 // (saveSlot_C::save stores `preview` only when it is on). A write is memory only, as autoGetup's is, EXCEPT that the game's own
 // save_main_C::save, which runs right after a world save in the same Blueprint flow (mainGamemode.cpp:1203-1210), writes the

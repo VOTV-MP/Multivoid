@@ -83,9 +83,17 @@ bool ReadComponentHiddenInGame(void* component, bool& out);
 // render state dirty, which a bit write does not). False when the function does not resolve. Game thread.
 bool SetComponentCastShadow(void* component, bool castShadow);
 
+// A UPrimitiveComponent's three shadow flags: CastShadow, bCastDynamicShadow and bCastHiddenShadow, each read as
+// ReadComponentVisible reads its bit. False, the outputs untouched, on a null or dead component or a flag that does
+// not resolve. Game thread.
+bool ReadComponentShadowFlags(void* component, bool& cast, bool& dynamic, bool& hidden);
+
 // Force VisibilityBasedAnimTickOption = AlwaysTickPoseAndRefreshBones (a byte write; no setter
 // exists): an unrendered remote body otherwise stops posing. Game thread.
 bool SetAnimTickAlways(void* skeletalMeshComponent);
+
+// The same byte read back (0 is AlwaysTickPoseAndRefreshBones). False, `out` untouched, on a null or dead component.
+bool ReadAnimTickOption(void* skeletalMeshComponent, uint8_t& out);
 
 // USkinnedMeshComponent::SetSkeletalMesh(NewMesh, bReinitPose=true), resolved on the owning class.
 // Game thread.

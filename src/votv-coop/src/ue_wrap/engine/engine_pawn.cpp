@@ -30,6 +30,7 @@ namespace R = reflection;
 // Pawn UFunction cache. ResolvePawnFns lazily resolves on first call.
 void* g_pawnClass = nullptr;
 void* g_getControllerFn = nullptr;
+void* g_getLastInputFn = nullptr;
 
 bool ResolvePawnFns() {
     if (!g_pawnClass) g_pawnClass = R::FindClass(P::name::PawnClassName);
@@ -70,6 +71,15 @@ void* GetController(void* pawn) {
     ParamFrame f(g_getControllerFn);
     if (!Call(pawn, f)) return nullptr;
     return f.Get<void*>(L"ReturnValue");
+}
+
+bool TryGetLastMovementInput(void* pawn, FVector& out) {
+    if (!pawn || !ResolvePawnFns()) return false;
+    if (!g_getLastInputFn) g_getLastInputFn = R::FindFunction(g_pawnClass, L"GetLastMovementInputVector");
+    ParamFrame f(g_getLastInputFn);
+    if (!f.valid() || !Call(pawn, f)) return false;
+    out = f.Get<FVector>(L"ReturnValue");
+    return true;
 }
 
 void SetControlRotation(void* controller, const FRotator& rot) {

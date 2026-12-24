@@ -18,6 +18,7 @@ namespace R = ue_wrap::reflection;
 
 void* g_library = nullptr;
 void* g_clear = nullptr;
+void* g_isActive = nullptr;
 uint64_t g_nextLogMs = 0;
 
 // Sets up the call on `f`; false when the frame or the name would not take.
@@ -51,6 +52,15 @@ bool Clear(void* object, const wchar_t* function) {
     if (!object || !function || !Resolved()) return false;
     ParamFrame f(g_clear);
     return Prepare(f, object, function) && Call(g_library, f);
+}
+
+bool IsActive(void* object, const wchar_t* function, bool& active) {
+    if (!object || !function || !Resolved()) return false;
+    if (!g_isActive) g_isActive = R::FindFunction(R::ClassOf(g_library), L"K2_IsTimerActive");
+    ParamFrame f(g_isActive);
+    if (!Prepare(f, object, function) || !Call(g_library, f)) return false;
+    active = f.Get<bool>(L"ReturnValue");
+    return true;
 }
 
 }  // namespace ue_wrap::kismet_timer

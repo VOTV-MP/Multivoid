@@ -17,4 +17,8 @@ bool Resolved();
 // call did not dispatch. A timer the object does not have is no failure.
 bool Clear(void* object, const wchar_t* function);
 
+// K2_IsTimerActive on the same object and name: `active` is true for a timer that is set and not paused. False, `active`
+// untouched, when the library is not found or the call did not dispatch.
+bool IsActive(void* object, const wchar_t* function, bool& active);
+
 }  // namespace ue_wrap::kismet_timer

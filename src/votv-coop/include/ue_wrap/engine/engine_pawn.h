@@ -12,6 +12,10 @@ namespace ue_wrap::engine {
 // APawn::GetController; nullptr if none.
 void* GetController(void* pawn);
 
+// APawn::GetLastMovementInputVector: the movement input the last movement update took, so a held move key reads
+// non-zero even with the body pushing against a wall. False, `out` untouched, when it did not dispatch. Game thread.
+bool TryGetLastMovementInput(void* pawn, FVector& out);
+
 // AController::GetControlRotation: the mouse-look view rotation; (0,0,0) on failure. Game thread.
 FRotator GetControlRotation(void* controller);
 

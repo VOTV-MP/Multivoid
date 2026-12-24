@@ -40,6 +40,11 @@ bool AddGloss(const std::wstring& name, int32_t level, void* worldContext);
 // until lib_C resolves, or when the text cannot be minted. Game thread.
 bool AddHint(const std::wstring& text, uint8_t type, void* worldContext);
 
+// Dispatch lib_C::setSettings(worldContext), the game's own settings apply: it runs the console commands and calls
+// intComs_settingsApplied on every actor with the int_coms interface, mainPlayers among them (lib.cpp:659-711). False
+// until lib_C resolves. Game thread.
+bool SetSettings(void* worldContext);
+
 // What lib_C::Prop To Object(name) answers: the class a prop name spawns as (null for a plain prop), whether it is a
 // food, the row's `parseNameToObject` (the spawned actor's name is then stamped and its init() run, as the snack's
 // script does) and the food row's bytes (a Fstruct_food, written to a spawned food's `foodData`). The lookup in

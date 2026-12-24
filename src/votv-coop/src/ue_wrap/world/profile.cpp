@@ -173,6 +173,7 @@ static SettingBit g_autoGetup{L"autoGetup_", 10, "autoGetup", -1, 0, false};
 static SettingBit g_autoScreenshot{L"autoscreenshot_", 15, "autoscreenshot", -1, 0, false};
 static SettingBit g_enablePopups{L"M_enablePopups_", 15, "enablePopups", -1, 0, false};
 static SettingBit g_mirrorMode{L"mirrorMode_", 11, "mirrorMode", -1, 0, false};
+static SettingBit g_hidePlayermodel{L"hidePlayermodel_", 16, "hidePlayermodel", -1, 0, false};
 
 static bool ReadSetting(SettingBit& s, bool& on) {
     uint8_t* b = nullptr;
@@ -198,6 +199,8 @@ bool ReadSettingsEnablePopups(bool& on) { return ReadSetting(g_enablePopups, on)
 bool SetSettingsEnablePopups(bool on) { return WriteSetting(g_enablePopups, on); }
 bool ReadSettingsMirrorMode(bool& on) { return ReadSetting(g_mirrorMode, on); }
 bool SetSettingsMirrorMode(bool on) { return WriteSetting(g_mirrorMode, on); }
+bool ReadSettingsHidePlayermodel(bool& on) { return ReadSetting(g_hidePlayermodel, on); }
+bool SetSettingsHidePlayermodel(bool on) { return WriteSetting(g_hidePlayermodel, on); }
 
 bool ReadPlayerIsMirror(void* player, bool& on) {
     if (!player || !R::IsLive(player)) return false;
