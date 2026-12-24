@@ -122,12 +122,14 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     static const bool crouchBitOff = coop::config::ResolveFlag(coop::config_registry::rows::crouch_bit_off);
     if (!crouchBitOff && ue_wrap::puppet::ReadCharacterIsCrouched(local)) out.stateBits |= coop::net::kStateBitCrouched;
     // The ragdoll bit: isRagdoll is the AnimBP gate every ragdoll cause flips (the C key, an
-    // exhaustion faint, a KO), synced as a display flag so the puppet flops on the other screens; a
-    // death is excluded by `dead`. One wrapper read.
+    // exhaustion faint, a KO, a death), synced as a display flag so the puppet falls on the other
+    // screens; a dead player's lies until it wakes. One wrapper read.
+    // [dev red] dead_body_off: a dead player's fall is not said, so its body stands where it died.
     {
+        static const bool deadBodyOff = coop::config::ResolveFlag(coop::config_registry::rows::dead_body_off);
         bool isRagdoll = false, dead = false;
         if (ue_wrap::engine::ReadMainPlayerRagdollState(local, isRagdoll, dead) &&
-            isRagdoll && !dead) {
+            isRagdoll && !(dead && deadBodyOff)) {
             out.stateBits |= coop::net::kStateBitRagdoll;
         }
     }
