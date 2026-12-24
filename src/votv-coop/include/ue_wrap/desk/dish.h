@@ -149,6 +149,22 @@ int32_t IndexOf(void* dish);
 // The dish at a gamemode.dishs index, or null (out of range, dead, or the array unresolved).
 void* DishByIndex(int32_t index);
 
+// ---- the dish's server box ---------------------------------------------------
+
+// A group of its own, resolved with the class like the rest: a miss here costs no other lane, and a miss above costs
+// this group nothing. True once `index`, `server` and `serverKey` are in hand. Game thread.
+bool EnsureServerResolved();
+
+// The dish's own fields: its authored index (-1 when unread), the box it holds (the raw reference, which the caller
+// tests for liveness before any read; null when unread) and the key it remembers that box by ("" when unread).
+int32_t ReadIndex(void* dish);
+void* ReadServerBox(void* dish);
+std::wstring ReadServerKey(void* dish);
+
+// The dish's own respawnServer(), the call the settings' server button makes on every dish: each box near the dish's
+// spawn point is destroyed and one new box spawned, keyed DISHSERVER_<dish key>; with nothing there, only a hint.
+bool CallRespawnServer(void* dish);
+
 // Reflected mainGamemode.checkFordDishes() -- the native arm/display tail
 // (gate Contains(activeDishes,true) -> ret; all-false -> dishesStop broadcast
 // + camera aim + objectRenderer.begin() + signalFound). The L4 client ARM

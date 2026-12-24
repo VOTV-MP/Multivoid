@@ -35,6 +35,10 @@ int32_t g_offTurnoff = -1;      // Adish_C::turnoff (the timeline whose length i
 int32_t g_offCalibration = -1;  // Adish_C::calibration (float)
 int32_t g_offTechName = -1;     // Adish_C::techName (FString)
 int32_t g_offHashcode = -1;     // Adish_C::hashcode (FString), outside the L4 set: nothing mirrors it
+// The server box group, apart from the core and L4 tiers.
+int32_t g_offIndex = -1;        // Adish_C::index (int)
+int32_t g_offServer = -1;       // Adish_C::server (AserverBox_C*)
+int32_t g_offServerKey = -1;    // Adish_C::serverKey (FName)
 
 // Engine-class functions -- resolved on their DECLARING class (FindFunction
 // is exact-owner, no SuperStruct climb).
@@ -91,6 +95,12 @@ bool OnReady(void*, void* const* classes) {
     g_offCalibration = R::FindPropertyOffset(dishCls, L"calibration");
     g_offTechName = R::FindPropertyOffset(dishCls, L"techName");
     g_offHashcode = R::FindPropertyOffset(dishCls, L"hashcode");
+    g_offIndex = R::FindPropertyOffset(dishCls, L"index");
+    g_offServer = R::FindPropertyOffset(dishCls, L"server");
+    g_offServerKey = R::FindPropertyOffset(dishCls, L"serverKey");
+    if (g_offIndex < 0 || g_offServer < 0 || g_offServerKey < 0)
+        UE_LOGW("dish: server box members unresolved (index=0x%X server=0x%X serverKey=0x%X) -- off for this listing",
+                g_offIndex, g_offServer, g_offServerKey);
     g_offRelRot = R::FindPropertyOffset(sceneCls, L"RelativeRotation");
     g_setRelRotFn = R::FindFunction(sceneCls, L"K2_SetRelativeRotation");
     g_coreResolved = g_l4Resolved = false;
@@ -108,6 +118,7 @@ void OnGone(void*) {
     g_offAxisY = g_offAxisZ = g_offMoveCue = g_offCue = -1;
     g_offMoveStop = g_offStop = g_offTurnoff = -1;
     g_offCalibration = g_offTechName = g_offHashcode = -1;
+    g_offIndex = g_offServer = g_offServerKey = -1;
     g_offRelRot = -1;
     g_setRelRotFn = nullptr;
 }
@@ -508,6 +519,31 @@ int32_t IndexOf(void* dish) {
     for (int32_t i = 0; i < a->num; ++i)
         if (reinterpret_cast<void**>(a->data)[i] == dish) return i;
     return -1;
+}
+
+bool EnsureServerResolved() {
+    ResolvePass();
+    return g_offIndex >= 0 && g_offServer >= 0 && g_offServerKey >= 0;
+}
+
+int32_t ReadIndex(void* dish) {
+    if (!dish || g_offIndex < 0) return -1;
+    return *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(dish) + g_offIndex);
+}
+
+void* ReadServerBox(void* dish) {
+    if (!dish || g_offServer < 0) return nullptr;
+    return *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(dish) + g_offServer);
+}
+
+std::wstring ReadServerKey(void* dish) {
+    if (!dish || g_offServerKey < 0) return std::wstring();
+    return R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const uint8_t*>(dish) + g_offServerKey));
+}
+
+bool CallRespawnServer(void* dish) {
+    void* fn = dish ? R::FindDispatchFunctionCached(R::ClassOf(dish), L"respawnServer") : nullptr;
+    return fn && CallNoArg(dish, fn);
 }
 
 bool CallCheckFordDishes() {
