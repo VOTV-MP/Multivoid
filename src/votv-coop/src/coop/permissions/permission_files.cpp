@@ -500,6 +500,10 @@ LoadReport LoadAtStart(const fs::path& serverDir, const home_seal::Rule& seal, M
 
 std::vector<std::string> ReadForChange(const fs::path& dir, const home_seal::Rule& seal,
                                        std::vector<HolderText>* texts, LoadReport* report) {
+    if (seal.oldCopy) {
+        texts->clear();
+        return {std::string(kOldCopyRefusal)};
+    }
     switch (ReadStoreTexts(dir, seal, texts, report)) {
         case StoreRead::SealedOut: return {std::string(SealedRefusal(seal))};
         case StoreRead::Unreadable: return {"Could not read the permission files."};

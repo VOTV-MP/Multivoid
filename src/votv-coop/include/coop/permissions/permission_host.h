@@ -113,9 +113,9 @@ const Model& Live();
 // no reload has loaded it since), or it is sealed out. GAME THREAD.
 bool StoreBroken();
 
-// Whether the live store is sealed out, and why: rights made on another PC, or an old copy read because
-// the data folder cannot be. GAME THREAD.
-enum class Sealed : uint8_t { No, Foreign, OldCopy };
+// Whether the live store is sealed out, and why: rights not marked as made on this PC, which the host is asked
+// about, or an old copy read because the data folder cannot be. GAME THREAD.
+enum class Sealed : uint8_t { No, Unanswered, OldCopy };
 Sealed StoreSealed();
 
 // The words a sealed out store is refused with (coop/permissions/permission_files.h), "" when the live store is

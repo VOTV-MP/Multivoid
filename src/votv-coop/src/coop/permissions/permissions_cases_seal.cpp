@@ -89,6 +89,24 @@ void EmptiedCase(CheckSink& sink, const fs::path& scratch, const home_seal::Rule
                "seal: rights made after a sealed out store was emptied are this PC's, then and at the next start");
 }
 
+// An old copy whose store holds nothing: it is in no one's way, and it still takes no change.
+void OldEmptyCase(CheckSink& sink, const fs::path& scratch) {
+    const home_seal::Rule old{false, true, "pc"};
+    const fs::path server = scratch / "seal" / "old-empty";
+    const fs::path store = server / "permissions";
+    std::error_code ec;
+    fs::create_directories(server, ec);
+    Model m;
+    bool sealFailed = true;
+    const LoadReport at = LoadAtStart(server, old, m, &sealFailed);
+    std::vector<HolderText> texts;
+    LoadReport read;
+    const std::vector<std::string> change = ReadForChange(store, old, &texts, &read);
+    sink.Check(!at.sealedOut && ShouldLoad(at) && !sealFailed && change.size() == 1 && change[0] == kOldCopyRefusal &&
+                   fs::is_empty(server, ec) && !ec,
+               "seal: an old copy with an empty store takes no change and nothing is written into it");
+}
+
 }  // namespace
 
 void RunSealCases(CheckSink& sink, const std::filesystem::path& scratch) {
@@ -107,6 +125,7 @@ void RunSealCases(CheckSink& sink, const std::filesystem::path& scratch) {
     sink.Check(ReadThrice(scratch, "unjudged", "another", {false, false, "pc"}).loaded,
                "seal: rights in the mod's own folder are not judged");
     EmptiedCase(sink, scratch, judged);
+    OldEmptyCase(sink, scratch);
     sink.Check(home_seal::Read(scratch / "seal" / "foreign", "pc") == home_seal::Seal::Foreign &&
                    home_seal::Read(scratch / "seal" / "missing", "pc") == home_seal::Seal::Missing &&
                    home_seal::Read(scratch / "seal" / "foreign", "none") == home_seal::Seal::Unknown &&

@@ -3839,12 +3839,12 @@ msgid "The rights of server %s were made on another PC."
 msgstr "Права сервера %s созданы на другом компьютере."
 
 #: src/ui/pause_players/pause_players_rights.cpp
-msgid "The rights of this server came from another PC, so nothing is given."
-msgstr "Права этого сервера пришли с другого компьютера, поэтому ничего не выдано."
+msgid "The rights of this server are not in use until you answer the question about them, so nothing is given."
+msgstr "Права этого сервера не действуют, пока вы не ответите на вопрос о них, поэтому ничего не выдано."
 
 #: include/coop/permissions/permission_files.h
-msgid "The rights of this server came from another PC. Answer the question on the Players page first."
-msgstr "Права этого сервера пришли с другого компьютера. Сначала ответьте на вопрос на странице «Игроки»."
+msgid "The rights of this server are not in use yet. Answer the question on the Players page first."
+msgstr "Права этого сервера пока не действуют. Сначала ответьте на вопрос на странице «Игроки»."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."

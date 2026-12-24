@@ -2920,11 +2920,11 @@ msgstr "[[The rights here are an old copy, from the mod's folder, so nothing is 
 msgid "The rights of server %s were made on another PC."
 msgstr "[[The rights of server %s were made on another PC.]]"
 
-msgid "The rights of this server came from another PC, so nothing is given."
-msgstr "[[The rights of this server came from another PC, so nothing is given.]]"
+msgid "The rights of this server are not in use until you answer the question about them, so nothing is given."
+msgstr "[[The rights of this server are not in use until you answer the question about them, so nothing is given.]]"
 
-msgid "The rights of this server came from another PC. Answer the question on the Players page first."
-msgstr "[[The rights of this server came from another PC. Answer the question on the Players page first.]]"
+msgid "The rights of this server are not in use yet. Answer the question on the Players page first."
+msgstr "[[The rights of this server are not in use yet. Answer the question on the Players page first.]]"
 
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "[[The same colour as a code, such as #FF8900. Empty is the default colour.]]"

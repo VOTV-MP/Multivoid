@@ -3811,12 +3811,12 @@ msgid "The rights of server %s were made on another PC."
 msgstr "服务器 %s 的权限是在另一台电脑上创建的。"
 
 #: src/ui/pause_players/pause_players_rights.cpp
-msgid "The rights of this server came from another PC, so nothing is given."
-msgstr ""
+msgid "The rights of this server are not in use until you answer the question about them, so nothing is given."
+msgstr "在你回答关于此服务器权限的问题之前，这些权限不会生效，因此不授予任何权限。"
 
 #: include/coop/permissions/permission_files.h
-msgid "The rights of this server came from another PC. Answer the question on the Players page first."
-msgstr ""
+msgid "The rights of this server are not in use yet. Answer the question on the Players page first."
+msgstr "此服务器的权限尚未生效。请先在“玩家”页面上回答问题。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."

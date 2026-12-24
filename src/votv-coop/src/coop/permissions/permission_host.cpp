@@ -331,7 +331,7 @@ Sealed StoreSealed() {
     UE_ASSERT_GAME_THREAD("permission_host::StoreSealed");
     LiveChecker();
     if (!g_sealedOut) return Sealed::No;
-    return g_seal.oldCopy ? Sealed::OldCopy : Sealed::Foreign;
+    return g_seal.oldCopy ? Sealed::OldCopy : Sealed::Unanswered;
 }
 
 std::string_view SealedRefusalNow() {

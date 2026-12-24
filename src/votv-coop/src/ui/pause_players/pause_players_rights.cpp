@@ -164,7 +164,9 @@ bool Lapsed(const Block& b) { return b.expiry != 0 && PH::NowSeconds() > b.expir
 // Why none of the store is in force.
 const char* ShutText() {
     switch (PH::StoreSealed()) {
-    case PH::Sealed::Foreign: return l10n::T("The rights of this server came from another PC, so nothing is given.");
+    case PH::Sealed::Unanswered:
+        return l10n::T("The rights of this server are not in use until you answer the question about them, so nothing "
+                       "is given.");
     case PH::Sealed::OldCopy:
         return l10n::T("The rights here are an old copy, from the mod's folder, so nothing is given.");
     case PH::Sealed::No: break;
