@@ -24,6 +24,7 @@
 #include "coop/dev/a1_drill.h"
 #include "coop/dev/births_drill.h"
 #include "coop/dev/show_census.h"
+#include "coop/dev/show_drill.h"
 #include "coop/dev/wisp_drill.h"
 #include "coop/dev/lobby_facts_drill.h"
 #include "coop/dev/native_dialog_drill.h"
@@ -353,6 +354,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     }
     // What creatures show: the host raises them beside the guest and counts.
     SpawnIfEnum(coop::config_registry::rows::show_census, "show census", &coop::dev::show_census::Thread, role);
+    // What creatures show: the copy's plays against the host's sends, and the states of a join.
+    SpawnIfEnum(coop::config_registry::rows::show_drill, "show drill", &coop::dev::show_drill::Thread, role);
     // The earth teleport: the host's black hole reaches a client's sky, and a joiner's at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::sky_tp_drill, "sky tp drill", &SkyTpDrillThread, role);
     // The robot cleaner: the host runs it, a client's press is asked of the host, its copies follow the drive.

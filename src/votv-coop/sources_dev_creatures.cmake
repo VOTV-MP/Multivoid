@@ -22,6 +22,10 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/wisp_drill_host.cpp
     src/coop/dev/show_census.cpp
     src/coop/dev/show_census_drill.cpp
+    src/coop/dev/drill_creature_stage.cpp
+    src/coop/dev/show_drill_judge.cpp
+    src/coop/dev/show_drill_host.cpp
+    src/coop/dev/show_drill_guest.cpp
     src/coop/dev/show_red.cpp
     src/coop/dev/roach_drill.cpp
 )

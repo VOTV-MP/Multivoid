@@ -7,37 +7,21 @@
 
 #include "coop/dev/show_census.h"
 
-#include "drill_turns.h"  // the two-peer turns (src-local)
+#include "drill_creature_stage.h"  // the stage of the creature drills (src-local)
+#include "drill_turns.h"           // the two-peer turns (src-local)
 
 #include "harness/autotest.h"  // IsClientRole
-#include "harness/session_runtime.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/creature_show_table.h"
-#include "coop/creatures/npc_world_enum.h"  // DrainPendingExSpawns: the element, in the spawn's call
 #include "coop/dev/director/director.h"
-#include "coop/dev/drill_hand.h"
-#include "coop/dev/drill_hold.h"
 #include "coop/dev/frame_gaps.h"
-#include "coop/dev/set_clock.h"
-#include "coop/dev/spawn_npc.h"
-#include "coop/element/mirror_managers.h"
-#include "coop/element/registry.h"
-#include "coop/net/session.h"
-#include "coop/player/hand_item.h"
-#include "coop/player/hit_intent.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 #include "coop/player/shelter_spot.h"
-#include "coop/session/host_world_settle.h"
-#include "coop/session/join_progress.h"
-#include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/weather_rain.h"
 
-#include "ue_wrap/actors/int_objects.h"
-#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
@@ -47,14 +31,9 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/devices/lightswitch.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_nav.h"
-#include "ue_wrap/engine/engine_pawn.h"
-#include "ue_wrap/world/daynightcycle.h"
 #include "ue_wrap/world/media_device.h"
-#include "ue_wrap/world/weapon_catalog.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cwchar>
 #include <string>
 #include <vector>
@@ -63,26 +42,18 @@ namespace coop::dev::show_census {
 namespace {
 
 namespace TU = coop::dev::drill_turns;
+namespace ST = coop::dev::drill_stage;
 namespace PS = harness::autotest::peer_signal;
 namespace PL = coop::players;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace CC = ue_wrap::component_calls;
-namespace DH = coop::dev::drill_hold;
-namespace EL = coop::element;
 namespace T  = coop::creature_show_table;
 using ue_wrap::FVector;
 
 constexpr char kTag[] = "showcensus";
 constexpr int kWindowSec = 60;
 constexpr int kDisarmedSec = 30;
-constexpr float kMeleeCm = 300.f;    // creature_hit_drill's reach
-constexpr float kRangedCm = 600.f;   // octa_drill's near spawn, inside the Octa's sphere
-constexpr wchar_t kGuardMember[] = L"startInvinc";
-constexpr wchar_t kStuckTimer[] = L"timer_checkForStuck";
-constexpr wchar_t kAxeItem[] = L"axe";
-
-int g_invinc = -1;
 
 struct Creature {
     const char* step;
@@ -95,10 +66,10 @@ struct Creature {
     bool mayBeSilent; // no show in its window is an answer, not a failed measurement
 };
 const Creature kCreatures[] = {
-    {"zombie", L"npc_zombie_C", L"/Game/objects/npc/npc_zombie.npc_zombie_C", kMeleeCm, true, true, false, false},
-    {"hound", L"fossilhound_C", L"/Game/objects/fossilhound.fossilhound_C", kMeleeCm, true, true, false, false},
-    {"octa", L"geomOcta_C", L"/Game/objects/misc/geomOcta.geomOcta_C", kRangedCm, false, true, false, false},
-    {"wisp", L"wisp_g_C", L"/Game/objects/wisp_g.wisp_g_C", kRangedCm, false, false, true, true},
+    {"zombie", L"npc_zombie_C", L"/Game/objects/npc/npc_zombie.npc_zombie_C", ST::kMeleeCm, true, true, false, false},
+    {"hound", L"fossilhound_C", L"/Game/objects/fossilhound.fossilhound_C", ST::kMeleeCm, true, true, false, false},
+    {"octa", L"geomOcta_C", L"/Game/objects/misc/geomOcta.geomOcta_C", ST::kRangedCm, false, true, false, false},
+    {"wisp", L"wisp_g_C", L"/Game/objects/wisp_g.wisp_g_C", ST::kRangedCm, false, false, true, true},
 };
 
 struct Raised {
@@ -108,193 +79,29 @@ struct Raised {
 
 bool g_audioProbed = false, g_particleProbed = false;
 
-// ---- shared ----
-
-void* Puppet() {
-    coop::RemotePlayer* const rp = PL::Registry::Get().Puppet(1);
-    return rp && rp->valid() ? rp->GetActor() : nullptr;
-}
-
-// Waits for `n` presented frames, so that the engine ticked between two readings; false when none came.
-bool Frames(int n) {
-    const uint64_t from = coop::dev::frame_gaps::Serial();
-    return TU::Poll("the next frames", 5, [&] { return coop::dev::frame_gaps::Serial() >= from + n; });
-}
-
 // ---- the guest ----
 
-bool GuestReady() {
-    return PL::Registry::Get().Local() && coop::net_pump::HasAnnouncedWorldReady() &&
-           coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
-}
-
-// The mirror of class `cls` nearest this player: the one the host raised beside him. Game thread.
-void* MirrorOf(const std::wstring& cls) {
-    std::vector<EL::Npc*> mirrors;
-    EL::NpcMirrors().Snapshot(mirrors);
-    void* const me = PL::Registry::Get().Local();
-    FVector mine{}, at{};
-    if (!me || !E::TryGetActorLocation(me, mine)) return nullptr;
-    void* nearest = nullptr;
-    float best = 0.f;
-    for (EL::Npc* n : mirrors) {
-        void* const actor = n ? n->LiveActor() : nullptr;
-        if (!actor || R::ClassNameOf(actor) != cls || !E::TryGetActorLocation(actor, at)) continue;
-        const float d = (at.X - mine.X) * (at.X - mine.X) + (at.Y - mine.Y) * (at.Y - mine.Y);
-        if (!nearest || d < best) {
-            nearest = actor;
-            best = d;
-        }
-    }
-    return nearest;
-}
-
-// Turns this player's view to the mirror and strikes it once, as mainPlayer_C::attack calls it. The view goes first,
-// for the host judges the swing by the aim the pose stream carries.
-std::string Swing(const std::wstring& cls) {
-    ue_wrap::CachedObjRef mirror;
-    if (!TU::Poll("the creature's mirror", 30, [&] {
-            if (void* const m = MirrorOf(cls)) mirror.Set(m);
-            return mirror.Get() != nullptr;
-        }))
-        return "INVALID no mirror of the creature";
-    const auto face = [&] {
-        void* const m = mirror.Get();
-        void* const me = PL::Registry::Get().Local();
-        void* const ctrl = me ? E::GetController(me) : nullptr;
-        FVector at{};
-        if (m && ctrl && E::TryGetActorLocation(m, at))
-            E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), at));
-    };
-    TU::OnGT(face);
-    Frames(30);
-    bool struck = false;
-    TU::OnGT([&] {
-        face();
-        void* const m = mirror.Get();
-        ue_wrap::weapon_catalog::Swing sw;
-        FVector at{};
-        if (m && ue_wrap::weapon_catalog::Lookup(kAxeItem, sw) && sw.canSwing && E::TryGetActorLocation(m, at))
-            struck = ue_wrap::int_objects::InvokeAddDamage(m, PL::Registry::Get().Local(), sw.maxDamage, at, FVector{});
-    });
-    return struck ? "ok" : "INVALID the swing did not run";
-}
-
 std::string Run(int, const std::string& command) {
-    const std::string kSwing = "swing ";
-    if (command == "guard" || command == "unguard") {
-        bool ok = true;
-        TU::OnGT([&] {
-            void* const me = PL::Registry::Get().Local();
-            if (command == "guard")
-                ok = DH::Hold(me, kGuardMember, g_invinc, 0, kTag);
-            else
-                DH::Put(me, kGuardMember, g_invinc, kTag);
-        });
-        return ok ? "ok" : "INVALID startInvinc would not hold";
-    }
-    if (command == "axe") {
-        bool took = false;
-        TU::OnGT([&] { took = coop::dev::drill_hand::TakeIntoHandNow(kAxeItem, L"prop_axe_C"); });
-        return took ? "ok" : "INVALID the axe could not be taken";
-    }
-    if (command.compare(0, kSwing.size(), kSwing) == 0)
-        return Swing(std::wstring(command.begin() + kSwing.size(), command.end()));
-    return "INVALID unknown command " + command;
+    const std::string answer = ST::GuestCommand(command);
+    return answer.empty() ? "INVALID unknown command " + command : answer;
 }
 
 // ---- the host ----
 
-bool HostUp() {
-    if (TU::Poll("the host's player and a settled world", 600, [] {
-            return PL::Registry::Get().Local() && coop::host_world_settle::Settled() &&
-                   ue_wrap::object_index::IsSeeded() && ue_wrap::object_index::Backlog() == 0;
-        }))
-        return true;
-    TU::Invalid("the host's world never settled");
-    return false;
-}
-
-bool GuestAlive() {
-    if (TU::Poll("the guest alive in the world", 900, [] {
-            return harness::session_runtime::Session().IsSlotWorldReady(1) &&
-                   PL::Registry::Get().LifeOf(1) == PL::PuppetLife::Alive && Puppet();
-        }))
-        return PS::Await(TU::HelloName().c_str(), 300);
-    TU::Invalid("the guest never stood in the world");
-    return false;
-}
-
-// A time of day with the sun low: a coloured wisp that lands under a high sun fades out and destroys itself.
-bool Night() {
-    const auto low = [] {
-        float height = 1.f;
-        return ue_wrap::daynightcycle::ReadSunHeight(height) && height <= 0.35f;
-    };
-    bool already = false;
-    TU::OnGT([&] { already = low(); });
-    if (already) return true;
-    for (const float part : {0.f, 0.95f, 0.05f, 0.5f, 0.25f, 0.75f}) {
-        bool wrote = false;
-        TU::OnGT([&] { wrote = coop::dev::set_clock::ApplyTimeFraction(part); });
-        if (wrote && TU::Poll("the sun to stand low", 3, low)) return true;
-    }
-    TU::Invalid("no time of day tried gives a low sun");
-    return false;
-}
-
-// Stands the creature `distance` cm ahead of the guest's puppet, on the NavMesh where one is near, with its element.
+// Stands the creature `distance` cm ahead of the guest's puppet, with its element.
 bool Raise(const Creature& c, Raised& out) {
     void* actor = nullptr;
     bool element = false;
     TU::OnGT([&] {
-        ue_wrap::asset_load::LoadObjectByPath(c.path);
-        void* const puppet = Puppet();
-        void* const me = PL::Registry::Get().Local();
-        FVector at{};
-        ue_wrap::FRotator rot{};
-        if (!puppet || !me || !E::TryGetActorLocation(puppet, at) || !E::TryGetActorRotation(puppet, rot)) return;
-        const float yaw = rot.Yaw * 0.0174533f;
-        FVector want{at.X + c.distance * std::cos(yaw), at.Y + c.distance * std::sin(yaw), at.Z};
-        // At the guest's own height, as creature_hit_drill does: a new game's players stand metres above the nearest
-        // NavMesh, and a creature under their floor neither sees nor reaches them.
-        FVector ground{};
-        if (E::ProjectToNav(me, want, {300.f, 300.f, 150.f}, &ground)) want = {ground.X, ground.Y, ground.Z + 100.f};
-        actor = coop::dev::spawn_npc::SpawnAt(c.cls, want);
+        FVector want{};
+        if (!ST::PlaceAhead(ST::Puppet(), c.distance, want)) return;
+        element = ST::StandAt(c.cls, c.path, want, actor);
         if (!actor) return;
-        coop::npc_world_enum::DrainPendingExSpawns();
-        element = EL::Registry::Get().EidForActor(actor) != EL::kInvalidId;
         out.ref.Set(actor);
         out.actor = actor;
     });
     if (actor && element) return true;
     TU::Invalid("the %s did not stand (%s)", c.step, actor ? "no element" : "not spawned");
-    return false;
-}
-
-// One hit of the guest's axe that the host applied; false, and said, when none was.
-bool Strike(const Creature& c) {
-    static bool s_axe = false;
-    if (!s_axe) {
-        if (!TU::Asked("axe", 90)) return false;
-        s_axe = true;
-        if (!TU::Poll("the host to see the guest's axe", 60,
-                      [] { return coop::hand_item::HeldItem(1) == kAxeItem; })) {
-            TU::Invalid("the host never saw the axe in the guest's hand");
-            return false;
-        }
-    }
-    const std::wstring cls(c.cls);
-    const std::string command = "swing " + std::string(cls.begin(), cls.end());
-    uint32_t before = 0;
-    TU::OnGT([&] { before = coop::hit_intent::AppliedCount(); });
-    // The creature walks, so a swing may find it out of reach: the guest turns and swings again.
-    for (int attempt = 0; attempt < 30; ++attempt) {
-        if (!TU::Asked(command, 90)) return false;
-        if (TU::Poll("the host to apply the hit", 1, [&] { return coop::hit_intent::AppliedCount() > before; }))
-            return true;
-    }
-    TU::Invalid("no swing of the guest's was applied to the %s", c.step);
     return false;
 }
 
@@ -383,28 +190,28 @@ void Probe(const Raised& raised) {
         SaySound(audio);
         SayState("audio before", audio, true);
         CallVerb(audio, L"Activate");
-        Frames(5);
+        ST::Frames(5);
         SayState("audio playing", audio, true);
         CallVerb(audio, L"Stop");
         SayState("audio after-Stop at once", audio, true);
-        Frames(30);
+        ST::Frames(30);
         SayState("audio after-Stop 30 frames", audio, true);
         CallVerb(audio, L"Activate");
-        Frames(5);
+        ST::Frames(5);
         CallVerb(audio, L"Deactivate");
         SayState("audio after-Deactivate at once", audio, true);
-        Frames(30);
+        ST::Frames(30);
         SayState("audio after-Deactivate 30 frames", audio, true);
     }
     if (particle.Raw()) {  // a particle component has no Stop: Deactivate alone
         g_particleProbed = true;
         SayState("particle before", particle, false);
         CallVerb(particle, L"Activate");
-        Frames(5);
+        ST::Frames(5);
         SayState("particle active", particle, false);
         CallVerb(particle, L"Deactivate");
         SayState("particle after-Deactivate at once", particle, false);
-        Frames(30);
+        ST::Frames(30);
         SayState("particle after-Deactivate 30 frames", particle, false);
     }
 }
@@ -423,9 +230,9 @@ void Window(const Creature& c, const Raised& raised) {
                     gone = true;
                     return;
                 }
-                if (std::wcscmp(c.cls, L"npc_zombie_C") == 0) ue_wrap::kismet_timer::Clear(actor, kStuckTimer);
+                if (std::wcscmp(c.cls, L"npc_zombie_C") == 0) ue_wrap::kismet_timer::Clear(actor, ST::kStuckTimer);
                 FVector at{};
-                void* const puppet = Puppet();
+                void* const puppet = ST::Puppet();
                 if (c.putOnGuest && !put && i / 10 >= kWindowSec / 2 && puppet && E::TryGetActorLocation(puppet, at))
                     put = E::SetActorLocation(actor, at);
             });
@@ -438,7 +245,7 @@ bool Creatures() {
         TU::StepIs(c.step);
         if (c.guarded) {
             bool held = false;
-            TU::OnGT([&] { held = DH::Hold(PL::Registry::Get().Local(), kGuardMember, g_invinc, 0, kTag); });
+            TU::OnGT([&] { held = ST::GuardSelf(true); });
             if (!held) {
                 TU::Invalid("startInvinc would not hold on the host");
                 return false;
@@ -453,8 +260,8 @@ bool Creatures() {
         TU::OnGT([&] { stands = raised.ref.Get() != nullptr; });
         if (c.struck && !stands) UE_LOGI("show_census: the %hs left before the guest's blow", c.step);
         if (c.struck && stands) {
-            if (!Strike(c)) return false;
-            Frames(120);  // what the blow and a death show
+            if (!ST::Strike(c.cls, c.step)) return false;
+            ST::Frames(120);  // what the blow and a death show
         }
         uint32_t shows = 0;
         TU::OnGT([&] { shows = ShowsOf(raised.actor); });
@@ -468,7 +275,7 @@ bool Creatures() {
             if (void* const actor = raised.ref.Get()) E::DestroyActor(actor);
         });
         if (c.guarded) {
-            TU::OnGT([&] { DH::Put(PL::Registry::Get().Local(), kGuardMember, g_invinc, kTag); });
+            TU::OnGT([&] { ST::GuardSelf(false); });
             if (!TU::Asked("unguard", 60)) return false;
         }
         TU::StepPassed();
@@ -544,7 +351,7 @@ void Base() {
     ::Sleep(kWindowSec * 1000);  // a measuring window, not a wait for an event
     const uint64_t armedTo = coop::dev::frame_gaps::Serial();
     TU::OnGT([] { SetHooksArmed(false); });
-    Frames(30);
+    ST::Frames(30);
     const uint64_t bareFrom = coop::dev::frame_gaps::Serial();
     ::Sleep(kDisarmedSec * 1000);
     const uint64_t bareTo = coop::dev::frame_gaps::Serial();
@@ -558,7 +365,7 @@ void Base() {
 }
 
 void RunHost() {
-    if (!PS::Begin(TU::Tag()) || !HostUp() || !GuestAlive() || !Night()) return;
+    if (!PS::Begin(TU::Tag()) || !ST::HostUp() || !ST::GuestAlive() || !ST::Night()) return;
     if (!Creatures()) {
         TU::OnGT([] { PrintClosing("the drill ended early"); });
         return;
@@ -580,7 +387,7 @@ DWORD WINAPI Thread(LPVOID) {
     TU::Open(kTag, kTag);
     coop::dev::frame_gaps::Start();
     if (harness::autotest::IsClientRole())
-        TU::RunGuest(&GuestReady, "rejoin", [] {}, &Run);
+        TU::RunGuest(&ST::GuestReady, "rejoin", [] {}, &Run);
     else
         RunHost();
     return 0;

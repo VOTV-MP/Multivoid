@@ -1,0 +1,19 @@
+// coop/dev/show_drill.h -- [dev] the drill of the creature shows (row show_drill = off | on | alone): what a host
+// creature shows against what its mirror on a guest played. `on` drives two games with one rejoin of the guest
+// (VOTVCOOP_CAN_DIR on both): a zombie, a fossilhound and a Geom Octa acting, an Octa acting inside its birth, then the
+// states a joiner and a late bind are given. `alone` is one host with no guest, whose creature shows nothing is taken
+// from. Both end with `rig: VERDICT show PASS|FAIL|INVALID`. show_drill_red breaks one part of the shows each
+// (coop/dev/show_red.h). Coop layer, dev only.
+
+#pragma once
+
+#include <windows.h>
+
+namespace coop::dev::show_drill {
+
+void OnBoot();  // the frame count the drill waits on, when the row is on
+
+// The drill's thread.
+DWORD WINAPI Thread(LPVOID);
+
+}  // namespace coop::dev::show_drill

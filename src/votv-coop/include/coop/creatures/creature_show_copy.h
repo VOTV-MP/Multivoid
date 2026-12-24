@@ -30,8 +30,8 @@ void OnMirrorEnded(uint32_t eid);
 // Session end: the held states and the hidden words go, and what was refused is said.
 void OnDisconnect();
 
-// [dev] The drill's seams. InApply: a show is being played on a copy now, so the drill's hooks tell the copy's own calls
-// from the host's. Received: how many CreatureShows for `eid` have come to this guest while the drill is on.
+// [dev] The drill's seams. InApply: a show is being played on a copy now, so the drill's hooks tell the copy's own
+// calls from the host's. Received: how many CreatureShows for `eid` have come to this guest while the drill is on.
 bool InApply();
 uint32_t Received(uint32_t eid);
 
