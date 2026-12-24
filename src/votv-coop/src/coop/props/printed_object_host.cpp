@@ -85,7 +85,7 @@ void MakeState(uint32_t eid, const Tracked& t, N::PrintedStatePayload& p) {
 void SendState(int slot, uint32_t eid, Tracked& t) {
     N::Session* const s = Live();
     if (!s) return;
-    t.hash.With(t.name);
+    t.hash.Carried(t.name);
     N::PrintedStatePayload p{};
     MakeState(eid, t, p);
     if (slot < 0) s->SendReliable(N::ReliableKind::PrintedState, &p, sizeof(p));

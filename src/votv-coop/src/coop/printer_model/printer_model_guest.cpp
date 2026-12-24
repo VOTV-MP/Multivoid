@@ -78,8 +78,10 @@ void StartWrite(const Id& id, uint32_t bytes, const std::wstring& name) {
     }
     worker::Post([root, id, bytes, name, generation = g_generation] {
         fs::path folder;
-        if (WorkTree().Open(root) && Expand(WorkTree(), FileRel(id), bytes, id, name))
-            folder = WorkTree().Folder() / ExpandedRoot(id);
+        worker::Guarded([&] {
+            if (WorkTree().Open(root) && Expand(WorkTree(), FileRel(id), bytes, id, name))
+                folder = WorkTree().Folder() / ExpandedRoot(id);
+        });
         worker::PostDone([id, name, folder, generation] {
             if (generation != g_generation) return;
             Written& done = g_written[{id, name}];
@@ -131,11 +133,14 @@ void StartCheck(uint64_t hash, const std::wstring& name) {
         return;
     }
     worker::Post([dir, hash, name, generation = g_generation] {
-        std::vector<FolderFile> files;
-        bool read = ListFolder(dir, name, files);
-        FolderHash own;
-        for (const FolderFile& f : files) read = read && own.Add(f);
-        const bool same = read && own.Value() == hash;
+        bool same = false;
+        worker::Guarded([&] {
+            std::vector<FolderFile> files;
+            bool read = ListFolder(dir, name, files);
+            FolderHash own;
+            for (const FolderFile& f : files) read = read && own.Add(f);
+            same = read && own.Value() == hash;
+        });
         worker::PostDone([hash, name, same, generation] {
             if (generation == g_generation) OnChecked(hash, name, same);
         });
@@ -204,8 +209,10 @@ CF::Landed Land(const Id& id, void* product) {
     if (root.empty() || !product) return CF::Landed::Refuse;
     const Buffer& file = *static_cast<const Buffer*>(product);
     g_kept[id] = static_cast<uint32_t>(file.size());
-    worker::Post([root, id, file, generation = g_generation] {
-        if (WorkTree().Open(root) && WorkTree().Write(FileRel(id), file)) return;
+    worker::Post([root, id, file = Buffer(file), generation = g_generation] {
+        bool written = false;
+        worker::Guarded([&] { written = WorkTree().Open(root) && WorkTree().Write(FileRel(id), file); });
+        if (written) return;
         worker::PostDone([id, generation] {
             if (generation != g_generation) return;
             g_kept.erase(id);

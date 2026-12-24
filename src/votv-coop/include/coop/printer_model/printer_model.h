@@ -24,8 +24,10 @@ inline constexpr uint8_t kFileKind = static_cast<uint8_t>(coop::content_policy::
 void Install();
 // Each tick of a running session, before the content policy's host list: results from the worker, rows still to send.
 void Tick(coop::net::Session& session);
-// The session ended: every row and the work area's files go. A host whose last guest left keeps them.
+// The session ended: every row and the work area's files go.
 void OnSessionEnd();
+// HOST: the last guest left. Bytes read for a guest go and queued conversions are not started; rows and made files stay.
+void OnLastPeerLeft();
 
 // Where a model a job or a printed object names stands on this guest.
 struct Standing {

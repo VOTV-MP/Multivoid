@@ -117,7 +117,7 @@ void MakeJob(HostJob& j, bool resumed, N::PrinterJobPayload& p) {
     p.job = j.job;
     const std::wstring name = Str(printer, L"meshName");
     p.nameLen = PutText(p.name, PM::ToUtf8(name));
-    p.hash = j.hash.With(name);
+    p.hash = j.hash.Carried(name);
     FVector centre{}, half{};
     if (void* const mesh = Get<void*>(printer, L"mesh", nullptr)) {
         if (PX::LocalBounds(mesh, centre, half)) {

@@ -25,6 +25,13 @@ std::wstring Long(const fs::path& path) {
     return L"\\\\?\\" + s;
 }
 
+// The length of the file at `path`, 0 when there is none.
+uint64_t SizeAt(const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if (!::GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info)) return 0;
+    return (static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
+}
+
 bool Make(const std::wstring& folder) {
     return ::CreateDirectoryW(folder.c_str(), nullptr) || ::GetLastError() == ERROR_ALREADY_EXISTS;
 }
@@ -110,17 +117,21 @@ bool Tree::Open(const fs::path& root) {
 
 bool Tree::Write(const fs::path& rel, const std::vector<uint8_t>& bytes) {
     if (!lock_ || (folder_ / rel).native().size() > kTreeMaxPathChars) return false;
-    if (bytes_ + bytes.size() > kTreeMaxBytes) return false;
+    const std::wstring path = Long(folder_ / rel);
+    // A file written again replaces itself: it counts once.
+    const uint64_t old = SizeAt(path);
+    const uint64_t others = old < bytes_ ? bytes_ - old : 0;
+    if (others + bytes.size() > kTreeMaxBytes) return false;
     ULARGE_INTEGER free{};
     if (!::GetDiskFreeSpaceExW((Long(folder_) + L"\\").c_str(), &free, nullptr, nullptr) ||
         free.QuadPart < bytes.size() + kTreeKeepFreeBytes)
         return false;
     if (!MakeParents(rel)) return false;
     const coop::atomic_file::Result r = coop::atomic_file::Write(
-        fs::path(Long(folder_ / rel)), std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
+        fs::path(path), std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
         coop::atomic_file::Mode::Replace, coop::atomic_file::Sync::Cached);
     if (!r.ok()) return false;
-    bytes_ += bytes.size();
+    bytes_ = others + bytes.size();
     return true;
 }
 
@@ -144,9 +155,8 @@ bool Tree::Read(const fs::path& rel, uint32_t size, std::vector<uint8_t>& out) c
 void Tree::Remove(const fs::path& rel) {
     if (!lock_) return;
     const std::wstring path = Long(folder_ / rel);
-    WIN32_FILE_ATTRIBUTE_DATA info{};
-    if (!::GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info) || !::DeleteFileW(path.c_str())) return;
-    const uint64_t size = (static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
+    const uint64_t size = SizeAt(path);
+    if (!::DeleteFileW(path.c_str())) return;
     bytes_ -= size < bytes_ ? size : bytes_;
 }
 

@@ -39,11 +39,7 @@ void Run() {
         std::function<void()> job = std::move(s.jobs.front());
         s.jobs.pop_front();
         lk.unlock();
-        try {
-            job();
-        } catch (const std::exception& e) {
-            UE_LOGE("printer_model: a worker job ended with %s", e.what());
-        }
+        Guarded(job);
         job = nullptr;  // what it holds goes off the lock
         lk.lock();
     }
@@ -63,6 +59,14 @@ void Post(std::function<void()> job) {
         }
     }
     s.wake.notify_one();
+}
+
+void Guarded(const std::function<void()>& step) {
+    try {
+        step();
+    } catch (const std::exception& e) {
+        UE_LOGE("printer_model: a worker job ended with %s", e.what());
+    }
 }
 
 void PostDone(std::function<void()> done) {

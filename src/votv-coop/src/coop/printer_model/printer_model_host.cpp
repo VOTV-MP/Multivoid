@@ -17,6 +17,7 @@
 #include "ue_wrap/core/log.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <memory>
@@ -48,6 +49,7 @@ std::unordered_set<uint64_t> g_spent;    // hashes that failed or were put out: 
 std::unordered_set<std::wstring> g_told;  // the models the host's player was told cannot cross
 std::vector<Held> g_held;
 uint32_t g_generation = 1;               // a result of an ended session is dropped
+std::atomic<uint32_t> g_round{1};        // a conversion queued before the last guest left is not started
 
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -173,12 +175,18 @@ void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& 
     const std::filesystem::path root = WorkRoot();
     if (root.empty()) return;
     g_pending.insert(hash);
-    worker::Post([order = ConvertOrder{dir, name, hash}, root, generation = g_generation] {
+    worker::Post([order = ConvertOrder{dir, name, hash}, root, generation = g_generation, round = g_round.load()] {
+        if (round != g_round.load()) return;
         Converted made;
-        if (WorkTree().Open(root)) made = Convert(order, WorkTree());
-        else made.end = Converted::End::NotWritten;
-        worker::PostDone([made, name = order.name, hash = order.hash, generation] {
-            if (generation == g_generation) OnConverted(hash, name, made);
+        made.end = Converted::End::NotWritten;
+        worker::Guarded([&] {
+            if (WorkTree().Open(root)) made = Convert(order, WorkTree());
+        });
+        worker::PostDone([made, name = order.name, hash = order.hash, generation, round] {
+            if (generation != g_generation) return;
+            // One that was running as the last guest left: a file it made stays, a failure has nobody to be told.
+            if (made.end != Converted::End::Ready && round != g_round.load()) return;
+            OnConverted(hash, name, made);
         });
     });
 }
@@ -197,14 +205,19 @@ void SendRows(int slot) {
 
 void Tick() { SendUnsent(); }
 
+void OnLastPeerLeft() {
+    ++g_round;
+    g_pending.clear();
+    g_held.clear();
+}
+
 void Clear() {
+    OnLastPeerLeft();
     ++g_generation;
     const bool had = !g_rows.Empty();
     g_rows.Clear();
-    g_pending.clear();
     g_spent.clear();
     g_told.clear();
-    g_held.clear();
     if (had) coop::content_policy::host_offer::NotifyHostOfferChanged();
 }
 
@@ -230,9 +243,12 @@ CF::Ready ReadyOf(const Id& id) {
     }
     g_held.push_back(Held{id, nullptr, now});
     worker::Post([id, rel = FileRel(id), size = row->bytes, hash = row->hash, generation = g_generation] {
-        auto bytes = std::make_shared<Bytes>();
-        const bool read = WorkTree().Read(rel, size, *bytes);
-        worker::PostDone([id, hash, generation, bytes = read ? BytesPtr(std::move(bytes)) : BytesPtr()] {
+        BytesPtr got;
+        worker::Guarded([&] {
+            auto read = std::make_shared<Bytes>();
+            if (WorkTree().Read(rel, size, *read)) got = std::move(read);
+        });
+        worker::PostDone([id, hash, generation, bytes = std::move(got)] {
             if (generation != g_generation) return;
             Held* const held = FindHeld(id);
             if (!held) return;

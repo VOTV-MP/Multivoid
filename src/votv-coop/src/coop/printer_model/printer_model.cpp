@@ -80,6 +80,8 @@ void Tick(coop::net::Session& session) {
     g_tally.Flush(coop::net::RefusalTally::Clock::now());
 }
 
+void OnLastPeerLeft() { detail::host::OnLastPeerLeft(); }
+
 void OnSessionEnd() {
     detail::host::Clear();
     detail::guest::Clear();

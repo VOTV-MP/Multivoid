@@ -30,10 +30,12 @@ and rest when they change (`PrintedState`); whether the held-prop stream carries
 The game's own `load` never runs on a client for the session: a save's printed object stays still and invisible until its
 state arrives, and then it is built from the client's own file when the hash is the host's (`coop/props/printer_models`:
 the model folder's files except its `icon.png`, which the game writes when there is none). The host takes a hash once, at
-the model's selection on a printer or at a printed object's first send, and only while a peer is connected [?]. A client
+the model's selection on a printer or at a printed object's first send, and only while a peer is connected; a folder that
+gives none is read again at the next send [?]. A client
 that lacks the model, or holds another copy,
 gets a box of the host's bounds instead, with collision and physics on, in the printing mesh of the mirror and in the
-object (`ue_wrap/engine/engine_procmesh`). The host makes one checked file of each model a job or a printed object names
+object (`ue_wrap/engine/engine_procmesh`). The host makes one checked file of each model a job or a printed object takes
+to a client, not of one only selected, and starts no queued one once its last client has left [?],
 and a client who said yes is sent it (`coop/printer_model/`), writes it out into its own work folder, and logs that the
 model now stands as the host's file; nothing swaps the box for it yet [?]. A client whose own folder is the host's is
 offered nothing, and the content list's end waits for that check [?]. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to

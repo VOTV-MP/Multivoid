@@ -8,8 +8,6 @@
 #include "coop/printer_model/model_tree.h"
 #include "ue_wrap/core/paths.h"
 
-#include <windows.h>
-
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -175,6 +173,7 @@ void TreeRows(Checker& check) {
     check(tree.Write(fs::path(L"in") / L"a", bytes) && tree.Read(fs::path(L"in") / L"a", 4, back) && back == bytes &&
               tree.Bytes() == 4,
           "a file is written under it and read back");
+    check(tree.Write(fs::path(L"in") / L"a", bytes) && tree.Bytes() == 4, "a file written again is counted once");
     check(!tree.Read(fs::path(L"in") / L"a", 3, back), "a file of another length is not read");
     check(!tree.Write(fs::path(std::wstring(kTreeMaxPathChars, L'n')), bytes), "a path past 300 characters is refused");
     check(tree.Write(fs::path(L"tmp") / L"t" / L"b", bytes) &&

@@ -48,18 +48,19 @@ bool IsClient();
 // The session when it runs and a peer is connected: the one a message or a stream sample is sent through.
 coop::net::Session* Live();
 
-// A model's identity as the host takes it: once, from the folder as it is at the first call that finds a peer connected;
-// with no peer nothing is read. A job keeps it from its printer's selection, and its printed object copies it. A hash taken
-// is told to coop/printer_model, which makes the model's file for the guests who lack it.
+// A model's identity as the host takes it, from the folder as it is at the first call that finds a peer connected; with no
+// peer nothing is read, and a folder that gave none is read again at the next call. A job keeps it from its printer's
+// selection, and its printed object copies it.
 struct TakenHash {
-    uint64_t value = 0;  // 0 while not taken, and for a folder that holds no model
-    bool taken = false;
+    uint64_t value = 0;  // 0 while not taken
     uint64_t With(const std::wstring& name) {
-        if (!taken && Live()) {
-            value = coop::printer_models::ModelHash(name);
-            taken = true;
-            coop::printer_model::Want(value, name, coop::printer_models::ModelDir(name));
-        }
+        if (!value && Live()) value = coop::printer_models::ModelHash(name);
+        return value;
+    }
+    // The hash for a message that goes to a guest: coop/printer_model is told, and makes the model's file for those who
+    // lack it. A model that is only selected on a printer is not carried.
+    uint64_t Carried(const std::wstring& name) {
+        if (With(name) && Live()) coop::printer_model::Want(value, name, coop::printer_models::ModelDir(name));
         return value;
     }
 };

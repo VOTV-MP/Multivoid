@@ -33,6 +33,7 @@ namespace host {
 void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& dir);
 void SendRows(int slot);
 void Tick();
+void OnLastPeerLeft();
 void Clear();
 uint32_t SizeOf(const Id& id);
 coop::net::bulk::BytesPtr BytesOf(const Id& id);
