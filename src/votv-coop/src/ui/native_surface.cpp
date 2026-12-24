@@ -58,10 +58,21 @@ std::vector<ReadyFn> g_ready;
 std::atomic<bool> g_coverStands{false};
 
 // The game's menu, when it held the keyboard focus as the first modal went up (null otherwise): the menu's own key handler
-// (ui_menu_C::OnKeyDown) runs only while the focus is on the menu or inside it, and a click in our window moves the focus to the
-// viewport. Where the menu answers Escape with a page change (the pause menu, Settings, Help, Credits, Achievements, Stats; the
+// (ui_menu_C::OnKeyDown) runs only while the focus is on the menu or inside it, and a click in our window moves the focus off
+// it. Where the menu answers Escape with a page change (the pause menu, Settings, Help, Credits, Achievements, Stats; the
 // main menu's save page answers nothing) it would hear it no more. Hide of the last modal gives the focus back.
 ue_wrap::CachedObjRef g_menuFocus;
+
+// UUserWidget::bIsFocusable of a Modal's root. Only a focusable root takes the focus the input mode gives it, and the
+// engine lets go of the keys held down when the focus leaves the game's viewport: a key released under a dialog does
+// not stay pressed.
+R::BoolOffset g_focusable{L"bIsFocusable"};
+
+void MakeFocusable(void* root) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (g_focusable.Of(root, off, mask)) *(static_cast<uint8_t*>(root) + off) |= mask;
+}
 
 bool IsCover(const Entry& e) { return e.input == Input::Cover; }
 
@@ -191,6 +202,7 @@ void ClaimCover(Entry& e) {
 
 bool ShowNow(Entry& e) {
     E::SetWidgetVisibility(e.root, e.cb.rootVisibility);   // Visible by default: the scrim of a dialog takes the clicks
+    if (e.input == Input::Modal) MakeFocusable(e.root);    // before Slate builds it
     if (!E::AddWidgetToViewport(e.root, e.z)) {
         UE_LOGE("native_surface: AddToViewport refused surface %u (root %p) -- it cannot show", e.id, e.root);
         return false;

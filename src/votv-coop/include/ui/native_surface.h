@@ -3,7 +3,7 @@
 // the release every such surface owes the level travel. An owner builds its tree, hands the root to Show, calls Hide when
 // it is done; its owners are ui/native_dialog, ui/join_cover and the menu's "Host this game" window
 // (ui/host_session_settings). What a Modal restores: the input mode it took over the world, and the keyboard focus of the
-// game's menu, which a click in our window moves to the viewport, so the menu's own key handler (the pause menu's and the
+// game's menu, which a click in our window takes away, so the menu's own key handler (the pause menu's and the
 // Settings, Help, Credits, Achievements and Stats pages' Escape) hears nothing until it is given back. Hide gives the mode
 // back, the last Hide the focus; a release gives nothing. Game thread only (asserted), except where a function says otherwise.
 
