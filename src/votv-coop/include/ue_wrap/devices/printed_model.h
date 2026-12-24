@@ -66,8 +66,8 @@ bool SetScreenModel(const std::wstring& name);
 // model's settings (its physical material, its lamp) by the name of THAT printer's model. Opening the screen does this.
 bool SetScreenPrinter(void* printer);
 
-// For a print no player started at the screen: it looks at `printer` for the scope's life, then at the one it had, whose
-// model's name and counts it shows again.
+// For a print no player started at the screen: it looks at `printer` for the scope's life, then at the one it had. It
+// shows that one's name and counts again when it holds a loaded model, else the texts it showed before.
 class ScreenAt {
 public:
     explicit ScreenAt(void* printer);
@@ -79,6 +79,7 @@ private:
     void* was_ = nullptr;
     int32_t wasIdx_ = -1;
     std::wstring name_;
+    std::wstring texts_[4];   // the screen's name and three counts as the scope found them
     bool set_ = false;
 };
 

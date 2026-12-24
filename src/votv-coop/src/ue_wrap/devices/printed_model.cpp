@@ -5,13 +5,16 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_procmesh.h"
+#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cstring>
+#include <iterator>
 
 namespace ue_wrap::printed_model {
 namespace {
@@ -53,6 +56,14 @@ void* Screen() {
     void* const gm = ue_wrap::world_singleton::Gamemode();
     void* const w = Get<void*>(gm, L"printer");
     return w && R::IsLive(w) ? w : nullptr;
+}
+
+// The screen's text blocks its `info` writes.
+constexpr const wchar_t* kScreenTexts[] = {L"txt_name", L"txt_coll", L"txt_verts", L"txt_secs"};
+
+std::wstring BlockText(void* block) {
+    const int32_t off = Off(block, L"Text");
+    return off < 0 ? std::wstring() : ue_wrap::ftext_utils::FTextToString(static_cast<const uint8_t*>(block) + off);
 }
 
 }  // namespace
@@ -211,6 +222,8 @@ ScreenAt::ScreenAt(void* printer) {
     if (was_ && !R::IsLive(was_)) was_ = nullptr;
     wasIdx_ = was_ ? R::InternalIndexOf(was_) : -1;
     set_ = was_ != printer && SetScreenPrinter(printer);
+    for (size_t i = 0; set_ && i < std::size(kScreenTexts); ++i)
+        texts_[i] = BlockText(Get<void*>(Screen(), kScreenTexts[i]));
 }
 
 ScreenAt::~ScreenAt() {
@@ -218,15 +231,20 @@ ScreenAt::~ScreenAt() {
     if (was_ && !R::IsLiveByIndex(was_, wasIdx_)) was_ = nullptr;
     SetScreenPrinter(was_);
     SetScreenModel(name_);
-    // The screen's own `info` writes the name and the counts of its printer's model; without a model it has none to read.
-    const int32_t verts = Off(was_, L"sumOfVerts");
-    const int32_t model = Off(was_, L"meshName");
-    if (verts < 0 || model < 0 || At<ArrayWords>(was_, model).num <= 1) return;
+    // The screen's own `info` writes the name and the counts of its printer's model, and the model's properties.cfg when
+    // it is missing. The game calls it for a loaded model alone (`sumOfVerts` is empty after a failed or too big one), so
+    // for any other printer the screen gets back the texts it had.
     void* const screen = Screen();
-    void* const fn = screen ? R::FindDispatchFunctionCached(R::ClassOf(screen), L"info") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    const ArrayWords words = At<ArrayWords>(was_, verts);
-    if (fn && f.valid() && f.SetRaw(L"totalVerts", &words, sizeof(words))) ue_wrap::Call(screen, f);
+    const ArrayWords words = At<ArrayWords>(was_, Off(was_, L"sumOfVerts"));
+    if (words.num > 0 && At<ArrayWords>(was_, Off(was_, L"meshName")).num > 1) {
+        void* const fn = screen ? R::FindDispatchFunctionCached(R::ClassOf(screen), L"info") : nullptr;
+        ue_wrap::ParamFrame f(fn);
+        if (fn && f.valid() && f.SetRaw(L"totalVerts", &words, sizeof(words))) ue_wrap::Call(screen, f);
+        return;
+    }
+    // `ownInput`: the game's own texts read back, which the log of our interface's strings must not take.
+    for (size_t i = 0; i < std::size(kScreenTexts); ++i)
+        E::SetWidgetText(Get<void*>(screen, kScreenTexts[i]), texts_[i].c_str(), true);
 }
 
 }  // namespace ue_wrap::printed_model
