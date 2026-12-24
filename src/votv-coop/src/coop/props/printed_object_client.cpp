@@ -8,13 +8,10 @@
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/printer_models.h"
 #include "printer_internal.h"
 #include "ue_wrap/core/asset_load.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/devices/printed_model.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_component.h"
@@ -36,7 +33,6 @@ namespace {
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace N  = coop::net;
-namespace PM = coop::printer_models;
 namespace sg = ue_wrap::script_gate;
 using coop::element::ElementId;
 using ue_wrap::FRotator;
@@ -44,7 +40,7 @@ using ue_wrap::FVector;
 
 constexpr uint8_t kActionEat = 4, kActionLight = 5;
 
-uint64_t g_spawned = 0, g_adopted = 0, g_unbuilt = 0;
+uint64_t g_spawned = 0, g_adopted = 0;
 
 // A client's E-menu on a printed object: its state before the body ran, to tell what the body did.
 struct Before {
@@ -59,32 +55,6 @@ void* FindByKey(const std::wstring& key) {
     for (void* a : AllPrinted())
         if (EidOf(a) == coop::element::kInvalidId && KeyOf(a) == key) return a;
     return nullptr;
-}
-
-void* SpawnCopy(const N::PrintedStatePayload& p, const std::wstring& key, const std::wstring& name) {
-    void* const cls = PrintedClass();
-    if (!cls) return nullptr;
-    const FVector at{p.loc[0], p.loc[1], p.loc[2]};
-    const FRotator rot{p.rot[0], p.rot[1], p.rot[2]};
-    void* const a = E::BeginDeferredSpawn(cls, at, rot);
-    if (!a) return nullptr;
-    const int32_t nameOff = Off(a, L"name");
-    if (nameOff >= 0) ue_wrap::field_io::WriteFStringField(a, nameOff, name);
-    if (!key.empty()) Put<R::FName>(a, L"key", ue_wrap::fname_utils::StringToFName(key));
-    if (!E::FinishDeferredSpawn(a, at, rot)) return nullptr;
-    return a;
-}
-
-// The object of a model this player does not hold as the host does: a box of the host's bounds on its procedural mesh,
-// physics on as the real one's, which `load` sets last. False when no box was made.
-bool MakeStandIn(void* actor, const N::PrintedStatePayload& p) {
-    void* const mesh = Get<void*>(actor, L"ProceduralMesh", nullptr);
-    const FVector centre{static_cast<float>(p.centre[0]), static_cast<float>(p.centre[1]), static_cast<float>(p.centre[2])};
-    const FVector half{static_cast<float>(p.half[0]), static_cast<float>(p.half[1]), static_cast<float>(p.half[2])};
-    if (!mesh || !BuildStandIn(mesh, centre, half, true, ue_wrap::FLinearColor{0.35f, 0.35f, 0.35f, 1.f}, nullptr))
-        return false;
-    E::SetComponentSimulatePhysics(mesh, true);
-    return true;
 }
 
 void ApplyState(const N::PrintedStatePayload& p) {
@@ -111,34 +81,14 @@ void ApplyState(const N::PrintedStatePayload& p) {
         }
         coop::element::CreateOrAdoptPropMirror(static_cast<ElementId>(p.eid), actor, L"", R::ClassNameOf(actor), 0,
                                                false);
-        NoteStanding(p.hash, name);
-        const uint64_t mine = PM::ModelHash(name);
-        bool same = mine && mine == p.hash;
-        bool boxed = false;
-        if (same) {
-            // The game's own load, the object's one and only (its save load was cancelled): the host's hash is this
-            // player's, so its model is the host's.
-            if (!Get<uint8_t>(actor, L"loaded", 0)) {
-                Ours ours;
-                ue_wrap::printed_model::Load(actor, true);  // with its properties.cfg, as the game's own loadData does
-            }
-            if (R::IsLive(actor) && !Get<uint8_t>(actor, L"loaded", 0)) {
-                // The load built nothing though the hash is the host's (the game refused the model): this copy lacks it
-                // as a player without it does, and gets the box.
-                UE_LOGW("printer_sync: the game's load of printed eid=%u built nothing though its hash is the host's -- a box "
-                        "stands in", p.eid);
-                same = false;
-            }
-        }
-        if (!same) {
-            ++g_unbuilt;
-            boxed = R::IsLive(actor) && MakeStandIn(actor, p);
-        }
-        UE_LOGI("printer_sync: printed eid=%u '%s' key '%s' %s here, %s (mine %016llx, host %016llx)", p.eid,
-                ue_wrap::log::Text(name).c_str(), ue_wrap::log::Text(key).c_str(), fresh ? "spawned" : "adopted",
-                same ? "built from this player's file" : (boxed ? "a box of the host's bounds" : "left unbuilt"),
-                static_cast<unsigned long long>(mine), static_cast<unsigned long long>(p.hash));
+        UE_LOGI("printer_sync: printed eid=%u '%s' key '%s' %s here", p.eid, ue_wrap::log::Text(name).c_str(),
+                ue_wrap::log::Text(key).c_str(), fresh ? "spawned" : "adopted");
+        // Its one load was cancelled on a save's copy; what it shows is decided here, a model at once when it is written.
+        actor = ShowCopy(actor, p, name);
         NoteProductSettled(p.eid, true);
+        if (!actor) return;
+    } else {
+        KeepCopyState(p, name);
     }
     if (!R::IsLive(actor)) return;
     Put<int32_t>(actor, L"bites", p.bites);
@@ -169,10 +119,24 @@ void ApplyState(const N::PrintedStatePayload& p) {
 
 namespace detail {
 
+void* SpawnCopy(const N::PrintedStatePayload& p, const std::wstring& key, const std::wstring& name) {
+    void* const cls = PrintedClass();
+    if (!cls) return nullptr;
+    const FVector at{p.loc[0], p.loc[1], p.loc[2]};
+    const FRotator rot{p.rot[0], p.rot[1], p.rot[2]};
+    void* const a = E::BeginDeferredSpawn(cls, at, rot);
+    if (!a) return nullptr;
+    const int32_t nameOff = Off(a, L"name");
+    if (nameOff >= 0) ue_wrap::field_io::WriteFStringField(a, nameOff, name);
+    if (!key.empty()) Put<R::FName>(a, L"key", ue_wrap::fname_utils::StringToFName(key));
+    if (!E::FinishDeferredSpawn(a, at, rot)) return nullptr;
+    return a;
+}
+
 // The game's load of a printed object, on a client for the whole session: never run by the game, so a save's printed
 // object stays as built (no section, no physics, no collision: invisible and still) until the host's state names it. Its
-// state then runs this lane's one load when the hash is the host's, else raises a box (ApplyState). Without the model
-// here a load would destroy the object ("Error loading a model").
+// state then runs this lane's one load or raises a box (printed_object_swap). Without the model here a load would
+// destroy the object ("Error loading a model").
 sg::Verdict OnLoadPre(const sg::Call& c) {
     if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
     UE_LOGI("printer_sync: a printed object's own load is cancelled here (model '%s'): the host's state expresses it",
@@ -255,23 +219,11 @@ void OnActionPost(const sg::Call& c) {
 // The game's load has built a printed object: on the host it is tracked from here.
 void OnLoadPost(const sg::Call& c) { NoteLoaded(c.object); }
 
-// The guest table's word on a model (coop/printer_model), logged as it stands: nothing builds from the host's file yet.
-void NoteStanding(uint64_t hash, const std::wstring& name) {
-    using Where = coop::printer_model::Standing::Where;
-    const Where where = coop::printer_model::StandingOf(hash, name).where;
-    UE_LOGI("printer_sync: model '%s' (hash %016llx) stands as %s", ue_wrap::log::Text(name).c_str(),
-            static_cast<unsigned long long>(hash),
-            where == Where::Own    ? "this player's own"
-            : where == Where::Host ? "the host's file, written out"
-                                   : "a box");
-}
-
 void ResetClientObjects() {
-    UE_LOGI("printer_sync: client objects at session end (spawned %llu adopted %llu left unbuilt %llu)",
-            static_cast<unsigned long long>(g_spawned), static_cast<unsigned long long>(g_adopted),
-            static_cast<unsigned long long>(g_unbuilt));
+    UE_LOGI("printer_sync: client objects at session end (spawned %llu adopted %llu)",
+            static_cast<unsigned long long>(g_spawned), static_cast<unsigned long long>(g_adopted));
     g_before.clear();
-    g_spawned = g_adopted = g_unbuilt = 0;
+    g_spawned = g_adopted = 0;
 }
 
 }  // namespace detail
@@ -281,6 +233,7 @@ void OnState(const coop::net::PrintedStatePayload& p) {
     if (p.op == N::kPrintedGone) {
         void* const a = ActorOf(p.eid);
         if (a && R::ClassOf(a) == PrintedClass()) E::DestroyActor(a);
+        ForgetCopy(p.eid);
         return;
     }
     ApplyState(p);

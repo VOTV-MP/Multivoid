@@ -230,6 +230,7 @@ void Tick() {
         D::HostObjectsTick();
     } else {
         D::ClientJobTick();
+        D::CopiesTick();
     }
 }
 
@@ -244,6 +245,7 @@ void OnDisconnect() {
     D::ResetHostObjects();
     D::ResetHostJobs();
     D::ResetClientObjects();
+    D::ResetCopies();
     D::ResetClientJobs();
 }
 

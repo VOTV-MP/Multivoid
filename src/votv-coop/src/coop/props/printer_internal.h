@@ -1,6 +1,6 @@
-// coop/props/printer_internal.h (the src tree, private) -- what the 3D printer lane's files share: printer_sync (install, tick, the watches),
-// printed_object_host and printed_object_client (the printed objects), printer_job_host and printer_job_client (the print
-// itself). Nothing outside coop/props includes it.
+// coop/props/printer_internal.h (the src tree, private) -- what the 3D printer lane's files share: printer_sync (install,
+// tick, the watches), printed_object_host, printed_object_client and printed_object_swap (the printed objects),
+// printer_job_host and printer_job_client (the print itself). Nothing outside coop/props includes it.
 
 #pragma once
 
@@ -137,8 +137,8 @@ void OnLoadPost(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnActionPre(const ue_wrap::script_gate::Call& c);
 void OnActionPost(const ue_wrap::script_gate::Call& c);
 void ResetClientObjects();
-// CLIENT: the model `name` of `hash` is named, or its standing moved: what the guest table says of it is logged.
-void NoteStanding(uint64_t hash, const std::wstring& name);
+// CLIENT: a copy of the host's object, spawned deferred with its name and key written and finished. Nothing is loaded.
+void* SpawnCopy(const coop::net::PrintedStatePayload& p, const std::wstring& key, const std::wstring& name);
 // A box of the host's bounds on `proceduralMesh` (a printer's or a printed object's): the model of a player whose folder
 // is not the host's. Section 0, with its own instance of the print material set to `colour` and fully revealed (the
 // caller drives `alpha` of a printing mesh), and `collision` its convex hull. `mid` receives that instance, or null when
@@ -146,6 +146,22 @@ void NoteStanding(uint64_t hash, const std::wstring& name);
 // no bounds has nothing to box. Each half axis is built at least 1 cm (a thin print's rounds to 0).
 bool BuildStandIn(void* proceduralMesh, const ue_wrap::FVector& centre, const ue_wrap::FVector& half, bool collision,
                   const ue_wrap::FLinearColor& colour, void** mid);
+
+// ---- printed_object_swap.cpp ----------------------------------------------------------------------------------
+
+// CLIENT: a copy bound to its element: it shows its model at once when that stands written, else a box of the host's
+// bounds, and is kept for later changes. The actor that shows it (another one when a failed load took this one), or
+// null when none could be made.
+void* ShowCopy(void* actor, const coop::net::PrintedStatePayload& p, const std::wstring& name);
+// CLIENT: the host's later state of a copy, which one made anew is built from.
+void KeepCopyState(const coop::net::PrintedStatePayload& p, const std::wstring& name);
+// CLIENT: the host's object is gone.
+void ForgetCopy(uint32_t eid);
+// CLIENT: the model `name` of `hash` is named, or its standing moved: logged, and its copies are looked at again.
+void NoteStanding(uint64_t hash, const std::wstring& name);
+// CLIENT: the copies whose standing moved are changed, per pump tick.
+void CopiesTick();
+void ResetCopies();
 
 // ---- printer_job_host.cpp -------------------------------------------------------------------------------------
 
