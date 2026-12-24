@@ -12,8 +12,7 @@
 // reds: headers, act_staged, meter_always. pictures (same file): `mod-settings-pictures`. nameplates (.._nameplates.cpp):
 // `mod-settings-nameplates`. menuline (.._menuline.cpp): multiplayer_menu_off on, `mod-settings-menuline`. server
 // (.._server.cpp): the host's rows at a host and a client, `mod-settings-server`; its red, server, keeps the state function off.
-// guestrules (.._guestrules*.cpp): `mod-settings-guestrules`; reds guest_rules_own_write, cheats_switch_wildcard,
-// guest_rules_budget.
+// guestrules (.._guestrules*.cpp): `mod-settings-guestrules`; reds guest_rules_own_write, cheats_switch_wildcard, guest_rules_budget.
 #pragma once
 
 namespace coop::net { class Session; }
