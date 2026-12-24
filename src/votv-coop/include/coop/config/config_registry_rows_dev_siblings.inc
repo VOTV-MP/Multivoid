@@ -68,6 +68,8 @@
 #include "coop/config/config_registry_rows_dev_cargo_lift.inc"
 // The ambient UFOs' drill and red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_ufo.inc"
+// The device alerts' drill and red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_alert.inc"
 // The coloured wisps' drill and red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_wisp.inc"
 // The creature births' drill and red arms: their own file, one concept.
