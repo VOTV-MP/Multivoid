@@ -37,8 +37,10 @@ std::wstring PathOf(const std::wstring& unit) {
 }
 
 home_seal::Rule SealRuleOf(const std::wstring& unit) {
-    if (!g_settled.load(std::memory_order_acquire) || !g_judgeSeals) return {};
-    return SealRuleIn(g_table, unit);
+    if (!g_settled.load(std::memory_order_acquire)) return {};
+    home_seal::Rule rule = SealRuleIn(g_table, unit);
+    if (!g_judgeSeals) rule.judged = false;   // an old copy stays one
+    return rule;
 }
 
 std::wstring ModFolder() {

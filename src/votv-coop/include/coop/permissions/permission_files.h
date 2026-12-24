@@ -119,7 +119,7 @@ LoadReport LoadAtStart(const std::filesystem::path& serverDir, const home_seal::
                        bool* sealFailed);
 
 // The read an edit or a reload starts with: the lines that refuse it, none when `*texts` was read. An old copy
-// refuses every one, whatever its store holds, so nothing is written into it. An empty store's folder is sealed
+// refuses every one, whatever its store holds, so no holder of it changes. An empty store's folder is sealed
 // as this PC's first, where its seal is judged, and the read is refused when that cannot be written: a store
 // emptied since it was sealed out would else keep the other PC's seal, and shut out the rights made here next.
 std::vector<std::string> ReadForChange(const std::filesystem::path& dir, const home_seal::Rule& seal,

@@ -12,6 +12,7 @@
 #include "coop/moderation/moderation.h"
 #include "coop/moderation/mute_list.h"
 #include "coop/permissions/permission_host.h"
+#include "coop/player_data/player_data_dir.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/session_manager.h"
@@ -245,10 +246,17 @@ void Reply(std::string_view line) {
 // Opens the rights question the way the Players page does, and presses `button` of it. `owed` false: nothing is to
 // be asked, which is said. False ends the drill.
 bool AskAndPress(size_t button, bool& owed) {
-    owed = Q([] {
+    bool asked = false;   // stays false when the game thread's call faulted, which is no answer
+    owed = Q([&asked] {
         ui::rights_seal_dialog::AskIfHostedSealed();
-        return ND::IsOpen("rights_seal");
+        const bool open = ND::IsOpen("rights_seal");
+        asked = true;
+        return open;
     });
+    if (!asked) {
+        Invalid("the rights question could not be asked: the game thread's call faulted");
+        return false;
+    }
     if (!owed) {
         UE_LOGI("data_drill: no rights question is owed");
         return true;
@@ -306,7 +314,13 @@ void Spawn(bool atMenu) {
     if (value == "later") g_answer = Answer::Later;
     else if (value == "take") g_answer = Answer::Take;
     else if (value == "use") g_answer = Answer::Use;
-    else return;
+    else if (value.empty() || value == "off") return;
+    else return Invalid("data_drill takes later, take or use, not '" + value + "'");
+    // Without the data folder the mod keeps everything in its own folder, and the drill would leave its made-up rights
+    // there for the next start to take over.
+    std::wstring folder;
+    if (coop::player_data::Root(folder) != coop::player_data::State::Ready)
+        return Invalid("the drill has no player data folder of its own");
     g_atMenu = atMenu;
     UE_LOGI("data_drill: armed %s (%s)", value.c_str(), atMenu ? "menu" : "host");
     if (HANDLE h = ::CreateThread(nullptr, 0, &Thread, nullptr, 0, nullptr)) ::CloseHandle(h);
