@@ -20,10 +20,10 @@ enum class State {
     Unusable,  // the engine named none, or it cannot be made: nothing of the player's is written there
 };
 
-// Publishes the folder, once: `named` (UTF-8, the [dev] row's value) when not empty, else `multivoid`
+// Publishes the folder, once: `named` (the [dev] row's value) when not empty, else `multivoid`
 // under `saveGamesDir` (the engine's SaveGames folder with its trailing separator, "" when the engine
 // named none or there is no game), created when absent.
-void Publish(const std::string& named, const std::wstring& saveGamesDir);
+void Publish(const std::wstring& named, const std::wstring& saveGamesDir);
 
 // Any thread. `out` is written only on Ready: the folder, without a trailing separator.
 State Root(std::wstring& out);

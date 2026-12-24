@@ -612,7 +612,8 @@ void Start() {
     ue_wrap::game_thread::Post([] {
         const coop::player_data::SettleOnExit settled;    // a host start's wait ends however this task does
         const coop::player_data::PublishOnExit answered;  // the load's wait ends however this task does
-        coop::player_data::Publish(cfg::ResolveString(coop::config_registry::rows::player_data_dir),
+        const std::string named = cfg::ResolveString(coop::config_registry::rows::player_data_dir);
+        coop::player_data::Publish(coop::text::FromUtf8Lossy(named.data(), named.size()),
                                    ue_wrap::save_browser::SaveGamesDir());
         coop::player_data::PassInput pass;
         pass.items = {coop::player_profile_store::MoveRow()};

@@ -2,7 +2,6 @@
 
 #include "coop/player_data/player_data_dir.h"
 
-#include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
 
 #include <filesystem>
@@ -28,10 +27,10 @@ bool Set(State state, const std::wstring& root) {
 
 }  // namespace
 
-void Publish(const std::string& named, const std::wstring& saveGamesDir) {
+void Publish(const std::wstring& named, const std::wstring& saveGamesDir) {
     std::wstring dir;
     if (!named.empty())
-        dir = coop::text::FromUtf8Lossy(named.data(), named.size());
+        dir = named;
     else if (!saveGamesDir.empty())
         dir = saveGamesDir + kFolderName;
     while (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) dir.pop_back();
