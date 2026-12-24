@@ -69,6 +69,13 @@ SetResult RefuseResult(const char* what, const Row* row) {
     return SetResult::Refused;
 }
 
+// A joined player changes a rule by a line to the host, which the host may refuse: no door by name writes his own file.
+SetResult RefuseJoined(const char* what, const Row* row) {
+    UE_LOGW("config: %s %s REFUSED -- a joined player's change goes to the host; this install's file is not written", what,
+            row->key);
+    return SetResult::Refused;
+}
+
 void AddSubscriber(const Row* row, void (*onChange)()) {
     if (!row) {
         UE_LOGE("config: Subscribe REFUSED -- row is null");
@@ -185,7 +192,7 @@ SetResult SetValueAt(const std::wstring& iniPath, const Row* row, const char* va
         std::lock_guard<std::mutex> setLock(g_setMutex);
         RuntimeLayerPut(row, v);
         // The host's session layer follows inside the set lock, which a session's start and end
-        // also hold; a client's set changes only the install's own hosting default.
+        // also hold; a client's SetValue changes only the install's own hosting default.
         const int role = SessionRole();
         if (serverScope && role == 1) {
             SessionLayerPutNoNotify(row, v);
@@ -229,7 +236,7 @@ SetResult ResetValueAt(const std::wstring& iniPath, const Row* row) {
         std::lock_guard<std::mutex> setLock(g_setMutex);
         RuntimeLayerDrop(row);
         wrote = RemoveIniKeyAtPath(iniPath, row->key, removed);
-        // The host's session then holds what the layers below it now answer; a client's reset
+        // The host's session then holds what the layers below it now answer; a client's ResetValue
         // changes only its own default.
         const bool serverScope = config_registry::IsServerScope(row);
         const int role = SessionRole();
@@ -371,10 +378,12 @@ SetResult ResetValue(const config_registry::StringRow& row) {
 
 SetResult SetServerRow(const config_registry::Row* row, const char* value) {
     if (!config_registry::IsServerScope(row)) return SetResult::Refused;
+    if (SessionLayerSide() == SessionSide::Client) return RefuseJoined("SET", row);
     return internal::SetValueAt(internal::LiveIniPath(), row, value);
 }
 SetResult ResetServerRow(const config_registry::Row* row) {
     if (!config_registry::IsServerScope(row)) return SetResult::Refused;
+    if (SessionLayerSide() == SessionSide::Client) return RefuseJoined("RESET", row);
     return internal::ResetValueAt(internal::LiveIniPath(), row);
 }
 

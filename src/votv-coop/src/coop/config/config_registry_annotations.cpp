@@ -450,6 +450,13 @@ bool IsNotify(const Row* row) { return (RowFlags(row) & kRowNotify) != 0; }
 
 bool IsResultRow(const Row* row) { return (RowFlags(row) & kRowResult) != 0; }
 
+size_t ServerRuleCount() {
+    size_t n = 0;
+    for (size_t i = 0; i < kRowCount; ++i)
+        if (ScopeAt(i) == RowScope::Server && !(kRowFlags[i] & kRowResult)) ++n;
+    return n;
+}
+
 const RowWords* WordsOf(const Row* row) {
     for (const RowWordsEntry& e : kRowWords)
         if (e.row == row) return &e.words;

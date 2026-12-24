@@ -1,7 +1,8 @@
 // coop/net/intent_bucket.h -- a client's budget of intents on the host: a token bucket per sender slot, the bound the
 // lanes that take a client's presses and verbs put on it, so a client past its budget costs the host no work, no log
-// line and no answer per message; the receive edge's bound on every message holds one too (receive_budget.h). One
-// thread per instance: the lanes' on the game thread, the edge's on the net thread.
+// line and no answer per message; the receive edge's bound on every message holds one too (receive_budget.h). The one
+// exception to "no work" is a command line, whose bucket is picked by reading it (coop/commands/command_budget), a fixed
+// few hundred bytes. One thread per instance: the lanes' on the game thread, the edge's on the net thread.
 
 #pragma once
 

@@ -101,9 +101,10 @@ Handler SetHandler(const Ports& p) {
         const SetResult result = op ? p.set(row, value.c_str()) : p.setForSession(row, value.c_str(), By(ctx));
         if (result == SetResult::Refused) { ctx.Reply(std::string(row->key) + " was not changed."); return; }
         const std::string after = Parsed(row, p.current(row));
-        const bool unwritten = op && result == SetResult::HeldNotSaved;
-        ctx.Reply(std::string(row->key) + " is now " + after +
-                  (unwritten ? " for this game; the settings file could not be written." : "."));
+        // A guest who changed a rule reads the line everybody reads, so he gets no reply of his own.
+        if (op)
+            ctx.Reply(std::string(row->key) + " is now " + after +
+                      (result == SetResult::HeldNotSaved ? " for this game; the settings file could not be written." : "."));
         if (after != before) Record(p, ctx, row, "/set " + std::string(row->key) + " " + after);
     };
 }
@@ -125,7 +126,7 @@ Handler ResetHandler(const Ports& p) {
         if (op && result == SetResult::HeldNotSaved)
             ctx.Reply(std::string(row->key) +
                       " could not be reset: the settings file could not be written, so its stored value still answers.");
-        else
+        else if (op)
             ctx.Reply(std::string(row->key) + " is back to " + after + ".");
         if (after != before) Record(p, ctx, row, "/reset " + std::string(row->key));
     };

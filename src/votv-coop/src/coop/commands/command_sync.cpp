@@ -12,6 +12,7 @@
 
 #include "coop/cheats/cheat_rights.h"
 #include "coop/cheats/world_cheats.h"
+#include "coop/commands/command_budget.h"
 #include "coop/commands/command_dispatcher.h"
 #include "coop/commands/command_line.h"
 #include "coop/commands/moderation_commands.h"
@@ -76,12 +77,6 @@ void PublishCompletionCatalog(const coop::commands::Registry& reg) {
     g_catalog = std::move(snap);
 }
 
-// A sender's budget: a burst of three for a typed correction, then two a second. Deliberate
-// divergence: LuckPerms limits per sender with one 500 ms window
-// (reference/LuckPerms/common/src/main/java/me/lucko/luckperms/common/command/CommandManager.java:105)
-// and MTA's console has no limit (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2406-2415);
-// the burst is ours.
-constexpr coop::net::IntentBudget kBudget{3.0f, 2.0f};
 // An over-budget or unreadable line is dropped; the sender is told at most this often. Deliberate
 // divergence: LuckPerms tells the sender nothing, only the log
 // (CommandManager.java:158-160); ours tells a person typing, who otherwise sees nothing.
@@ -96,7 +91,7 @@ static_assert(coop::config_registry::kServerSettingTextMax ==
                   kLineMax - (sizeof("set ") - 1) - coop::config_registry::kServerSettingKeyMax - 1,
               "a replicated row's value limit must equal what a /set line carries after its key");
 
-coop::net::IntentBucket g_bucket[kMaxPeers];
+coop::commands::SenderBudget g_budget[kMaxPeers];
 uint64_t g_nextSayMs[kMaxPeers] = {};
 uint64_t g_nextBadMs[kMaxPeers] = {};
 
@@ -560,15 +555,6 @@ void OnRequest(const uint8_t* bytes, size_t len, int slot) {
     caller.playerId = proved;
 
     const uint64_t now = ::GetTickCount64();
-    if (!g_bucket[slot].Take(kBudget, now)) {
-        if (now >= g_nextSayMs[slot]) {
-            g_nextSayMs[slot] = now + kSayEveryMs;
-            ReplyTo(caller, "Too many commands -- wait a moment.");
-            UE_LOGW("command_sync: slot %d over the command rate; lines dropped", slot);
-        }
-        return;
-    }
-
     coop::net::CommandRequestPayload p{};
     std::wstring wide;
     if (len != sizeof(p)) { BadRequest(caller, now); return; }
@@ -584,6 +570,15 @@ void OnRequest(const uint8_t* bytes, size_t len, int slot) {
     // (reference/mtasa-blue/Shared/mods/deathmatch/logic/Utils.cpp:277-293), SanitizeUtf8 keeps TAB
     // as chat does, and SplitLine splits on ' ' only.
     const std::string line = coop::text::SanitizeUtf8(p.text, p.len);
+    // Which budget a line takes from is read from the line itself.
+    if (!g_budget[slot].Take(Commands(), line, now)) {
+        if (now >= g_nextSayMs[slot]) {
+            g_nextSayMs[slot] = now + kSayEveryMs;
+            ReplyTo(caller, "Too many commands -- wait a moment.");
+            UE_LOGW("command_sync: slot %d over the command rate; lines dropped", slot);
+        }
+        return;
+    }
     const auto result = coop::commands::Dispatch(Commands(), caller, line, BuildPlayers(s), g_policy);
     UE_LOGI("command_sync: slot %d /%s -> %s", slot, LogWord(line).c_str(),
             result.ran ? "ran" : "refused");
@@ -654,7 +649,7 @@ void RemoveReplyObserver(void (*fn)(std::string_view line)) {
 
 void OnSlotDisconnected(int slot) {
     if (slot < 0 || slot >= kMaxPeers) return;
-    g_bucket[slot].Reset();
+    g_budget[slot].Reset();
     g_nextSayMs[slot] = 0;
     g_nextBadMs[slot] = 0;
 }

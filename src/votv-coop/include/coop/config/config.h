@@ -107,7 +107,7 @@ SetResult ResetValue(const config_registry::StringRow& row);
 
 // A server setting named by a person (Source finds a cvar by its name): exactly SetValue /
 // ResetValue for a row FindRow returned. Refused, with nothing changed, for a null row, a row not
-// in the table, or a row that is not server-scope -- so a local row cannot be set by name.
+// in the table, a row that is not server-scope (no local row is set by name), or on a joined client.
 SetResult SetServerRow(const config_registry::Row* row, const char* value);
 SetResult ResetServerRow(const config_registry::Row* row);
 // SetForSession for such a row, and its undo: the session's value goes back to what this install gives under it
@@ -122,7 +122,7 @@ SetResult ResetServerRowForSession(const config_registry::Row* row, uint8_t by =
 // the row; a set in between is then delivered. A subscriber never sets a row: a SetValue or
 // ResetValue made synchronously on its own stack is refused, but a set it defers
 // (game_thread::Post) or hands to another thread is not, and loops inside one drain, so a
-// subscriber never posts or hands off a set either. On a client in a session, a set or reset of a
+// subscriber never posts or hands off a set either. On a client in a session, a SetValue or ResetValue of a
 // server-scope row changes the install's own hosting default and nothing the session sees (its
 // subscribers are still called and re-resolve the session's value). They are also called after
 // each put into the session layer and when the layer is emptied.

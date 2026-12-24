@@ -5,8 +5,8 @@
 // row, the session's value and the host's choice are one while the result row holds the set the game came to; the open screen
 // follows a change of the sleep row only through its subscriber; Reset all leaves every hosting row and resets one of ours.
 // CLIENT: no hosting row is shown, both host areas are collapsed and Voice range is hidden in a Voice chat area that stands
-// (control: with the state function off both show); a direct write and a ServerSetting sent to the host leave the session's
-// value; the search finds our rows by their words and never a hidden one; the lucky button changes no value of ours. The run's
+// (control: with the state function off both show); a direct write is refused, and it and a ServerSetting sent to the host
+// leave the session's value; the search finds our rows by their words and never a hidden one; the lucky button changes no value of ours. The run's
 // PASS is the client's; the host ends on `server: HOST HALF DONE`. The red arm (mod_settings_drill_red=server) keeps the
 // state function off for the whole run: the client's first judgment FAILs.
 
@@ -468,11 +468,15 @@ void ClientShot() {
     const int sec = MS::SectionOf(CR::rows::net_online_services.row);
     if (sec < 0 || !ShotReady(static_cast<size_t>(sec), "server-client")) return;
     g_first = CF::ResolveEnum(CR::rows::world_sleep_speedup);
-    // Past the hiding: the row's own writer, called directly. It sets the client's own default and never the session's value.
+    // Past the hiding: the row's own writer, called directly. It refuses a joined player, and this install's value stays.
     const std::string other = SleepOtherThan(g_first, "");
     g_sleepBefore = CF::BelowSessionText(*CR::rows::world_sleep_speedup.row);
     g_wroteSleep = true;
-    CF::SetServerRow(CR::rows::world_sleep_speedup.row, other.c_str());
+    if (CF::SetServerRow(CR::rows::world_sleep_speedup.row, other.c_str()) != CF::SetResult::Refused ||
+        CF::BelowSessionText(*CR::rows::world_sleep_speedup.row) != g_sleepBefore) {
+        Finish(RV::Outcome::Fail, "the client's direct write of a hosting row was not refused");
+        return;
+    }
     Go(Step::ClientDirect);
 }
 

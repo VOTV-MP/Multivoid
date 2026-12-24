@@ -67,5 +67,6 @@ set(VOTVCOOP_COMMANDS_SOURCES
     src/coop/permissions/permissions_cases_files.cpp
     src/coop/permissions/permissions_cases_grants.cpp
     src/coop/permissions/permissions_cases_moderators.cpp
+    src/coop/commands/command_budget.cpp
     src/coop/commands/command_sync.cpp
 )
