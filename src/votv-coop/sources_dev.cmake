@@ -735,6 +735,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_health_drill_kit.cpp
     src/coop/dev/prop_tape_drill.cpp
     src/coop/dev/pd_measure.cpp
+    src/coop/dev/super_physgun_drill.cpp
     src/coop/dev/add_component_probe.cpp
 )
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_props.cmake)

@@ -3105,6 +3105,9 @@ msgstr "[[That's your own server -- you're already hosting it.]]"
 msgid "The Romeo and Sierra satellite dish servers break down."
 msgstr "[[The Romeo and Sierra satellite dish servers break down.]]"
 
+msgid "The Super Physgun is only allowed in Sandbox mode."
+msgstr "[[The Super Physgun is only allowed in Sandbox mode.]]"
+
 msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
 msgstr "[[The Tango dish server breaks; grey cut-outs wait for you at that dish.]]"
 
