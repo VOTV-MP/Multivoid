@@ -5,7 +5,7 @@
 // picture table (PictureId), a file of custom content asked for and denied (FileWant, FileDeny), the end of the host's list
 // of that content (ContentListEnd), a placed radio or TV (MediaDeviceState, one kind both ways), a player's metal
 // detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others) and a level
-// building's own prop (ChildPropBreak, ChildPropHitAsk). Each case
+// building's own prop (ChildPropBreak, ChildPropHitAsk) and a client's take of a Halloween pumpkin (PumpkinTakeAsk). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
@@ -24,6 +24,7 @@
 #include "coop/props/child_prop_break.h"  // a bunkhouse door's break, the host's, and a client's swing at one
 #include "coop/props/detector_sync.h"  // a player's metal detector check, shown to the others
 #include "coop/props/fireext_sync.h"  // an extinguisher's thrust and a player's spray
+#include "coop/world/halloween_sync.h"  // a client's take of a Halloween pumpkin
 #include "coop/world/media_device_sync.h"  // a placed radio's or TV's track and play state
 
 #include "ue_wrap/core/log.h"
@@ -369,6 +370,19 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         ::coop::child_prop_break::OnHitAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::PumpkinTakeAsk: {
+        // CLIENT->HOST a take of a Halloween pumpkin. Never relayed; coop/world/halloween_sync judges it.
+        net::PumpkinTakeAskPayload p{};
+        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
+            msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: PumpkinTakeAsk dropped (role, slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::halloween_sync::OnTakeAsk(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
         break;
     }
     default:

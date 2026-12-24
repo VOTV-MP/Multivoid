@@ -90,6 +90,14 @@ Fireflies are the one peer-symmetric weather: the spawner rolls a ring around th
 so every peer keeps its own and shares each spawn, and the union is fireflies near everyone
 (`coop/world/firefly_sync`).
 
+### The Halloween mode's pumpkins
+
+In game mode 5 the gamemode's `halloweenMaster_C` puts a pumpkin at every pumpkin place as the game begins; a take counts it
+and the thirteenth starts the zombie horde. The pumpkins and the count are the host's (`coop/world/halloween_sync`): each
+pumpkin is a world actor, so a joiner gets those that are left; a client's own end as they are minted; a client's take is asked
+of the host (`PumpkinTakeAsk`), which runs it; and each count goes to every player (`EventCue` 179), whose own master says it.
+`[V]` (`halloween_drill`: run, join) on a master made in a story world.
+
 ### Holidays
 
 The game decides its four holiday flags (`isHalloween`, `isChristmas`, `isEaster`, `april1st`) once per level load from the

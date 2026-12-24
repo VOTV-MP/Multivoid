@@ -27,6 +27,7 @@
 #include "coop/world/wanderer_sync.h"
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/screen_visit_sync.h"
+#include "coop/world/halloween_sync.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/props/craft_sync.h"
 #include "coop/props/prop_act_self.h"
@@ -297,6 +298,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::wanderer_sync::OnCue(payload)) return;  // the Anomalous wanderers' places
     if (coop::fridge_knock_sync::OnCue(payload)) return;  // the basement fridge's knocks
     if (coop::screen_visit_sync::OnCue(payload)) return;  // the main desk's TARDIS and toilet Duende
+    if (coop::halloween_sync::OnCue(payload)) return;  // the Halloween pumpkins the host counted
     if (coop::skele_chair_sync::OnCue(payload)) return;  // the skeleton in the centre chair
     if (coop::woodchipper_chip_sync::OnCue(payload)) return;  // a woodchipper's chipping
     if (coop::photo_flash_sync::OnCue(payload)) return;  // a camera's shutter and flash
