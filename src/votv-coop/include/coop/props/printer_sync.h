@@ -2,7 +2,8 @@
 //
 // VOTV-MP/Multivoid#49. A printedObject_C is no prop_C; it builds its mesh from the player's own model file
 // (coop/props/printer_models). Files: printer_sync (install, tick, the watches), printed_object_host,
-// printed_object_client and printed_object_swap (the object), printer_job_host and printer_job_client (the print).
+// printed_object_client, printed_object_build and printed_object_swap (the object), printer_job_host and
+// printer_job_client (the print), printer_internal (what they share).
 //   PRINT. The host prints what it wants. A client's `print` is cancelled on its copy and asked of the host (PrintAsk,
 //   answered by PrintReply). The host's printer runs the job; each peer's copy of the printer is parked and draws the
 //   job from the host's PrinterJob (its mesh the model as it stands here, else a box), its PrinterProgress samples and

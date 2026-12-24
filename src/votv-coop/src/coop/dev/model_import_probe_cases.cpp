@@ -1,5 +1,5 @@
 // coop/dev/model_import_probe_cases.cpp -- the model import probe's cases, in the order they run. Each writes its own
-// models under its own folder, then spawns and loads a printed object as coop/props/printed_object_client does and reads
+// models under its own folder, then spawns and loads a printed object as a client of the printer lane does and reads
 // the object on a later tick. A failed load is an answer, so a case is unmeasured only when it could not be asked. The
 // load of a face index out of range runs last of all.
 

@@ -623,9 +623,11 @@ set(VOTVCOOP_SOURCES
     src/l10n/l10n_selftest.cpp
     src/l10n/sink_log.cpp
     src/coop/props/printer_models.cpp
+    src/coop/props/printed_object_build.cpp
     src/coop/props/printed_object_client.cpp
     src/coop/props/printed_object_host.cpp
     src/coop/props/printed_object_swap.cpp
+    src/coop/props/printer_internal.cpp
     src/coop/props/printer_job_client.cpp
     src/coop/props/printer_job_host.cpp
     src/coop/props/printer_sync.cpp

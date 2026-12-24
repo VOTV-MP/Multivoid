@@ -1,6 +1,7 @@
 // coop/props/printer_internal.h (the src tree, private) -- what the 3D printer lane's files share: printer_sync (install,
-// tick, the watches), printed_object_host, printed_object_client and printed_object_swap (the printed objects),
-// printer_job_host and printer_job_client (the print itself). Nothing outside coop/props includes it.
+// tick, the watches), printed_object_host, printed_object_client, printed_object_build and printed_object_swap (the
+// printed objects), printer_job_host and printer_job_client (the print itself). What belongs to no one of them is defined
+// in printer_internal.cpp. Nothing outside coop/props includes it.
 
 #pragma once
 
@@ -44,6 +45,7 @@ struct Ours {
 // The session while it runs, and the role this process holds in it. A host's job and object records and a client's park
 // stand or fall with the session, not with a peer being connected at the moment: a spell with no peer ends a job and a
 // death the same as one with a peer.
+void SetSession(coop::net::Session* session);
 coop::net::Session* Running();
 bool IsHost();
 bool IsClient();
@@ -142,6 +144,9 @@ void OnLoadPost(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnActionPre(const ue_wrap::script_gate::Call& c);
 void OnActionPost(const ue_wrap::script_gate::Call& c);
 void ResetClientObjects();
+
+// ---- printed_object_build.cpp ---------------------------------------------------------------------------------
+
 // CLIENT: a copy of the host's object, spawned deferred with its name and key written and finished. Nothing is loaded.
 void* SpawnCopy(const coop::net::PrintedStatePayload& p, const std::wstring& key, const std::wstring& name);
 // A box of the host's bounds on `proceduralMesh` (a printer's or a printed object's): the model of a player whose folder
@@ -190,7 +195,9 @@ void OnFromPrinterPost(const ue_wrap::script_gate::Call& c);
 void OnFinishSpawn(void* context, void* sourceObject, void* spawnedResult);
 // Whether any job runs on this host: the FinishSpawningActor patch is armed while one does.
 bool HostJobsRunning();
-// Arms or disarms the FinishSpawningActor patch (printer_sync installed it disarmed).
+// Installs that patch, armed only when a job already runs: asked each tick until GameplayStatics resolves.
+void EnsureFinishHook();
+// Arms or disarms the FinishSpawningActor patch.
 void ArmFinishHook(bool on);
 // A printer's actor ended its play: its job ends, and every peer is told it ended with no object.
 void OnPrinterEnd(const coop::element::death_seam::ActorEnd& end);

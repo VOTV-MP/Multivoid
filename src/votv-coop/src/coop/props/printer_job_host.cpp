@@ -22,10 +22,12 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/devices/printed_model.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_procmesh.h"
+#include "ue_wrap/facts/function_row.h"
 
 #include <algorithm>
 #include <chrono>
@@ -82,6 +84,16 @@ int g_asker = -1;  // the slot whose ask the print call in flight serves, -1 for
 uint64_t g_printsRun = 0, g_jobsStarted = 0, g_jobsEnded = 0;
 dev::HostEndView g_lastEnd;  // the drill's read of the last job that ended
 bool g_hasEnd = false;
+
+UE_FACT_FN(kRowFinishSpawn, "printer_sync", L"GameplayStatics", L"FinishSpawningActor", Declared);
+
+// The Func patch on the finish of a spawn, the seam a printer's product is minted at (host_spawn_watcher's seam). Every
+// Blueprint spawn passes it, so it is installed DISARMED and armed only while a host job runs (ufunction_hook.h's shape for a
+// native every Blueprint calls). Only the host's has a use for it.
+void* g_finishFn = nullptr;
+int g_finishTries = 0;
+constexpr int kFinishTries = 600;  // GameplayStatics is resident from boot: a miss for ten seconds of ticks is a real one
+bool g_finishHooked = false;
 
 // The first section material the game's print made: the print colour it set on it.
 bool ReadPrintColour(void* printer, FLinearColor& out) {
@@ -290,6 +302,31 @@ void OnTickPost(const sg::Call& c) {
 }
 
 bool HostJobsRunning() { return !g_jobs.empty(); }
+
+void EnsureFinishHook() {
+    if (g_finishHooked || g_finishTries >= kFinishTries) return;
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowFinishSpawn);
+    if (!fn) {  // GameplayStatics not resolved yet: the next tick asks again, a bounded number of times
+        if (++g_finishTries == kFinishTries)
+            UE_LOGE("printer_sync: FinishSpawningActor did not resolve in %d ticks -- no product is linked to its printer, so a "
+                    "job ends when its printer's tick reads it idle and the object is announced at its load",
+                    kFinishTries);
+        return;
+    }
+    g_finishHooked = true;
+    const bool taken = ue_wrap::ufunction_hook::InstallPostHook(fn, &OnFinishSpawn, HostJobsRunning());
+    if (taken) g_finishFn = fn.Fn();
+    if (taken) {
+        UE_LOGI("printer_sync: FinishSpawningActor Func-patched for a printer's product");
+    } else {
+        UE_LOGW("printer_sync: FinishSpawningActor could not be Func-patched -- no product is linked to its printer, so a job "
+                "ends when its printer's tick reads it idle and the object is announced at its load");
+    }
+}
+
+void ArmFinishHook(bool on) {
+    if (g_finishFn) ue_wrap::ufunction_hook::SetArmed(g_finishFn, &OnFinishSpawn, on);
+}
 
 void OnFinishSpawn(void* /*context*/, void* /*sourceObject*/, void* spawnedResult) {
     if (g_jobs.empty() || !spawnedResult || !IsHost() || R::ClassOf(spawnedResult) != PrintedClass()) return;
