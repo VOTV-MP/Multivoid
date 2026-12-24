@@ -55,6 +55,10 @@ a listen server's host beside a dedicated server. When the two disagree, the one
 multiplayer added to a single-player game wins, and the comment cites both. Its licence covers
 Source-engine games only, so its shapes are used and none of its code.
 
+What Unreal Engine itself does is read in its own source at the game's version, 4.27.2
+(`reference/UnrealEngine-4.27.2/`), before it is guessed or measured. That source is under Epic's
+EULA: it is read only, and no line of it enters this repository, a comment included.
+
 The rules on this page are not a one-off cleanup. The repository was once hard for a person to
 read -- half its lines were prose, much of it stale, and its own history was the only way to tell
 a working note from a document -- and it was rewritten to fix that. Everything below holds for
@@ -75,7 +79,7 @@ script that checks it, because a rule nothing enforces is a rule that decays.
 | `server/` | the master server and the signaling relay, in Rust |
 | `.github/ci/` | the scripts the workflows run: the public-surface gates, the release predicates |
 | `docs/` | the documentation; [docs/README.md](docs/README.md) is the index |
-| `reference/` | the reading room: upstream trees we read and never build (MTA:SA, RE-UE4SS, the Source SDK, LuckPerms, ENet). Cloned locally, not carried by this repository -- [reference/README.md](reference/README.md) lists each one, its licence and the commit our citations were read at |
+| `reference/` | the reading room: upstream trees we read and never build (MTA:SA, RE-UE4SS, the Source SDK, the Unreal Engine source, LuckPerms, ENet). Cloned locally, not carried by this repository -- [reference/README.md](reference/README.md) lists each one, its licence and the commit our citations were read at |
 
 Each source folder maps to one domain concept and is named after it. There are no catch-all
 folders (`utils`, `misc`, `helpers`), on purpose.
