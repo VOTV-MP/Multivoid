@@ -1,6 +1,6 @@
 //! The facts a host tells the master beyond the session, and the two routes that serve them: a lobby's
-//! day, mode, custom-content flag and description, and its players (nick, seconds in the game, which is
-//! the host). The row of the list carries the numbers; `POST /v1/lobby` serves one lobby's names on a pick;
+//! day, mode, custom-content flag, cheats switch and description, and its players (nick, seconds in the game,
+//! which is the host). The row of the list carries the numbers; `POST /v1/lobby` serves one lobby's names on a pick;
 //! `POST /v1/find` answers which lobbies hold a player whose name contains a text.
 //!
 //! Every field is the host's own claim, bounded here and verified by nobody. Nicks live in memory only: each
@@ -105,6 +105,9 @@ pub fn apply_facts(lo: &mut Lobby, body: &Value, now: Instant) {
     // would turn the text "false" into true.
     if let Some(Value::Bool(custom)) = body.get("custom") {
         lo.custom = Some(*custom);
+    }
+    if let Some(Value::Bool(cheats)) = body.get("cheats") {
+        lo.cheats = Some(*cheats);
     }
 
     let names = body.get("names");

@@ -444,7 +444,7 @@ mod tests {
             .map(|i| format!(r#"{{"n":"{nick}","s":{},"h":{}}}"#, 1000 + i, i == 0))
             .collect();
         let raw = format!(
-            r#"{{"sessionId":{},"token":{},"players_cur":16,"players_max":16,"listed":true,"names":true,"players":[{}],"desc":"{}","day":12,"mode":0,"custom":true}}"#,
+            r#"{{"sessionId":{},"token":{},"players_cur":16,"players_max":16,"listed":true,"names":true,"players":[{}],"desc":"{}","day":12,"mode":0,"custom":true,"cheats":true}}"#,
             lobby["sessionId"],
             lobby["token"],
             players.join(","),

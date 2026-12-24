@@ -56,7 +56,7 @@ fn an_old_host_leaves_every_field_unset() {
     assert_eq!(beat(&mut state, now, &ids, json!({"players_cur": 2})).0, 200);
     let rows = build_rows(&state);
     let row = row_of(&rows, &ids);
-    for key in ["day", "mode", "custom", "desc", "players", "names"] {
+    for key in ["day", "mode", "custom", "cheats", "desc", "players", "names"] {
         assert!(row.get(key).is_none(), "an old host's row carries {key}");
     }
     let (status, answer) = detail(&mut state, now, &ids);
@@ -354,6 +354,25 @@ fn a_day_below_one_claims_nothing_and_custom_is_read_as_a_bool_only() {
     assert_eq!(row_of(&build_rows(&state), &ids)["custom"], true, "a number was taken as an answer");
     beat(&mut state, now, &ids, json!({"custom": false}));
     assert_eq!(row_of(&build_rows(&state), &ids)["custom"], false);
+}
+
+#[test]
+fn cheats_is_read_as_a_bool_only_and_absent_claims_nothing() {
+    let (mut state, now) = (MasterState::new(), clock());
+    let ids = lobby(&mut state, IP);
+    let cheats = |state: &MasterState| row_of(&build_rows(state), &ids).get("cheats").cloned();
+    beat(&mut state, now, &ids, json!({"day": 1}));
+    assert_eq!(cheats(&state), None, "a beat with no cheats word put one in the row");
+    beat(&mut state, now, &ids, json!({"cheats": "true"}));
+    assert_eq!(cheats(&state), None, "the text \"true\" was taken as an answer");
+    beat(&mut state, now, &ids, json!({"cheats": true}));
+    assert_eq!(cheats(&state), Some(json!(true)));
+    for other in [json!({"cheats": "false"}), json!({"cheats": 0}), json!({"cheats": null}), json!({"day": 2})] {
+        beat(&mut state, now, &ids, other.clone());
+        assert_eq!(cheats(&state), Some(json!(true)), "{other} replaced the stored answer");
+    }
+    beat(&mut state, now, &ids, json!({"cheats": false}));
+    assert_eq!(cheats(&state), Some(json!(false)));
 }
 
 #[test]

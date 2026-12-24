@@ -53,7 +53,7 @@ limits and per-IP caps are the wrong fixture for many synthetic rows from one ad
   `/v1/lobbies`, `/v1/lobby`, `/v1/find`, `/v1/latest`, `/v1/thanks`, `/healthz`. The mod's side is
   `coop/net/lobby_client`, `coop/net/lobby_detail`, `coop/net/lobby_find` and `coop/net/lobby_announcer`.
 - **The roster facts** (`src/lobby/roster.rs`): a create and every beat may carry the host's `day` (the
-  one the game's screens show, 1 or more; 0 or absent is "not sent"), `mode`, `custom` (a JSON bool only),
+  one the game's screens show, 1 or more; 0 or absent is "not sent"), `mode`, `custom` and `cheats` (JSON bools only),
   `desc`, `names` and `players` (`n`, `s` seconds in the game, `h` for the host). Every field is the
   host's own claim, bounded and verified by nobody; nicks live in memory only. `names` fails closed: only
   an explicit `true` shows players, and a locked lobby shows none. The list row carries the numbers;

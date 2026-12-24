@@ -197,10 +197,11 @@ pub struct Lobby {
     // How the host's players reach it, as the host measures each connection and sends with its beats.
     pub links: LobbyLinks,
     // What the host tells the master beyond the session (`roster`). Unset for a host that sends none: an
-    // old mod never reads as Story, as "no custom content" or as an empty server.
+    // old mod never reads as Story, as "no custom content", as cheats off or as an empty server.
     pub day: i32,             // the day the game's screens show (the save's Z + 1, so 1 or more); 0 = not sent
     pub mode: u8,             // the game mode's ordinal; 255 = not sent
     pub custom: Option<bool>, // the host offers custom content; None = not sent
+    pub cheats: Option<bool>, // the host's cheats switch is on; None = not sent
     pub desc: String,
     pub desc_at: Option<Instant>, // when `desc` was last taken (a change is taken once a minute)
     pub names_hidden: bool,       // the host's switch (or the lobby's lock) keeps the players out of the list
@@ -304,6 +305,7 @@ impl Lobby {
             day: 0,
             mode: roster::MODE_UNSENT,
             custom: None,
+            cheats: None,
             desc: String::new(),
             desc_at: None,
             names_hidden: true, // fails closed: `roster::apply_facts` un-hides only on an explicit `names: true`
@@ -700,6 +702,9 @@ pub fn build_rows(state: &MasterState) -> Vec<Value> {
         }
         if let Some(custom) = lo.custom {
             row["custom"] = json!(custom);
+        }
+        if let Some(cheats) = lo.cheats {
+            row["cheats"] = json!(cheats);
         }
         rows.push(row);
     }
