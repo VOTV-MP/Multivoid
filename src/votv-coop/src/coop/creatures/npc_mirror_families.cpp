@@ -6,10 +6,13 @@
 
 #include "npc_mirror_families.h"  // src-local: the row type and the lookups
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/creatures/npc_mirror_brain.h"  // AdoptedKickSkips, defined here beside its count
 #include "coop/element/mirror_managers.h"     // NpcMirrors
 #include "coop/element/npc.h"
 
+#include "ue_wrap/actors/creature_look.h"
 #include "ue_wrap/actors/fossilhound.h"
 #include "ue_wrap/actors/kerfur.h"
 #include "ue_wrap/actors/puppet.h"
@@ -193,6 +196,20 @@ void ArmDeerFloor(coop::element::ElementId eid) {
     }
 }
 
+// A Gray's and a scout ball's BeginPlay are refused on a client (coop/world/spawn_authority: they also start the
+// creature's own moves), and their look and sound went with them; `apply` puts those back on the mirror.
+void ArmLook(coop::element::ElementId eid, const char* what, bool (*apply)(void*)) {
+    // [dev] creature_look_off, the look drill's red arm: the mirror stays as the refused BeginPlay left it.
+    static const bool s_off = coop::config::ResolveFlag(::coop::config_registry::rows::creature_look_off);
+    if (s_off) return;
+    coop::element::Npc* const el = NpcMirrors().Get(eid);
+    void* const actor = el ? el->GetActor() : nullptr;
+    const bool ok = actor && R::IsLive(actor) && apply(actor);
+    UE_LOGI("npc-sync[client OnSpawn]: %s mirror eid=%u look and sound %s", what, eid, ok ? "set up" : "NOT set up whole");
+}
+void ArmGrayLook(coop::element::ElementId eid) { ArmLook(eid, "gray", &ue_wrap::creature_look::ApplyGray); }
+void ArmBallLook(coop::element::ElementId eid) { ArmLook(eid, "scout ball", &ue_wrap::creature_look::ApplyTentacleBall); }
+
 }  // namespace
 
 // The install parks every spawned mirror's movement tick (an ACharacter mirror whose movement ticks falls under gravity
@@ -223,6 +240,8 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_WispB, &kRowWispB, kWispB, std::size(kWispB), &SetUpWispB, true, &ArmWispLanding},
     {P::name::NpcClass_Wisp, nullptr, nullptr, 0, nullptr, true, &ArmWispLanding},
     {P::name::NpcClass_Deer, nullptr, nullptr, 0, nullptr, true, &ArmDeerFloor},
+    {P::name::NpcClass_GrayTest, nullptr, nullptr, 0, nullptr, false, &ArmGrayLook},
+    {P::name::NpcClass_TentacleBall, nullptr, nullptr, 0, nullptr, false, &ArmBallLook},
 };
 static_assert(std::size(kFamilies) == kFamilyCount);
 

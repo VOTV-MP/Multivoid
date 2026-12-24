@@ -32,7 +32,7 @@ struct Family {
     void (*onMirror)(coop::element::ElementId eid);
 };
 
-inline constexpr size_t kFamilyCount = 16;
+inline constexpr size_t kFamilyCount = 18;
 extern const Family kFamilies[];  // kFamilyCount rows
 
 // Resolve every row's class name to an FName; true once they all are. Install asks for it, and the lookups below ask

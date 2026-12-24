@@ -1,0 +1,20 @@
+// coop/dev/look_drill.h -- a Gray and a scout ball look and sound on a client as on the host (ue_wrap/actors/creature_look).
+// look_drill=1 on BOTH peers. The host spawns a grayTest_C and a tentacleBall_C beside slot 1. Slot 1 watches its copies
+// for 40 s, past the longest of the game's own timers (10 s for the hum, 30 s for the chatter), and says whether each
+// mesh hangs on its spring arm and how often each creature's sound event ran. PASS needs both meshes on the arm, no sound
+// in the copies' first 3 s (the game arms a timer, it does not sound at birth), then two hums and a chatter. The host says
+// `rig: VERDICT creature_look PASS|FAIL|INVALID`; a bound, or a creature gone early, says INVALID only.
+// Red: creature_look_off. Dev layer.
+#pragma once
+
+namespace coop::net { class Session; }
+
+namespace coop::dev::look_drill {
+
+// Advances this peer's steps; a latched read when off. Game thread.
+void Tick(coop::net::Session* s);
+
+// The session ended: the drill starts over.
+void OnDisconnect();
+
+}  // namespace coop::dev::look_drill
