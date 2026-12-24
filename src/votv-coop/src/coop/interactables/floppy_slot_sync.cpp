@@ -39,6 +39,8 @@ using namespace detail;   // the wire format (floppy_slot_wire.h): Slot, Reader,
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 constexpr uint64_t kSweepMs = 1000;   // the server lane's own cadence
+// The devices one canonical may name: well past any farm, and small enough that the id-twice test stays cheap.
+constexpr uint16_t kMaxCanonicalDevices = 256;
 
 // One slot entry's ceiling is disc_record::MaxBodyBytes(), the record lane's too: what one blob carries, less the
 // set's own head. A disc takes 32 writes (31 on a laptop), and an sv.request row costs 1.6 KB here (a dish's
@@ -563,6 +565,11 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     }
     const uint32_t gen = r.U32();
     const uint16_t count = r.U16();
+    if (count > kMaxCanonicalDevices) {
+        UE_LOGW("floppy_slot_sync: a canonical of %u device(s) is past the %u a message may name -- dropped",
+                static_cast<unsigned>(count), static_cast<unsigned>(kMaxCanonicalDevices));
+        return;
+    }
     // Read the whole message before applying any of it: a device that does not parse, or an id named twice, refuses the
     // canonical. MTA's server does the same with a packet whose Read fails
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/CPacketTranslator.cpp).
