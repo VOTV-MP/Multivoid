@@ -313,6 +313,12 @@ it while the host's skeleton stands. The skeleton is a plain actor the game does
 `[?]`. The drill is `coop/dev/event_cue_drill` (arms `fridge`, `fridge_quiet`, `skeleton`, `join_fridge`, `join_skeleton`;
 red: the client's `event_cue_send_off`); its rig proof is owed `[?]`.
 
+### The hill roller
+
+The `hillRoller` prank's spawner (`hillRollerSpawner_C`) stands on the host alone; a player at its box sets it off. The props
+it rolls ride the prop lane; its rumble is sent as `EventCue` 173 and played on each client at the spawner's place, by the
+class's own sound and falloff (`coop/world/hill_roller_sync`). A joiner is sent none. The drill is `coop/dev/hill_roller_drill`.
+
 ### The ambient UFOs
 
 The gamemode arms five timers at begin play, each rolling and re-arming itself: the ball (high over player 0's
