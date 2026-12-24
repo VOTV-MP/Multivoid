@@ -7,6 +7,7 @@
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
+#include "coop/net/session.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/props/container_break.h"
 #include "coop/world/spawn_authority.h"
@@ -24,6 +25,7 @@
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 
@@ -49,6 +51,9 @@ struct Cut {
     ue_wrap::CachedObjRef saw;
 };
 Cut g_cut;
+std::atomic<coop::net::Session*> g_session{nullptr};
+ue_wrap::CachedObjRef g_goneSaw;   // the saw whose dead target was already said
+uint32_t g_goneCancels = 0;
 R::InstanceOffset g_sawingPropOff{L"sawingProp"};
 uint32_t g_world = 0;
 uint32_t g_asked = 0, g_done = 0, g_refused = 0, g_strayAnswers = 0;
@@ -61,6 +66,12 @@ std::wstring KeyOf(void* a) {
 }
 
 bool OnActiveClient() { return coop::spawn_authority::IsActiveClientSession(); }
+
+// A world another player is in: on a client the host's, on a host one with a guest. A host alone is the single-player game.
+bool SharedSession() {
+    coop::net::Session* s = g_session.load(std::memory_order_acquire);
+    return s && s->connected();
+}
 
 // The game's own answer for a cut it will not make: its hint, then the saw's own end of the cut, which clears its tick,
 // its target, its timer, its bar and its widget, so the saw rests and nothing asks again.
@@ -79,10 +90,7 @@ bool AllWatchesLive();
 // `time`, added to `complete`, compared with 1, each step in float32), so a tick this reads as completing is one the body
 // would complete; the drill's host-born spill and its client-born count say when it is not.
 sg::Verdict TickVerdict(const sg::Call& c) {
-    if (!c.object || !c.locals || !OnActiveClient()) return sg::Verdict::Run;
-    // The drill's red: the cut runs on this copy and asks the host nothing.
-    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::hacksaw_request_off);
-    if (s_off) return sg::Verdict::Run;
+    if (!c.object || !c.locals) return sg::Verdict::Run;
     static R::InstanceOffset s_complete{L"complete"}, s_time{L"time"};
     static R::ParamOffset s_dt{L"DeltaSeconds"};
     const int32_t oProp = g_sawingPropOff.Of(c.object), oComplete = s_complete.Of(c.object), oTime = s_time.Of(c.object),
@@ -90,10 +98,23 @@ sg::Verdict TickVerdict(const sg::Call& c) {
     if (oProp < 0 || oComplete < 0 || oTime < 0 || oDt < 0) return sg::Verdict::Run;
     const uint8_t* self = static_cast<const uint8_t*>(c.object);
     void* prop = *reinterpret_cast<void* const*>(self + oProp);
+    // The target is gone: another player's cut or sale ended it. The body checks nothing, and its completing tick would
+    // spawn the scraps of a thing that is not there, so the tick stays cancelled on every peer of a shared world, asked or
+    // not, until the saw ends the cut (its own timer, the host's answer or the trigger's release).
+    if (!prop || !R::IsLive(prop)) {
+        if (!SharedSession()) return sg::Verdict::Run;
+        if (!g_goneSaw.Is(c.object)) {
+            g_goneSaw.Set(c.object);
+            ++g_goneCancels;
+            UE_LOGI("hacksaw_cut: the saw's target is gone before its cut completed -- the tick is cancelled (#%u)", g_goneCancels);
+        }
+        return sg::Verdict::Cancel;
+    }
+    if (!OnActiveClient()) return sg::Verdict::Run;
+    // The drill's red: the cut runs on this copy and asks the host nothing.
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::hacksaw_request_off);
+    if (s_off) return sg::Verdict::Run;
     const bool latched = g_cut.active && g_cut.saw.Is(c.object);
-    // The cut's prop is gone or its target cleared while the cut is asked: the tick stays cancelled until the saw ends the
-    // cut (the host's answer, its own timer or the trigger's release), which the POST on completeSaw sees.
-    if (!prop || !R::IsLive(prop)) return latched && AllWatchesLive() ? sg::Verdict::Cancel : sg::Verdict::Run;
     const float time = ReadFloat(self + oTime);
     if (!(time > 0.f)) return sg::Verdict::Run;
     const float add = ReadFloat(c.locals + oDt) / time;
@@ -105,7 +126,8 @@ sg::Verdict TickVerdict(const sg::Call& c) {
     // Every completing tick of an asked cut is cancelled: the host makes it.
     if (latched && g_cut.propKey == propKey) return sg::Verdict::Cancel;
     g_cut = Cut{};   // the latch of an earlier cut whose saw is gone
-    if (!coop::props::container_break::RequestSaw(propKey)) {
+    const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(prop);
+    if (!coop::props::container_break::RequestSaw(propKey, eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid))) {
         UE_LOGW("hacksaw_cut: this client's queue of requests is full -- the cut of '%ls' is answered here as a refusal",
                 propKey.c_str());
         AnswerRefusal(c.object);
@@ -125,7 +147,7 @@ sg::Verdict TickVerdict(const sg::Call& c) {
 sg::Verdict OnTickPre(const sg::Call& c) {
     if (c.object && OnActiveClient()) ++g_tickCalls;
     const sg::Verdict v = TickVerdict(c);
-    if (v == sg::Verdict::Cancel) ++g_tickCancels;
+    if (v == sg::Verdict::Cancel && OnActiveClient()) ++g_tickCancels;
     return v;
 }
 
@@ -204,6 +226,7 @@ void OnUsePost(const sg::Call& c) {
 
 // The end of the saw's cut, by its timer or the trigger's release before the host's answer, or ours on that answer.
 void OnCompletePost(const sg::Call& c) {
+    if (g_goneSaw.Is(c.object)) g_goneSaw = ue_wrap::CachedObjRef{};
     if (!g_cut.active || !g_cut.saw.Is(c.object)) return;
     UE_LOGI("hacksaw_cut: the saw ended its cut of '%ls' before the host's answer", g_cut.propKey.c_str());
     g_cut = Cut{};
@@ -243,9 +266,11 @@ void DisarmAll() {
 }
 }  // namespace
 
-// The watches are armed on a client session only: the host and solo play never run them (the callbacks refuse a host too).
-void Install() {
-    if (g_settled || !OnActiveClient()) return;
+// The watches are armed on a client session and on a host's with a guest: solo play never runs them, and a host alone runs
+// the saw's own body.
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_settled || !(OnActiveClient() || SharedSession())) return;
     g_settled = true;
     // A refusal is final for this game build: one attempt per watch. The three stand together or not at all.
     bool all = true;
@@ -255,7 +280,7 @@ void Install() {
     }
     if (!all) {
         DisarmAll();
-        UE_LOGW("hacksaw_cut: the gate took no watch on the saw -- its cut runs on this client unasked");
+        UE_LOGW("hacksaw_cut: the gate took no watch on the saw -- its cut runs on this peer unasked");
         return;
     }
     UE_LOGI("hacksaw_cut: the saw's ReceiveTick, completeSaw and playerHandUse_LMB are registered");
@@ -307,6 +332,8 @@ void OnDisconnect() {
                 g_strayAnswers);
     g_asked = g_done = g_refused = g_strayAnswers = 0;
     g_tickCalls = g_tickCancels = g_flipped = g_restored = 0;
+    g_goneCancels = 0;
+    g_goneSaw = ue_wrap::CachedObjRef{};
     g_cut = Cut{};
     g_world = 0;
 }

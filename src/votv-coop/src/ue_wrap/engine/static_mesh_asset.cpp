@@ -2,6 +2,7 @@
 
 #include "ue_wrap/engine/static_mesh_asset.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -43,8 +44,16 @@ std::wstring SurfaceName(void* component) {
 bool ConvexVolume(void* component, float& cm3) {
     void* mesh = AssetOf(component);
     if (!mesh) return false;
-    void* lib = R::FindClassDefaultObject(L"bpCodeLib");
-    void* fn = lib ? R::FindFunction(R::ClassOf(lib), L"meshConvexVolume2") : nullptr;
+    // Latched: the library's default object and its function are each a walk of the object array by name.
+    static CachedObjRef s_lib;
+    static void* s_fn = nullptr;
+    if (!s_lib.Alive()) {
+        s_lib.Set(R::FindClassDefaultObject(L"bpCodeLib"));
+        s_fn = nullptr;
+    }
+    void* lib = s_lib.Get();
+    if (lib && !s_fn) s_fn = R::FindFunction(R::ClassOf(lib), L"meshConvexVolume2");
+    void* fn = lib ? s_fn : nullptr;
     if (!fn) return false;
     // A native of the game's own library: its two parameters are found by shape (the mesh in, the volume out).
     std::wstring in, out;

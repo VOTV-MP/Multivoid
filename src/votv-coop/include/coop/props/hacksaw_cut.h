@@ -1,4 +1,5 @@
-// coop/props/hacksaw_cut.h -- a client's hacksaw never completes a cut itself: the host makes it.
+// coop/props/hacksaw_cut.h -- a client's hacksaw never completes a cut itself: the host makes it. And no saw of a shared
+// world, the host's included, completes a cut of a thing that is gone.
 //
 // The saw (prop_hacksaw_C) runs only where it is held, and the tick that brings its `complete` to 1 spawns the scrap,
 // calls the prop's `broken`, destroys it and ends the cut, in one call: on a client a container's spill would be that
@@ -15,12 +16,16 @@
 #include <cstdint>
 #include <string>
 
+namespace coop::net {
+class Session;
+}  // namespace coop::net
+
 namespace coop::props::hacksaw_cut {
 
-// On a client session, register the watches on the saw's ReceiveTick, completeSaw and playerHandUse_LMB (the script
-// gate's name watches). Idempotent and retried a bounded number of times; called every load tick. A give-up
+// On a client session, or a host's with a guest in it, register the watches on the saw's ReceiveTick, completeSaw and
+// playerHandUse_LMB (the script gate's name watches). Called every load tick; one attempt per watch, and a give-up
 // retires every watch that did register, so the saw runs wholly native.
-void Install();
+void Install(coop::net::Session* session);
 
 // CLIENT: the host made the cut of the prop keyed `propKey` (container_break, op 3), or refused it (op 2).
 void OnDone(const std::wstring& propKey);

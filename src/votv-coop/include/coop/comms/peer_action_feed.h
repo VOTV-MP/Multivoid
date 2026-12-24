@@ -36,6 +36,7 @@ enum class Action : uint8_t {
     SellHostInternal,
     SellTooFarAway,
     SellTooFast,
+    SellHeld,
     SellRefused,
     OrderTooMany,
     OrderUnknownItem,

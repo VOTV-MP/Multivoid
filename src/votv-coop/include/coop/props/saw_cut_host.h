@@ -20,7 +20,8 @@ namespace coop::props::saw_cut_host {
 
 // HOST: make the cut of `prop` (keyed `key`) that `slot`'s saw completed. Zero when it is made: the scraps born and the
 // prop ended for every peer. Otherwise the kContainerBreak* reason it is not made, with nothing changed. A prop someone
-// else holds is not cut, nor is one whose surface the game does not saw. Game thread.
+// else holds is not cut, nor is one the game's own saw refuses to start on, read from the host's copy: static or frozen,
+// not heavy, a surface it does not saw, or a class that answers isNotSawable. Game thread.
 uint8_t Cut(coop::net::Session& session, int slot, void* prop, const std::wstring& key);
 
 }  // namespace coop::props::saw_cut_host

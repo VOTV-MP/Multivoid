@@ -1,5 +1,5 @@
-// coop/props/host_prop_end.h -- the host ends a prop that a guest's act ended: a granted take or use. One way for all of
-// them: the destroy runs as a judged destroy (remote_prop::DestroyJudged), which releases the drives and the host's own grab,
+// coop/props/host_prop_end.h -- the host ends a prop that a guest's act ended: a granted take or use, a saw's cut, a
+// sale. One way for all of them: the destroy runs as a judged destroy (remote_prop::DestroyJudged), which releases the drives and the host's own grab,
 // drains a mirror row and tells the judged subscribers, and once the actor is dead its destroy goes to the peers. The
 // destroy seam stays quiet for a judged destroy, so the send is made here. Gameplay layer (principle 7). Game thread, host.
 

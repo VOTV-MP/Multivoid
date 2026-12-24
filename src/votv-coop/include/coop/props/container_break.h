@@ -5,8 +5,8 @@
 // does. So the damage gate (coop/props/prop_damage_gate) cancels a lethal impact or fire on a container the client authors
 // and hands it here: the host breaks its own copy by the same lethal call, when the sender authors the container (a row of
 // its own stands on it, or its held-pose stream moves it) and it is in reach; a sender has a budget and a queue of its own.
-// A hacksaw's cut (coop/props/hacksaw_cut) is asked before it completes, and the host makes it: with a saw in the sender's
-// applied hand and the prop there, within the saw's reach, the host does the whole completion on its own prop
+// A hacksaw's cut (coop/props/hacksaw_cut) is asked before it completes, and the host makes it: with the asker alive, a saw
+// in its applied hand and the prop there, within the saw's reach, the host does the whole completion on its own prop
 // (coop/props/saw_cut_host) and answers Done (op 3) to the sender alone, whose saw then ends its cut. A refusal (op 2)
 // carries its reason. A cut's request is never dropped without an answer, under a budget of replies; an answer that cannot
 // be sent is owed and sent at the next Tick. Game thread.
@@ -31,9 +31,10 @@ void Install(coop::net::Session* session);
 bool RequestFromClient(void* owner, bool fire);
 
 // CLIENT, from the saw's tick: the cut of the prop keyed `propKey` is asked of the host (the request waits in the
-// client's bounded queue until its world is announced). False when the queue is full: the caller answers the cut
-// itself. Game thread.
-bool RequestSaw(const std::wstring& propKey);
+// client's bounded queue until its world is announced). `elementId` is the prop's on this client, 0 when it has none:
+// the host takes the prop by it, and the key has to be that prop's. False when the queue is full: the caller answers
+// the cut itself. Game thread.
+bool RequestSaw(const std::wstring& propKey, uint32_t elementId);
 
 // The requests this client has asked of the host since the session began (the drills read it).
 uint32_t AskedCount();

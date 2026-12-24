@@ -397,7 +397,7 @@ void Install(coop::net::Session& session) {
     coop::puppet_passenger::Install();  // a remote rider's body in its passenger seat, on every other peer
     coop::garbage_bin_sync::Install(&session);  // what a garbage container holds, and its pickup, are the host's
     coop::props::container_break::Install(&session);  // a container a client breaks breaks on the host
-    coop::props::hacksaw_cut::Install();  // a client's saw asks the host before its cut completes
+    coop::props::hacksaw_cut::Install(&session);  // a client's saw asks the host before its cut completes
     coop::props::prop_food_sync::Install(&session);  // a world food's one author, the host
     coop::hand_record_sync::Install(&session);  // a held item's record: its owner sends it, each mirror takes it
     coop::item_contents::Install(&session);  // what a player's items hold is the host's count, by the item's key

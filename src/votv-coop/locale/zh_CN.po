@@ -160,14 +160,15 @@ msgid "%1$s could not sell that, and the item stays: it was already sold"
 msgstr "%1$s 无法出售那件东西，东西还在：它已经卖掉了"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, fuzzy, c-format
-msgid "%1$s could not sell that, and the item stays: no coin gun exists in the host's world"
-msgstr "%1$s 无法出售那件东西，东西还在：房主的世界里没有硬币枪"
+#, c-format
+msgid "%1$s could not sell that, and the item stays: somebody is holding it"
+msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, fuzzy, c-format
-msgid "%1$s could not sell that, and the item stays: the host does not have it"
-msgstr "%1$s 无法出售那件东西，东西还在：房主那里没有它"
+#| msgid "%1$s could not sell that, and the item stays: no coin gun exists in the host's world"
+msgid "%1$s could not sell that, and the item stays: the host does not see a coin gun in your hand"
+msgstr "%1$s 无法出售那件东西，东西还在：房主的世界里没有硬币枪"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, fuzzy, c-format
@@ -188,6 +189,12 @@ msgstr "%1$s 无法出售那件东西，东西还在：房主的商店不收它"
 #, fuzzy, c-format
 msgid "%1$s could not sell that, and the item stays: too many sales at once"
 msgstr "%1$s 无法出售那件东西，东西还在：一次卖得太多了"
+
+#: src/coop/comms/peer_action_feed.cpp
+#, fuzzy, c-format
+#| msgid "%1$s could not sell that, and the item stays: the host does not have it"
+msgid "%1$s could not sell that: the host does not have it"
+msgstr "%1$s 无法出售那件东西，东西还在：房主那里没有它"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, fuzzy, c-format

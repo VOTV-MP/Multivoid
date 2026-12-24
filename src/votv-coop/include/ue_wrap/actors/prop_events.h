@@ -1,7 +1,7 @@
 // ue_wrap/actors/prop_events.h -- the base prop class's own Blueprint events, run on a prop the way
 // the game runs them on the machine where they happen: a grab's prelude and a throw. Each call runs
 // prop_C's own function, never a subclass's override of it, so a receiver replays what the base does
-// and nothing a subclass adds; the two readers at the end ask the prop's own class instead. Engine-wrapper layer
+// and nothing a subclass adds; the three readers at the end ask the prop's own class instead. Engine-wrapper layer
 // (principle 7): no network or coop state.
 // Implementation: src/ue_wrap/actors/prop_events.cpp.
 
@@ -40,5 +40,9 @@ bool CallPropThrown(void* prop, void* player);
 // caller reads an unresolved answer as no answer and never as a pass. Game thread.
 bool ReadIgnoreSave(void* prop, bool& out);
 bool ReadCanPickup(void* prop, bool& out);
+
+// The pure answer prop_hacksaw reads of the prop before it starts a cut (true: "Cannot saw this prop!"), the BP function
+// of that name on the prop's own class. False, `out` untouched, as above.
+bool ReadNotSawable(void* prop, bool& out);
 
 }  // namespace ue_wrap::prop

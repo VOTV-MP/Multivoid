@@ -1,6 +1,7 @@
-// coop/items/coingun_arbiter.cpp -- the host's half of a coin-gun sale: budget, range-check, resolve,
-// authorise, guard against replay, price from our own copy, mint through the game's own verb, watch
-// what was minted, and end what was paid for. The client's half (the gun verb bracket, the sale ask and
+// coop/items/coingun_arbiter.cpp -- the host's half of a coin-gun sale: shape, budget, a live asker, resolve,
+// authorise, not held by another, guard against replay, the gun in the asker's hand, price from our own copy, mint
+// through the game's own verb, watch what was minted, and end what was paid for. The client asks and the server alone
+// takes it, as MTA's pickup (reference/mtasa-blue/Server/mods/deathmatch/logic/CPickup.cpp:434-438). The client's half (the gun verb bracket, the sale ask and
 // the result the seller reads) is coingun_sync.cpp; the pickup is coingun_collect.cpp. Everything here
 // runs on the host, from the trust boundary, on the game thread.
 
@@ -16,10 +17,12 @@
 #include "coop/net/net_clock.h"       // NowMs: the budget's clock
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"   // the coin gun in the sender's hand
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"   // PerSlotState: the refusal throttle leaves with its sender
 #include "coop/player/remote_player.h"   // the sender's puppet body, its reach
 #include "coop/props/host_prop_end.h"   // the sold prop's end
+#include "coop/props/prop_hold.h"       // who holds or has reserved it
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
 
@@ -34,7 +37,6 @@
 
 #include <array>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -55,14 +57,18 @@ void* g_libCdo       = nullptr;   // Default__lib_C -- sellObject's context
 void* g_sellObjectFn = nullptr;
 void* g_sellFn       = nullptr;   // prop_coingun_C::sell
 int32_t g_offPropMesh = -1;       // Aprop_C::StaticMesh, resolved by name
-ue_wrap::CachedObjRef g_gunRef;   // a live gun instance, world-stamped
 
 std::atomic<unsigned long long> g_salesRefused{0};
+uint32_t g_malformed = 0;
 
-// A sender's budget of sales: the game has no cooldown on the trigger, and a player clearing a heap must
-// never meet it.
+// A sender's budget of sales, our addition: MTA bounds only a join's flood
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:163). The game has no cooldown on the trigger, and a player
+// clearing a heap must never meet it. The answers to a sender past it have a budget of their own, so a flood loses its
+// replies.
 constexpr coop::net::IntentBudget kSaleBudget{20.0f, 10.0f};
+constexpr coop::net::IntentBudget kTooFastReplyBudget{4.0f, 2.0f};
 coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_budget;
+coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_tooFastReplies;
 
 // The coins born while this host's own `sell` runs: their points, and whether all of them are under 25, the
 // value from which a coin is silver or gold. sell() grants its seller the achievement only for a mint of
@@ -109,27 +115,22 @@ std::unordered_map<std::wstring, ue_wrap::CachedObjRef> g_sold;
 // staleness budget absorbs.
 constexpr float kGunReachUU = 1000.0f;
 
+// The gun the sale runs on: the host's mirror of the coin gun in the sender's hand. `sell` is that gun's own function, and
+// its spawns and sounds take the gun as their world context. Null when the hand, as the hand lane applied it, holds no
+// coin gun, or the mirror of it is not built yet.
+void* SendersGun(coop::net::Session& s, uint8_t slot) {
+    // The hold was announced ahead of this ask on the one ordered lane; an owed state is applied now.
+    coop::hand_item::ApplyOwedNow(s, slot);
+    if (!coop::hand_item::HeldClassIs(slot, kGunClassName)) return nullptr;
+    void* gun = coop::hand_item::MirrorActorForSlot(slot);
+    return gun && R::ClassNameOf(gun) == kGunClassName ? gun : nullptr;   // not the mirror of the item before it
+}
 
-
-void* FindLiveGun() {
-    // `sell` reads no gun state and positions the coins from the sold prop's component, so any
-    // live instance behaves identically. Cached and walked only on a miss: the sale rate is the
-    // sender's, and FindObjectByClass is a full walk.
-    if (void* cached = g_gunRef.Get()) return cached;
-    // The miss is throttled too: a world with no gun (the ordinary world; the gun is placed in
-    // three maps) would otherwise re-walk on every packet. 250 ms collapses a burst to one walk and
-    // stays far below the time a person needs to buy a gun and fire it.
-    using Clock = std::chrono::steady_clock;
-    static Clock::time_point sLastMiss{};
-    const Clock::time_point now = Clock::now();
-    if (sLastMiss.time_since_epoch().count() != 0 &&
-        now - sLastMiss < std::chrono::milliseconds(250)) {
-        return nullptr;
-    }
-    void* found = R::FindObjectByClass(kGunClassName);
-    if (found) g_gunRef.Set(found);
-    else       sLastMiss = now;
-    return found;
+// A message this host does not act on, said at the first twenty and each fiftieth after: no honest peer sends one.
+void Drop(const char* why, int slot) {
+    ++g_malformed;
+    if (g_malformed <= 20 || g_malformed % 50 == 0)
+        UE_LOGW("coingun[host]: a CoinGunSell from slot %d dropped (%s); %u so far", slot, why, g_malformed);
 }
 
 // The host's answer. Every ask gets one, sold or refused, with the ask's number: the seller's prop stands
@@ -155,7 +156,7 @@ bool Refuse(coop::net::Session* s, uint8_t slot, uint32_t seq, coop::net::CoinGu
     SendResult(s, slot, seq, code, 0, false);
     // Per sender as well as per code: a global counter would let one peer's flood silence another's
     // first legitimate refusal.
-    constexpr size_t kCodes = static_cast<size_t>(coop::net::CoinGunResultCode::TooFast) + 1;
+    constexpr size_t kCodes = static_cast<size_t>(coop::net::CoinGunResultCode::Held) + 1;
     static coop::roster_ledger::PerSlotState<std::array<uint32_t, kCodes>> sSeen;
     const size_t ci = static_cast<size_t>(code) < kCodes ? static_cast<size_t>(code) : 0u;
     const unsigned si = slot < coop::players::kMaxPeers ? slot : 0u;
@@ -171,32 +172,39 @@ void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot) {
         UE_LOGW("coingun[host]: CoinGunSell received off the HOST -- dropping");
         return;
     }
-    if (!payload || len < static_cast<int>(sizeof(coop::net::CoinGunSellPayload))) {
-        UE_LOGW("coingun[host]: CoinGunSell payload too small (len=%d) -- dropping", len);
+    if (senderSlot >= coop::players::kMaxPeers) { Drop("a slot outside the table", senderSlot); return; }
+    if (!payload || len != static_cast<int>(sizeof(coop::net::CoinGunSellPayload))) {
+        Drop("a payload that is not a sale's size", senderSlot);
         return;
     }
     coop::net::CoinGunSellPayload p{};
     std::memcpy(&p, payload, sizeof(p));
+    if (p.key.len > sizeof(p.key.data)) { Drop("a key length the wire does not carry", senderSlot); return; }
 
     // The budget, before anything is looked up.
-    if (!g_budget[senderSlot < coop::players::kMaxPeers ? senderSlot : 0].Take(kSaleBudget, coop::net::NowMs())) {
-        if (Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::TooFast))
+    if (!g_budget[senderSlot].Take(kSaleBudget, coop::net::NowMs())) {
+        if (!g_tooFastReplies[senderSlot].Take(kTooFastReplyBudget, coop::net::NowMs()))
+            g_salesRefused.fetch_add(1, std::memory_order_relaxed);   // counted, not answered
+        else if (Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::TooFast))
             UE_LOGW("coingun[host]: REFUSED slot=%u sale #%u -- REASON=too-fast", senderSlot, p.seq);
+        return;
+    }
+    // A slot whose world is not up cannot be answered (the pre-world gate), and sells nothing.
+    if (!s->IsSlotWorldReady(senderSlot)) { Drop("a sender whose world is not ready", senderSlot); return; }
+    // A dead player sells nothing: it has no body to measure the gun's reach from, so the answer is that one.
+    if (coop::players::Registry::Get().LifeOf(senderSlot) == coop::players::PuppetLife::Dead) {
+        if (Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::TooFarAway))
+            UE_LOGW("coingun[host]: REFUSED slot=%u sale #%u -- REASON=the-asker-is-dead", senderSlot, p.seq);
         return;
     }
 
     // The artifact's name off the wire. WireKey's contract says the bytes beyond `len` are zero,
-    // and nothing on the wire enforces it: clamp the length and stop at the first NUL.
+    // and nothing on the wire enforces it: stop at the first NUL.
     std::wstring keyStr;
-    {
-        const uint8_t klen = (p.key.len <= sizeof(p.key.data))
-                                 ? p.key.len
-                                 : static_cast<uint8_t>(sizeof(p.key.data));
-        for (uint8_t i = 0; i < klen; ++i) {
-            const char ch = p.key.data[i];
-            if (ch == '\0') break;
-            keyStr.push_back(static_cast<wchar_t>(static_cast<unsigned char>(ch)));
-        }
+    for (uint8_t i = 0; i < p.key.len; ++i) {
+        const char ch = p.key.data[i];
+        if (ch == '\0') break;
+        keyStr.push_back(static_cast<wchar_t>(static_cast<unsigned char>(ch)));
     }
     const std::wstring artifact = ArtifactName(keyStr, p.elementId);
 
@@ -265,6 +273,16 @@ void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot) {
         }
     }
 
+    // A prop another player holds, hooks, throws or has reserved is not sold: it would end in his hands, or be taken and
+    // paid for. MTA's server checks the claimant before it acts (CGame.cpp:3152).
+    if (const coop::prop_hold::Holder holder = coop::prop_hold::WhoHolds(prop, senderSlot);
+        holder != coop::prop_hold::Holder::None) {
+        if (Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::Held))
+            UE_LOGW("coingun[host]: REFUSED slot=%u artifact='%ls' -- REASON=held (%s)", senderSlot, artifact.c_str(),
+                    coop::prop_hold::HolderWhy(holder));
+        return;
+    }
+
     // The consumption guard: was this exact artifact already minted for?
     {
         auto it = g_sold.find(artifact);
@@ -277,14 +295,12 @@ void OnReliable(const uint8_t* payload, int len, uint8_t senderSlot) {
         }
     }
 
-    void* gun = FindLiveGun();
+    void* gun = SendersGun(*s, senderSlot);
     if (!gun) {
         const bool logIt = Refuse(s, senderSlot, p.seq, coop::net::CoinGunResultCode::NoGun);
-        if (logIt) UE_LOGW("coingun[host]: REFUSED slot=%u artifact='%ls' -- REASON=no-live-coingun. Nothing in "
-                "our world can execute `sell` (the sender's hand mirror may have been stowed within "
-                "the RTT). We mint nothing rather than inventing an instance: a CDO executor "
-                "would mint ZERO coins anyway, since EX_Self is the WorldContextObject of every "
-                "deferred spawn inside `sell`.", senderSlot, artifact.c_str());
+        if (logIt) UE_LOGW("coingun[host]: REFUSED slot=%u artifact='%ls' -- REASON=no-coingun-in-hand (the hand lane "
+                "says '%ls'; the host's mirror of it is %p)", senderSlot, artifact.c_str(),
+                coop::hand_item::HeldClass(senderSlot).c_str(), coop::hand_item::MirrorActorForSlot(senderSlot));
         return;
     }
 
@@ -420,8 +436,9 @@ void OnDisconnectArbiter() {
     // Every world-scoped thing goes; the resolved class, function and CDO pointers are not
     // world-scoped and stay.
     g_sold.clear();
-    g_gunRef = ue_wrap::CachedObjRef{};
+    g_malformed = 0;
     for (int i = 0; i < g_budget.size(); ++i) g_budget[i].Reset();
+    for (int i = 0; i < g_tooFastReplies.size(); ++i) g_tooFastReplies[i].Reset();
     g_refusalLifted = false;
 }
 

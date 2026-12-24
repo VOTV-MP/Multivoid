@@ -99,4 +99,6 @@ bool ReadIgnoreSave(void* prop, bool& out) { return AskBool(prop, L"ignoreSave",
 
 bool ReadCanPickup(void* prop, bool& out) { return AskBool(prop, L"canPickup", L"return", out); }
 
+bool ReadNotSawable(void* prop, bool& out) { return AskBool(prop, L"isNotSawable", L"return", out); }
+
 }  // namespace ue_wrap::prop

@@ -107,8 +107,10 @@ Shooting a prop with the coin gun sells it: the game destroys the prop and mints
 material is their denomination. A client's shot sells nothing on its own machine: a watch on
 `lib_C::sellObject`, inside the gun's shot, cancels it with "not sold" and asks the host, naming
 the prop by key and numbering the ask. The host resolves the prop in its own world, prices it from
-its own copy, mints through the gun's own sell function and ends the sold prop on every machine,
-the seller's too; a sale it refuses leaves the prop where it stands. A second shot at a prop whose
+its own copy, mints through the sell function of the coin gun in the seller's hand (the host's
+mirror of it) and ends the sold prop on every machine, the seller's too; a sale it refuses leaves
+the prop where it stands. A prop another player holds, hooks or has reserved, a shot with no coin gun
+in the seller's hand on the host's side and a dead player's shot are refused. A second shot at a prop whose
 answer is awaited asks nothing, and an ask with no answer in 10 s ends. A sender has a budget of
 sales. The coins are host-owned world actors that the event-actor mirror carries, and whoever's
 body trips one on the host credits the host, a client's puppet included (`coop/items/coingun_sync`).

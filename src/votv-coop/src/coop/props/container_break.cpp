@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/element/registry.h"   // a cut's prop by its id
 #include "coop/net/intent_bucket.h"   // a sender's budget of breaks, and of replies
 #include "coop/net/net_clock.h"       // NowMs: the budgets' clock
 #include "coop/net/protocol.h"
@@ -89,8 +90,19 @@ coop::net::Session* Live() {
 }
 
 bool SameRequest(const Payload& a, const Payload& b) {
-    return a.op == b.op && a.key.len == b.key.len && a.fire == b.fire && a.sawn == b.sawn &&
+    return a.op == b.op && a.key.len == b.key.len && a.fire == b.fire && a.sawn == b.sawn && a.elementId == b.elementId &&
            std::memcmp(a.key.data, b.key.data, a.key.len) == 0;
+}
+
+// The host's prop a request names. A cut's element id comes first, and the key it also carries has to be that prop's:
+// the key alone would answer with whichever prop shares it. A request with no id is found by its key.
+void* NamedProp(const Payload& p, const std::wstring& key) {
+    if (!p.sawn || p.elementId == 0u || p.elementId == coop::element::kInvalidId) return coop::prop_key_index::Find(key);
+    if (!coop::element::Registry::IsAllowedHostAllocatedEid(p.elementId) &&
+        !coop::element::Registry::IsAllowedPeerAllocatedEid(p.elementId))
+        return nullptr;
+    void* prop = coop::element::LivePropActor(static_cast<coop::element::ElementId>(p.elementId));
+    return prop && KeyOf(prop) == key ? prop : nullptr;
 }
 
 // The prop's own physicsImpact component.
@@ -178,7 +190,7 @@ const char* ReasonName(uint8_t reason) {
     case coop::net::kContainerBreakOutOfReach:  return "the prop is out of the sender's reach";
     case coop::net::kContainerBreakTooFast:     return "the sender is past its budget";
     case coop::net::kContainerBreakNotReady:    return "the sender's world is not ready";
-    case coop::net::kContainerBreakNotTaken:    return "the host's call did not run, or the game does not saw its material";
+    case coop::net::kContainerBreakNotTaken:    return "the host's call did not run, or the game does not saw it";
     default:                                    return "a reason this build does not know";
     }
 }
@@ -241,8 +253,8 @@ void Refuse(coop::net::Session& s, int slot, const std::wstring& key, const Payl
 }
 
 // HOST: one request, judged in the order the checks cost. An impact is taken when the sender authors the container; a
-// cut when a hacksaw is in the sender's hand as the hand lane applied it (its target is the saw's, which need not be
-// authored, and any keyed prop may be sawn). Both stand within reach. A cut that passes is made here, whole
+// cut when the sender lives and a hacksaw is in its hand as the hand lane applied it (its target is the saw's, which need
+// not be authored, and any keyed prop may be sawn). Both stand within reach. A cut that passes is made here, whole
 // (coop/props/saw_cut_host), and answered Done.
 // A budget or a queue spent by an impact is dropped without a word (the bucket's contract: a sender past its budget
 // costs no answer); a cut's request is answered, since its saw waits for the word, and a reply has a budget of its own.
@@ -257,7 +269,13 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
     // The hacksaw drill's refused arm: every cut a client asks is refused.
     static const bool s_refuseAll = coop::config::ResolveFlag(coop::config_registry::rows::sawn_refuse_all);
     if (p.sawn && s_refuseAll) { Refuse(s, slot, key, p, coop::net::kContainerBreakNotTaken); return; }
-    void* c = coop::prop_key_index::Find(key);
+    // A dead player cuts nothing: it has no body to measure the saw's reach from, so the answer is that one.
+    if (p.sawn && coop::players::Registry::Get().LifeOf(static_cast<uint8_t>(slot)) == coop::players::PuppetLife::Dead) {
+        UE_LOGW("container_break: slot %d is dead -- its cut of '%ls' is not made", slot, key.c_str());
+        Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);
+        return;
+    }
+    void* c = NamedProp(p, key);
     if (!c || !R::IsLive(c) || (!p.sawn && !ci::IsContainer(c))) {
         Refuse(s, slot, key, p, coop::net::kContainerBreakNotFound);
         return;
@@ -381,10 +399,11 @@ bool RequestFromClient(void* owner, bool fire) {
     return true;
 }
 
-bool RequestSaw(const std::wstring& propKey) {
+bool RequestSaw(const std::wstring& propKey, uint32_t elementId) {
     if (propKey.empty() || propKey.size() >= sizeof(coop::net::WireKey::data)) return false;
     Payload p{};
     coop::net::WireKeyFromString(propKey, p.key);
+    p.elementId = elementId;
     p.op = coop::net::kContainerBreakAsk;
     p.sawn = 1;
     const Put put = Enqueue(p);

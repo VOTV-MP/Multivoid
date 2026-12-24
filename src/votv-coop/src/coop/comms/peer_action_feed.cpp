@@ -32,9 +32,9 @@ constexpr Row kRows[] = {
     {Action::UsingDevice, L10N_MARK("%1$s is using %2$s"), nullptr, Kind::Name},
     {Action::SoldFor, L10N_MARK_N("%1$s sold it for %2$lld point (the host's price)",
                                   "%1$s sold it for %2$lld points (the host's price)"), Kind::Count},
-    {Action::SellNoSuchProp, L10N_MARK("%1$s could not sell that, and the item stays: the host does not have it"), nullptr, Kind::None},
+    {Action::SellNoSuchProp, L10N_MARK("%1$s could not sell that: the host does not have it"), nullptr, Kind::None},
     {Action::SellAlreadySold, L10N_MARK("%1$s could not sell that, and the item stays: it was already sold"), nullptr, Kind::None},
-    {Action::SellNoGun, L10N_MARK("%1$s could not sell that, and the item stays: no coin gun exists in the host's world"), nullptr,
+    {Action::SellNoGun, L10N_MARK("%1$s could not sell that, and the item stays: the host does not see a coin gun in your hand"), nullptr,
      Kind::None},
     {Action::SellNotSellable, L10N_MARK("%1$s could not sell that, and the item stays: the host's store will not take it"), nullptr,
      Kind::None},
@@ -43,6 +43,8 @@ constexpr Row kRows[] = {
     {Action::SellTooFarAway, L10N_MARK("%1$s could not sell that, and the item stays: the host does not see you next to it"), nullptr,
      Kind::None},
     {Action::SellTooFast, L10N_MARK("%1$s could not sell that, and the item stays: too many sales at once"), nullptr,
+     Kind::None},
+    {Action::SellHeld, L10N_MARK("%1$s could not sell that, and the item stays: somebody is holding it"), nullptr,
      Kind::None},
     {Action::SellRefused, L10N_MARK("%1$s could not sell that, and the item stays"), nullptr, Kind::None},
     {Action::OrderTooMany, L10N_MARK("%1$s could not order: too many items in one order"), nullptr, Kind::None},
@@ -100,6 +102,7 @@ coop::hint_feed::Kind KindOf(Action a) {
     case Action::SellNotSellable:
     case Action::SellHostInternal:
     case Action::SellTooFarAway:
+    case Action::SellHeld:
     case Action::SellRefused:
     case Action::OrderTooMany:
     case Action::OrderUnknownItem:

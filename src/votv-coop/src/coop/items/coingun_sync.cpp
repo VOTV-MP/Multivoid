@@ -228,6 +228,7 @@ coop::peer_action_feed::Action RefusalAction(coop::net::CoinGunResultCode code) 
         case coop::net::CoinGunResultCode::HostInternal: return A::SellHostInternal;
         case coop::net::CoinGunResultCode::TooFarAway:   return A::SellTooFarAway;
         case coop::net::CoinGunResultCode::TooFast:      return A::SellTooFast;
+        case coop::net::CoinGunResultCode::Held:         return A::SellHeld;
         case coop::net::CoinGunResultCode::Sold:         break;
     }
     return A::SellRefused;

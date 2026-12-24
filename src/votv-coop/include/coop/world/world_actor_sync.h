@@ -114,11 +114,8 @@ unsigned int MaterializingEid();
 
 // The actor this thread is materialising, or null before the deferred begin has produced it
 // (and outside the window). Published between the deferred begin and the finish, exactly
-// the gap the actor exists in but its mirror row does not. This is what makes the window
-// answerable about an actor: the window predicate takes no actor, so a consumer that ORs it
-// into an is-this-a-mirror test is really asking whether some mirror is being born, and
-// during any materialisation every unrelated coin, prop or pile a player touches answers
-// yes. Compare against this instead.
+// the gap the actor exists in but its mirror row does not. An is-this-a-mirror test compares
+// its actor against this one.
 void* MaterializingActor();
 
 // Publish the actor into the open window. Called by the mirror path only, once, after the

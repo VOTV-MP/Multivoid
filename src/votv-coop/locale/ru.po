@@ -164,13 +164,13 @@ msgstr "Игрок %1$s не смог это продать, и предмет �
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that, and the item stays: no coin gun exists in the host's world"
-msgstr "Игрок %1$s не смог это продать, и предмет остаётся: в мире хоста нет монетной пушки"
+msgid "%1$s could not sell that, and the item stays: somebody is holding it"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся: кто-то его держит"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that, and the item stays: the host does not have it"
-msgstr "Игрок %1$s не смог это продать, и предмет остаётся: у хоста этого нет"
+msgid "%1$s could not sell that, and the item stays: the host does not see a coin gun in your hand"
+msgstr "Игрок %1$s не смог это продать, и предмет остаётся: хост не видит в вашей руке монетную пушку"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
@@ -191,6 +191,11 @@ msgstr "Игрок %1$s не смог это продать, и предмет �
 #, c-format
 msgid "%1$s could not sell that, and the item stays: too many sales at once"
 msgstr "Игрок %1$s не смог это продать, и предмет остаётся: слишком много продаж сразу"
+
+#: src/coop/comms/peer_action_feed.cpp
+#, c-format
+msgid "%1$s could not sell that: the host does not have it"
+msgstr "Игрок %1$s не смог это продать: у хоста этого нет"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format

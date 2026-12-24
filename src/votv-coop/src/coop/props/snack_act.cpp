@@ -7,10 +7,10 @@
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
+#include "coop/props/host_prop_end.h"
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/props/prop_snapshot.h"
-#include "coop/props/remote_prop.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/snack.h"
@@ -196,18 +196,15 @@ bool ResendOff() {
 void EndOnEveryPeer(coop::net::Session* s, void* actor, const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     if (!BirthWrapper(actor))
         UE_LOGE("snack_act: eid %u -- the last use's wrapper could not be born on the host", static_cast<unsigned>(p.eid));
-    ue_wrap::CachedObjRef before;
-    before.Set(actor);
-    coop::net::PropDestroyPayload dp{};
-    dp.elementId = p.eid;
-    coop::remote_prop::DestroyJudged(dp, senderSlot, coop::net::PropActFamily::Use);
-    if (before.Is(actor)) {
+    // Named by its eid alone, so no sibling that shares a key answers for it. A requester whose copy ended already has
+    // nothing to destroy; one whose copy lived has it destroyed here.
+    coop::host_prop_end::Ending ending;
+    ending.prop.Set(actor);
+    ending.payload.elementId = p.eid;
+    if (!coop::host_prop_end::End(*s, ending, senderSlot, coop::net::PropActFamily::Use,
+                                  p.committed == 1 ? senderSlot : -1))
         UE_LOGE("snack_act: the host could not destroy eid %u for slot %u -- the snack stands", static_cast<unsigned>(p.eid),
                 static_cast<unsigned>(senderSlot));
-        return;
-    }
-    // A requester whose copy ended already has nothing to destroy; one whose copy lived has it destroyed here.
-    s->SendReliable(coop::net::ReliableKind::PropDestroy, &dp, sizeof(dp), p.committed == 1 ? senderSlot : -1);
 }
 
 }  // namespace

@@ -3161,15 +3161,16 @@ inline constexpr uint8_t kContainerBreakNoSaw       = 3;   // a cut, with no hac
 inline constexpr uint8_t kContainerBreakOutOfReach  = 4;   // the container is not within the sender's reach
 inline constexpr uint8_t kContainerBreakTooFast     = 5;   // the sender is past its budget, or its queue of requests is full
 inline constexpr uint8_t kContainerBreakNotReady    = 6;   // the sender's world was not ready
-inline constexpr uint8_t kContainerBreakNotTaken    = 7;   // the host's call did not run, or the saw does not take its material
+inline constexpr uint8_t kContainerBreakNotTaken    = 7;   // the host's call did not run, or the game does not saw it
 struct ContainerBreakPayload {
     WireKey key;       // 32 -- the container's Key, or for a cut the sawn prop's
+    uint32_t elementId;   // 4 -- a cut's prop by its element id, 0 when the client holds none; 0 for a hit or a fire
     uint8_t op;        // 1 -- kContainerBreakAsk, kContainerBreakRefused or kContainerBreakDone
     uint8_t fire;      // 1 -- a fireDamage (1) or an impactDamage (0); the request's, echoed by a refusal
     uint8_t sawn;      // 1 -- 1: the hacksaw's cut, which the host makes; always 1 on an op 3
     uint8_t reason;    // 1 -- kContainerBreak* on an op 2; 0 on an op 1 and an op 3
 };
-static_assert(sizeof(ContainerBreakPayload) == 36, "ContainerBreakPayload must be 36 bytes");
+static_assert(sizeof(ContainerBreakPayload) == 40, "ContainerBreakPayload must be 40 bytes");
 
 // One message of the drill filler (DevLoadFiller): its place in the run and the run's length; the rest is fill.
 struct DevLoadFillerPayload {
@@ -4965,13 +4966,14 @@ enum class CoinGunResultCode : uint8_t {
     Sold          = 1,  // minted; `points` is the price the host derived from ITS copy
     NoSuchProp    = 2,  // neither the key nor the eid resolves to a live prop in the host's world
     AlreadySold   = 3,  // this exact artifact was already minted for and has not died yet
-    NoGun         = 4,  // no live, world-placed prop_coingun_C exists to execute the mint
+    NoGun         = 4,  // the sender's hand holds no prop_coingun_C on the host's side, the gun the sale runs on
     NotSellable   = 5,  // the host's own sellObject said sold=0 for this prop's name
     HostInternal  = 6,  // a reflection resolve / dispatch on the host failed -- our bug, not theirs
     TooFarAway    = 7,  // the named prop is not within the sender's reach: the gun traces 10 m from the sender's
                         // own camera, so anything farther is an enumeration, not a sale. Also the answer when the
                         // sender has no live puppet to measure against (fail closed)
     TooFast       = 8,  // the sender's budget of sales is spent
+    Held          = 9,  // another player holds, hooks or has reserved the prop
 };
 
 struct CoinGunResultPayload {

@@ -160,12 +160,12 @@ msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that, and the item stays: no coin gun exists in the host's world"
+msgid "%1$s could not sell that, and the item stays: somebody is holding it"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s could not sell that, and the item stays: the host does not have it"
+msgid "%1$s could not sell that, and the item stays: the host does not see a coin gun in your hand"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp
@@ -186,6 +186,11 @@ msgstr ""
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
 msgid "%1$s could not sell that, and the item stays: too many sales at once"
+msgstr ""
+
+#: src/coop/comms/peer_action_feed.cpp
+#, c-format
+msgid "%1$s could not sell that: the host does not have it"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp

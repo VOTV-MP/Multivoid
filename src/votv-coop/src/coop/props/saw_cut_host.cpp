@@ -9,6 +9,8 @@
 #include "prop_act_kit.h"   // SpawnRow: the host's spawn of a prop row, which reaches every player
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_events.h"   // ReadNotSawable
+#include "ue_wrap/actors/prop_gather.h"   // ReadPropData
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/types.h"
@@ -56,6 +58,18 @@ ue_wrap::FVector ScatterPoint(const ue_wrap::FVector& origin, const ue_wrap::FVe
     return at;
 }
 
+// Why the game's saw would not start on the host's copy, or null: the gates of playerHandUse_LMB beside the material's.
+// The game asks the mesh whether it simulates, which a static or frozen prop does not; here the two flags say it, and
+// never the mesh, which a copy a client placed may leave at rest. A fact that does not read is a refusal.
+const char* NotStarted(void* prop) {
+    if (ue_wrap::prop::IsStatic(prop) || ue_wrap::prop::IsFrozen(prop)) return "static or frozen";
+    ue_wrap::prop_gather::PropDataFlags data{};
+    if (!ue_wrap::prop_gather::ReadPropData(prop, data) || !data.heavy) return "not heavy, or its data did not read";
+    bool notSawable = false;
+    if (!ue_wrap::prop::ReadNotSawable(prop, notSawable) || notSawable) return "its class cannot be sawn, or did not answer";
+    return nullptr;
+}
+
 }  // namespace
 
 uint8_t Cut(coop::net::Session& session, int slot, void* prop, const std::wstring& key) {
@@ -65,7 +79,11 @@ uint8_t Cut(coop::net::Session& session, int slot, void* prop, const std::wstrin
                 coop::prop_hold::HolderWhy(holder), slot);
         return coop::net::kContainerBreakNotFound;
     }
-    void* mesh = ue_wrap::prop::GetStaticMesh(prop);
+    void* mesh = ue_wrap::prop::GetStaticMesh(prop);   // null for an actor that is no prop: none of its flags is read
+    if (const char* why = mesh ? NotStarted(prop) : "not a prop with a mesh") {
+        UE_LOGW("saw_cut_host: slot %d's cut of '%ls' is not made: %s", slot, key.c_str(), why);
+        return coop::net::kContainerBreakNotTaken;
+    }
     const std::wstring surface = ue_wrap::static_mesh_asset::SurfaceName(mesh);
     const wchar_t* scrap = ScrapOf(surface);
     void* root = ue_wrap::engine::RootComponentOf(prop);
