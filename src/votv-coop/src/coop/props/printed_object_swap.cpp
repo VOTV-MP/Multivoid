@@ -67,6 +67,7 @@ struct Copy {
     Shown shown = Shown::Box;
     fs::path root;                   // Shown::Host: the asset folder it was loaded from
     bool ran = false;                // this actor's one load has run
+    bool stale = false;              // what it shows was built for another model: made again whatever stands
 };
 struct Want {
     Shown shown = Shown::Box;
@@ -229,6 +230,7 @@ void* Raise(uint32_t eid, Copy& c, void* actor, const Want& w, const Pose& pose)
         }
     }
     bool built = model;
+    c.stale = false;
     if (model) {
         c.shown = w.shown;
         c.root = w.root;
@@ -293,7 +295,9 @@ void KeepCopyState(const N::PrintedStatePayload& p, const std::wstring& name) {
     const bool other = c.state.hash != p.hash || c.name != name;
     c.state = p;
     c.name = name;
-    if (other) g_queue.insert(p.eid);
+    if (!other) return;
+    c.stale = true;
+    g_queue.insert(p.eid);
 }
 
 void ForgetCopy(uint32_t eid) {
@@ -339,7 +343,7 @@ void CopiesTick() {
         }
         Copy& c = found->second;
         const Want w = WantOf(c);
-        if (w.shown == c.shown && w.root == c.root) {
+        if (!c.stale && w.shown == c.shown && w.root == c.root) {
             it = g_queue.erase(it);
             continue;
         }
