@@ -286,10 +286,6 @@ void Swap() {
         Fail("the hand lost the object after its model landed");
         return;
     }
-    if (sb.s.hulls != 1 || sc.s.hulls != 1) {
-        Fail("the held one carries %d hull(s) and the flying one %d, not one each", sb.s.hulls, sc.s.hulls);
-        return;
-    }
     if (!Same('b', sb) || !Same('c', sc)) {
         if (!Ended()) Late("the host's shapes of the second model were never said");
         return;

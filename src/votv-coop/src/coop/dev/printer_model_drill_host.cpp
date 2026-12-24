@@ -452,7 +452,7 @@ void HostStep(coop::net::Session& s) {
         const char* const done = arm == Arm::Print ? "done kept" : arm == Arm::Join ? "done join" : arm == Arm::Off ? "done off" : "done bad";
         if (Seen(done))
             Pass(arm == Arm::Print  ? "a box, the model while it printed, the product a model; landed in the hand and in flight "
-                                      "with one hull; the guest came back with no byte asked; with no guest, before any joined "
+                                      "with the host's hulls alone; the guest came back with no byte asked; with no guest, before any joined "
                                       "and through a whole print after the last left, no model folder was read"
                  : arm == Arm::Join ? "the window listed pictures and models, the running job's mirror showed its model, and "
                                       "models yes and pictures no held over a reopen"

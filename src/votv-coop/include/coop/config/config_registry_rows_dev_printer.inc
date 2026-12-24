@@ -36,7 +36,7 @@ CFG_FLAG(prn_resolver_off, "prn_resolver_off", "dev", false, "VOTVCOOP_PRN_RESOL
     "player's own asset folder, which holds no such model: the load builds nothing and the copy stays a box.")
 CFG_FLAG(prn_hull_keep, "prn_hull_keep", "dev", false, "VOTVCOOP_PRN_HULL_KEEP",
     "Developer red arm of the printer model drill (a guest): never set. A box that turns into the model keeps its sections "
-    "and collision, so the copy carries two hulls and the drill must say FAIL.")
+    "and collision, so the copy carries one hull more than the host's and the drill must say FAIL.")
 CFG_ENUM(printer_model_drill, "printer_model_drill", "dev", "none", "none|print|join|off|bad", "VOTVCOOP_PRINTER_MODEL_DRILL",
     "Drill (BOTH peers, default none; run with mp.py smoke --host-fresh, new_game_rules=customContent=1, each peer its own "
     "rig_asset_folder, the guest's holding no model; ends on rig: VERDICT printer-model-drill PASS, FAIL or INVALID): the host's "
