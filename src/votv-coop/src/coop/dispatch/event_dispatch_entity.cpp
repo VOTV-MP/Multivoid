@@ -27,6 +27,7 @@
 #include "coop/world/world_actor_sync.h"  // the world-actor mirror receivers
 #include "coop/creatures/piramid_sync.h"      // the PyramidGather receiver
 #include "coop/creatures/geom_octa_relay.h"   // the Geom Octa's decisions replayed on a client
+#include "coop/creatures/creature_show_copy.h"  // a host creature's show, played on its mirror
 #include "coop/creatures/creature_show_wire.h"  // CreatureShow's check
 #include "coop/props/prop_nametag.h"      // a prop's nametag, the host's
 #include "coop/creatures/orb_authority.h"     // the black orb's encounter, judged by the host
@@ -549,9 +550,11 @@ bool HandleEntityEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::CreatureShow: {
-        // HOST->CLIENT: what a host creature showed, checked before anything it names is looked up.
+        // HOST->CLIENT: what a host creature showed, checked before anything it names is looked up, and posted as
+        // EntitySpawn's body is, so it runs behind its spawn.
         net::CreatureShowPayload p{};
         if (!::coop::creature_show_wire::Take(msg.payload, msg.payloadLen, p)) break;
+        ue_wrap::game_thread::Post([p] { ::coop::creature_show_copy::OnShow(p); });
         break;
     }
     case net::ReliableKind::OrbEvent: {

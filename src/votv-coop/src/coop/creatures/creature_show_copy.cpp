@@ -1,0 +1,300 @@
+// coop/creatures/creature_show_copy.cpp -- see coop/creatures/creature_show_copy.h.
+
+#include "coop/creatures/creature_show_copy.h"
+
+#include "coop/creatures/creature_show_table.h"
+#include "coop/creatures/npc_mirror_brain.h"
+#include "coop/element/mirror_defer.h"
+#include "coop/element/mirror_manager.h"
+#include "coop/element/mirror_managers.h"  // NpcMirrors
+#include "coop/element/npc.h"
+#include "coop/net/session.h"
+#include "npc_mirror_families.h"  // ParkedFamilyOf, the row's look
+
+#include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/creature_presenter.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_anim.h"
+#include "ue_wrap/engine/engine_audio.h"
+#include "ue_wrap/engine/world_identity.h"
+
+#include <cstring>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace coop::creature_show_copy {
+namespace {
+
+namespace N = coop::net;
+namespace R = ue_wrap::reflection;
+namespace T = coop::creature_show_table;
+namespace CP = ue_wrap::creature_presenter;
+
+constexpr size_t kMaxHeldCreatures = 64;
+constexpr size_t kMaxHeld = 16;  // states held for one creature
+constexpr float kNear = 10000.f;  // 100 m: how far from the copy a show's place may be
+
+// Why a show that passed the receive check was not played.
+enum class Miss : uint8_t {
+    NoCopy, NotAMirror, NoLists, Tag, Index, Component, Section, Far, Look, HeldFull, Failed, Count
+};
+constexpr const char* kMissName[static_cast<int>(Miss::Count)] = {
+    "no copy is bound for an act",      "the actor is no marked mirror of a parked family",
+    "the class has no lists",           "the class's lists differ",
+    "an index is outside the list or of another kind", "the component is missing or another",
+    "the montage has no such section",  "the place is far from the copy",
+    "no such look or a value outside its range", "too many states are held",
+    "the engine's call did not run"};
+
+N::Session* g_session = nullptr;  // taken at Install; game thread
+uint32_t g_missed[static_cast<int>(Miss::Count)] = {};
+uint32_t g_heldDropped = 0;
+std::unordered_set<void*> g_tagSaid;  // classes whose lists differ, each said once
+
+// eid -> the states waiting for its copy, the newest of each place.
+std::unordered_map<uint32_t, std::vector<N::CreatureShowPayload>> g_held;
+
+void Refuse(Miss why, const N::CreatureShowPayload& p) {
+    const uint32_t n = ++g_missed[static_cast<int>(why)];
+    if (n != 1 && n != 2 && n != 4 && n != 8) return;
+    UE_LOGW("creature_show: CLIENT eid=%u op=%u not played -- %s (%u so far)", p.eid, static_cast<unsigned>(p.op),
+            kMissName[static_cast<int>(why)], n);
+}
+
+// The live marked mirror of the host's creature `eid`, or null.
+void* MirrorActor(uint32_t eid) {
+    coop::element::Npc* const el = coop::element::NpcMirrors().Get(static_cast<coop::element::ElementId>(eid));
+    return el && el->IsMirror() ? el->LiveActor() : nullptr;
+}
+
+bool IsState(const N::CreatureShowPayload& p) {
+    return p.op == N::kCreatureShowMontage || p.op == N::kCreatureShowAudioStop || p.op == N::kCreatureShowLook ||
+           (p.op == N::kCreatureShowAudioPlay && (p.flags & N::kCreatureShowLooping) != 0);
+}
+
+// Which of a creature's states a message replaces: a montage or a sound by its component, a look by its place.
+uint32_t PlaceOf(const N::CreatureShowPayload& p) {
+    if (p.op == N::kCreatureShowMontage) return 0x10000u | p.component;
+    if (p.op == N::kCreatureShowLook) return 0x30000u | p.section;
+    return 0x20000u | p.component;
+}
+
+void Hold(const N::CreatureShowPayload& p) {
+    auto it = g_held.find(p.eid);
+    if (it == g_held.end()) {
+        if (g_held.size() >= kMaxHeldCreatures) {
+            ++g_heldDropped;
+            Refuse(Miss::HeldFull, p);
+            return;
+        }
+        it = g_held.emplace(p.eid, std::vector<N::CreatureShowPayload>{}).first;
+        UE_LOGI("creature_show: CLIENT eid=%u has no bound copy -- its states wait for the bind", p.eid);
+    }
+    std::vector<N::CreatureShowPayload>& states = it->second;
+    const uint32_t place = PlaceOf(p);
+    for (auto s = states.begin(); s != states.end(); ++s) {
+        if (PlaceOf(*s) != place) continue;
+        states.erase(s);
+        break;
+    }
+    if (states.size() >= kMaxHeld) {
+        ++g_heldDropped;
+        Refuse(Miss::HeldFull, p);
+        return;
+    }
+    states.push_back(p);
+}
+
+float DistanceSquared(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
+    const float x = a.X - b.X, y = a.Y - b.Y, z = a.Z - b.Z;
+    return x * x + y * y + z * z;
+}
+
+// The asset at `index` of the lists, of the kind asked; null otherwise.
+void* AssetAt(const T::Lists& lists, uint16_t index, T::AssetKind kind) {
+    if (index >= lists.assets.size() || lists.assets[index].kind != kind) return nullptr;
+    void* const object = lists.assets[index].object;
+    return R::IsLive(object) ? object : nullptr;
+}
+
+// The live component the mirror holds in the lists' member `index`; null otherwise.
+void* ComponentAt(const T::Lists& lists, void* mirror, uint8_t index) {
+    if (index >= lists.components.size()) return nullptr;
+    void* const component =
+        *reinterpret_cast<void**>(static_cast<uint8_t*>(mirror) + lists.components[index].offset);
+    return component && R::IsLive(component) ? component : nullptr;
+}
+
+void ApplyLook(void* mirror, const coop::npc_mirror_brain::Family& family, const N::CreatureShowPayload& p) {
+    using Look = coop::npc_mirror_brain::Look;
+    if (p.section >= family.lookCount) return Refuse(Miss::Look, p);
+    const Look& look = family.looks[p.section];
+    if (p.value < look.min || p.value > look.max) return Refuse(Miss::Look, p);
+    if (look.kind == Look::Kind::ActorHidden) {
+        coop::mirror_defer::SetHostHidden(p.eid, mirror, p.value != 0);
+    } else {
+        void* target = mirror;
+        if (look.where == Look::Where::Anim) {
+            static R::InstanceOffset s_mesh{L"Mesh"};
+            const int32_t off = s_mesh.Of(mirror);
+            void* const mesh = off < 0 ? nullptr : *reinterpret_cast<void**>(static_cast<uint8_t*>(mirror) + off);
+            target = ue_wrap::anim::AnimInstanceOf(mesh);
+        }
+        const bool written = target && (look.kind == Look::Kind::Bool
+                                            ? ue_wrap::field_io::WriteBoolProperty(target, look.property, p.value != 0)
+                                            : ue_wrap::field_io::WriteIntProperty(target, look.property, p.value));
+        if (!written) return Refuse(Miss::Failed, p);
+    }
+    if (look.after && !ue_wrap::component_calls::CallParamlessNamed(mirror, look.after)) Refuse(Miss::Failed, p);
+}
+
+// Play `p` on `mirror`. Every index is checked against the mirror's own class before anything is done with it.
+void Apply(void* mirror, const N::CreatureShowPayload& p) {
+    const coop::npc_mirror_brain::Family* const family =
+        coop::npc_mirror_brain::IsMarkedMirror(mirror)
+            ? coop::npc_mirror_brain::ParkedFamilyOf(R::ClassOf(mirror))
+            : nullptr;
+    if (!family) return Refuse(Miss::NotAMirror, p);
+    void* const cls = R::ClassOf(mirror);
+    const T::Lists* const lists = T::Of(cls);
+    if (!lists) return Refuse(Miss::NoLists, p);
+    if (p.tag != lists->tag) {
+        if (g_tagSaid.insert(cls).second)
+            UE_LOGW("creature_show: CLIENT the lists of %ls differ from the host's (tag %04x, %04x here) -- its "
+                    "shows are not played (said once)", R::ToString(R::NameOf(cls)).c_str(),
+                    static_cast<unsigned>(p.tag), static_cast<unsigned>(lists->tag));
+        return Refuse(Miss::Tag, p);
+    }
+    if (p.op == N::kCreatureShowLook) return ApplyLook(mirror, *family, p);
+
+    ue_wrap::FVector place{p.place[0], p.place[1], p.place[2]};
+    bool ran = false;
+    switch (p.op) {
+    case N::kCreatureShowSoundAt:
+    case N::kCreatureShowEffectAt: {
+        ue_wrap::FVector at{};
+        if (!ue_wrap::engine::TryGetActorLocation(mirror, at) || DistanceSquared(at, place) > kNear * kNear)
+            return Refuse(Miss::Far, p);
+        const bool sound = p.op == N::kCreatureShowSoundAt;
+        void* const asset = AssetAt(*lists, p.asset, sound ? T::AssetKind::Sound : T::AssetKind::Effect);
+        if (!asset) return Refuse(Miss::Index, p);
+        if (sound) {
+            void* attenuation = nullptr;
+            if (p.atten != N::kCreatureShowNone) {
+                attenuation = AssetAt(*lists, p.atten, T::AssetKind::Attenuation);
+                if (!attenuation) return Refuse(Miss::Index, p);
+            }
+            ue_wrap::engine::PlaySoundAtLocation(mirror, asset, place, attenuation, p.volume, p.pitch);
+            ran = true;
+        } else {
+            const ue_wrap::FRotator turn{p.turn[0], p.turn[1], p.turn[2]};
+            const ue_wrap::FVector scale{p.scale[0], p.scale[1], p.scale[2]};
+            ran = CP::SpawnEffectAt(mirror, asset, place, turn, scale);
+        }
+        break;
+    }
+    case N::kCreatureShowMontage: {
+        void* const montage = AssetAt(*lists, p.asset, T::AssetKind::Montage);
+        if (!montage) return Refuse(Miss::Index, p);
+        void* const mesh = ComponentAt(*lists, mirror, p.component);
+        if (!mesh || !CP::IsMeshComponent(mesh)) return Refuse(Miss::Component, p);
+        R::FName section{};
+        if (p.section != N::kCreatureShowNone) {
+            if (p.section >= CP::MontageSections(montage)) return Refuse(Miss::Section, p);
+            section = CP::MontageSectionName(montage, p.section);
+        }
+        ran = CP::PlayMontage(mesh, montage, p.pitch, p.position, section);
+        break;
+    }
+    case N::kCreatureShowAudioPlay:
+    case N::kCreatureShowAudioStop: {
+        void* const audio = ComponentAt(*lists, mirror, p.component);
+        if (!audio || !CP::IsAudioComponent(audio)) return Refuse(Miss::Component, p);
+        if (p.op == N::kCreatureShowAudioStop) {
+            ran = CP::StopAudio(audio);
+            break;
+        }
+        void* sound = nullptr;
+        if (p.asset != N::kCreatureShowNone) {
+            sound = AssetAt(*lists, p.asset, T::AssetKind::Sound);
+            if (!sound) return Refuse(Miss::Index, p);
+        }
+        ran = CP::PlayAudio(audio, sound, p.volume, p.pitch, (p.flags & N::kCreatureShowRestart) != 0);
+        break;
+    }
+    case N::kCreatureShowBurst: {
+        if (DistanceSquared(place, ue_wrap::FVector{}) > kNear * kNear) return Refuse(Miss::Far, p);
+        void* const particle = ComponentAt(*lists, mirror, p.component);
+        if (!particle || !CP::IsParticleComponent(particle)) return Refuse(Miss::Component, p);
+        ran = CP::Burst(particle, place, (p.flags & N::kCreatureShowRestart) != 0);
+        break;
+    }
+    default:
+        break;
+    }
+    if (!ran) Refuse(Miss::Failed, p);
+}
+
+void DropHeld() {
+    g_held.clear();
+    coop::mirror_defer::ForgetAllHostHidden();
+}
+
+void OnWorldChange() noexcept { DropHeld(); }
+
+}  // namespace
+
+void Install(N::Session* session) {
+    g_session = session;
+    static bool s_listening = false;
+    if (!s_listening) s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+}
+
+void OnShow(const N::CreatureShowPayload& p) {
+    N::Session* const s = g_session;
+    if (!s || !s->connected() || s->role() != N::Role::Client) return;
+    if (void* const mirror = MirrorActor(p.eid)) return Apply(mirror, p);
+    if (IsState(p)) return Hold(p);
+    Refuse(Miss::NoCopy, p);
+}
+
+void OnMirrorBound(uint32_t eid) {
+    const auto it = g_held.find(eid);
+    if (it == g_held.end()) return;
+    void* const mirror = MirrorActor(eid);
+    if (!mirror) {
+        UE_LOGW("creature_show: CLIENT eid=%u has no live copy at its bind -- its states stay held", eid);
+        return;
+    }
+    const std::vector<N::CreatureShowPayload> states = std::move(it->second);
+    g_held.erase(it);
+    UE_LOGI("creature_show: CLIENT eid=%u bound -- %zu held state(s) played", eid, states.size());
+    for (const N::CreatureShowPayload& p : states) Apply(mirror, p);
+}
+
+void OnMirrorEnded(uint32_t eid) {
+    if (!g_held.empty()) g_held.erase(eid);
+    coop::mirror_defer::ForgetHostHidden(eid);
+}
+
+void OnDisconnect() {
+    uint32_t missed = 0;
+    for (uint32_t& n : g_missed) {
+        missed += n;
+        n = 0;
+    }
+    if (missed > 0 || !g_held.empty())
+        UE_LOGI("creature_show: CLIENT session end -- %u show(s) not played (%u state(s) past the hold's bounds), %zu "
+                "creature(s) still held", missed, g_heldDropped, g_held.size());
+    g_heldDropped = 0;
+    g_tagSaid.clear();
+    DropHeld();
+}
+
+}  // namespace coop::creature_show_copy

@@ -13,4 +13,8 @@ namespace ue_wrap::anim {
 // told apart). Game thread.
 bool IsAnyMontagePlaying(void* skeletalMeshComponent);
 
+// The animation instance of `skeletalMeshComponent` (USkeletalMeshComponent::GetAnimInstance), when live; null on a
+// null or dead component, a component with no instance, or a function that does not resolve. Game thread.
+void* AnimInstanceOf(void* skeletalMeshComponent);
+
 }  // namespace ue_wrap::anim

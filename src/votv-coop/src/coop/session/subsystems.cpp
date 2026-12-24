@@ -229,6 +229,7 @@
 #include "coop/building/building_join.h"  // and the pieces the host lost since its save was cut
 #include "coop/building/building_lifecycle.h"  // the building lane's session
 #include "coop/creatures/creature_births.h"  // a guest's game bears no creature of its own
+#include "coop/creatures/creature_show_copy.h"  // what a host creature showed, on its mirror
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_prop_adoption.h"
 #include "coop/creatures/npc_mirror.h"
@@ -323,6 +324,7 @@ void Install(coop::net::Session& session) {
     coop::firefly_sync::Install(&session);  // peer-symmetric ambient firefly mirror (each peer captures+shares its own)
     coop::subsystems::world_events::Install(session);  // the ambient births, creatures and fixtures, the event cues, the scheduled and active events, the creature events
     coop::npc_mirror_brain::Install();  // a parked family's mirrors: the graph watches and the end of a mirror's mark
+    coop::creature_show_copy::Install(&session);  // the states held for a mirror go with the world
     coop::wisp_field::Install(&session);  // the blue wisp's field: each machine lifts its own player
     coop::wisp_touch::Install(&session);  // the other wisps' touch of a guest: the host sees it, the guest runs it
     coop::alarm_sync::Install(&session);  // base radar alarm shared-world toggle (a 1 Hz active poll on both roles)

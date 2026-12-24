@@ -73,6 +73,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/engine_component.cpp
     src/ue_wrap/engine/component_template.cpp
     src/ue_wrap/engine/emitter_attach.cpp
+    src/ue_wrap/engine/creature_presenter.cpp
     src/ue_wrap/engine/engine_anim.cpp
     src/ue_wrap/engine/engine_procmesh.cpp
     src/ue_wrap/engine/engine_timeline.cpp

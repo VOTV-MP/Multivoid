@@ -1,0 +1,43 @@
+// ue_wrap/engine/creature_presenter.h -- the engine's plays by which an actor shows what it does, and the reads that
+// name them: an effect at a place, a montage through the Blueprint's own proxy, an audio component's and a particle
+// component's own verbs, the sections of a montage, and what class of component one is. A sound at a place is
+// ue_wrap/engine/engine_audio. Engine-wrapper layer (principle 7): no network and no coop state. Game thread.
+
+#pragma once
+
+#include "ue_wrap/core/reflection.h"  // FName
+#include "ue_wrap/core/types.h"
+
+namespace ue_wrap::creature_presenter {
+
+// Is `component`, a live object, of the engine's class of that kind or of one below it?
+bool IsAudioComponent(void* component);
+bool IsParticleComponent(void* component);
+bool IsMeshComponent(void* component);  // a skeletal mesh component
+
+// The sound an audio component holds (UAudioComponent::Sound), or null.
+void* AudioSound(void* component);
+
+// The number of sections of a montage (UAnimMontage::CompositeSections), -1 when it does not read.
+int MontageSections(void* montage);
+// The name of section `section`; None outside the montage's sections.
+reflection::FName MontageSectionName(void* montage, int section);
+
+// UPlayMontageCallbackProxy::CreateProxyObjectForPlayMontage, the Blueprint node's own call: `montage` on `mesh` at
+// `rate`, from `position` seconds, from `section` (None for the start). False when the call did not run.
+bool PlayMontage(void* mesh, void* montage, float rate, float position, reflection::FName section);
+
+// UGameplayStatics::SpawnEmitterAtLocation, the emitter destroying itself when done. False when it spawned none.
+bool SpawnEffectAt(void* worldContext, void* effect, const FVector& place, const FRotator& turn, const FVector& scale);
+
+// The audio component plays: `sound` set first when it holds another (null leaves its own), then the volume and pitch
+// multipliers. `restart` starts it from the top (Play); without it a component that already plays goes on
+// (Activate without reset). False when a call did not run.
+bool PlayAudio(void* component, void* sound, float volume, float pitch, bool restart);
+bool StopAudio(void* component);
+
+// The particle component at `relative` to its parent, activated; `restart` resets it first. False when a call did not
+// run.
+bool Burst(void* component, const FVector& relative, bool restart);
+
+}  // namespace ue_wrap::creature_presenter

@@ -57,6 +57,13 @@ bool HideInfoOf(uint32_t eid, HideInfo& out);
 // lift reveal). No-op unless armed. `eid` is the host element id (tracking key).
 void OnMirrorSpawned(uint32_t eid, void* actor, HideCollision collision, bool holdUntilQuiescence);
 
+// The host's own word that its copy of an actor is hidden, kept for the copy's life: a reveal leaves such a copy hidden
+// (its collision is still restored), and a word that changes is applied at once unless our hide still holds the copy,
+// whose reveal asks it. Forgotten when the copy ends, by the caller that knows. Game thread.
+void SetHostHidden(uint32_t eid, void* actor, bool hidden);
+void ForgetHostHidden(uint32_t eid);
+void ForgetAllHostHidden();
+
 // Registers `fn`, called once per eid a reveal shows: at Arm and Reset (their stale records), at the curtain lift and
 // at the quiescence backstop, each AFTER the record left the hidden set. Not called where an eid's old actor is shown
 // only so its new one can be hidden. Any number; the same function again is ignored (true); false only for a null

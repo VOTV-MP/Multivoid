@@ -49,6 +49,7 @@ bool RemoveAtArrayField(void* base, int32_t off, int32_t index, int32_t elemSize
 // Typed writes of one property by name, its declared type checked first: an object whose class changed shape refuses the write
 // (false, said) instead of storing through a foreign layout. The object is live and of the class the caller expects.
 bool WriteIntProperty(void* obj, const wchar_t* prop, int32_t v);
+bool WriteBoolProperty(void* obj, const wchar_t* prop, bool v);   // a bit of a packed flag byte: its mask alone
 bool WriteObjectProperty(void* obj, const wchar_t* prop, void* v);
 bool WriteNameProperty(void* obj, const wchar_t* prop, const wchar_t* name);
 // The text is minted fresh and left to the engine (the fstring_utils pin rule): for a property written once on a new object.

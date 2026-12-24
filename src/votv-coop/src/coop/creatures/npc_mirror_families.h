@@ -15,6 +15,18 @@ class Function;
 
 namespace coop::npc_mirror_brain {
 
+// A value of a creature's look that only refused entries write and that a viewer's animation, tick or eye reads. The
+// host reads it and the copy writes it, at its place in the family's row.
+struct Look {
+    enum class Where : uint8_t { Actor, Anim };  // the actor, or its mesh's animation instance
+    enum class Kind : uint8_t { Bool, Int, ActorHidden };
+    Where where;
+    const wchar_t* property;  // unused for ActorHidden
+    Kind kind;
+    int32_t min, max;         // a value outside is never written
+    const wchar_t* after;     // a plain function of the class, called on the actor after the write; null for none
+};
+
 struct Family {
     const wchar_t* cls;
     // The fact row of the class's event graph; null for a class whose brain is not parked.
@@ -36,6 +48,9 @@ struct Family {
     void (*onMirror)(coop::element::ElementId eid);
     // A lane of the family's own carries its lasting states, so the host reads no montage and no looping sound of it.
     bool ownStates = false;
+    // The creature's look, at most kCreatureShowLooks values (coop/net/protocol.h); none for a family without one.
+    const Look* looks = nullptr;
+    size_t      lookCount = 0;
 };
 
 inline constexpr size_t kFamilyCount = 16;

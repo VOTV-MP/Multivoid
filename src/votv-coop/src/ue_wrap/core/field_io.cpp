@@ -236,6 +236,18 @@ bool WriteIntProperty(void* obj, const wchar_t* prop, int32_t v) {
     return true;
 }
 
+bool WriteBoolProperty(void* obj, const wchar_t* prop, bool v) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), prop, off, mask) || off < 0) {
+        UE_LOGW("field_io: bool property %ls not found", prop);
+        return false;
+    }
+    uint8_t* const byte = static_cast<uint8_t*>(obj) + off;
+    *byte = v ? static_cast<uint8_t>(*byte | mask) : static_cast<uint8_t>(*byte & ~mask);
+    return true;
+}
+
 bool WriteObjectProperty(void* obj, const wchar_t* prop, void* v) {
     const int32_t off = TypedOffset(obj, prop, L"ObjectProperty");
     if (off < 0) return false;
