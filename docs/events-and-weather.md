@@ -96,14 +96,15 @@ The game decides its four holiday flags (`isHalloween`, `isChristmas`, `isEaster
 machine's own date, in the gamemode's `setJolly`, and each ATV writes an `april1st` of its own at its begin play. A joiner
 whose clock says another day would load the host's save into another holiday: a witch broom that ends itself, a tree that is
 not there, a winter that is not. The host's server row `world.holidays` (`auto`, `none`, or a comma-separated set of halloween,
-christmas, easter and april1st; `/set world.holidays <set>`) is the world's set: on its session's first tick the host resolves
-`auto` from the four flags its own world loaded with and puts that set into the row, so every joiner is sent a set, never
-`auto`; an explicit set is written into the host's gamemode, and a `/set world.holidays auto` mid-session runs the game's own date logic again and puts the resulting set into the row. A client's `setJolly` is cancelled in a gameplay world and writes
-the held set instead, before the objects the save loads, and each of its ATVs takes the set's `april1st` at its begin play
-(`coop/world/holiday_sync`). What the host's world decided at its own load keeps the date-based flags, since the game decides
-holidays once per load and the host's load comes before its session; everything after the session starts, and every client,
-holds the row's set. A client that joins with the row still `auto`, or a text that names no holiday, runs the game's own
-date logic and says so once. `[?]` the rig's drill (`coop/dev/holiday_drill`: join, broom, atv) has not run on this build.
+christmas, easter and april1st, in any case; `/set world.holidays <set>`, and no other text is taken) is the choice, and only a
+person writes it. What the host's world came to from it is a second row, `world.holidays_today`, which the mod alone writes
+and every client takes: on its session's first tick the host resolves `auto` from the four flags its own world loaded with, an
+explicit set is written into the host's gamemode, and a `/set world.holidays auto` mid-session runs the game's own date logic
+again. A client's `setJolly` is cancelled in a gameplay world and writes the held set instead, before the objects the save
+loads, and each of its ATVs takes the set's `april1st` at its begin play (`coop/world/holiday_sync`). What the host's world
+decided at its own load keeps the date-based flags, since the game decides holidays once per load and the host's load comes
+before its session. A client that holds no `world.holidays_today` when its world loads, or a text that names no holiday, runs
+the game's own date logic and says so once. `[?]` the rig's drill (`coop/dev/holiday_drill`: join, broom, atv) has not run on this build.
 
 ### Who rolls
 

@@ -137,6 +137,10 @@ namespace internal {
 // unreadable file answers like an absent line, the default.
 void RawBelowSession(const std::wstring& iniPath, const config_registry::Row* row,
                      std::string& raw) {
+    if (config_registry::IsResultRow(row)) {
+        raw = DefaultText(*row);
+        return;
+    }
     if (RuntimeLayerGet(row, raw)) return;
     if (row->envVar) {
         const std::string e = ReadEnv(row->envVar);

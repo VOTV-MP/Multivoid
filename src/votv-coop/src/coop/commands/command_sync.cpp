@@ -238,7 +238,7 @@ const char* CredentialKeyNamed(std::string_view word) {
 
 const coop::config_registry::Row* ServerRowNamed(std::string_view word) {
     const coop::config_registry::Row* row = RowNamed(word);
-    if (row == nullptr || !coop::config_registry::IsServerScope(row) ||
+    if (row == nullptr || !coop::config_registry::IsServerScope(row) || coop::config_registry::IsResultRow(row) ||
         coop::config_registry::IsCredentialKey(row->key))
         return nullptr;
     return row;

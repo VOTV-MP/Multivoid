@@ -64,6 +64,11 @@ struct NotifyScope {
     NotifyScope& operator=(const NotifyScope&) = delete;
 };
 
+SetResult RefuseResult(const char* what, const Row* row) {
+    UE_LOGW("config: %s %s REFUSED -- it is what the mod came to, and the mod alone writes it", what, row->key);
+    return SetResult::Refused;
+}
+
 void AddSubscriber(const Row* row, void (*onChange)()) {
     if (!row) {
         UE_LOGE("config: Subscribe REFUSED -- row is null");
@@ -156,6 +161,7 @@ void PostNotifyServerRows() {
 }
 
 SetResult SetValueAt(const std::wstring& iniPath, const Row* row, const char* value) {
+    if (config_registry::IsResultRow(row)) return RefuseResult("SET", row);
     if (t_notifying) {
         UE_LOGW("config: SET %s REFUSED -- called from inside a change notification; a subscriber "
                 "never sets a row", row->key);
@@ -210,6 +216,7 @@ SetResult SetValueAt(const std::wstring& iniPath, const Row* row, const char* va
 // Ours always notifies: it compares no values, and a subscriber re-resolves the row rather than
 // trusting what it saw before.
 SetResult ResetValueAt(const std::wstring& iniPath, const Row* row) {
+    if (config_registry::IsResultRow(row)) return RefuseResult("RESET", row);
     if (t_notifying) {
         UE_LOGW("config: RESET %s REFUSED -- called from inside a change notification; a "
                 "subscriber never sets a row", row->key);
@@ -246,8 +253,9 @@ SetResult ResetValueAt(const std::wstring& iniPath, const Row* row) {
 }  // namespace internal
 
 namespace {
-// SetForSession's body: SetValueAt's checks and its lock, the session layer's put, no runtime layer, no ini.
-SetResult SetForSessionAt(const Row* row, const char* value) {
+// SetForSession's and SetResultRow's body: SetValueAt's checks and its lock, the session layer's put, no runtime layer,
+// no ini.
+SetResult PutForSession(const Row* row, const char* value) {
     if (t_notifying) {
         UE_LOGW("config: SESSION-SET %s REFUSED -- called from inside a change notification", row->key);
         return SetResult::Refused;
@@ -275,7 +283,16 @@ SetResult SetForSessionAt(const Row* row, const char* value) {
     internal::PostNotify(row);
     return SetResult::HeldNotSaved;
 }
+
+SetResult SetForSessionAt(const Row* row, const char* value) {
+    return config_registry::IsResultRow(row) ? RefuseResult("SESSION-SET", row) : PutForSession(row, value);
+}
 }  // namespace
+
+SetResult SetResultRow(const config_registry::StringRow& row, const char* value) {
+    if (!config_registry::IsResultRow(row.row)) return SetResult::Refused;
+    return PutForSession(row.row, value);
+}
 
 SetResult SetForSession(const config_registry::FlagRow& row, const char* value) { return SetForSessionAt(row.row, value); }
 SetResult SetForSession(const config_registry::IntRow& row, const char* value) { return SetForSessionAt(row.row, value); }
@@ -291,6 +308,7 @@ SetResult SetServerRowForSession(const config_registry::Row* row, const char* va
 
 SetResult ResetServerRowForSession(const config_registry::Row* row) {
     if (!config_registry::IsServerScope(row)) return SetResult::Refused;
+    if (config_registry::IsResultRow(row)) return RefuseResult("SESSION-RESET", row);
     if (t_notifying) {
         UE_LOGW("config: SESSION-RESET %s REFUSED -- called from inside a change notification", row->key);
         return SetResult::Refused;

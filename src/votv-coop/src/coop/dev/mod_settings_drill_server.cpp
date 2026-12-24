@@ -1,18 +1,14 @@
 // coop/dev/mod_settings_drill_server.cpp -- the mod-settings drill's server arm: the host's rows in the pause menu's Settings,
-// judged at both peers of one run. A hosting row (server or host scope) stands in Multiplayer: Hosting, Co-op rules or Messages, or
-// is Voice range in Multiplayer: Voice chat. See coop/dev/mod_settings_drill.h.
-// The pause arm opens the pause menu's Settings (posted clicks) and hands over here once the sections stand in the shown screen. The
-// judges count the screen's own list of every row (MS::DevRows), the hidden ones too, never the list of rows a person may change.
-// HOST: every hosting row is shown and enabled, the Hosting and Co-op rules areas stand with their head lines; the voice range put
-// to 3000 shows as 30 m; the holidays row shows the host's own choice while the session layer holds the set the game resolved; the
-// open screen follows a change of the sleep row by the server-row path, not while the subscriber is switched off (the instrument's
-// control), and again once it is on; Reset all leaves every hosting row and sets a row of ours back to its default. CLIENT: no
-// hosting row is shown, the Hosting and Co-op rules areas are collapsed and Voice range alone is hidden in the Voice chat area,
-// which stands, while a row of the client's own is shown and enabled; with the state function off (the control) Voice range and both
-// areas are found shown; the row's own writer and a ServerSetting sent to the host leave the session's value; the search finds our
-// rows by their words and never a hidden one, a cleared box brings the shown rows back, and "I'm feeling lucky" changes no value of
-// ours. The run's PASS is the client's; the host ends on `server: HOST HALF DONE`. The red arm (mod_settings_drill_red=server) keeps
-// the state function off for the whole run: the client's first judgment FAILs.
+// judged at both peers of one run (coop/dev/mod_settings_drill.h). The pause arm hands over once the sections stand; the judges
+// count the screen's own list of every row (MS::DevRows), the hidden ones too.
+// HOST: every hosting row is shown and enabled under its head lines; the voice range put to 3000 shows as 30 m; the holidays
+// row, the session's value and the host's choice are one while the result row holds the set the game came to; the open screen
+// follows a change of the sleep row only through its subscriber; Reset all leaves every hosting row and resets one of ours.
+// CLIENT: no hosting row is shown, both host areas are collapsed and Voice range is hidden in a Voice chat area that stands
+// (control: with the state function off both show); a direct write and a ServerSetting sent to the host leave the session's
+// value; the search finds our rows by their words and never a hidden one; the lucky button changes no value of ours. The run's
+// PASS is the client's; the host ends on `server: HOST HALF DONE`. The red arm (mod_settings_drill_red=server) keeps the
+// state function off for the whole run: the client's first judgment FAILs.
 
 #include "mod_settings_drill_detail.h"
 
@@ -69,7 +65,7 @@ const char* StepWaits(Step s) {
     case Step::Begin:         return "the sections to stand with a session";
     case Step::HostJudge:     return "the host's rows to be applied";
     case Step::HostRange:     return "the voice range row to show the put value";
-    case Step::HostHoliday:   return "the session layer to hold a resolved holiday set";
+    case Step::HostHoliday:   return "the session layer to hold the set the world came to";
     case Step::HostShot:      return "the Hosting section to be scrolled into view for its picture";
     case Step::HostFollowA:   return "the sleep row to follow a change";
     case Step::HostHold:      return "the frames after a change with the subscriber off";
@@ -230,7 +226,7 @@ std::string Widget(const CR::Row* row) {
     return MS::WidgetValue(row, t) ? t : std::string("?");
 }
 
-std::string OwnHolidays() { return CF::ResolveStringBelowSession(CR::rows::world_holidays); }
+std::string OwnHolidays() { return CF::BelowSessionText(*CR::rows::world_holidays.row); }
 
 // Moves a scroll request along for a picture; true once the section's header stands at the top and the hold is over.
 bool ShotReady(size_t section, const char* name) {
@@ -335,16 +331,18 @@ void HostRange() {
 }
 
 void HostHoliday() {
-    std::string session;
+    std::string today, session;
+    // Judged once the game has resolved the choice (the result row is written): a resolve that wrote over the choice shows here.
+    if (!CF::SessionLayerValue(CR::rows::world_holidays_today, today)) return;
     const std::string own = OwnHolidays();
-    // The trap is armed once the session holds a set that is not the host's own choice (the game resolves "auto" to a set).
-    if (!CF::SessionLayerValue(CR::rows::world_holidays, session) || session == own) return;
     const std::string shown = Widget(CR::rows::world_holidays.row);
-    if (shown != own) {
-        FinishF(RV::Outcome::Fail, "the host's holidays row shows a value that is not the host's own choice while the session holds a set");
+    if (!CF::SessionLayerValue(CR::rows::world_holidays, session) || session != own || shown != own) {
+        FinishF(RV::Outcome::Fail, "the host's choice, the session's value and the holidays row are not one: '%s', '%s', '%s'",
+                own.c_str(), session.c_str(), shown.c_str());
         return;
     }
-    UE_LOGI("%s: server: host: the holidays row shows the host's own choice while the session layer holds a set", kTag);
+    UE_LOGI("%s: server: host: the holidays row, the session and the choice are one ('%s') while the world came to '%s'", kTag,
+            own.c_str(), today.c_str());
     Go(Step::HostShot);
 }
 

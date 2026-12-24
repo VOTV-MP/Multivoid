@@ -118,7 +118,7 @@ std::vector<std::string> BuildExampleLines() {
         out.push_back(std::string("[") + sec + "]\n");
         for (size_t i = 0; i < count; ++i) {
             const config_registry::Row& r = rows[i];
-            if (std::strcmp(r.section, sec) != 0) continue;
+            if (std::strcmp(r.section, sec) != 0 || config_registry::IsResultRow(&r)) continue;   // no line sets one
             out.push_back("\n");
             EmitProse(out, r.desc);
             if (const char* note = config_registry::RowFileNote(&r)) EmitProse(out, note);
@@ -304,9 +304,13 @@ int SelftestExampleVerify(const std::wstring& examplePath, const std::wstring& s
     if (headerIdx != config_registry::kSectionCount)
         failLog("not all section headers present (" + std::to_string(headerIdx) + "/" +
                 std::to_string(config_registry::kSectionCount) + ")");
-    // Presence: every registry row appears exactly once. The duplicate half of the same check is
-    // above, on the seen[] increment.
+    // Presence: every registry row appears exactly once, but a result row, which no line sets. The duplicate half of the
+    // same check is above, on the seen[] increment.
     for (size_t i = 0; i < count; ++i) {
+        if (config_registry::IsResultRow(&rows[i])) {
+            if (seen[i] != 0) failLog(std::string("a result row is in the catalog: ") + rows[i].key);
+            continue;
+        }
         if (seen[i] == 0) failLog(std::string("registry key missing from the catalog: ") + rows[i].key);
         if (seen[i] > 1)
             failLog(std::string("registry key appears ") + std::to_string(seen[i]) + "x: " +
@@ -324,7 +328,7 @@ int SelftestExampleVerify(const std::wstring& examplePath, const std::wstring& s
         }
         for (size_t i = 0; i < count; ++i) {
             const config_registry::Row& r = rows[i];
-            if (r.kind == Kind::Identity) continue;  // no default to equal
+            if (r.kind == Kind::Identity || config_registry::IsResultRow(&r)) continue;  // no default to equal, or no line
             IniScan rs = IniScan::Ok;
             static const char* kAbsent = "\x01<absent>";
             const std::string rawv =

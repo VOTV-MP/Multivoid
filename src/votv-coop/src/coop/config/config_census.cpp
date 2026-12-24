@@ -51,6 +51,11 @@ std::string ResolvedText(const Row& r, const std::string& raw) {
         case Kind::Enum:
             return internal::EnumFromRaw(&r, true, raw);
         case Kind::String:
+            if (const config_registry::RowWords* words = config_registry::WordsOf(&r)) {
+                std::string canonical;
+                return internal::CanonicalWords(*words, raw, canonical) ? canonical : internal::DefaultText(r);
+            }
+            break;
         case Kind::Identity:
             break;
     }

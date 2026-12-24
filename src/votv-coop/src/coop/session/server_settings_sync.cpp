@@ -61,7 +61,7 @@ coop::roster_ledger::PerSlotState<bool> g_snapshotSent;
 std::atomic<uint32_t> g_announcedCount{0};
 
 // The value of a notify row as a reader holds it now: on or off for a flag, else its resolved
-// text. Notify rows are Flag, Int, Float or Enum, so the text is ASCII.
+// text. Notify rows are Flag, Int, Float, Enum or a String of declared words, so the text is ASCII.
 std::string ShownText(const reg::Row* row) {
     const std::string resolved = cfg::ResolvedText(*row, cfg::EffectiveText(*row));
     if (row->kind == reg::Kind::Flag) return resolved == "1" ? "on" : "off";
@@ -96,6 +96,8 @@ void PushAnnouncementLine(const reg::Row* row) {
 // Returns false only when the send failed, so the caller's latch holds; a value the wire cannot
 // carry is warned and counts as sent, or it would hold its slot's latch for ever.
 bool SendRow(Session& s, int slot, const reg::Row* row, uint8_t flags, const char* why) {
+    // A result row the host's logic has not written yet has nothing to send; its write sends it.
+    if (reg::IsResultRow(row) && !cfg::SessionLayerHolds(row)) return true;
     const std::string v = cfg::EffectiveText(*row);
     const size_t k = std::strlen(row->key);  // at most kServerSettingKeyMax: a build-time check
     if (v.size() > net::kServerSettingTextMax) {

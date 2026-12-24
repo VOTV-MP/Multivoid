@@ -32,7 +32,7 @@ player.
 | Sleeping and saving messages | `chat.host_rest` | Whether players see the lines of the host sleeping or saving. Off, nobody sees them, the host included; a save that failed is always told. |
 | Tell everyone when a player uses cheats | `chat.player_cheats` | Whether the other players are told who spawned what, added points or started an event. Off, the default, only the host is told. Nobody is told of their own cheats, and the host's are not announced. `[?]` |
 | Allow the backrooms | `world.backrooms` | Whether a clip through the world takes a player to the backrooms and the two secret maps. Off, the clip does nothing for anyone. |
-| Holidays | `world.holidays` | The holidays the world is in: `auto` (by the host's date), `none`, or a list of `halloween`, `christmas`, `easter`, `april1st`. Joiners take the host's set whatever their own date is. |
+| Holidays | `world.holidays` | The holidays the world is in: `auto` (by the host's date), `none`, or a list of `halloween`, `christmas`, `easter`, `april1st`. Joiners take the set the host's world came to whatever their own date is; a change is told in chat like the other rules. `[?]` |
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |
 | Time speeds up while sleeping | `world.sleep_speedup` | Whose sleep speeds the world up: `host` (only the host's), `everyone` (only while every player sleeps) or `never`. |
 | Fallen players look like the plush Kel | `world.ragdoll_plush` | Off, a fallen player falls in their own body. On, as the plush Kel of single player. |

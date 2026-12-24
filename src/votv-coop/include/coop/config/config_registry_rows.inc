@@ -33,6 +33,9 @@
 #ifndef CFG_FILE_NOTE
 #define CFG_FILE_NOTE(ident, text)
 #endif
+#ifndef CFG_WORDS
+#define CFG_WORDS(ident, alone, list)
+#endif
 #ifndef CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_DEFAULT_SCOPE
 #endif
@@ -619,8 +622,15 @@ CFG_STRING(world_holidays, "world.holidays", "world", "auto", "VOTVCOOP_HOLIDAYS
               "already placed stay. Players who are already in see it when they join again."))
 CFG_SCOPE(world_holidays, Server)
 CFG_PLACE(world_holidays, Settings)
-CFG_ROWFLAGS(world_holidays, kRowServer | kRowReplicated | kRowLive)
+CFG_ROWFLAGS(world_holidays, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_holidays, L10N_MARK("Holidays"))
+CFG_WORDS(world_holidays, "auto|none", "halloween|christmas|easter|april1st")
+// What the host's world came to from the choice above (coop/world/holiday_sync): the set a joiner's world takes, written by
+// that module alone.
+CFG_STRING(world_holidays_today, "world.holidays_today", "world", "auto", nullptr, false,
+    "The holidays the host's world came to. The mod writes it; no file line, variable or command does.")
+CFG_SCOPE(world_holidays_today, Server)
+CFG_ROWFLAGS(world_holidays_today, kRowServer | kRowReplicated | kRowLive | kRowResult)
 CFG_FLAG(net_hunger_shared, "net.hunger_shared", "net", false, "VOTVCOOP_NET_HUNGER_SHARED",
     L10N_MARK("The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just "
               "over half with four."))
@@ -726,5 +736,6 @@ CFG_DEV_END
 #undef CFG_FILE_ONLY
 #undef CFG_BOUND
 #undef CFG_FILE_NOTE
+#undef CFG_WORDS
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_DEV_END

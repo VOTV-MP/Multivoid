@@ -54,15 +54,10 @@ struct Metres {
     static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
 };
 
-// A string row shown as a combo. A joined player reads the session's value, as every row does. The host reads its own choice, the
-// value below the session layer: the session holds what the game resolved from it (the holidays' "by the date" is a set there),
-// and showing that would turn the choice into the set the game picked.
+// A string row shown as a combo, its token the word of the value in force.
 template <const CR::StringRow& R>
 struct Pick {
-    static std::string Read() {
-        return CF::setting_words::Word(CF::SessionLayerSide() == CF::SessionSide::Client ? CF::ResolveString(R)
-                                                                                         : CF::ResolveStringBelowSession(R));
-    }
+    static std::string Read() { return CF::setting_words::Word(CF::ResolveString(R)); }
     static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
 };
 

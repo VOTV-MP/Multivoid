@@ -78,6 +78,10 @@ bool IsInSettings(const Row* row);
 bool IsLive(const Row* row);
 bool IsAddressRow(const Row* row);
 bool IsNotify(const Row* row);
+bool IsResultRow(const Row* row);
+
+// The words of `row` (CFG_WORDS), or null for a row with none and for a pointer outside the row table.
+const RowWords* WordsOf(const Row* row);
 
 // The scope of `row`, or false for null and for any pointer outside the row table. One read of a constexpr array.
 bool ScopeOf(const Row* row, RowScope& out);

@@ -87,6 +87,10 @@ bool PickRawLayered(const config_registry::Row* row, std::string& raw,
                     bool* fromEnvOut = nullptr, IniScan* scanOut = nullptr,
                     IniFault* faultOut = nullptr);
 
+// `text` in the one spelling a row of declared words is kept in: lower-case, each word trimmed, a list joined by ','. False,
+// with `out` unchanged, when the text is not made of the row's words. Defined in config.cpp.
+bool CanonicalWords(const config_registry::RowWords& words, const std::string& text, std::string& out);
+
 // A value for a log line: printable ASCII only (anything else becomes '?') and capped at 64
 // characters, so a stored or wire-supplied value can never break the line. Defined in
 // config_census.cpp; the census and the session layer both print through it.

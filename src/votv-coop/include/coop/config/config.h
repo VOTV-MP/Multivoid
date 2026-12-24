@@ -86,6 +86,11 @@ SetResult SetForSession(const config_registry::EnumRow& row, const char* value);
 SetResult SetForSession(const config_registry::FailClosedEnumRow& row, const char* value);
 SetResult SetForSession(const config_registry::StringRow& row, const char* value);
 
+// A result row (kRowResult): what the host's own game came to. The mod's logic writes it through this and no other way:
+// every other setter refuses it, and neither the file nor the environment is read for it. The host in a session only, for
+// this session; refused for any other row. HeldNotSaved when taken.
+SetResult SetResultRow(const config_registry::StringRow& row, const char* value);
+
 // Return a row to its default while the game runs: the runtime layer forgets it, its line leaves
 // multivoid.ini (an environment twin, if set, answers again; on the host in a session, a
 // server-scope row's session layer then holds what the layers below it answer), the reset is
@@ -217,14 +222,11 @@ FailClosedRead ResolveFailClosed(const config_registry::FailClosedEnumRow& row, 
                                  IniFault* faultOut = nullptr);
 // Free strings: the session's value of a server-scope row while a session runs (the session layer),
 // then a value set while the game runs (the runtime layer), then the environment variable, then
-// the ini value, then the row default; no validation.
+// the ini value, then the row default; no validation, but for a row of declared words (CFG_WORDS), which reads any other
+// text as its default.
 std::string ResolveString(const config_registry::StringRow& row);
-// A string row's value with no session layer: the runtime layer, the environment twin, the ini, the default. On the host in a
-// session it is what the host chose, where ResolveString answers what the session holds (a row the game resolves from its own
-// choice, as the holidays' "by the date", holds the resolved set there). Any thread.
-std::string ResolveStringBelowSession(const config_registry::StringRow& row);
-// The same for any row, as text: what the row holds on this install with no session layer (the runtime layer, the environment twin,
-// the ini, the default). A drill that wrote a row by its own writer puts it back from this. Any thread.
+// A row's value as text with no session layer: the runtime layer, the environment twin, the ini, the default. A drill that
+// wrote a row by its own writer puts it back from this. Any thread.
 std::string BelowSessionText(const config_registry::Row& row);
 // The text every Resolve of this row starts from: the top layer that answers, or the default as
 // text. Any thread.

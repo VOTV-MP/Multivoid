@@ -85,7 +85,7 @@ struct Row {
 // (a local row). kRowAddress = its value can name a peer or a server: ValueForLog marks it unless
 // it equals the row's compiled default. kRowNotify = a change of its value is announced to every
 // player (Source's FCVAR_NOTIFY); a notify row is replicated, labelled, never a credential, never an
-// address row, and its kind is Flag, Int, Float or Enum.
+// address row, and its kind is Flag, Int, Float or Enum, or a String with declared words (RowWords).
 enum RowFlag : unsigned {
     kRowServer = 1u << 0,
     kRowReplicated = 1u << 1,
@@ -95,6 +95,17 @@ enum RowFlag : unsigned {
     kRowPersonName = 1u << 5,  // its value is a player's name: ValueForLog marks it unless it is the row's default
     kRowPersonText = 1u << 6,  // its value is text a person wrote or named: marked the same way, as text
     kRowGrantsCheats = 1u << 7,  // its value opens or closes cheats: of all callers, the operator alone sets it by command
+    // What the mod's own logic came to on the host: sent to the clients and written by that logic alone
+    // (config::SetResultRow). No setter, command, file line or environment variable gives it a value, and it has no
+    // label, notify or place a player changes it at.
+    kRowResult = 1u << 8,
+};
+
+// The words a String row's value is made of (CFG_WORDS): one of `alone`, or a comma list of the words of `list`, both
+// '|'-separated, in any case and with spaces round each. A row with words takes no other text.
+struct RowWords {
+    const char* alone;
+    const char* list;
 };
 
 // The limits of a replicated row, the registry's facts so that this file needs no other header.

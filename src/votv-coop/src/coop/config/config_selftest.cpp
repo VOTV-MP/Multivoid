@@ -496,6 +496,26 @@ SelftestTally SelftestSettingWords() {
                words::ReadsAsWords(range, "0") && !words::ReadsAsWords(range, "3000") &&
                !words::ReadsAsWords(limit, "8") && words::ReadsAsWords(flag, "1") && words::ReadsAsWords(flag, "0"),
            std::string());
+    // A row of declared words takes them and nothing else: no text of a person's own reaches the chat by it.
+    const auto takes = [&](const char* text) { return ValueValidForKey(holidays->key, text, nullptr); };
+    expect("holiday words taken", takes("auto") && takes(" None ") && takes("Halloween, easter") && takes("april1st"),
+           std::string());
+    expect("other text refused", !takes("") && !takes("a sentence") && !takes("halloween,") && !takes("auto,easter") &&
+                                     !takes("none,easter") && !takes("christmas ;and more"), std::string());
+    const std::string kept = ResolvedText(*holidays, " Halloween , EASTER ");
+    expect("holiday words in one spelling", kept == "halloween,easter" && ResolvedText(*holidays, "junk") == "auto", kept);
+    expect("a changed choice is announced, another spelling is not",
+           ShouldAnnounce(*holidays, "auto", "christmas") && !ShouldAnnounce(*holidays, "christmas", " Christmas "),
+           std::string());
+    // What the world came to is the mod's to write: no setter by name takes it.
+    const reg::Row* today = reg::rows::world_holidays_today.row;
+    expect("a result row is refused by every other setter",
+           reg::IsResultRow(today) && !reg::IsResultRow(holidays) && SetServerRow(today, "easter") == SetResult::Refused &&
+               ResetServerRow(today) == SetResult::Refused && SetServerRowForSession(today, "easter") == SetResult::Refused &&
+               ResetServerRowForSession(today) == SetResult::Refused &&
+               SetForSession(reg::rows::world_holidays_today, "easter") == SetResult::Refused &&
+               SetResultRow(reg::rows::world_holidays, "easter") == SetResult::Refused,
+           std::string());
     return tally;
 }
 

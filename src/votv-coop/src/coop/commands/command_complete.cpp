@@ -34,7 +34,7 @@ std::vector<SettingHint> CollectSettings() {
     const auto* rows = coop::config_registry::Rows(count);
     for (size_t i = 0; i < count; ++i) {
         const auto& r = rows[i];
-        if (!coop::config_registry::IsServerScope(&r) ||
+        if (!coop::config_registry::IsServerScope(&r) || coop::config_registry::IsResultRow(&r) ||
             coop::config_registry::IsCredentialKey(r.key)) {
             continue;
         }

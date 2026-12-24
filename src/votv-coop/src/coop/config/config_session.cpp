@@ -108,7 +108,8 @@ void SessionLayerBegin(bool host) {
             const std::wstring iniPath = internal::LiveIniPath();
             for (size_t i = 0; i < count; ++i) {
                 const Row* row = &rows[i];
-                if (!config_registry::IsServerScope(row)) continue;
+                // A result row stays absent until the mod's own logic writes it.
+                if (!config_registry::IsServerScope(row) || config_registry::IsResultRow(row)) continue;
                 std::string raw;
                 internal::RawBelowSession(iniPath, row, raw);
                 fresh.emplace_back(row, internal::SessionSafe(row, raw, "host start"));

@@ -101,6 +101,35 @@ constexpr RowNoteEntry kRowNotes[] = {
 #undef CFG_IDENTITY
 };
 
+// ---- the words a String row's value is made of (CFG_WORDS lines, by row identifier) --------------------------
+struct RowWordsEntry {
+    const Row* row;
+    RowWords words;
+};
+constexpr RowWordsEntry kRowWords[] = {
+#define CFG_FLAG(ident, key, section, defB, envVar, desc)
+#define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
+#define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
+#define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
+#define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
+#define CFG_IDENTITY(ident, key, section, desc)
+#define CFG_WORDS(ident, alone, list) {&kRows[RowIndex_##ident], {alone, list}},
+#include "coop/config/config_registry_rows.inc"
+#undef CFG_FLAG
+#undef CFG_INT
+#undef CFG_FLOAT
+#undef CFG_ENUM
+#undef CFG_ENUM_FAILCLOSED
+#undef CFG_STRING
+#undef CFG_IDENTITY
+};
+constexpr bool HasWords(const Row* row) {
+    for (const RowWordsEntry& e : kRowWords)
+        if (e.row == row) return true;
+    return false;
+}
+
 // ---- the row scopes and bounds (CFG_SCOPE and CFG_BOUND lines, by row identifier) --------------------------
 // A line naming no row does not compile (RowIndex_<ident>), and a row given two scopes or two bounds throws in
 // constant evaluation, which is a compile error. A row left unset by the product section stays unset, which
@@ -246,11 +275,29 @@ constexpr bool NotifyIsLabelled() {
     }
     return true;
 }
-constexpr bool NotifyIsScalar() {
+constexpr bool NotifyIsScalarOrWorded() {
     for (size_t i = 0; i < kRowCount; ++i) {
         if (!(kRowFlags[i] & kRowNotify)) continue;
         const Kind k = kRows[i].kind;
+        if (k == Kind::String && HasWords(&kRows[i])) continue;
         if (k != Kind::Flag && k != Kind::Int && k != Kind::Float && k != Kind::Enum) return false;
+    }
+    return true;
+}
+constexpr bool WordsOnStringRows() {
+    for (const RowWordsEntry& e : kRowWords)
+        if (e.row->kind != Kind::String) return false;
+    return true;
+}
+// A result row is the host's to send and nobody's to set: replicated, a String with no environment twin, and nothing a
+// screen or a chat line draws it by.
+constexpr bool ResultRowsAreBare() {
+    for (size_t i = 0; i < kRowCount; ++i) {
+        if (!(kRowFlags[i] & kRowResult)) continue;
+        if (!(kRowFlags[i] & kRowReplicated) || (kRowFlags[i] & kRowNotify)) return false;
+        if (kRows[i].kind != Kind::String || kRows[i].envVar) return false;
+        for (size_t j = 0; j < kRowLabelCount; ++j)
+            if (kRowLabels[j].row == &kRows[i]) return false;
     }
     return true;
 }
@@ -308,6 +355,10 @@ constexpr bool EveryProductRowHasAPlace() {
     for (size_t i = 0; i < kRowCount; ++i) {
         if (ScopeAt(i) == RowScope::Dev) continue;
         const PlaceEntry& p = kRowPlaces[i];
+        if (kRowFlags[i] & kRowResult) {
+            if (p.place != RowPlace::Unset) return false;
+            continue;
+        }
         if (p.place == RowPlace::Unset) return false;
         if (p.place == RowPlace::FileOnly && (!p.why || !*p.why)) return false;
     }
@@ -336,13 +387,15 @@ static_assert(NoServerAddress(),
 static_assert(NotifyImpliesReplicated(), "a notify row must be replicated");
 static_assert(NoNotifyAddress(), "a notify row is never an address row");
 static_assert(NotifyIsLabelled(), "a notify row must be labelled");
-static_assert(NotifyIsScalar(), "a notify row must be a flag, int, float or enum");
+static_assert(NotifyIsScalarOrWorded(), "a notify row must be a flag, int, float or enum, or a String with declared words");
+static_assert(WordsOnStringRows(), "only a String row has declared words");
+static_assert(ResultRowsAreBare(), "a result row is a replicated String with no env twin, label or notify");
 static_assert(ReplicatedKeysFitTheWire(),
               "a kRowReplicated row's key is longer than kServerSettingKeyMax");
 static_assert(ReplicatedDefaultsFitTheWire(),
               "a kRowReplicated row's default text is longer than kServerSettingTextMax");
 static_assert(EveryRowHasAScope(), "a product row has no CFG_SCOPE line");
-static_assert(EveryProductRowHasAPlace(), "a product row needs a CFG_PLACE line, or CFG_FILE_ONLY with its reason");
+static_assert(EveryProductRowHasAPlace(), "a product row needs a CFG_PLACE line, or CFG_FILE_ONLY with its reason; a result row none");
 static_assert(ServerScopeIsServerAndReplicated(), "a Server-scope row must carry kRowServer and kRowReplicated");
 static_assert(HostScopeIsNotReplicated(),
               "a Host-scope row must not be kRowReplicated (net_allow_other_builds and net_max_players are the exceptions)");
@@ -394,6 +447,14 @@ bool IsLive(const Row* row) { return (RowFlags(row) & kRowLive) != 0; }
 bool IsAddressRow(const Row* row) { return row && (RowFlags(row) & kRowAddress) != 0; }
 
 bool IsNotify(const Row* row) { return (RowFlags(row) & kRowNotify) != 0; }
+
+bool IsResultRow(const Row* row) { return (RowFlags(row) & kRowResult) != 0; }
+
+const RowWords* WordsOf(const Row* row) {
+    for (const RowWordsEntry& e : kRowWords)
+        if (e.row == row) return &e.words;
+    return nullptr;
+}
 
 const char* RowLabel(const Row* row) {
     for (const RowLabelEntry& e : kRowLabels)

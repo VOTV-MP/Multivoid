@@ -251,10 +251,10 @@ void CheckJoin(const GM::Holidays& want) {
     namespace HS = coop::holiday_sync;
     std::string text;
     GM::Holidays row, has;
-    if (!coop::config::SessionLayerValue(CR::rows::world_holidays, text))
+    if (!coop::config::SessionLayerValue(CR::rows::world_holidays_today, text))
         return End(RV::Outcome::Fail, "this client holds no host row, the host's set is '%s'", HS::FormatSet(want).c_str());
     if (HS::ParseText(text, row) != HS::Parsed::Set)
-        return End(RV::Outcome::Fail, "the client's world.holidays is '%s', not a set; the host's set is '%s'", text.c_str(),
+        return End(RV::Outcome::Fail, "the client's world.holidays_today is '%s', not a set; the host's set is '%s'", text.c_str(),
                    HS::FormatSet(want).c_str());
     if (row != want)
         return End(RV::Outcome::Fail, "the client's row is '%s', the host's set is '%s'", HS::FormatSet(row).c_str(), HS::FormatSet(want).c_str());

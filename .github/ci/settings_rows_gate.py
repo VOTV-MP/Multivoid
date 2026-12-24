@@ -4,7 +4,7 @@ placed in Settings has its control in the game's Settings screen, and every cont
 placed in Settings. An act, fact or meter line (MS_ACTION, MS_INFO, MS_METER) stands on no row and names none.
 
 WHY THIS EXISTS. Every product row of the registry says where a player changes it (CFG_PLACE, or
-CFG_FILE_ONLY with its reason). The compiler refuses a row that says nothing, but CI compiles nothing
+CFG_FILE_ONLY with its reason; a result row, kRowResult, which the mod alone writes, says neither). The compiler refuses a row that says nothing, but CI compiles nothing
 on a push, so the gate holds that too. The compiler cannot hold
 that the screen agrees: the mod's sections of the game's Settings draw exactly the rows that
 mod_settings_rows.inc lists as MS_* lines. A row placed in Settings with no line reaches no screen,
@@ -21,7 +21,7 @@ WHAT IT HOLDS:
   2. Every labelled server rule placed Settings has exactly one MS_SERVER_* line, every MS_SERVER_*
      line names a rule of that kind, and a row appears on one such line only.
      An MS_ACTION, MS_INFO or MS_METER line is no control of a row, and its name is no row's.
-  3. Every product row has a CFG_PLACE or a CFG_FILE_ONLY line. A dev row needs neither: a row of a
+  3. Every product row but a result row has a CFG_PLACE or a CFG_FILE_ONLY line. A dev row needs neither: a row of a
      config_registry_rows_dev*.inc file, of the list's dev block, or scoped Dev.
   4. The reads were not empty (a wrong path would otherwise pass for "no rows, no lines").
 
@@ -65,13 +65,15 @@ def code_of(path):
 def registry(root):
     """(the rows placed Settings, the labelled server rules, the product rows, the product rows that say no place,
     every row) as sets of row identifiers."""
-    server, labelled, settings = set(), set(), set()
+    server, labelled, settings, result = set(), set(), set(), set()
     product, dev, said, every = set(), set(), set(), set()
     for path in sorted((root / REGISTRY_DIR).glob(REGISTRY_FILES)):
         text = code_of(path)
         for m in FLAGS.finditer(text):
             if "kRowServer" in m.group(2):
                 server.add(m.group(1))
+            if "kRowResult" in m.group(2):
+                result.add(m.group(1))
         labelled.update(m.group(1) for m in LABEL.finditer(text))
         settings.update(m.group(1) for m in PLACE.finditer(text) if m.group(2) == "Settings")
         said.update(m.group(1) for m in PLACE.finditer(text))
@@ -80,7 +82,7 @@ def registry(root):
         every.update(ROW.findall(text))
         if not path.name.startswith(DEV_FILE_PREFIX):
             product.update(ROW.findall(DEV_BLOCK.sub("", text)))
-    product -= dev
+    product -= dev | result
     return settings, server & labelled, product, product - said, every
 
 
