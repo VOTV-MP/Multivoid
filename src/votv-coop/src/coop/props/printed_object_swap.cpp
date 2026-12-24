@@ -4,8 +4,9 @@
 // the same actor, so a hand keeps it; any other change makes the copy anew from its kept state once no player holds or
 // carries it and nothing drives it. An actor runs the game's load once. A load that builds nothing leaves a box, and that
 // model is not tried again this session. Changes are queued by element id and made one at a time, a due mirror first,
-// then the nearest copy: under the join cover one a tick, in play spaced by the last one's time. A session loads a bounded
-// count of texture pixels of the host's files. A client's alone: the host keeps no copy. Game thread.
+// then the nearest copy: under the join cover one a tick, in play spaced by the last one's time. A look that finds no
+// copy to change waits before the next, cover or not. A session loads a bounded count of texture pixels of the host's
+// files. A client's alone: the host keeps no copy. Game thread.
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -53,7 +54,8 @@ using Clock = std::chrono::steady_clock;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-// In play the next change waits this long after the last one, or three times what that one took.
+// In play the next change waits this long after the last one, or three times what that one took. The queue is not
+// looked through again for this long after a look that found nothing to change.
 constexpr Clock::duration kGap = std::chrono::milliseconds(250);
 // The texture pixels of the host's files a session loads: the importer keeps each file's texture for the process.
 constexpr uint64_t kPixelsMax = 64ull << 20;
@@ -79,6 +81,7 @@ std::unordered_set<uint64_t> g_refused;       // the models not to be loaded aga
 std::unordered_set<std::wstring> g_counted;   // the model folders whose pixels are counted
 uint64_t g_pixels = 0;
 Clock::time_point g_nextAt{};                 // in play, no queued change before this
+Clock::time_point g_lookAt{};                 // no look through the queue before this
 uint64_t g_boxes = 0, g_models = 0;
 bool g_worldListening = false;
 
@@ -326,6 +329,7 @@ void CopiesTick() {
         Spend(from);
         return;
     }
+    if (from < g_lookAt) return;
     void* const me = coop::players::Registry::Get().Local();
     FVector eye{};
     const bool placed = me && E::TryGetActorLocation(me, eye);
@@ -363,7 +367,10 @@ void CopiesTick() {
         want = w;
         best = apart;
     }
-    if (!picked) return;
+    if (!picked) {  // every copy left is held or driven: the same look next tick would find the same
+        g_lookAt = from + kGap;
+        return;
+    }
     g_queue.erase(pick);
     Change(pick, g_copies[pick], picked, want);
     Spend(from);
@@ -378,6 +385,7 @@ void ResetCopies() {
     g_counted.clear();
     g_pixels = 0;
     g_nextAt = {};
+    g_lookAt = {};
     g_boxes = g_models = 0;
 }
 
