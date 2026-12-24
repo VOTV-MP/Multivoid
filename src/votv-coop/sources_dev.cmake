@@ -784,6 +784,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_port_drill_curio.cpp
     src/coop/dev/prop_act_port_drill_critter.cpp
     src/coop/dev/pd_measure.cpp
+    src/coop/dev/super_physgun_drill.cpp
     src/coop/dev/add_component_probe.cpp
 )
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_ui.cmake)

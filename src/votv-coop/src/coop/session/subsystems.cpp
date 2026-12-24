@@ -69,6 +69,7 @@
 #include "coop/player/hunger_share.h"  // the host's shared-hunger rule on this peer's own player
 #include "coop/player/nightmare_roll.h"
 #include "coop/player/level_visit.h"
+#include "coop/props/super_physgun_guard.h"
 #include "coop/player/puppet_hide.h"
 #include "coop/player/puppet_passenger.h"
 #include "coop/player/puppet_seat.h"
@@ -480,6 +481,7 @@ void Install(coop::net::Session& session) {
     coop::prop_tool_flags::Install(&session);  // the toolgun's prop-properties tool: tool_propProps_C's init watched
     coop::prop_stick_sync::Install(&session);  // wall-attachable stick mirror (camera-on-wall -- commit observer -> PropStickState; receiver replays forceStick)
     coop::nightmare_roll::Install(&session);  // a client's nightmare roll at the host's pace
+    coop::super_physgun_guard::Install(&session);  // a super physgun outside Sandbox is removed, and closes no game
     coop::level_visit::Install(&session);  // a clip's trip to another map is the clipping player's alone
     coop::child_prop_break::Install(&session);  // a bunkhouse door's break: the broken and fireDamage watches
     coop::prop_pry_sync::Install(&session);  // a pried plank or radiator: the crowbarOpen watch

@@ -550,6 +550,7 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | damage and death | `coop/player/player_damage`, `coop/player/death_revive`, `coop/player/death_screen`, `coop/player/run_end_travel`, `coop/player/ragdoll_gate` |
 | a trip to another level: refused, or taken by a host alone | `coop/player/run_end_travel`, `coop/net/host_alone` |
 | leaving during an event | `coop/player/leave_in_event` |
+| a super physgun outside Sandbox: removed, where its own BeginPlay would close the game | `coop/props/super_physgun_guard`, `coop/dev/super_physgun_drill` (the drill) |
 | sleep | `coop/player/sleep_sync`, `coop/player/sleep_rest`, `coop/player/nightmare_roll`, `harness/autotest/autotest_nightmare.cpp` (the drill) |
 | another map (the backrooms) | `coop/player/level_visit`, `ue_wrap/world/level_instance`, `harness/autotest/autotest_level_visit.cpp` (the drill) |
 | inventory | `coop/items/player_inventory_sync` |

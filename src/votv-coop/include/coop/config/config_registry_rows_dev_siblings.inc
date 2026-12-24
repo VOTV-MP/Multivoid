@@ -282,3 +282,5 @@
 #include "coop/config/config_registry_rows_dev_ends.inc"
 // The drill of the game-over sequence a revive ends: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_gameover_drill.inc"
+// The super physgun's drill and red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_super_physgun.inc"

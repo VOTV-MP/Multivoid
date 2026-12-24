@@ -3640,6 +3640,10 @@ msgstr "Это ваш собственный сервер -- вы уже его 
 msgid "The Romeo and Sierra satellite dish servers break down."
 msgstr "Серверы тарелок Romeo и Sierra выходят из строя."
 
+#: src/coop/props/super_physgun_guard.cpp
+msgid "The Super Physgun is only allowed in Sandbox mode."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
 msgstr "Сервер тарелки Tango ломается; у этой тарелки вас поджидают картонные фигуры серых."
