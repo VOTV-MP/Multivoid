@@ -4,6 +4,8 @@
 #include "fetch_selftest.h"
 #include "offer_book.h"
 
+#include "coop/content_policy/answer_rule.h"
+
 namespace coop::content_fetch::selftest {
 namespace {
 
@@ -97,6 +99,34 @@ void TestBound(Checker& check) {
     check(b.MayDownload(kA, Mk(7), 10), "and the newer unnamed one stays, with its yes");
 }
 
+// A yes to the listed files, then a window over more of them: the rule's mark says what the book allows.
+void TestLater(Checker& check) {
+    namespace AR = coop::content_policy::answer_rule;
+    OfferBook b;
+    Pc pc;
+    const auto apply = [&b](const AR::Applied& x) {   // as the module does with the policy's mark
+        if (x.mark == AR::Mark::Allow) b.Allow(kA, b.Mark());
+        if (x.mark == AR::Mark::Deny) b.Deny(kA);
+    };
+    const auto covered = [&b](uint16_t from, uint16_t to) {
+        int n = 0;
+        for (uint16_t i = from; i <= to; ++i) n += b.MayDownload(kA, Mk(i), 10);
+        return n;
+    };
+    for (uint16_t n = 1; n <= 3; ++n) b.Announced(kA, Mk(n), 10);
+    b.List(kA, pc.Fn());
+    b.Allow(kA, b.Mark());
+    for (uint16_t n = 4; n <= 5; ++n) b.Announced(kA, Mk(n), 10);
+    b.List(kA, pc.Fn());
+    const AR::Applied notNow = AR::Apply({AR::Answer::Yes, false, AR::Answer::Unasked}, {AR::Answer::No, false}, false, false);
+    apply(notNow);
+    check(b.Mark() == 5 && covered(1, 3) == 3 && covered(4, 5) == 0 && b.Pending(kA, pc.Fn()) == 2,
+          "Not now over later files: what was covered stays covered, the later ones still wait");
+    b.List(kA, pc.Fn());   // the window reopened by hand
+    apply(AR::Apply(notNow.next, {AR::Answer::Yes, false}, false, false));
+    check(covered(1, 5) == 5, "then Download on it covers them all");
+}
+
 // A kind that may download the listed files alone.
 void TestListed(Checker& check) {
     Client c;
@@ -131,6 +161,7 @@ void TestBook(Checker& check) {
     TestAnswers(check);
     TestNames(check);
     TestBound(check);
+    TestLater(check);
     TestListed(check);
 }
 

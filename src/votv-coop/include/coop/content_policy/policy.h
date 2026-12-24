@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "coop/content_policy/answer_rule.h"
 #include "coop/content_policy/content_kind.h"
 #include "coop/content_policy/server_memory.h"
 
@@ -62,18 +63,18 @@ bool Unasked(Kind kind);
 // Whether the answer in force is a yes to every file the host names: a remembered one, or this session's with Remember
 // ticked. Game thread.
 bool LastingYes(Kind kind);
+// Whether the kind's answer was kept: a remembered one, or this session's given with Remember ticked. Game thread.
+bool Kept(Kind kind);
 
 // The answer in force for this host and kind: this session's, else the remembered one; Unasked when there is neither.
 // Game thread.
 server_memory::Answer AnswerInForce(Kind kind);
 
-// The window's answer (game thread): `choices` holds Yes or No for each kind the window offered and Unasked for the
-// rest, `remember` also writes them to server_memory under the host's key (and makes a yes cover every file the host
-// names, whether or not the file could be written), without it a remembered yes of those kinds is taken back, and `upTo`
-// is the window's mark: a yes lets what it listed be downloaded, a no lets nothing of the kind. False, and nothing changed, when `hostKey` is not the host connected now
-// (a reconnect between the window and the click).
-bool ApplyAnswer(const std::string& hostKey, const std::string& nick,
-                 const server_memory::Answer (&choices)[kKindCount], bool remember, uint32_t upTo);
+// The window's click (game thread), applied per kind by answer_rule; what it keeps is written to server_memory under the
+// host's key, and a yes given with Remember covers every file the host names whether or not the file could be written.
+// `upTo` is the window's mark: a yes lets what it listed be downloaded, a no lets nothing of the kind. False, and nothing
+// changed, when `hostKey` is not the host connected now (a reconnect between the window and the click).
+bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const answer_rule::Click& click, uint32_t upTo);
 
 // The un-gated boot selftest of the truth table and the publish step. Once per process; a later call returns the first
 // verdict silently.

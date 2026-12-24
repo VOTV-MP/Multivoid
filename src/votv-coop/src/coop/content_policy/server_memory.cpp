@@ -3,6 +3,7 @@
 #include "coop/content_policy/server_memory.h"
 
 #include "coop/atomic_file/atomic_file.h"
+#include "coop/content_policy/answer_rule.h"  // the selftest: what an answer leaves to be kept
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
@@ -115,7 +116,7 @@ bool ParseAnswers(std::string_view field, Answer (&out)[kKindCount]) {
 
 constexpr const char* kWhyTooLong = "longer than a line may be";
 
-// Whether any kind has an answer: a Remember of none would write a line that says nothing (and a date).
+// Whether any kind has an answer: a line with none would say nothing.
 bool AnyAnswered(const Answer (&answers)[kKindCount]) {
     for (const Answer a : answers)
         if (a != Answer::Unasked) return true;
@@ -196,22 +197,32 @@ std::string Serialize(const std::vector<Row>& rows) {
     return text;
 }
 
-// The answers that are not Unasked merge into this server's row (a kind the row names keeps no old answer once a new
-// one comes); past kMaxLines the oldest date goes, the row just written never.
-void ApplyRemember(std::vector<Row>& rows, const std::string& key, const std::string& nick,
-                   const Answer (&answers)[kKindCount], const std::string& date) {
+// This server's row takes `answers`, and goes when none is left. A confirmed write takes the nick and the date; past
+// kMaxLines the oldest date goes, the row just written never. True when a row was added, dropped or changed its answers.
+bool ApplyStore(std::vector<Row>& rows, const std::string& key, const std::string& nick,
+                const Answer (&answers)[kKindCount], bool confirmed, const std::string& date) {
     size_t at = rows.size();
     for (size_t i = 0; i < rows.size(); ++i)
         if (rows[i].key == key) { at = i; break; }
-    if (at == rows.size()) {
+    const bool have = at != rows.size();
+    if (!AnyAnswered(answers)) {
+        if (have) rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(at));
+        return have;
+    }
+    if (!have) {
         rows.push_back(Row{});
         rows.back().key = key;
     }
     Row& r = rows[at];
-    for (size_t i = 0; i < kKindCount; ++i)
-        if (answers[i] != Answer::Unasked) r.answers[i] = answers[i];
-    r.nick = nick;
-    r.date = date;
+    bool changed = !have;
+    for (size_t i = 0; i < kKindCount; ++i) {
+        changed = changed || r.answers[i] != answers[i];
+        r.answers[i] = answers[i];
+    }
+    if (confirmed || !have) {
+        r.nick = nick;
+        r.date = date;
+    }
     while (rows.size() > kMaxLines) {
         size_t oldest = rows.size();
         for (size_t i = 0; i < rows.size(); ++i) {
@@ -221,23 +232,7 @@ void ApplyRemember(std::vector<Row>& rows, const std::string& key, const std::st
         rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(oldest));
         if (oldest < at) --at;
     }
-}
-
-// Each kind `answered` holds an answer for loses its remembered yes; the server's line goes with its last answer. True
-// when a row changed.
-bool ApplyForgetYes(std::vector<Row>& rows, const std::string& key, const Answer (&answered)[kKindCount]) {
-    for (size_t at = 0; at < rows.size(); ++at) {
-        if (rows[at].key != key) continue;
-        bool changed = false;
-        for (size_t i = 0; i < kKindCount; ++i) {
-            if (answered[i] == Answer::Unasked || rows[at].answers[i] != Answer::Yes) continue;
-            rows[at].answers[i] = Answer::Unasked;
-            changed = true;
-        }
-        if (changed && !AnyAnswered(rows[at].answers)) rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(at));
-        return changed;
-    }
-    return false;
+    return changed;
 }
 
 const Row* Find(const std::vector<Row>& rows, const std::string& key) {
@@ -324,17 +319,12 @@ Answer Remembered(const std::string& hostKey, Kind kind) {
     return r ? r->answers[static_cast<size_t>(kind)] : Answer::Unasked;
 }
 
-bool Remember(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount]) {
-    UE_ASSERT_GAME_THREAD("server_memory::Remember");
-    if (!IsHostKey(hostKey)) return false;
-    if (!AnyAnswered(answers)) return true;   // nothing was answered: nothing to write, and no line of the file is touched
-    ApplyRemember(g_rows, hostKey, CleanNick(nick), answers, Today());
+bool Store(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount], bool confirmed) {
+    UE_ASSERT_GAME_THREAD("server_memory::Store");
+    if (!IsHostKey(hostKey)) return !confirmed;
+    const bool changed = ApplyStore(g_rows, hostKey, CleanNick(nick), answers, confirmed, Today());
+    if (!changed && !(confirmed && AnyAnswered(answers))) return true;   // no line of the file is touched
     return WriteFile();
-}
-
-bool ForgetYes(const std::string& hostKey, const Answer (&answered)[kKindCount]) {
-    UE_ASSERT_GAME_THREAD("server_memory::ForgetYes");
-    return !ApplyForgetYes(g_rows, hostKey, answered) || WriteFile();
 }
 
 bool ForgetAll() {
@@ -421,7 +411,7 @@ bool RunSelftest() {
         {
             Answer none[kKindCount] = {}, some[kKindCount] = {};
             some[0] = Answer::No;
-            check(!AnyAnswered(none) && AnyAnswered(some), "a Remember with every kind unasked has nothing to write");
+            check(!AnyAnswered(none) && AnyAnswered(some), "a line with every kind unasked has nothing to say");
         }
         {
             // A valid line cannot reach 512 bytes (a key, one kind, a 32-character nick and a date make about 220), so the cap
@@ -460,42 +450,46 @@ bool RunSelftest() {
             check(Parse(many, rep).size() == kMaxLines && rep.skipped == 4, "the file holds at most 256 lines");
         }
 
-        // The round trip, and the merge of a kind the line did not name (the other kind keeps its answer).
+        // The round trip, a new answer in the one line, and whose nick and date it takes.
         {
             std::vector<Row> rows;
-            Answer yes[kKindCount] = {};
-            yes[0] = Answer::Yes;
-            ApplyRemember(rows, a, "Some Host", yes, d1);
+            const Answer yes[kKindCount] = {Answer::Yes}, no[kKindCount] = {Answer::No}, none[kKindCount] = {};
+            ApplyStore(rows, a, "Some Host", yes, true, d1);
             Report rep;
             const std::vector<Row> back = Parse(Serialize(rows), rep);
             check(back.size() == 1 && rep.skipped == 0 && back[0].key == a && back[0].answers[0] == Answer::Yes &&
                       back[0].nick == "Some Host",
                   "what is written reads back");
-            Answer no[kKindCount] = {};
-            no[0] = Answer::No;
-            ApplyRemember(rows, a, "Some Host", no, d2);
-            check(rows.size() == 1 && rows[0].answers[0] == Answer::No && rows[0].date == d2,
+            check(ApplyStore(rows, a, "Some Host", no, true, d2) && rows.size() == 1 && rows[0].answers[0] == Answer::No &&
+                      rows[0].date == d2,
                   "a new answer for a kind replaces the old one, in the one line");
-            const Answer none[kKindCount] = {};
-            ApplyRemember(rows, a, "Renamed", none, d3);
-            check(rows[0].answers[0] == Answer::No && rows[0].nick == "Renamed",
-                  "an answer left Unasked keeps what the line held");
+            check(!ApplyStore(rows, a, "Renamed", no, false, d3) && rows[0].nick == "Some Host" && rows[0].date == d2,
+                  "the same answers, not confirmed, leave the line alone");
+            check(!ApplyStore(rows, a, "Renamed", no, true, d3) && rows[0].nick == "Renamed" && rows[0].date == d3,
+                  "confirmed, the line takes the nick and the date");
             check(Find(rows, b) == nullptr && Find(rows, a) != nullptr, "a server not in the table is not found");
+            check(!ApplyStore(rows, b, "", none, false, d1) && rows.size() == 1, "nothing to keep adds no line");
+            check(ApplyStore(rows, a, "", none, false, d1) && rows.empty(), "a line left with no answer goes");
         }
 
-        // An answer without Remember takes back the kept yes of the kinds it answers, and nothing else.
+        // An answer without Remember, through the window's rule: the kept yes goes with its empty line, a kept no stays.
         {
-            const Answer yes[kKindCount] = {Answer::Yes}, no[kKindCount] = {Answer::No}, none[kKindCount] = {};
+            const Answer yes[kKindCount] = {Answer::Yes}, no[kKindCount] = {Answer::No};
             std::vector<Row> rows;
-            ApplyRemember(rows, a, "", yes, d1);
-            ApplyRemember(rows, b, "", yes, d1);
-            check(!ApplyForgetYes(rows, a, none) && rows.size() == 2, "a kind that was not answered keeps its yes");
-            check(!ApplyForgetYes(rows, Key('c'), yes) && rows.size() == 2, "a server not in the table loses nothing");
-            check(ApplyForgetYes(rows, a, yes) && rows.size() == 1 && Find(rows, a) == nullptr && Find(rows, b) != nullptr,
+            ApplyStore(rows, a, "", yes, true, d1);
+            ApplyStore(rows, b, "", yes, true, d1);
+            const auto unremembered = [](Answer kept, Answer answer) {
+                return answer_rule::Apply({Answer::Unasked, false, kept}, {answer, true}, false, false).next.stored;
+            };
+            const Answer yesAgain[kKindCount] = {unremembered(Answer::Yes, Answer::Yes)};
+            check(ApplyStore(rows, a, "", yesAgain, false, d2) && rows.size() == 1 && Find(rows, b) != nullptr,
                   "a yes given without Remember takes back that server's kept yes alone, and its empty line");
-            check(ApplyForgetYes(rows, b, no) && rows.empty(), "a no given without Remember takes back the kept yes too");
-            ApplyRemember(rows, a, "", no, d1);
-            check(!ApplyForgetYes(rows, a, yes) && rows.size() == 1 && rows[0].answers[0] == Answer::No,
+            const Answer refused[kKindCount] = {unremembered(Answer::Yes, Answer::No)};
+            check(ApplyStore(rows, b, "", refused, false, d2) && rows.empty(),
+                  "a no given without Remember takes back the kept yes too");
+            ApplyStore(rows, a, "", no, true, d1);
+            const Answer stays[kKindCount] = {unremembered(Answer::No, Answer::Yes)};
+            check(!ApplyStore(rows, a, "", stays, false, d2) && rows.size() == 1 && rows[0].answers[0] == Answer::No,
                   "a kept no stays");
         }
 
@@ -514,7 +508,7 @@ bool RunSelftest() {
                 rows.push_back(r);
             }
             const std::string oldest = rows[7].key;
-            ApplyRemember(rows, b, "", yes, d1);
+            ApplyStore(rows, b, "", yes, true, d1);
             check(rows.size() == kMaxLines && Find(rows, oldest) == nullptr && Find(rows, b) != nullptr,
                   "past 256 servers the oldest date is dropped and the new one kept");
         }

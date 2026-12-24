@@ -62,9 +62,9 @@ bool ReopenLeg(int base) {
     for (const SM::Answer answer : {SM::Answer::Yes, SM::Answer::No}) {
         bool applied = false, opened = false;
         Q([&] {
-            SM::Answer choices[CP::kKindCount] = {};
-            choices[static_cast<size_t>(CP::Kind::Pictures)] = answer;
-            applied = CP::ApplyAnswer(CP::HostKey(), "Drill server", choices, false, OF::Mark());
+            CP::answer_rule::Click click;
+            click.kind[static_cast<size_t>(CP::Kind::Pictures)] = {answer, true};  // moved: the second replaces the first
+            applied = CP::ApplyAnswer(CP::HostKey(), "Drill server", click, OF::Mark());
             opened = applied && OF::Reopen();
             return true;
         });

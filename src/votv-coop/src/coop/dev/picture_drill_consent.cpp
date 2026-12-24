@@ -112,11 +112,15 @@ bool ConfirmReads(const char* msgid) {
     return false;
 }
 
-// The click. PostAnswer tells no listener, so the dialog the player's click would have shut is shut here.
+// The click of a window whose ticks were left where they started, with the Remember box ending at `remember`. PostAnswer
+// tells no listener, so the dialog the player's click would have shut is shut here.
 void Answer(const OP::Snapshot& snap, SM::Answer answer, bool remember) {
-    SM::Answer choices[CP::kKindCount];
-    for (SM::Answer& c : choices) c = answer;
-    OP::PostAnswer(snap, choices, remember);
+    CP::answer_rule::Click click;
+    for (size_t i = 0; i < CP::kKindCount; ++i)
+        if (snap.present[i]) click.kind[i] = {answer, false};
+    click.remember = remember;
+    click.rememberMoved = remember != OP::RememberStarts(snap);
+    OP::PostAnswer(snap, click);
     ND::Close();
 }
 
@@ -266,7 +270,7 @@ void OnReopened() {
     }
     if (!Listed(snap, count, count)) return;
     const bool ticked = ND::CheckOn(kRememberCheck);
-    if (!snap.entry[kPicturesAt].lasting || !ticked)
+    if (!snap.entry[kPicturesAt].kept || !ticked)
         return Fail("the Remember box is not ticked on the window opened again after a yes with Remember");
     Go(S::Keep);
 }

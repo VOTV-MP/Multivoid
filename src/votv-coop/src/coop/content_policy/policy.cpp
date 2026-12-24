@@ -109,6 +109,10 @@ void ForgetSessionAnswers() {
     g_sessionKey.clear();
 }
 
+answer_rule::Standing StandingNow(size_t kind) {
+    return {SessionAnswer(kind), g_lasting[kind], server_memory::Remembered(g_hostKey, static_cast<Kind>(kind))};
+}
+
 void Publish() {
     Gates next[kKindCount];
     for (size_t i = 0; i < kKindCount; ++i)
@@ -178,10 +182,9 @@ void ForgetRemembered() {
 
 std::string HostKey() { return g_hostKey; }
 
-server_memory::Answer AnswerInForce(Kind kind) {
-    const Answer session = SessionAnswer(static_cast<size_t>(kind));
-    return session != Answer::Unasked ? session : server_memory::Remembered(g_hostKey, kind);
-}
+server_memory::Answer AnswerInForce(Kind kind) { return answer_rule::InForce(StandingNow(static_cast<size_t>(kind))); }
+
+bool Kept(Kind kind) { return answer_rule::Kept(StandingNow(static_cast<size_t>(kind))); }
 
 bool Unasked(Kind kind) { return AnswerInForce(kind) == Answer::Unasked; }
 
@@ -191,22 +194,25 @@ bool LastingYes(Kind kind) {
     return server_memory::Remembered(g_hostKey, kind) == Answer::Yes;
 }
 
-bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount], bool remember,
-                 uint32_t upTo) {
+bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const answer_rule::Click& click, uint32_t upTo) {
     if (!g_client || hostKey != g_hostKey) return false;
+    answer_rule::Applied applied[kKindCount];
+    for (size_t i = 0; i < kKindCount; ++i)
+        applied[i] = answer_rule::Apply(StandingNow(i), click.kind[i], click.remember, click.rememberMoved);
     g_sessionKey = hostKey;
+    Answer stored[kKindCount] = {};
     for (size_t i = 0; i < kKindCount; ++i) {
-        if (choices[i] == Answer::Unasked) continue;
-        g_session[i] = choices[i];
-        g_lasting[i] = remember;
+        g_session[i] = applied[i].next.session;
+        g_lasting[i] = applied[i].next.lasting;
+        stored[i] = applied[i].next.stored;
     }
-    // An answer is what is kept: with Remember it is written, without it the kept yes of the kinds it answers goes. An
-    // empty key is no memory, and the answer still holds for this session.
-    const bool stored = remember ? server_memory::Remember(hostKey, nick, choices) : server_memory::ForgetYes(hostKey, choices);
-    if (!stored) UE_LOGW("content_policy: the remembered servers were not updated; the answer holds for this run only");
+    // An empty key is no memory, and the answer still holds for this session.
+    if (!server_memory::Store(hostKey, nick, stored, click.remember))
+        UE_LOGW("content_policy: the remembered servers were not updated; the answer holds for this run only");
     Publish();
     for (size_t i = 0; i < kKindCount; ++i)
-        if (choices[i] != Answer::Unasked) offer::Answered(static_cast<Kind>(i), choices[i] == Answer::Yes, upTo);
+        if (applied[i].mark != answer_rule::Mark::Keep)
+            offer::Answered(static_cast<Kind>(i), applied[i].mark == answer_rule::Mark::Allow, upTo);
     return true;
 }
 
@@ -289,6 +295,67 @@ bool RunSelftest() {
         check(KeyedAnswer("gen:a", "gen:a", Answer::Yes) == Answer::Yes && KeyedAnswer("gen:a", "gen:b", Answer::Yes) == Answer::Unasked &&
                   KeyedAnswer("", "gen:b", Answer::No) == Answer::Unasked,
               "a session answer applies only to the host it was given for");
+
+        // The window's click (answer_rule), two kinds: A has a kept yes, B a session no.
+        {
+            using answer_rule::Applied;
+            using answer_rule::Apply;
+            using answer_rule::Mark;
+            using answer_rule::Standing;
+            const auto stands = [](const Applied& x, Answer session, bool lasting, Answer stored, Mark mark) {
+                return x.next.session == session && x.next.lasting == lasting && x.next.stored == stored && x.mark == mark;
+            };
+            const auto downloads = [](const Standing& s) {
+                return Compute(Mode::Ask, true, s.stored, s.session, s.lasting).downloads;
+            };
+            const Standing a{Answer::Unasked, false, Answer::Yes}, b{Answer::No, false, Answer::Unasked};
+            const bool kept[] = {answer_rule::Kept(a), answer_rule::Kept(b)};
+            check(kept[0] && !kept[1] && answer_rule::RememberStarts(kept, 2) && !answer_rule::RememberStarts(kept + 1, 1),
+                  "Remember starts ticked when any offered kind has a kept answer");
+            check(answer_rule::Kept({Answer::Yes, true, Answer::Unasked}), "an answer given with Remember is a kept one");
+            check(answer_rule::TickStarts(Answer::Unasked) && answer_rule::TickStarts(Answer::Yes) &&
+                      !answer_rule::TickStarts(Answer::No),
+                  "a tick starts set unless the answer in force is no");
+            // Reopened, Download at once.
+            check(stands(Apply(a, {Answer::Yes, false}, true, false), Answer::Unasked, false, Answer::Yes, Mark::Allow) &&
+                      stands(Apply(b, {Answer::No, false}, true, false), Answer::No, false, Answer::Unasked, Mark::Keep),
+                  "Download at once keeps both answers, and the kept yes covers what is listed now");
+            // The same with B ticked.
+            check(stands(Apply(a, {Answer::Yes, false}, true, false), Answer::Unasked, false, Answer::Yes, Mark::Allow) &&
+                      stands(Apply(b, {Answer::Yes, true}, true, false), Answer::Yes, true, Answer::Yes, Mark::Allow),
+                  "a tick the player set is a yes, kept with Remember");
+            // Remember taken off. A's kept yes was its only answer: it becomes this session's before it is forgotten.
+            const Applied aOff = Apply(a, {Answer::Yes, false}, false, true);
+            check(stands(aOff, Answer::Yes, false, Answer::Unasked, Mark::Allow) && downloads(aOff.next) == Downloads::Listed &&
+                      stands(Apply(b, {Answer::No, false}, false, true), Answer::No, false, Answer::Unasked, Mark::Keep),
+                  "Remember taken off: the kept yes goes on as this session's, so that kind still downloads; the other stays no");
+            check(stands(Apply({Answer::Unasked, false, Answer::No}, {Answer::No, false}, false, true), Answer::Unasked, false,
+                         Answer::No, Mark::Keep),
+                  "Remember taken off leaves a kept no");
+            check(stands(Apply(b, {Answer::No, false}, true, true), Answer::No, true, Answer::No, Mark::Keep),
+                  "Remember set keeps an answer whose tick was not moved");
+            // Not now over a session yes to the listed files: nothing of it moves, even with Remember newly ticked.
+            const Standing listed{Answer::Yes, false, Answer::Unasked};
+            check(stands(Apply(listed, {Answer::No, false}, false, false), Answer::Yes, false, Answer::Unasked, Mark::Keep) &&
+                      stands(Apply(listed, {Answer::No, false}, true, true), Answer::Yes, false, Answer::Yes, Mark::Keep),
+                  "Not now leaves a yes to the listed files at what it covered");
+            // Back posts no click: no kind has a choice.
+            check(stands(Apply(a, {}, false, true), Answer::Unasked, false, Answer::Yes, Mark::Keep) &&
+                      stands(Apply(b, {}, true, true), Answer::No, false, Answer::Unasked, Mark::Keep),
+                  "with no choice nothing changes");
+            // The first window: two kinds with no answer in force, their ticks as they start and not moved.
+            const Standing fresh[2] = {};
+            for (const Standing& kind : fresh) {
+                const bool ticked = answer_rule::TickStarts(answer_rule::InForce(kind));
+                check(ticked && stands(Apply(kind, {Answer::Yes, false}, false, false), Answer::Yes, false, Answer::Unasked,
+                                       Mark::Allow),
+                      "the first window, Download with default ticks: every kind is a yes");
+                check(stands(Apply(kind, {Answer::No, false}, false, false), Answer::No, false, Answer::Unasked, Mark::Deny),
+                      "the first window, Not now: every kind is a no");
+                check(stands(Apply(kind, {Answer::Yes, false}, true, true), Answer::Yes, true, Answer::Yes, Mark::Allow),
+                      "an unanswered kind's answer is kept when Remember is ticked");
+            }
+        }
 
         check(ModeFromToken("ask") == Mode::Ask && ModeFromToken("all") == Mode::All &&
                   ModeFromToken("cached") == Mode::Cached && ModeFromToken("off") == Mode::Off,

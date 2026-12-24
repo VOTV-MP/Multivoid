@@ -13,7 +13,6 @@
 #include "coop/content_policy/offer_prompt.h"
 #include "l10n/l10n.h"
 
-#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -108,7 +107,7 @@ std::vector<Entry> EntriesOf(uint32_t mask) {
         e.kind = static_cast<Kind>(i);
         e.listing = List(e.kind);   // marks what this window covers: a yes to it lets those files alone be downloaded
         e.inForce = AnswerInForce(e.kind);
-        e.lasting = LastingYes(e.kind);
+        e.kept = Kept(e.kind);
         entries.push_back(e);
     }
     return entries;
@@ -251,12 +250,10 @@ void LeaveReopened(uint64_t token) {
     if (token == g_token) g_moved = true;
 }
 
-void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
-                  bool remember, uint32_t upTo) {
-    std::array<Answer, kKindCount> copy{};
-    for (size_t i = 0; i < kKindCount; ++i) copy[i] = choices[i];
+void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick, const answer_rule::Click& click,
+                  uint32_t upTo) {
     g_machine.answering = true;
-    ue_wrap::game_thread::Post([token, hostKey, nick, copy, remember, upTo] {
+    ue_wrap::game_thread::Post([token, hostKey, nick, click, upTo] {
         g_machine.answering = false;
         // A click of a window that is gone (a newer one was armed since): its answers were for the files that window listed,
         // and the newer window lists what is named now.
@@ -264,11 +261,9 @@ void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string&
             UE_LOGI("content_policy: a click of a window that was replaced since was discarded");
             return;
         }
-        Answer local[kKindCount];
-        for (size_t i = 0; i < kKindCount; ++i) local[i] = copy[i];
         // A reconnect between the window's arming and the click: another host is connected, and the answer was given
         // for the one that is gone, so it is dropped and the window of the new session stands as it is.
-        if (!ApplyAnswer(hostKey, nick, local, remember, upTo)) {
+        if (!ApplyAnswer(hostKey, nick, click, upTo)) {
             UE_LOGW("content_policy: an answer for a host that is no longer connected was dropped");
             return;
         }
@@ -335,6 +330,13 @@ bool RunSelftest() {
             check(m.Evaluate(true, true, false, k0, k0).act == Act::None && !m.chanceSpent, "no window over an unapplied click");
             m.answering = false;
             check(m.Evaluate(true, true, false, k0, k0).act == Act::Arm, "the window once the click is applied");
+        }
+        // Not now over files named after a yes leaves them waiting: no window for them again, one row at most.
+        {
+            Machine m = ready();
+            m.chanceSpent = true;
+            check(m.Evaluate(true, true, false, 0, k0).act == Act::Line && m.Evaluate(true, true, false, 0, k0).act == Act::None,
+                  "files still waiting after Not now open no window and get one row");
         }
         // A policy that does not ask leaves the chance unused: switching to `ask` later shows the window.
         {

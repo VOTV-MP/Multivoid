@@ -445,9 +445,10 @@ void ClientTick(N::Session& s) {
             Late("the host never retired picture 0, or picture 1's row never came", kBoundMs);
             return;
         }
-        const CPO::server_memory::Answer choices[CPO::kKindCount] = {CPO::server_memory::Answer::Yes};
+        CPO::answer_rule::Click click;
+        click.kind[static_cast<size_t>(CPO::Kind::Pictures)].answer = CPO::server_memory::Answer::Yes;
         CPO::offer::List(CPO::Kind::Pictures);   // the answer covers what is listed now: both pictures
-        if (!CPO::ApplyAnswer(CPO::HostKey(), "picture drill", choices, false, CPO::offer::Mark()))
+        if (!CPO::ApplyAnswer(CPO::HostKey(), "picture drill", click, CPO::offer::Mark()))
             return Invalid("the answer was not taken (no host key)");
         Fact("answered all at the prompt: %zu Want(s) waiting", CPD::Waiting());
         return Go(CSt::DenyJudge);

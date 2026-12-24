@@ -68,10 +68,10 @@ void SetChangeListener(ChangeListener listener) { g_listener.store(listener, std
 
 void SetAnswerObserver(AnswerObserver observer) { g_observer.store(observer, std::memory_order_release); }
 
-void PostAnswer(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember) {
+void PostAnswer(const Snapshot& snap, const answer_rule::Click& click) {
     g_open.store(false, std::memory_order_release);
-    if (const AnswerObserver observe = g_observer.load(std::memory_order_acquire)) observe(snap, choices, remember);
-    offer::SubmitAnswer(snap.token, snap.hostKey, snap.nick, choices, remember, snap.upTo);
+    if (const AnswerObserver observe = g_observer.load(std::memory_order_acquire)) observe(snap, click);
+    offer::SubmitAnswer(snap.token, snap.hostKey, snap.nick, click, snap.upTo);
 }
 
 void Leave(const Snapshot& snap) {

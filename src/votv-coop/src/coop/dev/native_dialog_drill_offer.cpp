@@ -38,9 +38,9 @@ std::atomic<int> g_offerPosts{0};
 std::atomic<int> g_offerPictures{-1};
 std::atomic<bool> g_offerRemember{false};
 
-void OnOfferAnswer(const OP::Snapshot&, const SM::Answer (&choices)[coop::content_policy::kKindCount], bool remember) {
-    g_offerPictures.store(static_cast<int>(choices[static_cast<size_t>(coop::content_policy::Kind::Pictures)]));
-    g_offerRemember.store(remember);
+void OnOfferAnswer(const OP::Snapshot&, const coop::content_policy::answer_rule::Click& click) {
+    g_offerPictures.store(static_cast<int>(click.kind[static_cast<size_t>(coop::content_policy::Kind::Pictures)].answer));
+    g_offerRemember.store(click.remember);
     g_offerPosts.fetch_add(1);
 }
 

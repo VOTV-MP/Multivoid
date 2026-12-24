@@ -38,16 +38,12 @@ void Load();
 // This server's remembered answer for a kind; Unasked when the server or the kind is not in the table.
 Answer Remembered(const std::string& hostKey, Kind kind);
 
-// Remembers the answers that are not Unasked under `hostKey`, merging them into the line the server already has, and
-// rewrites the file whole. `nick` is the host's displayed nick: it is filtered and capped here, so a `|`, a control
-// character or a long nick never reaches the file as it came. False when the key is not a host key (nothing is
-// written) or the file could not be written (the table in memory holds the answer for this run).
-bool Remember(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount]);
-
-// Takes back this server's remembered yes of each kind `answered` holds an answer for, for an answer given without
-// Remember; a remembered no stays, and a server left with no answer loses its line. False when the file could not be
-// written.
-bool ForgetYes(const std::string& hostKey, const Answer (&answered)[kKindCount]);
+// Sets what is kept for this server to `answers` (Unasked: nothing is kept for that kind; a server left with no answer
+// loses its line) and rewrites the file whole. `confirmed`: the player keeps these answers now, so the line takes `nick`
+// and today's date. `nick` is the host's displayed nick: it is filtered and capped here, so a `|`, a control character or
+// a long nick never reaches the file as it came. False when a confirmed answer's key is not a host key, or the file
+// could not be written (the table in memory holds the answers for this run).
+bool Store(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount], bool confirmed);
 
 // Drops every remembered server and rewrites the file empty. False when the file could not be written.
 bool ForgetAll();

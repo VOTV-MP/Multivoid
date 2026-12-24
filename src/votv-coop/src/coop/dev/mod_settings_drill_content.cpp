@@ -122,7 +122,7 @@ void Begin() {
     SM::Answer answers[CP::kKindCount] = {};
     answers[static_cast<size_t>(CP::Kind::Pictures)] = SM::Answer::Yes;
     const size_t was = SM::Count();
-    const bool written = SM::Remember("gen:" + std::string(64, 'd'), "Drill server", answers);
+    const bool written = SM::Store("gen:" + std::string(64, 'd'), "Drill server", answers, true);
     g_held = SM::Count();
     g_at = At::Open;
     if (RedNow() == RedArm::ForgetNothing) MS::DevForgetNothing(true);

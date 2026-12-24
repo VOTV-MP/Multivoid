@@ -17,6 +17,7 @@ namespace ui::content_offer_dialog {
 
 using coop::content_policy::kKindCount;
 using coop::content_policy::server_memory::Answer;
+namespace answer_rule = coop::content_policy::answer_rule;
 namespace offer_prompt = coop::content_policy::offer_prompt;
 namespace ND = ui::native_dialog;
 
@@ -25,8 +26,8 @@ namespace {
 const std::string kTag = "content_offer";
 
 // The ticks and the Remember box, game thread: reset when a new Arm's token is seen, kept across a dialog the game took away
-// unanswered. A kind's tick starts set unless the answer in force for it is No; Remember starts set only where every kind
-// offered has a yes to all of the host's files.
+// unanswered. Where each starts is answer_rule's: a tick set unless the answer in force is No, Remember set where any kind
+// offered has a kept answer.
 struct Choices {
     uint64_t token = 0;
     bool     ticked[kKindCount] = {};
@@ -70,13 +71,20 @@ std::string IdentityHelp(const offer_prompt::Snapshot& snap) {
     return tip;
 }
 
-// An answer: Download says Yes for each ticked kind and No for the rest, Not now says No for all. Both carry the
-// Remember box, and the snapshot the dialog was built from, whose token the policy checks.
+// The click: Download says Yes for each ticked kind and No for the rest, Not now says No for all, and each tick and the
+// Remember box say whether the player moved them; answer_rule decides what that changes. The snapshot the dialog was built
+// from goes with it, whose token the policy checks.
 void PostChoices(const offer_prompt::Snapshot& snap, bool download) {
-    Answer choices[kKindCount] = {};
-    for (size_t i = 0; i < kKindCount; ++i)
-        if (snap.present[i]) choices[i] = (download && g_choices.ticked[i]) ? Answer::Yes : Answer::No;
-    offer_prompt::PostAnswer(snap, choices, g_choices.remember);
+    answer_rule::Click click;
+    for (size_t i = 0; i < kKindCount; ++i) {
+        if (!snap.present[i]) continue;
+        const bool ticked = g_choices.ticked[i];
+        click.kind[i] = {(download && ticked) ? Answer::Yes : Answer::No,
+                         ticked != answer_rule::TickStarts(snap.entry[i].inForce)};
+    }
+    click.remember = g_choices.remember;
+    click.rememberMoved = g_choices.remember != offer_prompt::RememberStarts(snap);
+    offer_prompt::PostAnswer(snap, click);
 }
 
 void Sync();
@@ -144,9 +152,12 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
     left.role = ND::Role::Back;
     if (snap.reopened) {
         left.label = l10n::T("Back");
-        // The native_dialog_drill's red arm: Back here answers No, as the first window's left button does.
+        // The native_dialog_drill's red arm: Back here answers No, as every tick taken off and a click would.
         if (coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::ReopenAnswers))
-            left.onClick = [snap] { PostChoices(snap, false); };
+            left.onClick = [snap] {
+                for (bool& t : g_choices.ticked) t = false;
+                PostChoices(snap, false);
+            };
         else
             left.onClick = [snap] { offer_prompt::Leave(snap); };
     } else {
@@ -167,14 +178,9 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
 void Start(const offer_prompt::Snapshot& snap) {
     g_choices = Choices{};
     g_choices.token = snap.token;
-    bool offered = false, lasting = true;
-    for (size_t i = 0; i < kKindCount; ++i) {
-        if (!snap.present[i]) continue;
-        offered = true;
-        lasting = lasting && snap.entry[i].lasting;
-        g_choices.ticked[i] = snap.entry[i].inForce != Answer::No;
-    }
-    g_choices.remember = offered && lasting;
+    for (size_t i = 0; i < kKindCount; ++i)
+        if (snap.present[i]) g_choices.ticked[i] = answer_rule::TickStarts(snap.entry[i].inForce);
+    g_choices.remember = offer_prompt::RememberStarts(snap);
 }
 
 // Game thread: bring the dialog in line with the model. Open replaces a dialog of the same tag.

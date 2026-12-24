@@ -38,6 +38,13 @@ void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, co
 
 bool IsOpen();
 
+// Where the window's Remember box starts.
+inline bool RememberStarts(const Snapshot& snap) {
+    bool kept[kKindCount] = {};
+    for (size_t i = 0; i < kKindCount; ++i) kept[i] = snap.present[i] && snap.entry[i].kept;
+    return answer_rule::RememberStarts(kept, kKindCount);
+}
+
 // False while the window is closed; else a copy of the model, taken under the mutex.
 bool Read(Snapshot& out);
 
@@ -50,12 +57,12 @@ using ChangeListener = void (*)();
 void SetChangeListener(ChangeListener listener);
 
 // [dev] A drill's seam, game thread: told what PostAnswer was called with, before the answer goes to the policy. Null removes it.
-using AnswerObserver = void (*)(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember);
+using AnswerObserver = void (*)(const Snapshot& snap, const answer_rule::Click& click);
 void SetAnswerObserver(AnswerObserver observer);
 
-// The click, from the dialog: closes the window, then hands `choices` to offer::SubmitAnswer with the snapshot the window was
+// The click, from the dialog: closes the window, then hands `click` to offer::SubmitAnswer with the snapshot the window was
 // built from. The listener is not told: the dialog that answered is already shut.
-void PostAnswer(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember);
+void PostAnswer(const Snapshot& snap, const answer_rule::Click& click);
 
 // Back on a reopened window: closes it with no answer (offer::LeaveReopened). The listener is not told, as above.
 void Leave(const Snapshot& snap);
