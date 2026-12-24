@@ -122,6 +122,7 @@ Window g_win;
 Total g_total[kKinds];
 uint64_t g_saidTicks = 0;
 int g_gameplayLines = 0;
+int g_fastLines = 0;      // of g_gameplayLines, those that ran near the asked cap
 bool g_fpsAsked = false;
 bool g_minimized = false;
 
@@ -211,8 +212,9 @@ void DriveMinimize() {
     ::CloseHandle(thread);
 }
 
+// Asked once the world is ready: the game writes its own cap while a world loads, over one asked for before.
 void DriveFpsCap() {
-    if (g_fpsAsked) return;
+    if (g_fpsAsked || !g_readyAtMs.load(std::memory_order_acquire)) return;
     g_fpsAsked = true;
     GT::Post([cap = g_fpsCap] {
         wchar_t command[32];
@@ -245,6 +247,12 @@ void NameDispatches(char* out, size_t size) {
 
 void SayVerdict() {
     const Total& t = g_total[kGameplay];
+    if (g_fpsCap > 0 && g_fastLines * 2 < g_gameplayLines) {
+        coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
+                               "only %d of %d s ran near the asked %ld fps, so nothing is said of that rate", g_fastLines,
+                               g_gameplayLines, g_fpsCap);
+        return;
+    }
     coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Pass,
                            "%d s of gameplay: %.0f ticks/s, drains inside %llu between %llu, max gap %.0f ms; "
                            "body moving n=%u same=%u max %.1f mean %.1f cm",
@@ -285,9 +293,9 @@ void SayLine(double elapsedMs) {
             dispatches, g_win.unnamed, static_cast<unsigned long long>(c.sessionTicks),
             static_cast<unsigned long long>(c.refused), body);
 
-    if (most == kGameplay && (moving || !g_walk) &&
-        ++g_gameplayLines == (g_minimize ? kVerdictLinesWithMinimize : kVerdictLines))
-        SayVerdict();
+    if (most != kGameplay || (g_walk && !moving)) return;
+    if (g_win.ticks[kGameplay] * 1000.0 / elapsedMs > g_fpsCap * 0.75) ++g_fastLines;
+    if (++g_gameplayLines == (g_minimize ? kVerdictLinesWithMinimize : kVerdictLines)) SayVerdict();
 }
 
 void Add(Counts& into, const Counts& tick) {
