@@ -3,6 +3,8 @@
 #include "coop/props/prop_record_claims.h"
 #include "coop/interactables/floppybox_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "coop/net/blob_chunks.h"
@@ -204,6 +206,12 @@ void ApplyCanonicalTo(void* actor, uint32_t eid, const FB::BoxArrays& a) {
     UE_LOGI("floppybox: canonical adopted (eid=%u, %zu disc(s))", eid, a.data.size());
 }
 
+// [dev] floppybox_fill_off, the floppy fill drill's red: the host's first sight is silent too, as before.
+bool FillRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::floppybox_fill_off);
+    return s;
+}
+
 // The 1 Hz sweep: derive tail ops (client) / canonical on change (host).
 void Sweep(coop::net::Session* s, uint64_t now) {
     if (now < g_nextSweep) return;
@@ -240,8 +248,15 @@ void Sweep(coop::net::Session* s, uint64_t now) {
         if (it != g_shadow.end() && it->second.digest == dig) continue;
         FB::BoxArrays cur;
         if (!FB::ReadArrays(pr.actor, cur)) continue;
-        if (it == g_shadow.end()) {  // first sight: silent prime
+        if (it == g_shadow.end()) {
+            // First sight. A client's is a silent prime. The host's of a box with discs in it (one taken out of the
+            // inventory in a running session) is told: no joiner's canonicals held it, and the record lane leaves this class.
+            const bool tell = host && s->connected() && !cur.types.empty() && !FillRed();
             PrimeShadow(eid, pr.actor, std::move(cur));
+            if (tell) {
+                UE_LOGI("floppybox: host first sight of a box with discs (eid=%u) -- canonical broadcast", eid);
+                HostBroadcastCanonical(s, eid, pr.actor);
+            }
             continue;
         }
         FB::BoxArrays& prev = it->second.arrays;
