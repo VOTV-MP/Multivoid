@@ -64,7 +64,7 @@ std::wstring SlotDiscKey(void* device, bool laptop);
 void* Laptop();
 bool ReadLaptopSlot(BoxSlot& out);
 
-// The first boxes in the gamemode's own order whose slot is empty, on a retry backoff until the
+// The first boxes by id whose slot is empty, on a retry backoff until the
 // world is up. False until every target is in hand; latches off with a line saying so rather than
 // walking the box list for the rest of the session.
 bool ResolveBoxes();

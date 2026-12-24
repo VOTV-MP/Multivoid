@@ -235,6 +235,15 @@ bool IsPending(DeviceKey key) {
 
 Take AtCanonical(DeviceKey key, void* device, bool held, const Slot& holds, const Slot& in, uint32_t gen, bool ownClaim) {
     auto pend = g_pending.find(key);
+    if (pend != g_pending.end() && pend->second.device != device) {
+        // The device was remade under its key: the eject is the old object's and will not finish, so the canonical is
+        // taken as for a device with nothing pending.
+        ++g_counts.dropped;
+        UE_LOGW("floppy_slot_sync: device %08x was remade while its disc was being ejected -- the pending canonical is dropped",
+                key.id);
+        g_pending.erase(pend);
+        pend = g_pending.end();
+    }
     if (pend != g_pending.end()) {
         // The newest wins; a write now would put the new disc's record where the eject's deferred spawn is still to read it.
         pend->second.canonical = in;

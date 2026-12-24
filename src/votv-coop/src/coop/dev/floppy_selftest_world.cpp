@@ -218,9 +218,9 @@ void NearCensus(bool isHost, uint64_t sinceMs) {
 // ---- target resolution --------------------------------------------------------------------------
 
 namespace {
-// The first boxes in the gamemode's own order whose slot is empty: one rule, run on both peers. A
-// busy slot refuses an insert, which is why the rule skips one, and every pick is logged with its
-// index, label and location so a divergent pick is visible instead of silent.
+// The first boxes by id whose slot is empty: one rule, run on both peers, so both pick the same
+// ones. A busy slot refuses an insert, which is why the rule skips one, and every pick is logged with
+// its id, label and location so a divergent pick is visible instead of silent.
 constexpr uint64_t kResolveRetryMs = 2000;
 constexpr int      kMaxResolvePasses = 15;  // ~30 s of world load, then say so and stop
 uint64_t g_nextResolveMs = 0;

@@ -123,7 +123,7 @@ char RoleChar(coop::net::Session* s) {
 
 // What the day rollover and a world load roll per machine, as digests to diff across peers: the
 // dish hash codes, the coordinate towers' repair state (by tower id), each server's upgrade level
-// (by its index in the gamemode's list) and how many upgrade spawners are alive.
+// (by its id in the farm) and how many upgrade spawners are alive.
 std::string RollLine() {
     // Every piece is its own snprintf with a literal format, so the compiler checks each one, and
     // is bounded by its own buffer; the line grows as a string.

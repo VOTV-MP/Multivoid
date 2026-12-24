@@ -5,6 +5,8 @@
 // keeps its own casing. 0 is no id. A box with no key has none, and two live boxes of one id have none either, so
 // neither is in any message. The farm is read anew at each call, because a respawn, a late link or a removal changes it;
 // only the id of a name is kept. Game thread, but for the pure rules at the end.
+// MTA's server hands out element ids (reference/mtasa-blue/Server/mods/deathmatch/logic/CElement.cpp:39); a box here is
+// in every peer's own save, so its key names it without a message.
 
 #pragma once
 
