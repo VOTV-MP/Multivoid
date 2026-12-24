@@ -75,7 +75,7 @@ the players live by.
 | (no label; ini only) | `net.reliable_rate` | How many messages a second one player may send over time. A player past both is disconnected. |
 
 Allow other mod versions and Player limit are the host values that are also sent to joiners; a joiner does not see the host's rows in Settings.
-"ini only" means the setting lives in `multivoid.ini` in the mod's folder and has no page.
+"ini only" means the setting lives in `multivoid.ini`, in the [folder beside the game's saves](install.md#your-files), and has no page.
 
 ## Your player choices
 

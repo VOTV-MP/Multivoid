@@ -146,9 +146,12 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
   version.
 - Manual: overwrite the `Mods\Multivoid` folder with the new zip's `mod\`
   contents.
-- Your player key and your players' saved inventories are not in the mod's folder,
-  so an update or a reinstall leaves them (see [Your player key](#your-player-key)).
-  Your settings and your hosted server's folder are in the mod's folder.
+- Your settings, your hosted server's folder with its bans and rights, your player key
+  and your players' saved inventories are kept beside the game's saves, not in the mod's
+  folder, so an update or a reinstall leaves them `[?]` (see [Your files](#your-files)).
+- Coming from a build that kept your settings in `Mods\Multivoid`: read that release's
+  notes before you update. A mod manager replaces the folder, and a file that is gone
+  before the new build first starts cannot be copied.
 - Host and joiners must run the **same build** — the game refuses a mismatched
   join with a popup telling you which side is older.
 
@@ -165,33 +168,66 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
 - Manual: delete the `Mods\Multivoid` folder. The game boots completely stock
   without it (UE4SS may remain; it does nothing on its own).
 
-The `Mods\Multivoid` folder also holds everything the mod keeps for itself: your settings
-(`multivoid.ini` and `multivoid.ini.example`), your hosted server's folder `multivoid_servers`,
-`multivoid-players.txt`, `multivoid_thanks.txt`, and in `coop_players` any set of saved inventories
-that was not moved to the saves folder. Deleting it removes them with the mod (under a mod manager,
-the same folder inside the manager's profile).
+Uninstalling leaves your settings, bans, rights and player key: they are beside the game's
+saves (see [Your files](#your-files)). What the `Mods\Multivoid` folder holds goes with it (under
+a mod manager, the same folder inside the manager's profile).
 
 For a full clean sweep, also delete the mod's diagnostics next to the
 executable unless noted (all optional — they only store logs and reports):
 `multivoid.log`, `multivoid.prev.log`, `multivoid-loaded.txt`, `multivoid-compat-report.txt`, the
 folder `multivoid_reports` (your saved bug reports), the folder `multivoid_locale` if you made
 one (your translations), the skin-pak folder
-`VotV\Content\Paks\LogicMods\multivoid` if you created one, and, from builds before this
-one, the files `multivoid.ini`, `multivoid.ini.example`, `multivoid-players.txt`,
+`VotV\Content\Paks\LogicMods\multivoid` if you created one, and, from early builds that kept
+them there, the files `multivoid.ini`, `multivoid.ini.example`, `multivoid-players.txt`,
 `multivoid_thanks.txt`, `multivoid-banlist.txt` and the folders `multivoid_servers` and
 `coop_players` (this build does not read them; the log names each once), and a folder
-`%LOCALAPPDATA%\Multivoid` (this build does not read it). Your player key stays after all of
-this: it is in the game's saves folder, see below.
+`%LOCALAPPDATA%\Multivoid` (this build does not read it).
+
+## Your files
+
+What the mod keeps is in two places.
+
+**Beside the game's saves**, in `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid`, one set for your
+Windows account, whichever install you play `[?]`: your settings (`multivoid.ini`, with
+`multivoid.ini.example` beside it), your hosted servers under `multivoid_servers` (each with its
+bans, mutes, rights and action log), the players you have seen (`multivoid-players.txt`), your
+answers about what servers offer to download (`content_servers.txt`), your
+[player key](#your-player-key) and your players' saved inventories (`coop_players`).
+
+**In the `Mods\Multivoid` folder**: downloaded custom content (`content`), skin pictures
+(`skin_thumbs`), `multivoid_thanks.txt`, and what an earlier build left there. The first start
+copies the settings, seen players, download answers and server folders from there to beside the
+saves, leaves the old ones as they were, and notes what it copied in `adopted.txt` `[?]`. (The key
+and the inventories are moved, not copied.) If a second install's files differ from the ones
+beside the saves, those beside the saves are used and the game says so `[?]`.
+
+- If the game cannot make or write the folder beside your saves, it says so at the menu and uses
+  the mod's folder for what it could not put there `[?]`. What it names there may be the only
+  copy, so keep it.
+- **Do not send this folder to anyone**, nor a `SaveGames` folder with it inside: it holds your
+  lobby password, the addresses of players, your bans and your key. To share a world, send the one
+  `.sav` file.
+- A `multivoid.ini` you paste in or replace is in force: nickname, port, lobby password and the
+  rest. The rights in a server folder that was not made on this PC are not in force until you say so
+  when the game asks, and until then "Let players use cheats" gives nobody anything on that server.
+  Bans and mutes stay in force either way `[?]`.
 
 ## Your player key
 
 Your identity is one key file, `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid\multivoid_identity.key`:
 in the game's saves folder, outside the mod's. Updating, reinstalling and uninstalling the mod leave
 it, and only your Windows account can read it. The same `multivoid` folder holds, in `coop_players`,
-what the players you hosted carried, one folder per save. To remove your identity and those
-inventories, delete that `multivoid` folder: a later install then makes a new identity, hosts no
-longer give you your inventory back, and your guests start empty. `[?]` (This section is not yet
-proven through a mod manager's update in a running game.)
+what the players you hosted carried, one folder per save.
+
+**To get a new identity, close the game and delete the key file alone**, never the folder: a later
+start then makes a new key, and hosts no longer give you your inventory back `[?]`. If an earlier
+build's key file is still in the mod's folder, delete it too, or it is taken again `[?]`.
+
+Deleting the whole `multivoid` folder costs far more: your settings, your bans and mutes, your
+rights files and action log, the players you have seen, your download answers, your key and the
+inventories of everyone you hosted. Only a copy of an old file still in the mod's folder could
+bring any of it back. `[?]` (This section is not yet proven through a mod manager's update in a
+running game.)
 
 - The file is sealed to the Windows install that made it. A copy sent or carried to another PC gives
   nobody your identity: it is set aside there (renamed `multivoid_identity.key.foreign-<time>`) and
