@@ -18,7 +18,8 @@
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
-#include "creature_look.h"
+#include "creature_look.h"  // Forget
+#include "creature_show_looks.h"
 #include "npc_mirror_families.h"  // ParkedFamilyOf: ownStates, the looks
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -43,6 +44,7 @@ namespace N  = coop::net;
 namespace B  = coop::npc_mirror_brain;
 namespace T  = coop::creature_show_table;
 namespace W  = coop::creature_show_wire;
+namespace L  = coop::creature_show_looks;
 namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace H  = ue_wrap::ufunction_hook;
@@ -126,8 +128,7 @@ struct Creature {
     uint64_t marked[N::kMaxPeers] = {};  // components, by their index in the lists
     uint16_t looksMarked = 0;            // a bit per slot
     uint64_t nextRead = 0;               // no read of the marked before it
-    uint8_t looksSent = 0;    // a bit per look's place that was broadcast
-    int32_t looks[N::kCreatureShowLooks] = {};
+    L::Told told;                        // the looks every guest was told
 };
 
 // An audio component's verbs inside one shown run, read when the run ends.
@@ -529,26 +530,12 @@ void SendLooks(void* creature, uint32_t eid, const B::Family& family, int slot, 
     const T::Lists* const lists = family.lookCount ? T::Peek(R::ClassOf(creature)) : nullptr;
     if (!lists) return;
     Creature& record = RecordOf(eid, creature);
-    for (size_t i = 0; i < family.lookCount && i < N::kCreatureShowLooks; ++i) {
-        const B::Look& look = family.looks[i];
-        int32_t value = 0;
-        if (!coop::creature_look::Read(creature, look, value)) continue;
-        const uint8_t bit = static_cast<uint8_t>(1u << i);
-        if (!all && (record.looksSent & bit) && record.looks[i] == value) continue;
-        const int who = slot < 0 ? 0 : slot;
-        if (value < look.min || value > look.max) {
-            Drop(Why::Invalid);
-            continue;
-        }
-        const N::CreatureShowPayload p = W::Look(eid, lists->tag, static_cast<uint16_t>(i), value);
-        if (!record.states.Take(kCreatureBudget, coop::net::NowMs()) || !Put(p, slot)) {
-            if (slot < 0) record.looksSent &= static_cast<uint8_t>(~bit);  // read again, and sent to all
-            record.looksMarked |= static_cast<uint16_t>(1u << who);
-            g_anyMarked = true;
-        } else if (slot < 0) {
-            record.looks[i] = value;
-            record.looksSent |= bit;
-        }
+    const L::Way way{lists->tag, record.states, kCreatureBudget,
+                     [](const N::CreatureShowPayload& p, int to) { return Put(p, to); },
+                     [] { Drop(Why::Invalid); }};
+    if (!L::Send(creature, eid, family, slot, all, record.told, way)) {
+        record.looksMarked |= static_cast<uint16_t>(1u << (slot < 0 ? 0 : slot));
+        g_anyMarked = true;
     }
 }
 

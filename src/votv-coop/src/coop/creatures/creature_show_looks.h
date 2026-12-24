@@ -1,0 +1,35 @@
+// coop/creatures/creature_show_looks.h -- the host's half of a family's looks (npc_mirror_families.h): what every guest
+// was last told of a creature's rows, and their send. The copy's half writes them (creature_show_copy). Coop layer;
+// game thread.
+
+#pragma once
+
+#include "coop/net/intent_bucket.h"
+#include "coop/net/protocol.h"
+#include "npc_mirror_families.h"  // Family
+
+#include <cstdint>
+
+namespace coop::creature_show_looks {
+
+// What every guest was last told of one creature's looks.
+struct Told {
+    uint8_t sent = 0;  // a bit per look's place that was broadcast
+    int32_t values[coop::net::kCreatureShowLooks] = {};
+};
+
+// What a send takes from the host's half.
+struct Way {
+    uint16_t tag;                     // the class's lists'
+    coop::net::IntentBucket& bucket;  // the creature's budget of states
+    const coop::net::IntentBudget& budget;
+    bool (*put)(const coop::net::CreatureShowPayload& p, int slot);  // false: the send was refused
+    void (*invalid)();                                              // a value outside its row's range was read
+};
+
+// The family's looks of `creature`, read now: the changed ones to every guest (`slot` -1), or all of them (`all`) to the
+// guest of `slot` or behind a birth. False when one did not go: the caller reads them again.
+bool Send(void* creature, uint32_t eid, const coop::npc_mirror_brain::Family& family, int slot, bool all, Told& told,
+          const Way& way);
+
+}  // namespace coop::creature_show_looks
