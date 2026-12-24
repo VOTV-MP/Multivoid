@@ -188,6 +188,9 @@ jobs:
       - name: ATV seat gate (an ATV's seat, syncer and rider are written only by atv_seat_table.cpp)
         run: python3 .github/ci/atv_seat_gate.py
 
+      - name: No static of a class type is built from a conditional
+        run: python3 .github/ci/static_init_gate.py
+
       - name: Plural vectors gate (the l10n selftest's expected forms are the independent evaluator's)
         run: python3 .github/ci/l10n_vectors.py --check
 
