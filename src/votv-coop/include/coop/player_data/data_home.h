@@ -26,4 +26,8 @@ Pending ToTell();
 // The player closed the notice about `unit`. Any thread.
 void MarkTold(const std::wstring& unit);
 
+// The player's answer about what is gone from the data folder (adoption's Answer). False when it could not
+// be kept. Any thread.
+bool AnswerGone(bool take);
+
 }  // namespace coop::data_home

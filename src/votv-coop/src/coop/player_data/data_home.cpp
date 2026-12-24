@@ -44,4 +44,10 @@ void MarkTold(const std::wstring& unit) {
     Told(g_table, unit);
 }
 
+bool AnswerGone(bool take) {
+    if (!g_settled.load(std::memory_order_acquire)) return false;
+    std::lock_guard<std::mutex> hold(g_mu);
+    return Answer(g_table, take);
+}
+
 }  // namespace coop::data_home

@@ -2,8 +2,9 @@
 // folder, once. A unit is copied there and the one in the mod's folder is left as it was, so that an update
 // which empties the mod's folder, a rollback or a failed copy loses nothing; a unit that cannot be copied is
 // used where it is. A mark beside the old files (adopted.txt) holds, for each unit and data folder, the
-// digest of the old bytes that were met and whether the player was told. Engine-free: the caller names the
-// two folders and the hash. coop/player_data/data_home.h keeps the process's answer.
+// digest of the old bytes that were met and a word for what became of them, which is never worked out again
+// from the data folder's bytes, since those change by use. Engine-free: the caller names the two folders and
+// the hash. coop/player_data/data_home.h keeps the process's answer.
 
 #pragma once
 
@@ -42,8 +43,8 @@ struct Pending {
     bool unusable = false;  // the data folder cannot be made or read: everything is in the mod's folder
     bool readOnly = false;  // it can be read and not written
     std::vector<std::wstring> differ;         // the data folder's unit is in use, this install's differs: not told
-    std::vector<std::wstring> copiedServers;  // server folders that stand in the data folder as copies: not told
-    std::vector<std::wstring> gone;           // met before and no longer in the data folder: a fresh one is used
+    std::vector<std::wstring> copiedServers;  // server folders that stand in the data folder as copies: not named
+    std::vector<std::wstring> gone;           // met before and then not in the data folder: the question is open
     std::vector<std::wstring> oldCopies;      // read from the mod's folder, where only an old copy is
 };
 
@@ -55,8 +56,9 @@ struct Table {
     Pending pending;
 };
 
-// A selftest's hook: called after step 'a' (the copy stands under its temporary name), 'c' (at its place)
-// and 'd' (its line written), with the path that step made.
+// A selftest's hook: called after step 'r' (what stood at the unit's place is renamed aside, before the old one
+// is taken), 'a' (the copy stands under its temporary name), 'c' (at its place) and 'd' (its line written),
+// with the path that step made.
 struct Seams {
     std::function<void(char, const std::filesystem::path&)> after;
 };
@@ -70,9 +72,14 @@ Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash
 // Where `unit` lives by `table`.
 Home HomeIn(const Table& table, std::wstring_view unit);
 
-// The player closed the notice about `unit`: its line turns to told and it leaves the lists. False when the
-// line could not be written, so the notice comes again.
+// The player closed the notice about `unit`: its line turns to done and it leaves the lists. False when
+// nothing of it waited to be told or the line could not be written, so the notice comes again.
 bool Told(Table& table, const std::wstring& unit);
+
+// The player answered the question about what is gone, for every unit at once: `take` has the next start
+// copy the old ones again, keeping what stands there by then under a .replaced- name; else they are never
+// asked about again. False when no line could be turned, so the question comes again.
+bool Answer(Table& table, bool take);
 
 // Boot selftest: the taking over on scratch folders of made-up files in the mod's data folder.
 bool RunSelftest(HashFn hash);

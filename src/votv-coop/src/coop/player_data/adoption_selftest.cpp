@@ -7,6 +7,8 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
+#include <algorithm>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -36,7 +38,29 @@ struct Case {
         std::erase_if(files, [](const std::string& f) { return f.starts_with("adopted.txt="); });
         return files;
     }
-    Files NewFiles() const { return Tree(New(L"")); }
+    // The data folder's files, with the time cut off a renamed-aside name.
+    Files NewFiles() const {
+        const std::string mark = ".replaced-";
+        Files files = Tree(New(L""));
+        for (std::string& f : files)
+            if (const size_t at = f.find(mark); at != std::string::npos)
+                f.erase(at + mark.size() - 1, f.find_first_of("/=", at) - (at + mark.size() - 1));
+        return files;
+    }
+    // The mark's lines, each as `<unit>:<state>`, sorted.
+    Files States() const {
+        std::ifstream in(Old(L"adopted.txt"), std::ios::binary);
+        Files out;
+        for (std::string line; std::getline(in, line);)
+            out.push_back(line.substr(0, line.find('\t')) + ":" + line.substr(line.rfind('\t') + 1));
+        std::sort(out.begin(), out.end());
+        return out;
+    }
+    void EmptyData() const {
+        std::error_code ec;
+        fs::remove_all(New(L""), ec);
+        fs::create_directories(New(L""), ec);
+    }
 };
 
 Case Make(const fs::path& scratch, const wchar_t* name, HashFn hash) {
@@ -70,6 +94,26 @@ bool Quiet(const Table& t) {
     return t.pending.differ.empty() && t.pending.copiedServers.empty() && t.pending.gone.empty() && t.fromMod.empty();
 }
 
+// The mark's four lines of the whole install: the three files in `file`'s state, the server folder in `server`'s.
+Files Marked(const char* file, const char* server) {
+    return {std::string("content_servers.txt:") + file, std::string("multivoid-players.txt:") + file,
+            std::string("multivoid.ini:") + file, std::string("multivoid_servers\\s1:") + server};
+}
+
+// A start that ends after `step`, as a game that dies there does. True when it got that far.
+bool Dies(const Case& c, char step) {
+    Seams seams;
+    seams.after = [step](char done, const fs::path&) {
+        if (done == step) throw std::runtime_error("selftest");
+    };
+    try {
+        c.Start(seams);
+    } catch (const std::runtime_error&) {
+        return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 bool RunSelftest(HashFn hash) {
@@ -93,10 +137,15 @@ bool RunSelftest(HashFn hash) {
         check(c.NewFiles() == kInstall && c.OldFiles() == kInstall && InData(t, kIniUnit) && InData(t, kServer) &&
                   t.pending.copiedServers == Units{kServer} && t.pending.differ.empty(),
               "every unit is copied, a server with its folders, and the old one is left");
+        check(c.States() == Marked("done", "copied"), "a copied file is done with, a copied server folder not yet");
+        Put(c.New(L"multivoid_servers/s1/bans.json"), "b2");
         t = c.Start();
-        check(c.NewFiles() == kInstall && t.pending.copiedServers == Units{kServer},
-              "a server folder not yet told is named again");
-        check(Told(t, kServer) && t.pending.copiedServers.empty() && Quiet(c.Start()), "told, it is said no more");
+        check(t.pending.copiedServers == Units{kServer} && t.pending.differ.empty(),
+              "a copied server folder used since is named as copied, never as differing");
+        Put(c.New(L"multivoid_servers/s1/bans.json"), "b");
+        check(Told(t, kServer) && t.pending.copiedServers.empty() && Quiet(c.Start()) &&
+                  c.States() == Marked("done", "done"),
+              "told, it is said no more");
         Put(c.Old(L"multivoid.ini"), "i2");
         t = c.Start();
         check(t.pending.differ == Units{kIniUnit} && InData(t, kIniUnit) && c.NewFiles() == kInstall,
@@ -130,15 +179,114 @@ bool RunSelftest(HashFn hash) {
     }
     {
         const Case c = Make(scratch, L"emptied", hash);
+        PutInstall(c);
+        c.Start();
+        c.EmptyData();
+        Table t = c.Start();
+        const bool first = t.pending.gone.size() == 4 && InData(t, kIniUnit) && c.States() == Marked("gone", "gone");
+        Put(c.New(L"multivoid.ini"), "made");
+        t = c.Start();
+        check(first && t.pending.gone.size() == 4 && t.pending.differ.empty() &&
+                  c.NewFiles() == Files{"multivoid.ini=made"} && c.OldFiles() == kInstall,
+              "what is gone stays an open question, whatever is made in its place");
+        check(Answer(t, true) && t.pending.gone.empty() && c.States() == Marked("take", "take") &&
+                  c.NewFiles() == Files{"multivoid.ini=made"},
+              "take them: every line is answered, and nothing moves until the next start");
+        t = c.Start();
+        Files taken = kInstall;
+        taken.push_back("multivoid.ini.replaced=made");
+        std::sort(taken.begin(), taken.end());
+        check(Quiet(t) && InData(t, kIniUnit) && InData(t, kServer) && c.NewFiles() == taken &&
+                  c.OldFiles() == kInstall && c.States() == Marked("done", "done"),
+              "the next start takes them, and what stood there is kept beside them");
+        check(Quiet(c.Start()) && c.NewFiles() == taken, "they are taken once");
+    }
+    {
+        const Case c = Make(scratch, L"fresh", hash);
         Put(c.Old(L"multivoid.ini"), "i");
         c.Start();
-        fs::remove(c.New(L"multivoid.ini"), ec);
+        c.EmptyData();
         Table t = c.Start();
-        const bool first = t.pending.gone == Units{kIniUnit} && InData(t, kIniUnit);
+        const bool answered = Answer(t, false);
         t = c.Start();
-        check(first && t.pending.gone == Units{kIniUnit} && c.NewFiles().empty() &&
-                  c.OldFiles() == Files{"multivoid.ini=i"},
-              "a line with nothing in the data folder starts fresh and is asked about");
+        check(answered && Quiet(t) && InData(t, kIniUnit) && c.NewFiles().empty() &&
+                  c.States() == Files{"multivoid.ini:fresh"},
+              "start fresh: never asked again while the place stays empty");
+        Put(c.Old(L"multivoid.ini"), "i2");
+        t = c.Start();
+        check(Quiet(t) && c.NewFiles() == Files{"multivoid.ini=i2"}, "a changed old file starts over");
+    }
+    // "Take them" interrupted, a file's and a server folder's: a game that ends between its two steps, and a
+    // copy that fails.
+    for (const bool tree : {false, true}) {
+        const wchar_t* file = tree ? L"multivoid_servers/s1/bans.json" : L"multivoid.ini";
+        const wchar_t* place = tree ? L"multivoid_servers/s1" : L"multivoid.ini";
+        const std::wstring unit = tree ? kServer : std::wstring(kIniUnit);
+        const Files both = tree ? Files{"multivoid_servers/s1.replaced/bans.json=made", "multivoid_servers/s1/bans.json=b"}
+                                : Files{"multivoid.ini.replaced=made", "multivoid.ini=b"};
+        const Files made = tree ? Files{"multivoid_servers/s1/bans.json=made"} : Files{"multivoid.ini=made"};
+        const Files old = tree ? Files{"multivoid_servers/s1/bans.json=b"} : Files{"multivoid.ini=b"};
+        // Copied, gone, something made in its place, and "take them" answered.
+        const auto answered = [&](const wchar_t* name) {
+            const Case c = Make(scratch, name, hash);
+            Put(c.Old(file), "b");
+            c.Start();
+            c.EmptyData();
+            Table t = c.Start();
+            Put(c.New(file), "made");
+            Answer(t, true);
+            return c;
+        };
+        {
+            const Case c = answered(tree ? L"taket-kill" : L"take-kill");
+            const bool died = Dies(c, 'r');
+            const Table t = c.Start();
+            check(died && Quiet(t) && InData(t, unit) && c.NewFiles() == both && c.OldFiles() == old,
+                  "a game ended while taking them: the next start only copies");
+        }
+        {
+            const Case c = answered(tree ? L"taket-fail" : L"take-fail");
+            Seams seams;
+            // A folder under the copy's temporary name makes the copy fail.
+            seams.after = [&c, place](char done, const fs::path&) {
+                if (done == 'r')
+                    Put(c.New(place).native() + L".adopting-" + std::to_wstring(::GetCurrentProcessId()) + L"/k", "k");
+            };
+            Table t = c.Start(seams);
+            check(InData(t, unit) && c.NewFiles() == made && c.States().size() == 1 && c.States()[0].ends_with(":take"),
+                  "a copy that fails puts what stood there back and keeps the answer");
+            t = c.Start();
+            check(Quiet(t) && InData(t, unit) && c.NewFiles() == both, "a later start carries the answer out");
+        }
+    }
+    {
+        const Case c = Make(scratch, L"word", hash);
+        Put(c.Old(L"multivoid.ini"), "i");
+        c.Start();
+        std::string line;
+        {
+            std::ifstream in(c.Old(L"adopted.txt"), std::ios::binary);
+            std::getline(in, line);
+        }
+        line = line.substr(0, line.rfind('\t') + 1) + "later\n";
+        Put(c.Old(L"adopted.txt"), line.c_str());
+        c.EmptyData();
+        const Table t = c.Start();
+        Put(c.Old(L"content_servers.txt"), "c");
+        c.Start();
+        check(Quiet(t) && c.NewFiles() == Files{"content_servers.txt=c"} &&
+                  c.States() == Files{"content_servers.txt:done", "multivoid.ini:later"},
+              "an unknown word is kept as it is, and there is nothing to do about its unit");
+    }
+    {
+        const Case c = Make(scratch, L"unlisted", hash);
+        Put(c.Old(L"multivoid_servers"), "not a folder");
+        Table t = c.Start();
+        const bool mods = HomeIn(t, kServer).folder == t.mod;
+        Put(c.New(L"multivoid_servers/s1/bans.json"), "b");
+        t = c.Start();
+        check(mods && InData(t, kServer),
+              "server folders that cannot be listed leave the data folder's in force when it has them");
     }
     // A game that ends after each step of a copy, a file's and a server folder's; the next start finishes it.
     for (const bool tree : {false, true}) {
@@ -148,16 +296,7 @@ bool RunSelftest(HashFn hash) {
             const std::wstring name = std::wstring(tree ? L"killt-" : L"kill-") + static_cast<wchar_t>(step);
             const Case c = Make(scratch, name.c_str(), hash);
             Put(c.Old(file), "b");
-            Seams seams;
-            seams.after = [step](char done, const fs::path&) {
-                if (done == step) throw std::runtime_error("selftest");
-            };
-            bool died = false;
-            try {
-                c.Start(seams);
-            } catch (const std::runtime_error&) {
-                died = true;
-            }
+            const bool died = Dies(c, step);
             const Table t = c.Start();
             const bool told = tree ? t.pending.copiedServers == Units{kServer} : Quiet(t);
             check(died && c.NewFiles() == want && c.OldFiles() == want && told && t.pending.differ.empty() &&
