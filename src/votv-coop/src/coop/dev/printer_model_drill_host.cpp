@@ -22,6 +22,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_procmesh.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -75,6 +76,7 @@ bool RigRoot() {
         return false;
     }
     g_root = coop::text::FromUtf8Lossy(dir.data(), dir.size());
+    std::replace(g_root.begin(), g_root.end(), L'/', L'\\');  // the fixtures' writers take back slashes alone
     return true;
 }
 
