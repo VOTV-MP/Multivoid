@@ -144,6 +144,7 @@ ChangedFn g_changed = nullptr;            // what the watches handed at the buil
 std::string g_wrote;                      // the skin Apply asked the local body for, until the body holds it
 uint32_t g_skinWrites = 0;                // the requests the writer made of the local body
 bool g_skipSkinWrite = false;             // the dev red arm: the writer takes the pick and asks for nothing
+bool g_hideBackupRow = false;             // the dev red arm: the backup skin row never stands
 bool g_skipExpansionBind = false;         // the dev red arm: the area's expansion is left unbound
 
 // The picker of the table's row `index`; null when that row is no skin row of a built screen.
@@ -318,7 +319,8 @@ void OptionsBackupSkin(std::vector<Option>& out) {
 }
 
 bool Shows(const coop::config_registry::Row* row, ChosenFn chosen) {
-    return row != CR::rows::player_backup_skin.row || coop::skins::OthersMayLack(chosen(CR::rows::player_skin.row));
+    if (row != CR::rows::player_backup_skin.row) return true;
+    return !g_hideBackupRow && coop::skins::OthersMayLack(chosen(CR::rows::player_skin.row));
 }
 
 bool Reads(const coop::config_registry::Row* row) { return row == CR::rows::player_skin.row; }
@@ -544,9 +546,22 @@ void Tick() {
 
 }  // namespace detail::profile
 
+namespace {
+
+// The picker of a skin row, for the drill's reads; null for another row.
+detail::profile::Picker* PickerOf(const coop::config_registry::Row* skinRow) {
+    if (skinRow == coop::config_registry::rows::player_skin.row) return &detail::profile::g_skinPicker;
+    if (skinRow == coop::config_registry::rows::player_backup_skin.row) return &detail::profile::g_backupPicker;
+    return nullptr;
+}
+
+}  // namespace
+
 void TickProfile() { detail::profile::Tick(); }
 
 void DevSkipSkinWrite(bool on) { detail::profile::g_skipSkinWrite = on; }
+
+void DevHideBackupRow(bool on) { detail::profile::g_hideBackupRow = on; }
 
 void DevSkipExpansionBind(bool on) { detail::profile::g_skipExpansionBind = on; }
 
@@ -558,15 +573,23 @@ bool ProfileAreaExpanded() { return detail::AreaExpanded(detail::Sec().area[deta
 
 void* ProfileHeader() { return detail::AreaHeader(detail::Sec().area[detail::kProfile].Get()); }
 
-bool SkinListOpen() { return detail::profile::g_skinPicker.list.IsOpen(); }
-
-size_t SkinListRows() { return SkinListOpen() ? detail::profile::g_skinPicker.names.size() : 0; }
-
-std::string SkinListName(size_t row) {
-    const std::vector<std::string>& names = detail::profile::g_skinPicker.names;
-    return row < names.size() ? names[row] : std::string();
+bool SkinListOpen(const coop::config_registry::Row* skinRow) {
+    const detail::profile::Picker* const p = PickerOf(skinRow);
+    return p && p->list.IsOpen();
 }
 
-void* SkinListButton(size_t row) { return detail::profile::g_skinPicker.list.RowButton(static_cast<int>(row)); }
+size_t SkinListRows(const coop::config_registry::Row* skinRow) {
+    return SkinListOpen(skinRow) ? PickerOf(skinRow)->names.size() : 0;
+}
+
+std::string SkinListName(const coop::config_registry::Row* skinRow, size_t i) {
+    const detail::profile::Picker* const p = PickerOf(skinRow);
+    return p && i < p->names.size() ? p->names[i] : std::string();
+}
+
+void* SkinListButton(const coop::config_registry::Row* skinRow, size_t i) {
+    detail::profile::Picker* const p = PickerOf(skinRow);
+    return p ? p->list.RowButton(static_cast<int>(i)) : nullptr;
+}
 
 }  // namespace ui::mod_settings

@@ -7,7 +7,7 @@
 // pause (in a world): presses the pause menu's Settings, `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C shown took the
 // sections. binds, binds_pause (mod_settings_drill_binds.cpp): `rig: VERDICT mod-settings-binds`; reds: back (leg 2), binds, escape, owned.
 // profile (mod_settings_drill_profile.cpp): the Profile section's skin pictures, skin and name colour picks, Apply, Reset and Back, `rig:
-// VERDICT mod-settings-profile`; its red, mod_settings_profile_red, is 1 (FAIL at Apply) or 2 (FAIL at the area's header fold).
+// VERDICT mod-settings-profile`; reds mod_settings_profile_red=1 (at Apply), 2 (header fold), 3 (no row, pak held).
 // headers (mod_settings_drill_headers.cpp): the headers and the rows' order, `rig: VERDICT mod-settings-headers (language <tag>)`;
 // reds: headers, act_staged, meter_always. pictures (same file): `mod-settings-pictures`. nameplates (.._nameplates.cpp):
 // `mod-settings-nameplates`. menuline (.._menuline.cpp): multiplayer_menu_off on, `mod-settings-menuline`. server

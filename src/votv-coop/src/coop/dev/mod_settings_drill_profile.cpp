@@ -4,11 +4,14 @@
 // and picks another skin, picks a name colour from the combo, presses Apply and judges that the local body wears the pick, the ini
 // holds it and the name colour row reads the colour; types a preset's hex into the exact row (the combo selects the preset) and
 // applies it, types an invalid colour and judges Apply refused it, presses Reset and judges the skin and colour stayed; then picks
-// a skin and types another colour, presses Back and judges that nothing was written.
+// a skin and types another colour, presses Back and judges that nothing was written. The backup skin row is held to the
+// skin row throughout; with a pak held (backup_skin_drill=stage beside it) a backup is picked in its list and applied.
 // Run line (mp.py): `menudrill --config mod_settings_drill=profile --config drill_cursor=1 --verdict-tag mod-settings-profile`;
 // its reds add mod_settings_profile_red=1 (the skin row's writer asks the local body for nothing: FAIL "Apply asked the local body
-// for no skin") or =2 (the area's OnExpansionChanged is left unbound: FAIL "its OnExpansionChanged was not bound"). Says `rig: SHOT settings-profile` and `rig: SHOT settings-skin-list`. See coop/dev/mod_settings_drill.h and
-// mod_settings_drill_profile.h (the judges are in mod_settings_drill_profile_judge.cpp).
+// for no skin"), =2 (the area's OnExpansionChanged is left unbound: FAIL "its OnExpansionChanged was not bound") or =3
+// (the backup skin row never stands: with a pak held, FAIL at its first check). Says `rig: SHOT settings-profile` and
+// `rig: SHOT settings-skin-list`. See coop/dev/mod_settings_drill.h and mod_settings_drill_profile.h (the judges are in
+// mod_settings_drill_profile_judge.cpp).
 
 #include "mod_settings_drill_detail.h"
 #include "mod_settings_drill_profile.h"
@@ -82,13 +85,16 @@ const char* PressName(Press p) {
     case Press::Settings:      return "the main menu's Settings button";
     case Press::Collapse:
     case Press::Expand:        return "the Profile section's header";
+    case Press::BackupOpen:    return "the backup skin row's button";
+    case Press::BackupRow:     return "a row of the backup skin's list";
     case Press::SkinOpen:
     case Press::SkinOpenAgain: return "the skin row's button";
     case Press::SkinRow:
     case Press::SkinRowAgain:  return "a row of the skin list";
     case Press::ColourOpen:    return "the name colour combo";
     case Press::ColourRow:     return "the name colour combo's first row";
-    case Press::Apply: case Press::ApplyGood: case Press::ApplyBad:      return "the settings screen's Apply button";
+    case Press::BackupApply: case Press::Apply: case Press::ApplyGood: case Press::ApplyBad:
+        return "the settings screen's Apply button";
     case Press::TypeGood: case Press::TypeBad: case Press::TypeStage:    return "the exact name colour row";
     case Press::Reset:         return "the settings screen's Reset button";
     case Press::Back:          return "the settings screen's Back button";
@@ -106,6 +112,7 @@ const char* StepWaits(Step s, Press p) {
     case Step::Up:        return "the button to read pressed, and the button-up message to be posted";
     case Step::Typing:    return "the typed characters to reach the exact name colour row";
     case Step::Committed: return "the exact row's change handler to fire after the typed text was committed";
+    case Step::WaitBackup: return "the ini to hold the picked backup skin";
     case Step::WaitSkin:  return "the local body to wear the picked skin and the ini to hold it";
     case Step::Done:      return "nothing";
     case Step::Effect:
@@ -113,13 +120,16 @@ const char* StepWaits(Step s, Press p) {
         case Press::Settings:      return "the settings screen to be shown and given the sections";
         case Press::Collapse:      return "the Profile area to fold under the press on its header";
         case Press::Expand:        return "the Profile area to open again under the press on its header";
+        case Press::BackupOpen:    return "the backup skin's list to open under its row";
+        case Press::BackupRow:     return "the backup row's change handler to fire after the press on the list's row";
         case Press::SkinOpen:
         case Press::SkinOpenAgain: return "the skin list to open under the skin row";
         case Press::SkinRow:
         case Press::SkinRowAgain:  return "the skin row's change handler to fire after the press on the list's row";
         case Press::ColourOpen:    return "the combo's list to open under the press";
         case Press::ColourRow:     return "the name colour row's change handler to fire after the press";
-        case Press::Apply: case Press::ApplyGood: case Press::ApplyBad:   return "the settings screen's Apply handler to fire after the press";
+        case Press::BackupApply: case Press::Apply: case Press::ApplyGood: case Press::ApplyBad:
+            return "the settings screen's Apply handler to fire after the press";
         case Press::TypeGood: case Press::TypeBad: case Press::TypeStage: return "the exact name colour row to take the keyboard focus";
         case Press::Reset:         return "the settings screen's Reset handler to fire after the press";
         case Press::Back:          return "the settings screen's Back handler to fire after the press";
@@ -135,6 +145,8 @@ Press                    g_press = Press::Settings;
 bool                     g_shotScrolled = false;
 std::string              g_pick;                // the skin it picks
 std::string              g_applied;             // the skin Apply was given
+std::string              g_heldPak;             // the pak held at the start; empty when the skin held is shipped
+std::string              g_backupPick;          // the backup skin it picks while a pak is held
 std::string              g_colourSet;           // the name colour row after Apply took the typed preset
 std::vector<std::string> g_usable;              // the usable skins the bake was judged on
 MS::Counts               g_before;
@@ -171,6 +183,7 @@ void Go(Step s) {
 void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
     MS::DevSkipSkinWrite(false);
+    MS::DevHideBackupRow(false);
     MS::DevSkipExpansionBind(false);
     if (!g_saved.empty()) {
         MS::Restore(g_saved);
@@ -204,13 +217,16 @@ void* TargetOf(Press p) {
     case Press::Settings:      return NS::DonorField(g_menu.Get(), kSettingsButton);
     case Press::Collapse:
     case Press::Expand:        return MS::ProfileHeader();
+    case Press::BackupOpen:    return MS::Control(CR::rows::player_backup_skin.row);
+    case Press::BackupRow:     return MS::SkinListButton(CR::rows::player_backup_skin.row, g_pickRow);
     case Press::SkinOpen:
     case Press::SkinOpenAgain: return MS::Control(CR::rows::player_skin.row);
     case Press::SkinRow:
-    case Press::SkinRowAgain:  return MS::SkinListButton(g_pickRow);
+    case Press::SkinRowAgain:  return MS::SkinListButton(CR::rows::player_skin.row, g_pickRow);
     case Press::ColourOpen:
     case Press::ColourRow:     return MS::Control(CR::rows::nick_color.row);
-    case Press::Apply: case Press::ApplyGood: case Press::ApplyBad:   return NS::DonorField(MS::Screen(), kApplyButton);
+    case Press::BackupApply: case Press::Apply: case Press::ApplyGood: case Press::ApplyBad:
+        return NS::DonorField(MS::Screen(), kApplyButton);
     case Press::TypeGood: case Press::TypeBad: case Press::TypeStage: return MS::Control(CR::rows::nick_color.row, 1);
     case Press::Reset:         return NS::DonorField(MS::Screen(), kResetButton);
     case Press::Back:          return NS::DonorField(MS::Screen(), kBackButton);
@@ -219,8 +235,8 @@ void* TargetOf(Press p) {
 }
 
 bool NeedsScroll(Press p) {
-    return p == Press::Collapse || p == Press::Expand || p == Press::SkinOpen || p == Press::SkinOpenAgain || p == Press::ColourOpen ||
-           IsTyping(p);
+    return p == Press::Collapse || p == Press::Expand || p == Press::BackupOpen || p == Press::SkinOpen ||
+           p == Press::SkinOpenAgain || p == Press::ColourOpen || IsTyping(p);
 }
 
 void Next(Press p) {
@@ -313,27 +329,34 @@ void ShotStep() {
     }
     if (::GetTickCount64() < g_holdUntil) return;
     g_holdUntil = 0;
+    // A pak held: others may lack it, so the backup is picked by its own row first.
+    const std::string held = LB::LocalSkinNameCopy();
+    if (coop::skins::ShippedNumber(held) == 0) {
+        g_heldPak = held;
+        Next(Press::BackupOpen);
+        return;
+    }
     Next(Press::SkinOpen);
 }
 
-// The list row beside the skin the row shows: the pick. The list opens scrolled to the shown skin's row, so its neighbour (the one
-// above, or the one below for the first row) is in view too.
-bool ChoosePick() {
+// The row of `skinRow`'s open list beside the skin the row shows: the pick. The list opens scrolled to the shown skin's
+// row, so its neighbour (the one above, or the one below for the first row) is in view too.
+bool ChoosePick(const CR::Row* skinRow, std::string& pick) {
     std::string shown;
-    if (!MS::WidgetValue(CR::rows::player_skin.row, shown)) {
+    if (!MS::WidgetValue(skinRow, shown)) {
         Finish(RV::Outcome::Invalid, "the skin row's widget could not be read");
         return false;
     }
-    const size_t rows = MS::SkinListRows();
+    const size_t rows = MS::SkinListRows(skinRow);
     size_t current = rows;
     for (size_t i = 0; i < rows; ++i)
-        if (MS::SkinListName(i) == shown) current = i;
+        if (MS::SkinListName(skinRow, i) == shown) current = i;
     if (rows < 2) {
-        Finish(RV::Outcome::Invalid, "the skin list holds no skin but the one the row shows");
+        Finish(RV::Outcome::Invalid, "the open list holds no skin but the one the row shows");
         return false;
     }
     g_pickRow = current >= rows ? 0 : current > 0 ? current - 1 : 1;
-    g_pick = MS::SkinListName(g_pickRow);
+    pick = MS::SkinListName(skinRow, g_pickRow);
     return true;
 }
 
@@ -375,15 +398,36 @@ void Effect() {
             Next(Press::Expand);
             return;
         }
+        if (!JudgeBackupRow("with the section on screen,")) return;
         // The pictures are baked from here, with the section on screen again: the bake step waits for them and judges them.
         UE_LOGI("%s: profile: the area folded and opened again by its header; the section followed by the event", kTag);
         g_progressMs = ::GetTickCount64();
         Go(Step::WaitBake);
         return;
     }
+    case Press::BackupOpen: {
+        const CR::Row* const row = CR::rows::player_backup_skin.row;
+        if (!MS::SkinListOpen(row)) return;
+        if (!JudgeBackupList() || !ChoosePick(row, g_backupPick)) return;
+        UE_LOGI("%s: profile: pressing row %zu (%s) of the backup skin's list", kTag, g_pickRow, g_backupPick.c_str());
+        g_before = MS::Seen();
+        Next(Press::BackupRow);
+        return;
+    }
+    case Press::BackupRow:
+        if (seen.change == g_before.change) return;
+        JudgeBackupPick();
+        if (g_step == Step::Done) return;
+        g_before = MS::Seen();
+        Next(Press::BackupApply);
+        return;
+    case Press::BackupApply:
+        if (!Fired(seen.apply, g_before.apply, "Apply") || !JudgeBackupApply()) return;
+        Go(Step::WaitBackup);
+        return;
     case Press::SkinOpen:
     case Press::SkinOpenAgain: {
-        if (!MS::SkinListOpen()) return;
+        if (!MS::SkinListOpen(CR::rows::player_skin.row)) return;
         if (g_press == Press::SkinOpen) {
             // The open list is held still for the runner's picture, as a section is for its own.
             if (g_holdUntil == 0) {
@@ -393,9 +437,9 @@ void Effect() {
             if (::GetTickCount64() < g_holdUntil) return;
             g_holdUntil = 0;
         }
-        if (!ChoosePick()) return;
-        UE_LOGI("%s: profile: the skin list is open with %zu rows; pressing row %zu (%s)", kTag, MS::SkinListRows(), g_pickRow,
-                g_pick.c_str());
+        if (!ChoosePick(CR::rows::player_skin.row, g_pick)) return;
+        UE_LOGI("%s: profile: the skin list is open with %zu rows; pressing row %zu (%s)", kTag,
+                MS::SkinListRows(CR::rows::player_skin.row), g_pickRow, g_pick.c_str());
         g_before = MS::Seen();
         Next(g_press == Press::SkinOpen ? Press::SkinRow : Press::SkinRowAgain);
         return;
@@ -513,6 +557,7 @@ void Tick() {
         const long red = CF::ResolveInt(CR::rows::mod_settings_profile_red);
         MS::DevSkipSkinWrite(red == 1);
         MS::DevSkipExpansionBind(red == 2);
+        MS::DevHideBackupRow(red == 3);
         g_before = MS::Seen();
         Next(Press::Settings);
         return;
@@ -632,6 +677,12 @@ void Tick() {
 
     case Step::Effect:
         Effect();
+        return;
+
+    case Step::WaitBackup:
+        // The backup's write is posted to the game thread, as the skin's request is.
+        if (!JudgeBackupWritten()) return;
+        Next(Press::SkinOpen);
         return;
 
     case Step::WaitSkin:

@@ -22,10 +22,10 @@ constexpr const char* kGoodPreset = "3FE0FF";
 constexpr const char* kStagePreset = "FF4A4A";
 
 enum class Press {
-    Settings, Collapse, Expand, SkinOpen, SkinRow, ColourOpen, ColourRow, Apply, TypeGood, ApplyGood, TypeBad, ApplyBad, Reset, SkinOpenAgain,
-    SkinRowAgain, TypeStage, Back
+    Settings, Collapse, Expand, BackupOpen, BackupRow, BackupApply, SkinOpen, SkinRow, ColourOpen, ColourRow, Apply, TypeGood,
+    ApplyGood, TypeBad, ApplyBad, Reset, SkinOpenAgain, SkinRowAgain, TypeStage, Back
 };
-enum class Step { WaitReady, WaitBake, Shot, Aim, Down, Up, Effect, Typing, Committed, WaitSkin, Done };
+enum class Step { WaitReady, WaitBake, Shot, Aim, Down, Up, Effect, Typing, Committed, WaitBackup, WaitSkin, Done };
 
 inline bool IsTyping(Press p) { return p == Press::TypeGood || p == Press::TypeBad || p == Press::TypeStage; }
 
@@ -36,6 +36,8 @@ extern Press                    g_press;               // the press under way
 extern bool                     g_shotScrolled;        // the Profile section was asked to scroll into view for its picture
 extern std::string              g_pick;                // the skin it picks
 extern std::string              g_applied;             // the skin Apply was given
+extern std::string              g_heldPak;             // the pak held at the start; empty when the skin held is shipped
+extern std::string              g_backupPick;          // the backup skin it picks while a pak is held
 extern std::string              g_colourSet;           // the name colour row after Apply took the typed preset
 extern std::vector<std::string> g_usable;              // the usable skins the bake was judged on
 extern ui::mod_settings::Counts g_before;              // the section's event counts when the press began
@@ -48,6 +50,14 @@ void FinishF(coop::rig_verdict::Outcome o, const char* fmt, ...);
 
 // The skins the catalog offers and the engine can wear, in the catalog's order.
 std::vector<std::string> UsableSkins();
+
+// The backup skin row's legs. JudgeBackupRow holds the row's widget to the skin row's value: it stands for a pak and is
+// collapsed for a shipped skin. Each bool is false while its leg is not over or has decided the verdict.
+bool JudgeBackupRow(const char* when);
+bool JudgeBackupList();
+void JudgeBackupPick();
+bool JudgeBackupApply();
+bool JudgeBackupWritten();
 
 // What each leg of the arm must have left, said by Finish/FinishF when it did not. JudgeApply is false when it decided the verdict.
 void JudgeBake();

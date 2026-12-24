@@ -122,6 +122,8 @@ void Restore(const std::vector<SavedValue>& saved);
 void DevWriteThrough(bool on);
 // Dev red arm: the skin row's writer takes the pick and asks the local body for nothing.
 void DevSkipSkinWrite(bool on);
+// Dev red arm: the backup skin row never stands.
+void DevHideBackupRow(bool on);
 // Dev red arm: the Profile area's OnExpansionChanged is not bound when the screen comes up, so the section never follows a fold.
 void DevSkipExpansionBind(bool on);
 
@@ -163,10 +165,11 @@ bool        ProfileShown();                  // the tick reads the Profile secti
 bool        ProfileExpansionBound();         // the Profile area's OnExpansionChanged is bound for this screen
 bool        ProfileAreaExpanded();           // the area's own bIsExpanded, read live (what a player sees, not what the tick believes)
 void*       ProfileHeader();                 // the area's header widget, the part a player presses to fold or open it; null when absent
-bool        SkinListOpen();                  // the kit's picture list is open under the skin row
-size_t      SkinListRows();                  // how many rows it lists (0 when it is not open)
-std::string SkinListName(size_t row);        // the skin a row picks, empty out of range
-void*       SkinListButton(size_t row);      // the row's button, for a posted click; null when not open or out of range
+// The kit's picture list of the skin row `skinRow` (the skin's or the backup skin's); another row has none.
+bool        SkinListOpen(const coop::config_registry::Row* skinRow);              // it is open under the row
+size_t      SkinListRows(const coop::config_registry::Row* skinRow);              // rows it lists, 0 when not open
+std::string SkinListName(const coop::config_registry::Row* skinRow, size_t i);    // the skin its i-th picks, or empty
+void*       SkinListButton(const coop::config_registry::Row* skinRow, size_t i);  // its button, or null
 
 // ---- the Binds screen's key rows, for the drill ----
 

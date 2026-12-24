@@ -14,9 +14,11 @@
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/skin_thumbs.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 
 namespace coop::dev::mod_settings_drill::detail::profile {
@@ -51,7 +53,92 @@ void JudgeBake() {
     Go(Step::Shot);
 }
 
-// What a pick of the skin list must have left: the skin row's handler fired, its widget holds the pick and so does the stage.
+// The expectation is spelled from the shipped table, not asked of the rule under test.
+bool JudgeBackupRow(const char* when) {
+    std::string skin;
+    void* const row = MS::RowWidget(CR::rows::player_backup_skin.row);
+    const std::optional<uint8_t> vis = row ? ue_wrap::umg::WidgetVisibility(row) : std::nullopt;
+    if (!vis || !MS::WidgetValue(CR::rows::player_skin.row, skin)) {
+        Finish(RV::Outcome::Invalid, "the skin row's value or the backup skin row's visibility could not be read");
+        return false;
+    }
+    const bool stands = *vis != 1 && *vis != 2;   // ESlateVisibility Collapsed, Hidden
+    if (stands != (coop::skins::ShippedNumber(skin) == 0)) {
+        FinishF(RV::Outcome::Fail, "%s the backup skin row %s while the skin row holds '%s'", when,
+                stands ? "stands" : "is collapsed", skin.c_str());
+        return false;
+    }
+    UE_LOGI("%s: profile: %s the backup skin row %s, with the skin row on '%s'", kTag, when,
+            stands ? "stands" : "is collapsed", skin.c_str());
+    return true;
+}
+
+// The backup skin's open list: shipped skins alone, and at least one.
+bool JudgeBackupList() {
+    const CR::Row* const row = CR::rows::player_backup_skin.row;
+    const size_t rows = MS::SkinListRows(row);
+    if (rows == 0) {
+        Finish(RV::Outcome::Fail, "the backup skin's open list is empty");
+        return false;
+    }
+    for (size_t i = 0; i < rows; ++i) {
+        const std::string name = MS::SkinListName(row, i);
+        if (coop::skins::ShippedNumber(name) == 0) {
+            FinishF(RV::Outcome::Fail, "the backup skin's list offers '%s', which is not a shipped skin", name.c_str());
+            return false;
+        }
+    }
+    UE_LOGI("%s: profile: the backup skin's list offers %zu shipped skins and no other", kTag, rows);
+    return true;
+}
+
+// What a pick of the backup skin's list must have left: its row's handler fired, its widget and stage hold the pick.
+void JudgeBackupPick() {
+    const MS::Counts seen = MS::Seen();
+    if (seen.lastChanged != CR::rows::player_backup_skin.row) {
+        FinishF(RV::Outcome::Invalid, "the %s row's handler fired after the backup list's row was pressed",
+                seen.lastChanged ? seen.lastChanged->key : "?");
+        return;
+    }
+    std::string widget, staged;
+    if (!MS::WidgetValue(CR::rows::player_backup_skin.row, widget)) {
+        Finish(RV::Outcome::Invalid, "the backup skin row's widget could not be read after the pick");
+        return;
+    }
+    const bool has = MS::Staged(CR::rows::player_backup_skin.row, staged);
+    if (widget != g_backupPick || !has || staged != g_backupPick) {
+        FinishF(RV::Outcome::Fail, "after the pick of %s the backup skin row holds '%s' and the stage holds '%s'",
+                g_backupPick.c_str(), widget.c_str(), has ? staged.c_str() : "nothing");
+        return;
+    }
+    UE_LOGI("%s: profile: the backup skin row changed to '%s' and staged it", kTag, g_backupPick.c_str());
+}
+
+// At the Apply handler's end the local body holds the pick already: the writer sets it before it posts the rest.
+bool JudgeBackupApply() {
+    if (LB::LocalBackupSkinCopy() == g_backupPick) return true;
+    FinishF(RV::Outcome::Fail, "Apply did not give the local body the backup skin %s the row showed: it holds '%s'",
+            g_backupPick.c_str(), LB::LocalBackupSkinCopy().c_str());
+    return false;
+}
+
+// The posted write of the backup: the ini holds the pick, and the skin is still the pak.
+bool JudgeBackupWritten() {
+    if (CF::ResolveString(CR::rows::player_backup_skin) != g_backupPick || LB::LocalBackupSkinCopy() != g_backupPick)
+        return false;
+    if (LB::LocalSkinNameCopy() != g_heldPak || coop::config::ReadPlayerSkin() != g_heldPak) {
+        FinishF(RV::Outcome::Fail, "Apply of the backup skin changed the skin: the local body wears '%s' and the ini "
+                "holds '%s', not the pak %s", LB::LocalSkinNameCopy().c_str(), coop::config::ReadPlayerSkin().c_str(),
+                g_heldPak.c_str());
+        return false;
+    }
+    UE_LOGI("%s: profile: Apply ok -- the local body and the ini hold the backup skin '%s' beside the pak '%s'", kTag,
+            g_backupPick.c_str(), g_heldPak.c_str());
+    return true;
+}
+
+// What a pick of the skin list must have left: the skin row's handler fired, its widget holds the pick and so does the
+// stage, and the backup skin row follows it.
 void JudgeSkinPick() {
     const MS::Counts seen = MS::Seen();
     if (seen.lastChanged != CR::rows::player_skin.row) {
@@ -70,6 +157,7 @@ void JudgeSkinPick() {
         return;
     }
     UE_LOGI("%s: profile: the skin row changed to '%s' and staged it", kTag, g_pick.c_str());
+    JudgeBackupRow("after the pick in the skin list,");
 }
 
 // What the pick of a name colour preset must have left: the combo shows Default and its pair, the exact text row, holds "" both
@@ -185,13 +273,15 @@ void JudgeBack() {
                 CF::ResolveString(CR::rows::nick_color).c_str(), g_colourSet.c_str());
         return;
     }
-    Finish(RV::Outcome::Pass,
+    const std::string backupLegs = g_heldPak.empty() ? std::string()
+        : "; with a pak held the backup skin's list offered shipped skins alone and Apply wrote the pick beside the pak";
+    Finish(RV::Outcome::Pass, (std::string(
            "the Profile area folded and opened again by its header and the section followed by the area's event; "
            "the skin pictures of every usable skin were baked and kept; the skin list opened under the row with a posted click and a "
            "pick staged; a name colour preset staged its exact row; Apply made the local body wear the skin and the ini hold it, set "
            "the name colour and left the game's settings as they were; a typed preset selected its combo row and Apply wrote it; an "
            "invalid colour was refused at Apply; Reset kept the skin and the colour; Back after another pick and a typed colour "
-           "wrote nothing");
+           "wrote nothing; the backup skin row stood for a pak alone") + backupLegs).c_str());
 }
 
 }  // namespace coop::dev::mod_settings_drill::detail::profile
