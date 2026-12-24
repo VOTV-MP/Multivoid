@@ -17,7 +17,6 @@
 #include "ui/native_window_frame.h"
 #include "ui/open_in_windows.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
@@ -197,10 +196,7 @@ void OnClicked(void* button, void*) {
 
 // Enter writes a new line while a box of several lines holds the keyboard. Any other Enter is taken and does nothing, so it
 // never presses what stands under the window. The report_window_drill's red arms take every Enter or let every one through.
-// The question comes from the window procedure, outside any dispatch: without the hold its engine call would first run the
-// posted tasks, one of which may put another dialog up, and this Enter would answer that one.
 bool EnterPasses() {
-    const ue_wrap::game_thread::DrainHold hold;
     namespace RWD = coop::dev::report_window_drill;
     if (RWD::Disabled(RWD::Fix::EnterPasses)) return false;
     if (RWD::Disabled(RWD::Fix::EnterOnlyToBoxes)) return true;

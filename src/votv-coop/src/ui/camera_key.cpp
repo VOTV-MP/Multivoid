@@ -7,7 +7,6 @@
 #include "coop/input/input_owner.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/mod_keys.h"
@@ -33,9 +32,6 @@ bool HeldFromCamera(unsigned vk) {
 bool OnPress(unsigned vk) {
     namespace IO = coop::input::input_owner;
     namespace MK = ui::mod_keys;
-    // The questions below call into the game from the window procedure, between two dispatches: no task posted to the game
-    // thread may run inside one of them.
-    const ue_wrap::game_thread::DrainHold hold;
     if (!coop::cheats::world_cheats::On() ||
         !coop::session::local_grants::Has(coop::permissions::grants::Projected::Freecam))
         return false;

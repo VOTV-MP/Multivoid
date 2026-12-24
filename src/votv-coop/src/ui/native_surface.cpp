@@ -276,7 +276,6 @@ void HandCoverClaimOn(Entry& cover) {
 // A cover that does not stand over a world that exists leaves the list, so nothing is held and unseen, and its owner
 // is told after the walk.
 void RebuildCovers() {
-    const ue_wrap::game_thread::DrainHold hold;   // a builder's engine calls run no posted task that could change the list
     bool any = false;
     std::vector<ReleasedFn> told;
     for (size_t i = 0; i < g_entries.size();) {

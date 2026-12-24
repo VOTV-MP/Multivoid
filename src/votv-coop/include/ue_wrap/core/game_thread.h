@@ -1,10 +1,10 @@
 // ue_wrap/core/game_thread.h -- work on the engine's game thread. UObject::ProcessEvent, and so
 // reflection::CallFunction, must run there; a UFunction called from our own thread races the
-// engine. The engine calls ProcessEvent constantly during play, always on the game thread, so a
-// detour on it is a free per-call game-thread callback: it drains a posted-task queue (at an
-// outermost dispatch only, so a task that calls CallFunction does not recurse the pump), fires the
-// interceptors and observers, then forwards to the real ProcessEvent through the trampoline.
-// Requires reflection::Resolve to have found ProcessEvent.
+// engine. The mod's work hangs on two detours. The one on the world's tick (ue_wrap/core/world_tick)
+// runs the mod's frame, RunFrame: the posted tasks and the frame callback, once a tick of the game's
+// world, with nothing of the game on the stack. The one on ProcessEvent fires the interceptors and
+// observers and forwards to the real function through the trampoline; inside a level load, where no
+// tick runs, it also feeds the object index. Requires reflection::Resolve to have found ProcessEvent.
 
 #pragma once
 
@@ -17,24 +17,25 @@ namespace ue_wrap::game_thread {
 
 using Task = std::function<void()>;
 
-// Patch ProcessEvent behind a guard that forwards every dispatch until Install arms it. At the loader's
-// call, on its thread, before any other hooker in the process runs (bootstrap/boot.cpp says why).
-// Idempotent; false if ProcessEvent's signature does not match or the hook fails.
+// Patch ProcessEvent behind a guard that forwards every dispatch until Install arms it, and the world's
+// tick behind one that does the same. At the loader's call, on its thread, before any other hooker in the
+// process runs (bootstrap/boot.cpp says why). Idempotent; false if either function is not found or
+// hooked.
 bool Patch();
 
-// Arm the patched ProcessEvent: the dispatcher goes live. Idempotent; false if nothing was patched.
+// Arm both patches: the dispatcher goes live. Idempotent; false if either was not patched.
 bool Install();
 
-// Remove the hook. Posted tasks no longer run after this.
+// Disarm the frame and remove the ProcessEvent hook. Posted tasks no longer run after this.
 void Uninstall();
 
 bool IsInstalled();
 
 // Arm a transparent bypass for `ms` milliseconds (0 or less clears it). While armed the detour
-// forwards straight to the engine, skipping the interceptors, the observers, the task pump, the
-// diagnostics and the crash-firewall SEH; it expires on its own, with no thread to clear it. The
-// flee from a dying world uses it: the menu transition's teardown of the gameplay world hangs
-// when it dispatches EndPlay through our detour per dying actor. Lock-free.
+// forwards straight to the engine, skipping the interceptors, the observers, the index's share, the
+// diagnostics and the crash-firewall SEH, and the frame runs nothing; it expires on its own, with no
+// thread to clear it. The flee from a dying world uses it: the menu transition's teardown of the
+// gameplay world hangs when it dispatches EndPlay through our detour per dying actor. Lock-free.
 void SetTransparentBypass(int ms);
 
 // The condition-based variant: the bypass holds over the world teardown and lifts the instant
@@ -52,12 +53,24 @@ bool TransparentBypassActive();
 // How many bypasses were armed in this process, of either kind. Any thread.
 unsigned TransparentBypassesArmed();
 
-// Queue `task` to run on the game thread at the next outermost ProcessEvent call -- one nested in no
-// other, so before any Blueprint body runs -- outside a window where the world refuses spawns (an
-// actor's construction, the world's teardown). A task posted while a body runs waits for that body
-// to end, which during a world load is seconds. Thread-safe, returns at once, FIFO; a task may post
-// further tasks, which run in the same drain.
+// Queue `task` to run on the game thread in the mod's frame (RunFrame). A task posted inside the
+// game world's tick runs at that tick's end; one posted later waits for the next, and across a level
+// load, which ticks no world, it waits the load out. So a task holding a raw object pointer tests it by
+// its slot before it reads it (reflection::IsLiveByIndex): a collection may have run since. Thread-safe,
+// returns at once, FIFO; a task may post further tasks, which run in the same frame.
 void Post(Task task);
+
+// The mod's frame, on the game thread after the game world's tick. While a transparent bypass holds it
+// runs nothing. Else, in order: the object index's share, the queued tasks, the frame callback, then
+// what the callback and its tasks posted. Each task and the callback run under the task firewall.
+void RunFrame();
+
+// The one callback the frame runs between the queued tasks (harness/pump). Null clears it. Any thread;
+// set at boot.
+void SetFrameCallback(void (*fn)());
+
+// The frames run, dormant ones included: whether the game thread is at work. Any thread.
+unsigned long long FrameSerial();
 
 // What RunAndWait returns for a body that ended without an answer: it faulted or threw, and the pump
 // absorbed that, or it returned without storing one; also its answer when called on the game thread.
@@ -93,31 +106,25 @@ bool SkipOffThread(void* function, const char* kind, bool mayCancel);
 // is ufunction_hook::SelftestCall, the same question asked of an after-native hook. Game thread.
 bool RunOffThreadSelftest(int (*nativeSeen)(void* function));
 
-// The one function the dispatcher runs before each drain's tasks, refusal window or not, under the
-// tasks' own fault firewall: the object index's budgeted drain, so every task from the first after
-// boot reads an index fed by the engine's notifications. Null clears it. Any thread; set at boot.
+// The function the frame runs before its tasks, under the tasks' own fault firewall: the object
+// index's budgeted drain, so every task from the first frame after boot reads an index fed by the
+// engine's notifications. A level load runs no frame, so an outermost dispatch of the game thread
+// outside our own calls runs it too once the backlog holds a share. Null clears it. Set at boot.
 void SetPumpPrologue(void (*fn)());
 
-// The number of tasks the dispatcher has run (diagnostics and the self-test).
-unsigned long long TasksRun();
+// The events the object index applies in one share, and the backlog at which a dispatch takes one.
+inline constexpr int kIndexShare = 16384;
 
-// The number of drains the dispatcher has begun. A task reads it to tell whether it runs in the same
-// drain as an earlier one: every task posted while a drain runs is run by that drain. Game thread.
+// The engine's notifications not yet applied: the listeners add each one, every drain takes off what it
+// applied. Any thread.
+void NoteIndexBacklog(int events);
+
+// Dev red: no dispatch takes a share, only the frame does.
+void SetLoadShareOff();
+
+// The number of frames that ran their work. A task reads it to tell whether it runs in the same frame
+// as an earlier one: every task posted while a frame's tasks run is run by that frame. Game thread.
 uint64_t DrainSerial();
-
-// The UFunction whose outermost dispatch ran the last drain, null before the first. A comparison token: the function may
-// have been unloaded since. Game thread.
-void* LastDrainDispatch();
-
-// While one stands, a dispatch runs no posted task: they stay queued for the first outermost dispatch after it. For a read made
-// from native code between two dispatches, where a task run first would change what is read. Game thread; keep it short.
-class DrainHold {
-  public:
-    DrainHold();
-    ~DrainHold();
-    DrainHold(const DrainHold&) = delete;
-    DrainHold& operator=(const DrainHold&) = delete;
-};
 
 // The faults the detour's outer firewall has absorbed on the calling thread, for a drill that makes
 // one dispatch fault and reads the delta around it.
@@ -129,8 +136,8 @@ uint32_t AbsorbedFaultsOnThisThread();
 // returning true cancels. Used to substitute a body for specific objects (filtered on `self` inside cb): suppressing
 // client-side NPC spawns, cancelling the client's weather schedulers. Per dispatch the cost is a Bloom rejection for
 // a non-intercepted function and a count-bounded walk on a hit. Registration is an atomic store. The callback is
-// asked on the game thread only (SkipOffThread). An interceptor may post tasks, which run at the next outermost
-// dispatch; a UFunction it calls dispatches nested in the one it intercepts, and fires the interceptors again.
+// asked on the game thread only (SkipOffThread). An interceptor may post tasks, which run in the mod's next
+// frame; a UFunction it calls dispatches nested in the one it intercepts, and fires the interceptors again.
 using UFunctionInterceptor = bool(*)(void* self, void* params);
 // Capacity is registration-time only; the per-dispatch walk is count-bounded behind the Bloom
 // reject, so headroom costs memory (16 bytes a slot), not hot-path time. A static census cannot

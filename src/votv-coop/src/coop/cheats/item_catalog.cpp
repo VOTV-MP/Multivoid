@@ -89,7 +89,7 @@ bool Refresh() {
     return true;
 }
 
-// The watch's post callback runs inside a Blueprint frame: the read waits for the game thread's next task.
+// The watch's post callback runs inside a Blueprint frame: the read waits for a posted task.
 void OnFilled(const sg::Call&) { GT::Post([] { Refresh(); }); }
 
 // A world change ends the wait for the list of the world that went: the gate is given back, and the next ask of the new

@@ -8,7 +8,7 @@
 // feed names the Players page's button, which shows the window again with what the host names now. Minecraft's server
 // resource pack is the precedent for the prompt after joining.
 //
-// THREAD: the game thread (the dialog's click too: SubmitAnswer posts the answer to the next game-thread task).
+// THREAD: the game thread (the dialog's click too: SubmitAnswer posts the answer as a game-thread task).
 
 #pragma once
 

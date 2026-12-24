@@ -22,6 +22,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -169,6 +170,12 @@ void PickSlice(bool host) {
 }
 
 }  // namespace
+
+void OnBoot() {
+    if (!coop::config::ResolveFlag(::coop::config_registry::rows::index_share_off)) return;
+    ue_wrap::game_thread::SetLoadShareOff();
+    UE_LOGW("object_index: RED ARM index_share_off -- no dispatch takes the index's share inside a load");
+}
 
 void Tick(coop::net::Session* session) {
     if (!On() || g_ph == Ph::Done || !session || !session->running() || !session->connected()) return;

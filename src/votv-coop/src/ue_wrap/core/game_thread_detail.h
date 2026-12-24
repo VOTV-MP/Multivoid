@@ -5,9 +5,9 @@
 // The two TUs split along one concept boundary. pe_detour.cpp is the INTERPOSITION MECHANISM: the
 // MinHook install, the detour body, the transparent bypass, the SEH crash firewalls and
 // absorbed-fault localization, the re-entrancy depth probe and the self-timing instrumentation.
-// game_thread.cpp is the DISPATCHER SERVICES the detour drives: the observer and interceptor
-// registries with their Bloom presence probes, and the posted-task pump with its spawn-refusal
-// drain gate.
+// game_thread.cpp is the DISPATCHER SERVICES: the observer and interceptor registries with their
+// Bloom presence probes, which the detour drives, and the posted-task queue, which the mod's
+// frame runs.
 //
 // HOT-PATH CONTRACT: the detour fires on EVERY ProcessEvent dispatch, measured at 85-100k a second,
 // so the split must add no per-dispatch cost. The fast REJECTS therefore stay inline in this
@@ -46,8 +46,13 @@ inline bool BloomMaybe(const std::atomic<uint64_t>* bloom, void* fn) {
     return (bloom[b >> 6].load(std::memory_order_acquire) & (1ull << (b & 63))) != 0;
 }
 
-// ---- pump state (defined in game_thread.cpp) ----------------------------------
-extern std::atomic<int> g_queueDepth;                // lock-free emptiness probe
+// ---- the queue's and the index's state (defined in game_thread.cpp) ------------
+// A cache line of its own: every object birth and death writes it, from any thread, and the detour's counts stay apart.
+struct alignas(64) IndexBacklog {
+    std::atomic<int> events{0};  // notifications not yet applied
+    char restOfLine[64 - sizeof(std::atomic<int>)]{};
+};
+extern IndexBacklog g_indexBacklog;
 extern std::atomic<unsigned long> g_gameThreadId;    // first-dispatch CAS records it (game_thread_id.cpp)
 
 // ---- cold halves in game_thread.cpp (called only past the inline rejects) ----
@@ -56,19 +61,18 @@ extern std::atomic<unsigned long> g_gameThreadId;    // first-dispatch CAS recor
 // cancelled the original dispatch.
 bool FireInterceptorsMatched(void* self, void* function, void* params);
 void FireObserversMatched(bool post, void* self, void* function, void* params);
-// The queue drain at TOP-LEVEL game-thread context: checks the spawn-refusal gate, deferring and
-// episode-logging while the world refuses spawns, and otherwise pumps. Reached only from the
-// outermost dispatch, so every dispatch a task makes is nested and cannot re-enter it. Returns
-// true iff Pump() ran, which is when the detour drops its self-time sample.
-bool DrainPostedTasksAtTopLevel();
+// The index's share inside a level load, where no frame runs: refused inside our own calls and
+// inside a frame. Reached only from the outermost dispatch of the game thread with a backlog of a
+// share. Returns true iff the share ran, which is when the detour drops its self-time sample.
+bool TakeIndexShareAtLoad();
 // Registry teardown for Uninstall() (ClearAllObservers is public API already).
 void ClearAllInterceptors();
 
 // ---- inline hot-path fast rejects (the same loads a single TU would pay) --------
 // A registry probe is an active-count acquire load plus, on a count hit, one Bloom word, and only a
-// MATCHED dispatch -- under 1% of them -- crosses the TU boundary into *Matched(). The pump probe
-// is a queue-depth acquire load, the dispatch depth and a thread-id compare, and only a non-empty
-// queue at the outermost dispatch crosses into DrainPostedTasksAtTopLevel().
+// MATCHED dispatch -- under 1% of them -- crosses the TU boundary into *Matched(). The share probe
+// is one relaxed load of the backlog, and only a share of it at the outermost dispatch of the game
+// thread crosses into TakeIndexShareAtLoad().
 inline bool FireInterceptors(void* self, void* function, void* params) {
     const int active = g_interceptorActive.load(std::memory_order_acquire);
     if (active <= 0) return false;

@@ -168,7 +168,8 @@ void OnNarrowPost(const SG::Call& c) {
         UE_LOGI("[EXPLOSION] narrowed");
     } else {
         // Fail closed: an un-narrowed force would push this client's props. The copy is a cue, so it is destroyed
-        // by a posted task (the begin-play is still on the stack), before its force fires.
+        // by a posted task (the begin-play is still on the stack), which runs in the mod's frame: the force fires
+        // behind a Delay of 0.1 s, so in a later frame, unless one frame is longer than that.
         ++g_counters.narrowFailed;
         UE_LOGE("[EXPLOSION] the force of an explosion copy could not be narrowed to pawns; the copy is destroyed");
         void* copy = c.object;

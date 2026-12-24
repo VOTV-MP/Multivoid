@@ -1,9 +1,9 @@
-// ue_wrap/core/game_thread.cpp -- the dispatcher services the ProcessEvent detour drives: the
-// observer and interceptor registries (with their Bloom presence probes) and
-// the posted-task pump (with the spawn-refusal drain gate). The interposition mechanism itself
+// ue_wrap/core/game_thread.cpp -- the dispatcher services: the observer and interceptor
+// registries (with their Bloom presence probes), the posted-task queue and the mod's frame,
+// which runs it (RunFrame, on the world's tick). The interposition mechanism itself
 // (the hook install, the detour body, the bypass, the SEH firewalls, the depth probe, the perf
 // instrumentation) lives in pe_detour.cpp; the private seam is game_thread_detail.h, whose
-// inline fast rejects mean only matched dispatches or a non-empty queue cross the file
+// inline fast rejects mean only matched dispatches or a backlog of a share cross the file
 // boundary.
 
 #include "ue_wrap/core/game_thread.h"
@@ -13,7 +13,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/engine/spawn_gate.h"
+#include "ue_wrap/core/world_tick.h"
 
 #include <windows.h>
 
@@ -35,26 +35,20 @@ std::atomic<uint64_t> g_intcBloom[kBloomWords]{};
 std::atomic<int> g_interceptorActive{0};
 std::atomic<int> g_postObserverActive{0};
 std::atomic<int> g_preObserverActive{0};
-// The lock-free emptiness probe. The detour runs on every game-thread ProcessEvent dispatch
-// (about 85k per second, measured) and once took the queue mutex just to test emptiness, a
-// locked read-modify-write on the hottest path in the program, for a queue that is empty
-// almost always (a post runs about a hundred times per second). The depth mirrors the queue
-// size, maintained under the mutex by the writers; the detour reads it without the lock and
-// drains only when it is non-zero. A just-posted task whose increment is not yet visible to
-// the detour's read waits for the next outermost dispatch instead, which the task could not
-// have counted on anyway: one script body running when a task is posted holds it until the body
-// ends, seconds during a world load. Writers stay under the mutex, so the depth and the deque
-// never diverge.
-std::atomic<int> g_queueDepth{0};
+// The object index's backlog (NoteIndexBacklog). The detour runs on every game-thread
+// ProcessEvent dispatch (about 85k per second, measured), so its test of it is one relaxed load:
+// a playing frame never holds a share, a level load many.
+IndexBacklog g_indexBacklog;
 }  // namespace detail
 
 namespace {
 
 namespace D = detail;
 
-std::atomic<unsigned long long> g_tasksRun{0};
+std::atomic<unsigned long long> g_frameSerial{0};
 uint64_t g_drainSerial = 0;   // game thread only
-int      g_drainHolds = 0;    // standing DrainHolds; game thread only
+std::atomic<void (*)()> g_frameCallback{nullptr};
+std::atomic<bool>       g_loadShareOff{false};
 
 inline void BloomAdd(std::atomic<uint64_t>* bloom, void* fn) {
     if (!fn) return;
@@ -208,8 +202,9 @@ std::atomic<void*> g_offThreadSeen[64]{};
 std::atomic<bool>  g_offThreadTestOff{false};
 alignas(16) uint8_t g_selftestFn[0x200]{};
 
-void SayOffThread(void* function, const char* kind, bool mayCancel) {
-    const std::wstring name = reflection::IsLive(function) ? reflection::ToString(reflection::NameOf(function)) : L"<gone>";
+void SayOffThread(void* function, int32_t index, const char* kind, bool mayCancel) {
+    const std::wstring name =
+        reflection::IsLiveByIndex(function, index) ? reflection::ToString(reflection::NameOf(function)) : L"<gone>";
     if (mayCancel)
         UE_LOGE("game_thread: '%ls' was called off the game thread; its %s was not asked and the game's function ran", name.c_str(), kind);
     else
@@ -221,71 +216,28 @@ void SayOffThread(void* function, const char* kind, bool mayCancel) {
 std::mutex g_queueMutex;
 std::deque<Task> g_queue;
 
-// Run before each drain's tasks (SetPumpPrologue).
+// The index's share (SetPumpPrologue).
 std::atomic<void (*)()> g_pumpPrologue{nullptr};
 
-void RunPumpPrologue() {
-    void (*fn)() = g_pumpPrologue.load(std::memory_order_acquire);
-    if (!fn) return;
+// Runs one of the frame's steps under the tasks' firewall and times it: a step over 10 ms is named,
+// as the session's tick names its own. `faults` counts this step's, said for the first three and then
+// every thousandth: a fault that repeats every frame would otherwise print sixty lines a second.
+void RunStep(void (*fn)(), const char* what, unsigned long long& faults) {
     const auto t0 = std::chrono::steady_clock::now();
     D::LastTaskFault() = {};
-    if (D::RunTaskSEH(Task(fn)) != 0) {
-        // Said for the first three and then every thousandth: a fault that repeats every drain would
-        // otherwise print sixty lines a second.
-        static unsigned long long s_faults = 0;
-        if (++s_faults <= 3 || s_faults % 1000 == 0) {
-            const D::TaskFaultInfo& f = D::LastTaskFault();
-            UE_LOGE("game_thread: the pump prologue FAULT #%llu code=0x%08lX ip=%p [%s] access=%p; the tasks "
-                    "still run", s_faults, f.code, f.faultingIP, D::FormatModuleRva(f.faultingIP), f.accessAddr);
-        }
+    if (D::RunTaskSEH(Task(fn)) != 0 && (++faults <= 3 || faults % 1000 == 0)) {
+        const D::TaskFaultInfo& f = D::LastTaskFault();
+        UE_LOGE("game_thread: %s FAULT #%llu code=0x%08lX ip=%p [%s] access=%p; the frame goes on", what, faults,
+                f.code, f.faultingIP, D::FormatModuleRva(f.faultingIP), f.accessAddr);
     }
-    // Outside the task drain's own bracket, so it is timed here on the same threshold.
     const long long ms =
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
-    if (ms >= 10)
-        UE_LOGI("[HITCH-SRC] pump prologue (the object index's drain) = %lld ms (OUR code caused this frame's cost)",
-                ms);
+    if (ms >= 10) UE_LOGI("[HITCH-SRC] %s = %lld ms (OUR code caused this frame's cost)", what, ms);
 }
 
-// The spawn-refusal deferral episode. Tasks assume a world that spawns, but an outermost dispatch
-// can still run where every spawn silently returns null (see spawn_gate.h): an actor's
-// construction the engine runs outside any script body, or the world's teardown. The drain is
-// deferred while the world refuses spawns; the queue keeps its order and drains at the first
-// outermost dispatch outside the window, exactly when spawns start succeeding. Game thread only,
-// so plain ints.
-int g_gateDeferrals = 0;
-std::chrono::steady_clock::time_point g_gateEpisodeStart{};
-std::chrono::steady_clock::time_point g_gateNextHoldWarn{};
-
-void NoteGateDeferral() {
-    using namespace std::chrono;
-    const auto now = steady_clock::now();
-    if (g_gateDeferrals++ == 0) {
-        g_gateEpisodeStart = now;
-        g_gateNextHoldWarn = now + seconds(5);
-        return;
-    }
-    // A construction or teardown window outlasting 5 s means the world state is wedged, or a
-    // teardown stalled: keep deferring (draining into the window is the bug this gate closes), but
-    // say so, loudly and throttled.
-    if (now >= g_gateNextHoldWarn) {
-        g_gateNextHoldWarn = now + seconds(5);
-        UE_LOGW("game_thread: pump deferred for %lld ms and counting (%d dispatches) -- "
-                "world still refuses spawns (construction-script/teardown window held open)",
-                static_cast<long long>(duration_cast<milliseconds>(now - g_gateEpisodeStart).count()),
-                g_gateDeferrals);
-    }
-}
-
-void NoteGateEpisodeEnd() {
-    using namespace std::chrono;
-    if (g_gateDeferrals == 0) return;
-    UE_LOGI("game_thread: pump drain deferred %d dispatch(es) over %lld ms "
-            "(world spawn-refusal window) -- draining now at top-level context",
-            g_gateDeferrals,
-            static_cast<long long>(duration_cast<milliseconds>(
-                steady_clock::now() - g_gateEpisodeStart).count()));
-    g_gateDeferrals = 0;
+void RunIndexShare() {
+    static unsigned long long s_faults = 0;  // game thread only
+    if (void (*fn)() = g_pumpPrologue.load(std::memory_order_acquire)) RunStep(fn, "the object index's share", s_faults);
 }
 
 void Pump() {
@@ -296,7 +248,6 @@ void Pump() {
             if (g_queue.empty()) return;
             task = std::move(g_queue.front());
             g_queue.pop_front();
-            D::g_queueDepth.store(static_cast<int>(g_queue.size()), std::memory_order_release);
         }
         // The mod is compiled with asynchronous exceptions, so a structured exception (an access
         // violation, a divide by zero) raised inside a task is both caught by the SEH wrapper and
@@ -322,7 +273,6 @@ void Pump() {
                         f.code, f.faultingIP, D::FormatModuleRva(f.faultingIP), f.accessAddr);
             }
         }
-        g_tasksRun.fetch_add(1, std::memory_order_relaxed);
     }
 }
 
@@ -374,33 +324,12 @@ void FireObserversMatched(bool post, void* self, void* function, void* params) {
     }
 }
 
-bool DrainPostedTasksAtTopLevel() {
-    if (g_drainHolds > 0) return false;
-    // First, whatever follows: the tasks and the spawn gate below both read the object index.
-    RunPumpPrologue();
-    if (ue_wrap::spawn_gate::WorldRefusesSpawns()) {
-        // Inside an actor's construction, or the world is tearing down: a task run here gets null
-        // from every spawn. Defer; the queue drains at the first outermost dispatch past the window.
-        NoteGateDeferral();
+bool TakeIndexShareAtLoad() {
+    // Never inside our own calls, whose nested dispatches would run the index's listeners between a
+    // deferred spawn of ours and its finish, and never inside a frame.
+    if (g_loadShareOff.load(std::memory_order_relaxed) || reflection::InCoopDispatch() || world_tick::InTick())
         return false;
-    }
-    NoteGateEpisodeEnd();  // no-op unless a deferral episode just ended
-    // The drain's own duration, on the same marker and threshold the session's tick uses. The
-    // session tick is ITSELF one of these tasks, so this is the OUTER bracket and encloses it:
-    // read the pair as total-and-part, never as two costs to add. It exists because the tick was
-    // the only bracket in the tree, so every OTHER task in the same drain -- a focus scan of ours
-    // that spent 10 ms in one frame, once a second, among them -- printed a hitch with no source
-    // and was read as an engine-side stall. An unattributed hitch is an unknown, never a verdict
-    // about the engine.
-    const auto drainT0 = std::chrono::steady_clock::now();
-    ++g_drainSerial;
-    Pump();
-    const long long drainMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now() - drainT0).count();
-    if (drainMs >= 10)
-        UE_LOGI("[HITCH-SRC] posted-task drain = %lld ms (OUR code caused this frame's cost; the "
-                "OUTER bracket -- any net_pump::Tick line for the same frame is inside this one)",
-                drainMs);
+    RunIndexShare();
     return true;
 }
 
@@ -419,11 +348,36 @@ void ClearAllInterceptors() {
 
 void SetPumpPrologue(void (*fn)()) { g_pumpPrologue.store(fn, std::memory_order_release); }
 
+void NoteIndexBacklog(int events) { D::g_indexBacklog.events.fetch_add(events, std::memory_order_relaxed); }
+
+void SetLoadShareOff() { g_loadShareOff.store(true, std::memory_order_relaxed); }
+
 void Post(Task task) {
     if (!task) return;
     std::lock_guard<std::mutex> lk(g_queueMutex);
     g_queue.push_back(std::move(task));
-    D::g_queueDepth.store(static_cast<int>(g_queue.size()), std::memory_order_release);
+}
+
+void SetFrameCallback(void (*fn)()) { g_frameCallback.store(fn, std::memory_order_release); }
+
+void RunFrame() {
+    g_frameSerial.fetch_add(1, std::memory_order_relaxed);
+    if (TransparentBypassActive()) return;
+    ++g_drainSerial;
+    // The frame's own duration, on the same marker and threshold the session's tick uses. The session
+    // tick is one of its steps, so this is the OUTER bracket and encloses it: read the pair as
+    // total-and-part, never as two costs to add.
+    const auto t0 = std::chrono::steady_clock::now();
+    RunIndexShare();
+    Pump();
+    if (void (*fn)() = g_frameCallback.load(std::memory_order_acquire)) {
+        static unsigned long long s_faults = 0;
+        RunStep(fn, "the frame callback", s_faults);
+    }
+    Pump();
+    const long long ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    if (ms >= 10) UE_LOGI("[HITCH-SRC] the mod's frame = %lld ms (OUR code caused this frame's cost)", ms);
 }
 
 bool IsGameThread() {
@@ -438,7 +392,11 @@ bool SkipOffThread(void* function, const char* kind, bool mayCancel) {
     for (auto& slot : g_offThreadSeen) {
         void* seen = slot.load(std::memory_order_relaxed);
         if (seen == nullptr && slot.compare_exchange_strong(seen, function, std::memory_order_relaxed)) {
-            if (function != g_selftestFn) Post([function, kind, mayCancel] { SayOffThread(function, kind, mayCancel); });
+            if (function != g_selftestFn) {
+                // The line is said a frame later: the function's slot is read now, while it is being dispatched.
+                const int32_t index = reflection::InternalIndexOf(function);
+                Post([function, index, kind, mayCancel] { SayOffThread(function, index, kind, mayCancel); });
+            }
             break;
         }
         if (seen == function) break;
@@ -482,12 +440,9 @@ bool RunOffThreadSelftest(int (*nativeSeen)(void* function)) {
     return failed == 0;
 }
 
-unsigned long long TasksRun() { return g_tasksRun.load(std::memory_order_relaxed); }
+unsigned long long FrameSerial() { return g_frameSerial.load(std::memory_order_relaxed); }
 
 uint64_t DrainSerial() { return g_drainSerial; }
-
-DrainHold::DrainHold() { ++g_drainHolds; }
-DrainHold::~DrainHold() { --g_drainHolds; }
 
 namespace {
 // The tables' own entry points; the public forms take a resolved row (game_thread.h).

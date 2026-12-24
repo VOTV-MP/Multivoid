@@ -171,9 +171,11 @@ bool IsTripAuthor(void* author) {
 // A travel this seam lets through with a live session ends the session at the decision, before the travel
 // runs: the network first, then the world, so the next world's own start-up (the menu's gamemode rebuilds the
 // player's carried items and destroys the spawns) never reaches the wire. The decision is recorded here and
-// the work is posted as this seam's own task, which runs at the next outermost ProcessEvent: the call is
-// inside the VM's body loop, where a teardown would run ~200 ms of Stop under the gate's firewall, and the
-// game's transition opens the level a latent step later, so the stop comes first. `what` names the verdict
+// the work is posted as this seam's own task, which runs in the mod's frame: the call is inside the VM's body
+// loop, where a teardown would run ~200 ms of Stop under the gate's firewall. A decision made in the world's
+// tick is run at that tick's end, before the travel, which comes at the head of the next frame at the earliest;
+// one made later in the frame (a click) leans on the latent step of the game's transition. So the stop comes
+// first. `what` names the verdict
 // in the log.
 void EndSessionAtDecision(const char* what, bool toMenu) {
     UE_LOGI("run_end_travel: the session ends before the travel (%s)", what);

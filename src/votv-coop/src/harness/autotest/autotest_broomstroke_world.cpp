@@ -310,11 +310,10 @@ int Swing(const char* who, const char* phase, int strokes, DWORD holdMs) {
            ::GetTickCount() - t0 < holdMs)
         ::Sleep(10);
     const int seen = static_cast<int>(g_strokesDone.load() - before);
-    // A posted task runs at an outermost dispatch, which a stroke's body never is, so the release
-    // cannot null the holder between the stroke's loops. It could still land at a notify's own
-    // dispatch, ahead of its body: a held button notifies once a second, a hold that ends at a
-    // stroke's end is a second clear of the next, and phase M's timeout fell 800 ms before it in every
-    // run.
+    // A posted task runs in the mod's frame, after the world's tick, so the release never lands between
+    // a stroke's loops or ahead of a notify's body. A held button notifies once a second, so a hold that
+    // ends at a stroke's end is a second clear of the next; phase M's timeout fell 800 ms before it in
+    // every run.
     GT::RunAndWait([who, phase, seen](std::atomic<int>& d) {
         void* player = LocalPlayer();
         void* broom = Holding(player);

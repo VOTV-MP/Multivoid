@@ -364,8 +364,8 @@ void LogOwnerEdge() {
 
 void Init() {
     // Posted, not called: InstallPostHook patches a UFunction's native slot and is game-thread
-    // only, and this runs from the mod's boot thread. The pump drains at the first top-level
-    // dispatch, which is many seconds before a world exists.
+    // only, and this runs from the mod's boot thread. The task runs in the mod's first frame, after
+    // the startup world's first tick, before any save loads; until it does the mode reads as UI.
     ue_wrap::game_thread::Post([] { InstallInputModeSeam(); });
 }
 

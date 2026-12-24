@@ -10,6 +10,9 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::object_index_probe {
 
+// From the harness's boot: the index_share_off red arm takes the load's share away.
+void OnBoot();
+
 // Per frame. A latched read when the probe is off.
 void Tick(coop::net::Session* session);
 

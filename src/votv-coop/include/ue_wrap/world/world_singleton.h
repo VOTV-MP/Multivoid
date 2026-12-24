@@ -8,9 +8,9 @@
 // object and, when it has a world, belongs to the running one: a departed world's actors stay
 // unmarked until the purge. It is then held in a CachedObjRef, revalidated by slot, serial and world
 // without touching the object, and looked up again only after that fails. Exact class, never a
-// subclass. The index is drained before each batch of game-thread tasks, so a reader outside one (an
-// observer inside a blocking load) sees it as the last batch left it, and an instance born in a level
-// load can be missing for a few batches after the world appears, until the index has applied that
+// subclass. The index is drained before each frame's tasks and, inside a level load, in shares, so a
+// reader inside a blocking load (an observer) sees it as the last share left it, and an instance born
+// in the load can be missing for a few frames after the world appears, until the index has applied that
 // load (object_index::Backlog at zero): the answer is null then, as for an absent class. The running
 // world is world_identity's. Game thread.
 #pragma once

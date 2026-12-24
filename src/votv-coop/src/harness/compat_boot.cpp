@@ -39,6 +39,8 @@ constexpr ScanCost kCosts[] = {
      "everything: the mod stands down, since a name cannot be made from a string",
      "not tried yet"},
     {"ProcessEvent", CR::Severity::Critical, "everything: the mod stands down", "not tried yet"},
+    {"WorldTick", CR::Severity::Critical, "everything: the mod stands down, since its frame hangs on the world's tick",
+     "not tried yet"},
     {"FMemoryRealloc", CR::Severity::Critical,
      "no engine-heap allocation or free: the engine arrays and strings the mod writes are refused, the buffers it "
      "frees leak, and growing the engine's object-notification lists stands the mod down",

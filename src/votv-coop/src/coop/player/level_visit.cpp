@@ -260,7 +260,7 @@ sg::Verdict OnCanBackroomsPre(const sg::Call& call) {
 
 // A clip chain that reached loadLevel has put up its black screen (mainPlayer_C's tick: Create(blackScreen_C),
 // AddToViewport 666, teleportWObackrooms, then loadLevel). With the call refused nothing follows that would take it
-// down, so it is detached here, on the next game-thread turn (the detach runs engine code, which the VM's body loop
+// down, so it is detached here, in the mod's next frame (the detach runs engine code, which the VM's body loop
 // must not).
 void ClearRefusedClipScreen() {
     ue_wrap::game_thread::Post([] {

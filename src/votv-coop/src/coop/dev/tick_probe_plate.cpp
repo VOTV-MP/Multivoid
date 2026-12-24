@@ -6,7 +6,6 @@
 #include "coop/player/remote_player.h"
 #include "ui/nameplate_widget.h"
 
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
@@ -102,8 +101,6 @@ void Errors::Add(const Errors& other) {
 }
 
 Errors BeforeTick(int degreesPerSecond) {
-    // The reads and the turn are dispatches from between two ticks: a posted task run by one would move what is measured.
-    const ue_wrap::game_thread::DrainHold hold;
     void* const player = coop::players::Registry::Get().Local();
     void* const controller = player ? ue_wrap::world_identity::LocalController() : nullptr;
     if (!controller) return {};

@@ -1,5 +1,5 @@
 // coop/config/config_registry_rows_dev_object_index.inc -- the [dev] rows of the object index's class-callback probe and its red
-// arm. Included by config_registry_rows_dev.inc, so each row keeps its place in every expansion of the list. The entry forms are
+// arm, and the red of its share inside a level load. Included by config_registry_rows_dev.inc, so each row keeps its place in every expansion of the list. The entry forms are
 // config_registry_rows.inc's.
 
 CFG_ENUM(object_index_probe, "object_index_probe", "dev", "off", "off|classes", "VOTVCOOP_OBJECT_INDEX_PROBE",
@@ -12,3 +12,7 @@ CFG_FLAG(object_index_single_slot, "object_index_single_slot", "dev", false, "VO
     "Developer red arm of object_index_probe: never set. A listener added with class callbacks silences every earlier "
     "listener's class callbacks (the one-slot observer the index had before its listeners fanned out), so the scan hub stops "
     "classifying and the probe says 'rig: VERDICT oiprobe-<host|client> FAIL'.")
+CFG_FLAG(index_share_off, "index_share_off", "dev", false, "VOTVCOOP_INDEX_SHARE_OFF",
+    "Developer red arm: never set. No ProcessEvent dispatch takes the object index's share inside a level load, only the mod's "
+    "frame does, so a class read inside a load is answered before it is listed: with tick_probe=1 its 'late walker' and 'late "
+    "clump' counts in a join with pile_defer_drill=check then differ.")

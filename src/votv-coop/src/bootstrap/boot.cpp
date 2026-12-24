@@ -44,6 +44,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/core/uobject_listeners.h"
+#include "ue_wrap/core/world_tick.h"
 #include "ue_wrap/engine/actor_end_play.h"
 #include "ue_wrap/engine/save_to_slot_hook.h"
 
@@ -247,6 +248,8 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
     ue_wrap::class_ready::RunSelftest();
     // The call and jump targets of a stretch of code (the byte decoder a native resolve walks), on a byte array of its own.
     ue_wrap::call_decode::RunSelftest();
+    // Our hook over a jump another mod could have laid at the world tick's entry, on functions of our own.
+    ue_wrap::world_tick::RunSelftest();
     ui::game_build_dialog::RunSelftest();  // every variant of the popup's text formats
     // The input windows' table: each confirm's door, what prefills, what masks, the code window's label per list.
     ui::browser_input_screens::RunSelftest();
@@ -262,6 +265,8 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
     // SO on a surface that exists -- the Win32 modal shared with the loader, never
     // `ui::boot_warning_dialog`, which draws on the game's own viewport, where this path installs nothing.
     int healthFails = ue_wrap::reflection::RunHealthCheck();
+    // The mod's frame hangs on the world's tick: a game where it was not patched would run nothing of it.
+    if (!ue_wrap::world_tick::IsPatched()) ++healthFails;
     {
         // DRILL ARM. A refusal path that never executes is a claim, not a behaviour, and this one
         // can only fire on a game build we do not have. `VOTVCOOP_FORCE_HEALTH_FAIL=<n>` makes boot
@@ -395,8 +400,8 @@ void PatchEngine() {
     const auto ms = [&freq](const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
         return static_cast<double>(b.QuadPart - a.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
     };
-    UE_LOGI("boot: the engine patches took %.1f ms on the loader's call (ProcessEvent %.1f, the script "
-            "loop %.1f, EndPlay %.1f, SaveGameToSlot %.1f)", ms(t0, t4), ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4));
+    UE_LOGI("boot: the engine patches took %.1f ms on the loader's call (ProcessEvent and UWorld::Tick %.1f, "
+            "the script loop %.1f, EndPlay %.1f, SaveGameToSlot %.1f)", ms(t0, t4), ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4));
 }
 
 }  // namespace

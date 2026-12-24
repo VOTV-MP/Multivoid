@@ -33,22 +33,21 @@ bool Armed() {
 // Degraded()", and the report prints Degraded separately so a recook-broken chain can never be
 // read as a measurement.
 //
-// A frame lands in one of three confidence classes. PUMP-FROZEN: `GT::TasksRun()` has not
-// ADVANCED for longer than the ceiling, so the game thread presents frames without draining our
-// task queue -- the test is whether the pump runs NOW, since boot posts tasks before the first
-// present and "has it ever run" is true almost immediately. STALE: the pump advances but our own
-// refresh has not landed inside the ceiling; if that dominates, the post cadence is wrong, not
-// the game. FRESH: the pump is current, and only these frames are evidence about the world.
+// A frame lands in one of three confidence classes. PUMP-FROZEN: `GT::FrameSerial()` has not
+// ADVANCED for longer than the ceiling, so the game thread presents frames while none of ours
+// runs -- the test is whether the pump runs NOW, since "has it ever run" is true almost
+// immediately. STALE: the pump advances but our own refresh has not landed inside the ceiling;
+// if that dominates, the post cadence is wrong, not the game. FRESH: the pump is current, and
+// only these frames are evidence about the world.
 constexpr unsigned long long kRefreshPostMs = 100;   // our own game-thread refresh cadence
 constexpr unsigned long long kStaleMs       = 300;   // 3x the refresh: an older sample is not trusted
 constexpr unsigned long long kReportMs      = 5000;  // periodic report while the picture still changes
 // PUMP-FROZEN, not the world memo, is what says whether a UMG surface could serve a window.
 // Every UFunction this mod calls, `SpawnObject` included, reaches the game thread through
-// `GT::Post`, which drains inside our ProcessEvent detour, so in a frozen window we cannot
-// create or drive a UMG widget at all, whatever the engine is doing with Slate. The pump needs
-// both the detour installed AND an outermost ProcessEvent dispatch: the detour installs early, but blueprint
-// dispatch traffic is near zero during the boot load, which is why the game can present at
-// ~42 fps while our pump does not advance at all.
+// `GT::Post`, which runs in the mod's frame on the game world's tick, so in a frozen window we
+// cannot create or drive a UMG widget at all, whatever the engine is doing with Slate. The frame
+// needs both the detour armed AND a world ticking: no world ticks during the boot load, which is
+// why the game can present while our pump does not advance at all.
 
 std::atomic<unsigned long long> g_lastRefreshMs{0};  // stamped by the refresh task WHEN IT RUNS
 std::atomic<unsigned long long> g_lastPostMs{0};     // stamped when we QUEUED it
@@ -63,7 +62,7 @@ std::atomic<unsigned long long> g_lastPostMs{0};     // stamped when we QUEUED i
 unsigned long long g_frames = 0, g_frUnknown = 0, g_frGameplay = 0, g_frOther = 0;
 unsigned long long g_frPumpFrozen = 0, g_frStale = 0, g_frFresh = 0;
 // Pump-liveness tracking: the VALUE plus when it last CHANGED.
-unsigned long long g_lastTasksRun = 0, g_lastTasksAdvanceMs = 0;
+unsigned long long g_lastModFrame = 0, g_lastAdvanceMs = 0;
 unsigned long long g_maxFrozenFrames = 0, g_runFrozen = 0, g_maxFrozenMs = 0;
 unsigned long long g_frUnknownFresh = 0;   // the only frames that are evidence about the world
 unsigned long long g_runUnknown = 0, g_maxRunUnknown = 0;
@@ -90,10 +89,10 @@ const char* KindName(WID::WorldKind k) {
 void ReportRung0(const char* why) {
     UE_LOGI("[native_ui_probe] RUNG0 %s: frames=%llu | kinds unknown=%llu gameplay=%llu other=%llu "
             "| PUMP-FROZEN frames=%llu (longest run %llu frames / %llu ms) stale=%llu fresh=%llu "
-            "| UNKNOWN-AND-FRESH=%llu (max run %llu, vs %llu counting all) | tasksRun=%llu degraded=%d",
+            "| UNKNOWN-AND-FRESH=%llu (max run %llu, vs %llu counting all) | modFrames=%llu degraded=%d",
             why, g_frames, g_frUnknown, g_frGameplay, g_frOther, g_frPumpFrozen, g_maxFrozenFrames,
             g_maxFrozenMs, g_frStale, g_frFresh, g_frUnknownFresh, g_maxRunUnknownFresh,
-            g_maxRunUnknown, GT::TasksRun(), WID::Degraded() ? 1 : 0);
+            g_maxRunUnknown, GT::FrameSerial(), WID::Degraded() ? 1 : 0);
 }
 
 }  // namespace
@@ -122,12 +121,12 @@ void NoteFrame() {
     // Confidence class. PUMP-FROZEN is asked FIRST and subsumes staleness: a frozen pump
     // is WHY the refresh is old, and reporting the symptom instead of the cause is what
     // made the first two runs unreadable.
-    const unsigned long long tasks = GT::TasksRun();
-    if (tasks != g_lastTasksRun) { g_lastTasksRun = tasks; g_lastTasksAdvanceMs = now; }
+    const unsigned long long modFrame = GT::FrameSerial();
+    if (modFrame != g_lastModFrame) { g_lastModFrame = modFrame; g_lastAdvanceMs = now; }
     // A zero advance-stamp means we have never seen the pump move; treat the process
     // start as the reference so the very first frames are not falsely "frozen for 51 days".
-    if (g_lastTasksAdvanceMs == 0) g_lastTasksAdvanceMs = now;
-    const unsigned long long frozenMs = now - g_lastTasksAdvanceMs;
+    if (g_lastAdvanceMs == 0) g_lastAdvanceMs = now;
+    const unsigned long long frozenMs = now - g_lastAdvanceMs;
     const bool pumpFrozen = frozenMs > kStaleMs;
     const unsigned long long ran = g_lastRefreshMs.load(std::memory_order_relaxed);
     const bool stale = !pumpFrozen && ((ran == 0) || (now - ran > kStaleMs));

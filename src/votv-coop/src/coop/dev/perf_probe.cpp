@@ -331,7 +331,7 @@ void Sample() {
     // The discriminator for what is left. Our measured code is a small fraction of the frame and
     // the frame rate does not correlate with it, so the missing time is engine work our presence
     // provokes. The transparent bypass forwards ProcessEvent straight through, no observers,
-    // interceptors or posted-task pump, while our threads and every actor we spawned stay as they
+    // interceptors or frame of ours, while our threads and every actor we spawned stay as they
     // are, so it splits the remaining space in half: the frame rate recovers if the cost is in
     // the dispatch path, and stays unchanged if the cost is what we put in the world. Sample
     // rides a posted task, so it cannot run during the window; the first sample after it covers

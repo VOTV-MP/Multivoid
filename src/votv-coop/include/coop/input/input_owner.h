@@ -102,8 +102,7 @@ bool KeyFreeOfTextOwner(unsigned vk);
 
 // Whether a press of `vk` made now is typed into a text field (a join's cover counts as one: it takes every key): what a
 // voice key asks at its press. Unlike KeyFreeOfTextOwner, an open screen with no focused field takes nothing, so a
-// player talks at the signal desk. Game thread. It makes reflected calls, so from the window procedure only under a
-// ue_wrap::game_thread::DrainHold.
+// player talks at the signal desk. Game thread; it makes reflected calls.
 bool TextFieldTakes(unsigned vk);
 
 }  // namespace coop::input::input_owner

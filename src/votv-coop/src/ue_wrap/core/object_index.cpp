@@ -96,8 +96,8 @@ std::chrono::steady_clock::time_point g_summarySince{};
 std::vector<void*>                                                    g_metas;             // few; game thread
 
 // Events applied per Drain, so a level load's backlog (a few hundred thousand) spreads over several
-// task batches instead of landing whole on one.
-constexpr size_t kMaxAppliedPerDrain = 16384;
+// frames' shares instead of landing whole on one.
+constexpr size_t kMaxAppliedPerDrain = game_thread::kIndexShare;
 
 void EnsureSlot(int32_t index) {
     if (index < static_cast<int32_t>(g_slots.size())) return;
@@ -413,9 +413,9 @@ bool Install() {
     if (g_installed) return true;
     if (!uobject_listeners::Install()) return false;
     g_installed = true;
-    // The index's steady driver: the dispatcher drains it before every batch of posted tasks, the boot's
-    // included (DrainAll is the other, asked for by a reader that needs it current now). A drain only the
-    // play loop made left every boot task an unseeded index, and the boot's save load, which asks it for
+    // The index's steady driver: the dispatcher drains it before every frame's posted tasks, the boot's
+    // included, and inside a load (DrainAll is the other, asked for by a reader that needs it current
+    // now). A drain only the play loop made left every boot task an unseeded index, and the boot's save load, which asks it for
     // the game instance, retried for two minutes and gave up.
     game_thread::SetPumpPrologue(&DrainBeforeTasks);
     return true;
@@ -445,6 +445,7 @@ size_t DrainWith(size_t budget) {
         g_pending.erase(g_pending.begin(), g_pending.begin() + static_cast<ptrdiff_t>(g_pendingHead));
         g_pendingHead = 0;
     }
+    game_thread::NoteIndexBacklog(-static_cast<int>(applied));
     AnnounceLoaded(&ClassLogAt);
     g_applied += applied;
     SummaryIfDue();

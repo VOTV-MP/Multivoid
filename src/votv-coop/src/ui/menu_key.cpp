@@ -120,9 +120,6 @@ void Say(const char* answer) {
 }  // namespace
 
 bool OnPress(unsigned vk, bool ignoreForeground) {
-    // The questions below call into the game from the window procedure, between two dispatches: no task posted to the game
-    // thread may run inside one of them.
-    const ue_wrap::game_thread::DrainHold hold;
     if (!ListensHere(vk) || Typed(vk, ignoreForeground)) return false;   // the other place's key is the game's here
     const Plan plan = PlanNow();
     if (plan.act == Act::Nothing && !g_takeAlways) {   // the press goes on to the game

@@ -235,7 +235,7 @@ BootWorldView SurveyBootWorld(const char* who) {
     // K2_SetActorLocation, none of them latent. The Delay nodes met on the way (42763, 43088, 47620, 47712, 48005, 60748)
     // are each followed by an EX_PopExecutionFlow (42817, 43142, 47674, 47766, 48059, 60802): the delayed work resumes
     // elsewhere and the flow goes on to the next pushed pin, so none of them holds loadObjects back; the Delay(0) at 36355
-    // is the bottom of pin 35390's stack and runs after it. This poll is a task that runs only at an outermost dispatch,
+    // is the bottom of pin 35390's stack and runs after it. This poll is a task that runs only in the mod's frame, after the world's tick,
     // never inside that pass, so the kind is Gameplay only once the player is where the game will put it.
     if (void* lp = R::FindObjectByClass(P::name::MainPlayerClass)) {
         const bool pawnLive = R::IsLive(lp);  // fresh-pointer guard BEFORE the WorldOf deref

@@ -99,7 +99,8 @@ bool TryReadSuperClosed(void* door, bool& closed);
 // Whether the door is in its swing's finish window: its move timeline has stopped at the end its dir points
 // to while isMoving still holds, the swing's end function (move__FinishedFunc, which copies the timeline's
 // direction into dir and derives isOpened from it) not yet run. The timeline's final tick stops it, updates it
-// and only then calls that function, and a reader can run between (the pump drains at any outermost dispatch).
+// and only then calls that function, and a read made inside that tick (a watch on the move's update) runs
+// between; the mod's frame runs after the world's tick, so its reads do not.
 // `toOpen` is the swing's destination. The same condition holds for a moment in states where the destination
 // equals the open flag -- a jam's shake on a shut door until its first event rewrites dir, and doorOpen and
 // doorClose before they start the timeline -- so a reader gets the flag's answer there either way. False when

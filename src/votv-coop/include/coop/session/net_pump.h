@@ -30,9 +30,9 @@ namespace coop::net_pump {
 void Tick(coop::net::Session& session);
 
 // The session ticks this process has run, about sixty a second in play. A window a callback opens
-// and a tick judges is counted in these rather than in wall time: posted work runs only at an
-// outermost dispatch, so one script body -- a world load's tail, a save -- holds every tick for its
-// whole length and then costs one, while a wall-clock window stamped in the callback can lapse
+// and a tick judges is counted in these rather than in wall time: posted work runs in the mod's frame,
+// after the world's tick, so a level load or a save holds every tick for its whole length and then
+// costs one, while a wall-clock window stamped in the callback can lapse
 // before its judge first looks. Game thread.
 uint64_t TickSerial();
 

@@ -6,7 +6,6 @@
 #include "coop/dev/game_window.h"
 #include "ui/native_pointer.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/widget_state.h"
@@ -54,10 +53,7 @@ Trace g_t;
 
 bool InFront() { return ::GetForegroundWindow() == coop::dev::game_window::GameWindow(); }
 
-// The release is read inside the window procedure: a dispatch there would first run the posted tasks, and with them a drill's next
-// step, before the game has seen the release.
 Reading Read() {
-    const ue_wrap::game_thread::DrainHold hold;
     Reading r;
     void* w = g_t.target.Get();
     bool b = false;

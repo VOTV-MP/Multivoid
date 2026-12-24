@@ -1,7 +1,8 @@
 // ue_wrap/core/pe_detour.cpp -- how the mod sits on ProcessEvent: the MinHook install and disable,
 // the detour body, the transparent bypass, the SEH crash firewalls with fault localisation,
-// the re-entrancy depth probe and the perf self-timing. What runs on a dispatch (the observer and
-// interceptor registries, the posted-task pump) is game_thread.cpp's; the private seam is
+// the re-entrancy depth probe and the perf self-timing, and the dispatcher's arm and disarm, the
+// world tick's with it. What runs on a dispatch (the observer and interceptor registries) and what
+// runs in a frame (the posted tasks) is game_thread.cpp's; the private seam is
 // game_thread_detail.h, whose hot-path rejects stay inline there.
 
 #include "ue_wrap/core/game_thread.h"
@@ -14,6 +15,7 @@
 #include "ue_wrap/core/pe_diag.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/core/world_tick.h"
 
 #include <windows.h>
 
@@ -36,8 +38,8 @@ void* g_hookTarget = nullptr;             // the patched ProcessEvent, set by Pa
 std::atomic<bool> g_installed{false};     // armed: the dispatcher is live
 
 // The transparent-bypass deadline (steady_clock ms; 0 = off): while it holds, the detour
-// forwards straight to the engine, skipping interceptors, observers, the pump, the diagnostics
-// and the outer SEH frame. Armed for a world teardown: the transition to the menu fires EndPlay
+// forwards straight to the engine, skipping interceptors, observers, the index's share, the
+// diagnostics and the outer SEH frame. Armed for a world teardown: the transition to the menu fires EndPlay
 // through the detour for every dying actor of a 50k-object world, and our observers plus an SEH
 // frame that catches without forwarding left half-run EndPlays and hung the swap. It expires on
 // its own so the fresh menu world runs with the layer normal again.
@@ -257,9 +259,6 @@ int RunObserverSEH(ProcessEventObserverFn cb, void* self, void* function, void* 
 // incremented and decremented per dispatch, logs the function and self class at each doubling
 // from 128 (in a tight cascade those are the cycle members), so the next runaway names itself
 // before the stack dies and the WER dump (the overflow now passes through) gets a named lead-in.
-// The function of the dispatch that last ran the drain (LastDrainDispatch). Game thread.
-void* g_lastDrainDispatch = nullptr;
-
 constexpr int kPeDepthWarnStart = 128;  // engine-normal nesting is O(10); 128 = pathological
 thread_local int t_peDepth = 0;
 thread_local int t_peDepthNextWarn = kPeDepthWarnStart;
@@ -288,8 +287,8 @@ void MaybeWarnPeDepth(void* self, void* function) {
 
 // The inner detour body, with every C++ unwind (lock guards, wstrings); the SEH-only outer
 // frame below catches any fault in it that no inner guard took (the engine's own dispatch through
-// the trampoline, the depth warning's name reads, the pump's plumbing, the registry walks) and logs
-// it instead of crashing the engine. Callbacks and posted tasks carry guards of their own.
+// the trampoline, the depth warning's name reads, the registry walks) and logs it instead of
+// crashing the engine. Callbacks carry guards of their own.
 void __fastcall ProcessEventDetourImpl(void* self, void* function, void* params) {
     const PeDepthScope depthScope;      // trivial ++ (constructed BEFORE the fallible warn)
     MaybeWarnPeDepth(self, function);
@@ -302,9 +301,8 @@ void __fastcall ProcessEventDetourImpl(void* self, void* function, void* params)
     }
 
     // The perf probe: one relaxed bool load when off. ord drives the 1-in-256 self sample; t0 is
-    // taken before the queue-empty check so the per-dispatch mutex cost is inside the sample, and a
-    // dispatch that drains the pump drops its sample (net_pump::Tick runs inside the pump and would
-    // dwarf the ~150 ns being measured).
+    // taken before the backlog test so its cost is inside the sample, and a dispatch that takes the
+    // index's share drops its sample (the share's work would dwarf the ~150 ns being measured).
     const bool countOn = g_peCountOn.load(std::memory_order_relaxed);
     unsigned long long ord = 0;
     if (countOn) {
@@ -319,23 +317,13 @@ void __fastcall ProcessEventDetourImpl(void* self, void* function, void* params)
     LARGE_INTEGER t0{}, t1{}, t2{}, t3{};
     if (sampleSelf) ::QueryPerformanceCounter(&t0);
 
-    // ProcessEvent is also called from task-graph worker threads (parallel animation), and a posted
-    // task calls game-thread-only UFunctions, so the queue drains only on the recorded game thread;
-    // other threads forward. The lock-free emptiness probe first: the queue-depth load and the
-    // dispatch depth reject the common case without the mutex or the TEB read, and only queued work
-    // confirms the game thread and drains (which also holds the spawn-refusal deferral gate).
-    // It drains only at the outermost dispatch, before any Blueprint body runs: a task drained at a
-    // dispatch nested inside a body ran in the middle of that body -- the session tick inside the
-    // host's own broom stroke, applying a client's stroke to the piles the outer loop still holds --
-    // and inside a native-hook callback, whose seam skips every other callback while it runs. Every
-    // callback runs inside a dispatch, so no callback is ever the outermost one; and every dispatch a
-    // task makes is nested in the one that drains it, so the pump never re-enters itself.
-    if (D::g_queueDepth.load(std::memory_order_acquire) != 0 && t_peDepth == 1 &&
+    // A level load runs no frame, so the object index is fed here, where the engine's own dispatches
+    // of the load pass, once the backlog holds a share. ProcessEvent is also called from task-graph
+    // worker threads (parallel animation), so only the outermost dispatch of the recorded game thread
+    // takes it. A playing frame never holds a share: one relaxed load rejects it.
+    if (D::g_indexBacklog.events.load(std::memory_order_relaxed) >= kIndexShare && t_peDepth == 1 &&
         ::GetCurrentThreadId() == D::g_gameThreadId.load(std::memory_order_relaxed)) {
-        if (D::DrainPostedTasksAtTopLevel()) {
-            g_lastDrainDispatch = function;
-            sampleSelf = false;  // pump drain time is not per-dispatch detour overhead
-        }
+        if (D::TakeIndexShareAtLoad()) sampleSelf = false;  // the share is not per-dispatch detour overhead
     }
 
     // Interceptors: pre-dispatch hooks; an interceptor returning true replaces the UFunction's body
@@ -570,7 +558,7 @@ void RunAvLatchDrill() {
 }
 
 bool Patch() {
-    if (g_hookTarget) return true;
+    if (g_hookTarget) return world_tick::IsPatched();
     reflection::Resolve();  // signatures only: no engine state is read
     void* pe = reinterpret_cast<void*>(reflection::ProcessEventAddr());
     if (!pe) {
@@ -587,16 +575,18 @@ bool Patch() {
     }
     g_hookTarget = pe;
     UE_LOGI("game_thread: patched ProcessEvent (relay followJmp-immune); inert until armed");
-    return true;
+    return world_tick::Patch();
 }
 
 bool Install() {
     if (g_installed.load(std::memory_order_acquire)) return true;
-    if (!g_hookTarget) {
-        UE_LOGE("game_thread: ProcessEvent was not patched at the loader's call -- the dispatcher is NOT live");
+    if (!g_hookTarget || !world_tick::IsPatched()) {
+        UE_LOGE("game_thread: ProcessEvent and UWorld::Tick were not both patched at the loader's call -- the "
+                "dispatcher is NOT live");
         return false;
     }
     g_installed.store(true, std::memory_order_release);
+    world_tick::Arm(&RunFrame);
     UE_LOGI("game_thread: ProcessEvent armed; game-thread dispatcher live");
     // After the arm, never before: run earlier the drill destabilised boot (123 reflection lookups and
     // formatted log writes while the engine is still building its object graph), and a drill that kills
@@ -611,6 +601,7 @@ bool Install() {
 
 void Uninstall() {
     if (!g_installed.load(std::memory_order_acquire)) return;
+    world_tick::Disarm();
     ClearAllObservers();
     detail::ClearAllInterceptors();
     // Disable, never remove (hook.h, Retirement): the patch at ProcessEvent lifts so no new
@@ -678,7 +669,5 @@ unsigned long long PeObserverWorstNs()      { return g_obsWorstNs.load(std::memo
 void*              PeObserverWorstFn()      { return g_obsWorstFn.load(std::memory_order_relaxed); }
 
 uint32_t AbsorbedFaultsOnThisThread() { return t_absorbedFaults; }
-
-void* LastDrainDispatch() { return g_lastDrainDispatch; }
 
 }  // namespace ue_wrap::game_thread

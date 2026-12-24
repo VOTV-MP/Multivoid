@@ -1,9 +1,8 @@
 // coop/dev/tick_probe.cpp -- see coop/dev/tick_probe.h.
 //
-// Both functions of the detour run inside the engine's frame with no script on the stack, so a UFunction called from
-// them would be an outermost dispatch and would run the drain there, moving what is measured. They only read memory;
-// the console commands go through a posted task and the window calls are asynchronous. The plate measure does call
-// the engine, from before the tick, and holds the drain while it does (coop/dev/tick_probe_plate).
+// Both functions of the detour run inside the engine's frame with no script on the stack. They only read memory; the
+// console commands go through a posted task and the window calls are asynchronous. The plate measure calls the engine
+// from before the tick, which runs no posted task (coop/dev/tick_probe_plate).
 
 #include "coop/dev/tick_probe.h"
 
@@ -26,7 +25,6 @@
 #include "ue_wrap/core/world_tick.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_cvar.h"
-#include "ue_wrap/engine/spawn_gate.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <windows.h>
@@ -57,7 +55,6 @@ constexpr int kBlindLines = 15;            // seconds beside another player's bo
 constexpr int kVerdictLinesWithMinimize = 75;
 constexpr ULONGLONG kMinimizeAfterMs = 20000;
 constexpr DWORD kMinimizedMs = 6000;
-constexpr int kDispatchSlots = 16;
 constexpr int kWorldSlots = 8;
 
 enum Kind { kMenu, kGameplay, kOther, kKinds };
@@ -78,7 +75,7 @@ struct Steps {
 };
 
 struct Counts {
-    uint64_t ticks = 0, drainsInside = 0, drainsBetween = 0, sessionTicks = 0, frames = 0, refused = 0;
+    uint64_t ticks = 0, drainsInside = 0, drainsBetween = 0, sessionTicks = 0, frames = 0;
     double   ms = 0.0, maxGapMs = 0.0;
 };
 
@@ -88,19 +85,12 @@ struct Total {
     PL::Errors plates;  // gameplay only
 };
 
-struct Dispatch {
-    void*    fn;
-    uint32_t n;
-};
-
 // One second of ticks.
 struct Window {
     uint32_t ticks[kKinds] = {};
     Counts   counts;
     Steps    body;
     PL::Errors plates;
-    Dispatch dispatch[kDispatchSlots] = {};  // the functions that ran a drain between two ticks
-    uint32_t unnamed = 0;                    // drains between two ticks with no function kept
     void*    worlds[kWorldSlots] = {};
     int      worldCount = 0;
     uint32_t sameFrame = 0;                  // ticks of another world with the delta of the tick before: one frame
@@ -152,17 +142,6 @@ Kind ReadKind(void* world) {
     return _wcsicmp(R::ToString(R::NameOf(world)).c_str(), L"menu") == 0 ? kMenu : kOther;
 }
 
-void NoteDispatch(void* fn, uint64_t drains) {
-    for (Dispatch& d : g_win.dispatch) {
-        if (d.fn && d.fn != fn) continue;
-        d.fn = fn;
-        ++d.n;
-        g_win.unnamed += static_cast<uint32_t>(drains - 1);  // only the last drain's function is kept
-        return;
-    }
-    g_win.unnamed += static_cast<uint32_t>(drains);
-}
-
 void BeforeTick(void* world, float) {
     const LONGLONG now = Qpc();
     g_gapMs = g_prevStartQpc ? (now - g_prevStartQpc) * g_qpcMs : 0.0;
@@ -170,7 +149,6 @@ void BeforeTick(void* world, float) {
     if (!g_win.startQpc) g_win.startQpc = now;
     const uint64_t drain = GT::DrainSerial();
     g_between = g_seeded ? drain - g_drainAtAfter : 0;
-    if (g_between) NoteDispatch(GT::LastDrainDispatch(), g_between);
     g_drainAtBefore = drain;
     if (g_turnDegrees > 0 && world == g_playWorld) {
         const PL::Errors plates = PL::BeforeTick(g_turnDegrees);
@@ -250,34 +228,10 @@ void DriveFpsCap() {
     });
 }
 
-// The three commonest functions of the drains between two ticks, by name, into `out`.
-void NameDispatches(char* out, size_t size) {
-    size_t at = 0;
-    out[0] = '\0';
-    for (int rank = 0; rank < 3; ++rank) {
-        Dispatch* best = nullptr;
-        for (Dispatch& d : g_win.dispatch)
-            if (d.fn && d.n && (!best || d.n > best->n)) best = &d;
-        if (!best) return;
-        std::wstring name = L"(gone)";
-        if (R::IsLive(best->fn))
-            name = R::ToString(R::NameOf(R::OuterOf(best->fn))) + L"." + R::ToString(R::NameOf(best->fn));
-        const int n = std::snprintf(out + at, size - at, "%s%ls %u", rank ? ", " : "", name.c_str(), best->n);
-        if (n < 0 || static_cast<size_t>(n) >= size - at) return;
-        at += static_cast<size_t>(n);
-        best->n = 0;
-    }
-}
-
 unsigned long long Late(LC::Reader reader) { return static_cast<unsigned long long>(LC::Total(reader)); }
 
 void SayVerdict() {
     const Total& t = g_total[kGameplay];
-    uint64_t refused = 0, ticks = 0;  // of every kind of world: the menu's and a load's count
-    for (const Total& each : g_total) {
-        refused += each.counts.refused;
-        ticks += each.counts.ticks;
-    }
     if (g_fpsCap > 0 && g_fastLines * 2 < g_gameplayLines) {
         coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
                                "only %d of %d s ran near the asked %ld fps, so nothing is said of that rate", g_fastLines,
@@ -286,13 +240,12 @@ void SayVerdict() {
     }
     coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Pass,
                            "%d s of gameplay: %.0f ticks/s, drains inside %llu between %llu, max gap %.0f ms; "
-                           "body moving n=%u same=%u max %.1f mean %.1f cm; spawns refused at %llu of %llu ticks; "
+                           "body moving n=%u same=%u max %.1f mean %.1f cm; "
                            "plates off their head n=%u mean %.2f max %.1f px, under 2 px %.1f%%",
                            g_gameplayLines, t.counts.ms > 0 ? t.counts.ticks * 1000.0 / t.counts.ms : 0.0,
                            static_cast<unsigned long long>(t.counts.drainsInside),
                            static_cast<unsigned long long>(t.counts.drainsBetween), t.counts.maxGapMs, t.moving.samples,
-                           t.moving.same, t.moving.maxCm, t.moving.MeanCm(), static_cast<unsigned long long>(refused),
-                           static_cast<unsigned long long>(ticks), t.plates.n, t.plates.MeanPx(), t.plates.maxPx,
+                           t.moving.same, t.moving.maxCm, t.moving.MeanCm(), t.plates.n, t.plates.MeanPx(), t.plates.maxPx,
                            t.plates.Under2Percent());
 }
 
@@ -300,9 +253,6 @@ void SayLine(double elapsedMs) {
     Kind most = kMenu;
     for (int k = 1; k < kKinds; ++k)
         if (g_win.ticks[k] > g_win.ticks[most]) most = static_cast<Kind>(k);
-
-    char dispatches[384];
-    NameDispatches(dispatches, sizeof dispatches);
 
     // The body moves when its path over the second is longer than the walking floor.
     char body[128];
@@ -319,14 +269,13 @@ void SayLine(double elapsedMs) {
     HWND const window = coop::dev::game_window::GameWindow();
     const Counts& c = g_win.counts;
     UE_LOGI("tick-probe: %.2fs ticks menu=%u gameplay=%u other=%u worlds=%d sameframe=%u maxgap=%.0fms | "
-            "frames=%llu%s | drains inside=%llu between=%llu [%s] unnamed=%u | session=%llu | refused=%llu | "
+            "frames=%llu%s | drains inside=%llu between=%llu | session=%llu | "
             "late walker=%llu clump=%llu | plates n=%u mean=%.2fpx max=%.1fpx under2=%.1f%% | body %s",
             elapsedMs / 1000.0, g_win.ticks[kMenu], g_win.ticks[kGameplay], g_win.ticks[kOther], g_win.worldCount,
             g_win.sameFrame, c.maxGapMs, static_cast<unsigned long long>(c.frames),
             window && ::IsIconic(window) ? " (window minimized)" : "",
             static_cast<unsigned long long>(c.drainsInside), static_cast<unsigned long long>(c.drainsBetween),
-            dispatches, g_win.unnamed, static_cast<unsigned long long>(c.sessionTicks),
-            static_cast<unsigned long long>(c.refused), Late(LC::Reader::Walker), Late(LC::Reader::Clump), g_win.plates.n,
+            static_cast<unsigned long long>(c.sessionTicks), Late(LC::Reader::Walker), Late(LC::Reader::Clump), g_win.plates.n,
             g_win.plates.MeanPx(), g_win.plates.maxPx, g_win.plates.Under2Percent(), body);
 
     // With the plates asked for, a second in which no frame of theirs was measured does not count, and a stand that
@@ -349,7 +298,6 @@ void Add(Counts& into, const Counts& tick) {
     into.drainsBetween += tick.drainsBetween;
     into.sessionTicks += tick.sessionTicks;
     into.frames += tick.frames;
-    into.refused += tick.refused;
     into.ms += tick.ms;
     if (tick.maxGapMs > into.maxGapMs) into.maxGapMs = tick.maxGapMs;
 }
@@ -377,7 +325,6 @@ void AfterTick(void* world, float deltaSeconds) {
     tick.drainsBetween = g_between;
     tick.sessionTicks = g_seeded ? session - g_sessionAtAfter : 0;
     tick.frames = g_seeded ? frames - g_framesAtAfter : 0;
-    tick.refused = ue_wrap::spawn_gate::WorldRefusesSpawns() ? 1 : 0;
     tick.ms = tick.maxGapMs = g_gapMs;
     g_drainAtAfter = drain;
     g_sessionAtAfter = session;
@@ -458,12 +405,11 @@ void SayTotals() {
         const Steps& s = g_total[k].moving;
         if (!c.ticks) continue;
         UE_LOGI("tick-probe: SUMMARY %s: %.1fs ticks=%llu (%.1f/s) frames=%llu maxgap=%.0fms | drains inside=%llu "
-                "between=%llu | session=%llu | refused=%llu | body moving n=%u same=%u max=%.1fcm mean=%.1fcm",
+                "between=%llu | session=%llu | body moving n=%u same=%u max=%.1fcm mean=%.1fcm",
                 kKindName[k], c.ms / 1000.0, static_cast<unsigned long long>(c.ticks),
                 c.ms > 0 ? c.ticks * 1000.0 / c.ms : 0.0, static_cast<unsigned long long>(c.frames), c.maxGapMs,
                 static_cast<unsigned long long>(c.drainsInside), static_cast<unsigned long long>(c.drainsBetween),
-                static_cast<unsigned long long>(c.sessionTicks), static_cast<unsigned long long>(c.refused), s.samples,
-                s.same, s.maxCm, s.MeanCm());
+                static_cast<unsigned long long>(c.sessionTicks), s.samples, s.same, s.maxCm, s.MeanCm());
     }
     UE_LOGI("tick-probe: SUMMARY late class answers: walker=%llu clump=%llu", Late(LC::Reader::Walker),
             Late(LC::Reader::Clump));

@@ -37,8 +37,8 @@ ULONGLONG g_beganMs = 0;
 ULONGLONG g_dispatchedMs = 0;  // 0 until the travel dispatched
 ULONGLONG g_nextAskMs = 0;
 ULONGLONG g_lastStepMs = 0;              // the menu bound's clock: the time between two steps counts
-ULONGLONG g_liveMs = 0;                  // only when the game thread ran a task in it
-unsigned long long g_lastTasks = 0;
+ULONGLONG g_liveMs = 0;                  // only when the game thread ran a frame in it
+unsigned long long g_lastFrames = 0;
 std::shared_ptr<std::atomic<int>> g_ask;  // the ask in flight, or null
 unsigned g_noGamemode = 0;
 bool g_degradedSaid = false;
@@ -174,7 +174,7 @@ Outcome Step(coop::net::Config& out) {
                     g_dispatchedMs = now;
                     g_lastStepMs = now;
                     g_liveMs = 0;
-                    g_lastTasks = GT::TasksRun();
+                    g_lastFrames = GT::FrameSerial();
                     UE_LOGI("harness: the travel to the menu dispatched %llu ms into the leave (%u asks found no "
                             "gameplay world with its game mode first)",
                             static_cast<unsigned long long>(now - g_beganMs), g_noGamemode);
@@ -206,9 +206,9 @@ Outcome Step(coop::net::Config& out) {
                 g_return ? "the browser opens there" : "the join goes on from there");
         return Arrive(out);
     }
-    const unsigned long long tasks = GT::TasksRun();
-    if (tasks != g_lastTasks) g_liveMs += now - g_lastStepMs;
-    g_lastTasks = tasks;
+    const unsigned long long frames = GT::FrameSerial();
+    if (frames != g_lastFrames) g_liveMs += now - g_lastStepMs;
+    g_lastFrames = frames;
     g_lastStepMs = now;
     if (g_liveMs > kMenuBoundMs) {
         UE_LOGE("harness: the menu did not stand after 60 s of the game thread running since the travel -- %s",

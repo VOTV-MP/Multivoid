@@ -28,6 +28,7 @@
 #include "coop/dev/nameplate_probe.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/ragdoll_body_drill.h"
+#include "coop/dev/object_index_probe.h"
 #include "coop/dev/tick_probe.h"
 #include "coop/dev/worldless_frames.h"
 #include "coop/dev/language_probe.h"  // [dev] what language the game runs in
@@ -586,8 +587,8 @@ void Start() {
     // The pile orphan drill's peer-signal clock, at boot: the host writes its staging signal when the joiner's
     // world is cut, before the joiner has a pawn, and the helper takes only a signal written after its Begin.
     coop::dev::pile_orphan_drill::Init();
-    // The seams drill's five subscribers, on the first game-thread task and before any world loads, so the profile store's first
-    // call in the host's world is counted (a no-op unless seams_drill is set).
+    // The seams drill's five subscribers, on the first game-thread task, after the startup world's tick and before any
+    // save loads, so the profile store's first call in the host's world is counted (a no-op unless seams_drill is set).
     GT::Post([] { coop::dev::seams_drill::Subscribe(); });
 
     // The building join drill's peer-signal clock, at boot, for the same reason: the host leaves its signal when the
@@ -637,8 +638,8 @@ void Start() {
     // were taken is known before any session can start (coop::host_state::SubstrateRefusal reads it);
     // the frame tail drives their names on after.
     GT::Post([] { coop::prop_key_index::Install(); });
-    // The constraint ties' two native patches, on before any world loads (a host loads its save before its session
-    // starts, and the saved nails' ties are built by that load); the frame tail drives them on until both are live.
+    // The constraint ties' two native patches, on in the mod's first frame, after the startup world and before any
+    // save loads (a host loads its save before its session starts, and the saved nails' ties are built by that load); the frame tail drives them on until both are live.
     GT::Post([] { coop::constraint_ties::Install(); });
     // A config change's subscribers run on the game thread.
     cfg::SetNotifier([](std::function<void()> task) { GT::Post(std::move(task)); });
@@ -701,6 +702,7 @@ void Start() {
     coop::dev::chat_drill::OnBoot();
     coop::dev::nameplate_probe::OnBoot();
     coop::dev::ragdoll_body_drill::OnBoot();
+    coop::dev::object_index_probe::OnBoot();  // [dev] the red of the index's share inside a load
     coop::dev::tick_probe::OnBoot();  // [dev] the world tick's detour goes in here when the row is on
 
     // The Join entry point: the native button injected above NEW GAME in VOTV's main menu,

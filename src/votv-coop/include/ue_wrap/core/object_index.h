@@ -20,17 +20,17 @@
 
 namespace ue_wrap::object_index {
 
-// Register the listeners, and the drain as the game-thread dispatcher's prologue: before every batch
-// of posted tasks, from the first after boot, the index applies the engine's notifications up to its
-// per-drain budget, so after a level load it trails for a few batches. Idempotent; false until
-// reflection has resolved. The seed
+// Register the listeners, and the drain as the game-thread dispatcher's share: before every frame's
+// posted tasks, from the first after boot, and inside a level load at outermost dispatches, the index
+// applies the engine's notifications up to its per-drain budget, so after a level load it trails for a
+// few frames. Idempotent; false until reflection has resolved. The seed
 // runs on the first Drain, so events recorded between the two are folded in rather than lost.
 bool Install();
 
-// Apply the queued events, seeding first; budgeted per call, and the dispatcher's prologue calls it
-// once per batch of posted tasks, so a level load's backlog spreads over batches (a frame with several
-// batches applies several budgets). Returns the number of events applied. Game thread; re-entry from
-// inside a drain applies nothing.
+// Apply the queued events, seeding first; budgeted per call: each frame calls it once, before its
+// tasks, and a level load, which runs no frame, in shares, so a load's backlog spreads instead of
+// landing whole on one call. Returns the number of events applied. Game thread; re-entry from inside
+// a drain applies nothing.
 size_t Drain();
 
 bool IsSeeded();
@@ -42,7 +42,7 @@ bool InDrain();
 
 // The events the last drain took from the engine's notifications and left for the next, being over
 // its budget: zero when, as of that drain, the index held every birth and death the engine had
-// announced. After a level load it stays above zero for a few batches, and an object born in the
+// announced. After a level load it stays above zero for a few frames, and an object born in the
 // load may be missing until then: the events apply in order, so at zero every one is in. Game thread.
 size_t Backlog();
 

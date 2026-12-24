@@ -6,6 +6,7 @@
 // in the header.
 #include "ue_wrap/core/uobject_listeners.h"
 
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -80,6 +81,7 @@ void Record(const void* object, int32_t index, bool created) {
     std::lock_guard<std::mutex> lk(g_mu);
     g_queue.push_back(Event{obj, cls, index, created});
     if (g_queue.size() > g_highWater) g_highWater = g_queue.size();
+    game_thread::NoteIndexBacklog(1);
 }
 
 // TArray<T*> = {T** Data; int32 Num; int32 Max}, addressed by the array's base.

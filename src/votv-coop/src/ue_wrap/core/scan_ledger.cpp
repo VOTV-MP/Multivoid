@@ -13,6 +13,7 @@ constexpr const char* kNames[] = {
     "FName::ToString",
     "FName::FName (the name constructor, by the code under Conv_StringToName)",
     "ProcessEvent",
+    "UWorld::Tick (the world's tick, by a stretch of its body)",
     "FMemory::Realloc (GMalloc)",
     "the script-body gate (GNatives, then the VM loop by code)",
     "SaveGameToSlot",
