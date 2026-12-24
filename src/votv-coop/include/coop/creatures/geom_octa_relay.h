@@ -2,8 +2,8 @@
 // client's own Octa Blueprint. Coop layer; game thread. The host's half is geom_octa_sync.
 //
 // The Octa's mirror keeps its Blueprint running but for the bodies that decide (coop/creatures/npc_mirror_brain). The
-// host's Aggro and FireVerdict arrive as GeomOctaEvent. An Aggro is replayed as the engine's own begin-overlap of
-// minSphere with the target's counterpart here, once the mirror is idle. At the mirror's own refused fire-finish notify
+// host's Aggro and FireVerdict arrive as GeomOctaEvent. An Aggro is replayed as the class's own event `aggro` with the
+// target's counterpart here, once the mirror is idle. At the mirror's own refused fire-finish notify
 // the NEWEST kept FireVerdict past those already shown is applied (latest wins; older ones retire as superseded), and
 // the notify is replayed with the host's answer written into the one overlap read it makes. Every replay runs in Tick,
 // under a one-shot pass for the entries it names, and nothing outlives its reflected call.

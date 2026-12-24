@@ -44,9 +44,8 @@ UE_FACT_FN(kRowIsOverlappingActor, "geom_octa_relay", L"PrimitiveComponent", L"I
 
 constexpr int kTagFinish = 0x4F435437;   // 'OCT7'
 
-// The entries of the Octa's event graph a replay names (cooked byte offsets): minSphere's begin-overlap and `aggro`
-// for an Aggro, "fire"'s finish notify for a verdict.
-constexpr int32_t kEntryOverlap = 3766;
+// The entries of the Octa's event graph a replay names (cooked byte offsets): `aggro` for an Aggro, "fire"'s finish
+// notify for a verdict.
 constexpr int32_t kEntryAggro = 3592;
 constexpr int32_t kEntryFireFinish = 1092;
 
@@ -349,15 +348,15 @@ void ServeAggro(OctaState& st, void* octa, uint64_t now) {
     st.aggroPending = false;
     bool ran = false;
     {
-        B::ScopedEntryPass pass(octa, {kEntryOverlap, kEntryAggro});
-        ran = GO::CallMinSphereBeginOverlap(octa, other);
+        B::ScopedEntryPass pass(octa, {kEntryAggro});
+        ran = GO::CallAggro(octa, other);
     }
     if (ran) {
         ++g_counters.aggroReplayed;
         LogAggro("replayed", st, nullptr);
     } else {
         ++g_counters.aggroSkipped;
-        LogAggro("skipped", st, "the overlap handler did not run");
+        LogAggro("skipped", st, "aggro did not run");
     }
 }
 

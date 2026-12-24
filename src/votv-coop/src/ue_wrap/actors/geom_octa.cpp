@@ -15,9 +15,8 @@ namespace {
 
 namespace R = reflection;
 
-// The class's export names: minSphere's begin-overlap handler, and the "fire" section's finish notify.
-constexpr const wchar_t* kMinSphereOverlap =
-    L"BndEvt__geomOcta_minSphere_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
+// The class's export names: its custom event that takes a target, and the "fire" section's finish notify.
+constexpr const wchar_t* kAggro = L"aggro";
 constexpr const wchar_t* kFireFinish = L"OnNotifyBegin_1DFC28904024A8FB71C3ACA9DBD440F9";
 
 R::InstanceOffset g_target{L"targetActor"};
@@ -66,12 +65,11 @@ void* GraphFunction(void* octa) {
     return octa ? R::FindFunction(R::ClassOf(octa), L"ExecuteUbergraph_geomOcta") : nullptr;
 }
 
-bool CallMinSphereBeginOverlap(void* octa, void* otherActor) {
-    void* fn = octa ? R::FindDispatchFunction(R::ClassOf(octa), kMinSphereOverlap, nullptr) : nullptr;
+bool CallAggro(void* octa, void* actor) {
+    void* fn = octa ? R::FindDispatchFunction(R::ClassOf(octa), kAggro, nullptr) : nullptr;
     ParamFrame f(fn);
     if (!fn || !f.valid()) return false;
-    f.Set<void*>(L"OverlappedComponent", MinSphere(octa));
-    f.Set<void*>(L"OtherActor", otherActor);
+    f.Set<void*>(L"actor", actor);
     return Call(octa, f);
 }
 

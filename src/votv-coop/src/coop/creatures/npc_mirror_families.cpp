@@ -150,9 +150,8 @@ constexpr int32_t kGeomOcta[] = {
 };
 
 // The entries a lane replays on a mirror with a ScopedEntryPass, each in the graph of its row. geomOcta_C
-// (coop/creatures/geom_octa_relay): minSphere's begin-overlap and `aggro` for a relayed aggro, "fire"'s finish notify
-// for a relayed verdict.
-constexpr int32_t kGeomOctaReplayed[] = {3766, 3592, 1092};
+// (coop/creatures/geom_octa_relay): `aggro` for a relayed aggro, "fire"'s finish notify for a relayed verdict.
+constexpr int32_t kGeomOctaReplayed[] = {3592, 1092};
 // The coloured wisps' touch of a guest (coop/creatures/wisp_touch), one entry each.
 constexpr int32_t kWispWReplayed[] = {5259};
 constexpr int32_t kWispBlReplayed[] = {2890};

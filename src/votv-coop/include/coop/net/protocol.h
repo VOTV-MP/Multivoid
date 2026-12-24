@@ -1309,8 +1309,8 @@ enum class ReliableKind : uint16_t {
     // flags (static included), the snapshot rows frozen and sleep. PropPropsStatePayload.
     PropPropsState = 236,
     // HOST->CLIENT: one decision of a Geom Octa, to be replayed into the client's own Blueprint (coop/creatures/
-    // geom_octa_relay): op 0, an Aggro, the Octa took a target (the replay runs minSphere's begin-overlap handler with
-    // the target's counterpart here), carrying the host's verdict count as the base; op 1, a FireVerdict, the host's
+    // geom_octa_relay): op 0, an Aggro, the Octa took a target (the replay calls the class's event `aggro` with the
+    // target's counterpart here), carrying the host's verdict count as the base; op 1, a FireVerdict, the host's
     // number n for one fire-finish and whether the Octa fires again. The Octa is the NPC element `octaEid`. Rides the
     // Default lane, so an event is ordered behind its Octa's EntitySpawn; the host sends none for an Octa whose
     // EntitySpawn it has not sent. Host-authoritative: a client's copy is refused at the host's receive edge; never

@@ -24,11 +24,10 @@ void* MinSphere(void* octa);
 // null for an actor that is no Octa. Game thread.
 void* GraphFunction(void* octa);
 
-// The class's own begin-overlap handler of minSphere, called as the engine calls it: `otherActor` (null for None) is the
-// actor that began to overlap. The handler runs the Octa's aggro for it, unless the Octa is busy. The handler's body is
-// refused on a marked mirror but for a pass (npc_mirror_brain::ScopedEntryPass), which the caller opens. False when the
-// function or the call did not run. Game thread.
-bool CallMinSphereBeginOverlap(void* octa, void* otherActor);
+// The class's own event `aggro`, with `actor` (null for None) as the target it takes, unless the Octa has one already.
+// The event's body is refused on a marked mirror but for a pass (npc_mirror_brain::ScopedEntryPass), which the caller
+// opens. False when the function or the call did not run. Game thread.
+bool CallAggro(void* octa, void* actor);
 
 // The class's "fire" montage finish notify, called with the notify name `finish`, as the montage proxy calls it. The
 // same condition as above. Game thread.

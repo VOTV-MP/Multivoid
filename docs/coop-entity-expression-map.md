@@ -302,8 +302,8 @@ it, and the movement tick is always off. `[V]` (the refusals: `octa_drill` measu
 
 *The attack.* The host's two decisions cross as `GeomOctaEvent` (`coop/creatures/geom_octa_sync`, the default lane,
 behind the Octa's `EntitySpawn`): an Aggro (the target as a player slot, an element or none, and the Octa's count
-of fire verdicts) and a FireVerdict (that count, and whether it fires again). The client replays the Aggro as its
-own `minSphere` begin-overlap with the target's counterpart (the host's player is the host's puppet there) and
+of fire verdicts) and a FireVerdict (that count, and whether it fires again). The client replays the Aggro as a call
+of its own Octa's event `aggro` with the target's counterpart (the host's player is the host's puppet there) and
 answers its own refused fire-finish notify with the newest verdict kept, replaying the notify once with the
 answer written into its overlap read (`coop/creatures/geom_octa_relay`). The look is the client's own Blueprint
 running a few moments behind the host's; every outcome is the host's. `[V]` (`octa_drill` attack)
