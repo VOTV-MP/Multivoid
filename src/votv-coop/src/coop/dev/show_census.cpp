@@ -475,12 +475,12 @@ void SayLists(ClassStat& stat) {
         if (T::AssetIndex(*lists, o) < 0) ++walkerOnly;
     for (const T::Asset& a : lists->assets)
         if (std::find(found.begin(), found.end(), a.object) == found.end()) ++listOnly;
-    UE_LOGI("show_census: LIST class=%ls functions=%d unreadArrays=%d undecoded=%d fromReferences=%zu "
-            "fromBytecode=%zu bytecodeOnly=%zu referencesOnly=%zu components=%zu",
+    UE_LOGI("show_census: LIST class=%ls functions=%d unreadArrays=%d undecoded=%d listed=%zu "
+            "fromBytecode=%zu bytecodeOnly=%zu listedOnly=%zu components=%zu",
             stat.name.c_str(), lists->functions, lists->unread, undecoded, lists->assets.size(), found.size(),
             walkerOnly, listOnly, lists->components.size());
     if (lists->assets.empty())
-        UE_LOGW("show_census: LIST class=%ls the reference arrays gave NO asset; the bytecode names %zu",
+        UE_LOGW("show_census: LIST class=%ls the lists hold NO asset; the bytecode names %zu",
                 stat.name.c_str(), found.size());
     for (size_t i = 0; i < lists->assets.size(); ++i)
         UE_LOGI("show_census: LIST class=%ls asset[%zu]=%ls kind=%d", stat.name.c_str(), i,

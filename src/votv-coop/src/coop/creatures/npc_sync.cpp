@@ -18,6 +18,7 @@
 #include "coop/creatures/npc_mirror.h"
 #include "coop/creatures/npc_world_enum.h"  // ClearPendingExSpawns at disconnect
 #include "coop/world/creature_event_relay.h"  // OnNpcEnrolled: a creature enrolled after its own setEvent(true)
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -60,6 +61,10 @@ std::unordered_map<void*, coop::element::ElementId> g_actorToNpcId;
 using RetireFn = void (*)(uint32_t);
 constexpr int kMaxRetireListeners = 2;
 std::atomic<RetireFn> g_retireListeners[kMaxRetireListeners] = {};
+
+// The listeners told of a spawn's send. Game thread, so plain slots.
+constexpr int kMaxSpawnSentListeners = 2;
+SpawnSentFn g_spawnSentListeners[kMaxSpawnSentListeners] = {};
 
 void NotifyHostNpcRetired(coop::element::ElementId eid) {
     for (std::atomic<RetireFn>& slot : g_retireListeners) {
@@ -186,6 +191,29 @@ bool OnHostNpcRetired(void (*fn)(uint32_t eid)) {
         UE_LOGW("npc-sync: the host retire listener list is full (%d) -- a listener was refused (said once)",
                 kMaxRetireListeners);
     return false;
+}
+
+bool OnHostNpcSpawnSent(SpawnSentFn fn) {
+    UE_ASSERT_GAME_THREAD("npc_sync::OnHostNpcSpawnSent");
+    if (!fn) return false;
+    for (SpawnSentFn& slot : g_spawnSentListeners) {
+        if (!slot) slot = fn;
+        if (slot == fn) return true;
+    }
+    static bool s_said = false;
+    if (!s_said) {
+        s_said = true;
+        UE_LOGW("npc-sync: the spawn-sent listener list is full (%d) -- a listener was refused (said once)",
+                kMaxSpawnSentListeners);
+    }
+    return false;
+}
+
+void NotifyHostNpcSpawnSent(uint32_t eid, void* actor, const char* className, size_t classLen, bool sent, int slot) {
+    for (const SpawnSentFn fn : g_spawnSentListeners) {
+        if (!fn) return;
+        fn(eid, actor, className, classLen, sent, slot);
+    }
 }
 
 coop::element::ElementId RegisterHostNpcSilent(void* actor, const std::wstring& className) {

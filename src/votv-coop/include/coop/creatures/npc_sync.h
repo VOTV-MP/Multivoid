@@ -12,6 +12,8 @@
 #include "coop/element/element.h"  // ElementId (GetNpcIdForActor)
 #include "ue_wrap/core/class_resolve.h"  // Family (NpcFamily)
 
+#include <cstddef>
+#include <cstdint>
 #include <string>  // RegisterHostNpcSilent className
 
 namespace coop::net {
@@ -72,6 +74,17 @@ void SyncDestroyedNpcByEid(coop::element::ElementId eid, void* actorKey);
 // function twice is ignored (true); a full list returns false and says so once. A listener runs on the game thread and
 // only posts; registration may come from any thread.
 bool OnHostNpcRetired(void (*fn)(uint32_t eid));
+
+// Told after each NPC EntitySpawn send attempt, by the two senders (npc_world_enum's enrol, and npc_pose_host's join
+// snapshot per slot, on a success only): `className` and `classLen` are the spawned class (bytes, no terminator
+// needed), `sent` whether any peer was sent it, `slot` the one peer the send reached (the join snapshot's), -1 for a
+// live send, which reaches every world-ready peer. What a lane says of a creature goes out behind this, on the spawn's
+// own lane, since the client's mirror is built by the spawn. Game thread.
+using SpawnSentFn = void (*)(uint32_t eid, void* actor, const char* className, size_t classLen, bool sent, int slot);
+// Capacity 2; the same function twice is ignored (true); a full list returns false and says so once. Game thread.
+bool OnHostNpcSpawnSent(SpawnSentFn fn);
+// The senders' call.
+void NotifyHostNpcSpawnSent(uint32_t eid, void* actor, const char* className, size_t classLen, bool sent, int slot);
 
 // The host kerfur conversion: register the turn-on output as a host Npc Element at its verb's
 // return, ahead of the drain, without broadcasting a spawn; the sole wire signal for a

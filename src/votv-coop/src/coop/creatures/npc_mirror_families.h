@@ -34,6 +34,8 @@ struct Family {
     bool keepActorTick;
     // Armed on that installed mirror; null when there is nothing to arm.
     void (*onMirror)(coop::element::ElementId eid);
+    // A lane of the family's own carries its lasting states, so the host reads no montage and no looping sound of it.
+    bool ownStates = false;
 };
 
 inline constexpr size_t kFamilyCount = 16;

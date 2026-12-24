@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 
 namespace coop::net { class Session; }
@@ -27,9 +26,10 @@ namespace coop::geom_octa_sync {
 // owner's). `target=` is `none`, `slot:<n>` (a player: the host's own is 0, a puppet its slot) or `element:<eid>` (an
 // element the registry names); an actor no element names, an ATV among them, is `none`.
 
-// Register the script-gate watches. Idempotent; a watch the gate refuses is said once and asked again on the next call
-// (the install fanout makes one every pump tick) until all hold. The watches match every incarnation of the class, and
-// are live once the game thread resolves their names (the class loads). Game thread.
+// Register the script-gate watches and take the spawn sends of npc_sync. Idempotent; a watch the gate refuses is said
+// once and asked again on the next call (the install fanout makes one every pump tick) until all hold. The watches
+// match every incarnation of the class, and are live once the game thread resolves their names (the class loads). Game
+// thread.
 void Install(coop::net::Session* session);
 
 // What this machine has seen since the session began, for a drill to read; the log lines carry the detail.
@@ -55,16 +55,6 @@ Counters GetCounters();
 // of them is counted, the idle count at that moment is kept in the counters, so a poll that sees the n-th verdict late
 // still tells an idle that came in between. One window at a time; opening another replaces it. Game thread.
 void OpenVerdictWindow(uint32_t n, void* octa);
-
-// HOST, after each NPC EntitySpawn send attempt (npc_world_enum's enrol, and npc_pose_host's join snapshot, per slot, on a
-// success only): `className` and `classLen` are the spawned class (bytes, no terminator needed), `actor` the spawned actor,
-// `sent` whether any peer was sent it. Only the Octa matters. The host sends a GeomOctaEvent only for an Octa whose spawn it has sent,
-// since the event rides Default behind the spawn and the client's mirror is built by it. A kept Aggro (the first aggro runs
-// inside the spawn's finish, before this) goes out here if its attack still stands, and is dropped when nothing was
-// sent. `slot` is the one peer the send reached (the join snapshot's), -1 for the live sends, which reach every
-// world-ready peer: the kept Aggro goes to that same audience. A snapshot's send of an Octa mid-attack on a target the
-// wire can name also sends the joiner one Aggro (the join's re-send, logged `join slot=`). Game thread.
-void OnNpcSpawnSent(uint32_t eid, void* actor, const char* className, size_t classLen, bool sent, int slot);
 
 // The target text (`slot:1`, `none`, ...) of the last aggro the host decided, or an empty string before the first.
 const char* LastAggroTarget();

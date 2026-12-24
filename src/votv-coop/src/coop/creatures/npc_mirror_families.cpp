@@ -215,7 +215,7 @@ void ArmDeerFloor(coop::element::ElementId eid) {
 // nearness, each viewer's own) and for the lean of its body on the floor; the floor the tick reads is the pose drive's
 // to refresh.
 constexpr Family kFamilies[] = {
-    // class, graph, allowed, count, replayed, replayedCount, setUp, keepActorTick, onMirror
+    // class, graph, allowed, count, replayed, replayedCount, setUp, keepActorTick, onMirror, ownStates
     {P::name::NpcClass_Zombie, &kRowZombie, kZombie, std::size(kZombie), nullptr, 0, &SetUpZombie, false, nullptr},
     {L"npc_zombie_alienSummoner_C", &kRowSummoner, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr},
     {L"npc_zombie_corpse_C", &kRowCorpse, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr},
@@ -223,23 +223,24 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), nullptr, 0, &SetUpFossilhound,
      false, nullptr},
     {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), kGeomOctaReplayed,
-     std::size(kGeomOctaReplayed), nullptr, true, nullptr},
+     std::size(kGeomOctaReplayed), nullptr, true, nullptr, true},
     {P::name::NpcClass_WispW, &kRowWispW, kWispW, std::size(kWispW), kWispWReplayed, std::size(kWispWReplayed), nullptr,
-     true, &ArmWispLanding},
+     true, &ArmWispLanding, true},
     {P::name::NpcClass_WispBl, &kRowWispBl, kWispBl, std::size(kWispBl), kWispBlReplayed, std::size(kWispBlReplayed),
-     nullptr, false, &ArmWispLanding},
+     nullptr, false, &ArmWispLanding, true},
     {P::name::NpcClass_WispO, &kRowWispO, kWispOP, std::size(kWispOP), kWispOPReplayed, std::size(kWispOPReplayed),
-     nullptr, false, &ArmWispLanding},
+     nullptr, false, &ArmWispLanding, true},
     {P::name::NpcClass_WispP, &kRowWispP, kWispOP, std::size(kWispOP), kWispOPReplayed, std::size(kWispOPReplayed),
-     nullptr, false, &ArmWispLanding},
+     nullptr, false, &ArmWispLanding, true},
     {P::name::NpcClass_WispG, &kRowWispG, kWispG, std::size(kWispG), kWispGReplayed, std::size(kWispGReplayed), nullptr,
-     false, &ArmWispLanding},
+     false, &ArmWispLanding, true},
     {P::name::NpcClass_WispBlu, &kRowWispBlu, kWispBlu, std::size(kWispBlu), nullptr, 0, nullptr, false,
-     &ArmWispLanding},
+     &ArmWispLanding, true},
     {P::name::NpcClass_WispRed, &kRowWispRed, kWispRed, std::size(kWispRed), nullptr, 0, nullptr, false,
-     &ArmWispLanding},
-    {P::name::NpcClass_WispB, &kRowWispB, kWispB, std::size(kWispB), nullptr, 0, &SetUpWispB, true, &ArmWispLanding},
-    {P::name::NpcClass_Wisp, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmWispLanding},
+     &ArmWispLanding, true},
+    {P::name::NpcClass_WispB, &kRowWispB, kWispB, std::size(kWispB), nullptr, 0, &SetUpWispB, true, &ArmWispLanding,
+     true},
+    {P::name::NpcClass_Wisp, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmWispLanding, true},
     {P::name::NpcClass_Deer, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmDeerFloor},
 };
 static_assert(std::size(kFamilies) == kFamilyCount);

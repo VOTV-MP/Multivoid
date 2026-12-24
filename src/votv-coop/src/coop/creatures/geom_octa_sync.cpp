@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/creatures/geom_octa_relay.h"
 #include "coop/creatures/npc_mirror_brain.h"
+#include "coop/creatures/npc_sync.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
@@ -177,7 +178,7 @@ void TargetText(const WireTarget& t, char (&out)[40]) {
 // The host never sends a GeomOctaEvent before that Octa's EntitySpawn has been sent: the event rides Default behind the spawn
 // and the client's mirror must exist. The Octa's first aggro runs inside its own spawn's finish, on both spawn routes,
 // before the NPC lane's send (the drain's, a tick later), so an Aggro that finds no sent spawn is kept, one per Octa,
-// and goes out from OnNpcSpawnSent.
+// and goes out from OnSpawnSent.
 // Divergence from MTA, whose server never holds a message for an element: an element exists from its creation
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CElement.cpp:39), so what is said of it can be sent at once. Here the
 // Octa's first decision is made inside the spawn, before the NPC lane has made it an element a peer knows of.
@@ -340,7 +341,7 @@ void OnAggroPost(const sg::Call& call) {
     const uint32_t base = PeekVerdicts(call.object);
     const EL::ElementId eid = NpcEid(call.object);
     if (eid == EL::kInvalidId) {
-        Keep(call.object, target, base);   // not enrolled yet: OnNpcSpawnSent sends it with the spawn
+        Keep(call.object, target, base);   // not enrolled yet: OnSpawnSent sends it with the spawn
     } else if (SpawnSent(static_cast<uint32_t>(eid))) {
         SendAggro(static_cast<uint32_t>(eid), target, base);
     }
@@ -445,46 +446,13 @@ void OnGraphPost(const sg::Call& call) {
     UE_LOGI("[OCTA] mirror ran move eid=%s", eid);
 }
 
-}  // namespace
-
-void Install(coop::net::Session* session) {
-    g_session.store(session, std::memory_order_release);
-    coop::geom_octa_relay::Install();
-    if (g_watched) return;
-    g_watched = true;
-    // Each watch is asked once: a refusal is final for this game build, said once.
-    struct Watch {
-        const ue_wrap::facts::Function* row;
-        int                             tag;
-        sg::PreFn                       pre;
-        sg::PostFn                      post;
-        bool                            probeOnly = false;   // registered only while the drill's measure or attack arm is on
-    };
-    static const Watch watches[] = {
-        {&kRowAggro, kTagAggro, &OnAggroPre, &OnAggroPost},
-        {&kRowFireFinish, kTagFire, nullptr, &OnFireFinishPost},
-        {&kRowCloseFinish, kTagClose, nullptr, &OnCloseFinishPost},
-        {&kRowLaserBeginPlay, kTagLaser, nullptr, &OnLaserPost},
-        {&kRowOctaGraph, kTagGraph, &OnGraphPre, &OnGraphPost},
-        {&kRowMinSphereOverlap, kTagMinSphere, &OnMinSphereOverlapPre, nullptr, true},
-        {&kRowPropSphereOverlap, kTagPropSphere, &OnPropSphereOverlapPre, nullptr, true},
-    };
-    bool all = true;
-    for (const Watch& w : watches) {
-        if (w.probeOnly && !ProbeOn()) continue;
-        if (sg::WatchName(*w.row, w.tag, w.pre, w.post)) continue;
-        all = false;
-        UE_LOGE("geom_octa_sync: the watch on %ls::%ls was refused -- its [OCTA] line is not printed", w.row->Class(),
-                w.row->Name());
-    }
-    if (all)
-        UE_LOGI("geom_octa_sync: the watches are registered by class and name%s",
-                ProbeOn() ? " (with the overlap probe)" : "");
-}
-
-Counters GetCounters() { return g_counters; }
-
-void OnNpcSpawnSent(uint32_t eid, void* actor, const char* className, size_t classLen, bool sent, int slot) {
+// Told of every NPC spawn send (coop/creatures/npc_sync): only the Octa matters. The host sends a GeomOctaEvent only
+// for an Octa whose spawn it has sent. A kept Aggro (the first aggro runs inside the spawn's finish, before this) goes
+// out here if its attack still stands, and is dropped when nothing was sent. `slot` is the one peer the send reached
+// (the join snapshot's), -1 for a live send, and the kept Aggro goes to that same audience. A snapshot's send of an
+// Octa mid-attack on a target the wire can name also sends the joiner one Aggro (the join's re-send, logged
+// `join slot=`).
+void OnSpawnSent(uint32_t eid, void* actor, const char* className, size_t classLen, bool sent, int slot) {
     // Every NPC spawn send passes here: the class is told by its bytes, with no string made.
     constexpr char kOctaName[] = "geomOcta_C";
     if (!className || classLen != sizeof(kOctaName) - 1 || std::memcmp(className, kOctaName, classLen) != 0 || !IsHost())
@@ -528,6 +496,46 @@ void OnNpcSpawnSent(uint32_t eid, void* actor, const char* className, size_t cla
     // get the event ahead of its spawn and drop it.
     if (GO::TargetActor(actor) != nullptr) SendAggro(eid, k.target, k.base, slot);
 }
+
+}  // namespace
+
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    coop::geom_octa_relay::Install();
+    coop::npc_sync::OnHostNpcSpawnSent(&OnSpawnSent);
+    if (g_watched) return;
+    g_watched = true;
+    // Each watch is asked once: a refusal is final for this game build, said once.
+    struct Watch {
+        const ue_wrap::facts::Function* row;
+        int                             tag;
+        sg::PreFn                       pre;
+        sg::PostFn                      post;
+        bool                            probeOnly = false;   // registered only while the drill's measure or attack arm is on
+    };
+    static const Watch watches[] = {
+        {&kRowAggro, kTagAggro, &OnAggroPre, &OnAggroPost},
+        {&kRowFireFinish, kTagFire, nullptr, &OnFireFinishPost},
+        {&kRowCloseFinish, kTagClose, nullptr, &OnCloseFinishPost},
+        {&kRowLaserBeginPlay, kTagLaser, nullptr, &OnLaserPost},
+        {&kRowOctaGraph, kTagGraph, &OnGraphPre, &OnGraphPost},
+        {&kRowMinSphereOverlap, kTagMinSphere, &OnMinSphereOverlapPre, nullptr, true},
+        {&kRowPropSphereOverlap, kTagPropSphere, &OnPropSphereOverlapPre, nullptr, true},
+    };
+    bool all = true;
+    for (const Watch& w : watches) {
+        if (w.probeOnly && !ProbeOn()) continue;
+        if (sg::WatchName(*w.row, w.tag, w.pre, w.post)) continue;
+        all = false;
+        UE_LOGE("geom_octa_sync: the watch on %ls::%ls was refused -- its [OCTA] line is not printed", w.row->Class(),
+                w.row->Name());
+    }
+    if (all)
+        UE_LOGI("geom_octa_sync: the watches are registered by class and name%s",
+                ProbeOn() ? " (with the overlap probe)" : "");
+}
+
+Counters GetCounters() { return g_counters; }
 
 void OpenVerdictWindow(uint32_t n, void* octa) {
     const int32_t index = octa ? R::InternalIndexOf(octa) : -1;

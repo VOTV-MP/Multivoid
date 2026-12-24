@@ -21,7 +21,6 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/creatures/kerfur_entity.h"  // reserve the stable kerfur id when a kerfur NPC is registered
-#include "coop/creatures/geom_octa_sync.h"  // OnNpcSpawnSent: the Octa's events follow its spawn's send
 #include "coop/creatures/npc_sync.h"
 #include "coop/world/world_actor_sync.h"  // HostEnrollExSpawn -- the WA branch of the EX-catch drain
 #include "ue_wrap/engine/engine.h"   // TryGetActorLocation / TryGetActorRotation
@@ -136,10 +135,10 @@ coop::element::ElementId EnrollUntrackedNpcActor(void* obj, const std::wstring& 
                     logTag, p.elementId);
         }
     }
-    // The Geom Octa's lane sends none of its events before the spawn's send. When no peer was world-ready nothing was
+    // A lane that says more of a creature sends nothing before its spawn. When no peer was world-ready nothing was
     // sent, and the join's snapshot carries the spawn instead.
-    coop::geom_octa_sync::OnNpcSpawnSent(static_cast<uint32_t>(eid), obj, el->GetTypeName().data(),
-                                         el->GetTypeName().size(), spawnSent, -1);
+    coop::npc_sync::NotifyHostNpcSpawnSent(static_cast<uint32_t>(eid), obj, el->GetTypeName().data(),
+                                           el->GetTypeName().size(), spawnSent, -1);
     return eid;
 }
 
