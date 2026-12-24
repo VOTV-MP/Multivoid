@@ -196,7 +196,7 @@ void OnFromPrinterPost(const ue_wrap::script_gate::Call& c);
 void OnFinishSpawn(void* context, void* sourceObject, void* spawnedResult);
 // Whether any job runs on this host: the FinishSpawningActor patch is armed while one does.
 bool HostJobsRunning();
-// Installs that patch, armed only when a job already runs: asked each tick until GameplayStatics resolves.
+// Installs that patch, armed only when a job already runs: asked each tick until GameplayStatics resolves, a bounded number of times.
 void EnsureFinishHook();
 // Arms or disarms the FinishSpawningActor patch.
 void ArmFinishHook(bool on);
