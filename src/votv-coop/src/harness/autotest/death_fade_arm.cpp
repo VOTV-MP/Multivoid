@@ -19,11 +19,16 @@ namespace {
 
 constexpr int kStepMs = 100;
 constexpr int kSpanMs = 3500;
+constexpr int kStartByMs = 400;
+constexpr int kMiddleFromMs = 400;
+constexpr int kMiddleToMs = 1300;
+constexpr int kUpAfterMs = 1800;
 constexpr int kFinalAfterMs = 2500;
 constexpr double kTooDark = 6.0;  // of 255
 
 struct Sample {
-    int ms;             // since the revive was seen
+    int before;         // ms since the revive was seen, as the capture was asked for
+    int after;          // and as it returned: the window's thread serves it, and a busy one serves it late
     double brightness;  // 0 to 255
 };
 
@@ -62,11 +67,21 @@ void DeathFadeArm::Join() {
     thread_.join();
 }
 
-void DeathFadeArm::Finish(int& pass, int& fail) {
-    if (!thread_.joinable()) return;
+bool DeathFadeArm::Finish(int& pass, int& fail) {
+    if (!thread_.joinable()) return false;
     Join();
-    if (result_ == Result::Pass) ++pass;
-    if (result_ == Result::Fail) ++fail;
+    const Result result = result_.load(std::memory_order_acquire);
+    if (result == Result::Pass) ++pass;
+    if (result == Result::Fail) ++fail;
+    return result == Result::Inconclusive;
+}
+
+bool DeathFadeArm::EndedByFailure(int& pass, int& fail) {
+    if (!thread_.joinable() || result_.load(std::memory_order_acquire) != Result::Fail) return false;
+    Finish(pass, fail);
+    UE_LOGI("death_test: VERDICT FAIL (%d pass / %d fail) -- D19 failed, so the legs after it were not run", pass, fail);
+    UE_LOGI("death_test: DONE");
+    return true;
 }
 
 void DeathFadeArm::Run() {
@@ -86,27 +101,30 @@ void DeathFadeArm::Run() {
     size_t picture = 0;
     for (int due = kStepMs; due <= kSpanMs && since() < kSpanMs + kStepMs; due += kStepMs) {
         if (const int wait = due - since(); wait > 0) ::Sleep(static_cast<DWORD>(wait));
-        const int at = since();
+        const int before = since();
         int width = 0, height = 0;
-        if (harness::screenshot::CapturePixels(pixels, width, height))
-            curve.push_back({at, MeanBrightness(pixels, width, height)});
-        if (picture < std::size(kPictures) && at >= kPictures[picture].ms)
+        if (harness::screenshot::CapturePixels(pixels, width, height)) {
+            const int after = since();
+            curve.push_back({before, after, MeanBrightness(pixels, width, height)});
+        }
+        if (picture < std::size(kPictures) && before >= kPictures[picture].ms)
             harness::screenshot::CaptureNamed(kPictures[picture++].file);
     }
 
     std::string line;
-    double finalSum = 0.0;
+    double finalSum = 0.0, darkest = 255.0;
     int finalCount = 0;
     for (const Sample& s : curve) {
-        char one[32];
-        std::snprintf(one, sizeof(one), " %d:%.1f", s.ms, s.brightness);
+        char one[48];
+        std::snprintf(one, sizeof(one), " %d-%d:%.1f", s.before, s.after, s.brightness);
         line += one;
-        if (s.ms > kFinalAfterMs) {
+        if (s.brightness < darkest) darkest = s.brightness;
+        if (s.before > kFinalAfterMs) {
             finalSum += s.brightness;
             ++finalCount;
         }
     }
-    UE_LOGI("death_test: D19 curve, ms after the revive:mean brightness --%s", line.c_str());
+    UE_LOGI("death_test: D19 curve, ms after the revive (before-after the capture):mean brightness --%s", line.c_str());
     if (finalCount == 0) {
         UE_LOGW("death_test: D19 fade-in INCONCLUSIVE -- no sample after %d ms (%zu samples in all)", kFinalAfterMs,
                 curve.size());
@@ -118,26 +136,42 @@ void DeathFadeArm::Run() {
                 settled, kTooDark);
         return;
     }
-
-    const Sample& first = curve.front();
-    const bool startsDark = first.ms <= 400 && first.brightness < 0.35 * settled;
-    bool midway = false, stays = true;
-    for (const Sample& s : curve) {
-        if (s.ms >= 500 && s.ms <= 1100 && s.brightness >= 0.15 * settled && s.brightness <= 0.90 * settled)
-            midway = true;
-        if (s.ms > 1800 && s.brightness < 0.70 * settled) stays = false;
+    if (curve.front().after > kStartByMs) {
+        UE_LOGW("death_test: D19 fade-in INCONCLUSIVE -- the first capture was done %d ms after the revive, too late to "
+                "see its start (want %d)", curve.front().after, kStartByMs);
+        return;
     }
-    const bool ok = startsDark && midway && stays;
-    result_ = ok ? Result::Pass : Result::Fail;
-    char detail[384];
+
+    // Levels are shares of the range from the darkest sample to FINAL, so the HUD's own light and a dim room, which no
+    // camera fade takes away, do not decide.
+    const double range = settled - darkest;
+    const auto level = [darkest, range](double share) { return darkest + share * range; };
+    const bool wasDark = range >= settled / 3.0;
+    bool startsDark = false, rises = false, stays = true;
+    int middle = 0;
+    double lowestMiddle = 0.0;
+    for (const Sample& s : curve) {
+        if (s.after <= kStartByMs && s.brightness < level(0.35)) startsDark = true;
+        if (s.before >= kMiddleFromMs && s.after <= kMiddleToMs && s.brightness >= level(0.15) &&
+            s.brightness <= level(0.90)) {
+            if (middle > 0 && s.brightness - lowestMiddle >= 0.10 * range) rises = true;
+            if (middle == 0 || s.brightness < lowestMiddle) lowestMiddle = s.brightness;
+            ++middle;
+        }
+        if (s.before > kUpAfterMs && s.brightness < level(0.70)) stays = false;
+    }
+    const bool ok = wasDark && startsDark && rises && stays;
+    char detail[448];
     std::snprintf(detail, sizeof(detail),
-                  "FINAL %.1f; starts dark=%d (first sample at %d ms is %.1f, want by 400 ms and under %.1f); comes up "
-                  "by degrees=%d (a sample at 500..1100 ms between %.1f and %.1f); stays up=%d (none after 1800 ms "
-                  "under %.1f)",
-                  settled, startsDark ? 1 : 0, first.ms, first.brightness, 0.35 * settled, midway ? 1 : 0,
-                  0.15 * settled, 0.90 * settled, stays ? 1 : 0, 0.70 * settled);
+                  "FINAL %.1f FLOOR %.1f; was dark=%d (range %.1f, want %.1f or more); starts dark=%d (a sample done by "
+                  "%d ms under %.1f); comes up by degrees=%d (%d samples in %d..%d ms between %.1f and %.1f, want two, "
+                  "the later %.1f brighter); stays up=%d (none after %d ms under %.1f)",
+                  settled, darkest, wasDark ? 1 : 0, range, settled / 3.0, startsDark ? 1 : 0, kStartByMs, level(0.35),
+                  rises ? 1 : 0, middle, kMiddleFromMs, kMiddleToMs, level(0.15), level(0.90), 0.10 * range,
+                  stays ? 1 : 0, kUpAfterMs, level(0.70));
     UE_LOG_AT(ok ? ::ue_wrap::log::Level::Info : ::ue_wrap::log::Level::Warn, "death_test: D19 fade-in %s -- %s",
               ok ? "PASS" : "FAIL", detail);
+    result_.store(ok ? Result::Pass : Result::Fail, std::memory_order_release);
 }
 
 }  // namespace harness::autotest

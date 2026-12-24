@@ -432,6 +432,7 @@ DWORD WINAPI DeathTestThread(LPVOID) {
     DeathSnapshot d16Read;
     for (uint64_t now = tHit; now - tHit < static_cast<uint64_t>(kDeadWindowMs);
          now = ::GetTickCount64()) {
+        if (fade.EndedByFailure(g_pass, g_fail)) return 0;
         if (hitsWhileDead && now >= nextDeadHit) {
             nextDeadHit = now + 1500;
             auto dh = std::make_shared<std::atomic<int>>(0);
@@ -721,6 +722,7 @@ DWORD WINAPI DeathTestThread(LPVOID) {
 
     // The revive protection, graded after the dead window by its readers. The end is waited on, not slept: the window
     // is 5 s from the revive, and the revive lands inside the 22 s the loop above watched.
+    if (fade.EndedByFailure(g_pass, g_fail)) return 0;
     if (coopArm) {
         const uint64_t tEnd = ::GetTickCount64();
         while (coop::revive_protection::EndedCount() <= protEnded0 && ::GetTickCount64() - tEnd < 10000)
@@ -780,9 +782,9 @@ DWORD WINAPI DeathTestThread(LPVOID) {
         }
     }
 
-    fade.Finish(g_pass, g_fail);
+    const bool unjudged = fade.Finish(g_pass, g_fail);  // D19 could not judge: no PASS for the run
     UE_LOGI("death_test: VERDICT %s (%d pass / %d fail) -- health %.2f -> %.2f",
-            g_fail == 0 ? "PASS" : "FAIL", g_pass, g_fail, hpBefore, last.health);
+            g_fail != 0 ? "FAIL" : unjudged ? "INCONCLUSIVE" : "PASS", g_pass, g_fail, hpBefore, last.health);
     UE_LOGI("death_test: DONE");
     return 0;
 }

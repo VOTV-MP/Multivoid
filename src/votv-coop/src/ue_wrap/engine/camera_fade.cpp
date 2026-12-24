@@ -43,7 +43,10 @@ bool FadeInFromBlack(float seconds) {
         return false;
     }
     if (!Call(pcm, set) || !Call(pcm, start)) {
-        UE_LOGW("camera_fade: a fade call faulted");
+        // The black set by hand has nothing to end it without the timed call, so it is taken back off.
+        set.Set(L"InFadeAmount", 0.f);
+        const bool cleared = Call(pcm, set);
+        UE_LOGW("camera_fade: a fade call faulted -- the black set by hand cleared=%d", cleared ? 1 : 0);
         return false;
     }
     return true;

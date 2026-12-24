@@ -4,4 +4,4 @@
 
 CFG_FLAG(death_fade_red, "death_fade_red", "dev", false, "VOTVCOOP_DEATH_FADE_RED",
     "Developer red arm of the death drill's picture check: after a revive the fade from black is not started, so the "
-    "first samples show the whole picture at once and the check must FAIL.")
+    "picture does not come up by degrees and the check must FAIL.")

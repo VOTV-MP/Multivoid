@@ -263,7 +263,7 @@ A refused run-ending is answered with a revive in its place: a floor point besid
 health, the dead flag, the ragdoll, the pause an ending set, and the screen artifacts the travel
 used to dispose of -- the damage quadrants, the red overlay and the blood-loss effect
 (`coop/player/death_revive`, `coop/player/death_screen`). The picture then comes up out of black over
-1.5 s: the engine's own camera fade, started as the black screen is taken off (`ue_wrap/engine/camera_fade`) `[?]`.
+1.5 s: the engine's own camera fade, started as the black screen is taken off (`ue_wrap/engine/camera_fade`).
 A host that dies is revived the same way, so a host death does not
 end the session; a revive that fails returns to the menu, and on a host that ends the lobby.
 Other peers see the death through the ragdoll bit.
