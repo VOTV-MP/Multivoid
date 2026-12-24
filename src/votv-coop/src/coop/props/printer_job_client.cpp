@@ -3,9 +3,10 @@
 //
 // A client's printer copy never runs a print of its own: its ReceiveTick body is refused for the session, so the one author
 // of a print is the host (doctrine step 4; a second copy running the job would be a second author, and its object destroyed
-// after birth a compensating machine). The mirror builds what is printed with the game's own selectMesh and print from this
-// player's file when its hash is the host's, and then only writes the state of the job into the printer's own components:
-// the reveal into every section material's `alpha`, the height, the head and the mover by relative location.
+// after birth a compensating machine). The mirror builds what is printed with the game's own selectMesh and print from a
+// folder that holds the model (this player's own when it is the host's, else the host's file written out), else a box of the
+// host's bounds, and builds it again when that standing moves. Beyond that it only writes the state of the job into the
+// printer's own components: the reveal into every section material's `alpha`, the height, the head and the mover.
 
 #include "coop/props/printer_sync.h"
 
@@ -26,6 +27,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -111,7 +113,11 @@ struct Mirror {
     int32_t idx = -1;
     uint32_t eid = 0;
     uint16_t job = 0;
-    bool real = false;         // built with the game's own print from this player's file
+    N::PrinterJobPayload state{};  // the host's message: what the printing mesh is built from, again if the standing moves
+    std::wstring name;
+    Shown shown = Shown::Box;
+    std::filesystem::path root;    // Shown::Host: the asset folder it was built from
+    bool due = false;              // the model's standing may have moved
     std::vector<void*> mids;   // the section materials the reveal is written into
     // The printer's own components the state is written into, found once at the job's start: they live as long as the
     // printer does (its slot is checked each tick), so no per-frame property walk finds them again.
@@ -135,6 +141,7 @@ std::unordered_map<uint32_t, Mirror> g_mirrors;  // by the printer's element id
 // mirror's end finds the outcome already here; a job end that comes first waits for it instead. Cleared whenever no mirror is
 // left, and at the session's end.
 std::unordered_map<uint32_t, bool> g_outcomes;
+bool g_mirrorsDue = false;  // some mirror is to be looked at again
 uint64_t g_jobsMirrored = 0, g_samplesApplied = 0;
 
 // The samples taken, for the printer drill to compare against the host's at the same number: a ring of the newest.
@@ -187,14 +194,17 @@ void SetPitch(Mirror& m, float speedCmPerSec) {
     ue_wrap::component_calls::SetPitchMultiplier(m.loop, pitch);
 }
 
-// The mirror's end: the sound stopped, the printer's own state left as an idle printer's, the printing mesh cleared.
+// The sound stopped, the printer's own state left as an idle printer's, the printing mesh cleared.
+void ClearMirror(Mirror& m) {
+    if (!R::IsLiveByIndex(m.printer, m.idx)) return;
+    if (m.loop) ue_wrap::component_calls::CallParamlessNamed(m.loop, L"Deactivate");
+    Put<uint8_t>(m.printer, L"active", 0);
+    Put<uint8_t>(m.printer, L"canPrint", 0);
+    if (void* const mesh = Comp(m.printer, L"mesh")) CallNoArgs(mesh, L"ClearAllMeshSections");
+}
+
 void EndMirror(Mirror& m) {
-    if (R::IsLiveByIndex(m.printer, m.idx)) {
-        if (m.loop) ue_wrap::component_calls::CallParamlessNamed(m.loop, L"Deactivate");
-        Put<uint8_t>(m.printer, L"active", 0);
-        Put<uint8_t>(m.printer, L"canPrint", 0);
-        if (void* const mesh = Comp(m.printer, L"mesh")) CallNoArgs(mesh, L"ClearAllMeshSections");
-    }
+    ClearMirror(m);
     UE_LOGI("printer_sync: printer eid=%u's mirror of job %u ended (%llu sample(s) applied in all)", m.eid,
             static_cast<unsigned>(m.job), static_cast<unsigned long long>(g_samplesApplied));
 }
@@ -219,6 +229,75 @@ void Take(Mirror& m, const N::PrinterProgressRow& r, double now) {
     m.t0 = now;
     g_ring[g_ringN++ % kRing] = SampleRec{m.job, r.seq, r.s};
     ++g_samplesApplied;
+}
+
+// The printing mesh of a mirror built as `w` says, on a printer cleared of what stood there, then the newest sample: the
+// game's own selectMesh and print (both return at once on an `active` printer) from a folder that holds the model, else a
+// box of the host's bounds in the print material. A mirror whose job has ended stays silent.
+void BuildMirror(Mirror& m, const Want& w) {
+    const N::PrinterJobPayload& p = m.state;
+    void* const printer = m.printer;
+    ClearMirror(m);
+    m.mids.clear();
+    m.pitch = -1.f;
+    m.wasApplied = false;
+    m.shown = Shown::Box;
+    m.root.clear();
+    bool sel = false, ran = false;
+    if (w.shown != Shown::Box) {
+        const char* const why = LoadShown(p.hash, m.name, w, [&] {
+            sel = SelectMesh(printer, m.name);
+            ran = sel && CallNoArgs(printer, L"print");
+            if (const int32_t off = Off(printer, L"dynmats"); off >= 0 && Get<uint8_t>(printer, L"active", 0)) {
+                const auto* arr =
+                    reinterpret_cast<const ue_wrap::field_io::TArrayView*>(static_cast<const char*>(printer) + off);
+                for (int32_t i = 0; arr->data && i < arr->num; ++i)
+                    m.mids.push_back(reinterpret_cast<void* const*>(arr->data)[i]);
+            }
+            return !m.mids.empty();  // the game may refuse a model, as the Custom Content rule or a file may make it
+        });
+        if (why) {
+            UE_LOGW("printer_sync: '%ls' on printer eid=%u %s -- a box stands in, and the model is not tried again this "
+                    "session", m.name.c_str(), m.eid, why);
+            ClearMirror(m);
+            m.mids.clear();
+        } else {
+            m.shown = w.shown;
+            m.root = w.root;
+        }
+    }
+    bool boxed = false;
+    if (m.shown == Shown::Box) {
+        void* const mesh = Comp(printer, L"mesh");
+        const FVector centre{static_cast<float>(p.centre[0]), static_cast<float>(p.centre[1]), static_cast<float>(p.centre[2])};
+        const FVector half{static_cast<float>(p.half[0]), static_cast<float>(p.half[1]), static_cast<float>(p.half[2])};
+        const ue_wrap::FLinearColor colour{p.colour[0] / 255.f, p.colour[1] / 255.f, p.colour[2] / 255.f, p.colour[3] / 255.f};
+        void* mid = nullptr;
+        E::SetComponentRelativeLocation(mesh, FVector{p.meshLoc[0], p.meshLoc[1], p.meshLoc[2]});
+        if (BuildStandIn(mesh, centre, half, false, colour, &mid)) {
+            boxed = true;
+            if (mid) {
+                E::SetVectorParameterValue(mid, L"offset", ue_wrap::FLinearColor{p.offset[0], p.offset[1], p.offset[2], 0.f});
+                E::SetScalarParameterValue(mid, AlphaName(), 0.f);
+                m.mids.push_back(mid);
+            }
+            Put<uint8_t>(printer, L"active", 1);
+            if (m.loop && !m.ending) ue_wrap::component_calls::Activate(m.loop, false);
+        }
+    }
+    if (m.ending && m.loop) ue_wrap::component_calls::CallParamlessNamed(m.loop, L"Deactivate");
+    if (m.seeded) {
+        Reveal(m, m.to.s);
+        Apply(m, m.cur);
+    }
+    UE_LOGI("printer_sync: the host's job %u on printer eid=%u of '%ls' (hash %016llx): %s; selected %d, print ran %d, "
+            "%zu section material(s)%s",
+            static_cast<unsigned>(m.job), m.eid, m.name.c_str(), static_cast<unsigned long long>(p.hash),
+            m.shown == Shown::Own    ? "built from this player's own model"
+            : m.shown == Shown::Host ? "built from the host's file"
+            : boxed                  ? "a box of the host's bounds"
+                                     : "nothing built",
+            sel ? 1 : 0, ran ? 1 : 0, m.mids.size(), m.seeded ? ", at the host's state" : "");
 }
 
 }  // namespace
@@ -336,6 +415,28 @@ void ClientJobTick() {
     }
 }
 
+void MarkMirrors(uint64_t hash, const std::wstring& name) {
+    for (auto& [eid, m] : g_mirrors)
+        if (m.state.hash == hash && m.name == name) m.due = g_mirrorsDue = true;
+}
+
+bool MirrorsDue() { return g_mirrorsDue; }
+
+bool RebuildDueMirror() {
+    if (!g_mirrorsDue) return false;
+    for (auto& [eid, m] : g_mirrors) {
+        if (!m.due) continue;
+        m.due = false;
+        if (!R::IsLiveByIndex(m.printer, m.idx)) continue;
+        const Want w = WantOf(m.state.hash, m.name);
+        if (w.shown == m.shown && w.root == m.root) continue;
+        BuildMirror(m, w);
+        return true;  // the others stay due
+    }
+    g_mirrorsDue = false;
+    return false;
+}
+
 void ResetClientJobs() {
     UE_LOGI("printer_sync: client jobs at session end (asks sent %llu answered %llu; jobs mirrored %llu, samples applied %llu)",
             static_cast<unsigned long long>(g_asksSent), static_cast<unsigned long long>(g_repliesHeard),
@@ -343,6 +444,7 @@ void ResetClientJobs() {
     for (auto& [eid, m] : g_mirrors) EndMirror(m);
     g_mirrors.clear();
     g_outcomes.clear();
+    g_mirrorsDue = false;
     g_picked.clear();
     g_askPrinter = 0;
     g_asksSent = g_repliesHeard = g_jobsMirrored = g_samplesApplied = 0;
@@ -364,8 +466,8 @@ void OnReply(const coop::net::PrintReplyPayload& p) {
             static_cast<unsigned>(p.reason), told ? "told" : "not told");
 }
 
-// The host's job, from its start or as a joiner's seed: this copy of the printer builds what is printed, from this player's
-// file when its hash is the host's, and then follows the host's samples.
+// The host's job, from its start or as a joiner's seed: this copy of the printer builds what is printed, as its model
+// stands here, and then follows the host's samples.
 void OnJob(const coop::net::PrinterJobPayload& p) {
     if (!IsClient()) return;
     void* const printer = ActorOf(p.printerEid);
@@ -380,67 +482,21 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
         g_mirrors.erase(old);
     }
     if (g_askPrinter == p.printerEid) g_askPrinter = 0;  // the ask this client had out for this printer has its job
-    const std::wstring name = TextOf(p.name, p.nameLen, N::kPrintNameMax);
-    NoteStanding(p.hash, name);
-    const uint64_t mine = PM::ModelHash(name);
     Mirror m;
     m.printer = printer;
     m.idx = R::InternalIndexOf(printer);
     m.eid = p.printerEid;
     m.job = p.job;
+    m.state = p;
+    m.name = TextOf(p.name, p.nameLen, N::kPrintNameMax);
     BindComponents(m);
-    m.real = mine && mine == p.hash;
-    bool sel = false, ran = false;
-    if (m.real) {
-        Ours ours;
-        sel = SelectMesh(printer, name);
-        ran = sel && CallNoArgs(printer, L"print");
-        if (const int32_t off = Off(printer, L"dynmats"); off >= 0 && Get<uint8_t>(printer, L"active", 0)) {
-            const auto* arr =
-                reinterpret_cast<const ue_wrap::field_io::TArrayView*>(static_cast<const char*>(printer) + off);
-            for (int32_t i = 0; arr->data && i < arr->num; ++i)
-                m.mids.push_back(reinterpret_cast<void* const*>(arr->data)[i]);
-        }
-        if (m.mids.empty()) {
-            // The hash is the host's, but this copy's own build made no mesh section (the game refused the model, as the
-            // Custom Content rule or a file may): it lacks the model as a player without it does, so it gets the box.
-            UE_LOGW("printer_sync: the game built no mesh for '%ls' here though its hash is the host's -- a box stands in", name.c_str());
-            m.real = false;
-        }
-    }
-    bool boxed = false;
-    if (!m.real) {
-        // Not this player's model: a box of the host's bounds stands where the printing mesh would, in the print
-        // material, revealed by the same samples.
-        void* const mesh = Comp(printer, L"mesh");
-        const FVector centre{static_cast<float>(p.centre[0]), static_cast<float>(p.centre[1]), static_cast<float>(p.centre[2])};
-        const FVector half{static_cast<float>(p.half[0]), static_cast<float>(p.half[1]), static_cast<float>(p.half[2])};
-        const ue_wrap::FLinearColor colour{p.colour[0] / 255.f, p.colour[1] / 255.f, p.colour[2] / 255.f, p.colour[3] / 255.f};
-        void* mid = nullptr;
-        E::SetComponentRelativeLocation(mesh, FVector{p.meshLoc[0], p.meshLoc[1], p.meshLoc[2]});
-        if (BuildStandIn(mesh, centre, half, false, colour, &mid)) {
-            boxed = true;
-            if (mid) {
-                E::SetVectorParameterValue(mid, L"offset", ue_wrap::FLinearColor{p.offset[0], p.offset[1], p.offset[2], 0.f});
-                E::SetScalarParameterValue(mid, AlphaName(), 0.f);
-                m.mids.push_back(mid);
-            }
-            Put<uint8_t>(printer, L"active", 1);
-            if (m.loop) ue_wrap::component_calls::Activate(m.loop, false);
-        }
-    }
     if (p.flags & N::kPrinterJobResumed) {
         m.from = m.cur = m.to = Sample{p.s, p.hz, p.headX, p.headY, p.moverY};
         m.seeded = true;
         m.t0 = NowMs();
-        Reveal(m, p.s);
-        Apply(m, m.cur);
     }
-    UE_LOGI("printer_sync: the host's job %u on printer eid=%u of '%ls' (host hash %016llx, mine %016llx): %s; selected %d, "
-            "print ran %d, %zu section material(s)%s",
-            static_cast<unsigned>(p.job), p.printerEid, name.c_str(), static_cast<unsigned long long>(p.hash),
-            static_cast<unsigned long long>(mine), m.real ? "built from this player's file" : (boxed ? "a box of the host's bounds" : "nothing built"), sel ? 1 : 0,
-            ran ? 1 : 0, m.mids.size(), (p.flags & N::kPrinterJobResumed) ? ", resumed at the host's state" : "");
+    NoteStanding(p.hash, m.name);
+    BuildMirror(m, WantOf(p.hash, m.name));
     ++g_jobsMirrored;
     g_mirrors[p.printerEid] = std::move(m);
 }
@@ -471,7 +527,7 @@ namespace dev {
 bool Mirror(MirrorView& out) {
     if (g_mirrors.empty()) return false;
     const auto& m = g_mirrors.begin()->second;
-    out = MirrorView{m.eid, m.job, m.real, m.ending, m.seqKnown, m.seq, m.to.s, false, 0.f};
+    out = MirrorView{m.eid, m.job, m.shown != Shown::Box, m.ending, m.seqKnown, m.seq, m.to.s, false, 0.f};
     if (!m.mids.empty())
         out.drawnRead = E::GetScalarParameterValue(m.mids.front(), AlphaName(), out.drawn);
     return true;

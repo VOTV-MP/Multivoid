@@ -19,8 +19,10 @@ namespace sg = ue_wrap::script_gate;
 
 UE_FACT_FN(kRowGetAssetFolder, "asset_folder_scope", L"lib_C", L"GetAssetFolder", Declared);
 UE_FACT_FN(kRowAddHint, "asset_folder_scope", L"lib_C", L"addHint", Declared);
+UE_FACT_FN(kRowCreateConfig, "asset_folder_scope", L"ui_printer_C", L"createConfig", Declared);
 constexpr int kTag = 0x41465331;      // 'AFS1'
 constexpr int kTagHint = 0x41465348;  // 'AFSH'
+constexpr int kTagCfg = 0x41465343;   // 'AFSC'
 
 Scope* g_top = nullptr;  // game thread: the innermost living scope
 
@@ -65,13 +67,21 @@ sg::Verdict Scope::OnAddHintPre(const sg::Call& call) {
     return sg::Verdict::Cancel;
 }
 
+// The printer screen writes a default properties.cfg for a model that lacks one, asking for the folder itself: under a
+// scope that would be a file of ours in the player's own folder. It only writes and returns nothing.
+sg::Verdict Scope::OnCreateConfigPre(const sg::Call&) {
+    return g_top ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
 Scope::Scope(std::wstring folder) : folder_(std::move(folder)), outer_(g_top) {
     if (outer_) {
         active_ = outer_->active_;
     } else {
         active_ = sg::WatchName(kRowGetAssetFolder, kTag, &Scope::OnGetAssetFolderPre, nullptr) &&
                   sg::NameWatchLive(kRowGetAssetFolder, kTag);
-        if (!active_) UE_LOGW("asset_folder_scope: the gate refused the GetAssetFolder watch");
+        active_ = active_ && sg::WatchName(kRowCreateConfig, kTagCfg, &Scope::OnCreateConfigPre, nullptr) &&
+                  sg::NameWatchLive(kRowCreateConfig, kTagCfg);
+        if (!active_) UE_LOGW("asset_folder_scope: the gate refused the GetAssetFolder or createConfig watch");
         if (!sg::WatchName(kRowAddHint, kTagHint, &Scope::OnAddHintPre, nullptr))
             UE_LOGW("asset_folder_scope: the gate refused the addHint watch -- a failed load's hints show");
     }
@@ -83,6 +93,7 @@ Scope::~Scope() {
     if (outer_) return;
     sg::UnwatchName(kRowGetAssetFolder, kTag, &Scope::OnGetAssetFolderPre, nullptr);
     sg::UnwatchName(kRowAddHint, kTagHint, &Scope::OnAddHintPre, nullptr);
+    sg::UnwatchName(kRowCreateConfig, kTagCfg, &Scope::OnCreateConfigPre, nullptr);
 }
 
 bool Ask(void* worldContext, std::wstring& folder) {

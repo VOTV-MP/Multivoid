@@ -1,10 +1,11 @@
 // coop/props/printed_object_swap.cpp -- what a client's copy of a printed object shows, and its changes: a box of the
 // host's bounds, or the model of this player's own folder or of the host's file written out (coop/printer_model's
-// standing of the model). A box turns into the model on the same actor, so a hand keeps it; any other change makes the
-// copy anew from its kept state once nobody holds it. An actor runs the game's load once. A load that builds nothing
-// leaves a box, and that model is not tried again this session. Changes are queued by element id and made one at a
-// time, the nearest first: under the join cover one a tick, in play spaced by the last one's time. A session loads a
-// bounded count of texture pixels. A client's alone: the host keeps no copy. Game thread.
+// standing of the model). The printer's mirror takes its standing and its load here too. A box turns into the model on
+// the same actor, so a hand keeps it; any other change makes the copy anew from its kept state once nobody holds it. An
+// actor runs the game's load once. A load that builds nothing leaves a box, and that model is not tried again this
+// session. Changes are queued by element id and made one at a time, a due mirror first, then the nearest copy: under the
+// join cover one a tick, in play spaced by the last one's time. A session loads a bounded count of texture pixels. A
+// client's alone: the host keeps no copy. Game thread.
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -30,6 +31,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <set>
 #include <string>
 #include <system_error>
@@ -58,8 +60,6 @@ constexpr Clock::duration kGap = std::chrono::milliseconds(250);
 // The texture pixels a session loads over all models: the importer keeps each file's texture for the process.
 constexpr uint64_t kPixelsMax = 64ull << 20;
 
-enum class Shown : uint8_t { Box, Own, Host };
-
 struct Copy {
     N::PrintedStatePayload state{};  // the host's latest: what a copy made anew is built from
     std::wstring name;
@@ -68,10 +68,6 @@ struct Copy {
     fs::path root;                   // Shown::Host: the asset folder it was loaded from
     bool ran = false;                // this actor's one load has run
     bool stale = false;              // what it shows was built for another model: made again whatever stands
-};
-struct Want {
-    Shown shown = Shown::Box;
-    fs::path root;
 };
 struct Pose {
     FVector at{}, lin{}, ang{};
@@ -91,13 +87,6 @@ bool g_worldListening = false;
 void OnWorldReplaced() noexcept {
     g_copies.clear();
     g_queue.clear();
-}
-
-Want WantOf(const Copy& c) {
-    const PW::Standing s = PW::StandingOf(c.state.hash, c.name);
-    if (s.where == PW::Standing::Where::Box || g_refused.count(c.state.hash)) return {};
-    if (s.where == PW::Standing::Where::Own) return {Shown::Own, {}};
-    return {Shown::Host, s.root};
 }
 
 Pose ReadPose(void* actor) {
@@ -147,8 +136,8 @@ uint64_t PngPixels(const fs::path& folder) {
 }
 
 // Whether the session still has room for the textures of `w`'s model; counted here when it has.
-bool TexturesFit(const Copy& c, const Want& w) {
-    const fs::path folder = w.shown == Shown::Host ? w.root / L"meshes" / L"printer" / c.name : PM::ModelDir(c.name);
+bool TexturesFit(const std::wstring& name, const Want& w) {
+    const fs::path folder = w.shown == Shown::Host ? w.root / L"meshes" / L"printer" / name : PM::ModelDir(name);
     if (g_counted.count(folder.wstring())) return true;
     const uint64_t pixels = PngPixels(folder);
     if (g_pixels + pixels > kPixelsMax) return false;
@@ -161,26 +150,6 @@ bool TexturesFit(const Copy& c, const Want& w) {
 void Spend(Clock::time_point from) {
     const Clock::time_point now = Clock::now();
     g_nextAt = now + std::max(kGap, (now - from) * 3);
-}
-
-// The game's load of `w` on an actor that has not loaded, with its properties.cfg. The host's file is read with its
-// folder as the asset folder. True when the model stands.
-bool LoadModel(void* actor, Copy& c, const Want& w) {
-    static const bool noFolder = coop::config::ResolveFlag(coop::config_registry::rows::prn_resolver_off);
-    bool ran = false;
-    if (w.shown == Shown::Host && !noFolder) {
-        fs::path root = w.root;
-        root.make_preferred();
-        AF::Scope scope(root.wstring());
-        if (!scope.Active()) return false;
-        Ours ours;
-        ran = PD::Load(actor, true);
-    } else {
-        Ours ours;
-        ran = PD::Load(actor, true);
-    }
-    c.ran = true;
-    return ran && R::IsLive(actor) && Get<uint8_t>(actor, L"loaded", 0) != 0;
 }
 
 // The host's light and bites on a copy just built.
@@ -218,14 +187,16 @@ void* MakeAnew(uint32_t eid, Copy& c, void* old, const Pose& pose) {
 // one when the game destroyed this one for a failed load.
 void* Raise(uint32_t eid, Copy& c, void* actor, const Want& w, const Pose& pose) {
     bool model = false;
-    const Clock::time_point from = Clock::now();
     if (w.shown != Shown::Box) {
-        const bool fit = TexturesFit(c, w);
-        model = fit && LoadModel(actor, c, w);
-        if (!model) {
-            g_refused.insert(c.state.hash);
+        const char* const why = LoadShown(c.state.hash, c.name, w, [&] {
+            const bool ran = PD::Load(actor, true);  // with its properties.cfg
+            c.ran = true;
+            return ran && R::IsLive(actor) && Get<uint8_t>(actor, L"loaded", 0) != 0;
+        });
+        model = !why;
+        if (why) {
             UE_LOGW("printer_sync: '%ls' for printed eid=%u %s -- a box, and the model is not tried again this session",
-                    c.name.c_str(), eid, fit ? "built nothing at its load" : "is past the session's texture pixels");
+                    c.name.c_str(), eid, why);
             if (!R::IsLive(actor) && !(actor = MakeAnew(eid, c, actor, pose))) return nullptr;
         }
     }
@@ -244,7 +215,6 @@ void* Raise(uint32_t eid, Copy& c, void* actor, const Want& w, const Pose& pose)
     }
     Dress(actor, c);
     WritePose(actor, pose);
-    if (model) Spend(from);
     UE_LOGI("printer_sync: printed eid=%u '%ls' shows %s (hash %016llx)", eid, c.name.c_str(),
             !built                  ? "nothing built"
             : c.shown == Shown::Own  ? "this player's own model"
@@ -270,6 +240,34 @@ void Change(uint32_t eid, Copy& c, void* actor, const Want& w) {
 
 namespace detail {
 
+Want WantOf(uint64_t hash, const std::wstring& name) {
+    const PW::Standing s = PW::StandingOf(hash, name);
+    if (s.where == PW::Standing::Where::Box || g_refused.count(hash)) return {};
+    if (s.where == PW::Standing::Where::Own) return {Shown::Own, {}};
+    return {Shown::Host, s.root};
+}
+
+const char* LoadShown(uint64_t hash, const std::wstring& name, const Want& w, const std::function<bool()>& build) {
+    static const bool noFolder = coop::config::ResolveFlag(coop::config_registry::rows::prn_resolver_off);
+    const Clock::time_point from = Clock::now();
+    const char* why = nullptr;
+    if (!TexturesFit(name, w)) {
+        why = "is past the session's texture pixels";
+    } else {
+        std::optional<AF::Scope> scope;
+        if (w.shown == Shown::Host && !noFolder) {
+            fs::path root = w.root;
+            root.make_preferred();
+            scope.emplace(root.wstring());
+        }
+        Ours ours;
+        if ((scope && !scope->Active()) || !build()) why = "built nothing at its load";
+    }
+    if (why) g_refused.insert(hash);
+    else Spend(from);
+    return why;
+}
+
 void* ShowCopy(void* actor, const N::PrintedStatePayload& p, const std::wstring& name) {
     if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldReplaced);
     g_queue.erase(p.eid);
@@ -278,7 +276,7 @@ void* ShowCopy(void* actor, const N::PrintedStatePayload& p, const std::wstring&
     c.state = p;
     c.name = name;
     c.actor.Set(actor);
-    const Want w = WantOf(c);
+    const Want w = WantOf(c.state.hash, c.name);
     if (Get<uint8_t>(actor, L"loaded", 0)) {  // an actor that has run its load never runs it again
         c.ran = true;
         c.shown = w.shown;
@@ -317,13 +315,18 @@ void NoteStanding(uint64_t hash, const std::wstring& name) {
                                    : "a box");
     for (const auto& [eid, c] : g_copies)
         if (c.state.hash == hash && c.name == name) g_queue.insert(eid);
+    MarkMirrors(hash, name);
 }
 
 void CopiesTick() {
-    if (g_queue.empty()) return;
+    if (g_queue.empty() && !MirrorsDue()) return;
     const Clock::time_point from = Clock::now();
     const bool covered = coop::join_curtain_state::Get() == coop::join_curtain_state::Request::Shown;
     if (!covered && from < g_nextAt) return;
+    if (RebuildDueMirror()) {  // the running job comes first
+        Spend(from);
+        return;
+    }
     void* const me = coop::players::Registry::Get().Local();
     FVector eye{};
     const bool placed = me && E::TryGetActorLocation(me, eye);
@@ -342,7 +345,7 @@ void CopiesTick() {
             continue;
         }
         Copy& c = found->second;
-        const Want w = WantOf(c);
+        const Want w = WantOf(c.state.hash, c.name);
         if (!c.stale && w.shown == c.shown && w.root == c.root) {
             it = g_queue.erase(it);
             continue;

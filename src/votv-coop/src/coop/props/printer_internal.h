@@ -17,6 +17,8 @@
 
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -149,6 +151,18 @@ bool BuildStandIn(void* proceduralMesh, const ue_wrap::FVector& centre, const ue
 
 // ---- printed_object_swap.cpp ----------------------------------------------------------------------------------
 
+// What a client shows of a model: its own folder's, the host's file written out, or a box.
+enum class Shown : uint8_t { Box, Own, Host };
+struct Want {
+    Shown shown = Shown::Box;
+    std::filesystem::path root;  // Shown::Host: the asset folder to load from
+};
+// CLIENT: what the model `name` of `hash` is to be shown as now.
+Want WantOf(uint64_t hash, const std::wstring& name);
+// CLIENT: runs `build`, the game's load of the model `name`, as `want` (Own or Host) says, the host's file with its
+// folder as the asset folder. `build` answers whether the model stands. Null when it does, else why not: past the
+// session's texture pixels, or nothing built; that model is then not tried again this session.
+const char* LoadShown(uint64_t hash, const std::wstring& name, const Want& want, const std::function<bool()>& build);
 // CLIENT: a copy bound to its element: it shows its model at once when that stands written, else a box of the host's
 // bounds, and is kept for later changes. The actor that shows it (another one when a failed load took this one), or
 // null when none could be made.
@@ -192,6 +206,11 @@ ue_wrap::script_gate::Verdict OnTickPre(const ue_wrap::script_gate::Call& c);
 void NoteProductSettled(uint32_t eid, bool bound);
 // CLIENT: the mirrors' interpolation and the sound, per pump tick.
 void ClientJobTick();
+// CLIENT: the standing of the model `name` of `hash` may have moved: its mirrors are to be looked at again.
+void MarkMirrors(uint64_t hash, const std::wstring& name);
+// CLIENT: whether a mirror is to be looked at again, and the rebuild of one whose standing moved. False when none did.
+bool MirrorsDue();
+bool RebuildDueMirror();
 void ResetClientJobs();
 
 }  // namespace coop::printer_sync::detail

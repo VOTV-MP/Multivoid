@@ -4,8 +4,8 @@
 
 CFG_ENUM(printer_model_fake, "printer_model_fake", "dev", "off", "off|missing|differs", "VOTVCOOP_PRINTER_MODEL_FAKE",
     "Developer seam (default off; per peer): the rig's game copies share one asset folder, so this peer is told to read as "
-    "lacking every printer model (missing) or as holding another copy of each (differs). Either way the peer builds the "
-    "host's print as a box of the host's bounds, in its mirror and in the object, instead of the model from its own file.")
+    "lacking every printer model (missing) or as holding another copy of each (differs). Either way, with "
+    "content.custom=off, the peer builds the host's print as a box of the host's bounds, in its mirror and in the object.")
 CFG_FLAG(printer_standin_off, "printer_standin_off", "dev", false, "VOTVCOOP_PRINTER_STANDIN_OFF",
     "Developer red arm of the printer drill's stand-in (the peer that lacks the model): never set. No box is built, so the "
     "printed object has no shape, and the drill's trace from the player's eye passes through where it stands and says FAIL.")
@@ -20,7 +20,8 @@ CFG_ENUM(printer_drill, "printer_drill", "dev", "off", "off|host-print|client-pr
     "walked to the printer by the director and presses; the host answers 'printing' and runs the job, followed as above. "
     "client-print-revoked: the same press with the host's node multivoid.printer.use withheld from the client, which must "
     "FAIL at the answer (node-refused, hint shown, no job). stand-in: the client is set to printer_model_fake=missing and "
-    "its product is a box a trace from its player hits; stand-in-differs: the same with printer_model_fake=differs. join-mid: "
+    "content.custom=off, and its product is a box a trace from its player hits; stand-in-differs: the same with "
+    "printer_model_fake=differs. join-mid: "
     "the client leaves while the host prints (set --rejoin with --rejoin-marker \"printer-drill: CLIENT leaving\"); after "
     "its rejoined ready its mirror reads the host's reveal within 5 cm five samples on. It MUTATES the world (a printer, a "
     "printed object).")

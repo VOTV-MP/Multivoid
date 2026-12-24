@@ -4,9 +4,9 @@
 // properties.cfg). While a Scope lives, the model loader's two callers (loadPrinterMesh, gatherConfigInfo) are answered
 // at the script gate with the scope's folder and the body is not run: no property is written, so nothing is left to
 // restore, and the game builds no folder tree there. Everybody else gets the player's own folder. The two hints of a
-// failed load (the loader's and load's; one names a full path) are cancelled. The watches and the gate are held only
-// while a scope lives. Scopes nest, the innermost answering. Engine-wrapper layer (principle 7). Game thread only, as
-// the calls a scope surrounds are.
+// failed load (the loader's and load's; one names a full path) are cancelled, and so is ui_printer_C.createConfig,
+// which would write a default properties.cfg into the player's own folder. The watches and the gate are held only
+// while a scope lives. Scopes nest, the innermost answering. Engine-wrapper layer (principle 7). Game thread only.
 
 #pragma once
 
@@ -39,14 +39,15 @@ public:
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
 
-    // The folder watch is live: false means the game would answer with the player's own folder, so the caller does not
-    // read.
+    // The folder and createConfig watches are live: false means the game would answer with, or write into, the
+    // player's own folder, so the caller does not read.
     bool Active() const { return active_; }
     const Tally& Seen() const { return tally_; }
 
 private:
     static script_gate::Verdict OnGetAssetFolderPre(const script_gate::Call& call);
     static script_gate::Verdict OnAddHintPre(const script_gate::Call& call);
+    static script_gate::Verdict OnCreateConfigPre(const script_gate::Call& call);
 
     script_gate::Hold hold_{"asset_folder_scope"};
     std::wstring folder_;

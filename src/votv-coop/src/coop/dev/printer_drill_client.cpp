@@ -89,8 +89,8 @@ int JudgeSample(const char* what, unsigned job, unsigned seq, float hostS, bool 
             return -1;
         }
         if (mv.real == StandIn(ArmOf())) {
-            Fail("%s: the client's mirror is %s, this arm wants %s", what, mv.real ? "built from its own file" : "a box",
-                 mv.real ? "a box" : "its own file");
+            Fail("%s: the client's mirror is %s, this arm wants %s", what, mv.real ? "built from a model" : "a box",
+                 mv.real ? "a box" : "a model");
             return -1;
         }
     }
