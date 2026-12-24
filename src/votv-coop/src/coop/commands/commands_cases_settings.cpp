@@ -305,7 +305,14 @@ std::string OtherValue(const reg_ns::Row* row) {
             const size_t from = first.size() + 1;
             return tokens.substr(from, tokens.find('|', from) - from);
         }
-        default: return "x";
+        default: {
+            // A row made of declared words takes no other text.
+            const reg_ns::RowWords* const words = reg_ns::WordsOf(row);
+            if (!words) return "x";
+            const std::string list = words->list;
+            const std::string first = list.substr(0, list.find('|'));
+            return row->defS && first == row->defS ? std::string(words->alone) : first;
+        }
     }
 }
 
