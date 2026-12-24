@@ -2,6 +2,7 @@
 
 #include "floppy_selftest_world.h"
 
+#include "coop/interactables/server_farm.h"  // the boxes by id, the same three on every peer
 #include "coop/player/players_registry.h"  // Local (the near census)
 #include "coop/props/prop_save_data.h"
 
@@ -67,7 +68,7 @@ const DiscClass& NonZipClass(int i) {
 }
 
 ue_wrap::CachedObjRef g_box[kTargets];
-int                   g_boxSlot[kTargets] = { -1, -1, -1 };  // the servers[] index, for the log
+uint32_t              g_boxId[kTargets] = {};  // the box's id, for the log
 std::wstring          g_boxName[kTargets];
 std::wstring          g_discKey[kDiscs];
 
@@ -236,21 +237,24 @@ bool ResolveBoxes() {
     if (now < g_nextResolveMs) return false;   // a per-tick retry would allocate and re-read the
     g_nextResolveMs = now + kResolveRetryMs;   // whole box list for as long as the world says no
     if (!SB::EnsureResolved()) return false;
-    std::vector<void*> servers;
-    const size_t n = SB::ReadServers(servers);
+    std::vector<coop::server_farm::Box> servers;
+    coop::server_farm::Read(servers);
+    const size_t n = servers.size();
     if (n == 0) return false;
+    std::sort(servers.begin(), servers.end(),
+              [](const coop::server_farm::Box& a, const coop::server_farm::Box& b) { return a.id < b.id; });
     int taken = 0;
     for (size_t i = 0; i < servers.size() && taken < kTargets; ++i) {
-        void* box = servers[i];
+        void* box = servers[i].box;
         BoxSlot st{};
-        if (!box || !R::IsLive(box) || !ReadBoxSlot(box, st) || st.floppyType >= 0) continue;
+        if (!ReadBoxSlot(box, st) || st.floppyType >= 0) continue;
         g_box[taken].Set(box);
-        g_boxSlot[taken] = static_cast<int>(i);
+        g_boxId[taken] = servers[i].id;
         g_boxName[taken] = SB::ReadName(box);
         ++taken;
     }
     if (taken < kTargets) {
-        for (int t = 0; t < kTargets; ++t) { g_box[t].Reset(); g_boxSlot[t] = -1; }
+        for (int t = 0; t < kTargets; ++t) { g_box[t].Reset(); g_boxId[t] = 0; }
         if (++g_resolvePasses >= kMaxResolvePasses) {
             g_resolveLatchedOff = true;
             UE_LOGW("floppy_selftest: %d of %d empty-slot boxes among %zu servers after %d passes -- "
@@ -265,8 +269,8 @@ bool ResolveBoxes() {
     for (int t = 0; t < kTargets; ++t) {
         ue_wrap::FVector loc{};
         const bool locRead = E::TryGetActorLocation(g_box[t].Get(), loc);
-        UE_LOGI("floppy_selftest: TARGET box %d = servers[%d] '%ls' at (%.0f,%.0f,%.0f)%s of %zu",
-                t, g_boxSlot[t], g_boxName[t].c_str(), loc.X, loc.Y, loc.Z, locRead ? "" : " (unread)", n);
+        UE_LOGI("floppy_selftest: TARGET box %d = %08x '%ls' at (%.0f,%.0f,%.0f)%s of %zu",
+                t, g_boxId[t], g_boxName[t].c_str(), loc.X, loc.Y, loc.Z, locRead ? "" : " (unread)", n);
     }
     return true;
 }
@@ -416,7 +420,7 @@ void Reset() {
     g_resolveLatchedOff = false;
     for (int t = 0; t < kTargets; ++t) {
         g_box[t].Reset();
-        g_boxSlot[t] = -1;
+        g_boxId[t] = 0;
         g_boxName[t].clear();
     }
     for (int d = 0; d < kDiscs; ++d) g_discKey[d].clear();

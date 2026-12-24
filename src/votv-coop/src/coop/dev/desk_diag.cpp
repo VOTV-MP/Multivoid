@@ -14,6 +14,7 @@
 
 #include "coop/config/config.h"
 #include "coop/interactables/device_occupancy.h"
+#include "coop/interactables/server_farm.h"
 #include "coop/net/session.h"
 
 #include "ue_wrap/desk/comp_pane.h"
@@ -26,6 +27,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -154,14 +156,17 @@ std::string RollLine() {
         }
         line += ")";
     }
-    std::vector<void*> servers;
-    ue_wrap::serverbox::ReadServers(servers);
+    // By id, so the two peers' lines compare box by box.
+    std::vector<coop::server_farm::Box> servers;
+    coop::server_farm::Read(servers);
+    std::sort(servers.begin(), servers.end(),
+              [](const coop::server_farm::Box& a, const coop::server_farm::Box& b) { return a.id < b.id; });
     std::snprintf(part, sizeof(part), " serverUpgrades(%zu:", servers.size());
     line += part;
-    for (size_t i = 0; i < servers.size(); ++i) {
+    for (const coop::server_farm::Box& b : servers) {
         int32_t up = -1;
-        if (servers[i] && R::IsLive(servers[i])) ue_wrap::serverbox::ReadUpgrades(servers[i], up);
-        std::snprintf(part, sizeof(part), " %d", up);
+        ue_wrap::serverbox::ReadUpgrades(b.box, up);
+        std::snprintf(part, sizeof(part), " %08x=%d", b.id, up);
         line += part;
     }
     std::snprintf(part, sizeof(part), ") upgradeSpawnersAlive=%d", ue_wrap::serverbox::CountUpgradeSpawners());

@@ -155,7 +155,7 @@ bool ReadFarm(Farm& out) {
     if (count <= 0) return false;
     ReadDishes(out, count);
     std::vector<void*> servers;
-    SB::ReadServers(servers);
+    SB::ReadServerList(servers);
     out.servers = static_cast<int>(servers.size());
     for (size_t pos = 0; pos < servers.size(); ++pos) AddBox(out, servers[pos], static_cast<int>(pos));
     for (const DishRow& d : out.dishes)

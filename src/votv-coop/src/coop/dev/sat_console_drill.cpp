@@ -384,15 +384,16 @@ void HostArm(coop::net::Session* s) {
     if (g_hostArmed || g_hostDone || !s->AnyWorldReadyPeer()) return;
     if (!D::EnsureResolved() || !SB::EnsureResolved() || !SB::EnsureBreakResolved()) return;
     g_hostArmed = true;
-    std::vector<void*> servers;
-    SB::ReadServers(servers);
+    std::vector<SB::FarmBox> servers;
+    SB::ReadFarm(servers);
     const int want = Zeroes() ? kRejoinDishes : 1;
     const float to = Zeroes() ? 0.f : kFixture;
     int lowered = 0;
     for (int32_t i = 0; i < D::Count() && lowered < want; ++i) {
         const std::wstring name = D::TechName(i);
-        for (void* box : servers) {
-            if (!box || SB::ReadName(box) != name || SB::ReadIsBroken(box)) continue;
+        for (const SB::FarmBox& b : servers) {
+            void* const box = b.box;
+            if (SB::ReadName(box) != name || SB::ReadIsBroken(box)) continue;
             D::WriteCalibration(i, to);
             ++lowered;
             UE_LOGI("[SAT-DRILL] host: dish %d '%ls' lowered to %.2f for the client to calibrate", i, name.c_str(), to);

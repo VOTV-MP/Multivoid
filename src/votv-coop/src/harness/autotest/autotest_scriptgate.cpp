@@ -240,13 +240,14 @@ float EfficiencyCalc() {
 }
 
 bool Resolve() {
-    std::vector<void*> boxes;
-    if (SB::ReadServers(boxes) < 2 || !SB::EnsureBreakResolved()) return false;
+    std::vector<SB::FarmBox> boxes;
+    SB::ReadFarm(boxes);
+    if (boxes.size() < 2 || !SB::EnsureBreakResolved()) return false;
     // A box that has not begun play would overwrite the drill's state with its own begin-play's.
-    if (!ue_wrap::actor_end_play::HasBegunPlay(boxes[0]) || !ue_wrap::actor_end_play::HasBegunPlay(boxes[1]))
+    if (!ue_wrap::actor_end_play::HasBegunPlay(boxes[0].box) || !ue_wrap::actor_end_play::HasBegunPlay(boxes[1].box))
         return false;
-    g_boxA = boxes[0];
-    g_boxB = boxes[1];
+    g_boxA = boxes[0].box;
+    g_boxB = boxes[1].box;
     void* cls = R::ClassOf(g_boxA);
     void* gm = R::FindObjectByClass(L"mainGamemode_C");
     void* gmCls = gm ? R::ClassOf(gm) : nullptr;

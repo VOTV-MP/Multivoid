@@ -175,7 +175,7 @@ bool EnsureResolved() {
     return g_resolved;
 }
 
-size_t ReadServers(std::vector<void*>& out) {
+size_t ReadServerList(std::vector<void*>& out) {
     if (!EnsureServersResolved()) return 0;
     void* gm = world_singleton::Gamemode();
     if (!gm) return 0;
@@ -205,7 +205,7 @@ void ReadFarm(std::vector<FarmBox>& out) {
     if (!EnsureServersResolved()) return;
     static std::vector<void*> listed;  // game thread; reused, so a poll allocates no list in the steady state
     listed.clear();
-    ReadServers(listed);
+    ReadServerList(listed);
     for (void* box : listed) AddToFarm(out, box, true);
     if (!dish::EnsureServerResolved()) return;
     const int32_t dishes = dish::Count();
@@ -424,15 +424,6 @@ bool WriteUpgrades(void* box, int32_t level) {
     *reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(box) + g_offUpgrades) = level;
     ParamFrame f(fn);
     return f.valid() && Call(box, f);
-}
-
-int32_t IndexOf(void* box) {
-    if (!box) return -1;
-    std::vector<void*> servers;
-    ReadServers(servers);
-    for (size_t i = 0; i < servers.size(); ++i)
-        if (servers[i] == box) return static_cast<int32_t>(i);
-    return -1;
 }
 
 bool IsUpgradeClass(void* cls) {

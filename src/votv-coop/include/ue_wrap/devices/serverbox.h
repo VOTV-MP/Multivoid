@@ -1,9 +1,10 @@
-// ue_wrap/devices/serverbox.h -- the signal server (AserverBox_C) engine wrapper: the box list the
-// gamemode owns, the two verbs that move a disc in and out of one, and the break state the farm
-// runs on. What the lane above it does with all three is docs/devices.md.
+// ue_wrap/devices/serverbox.h -- the signal server (AserverBox_C) engine wrapper: the farm of boxes,
+// the two verbs that move a disc in and out of one, and the break state the farm runs on. What the
+// lanes above it do with all three is docs/devices.md.
 //
-// The box list is mainGamemode_C.servers, and its INDEX is the identity every server lane
-// addresses a box by: the level places the boxes, so both peers build the same ordering.
+// The farm is every live box of the gamemode's list, mainGamemode_C.servers, and of the dishes
+// (ReadFarm). A dish that remakes its box leaves the dead one in the list, so a place in the list
+// names no box; its save key does.
 //
 // Resolution comes in three independent groups -- the verbs, the box list, and the break state --
 // each set by class_ready when its classes load (and again when they load again), and each answering for itself. A member
@@ -28,10 +29,10 @@ namespace ue_wrap::serverbox {
 // the same one every such device has, and lives in ue_wrap/devices/floppy_slot.
 bool EnsureResolved();
 
-// The gamemode's server list, in its own order. Returns the number appended, 0 before the world
-// has a gamemode. The index into `out` is the cross-peer box identity. Resolves what it needs
-// itself; EnsureResolved is not a precondition.
-size_t ReadServers(std::vector<void*>& out);
+// The gamemode's server list as it stands, dead and null entries included, for a measurement of the list itself: a
+// place in it names no box, the farm does (ReadFarm). Returns the number appended, 0 before the world has a gamemode.
+// Resolves what it needs itself; EnsureResolved is not a precondition.
+size_t ReadServerList(std::vector<void*>& out);
 
 // One box of the farm: every live box of the gamemode's server list, and each dish's live server box that the list
 // lacks (a dish that remakes its box leaves the dead one in the list). A dead entry is not in it, the order carries no
@@ -143,9 +144,6 @@ bool ReadUpgrades(void* box, int32_t& out);
 // Write the level and run the box's updUpgrades, the one painter its install and take-out run. False for
 // a null box or an unresolved member or verb.
 bool WriteUpgrades(void* box, int32_t level);
-
-// The box's index in the gamemode's server list, the identity every server lane uses; -1 when absent.
-int32_t IndexOf(void* box);
 
 // Whether `cls` is an upgrade prop's class: prop_serverUpg_C or one under it. The game makes
 // prop_serverUpg_1_C, the class its serverUpg_1 row names, for the store, the take-out and the hand.

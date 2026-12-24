@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/interactables/server_farm.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -23,7 +24,6 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"
-#include "ue_wrap/devices/serverbox.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_component.h"
@@ -97,17 +97,13 @@ constexpr float kMaxDamage = 1.0e30f;
 constexpr float kMaxFire   = 1.0e6f;
 
 // The actor the explosion must not hurt, as its kind names it: an element's live actor, or a server box by its
-// index in the gamemode's list. Null for none or for one that is not there.
+// id (coop/interactables/server_farm). Null for none or for one that is not there.
 void* IgnoreActorOf(const coop::net::ExplosionSpawnPayload& p) {
     if (p.ignoreKind == 1) {
         const coop::element::Element* e = coop::element::Registry::Get().Get(p.ignoreId);
         return e ? e->LiveActor() : nullptr;
     }
-    if (p.ignoreKind == 2) {
-        std::vector<void*> servers;
-        ue_wrap::serverbox::ReadServers(servers);
-        return p.ignoreId < servers.size() ? servers[p.ignoreId] : nullptr;
-    }
+    if (p.ignoreKind == 2) return coop::server_farm::ById(p.ignoreId);
     return nullptr;
 }
 
@@ -234,15 +230,15 @@ SG::Verdict OnCapturePre(const SG::Call& c) {
     p.fireFuel = params.fireFuel;
     p.innerShake = params.innerShake;
     p.outerShake = params.outerShake;
-    // The actor the blast must not hurt: an element by its id, else a server box by its list index.
+    // The actor the blast must not hurt: an element by its id, else a server box by its own.
     if (void* ignore = X::FirstIgnore(c.object)) {
         const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(ignore);
         if (eid != coop::element::kInvalidId) {
             p.ignoreKind = 1;
             p.ignoreId = eid;
-        } else if (const int32_t box = ue_wrap::serverbox::IndexOf(ignore); box >= 0) {
+        } else if (const uint32_t box = coop::server_farm::IdOf(ignore); box != 0) {
             p.ignoreKind = 2;
-            p.ignoreId = static_cast<uint32_t>(box);
+            p.ignoreId = box;
         }
     }
     ++g_counters.captured;

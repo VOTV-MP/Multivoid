@@ -429,7 +429,7 @@ registry recycled that id. `[V]`
   deferred-spawn post nulls the result of every explosion birth and destroys the actor by a posted task
   (`coop/world/explosion_sync`). `[V]`
 - **Identity: none.** No element, key or id is made for an explosion. The one name the wire carries is the
-  actor the blast must not hurt, as an element id or a server box's index, so a copy spares the same actor
+  actor the blast must not hurt, as an element id or a server box's id, so a copy spares the same actor
   the host's did. `[V]`
 - **Expression: the host's spawn, fanned out.** The capture is sent as `ExplosionSpawn` to every
   world-ready client, and each spawns its own copy natively at the host's place inside the lane's own spawn

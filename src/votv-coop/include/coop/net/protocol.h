@@ -6194,7 +6194,7 @@ struct ExplosionSpawnPayload {
     uint8_t  classId;                    // ue_wrap::explosion::Cls
     uint8_t  flags;                      // bit0 ignoreWalls, bit1 Skip Setting
     uint8_t  objType;                    // explosion_C.objType, 0..255
-    uint8_t  ignoreKind;                 // 0 none, 1 an element id, 2 a server box's index in the gamemode's list
+    uint8_t  ignoreKind;                 // 0 none, 1 an element id, 2 a server box's id (server_farm)
     float    loc[3], rot[3], scale[3];   // rot = pitch, yaw, roll
     float    damage, radius, force, fireStrength, fireFuel, innerShake, outerShake;
     uint32_t ignoreId;                   // per ignoreKind; 0 when none

@@ -178,7 +178,7 @@ void PrintLine() {
     if (!DNC::ReadTimeZ(h, m, day)) day = -1;
 
     std::vector<void*> servers;
-    SB::ReadServers(servers);
+    SB::ReadServerList(servers);
     int dead = 0, nulls = 0;
     for (void* s : servers) {
         if (!s) ++nulls;

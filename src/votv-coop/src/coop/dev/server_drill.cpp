@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/routes.h"
+#include "coop/interactables/server_farm.h"
 #include "coop/interactables/serverbox_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -31,6 +32,7 @@ namespace {
 
 namespace SB = ue_wrap::serverbox;
 namespace SS = coop::serverbox_sync;
+namespace FM = coop::server_farm;
 namespace E  = ue_wrap::engine;
 
 constexpr int32_t  kBandType      = 123;    // a repair type no roll makes
@@ -57,7 +59,7 @@ uint64_t g_stepMs = 0;
 uint64_t g_nextCheckMs = 0;
 int      g_session = 1;
 ue_wrap::CachedObjRef g_box;
-int32_t  g_boxIdx = -1;
+uint32_t g_boxId = 0;
 int32_t  g_hostBefore = 0;   // HOST: its points when it broke the box
 int32_t  g_clientBefore = 0; // CLIENT: its points when it saw the host's break (b0)
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
@@ -96,13 +98,13 @@ void FailFmt(const char* fmt, int a, int b) {
 
 // HOST: the first healthy box with no upgrades and a bay (its take-out component) breaks on its own verb.
 bool BreakOne() {
-    std::vector<void*> servers;
-    SB::ReadServers(servers);
+    std::vector<FM::Box> servers;
+    FM::Read(servers);
     int tries = 0;
     for (size_t i = 0; i < servers.size() && tries < kBreakTries; ++i) {
-        void* box = servers[i];
+        void* box = servers[i].box;
         int32_t lvl = -1;
-        if (!box || SB::ReadIsBroken(box) || !SB::ReadUpgrades(box, lvl) || lvl != 0 || !SB::TakeOutComponent(box))
+        if (SB::ReadIsBroken(box) || !SB::ReadUpgrades(box, lvl) || lvl != 0 || !SB::TakeOutComponent(box))
             continue;
         ++tries;
         if (!SB::CallBreakServer(box) || !SB::ReadIsBroken(box)) continue;  // a $srv floppy spared it
@@ -111,7 +113,7 @@ bool BreakOne() {
         r.minigame = kBandType;
         if (!SB::WriteRepairState(box, r)) return false;
         g_box.Set(box);
-        g_boxIdx = static_cast<int32_t>(i);
+        g_boxId = servers[i].id;
         return true;
     }
     return false;
@@ -137,7 +139,7 @@ void HostTick(coop::net::Session* s) {
             Abandon("no healthy box with no upgrades broke on the host's own verb");
             return;
         }
-        UE_LOGI("[SERVER-DRILL] host (%s): box %d broken, its repair type %d", Mode().c_str(), g_boxIdx, kBandType);
+        UE_LOGI("[SERVER-DRILL] host (%s): box %08x broken, its repair type %d", Mode().c_str(), g_boxId, kBandType);
         if (Join()) {
             g_host = HStep::Done;
             return;
@@ -192,8 +194,8 @@ void HostTick(coop::net::Session* s) {
             FailFmt("the host's points moved %d, the repair paid %d", after - g_hostBefore, hc.lastPaid);
             return;
         }
-        UE_LOGI("[SERVER-DRILL] host DONE in session %d (run): box %d fixed by the client's repair (%llu run here)",
-                g_session, g_boxIdx, static_cast<unsigned long long>(SS::LaneCounts().repairsRun));
+        UE_LOGI("[SERVER-DRILL] host DONE in session %d (run): box %08x fixed by the client's repair (%llu run here)",
+                g_session, g_boxId, static_cast<unsigned long long>(SS::LaneCounts().repairsRun));
         g_host = HStep::Done;
         return;
     }
@@ -203,25 +205,25 @@ void HostTick(coop::net::Session* s) {
 }
 
 // CLIENT: the box the host broke, by its band type.
-void* FindBandBox(int32_t& idx) {
-    std::vector<void*> servers;
-    SB::ReadServers(servers);
-    for (size_t i = 0; i < servers.size(); ++i) {
+void* FindBandBox(uint32_t& id) {
+    std::vector<FM::Box> servers;
+    FM::Read(servers);
+    for (const FM::Box& b : servers) {
         SB::RepairState r;
-        if (!servers[i] || !SB::ReadIsBroken(servers[i]) || !SB::ReadRepairState(servers[i], r)) continue;
+        if (!SB::ReadIsBroken(b.box) || !SB::ReadRepairState(b.box, r)) continue;
         if (r.minigame == kBandType) {
-            idx = static_cast<int32_t>(i);
-            return servers[i];
+            id = b.id;
+            return b.box;
         }
     }
     return nullptr;
 }
 
 void* AnotherHealthyBox() {
-    std::vector<void*> servers;
-    SB::ReadServers(servers);
-    for (void* b : servers)
-        if (b && b != g_box.Get() && !SB::ReadIsBroken(b)) return b;
+    std::vector<FM::Box> servers;
+    FM::Read(servers);
+    for (const FM::Box& b : servers)
+        if (b.box != g_box.Get() && !SB::ReadIsBroken(b.box)) return b.box;
     return nullptr;
 }
 
@@ -235,17 +237,17 @@ void ClientTick(void* player) {
         CGo(CStep::Find);
         return;
     case CStep::Find: {
-        int32_t idx = -1;
-        void* box = FindBandBox(idx);
+        uint32_t id = 0;
+        void* box = FindBandBox(id);
         if (!box) {
             if (Expired(kMirrorBoundMs)) Fail("the host's break and its repair type never reached this client");
             return;
         }
         g_box.Set(box);
-        g_boxIdx = idx;
+        g_boxId = id;
         if (Join()) {
-            UE_LOGI("[SERVER-DRILL] client DONE in session %d (join): box %d broken with the host's repair type, "
-                    "carried by the connect snapshot -- PASS", g_session, idx);
+            UE_LOGI("[SERVER-DRILL] client DONE in session %d (join): box %08x broken with the host's repair type, "
+                    "carried by the connect snapshot -- PASS", g_session, id);
             g_client = CStep::Done;
             return;
         }
@@ -253,7 +255,7 @@ void ClientTick(void* player) {
             Abandon("this client's points did not read at the host's break");
             return;
         }
-        UE_LOGI("[SERVER-DRILL] client: box %d broken here with the host's repair type (points %d)", idx,
+        UE_LOGI("[SERVER-DRILL] client: box %08x broken here with the host's repair type (points %d)", id,
                 g_clientBefore);
         CGo(CStep::OwnBreak);
         return;
@@ -281,7 +283,7 @@ void ClientTick(void* player) {
             Abandon("no NavMesh route reaches the box's bay");
             return;
         }
-        UE_LOGI("[SERVER-DRILL] client: its own breakServer refused; walking to box %d's bay", g_boxIdx);
+        UE_LOGI("[SERVER-DRILL] client: its own breakServer refused; walking to box %08x's bay", g_boxId);
         g_walk = coop::director::StartBackgroundWalk(bay, kReachCm, kWalkDeadlineS);
         CGo(CStep::Walk);
         return;
@@ -377,7 +379,7 @@ void OnDisconnect() {
     g_client = CStep::Ready;
     g_stepMs = g_nextCheckMs = 0;
     g_box.Reset();
-    g_boxIdx = -1;
+    g_boxId = 0;
     g_hostBefore = g_clientBefore = 0;
     g_walk.reset();
 }
