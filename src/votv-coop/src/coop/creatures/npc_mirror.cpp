@@ -26,6 +26,7 @@
 #include "coop/props/prop_echo_suppress.h"  // ScopedMirrorSpawn around the mirror's spawn
 #include "coop/dev/kerfur_census.h"  // the one-shot kerfur census
 #include "coop/creatures/npc_sync.h"
+#include "coop/creatures/zombie_sync.h"  // a zombie's skin and rise the host said before the bind
 #include "coop/world/creature_event_relay.h"  // OnMirrorBound: the host's event count for a new mirror
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -367,6 +368,7 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
     // After the hide, so a ride applied to a hidden mirror waits for the reveal instead of being undone by it.
     coop::npc_ride::OnMirrorBound(elementId);
     coop::kerfur_dress_sync::OnMirrorBound(elementId);   // an Omega's outfit the host said before this bind
+    coop::zombie_sync::OnMirrorBound(eid);   // a zombie's skin and rise the host said before this bind
 
     UE_LOGI("npc-sync[client OnSpawn]: materialized mirror eid=%u class='%ls' actor=%p loc=(%.0f, %.0f, %.0f)",
             elementId, classW.c_str(), spawned, locX, locY, locZ);
@@ -385,6 +387,7 @@ void OnEntityDestroy(const coop::net::EntityDestroyPayload& payload) {
     const coop::element::ElementId eid =
         static_cast<coop::element::ElementId>(payload.elementId);
     coop::kerfur_dress_sync::OnMirrorEnded(payload.elementId);   // an outfit word held for this Omega's copy is dropped
+    coop::zombie_sync::OnMirrorEnded(eid);
     // A spawn still waiting on its class's load for this eid ends here: it is never spawned.
     if (coop::element::class_load_wait::Cancel("EntitySpawn", payload.elementId)) {
         UE_LOGI("npc-sync[client OnDestroy]: eid=%u -- its spawn was waiting on a class load and is cancelled; it "

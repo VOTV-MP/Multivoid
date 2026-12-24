@@ -21,6 +21,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/creatures/kerfur_entity.h"  // reserve the stable kerfur id when a kerfur NPC is registered
+#include "coop/creatures/zombie_sync.h"
 #include "coop/creatures/geom_octa_sync.h"  // OnNpcSpawnSent: the Octa's events follow its spawn's send
 #include "coop/creatures/npc_sync.h"
 #include "coop/world/world_actor_sync.h"  // HostEnrollExSpawn -- the WA branch of the EX-catch drain
@@ -140,6 +141,7 @@ coop::element::ElementId EnrollUntrackedNpcActor(void* obj, const std::wstring& 
     // sent, and the join's snapshot carries the spawn instead.
     coop::geom_octa_sync::OnNpcSpawnSent(static_cast<uint32_t>(eid), obj, el->GetTypeName().data(),
                                          el->GetTypeName().size(), spawnSent, -1);
+    if (spawnSent) coop::zombie_sync::OnNpcSpawnSent(eid, obj, -1);   // its skin and its rise, behind the spawn
     return eid;
 }
 

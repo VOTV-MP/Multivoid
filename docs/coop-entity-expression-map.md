@@ -271,7 +271,8 @@ born (between the two halves of its spawn, or at the bind of a client's own save
 (`coop/creatures/npc_mirror_brain`) refuse every other entry of a marked mirror. What its BeginPlay set up for the eye
 is done by our code after the install: the zombie's animation instance and walk blend, the fossilhound's mesh parent,
 animation instance and owner, the fire wisp's dark body. Lost on a mirror: the attack animation and sounds, the fossilhound's hit
-sound and its hidden-then-dig-out. A client's own creature of these classes is never marked and runs whole. The mark
+sound and its hidden-then-dig-out. A zombie's skin and rise are the host's word, behind its spawn and at the rise's first
+step; the copy hides, then plays its own `riseTL` (`coop/creatures/zombie_sync`, `EventCue` 178) `[V]`. A client's own creature of these classes is never marked and runs whole. The mark
 is the actor's slot and the slot's serial, so a recycled address is never a mirror, and it ends with the mirror. `[V]` for the coloured wisps' refusals, `[RD]` for the others'.
 
 **A client's hit on a parked creature.** A client's swing ends in the struck mirror's `addDamage` with the player as the

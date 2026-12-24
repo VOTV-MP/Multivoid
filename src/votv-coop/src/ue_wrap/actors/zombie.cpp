@@ -7,7 +7,10 @@
 #include "ue_wrap/core/obj_keyed_cache.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_timeline.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -78,7 +81,73 @@ int32_t HeadArmorOffset(void* obj) {
     return *held;
 }
 
+R::InstanceOffset g_skins{L"randomZombieSkin"};
+R::InstanceOffset g_worn{L"SkeletalMesh"};
+R::InstanceOffset g_riseTimeline{L"riseTL"};
+R::BoolOffset     g_risen{L"risen"};
+R::BoolOffset     g_hidden{L"bHidden"};
+R::BoolOffset     g_animRise{L"rise"};
+
+// A TArray of object pointers, as the engine lays it out.
+struct ObjectArray {
+    void* const* data;
+    int32_t num, max;
+};
+constexpr int32_t kMaxSkins = 256;   // past it the header is not a skin list
+
+ObjectArray Skins(void* zombie) {
+    const int32_t off = g_skins.Of(zombie);
+    ObjectArray a{};
+    if (off >= 0) std::memcpy(&a, static_cast<const uint8_t*>(zombie) + off, sizeof(a));
+    return a.data && a.num > 0 && a.num <= kMaxSkins ? a : ObjectArray{};
+}
+
+bool Flag(R::BoolOffset& which, void* obj) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    return which.Of(obj, off, mask) && (static_cast<const uint8_t*>(obj)[off] & mask) != 0;
+}
+
 }  // namespace
+
+bool IsZombie(void* actor) {
+    void* base = actor ? object_index::ClassByName(P::name::NpcClass_Zombie) : nullptr;
+    return base && R::IsDescendantOfAny(R::ClassOf(actor), &base, 1);
+}
+
+bool IsRisen(void* zombie) { return Flag(g_risen, zombie); }
+
+bool IsHidden(void* zombie) { return Flag(g_hidden, zombie); }
+
+int SkinIndex(void* zombie) {
+    void* mesh = LiveAt(zombie, P::off::ACharacter_Mesh);
+    const int32_t off = mesh ? g_worn.Of(mesh) : -1;
+    void* worn = off >= 0 ? LiveAt(mesh, static_cast<size_t>(off)) : nullptr;
+    const ObjectArray skins = Skins(zombie);
+    for (int32_t i = 0; worn && i < skins.num; ++i)
+        if (skins.data[i] == worn) return i;
+    return -1;
+}
+
+bool WearSkin(void* zombie, int index) {
+    void* mesh = LiveAt(zombie, P::off::ACharacter_Mesh);
+    const ObjectArray skins = Skins(zombie);
+    if (!mesh || index < 0 || index >= skins.num || !skins.data[index] || !R::IsLive(skins.data[index])) return false;
+    return engine::SetSkeletalMesh(mesh, skins.data[index]) && ApplyBeginPlayPresentation(zombie);
+}
+
+bool StartRise(void* zombie) {
+    const int32_t animOff = g_anim.Of(zombie), tlOff = g_riseTimeline.Of(zombie);
+    // No animation of the family's kind (the deer): the mesh comes up all the same.
+    void* anim = animOff >= 0 ? LiveAt(zombie, static_cast<size_t>(animOff)) : nullptr;
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (anim && g_animRise.Of(anim, off, mask)) static_cast<uint8_t*>(anim)[off] |= mask;
+    void* timeline = tlOff >= 0 ? LiveAt(zombie, static_cast<size_t>(tlOff)) : nullptr;
+    if (engine_timeline::PlayFromStart(timeline)) return true;
+    Failed(zombie, "riseTL");
+    return false;
+}
 
 bool ApplyBeginPlayPresentation(void* zombie) {
     if (!zombie || !R::IsLive(zombie)) return false;

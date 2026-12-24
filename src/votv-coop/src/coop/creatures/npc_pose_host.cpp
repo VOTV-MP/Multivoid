@@ -11,6 +11,7 @@
 // run on the game thread (net_pump::Tick asserts GT). Receiver-side mirror drive
 // is npc_mirror.cpp; the destroy observer and lifecycle stay in npc_sync.cpp.
 
+#include "coop/creatures/zombie_sync.h"
 #include "coop/creatures/geom_octa_sync.h"  // OnNpcSpawnSent: the Octa's events follow its spawn's send
 #include "coop/creatures/npc_sync.h"
 
@@ -107,6 +108,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
             // from here on the Octa's events have a mirror to find. Called on a success only: a slot that failed says
             // nothing of the spawn the other slots were sent.
             coop::geom_octa_sync::OnNpcSpawnSent(p.elementId, actor, tn.data(), tn.size(), true, peerSlot);
+            coop::zombie_sync::OnNpcSpawnSent(el->GetId(), actor, peerSlot);   // a zombie's skin and its rise
         }
     }
     UE_LOGI("npc-sync: connect-snapshot -- sent %d existing NPC(s) to slot %d (%zu Npc Element(s), %d unbound-skipped, "

@@ -58,6 +58,9 @@ constexpr int32_t kZombie[] = {
     // step: the walk's footstep notify reaches it through the animation-events interface. It calls the library's
     // step (a footstep sound and emitter) and the zombie's own empty `stepped`; it spawns nothing.
     19490,
+    // riseTL's step (the mesh's height) and its stopRiseAnim (the animation's `rise` cleared), which only
+    // coop/creatures/zombie_sync starts on a mirror. Its finish stays refused: it makes the zombie fall and collide.
+    24548, 23555,
 };
 
 // npc_zombie_alienSummoner_C, npc_zombie_corpse_C and npc_zombie_skerfuro_C own a graph of their own and allow none

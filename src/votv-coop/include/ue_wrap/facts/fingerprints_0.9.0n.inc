@@ -455,6 +455,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"npc_orborb_c", L"receivebeginplay", L"npc_orborb_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0x4982d1233f94387bull},
     {L"npc_zombie_aliensummoner_c", L"executeubergraph_npc_zombie_aliensummoner", L"npc_zombie_aliensummoner_c.executeubergraph_npc_zombie_aliensummoner", 0xd3c93c9d2749b427ull, 0xc38381697d035958ull},
     {L"npc_zombie_c", L"executeubergraph_npc_zombie", L"npc_zombie_c.executeubergraph_npc_zombie", 0xd3c93c9d2749b427ull, 0x46f820d00a32a62bull},
+    {L"npc_zombie_c", L"risetl__finishedfunc", L"npc_zombie_c.risetl__finishedfunc", 0x6a2d5d90ab51fa2dull, 0xa5dc590c0e0fc2dbull},
+    {L"npc_zombie_c", L"risetl__updatefunc", L"npc_zombie_c.risetl__updatefunc", 0x6a2d5d90ab51fa2dull, 0x631b94a8bc4b3669ull},
     {L"npc_zombie_corpse_c", L"executeubergraph_npc_zombie_corpse", L"npc_zombie_corpse_c.executeubergraph_npc_zombie_corpse", 0xd3c93c9d2749b427ull, 0x8a7759fba77d0fafull},
     {L"npc_zombie_skerfuro_c", L"executeubergraph_npc_zombie_skerfuro", L"npc_zombie_skerfuro_c.executeubergraph_npc_zombie_skerfuro", 0xd3c93c9d2749b427ull, 0x8677019ae2d35be1ull},
     {L"obelisk_c", L"receivebeginplay", L"obelisk_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xb3b7324f8d0b0732ull},
