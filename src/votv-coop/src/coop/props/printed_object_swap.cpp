@@ -6,6 +6,8 @@
 // time, the nearest first: under the join cover one a tick, in play spaced by the last one's time. A session loads a
 // bounded count of texture pixels. A client's alone: the host keeps no copy. Game thread.
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/identity_create.h"
 #include "coop/player/players_registry.h"
 #include "coop/printer_model/printer_model.h"
@@ -163,8 +165,9 @@ void Spend(Clock::time_point from) {
 // The game's load of `w` on an actor that has not loaded, with its properties.cfg. The host's file is read with its
 // folder as the asset folder. True when the model stands.
 bool LoadModel(void* actor, Copy& c, const Want& w) {
+    static const bool noFolder = coop::config::ResolveFlag(coop::config_registry::rows::prn_resolver_off);
     bool ran = false;
-    if (w.shown == Shown::Host) {
+    if (w.shown == Shown::Host && !noFolder) {
         fs::path root = w.root;
         root.make_preferred();
         AF::Scope scope(root.wstring());
@@ -255,7 +258,8 @@ void Change(uint32_t eid, Copy& c, void* actor, const Want& w) {
     if (c.ran || w.shown == Shown::Box) {
         if (!(actor = MakeAnew(eid, c, actor, pose))) return;
     } else {
-        ue_wrap::engine::procmesh::Clear(PD::Mesh(actor));  // the box and its hull
+        static const bool keep = coop::config::ResolveFlag(coop::config_registry::rows::prn_hull_keep);
+        if (!keep) ue_wrap::engine::procmesh::Clear(PD::Mesh(actor));  // the box and its hull
     }
     Raise(eid, c, actor, w, pose);
 }

@@ -30,6 +30,12 @@ CFG_FLAG(printer_job_off, "printer_job_off", "dev", false, "VOTVCOOP_PRINTER_JOB
 CFG_FLAG(printer_job_join_off, "printer_job_join_off", "dev", false, "VOTVCOOP_PRINTER_JOB_JOIN_OFF",
     "Developer red arm of the printer drill (host): never set. A joiner is handed no running job at its world-ready, so its "
     "mirror is empty five samples on and join-mid must say FAIL.")
+CFG_FLAG(prn_resolver_off, "prn_resolver_off", "dev", false, "VOTVCOOP_PRN_RESOLVER_OFF",
+    "Developer red arm of the printer model drill (a guest): never set. The host's written-out file is loaded with the "
+    "player's own asset folder, which holds no such model: the load builds nothing and the copy stays a box.")
+CFG_FLAG(prn_hull_keep, "prn_hull_keep", "dev", false, "VOTVCOOP_PRN_HULL_KEEP",
+    "Developer red arm of the printer model drill (a guest): never set. A box that turns into the model keeps its sections "
+    "and collision, so the copy carries two hulls and the drill must say FAIL.")
 CFG_ENUM(model_import_probe, "model_import_probe", "dev", "off", "off|on", "VOTVCOOP_MODEL_IMPORT_PROBE",
     "Developer probe (the host alone, default off; a fresh game with new_game_rules=customContent=1 and rig_asset_folder "
     "set): measures what the game's model importer does with models it writes under the mod's own folder, dev/import_probe, "
