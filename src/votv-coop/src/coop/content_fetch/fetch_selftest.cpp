@@ -315,6 +315,7 @@ bool RunSelftestBody() {
     TestKept(check);
     TestSink(check);
     TestHost(check);
+    TestReady(check);
     TestPair(check);
     if (check.pass == check.total) {
         UE_LOGI("content_fetch selftest: ALL PASS (%d checks)", check.total);

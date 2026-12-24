@@ -271,6 +271,10 @@ FetchServe::Calls HostCalls() {
         const KindRow* const row = g_kinds.Find(kind);
         return row ? row->bytesOf(id) : B::BytesPtr{};
     };
+    calls.readyOf = [](uint8_t kind, const Id& id) {
+        const KindRow* const row = g_kinds.Find(kind);
+        return row && row->readyOf ? row->readyOf(id) : Ready::Yes;
+    };
     calls.deny = &SendDeny;
     calls.allows = [](uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes) {
         return Budget::Allows(nowMs, ItemOf(kind, id), slot, bytes);

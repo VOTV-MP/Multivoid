@@ -151,6 +151,7 @@ struct Host {
     std::vector<Stream> started;
     std::vector<std::pair<FileKey, DenyWhy>> denies;
     bool has = true, sends = true, room = true;
+    std::vector<std::pair<FileKey, Ready>> states;   // the made-up kind's reads; a file not named here is ready
     int  turns = -1;      // how many streams the upload share still lets start; -1: any number
     uint32_t reads = 0;   // how often the bytes were taken
     uint32_t charges = 0;
@@ -167,6 +168,11 @@ struct Host {
         calls.bytesOf = [this](uint8_t, const Id&) -> B::BytesPtr {
             ++reads;
             return std::make_shared<const B::Bytes>(kSize, 'g');
+        };
+        calls.readyOf = [this](uint8_t kind, const Id& id) {
+            for (const auto& [file, ready] : states)
+                if (file == FileKey{kind, id}) return ready;
+            return Ready::Yes;
         };
         calls.deny = [this](int, uint8_t kind, const Id& id, DenyWhy why) { denies.emplace_back(FileKey{kind, id}, why); };
         calls.allows = [this](uint64_t, int, uint8_t, const Id&, size_t) { return room && turns != 0; };
@@ -281,6 +287,51 @@ void TestHost(Checker& check) {
         g.started.clear();
     }
     check(turnsOf == std::vector<int>({1, 2, 3, 1, 2, 3}), "a free turn goes to the guest after the one served last");
+}
+
+// A kind that reads a file before it can hand it over.
+void TestReady(Checker& check) {
+    const Id a = Mk(1), b = Mk(2), c = Mk(3), d = Mk(4);
+    Host h;
+    h.states = {{FileKey{kA, a}, Ready::Reading}};
+    for (const Id& id : {a, b, c, d}) h.s.OnWant(1, kA, id);
+    h.s.Tick(100);
+    check(h.started.size() == 2 && h.started[0].file.id == b && h.started[1].file.id == c && h.s.Queued(1) == 2 &&
+              h.reads == 2 && h.denies.empty(),
+          "a file still being read is stepped over, its bytes not taken, and the next asks are served");
+    h.End(h.started[0], true);
+    h.states.clear();
+    h.s.Tick(101);
+    check(h.started.size() == 3 && h.started[2].file.id == a && h.s.Queued(1) == 1,
+          "once read it is served, ahead of the asks made after it");
+
+    Host g;
+    g.states = {{FileKey{kA, a}, Ready::Gone}};
+    g.s.OnWant(1, kA, a);
+    g.s.OnWant(1, kA, b);
+    g.s.Tick(100);
+    check(g.denies.size() == 1 && g.denies[0].first.id == a && g.denies[0].second == DenyWhy::NoLongerKept &&
+              g.started.size() == 1 && g.started[0].file.id == b && g.s.Queued(1) == 0 && g.reads == 1,
+          "a file gone before its bytes were read is denied as no longer kept, and the next is served");
+
+    // Repeats: b has been sent once, so asked again it goes behind the first asks, and is stepped over like them.
+    Host r;
+    r.Answer(a, 1000);
+    r.Answer(b, 1000);
+    r.states = {{FileKey{kA, c}, Ready::Reading}, {FileKey{kA, a}, Ready::Reading}};
+    r.s.OnWant(1, kA, a);
+    r.s.OnWant(1, kA, b);
+    r.s.OnWant(1, kA, c);
+    r.s.OnWant(1, kA, d);
+    r.s.Tick(1000);
+    check(r.started.size() == 2 && r.started[0].file.id == d && r.started[1].file.id == b && r.s.Queued(1) == 2,
+          "first asks go ahead of repeats, and either kind still being read is stepped over");
+    for (const Host::Stream& st : r.started) r.End(st, true);
+    r.started.clear();
+    r.states.clear();
+    r.s.Tick(1001);
+    check(r.started.size() == 2 && r.started[0].file.id == c && r.started[1].file.id == a && r.s.Queued(1) == 0,
+          "read, the first ask still goes ahead of the older repeat");
 }
 
 // ---- both sides wired to each other ----

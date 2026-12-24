@@ -48,6 +48,10 @@ enum class Landed : uint8_t { Kept, NoRoom, Refuse };
 // downloads were switched off before its stream began.
 enum class Told : uint8_t { Retried, Denied, Refused, Unasked };
 
+// Whether the host can hand a given-out file's bytes over now. Reading: it is still being read, ask again later. Gone: it
+// cannot be had any more.
+enum class Ready : uint8_t { Yes, Reading, Gone };
+
 // What a kind registers.
 struct KindRow {
     uint8_t  number = 0;    // the content policy kind's number, also on the wire
@@ -65,6 +69,9 @@ struct KindRow {
     coop::net::bulk::BytesPtr (*bytesOf)(const Id& id) = nullptr;
     // Game thread, on a client: the kind has the file. Null: only the store of kept files knows.
     bool (*holds)(const Id& id) = nullptr;
+    // Game thread, on the host: asked when the file's stream may go, before bytesOf, and again while it says Reading; the
+    // kind starts whatever read it needs by itself. Null: always Yes.
+    Ready (*readyOf)(const Id& id) = nullptr;
 };
 
 // Why the host will not answer an ask.

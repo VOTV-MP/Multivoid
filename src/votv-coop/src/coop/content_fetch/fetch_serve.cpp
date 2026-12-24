@@ -57,35 +57,45 @@ void FetchServe::Remember_(Slot& s, const FileKey& file) {
     s.sent.insert(file);
 }
 
+// First asks in their order, then repeats in theirs; an ask whose file is still being read is stepped over and stays.
 void FetchServe::Serve_(int slot, uint64_t nowMs) {
     Slot& s = slots_[slot];
-    while (!s.queue.empty() && s.flying.size() < static_cast<size_t>(kStreamsPerSlot)) {
-        auto pick = std::find_if(s.queue.begin(), s.queue.end(), [](const Waiting& w) { return !w.repeat; });
-        if (pick == s.queue.end()) {
-            if (s.tokens == 0) return;
-            pick = s.queue.begin();
-        }
-        const Waiting next = *pick;
-        const uint32_t size = calls_.sizeOf(next.file.kind, next.file.id);
-        if (size != 0 && !calls_.allows(nowMs, slot, next.file.kind, next.file.id, size)) return;
-        const coop::net::bulk::BytesPtr bytes = size != 0 ? calls_.bytesOf(next.file.kind, next.file.id) : nullptr;
-        s.queue.erase(pick);
-        if (!bytes) {   // it was queued because the kind gave it out
-            Deny_(slot, next.file, DenyWhy::NoLongerKept);
-            continue;
-        }
-        s.flying.push_back(Flight{next.file, false, nowMs, 0});
-        if (!calls_.start(slot, s.epoch, next.file.kind, next.file.id, bytes)) {
-            s.flying.pop_back();
-            Deny_(slot, next.file, DenyWhy::SendFailed);
-            continue;
-        }
-        s.flying.back().charge = calls_.spend(nowMs, slot, next.file.kind, next.file.id, bytes->size());
-        lastServed_ = slot;
-        Remember_(s, next.file);
-        if (next.repeat) {
-            --s.tokens;
-            if (s.refillAt == 0) s.refillAt = nowMs;
+    for (const bool repeats : {false, true}) {
+        size_t at = 0;
+        while (at < s.queue.size() && s.flying.size() < static_cast<size_t>(kStreamsPerSlot)) {
+            if (s.queue[at].repeat != repeats) {
+                ++at;
+                continue;
+            }
+            if (repeats && s.tokens == 0) return;
+            const Waiting next = s.queue[at];
+            const uint32_t size = calls_.sizeOf(next.file.kind, next.file.id);
+            if (size != 0 && !calls_.allows(nowMs, slot, next.file.kind, next.file.id, size)) return;
+            const Ready ready = size != 0 && calls_.readyOf ? calls_.readyOf(next.file.kind, next.file.id) : Ready::Yes;
+            if (ready == Ready::Reading) {
+                ++at;
+                continue;
+            }
+            const coop::net::bulk::BytesPtr bytes =
+                size != 0 && ready == Ready::Yes ? calls_.bytesOf(next.file.kind, next.file.id) : nullptr;
+            s.queue.erase(s.queue.begin() + static_cast<std::ptrdiff_t>(at));
+            if (!bytes) {   // it was queued because the kind gave it out
+                Deny_(slot, next.file, DenyWhy::NoLongerKept);
+                continue;
+            }
+            s.flying.push_back(Flight{next.file, false, nowMs, 0});
+            if (!calls_.start(slot, s.epoch, next.file.kind, next.file.id, bytes)) {
+                s.flying.pop_back();
+                Deny_(slot, next.file, DenyWhy::SendFailed);
+                continue;
+            }
+            s.flying.back().charge = calls_.spend(nowMs, slot, next.file.kind, next.file.id, bytes->size());
+            lastServed_ = slot;
+            Remember_(s, next.file);
+            if (next.repeat) {
+                --s.tokens;
+                if (s.refillAt == 0) s.refillAt = nowMs;
+            }
         }
     }
 }

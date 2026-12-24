@@ -126,6 +126,7 @@ void TestKept(Checker& check);
 // The cases of the sink, the host and the two wired to each other (fetch_selftest_wire.cpp).
 void TestSink(Checker& check);
 void TestHost(Checker& check);
+void TestReady(Checker& check);
 void TestPair(Checker& check);
 
 }  // namespace coop::content_fetch::selftest

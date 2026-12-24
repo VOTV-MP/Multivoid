@@ -2,6 +2,8 @@
 // the sender, and a bucket for repeats. A free turn goes round the slots. No global, no engine, no session: bytes, the
 // upload share, the sender and the denial message are calls handed in. Game thread.
 //
+// A file its kind is still reading stays queued and the slot's next ask is looked at.
+//
 // Every ask of an honest guest is answered. It has at most four out and never two for one id in one world, so a second ask
 // for a queued id, one past the queue and one of an unknown kind are dropped. A second ask for an id on its way can be
 // honest: the guest has the whole file and its End has not arrived here. It is marked on the flight: a delivered end
@@ -34,6 +36,7 @@ public:
         std::function<bool(uint8_t kind)> known;
         std::function<uint32_t(uint8_t kind, const Id& id)> sizeOf;   // 0: not given out
         std::function<coop::net::bulk::BytesPtr(uint8_t kind, const Id& id)> bytesOf;   // only once allows() passed
+        std::function<Ready(uint8_t kind, const Id& id)> readyOf;   // after allows(), before bytesOf; unset: Yes
         std::function<void(int slot, uint8_t kind, const Id& id, DenyWhy why)> deny;
         // The host's upload share: whether these bytes may start now, and the charge once they have.
         std::function<bool(uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes)> allows;
