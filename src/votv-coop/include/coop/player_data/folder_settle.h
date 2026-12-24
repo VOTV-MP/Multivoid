@@ -17,7 +17,7 @@ namespace coop::player_data {
 std::wstring ComputedFolder();
 
 // Publishes the folder (coop/player_data/player_data_dir.h). Once, on the boot thread, before the first
-// setting is read.
+// setting is read. A data drill (VOTVCOOP_DATA_DRILL) that names neither variable gets no folder.
 void SettleFolder();
 
 // The computed folder beside the engine's, when the engine answered (`engineSaveGamesDir` with its

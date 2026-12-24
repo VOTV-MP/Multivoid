@@ -57,7 +57,13 @@ std::wstring ComputedFolder() {
 
 void SettleFolder() {
     std::wstring dir = Variable(L"VOTVCOOP_PLAYER_DATA_DIR");
-    if (dir.empty()) dir = ComputedFolder();
+    // The data drill presses "take them" and gives rights: with no folder of its own named it gets none, never the
+    // player's.
+    const std::wstring drill = Variable(L"VOTVCOOP_DATA_DRILL");
+    const bool strayDrill = dir.empty() && !drill.empty() && drill != L"off" &&
+                            Variable(L"VOTVCOOP_LOCALAPPDATA_DRILL").empty();
+    if (strayDrill) UE_LOGW("player_data: the data drill names no folder -- none is opened");
+    else if (dir.empty()) dir = ComputedFolder();
     Publish(dir);
 }
 
