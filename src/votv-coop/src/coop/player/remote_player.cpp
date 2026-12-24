@@ -652,8 +652,8 @@ void RemotePlayer::ApplyToEngine() {
     }
 
     // The head look shows where the remote player is looking: a world look point rebuilt from the
-    // streamed view (the wire yaw plus the camera lead, and the pitch), anchored at the puppet's
-    // head, through the kerfur AnimBP's native lookAt path. The target is camera truth while the
+    // streamed view (the wire yaw plus the camera lead, and the pitch), laid from the puppet's head
+    // bone, through the kerfur AnimBP's native lookAt path. The target is camera truth while the
     // body shows bodyYaw_'s hold, so the body-relative clamps let the head lead until the body
     // catches up. The lead is synthesised here: the source's first-person body follows the camera
     // at once, so it never emerges from the wire.
@@ -662,9 +662,9 @@ void RemotePlayer::ApplyToEngine() {
         const float yawRad   = (curYaw_ + curHeadYawDelta_) * kDeg2Rad;
         const float pitchRad = curPitch_ * kDeg2Rad;
         const float cp = std::cos(pitchRad);
-        ue_wrap::FVector head{};   // actor X/Y + head-Z
-        if (!TryGetHeadPosition(head)) return;   // no anchor this tick: the head keeps its last look
-        constexpr float kLookDist = 500.f;  // any positive distance; LookAt uses the direction
+        ue_wrap::FVector head{};   // the head bone: the name plate's anchor sits above it
+        if (!TryReadHeadBone(head)) return;   // no bone this tick: the head keeps its last look
+        constexpr float kLookDist = 10000.f;  // LookAt uses the direction; far, so a bone's sway barely turns it
         const ue_wrap::FVector worldLook{
             head.X + cp * std::cos(yawRad) * kLookDist,
             head.Y + cp * std::sin(yawRad) * kLookDist,

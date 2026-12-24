@@ -164,7 +164,8 @@ private:
     // under pendingSlot_, so the registry knows the body before its BeginPlay runs.
     static void OnBeforeFinish(void* ctx, void* actor);
 
-    // The head bone of the mesh that renders this peer, as the engine reports it; the two head accessors build on it.
+    // The head bone of the mesh that renders this peer, as the engine reports it; the two head accessors and the
+    // head look build on it.
     bool TryReadHeadBone(ue_wrap::FVector& out) const;
 
     // The owner's burning bit onto this puppet's flame; SetTargetPose is its one caller, so the flame
