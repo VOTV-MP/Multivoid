@@ -3,7 +3,7 @@
 // Gameplay/network layer (principle 7). The label is a screen-space PROJECTION -- the MTA
 // nametag shape: project the head world point to the screen, fade with distance, centre the
 // label on it. The plate is a widget of the game's own UI (ui::nameplate_widget); VOTV never
-// runs the stock HUD canvas, so the widget is placed at the projected point every tick.
+// runs the stock HUD canvas, so the widget is placed at the projected point every frame.
 //
 // This module is the GAME-THREAD half: Update() projects each live remote puppet's
 // head world point to viewport-pixel screen coords via the local player's
@@ -63,6 +63,10 @@ struct Snapshot {
 // no local player. Called UNCONDITIONALLY from the harness tick (~60 Hz) so the
 // snapshot self-clears to empty at the menu (the HUD then auto-hides).
 void Update();
+
+// GAME THREAD, a frame without a tick: the plates of the last Update whose puppet is still valid get their point and
+// what the distance makes of it again. No trace, so `occluded` stays as Update found it, and nothing else is read.
+void PlaceShown();
 
 // Copy the latest snapshot. Safe from ANY thread (the render thread reads it).
 void GetSnapshot(Snapshot& out);

@@ -1,6 +1,7 @@
 // harness/pump.h -- the frame's callback: the mod's session tick, on the game thread once a frame of the
-// game and at most sixty times a second, in the phase the timeline thread set, and the watchdogs that
-// deliberately do not ride inside it. The join's two waits hold the menu's phase.
+// game and at most sixty times a second, in the phase the timeline thread set; in the play phase the frames
+// between two ticks move what is shown (coop/session/frame_step); and the watchdogs that deliberately do
+// not ride inside it. The join's two waits hold the menu's phase.
 
 #pragma once
 

@@ -3,7 +3,7 @@
 // renders through: a mainPlayer_C orphan spawned inert, its per-screen systems stripped, its
 // GameMode pointer nulled and its actor and movement ticks disabled. The puppet's AnimBP reads
 // its own movement component's Velocity for locomotion, and ApplyToEngine writes that field
-// (and MovementMode, which the AnimBP does not read) each tick from the streamed pose, as the
+// (and MovementMode, which the AnimBP does not read) each frame from the streamed pose, as the
 // local player's possessed component does. Engine memory is reached only through ue_wrap.
 
 #pragma once

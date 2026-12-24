@@ -352,6 +352,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/local_grants.cpp
     src/coop/session/grants_sync.cpp
     src/coop/session/net_pump.cpp
+    src/coop/session/frame_step.cpp
     src/coop/session/session_ended.cpp
     src/coop/session/rig_ready.cpp
     src/coop/session/host_world_settle.cpp

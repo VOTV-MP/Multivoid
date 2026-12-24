@@ -457,6 +457,7 @@ void StepDrives() {
     UE_ASSERT_GAME_THREAD("prop_drive_stream::StepDrives");
     const uint64_t nowMs = AD::NowMs();
     for (auto& [eid, dr] : g_drives) {
+        if (!AD::LerpInFlight(dr.d)) continue;   // at rest: nothing to write, so nothing is asked of the engine
         void* actor = dr.d.LiveActor();
         // Whatever the tick has to judge (a dead actor, a hand that took it, simulation switched back on) is left to it.
         if (!actor || coop::prop_drive_host::InAHand(actor)) continue;

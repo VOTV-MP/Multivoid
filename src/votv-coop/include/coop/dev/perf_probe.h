@@ -40,6 +40,7 @@ enum class Bucket {
     PingDraw,       // ping_marks::Tick while a mark lives (harness post)
     Roster,         // roster::Refresh (harness post)
     ObjectLabels,   // ui::object_labels::Tick on a new snapshot (harness post)
+    FrameStep,      // the whole work of a frame between two ticks (harness/pump)
     Count
 };
 

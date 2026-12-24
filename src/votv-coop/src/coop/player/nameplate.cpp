@@ -80,6 +80,23 @@ void Publish(const Snapshot& s) {
     g_snap = s;
 }
 
+// Where `p`'s plate is now: its anchor in `head`, the point projected, and what the distance alone makes of it. False,
+// with `pl` untouched, when the puppet gives no anchor.
+bool PlaceOne(Plate& pl, const RemotePlayer& p, void* pc, const ue_wrap::FVector& viewer, ue_wrap::FVector& head) {
+    if (!p.TryGetPlateAnchor(head)) return false;
+    ue_wrap::FVector2D screen{};
+    const bool inFront = E::ProjectWorldToScreen(pc, head, screen, false);
+    const float dx = head.X - viewer.X, dy = head.Y - viewer.Y, dz = head.Z - viewer.Z;
+    const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+    pl.distCm = dist;
+    pl.alpha = DistanceAlpha(dist);
+    pl.scale = DistanceScale(dist);
+    pl.onScreen = inFront && pl.alpha > 0.02f;
+    pl.x = screen.X;
+    pl.y = screen.Y;
+    return true;
+}
+
 }  // namespace
 
 void Update() {
@@ -122,18 +139,9 @@ void Update() {
                 camera = ue_wrap::FVector{viewer.X, viewer.Y, viewer.Z + 60.f};
         }
 
-        ue_wrap::FVector head{};
-        if (!p->TryGetPlateAnchor(head)) continue;   // no anchor: no plate this pass
-        ue_wrap::FVector2D screen{};
-        const bool inFront = E::ProjectWorldToScreen(pc, head, screen, false);
-
         Plate& pl = snap.plates[snap.count];
-        const float dx = head.X - viewer.X, dy = head.Y - viewer.Y, dz = head.Z - viewer.Z;
-        const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-        pl.distCm = dist;
-        pl.alpha = DistanceAlpha(dist);
-        pl.scale = DistanceScale(dist);
-        pl.onScreen = inFront && pl.alpha > 0.02f;
+        ue_wrap::FVector head{};
+        if (!PlaceOne(pl, *p, pc, viewer, head)) continue;   // no anchor: no plate this pass
         // Occlusion, in the minecraft nametag shape: world geometry between the camera and the head
         // grays the plate. The {WorldStatic, WorldDynamic} set means level geometry, closed doors
         // and props block, while pawns are NEITHER type, so the local body and the puppet itself
@@ -142,8 +150,6 @@ void Update() {
         // one-line traces per tick.
         pl.occluded = pl.onScreen &&
                       ue_wrap::trace::LineBlockedStatDyn(lp, camera, head) == 1;
-        pl.x = screen.X;
-        pl.y = screen.Y;
         pl.flash = p->IsHurtFlashing();
         const float h = std::clamp(p->GetHealth(), 0.f, 1.f);
         // A living peer never reads 0: the fraction decides alive, and a living peer shows at least 1.
@@ -172,6 +178,24 @@ void Update() {
         if (snap.count >= static_cast<int>(coop::players::kMaxPeers)) break;
     }
 
+    Publish(snap);
+}
+
+void PlaceShown() {
+    Snapshot snap;
+    GetSnapshot(snap);
+    if (snap.count <= 0) return;
+    auto& reg = coop::players::Registry::Get();
+    void* const lp = reg.Local();
+    void* const pc = lp ? ue_wrap::world_identity::LocalController() : nullptr;
+    ue_wrap::FVector viewer{};
+    if (!pc || !E::TryGetActorLocation(lp, viewer)) return;
+    for (int i = 0; i < snap.count; ++i) {
+        Plate& pl = snap.plates[i];
+        const RemotePlayer* const p = reg.Puppet(static_cast<uint8_t>(pl.slot));
+        ue_wrap::FVector head{};
+        if (p && p->valid()) PlaceOne(pl, *p, pc, viewer, head);
+    }
     Publish(snap);
 }
 

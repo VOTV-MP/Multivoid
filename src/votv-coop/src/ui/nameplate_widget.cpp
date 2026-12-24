@@ -284,6 +284,17 @@ void Clamp(Plate& p, float& x, float& y, const FVector2D& viewport) {
     HoldOnScreen(p, x, y, viewport);
 }
 
+// Puts the plate at its head's point, held on the screen, written when it moved kMovePx.
+void PutAt(Plate& p, const coop::nameplate::Plate& pl, const FVector2D& viewport, bool haveViewport) {
+    float x = pl.x, y = pl.y;
+    if (haveViewport) Clamp(p, x, y, viewport);
+    if (!coop::dev::nameplate_drill::RedSkipPlace() && (std::fabs(x - p.posX) >= kMovePx || std::fabs(y - p.posY) >= kMovePx)) {
+        U::SetPositionInViewport(p.root, x, y);
+        p.posX = x;
+        p.posY = y;
+    }
+}
+
 // Every row a plate's look depends on tells the next Tick to build the plates again: the spec (and the text size baked into
 // Slate at build) is read once per rebuild, never per frame.
 void SubscribeStyleRows() {
@@ -384,18 +395,27 @@ void Tick() {
         } else if (p.sizeWait > 0) {
             --p.sizeWait;
         }
-        float x = pl->x, y = pl->y;
-        if (haveViewport) Clamp(p, x, y, viewport);
-        if (!coop::dev::nameplate_drill::RedSkipPlace() && (std::fabs(x - p.posX) >= kMovePx || std::fabs(y - p.posY) >= kMovePx)) {
-            U::SetPositionInViewport(p.root, x, y);
-            p.posX = x;
-            p.posY = y;
-        }
+        PutAt(p, *pl, viewport, haveViewport);
         if (p.vis != kVisible) {
             E::SetWidgetVisibility(p.root, kVisible);
             p.vis = kVisible;
         }
         ++p.shown;
+    }
+}
+
+void Place() {
+    if (g_worldChanged.load(std::memory_order_acquire)) return;   // the next Tick forgets the plates
+    coop::nameplate::GetSnapshot(g_snap);
+    FVector2D viewport{};
+    bool haveViewport = false;
+    for (int i = 0; i < g_snap.count; ++i) {
+        const coop::nameplate::Plate& pl = g_snap.plates[i];
+        if (!pl.onScreen || pl.slot < 0 || pl.slot >= kMaxSlots) continue;
+        Plate& p = g_plates[pl.slot];
+        if (p.vis != kVisible || !p.inViewport || !Alive(p)) continue;
+        if (!haveViewport) haveViewport = E::GetViewportSize(viewport);
+        PutAt(p, pl, viewport, haveViewport);
     }
 }
 

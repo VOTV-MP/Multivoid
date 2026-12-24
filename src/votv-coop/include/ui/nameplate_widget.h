@@ -21,6 +21,10 @@ namespace ui::nameplate_widget {
 // Brings every plate to the snapshot coop::nameplate::Update just published. Called from the frame tail right after Update.
 void Tick();
 
+// A frame without a tick, after coop::nameplate::PlaceShown: each plate that is built and shown is moved to its point,
+// and nothing else of it changes. A plate whose head left the view stays where it was until Tick hides it.
+void Place();
+
 // [dev] The widgets of one slot's plate, for the nameplate drill to read what the engine holds. A part the style does not name
 // is null. `healthApplied` is the health the plate last wrote to its health element (-1 before the first write), and
 // `shownTicks` counts the ticks the plate has been placed and visible since it was built.

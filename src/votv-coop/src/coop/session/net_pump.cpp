@@ -22,6 +22,7 @@
 #include "coop/dev/perf_probe.h"
 #include "coop/element/element_deleter.h"
 #include "coop/dispatch/event_feed.h"
+#include "coop/session/frame_step.h"  // NoteTick: whether the frames after this tick may move what is shown
 #include "coop/session/join_beacon.h"
 #include "coop/session/join_curtain_state.h"
 #include "coop/session/join_progress.h"
@@ -358,6 +359,7 @@ void Tick(coop::net::Session& session) {
     // Game thread only: the puppet array and ElementDeleter::Flush are game-thread side tables; one
     // guard at the top covers everything below.
     UE_ASSERT_GAME_THREAD("net_pump::Tick (puppet drive + ElementDeleter::Flush)");
+    coop::frame_step::NoteTick(false);  // the frames after stay still unless this tick reaches its end
     // A session's tick: a stopped session has none. Its end is TearDownSession's, run by whoever stopped
     // it, so a frame run between a stop and that teardown finds nothing to do here.
     if (!session.running()) return;
@@ -780,6 +782,8 @@ void Tick(coop::net::Session& session) {
     // Session events (joins, disconnects) to the feed, and our Join; g_netLocal goes along so
     // remote_prop::OnRelease can dispatch Aprop_C.thrown(player).
     { PP::Scope _s{PP::Bucket::EventFeed}; coop::event_feed::Update(session, g_netLocal.Raw()); }
+
+    coop::frame_step::NoteTick(worldUp && !g_fleeing);
 }
 
 }  // namespace coop::net_pump

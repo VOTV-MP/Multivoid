@@ -26,6 +26,7 @@
 #include "coop/dev/ping_drill.h"
 #include "coop/dev/voice_key_drill.h"
 #include "coop/dev/ping_perf.h"
+#include "coop/dev/perf_probe.h"
 #include "coop/dev/host_tools_drill.h"
 #include "coop/dev/keys_drill.h"
 #include "coop/dev/world_rules_drill.h"
@@ -67,6 +68,7 @@
 #include "coop/player/vidcam_hint.h"
 #include "coop/save/new_save_forget.h"
 #include "coop/session/host_intent.h"
+#include "coop/session/frame_step.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/shutdown.h"
@@ -103,6 +105,7 @@ PlayBody g_play = nullptr;  // written before the callback is registered
 std::atomic<Phase> g_phase{Phase::Off};
 std::mutex         g_body;           // held by the callback while a body runs
 bool               g_scopeHolds = false;  // [dev] red: the outermost scope keeps g_body
+bool               g_frameStepOff = false;  // [dev] red: a frame without a tick does nothing
 int                g_openScopes = 0;      // timeline thread: the red's open scopes
 
 // The barrier of a phase change: taken and let go at once, so a body now running has ended.
@@ -138,14 +141,29 @@ bool PaceDue() {
     return due;
 }
 
-// The frame's callback. It tries the body's mutex, so a phase change under way skips the tick, and reads
-// the phase under it.
+// A frame without a tick, in the play phase: what is shown is moved, and the plates and the ping marks are moved over
+// it, in the order the tick and its tail run them. Nothing is built, read for their look or counted.
+void StepBetweenTicks(coop::net::Session& s) {
+    const coop::dev::perf_probe::Scope perf(coop::dev::perf_probe::Bucket::FrameStep);
+    coop::frame_step::Run(s);
+    coop::ping::ProjectMarks();
+    coop::nameplate::PlaceShown();
+    ui::nameplate_widget::Place();
+    ui::ping_marks::Place();
+}
+
+// The frame's callback: the tick when one is due, else the step between two ticks. It tries the body's mutex, so a
+// phase change under way skips the frame, and reads the phase under it.
 void OnFrame() {
-    if (!PaceDue()) return;
+    const bool due = PaceDue();
     const std::unique_lock<std::mutex> body(g_body, std::try_to_lock);
     if (!body.owns_lock()) return;
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s) return;
+    if (!due) {
+        if (!g_frameStepOff && g_phase.load(std::memory_order_acquire) == Phase::Play) StepBetweenTicks(*s);
+        return;
+    }
     switch (g_phase.load(std::memory_order_acquire)) {
     case Phase::Off:
         return;
@@ -196,6 +214,8 @@ void Start(coop::net::Session* session, PlayBody play) {
     g_scopeHolds = coop::config::ResolveFlag(::coop::config_registry::rows::phase_scope_held);
     if (g_scopeHolds)
         UE_LOGW("pump: RED ARM phase_scope_held -- the outermost quiet scope keeps the frame's tick out");
+    g_frameStepOff = coop::config::ResolveFlag(::coop::config_registry::rows::frame_step_off);
+    if (g_frameStepOff) UE_LOGW("pump: RED ARM frame_step_off -- a frame without a tick moves nothing");
     g_play = play;
     g_session.store(session, std::memory_order_release);
     ue_wrap::game_thread::SetFrameCallback(&OnFrame);

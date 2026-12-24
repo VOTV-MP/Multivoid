@@ -147,6 +147,21 @@ inline void BeginLerpToPose(ActiveDrive& d, const ue_wrap::FVector& nloc,
     d.haveTwoSnaps = true;
 }
 
+// Whether two transforms are within the write gate's epsilons of each other.
+inline bool WithinLerpEps(const ue_wrap::FVector& a, const ue_wrap::FRotator& ar, const ue_wrap::FVector& b,
+                          const ue_wrap::FRotator& br) {
+    const float dl = (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z);
+    const float dr = std::fabs(ue_wrap::NormalizeAxis(ar.Pitch - br.Pitch))
+                   + std::fabs(ue_wrap::NormalizeAxis(ar.Yaw   - br.Yaw))
+                   + std::fabs(ue_wrap::NormalizeAxis(ar.Roll  - br.Roll));
+    return dl < kLerpEpsLocSq && dr < kLerpEpsRotDeg;
+}
+
+// Whether AdvanceLerp still has a way to go: two poses buffered and the written transform short of the newest one.
+inline bool LerpInFlight(const ActiveDrive& d) {
+    return d.isTrashMirror && d.haveTwoSnaps && !WithinLerpEps(d.renderedLoc, d.renderedRot, d.lastLoc, d.lastRot);
+}
+
 // Advance an in-progress lerp one tick (called EVERY tick, not only on a new pose, so the follow is
 // smooth and a stream gap FREEZES at the target rather than dropping). No-op when no lerp is active
 // (frozen) or the actor died. Game thread.
@@ -176,13 +191,7 @@ inline void AdvanceLerp(ActiveDrive& d, uint64_t nowMs) {
         LerpAngle(d.prevRot.Roll,  d.lastRot.Roll,  alpha) };
     // Dirty-gate: skip the SetActorLocation/Rotation (each a ParamFrame heap alloc + ProcessEvent) when
     // neither position nor any axis moved beyond an epsilon since the LAST WRITTEN transform.
-    const float dl = (loc.X - d.renderedLoc.X) * (loc.X - d.renderedLoc.X)
-                   + (loc.Y - d.renderedLoc.Y) * (loc.Y - d.renderedLoc.Y)
-                   + (loc.Z - d.renderedLoc.Z) * (loc.Z - d.renderedLoc.Z);
-    const float dr = std::fabs(ue_wrap::NormalizeAxis(rot.Pitch - d.renderedRot.Pitch))
-                   + std::fabs(ue_wrap::NormalizeAxis(rot.Yaw   - d.renderedRot.Yaw))
-                   + std::fabs(ue_wrap::NormalizeAxis(rot.Roll  - d.renderedRot.Roll));
-    if (dl < kLerpEpsLocSq && dr < kLerpEpsRotDeg) return;   // within epsilon -> no redundant write
+    if (WithinLerpEps(loc, rot, d.renderedLoc, d.renderedRot)) return;   // no redundant write
     E::SetActorLocation(d.actor, loc);
     E::SetActorRotation(d.actor, rot);
     d.renderedLoc = loc;

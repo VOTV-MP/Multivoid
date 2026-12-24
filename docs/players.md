@@ -19,7 +19,7 @@ controller, auto-possession and the AI controller disabled at spawn, the per-scr
 (post-process, microphone, first-person arms) stripped, the game-mode pointer cleared, and both
 the actor tick and the movement-component tick disabled, because a ticking player brain would
 run the whole single-player logic and clobber global camera state. The puppet's animation
-Blueprint reads its own movement component's velocity and mode, and every tick the mod writes
+Blueprint reads its own movement component's velocity and mode, and every frame the mod writes
 those fields from the streamed pose, exactly what the possessed pawn does for the local player,
 so locomotion and leg IK come from the engine with real floor-trace context. Whether an actor
 has a controller is the local-versus-puppet test everywhere in the code
@@ -85,7 +85,7 @@ The receive check scales a pose's velocity down, keeping the pose, when its line
 
 The item in a player's hand is player state, not a world entity: the game destroys and respawns
 the held actor on every hotbar switch. The owner polls its own holding actor and broadcasts the
-class and name on change, and every peer keeps a display-only mirror, placed each tick at the native hold transform and held as the game holds its item: physics
+class and name on change, and every peer keeps a display-only mirror, placed each frame at the native hold transform and held as the game holds its item: physics
 and collision off, `ignoreSave` on so no world save lists it, attached to the puppet's body (`coop/player/hand_item`, `HoldCopy`), and a container's copy takes no slot in the watcher's save (`container_inventory::SkipInit`; drill `carried_drill=display`). Unattached, a held Erie's mirror spawns a live Erie
 and destroys itself; a mirror that does is not built again until the item or the puppet changes `[?]` (drill: `coop/dev/hand_copy_drill`). The flashlight rides the item-activation kind: the receiver toggles
 the puppet's own light and plays a positional click (`coop/player/item_activate`,

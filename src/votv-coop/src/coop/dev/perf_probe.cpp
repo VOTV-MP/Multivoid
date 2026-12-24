@@ -52,6 +52,7 @@ const char* kBucketNames[static_cast<size_t>(Bucket::Count)] = {
     "netPumpTick", "reaper", "localSend", "installObs", "interactable", "weatherConn",
     "itemConn", "trashWatch", "balance", "snapshotDrain", "remoteProp", "puppets",
     "eventFeed", "inputOwner", "nameplate", "ping", "pingDraw", "roster", "objectLabels",
+    "frameStep",
 };
 
 long long QpcFreq() {

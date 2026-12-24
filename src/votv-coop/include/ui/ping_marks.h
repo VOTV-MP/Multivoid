@@ -11,6 +11,10 @@ namespace ui::ping_marks {
 // Brings the widgets to the marks coop::ping::Update just projected. Called from the frame tail right after the other views.
 void Tick();
 
+// A frame without a tick, after coop::ping::ProjectMarks: each mark that is built and shown is moved to its point or to
+// the edge toward it, and an arrow is turned. The ripples become an arrow, or back, at the next Tick.
+void Place();
+
 // [dev] What the drill reads of `slot`'s widget: its root, or null when none is built, and whether it shows an arrow rather
 // than the ripples. False when the widget is not shown.
 bool ShownFor(int slot, void*& outRoot, bool& outArrow);

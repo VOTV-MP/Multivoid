@@ -312,17 +312,22 @@ void DrawSpot(View& v, const coop::ping::Mark& m, float life) {
     Move(v.label, v.labels, 0.f, (kBoxUnits * 0.5f + kRingUnits * m.scale + kLabelGap) * kMarkScale);
 }
 
-// The mark out of view: an arrow at the screen's edge, pointing the way, the distance behind it.
-void DrawArrow(View& v, const coop::ping::Mark& m, float life) {
-    for (int i = 0; i < kRipples; ++i) Opacity(v.ripple[i], v.ripples[i], 0.f);
-    Opacity(v.dot, v.dots, 0.f);
-    Opacity(v.arrow, v.arrows, life * (0.75f + 0.25f * std::sin(m.ageSec * 8.f)));
+// The arrow turned to the mark's way, its tip on the widget's centre.
+void Aim(View& v, const coop::ping::Mark& m) {
     const float angle = std::atan2(m.dirY, m.dirX) * 57.29578f;
     if (std::fabs(angle - v.angle) > 0.5f) {
         v.angle = angle;
         U::SetRenderTransformAngle(v.arrow, angle);
     }
     Move(v.arrow, v.arrows, -m.dirX * kArrowToTip * kMarkScale, -m.dirY * kArrowToTip * kMarkScale);
+}
+
+// The mark out of view: an arrow at the screen's edge, pointing the way, the distance behind it.
+void DrawArrow(View& v, const coop::ping::Mark& m, float life) {
+    for (int i = 0; i < kRipples; ++i) Opacity(v.ripple[i], v.ripples[i], 0.f);
+    Opacity(v.dot, v.dots, 0.f);
+    Opacity(v.arrow, v.arrows, life * (0.75f + 0.25f * std::sin(m.ageSec * 8.f)));
+    Aim(v, m);
     // The label's own half is added along the way back, so a wide distance beside a sideways arrow does not cover it.
     FVector2D size{};
     if (!U::WidgetDesiredSize(v.label, size)) size = FVector2D{};
@@ -339,6 +344,26 @@ FVector2D EdgePoint(const coop::ping::Mark& m, const FVector2D& screen, float in
     const float kx = dx != 0.f ? hx / std::fabs(dx) : 1e9f, ky = dy != 0.f ? hy / std::fabs(dy) : 1e9f;
     const float k = std::min(kx, ky);
     return FVector2D{mid.X + dx * k, mid.Y + dy * k};
+}
+
+bool OnScreen(const coop::ping::Mark& m, const FVector2D& screen) {
+    return m.inFront && m.x >= 0.f && m.y >= 0.f && m.x <= screen.X && m.y <= screen.Y;
+}
+
+// The widget's root at the mark, or at the screen's edge toward it, written when it moved kMovePx.
+void PutRoot(View& v, const coop::ping::Mark& m, const FVector2D& screen, float dpi) {
+    const FVector2D at = OnScreen(m, screen) ? FVector2D{m.x, m.y} : EdgePoint(m, screen, kEdgeUnits * kMarkScale * dpi);
+    if (std::fabs(at.X - v.rootX) < kMovePx && std::fabs(at.Y - v.rootY) < kMovePx) return;
+    U::SetPositionInViewport(v.root, at.X, at.Y);
+    v.rootX = at.X;
+    v.rootY = at.Y;
+}
+
+// The viewport's size and its DPI scale. False when there is no size.
+bool ReadViewport(FVector2D& screen, float& dpi) {
+    if (!E::GetViewportSize(screen)) return false;
+    if (!U::ViewportScale(E::GetWorldContext(), dpi)) dpi = 1.f;
+    return true;
 }
 
 }  // namespace
@@ -386,12 +411,10 @@ void Tick() {
             }
         }
         if (!haveScreen) {
-            if (!E::GetViewportSize(screen)) return;
-            if (!U::ViewportScale(E::GetWorldContext(), dpi)) dpi = 1.f;
+            if (!ReadViewport(screen, dpi)) return;
             haveScreen = true;
         }
-        const bool onScreen = m->inFront && m->x >= 0.f && m->y >= 0.f && m->x <= screen.X && m->y <= screen.Y;
-        const FVector2D at = onScreen ? FVector2D{m->x, m->y} : EdgePoint(*m, screen, kEdgeUnits * kMarkScale * dpi);
+        const bool onScreen = OnScreen(*m, screen);
         const float life = std::clamp((coop::ping::kLifeSec - m->ageSec) / kFadeSec, 0.f, 1.f);
 
         Colour(v, m->colorRGB);
@@ -400,16 +423,32 @@ void Tick() {
         v.arrowShown = !onScreen;
         if (onScreen) DrawSpot(v, *m, life);
         else DrawArrow(v, *m, life);
-        if (std::fabs(at.X - v.rootX) >= kMovePx || std::fabs(at.Y - v.rootY) >= kMovePx) {
-            U::SetPositionInViewport(v.root, at.X, at.Y);
-            v.rootX = at.X;
-            v.rootY = at.Y;
-        }
+        PutRoot(v, *m, screen, dpi);
         if (v.vis != kVisible) {
             E::SetWidgetVisibility(v.root, kVisible);
             v.vis = kVisible;
         }
         g_shown |= 1u << slot;
+    }
+}
+
+void Place() {
+    if (g_worldChanged || g_shown == 0) return;  // after a world change the next Tick forgets the widgets
+    const coop::ping::Marks& marks = coop::ping::Current();
+    FVector2D screen{};
+    bool haveScreen = false;
+    float dpi = 1.f;
+    for (int i = 0; i < marks.count; ++i) {
+        const coop::ping::Mark& m = marks.marks[i];
+        if (m.slot >= kMaxSlots || !(g_shown & (1u << m.slot))) continue;
+        View& v = g_views[m.slot];
+        if (v.vis != kVisible || !Alive(v)) continue;
+        if (!haveScreen) {
+            if (!ReadViewport(screen, dpi)) return;
+            haveScreen = true;
+        }
+        if (v.arrowShown && !OnScreen(m, screen)) Aim(v, m);
+        PutRoot(v, m, screen, dpi);
     }
 }
 
