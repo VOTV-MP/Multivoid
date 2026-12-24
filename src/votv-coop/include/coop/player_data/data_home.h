@@ -24,6 +24,10 @@ std::wstring PathOf(const std::wstring& unit);
 // Settle. Any thread.
 home_seal::Rule SealRuleOf(const std::wstring& unit);
 
+// The two folders the answers name: the mod's and the data folder, "" when there is none. Any thread.
+std::wstring ModFolder();
+std::wstring DataFolder();
+
 // What is still to be told or asked. Any thread.
 Pending ToTell();
 

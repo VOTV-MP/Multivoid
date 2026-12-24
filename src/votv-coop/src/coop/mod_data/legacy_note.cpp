@@ -2,6 +2,8 @@
 
 #include "coop/mod_data/legacy_note.h"
 
+#include "coop/player_data/data_home.h"
+#include "coop/player_data/player_data_dir.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -45,6 +47,25 @@ bool Noted(LegacyFile file, uint32_t h) {
     return false;
 }
 
+// The folder that file's data lives in now, "" when it has none.
+std::wstring HomeOfLegacy(LegacyFile file) {
+    switch (file) {
+    case LegacyFile::Ini:
+    case LegacyFile::IniExample: return coop::data_home::Of(coop::data_home::kIniUnit).folder;
+    case LegacyFile::Servers:
+    case LegacyFile::BanList: return coop::data_home::Of(coop::data_home::kServersUnit).folder;
+    case LegacyFile::SeenPlayers: return coop::data_home::Of(coop::data_home::kSeenPlayersUnit).folder;
+    case LegacyFile::CoopPlayers: {
+        std::wstring data;
+        coop::player_data::Root(data);
+        return data;
+    }
+    case LegacyFile::Thanks:
+    case LegacyFile::IdentityKey: break;
+    }
+    return ue_wrap::paths::ModDataDir();
+}
+
 }  // namespace
 
 void Once(LegacyFile file, const wchar_t* name) {
@@ -60,19 +81,19 @@ void Once(LegacyFile file, const wchar_t* name) {
                 "the game's SaveGames\\multivoid folder", path.c_str());
         return;
     }
-    const std::wstring data = ue_wrap::paths::ModDataDir();
-    if (data.empty()) {
-        UE_LOGI("legacy %ls beside the exe -- ignoring; the mod has no data folder to hold it", name);
+    const std::wstring home = HomeOfLegacy(file);
+    if (home.empty()) {
+        UE_LOGI("legacy %ls beside the exe -- ignoring; there is no folder to hold it", name);
         return;
     }
-    UE_LOGI("legacy %ls beside the exe -- ignoring; this data now lives in %ls", name, data.c_str());
+    UE_LOGI("legacy %ls beside the exe -- ignoring; this data now lives in %ls", name, home.c_str());
 }
 
 void WarnIfNoDataFolder() {
     static std::atomic<bool> warned{false};
     if (!ue_wrap::paths::ModDataDir().empty() || warned.exchange(true)) return;
-    UE_LOGW("data: the mod's data folder is missing (the identity line names the folder) -- every "
-            "setting at its default, nothing saved this session");
+    UE_LOGW("data: the mod's own folder is missing -- what it keeps there (downloads and caches) is not saved "
+            "this session");
 }
 
 }  // namespace coop::legacy_note

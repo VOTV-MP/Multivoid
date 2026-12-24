@@ -500,6 +500,13 @@ std::vector<std::string> ReadForChange(const fs::path& dir, const home_seal::Rul
     return {};
 }
 
+bool AsksForSeal(const fs::path& serverDir, const home_seal::Rule& seal) {
+    if (seal.oldCopy) return false;
+    std::vector<HolderText> texts;
+    LoadReport report;
+    return ReadStoreTexts(serverDir / L"permissions", seal, &texts, &report) == StoreRead::SealedOut;
+}
+
 bool ShouldLoad(const LoadReport& report) { return report.problems.empty() && !report.sealedOut; }
 
 }  // namespace coop::permissions

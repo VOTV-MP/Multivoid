@@ -95,6 +95,10 @@ StoreRead ReadStoreTexts(const std::filesystem::path& dir, const home_seal::Rule
 // one load path: a store read from disk and a store held in memory both go through it.
 LoadReport LoadHolders(const std::vector<HolderText>& texts, Model& m);
 
+// Whether a host is owed the question about `serverDir`'s rights: they are sealed out, and not for being an
+// old copy, which no answer brings back.
+bool AsksForSeal(const std::filesystem::path& serverDir, const home_seal::Rule& seal);
+
 // ReadStoreTexts, then LoadHolders; the read problems come first in the returned report.
 LoadReport LoadStore(const std::filesystem::path& dir, const home_seal::Rule& seal, Model& m);
 

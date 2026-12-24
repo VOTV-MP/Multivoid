@@ -82,6 +82,7 @@ struct Block {
     void* head = nullptr;
     void* body = nullptr;
     void* broken = nullptr;
+    void* brokenText = nullptr;
     Line  lines[kLines];
     void* cheatsBox = nullptr;
     void* cheats = nullptr;
@@ -95,7 +96,7 @@ struct Block {
 
     // What the widgets hold, and the answers they were painted from.
     int rootVis = -1, bodyVis = -1, brokenVis = -1, cheatsVis = -1, runOn = -1, clearOn = -1, cheatsKey = -1;
-    std::optional<std::wstring> headText;
+    std::optional<std::wstring> headText, brokenSaid;
     std::string paintedId;
     uint64_t revision = 0;
     uint32_t moves = 0;
@@ -160,6 +161,17 @@ void PutEnabled(void* button, int& held, bool on) {
 // is compared with the second kept at the paint.
 bool Lapsed(const Block& b) { return b.expiry != 0 && PH::NowSeconds() > b.expiry; }
 
+// Why none of the store is in force.
+const char* ShutText() {
+    switch (PH::StoreSealed()) {
+    case PH::Sealed::Foreign: return l10n::T("The rights of this server came from another PC, so nothing is given.");
+    case PH::Sealed::OldCopy:
+        return l10n::T("The rights here are an old copy, from the mod's folder, so nothing is given.");
+    case PH::Sealed::No: break;
+    }
+    return l10n::T("The rights file cannot be read, so nothing is given.");
+}
+
 // The block's widgets from the store, read only when the player or the permission answers moved or one of them ran out.
 void Paint(Block& b) {
     char text[256];
@@ -178,7 +190,10 @@ void Paint(Block& b) {
     const bool broken = PH::StoreBroken();
     cache::PutVisible(b.body, b.bodyVis, broken ? kCollapsed : kShownVis);
     cache::PutVisible(b.broken, b.brokenVis, broken ? kShownVis : kCollapsed);
-    if (broken) return;
+    if (broken) {
+        cache::PutText(b.brokenText, b.brokenSaid, Wide(ShutText()));
+        return;
+    }
     b.view = PH::RightsOf(b.target.id);
     for (size_t i = 0; i < kLines; ++i) {
         Line& line = b.lines[i];
@@ -508,6 +523,7 @@ bool Build(Place place, void* column, void* donorBtn, void (*repaint)()) {
     E::SetWidgetVisibility(brokenFrame, kCollapsed);
     b.body = body;
     b.broken = brokenFrame;
+    b.brokenText = brokenText;
     if (!BuildColumns(b, body) || !BuildCheatsRow(b, body) || !BuildButtons(b, body, donorBtn)) {
         UE_LOGE("pause_players: the rights block did not build or bind");
         return false;

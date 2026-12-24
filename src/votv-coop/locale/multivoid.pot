@@ -1245,6 +1245,11 @@ msgstr ""
 msgid "Copied"
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "Copied, but this PC hosts server %1$s: %2$s."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_nameplates.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Copy"
 msgstr ""
@@ -1777,6 +1782,11 @@ msgstr ""
 msgid "I am stuck"
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "If you take them, whatever has been made in %s since is kept there, renamed with .replaced and the date."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
 msgstr ""
@@ -1787,6 +1797,11 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "In the world"
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "In use: %s."
 msgstr ""
 
 #: src/ui/host_tools/host_tools_creatures.cpp
@@ -2001,6 +2016,11 @@ msgstr ""
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "Moved before, and there only as an old copy: %s. Its bans are in force; its rights are not."
+msgstr ""
+
 #: src/coop/session/host_state.cpp
 msgid "Multiplayer cancelled: you left the world."
 msgstr ""
@@ -2027,8 +2047,30 @@ msgstr ""
 msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes are not saved."
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+msgid "Multivoid cannot make or read its folder beside your saves, and it has no folder of its own: nothing is saved."
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "Multivoid cannot make or read its folder beside your saves, so it uses the mod's folder instead: %s."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+msgid "Multivoid files"
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+msgid "Multivoid keeps its settings, bans and rights beside your saves, one set for every install on this PC."
 msgstr ""
 
 #: src/ui/bug_report_window.cpp
@@ -2266,7 +2308,12 @@ msgstr ""
 msgid "Not enough space."
 msgstr ""
 
-#: src/ui/content_offer_dialog.cpp
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "Not in use: %s."
+msgstr ""
+
+#: src/ui/content_offer_dialog.cpp src/ui/rights_seal_dialog.cpp
 msgid "Not now"
 msgstr ""
 
@@ -2850,6 +2897,10 @@ msgstr ""
 msgid "Server password"
 msgstr ""
 
+#: src/ui/rights_seal_dialog.cpp
+msgid "Server rights"
+msgstr ""
+
 #: src/coop/session/server_settings_sync.cpp
 #, c-format
 msgid "Server setting changed: %1$s is now %2$s."
@@ -3048,6 +3099,10 @@ msgstr ""
 msgid "Speakers"
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+msgid "Start fresh"
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "Started."
 msgstr ""
@@ -3090,6 +3145,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Take back what I gave"
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+msgid "Take them at the next start"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_rights.cpp
@@ -3718,6 +3777,19 @@ msgstr ""
 msgid "The rights file cannot be read, so nothing is given."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "The rights here are an old copy, from the mod's folder, so nothing is given."
+msgstr ""
+
+#: src/ui/rights_seal_dialog.cpp
+#, c-format
+msgid "The rights of server %s were made on another PC."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "The rights of this server came from another PC, so nothing is given."
+msgstr ""
+
 #: include/coop/permissions/permission_files.h
 msgid "The rights of this server came from another PC. Answer the question on the Players page first."
 msgstr ""
@@ -3876,6 +3948,11 @@ msgstr ""
 msgid "This game has the same player identity as the host, so it cannot join as another player. One Windows account is one player: every game started on it has the same identity, whichever folder it is in. To join, play the second game on a second Windows account."
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgid "This install had others, and they are not in use: %s."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr ""
@@ -3985,6 +4062,10 @@ msgstr ""
 msgid "Time speeds up while sleeping"
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+msgid "To use the others, close the game and copy them over."
+msgstr ""
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr ""
@@ -4084,6 +4165,10 @@ msgstr ""
 msgid "Until someone lifts it"
 msgstr ""
 
+#: src/ui/rights_seal_dialog.cpp
+msgid "Until you use them, only you may run commands. Bans and mutes stay in force."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Up to 1 GB"
 msgstr ""
@@ -4112,6 +4197,10 @@ msgstr ""
 
 #: include/coop/permissions/rights_lines.h
 msgid "Use the 3D printer"
+msgstr ""
+
+#: src/ui/rights_seal_dialog.cpp
+msgid "Use them"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4685,6 +4774,10 @@ msgstr ""
 msgid "Your setting for players' cheats now decides for %s."
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+msgid "Your settings, bans and rights beside the saves are gone. This install still has the ones from before the move."
+msgstr ""
+
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Your turn on this board has ended."
 msgstr ""
@@ -5096,6 +5189,27 @@ msgctxt "button"
 msgid "Open Settings"
 msgstr ""
 
+#: src/ui/data_folder_dialog.cpp
+#, c-format
+msgctxt "data_folder"
+msgid "bans and rights of server %s"
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+msgctxt "data_folder"
+msgid "players seen before"
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+msgctxt "data_folder"
+msgid "remembered servers"
+msgstr ""
+
+#: src/ui/data_folder_dialog.cpp
+msgctxt "data_folder"
+msgid "settings"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "downloaded files"
 msgid "Clear"
@@ -5116,7 +5230,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr ""
 
-#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_folder_dialog.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "hud"
 msgid "OK"
 msgstr ""

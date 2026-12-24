@@ -7,6 +7,8 @@
 #include "coop/content_policy/offer.h"
 #include "coop/dev/content_button_drill.h"   // the drill's red-arm seam
 #include "coop/moderation/ban_list.h"
+#include "coop/moderation/moderation.h"
+#include "coop/permissions/permission_host.h"
 #include "coop/moderation/seen_players.h"
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
@@ -28,6 +30,7 @@
 #include "ui/pause_players/pause_players_records.h"
 #include "ui/pause_players/pause_players_rights.h"
 #include "ui/pause_players/pause_players_state.h"
+#include "ui/rights_seal_dialog.h"
 #include "ui/skin_thumbs.h"
 #include "ui/world_rules_window.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -416,7 +419,12 @@ void OnPlayersClicked(void*, void*) {
     if (!dev::Red("reconcile")) Reconcile();   // the drill's red skips it
     if (!g_pageBuilt && !BuildAndAttach(menu)) return;
     void* const sw = Switcher(menu);
-    if (g_owner.Show(sw, g_pageBuilt) == NS::PageOwner::ShowResult::Shown) OpenWork();
+    if (g_owner.Show(sw, g_pageBuilt) != NS::PageOwner::ShowResult::Shown) return;
+    OpenWork();
+    // The refusal of an edit names this page: the host is asked here for as long as the rights are sealed out.
+    if (coop::moderation::HostedSessionRunning() &&
+        coop::permissions::host::StoreSealed() == coop::permissions::host::Sealed::Foreign)
+        ui::rights_seal_dialog::AskIfSealed();
 }
 
 bool InSession() {

@@ -37,6 +37,14 @@ home_seal::Rule SealRuleOf(const std::wstring& unit) {
     return SealRuleIn(g_table, unit);
 }
 
+std::wstring ModFolder() {
+    return g_settled.load(std::memory_order_acquire) ? g_table.mod : std::wstring();
+}
+
+std::wstring DataFolder() {
+    return g_settled.load(std::memory_order_acquire) ? g_table.data : std::wstring();
+}
+
 Pending ToTell() {
     if (!g_settled.load(std::memory_order_acquire)) return {};
     std::lock_guard<std::mutex> hold(g_mu);

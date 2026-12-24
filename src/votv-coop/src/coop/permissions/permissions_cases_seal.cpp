@@ -72,6 +72,10 @@ void RunSealCases(CheckSink& sink, const std::filesystem::path& scratch) {
     sink.Check(ReadThrice(scratch, "unjudged", "another", {false, false, "pc"}).loaded,
                "seal: rights in the mod's own folder are not judged");
 
+    sink.Check(AsksForSeal(scratch / "seal" / "foreign", judged) && !AsksForSeal(scratch / "seal" / "mine", judged) &&
+                   !AsksForSeal(scratch / "seal" / "old-copy", {false, true, "pc"}),
+               "seal: the question is owed for sealed out rights, and not for an old copy");
+
     const std::filesystem::path empty = scratch / "seal" / "empty";
     std::error_code ec;
     std::filesystem::create_directories(empty, ec);

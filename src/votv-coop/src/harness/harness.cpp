@@ -109,6 +109,7 @@
 #include "ui/pause_players/pause_players.h"
 #include "ui/native_surface.h"
 #include "ui/content_offer_dialog.h"
+#include "ui/data_folder_dialog.h"
 #include "ui/bug_report_window.h"
 #include "ui/end_reason_dialog.h"
 #include "ui/game_build_dialog.h"
@@ -710,6 +711,7 @@ void Start() {
     ui::bug_report_window::Install();   // follows the report's status from before the first one
     ui::game_build_dialog::Init();
     ui::settings_check_dialog::Init();   // after the game build popup, which the kit then shows first
+    ui::data_folder_dialog::Init();      // after the settings check, which the kit then shows first
     ui::content_offer_dialog::Init();
     // The door the browser and the code window press Open Settings through: the opener listens for the settings sections and their
     // Back, and fills it.
