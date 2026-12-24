@@ -15,6 +15,7 @@ const char* RefusalName(Refusal why) {
     case Refusal::OutOfRange: return "a coordinate past 1000 cm";
     case Refusal::BadIndex: return "a face index out of range";
     case Refusal::ShortFace: return "a face of under 3 corners";
+    case Refusal::TooManyCorners: return "a face of too many corners";
     case Refusal::TooManyVertices: return "too many vertices";
     case Refusal::TooManyTriangles: return "too many triangles";
     case Refusal::TooManySections: return "too many sections";
@@ -23,6 +24,7 @@ const char* RefusalName(Refusal why) {
     case Refusal::TooManyHulls: return "too many UCX_ objects";
     case Refusal::HullVertices: return "too many vertices in a UCX_ object";
     case Refusal::HullTriangles: return "too many triangles in a UCX_ object";
+    case Refusal::NoVisibleFace: return "no face outside the UCX_ objects";
     case Refusal::TooManyMaterials: return "too many materials";
     case Refusal::TooManyFilters: return "too many texture filters";
     case Refusal::BadMagic: return "not a model file";

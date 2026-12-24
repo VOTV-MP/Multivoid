@@ -161,6 +161,7 @@ void PictureRows(Checker& check) {
 namespace {
 
 const char* const kObj = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+const char* const kRawObj = "v 0.0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";  // kObj as its reader does not write it
 
 Entry Text(Role role, const std::string& text) {
     Entry e;
@@ -251,7 +252,7 @@ void FileRows(Checker& check) {
     wrong = mtl;
     wrong.rawBytes = 70000;
     check.Is(Read(File({obj, wrong})), Refusal::TooLarge, "an mtl announced over its bound");
-    check.Is(Read(File({Text(Role::Obj, "v 0.0 0 0\n")})), Refusal::NotCanonical, "an obj not as its reader writes it");
+    check.Is(Read(File({Text(Role::Obj, kRawObj)})), Refusal::NotCanonical, "an obj not as its reader writes it");
     check.Is(Read(File({obj, Text(Role::Cfg, "foo=1\n")})), Refusal::NotCanonical, "a cfg with an unknown line");
     check.Is(Read(File({obj, mtl})), Refusal::MtlMismatch, "an mtl the obj does not name");
     check.Is(Read(File({Text(Role::Obj, "mtllib m.mtl\n" + std::string(kObj))})), Refusal::MtlMismatch,
@@ -267,7 +268,7 @@ void FileRows(Checker& check) {
     // The sum is judged from the headers, before the texts: a header alone says the size, and the obj behind it, not as
     // its reader writes it, answers once the pictures have passed.
     const Data square = Png({kTextureMaxSide, kTextureMaxSide, 8, 6, 0}, {0});
-    std::vector<Entry> full = {Text(Role::Obj, "v 0.0 0 0\n"), Picture8("a", square), Picture8("b", square),
+    std::vector<Entry> full = {Text(Role::Obj, kRawObj), Picture8("a", square), Picture8("b", square),
                                Picture8("c", square), Picture8("d", square)};
     check.Is(Read(File(full)), Refusal::NotCanonical, "textures of 16,777,216 pixels pass the sum");
     full.push_back(Picture8("e", Zeros(1, 1)));

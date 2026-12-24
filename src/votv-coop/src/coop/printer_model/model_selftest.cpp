@@ -102,7 +102,7 @@ void ObjRows(Checker& check) {
     check(ReadObj(cube, false, again) == Refusal::None && again.text == canonical.substr(13),
           "with no mtl in the folder the mtllib line is gone");
     check(FirstMtllib(cube) == "a b.mtl", "the first mtllib names its file, spaces and all");
-    check.Is(Obj("o\ng\nusemtl\n"), Refusal::None, "empty o, g and usemtl names are kept");
+    check.Is(Obj(std::string(kThree) + "o\ng\nusemtl\nf 1 2 3\n"), Refusal::None, "empty o, g and usemtl names are kept");
 
     const std::string three = kThree;
     check.Is(Obj(three + "f 1 2\n"), Refusal::ShortFace, "a face of 2 corners");
@@ -110,7 +110,7 @@ void ObjRows(Checker& check) {
     check.Is(Obj("v 1e39 0 0\n"), Refusal::BadNumber, "1e39 is past a float");
     check.Is(Obj("vt 0 inf\n"), Refusal::BadNumber, "an infinity");
     check.Is(Obj("v 1,5 0 0\n"), Refusal::BadNumber, "a comma for a point");
-    check.Is(Obj("v 1000 -1000 0\n"), Refusal::None, "a coordinate at 1000 cm");
+    check.Is(Obj("v 1000 -1000 0\nv 0 0 0\nv 0 1 0\nf 1 2 3\n"), Refusal::None, "a coordinate at 1000 cm");
     check.Is(Obj("v 1001 0 0\n"), Refusal::OutOfRange, "a coordinate past 1000 cm");
     check.Is(Obj("v 1 2\n"), Refusal::BadLine, "a vertex of two values");
     check.Is(Obj("s x\n"), Refusal::BadLine, "a smoothing group that is no number");
@@ -133,8 +133,9 @@ void ObjRows(Checker& check) {
     check.Is(Obj(groups), Refusal::TooManyGroupLines, "4097 usemtl lines");
 
     const std::string hull = three + "o UCX_a\n";
-    check(ReadObj(hull + Fan(514), false, out) == Refusal::None && out.hulls == 1 && out.sections == 0,
-          "a UCX_ object of 512 triangles, which is no section");
+    const std::string body = "o body\nf 1 2 3\n";  // the visible face every taken model has
+    check(ReadObj(hull + Fan(514) + body, false, out) == Refusal::None && out.hulls == 1,
+          "a UCX_ object of 512 triangles");
     check.Is(Obj(hull + Fan(515)), Refusal::HullTriangles, "a UCX_ object of 513 triangles");
     check.Is(Obj(hull + Fan(300) + "g part\n" + Fan(300)), Refusal::HullTriangles,
              "a g line inside a UCX_ object does not end it");
@@ -146,7 +147,7 @@ void ObjRows(Checker& check) {
     check.Is(Obj(hulls), Refusal::TooManyHulls, "17 UCX_ objects");
     std::string same = kThree;
     for (uint32_t i = 0; i < kObjMaxHulls; ++i) same += "o UCX_a\nf 1 2 3\n";
-    check.Is(Obj(same), Refusal::None, "16 o lines of one UCX_ name with faces");
+    check.Is(Obj(same + body), Refusal::None, "16 o lines of one UCX_ name with faces");
     check.Is(Obj(same + "o UCX_a\nf 1 2 3\n"), Refusal::TooManyHulls, "17 o lines of one UCX_ name with faces");
 
     check.Is(Obj(Parts(32, false)), Refusal::None, "32 o lines with faces");
@@ -156,8 +157,23 @@ void ObjRows(Checker& check) {
     check.Is(Obj(Parts(32, false) + "o bare\no UCX_a\nf 1 2 3\ng in\nf 1 2 3\n"), Refusal::None,
              "neither a line with no face nor one of a UCX_ object counts");
 
+    std::string materials = kThree;
+    for (int i = 0; i < 33; ++i) materials += "usemtl UCX_" + std::to_string(i) + "\nf 1 2 3\n";
+    check.Is(Obj(materials), Refusal::TooManySections, "33 usemtl names that start UCX_");
+    std::string idle = kThree;
+    for (int i = 0; i < 100; ++i) idle += "usemtl m" + std::to_string(i) + "\n";
+    check(ReadObj(idle + "f 1 2 3\n", false, out) == Refusal::None && out.sections == 1, "a usemtl with no face is no section");
+    check(ReadObj(three + "g UCX_box\nf 1 2 3\no body\n" + Fan(515), false, out) == Refusal::None && out.hulls == 1,
+          "an o line ends the g name before it");
+    check(ReadObj(three + Fan(kObjMaxFaceCorners), false, out) == Refusal::None &&
+              ReadObj(out.text, false, again) == Refusal::None && again.text == out.text,
+          "a face of 1024 corners reads back");
+    check.Is(Obj(three + Fan(kObjMaxFaceCorners + 1)), Refusal::TooManyCorners, "a face of 1025 corners");
+    check.Is(Obj(""), Refusal::NoVisibleFace, "an empty obj");
+    check.Is(Obj(hull + "f 1 2 3\n"), Refusal::NoVisibleFace, "faces of a UCX_ object alone");
+
     std::string many = kThree;
-    for (int i = 0; i < 20; ++i) many += Fan(10002);
+    for (int i = 0; i < 200; ++i) many += Fan(1002);
     check(ReadObj(many, false, out) == Refusal::None && out.triangles == kObjMaxTriangles, "200,000 triangles");
     check.Is(Obj(many + "f 1 2 3\n"), Refusal::TooManyTriangles, "200,001 triangles");
     std::string uvs;
@@ -221,6 +237,8 @@ void CfgRows(Checker& check) {
     check(ReadCfg("explotano=5\nfoo=1\nno equals\nfilter_bump_a=1\nfilter_diffuse_..\\x=1\nhealth=5\n", out) == Refusal::None &&
               out == "health=5\n",
           "explotano and unknown lines are dropped");
+    check(ReadCfg("filter_diffuse_a=b=0\nhealth=5\n", out) == Refusal::None && out == "health=5\n",
+          "a filter line with a second = is dropped");
     check.Is(ReadCfg("health=nan\n", out), Refusal::BadNumber, "a health of NaN");
     check.Is(ReadCfg("lamp_intensity=\n", out), Refusal::BadNumber, "a key with no number");
     check.Is(ReadCfg("lamp_color=(R=1,G=1)\n", out), Refusal::BadLine, "a colour with no blue");

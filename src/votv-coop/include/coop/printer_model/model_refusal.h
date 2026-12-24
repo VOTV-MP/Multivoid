@@ -19,6 +19,7 @@ enum class Refusal : uint8_t {
     OutOfRange,         // a coordinate past 1000 cm
     BadIndex,
     ShortFace,          // under 3 corners
+    TooManyCorners,     // of one face
     TooManyVertices,    // v, vt or vn
     TooManyTriangles,
     TooManySections,
@@ -27,6 +28,7 @@ enum class Refusal : uint8_t {
     TooManyHulls,       // UCX_ objects
     HullVertices,       // of one UCX_ object
     HullTriangles,      // of one UCX_ object
+    NoVisibleFace,      // no face outside the UCX_ objects
     // the mtl and the cfg
     TooManyMaterials,
     TooManyFilters,

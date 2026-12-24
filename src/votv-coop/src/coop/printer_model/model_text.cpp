@@ -49,6 +49,9 @@ class Reader {
 public:
     Reader(bool keepMtllib, ObjText& out) : keepMtllib_(keepMtllib), out_(out) {}
 
+    // After the last line: a model with no visible face builds nothing in the game.
+    Refusal End() const { return visible_ ? Refusal::None : Refusal::NoVisibleFace; }
+
     Refusal Line(std::string_view line) {
         std::string_view rest = line;
         const std::string_view word = NextWord(rest);
@@ -109,6 +112,8 @@ private:
     Refusal Face(std::string_view rest) {
         corners_.clear();
         for (std::string_view word = NextWord(rest); !word.empty(); word = NextWord(rest)) {
+            // Negative indices grow when written: a face this long still fits a line its reader takes.
+            if (corners_.size() >= kObjMaxFaceCorners) return Refusal::TooManyCorners;
             Corner c;
             const Refusal why = ParseCorner(word, c);
             if (why != Refusal::None) return why;
@@ -125,6 +130,15 @@ private:
             if (!h && ++objects_ > kObjMaxObjects) return Refusal::TooManyObjects;
             partOpen_ = false;
         }
+        // A usemtl name counts at its first face, a UCX_ one too: that prefix means a hull on a model's name alone.
+        if (materialOpen_) {
+            materialOpen_ = false;
+            if (sections_.insert(material_).second) {
+                if (sections_.size() > kObjMaxSections) return Refusal::TooManySections;
+                out_.sections = static_cast<uint32_t>(sections_.size());
+            }
+        }
+        if (!h) visible_ = true;
         if (h) {
             if (triangles > kObjMaxHullTriangles - h->triangles) return Refusal::HullTriangles;
             h->triangles += static_cast<uint32_t>(triangles);
@@ -157,14 +171,14 @@ private:
         if (object) {
             sawO_ = true;
             object_ = name;
+            group_ = {};  // the importer's: an o line ends the g name before it
         } else if (group) {
             if (!sawG_) firstGroup_ = name;
             sawG_ = true;
             group_ = name;
-        }
-        if (!object && !IsCollisionName(name) && sections_.insert(name).second) {
-            if (sections_.size() > kObjMaxSections) return Refusal::TooManySections;
-            out_.sections = static_cast<uint32_t>(sections_.size());
+        } else {
+            material_ = name;
+            materialOpen_ = true;
         }
         if ((object || group) && IsCollisionName(name) &&
             std::none_of(hulls_.begin(), hulls_.end(), [name](const Hull& h) { return h.name == name; })) {
@@ -211,9 +225,12 @@ private:
     bool partOpen_ = false;  // an o or g line with no face after it yet
     bool sawO_ = false, sawG_ = false;
     std::string_view object_, group_, firstGroup_;  // views into the input
+    std::string_view material_;              // the last usemtl line's name
+    bool materialOpen_ = false;              // with no face after it yet
     std::unordered_set<std::string_view> sections_;
     std::vector<Hull> hulls_;
     std::vector<Corner> corners_;
+    bool visible_ = false;                   // a face outside the UCX_ objects
 };
 
 Refusal Read(std::string_view raw, bool keepMtllib, ObjText& out) {
@@ -228,7 +245,7 @@ Refusal Read(std::string_view raw, bool keepMtllib, ObjText& out) {
         if (why != Refusal::None) return why;
         if (out.text.size() > kObjMaxBytes) return Refusal::TooLarge;
     }
-    return Refusal::None;
+    return reader.End();
 }
 
 }  // namespace

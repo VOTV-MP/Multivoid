@@ -199,10 +199,12 @@ public:
     }
 
 private:
-    // "<type>_<name>=<value>". A line of another type, with no '=', or whose name no texture can have, is an unknown line.
+    // "<type>_<name>=<value>". A line of another type, without exactly one '=', or whose name no texture can have, is an
+    // unknown line.
     Refusal FilterLine(std::string_view rest) {
         const size_t eq = rest.find('=');
-        if (eq == std::string_view::npos) return Refusal::None;
+        // The game cuts at the first =, so a line with a second one reaches no texture there: unknown here too.
+        if (eq == std::string_view::npos || rest.find('=', eq + 1) != std::string_view::npos) return Refusal::None;
         const std::string_view full = rest.substr(0, eq);
         const size_t cut = full.find('_');
         if (cut == std::string_view::npos) return Refusal::None;
