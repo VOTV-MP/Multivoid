@@ -4,6 +4,7 @@
 // INVALID. What ends each arm in FAIL:
 //   done     the saw cuts on the client's copy and asks nothing (red: the row hacksaw_request_off), the copy goes by its
 //            own act, a scrap is born of a client, the peers count different scraps, or the spill is not once.
+//   moving   as `done`, on a desk the host keeps hopping: the saw does not start (red: the row hacksaw_moving_off).
 //   refused  the host answers Done to a cut it was to refuse, the desk goes, or the saw does not end its cut.
 //   held     a saw's ask for a desk the host holds is not refused, the desk leaves the host's hand or goes, or scrap is
 //            born. The guest does not aim: its trace goes through its copy of a prop the host holds, so no guest can aim at
@@ -36,6 +37,7 @@
 // How to run each, as mp.py arguments (give every run its own VOTVCOOP_CAN_DIR):
 //   VOTVCOOP_RUN_HACKSAW=1 VOTVCOOP_CAN_DIR=<folder> mp.py smoke --done-marker "rig: VERDICT hacksaw PASS" --duration 600
 //   done      as above; its red adds  --client-config hacksaw_request_off=1
+//   moving    VOTVCOOP_HACKSAW_ARM=moving; its red adds  --client-config hacksaw_moving_off=1
 //   refused   VOTVCOOP_HACKSAW_ARM=refused  and  --host-config sawn_refuse_all=1
 //   held      VOTVCOOP_HACKSAW_ARM=held
 //   two       VOTVCOOP_HACKSAW_ARM=two  and  --clients 2
@@ -64,7 +66,9 @@ bool ClientCuts(const fs::Target& t, bool expectRefusal) {
     const uint32_t asked = cb::AskedCount();
     const uint32_t refused = cb::RefusedAnswerCount();
     const uint32_t done = cb::DoneAnswerCount();
-    if (!hd::StartCut(t)) return false;
+    const bool moving = Arm() == "moving";
+    if (moving && !hd::WaitMoving(t)) return false;
+    if (!hd::StartCut(t, moving)) return false;
     int polls = 0;
     if (!fs::Wait("the saw asks the host, or the prop goes, or the saw ends its cut", fs::kStepSec, [&] {
             if (polls++ % 50 == 0) {
@@ -231,6 +235,7 @@ void RunHost() {
         UE_LOGI("hacksaw: DONE on host (%s arm)", arm.c_str());
         return;
     }
+    if (arm == "moving" && !hd::KeepMoving(t)) return;
     hd::Reading mine;
     if (!hd::Watch("HOST", t, before, nullptr, nullptr, mine)) return;
     PS::Mark("host_result", hd::Show(mine));
@@ -263,7 +268,7 @@ DWORD WINAPI HacksawThread(LPVOID /*arg*/) {
     } else if (s_arm == "late") {
         if (IsClientRole()) hd::RunLateClient();
         else hd::RunLateHost();
-    } else if (s_arm != "done" && s_arm != "refused" && s_arm != "held") {
+    } else if (s_arm != "done" && s_arm != "moving" && s_arm != "refused" && s_arm != "held") {
         fs::Verdict(RV::Outcome::Invalid, "VOTVCOOP_HACKSAW_ARM names no arm");
     } else if (IsClientRole()) {
         RunClient();

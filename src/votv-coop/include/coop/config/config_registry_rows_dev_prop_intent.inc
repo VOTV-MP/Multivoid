@@ -53,6 +53,8 @@ CFG_FLAG(hacksaw_request_off, "hacksaw_request_off", "dev", false, "VOTVCOOP_HAC
 CFG_FLAG(hacksaw_gone_off, "hacksaw_gone_off", "dev", false, "VOTVCOOP_HACKSAW_GONE_OFF",
     "Developer (a client): a saw whose target is gone before its cut was asked runs its own body, as the game would (the "
     "hacksaw drill's late red).")
+CFG_FLAG(hacksaw_moving_off, "hacksaw_moving_off", "dev", false, "VOTVCOOP_HACKSAW_MOVING_OFF",
+    "Developer (a client): the saw does not start on a thing the host's stream moves (the hacksaw drill's moving red).")
 CFG_FLAG(sawn_refuse_all, "sawn_refuse_all", "dev", false, "VOTVCOOP_SAWN_REFUSE_ALL",
     "Developer (the host): every cut a client asks of the host is refused, with the reason that its call did not run, so "
     "the client's saw answers with the game's own hint and ends its cut (the hacksaw drill's refused arm).")

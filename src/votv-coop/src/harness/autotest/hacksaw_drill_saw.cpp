@@ -7,6 +7,7 @@
 #include "coop/element/registry.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_drive_stream.h"
 #include "coop/props/prop_echo_suppress.h"
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/prop.h"
@@ -19,6 +20,9 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"  // DestroyActor
+#include "ue_wrap/engine/engine_physics.h"
+
+#include <windows.h>
 
 #include <cstdint>
 #include <sstream>
@@ -33,6 +37,8 @@ namespace RV = coop::rig_verdict;
 constexpr const wchar_t* kDeskPath = L"/Game/objects/prop_container_desk.prop_container_desk_C";
 constexpr const wchar_t* kDiscPath = L"/Game/objects/prop_floppyDisc_R.prop_floppyDisc_R_C";
 constexpr float kNearCm = 400.f;
+constexpr ULONGLONG kHopEveryMs = 100;
+constexpr float kHopCmS = 40.f;   // a hop of under a centimetre: the desk stays under the saw's aim
 constexpr float kNextTickSec = 0.001f;   // a cut this long is completed by one tick
 
 void* g_saw = nullptr;  // the saw in this peer's hand, from TakeSaw to the cut
@@ -134,37 +140,56 @@ bool TakeSaw(bool client) {
     return true;
 }
 
-bool StandsLoose(const fs::Target& t) {
-    return fs::Wait("the desk at rest and loose on this peer", 60, [&t] {
-        bool loose = false;
-        fs::OnGameThread([&] {
-            void* prop = fs::FindProp(t);
-            void* mesh = prop ? ue_wrap::prop::GetStaticMesh(prop) : nullptr;
-            loose = mesh && ue_wrap::engine::IsComponentSimulatingPhysics(mesh);
-        });
-        return loose;
+bool WaitMoving(const fs::Target& t) {
+    return fs::Wait("the host's stream moves this peer's copy of the desk", 60, [&t] {
+        bool parked = false;
+        fs::OnGameThread([&] { parked = coop::prop_drive_stream::IsParked(fs::FindProp(t)); });
+        return parked;
     });
 }
 
-bool FireCut(const fs::Target& t, float seconds) {
-    bool started = false, took = false, runs = false;
+bool KeepMoving(const fs::Target& t) {
+    ULONGLONG last = 0;
+    return fs::Wait("the client's cut of the moving desk", fs::kStepSec, [&] {
+        bool gone = false;
+        const ULONGLONG now = ::GetTickCount64();
+        const bool hop = now - last >= kHopEveryMs;
+        fs::OnGameThread([&] {
+            void* prop = fs::FindProp(t);
+            gone = prop == nullptr;
+            void* mesh = prop && hop ? ue_wrap::prop::GetStaticMesh(prop) : nullptr;
+            if (mesh) ue_wrap::engine::SetComponentLinearVelocity(mesh, 0.f, 0.f, kHopCmS);
+        });
+        if (hop) last = now;
+        return gone;
+    });
+}
+
+bool FireCut(const fs::Target& t, float seconds, bool moving) {
+    bool started = false, took = false, runs = false, parked = false;
     fs::OnGameThread([&] {
         void* me = coop::players::Registry::Get().Local();
         void* prop = fs::FindProp(t);
         void* fn = g_saw && R::IsLive(g_saw) ? R::FindDispatchFunctionCached(R::ClassOf(g_saw), L"playerHandUse_LMB") : nullptr;
         ue_wrap::ParamFrame f(fn);
+        parked = prop && coop::prop_drive_stream::IsParked(prop);
+        if (moving && !parked) return;
         started = me && prop && fn && f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(g_saw, f);
         if (!started) return;
         // The saw's start of a cut, once its gates pass, sets `time` from the prop's volume and material (the Blueprint, at
         // the label after its gates): a drill sets the duration it wants after it.
         const float own = SawFloat(L"time");
         WriteField<float>(g_saw, L"time", seconds);
-        UE_LOGI("hacksaw: the saw started its cut: its time after the start was %.1f s (set to %.1f), sawingProp %p, "
-                "complete %.2f", own, seconds, prop, SawFloat(L"complete"));
+        UE_LOGI("hacksaw: the saw's use ran: its time after it is %.1f s (set to %.1f), sawingProp %p, complete %.2f, the "
+                "host's stream moves the desk: %d", own, seconds, prop, SawFloat(L"complete"), parked ? 1 : 0);
         LogStartGates(prop);
         took = SawTarget() != nullptr;
         runs = BoolCall(g_saw, L"IsActorTickEnabled") == 1;
     });
+    if (moving && !parked) {
+        fs::Verdict(RV::Outcome::Invalid, "'%ls' came to rest before the cut", t.cls.c_str());
+        return false;
+    }
     if (!started) {
         fs::Verdict(RV::Outcome::Invalid, "the saw's playerHandUse_LMB did not run on '%ls'", t.cls.c_str());
         return false;
@@ -174,13 +199,14 @@ bool FireCut(const fs::Target& t, float seconds) {
         return false;
     }
     if (!runs) {
-        fs::Verdict(RV::Outcome::Invalid, "the saw's own gates refused '%ls' (its tick stayed off)", t.cls.c_str());
+        fs::Verdict(parked ? RV::Outcome::Fail : RV::Outcome::Invalid, "the saw's own gates refused '%ls'%s (its tick stayed "
+                    "off)", t.cls.c_str(), parked ? " while the host's stream moves it" : "");
         return false;
     }
     return true;
 }
 
-bool StartCut(const fs::Target& t) { return StandsLoose(t) && fs::AimAt(t) && FireCut(t); }
+bool StartCut(const fs::Target& t, bool moving) { return fs::AimAt(t) && FireCut(t, kCutSec, moving); }
 
 float SawFloatNow(const wchar_t* name) {
     float v = -1.f;

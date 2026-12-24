@@ -22,9 +22,9 @@ class Session;
 
 namespace coop::props::hacksaw_cut {
 
-// On a client session, or a host's with a guest in it, register the watches on the saw's ReceiveTick and completeSaw
-// (the script gate's name watches). Called every load tick; one attempt per watch, and a give-up retires every watch
-// that did register, so the saw runs wholly native.
+// On a client session, or a host's with a guest in it, register the watches on the saw's ReceiveTick, completeSaw and
+// playerHandUse_LMB (the script gate's name watches). Called every load tick; one attempt per watch, and a give-up
+// retires every watch that did register, so the saw runs wholly native.
 void Install(coop::net::Session* session);
 
 // CLIENT: the host made the cut of the prop keyed `propKey` (container_break, op 3), or refused it (op 2).
@@ -38,7 +38,8 @@ uint32_t GoneTargetCancels();
 uint32_t TickCalls();
 uint32_t TickCancels();
 
-// Forgets the cut when the world changes. Game thread.
+// Puts back a copy the saw's start set simulating when its POST was skipped, and forgets the cut when the world changes.
+// Game thread.
 void Tick();
 
 // The session ended: the counts are said and the cut is forgotten.

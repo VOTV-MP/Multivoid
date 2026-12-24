@@ -44,7 +44,7 @@ bool ArmedAtDesk(int slot, fs::Target& t) {
         fs::Verdict(RV::Outcome::Invalid, "client %d could not walk to the desk", slot);
         return false;
     }
-    return TakeSaw(true) && StandsLoose(t);
+    return TakeSaw(true);
 }
 
 // CLIENT: its slot, said ready to the host. False after a verdict.

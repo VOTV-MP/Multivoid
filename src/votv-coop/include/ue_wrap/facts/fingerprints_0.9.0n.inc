@@ -661,6 +661,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_grunt_c", L"bndevt__prop_grunt_damagesphere_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", L"prop_grunt_c.bndevt__prop_grunt_damagesphere_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x9e1fcd8674a0a72eull},
     {L"prop_grunt_c", L"receivedphyiscsdamage", L"prop_grunt_c.receivedphyiscsdamage", 0x33e64932793554c4ull, 0xdd88288af12dc095ull},
     {L"prop_hacksaw_c", L"completesaw", L"prop_hacksaw_c.completesaw", 0x6a2d5d90ab51fa2dull, 0xdf7abbab8e3dca17ull},
+    {L"prop_hacksaw_c", L"playerhanduse_lmb", L"prop_hacksaw_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0x5bf055671a834e68ull},
     {L"prop_hacksaw_c", L"receivetick", L"prop_hacksaw_c.receivetick", 0x6082ffdfa2cda429ull, 0x5b4cec17a48fca73ull},
     {L"prop_igp_c", L"microwave", L"prop_igp_c.microwave", 0xcfef0b5cd644a379ull, 0xbae304169f6ef2ceull},
     {L"prop_inator_c", L"playerhanduse_lmb", L"prop_inator_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0x351d8ec903d488d4ull},
