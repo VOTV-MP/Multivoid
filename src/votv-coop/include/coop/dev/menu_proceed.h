@@ -27,4 +27,7 @@ bool Armed();
 // where it logs MENU-SHOT READY). Any thread.
 bool Ready();
 
+// True once an armed helper has given up: the main menu will not come up staged. Any thread.
+bool Failed();
+
 }  // namespace coop::dev::menu_proceed

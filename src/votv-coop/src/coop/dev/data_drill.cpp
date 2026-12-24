@@ -7,6 +7,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/content_policy/server_memory.h"
+#include "coop/dev/menu_proceed.h"
 #include "coop/dev/posted_click.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/moderation.h"
@@ -201,8 +202,26 @@ int ButtonFor(const std::string& tag) {
     return -1;
 }
 
+// The main menu, past the game's opening warning: the run's own helper travels there. False after a verdict.
+bool MenuUp() {
+    namespace MP = coop::dev::menu_proceed;
+    if (!MP::Armed()) {
+        Invalid("nothing takes this game past its opening warning (VOTVCOOP_MENU_PROCEED is not set)");
+        return false;
+    }
+    while (!MP::Ready()) {
+        if (MP::Failed() || coop::shutdown::IsShuttingDown()) {
+            Invalid("the main menu did not come up");
+            return false;
+        }
+        ::Sleep(50);
+    }
+    return true;
+}
+
 // The main menu: every dialog of the module answered until a tick has looked at all that was due and none is up.
 void RunMenu() {
+    if (!MenuUp()) return;
     const uint64_t start = ::GetTickCount64();
     std::string tag;
     for (;;) {
@@ -224,6 +243,10 @@ void RunMenu() {
         if (const int button = ButtonFor(tag); button >= 0) {
             if (!Press(tag, static_cast<size_t>(button))) return;
             continue;
+        }
+        if (!tag.empty()) {   // nobody answers it here, so it would stand to the bound
+            Invalid("a dialog this drill does not answer is up: " + tag);
+            return;
         }
         if (coop::shutdown::IsShuttingDown() || ::GetTickCount64() - start > kBoundMs) {
             Invalid("the main menu's dialogs did not end (up: " + (tag.empty() ? std::string("none") : tag) + ")");
