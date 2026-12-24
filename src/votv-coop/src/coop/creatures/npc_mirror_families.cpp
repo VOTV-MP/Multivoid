@@ -6,6 +6,7 @@
 
 #include "npc_mirror_families.h"  // src-local: the row type and the lookups
 
+#include "coop/creatures/hound_sync.h"        // OnMirror: a hound's copy hides until the host's dig-out
 #include "coop/creatures/npc_mirror_brain.h"  // AdoptedKickSkips, defined here beside its count
 #include "coop/element/mirror_managers.h"     // NpcMirrors
 #include "coop/element/npc.h"
@@ -211,7 +212,7 @@ constexpr Family kFamilies[] = {
     {L"npc_zombie_corpse_C", &kRowCorpse, nullptr, 0, &SetUpZombie, false, nullptr},
     {L"npc_zombie_skerfuro_C", &kRowSkerfuro, nullptr, 0, &SetUpZombie, false, nullptr},
     {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), &SetUpFossilhound, false,
-     nullptr},
+     &coop::hound_sync::OnMirror},
     {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), nullptr, true, nullptr},
     {P::name::NpcClass_WispW, &kRowWispW, kWispW, std::size(kWispW), nullptr, true, &ArmWispLanding},
     {P::name::NpcClass_WispBl, &kRowWispBl, kWispBl, std::size(kWispBl), nullptr, false, &ArmWispLanding},

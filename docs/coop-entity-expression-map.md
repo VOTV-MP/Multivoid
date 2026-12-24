@@ -270,8 +270,8 @@ loop, a wisp's fade and look (a wisp's touch would move, quit or save the client
 born (between the two halves of its spawn, or at the bind of a client's own save-loaded twin), and the graph watches
 (`coop/creatures/npc_mirror_brain`) refuse every other entry of a marked mirror. What its BeginPlay set up for the eye
 is done by our code after the install: the zombie's animation instance and walk blend, the fossilhound's mesh parent,
-animation instance and owner, the fire wisp's dark body. Lost on a mirror: the attack animation and sounds, the fossilhound's hit
-sound and its hidden-then-dig-out. A client's own creature of these classes is never marked and runs whole. The mark
+animation instance and owner, the fire wisp's dark body. Lost on a mirror: the attack animation and sounds. The hound's dig-out and hit
+sound are the host's word (`coop/creatures/hound_sync`). A client's own creature of these classes is never marked and runs whole. The mark
 is the actor's slot and the slot's serial, so a recycled address is never a mirror, and it ends with the mirror. `[V]` for the coloured wisps' refusals, `[RD]` for the others'.
 
 **A client's hit on a parked creature.** A client's swing ends in the struck mirror's `addDamage` with the player as the

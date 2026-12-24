@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/types.h"
+
 #include <cstdint>
 
 namespace ue_wrap::fossilhound {
@@ -22,6 +24,14 @@ inline constexpr int32_t kPerViewerEntry = 2723;
 // save loaded): its loop is already running, so the graph is not entered a second time, and that is said once.
 // Game thread.
 bool ApplyBeginPlayPresentation(void* hound, bool ownBeginPlayRan);
+
+// Is `actor` a live fossilhound_C or a descendant? Compared by name, no class looked up. Game thread.
+bool IsHound(void* actor);
+
+// addDamage's own hit sound: impact_rock_Cue at `at`, volume 1, pitch 1.5, att_default, owned by `worldContext`. False
+// when the sound or its attenuation is not loaded (nothing plays: without the second it would be heard everywhere).
+// Game thread.
+bool PlayHitSound(void* worldContext, const FVector& at);
 
 // The hound's SpringArm component, which carries its mesh (BeginPlay attaches the mesh to it, and the graph's tick
 // turns it toward the velocity), or null. Game thread.

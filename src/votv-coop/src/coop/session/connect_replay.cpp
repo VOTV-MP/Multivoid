@@ -62,6 +62,7 @@
 #include "coop/props/printer_sync.h"
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/screen_visit_sync.h"
+#include "coop/creatures/hound_sync.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/craft_sync.h"
@@ -286,6 +287,7 @@ void ConnectReplayForSlot(int slot) {
     coop::ambient_creature_sync::QueueConnectBroadcastForSlot(slot);  // every tree again
     coop::ambient_fixture_sync::QueueConnectBroadcastForSlot(slot);  // every hole, branch and warp arrow again
     coop::walker_lanes::OnPeerWorldReady(slot);  // every held walker's pose and the player it hunts, to the joiner alone: its copy holds the state until it is born
+    coop::hound_sync::SendJoin(slot);  // every fossilhound out of the ground: its copy there hides until it is told
     // The chat lane's late-join answer: the lobby's chat record, oldest first, one message per
     // line. It lands retained on the joiner: arriving in a lobby must not replay a conversation
     // you were not in across your screen; it is there when you open the chat.

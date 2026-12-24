@@ -2,6 +2,7 @@
 
 #include "ue_wrap/actors/fossilhound.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
@@ -9,6 +10,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_audio.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -111,6 +113,19 @@ void* HoundMesh(void* actor) {
 }
 
 }  // namespace
+
+bool IsHound(void* actor) { return HoundMesh(actor) != nullptr; }
+
+bool PlayHitSound(void* worldContext, const FVector& at) {
+    static CachedObjRef s_cue, s_att;
+    if (!s_cue.Alive()) s_cue.Set(R::FindObject(L"impact_rock_Cue", L"SoundCue"));
+    if (!s_att.Alive()) s_att.Set(R::FindObject(L"att_default", L"SoundAttenuation"));
+    void* const cue = s_cue.Get();
+    void* const att = s_att.Get();
+    if (!worldContext || !cue || !att) return false;
+    engine::PlaySoundAtLocation(worldContext, cue, at, att, 1.f, 1.5f);
+    return true;
+}
 
 bool ReadBodyYaw(void* actor, float& outYaw) {
     void* mesh = HoundMesh(actor);

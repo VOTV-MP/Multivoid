@@ -61,7 +61,7 @@ leaving one leaves nothing to restore.
 
 | Spawner | On a client | Why |
 |---|---|---|
-| fossilhound | tick refused | the host mirrors the product |
+| fossilhound | tick refused | the host mirrors the product; its copy hides until the host's hound digs out, and the host's hits on it sound there (`coop/creatures/hound_sync`, `EventCue` 176 and 177; drill `hound_drill`) |
 | insomniac | runs on every peer | a sleepless player's own: rolled from its sleep, beside and at its own player, never mirrored |
 | cockroach master and summoner | tick, summon and timers refused | its tick also drains and destroys shared food props; `coop/creatures/roach_sync` drives the client's population |
 | mushroom master and spawner | spawn refused | they spawn at their own world transform; the host's mushroom crosses as a prop under its key, and a client's own spawner makes nothing on either peer `[V]` (`harness/autotest/autotest_mushroom`) |
