@@ -50,6 +50,8 @@ enum class Step : uint8_t { Life1Ready, Life1Cancel, Between, Life2Ready, Life2C
 // The first life's facts outlive the session: g_step, g_first and g_observing are not put back by OnDisconnect.
 Step     g_step = Step::Life1Ready;
 void*    g_first = nullptr;          // the class as the first world loaded it
+int32_t  g_firstIndex = -1;          // and its place in the object array, which says whether that object still lives
+int32_t  g_firstSerial = 0;
 bool     g_observing = false;
 uint64_t g_stepMs = 0;
 uint64_t g_nextMs = 0;
@@ -110,6 +112,10 @@ void ClientTick() {
     case Step::Life1Ready: {
         if (!WorldReady()) return;
         g_first = ue_wrap::object_index::ClassByName(kClass);
+        if (g_first) {
+            g_firstIndex = R::InternalIndexOf(g_first);
+            g_firstSerial = R::AllocateSlotSerial(g_firstIndex);
+        }
         if (g_first && !g_observing) {
             const ue_wrap::facts::Resolved fn = ue_wrap::facts::ResolveOn(kRowRanTick, g_first);
             g_observing = fn && GT::RegisterPostObserver(fn, &OnTickRan);
@@ -153,7 +159,9 @@ void ClientTick() {
             return;
         }
         if (second == g_first) {
-            End(RV::Outcome::Invalid, "the class was not reloaded between the two worlds: nothing was measured");
+            const bool stayed = R::IsLiveByIndex(g_first, g_firstIndex) && R::SlotSerial(g_firstIndex) == g_firstSerial;
+            End(RV::Outcome::Invalid, stayed ? "the class stayed loaded between the two worlds: nothing was measured"
+                                             : "the class came back at the same address: nothing was measured");
             return;
         }
         UE_LOGI("garbage-rejoin: the second world's class=%p, the first's %p", second, g_first);

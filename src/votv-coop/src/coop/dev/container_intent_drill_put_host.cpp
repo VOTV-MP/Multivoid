@@ -140,6 +140,7 @@ bool SpawnFixture(const FVector& at, const FVector& fwd) {
     case Arm::PutFood:   itemPath = kFoodPath; itemCls = ue_wrap::asset_load::LoadObjectByPath(itemPath); break;
     case Arm::PutNested:
     case Arm::PutEmpty:  itemPath = kBoxPath; itemCls = ue_wrap::asset_load::LoadObjectByPath(itemPath); break;   // the gembox
+    case Arm::PutList:
     case Arm::PutZip:    itemPath = kZipPath; itemCls = ue_wrap::asset_load::LoadObjectByPath(itemPath); break;
     default:
         if (!PutHasItem(arm)) return true;   // the hand arms take a drive by the player's own verb
@@ -157,8 +158,8 @@ bool SpawnFixture(const FVector& at, const FVector& fwd) {
     }
     g_hItem.Set(item);
     if (arm == Arm::PutDeadline || arm == Arm::PutJoin || arm == Arm::PutShift || arm == Arm::PutList) {   // the next put of the lapsed sender, the joiner's put: a second item
-        // putlist asks for this one, a zip drive behind the plain drive.
-        void* const cls2 = arm == Arm::PutList ? ue_wrap::asset_load::LoadObjectByPath(kZipPath) : itemCls;
+        // putlist asks for the zip drive above. The game puts a new record first, so this plain drive lies ahead of it.
+        void* const cls2 = arm == Arm::PutList ? R::FindClass(RD::kDriveClass) : itemCls;
         void* item2 = cls2 ? E::SpawnActor(cls2, Place(at, fwd, kItemAheadCm, -kItemSideCm)) : nullptr;
         if (!item2) {
             Fail("the second item the client takes did not spawn");
@@ -324,7 +325,7 @@ void StepHostBind() {
         return;
     }
     if (ArmOf() == Arm::PutZip && !PutZipNoteBorn(item)) return;
-    if (ArmOf() == Arm::PutList && !PutListNoteAsked(item2)) return;
+    if (ArmOf() == Arm::PutList && !PutListNoteAsked(item)) return;
     g_hCount0 = count;
     if (ArmOf() == Arm::PutReserved) AH::dev::HoldReplies(true);   // before the client can ask: its grant is held
     char say[112];
