@@ -22,6 +22,8 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 #include "ue_wrap/actors/toolgun.h"
 #include "ue_wrap/core/call.h"
@@ -30,6 +32,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/desk/dish_writers.h"  // SpawnToolgun
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -66,7 +69,10 @@ constexpr uint64_t kAimMs = 1000;    // the camera follows the control rotation
 constexpr uint64_t kSettleMs = 3000; // a second birth, or one that should not be, has come
 constexpr float kNearCm = 100.f;     // a birth counts as made at the point
 constexpr float kAimFloorCm = 350.f; // a nearer point could not be told from "2 m in front"
-constexpr float kAimPitch = -19.f;
+constexpr float kAimPitch = -12.f;   // on level ground a point some 7 m ahead
+constexpr float kEyeCm = 60.f;       // the eye over the body's middle
+constexpr float kLookCm = 1500.f;    // how far the open side is looked for
+constexpr float kGroundNormalZ = 0.8f;
 constexpr const char* kKerfurRow = "kerfurO_npc";
 
 enum class Press : int { Menu, Gun, Item };
@@ -87,6 +93,9 @@ struct Arm {
     // guest
     FVector point{};
     bool pinned = false;
+    bool faced = false;     // the open side was found: `yaw` faces it and `ground` is where the look meets the ground
+    float yaw = 0.f;
+    FVector ground{};
     void* gun = nullptr;
     uint64_t hints = 0;
     int crowbars = 0;
@@ -208,6 +217,11 @@ void HostPress(Press press) {
 
 size_t NewKerfurs() { return BD::NewSince(BD::Kind::Kerfur, a.before).size(); }
 
+bool GuestStands() {
+    coop::RemotePlayer* const body = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(kSlot));
+    return body && body->valid() && body->HasPose();
+}
+
 void HostArm(coop::net::Session& s) {
     switch (static_cast<Step>(g.step)) {
     case Step::Ready: {
@@ -233,8 +247,9 @@ void HostArm(coop::net::Session& s) {
         return;
     }
     case Step::Guest:
-        if (CH::rights::SenderMayCheat(s, kSlot) && Seen("cheatdrill c ready")) Advance(Step::Menu);
-        else if (Timed(kSyncBoundMs)) Invalid("host", "the client never held the cheats right (cheats off?) or never said so");
+        // An ask at a point is measured from the guest's body, so the first press waits for its first pose.
+        if (CH::rights::SenderMayCheat(s, kSlot) && Seen("cheatdrill c ready") && GuestStands()) Advance(Step::Menu);
+        else if (Timed(kSyncBoundMs)) Invalid("host", "the client never held the cheats right, never said so, or never sent a pose");
         return;
     case Step::Menu: HostPress(Press::Menu); return;
     case Step::Gun:  HostPress(Press::Gun); return;
@@ -351,12 +366,43 @@ bool Watched() {
 bool Told(const char* step) { return Seen((std::string("cheatdrill c go ") + step).c_str()); }
 void Done(const char* step) { DC::Say(std::string("cheatdrill c did ") + step); }
 
+// The first side, a twelfth of a turn at a time, on which a look at kAimPitch meets the ground and nothing before it. A
+// player can stand with a wall in front of him. False ends the run.
+bool FaceOpenGround(const char* step) {
+    if (a.faced) return true;
+    void* const me = BD::Me();
+    void* const controller = me ? E::GetController(me) : nullptr;
+    FVector eye{};
+    if (!controller || !BD::At(me, eye)) { ClientInvalid(step, "this player has no body or controller"); return false; }
+    eye.Z += kEyeCm;
+    const float start = E::GetControlRotation(controller).Yaw;
+    constexpr float kRad = 3.14159265f / 180.f;
+    for (int i = 0; i < 12; ++i) {
+        const float yaw = start + 30.f * static_cast<float>(i);
+        const float flat = std::cos(kAimPitch * kRad) * kLookCm;
+        const FVector end{eye.X + std::cos(yaw * kRad) * flat, eye.Y + std::sin(yaw * kRad) * flat,
+                          eye.Z + std::sin(kAimPitch * kRad) * kLookCm};
+        ue_wrap::trace::Hit hit{};
+        if (!ue_wrap::trace::LineHitStatDyn(me, eye, end, &hit) || !hit.blocked) continue;
+        if (hit.normal.Z < kGroundNormalZ || Flat(eye, hit.point) < kAimFloorCm + kNearCm) continue;
+        a.faced = true;
+        a.yaw = yaw;
+        a.ground = hit.point;
+        UE_LOGI("[CHEAT-DRILL] client faces open ground: yaw %.0f (side %d), the ground %.0f cm ahead", yaw, i,
+                Flat(eye, hit.point));
+        return true;
+    }
+    ClientInvalid(step, "no side of this player has open ground");
+    return false;
+}
+
 void Aim() {
     void* const me = BD::Me();
     void* const controller = me ? E::GetController(me) : nullptr;
     if (!controller) return;
     ue_wrap::FRotator rot = E::GetControlRotation(controller);
     rot.Pitch = kAimPitch;
+    rot.Yaw = a.yaw;
     E::SetControlRotation(controller, rot);
 }
 
@@ -377,16 +423,15 @@ bool StandGun(const char* step) {
     return true;
 }
 
-// One press of the stood tool at the ground 4 m along X, then the tool goes. False ends the run.
+// One press of the stood tool at the open ground, then the tool goes. False ends the run.
 bool PressGun(const char* step) {
     void* const me = BD::Me();
-    FVector at{};
     ue_wrap::ParamFrame press(a.gun ? R::FindDispatchFunctionCached(R::ClassOf(a.gun), L"playerHandUse_LMB") : nullptr);
-    if (!BD::At(me, at) || !press.valid() || !press.Set<void*>(L"player", me)) {
+    if (!press.valid() || !press.Set<void*>(L"player", me)) {
         ClientInvalid(step, "the spawn tool's press does not resolve");
         return false;
     }
-    a.point = FVector{at.X + 400.f, at.Y, at.Z - 90.f};
+    a.point = a.ground;
     if (!E::WriteMainPlayerHitResult(me, nullptr, nullptr, a.point) || !ue_wrap::Call(a.gun, press)) {
         ClientInvalid(step, "a press of the spawn tool did not run");
         return false;
@@ -406,7 +451,7 @@ void GuestPress(coop::net::Session& s, Press press) {
             if (Timed(kSyncBoundMs)) ClientInvalid(name, "the host never asked for the press");
             return;
         }
-        if (gun && !StandGun(name)) return;
+        if (!FaceOpenGround(name) || (gun && !StandGun(name))) return;
         Stage(1);
         return;
     case 1:  // the tool is held, or the camera aimed at the ground; then the menu is opened
