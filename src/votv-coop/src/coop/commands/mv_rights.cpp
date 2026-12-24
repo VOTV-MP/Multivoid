@@ -7,10 +7,11 @@
 // who is not the operator whatever it holds. The player is named by number or full id, never by name, which a stranger
 // can take: a right given to the wrong person is not noticed for a long time. Private to the folder.
 
-#include "mv_edit.h"
+#include "mv_rights.h"
 
 #include "coop/commands/command_dispatcher.h"
 #include "coop/permissions/rights_lines.h"
+#include "mv_edit.h"
 
 #include <algorithm>
 #include <string>

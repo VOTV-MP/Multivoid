@@ -38,6 +38,7 @@ set(VOTVCOOP_COMMANDS_SOURCES
     src/coop/commands/mute_commands.cpp
     src/coop/commands/mv_commands.cpp
     src/coop/commands/mv_info.cpp
+    src/coop/commands/mv_edit.cpp
     src/coop/commands/mv_rights.cpp
     src/coop/commands/settings_commands.cpp
     src/coop/permissions/context_set.cpp
