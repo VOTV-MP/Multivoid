@@ -7,18 +7,15 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/chat_drill_bubble.h"
 #include "coop/dev/command_drill.h"
-#include "coop/dev/director/director.h"
-#include "coop/dev/director/peer_stand.h"
 #include "nameplate_drill_detail.h"
 #include "coop/dev/nameplate_drill_style.h"
+#include "coop/dev/nameplate_stage.h"
 #include "coop/net/session.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/plate_style.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
-#include "coop/session/teleport_client.h"
 #include "coop/text/utf8_codec.h"
 #include "harness/screenshot.h"
 #include "ui/mod_settings/mod_settings_calls.h"
@@ -184,14 +181,12 @@ namespace {
 
 namespace RV = coop::rig_verdict;
 namespace style = coop::dev::nameplate_drill_style;
-namespace E  = ue_wrap::engine;
+namespace stage = coop::dev::nameplate_stage;
 using detail::kSlot;
 using detail::Reading;
 using detail::Seen;
 
 constexpr const char* kTag = "nameplate";
-constexpr uint64_t kStageBoundMs = 60000;      // from both peers ready to the host standing at its stand beside client 1
-constexpr float kLandedCm = 150.f;             // the teleport has landed when the host stands this near the stand it was sent to
 constexpr uint64_t kOnScreenBoundMs = 180000;  // from the host's stand to the plate on screen inside the view
 constexpr uint64_t kLaidOutBoundMs = 60000;    // from the plate on screen to its widget laid out and the head still
 constexpr uint64_t kLaterTicks = 120;          // game ticks from the check to the evidence-only second reading
@@ -221,8 +216,7 @@ enum class Step { Ready, Stage, OnScreen, LaidOut, Later, Styles, BubbleReady, B
 Step g_step = Step::Ready;
 const char* g_tag = kTag;           // the verdict's tag: the plate's, then the bubble's
 bool g_clientDone = false;          // the client's part of the bubble arm is over
-bool g_stageSent = false;           // the host was sent to its stand beside client 1
-ue_wrap::FVector g_stand{};         // that stand: the capsule's centre
+stage::Move g_stage;                // the host's move to its stand beside client 1
 uint64_t g_clientPollMs = 0;
 uint64_t g_stepMs = 0;
 uint64_t g_laterAt = 0;             // the tick of the second reading
@@ -277,50 +271,14 @@ void Judge(const coop::nameplate::Plate& pl, const ui::nameplate_widget::Parts& 
     g_laterAt = detail::TickCount() + kLaterTicks;
 }
 
-float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
-    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
-    return std::sqrt(dx * dx + dy * dy + dz * dz);
-}
-
-// The host's stand beside client 1, looking at it. A plate is gone past 40 m, and a joining client stands far from a host that
-// loaded a save, so the host is put by client 1 the way the director puts a walker beside a peer (peer_stand.h): a place the
-// NavMesh holds, clear of the body, taken through the game's own teleport, facing the puppet. The event is the host standing
-// within kLandedCm of that stand. No stand, a refused teleport or a bound passing is INVALID, with the reason.
+// The host's stand beside client 1, looking at it (coop/dev/nameplate_stage).
 void StepStage(uint64_t now) {
-    void* const player = coop::players::Registry::Get().Local();
-    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(kSlot);
-    ue_wrap::FVector victim{}, me{};
-    const bool readable = player && rp && rp->valid() && rp->GetActor() && rp->TryGetLocation(victim) &&
-                          E::TryGetActorLocation(player, me);
-    if (readable && !g_stageSent) {
-        for (const coop::director::PeerStand& st : coop::director::PeerStands(player, me, victim)) {
-            if (st.slot != kSlot) continue;
-            coop::teleport_client::ApplyArgs args{};
-            args.locX = st.at.X;
-            args.locY = st.at.Y;
-            args.locZ = st.at.Z;
-            args.rotYaw = coop::director::LookAt(st.at, victim).Yaw;
-            if (!coop::teleport_client::ApplyLocally(args)) {
-                Say(RV::Outcome::Invalid, "the game's teleport to the stand beside client 1 reported failure");
-                return;
-            }
-            g_stageSent = true;
-            g_stand = st.at;
-            UE_LOGW("[NAMEPLATE-DRILL] stage tick=%llu: the host is sent beside client 1, to (%.0f,%.0f,%.0f) from (%.0f,%.0f,%.0f)",
-                    static_cast<unsigned long long>(detail::TickCount()), static_cast<double>(st.at.X), static_cast<double>(st.at.Y),
-                    static_cast<double>(st.at.Z), static_cast<double>(me.X), static_cast<double>(me.Y), static_cast<double>(me.Z));
-            return;
-        }
-        Say(RV::Outcome::Invalid, "no stand beside client 1 passed the director's tests");
-        return;
+    char why[200];
+    switch (stage::Step(g_stage, kSlot, g_stepMs, now, "[NAMEPLATE-DRILL]", detail::TickCount(), why, sizeof(why))) {
+        case stage::State::Going: return;
+        case stage::State::Stood: Go(Step::OnScreen); return;
+        case stage::State::Invalid: Say(RV::Outcome::Invalid, "%s", why); return;
     }
-    if (readable && g_stageSent && Dist(me, g_stand) <= kLandedCm) {
-        Go(Step::OnScreen);
-        return;
-    }
-    if (now - g_stepMs > kStageBoundMs)
-        Say(RV::Outcome::Invalid, "the host did not stand beside client 1 within %llu s (%s)",
-            static_cast<unsigned long long>(kStageBoundMs / 1000), g_stageSent ? "the teleport has not landed" : "a place is unreadable");
 }
 
 // The bubble arm's host half. The emoji table must be settled before the line is said (a shortcode is an emote only once
