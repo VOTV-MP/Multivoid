@@ -437,9 +437,9 @@ inline constexpr const wchar_t* GetNumBonesFn = L"GetNumBones";
 inline constexpr const wchar_t* GetBoneNameFn = L"GetBoneName";              // (int32)->FName
 
 // Physics-prop pickup: the hook surface is the engine-native UPhysicsHandleComponent UFunctions.
-// The BP-side verbs on mainPlayer_C (smoothGrab, pickupObject, dropGrabObject, ...) are BP-pure
-// and inlined by their callers, so they never appear as ProcessEvent's function. What does
-// dispatch during a grab: InpActEvt_use (the E press), grab__UpdateFunc / grab__FinishedFunc (the
+// The BP-side verbs on mainPlayer_C (smoothGrab, pickupObject, dropGrabObject, ...) are called by
+// other script and then never appear as ProcessEvent's function; our own let-go calls
+// dropGrabObject (engine_mainplayer). What does dispatch during a player's grab: InpActEvt_use (the E press), grab__UpdateFunc / grab__FinishedFunc (the
 // `grab` timeline), GrabComponentAtLocation* (pickup), SetTargetLocation* (every tick),
 // ReleaseComponent (drop).
 
@@ -510,6 +510,8 @@ inline constexpr const wchar_t* MainPlayerForceWakeupFn = L"forceWakeup";
 // saveSlot.health; coop/player/player_damage refuses it on a peer's puppet. The FName keeps its
 // spaces.
 inline constexpr const wchar_t* MainPlayerAddPlayerDamageFn = L"Add Player Damage";
+// The pawn's own let-go of what it grabs, light or heavy: no throw.
+inline constexpr const wchar_t* MainPlayerDropGrabObjectFn = L"dropGrabObject";
 
 inline constexpr const wchar_t* MaterialInstanceConstantClassName = L"MaterialInstanceConstant";
 

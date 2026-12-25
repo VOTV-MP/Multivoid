@@ -1,7 +1,7 @@
 // ue_wrap/engine/engine_mainplayer.cpp -- the player pawn accessors (grab state, flashlight,
 // ragdoll, damage). The public API lives in ue_wrap/engine/engine.h; this TU implements the
 // wrappers scoped to the player class: every function reads or writes a field of it or
-// dispatches on its directly owned components (the physics handle for grab release, the
+// dispatches on its directly owned components (the physics handle's target, the
 // light and spot-light components for the flashlight setters). These are the canonical
 // engine-substrate accessors; gameplay code uses them in place of inline offset
 // dereferences. The caches here are file-private plain pointers, resolved once per process.
@@ -28,20 +28,6 @@ namespace {
 
 namespace P = profile;
 namespace R = reflection;
-
-// The cached physics-handle class and its release UFunction for the release-before-destroy
-// path, eager-resolved so the first cross-peer destroy does not hit an unresolved class on a
-// peer that just connected. The class is engine-stable and loads with the world.
-ue_wrap::CachedObjRef g_phcClsCache;  // a slot-validated cache
-void* g_phcReleaseFnCache = nullptr;
-
-bool ResolvePhcReleaseCached() {
-    if (g_phcReleaseFnCache && g_phcClsCache.Alive()) return true;
-    g_phcClsCache.Set(R::FindClass(P::name::PhysicsHandleComponentClass));
-    if (!g_phcClsCache.Raw()) return false;
-    g_phcReleaseFnCache = R::FindFunction(g_phcClsCache.Raw(), P::name::ReleaseComponentFn);
-    return g_phcReleaseFnCache != nullptr;
-}
 
 // The cached UFunctions for the light and cone setters below, resolved on the first
 // successful call: one resolve per process, and gameplay code stays reflection-free.
@@ -101,17 +87,6 @@ void ResolveAddPlayerDamageFn() {
 
 }  // namespace
 
-bool WarmupPhcReleaseCache() {
-    const bool ok = ResolvePhcReleaseCached();
-    if (ok) {
-        UE_LOGI("engine::WarmupPhcReleaseCache: PHC.ReleaseComponent cached @ %p (cls @ %p)",
-                g_phcReleaseFnCache, g_phcClsCache.Raw());
-    } else {
-        UE_LOGW("engine::WarmupPhcReleaseCache: PHC class or UFunction not loaded yet -- will retry on next caller");
-    }
-    return ok;
-}
-
 bool IsMainPlayerGrabbing(void* localPlayer, void* actor) {
     // The read-only twin of ReleaseMainPlayerGrabIfHolding (the same grabbing-actor slot, no
     // mutation): the snapshot bind paths skip the physics reconcile and teleport converge on a
@@ -126,45 +101,20 @@ bool IsMainPlayerGrabbing(void* localPlayer, void* actor) {
     return *grabbingSlot == actor;
 }
 
-bool ReleaseMainPlayerGrabIfHolding(void* localPlayer, void* actor) {
-    if (!localPlayer || !actor) return false;
-    // Validate the player's liveness before any field dereference: the pawn is normally
-    // persistent across the session, but a level unload mid-disconnect could leave the cached
-    // pointer dangling.
-    if (!R::IsLive(localPlayer)) return false;
-    const int32_t offGrabbing = ue_wrap::reflected_offset::MainPlayer_grabbing_actor();
-    if (offGrabbing < 0) return false;
-    void** grabbingSlot = reinterpret_cast<void**>(
-        reinterpret_cast<uint8_t*>(localPlayer) + offGrabbing);
-    if (*grabbingSlot != actor) return false;
-    // Every path that cannot reach the physics handle still CLEARS the slot: callers destroy the
-    // actor whether or not this returns true, so leaving the slot set would dangle it. Only the
-    // handle teardown is lost, and the blueprint's grab-destroyed delegate runs that from the
-    // actor's own destroyed broadcast -- later, but functional.
-    const int32_t offHandle = ue_wrap::reflected_offset::MainPlayer_grabHandle();
-    if (offHandle < 0 || !ResolvePhcReleaseCached()) {
-        UE_LOGW("engine::ReleaseMainPlayerGrabIfHolding: grabHandle offset (%d) or PHC.ReleaseComponent unresolved -- clearing grabbing_actor only; destGrabbed delegate path will run PHC teardown",
-                offHandle);
-        *grabbingSlot = nullptr;
+bool ReleaseMainPlayerGrabIfHolding(void* player, void* actor) {
+    if (!IsMainPlayerGrabbing(player, actor)) return false;
+    // The game's own let-go and never the handle's release alone: a heavy thing hangs on the pawn's constraints too, and
+    // the pawn keeps `grabsHeavy`, whose tick then walks the player toward the body it no longer names, the world's origin.
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(player), P::name::MainPlayerDropGrabObjectFn);
+    if (fn) {
+        ParamFrame f(fn);
+        if (f.valid()) Call(player, f);
+    }
+    if (IsMainPlayerGrabbing(player, actor)) {
+        UE_LOGW("engine::ReleaseMainPlayerGrabIfHolding: the pawn's own let-go did not run -- %p stays in the hand", actor);
         return false;
     }
-    void* phc = *reinterpret_cast<void**>(
-        reinterpret_cast<uint8_t*>(localPlayer) + offHandle);
-    if (phc && R::IsLive(phc)) {
-        R::CallFunction(phc, g_phcReleaseFnCache, nullptr);
-        UE_LOGI("engine::ReleaseMainPlayerGrabIfHolding: PHC.ReleaseComponent dispatched, actor=%p let go",
-                actor);
-    } else {
-        UE_LOGW("engine::ReleaseMainPlayerGrabIfHolding: PHC pointer null/dead on localPlayer=%p -- only clearing grabbing_actor",
-                localPlayer);
-    }
-    // Mirror the grab-destroyed delegate's cleanup, so state reads later in the same frame do
-    // not see the dangling pointer. The component goes with the actor: a caller whose actor lives
-    // on (a clump let go) must not leave the pawn naming a body it no longer holds.
-    *grabbingSlot = nullptr;
-    const int32_t offComp = ue_wrap::reflected_offset::MainPlayer_grabbing_component();
-    if (offComp >= 0)
-        *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(localPlayer) + offComp) = nullptr;
+    UE_LOGI("engine::ReleaseMainPlayerGrabIfHolding: %p let go", actor);
     return true;
 }
 

@@ -13,16 +13,13 @@
 
 namespace ue_wrap::engine {
 
-bool ReleaseMainPlayerGrabIfHolding(void* localPlayer, void* actor);
+// A mainPlayer_C, a puppet's included, lets go of `actor` as the game does it, with no throw: the handle, the heavy
+// constraints and the pawn's own state of the hold. True when it held it and no longer does. Game thread.
+bool ReleaseMainPlayerGrabIfHolding(void* player, void* actor);
 
 // True iff `localPlayer`'s grabbing_actor slot holds `actor`; no mutation. A held prop is skipped
 // by the physics reconcile: forcing SimulatePhysics off mid-hold breaks the grab. Game thread.
 bool IsMainPlayerGrabbing(void* localPlayer, void* actor);
-
-// Eager-resolve the PHC.ReleaseComponent cache once the PhysicsHandleComponent class is loaded, so
-// the first cross-peer PropDestroy does not fall through to the warn-and-clear fallback.
-// Idempotent. Game thread.
-bool WarmupPhcReleaseCache();
 
 // UPhysicsHandleComponent::GrabbedComponent at the fixed offset sdk_profile.h names; nullptr if
 // `phc` is null or dead or the slot is empty. Game thread.

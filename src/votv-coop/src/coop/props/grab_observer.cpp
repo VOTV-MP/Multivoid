@@ -211,13 +211,6 @@ void Install() {
         }
     };
 
-    // The cross-peer destroy fix: eager-resolve the physics-handle release cache the release
-    // wrapper uses. Without it the first wire-received destroy of a held prop would hit the lazy
-    // resolve in the destroy receiver, and if the class were somehow not loaded, fall through to
-    // the warn-and-clear fallback, leaving the grabbed component dangling. Resolving here (the
-    // class is confirmed loaded above) closes that window.
-    ue_wrap::engine::WarmupPhcReleaseCache();
-
     // Primary: the engine physics handle (the light grab path).
     reg(kRowGrabComponentAtLocation,             GrabObserver_PHC_Grab,                  /*pre=*/false);
     reg(kRowGrabComponentAtLocationWithRotation, GrabObserver_PHC_GrabWithRotation,      /*pre=*/false);
