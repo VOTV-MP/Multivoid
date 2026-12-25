@@ -46,4 +46,7 @@ int32_t ThingsWithinShove(void* follower, void** out, int32_t maxOut);
 bool Pickup(void* follower, void* prop, bool& taken);
 bool PickupAnim(void* follower);
 
+// The montage BeginPlay starts on `throwHands`, started as BeginPlay starts it. False when a read or the call fails.
+bool PlayHandsIdle(void* follower);
+
 }  // namespace ue_wrap::arir_follower

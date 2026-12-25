@@ -12,6 +12,7 @@
 #include "coop/net/protocol.h"              // kCreatureShowLooks
 
 #include "ue_wrap/actors/antibreather.h"
+#include "ue_wrap/actors/arir_follower.h"
 #include "ue_wrap/actors/creature_body.h"   // Present sets up what a row says of the mesh and `anim`
 #include "ue_wrap/actors/fossilhound.h"
 #include "ue_wrap/actors/funguy.h"
@@ -25,6 +26,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstddef>
@@ -64,6 +66,10 @@ UE_FACT_FN(kRowFunguy, "npc_mirror_brain", L"npc_funguy_C", L"ExecuteUbergraph_n
 UE_FACT_FN(kRowGoreSlither, "npc_mirror_brain", L"npc_goreSlither_C", L"ExecuteUbergraph_npc_goreSlither",
            Declared);
 UE_FACT_FN(kRowAntibreather, "npc_mirror_brain", L"antibreather_C", L"ExecuteUbergraph_antibreather", Declared);
+UE_FACT_FN(kRowArirFollower, "npc_mirror_brain", L"npc_arirFollower_C", L"ExecuteUbergraph_npc_arirFollower", Declared);
+UE_FACT_FN(kRowPigBeater, "npc_mirror_brain", L"npc_ariral_pigBeater_C", L"ExecuteUbergraph_npc_ariral_pigBeater",
+           Declared);
+UE_FACT_FN(kRowSlapper, "npc_mirror_brain", L"arirSlapper_C", L"ExecuteUbergraph_arirSlapper", Declared);
 
 // npc_zombie_C
 constexpr int32_t kZombie[] = {
@@ -212,6 +218,29 @@ constexpr int32_t kAntibreather[] = {
     10320,
 };
 
+// npc_arirFollower_C, the following Ariral. npc_ariral_pigBeater_C and arirSlapper_C are its children and run this
+// graph too, so these entries are theirs as well; their own graphs (BeginPlay, the boar hunt, the return of a stolen
+// thing) are allowed nothing. Refused with the rest: BeginPlay (it walks off and counts its event; the montage on its
+// hands is played for the copy), the rob, shove and eye loops, the pick-up with its timeline, the throw, the move
+// results, the answer to a swing and ReceiveDestroyed (it gives back a count a copy never took).
+constexpr int32_t kArirFollower[] = {
+    // ReceiveTick: the arms' sway and the aim it would throw by.
+    22437,
+    // step: the footstep notify. A trace, a physical-material sound, a sound.
+    27046,
+    // The treehouse door's overlap: the body and the door stop hitting each other.
+    27116,
+    // reputationChanged: keeps the number.
+    26784,
+    // The montage proxies' delegates that only copy the notify's name into a temporary and return.
+    16575, 16603, 16631, 17197, 17225, 17253, 17281, 17309, 17337, 17365, 17393, 19046, 22469, 22497,
+    // The interface events the class leaves empty.
+    17937, 17938, 17939, 17940, 17941, 17942, 17943, 17944, 17945, 17946, 17947, 17948, 17949, 17950, 17951, 17952,
+    17953, 17954, 17955, 17956, 17957, 17958, 17959, 17960, 17961, 17962, 17963, 17964, 17965, 17966, 17967, 17968,
+    17969, 17970, 17971, 17972, 17973, 17974, 17975, 17976, 17977, 17978, 17979, 17980, 17981, 17982, 17983, 17984,
+    17985, 17986, 17987, 17988, 17989, 17990, 17991, 17992, 17993, 17994, 17995, 17996, 17997, 17998,
+};
+
 // The entries a lane replays on a mirror with a ScopedEntryPass, each in the graph of its row. geomOcta_C
 // (coop/creatures/geom_octa_relay): `aggro` for a relayed aggro, "fire"'s finish notify for a relayed verdict.
 constexpr int32_t kGeomOctaReplayed[] = {3592, 1092};
@@ -311,6 +340,16 @@ bool SetUpAntibreather(void* actor, bool adopted) {
 // its landing may already have lit it.
 bool SetUpWispB(void* actor, bool adopted) { return adopted || ue_wrap::wisp::DarkenUnlandedWisp(actor); }
 
+// BeginPlay, refused on a mirror, starts the montage on its hands. An adopted twin ran its own.
+bool SetUpArirFollower(void* actor, bool adopted) { return adopted || ue_wrap::arir_follower::PlayHandsIdle(actor); }
+
+// The pig beater's class gives it 1800 s of life, and a copy's own clock would end it alone, so the clock is taken off,
+// an adopted twin's too; the host sends its end.
+bool SetUpPigBeater(void* actor, bool adopted) {
+    const bool played = SetUpArirFollower(actor, adopted);
+    return ue_wrap::engine::SetActorLifeSpan(actor, 0.f) && played;
+}
+
 // The wisps' landing replay: their landing gate reads a floor the parked movement never updates, so the pose drive
 // replays that edge (the landing drive on the grounded edge) once the mirror is marked. A local shy despawn makes
 // the host's later EntityDestroy a no-op.
@@ -349,7 +388,7 @@ void ArmDeerFloor(coop::element::ElementId eid) {
 // its charge rings (its decisions are refused by its graph's list); it needs no landing replay, since the mirror spawns
 // at the host's current pose and the pose stream carries it down. The deer keeps it for its dissolve (the camera's
 // nearness, each viewer's own) and for the lean of its body on the floor; the floor the tick reads is the pose drive's
-// to refresh.
+// to refresh. The following Ariral and its two children keep it for the arms' sway.
 constexpr Family kFamilies[] = {
     // class, graph, allowed, count, replayed, replayedCount, setUp, keepActorTick, onMirror, ownStates, looks,
     // lookCount, meshParent, animClass
@@ -393,6 +432,10 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_Antibreather, &kRowAntibreather, kAntibreather, std::size(kAntibreather), nullptr, 0,
      &SetUpAntibreather, true, nullptr, false, kAntibreatherLooks, std::size(kAntibreatherLooks), kAntibreatherMesh,
      ue_wrap::antibreather::kAnimClass},
+    {P::name::NpcClass_ArirFollower, &kRowArirFollower, kArirFollower, std::size(kArirFollower), nullptr, 0,
+     &SetUpArirFollower, true, nullptr},
+    {P::name::NpcClass_AriralPigBeater, &kRowPigBeater, nullptr, 0, nullptr, 0, &SetUpPigBeater, true, nullptr},
+    {P::name::NpcClass_ArirSlapper, &kRowSlapper, nullptr, 0, nullptr, 0, &SetUpArirFollower, true, nullptr},
 };
 static_assert(std::size(kFamilies) == kFamilyCount);
 

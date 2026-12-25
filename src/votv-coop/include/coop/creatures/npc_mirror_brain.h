@@ -5,8 +5,8 @@
 // its family's row lists; the row's presentation (mesh parent, animation instance, setUp) shows what BeginPlay would.
 //   - FAMILIES (by class name, IsParkedClass; rows in npc_mirror_families.cpp): the zombie, the fossilhound, the eight
 //     coloured wisps (only what a viewer sees runs), the Geom Octa (only its twelve decisions refused, relayed by
-//     coop/creatures/geom_octa_sync), the Krampus, the Duende, the goreSlither and the antibreather, each with every
-//     class below it, and the night eyes' copies (coop/creatures/owner_entity_sync). Others keep their own hits.
+//     coop/creatures/geom_octa_sync), the Krampus, the Duende, the goreSlither, the antibreather, the following Ariral,
+//     each with every class below it, and the night eyes' copies (coop/creatures/owner_entity_sync); others keep hits.
 //   - THE MARK: set when a mirror is born, or when a client's own save-loaded twin is bound; a client's own creature
 //     is never marked and runs whole. It is the actor's slot and the slot's serial, true only while the slot holds
 //     that serial, so a recycled address is never a mirror and a mark nothing removed matches nothing.

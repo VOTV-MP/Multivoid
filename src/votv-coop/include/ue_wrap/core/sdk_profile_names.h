@@ -68,6 +68,8 @@ inline constexpr const wchar_t* NpcClass_Orborb       = L"npc_orborb_C";
 inline constexpr const wchar_t* NpcClass_ArirFollower = L"npc_arirFollower_C";
 inline constexpr const wchar_t* NpcClass_AriralShooter   = L"npc_ariral_shooter_C";
 inline constexpr const wchar_t* NpcClass_AriralPigBeater = L"npc_ariral_pigBeater_C";
+// The slapper, a child of npc_arirFollower_C: mirrored through its parent's row of kNpcAllowlist.
+inline constexpr const wchar_t* NpcClass_ArirSlapper     = L"arirSlapper_C";
 // Event and late-game creatures in the same layer (verified against the CXX header dump):
 // killerwisp_C (Akillerwisp_C : ACharacter, the lethal yellow Killer Wisp, not the base wisp_C
 // swarm nor the coloured per-player wisps; AIPerception plus a Target APawn; spawned by

@@ -2,6 +2,7 @@
 
 #include "ue_wrap/actors/arir_follower.h"
 
+#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -10,6 +11,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/creature_presenter.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -31,10 +33,14 @@ constexpr float   kTraceRadiusCm = 5.f;
 constexpr int32_t kMaxTypes = 8;         // the class's object-type arrays hold a few each
 constexpr int32_t kMaxOverlap = 128;
 
+constexpr const wchar_t* kHandsMontagePath =
+    L"/Game/meshes/viewmodel/FP_crowbarNoSound_Skeleton_Montage.FP_crowbarNoSound_Skeleton_Montage";
+
 // Where one class's bodies keep what is read here. An offset is held for one class at a time, and three classes run the
 // graph at once, so each has its own.
 struct Fields {
     void*             cls = nullptr;
+    R::InstanceOffset throwHands{L"throwHands"};
     R::InstanceOffset throwingProp{L"throwingProp"};
     R::InstanceOffset objectTypes{L"obj"};  // what the rob pass overlaps
     R::InstanceOffset shoveTypes{L"objD"};  // what the shove overlaps
@@ -144,6 +150,15 @@ bool PickupAnim(void* follower) {
     ParamFrame f(fn.Fn());  // no params
     if (!f.valid()) return false;
     return Call(follower, f);
+}
+
+bool PlayHandsIdle(void* follower) {
+    const int32_t off = follower ? FieldsOf(follower).throwHands.Of(follower) : -1;
+    if (off < 0) return false;
+    void* hands = nullptr;
+    std::memcpy(&hands, static_cast<const uint8_t*>(follower) + off, sizeof(hands));
+    return ue_wrap::creature_presenter::PlayMontage(hands, ue_wrap::asset_load::LoadObjectByPath(kHandsMontagePath),
+                                                    0.5f, 0.f, ue_wrap::fname_utils::StringToFName(L"idle"));
 }
 
 }  // namespace ue_wrap::arir_follower
