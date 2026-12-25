@@ -29,10 +29,11 @@ struct OwnerEntityDestroyPayload;
 
 namespace coop::owner_entity_sync {
 
-// Cache the session, resolve the member classes' names (the observer judges a spawn by its class's
-// name, so it arms before a member class loads), and register the BeginDeferred POST observer that
-// catches a local native spawn of a member class and broadcasts OwnerEntitySpawn. ScopedMirrorSpawn
-// excludes our own mirror spawns from it. Net-pump ensure.
+// Cache the session, resolve the member classes' names (the catch judges a spawn by its class's name,
+// so it is hooked before a member class loads), and hook the native finish of a spawn, which every
+// spawn a Blueprint or our own code makes passes: a member class born here is recorded and, with a
+// peer, broadcast as OwnerEntitySpawn. ScopedMirrorSpawn keeps our own mirror spawns out of it. The
+// catch is armed from its hook to a session's end. Net-pump ensure.
 void Install(coop::net::Session* session);
 
 // 4 Hz driver (TickGameplay), the OWNER side of the lane: stream OwnerEntityPose while the entity
@@ -62,12 +63,14 @@ void OnPeerLeftSlot(int slot);
 // this host's own and still stand.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
-namespace dev {   // the host-keeps drill reads both tables
+namespace dev {   // the drills and the fog probe read both tables
 // The sequence number of this peer's own entity on `actor`, 0 when the owned list holds no row for it. Compares the
 // pointer and reads nothing through it. Game thread.
 uint16_t OwnedSeq(const void* actor);
 // Whether a live mirror of `ownerSlot`'s entity `seq` stands here. Game thread.
 bool MirrorLive(int ownerSlot, uint16_t seq);
+// How many live mirrors of other peers' entities stand here. Game thread.
+int MirrorCount();
 }  // namespace dev
 
 }  // namespace coop::owner_entity_sync

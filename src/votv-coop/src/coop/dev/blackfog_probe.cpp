@@ -16,6 +16,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/owner_entity_sync.h"  // MirrorCount: the host's eyes stand here as copies
 #include "coop/dev/event_trigger.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -72,6 +73,9 @@ int Live(const wchar_t* cls) {
         }, &n);
     return n;
 }
+
+// The eyes this machine's own game made: every eyer_C standing, less the copies of the other peers' eyes.
+int OwnEyes() { return Live(L"eyer_C") - coop::owner_entity_sync::dev::MirrorCount(); }
 
 template <class T>
 bool ReadAt(void* obj, const wchar_t* field, T& out) {
@@ -155,7 +159,8 @@ void ClientVerdict() {
         PS::Mark("bf_cend", "F the client's black fog is gone and birber->noBirb is still set");
     } else if (g_eyerPeak > g_eyerBase) {
         char b[120];
-        std::snprintf(b, sizeof(b), "F the client's own black fog made eyes: %d eyer_C where %d stood", g_eyerPeak, g_eyerBase);
+        std::snprintf(b, sizeof(b), "F the client's own black fog made eyes: %d own eyer_C where %d stood", g_eyerPeak,
+                      g_eyerBase);
         PS::Mark("bf_cend", b);
     } else {
         UE_LOGI("[BLACKFOG] client: the copy is gone, noBirb clear, no eyes made");
@@ -233,7 +238,7 @@ void Tick(coop::net::Session* session) {
         PS::Mark("bf_up");
         if (!PS::Peek("bf_host", text)) return;
         g_hostFogs = std::atoi(text.c_str());
-        g_eyerBase = g_eyerPeak = Live(L"eyer_C");
+        g_eyerBase = g_eyerPeak = OwnEyes();
         Go(Ph::ClientFog);
         return;
     case Ph::ClientFog:
@@ -243,12 +248,12 @@ void Tick(coop::net::Session* session) {
         Go(Ph::ClientEnd);
         return;
     case Ph::ClientEnd:
-        g_eyerPeak = (std::max)(g_eyerPeak, Live(L"eyer_C"));   // the host's eyes are not made here: this copy's own are refused
+        g_eyerPeak = (std::max)(g_eyerPeak, OwnEyes());  // the host's eyes are copies here: this copy's own are refused
         if (!PS::Peek("bf_end", text)) return;   // the host's fog is gone: this copy follows through its own fade
         Go(Ph::ClientGone);
         return;
     case Ph::ClientGone:
-        g_eyerPeak = (std::max)(g_eyerPeak, Live(L"eyer_C"));
+        g_eyerPeak = (std::max)(g_eyerPeak, OwnEyes());
         if (Live(L"blackFog_C") != 0) return;
         ClientVerdict();
         return;

@@ -36,8 +36,9 @@ namespace E  = ue_wrap::engine;
 namespace WS = ue_wrap::world_singleton;
 
 UE_FACT_FN(kRowSpawnFog, "weather_fog", L"daynightCycle_C", L"spawnFog", Declared);
-// The black fog's eyes: its timer spawns eyer_C creatures round the world, shared-world content a client's copy of the
-// fog must not make (refused at the script gate on a client).
+// The black fog's eyes: its timer spawns eyer_C creatures round the world. The host's fog makes them, and the others
+// see them as copies (coop/creatures/owner_entity_sync); a client's copy of the fog makes none (refused at the script
+// gate).
 UE_FACT_FN(kRowSpawnGhost, "weather_fog", L"blackFog_C", L"spawnGhost", Declared);
 namespace sg = ue_wrap::script_gate;
 constexpr int kGhostTag = 0x42464731;  // 'BFG1'

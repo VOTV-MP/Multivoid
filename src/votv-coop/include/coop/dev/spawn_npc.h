@@ -42,7 +42,7 @@ void SpawnVentCrawler();
 void SpawnGeomOcta();
 
 // OWNER-ENTITY lane test (the Tools window's Creatures tab): spawn an eyer_C in front of the local player.
-// eyer is NOT npc-allowlisted by design -- the owner_entity_sync BeginDeferred observer catches it
+// eyer is NOT npc-allowlisted by design -- owner_entity_sync's catch at the spawn's finish records it
 // as a LOCALLY-OWNED entity and announces it, so every peer materializes a brain-parked,
 // collision-off display mirror. Host-only trigger (dev_gate); the client-owned direction is
 // exercised by the native ticker roll.

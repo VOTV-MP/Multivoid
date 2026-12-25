@@ -232,10 +232,10 @@ void SpawnKillerWisp()  { PostSpawnClass(P::name::NpcClass_KillerWisp); }
 void SpawnVentCrawler() { PostSpawnClass(P::name::NpcClass_VentCrawler); }
 void SpawnGeomOcta()    { PostSpawnClass(P::name::NpcClass_GeomOcta); }
 // OWNER-ENTITY test: eyer_C is NOT in the npc allowlist by design -- the
-// birth catch leaves it out and owner_entity_sync's own BeginDeferred
-// POST observer catches it as a LOCALLY-OWNED entity + announces it to peers
-// (the per-peer-owned + cross-peer-visible lane). Spawning it here is the
-// end-to-end test of that lane.
+// birth catch leaves it out and owner_entity_sync's own catch at the spawn's
+// finish records it as a LOCALLY-OWNED entity + announces it to peers (the
+// per-peer-owned + cross-peer-visible lane). Spawning it here is the end-to-end
+// test of that lane.
 void SpawnEyer()        { PostSpawnClass(L"eyer_C"); }
 
 void SpawnKillerWispOnClient() {
