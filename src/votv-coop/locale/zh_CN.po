@@ -1522,7 +1522,7 @@ msgstr "第 %d 天"
 msgid "Day, hour, minute"
 msgstr "天、时、分"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Default"
 msgstr "默认"
 
@@ -1893,8 +1893,8 @@ msgid "How friends reach your game"
 msgstr "好友如何连接到你的游戏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."
-msgstr "你听到的所有人的音量。要调整单个玩家的音量或静音，请到“玩家”页面。1 为正常。"
+msgid "How loud everyone is for you. Volume and mute for one player: the Players button in the pause menu. 1 is normal."
+msgstr "你听到的所有人的音量。要调整单个玩家的音量或静音，请点击暂停菜单中的“玩家”按钮。1 为正常。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
@@ -5789,6 +5789,11 @@ msgstr "开"
 msgctxt "settings row"
 msgid "Chat"
 msgstr "聊天"
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgctxt "settings row"
+msgid "None of my own"
+msgstr "无自定义颜色"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"

@@ -116,7 +116,7 @@ MS_CHECK_KEPT(voice_enabled, kVoice, L10N_MARK("Voice chat"),
          L10N_MARK("Hear and talk to other players. Applies when you next join or host; to silence everyone now, set "
                    "Volume of other players to 0."))
 MS_FLOAT(voice_volume, kVoice, L10N_MARK("Volume of other players"),
-         L10N_MARK("How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."),
+         L10N_MARK("How loud everyone is for you. Volume and mute for one player: the Players button in the pause menu. 1 is normal."),
          0.0, 3.0, 2)
 MS_ENUM(voice_mode, kVoice, L10N_MARK("Talk mode"),
         L10N_MARK("Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any "

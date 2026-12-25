@@ -1544,7 +1544,7 @@ msgstr "День %d"
 msgid "Day, hour, minute"
 msgstr "День, час, минута"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Default"
 msgstr "По умолчанию"
 
@@ -1917,8 +1917,8 @@ msgid "How friends reach your game"
 msgstr "Как друзья подключаются к вашей игре"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."
-msgstr "Общая громкость всех игроков у вас. Громкость и заглушение отдельного игрока: на странице «Игроки». 1 — обычная громкость."
+msgid "How loud everyone is for you. Volume and mute for one player: the Players button in the pause menu. 1 is normal."
+msgstr "Общая громкость всех игроков у вас. Громкость и заглушение отдельного игрока: кнопка «Игроки» в меню паузы. 1 — обычная громкость."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
@@ -2583,7 +2583,7 @@ msgstr "Онлайн-сервисы выключены. Чтобы пользо�
 
 #: src/coop/dev/turn_on_drill.cpp src/coop/dev/turn_on_drill_fit.cpp src/ui/services_turn_on.cpp
 msgid "Online services are on until you close the game: the settings file could not be written."
-msgstr "Онлайн-сервисы включены, пока не закроете игру: не удалось записать файл настроек."
+msgstr "Не удалось записать файл настроек, поэтому онлайн-сервисы будут включены только до закрытия игры."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Online services: server list, hosting list, relay"
@@ -5817,6 +5817,11 @@ msgstr "вкл"
 msgctxt "settings row"
 msgid "Chat"
 msgstr "Чат"
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgctxt "settings row"
+msgid "None of my own"
+msgstr "Без своего цвета"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"

@@ -1473,8 +1473,8 @@ msgstr "[[How far a voice carries. One value for everyone in the game. A whisper
 msgid "How friends reach your game"
 msgstr "[[How friends reach your game]]"
 
-msgid "How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."
-msgstr "[[How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal.]]"
+msgid "How loud everyone is for you. Volume and mute for one player: the Players button in the pause menu. 1 is normal."
+msgstr "[[How loud everyone is for you. Volume and mute for one player: the Players button in the pause menu. 1 is normal.]]"
 
 msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
 msgstr "[[How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game.]]"
@@ -4444,6 +4444,10 @@ msgstr "[[on]]"
 msgctxt "settings row"
 msgid "Chat"
 msgstr "[[Chat]]"
+
+msgctxt "settings row"
+msgid "None of my own"
+msgstr "[[None of my own]]"
 
 msgctxt "settings section"
 msgid "Co-op rules"

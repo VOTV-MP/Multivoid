@@ -350,7 +350,7 @@ coop::config::SetResult ColourTextWrite(const std::string& token) {
 }
 
 void OptionsColour(std::vector<Option>& out) {
-    out.push_back({kDefaultToken, coop::text::FromUtf8Lossy(l10n::T("Default"))});
+    out.push_back({kDefaultToken, coop::text::FromUtf8Lossy(l10n::Tc("settings row", "None of my own"))});
     for (const Preset& p : kPresets) out.push_back({p.hex, coop::text::FromUtf8Lossy(l10n::T(p.name))});
     out.push_back({kCustomToken, coop::text::FromUtf8Lossy(l10n::T("Custom"))});
 }
