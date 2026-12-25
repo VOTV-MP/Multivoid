@@ -225,11 +225,13 @@ std::vector<void*> WalkObjectsByClass(const wchar_t* className, void* site) {
 void SetClassIndex(const ClassIndex* index) { g_index.store(index, std::memory_order_release); }
 
 bool IsClassObject(void* obj) {
-    // Every UClass-derived meta-type ends in "Class" (BlueprintGeneratedClass,
-    // WidgetBlueprintGeneratedClass, DynamicClass and the rest), so the suffix match takes
-    // blueprint-generated classes too.
-    const std::wstring meta = ClassNameOf(obj);
-    return meta.size() >= 5 && meta.compare(meta.size() - 5, 5, L"Class") == 0;
+    // A class object's own class is Class or comes from it (BlueprintGeneratedClass and the rest). The
+    // name's ending does not tell: a SoundClass is an asset. A meta-class's default object is no class.
+    if (!obj || IsDefaultObject(obj)) return false;
+    void* meta = ClassOf(obj);
+    for (int hops = 0; hops < 16 && meta; ++hops, meta = SuperStructOf(meta))
+        if (NameEquals(NameOf(meta), L"Class")) return true;
+    return false;
 }
 
 bool IsDefaultObject(void* obj) {

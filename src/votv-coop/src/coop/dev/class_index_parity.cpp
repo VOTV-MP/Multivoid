@@ -89,6 +89,7 @@ Walked WalkOnce() {
             out.instances[cls].push_back(obj);
             if (!(R::SlotFlags(i) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable))) out.live.push_back(obj);
         }
+        if (R::IsDefaultObject(obj)) continue;  // a meta-class's own default object is no class
         const auto [meta, fresh] = isMeta.try_emplace(cls, false);
         if (fresh) meta->second = R::IsClassObject(obj);
         if (meta->second) out.classes[NameKey(name)].push_back(obj);

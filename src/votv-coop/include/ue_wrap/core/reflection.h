@@ -185,7 +185,7 @@ void* FindObject(const wchar_t* name, const wchar_t* className = nullptr);
 // its properties are linked as its load finishes.
 void* FindClass(const wchar_t* className);
 
-// True when `obj` is a class object, judged by its meta-class's name ("...Class").
+// True when `obj` is a class object: its own class is Class or comes from it.
 bool IsClassObject(void* obj);
 
 // True when `obj` is a class's default object (RF_ClassDefaultObject).
