@@ -19,10 +19,14 @@ bool Erase(int count);
 bool EraseAll();
 bool Key(unsigned vk);
 
+// A key posted down and left down, one at a time, and its release. LetGo posts nothing and is true with no key down.
+bool Hold(unsigned vk);
+bool LetGo();
+
 // Something posted is still waiting in the game window's queue.
 bool Pending();
 
-// Gives the pointer back to the person at the machine.
+// Gives back what the drill holds: a key still down is released, and the pointer goes to the person at the machine.
 void Release();
 
 // A screenshot host-tools-<role>-<tab>.png.

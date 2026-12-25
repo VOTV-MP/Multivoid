@@ -20,8 +20,9 @@ namespace PC = coop::dev::posted_click;
 
 constexpr int kCountBoxChars = 4;
 
-PC::Aim g_aim;
-int     g_phase = 0;   // of the click in hand
+PC::Aim  g_aim;
+int      g_phase = 0;   // of the click in hand
+unsigned g_held = 0;    // the key posted down and not yet up, 0 for none
 
 }  // namespace
 
@@ -86,13 +87,28 @@ bool EraseAll() { return GW::PostKeyPress(VK_END) && Erase(kCountBoxChars); }
 
 bool Key(unsigned vk) { return GW::PostKeyPress(vk); }
 
+bool Hold(unsigned vk) {
+    if (!GW::PostKeyDown(vk)) return false;
+    g_held = vk;
+    return true;
+}
+
+bool LetGo() {
+    const unsigned vk = g_held;
+    g_held = 0;
+    return vk == 0 || GW::PostKeyUp(vk);
+}
+
 bool Pending() {
     const HWND window = GW::GameWindow();
     MSG m;
     return window && (::PeekMessageW(&m, window, WM_KEYFIRST, WM_KEYLAST, PM_NOREMOVE) != 0);
 }
 
-void Release() { ui::native_pointer::Release(); }
+void Release() {
+    LetGo();
+    ui::native_pointer::Release();
+}
 
 void Shot(const char* tab, bool host) {
     std::string name = std::string("host-tools-") + (host ? "host-" : "guest-") + tab + ".png";

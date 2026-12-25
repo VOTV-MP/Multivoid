@@ -93,12 +93,13 @@ void Restored() {
     const VK::Seen seen = VK::SeenOf(VK::Key::Talk);
     g.talkTaken = seen.taken;
     g.talkRefused = seen.refused;
-    Posted(Hands::Key(static_cast<unsigned>(talk)));
+    Posted(Hands::Hold(static_cast<unsigned>(talk)));
     Next();
 }
 
 // The talk key typed in the search box is a letter of the search and opens no microphone; the letter goes, and the
-// item's name is typed.
+// item's name is typed. The key stays down until the mod has counted it (g.sub is 1 once its release is posted), since the
+// voice judges a press on a later tick and counts nothing for one already released.
 void TalkSteps(Step step) {
     if (Hands::Pending()) return;
     if (step == Step::TalkTyped) {
@@ -107,7 +108,18 @@ void TalkSteps(Step step) {
             Finish(RV::Outcome::Fail, "the talk key typed in the search box opened the microphone");
             return;
         }
-        if (!Await(seen.refused != g.talkRefused && IT::DevCount() < g.allRows,
+        if (g.sub == 0) {
+            if (seen.refused != g.talkRefused) {
+                Posted(Hands::LetGo());
+                g.sub = 1;
+                g.ticks = 0;
+            } else if (++g.ticks > kFollowTicks) {
+                Finish(RV::Outcome::Invalid, "the talk key held down in the search box was not judged in %d ticks",
+                       kFollowTicks);
+            }
+            return;
+        }
+        if (!Await(IT::DevCount() < g.allRows,
                    "the talk key typed in the search box: %u presses left to the box, %d of %d rows show",
                    seen.refused - g.talkRefused, IT::DevCount(), g.allRows))
             return;
