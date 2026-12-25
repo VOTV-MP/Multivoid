@@ -6,11 +6,10 @@
 // next statement; on the wire that collect is a bare PropDestroy, which carries no sound, so
 // without this the pickup is silent for everyone else.
 //
-// Peer-symmetric and host-relayed, the firefly_sync shape: every peer post-observes
-// GameplayStatics::PlaySound2D, keeps the calls that carry the collect cue at the collect pitch
-// from the local player (the .cpp's predicate says what each test rules out), and broadcasts its
-// own world position as InventoryPickup, wire 47. Receivers play the same cue spatialized there;
-// the origin never receives its own send, so the collector still hears only the game's own 2D blip.
+// Peer-symmetric and host-relayed: every peer reads GameplayStatics::PlaySound2D with a native pre hook
+// (the game's play is a Blueprint graph's native call), keeps the collect cue at the collect pitch from
+// the local player (the .cpp's predicate), and broadcasts its own position as InventoryPickup, wire 47.
+// Receivers play the same cue spatialized there; no peer receives its own send.
 //
 // Game thread only.
 
@@ -21,14 +20,14 @@ namespace coop::net { class Session; struct InventoryPickupPayload; }
 namespace coop::inventory_pickup_sync {
 
 // Idempotent; call from NetPumpTick. Resolves GameplayStatics::PlaySound2D, its
-// param offsets and the inventory cue's name, then registers the POST observer
-// once; a failure no retry mends disables the lane with one line.
+// param offsets and the inventory cue's name and installs the pre hook once, armed
+// while the session is connected; a failure no retry mends disables the lane with one line.
 void Install(coop::net::Session* session);
 
 // A peer collected an item -- play the blip at their broadcast position.
 void OnReliable(const coop::net::InventoryPickupPayload& payload);
 
-// Clear the session pointer (the observer stays registered; it self-gates).
+// Clear the session pointer and disarm the hook.
 void OnDisconnect();
 
 }  // namespace coop::inventory_pickup_sync

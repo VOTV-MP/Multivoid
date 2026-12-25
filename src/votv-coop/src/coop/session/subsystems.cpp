@@ -355,7 +355,7 @@ void Install(coop::net::Session& session) {
     coop::owner_entity_sync::Install(&session);  // owner-entity lane: eyer per-peer owned + cross-peer display mirrors
     coop::hook_sync::Install(&session);  // hook lane: owner-phase stream + mirrors, and the ReceiveTick park they depend on
     coop::building_lifecycle::Install(&session);  // the walls, nails and posters: the host's rows, a joiner's adoption
-    coop::inventory_pickup_sync::Install(&session);  // inventory-collect blip (PlaySound2D observer)
+    coop::inventory_pickup_sync::Install(&session);  // inventory-collect blip (PlaySound2D pre hook)
     coop::chat_rich::RunSelftest();  // the chat line parser on malformed and over-long text (un-gated, pure)
     coop::chat_sync::Install(&session);  // T-chat (the ui/chat/chat_bar send path)
     coop::ping::Install(&session);       // the marks a player sets on the world
