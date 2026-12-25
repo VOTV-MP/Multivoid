@@ -162,12 +162,12 @@ bool ReadKeyDacl(const std::wstring& path, bool& isProtected, unsigned long& ace
     return ok;
 }
 
-std::vector<uint8_t> ReadOwnerSid(const std::wstring& path) {
+std::vector<uint8_t> ReadOwnerSid(const std::wstring& path, unsigned long& error) {
     PSID owner = nullptr;
     PSECURITY_DESCRIPTOR psd = nullptr;
-    if (::GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner,
-                                nullptr, nullptr, nullptr, &psd) != ERROR_SUCCESS)
-        return {};
+    error = ::GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner,
+                                    nullptr, nullptr, nullptr, &psd);
+    if (error != ERROR_SUCCESS) return {};
     std::vector<uint8_t> sid;
     if (owner != nullptr && ::IsValidSid(owner)) {
         const auto* bytes = static_cast<const uint8_t*>(owner);

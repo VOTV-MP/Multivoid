@@ -4871,20 +4871,12 @@ msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "Ваши собственные картинки не передаются: выберите одну из картинок хоста."
 
 #: src/ui/identity_notice.cpp
-msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in SaveGames\\multivoid. Keep that file: it is your player."
-msgstr "Не удалось прочитать ваш ключ игрока, поэтому в этот раз хосты видят вас как нового игрока. Перезапустите игру. Если это повторяется, значит, эта учётная запись Windows не может открыть файл multivoid_identity.key в папке SaveGames\\multivoid. Сохраните этот файл: в нём ваш игрок."
-
-#: src/ui/identity_notice.cpp
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player."
 msgstr "Не удалось прочитать ваш ключ игрока, поэтому в этот раз хосты видят вас как нового игрока. Перезапустите игру. Если это повторяется, значит, эта учётная запись Windows не может открыть файл multivoid_identity.key в собственной папке мода. Сохраните этот файл: в нём ваш игрок."
 
 #: src/ui/identity_notice.cpp
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is your player."
 msgstr "Не удалось прочитать ваш ключ игрока, поэтому в этот раз хосты видят вас как нового игрока. Перезапустите игру. Если это повторяется, значит, не открывается личный файл ключа вашей учётной записи Windows в собственной папке мода. Сохраните этот файл: в нём ваш игрок."
-
-#: src/ui/identity_notice.cpp
-msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that SaveGames\\multivoid can be written."
-msgstr "Не удалось сохранить ваш ключ игрока, поэтому при следующем запуске вы будете новым игроком. Проверьте, что на диске есть свободное место и что в папку SaveGames\\multivoid можно записывать файлы."
 
 #: src/ui/identity_notice.cpp
 msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the mod's own folder can be written."

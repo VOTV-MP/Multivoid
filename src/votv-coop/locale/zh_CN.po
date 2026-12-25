@@ -4842,20 +4842,12 @@ msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "你自己的图片不会被共享：请从房主的图片中选一张。"
 
 #: src/ui/identity_notice.cpp
-msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in SaveGames\\multivoid. Keep that file: it is your player."
-msgstr "无法读取你的玩家密钥，所以这次房主会把你当作新玩家。请重启游戏。如果问题依旧，说明当前 Windows 账户无法打开 SaveGames\\multivoid 中的 multivoid_identity.key 文件。请保留该文件：它就是你的玩家身份。"
-
-#: src/ui/identity_notice.cpp
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player."
 msgstr "无法读取你的玩家密钥，所以这次房主会把你当作新玩家。请重启游戏。如果问题依旧，说明当前 Windows 账户无法打开模组自身文件夹中的 multivoid_identity.key 文件。请保留该文件：它就是你的玩家身份。"
 
 #: src/ui/identity_notice.cpp
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is your player."
 msgstr "无法读取你的玩家密钥，所以这次房主会把你当作新玩家。请重启游戏。如果问题依旧，说明模组自身文件夹中属于你的 Windows 账户的密钥文件无法打开。请保留该文件：它就是你的玩家身份。"
-
-#: src/ui/identity_notice.cpp
-msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that SaveGames\\multivoid can be written."
-msgstr "无法保存你的玩家密钥，所以下次启动时你会成为新玩家。请检查磁盘是否已满，以及 SaveGames\\multivoid 是否可写入。"
 
 #: src/ui/identity_notice.cpp
 msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the mod's own folder can be written."

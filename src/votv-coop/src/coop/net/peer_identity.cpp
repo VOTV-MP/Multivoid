@@ -9,7 +9,6 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/player_data/player_data_dir.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -86,11 +85,8 @@ bool RandomBytes(void* out, size_t len) {
 
 bool Load() {
     if (g_loaded.load(std::memory_order_acquire)) return true;
-    // The player data folder was settled at the boot. One that cannot be used leaves `dataDir` empty.
-    std::wstring dataDir;
-    coop::player_data::Root(dataDir);
     // Where the seed comes from (or where a new one goes) is the key file's; what it means is ours.
-    const identity_key_file::Resolved found = identity_key_file::Resolve(g_priv, dataDir);
+    const identity_key_file::Resolved found = identity_key_file::Resolve(g_priv);
     if (!found.keyed) {
         UE_LOGE("peer_identity: BCryptGenRandom failed -- no identity can be established");
         return false;
@@ -457,14 +453,14 @@ static bool RunBindingSelftestBody() {
 }
 
 // Run once at boot beside the key's load: what decides whether a key file is this machine's must not wait
-// for a session. The seal's own checks run with it, and the load's over two scratch folders.
+// for a session. The seal's own checks run with it, and the load's over scratch folders.
 bool RunBindingSelftest() {
     static std::once_flag ran;
     static bool verdict = false;
     std::call_once(ran, [] {
         const bool binding = RunBindingSelftestBody();
         const bool seal = identity_seal::RunSelftest();
-        verdict = identity_key_file::RunPlacesSelftest() && seal && binding;
+        verdict = identity_key_file::RunLoadSelftest() && seal && binding;
     });
     return verdict;
 }

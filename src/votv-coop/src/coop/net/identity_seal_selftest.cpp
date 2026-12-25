@@ -91,10 +91,6 @@ bool RunSelftestBody() {
         check(KF::Judge(sealed, std::string(), priv) == KF::ReadResult::Unjudged,
               "a sealed key with no machine id is judged");
         check(KF::Judge(sealed, otherId, priv) == KF::ReadResult::Foreign, "another machine's sealed key is not foreign");
-        KF::KeyText marked;
-        check(!sealed.provisional && KF::ParseKeyText("sealed=" + hex + "\nprovisional=1\nbound=" + bound + "\n", marked) &&
-                  marked.sealed && marked.provisional && KF::Judge(marked, id, priv) == KF::ReadResult::Loaded,
-              "a sealed key's provisional line is not read");
         KF::KeyText bentText;
         std::string bentHex = hex;
         bentHex.back() = bentHex.back() == '0' ? '1' : '0';
@@ -111,25 +107,6 @@ bool RunSelftestBody() {
         check(!KF::ParseKeyText("", none), "an empty file holds a key");
         check(!KF::ParseKeyText("sealed=00ff\nbound=" + bound + "\n", none), "a cut sealed line holds a key");
     }
-    // At the player data folder a plain key counts only when it is bound to this machine.
-    {
-        const std::string line = "key=" + identity_crypto::ToHex(seed, kSeedBytes) + "\n";
-        uint8_t priv[kSeedBytes]{};
-        auto strict = [&](const std::string& boundLine, const std::string& machine) {
-            KF::KeyText text;
-            return KF::ParseKeyText(line + boundLine, text) ? KF::Judge(text, machine, priv, true)
-                                                            : KF::ReadResult::Missing;
-        };
-        check(strict("bound=" + bound + "\n", id) == KF::ReadResult::Loaded,
-              "a plain key bound to this machine does not load at the new place");
-        check(strict("bound=none\n", id) == KF::ReadResult::Foreign, "a bound of none is used at the new place");
-        check(strict("", id) == KF::ReadResult::Foreign, "a plain key with no bound line is used at the new place");
-        check(strict("bound=" + elsewhere + "\n", id) == KF::ReadResult::Foreign,
-              "another machine's plain key is used at the new place");
-        check(strict("bound=none\n", std::string()) == KF::ReadResult::Foreign &&
-                  strict("bound=" + bound + "\n", std::string()) == KF::ReadResult::Unjudged,
-              "with no machine id a plain key is used at the new place");
-    }
     // What a refused open is worth, on made-up accounts: well-known service SIDs stand in.
     {
         auto wellKnown = [](WELL_KNOWN_SID_TYPE type) {
@@ -141,14 +118,16 @@ bool RunSelftestBody() {
         };
         const std::vector<uint8_t> us = wellKnown(WinLocalServiceSid);
         const std::vector<uint8_t> them = wellKnown(WinNetworkServiceSid);
-        check(!us.empty() && !them.empty() && KF::DeniedResult(us, us) == KF::ReadResult::Denied,
+        check(!us.empty() && !them.empty() && KF::DeniedResult(us, ERROR_SUCCESS, us) == KF::ReadResult::Denied,
               "a refused file of our own is another account's");
-        check(KF::DeniedResult({}, us) == KF::ReadResult::OwnerUnread &&
-                  KF::DeniedResult(them, {}) == KF::ReadResult::Denied,
-              "a refused file whose owner cannot be read is taken for somebody's");
-        check(KF::DeniedResult(wellKnown(WinBuiltinAdministratorsSid), us) == KF::ReadResult::Denied,
+        check(KF::DeniedResult({}, ERROR_SHARING_VIOLATION, us) == KF::ReadResult::OwnerUnread &&
+                  KF::DeniedResult(them, ERROR_SUCCESS, {}) == KF::ReadResult::Denied,
+              "a refused file whose owner could not be read is taken for somebody's");
+        check(KF::DeniedResult({}, ERROR_ACCESS_DENIED, us) == KF::ReadResult::Others,
+              "a refused file whose owner this account may not read is counted as ours");
+        check(KF::DeniedResult(wellKnown(WinBuiltinAdministratorsSid), ERROR_SUCCESS, us) == KF::ReadResult::Denied,
               "a refused file an elevated process made is another account's");
-        check(KF::DeniedResult(them, us) == KF::ReadResult::Others,
+        check(KF::DeniedResult(them, ERROR_SUCCESS, us) == KF::ReadResult::Others,
               "a refused file of another account is counted as ours");
     }
     check(!KF::LockName(L"C:\\a\\B").empty() && KF::LockName(L"C:\\a\\B") == KF::LockName(L"c:/A/b\\") &&

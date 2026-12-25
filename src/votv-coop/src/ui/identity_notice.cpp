@@ -14,14 +14,10 @@ using coop::net::peer_identity::KeyPlace;
 
 // The message of each case, a whole sentence per cause so a translation can inflect it.
 const char* Message(bool unsaved, KeyPlace where) {
-    if (unsaved && where == KeyPlace::ModFolder)
-        return L10N_MARK(
-            "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is "
-            "not full and that the mod's own folder can be written.");
     if (unsaved)
         return L10N_MARK(
             "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is "
-            "not full and that SaveGames\\multivoid can be written.");
+            "not full and that the mod's own folder can be written.");
     if (where == KeyPlace::Lock)
         return L10N_MARK(
             "Another game was starting with the same player key at that moment, so hosts see you as a new player this "
@@ -31,14 +27,9 @@ const char* Message(bool unsaved, KeyPlace where) {
             "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this "
             "stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is "
             "your player.");
-    if (where == KeyPlace::ModFolder)
-        return L10N_MARK(
-            "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this "
-            "stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that "
-            "file: it is your player.");
     return L10N_MARK(
         "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this "
-        "stays, this Windows account cannot open the file multivoid_identity.key in SaveGames\\multivoid. Keep that "
+        "stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that "
         "file: it is your player.");
 }
 

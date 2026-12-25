@@ -8,9 +8,6 @@
 CFG_FLAG(keepid_noid, "keepid_noid", "dev", false, "VOTVCOOP_KEEPID_NOID",
     "Developer (a drill arm of the key): this PC's id reads as unreadable, so a sealed key cannot be judged and a new "
     "one is written unsealed. Never set on a player's install.")
-CFG_FLAG(keepid_mint_on_locked, "keepid_mint_on_locked", "dev", false, "VOTVCOOP_KEEPID_MINT_ON_LOCKED",
-    "Developer (a drill's red arm): a key in the mod's folder that cannot be read counts as none and a new one is "
-    "made. Never set on a player's install.")
 CFG_ENUM(keepid_die_after, "keepid_die_after", "dev", "off", "off|a|b|c|d", "VOTVCOOP_KEEPID_DIE_AFTER",
     "Developer (a drill arm of the move of the players' files): the game ends itself after this step of a move "
     "onto another drive (a copied, b compared, c renamed into place, d the source set aside); c also ends it after "

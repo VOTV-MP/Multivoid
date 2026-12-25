@@ -1,7 +1,8 @@
-// coop/net/identity_key_file_selftest.cpp -- the boot checks of a load over its two places
-// (identity_key_file.h ResolveAt) where the mod folder's key cannot be opened and Windows does not say
-// whose it is: on scratch folders of made-up keys and a made-up machine id, what a refused open is worth
-// handed in. No real key is read and no real id is touched.
+// coop/net/identity_key_file_selftest.cpp -- the boot checks of a load (identity_key_file.h ResolveAt):
+// this account's key, another machine's, a blocked one, a second account beside the first, a machine
+// whose id cannot be read, and a copied key file that carries a line this build does not read. On scratch
+// folders of made-up keys and a made-up machine id, what a refused open is worth handed in. No real key
+// is read and no real id is touched.
 
 #include "identity_key_file.h"
 
@@ -36,36 +37,38 @@ Key MadeUp(uint8_t fill) {
     return k;
 }
 
-// One pair of places; `folder` is what an open of the old folder's key is refused with, when set.
+// One folder's two files; `folder` and `account` are what an open of either is refused with, when set.
 struct Case {
-    Places at;
+    KeyFiles at;
     std::shared_ptr<std::optional<ReadResult>> folder = std::make_shared<std::optional<ReadResult>>();
+    std::shared_ptr<std::optional<ReadResult>> account = std::make_shared<std::optional<ReadResult>>();
     Resolved last;
-    Key Load() {
+    Key Load(const std::string& machine = kMachine) {
         Key k;
-        last = ResolveAt(at, kMachine, k.bytes);
+        last = ResolveAt(at, machine, k.bytes);
         return k;
     }
 };
 
 Case Make(const fs::path& scratch, const wchar_t* name) {
     std::error_code ec;
-    fs::create_directories(scratch / name / L"old", ec);
-    fs::create_directories(scratch / name / L"new", ec);
+    fs::create_directories(scratch / name, ec);
     Case c;
-    c.at.newFile = (scratch / name / L"new" / L"multivoid_identity.key").wstring();
-    c.at.oldFile = (scratch / name / L"old" / L"multivoid_identity.key").wstring();
-    c.at.account = (scratch / name / L"old" / L"multivoid_identity_0123456789abcdef.key").wstring();
-    c.at.refused = [folder = c.folder, old = c.at.oldFile](const std::wstring& path) {
-        return path == old ? *folder : std::nullopt;
+    c.at.key = (scratch / name / L"multivoid_identity.key").wstring();
+    c.at.account = (scratch / name / L"multivoid_identity_0123456789abcdef.key").wstring();
+    c.at.refused = [folder = c.folder, account = c.account,
+                    key = c.at.key, own = c.at.account](const std::wstring& path) -> std::optional<ReadResult> {
+        if (path == key) return *folder;
+        if (path == own) return *account;
+        return std::nullopt;
     };
     c.at.quiet = true;
     return c;
 }
 
-bool Seed(const std::wstring& path, const Key& key) {
+bool Seed(const std::wstring& path, const Key& key, const std::string& machine = kMachine) {
     unsigned long err = 0;
-    return WriteKeyFile(path, key.bytes, kMachine, &err, coop::atomic_file::Mode::CreateOnly);
+    return WriteKeyFile(path, key.bytes, machine, &err, coop::atomic_file::Mode::CreateOnly);
 }
 
 bool There(const std::wstring& path) {
@@ -73,11 +76,11 @@ bool There(const std::wstring& path) {
     return fs::exists(path, ec);
 }
 
-// `path` holds `key`, and carries the provisional line exactly when `provisional`.
-bool Holds(const std::wstring& path, const Key& key, bool provisional) {
+// `path` holds `key`, sealed to the made-up machine.
+bool Holds(const std::wstring& path, const Key& key) {
     Key got;
     const KeyRead read = ReadKeyFile(path, kMachine, got.bytes);
-    return read.result == ReadResult::Loaded && got == key && read.sealed && read.provisional == provisional;
+    return read.result == ReadResult::Loaded && got == key && read.sealed;
 }
 
 std::string Bytes(const std::wstring& path) {
@@ -85,22 +88,13 @@ std::string Bytes(const std::wstring& path) {
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
-// A made-up owner that is neither this account nor Administrators: a well-known service account.
-std::vector<uint8_t> OtherAccount() {
-    std::vector<uint8_t> sid(SECURITY_MAX_SID_SIZE);
-    DWORD size = static_cast<DWORD>(sid.size());
-    if (!::CreateWellKnownSid(WinNetworkServiceSid, nullptr, sid.data(), &size)) return {};
-    sid.resize(size);
-    return sid;
-}
-
-// The one file beside `newFile` set aside as a provisional key, "" when there is none or more.
-std::wstring Aside(const std::wstring& newFile) {
+// The one file beside `key` set aside as another machine's, "" when there is none or more.
+std::wstring Aside(const std::wstring& key) {
     std::error_code ec;
     std::wstring found;
     int count = 0;
-    const std::wstring prefix = fs::path(newFile).filename().wstring() + L".provisional-";
-    for (fs::directory_iterator it(fs::path(newFile).parent_path(), ec), end; !ec && it != end; it.increment(ec))
+    const std::wstring prefix = fs::path(key).filename().wstring() + L".foreign-";
+    for (fs::directory_iterator it(fs::path(key).parent_path(), ec), end; !ec && it != end; it.increment(ec))
         if (it->path().filename().wstring().rfind(prefix, 0) == 0) {
             found = it->path().wstring();
             ++count;
@@ -108,178 +102,126 @@ std::wstring Aside(const std::wstring& newFile) {
     return count == 1 ? found : std::wstring{};
 }
 
-bool RunPlacesSelftestBody() {
+bool RunLoadSelftestBody() {
     const std::wstring dataDir = ue_wrap::paths::ModDataDir();
     if (dataDir.empty()) {
-        UE_LOGI("identity places selftest: skipped -- no data folder");
+        UE_LOGI("identity load selftest: skipped -- no data folder");
         return true;
     }
-    const fs::path scratch = coop::player_data::scratch::Make(dataDir, L"multivoid.selftest-places.");
+    const fs::path scratch = coop::player_data::scratch::Make(dataDir, L"multivoid.selftest-key.");
     int pass = 0, total = 0;
     auto check = [&](bool ok, const char* what) {
         ++total;
         if (ok) { ++pass; return; }
-        UE_LOGE("identity places selftest FAIL: %s", what);
+        UE_LOGE("identity load selftest FAIL: %s", what);
     };
     const Key theirs = MadeUp(0x11), own = MadeUp(0x22);
     {
-        Case c = Make(scratch, L"second");
-        const bool seeded = Seed(c.at.oldFile, theirs);
-        *c.folder = ReadResult::OwnerUnread;
+        Case c = Make(scratch, L"first");
         const Key first = c.Load();
-        const bool minted = c.last.outcome == Outcome::Minted && c.last.provisional;
+        const bool minted = c.last.outcome == Outcome::Minted && Holds(c.at.key, first);
+        const Key second = c.Load();
+        check(minted && c.last.outcome == Outcome::Loaded && first == second && !There(c.at.account),
+              "a first start does not make one key that the next start loads");
+    }
+    {
+        Case c = Make(scratch, L"foreign");
+        const bool seeded = Seed(c.at.key, theirs, "multivoid-selftest-elsewhere");
+        const std::string was = Bytes(c.at.key);
+        const Key first = c.Load();
+        const std::wstring aside = Aside(c.at.key);
+        check(seeded && c.last.outcome == Outcome::Minted && !(first == theirs) && Holds(c.at.key, first) &&
+                  !aside.empty() && Bytes(aside) == was,
+              "another machine's key is not set aside as it was, with a new one made");
+    }
+    {
+        Case c = Make(scratch, L"blocked");
+        const bool seeded = Seed(c.at.key, theirs);
+        const std::string was = Bytes(c.at.key);
+        bool kept = seeded;
+        for (const ReadResult answer : {ReadResult::Denied, ReadResult::OwnerUnread, ReadResult::Unreadable}) {
+            *c.folder = answer;
+            c.Load();
+            kept = kept && c.last.outcome == Outcome::Temporary &&
+                   c.last.where == peer_identity::KeyPlace::ModFolder && !There(c.at.account) &&
+                   Bytes(c.at.key) == was;
+        }
+        check(kept, "a blocked key is not waited for, or something was written");
+        c.folder->reset();
+        check(c.Load() == theirs && c.last.outcome == Outcome::Loaded, "a freed key does not load again");
+    }
+    {
+        Case c = Make(scratch, L"second");
+        const bool seeded = Seed(c.at.key, theirs);
+        const std::string was = Bytes(c.at.key);
+        *c.folder = ReadResult::Others;
+        const Key first = c.Load();
+        const bool minted = c.last.outcome == Outcome::Minted && Holds(c.at.account, first);
         const Key second = c.Load();
         check(seeded && minted && c.last.outcome == Outcome::Loaded && first == second && !(first == theirs) &&
-                  Holds(c.at.newFile, first, true) && Holds(c.at.oldFile, theirs, false) && !There(c.at.account),
-              "a second account does not keep one key over two starts, or touched the old one");
-        // Blocked once: the old key opens at the next start.
-        c.folder->reset();
-        const Key back = c.Load();
-        const std::wstring aside = Aside(c.at.newFile);
-        check(back == theirs && c.last.outcome == Outcome::Loaded && !c.last.provisional &&
-                  Holds(c.at.newFile, theirs, false) && !aside.empty() && Holds(aside, first, true) &&
-                  !There(c.at.oldFile),
-              "an old key that opens again is not taken back, or the provisional one is lost");
-    }
-    {
-        Case c = Make(scratch, L"gone");
-        const bool seeded = Seed(c.at.oldFile, theirs);
-        *c.folder = ReadResult::OwnerUnread;
-        const Key first = c.Load();
-        std::error_code ec;
-        fs::remove(c.at.oldFile, ec);
-        c.folder->reset();
-        const Key next = c.Load();
-        check(seeded && first == next && !c.last.provisional && Holds(c.at.newFile, first, false),
-              "with the old folder's key gone the line is not dropped");
-    }
-    {
-        Case c = Make(scratch, L"account");
-        const bool seeded = Seed(c.at.oldFile, theirs) && Seed(c.at.account, own);
-        *c.folder = ReadResult::OwnerUnread;
-        const Key first = c.Load();
-        const Key second = c.Load();
-        check(seeded && first == own && second == own && c.last.provisional && Holds(c.at.newFile, own, true) &&
-                  Holds(c.at.account, own, false) && Holds(c.at.oldFile, theirs, false),
-              "this account's own key is not used, or does not stand where it was");
-        *c.folder = ReadResult::Others;
-        const Key last = c.Load();
-        check(last == own && !c.last.provisional && Holds(c.at.newFile, own, false) && !There(c.at.account) &&
-                  Holds(c.at.oldFile, theirs, false),
-              "another account's folder key does not make this account's key final");
-    }
-    {
-        // The folder key opens later, and this account's own file there says it was never ours.
-        Case c = Make(scratch, L"had-own");
-        const bool seeded = Seed(c.at.oldFile, theirs) && Seed(c.at.account, own);
-        const std::string was = Bytes(c.at.oldFile);
-        *c.folder = ReadResult::OwnerUnread;
+                  Bytes(c.at.key) == was,
+              "a second account does not keep one key of its own, or touched the folder's");
+        *c.account = ReadResult::Unreadable;
         c.Load();
-        c.folder->reset();
-        bool kept = seeded;
-        for (int start = 0; start < 2; ++start)
-            kept = kept && c.Load() == own && !c.last.provisional && Holds(c.at.newFile, own, false) &&
-                   Aside(c.at.newFile).empty() && Bytes(c.at.oldFile) == was;
-        check(kept, "a folder key that opens replaces the account's own, or was touched");
-    }
-    {
-        // The same by the owner alone, the provisional key a new one.
-        Case c = Make(scratch, L"owner");
-        const bool seeded = Seed(c.at.oldFile, theirs);
-        const std::string was = Bytes(c.at.oldFile);
-        *c.folder = ReadResult::OwnerUnread;
-        const Key minted = c.Load();
-        c.folder->reset();
-        c.at.folderKeyOwner = [other = OtherAccount()] { return other; };
-        bool kept = seeded && !(minted == theirs);
-        for (int start = 0; start < 2; ++start)
-            kept = kept && c.Load() == minted && !c.last.provisional && Holds(c.at.newFile, minted, false) &&
-                   Aside(c.at.newFile).empty() && Bytes(c.at.oldFile) == was;
-        check(kept, "another account's folder key replaces the one in use, or was touched");
-    }
-    {
-        Case c = Make(scratch, L"locked");
-        const bool seeded = Seed(c.at.oldFile, theirs);
-        *c.folder = ReadResult::OwnerUnread;
-        const Key first = c.Load();
-        bool kept = seeded;
-        for (const ReadResult answer : {ReadResult::Unreadable, ReadResult::Denied}) {
-            *c.folder = answer;
-            kept = kept && c.Load() == first && c.last.outcome == Outcome::Loaded && c.last.provisional &&
-                   Holds(c.at.newFile, first, true) && Holds(c.at.oldFile, theirs, false);
-        }
-        check(kept, "a locked old key changes a provisional start");
-    }
-    {
-        Case c = Make(scratch, L"ours");
-        const bool seeded = Seed(c.at.oldFile, theirs);
-        *c.folder = ReadResult::Denied;
-        c.Load();
-        check(seeded && c.last.outcome == Outcome::Temporary && c.last.where == peer_identity::KeyPlace::ModFolder &&
-                  !There(c.at.newFile),
-              "a blocked key of our own is not temporary under the mod's folder, or something was written");
-        *c.folder = ReadResult::Others;
-        c.Load();
-        check(c.last.outcome == Outcome::Minted && !c.last.provisional && There(c.at.newFile) &&
-                  Holds(c.at.oldFile, theirs, false),
-              "another account's folder key does not give a final new key");
-    }
-    {
-        Case c = Make(scratch, L"held-own");
-        const bool seeded = Seed(c.at.oldFile, theirs) && Seed(c.at.account, own);
-        c.at.refused = [old = c.at.oldFile, mine = c.at.account](const std::wstring& path) -> std::optional<ReadResult> {
-            if (path == old) return ReadResult::OwnerUnread;
-            if (path == mine) return ReadResult::Unreadable;
-            return std::nullopt;
-        };
-        c.Load();
-        check(seeded && c.last.outcome == Outcome::Temporary &&
-                  c.last.where == peer_identity::KeyPlace::AccountFile && !There(c.at.newFile),
+        check(c.last.outcome == Outcome::Temporary && c.last.where == peer_identity::KeyPlace::AccountFile &&
+                  Bytes(c.at.key) == was,
               "a new key is made while this account's own cannot be read, or its file is not named");
     }
     {
-        Case c = Make(scratch, L"saves");
-        const bool seeded = Seed(c.at.newFile, own);
-        c.at.refused = [mine = c.at.newFile](const std::wstring& path) -> std::optional<ReadResult> {
-            if (path == mine) return ReadResult::Unreadable;
-            return std::nullopt;
-        };
-        c.Load();
-        check(seeded && c.last.outcome == Outcome::Temporary && c.last.where == peer_identity::KeyPlace::SavesFolder,
-              "a locked key beside the saves is not named as that one");
+        // The folder's key deleted: an account keeps the key it already has.
+        Case c = Make(scratch, L"deleted");
+        const bool seeded = Seed(c.at.account, own);
+        check(seeded && c.Load() == own && c.last.outcome == Outcome::Loaded && !There(c.at.key),
+              "this account's own key is not used when the folder's is gone");
     }
     {
-        Case c = Make(scratch, L"second-player");
-        const bool seeded = Seed(c.at.oldFile, theirs) && Seed(c.at.account, own);
-        const std::wstring folderKey = c.at.oldFile, accountKey = c.at.account;
-        c.at.ownOnly = true;
-        c.at.oldFile.clear();  // as Resolve leaves them for a second player
-        c.at.account.clear();
-        Key unsealed;
-        const Resolved bare = ResolveAt(c.at, std::string(), unsealed.bytes);  // no machine id
-        check(bare.keyed && bare.outcome == Outcome::Temporary && bare.where == peer_identity::KeyPlace::SavesFolder &&
-                  !There(c.at.newFile),
-              "a second player with no seal is not temporary under its own folder, or something was written");
-        const Key first = c.Load();
-        const bool minted = c.last.outcome == Outcome::Minted && !c.last.provisional;
+        Case c = Make(scratch, L"unsealable");
+        const Key first = c.Load(std::string());  // no machine id
+        Key got;
+        const KeyRead plain = ReadKeyFile(c.at.key, kMachine, got.bytes);
+        const bool written = c.last.outcome == Outcome::Minted && plain.result == ReadResult::Loaded &&
+                             !plain.sealed && plain.bound == "none" && got == first;
         const Key second = c.Load();
-        check(seeded && minted && c.last.outcome == Outcome::Loaded && first == second && !(first == theirs) &&
-                  !(first == own) && Holds(folderKey, theirs, false) && Holds(accountKey, own, false),
-              "a second player of this PC takes or removes a key of the mod's folder");
+        check(written && first == second && c.last.outcome == Outcome::Loaded && Holds(c.at.key, first),
+              "a key made with no machine id is not plain, or is not sealed once the id reads");
+    }
+    {
+        // A key file copied here by hand, with a line this build does not read.
+        Case c = Make(scratch, L"copied");
+        const std::wstring source = (scratch / L"copied" / L"source.key").wstring();
+        const bool seeded = Seed(source, theirs);
+        std::string text = Bytes(source);
+        const size_t bound = text.find("\nbound=");
+        if (bound != std::string::npos) text.insert(bound, "\nprovisional=1");
+        const bool copied =
+            seeded && bound != std::string::npos &&
+            coop::atomic_file::Write(c.at.key, text, coop::atomic_file::Mode::CreateOnly,
+                                     coop::atomic_file::Sync::Cached).ok();
+        check(copied && c.Load() == theirs && c.last.outcome == Outcome::Loaded && Aside(c.at.key).empty(),
+              "a copied key file of this machine does not load");
+    }
+    {
+        Case c = Make(scratch, L"no-folder");
+        c.at.key.clear();
+        c.at.account.clear();
+        c.Load();
+        check(c.last.keyed && c.last.outcome == Outcome::Temporary &&
+                  c.last.where == peer_identity::KeyPlace::ModFolder && fs::is_empty(scratch / L"no-folder"),
+              "with no mod folder the key is not temporary, or something was written");
     }
     std::error_code ec;
     fs::remove_all(scratch, ec);
-    if (pass == total) UE_LOGI("identity places selftest: ALL PASS (%d checks)", total);
-    else UE_LOGE("identity places selftest: %d/%d checks passed", pass, total);
+    if (pass == total) UE_LOGI("identity load selftest: ALL PASS (%d checks)", total);
+    else UE_LOGE("identity load selftest: %d/%d checks passed", pass, total);
     return pass == total;
 }
 
 }  // namespace
 
-bool RunPlacesSelftest() {
+bool RunLoadSelftest() {
     static std::once_flag ran;
     static bool verdict = false;
-    std::call_once(ran, [] { verdict = RunPlacesSelftestBody(); });
+    std::call_once(ran, [] { verdict = RunLoadSelftestBody(); });
     return verdict;
 }
 
