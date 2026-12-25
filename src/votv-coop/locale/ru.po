@@ -4486,14 +4486,8 @@ msgid "You are digging too fast."
 msgstr "Вы копаете слишком быстро."
 
 #: src/coop/net/end_reason.cpp
-msgid ""
-"You are joining as the same player as the host, so you cannot join. This happens when both games run on one PC: the mod takes them for one player. To join as a second player, add this to this game's launch parameters (a mod manager has them in its settings) and start the game again:\n"
-"-multivoid-player=2\n"
-"The name after = is up to 16 Latin letters and digits."
-msgstr ""
-"Вы входите под тем же игроком, что и хост, поэтому войти нельзя. Так бывает, когда обе игры запущены на одном ПК: мод считает их одним игроком. Чтобы войти вторым игроком, добавьте в параметры запуска этой игры (в менеджере модов они находятся в настройках) строку ниже и запустите игру снова:\n"
-"-multivoid-player=2\n"
-"Имя после знака =: до 16 латинских букв и цифр."
+msgid "You are joining as the same player as the host, so you cannot join. Both games use the same mod folder, so the mod takes them for one player. To play as two players on one PC, give the second game a mod folder of its own (in a mod manager, another profile)."
+msgstr "Войти нельзя: мод считает вас и хоста одним игроком, потому что обе игры используют одну папку мода. Чтобы играть вдвоём на одном ПК, дайте второй игре свою папку мода (в менеджере модов это другой профиль)."
 
 #: src/coop/comms/mute_notice.cpp
 #, c-format

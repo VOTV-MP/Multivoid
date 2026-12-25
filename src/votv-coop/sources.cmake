@@ -684,7 +684,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_commands.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_COMMANDS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_shots.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SHOTS_SOURCES})
-include(${CMAKE_CURRENT_LIST_DIR}/sources_player_data.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_saves.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_printer_model.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_PRINTER_MODEL_SOURCES})
 

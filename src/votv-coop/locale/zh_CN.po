@@ -4460,10 +4460,7 @@ msgid "You are digging too fast."
 msgstr "你挖得太快了。"
 
 #: src/coop/net/end_reason.cpp
-msgid ""
-"You are joining as the same player as the host, so you cannot join. This happens when both games run on one PC: the mod takes them for one player. To join as a second player, add this to this game's launch parameters (a mod manager has them in its settings) and start the game again:\n"
-"-multivoid-player=2\n"
-"The name after = is up to 16 Latin letters and digits."
+msgid "You are joining as the same player as the host, so you cannot join. Both games use the same mod folder, so the mod takes them for one player. To play as two players on one PC, give the second game a mod folder of its own (in a mod manager, another profile)."
 msgstr ""
 
 #: src/coop/comms/mute_notice.cpp

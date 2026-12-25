@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """data_paths_gate -- the mod's own data is never built from the exe's folder.
 
-What the mod keeps for itself is built from one of two places, so a copied game folder carries none of
-it. The settings, bans, rights, seen players, download answers, the player key (sealed to the PC) and the
-players' stored inventories outlive the mod's folder: they are in `multivoid` in the game's SaveGames
-(coop/player_data). Downloaded content, skin pictures and the thanks cache are in
-`ue_wrap::paths::ModDataDir()`, the mod's folder.
+What the mod keeps for itself is built from `ue_wrap::paths::ModDataDir()`, the mod's folder, so a copied
+game folder carries none of it: the settings, bans, rights, seen players, download answers, the player key
+(sealed to the PC), the players' stored inventories, downloaded content, skin pictures and the thanks cache.
 `ue_wrap::paths::ExeDir()` is the game exe's folder: it stays the home of the logs, the reports, the
 dumps and what a player authors (a translator's `.po` files). A data builder written against `ExeDir()` again would put a file back
 beside the exe, where a copy of the game folder carries it and a reinstall misses it. This gate holds,

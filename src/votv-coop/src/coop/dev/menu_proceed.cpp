@@ -46,7 +46,6 @@ namespace {
 
 std::atomic<bool> g_running{false};
 std::atomic<bool> g_armed{false};   // Init found VOTVCOOP_MENU_PROCEED=1
-std::atomic<bool> g_failed{false};  // a step ran out of tries, and the helper has said its FAIL
 std::atomic<bool> g_ready{false};   // the menu is up with our part of it in place, and the helper has said MENU-SHOT READY
 
 // What the thread reads off the game each poll. Every field is read on the game thread.
@@ -107,7 +106,6 @@ constexpr int kMaxTries = 90;
 void Fail(const char* step, const Probe& p) {
     UE_LOGE("menu_proceed FAIL: %s (world='%ls' gamemode=%d menu=%d injected=%d)", step,
             p.world.c_str(), p.gamemodeLive ? 1 : 0, p.menuLive ? 1 : 0, p.injected ? 1 : 0);
-    g_failed.store(true);
     g_running.store(false);
 }
 
@@ -186,7 +184,6 @@ DWORD WINAPI Thread(LPVOID) {
 
 bool Armed() { return g_armed.load(); }
 bool Ready() { return g_ready.load(); }
-bool Failed() { return g_failed.load(); }
 
 void Init() {
     char v[8] = {};

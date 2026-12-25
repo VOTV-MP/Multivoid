@@ -234,8 +234,8 @@
 #include "coop/config/config_registry_rows_dev_visit.inc"
 // The carried drill and the life of its client: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_carried.inc"
-// The player data folder and the key's drill arms: their own file, one concept.
-#include "coop/config/config_registry_rows_dev_player_data.inc"
+// The key's drill arm: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_identity.inc"
 // The helper drill's rows: its own file, one concept, included as _dev_pile.inc is above.
 #include "coop/config/config_registry_rows_dev_helper.inc"
 // The bunkhouse door drill and its red arm: their own file, one concept.
