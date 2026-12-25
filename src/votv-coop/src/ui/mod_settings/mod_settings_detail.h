@@ -383,8 +383,8 @@ int RowOfSlot(void* slot);
 size_t EntryNamed(const char* ident);
 // A combo whose choices say something of themselves: the row's description, then what the choice of `token` says.
 void DescribeShown(size_t index, const std::string& token);
-// The one writer of a standing row's hover text: why it is closed, its own text, what its shown choice adds; false when it
-// could not be written. (mod_settings_description.cpp.)
+// The hover text of a standing row with a name of its own: why it is closed, its own text, what its shown choice adds; false
+// when it could not be written. (mod_settings_description.cpp.) A fact row's comes with its value, from FillInfo.
 bool DescribeRow(size_t index, const Entry& e);
 // The name a row shows: its msgid's translation, with what the state pass adds to it (Section::everyone, nowShown).
 std::wstring LabelOf(const Entry& e);

@@ -52,8 +52,9 @@ bool Messages(const Entry& e, CF::SessionSide side, ChosenFn chosen, RowState& o
     out = ScopeState(e, side);
     const bool guest = side == CF::SessionSide::Client;
     if (guest ? CF::ResolveFlag(*rule) : chosen(rule->row) != "0") return true;
-    Close(out, guest ? L10N_MARK("The host turned these messages off for everyone.")
-                     : L10N_MARK("You turned these messages off for everyone, below."));
+    // Neither sentence says who did it: the host may have, or a guest trusted with the rules.
+    Close(out, guest ? L10N_MARK("These messages are off for everyone in this game.")
+                     : L10N_MARK("These messages are off for everyone: the switch is further down this page."));
     return true;
 }
 

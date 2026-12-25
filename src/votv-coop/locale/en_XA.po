@@ -2947,9 +2947,6 @@ msgstr "[[The host sent join data this game could not read. Make sure you both r
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
 msgstr "[[The host stopped sending the world it owed, or the connection stopped delivering it.]]"
 
-msgid "The host turned these messages off for everyone."
-msgstr "[[The host turned these messages off for everyone.]]"
-
 msgid "The host was busy, and this connection was the slowest to prove itself."
 msgstr "[[The host was busy, and this connection was the slowest to prove itself.]]"
 
@@ -3109,6 +3106,9 @@ msgstr "[[The sky goes pitch black, then comes back with a black hole in it.]]"
 msgid "The style is Off, so there is no plate to size."
 msgstr "[[The style is Off, so there is no plate to size.]]"
 
+msgid "The style is already Custom."
+msgstr "[[The style is already Custom.]]"
+
 #, c-format
 msgid "The tab \"%1$s\" is heard by everyone."
 msgstr "[[The tab \"%1$s\" is heard by everyone.]]"
@@ -3169,6 +3169,12 @@ msgstr "[[There are too many creatures here already.]]"
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
 msgstr "[[These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember.]]"
+
+msgid "These messages are off for everyone in this game."
+msgstr "[[These messages are off for everyone in this game.]]"
+
+msgid "These messages are off for everyone: the switch is further down this page."
+msgstr "[[These messages are off for everyone: the switch is further down this page.]]"
 
 msgid "These settings hold until you close the game: the settings file could not be written."
 msgstr "[[These settings hold until you close the game: the settings file could not be written.]]"
@@ -3748,9 +3754,6 @@ msgstr "[[You see nobody within %1$d m. To reach everyone, start with %2$s]]"
 #, c-format
 msgid "You see nobody within %d m."
 msgstr "[[You see nobody within %d m.]]"
-
-msgid "You turned these messages off for everyone, below."
-msgstr "[[You turned these messages off for everyone, below.]]"
 
 #, c-format
 msgid "You unbanned %s."

@@ -1894,7 +1894,7 @@ msgstr "好友如何连接到你的游戏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud everyone is for you. Volume and mute for one player: the Players button in the pause menu. 1 is normal."
-msgstr "你听到的所有人的音量。要调整单个玩家的音量或静音，请点击暂停菜单中的“玩家”按钮。1 为正常。"
+msgstr "你听到的所有玩家的音量。要单独调整某位玩家的音量或将其静音，请点击暂停菜单中的“玩家”按钮。1 为正常音量。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
@@ -3840,10 +3840,6 @@ msgstr "房主发来了这个游戏读不懂的加入数据。请确认你们运
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
 msgstr "房主停止发送剩余的世界数据，或者连接已无法传送这些数据。"
 
-#: src/ui/mod_settings/mod_settings_row_rules.cpp
-msgid "The host turned these messages off for everyone."
-msgstr "房主已为所有人关闭了这类消息。"
-
 #: src/coop/net/end_reason.cpp
 msgid "The host was busy, and this connection was the slowest to prove itself."
 msgstr "房主太忙了，而这个连接完成身份验证最慢。"
@@ -4051,7 +4047,11 @@ msgstr "天空变得一片漆黑，恢复后天上多了一个黑洞。"
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp
 msgid "The style is Off, so there is no plate to size."
-msgstr "样式选了“关闭”，没有名牌，也就没有大小可调。"
+msgstr "“样式”设为“关闭”时不显示名牌，因此无法调整大小。"
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "The style is already Custom."
+msgstr "样式已经是“自定义”。"
 
 #: src/coop/comms/chat_words.cpp
 #, c-format
@@ -4131,6 +4131,14 @@ msgstr "这里的生物已经太多了。"
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
 msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张最大 %2$s。之后添加的图片只有勾选“记住”才会自动下载。"
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "These messages are off for everyone in this game."
+msgstr "在本局游戏中，这类消息已对所有人关闭。"
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "These messages are off for everyone: the switch is further down this page."
+msgstr "这类消息已对所有人关闭，开关在本页下方。"
 
 #: src/ui/mod_settings/mod_settings_stage.cpp
 msgid "These settings hold until you close the game: the settings file could not be written."
@@ -4891,10 +4899,6 @@ msgstr "%1$d 米内看不到任何人。要发给所有人，请以 %2$s 开头"
 #, c-format
 msgid "You see nobody within %d m."
 msgstr "%d 米内看不到任何人。"
-
-#: src/ui/mod_settings/mod_settings_row_rules.cpp
-msgid "You turned these messages off for everyone, below."
-msgstr "你已在下面为所有人关闭了这类消息。"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, c-format
@@ -5793,7 +5797,7 @@ msgstr "聊天"
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgctxt "settings row"
 msgid "None of my own"
-msgstr "无自定义颜色"
+msgstr "未设置"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"

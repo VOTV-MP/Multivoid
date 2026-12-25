@@ -104,6 +104,7 @@ bool IsElement(size_t index) {
 bool g_gateOff = false;     // the dev red arm: a closed row stays enabled, so it stages as an open one does
 
 ue_wrap::CachedObjRef g_copyRow, g_copyButton, g_previewBox, g_caption, g_holder, g_outer;
+const char* g_copyWhy = nullptr;   // the reason the Copy to Custom row's words begin with, null for none
 bool                  g_captionNone = false;   // the caption says that no plate is shown
 bool                  g_offDraws = false;      // the dev red arm: the preview draws under Off too
 NC::Composed          g_plate;          // the preview plate's widgets
@@ -209,22 +210,40 @@ void Preview() {
 // A ready style is one with a table to copy: not Custom, and not Off.
 bool ReadyStyle(PS::PresetId id) { return id != PS::PresetId::Custom && id != PS::PresetId::Off; }
 
-// The Copy button answers while the shown style is a ready one: there is a style to copy.
-void EnableCopy() {
-    if (void* const button = g_copyButton.Get()) U::SetWidgetEnabled(button, ReadyStyle(ShownPreset()));
-}
-
 void OnCopyClick(void* /*widget*/, void*) { Copy(); }
 
 std::wstring CopyLabel() { return coop::text::FromUtf8Lossy(l10n::T("Copy to Custom")); }
 
-// The Copy to Custom row's three texts. The row's beginCalc writes them into its widgets, now and at every later call of the
-// game's.
-bool WriteCopyWords(void* row) {
-    const std::wstring desc = coop::text::FromUtf8Lossy(
+// Why the Copy button does not answer under the style shown; null while it does.
+const char* CopyClosed() {
+    const PS::PresetId id = ShownPreset();
+    if (ReadyStyle(id)) return nullptr;
+    return id == PS::PresetId::Off ? L10N_MARK("No nameplates are shown.") : L10N_MARK("The style is already Custom.");
+}
+
+// The Copy to Custom row's words under the pointer: why its button is closed, then what the button does.
+bool DescribeCopy(void* row) {
+    g_copyWhy = CopyClosed();
+    std::wstring text;
+    if (g_copyWhy) text = coop::text::FromUtf8Lossy(l10n::T(g_copyWhy)) + L"\n\n";
+    text += coop::text::FromUtf8Lossy(
         l10n::T("Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you "
                 "press Apply."));
-    return FIO::WriteTextProperty(row, L"name", CopyLabel().c_str()) && FIO::WriteTextProperty(row, L"description", desc.c_str()) &&
+    return FIO::WriteTextProperty(row, L"description", text.c_str());
+}
+
+// The Copy button answers while the shown style is a ready one: there is a style to copy. Closed, its row says why.
+void EnableCopy() {
+    if (void* const button = g_copyButton.Get()) U::SetWidgetEnabled(button, ReadyStyle(ShownPreset()));
+    void* const row = g_copyRow.Get();
+    if (row && CopyClosed() != g_copyWhy && !DescribeCopy(row))
+        UE_LOGW("%s: the Copy to Custom row's description could not be written", kTag);
+}
+
+// The Copy to Custom row's three texts. The row's beginCalc writes the name and the button's into its widgets, now and at every
+// later call of the game's.
+bool WriteCopyWords(void* row) {
+    return FIO::WriteTextProperty(row, L"name", CopyLabel().c_str()) && DescribeCopy(row) &&
            FIO::WriteTextProperty(row, L"buttonText", coop::text::FromUtf8Lossy(l10n::T("Copy")).c_str());
 }
 
@@ -438,6 +457,8 @@ bool DevNameplatePick(const coop::config_registry::Row* row, const std::string& 
     return false;
 }
 
+
+void* NameplateCopyRow() { return detail::nameplates::g_copyRow.Get(); }
 
 void* NameplateCopyButton() { return detail::nameplates::g_copyButton.Get(); }
 

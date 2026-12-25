@@ -404,7 +404,8 @@ void DescribeShown(size_t i, const std::string& token) {
     const Entry* entries = Entries(n);
     if (i >= n || !Sec().row[i].Get()) return;
     for (const Option& o : g_options[i]) {
-        if (o.token != token || o.about.empty()) continue;
+        if (o.token != token) continue;
+        if (o.about == Sec().about[i]) return;
         Sec().about[i] = o.about;
         if (!DescribeRow(i, entries[i])) UE_LOGW("%s: the row %s's description could not be written", kTag, NameOf(entries[i]));
         return;

@@ -3825,10 +3825,6 @@ msgstr ""
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_row_rules.cpp
-msgid "The host turned these messages off for everyone."
-msgstr ""
-
 #: src/coop/net/end_reason.cpp
 msgid "The host was busy, and this connection was the slowest to prove itself."
 msgstr ""
@@ -4039,6 +4035,10 @@ msgstr ""
 msgid "The style is Off, so there is no plate to size."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "The style is already Custom."
+msgstr ""
+
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "The tab \"%1$s\" is heard by everyone."
@@ -4116,6 +4116,14 @@ msgstr ""
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "These messages are off for everyone in this game."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "These messages are off for everyone: the switch is further down this page."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_stage.cpp
@@ -4869,10 +4877,6 @@ msgstr ""
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "You see nobody within %d m."
-msgstr ""
-
-#: src/ui/mod_settings/mod_settings_row_rules.cpp
-msgid "You turned these messages off for everyone, below."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp

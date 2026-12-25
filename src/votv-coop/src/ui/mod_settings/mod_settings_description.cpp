@@ -1,6 +1,6 @@
 // ui/mod_settings/mod_settings_description.cpp -- a row's hover text (the slot's `description`, which the game reads when the
 // pointer is on the row), written in one place so that a language change or a combo's new choice keeps the reason a closed row
-// gives. Game thread.
+// gives. A fact row's text comes with its value instead (mod_settings_section.cpp, FillInfo). Game thread.
 
 #include "mod_settings_detail.h"
 

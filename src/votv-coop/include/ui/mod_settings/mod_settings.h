@@ -222,7 +222,8 @@ void DevBindsCheatRowsStay(bool on);
 
 // The health element of the preview plate as built: 0 none, 1 a number, 2 sticks, 3 a bar; -1 while no preview is built.
 int   NameplatePreviewHealth();
-// The Copy to Custom row's button, or null.
+// The Copy to Custom row and its button, or null.
+void* NameplateCopyRow();
 void* NameplateCopyButton();
 // The preview's box, the last widget of the section, or null.
 void* NameplatePreviewBox();

@@ -1918,7 +1918,7 @@ msgstr "Как друзья подключаются к вашей игре"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud everyone is for you. Volume and mute for one player: the Players button in the pause menu. 1 is normal."
-msgstr "Общая громкость всех игроков у вас. Громкость и заглушение отдельного игрока: кнопка «Игроки» в меню паузы. 1 — обычная громкость."
+msgstr "Общая громкость всех игроков, только для вас. Настроить громкость одного игрока или заглушить его можно в меню паузы, кнопка «Игроки». 1 — обычная громкость."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
@@ -2583,7 +2583,7 @@ msgstr "Онлайн-сервисы выключены. Чтобы пользо�
 
 #: src/coop/dev/turn_on_drill.cpp src/coop/dev/turn_on_drill_fit.cpp src/ui/services_turn_on.cpp
 msgid "Online services are on until you close the game: the settings file could not be written."
-msgstr "Не удалось записать файл настроек, поэтому онлайн-сервисы будут включены только до закрытия игры."
+msgstr "Не удалось записать файл настроек, поэтому онлайн-сервисы останутся включёнными только до выхода из игры."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Online services: server list, hosting list, relay"
@@ -3864,10 +3864,6 @@ msgstr "Хост прислал данные для входа, которые �
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
 msgstr "Хост перестал присылать свой мир, или соединение перестало его доставлять."
 
-#: src/ui/mod_settings/mod_settings_row_rules.cpp
-msgid "The host turned these messages off for everyone."
-msgstr "Хост отключил эти сообщения для всех."
-
 #: src/coop/net/end_reason.cpp
 msgid "The host was busy, and this connection was the slowest to prove itself."
 msgstr "Хост был занят, а это соединение дольше всех подтверждало свой ключ."
@@ -4077,7 +4073,11 @@ msgstr "Небо становится непроглядно чёрным, а п
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp
 msgid "The style is Off, so there is no plate to size."
-msgstr "В строке «Стиль» выбрано «Выкл.», поэтому таблички нет и менять размер не у чего."
+msgstr "Размер изменить нельзя: в строке «Стиль» выбрано «Выкл.», и таблички не показываются."
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "The style is already Custom."
+msgstr "Стиль «Свой» уже выбран."
 
 #: src/coop/comms/chat_words.cpp
 #, c-format
@@ -4157,6 +4157,14 @@ msgstr "Здесь уже слишком много существ."
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
 msgstr "Это собственные файлы хоста. Принимается не более %1$llu картинок, каждая не больше %2$s. Добавленная позже скачается сама только с «Запомнить»."
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "These messages are off for everyone in this game."
+msgstr "В этой игре эти сообщения отключены для всех."
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "These messages are off for everyone: the switch is further down this page."
+msgstr "Эти сообщения отключены для всех: переключатель ниже на этой странице."
 
 #: src/ui/mod_settings/mod_settings_stage.cpp
 msgid "These settings hold until you close the game: the settings file could not be written."
@@ -4332,11 +4340,11 @@ msgstr "Время ускоряется во сне"
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp
 msgid "To change it, press Copy to Custom."
-msgstr "Чтобы изменить это, нажмите «Скопировать в «Свой»»."
+msgstr "Чтобы изменить этот параметр, нажмите кнопку «Скопировать в «Свой»»."
 
 #: src/ui/mod_settings/mod_settings_row_rules.cpp
 msgid "To choose a device here, turn off Play voices through the game's sound."
-msgstr "Чтобы выбрать устройство здесь, отключите «Воспроизводить голоса через звук игры»."
+msgstr "Чтобы выбрать устройство здесь, отключите настройку «Воспроизводить голоса через звук игры»."
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
@@ -4917,10 +4925,6 @@ msgstr "В радиусе %1$d м вы никого не видите. Чтоб�
 #, c-format
 msgid "You see nobody within %d m."
 msgstr "В радиусе %d м вы никого не видите."
-
-#: src/ui/mod_settings/mod_settings_row_rules.cpp
-msgid "You turned these messages off for everyone, below."
-msgstr "Эти сообщения вы отключили для всех настройкой ниже."
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, c-format
@@ -5821,7 +5825,7 @@ msgstr "Чат"
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgctxt "settings row"
 msgid "None of my own"
-msgstr "Без своего цвета"
+msgstr "Не выбран"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"

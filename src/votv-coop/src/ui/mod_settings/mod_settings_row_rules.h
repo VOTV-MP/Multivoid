@@ -1,5 +1,6 @@
-// ui/mod_settings/mod_settings_row_rules.h -- the rows whose state has a rule of their own, in one list, which the state pass asks
-// before the scope rule. A private header of ui/mod_settings (src tree). Game thread.
+// ui/mod_settings/mod_settings_row_rules.h -- the rows with a value whose state follows another row's choice or a rule of their
+// own, in one list, which the state pass asks before the scope rule. A meter, a fact and the backup skin are asked before the list
+// (mod_settings_state.cpp, StateOf). A private header of ui/mod_settings (src tree). Game thread.
 
 #pragma once
 

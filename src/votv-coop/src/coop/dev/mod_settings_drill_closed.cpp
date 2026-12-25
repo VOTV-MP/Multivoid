@@ -121,24 +121,41 @@ bool Voice() {
            Check(WrongOpen(level, own), "voice chat on again");
 }
 
+// The Copy to Custom row, which is no row of the table: `why` null while its button answers, whose words `own` then takes.
+bool Copies(const char* why, std::wstring& own, const char* when) {
+    Look look;
+    const char* wrong = nullptr;
+    if (!ReadSlot(MS::NameplateCopyRow(), MS::NameplateCopyButton(), look) || !look.stands) wrong = "does not stand";
+    else if (look.answers != (why == nullptr)) wrong = why ? "answers" : "does not answer";
+    else if (!why) own = look.words;
+    else if (look.words != coop::text::FromUtf8Lossy(l10n::T(why)) + L"\n\n" + own) wrong = "says other words under the pointer";
+    if (!wrong) return true;
+    Finish(RV::Outcome::Fail, "%s: the Copy to Custom row %s: '%s'", when, wrong, coop::text::ToUtf8Exact(look.words).c_str());
+    return false;
+}
+
 bool Plates() {
     const CR::Row* const style = CR::rows::ui_plate_preset.row;
     const CR::Row* const size = CR::rows::ui_plate_size.row;
-    std::wstring sizeOwn, own[PS::kElementCount];
+    std::wstring sizeOwn, copyOwn, own[PS::kElementCount];
     if (!Pick(style, PS::PresetToken(PS::PresetId::Custom)) || !Own(size, sizeOwn, "the style Custom")) return false;
     for (int k = 0; k < PS::kElementCount; ++k)
         if (!Own(nameplates::ElementRow(k), own[k], "the style Custom")) return false;
 
-    if (!Pick(style, PS::PresetToken(PS::PresetId::Classic)) || !Check(WrongOpen(size, sizeOwn), "a ready style")) return false;
+    if (!Pick(style, PS::PresetToken(PS::PresetId::Classic)) || !Check(WrongOpen(size, sizeOwn), "a ready style") ||
+        !Copies(nullptr, copyOwn, "a ready style"))
+        return false;
     for (int k = 0; k < PS::kElementCount; ++k)
         if (!Check(WrongClosed(nameplates::ElementRow(k), kWhyCopy, own[k]), "a ready style")) return false;
 
-    if (!Pick(style, PS::PresetToken(PS::PresetId::Off)) || !Check(WrongClosed(size, kWhySize, sizeOwn), "the style Off"))
+    if (!Pick(style, PS::PresetToken(PS::PresetId::Off)) || !Check(WrongClosed(size, kWhySize, sizeOwn), "the style Off") ||
+        !Copies(kWhyNoPlates, copyOwn, "the style Off"))
         return false;
     for (int k = 0; k < PS::kElementCount; ++k)
         if (!Check(WrongClosed(nameplates::ElementRow(k), kWhyNoPlates, own[k]), "the style Off")) return false;
 
-    if (!Pick(style, PS::PresetToken(PS::PresetId::Custom)) || !Check(WrongOpen(size, sizeOwn), "the style Custom again"))
+    if (!Pick(style, PS::PresetToken(PS::PresetId::Custom)) || !Check(WrongOpen(size, sizeOwn), "the style Custom again") ||
+        !Copies(kWhyCustom, copyOwn, "the style Custom again"))
         return false;
     for (int k = 0; k < PS::kElementCount; ++k)
         if (!Check(WrongOpen(nameplates::ElementRow(k), own[k]), "the style Custom again")) return false;
@@ -275,10 +292,9 @@ bool Held() { return ::GetTickCount64() - g_stepMs >= kShotHoldMs; }
 
 }  // namespace
 
-bool Read(const CR::Row* row, Look& out) {
-    void* const widget = MS::RowWidget(row);
+bool ReadSlot(void* widget, void* control, Look& out) {
     const std::optional<uint8_t> vis = widget ? U::WidgetVisibility(widget) : std::nullopt;
-    const std::optional<bool> answers = widget ? U::WidgetIsEnabled(MS::Control(row)) : std::nullopt;
+    const std::optional<bool> answers = widget ? U::WidgetIsEnabled(control) : std::nullopt;
     const int32_t at = widget ? R::FindPropertyOffset(R::ClassOf(widget), L"description") : -1;
     if (!vis || !answers || at < 0) return false;
     out.stands = *vis != 1 && *vis != 2;   // ESlateVisibility Collapsed, Hidden
@@ -286,6 +302,8 @@ bool Read(const CR::Row* row, Look& out) {
     out.words = ue_wrap::ftext_utils::FTextToString(static_cast<const uint8_t*>(widget) + at);
     return true;
 }
+
+bool Read(const CR::Row* row, Look& out) { return ReadSlot(MS::RowWidget(row), MS::Control(row), out); }
 
 namespace {
 

@@ -91,11 +91,12 @@ RedArm RedNow();
 namespace closed {
 inline constexpr const char* kVerdictTag = "mod-settings-closed";
 // What a closed row says under the pointer: the msgids the product marks.
-inline constexpr const char* kWhyGuest = "The host turned these messages off for everyone.";
-inline constexpr const char* kWhyHost = "You turned these messages off for everyone, below.";
+inline constexpr const char* kWhyGuest = "These messages are off for everyone in this game.";
+inline constexpr const char* kWhyHost = "These messages are off for everyone: the switch is further down this page.";
 inline constexpr const char* kWhySpeakers = "To choose a device here, turn off Play voices through the game's sound.";
 inline constexpr const char* kWhyCopy = "To change it, press Copy to Custom.";
 inline constexpr const char* kWhyNoPlates = "No nameplates are shown.";
+inline constexpr const char* kWhyCustom = "The style is already Custom.";
 inline constexpr const char* kWhySize = "The style is Off, so there is no plate to size.";
 
 // A row as a player meets it: whether it stands, whether it answers, and its words under the pointer. False when unread.
@@ -105,6 +106,8 @@ struct Look {
     std::wstring words;
 };
 bool Read(const coop::config_registry::Row* row, Look& out);
+// The same for a slot of the screen that is no row of the table: `widget` its slot, `control` what answers a press.
+bool ReadSlot(void* widget, void* control, Look& out);
 // Each is empty when the row is as named, else what is wrong. Closed: it says `why`, a blank line and `own`; open: `own` alone.
 std::string WrongClosed(const coop::config_registry::Row* row, const char* why, const std::wstring& own);
 std::string WrongOpen(const coop::config_registry::Row* row, const std::wstring& own);

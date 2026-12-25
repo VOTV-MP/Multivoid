@@ -4,7 +4,7 @@
 // turns the rule off, and the guest's row closes with the guest's sentence over its own words, shows his own value and takes
 // no pick; the host turns it on again, and the row opens with his own value, his own file as it was. The host's puts are of
 // the session only and are undone at every ending. The verdict is `mod-settings-closed`: the guest says PASS; either peer
-// says FAIL or INVALID. Run line (mp.py): `smoke --config mod_settings_drill=closedguest`.
+// says FAIL or INVALID. Run line (mp.py): `smoke --config drill_cursor=1,mod_settings_drill=closedguest`.
 
 #include "mod_settings_drill_detail.h"
 
