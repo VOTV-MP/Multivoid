@@ -53,6 +53,12 @@ its route reports, or by the identity it proves when the route is relayed. A sec
 the same per-source history bounds password guesses at the proof, ten failures in ten minutes
 (`coop/net/connect_history`).
 
+The host may change the password while the game runs, with **Change** on the pause menu's Players page, and each join is judged by
+the password of that moment (`coop/net/lobby_access`). A join caught between the host's challenge and its own proof is refused as
+one that needs a password (`MV-H02`), not as a wrong guess, and the failures counted against the earlier password are forgotten.
+Nobody already in the game is asked again; a player who leaves and comes back needs the password that stands then. The server
+list hears of the change with the next beat, which the change asks for at once (`coop/session/host_access`).
+
 The ban list is checked right after the identity proof, before a seat is given, as MTA checks a
 serial and an IP at join: the id the proof established, and the connection's own address when the
 path is not relayed. So a ban holds on every transport, and the refusal carries the stored
@@ -546,7 +552,7 @@ after the leaves fell and must hold the host's at the host's places) `[?]`: buil
 | Concept | Files |
 |---|---|
 | the browser to a session config | `coop/session/session_manager`, `coop/session/host_start` |
-| admission and identity | `coop/net/peer_identity`, `coop/net/peer_admission`, `coop/net/lobby_password` |
+| admission and identity | `coop/net/peer_identity`, `coop/net/peer_admission`, `coop/net/lobby_password`, `coop/net/lobby_access` (the running game's password) |
 | the handshake | `coop/session/player_handshake` with its version, nickname, preferences and roster halves |
 | the client join state machine and its screen | `coop/session/join_progress`, `coop/session/join_curtain_state`, `ui/join_cover`, `ui/end_reason_dialog` |
 | why a join or a session ended, as a code | `coop/net/end_reason` |

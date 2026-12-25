@@ -62,7 +62,7 @@ the players live by.
 | Show the players of my game in the list | `net.list_names` | Whether the server list shows who is playing. A password-locked server never shows names. |
 | Server description | `net.description` | A few words shown in the server list, up to 240 bytes. |
 | Port (UDP) | `net.port` | The UDP port an Open port host listens on, and the one to open in the router. Applies to the next game you host. |
-| Password (Host this game window) | `net.lobby_password` | The password of the sessions you host. Empty means anyone may join. |
+| Password (Host this game window) | `net.lobby_password` | The password of the sessions you host. Empty, or nothing but spaces, means nobody is asked for one. While you host, **Change** on the pause menu's Players page changes it for the next player who joins; players already in the game stay, and the next game you host starts with it. |
 | Session name (Host this game window) | `net.lobby_name` | The name the server list shows for the sessions you host. Empty means your display name plus 's game, or Multivoid game with Show my name in server lists off. `[?]` |
 | Show in the server browser (Host this game window) | `net.lobby_listed` | Whether a game you host shows in the server browser. A game that is not shown is found by its join code only: it still registers your address, the game's name and version, and how many are playing (not who) with the server list. |
 | How friends reach your game (Multiplayer: Connection) | `net.lobby_hosting` | `auto` (Automatic), where the server list introduces friends to you with no setup, or `direct` (Open port), where they connect straight to a port you forward. Applies to the next game you host. |
