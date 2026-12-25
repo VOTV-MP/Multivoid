@@ -613,17 +613,27 @@ uint64_t ClassListingId(void* cls) {
 
 namespace detail {
 
-void* ListedTenant(int32_t slot) {
+void* ReadListedSlot(int32_t slot, R::FName* now) {
     if (slot >= static_cast<int32_t>(g_slots.size())) return nullptr;
     const Slot& s = g_slots[static_cast<size_t>(slot)];
-    return TenantOf(slot, s.obj, s.cls) == Tenant::Named ? s.obj : nullptr;
+    if (TenantOf(slot, s.obj, s.cls) != Tenant::Named) return nullptr;
+    *now = R::NameOf(s.obj);
+    return s.obj;
 }
 
-const wchar_t* ListedNameOf(int32_t slot, R::FName now) {
+void* NamedTenant(const NamedSlot& listed, SlotRead read) {
+    R::FName now{};
+    void* const obj = read(listed.index, &now);
+    // The tenant test compares the meta-class, which every Blueprint class shares: a class unloaded, its slot and address
+    // taken by another before the death drains, passes it. The other's name does not.
+    return obj && SameFName(now, listed.name) ? obj : nullptr;
+}
+
+const wchar_t* ListedNameOf(int32_t slot, void* cls, SlotRead read) {
     const auto listed = g_classNameBySlot.find(slot);
     if (listed == g_classNameBySlot.end()) return nullptr;
     for (const NamedSlot& e : g_classSlotsByName.find(listed->second)->second)
-        if (e.index == slot) return SameFName(e.name, now) ? listed->second.c_str() : nullptr;
+        if (e.index == slot) return NamedTenant(e, read) == cls ? listed->second.c_str() : nullptr;
     return nullptr;
 }
 
@@ -657,10 +667,8 @@ const wchar_t* ClassListedName(void* cls) {
     UE_ASSERT_GAME_THREAD("object_index::ClassListedName");
     const auto pos = g_classLogPosByObj.find(cls);
     if (pos == g_classLogPosByObj.end()) return nullptr;
-    const int32_t slot = g_classLog[pos->second].index;
     // Read only while its slot holds it: a class unloaded since, its death not applied, has no name here.
-    if (ListedTenant(slot) != cls) return nullptr;
-    return ListedNameOf(slot, R::NameOf(cls));
+    return ListedNameOf(g_classLog[pos->second].index, cls, &ReadListedSlot);
 }
 
 Parity DebugCompareWithWalk() {

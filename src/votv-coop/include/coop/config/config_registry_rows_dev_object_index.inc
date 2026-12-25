@@ -22,5 +22,5 @@ CFG_FLAG(class_index_parity, "class_index_parity", "dev", false, "VOTVCOOP_CLASS
     "class name the walk meets and 20 names no class has, each pass in one frame: 20 s after its world is ready, 60 s "
     "after that, and in the first frame with 500 unapplied births (a level load). Each pass ends on 'class_index parity: "
     "classes=<n> differ=<n> namesake=<n> ms=<n> pass=<which>'; namesake are the differences where the index answered "
-    "with a loaded class of a name two classes share, every other one is a 'class_index parity FAIL:' line, and a "
-    "pass is clean when differ equals namesake. Read-only.")
+    "from another loaded class of a shared name than the walk's, or with nothing because the newest has no instance, "
+    "every other one is a 'class_index parity FAIL:' line, and a pass is clean when differ equals namesake. Read-only.")

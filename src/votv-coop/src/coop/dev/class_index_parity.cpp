@@ -127,10 +127,10 @@ const std::vector<void*>& InstancesOf(const Pass& pass, void* cls) {
     return found != pass.walked.instances.end() ? found->second : kNone;
 }
 
-// Whether `cls`, the class the index answered with or from, is one of the loaded classes of a name two or more
-// share. There the index takes the newest and a walk the lowest slot, so the two may differ.
-bool OfNamesake(const std::vector<void*>& named, void* cls) {
-    return named.size() >= 2 && cls && std::find(named.begin(), named.end(), cls) != named.end() &&
+// Whether `cls`, the class the index answered with or from, is another than `walked`, the walk's, and one of the loaded
+// classes of a name two or more share: there the index takes the newest and a walk the lowest slot.
+bool OfNamesake(const std::vector<void*>& named, void* cls, void* walked) {
+    return named.size() >= 2 && cls && cls != walked && std::find(named.begin(), named.end(), cls) != named.end() &&
            !(R::SlotFlags(R::InternalIndexOf(cls)) & R::slot_flags::NotYetReadable);
 }
 
@@ -144,48 +144,53 @@ void Differs(Pass& pass, const wchar_t* finder, const std::wstring& name, size_t
             pass.which);
 }
 
-// One object or class from each side. `from` is the class the index's answer is or belongs to.
+// One object or class from each side. `from` is the class the index's answer is or belongs to, `walked` the walk's;
+// `noneThere` excuses an empty answer.
 void CompareOne(Pass& pass, const wchar_t* finder, const std::wstring& name, const std::vector<void*>& named,
-                void* walk, void* index, void* from) {
+                void* walk, void* index, void* from, void* walked, bool noneThere) {
     if (walk != index)
         Differs(pass, finder, name, reinterpret_cast<size_t>(walk), reinterpret_cast<size_t>(index),
-                index && OfNamesake(named, from));
+                index ? OfNamesake(named, from, walked) : noneThere);
 }
 
 // The finders for `name` against what the walk found; `named` is empty for a name no class has.
 void Compare(Pass& pass, const std::wstring& name, const std::vector<void*>& named) {
     void* const readable = ReadableClass(named);
     void* const answered = R::FindClass(name.c_str());
-    CompareOne(pass, L"FindClass", name, named, readable, answered, answered);
+    CompareOne(pass, L"FindClass", name, named, readable, answered, answered, readable, false);
     // The finders of instances take a class still loading where no loaded one of the name stands.
     void* const cls = readable || named.empty() ? readable : named.front();
     const std::vector<void*>& walkAll = InstancesOf(pass, cls);
+    // The index's class of a shared name has no instance: its finders of instances answer nothing.
+    const bool noneThere = OfNamesake(named, answered, cls) && InstancesOf(pass, answered).empty();
     const std::vector<void*> indexAll = R::FindObjectsByClass(name.c_str());
     if (walkAll != indexAll) {
         // A shared name explains a whole other list only: every instance of one loaded class of the name.
         void* const from = indexAll.empty() ? nullptr : R::ClassOf(indexAll.front());
         Differs(pass, L"FindObjectsByClass(count)", name, walkAll.size(), indexAll.size(),
-                OfNamesake(named, from) && indexAll == InstancesOf(pass, from));
+                indexAll.empty() ? noneThere : OfNamesake(named, from, cls) && indexAll == InstancesOf(pass, from));
     }
     const size_t count = static_cast<size_t>(R::CountObjectsByClass(name.c_str()));
     if (count != walkAll.size()) {
-        bool other = false;  // the count is that of another loaded class of the name
-        for (void* c : named) other = other || (count != 0 && OfNamesake(named, c) && InstancesOf(pass, c).size() == count);
+        bool other = count == 0 && noneThere;  // else: the count is that of another loaded class of the name
+        for (void* c : named)
+            other = other || (count != 0 && OfNamesake(named, c, cls) && InstancesOf(pass, c).size() == count);
         Differs(pass, L"CountObjectsByClass", name, walkAll.size(), count, other);
     }
     void* const one = R::FindObjectByClass(name.c_str());
     CompareOne(pass, L"FindObjectByClass", name, named, walkAll.empty() ? nullptr : walkAll.front(), one,
-               one ? R::ClassOf(one) : nullptr);
+               one ? R::ClassOf(one) : nullptr, cls, noneThere);
     if (!walkAll.empty()) {
         const std::wstring first = R::ToString(R::NameOf(walkAll.front()));
         void* const byName = R::FindObject(first.c_str(), name.c_str());
-        CompareOne(pass, L"FindObject", name, named, walkAll.front(), byName, byName ? R::ClassOf(byName) : nullptr);
+        CompareOne(pass, L"FindObject", name, named, walkAll.front(), byName, byName ? R::ClassOf(byName) : nullptr, cls,
+                   noneThere);
     }
     const auto def = pass.walked.defaults.find(Lowered(name));
     void* const indexDef = R::FindClassDefaultObject(name.c_str());
-    CompareOne(pass, L"FindClassDefaultObject", name, named,
-               def != pass.walked.defaults.end() ? def->second : nullptr, indexDef,
-               indexDef ? R::ClassOf(indexDef) : nullptr);
+    void* const walkDef = def != pass.walked.defaults.end() ? def->second : nullptr;
+    CompareOne(pass, L"FindClassDefaultObject", name, named, walkDef, indexDef,
+               indexDef ? R::ClassOf(indexDef) : nullptr, walkDef ? R::ClassOf(walkDef) : nullptr, false);
 }
 
 bool TakeEveryClass(void*, void*) { return true; }

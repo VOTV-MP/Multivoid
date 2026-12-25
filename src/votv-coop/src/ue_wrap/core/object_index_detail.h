@@ -57,11 +57,15 @@ void NotifyClassAppeared(void* cls, void* firstObj);
 void NotifyClassGone(void* cls);
 void NotifyClassUnlisted(void* cls, uint64_t listingId);
 
-// The object of a listed slot while the slot still holds the one linked there, else null.
-void* ListedTenant(int32_t slot);
-// The name the slot's class is listed under, while `now`, the FName its object carries, is the one it was listed
-// with; null otherwise. Engine-free.
-const wchar_t* ListedNameOf(int32_t slot, reflection::FName now);
+// What stands in a listed slot now: the object, its FName in `*now`, or null. ReadListedSlot reads the engine (null once
+// the slot no longer holds the object linked there); the boot check passes a fake.
+using SlotRead = void* (*)(int32_t slot, reflection::FName* now);
+void* ReadListedSlot(int32_t slot, reflection::FName* now);
+// The object a listing answers with: the one in its slot while it carries the FName it was listed with, else null. The
+// only way a lookup by name, either direction, reaches a listed object.
+void* NamedTenant(const NamedSlot& listed, SlotRead read);
+// The name the slot's listing gives `cls`, while NamedTenant answers `cls`; null otherwise.
+const wchar_t* ListedNameOf(int32_t slot, void* cls, SlotRead read);
 // The events heard and not applied: moves what the listeners queued behind the pending ones and applies
 // nothing. The range is valid until the next drain or call. False inside a drain, which holds a
 // reference into the pending events.

@@ -64,11 +64,8 @@ void* ListedClassByName(const wchar_t* name, void** loading) {
     void* best = nullptr;
     size_t bestPos = 0;
     for (const NamedSlot& listed : it->second) {
-        void* const obj = ListedTenant(listed.index);
+        void* const obj = NamedTenant(listed, &ReadListedSlot);
         if (!obj) continue;
-        // The tenant test compares the meta-class, which every Blueprint class shares: a class unloaded, its slot and
-        // address taken by another before the death drains, passes it. The other's name does not.
-        if (!SameFName(R::NameOf(obj), listed.name)) continue;
         // A class still being loaded is not found yet, as reflection::FindClass answers.
         if (R::SlotFlags(listed.index) & R::slot_flags::NotYetReadable) {
             if (loading) *loading = obj;

@@ -37,9 +37,17 @@ bool RunSelftest() {
     ListClassNamed(kSlotA, a, name, {});
     const uint64_t first = ClassListingId(a);
     ok(first != 0, "a listed class answers a non-zero id");
-    ok(ListedNameOf(kSlotA, {}) && name == ListedNameOf(kSlotA, {}) && !ListedNameOf(kSlotA, reflection::FName{1, 0}) &&
-           !ListedNameOf(kSlotB, {}) && !ClassListedName(a),
-       "a listing gives its name to the FName it was listed with and no other, and none to a class its slot does not hold");
+    // What a fake slot holds now, read in place of the engine's.
+    static void* held;
+    static reflection::FName heldName;
+    const SlotRead read = [](int32_t, reflection::FName* now) { *now = heldName; return held; };
+    held = a;
+    heldName = {};
+    ok(ListedNameOf(kSlotA, a, read) && name == ListedNameOf(kSlotA, a, read) && !ListedNameOf(kSlotB, b, read),
+       "a listed class answers the name it is listed under, and another address has none");
+    heldName = {1, 0};  // another class in the same slot at the same address, the first one's death not applied
+    ok(!ListedNameOf(kSlotA, a, read), "a listing whose name differs from the one at the slot now answers nothing");
+    ok(!ClassListedName(a), "a class its slot does not hold has no name");
     ok(g_loadWaiting.size() == waitingBefore + 1 && g_loadWaiting.back() == logBefore, "a listing waits to be announced loaded");
     ok(ClassListingId(b) == 0, "another address still answers 0");
 

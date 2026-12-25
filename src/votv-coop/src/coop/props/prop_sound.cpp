@@ -173,7 +173,7 @@ void* FaucetClickSound() {
 }
 
 // A sound asset the game's own Blueprints hold, found by its name once a world: a world with the prop that plays it has it
-// loaded, so a miss is said and not asked again until the world changes (the search is a walk of the object array).
+// loaded, so a miss is said and not asked again until the world changes.
 struct NamedSound {
     const wchar_t* name;
     const char* what;   // for the said miss
