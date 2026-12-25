@@ -310,7 +310,15 @@ std::string CouldNotStartText(const net::Refusal& r) {
     return text;
 }
 
-void SayCouldNotStart(const net::Refusal& r) { Say(CouldNotStartText(r), host_state::HostStatusKind::Failed); }
+std::string WithHostAgain(std::string said) {
+    said += '\n';
+    said += l10n::T("To host again, leave to the main menu, open Start game and press Host this game.");
+    return said;
+}
+
+void SayCouldNotStart(const net::Refusal& r) {
+    Say(WithHostAgain(CouldNotStartText(r)), host_state::HostStatusKind::Failed);
+}
 
 std::string RefusalWord(const net::lobby::HostInfo& info) {
     return info.refusedWord.empty() ? std::to_string(info.refusedStatus) : info.refusedWord;

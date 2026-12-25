@@ -3273,6 +3273,9 @@ msgstr "[[Tidy up turns the lines that are not in use into comments.]]"
 msgid "Time speeds up while sleeping"
 msgstr "[[Time speeds up while sleeping]]"
 
+msgid "To host again, leave to the main menu, open Start game and press Host this game."
+msgstr "[[To host again, leave to the main menu, open Start game and press Host this game.]]"
+
 msgid "Too far away to place this."
 msgstr "[[Too far away to place this.]]"
 

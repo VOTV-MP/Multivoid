@@ -4254,6 +4254,10 @@ msgstr ""
 msgid "Time speeds up while sleeping"
 msgstr ""
 
+#: src/coop/session/host_state.cpp
+msgid "To host again, leave to the main menu, open Start game and press Host this game."
+msgstr ""
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr ""

@@ -162,7 +162,12 @@ void SetWindowSink(WindowSink paint);
 // sentence alone, with no prefix and no code: the port, the holder and what to do. Any thread.
 std::string CouldNotStartText(const net::Refusal& refusal);
 
-// A start the session layer refused or failed, said as CouldNotStartText, as a failure. Any thread.
+// `said` with a line of its own about the way back to hosting, for a start refused after the world has loaded: the host
+// window is gone by then. Any thread.
+std::string WithHostAgain(std::string said);
+
+// A start the session layer refused or failed, after the world has loaded: CouldNotStartText with that line, as a failure.
+// Any thread.
 void SayCouldNotStart(const net::Refusal& refusal);
 
 // The announce was refused by the master (an HTTP 4xx), said with the master's own word (its status when it gave none), as an

@@ -4268,6 +4268,10 @@ msgstr "整理会把未使用的行变成注释。"
 msgid "Time speeds up while sleeping"
 msgstr "睡觉时时间加速"
 
+#: src/coop/session/host_state.cpp
+msgid "To host again, leave to the main menu, open Start game and press Host this game."
+msgstr "要再次创建游戏，请返回主菜单，打开“开始游戏”，然后点击“用这个存档创建多人游戏”。"
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "离得太远，无法放置。"

@@ -4294,6 +4294,10 @@ msgstr "«Привести файл в порядок» превратит не�
 msgid "Time speeds up while sleeping"
 msgstr "Время ускоряется во сне"
 
+#: src/coop/session/host_state.cpp
+msgid "To host again, leave to the main menu, open Start game and press Host this game."
+msgstr "Чтобы создать игру снова, выйдите в главное меню, откройте «Start game» и нажмите «Открыть эту игру (мультиплеер)»."
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "Слишком далеко, чтобы это разместить."

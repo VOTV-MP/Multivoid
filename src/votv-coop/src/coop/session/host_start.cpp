@@ -47,7 +47,7 @@ std::string DerivedNameFor(const std::string& nick, bool showName) {
 std::string CouldNotStartBecause(const char* what) {
     char text[512];
     l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: %s"), what);
-    return text;
+    return host_notice::WithHostAgain(text);   // said once the world has loaded
 }
 
 // A UDP port another process holds. The listen would not say so (coop/net/udp_port_holder.h), so it is asked here, before
