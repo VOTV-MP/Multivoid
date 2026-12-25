@@ -191,6 +191,87 @@ void* TakeOff(void* desk, uint8_t plate, uint8_t bits) {
     return prop;
 }
 
+// The three asks of a desk's plate: `bits` the plates as they stand, `reach` whether the sender reaches this one, `busy` the
+// desk at work. A function each: as one body they end cl 14.52's optimiser with an internal error (C1001).
+void JudgeUnscrew(const Ask& a, void* desk, uint8_t bits, bool reach, bool busy) {
+    const uint8_t plate = a.p.index;
+    // The ask carries the state the sender wants (the game's verb is a toggle): a plate already so is left, so two
+    // asks or a stale one cannot invert each other.
+    // The drill's red (cover_wanted_off): the ask toggles the plate whatever state it carries.
+    static const bool s_wantedOff = coop::config::ResolveFlag(coop::config_registry::rows::cover_wanted_off);
+    const bool want = s_wantedOff ? !PlateLoose(bits, plate) : (a.p.bits & 1u) != 0;
+    const bool already = PlateLoose(bits, plate) == want;
+    const bool ok = reach && plate != kFixedPlate && PlateOn(bits, plate) && !busy && !already;
+    if (ok) {
+        const uint8_t bolt = static_cast<uint8_t>(1u << (4 + plate));
+        WritePlates(desk, static_cast<uint8_t>(want ? (bits | bolt) : (bits & ~bolt)));
+    } else {
+        Answer(a.slot, N::kCoverDesk, plate,
+               !reach ? N::CoverReason::OutOfReach : already ? N::CoverReason::Already : N::CoverReason::Busy);
+    }
+    UE_LOGI("cover_sync: HOST slot %d %hs plate %u -- %hs", a.slot, want ? "unbolts" : "bolts", plate,
+            ok ? "taken" : !reach ? "out of reach, refused" : already ? "already so, left" : "refused by the desk");
+}
+
+void JudgeTakeOff(const Ask& a, void* desk, uint8_t bits, bool reach, bool busy) {
+    const uint8_t plate = a.p.index;
+    const bool ok = reach && PlateLoose(bits, plate) && PlateOn(bits, plate) && !busy;
+    void* const prop = ok ? TakeOff(desk, plate, bits) : nullptr;
+    if (prop) {
+        Answer(a.slot, N::kCoverDesk, plate, N::CoverReason::Ok);
+        coop::hand_give::Give(static_cast<uint8_t>(a.slot), prop);
+        g_fresh.emplace_back();
+        g_fresh.back().prop.Set(prop);
+        g_fresh.back().plate = plate;
+        g_fresh.back().since = NowMs();
+    } else {
+        Answer(a.slot, N::kCoverDesk, plate, reach ? N::CoverReason::Busy : N::CoverReason::OutOfReach);
+    }
+    UE_LOGI("cover_sync: HOST slot %d takes plate %u off -- %hs", a.slot, plate,
+            prop ? "taken" : ok ? "the plate's prop was not made" : reach ? "refused by the desk" : "out of reach, refused");
+}
+
+void JudgeSetBack(const Ask& a, void* desk, uint8_t bits) {
+    const uint8_t plate = a.p.index;
+    void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(a.p.eid), EL::ElementType::Prop);
+    // The prop is a host element: the sender must reach it, hold it or leave it unheld, and the host's copy must touch
+    // the plate's lid, as the desk's own overlap would test it.
+    const bool mine = prop && AD::PlateOfProp(prop) == plate;
+    const bool reached =
+        mine && EL::IntentTarget::ForClientIntent(*CS::Session(), static_cast<uint8_t>(a.slot), kDeskReachCm)
+                    .Authorize(prop).outcome == EL::IntentOutcome::Ok;
+    // The drill's red (cover_hold_judge_off): a prop nobody carried back is set back, whoever holds it, wherever it is.
+    static const bool s_holdOff = coop::config::ResolveFlag(coop::config_registry::rows::cover_hold_judge_off);
+    const bool heldOk =
+        mine && (s_holdOff || coop::prop_hold::WhoHolds(prop, a.slot) == coop::prop_hold::Holder::None);
+    const bool touches = mine && (s_holdOff || E::IsOverlappingActor(AD::Lid(desk, plate), prop));
+    const bool fresh = !s_holdOff && IsFresh(prop);  // not yet off its lid in a hold on the host
+    const bool on = PlateOn(bits, plate);
+    const bool ok = mine && reached && heldOk && touches && !fresh && !on;
+    N::CoverReason why = N::CoverReason::Busy;
+    const char* said = fresh ? "refused, not yet off its lid" : "refused";
+    if (ok) {
+        ue_wrap::FVector at{};
+        E::TryGetActorLocation(prop, at);
+        WritePlates(desk, static_cast<uint8_t>(bits | (1u << plate)));
+        CC::CallParamlessNamed(prop, L"K2_DestroyActor");
+        SoundDetach(desk, at);
+        said = "taken";
+    } else if (on) {
+        why = N::CoverReason::Already, said = "already on";
+    } else if (!mine) {
+        said = "refused, not this plate's prop";
+    } else if (!reached) {
+        why = N::CoverReason::OutOfReach, said = "refused, the prop is out of reach";
+    } else if (!heldOk) {
+        why = N::CoverReason::NotHeld, said = "refused, another player holds it";
+    } else if (!touches) {
+        why = N::CoverReason::OutOfReach, said = "refused, the prop is not on the lid";
+    }
+    if (!ok) Answer(a.slot, N::kCoverDesk, plate, why);
+    UE_LOGI("cover_sync: HOST slot %d sets plate %u back (prop eid %u) -- %hs", a.slot, plate, a.p.eid, said);
+}
+
 void JudgeDesk(const Ask& a) {
     void* const desk = AD::Find();
     uint8_t bits = 0;
@@ -211,77 +292,9 @@ void JudgeDesk(const Ask& a) {
         UE_LOGI("cover_sync: HOST slot %d's eye (%.0f,%.0f,%.0f) is %.0f cm from plate %u at (%.0f,%.0f,%.0f)", a.slot,
                 eye.X, eye.Y, eye.Z, seen ? std::sqrt(Dist2(eye, plateAt)) : -1.f, plate, plateAt.X, plateAt.Y, plateAt.Z);
     const bool busy = AD::ProcessOr(desk, false);
-    if (a.p.op == N::kCoverOpUnscrew) {
-        // The ask carries the state the sender wants (the game's verb is a toggle): a plate already so is left, so two
-        // asks or a stale one cannot invert each other.
-        // The drill's red (cover_wanted_off): the ask toggles the plate whatever state it carries.
-        static const bool s_wantedOff = coop::config::ResolveFlag(coop::config_registry::rows::cover_wanted_off);
-        const bool want = s_wantedOff ? !PlateLoose(bits, plate) : (a.p.bits & 1u) != 0;
-        const bool already = PlateLoose(bits, plate) == want;
-        const bool ok = reach && plate != kFixedPlate && PlateOn(bits, plate) && !busy && !already;
-        if (ok) {
-            const uint8_t bolt = static_cast<uint8_t>(1u << (4 + plate));
-            WritePlates(desk, static_cast<uint8_t>(want ? (bits | bolt) : (bits & ~bolt)));
-        } else {
-            Answer(a.slot, N::kCoverDesk, plate,
-                   !reach ? N::CoverReason::OutOfReach : already ? N::CoverReason::Already : N::CoverReason::Busy);
-        }
-        UE_LOGI("cover_sync: HOST slot %d %hs plate %u -- %hs", a.slot, want ? "unbolts" : "bolts", plate,
-                ok ? "taken" : !reach ? "out of reach, refused" : already ? "already so, left" : "refused by the desk");
-    } else if (a.p.op == N::kCoverOpTakeOff) {
-        const bool ok = reach && PlateLoose(bits, plate) && PlateOn(bits, plate) && !busy;
-        void* const prop = ok ? TakeOff(desk, plate, bits) : nullptr;
-        if (prop) {
-            Answer(a.slot, N::kCoverDesk, plate, N::CoverReason::Ok);
-            coop::hand_give::Give(static_cast<uint8_t>(a.slot), prop);
-            g_fresh.emplace_back();
-            g_fresh.back().prop.Set(prop);
-            g_fresh.back().plate = plate;
-            g_fresh.back().since = NowMs();
-        } else {
-            Answer(a.slot, N::kCoverDesk, plate, reach ? N::CoverReason::Busy : N::CoverReason::OutOfReach);
-        }
-        UE_LOGI("cover_sync: HOST slot %d takes plate %u off -- %hs", a.slot, plate,
-                prop ? "taken" : ok ? "the plate's prop was not made" : reach ? "refused by the desk" : "out of reach, refused");
-    } else {  // a plate set back
-        void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(a.p.eid), EL::ElementType::Prop);
-        // The prop is a host element: the sender must reach it, hold it or leave it unheld, and the host's copy must touch
-        // the plate's lid, as the desk's own overlap would test it.
-        const bool mine = prop && AD::PlateOfProp(prop) == plate;
-        const bool reached =
-            mine && EL::IntentTarget::ForClientIntent(*CS::Session(), static_cast<uint8_t>(a.slot), kDeskReachCm)
-                        .Authorize(prop).outcome == EL::IntentOutcome::Ok;
-        // The drill's red (cover_hold_judge_off): a prop nobody carried back is set back, whoever holds it, wherever it is.
-        static const bool s_holdOff = coop::config::ResolveFlag(coop::config_registry::rows::cover_hold_judge_off);
-        const bool heldOk =
-            mine && (s_holdOff || coop::prop_hold::WhoHolds(prop, a.slot) == coop::prop_hold::Holder::None);
-        const bool touches = mine && (s_holdOff || E::IsOverlappingActor(AD::Lid(desk, plate), prop));
-        const bool fresh = !s_holdOff && IsFresh(prop);  // not yet off its lid in a hold on the host
-        const bool on = PlateOn(bits, plate);
-        const bool ok = mine && reached && heldOk && touches && !fresh && !on;
-        N::CoverReason why = N::CoverReason::Busy;
-        const char* said = fresh ? "refused, not yet off its lid" : "refused";
-        if (ok) {
-            ue_wrap::FVector at{};
-            E::TryGetActorLocation(prop, at);
-            WritePlates(desk, static_cast<uint8_t>(bits | (1u << plate)));
-            CC::CallParamlessNamed(prop, L"K2_DestroyActor");
-            SoundDetach(desk, at);
-            said = "taken";
-        } else if (on) {
-            why = N::CoverReason::Already, said = "already on";
-        } else if (!mine) {
-            said = "refused, not this plate's prop";
-        } else if (!reached) {
-            why = N::CoverReason::OutOfReach, said = "refused, the prop is out of reach";
-        } else if (!heldOk) {
-            why = N::CoverReason::NotHeld, said = "refused, another player holds it";
-        } else if (!touches) {
-            why = N::CoverReason::OutOfReach, said = "refused, the prop is not on the lid";
-        }
-        if (!ok) Answer(a.slot, N::kCoverDesk, plate, why);
-        UE_LOGI("cover_sync: HOST slot %d sets plate %u back (prop eid %u) -- %hs", a.slot, plate, a.p.eid, said);
-    }
+    if (a.p.op == N::kCoverOpUnscrew) JudgeUnscrew(a, desk, bits, reach, busy);
+    else if (a.p.op == N::kCoverOpTakeOff) JudgeTakeOff(a, desk, bits, reach, busy);
+    else JudgeSetBack(a, desk, bits);
 }
 
 void JudgeDoor(const Ask& a) {
