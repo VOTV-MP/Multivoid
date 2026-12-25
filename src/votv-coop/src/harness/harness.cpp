@@ -437,8 +437,8 @@ DWORD WINAPI TimelineThread(LPVOID param) {
                 ::Sleep(100);
             }
             };  // runAutotestTeleport
-            // A client never teleports to a fixed checkpoint: net_pump places it itself at its
-            // first body of the session (TakeJoinPlacement: the profile's pose, the start point,
+            // A client never teleports to a fixed checkpoint: coop/session/join_placement places its
+            // first body of the session (the profile's pose, the start point,
             // or the host's position under join_at_host).
             if (!saveTransferClient) {
                 runAutotestTeleport();

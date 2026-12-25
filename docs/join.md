@@ -117,16 +117,18 @@ per player and never crosses the wire as gameplay: the host stores it per save u
 identity and pushes it right after the Join, before the world exists, so it is substituted into
 the save object in the one window before the game materialises the world from it
 (`coop/items/player_inventory_sync`). The join boot arms that substitution for the load it is
-about to make, and the placement at the world appearance uses the profile's position once, or
+about to make, and the placement of the first body uses the profile's position once, or
 the start point on a first join: the KPP gate while the world is a fresh game (day 0 to 2, where a
 new game's host starts), and from day 3 on the floor beside the base's bed (`coop/player/shelter_spot`,
 the spot a revive wakes on too; the KPP gate when no bed is found). The day is read when the
 start point is placed, so the rule follows the world the joiner stands in. The bed is one of the
 save's props, so the start point is placed on the tick the client announces its world ready,
-before its pose streams. The profile's position is
-written to the save object's `playerTransform`, which on a client still held the host's: the
-game's own check for a player behind geometry sends them there. For the start point the save gets
-the KPP, since the bed can only be found once the world exists.
+before its pose streams. The profile's position waits for
+the same tick (`coop/session/join_placement`): until then the world is not ready to stand on, a
+frozen lake's ice for one, which turns solid only when the game's season update has run. The save
+object's `playerTransform`, which on a client still held the host's, gets the KPP for the load and
+the profile's position at the placement: the game's own check for a player behind geometry sends
+them there.
 
 ### 4. World load and quiescence
 
@@ -551,7 +553,7 @@ after the leaves fell and must hold the host's at the host's places) `[?]`: buil
 | the save transfer | `coop/save/save_transfer`, `ue_wrap/engine/save_capture`, `coop/props/save_identity_map`, `coop/props/save_identity_bind` |
 | the host owns the save | `coop/save/save_guard`, `coop/save/save_block`, `coop/save/save_button_disable`, `coop/save/save_notice`, `coop/save/save_indicator_suppress` |
 | the world-load episode and the probe | `coop/session/world_load_episode`, `coop/session/save_replay_watch` |
-| the announce, the placement, the edges | `coop/session/net_pump`, `coop/session/teleport_client` |
+| the announce, the placement, the edges | `coop/session/net_pump`, `coop/session/join_placement`, `coop/session/teleport_client` |
 | the connect replay | `coop/session/subsystems`, `coop/props/prop_snapshot`, `coop/props/snapshot_census`, `coop/session/join_seed` |
 | the building pieces | `coop/building/building_enrol`, `coop/building/building_snapshot`, `coop/building/building_adopt`, `coop/building/building_join`, `coop/building/building_lifecycle` |
 | the reconcile | `coop/props/join_membership_sweep`, `coop/props/pile_spawn_bind`, `coop/element/quiescence_drain`, `coop/creatures/kerfur_reconcile`, `coop/element/mirror_defer` |

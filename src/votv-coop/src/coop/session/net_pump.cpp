@@ -25,6 +25,7 @@
 #include "coop/session/frame_step.h"  // NoteTick: whether the frames after this tick may move what is shown
 #include "coop/session/join_beacon.h"
 #include "coop/session/join_curtain_state.h"
+#include "coop/session/join_placement.h"
 #include "coop/session/join_progress.h"
 #include "coop/player/local_streams.h"
 #include "ue_wrap/engine/ui_menu.h"  // TickFn(): the death-flee bypass release condition
@@ -37,7 +38,6 @@
 #include "coop/props/join_membership_sweep.h"  // the join claim and the divergence sweep
 #include "coop/session/player_handshake.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/shelter_spot.h"     // the start point a join appears at
 #include "coop/player/roster_ledger.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/player/remote_player.h"
@@ -63,11 +63,8 @@
 #include "coop/player/run_end_travel.h"
 #include "coop/items/broom_stroke.h"
 #include "coop/props/trash_morph_gate.h"
-#include "coop/items/player_inventory_sync.h"  // TakeJoinPlacement: where the join's appearance goes
-#include "coop/session/teleport_client.h"  // the checkpoint join spawn (the client pawn-Set edge)
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/world_identity.h"
-#include "ue_wrap/world/daynightcycle.h"  // ReadSavedTime: the day that picks the start point
 
 #include <array>
 #include <atomic>
@@ -82,7 +79,6 @@ namespace coop::net_pump {
 namespace {
 
 namespace R = ue_wrap::reflection;
-namespace P = ue_wrap::profile;
 
 // The cached local mainPlayer_C, on top of Registry::Local() so the hot pump path skips its atomic
 // load. A CachedObjRef: probed at ~60 Hz through teardown windows, where a bare IsLive dereference
@@ -141,21 +137,6 @@ uint64_t g_tickSerial = 0;
 // the deferred disconnect cleanup, leaving orphan puppets and mirrors in the dying world).
 // OnSessionStart resets it.
 bool g_localDeathHandled = false;
-
-// The last day number a world still counts as a fresh game, whose joiner appears at the KPP gate where a
-// new game's host starts; from the next day on the joiner appears beside the base's bed.
-constexpr int32_t kFreshGameLastDay = 2;
-
-// The start-point placement a client's body is owed (JoinPlacement::StartPoint). The spot is the KPP gate
-// in a fresh game (day <= kFreshGameLastDay) and beside the base's bed after, and the bed is one of the
-// save's props: at a join's first appearance the load has not
-// spawned it yet (measured on the rig: shelter_spot logs "no bed in the world" there). So the appearance only
-// owes the placement, and it is paid on the first tick the body stands in the world this connection
-// announced ready (IsInAnnouncedWorld: the gate that waits for the load to quiesce, false while a world
-// change's re-announce is owed, so a swapped world's body waits for that world's own announce), in the
-// same tick, before the pose stream opens: no peer sees the KPP pose the save left the body at. A later
-// body in a ready world (a respawn) is paid on its next tick. Game thread; cleared with the session and when the connection goes.
-bool g_startPointOwed = false;
 
 // The ceiling on the transparent bypass after a flee. The bypass covers the world teardown (the
 // detour otherwise stalls the 50k-actor untitled_1 teardown) and releases the moment
@@ -263,7 +244,7 @@ void OnSessionStart() {
     g_wasConnected = false;
     g_wasConnectedBySlot.fill(false);
     g_localDeathHandled = false;
-    g_startPointOwed = false;
+    coop::join_placement::Forget();
     g_fleeing = false;  // re-arm the one-shot flee for this new session
     coop::death_revive::OnSessionStart();          // the arm + per-death latches
     coop::player::run_end_travel::OnSessionStart();  // the run-ending seam's counters + one-shots
@@ -312,7 +293,7 @@ void TearDownSession(coop::net::Session& session, const char* why) {
     // host was sending its world again would stand over the menu; a way out keeps its own.
     coop::join_curtain_state::Reset();
     ForgetWorldReadyAnnounce();
-    g_startPointOwed = false;  // owed against the announce just forgotten
+    coop::join_placement::Forget();  // owed against the announce just forgotten
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
         // DestroySlot is the puppet's Destroy plus UnregisterPuppet; its interleave with DisconnectSlot
         // is composed here only.
@@ -502,7 +483,7 @@ void Tick(coop::net::Session& session) {
 
     if (!isConnected) {
         ForgetWorldReadyAnnounce();  // re-announce next connection
-        g_startPointOwed = false;
+        coop::join_placement::Forget();
     }
 
     if (g_wasConnected && !isConnected) {
@@ -661,55 +642,11 @@ void Tick(coop::net::Session& session) {
     if (g_netLocal.Raw() && !g_netLocal.Alive()) g_netLocal.Reset();
     if (!g_netLocal.Raw()) {
         g_netLocal.Set(localNow);  // resolved once at the top of this tick
-        // The join spawn: a client appearance is placed by us, not left at the transferred save's
-        // playerTransform (the host's own position). This pawn-Set edge is exactly "a new local
-        // body exists": once per world appearance, while the load screen still covers the swap. A
-        // returning player appears once at the spot their profile says they were standing on (a
-        // drill's join_at_host leaves that one appearance at the host's); every other body of the
-        // session, a respawn included, at the start point: the KPP gate in a fresh game (day 0 to
-        // kFreshGameLastDay), after that the floor beside the base's bed (shelter_spot, the spot a
-        // revive wakes on; the KPP gate when no bed is found). The gate is a 770 m walk from the base.
-        // The start point is owed here and paid once the world is ready (g_startPointOwed).
-        if (localNow && isConnected && !isHost) {
-            namespace PIS = coop::player_inventory_sync;
-            float x = 0, y = 0, z = 0, yaw = 0;
-            switch (PIS::TakeJoinPlacement(x, y, z, yaw)) {
-            case PIS::JoinPlacement::ProfilePose:
-                coop::teleport_client::ApplyLocally({x, y, z, 0.f, yaw, 0.f});
-                UE_LOGI("net_pump: CLIENT spawn -> the profile's pose (%.0f, %.0f, %.0f) yaw=%.0f",
-                        x, y, z, yaw);
-                break;
-            case PIS::JoinPlacement::AtHost:
-                UE_LOGI("net_pump: CLIENT spawn -> left where the transferred save put it, the host's "
-                        "position (join_at_host)");
-                break;
-            case PIS::JoinPlacement::StartPoint:
-                g_startPointOwed = true;
-                UE_LOGI("net_pump: CLIENT spawn -> the start point, placed once the world is ready");
-                break;
-            }
-        }
+        // A client's appearance is placed by us, not left at the transferred save's playerTransform. This pawn-Set edge
+        // is exactly "a new local body exists": once per world appearance, while the load screen still covers the swap.
+        if (localNow && isConnected && !isHost) coop::join_placement::Owe();
     }
-    if (g_startPointOwed && g_netLocal.Raw() && IsInAnnouncedWorld(g_netLocal.Raw())) {
-        g_startPointOwed = false;
-        int32_t hour = 0, minute = 0, day = 0;
-        const bool dayRead = ue_wrap::daynightcycle::ReadSavedTime(hour, minute, day);
-        const bool freshGame = dayRead && day <= kFreshGameLastDay;
-        coop::shelter_spot::Target t;
-        if (freshGame) {
-            t = {coop::shelter_spot::Kind::KppFallback, P::name::kKPPSpawnX, P::name::kKPPSpawnY,
-                 P::name::kKPPSpawnZ};
-        } else {
-            t = coop::shelter_spot::Choose(g_netLocal.Raw());
-        }
-        coop::teleport_client::ApplyLocally({t.x, t.y, t.z, 0.f, 0.f, 0.f});
-        char rule[48];
-        if (freshGame)     std::snprintf(rule, sizeof rule, "the KPP gate (day %d, a fresh game)", day);
-        else if (dayRead)  std::snprintf(rule, sizeof rule, "the base bed (day %d)", day);
-        else               std::snprintf(rule, sizeof rule, "the base bed (the day unread)");
-        UE_LOGI("net_pump: CLIENT placed at the start point, %s: %s (%.0f, %.0f, %.0f)",
-                rule, coop::shelter_spot::KindName(t.kind), t.x, t.y, t.z);
-    }
+    coop::join_placement::PayWhenReady(g_netLocal.Raw());
     // The !g_localDeathHandled gate: once the death is handled every local send stops, or the
     // ragdoll sender would keep reading the dead player's pelvis ~100 times a second on the way to
     // the menu. Raw() is validated by the block just above, this tick.

@@ -18,6 +18,8 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/prop_synth_key.h"  // RandomKeyString, the fresh key of a copied record
+#include "coop/session/join_placement.h"  // Owed
+#include "coop/session/net_pump.h"  // IsInAnnouncedWorld
 #include "coop/session/player_handshake.h"
 #include "ue_wrap/actors/begin_equipment.h"  // GiveFromClass, the starter-kit probe
 #include "ue_wrap/actors/container_inventory.h"  // the deep read of a carried container
@@ -134,7 +136,8 @@ coop::player_profile::Pose g_standingPose;
 
 void SampleStandingPose() {
     void* pawn = coop::players::Registry::Get().Local();
-    if (!pawn) return;
+    // Until the join has placed the body, it stands at the gate and not where its player does.
+    if (!pawn || coop::join_placement::Owed() || !coop::net_pump::IsInAnnouncedWorld(pawn)) return;
     bool ragdoll = false, dead = false;
     void* seat = nullptr;
     if (!ue_wrap::engine::ReadMainPlayerRagdollState(pawn, ragdoll, dead) || ragdoll || dead) return;
@@ -365,17 +368,14 @@ void OnSaveObjectReady(void* saveSlotObject) {
     if (alive && pose.valid && inWorld(pose.x) && inWorld(pose.y) && inWorld(pose.z) &&
         std::isfinite(pose.yaw))
         g_joinPose = pose;
-    // Where the game itself believes this player is: its anti-noclip check falls back there, and
-    // in a join capture that is where the HOST stood.
+    // Reported back until the first sample of this session: a player who leaves during the join keeps their place.
+    g_standingPose = g_joinPose;
+    // Where the game puts the body, and where its anti-noclip check falls back: in a join capture that is where the HOST
+    // stood. No spot of the world is ready to stand on yet but the gate; coop/session/join_placement moves the body on.
     namespace N = ue_wrap::profile::name;
     if (g_joinPlacement != JoinPlacement::AtHost && g_joinPose.valid) g_joinPlacement = JoinPlacement::ProfilePose;
     bool placed = true;
-    if (g_joinPlacement == JoinPlacement::ProfilePose)
-        placed = ue_wrap::vitals::WritePlayerTransform(saveSlotObject, g_joinPose.x, g_joinPose.y,
-                                                       g_joinPose.z, g_joinPose.yaw);
-    // The start point's own spot (the base bed, shelter_spot) needs the world to find, and the world
-    // does not exist yet: the save gets the KPP, and the appearance moves the player to the bed's spot.
-    else if (g_joinPlacement == JoinPlacement::StartPoint)
+    if (g_joinPlacement != JoinPlacement::AtHost)
         placed = ue_wrap::vitals::WritePlayerTransform(saveSlotObject, N::kKPPSpawnX, N::kKPPSpawnY,
                                                        N::kKPPSpawnZ, 0.f);
     // A bag that could not be filled must not be reported back empty: the stream stays shut and the stored one stays.

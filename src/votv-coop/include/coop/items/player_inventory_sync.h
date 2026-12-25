@@ -60,7 +60,7 @@ void BeginJoinApply();
 // the transferred save put it, the host's own position. StartPoint on a first join, for a player who
 // left dead, with no profile applied, and for every later body: the KPP gate while the world is a
 // fresh game (day 0 to 2), after that the floor beside the base's bed (coop/player/shelter_spot),
-// the KPP when none is found. net_pump picks between them. Game thread.
+// the KPP when none is found. coop/session/join_placement picks between them. Game thread.
 enum class JoinPlacement : uint8_t { StartPoint, ProfilePose, AtHost };
 JoinPlacement TakeJoinPlacement(float& x, float& y, float& z, float& yaw);
 
