@@ -189,9 +189,15 @@ bool ReadToken(const CR::FailClosedEnumRow& row, std::string& out) {
 
 }  // namespace
 
+PresetId DefaultPreset() {
+    PresetId id{};
+    ParsePreset(CR::rows::ui_plate_preset.row->defS, id);   // the selftest holds that the row's token parses
+    return id;
+}
+
 PresetId CurrentPreset() {
     std::string preset;
-    PresetId id = PresetId::Minimal;
+    PresetId id = DefaultPreset();
     if (ReadToken(CR::rows::ui_plate_preset, preset)) ParsePreset(preset.c_str(), id);
     return id;
 }

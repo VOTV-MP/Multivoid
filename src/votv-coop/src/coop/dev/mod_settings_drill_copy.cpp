@@ -157,7 +157,7 @@ bool JudgeApply(std::string& why) {
 
 bool JudgeReset(std::string& why) {
     char buf[320] = {};
-    if (!StoredIs("minimal", PS::Preset(PS::PresetId::Terminal), "reset", buf, sizeof(buf))) {
+    if (!StoredIs(CR::rows::ui_plate_preset.row->defS, PS::Preset(PS::PresetId::Terminal), "reset", buf, sizeof(buf))) {
         why = buf;
         return false;
     }

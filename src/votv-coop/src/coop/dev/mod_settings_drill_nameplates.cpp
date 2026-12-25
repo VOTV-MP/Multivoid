@@ -683,7 +683,7 @@ void Tick() {
         BeginPress(Press::Reset, Step::ResetJudge);
         return;
     }
-    // The game's Reset: the style is back at minimal and the Custom rows keep what Apply stored.
+    // The game's Reset: the style is back at its default (HUD stats) and the Custom rows keep what Apply stored.
     case Step::ResetJudge: {
         if (!Took()) {
             if (::GetTickCount64() - g_stepMs > kBoundMs / 4)
@@ -699,7 +699,7 @@ void Tick() {
         Finish(RV::Outcome::Pass,
                "the style list picks Off, which draws no preview plate; closed rows show each style and stage nothing, Custom opens "
                "the stored rows, a picked size builds it again, Copy to Custom stages the style, Back drops it, the screen opened again keeps a following preview, Apply stores the "
-               "copy and Reset puts the style back at minimal and keeps the Custom rows");
+               "copy and Reset puts the style back at its default and keeps the Custom rows");
         return;
     }
     case Step::Done:

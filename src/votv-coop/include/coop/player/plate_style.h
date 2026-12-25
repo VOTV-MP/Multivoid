@@ -13,7 +13,7 @@
 
 namespace coop::plate_style {
 
-// Off stands last, so that Minimal stays the first: the value a token no parser knows reads as.
+// Off stands last: it is no look of its own. The default style is the row's (DefaultPreset), not a place in this list.
 enum class PresetId : uint8_t { Minimal, Hud, Terminal, Classic, Custom, Off };
 inline constexpr int kPresetCount = 6;
 
@@ -64,7 +64,10 @@ bool SetElement(PlateSpec& spec, Element e, const char* token);
 // The spec of `preset` with `tokens` as Custom's rows: a preset other than Custom answers its own table and reads no token.
 PlateSpec FromTokens(PresetId preset, const char* const tokens[kElementCount]);
 
-// The preset `ui.plate_preset` holds now; Minimal when a layer holds a value no parser knows. Game thread.
+// The style the row `ui.plate_preset` defaults to, read from the row: what a value no parser knows reads as too.
+PresetId DefaultPreset();
+
+// The preset `ui.plate_preset` holds now; DefaultPreset when a layer holds a value no parser knows. Game thread.
 PresetId CurrentPreset();
 
 // The spec the config rows hold now: `ui.plate_preset`, and for `custom` the element rows. Game thread, once per rebuild.

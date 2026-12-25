@@ -293,12 +293,12 @@ CFG_FLAG(ui_netstats, "ui.netstats", "ui", false, nullptr,
     "lower right corner.")
 CFG_SCOPE(ui_netstats, Machine)
 CFG_PLACE(ui_netstats, Settings)
-CFG_ENUM_FAILCLOSED(ui_plate_preset, "ui.plate_preset", "ui", "minimal", "minimal|hud|terminal|classic|custom|off", nullptr, nullptr,
+CFG_ENUM_FAILCLOSED(ui_plate_preset, "ui.plate_preset", "ui", "hud", "minimal|hud|terminal|classic|custom|off", nullptr, nullptr,
     "How the floating plate over another player is drawn, for you only. minimal = the name, with a number or a coloured "
     "health only when they are hurt; hud = the name, the health number, and hunger and sleep as the game's own icons; "
     "terminal = the name in the game's terminal font on a dark box, with ping and a ten-stick health row; classic = the name "
     "with a health bar under it; custom = the ui.plate.* rows below; off = no plate at all. Any other value is read as "
-    "minimal.")
+    "hud.")
 CFG_SCOPE(ui_plate_preset, Machine)
 CFG_PLACE(ui_plate_preset, Settings)
 CFG_ENUM_FAILCLOSED(ui_plate_name_font, "ui.plate.name_font", "ui", "ui", "ui|terminal", nullptr, nullptr,

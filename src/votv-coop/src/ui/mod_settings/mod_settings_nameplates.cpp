@@ -117,9 +117,9 @@ std::string Shown(size_t index) {
     return index < n ? ChosenToken(index, entries[index]) : std::string();
 }
 
-// The style the staged style row names; one the parse refuses is Minimal, the row's fail-closed value.
+// The style the staged style row names; one the parse refuses is the row's default, as the plate itself reads it.
 PS::PresetId ShownPreset() {
-    PS::PresetId id = PS::PresetId::Minimal;
+    PS::PresetId id = PS::DefaultPreset();
     const Places& w = Where();
     if (w.found) PS::ParsePreset(Shown(w.preset).c_str(), id);
     return id;
@@ -129,7 +129,7 @@ PS::PresetId ShownPreset() {
 constexpr uint8_t kCollapsedVis = 1, kSelfHitTestInvisibleVis = 4;
 // The style a state pass read once: its Custom rows are judged against it, so the ini is read once and not once a row.
 bool          g_inPass = false;
-PS::PresetId  g_passId = PS::PresetId::Minimal;
+PS::PresetId  g_passId{};   // read inside a pass only, which sets it first
 // The Copy to Custom row and the preview follow the search too: what each was last given (visibility + 1), and the game's answer
 // for the Copy row's own label under the text it was asked with.
 uint8_t       g_copyVis = 0, g_previewVis = 0;
