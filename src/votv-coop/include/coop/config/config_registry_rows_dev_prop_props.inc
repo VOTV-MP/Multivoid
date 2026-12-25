@@ -27,6 +27,11 @@ CFG_FLAG(body_push_lean, "body_push_lean", "dev", false, "VOTVCOOP_BODY_PUSH_LEA
     "The body-push drill's lean arm (BOTH peers, with body_push_drill): the client's body walks into the prop, walks up "
     "against it again as the host's row takes it, stays there for 1200 ticks and then pushes it on, five times. FAIL: the "
     "prop stands still under the press and the host's row on it stays open, so the client could not push it.")
+CFG_FLAG(setdown_drill, "setdown_drill", "dev", false, "VOTVCOOP_SETDOWN_DRILL",
+    "Drill (BOTH peers, default off): a heavy prop a client lets go and walks into. The host spawns one taller than a step "
+    "on measured open ground; the client takes it and lets it go twice (it steps back, measured only; it walks into it). "
+    "PASS: the host's row on the second let-go ends with the body awake. FAIL: it stays open while the guest stands against "
+    "it. Red: still_end_off (host). The host says rig: VERDICT setdown PASS, FAIL or INVALID.")
 CFG_FLAG(body_push_off, "body_push_off", "dev", false, "VOTVCOOP_BODY_PUSH_OFF",
     "Developer red arm of the body-push drill: never set outside a drill's run (the constraint-join drill requires it, so a "
     "body's push never gives a member its row). The host sees a body's push and streams nothing for it, so in the "
@@ -51,7 +56,7 @@ CFG_FLAG(client_end_coast_off, "client_end_coast_off", "dev", false, "VOTVCOOP_C
     "of the host's copy reaches nobody, and the body-push drill must say FAIL at the push it shoves the copy after.")
 CFG_FLAG(still_end_off, "still_end_off", "dev", false, "VOTVCOOP_STILL_END_OFF",
     "Developer red arm (host): never set. A still, awake prop's coast waits for the body's sleep even with a player beside it, "
-    "which a figure against it can prevent, so the body-push drill with body_push_lean must say "
+    "which a figure against it can prevent, so the set-down drill, and the body-push drill with body_push_lean, must say "
     "FAIL.")
 CFG_FLAG(still_again_off, "still_again_off", "dev", false, "VOTVCOOP_STILL_AGAIN_OFF",
     "Developer red arm (host): never set. An open row on a still, awake body says its pose once and not again each second, so "
