@@ -422,7 +422,7 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-H38` | The host's own transfer refused to send the world (its worker did not start, the Save type was not registered, or its wire form passed the bound), so the joiner ends at once instead of waiting out the phase watchdog |
 | `MV-H39` | This client sent the host three pictures an honest sender never makes (a structure the game's encoder never writes, a size that is not the object's, a meta that is not canonical, or pictures the decoder keeps rejecting) |
 | `MV-H40` | This client sent the host a Join the host's build cannot read: a field of its chain is missing, or a player choice in it (the prefs byte, the colour flag) has a value the build does not know; the detail says which |
-| `MV-H41` | This client proved the key the host itself runs on: two games on one Windows account, which is one player whichever folder each game is in, unless the second one is started with `-multivoid-player=<name>` ([install.md](install.md)). A joiner from the server list ends with it before it dials, a direct one at the host |
+| `MV-H41` | This client proved the key the host itself runs on: two games that use one mod folder are one player; a mod folder of its own (in a mod manager, another profile) makes the second game a second player ([install.md](install.md#your-player-key)). A joiner from the server list ends with it before it dials, a direct one at the host |
 | `MV-H42` | A white or black wisp had this player: the game left for the menu where the single-player game would have quit; joining again is possible |
 | `MV-H43` | A white or black wisp ended the host's game |
 | `MV-T01` | No answer from the host, at the dial or later |

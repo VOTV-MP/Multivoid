@@ -146,12 +146,13 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
   version.
 - Manual: overwrite the `Mods\Multivoid` folder with the new zip's `mod\`
   contents.
-- Your settings, your hosted server's folder with its bans and rights, your player key
-  and your players' saved inventories are kept beside the game's saves, not in the mod's
-  folder, so an update or a reinstall leaves them `[?]` (see [Your files](#your-files)).
-- Coming from a build that kept your settings in `Mods\Multivoid`: read that release's
-  notes before you update. A mod manager replaces the folder, and a file that is gone
-  before the new build first starts cannot be copied.
+- **An update or a reinstall through a mod manager empties the mod's folder**, and what the mod
+  keeps for you is in it. To keep your player, your settings, your bans and your guests'
+  inventories, copy the files named under [Your files](#your-files) out before and back after,
+  with the game closed `[?]`.
+- Coming from build 397: those files are in
+  `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid`. Update first; then, with the game closed, copy
+  what that folder holds into the mod's folder, replacing any file of the same name.
 - Host and joiners must run the **same build** — the game refuses a mismatched
   join with a popup telling you which side is older.
 
@@ -168,9 +169,9 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
 - Manual: delete the `Mods\Multivoid` folder. The game boots completely stock
   without it (UE4SS may remain; it does nothing on its own).
 
-Uninstalling leaves your settings, bans, rights and player key: they are beside the game's
-saves (see [Your files](#your-files)). What the `Mods\Multivoid` folder holds goes with it (under
-a mod manager, the same folder inside the manager's profile).
+Uninstalling takes what the mod keeps for you with it, since all of it is in the `Mods\Multivoid`
+folder (under a mod manager, the same folder inside the manager's profile): copy out what you want
+to keep first (see [Your files](#your-files)).
 
 For a full clean sweep, also delete the mod's diagnostics next to the
 executable unless noted (all optional — they only store logs and reports):
@@ -181,53 +182,44 @@ one (your translations), the skin-pak folder
 them there, the files `multivoid.ini`, `multivoid.ini.example`, `multivoid-players.txt`,
 `multivoid_thanks.txt`, `multivoid-banlist.txt` and the folders `multivoid_servers` and
 `coop_players` (this build does not read them; the log names each once), and a folder
-`%LOCALAPPDATA%\Multivoid` (this build does not read it).
+`%LOCALAPPDATA%\Multivoid` (this build does not read it). Build 397 left a folder
+`%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid`, which this build does not read either.
 
 ## Your files
 
-What the mod keeps is in two places.
+What the mod keeps for you is in one place, the `Mods\Multivoid` folder (under a mod manager, the
+same folder inside the manager's profile):
 
-**Beside the game's saves**, in `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid`, one set for your
-Windows account, whichever install you play `[?]`: your settings (`multivoid.ini`, with
-`multivoid.ini.example` beside it), your hosted servers under `multivoid_servers` (each with its
-bans, mutes, rights and action log), the players you have seen (`multivoid-players.txt`), your
-answers about what servers offer to download (`content_servers.txt`), your
-[player key](#your-player-key) and your players' saved inventories (`coop_players`).
+- `multivoid.ini`, your settings, with `multivoid.ini.example` beside it;
+- `multivoid_identity.key`, your [player key](#your-player-key);
+- `multivoid_servers`, your hosted servers, each with its bans, mutes, rights and action log;
+- `coop_players`, what the players you hosted carried, one folder per save;
+- `multivoid-players.txt`, the players you have seen, and `content_servers.txt`, your answers about
+  what servers offer to download;
+- downloaded custom content (`content`), skin pictures (`skin_thumbs`) and `multivoid_thanks.txt`.
 
-**In the `Mods\Multivoid` folder**: downloaded custom content (`content`), skin pictures
-(`skin_thumbs`), `multivoid_thanks.txt`, and what an earlier build left there. The first start
-copies the settings, seen players, download answers and server folders from there to beside the
-saves, leaves the old ones as they were, and notes what it copied in `adopted.txt` `[?]`. (The key
-and the inventories are moved, not copied.) If a second install's files differ from the ones
-beside the saves, those beside the saves are used and the game says so `[?]`.
+Outside it are the logs and reports beside the game's executable and, among the game's saves, the
+backups a host takes (`coop_backup`) and the transfer saves whose names begin with `zcoop_`.
 
-- If the game cannot make or write the folder beside your saves, it says so at the menu and uses
-  the mod's folder for what it could not put there `[?]`. What it names there may be the only
-  copy, so keep it.
-- **Do not send this folder to anyone**, nor a `SaveGames` folder with it inside: it holds your
-  lobby password, the addresses of players, your bans and your key. To share a world, send the one
-  `.sav` file.
+- **Do not send the `Mods\Multivoid` folder to anyone**: it holds your lobby password, the
+  addresses of players, your bans and your key. To share a world, send the one `.sav` file.
 - A `multivoid.ini` you paste in or replace is in force: nickname, port, lobby password and the
-  rest. The rights in a server folder that was not made on this PC are not in force until you say so
-  when the game asks, and until then "Let players use cheats" gives nobody anything on that server.
-  Bans and mutes stay in force either way `[?]`.
+  rest.
+- A server folder carries the mark of the PC its rights were made on, the file `home`. Rights under
+  another PC's mark are not in force: the next start renames the `permissions` folder to
+  `permissions.foreign-<time>`, the log says so, and the server starts with no rights given. A folder
+  with no mark, such as one an earlier version made, is taken as yours. If a mark cannot be compared
+  with this PC, no right is in force until you delete `home` and use `/mv reload`. Bans and mutes stay
+  in force `[?]`.
 
 ## Your player key
 
-Your identity is one key file, `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid\multivoid_identity.key`:
-in the game's saves folder, outside the mod's. Updating, reinstalling and uninstalling the mod leave
-it, and only your Windows account can read it. The same `multivoid` folder holds, in `coop_players`,
-what the players you hosted carried, one folder per save.
+Your identity is one key file, `Mods\Multivoid\multivoid_identity.key` (under a mod manager, the
+same folder inside the manager's profile), which only your Windows account can read. Each mod folder
+has its own key, so two installs, or two mod manager profiles, are two players `[?]`.
 
-**To get a new identity, close the game and delete the key file alone**, never the folder: a later
-start then makes a new key, and hosts no longer give you your inventory back `[?]`. If an earlier
-build's key file is still in the mod's folder, delete it too, or it is taken again `[?]`.
-
-Deleting the whole `multivoid` folder costs far more: your settings, your bans and mutes, your
-rights files and action log, the players you have seen, your download answers, your key and the
-inventories of everyone you hosted. Only a copy of an old file still in the mod's folder could
-bring any of it back. `[?]` (This section is not yet proven through a mod manager's update in a
-running game.)
+**To get a new identity, close the game and delete the key file**: the next start makes a new key,
+and hosts no longer give you your inventory back `[?]`.
 
 - The file is sealed to the Windows install that made it. A copy sent or carried to another PC gives
   nobody your identity: it is set aside there (renamed `multivoid_identity.key.foreign-<time>`) and
@@ -235,30 +227,12 @@ running game.)
   9.0 gives each new prefix its own machine id, so this holds between Proton installs too (a prefix
   made by an older Proton was not checked) `[?]`. The seal does not stop a program already running on
   this PC as you.
-- A key file that is not sealed (an earlier build's, or one made while the PC's id could not be read)
-  is taken from the saves folder only when it names this PC; any other one there is set aside the same
-  way.
-- One Windows account is one player unless the launch parameter below names a second: two installs on one
-  account use the one key beside the saves,
-  which the first one started brought along; a different key in the other install's mod folder stays
-  there unused. A second account is a second player, and so is a game started with the launch parameter
-  `-multivoid-player=<name>` (1 to 16 Latin letters and digits; a mod manager has launch parameters in
-  its settings): its key, settings, bans, rights and stored inventories (`coop_players`) stand in
-  `multivoid\player-<name>`, start new (the nickname too) and take nothing from the first player's. The saves
-  are shared; what guests carried is kept per player who hosts. Where two accounts share one mod folder and
-  Windows will not say whose an older key there is, the second account gets one key of its own and keeps
-  it `[?]`. An older key that opens at a later start and is not known to be another account's comes back,
-  and the key used meanwhile is kept beside it as `multivoid_identity.key.provisional-<time>` `[?]`.
-- The first start moves a key an earlier build left in `Mods\Multivoid` there and removes the old
-  file, and every later start removes a copy of the same key found there again. It moves the stored
-  inventories of each save that exists the same way; see [players.md](players.md) for what happens
-  when both places hold some.
-- Deleting the saves folder, or pasting another one over it, loses the key and the inventories with it.
-  The backup a host takes of the saves folder holds no key.
-- A file that is not a readable key is set aside the same way and a new one made. If the file cannot
-  be opened when the game starts (another program holds it), that run uses a temporary identity, the
-  menu says so, and nothing is written over the file. The menu also says when a new key could not be
-  saved.
+- A second Windows account that shares the mod folder and cannot read the key keeps its own beside
+  it, as `multivoid_identity_<a code for that account>.key`; where it may not write that folder, each
+  launch runs on a temporary identity and the log says so `[?]`.
+- A file that is not a readable key is set aside and a new one made. If the file cannot be opened
+  when the game starts (another program holds it), that run uses a temporary identity, the menu says
+  so, and nothing is written over the file. The menu also says when a new key could not be saved.
 - A `multivoid_identity.key` left beside the executable by an early build is read no more (the log
   names it once); you can delete it.
 

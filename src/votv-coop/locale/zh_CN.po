@@ -4461,7 +4461,7 @@ msgstr "你挖得太快了。"
 
 #: src/coop/net/end_reason.cpp
 msgid "You are joining as the same player as the host, so you cannot join. Both games use the same mod folder, so the mod takes them for one player. To play as two players on one PC, give the second game a mod folder of its own (in a mod manager, another profile)."
-msgstr ""
+msgstr "无法加入：两个游戏使用同一个模组文件夹，所以模组把你和房主当作同一名玩家。要在一台电脑上以两名玩家游玩，请给第二个游戏单独的模组文件夹（在模组管理器中即另一个配置文件）。"
 
 #: src/coop/comms/mute_notice.cpp
 #, c-format

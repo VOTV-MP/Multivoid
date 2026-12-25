@@ -33,7 +33,7 @@ setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
 
 The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` -- which the Players page runs for the host, as it does `/mute` and `/unmute`
 ([voice-and-chat.md](voice-and-chat.md#the-mute)). A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere` or the two mute commands by a line in the server's permission files
-(`multivoid_servers\<server>\permissions\users\<their player id>.json` in the [folder beside the game's saves](install.md#your-files), LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the
+(`multivoid_servers\<server>\permissions\users\<their player id>.json` in the [mod's folder](install.md#your-files), LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the
 Players page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither works on a player still joining or sitting in a seat, and
 each trusts the position the other game reports, with one test `[?]`: when a friend (not the host) brings somebody, the host looks in its own world at the place the friend's game names. It refuses a
 friend who sits in a vehicle, is more than 3 m over any floor, is where nobody can stand (inside something solid, or crouched in a vent), or is on one of the separate maps below the world, and otherwise
