@@ -33,6 +33,7 @@ set(VOTVCOOP_COMMANDS_SOURCES
     src/coop/commands/commands_cases_moderators.cpp
     src/coop/commands/commands_cases_rights.cpp
     src/coop/commands/commands_cases_bring.cpp
+    src/coop/commands/commands_cases_spots.cpp
     src/coop/commands/moderation_command_parts.cpp
     src/coop/commands/moderation_commands.cpp
     src/coop/commands/mute_commands.cpp

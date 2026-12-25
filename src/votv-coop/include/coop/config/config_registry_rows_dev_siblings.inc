@@ -254,3 +254,5 @@
 #include "coop/config/config_registry_rows_dev_dish_server.inc"
 // The four creature rows' drill and its reds: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_rows.inc"
+// The /save command's row: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_spots.inc"

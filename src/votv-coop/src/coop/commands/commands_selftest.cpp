@@ -736,6 +736,7 @@ bool RunSelftest() {
     GrammarCases(check);
     MvCases(check);
     CompleteCases(check, breakIt);
+    SpotCases(check);
 
     if (check.pass == check.total) {
         UE_LOGI("commands selftest: ALL PASS (%d checks)", check.total);

@@ -64,4 +64,8 @@ void MvCases(Checker& check);
 // RunSelftest; `breakIt` (the selftest_break_commands row) makes one expectation wrong.
 void CompleteCases(Checker& check, bool breakIt);
 
+// /save over a registry of its own, and whether the live one holds it as its row says (commands_cases_spots.cpp),
+// called by RunSelftest.
+void SpotCases(Checker& check);
+
 }  // namespace coop::commands

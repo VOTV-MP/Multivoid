@@ -570,6 +570,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/director/peer_stand.cpp
     src/coop/dev/director/goal_stand.cpp
     src/coop/dev/director/stand_check.cpp
+    src/coop/dev/director/spot_save.cpp
     src/coop/dev/director/stuck_watch.cpp
     src/coop/dev/director/detour.cpp
     src/coop/dev/director/leg_blocker.cpp

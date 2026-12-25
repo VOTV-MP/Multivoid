@@ -23,6 +23,7 @@
 #include "coop/comms/chat_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/spot_save.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/cremate.h"
 #include "coop/moderation/moderation.h"
@@ -302,6 +303,9 @@ struct RegistryHolder {
             UE_LOGE("commands: the settings commands did not register");
         if (!coop::commands::mv::Register(registry, RealMvPorts()))
             UE_LOGE("commands: the /mv commands did not register");
+        if (coop::config::ResolveFlag(coop::config_registry::rows::spots) &&
+            !coop::director::spot_save::Register(registry))
+            UE_LOGE("commands: the /save command did not register");
     }
 };
 
