@@ -165,6 +165,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"comp_metaldetector_c", L"checkradius", L"comp_metaldetector_c.checkradius", 0x6a2d5d90ab51fa2dull, 0xf9a87424cef683a5ull},
     {L"comp_physicsimpact_c", L"firedamage", L"comp_physicsimpact_c.firedamage", 0xfcad1e55b2577cefull, 0xf36b39e1128d02a8ull},
     {L"comp_physicsimpact_c", L"impactdamage", L"comp_physicsimpact_c.impactdamage", 0x323c9ce12704114full, 0x299679f28f9a9098ull},
+    {L"comp_radiation_c", L"receivetick", L"comp_radiation_c.receivetick", 0x6082ffdfa2cda429ull, 0x26b81468bdb6641aull},
     {L"comp_wallattachable_c", L"executeubergraph_comp_wallattachable", L"comp_wallattachable_c.executeubergraph_comp_wallattachable", 0xd3c93c9d2749b427ull, 0x7bba951abf531fe7ull},
     {L"comp_wallattachable_c", L"unstick", L"comp_wallattachable_c.unstick", 0xabcfdeb7782bd93aull, 0x39cc2ee2222f1b04ull},
     {L"controller", L"setcontrolrotation", L"controller.setcontrolrotation", 0xaaab8f9403539524ull, 0xcbf29ce484222325ull},
