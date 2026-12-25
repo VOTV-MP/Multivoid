@@ -2373,6 +2373,13 @@ msgstr "关闭：你的游戏不会显示在列表中，但仍会向服务器列
 msgid "Oil stains appear around the base."
 msgstr "基地周围出现油渍。"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid ""
+"On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing (no player names).\n"
+"\n"
+"Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
 msgstr "开启：倒下的玩家会变成毛绒 Kel，和单人游戏一样。关闭：以自己的身体倒下。"
@@ -2380,16 +2387,6 @@ msgstr "开启：倒下的玩家会变成毛绒 Kel，和单人游戏一样。�
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "开启：声音从玩家所在位置传来，游戏内摄像机会录下它。关闭：语音可在单独的设备上播放。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid ""
-"On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
-"\n"
-"A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends."
-msgstr ""
-"开启：公共游戏列表、加入码、无需开放端口即可通过互联网加入、更新检查。关闭：只能使用你自己的网络、通过 IP 加入或 VPN，以及你设置的自定义服务器列表。\n"
-"\n"
-"你创建的游戏会连同地址、名称、版本和玩家人数在那里登记。隐藏的游戏也会登记，以便其加入码可用，但不会列出，也不发送玩家名字。在游戏进行中关闭，会在该游戏结束后生效。"
 
 #: src/coop/items/player_profile_notices.cpp
 msgid "One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again."

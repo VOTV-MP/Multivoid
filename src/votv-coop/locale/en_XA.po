@@ -1831,20 +1831,20 @@ msgstr "[[Off: your game is not listed, but it still registers your address, the
 msgid "Oil stains appear around the base."
 msgstr "[[Oil stains appear around the base.]]"
 
+msgid ""
+"On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing (no player names).\n"
+"\n"
+"Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
+msgstr ""
+"[[On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing (no player names).\n"
+"\n"
+"Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends.]]"
+
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
 msgstr "[[On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body.]]"
 
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "[[On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device.]]"
-
-msgid ""
-"On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
-"\n"
-"A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends."
-msgstr ""
-"[[On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
-"\n"
-"A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends.]]"
 
 msgid "One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again."
 msgstr "[[One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again.]]"

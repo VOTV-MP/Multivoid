@@ -2397,6 +2397,13 @@ msgstr "Выкл.: игры нет в списке, но она всё равн�
 msgid "Oil stains appear around the base."
 msgstr "Вокруг базы появляются масляные пятна."
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid ""
+"On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing (no player names).\n"
+"\n"
+"Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
+msgstr "Включено: Multivoid использует свой список серверов для публичных игр, кодов и проверки обновлений, а также ретранслятор, чтобы друзья могли зайти без открытого порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно сообщает ваш адрес, название и версию игры и число игроков, но не их имена.\n\nВыключено: Multivoid не обращается ни к одному серверу. Играйте в своей сети, по IP или через VPN вроде Radmin. Уже идущая игра сохраняет соединения до конца."
+
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
 msgstr "Вкл.: упавший игрок превращается в плюшевого КЕЛа, как в одиночной игре. Выкл.: падает в собственном теле."
@@ -2404,16 +2411,6 @@ msgstr "Вкл.: упавший игрок превращается в плюш�
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "Вкл.: голос слышен оттуда, где стоит игрок, и игровая видеокамера его записывает. Выкл.: голоса можно вывести на отдельное устройство."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid ""
-"On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
-"\n"
-"A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends."
-msgstr ""
-"Вкл.: общий список игр, коды для входа, подключение через интернет без открытия порта, проверка обновлений. Выкл.: только ваша сеть, «По IP» или VPN и ваш собственный список серверов, если он задан.\n"
-"\n"
-"Ваша игра регистрируется там с адресом, названием, версией и числом игроков. Скрытая игра тоже регистрируется, чтобы работал её код, но не попадает в список и не отправляет имён игроков. Если выключить во время игры, это подействует после её окончания."
 
 #: src/coop/items/player_profile_notices.cpp
 msgid "One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again."

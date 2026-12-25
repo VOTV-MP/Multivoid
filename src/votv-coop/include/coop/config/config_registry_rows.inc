@@ -44,7 +44,7 @@
 #endif
 
 // The [net] section.
-CFG_FLAG(net_online_services, "net.online_services", "net", false, "VOTVCOOP_NET_ONLINE_SERVICES",
+CFG_FLAG(net_online_services, "net.online_services", "net", true, "VOTVCOOP_NET_ONLINE_SERVICES",
     L10N_MARK("When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for "
     "joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, "
     "the game's name and version, and how many are playing (no player names). When off, no new "
