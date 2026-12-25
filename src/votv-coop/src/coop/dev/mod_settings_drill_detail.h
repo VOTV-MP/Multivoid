@@ -199,9 +199,9 @@ void OnFrameTail();
 }
 
 // The headers arm: the drill that presses Settings at the main menu, folds each of the mod's sections through its header's own press,
-// scrolls the game's last sections and the mod's together into view, and judges each header: its text starts with the prefix the
+// scrolls the mod's sections into view together on our page, and judges each header: its text starts with the prefix the
 // catalogue gives the first one, it reads as the section was built, and it is not cut; first it proves the cut check on a header
-// given a text no view holds. `pictures`: the pictures arm, which opens Settings the same way, photographs each section a page at a
+// given a text no view holds. `pictures`: the pictures arm, which photographs the button row, then each section a page at a
 // time and judges nothing. Once per frame tail while either arm is on. Game thread.
 namespace headers {
 void OnFrameTail(bool pictures);

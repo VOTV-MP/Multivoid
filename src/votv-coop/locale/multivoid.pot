@@ -5138,7 +5138,7 @@ msgstr ""
 msgid "yourself"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_page.cpp
+#: src/coop/dev/mod_settings_drill_page.cpp src/ui/mod_settings/mod_settings_page.cpp
 msgctxt "button"
 msgid "Game settings"
 msgstr ""
@@ -5158,7 +5158,7 @@ msgctxt "button"
 msgid "Join by code"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_page.cpp
+#: src/coop/dev/mod_settings_drill_page.cpp src/ui/mod_settings/mod_settings_page.cpp
 msgctxt "button"
 msgid "Multiplayer"
 msgstr ""

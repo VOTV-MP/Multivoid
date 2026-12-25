@@ -5136,7 +5136,7 @@ msgstr "由使用另一种日志格式的构建写入"
 msgid "yourself"
 msgstr "你自己"
 
-#: src/ui/mod_settings/mod_settings_page.cpp
+#: src/coop/dev/mod_settings_drill_page.cpp src/ui/mod_settings/mod_settings_page.cpp
 msgctxt "button"
 msgid "Game settings"
 msgstr ""
@@ -5156,7 +5156,7 @@ msgctxt "button"
 msgid "Join by code"
 msgstr "通过加入码加入"
 
-#: src/ui/mod_settings/mod_settings_page.cpp
+#: src/coop/dev/mod_settings_drill_page.cpp src/ui/mod_settings/mod_settings_page.cpp
 msgctxt "button"
 msgid "Multiplayer"
 msgstr ""

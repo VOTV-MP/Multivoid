@@ -86,6 +86,7 @@ ALLOWLIST = [
     "src/coop/content_policy/transfer_hud.cpp",
     "src/coop/creatures/kerfur_command_answer.cpp",
     "src/coop/dev/event_trigger.cpp",
+    "src/coop/dev/mod_settings_drill_page.cpp",
     "src/coop/dispatch/event_feed.cpp",
     "src/coop/interactables/atv_passenger.cpp",
     "src/coop/interactables/atv_spawn_ask.cpp",

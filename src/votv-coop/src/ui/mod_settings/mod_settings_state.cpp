@@ -73,6 +73,14 @@ void SetAllAreas(bool open) {
         if (void* area = Sec().area[s].Get()) calls::SetBool(area, L"ExpandableArea", L"SetIsExpanded", L"IsExpanded", open);
 }
 
+bool AnyAreaExpanded() {
+    for (int s = 0; s < kSectionCount; ++s) {
+        void* const area = Sec().area[s].Get();
+        if (area && AreaExpanded(area)) return true;
+    }
+    return false;
+}
+
 // A widget property is written only when the pass found it different from what it last wrote.
 void SetVisibility(void* widget, uint8_t& applied, uint8_t vis) {
     if (applied == vis + 1) return;
@@ -314,7 +322,13 @@ void OnSearchChanged() {
 void OnHideAll() {
     Section& sec = Sec();
     if (!sec.built) return;
-    // The game's handler toggled its own areas to one state; ours take the state of one of them.
+    // On our page the press folds ours while any of them stands open, else opens them: the game's handler flips its own
+    // flag for areas that are not on screen, so their state says nothing about ours.
+    if (PageShown() == Page::Ours) {
+        SetAllAreas(!AnyAreaExpanded());
+        return;
+    }
+    // On the game's page its handler toggled its own areas to one state; ours take the state of one of them.
     void* const misc = NS::DonorField(sec.settings.Get(), L"EA_misc");
     if (misc) SetAllAreas(AreaExpanded(misc));
 }

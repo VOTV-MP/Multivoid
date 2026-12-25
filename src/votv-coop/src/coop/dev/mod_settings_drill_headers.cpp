@@ -1,16 +1,12 @@
-// coop/dev/mod_settings_drill_headers.cpp -- the mod-settings drill's two arms over the section headers. Both picture the main menu
-// and press its Settings. headers folds each of the mod's sections by its header, scrolls the game's last sections and the mod's
-// into view, and judges each header: it does not begin with "Multiplayer" or its translation (the page's button says that),
-// reads as the section was built and is not cut. A cut header is named with its widths. Before that the cut check is proved
-// in the same run: the first header is given a text no view holds and must be called cut, else INVALID. That text is taken off on
-// every exit. The rows' order on the screen is held against the table's when the screen opens. The verdict is said as soon as the
-// headers are judged and names the game's language. Its red (mod_settings_drill_red=headers) swaps two rows of the expected order.
-// Before the folds it judges the microphone row (.._meter.cpp; red meter_always) and the Help section (.._help.cpp): the row of
-// other mods against the census, a press on [Write a report] (the report window, closed at once) and one on [Open folder] (the
-// opener's stand-in; red act_staged stages a value for it). Run with mods_drill=1 for planted mods, else the row is judged
-// hidden. Then the [Forget] leg (.._content.cpp; red red_forget_nothing).
-// pictures photographs each section from its header down, a page at a time (`rig: SHOT section-<name>`), judging nothing: PASS
-// with the counts, or INVALID naming a section it could not picture or that passed the page cap. Run lines (mp.py):
+// coop/dev/mod_settings_drill_headers.cpp -- the mod-settings drill's two arms over the section headers; both picture the main
+// menu and press its Settings. headers: the Help and microphone rows (.._help.cpp, .._meter.cpp) and the rows' order, then each
+// section folded by its header and all scrolled into view on our page, each header judged: it does not begin with "Multiplayer"
+// or its translation, reads as built and is not cut (a header given a text no view holds proves the cut check first, else
+// INVALID), then the [Forget] leg (.._content.cpp). The verdict names the game's language. Reds (mod_settings_drill_red):
+// headers, meter_always, act_staged, red_forget_nothing; mods_drill=1 plants mods, else the other-mods row is judged hidden.
+// pictures: the game's page with the whole button row (`rig: SHOT settings-top-row-<language>`), then each section from its
+// header down, a page at a time (`rig: SHOT section-<name>`), judging nothing: PASS with the counts, or INVALID naming what it
+// could not picture (the button row or lucky button outside the window included). Run lines (mp.py):
 // `menudrill --config mod_settings_drill=headers --config drill_cursor=1 --verdict-tag mod-settings-headers` and
 // `menudrill --config mod_settings_drill=pictures --config drill_cursor=1 --verdict-tag mod-settings-pictures --shot-dir <dir>`.
 
@@ -32,6 +28,7 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
@@ -79,7 +76,7 @@ constexpr const wchar_t* kLongText =
 constexpr float kFitSlack = 1.0f;
 
 enum class Press { Settings, Report, Open, Forget, Fold };
-enum class Step { WaitReady, MenuHold, Aim, Down, Up, Effect, ScrollEnd, ProbeCut, Measure, ShotTop, ShotHold, ShotPage, Done };
+enum class Step { WaitReady, MenuHold, Aim, Down, Up, Effect, ScrollEnd, ProbeCut, Measure, TopRow, ShotTop, ShotHold, ShotPage, Done };
 
 const char* PressName(Press p, size_t at) {
     static char buf[96];
@@ -101,6 +98,7 @@ const char* StepWaits(Step s, Press p) {
     case Step::ScrollEnd:  return "the mod's headers to stand in the view together, still";
     case Step::ProbeCut:   return "the probe text on the first header to be laid out and to stop changing";
     case Step::Measure:    return "the mod's headers' widths to be laid out and to stop changing";
+    case Step::TopRow:
     case Step::ShotHold:   return "the hold for the picture";
     case Step::ShotTop:    return "a section's header to stand at the top of the view";
     case Step::ShotPage:   return "the view to move down a section";
@@ -269,6 +267,35 @@ bool OrderHolds() {
     return false;
 }
 
+// Whether the widget lies inside the game window, in the desktop pixels its screen rect is in.
+bool InWindow(void* widget) {
+    ue_wrap::FVector2D at{}, size{};
+    const HWND window = coop::dev::game_window::GameWindow();
+    RECT client{};
+    POINT origin{0, 0};
+    return window && ::GetClientRect(window, &client) && ::ClientToScreen(window, &origin) && Rect(widget, at, size) &&
+           at.X >= origin.x - 1.f && at.Y >= origin.y - 1.f && at.X + size.X <= origin.x + client.right + 1.f &&
+           at.Y + size.Y <= origin.y + client.bottom + 1.f;
+}
+
+// The button row's picture is taken: it was whole only if the row and the lucky button are inside the window. Then our page.
+void AfterTopRow() {
+    void* const button = MS::PageButton();
+    void* const lucky = MS::Screen() ? NS::DonorField(MS::Screen(), L"button_lucky") : nullptr;
+    if (!button || !InWindow(U::WidgetParent(button)) || !InWindow(lucky)) {
+        Finish(RV::Outcome::Invalid, "the button row could not be pictured whole: it or the lucky button is not inside the window");
+        return;
+    }
+    MS::ShowPage(MS::Page::Ours);
+    if (MS::SectionCount() == 0) {
+        Finish(RV::Outcome::Invalid, "the screen holds none of the mod's sections");
+        return;
+    }
+    g_at = 0;
+    g_scrolled = false;
+    Go(Step::ShotTop);   // the areas are built open
+}
+
 // The press landed: what it must have led to.
 void Effect() {
     if (g_press == Press::Settings) {
@@ -276,15 +303,16 @@ void Effect() {
         g_sawBuilt = true;
         void* const button = MS::PageButton();   // the game's page stands: the button says where it leads, in the language in use
         if (button) calls::GetText(U::ChildAt(button, 0), L"TextBlock", L"GetText", g_pageWord);
+        if (g_pictures) {   // the whole button row on the game's page, before ours is shown
+            UE_LOGI("rig: SHOT settings-top-row-%s", l10n::ActiveLocale()[0] ? l10n::ActiveLocale() : "en");
+            ++g_shots;
+            g_holdUntil = ::GetTickCount64() + kShotHoldMs;
+            Go(Step::TopRow);
+            return;
+        }
         MS::ShowPage(MS::Page::Ours);   // the sections stand on our page
         if (MS::SectionCount() == 0) {
             Finish(RV::Outcome::Invalid, "the screen holds none of the mod's sections");
-            return;
-        }
-        if (g_pictures) {
-            g_at = 0;
-            g_scrolled = false;
-            Go(Step::ShotTop);   // the areas are built open
             return;
         }
         if (!OrderHolds()) return;
@@ -673,7 +701,7 @@ void Tick() {
         return;
 
     case Step::ScrollEnd: {
-        // The last header at the foot of the view: the mod's folded headers and, above them, the game's last sections.
+        // The last header at the foot of the view: the mod's folded headers together.
         if (!g_endRequested) {
             g_endRequested = true;
             if (!U::ScrollWidgetIntoView(MS::Scroll(), MS::SectionHeader(MS::SectionCount() - 1), false, U::ScrollWhere::BottomOrRight))
@@ -701,6 +729,11 @@ void Tick() {
         Judge(rs);
         return;
     }
+
+    case Step::TopRow:
+        if (::GetTickCount64() < g_holdUntil) return;
+        AfterTopRow();
+        return;
 
     case Step::ShotTop:
         ShotTop();

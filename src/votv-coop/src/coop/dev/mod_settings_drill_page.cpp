@@ -1,9 +1,10 @@
 // coop/dev/mod_settings_drill_page.cpp -- the mod-settings drill's page arm (mod_settings_drill=page): our page of Settings by
-// the cursor alone. It presses the main menu's Settings (the game's list shown, ours not), the page button (ours shown, the game's
-// not, the button's word changed), one of our check boxes (staged), the page button back and again (the staged value held), the
-// search box (typed: our rows filter; rubbed out: they return), the screen's Back and Settings once more (the game's page). Each
-// press is judged when it has been handled, and the first wrong one ends it FAIL. Says `rig: SHOT settings-page-game` and
-// `settings-page-ours`. The red (mod_settings_drill_red=page_stays): a press of the page button changes nothing. Run line (mp.py):
+// the cursor alone. It presses the main menu's Settings (the game's list shown, ours not; our button clear of the lucky one),
+// the page button (ours shown, the button's word changed), one of our check boxes (staged), the page button back and again (the
+// staged value held), Hide all (ours folded), the search box (typed: our rows filter), the page button twice (the filter held),
+// the search box again (rubbed out: the rows return), Back and Settings once more (the game's page). Each press is judged when
+// it has been handled, and the first wrong one ends it FAIL. Says `rig: SHOT settings-page-game` and `settings-page-ours`. The
+// red (mod_settings_drill_red=page_stays): a press of the page button changes nothing. Run line (mp.py):
 // `menudrill --config mod_settings_drill=page --config drill_cursor=1 --verdict-tag mod-settings-page`.
 
 #include "mod_settings_drill_detail.h"
@@ -12,6 +13,8 @@
 #include "coop/dev/drill_cursor.h"
 #include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_pointer.h"
@@ -47,7 +50,9 @@ constexpr const char* kVerdictTag = "mod-settings-page";
 constexpr uint64_t kBoundMs = 60000, kReadyBoundMs = 240000, kShotHoldMs = 2500;
 constexpr uint8_t kCollapsed = 1, kHidden = 2;   // ESlateVisibility
 
-enum class Press { Open, ToOurs, Check, ToGame, ToOursAgain, Search, Back, Reopen };
+enum class Press { Open, ToOurs, Check, ToGame, ToOursAgain, HideAll, Search, SwapOut, SwapBack, SearchAgain, Back, Reopen };
+// A laid-out edge may reach this far into its neighbour and still be beside it (whole-pixel rounding).
+constexpr float kEdgePx = 1.f;
 enum class Step { WaitReady, Aim, Down, Up, Released, Shot, Typing, Rubbing, Done };
 
 Step                  g_step = Step::WaitReady;
@@ -59,7 +64,6 @@ MS::Counts            g_before;           // the events seen when a press was po
 bool                  g_scrolled = false;
 std::string           g_staged;           // what the check row holds staged
 std::wstring          g_query;            // the check row's own label, typed into the search box
-std::wstring          g_gameWord;         // the page button's word on the game's page, as it stood at the first opening
 
 // The row staged and searched for, and one the search must drop.
 const CR::Row* CheckRow() { return CR::rows::ui_hide_thanks.row; }
@@ -72,8 +76,12 @@ const char* PressName(Press p) {
     case Press::Check:       return "our check box";
     case Press::ToGame:      return "the page button on our page";
     case Press::ToOursAgain: return "the page button the second time";
+    case Press::HideAll:     return "the Hide all button";
     case Press::Search:      return "the search box";
-    case Press::Back:        return "the settings screen's Back button";
+    case Press::SwapOut:     return "the page button with a search typed, on our page";
+    case Press::SwapBack:    return "the page button with a search typed, on the game's page";
+    case Press::SearchAgain: return "the search box after the two swaps";
+    case Press::Back:       return "the settings screen's Back button";
     case Press::Reopen:      return "the main menu's Settings button again";
     }
     return "?";
@@ -125,9 +133,13 @@ void* Target() {
     case Press::Reopen:      return menu ? NS::DonorField(menu, L"button_Settings") : nullptr;
     case Press::ToOurs:
     case Press::ToGame:
-    case Press::ToOursAgain: return MS::PageButton();
+    case Press::ToOursAgain:
+    case Press::SwapOut:
+    case Press::SwapBack:    return MS::PageButton();
     case Press::Check:       return MS::Control(CheckRow());
-    case Press::Search:      return SearchBox();
+    case Press::HideAll:     return MS::Screen() ? NS::DonorField(MS::Screen(), L"Button_93") : nullptr;
+    case Press::Search:
+    case Press::SearchAgain: return SearchBox();
     case Press::Back:        return MS::Screen() ? NS::DonorField(MS::Screen(), L"button_exit") : nullptr;
     }
     return nullptr;
@@ -148,10 +160,15 @@ const char* PageWrong(MS::Page want) {
     if (*ours != onOurs) return onOurs ? "our list is not shown on our page" : "our list is shown on the game's page";
     if (MS::PageShown() != want) return "the section reads the other page as shown";
     const std::wstring word = ButtonWord();
-    const bool sameAsGame = !g_gameWord.empty() && word == g_gameWord;
-    if (word.empty()) return "the page button says nothing";
-    if (onOurs ? sameAsGame : (!g_gameWord.empty() && !sameAsGame)) return "the page button's word did not follow the page";
+    const char* const expected = onOurs ? l10n::Tc("button", "Game settings") : l10n::Tc("button", "Multiplayer");
+    if (word != coop::text::FromUtf8Lossy(expected)) return "the page button does not carry the word for this page";
     return nullptr;
+}
+
+bool AnyAreaOpen() {
+    for (size_t i = 0; i < MS::SectionCount(); ++i)
+        if (MS::SectionAreaExpanded(i)) return true;
+    return false;
 }
 
 bool Opened() { return MS::Built() && MS::Seen().fill != g_before.fill; }
@@ -164,10 +181,14 @@ const char* EffectWrong() {
         if (!Opened()) return "the settings screen was not filled";
         return PageWrong(MS::Page::Game);
     case Press::ToOurs:
-    case Press::ToOursAgain: return PageWrong(MS::Page::Ours);
-    case Press::ToGame:      return PageWrong(MS::Page::Game);
+    case Press::ToOursAgain:
+    case Press::SwapBack:    return PageWrong(MS::Page::Ours);
+    case Press::ToGame:
+    case Press::SwapOut:     return PageWrong(MS::Page::Game);
     case Press::Check:       return MS::Staged(CheckRow(), g_staged) ? nullptr : "the press on our check box staged nothing";
-    case Press::Search: {
+    case Press::HideAll:     return AnyAreaOpen() ? "an area of ours stands open after Hide all" : nullptr;
+    case Press::Search:
+    case Press::SearchAgain: {
         bool focus = false;
         return calls::GetBool(SearchBox(), L"Widget", L"HasKeyboardFocus", focus) && focus ? nullptr
                                                                                            : "the search box took no keyboard";
@@ -182,14 +203,43 @@ void BeginShot(const char* name) {
     Go(Step::Shot);
 }
 
+// Under the search for the check row's label that row stays and another goes. False when not, the verdict then said.
+bool JudgeFiltered(const char* when) {
+    const std::optional<bool> kept = Shown(MS::RowWidget(CheckRow())), dropped = Shown(MS::RowWidget(OtherRow()));
+    if (!kept || !dropped) {
+        Finish(RV::Outcome::Invalid, "a row's visibility cannot be read %s", when);
+        return false;
+    }
+    if (!*kept || *dropped) {
+        Finish(RV::Outcome::Fail, "%s, under the search for the check row's label, that row is %s and another row is %s", when,
+               *kept ? "shown" : "hidden", *dropped ? "shown" : "hidden");
+        return false;
+    }
+    return true;
+}
+
+// Our button against the game's lucky button, once the picture's hold has let the row be laid out. False when the verdict
+// has been said.
+bool ButtonsApart() {
+    void* const lucky = MS::Screen() ? NS::DonorField(MS::Screen(), L"button_lucky") : nullptr;
+    ue_wrap::FVector2D at{}, size{}, lat{}, lsize{};
+    if (!Rect(MS::PageButton(), at, size) || !Rect(lucky, lat, lsize)) {
+        Finish(RV::Outcome::Invalid, "our page button or the game's lucky button could not be measured");
+        return false;
+    }
+    UE_LOGI("%s: page: our button x %.0f..%.0f y %.0f..%.0f, lucky button x %.0f..%.0f y %.0f..%.0f", kTag, at.X, at.X + size.X,
+            at.Y, at.Y + size.Y, lat.X, lat.X + lsize.X, lat.Y, lat.Y + lsize.Y);
+    const bool overlaps = at.X + size.X > lat.X + kEdgePx && lat.X + lsize.X > at.X + kEdgePx &&
+                          at.Y + size.Y > lat.Y + kEdgePx && lat.Y + lsize.Y > at.Y + kEdgePx;
+    if (overlaps) Finish(RV::Outcome::Fail, "our page button overlaps the game's lucky button");
+    return !overlaps;
+}
+
 // The press's effect holds: what follows it.
 void Held() {
     PC::Forget(g_aim);
     switch (g_press) {
-    case Press::Open:
-        g_gameWord = ButtonWord();
-        BeginShot("settings-page-game");
-        return;
+    case Press::Open: BeginShot("settings-page-game"); return;
     case Press::ToOurs: BeginShot("settings-page-ours"); return;
     case Press::Check:
         UE_LOGI("%s: page: our check box staged '%s'", kTag, g_staged.c_str());
@@ -209,9 +259,35 @@ void Held() {
             Finish(RV::Outcome::Invalid, "the check row's label could not be read, so nothing can be searched for");
             return;
         }
-        Next(Press::Search);
+        if (!AnyAreaOpen()) {
+            Finish(RV::Outcome::Invalid, "no area of ours stands open, so Hide all cannot be judged");
+            return;
+        }
+        Next(Press::HideAll);
         return;
     }
+    case Press::HideAll: Next(Press::Search); return;
+    case Press::SwapOut: Next(Press::SwapBack); return;
+    case Press::SwapBack:
+        if (TextOf(SearchBox(), L"EditableTextBox") != g_query) {
+            Finish(RV::Outcome::Fail, "the search text did not hold across the two swaps");
+            return;
+        }
+        if (JudgeFiltered("after the two swaps")) Next(Press::SearchAgain);
+        return;
+    case Press::SearchAgain:
+        // To the end of the text first: the click may have set the caret inside it.
+        if (!GW::PostKeyPress(VK_END)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        for (size_t i = 0; i < g_query.size(); ++i)
+            if (!GW::PostKeyPress(VK_BACK)) {
+                Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+                return;
+            }
+        Go(Step::Rubbing);
+        return;
     case Press::Search:
         for (const wchar_t c : g_query)
             if (!GW::PostChar(c)) {
@@ -222,8 +298,9 @@ void Held() {
         return;
     case Press::Back: Next(Press::Reopen); return;
     case Press::Reopen:
-        Finish(RV::Outcome::Pass, "the page button swaps the game's list and ours and says where it leads, a staged value and our "
-                                  "rows' search hold across it, and Settings opens at the game's page again");
+        Finish(RV::Outcome::Pass, "the page button stands clear of the lucky one, swaps the game's list and ours and says where "
+                                  "it leads, a staged value and a typed search hold across it, Hide all folds our areas, and "
+                                  "Settings opens at the game's page again");
         return;
     }
 }
@@ -231,22 +308,7 @@ void Held() {
 // The box reads the whole query: its change handler has run with it, so the rows are judged now.
 void TypingTick() {
     if (TextOf(SearchBox(), L"EditableTextBox") != g_query) return;
-    const std::optional<bool> kept = Shown(MS::RowWidget(CheckRow())), dropped = Shown(MS::RowWidget(OtherRow()));
-    if (!kept || !dropped) {
-        Finish(RV::Outcome::Invalid, "a row's visibility cannot be read under the search");
-        return;
-    }
-    if (!*kept || *dropped) {
-        Finish(RV::Outcome::Fail, "under the search for the check row's label that row is %s and another row is %s",
-               *kept ? "shown" : "hidden", *dropped ? "shown" : "hidden");
-        return;
-    }
-    for (size_t i = 0; i < g_query.size(); ++i)
-        if (!GW::PostKeyPress(VK_BACK)) {
-            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
-            return;
-        }
-    Go(Step::Rubbing);
+    if (JudgeFiltered("on our page")) Next(Press::SwapOut);
 }
 
 void RubbingTick() {
@@ -262,6 +324,7 @@ void RubbingTick() {
 
 void ShotTick() {
     if (::GetTickCount64() - g_stepMs < kShotHoldMs) return;
+    if (g_press == Press::Open && !ButtonsApart()) return;
     Next(g_press == Press::Open ? Press::ToOurs : Press::Check);
 }
 

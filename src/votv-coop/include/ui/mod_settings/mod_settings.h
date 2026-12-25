@@ -26,7 +26,7 @@
 namespace ui::mod_settings {
 
 // Once per pump frame tail: registers the observers until all are (once a second, at most 300 times), and reads the meter rows
-// every 50 ms while the settings screen is up; two tests otherwise.
+// every 50 ms while the settings screen is up with our page shown; a few tests otherwise.
 void OnFrameTail();
 
 // The menu's Settings button pressed as the player presses it: its bound event, run on `menu` (the main or the pause menu), and
@@ -36,9 +36,9 @@ bool PressSettings(void* menu);
 
 // Once per pump frame tail: what the Profile section needs each frame. The settings screen is up from the Settings press to its
 // Back, to a key that left it (the game's Escape, read from the menu's key event) or to the pause menu closing, and the Profile
-// area is open from its own OnExpansionChanged. While the screen is up and the area is open, the engine's skin verdicts are
-// settled, the skin pictures are baked (one a tick) and the open skin list is served. Every frame, in every world, the preview
-// mannequin runs and the thumbnails take a world change; the rest is a few flag reads while no screen is up.
+// area is open from its own OnExpansionChanged. While the screen is up with our page shown and the area open, the engine's skin
+// verdicts are settled, the skin pictures are baked (one a tick) and the open skin list is served. Every frame, in every world,
+// the preview mannequin runs and the thumbnails take a world change; the rest is a few flag reads while no screen is up.
 void TickProfile();
 
 // The mod's language changed (coop/language): the standing sections and the Binds screen's rows are relabelled on the widgets
