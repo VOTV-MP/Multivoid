@@ -35,6 +35,7 @@ namespace R  = ue_wrap::reflection;
 namespace SS = coop::shelter_spot;
 namespace PN = ue_wrap::profile::name;
 
+constexpr float kBesideReachCm = 80.f;         // a route that ends this near a player leads to its place
 constexpr float kStageMinRouteCm = 3000.f;    // a walk this short is walked
 constexpr float kStageSavingCm   = 2000.f;    // an anchor must beat the walker's route by more than this
 // How near the pawn must read to the anchor for the teleport to count as landed, and how long it is polled:
@@ -97,6 +98,7 @@ struct Anchor {
     float            route  = 0.f;
     enum class Kind { Fixed, Beside, NearGoal };
     Kind             kind   = Kind::Fixed;   // a spot of the map, a stand beside another player, or one near the goal
+    ue_wrap::FVector player{};               // Beside: where that player stands
 };
 
 // How the log names where an anchor is: "at the bed anchor", "beside slot 0 (Name)".
@@ -192,7 +194,7 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         }))
         return false;
     anchors.push_back({"KPP", {PN::kKPPSpawnX, PN::kKPPSpawnY, PN::kKPPSpawnZ}});
-    for (const PeerStand& s : peers) anchors.push_back({s.label, s.at, false, 0.f, Anchor::Kind::Beside});
+    for (const PeerStand& s : peers) anchors.push_back({s.label, s.at, false, 0.f, Anchor::Kind::Beside, s.player});
     if (haveNearGoal) anchors.push_back({"the goal", nearGoal, false, 0.f, Anchor::Kind::NearGoal});
     else UE_LOGI("director: no stand near the goal for %s: %s", why, nearGoalWhy);
     for (Anchor& a : anchors) {
@@ -200,8 +202,17 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         // answer (it asks the NavMesh for a way, and there is none to take). Without this a walk TO the KPP gate never
         // placed at the KPP anchor and walked the whole map.
         if (Flat(a.at, to) <= goal.reachCm) {
-            a.routed = true;
-            a.route  = 0.f;
+            // A stand beside a player must be joined to that player's place: one on a scrap of NavMesh, in a gap beside a
+            // desk, reaches the goal and leaves no way to walk on from.
+            if (a.kind == Anchor::Kind::Beside &&
+                !Hop(goal, epoch, "anchor's way on", [&] {
+                    void* const me = LivePawn();
+                    a.routed = me && RouteInLegs(me, a.at, a.player, kBesideReachCm);
+                    if (!a.routed) UE_LOGI("director: the stand beside %s has no way on", a.name.c_str());
+                }))
+                return false;
+            if (a.kind != Anchor::Kind::Beside) a.routed = true;
+            a.route = 0.f;
             continue;
         }
         if (!Hop(goal, epoch, "anchor route", [&] {

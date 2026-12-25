@@ -4,8 +4,8 @@
 // A resting prop leaning on a support can leave its End pose after the receiver switched its physics on and put it to sleep: it
 // settles, or falls through a pose that was not a valid contact. On the receiver of an End, for the first two ticks after the
 // sleep: whether the body reads awake, its linear and angular velocity, and its penetration (from the lowest point of its bounds
-// to the surface a short down-trace finds under it, positive when the bottom is below that surface); and about three seconds
-// on, where it rests against the End pose's height. Lines start [END-TRACE]. No verdict reads it. Game thread.
+// to the surface a short down-trace finds under it, positive when the bottom is below that surface); the tick it first stands
+// over half a centimetre from the End's pose, and how it moves then; and about ten seconds on, where it rests. Lines start [END-TRACE]. No verdict reads it. Game thread.
 
 #pragma once
 

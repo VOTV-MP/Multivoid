@@ -35,6 +35,11 @@ float GapCm(const ue_wrap::FVector& pawnAt, float pawnRadius, const Footprint& f
     return std::hypot(dx, dy) - pawnRadius;
 }
 
+bool Lean() {
+    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::body_push_lean);
+    return on;
+}
+
 bool Over() { return g_over; }
 void Rearm() {
     g_over = false;

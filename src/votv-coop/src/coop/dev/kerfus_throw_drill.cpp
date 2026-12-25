@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/drill_hand.h"  // the fire key's press
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -16,10 +17,8 @@
 #include "ue_wrap/actors/kerfus.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_component.h"
@@ -39,7 +38,6 @@ namespace {
 namespace D  = coop::director;
 namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
-namespace P  = ue_wrap::profile;
 namespace R  = ue_wrap::reflection;
 namespace UK = ue_wrap::kerfus;
 
@@ -195,18 +193,9 @@ void PickAim(void* player) {
     E::SetControlRotation(ctrl, g_aim);
 }
 
-// The fire key's press as the input system delivers it: the player's own handler throws what it holds
-// (traceThrow, throwShit, thrown, dropGrabObject).
-bool PressFire(void* player) {
-    void* fn = R::FindDispatchFunctionCached(R::ClassOf(player), P::name::MainPlayerFireInputEventFn58);
-    if (!fn) return false;
-    ue_wrap::ParamFrame f(fn);
-    return f.valid() && ue_wrap::Call(player, f);
-}
-
 void LetGo(void* player, void* k, uint64_t ms) {
     const bool fire = g_throw < kThrows && kPlan[g_throw].fire;
-    if (!(fire ? PressFire(player) : D::CallOnPlayer(player, L"dropGrabObject"))) {
+    if (!(fire ? coop::dev::drill_hand::PressFire(player) : D::CallOnPlayer(player, L"dropGrabObject"))) {
         HostInvalid(fire ? "the fire key's handler did not run" : "dropGrabObject did not run");
         return;
     }

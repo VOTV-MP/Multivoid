@@ -23,7 +23,8 @@ namespace E = ue_wrap::engine;
 using ue_wrap::FVector;
 
 constexpr int kTraceTicks = 2;    // the ticks traced right after the End's sleep
-constexpr int kLaterTicks = 180;  // about three seconds on: where it rests
+constexpr int kLaterTicks = 600;  // about ten seconds on: where it rests
+constexpr float kLeftCm = 0.5f;   // farther than this from the End's pose, it has left it
 constexpr size_t kMaxPending = 8;
 
 struct Pending {
@@ -33,6 +34,7 @@ struct Pending {
     FVector endPose{};
     bool slept = false;
     int tick = 0;
+    bool left = false;
 };
 std::vector<Pending> g_pending;
 
@@ -65,6 +67,7 @@ void OnEndApplied(void* actor, uint32_t eid, uint8_t gen, const FVector& endPose
         p.endPose = endPose;
         p.slept = slept;
         p.tick = 0;
+        p.left = false;
         return;
     }
     if (g_pending.size() >= kMaxPending) return;
@@ -106,6 +109,14 @@ void Tick() {
         if (!actor) { g_pending.erase(g_pending.begin() + static_cast<std::ptrdiff_t>(i)); continue; }
         FVector at{};
         const bool read = E::TryGetActorLocation(actor, at);
+        if (read && !p.left && std::hypot(std::hypot(at.X - p.endPose.X, at.Y - p.endPose.Y), at.Z - p.endPose.Z) > kLeftCm) {
+            p.left = true;
+            const ue_wrap::prop::VelocityState v = ue_wrap::prop::GetPhysicsVelocity(actor);
+            UE_LOGI("[END-TRACE] eid=%u gen=%u LEFT the End's pose at tick %d: by (%.2f, %.2f, %.2f) cm, awake=%d "
+                    "lin=(%.2f, %.2f, %.2f) ang=(%.2f, %.2f, %.2f)", p.eid, static_cast<unsigned>(p.gen), p.tick,
+                    at.X - p.endPose.X, at.Y - p.endPose.Y, at.Z - p.endPose.Z, E::IsActorRootBodyAtRest(actor) ? 0 : 1,
+                    v.linearCmS.X, v.linearCmS.Y, v.linearCmS.Z, v.angularDegS.X, v.angularDegS.Y, v.angularDegS.Z);
+        }
         if (p.tick < kTraceTicks) {
             const ue_wrap::prop::VelocityState v = ue_wrap::prop::GetPhysicsVelocity(actor);
             FVector origin{}, extent{};

@@ -25,6 +25,7 @@ struct PeerStand {
     uint8_t          slot = 0;       // the player's peer slot
     std::string      label;          // "slot 0", or "slot 0 (nickname)", for the stage's log line
     ue_wrap::FVector at{};           // the capsule's centre when the walker stands there
+    ue_wrap::FVector player{};       // where the player stands
 };
 
 // One stand per live player whose place reads and for which one of the eight ring points, taken toward the goal

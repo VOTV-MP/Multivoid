@@ -56,7 +56,7 @@ namespace RC = coop::dev::rest_compare;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-enum class Step { WaitPeer, Bind, WaitFound, ControlRest, Window, WaitClosed, HostWalk, Settle, WaitClientRest, Done };
+enum class Step { WaitPeer, Bind, WaitFound, ControlRest, Window, WaitClosed, HostNear, HostWalk, Settle, WaitClientRest, Done };
 
 Step g_step = Step::WaitPeer;
 bool g_armed = false;
@@ -78,11 +78,18 @@ float g_puppetRadius = 0.f;
 int  g_contacts = 0, g_moved = 0;   // pushes with contact; those among them that moved a copy
 int  g_traceTicks = 0;              // the ticks traced since the End landed on this leg
 bool g_legMoved = false;
+bool g_rowInSettle = false;         // this leg's client row was still open when its walk had ended
+bool g_shoved = false;              // the host's copy got its shove, once in the run
+FVector g_shovedAt{};               // where it stood then
+constexpr float kShoveCmS = 250.f;
 std::shared_ptr<coop::director::BackgroundWalk> g_hostWalk;   // the host's own player walking into the prop, the last leg
 uint32_t g_eid = 0;                       // the host's element id of the prop
 uint8_t g_clientRow = 0;                  // the client slot whose row stood on the prop during this push, 0 if none
 bool g_hostRow = false;                   // ... and whether a host coast row stood on it
 RC::Pose g_hostRest;
+Settle g_leanStill;                       // the lean arm: the prop still under the host's own open row
+bool g_leanSeen = false;                  // this push: the client's puppet stood against the prop under the host's own row
+int  g_leaned = 0;                        // the pushes in which it did
 
 void Next(Step s) {
     g_step = s;
@@ -302,6 +309,25 @@ void StepControlRest() {
     Next(Step::Window);
 }
 
+// The stage would put a far host right against the prop, and that shove comes before the poll has the prop in its list. So the
+// host first goes to a stand as far from the prop as the client's player is, and stands there till the poll has listed it.
+void StartHostNear() {
+    FVector p{}, c{};
+    float radius = 0.f;
+    if (!E::TryGetActorLocation(g_prop.Get(), p) || !PuppetAt(c, radius)) {
+        Invalid('H', "the prop or the client's puppet could not be read before the host's push");
+        return;
+    }
+    const float dx = c.X - p.X, dy = c.Y - p.Y;
+    constexpr float kTurn = 0.7071f;   // an eighth of a turn about the prop, off the client's player
+    const FVector stand{p.X + (dx - dy) * kTurn, p.Y + (dx + dy) * kTurn, c.Z};
+    g_hostWalk = coop::director::StartBackgroundWalk(stand, kReachCm, kWalkDeadlineS, /*carry=*/false, g_prop.Get());
+    UE_LOGI("[BODY-PUSH-DRILL] [H] the host goes to a stand %.0f cm from the prop (%.0f, %.0f, %.0f)", std::hypot(dx, dy), stand.X,
+            stand.Y, stand.Z);
+    Restart(g_rest);
+    Next(Step::HostNear);
+}
+
 // The host's own player walks into the prop after the client's pushes: the host's body push coasts it (the host holds the row)
 // and the client's copy follows its stream (the host's puppet on the client applies no force). With body_push_off nothing
 // streams it and each peer's copy rests by its own physics.
@@ -319,7 +345,8 @@ void StartHostLeg() {
     const float len = std::hypot(c.X - m.X, c.Y - m.Y);
     if (len < 1.f) { Invalid('H', "the host's pawn stands on the prop before the host's push"); return; }
     const FVector goal{c.X + (c.X - m.X) / len * kPastCm, c.Y + (c.Y - m.Y) / len * kPastCm, m.Z};
-    g_hostWalk = coop::director::StartBackgroundWalk(goal, kReachCm, kWalkDeadlineS, /*carry=*/false, prop);
+    g_hostWalk = coop::director::StartBackgroundWalk(goal, kReachCm, kWalkDeadlineS, /*carry=*/false, prop, /*straight=*/false,
+                                                     /*walkFromHere=*/true);
     UE_LOGI("[BODY-PUSH-DRILL] [H] the host's own push begins: the host's pawn (%.0f, %.0f, %.0f) walks to (%.0f, %.0f, %.0f)",
             m.X, m.Y, m.Z, goal.X, goal.Y, goal.Z);
     Next(Step::HostWalk);
@@ -329,6 +356,15 @@ void Verdict() {
     if (g_moved < kMinPushes) {
         Invalid('H', "only %d of %d pushes, with contact, moved a copy over %.0f cm (%d with contact); at least %d are needed",
                 g_moved, kPushes, kMovedCm, g_contacts, kMinPushes);
+    } else if (Lean() && g_leaned < kMinPushes) {
+        Invalid('H', "the puppet stood against the prop under the host's row after %d of %d pushes; at least %d are needed",
+                g_leaned, kPushes, kMinPushes);
+    } else if (Lean()) {
+        coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Pass,
+                               "the client pressed on the prop under the host's row after %d of %d pushes, its copy free for "
+                               "%d ticks each time, and %d pushes moved it", g_leaned, kPushes, kLeanTicks, g_moved);
+    } else if (!g_shoved) {
+        Invalid('H', "no push left its row open past its walk, so the host's own copy was never shoved");
     } else {
         coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Pass,
                                "all %d client pushes and the host's own push rested within %.0f cm and %.0f deg on both peers, "
@@ -336,6 +372,60 @@ void Verdict() {
                                kPushes, RC::kBoundCm, RC::kBoundDeg, g_moved);
     }
     UE_LOGI("[BODY-PUSH-DRILL] [H] DONE");
+}
+
+// Once in the run, as a client's End closes its row: the host's copy gets a speed no peer is told of, away from the puppet,
+// as a stretched cable or a neighbour gives one. The host's own coast, opened by that End, stands for half a second on a
+// body that sleeps, so the shove goes at the first tick without the client's row. The leg's comparison then says whether
+// the client's copy followed it.
+bool ShoveOwnCopy(void* prop, const FVector& at) {
+    if (g_shoved || g_leg > kPushes || Lean()) return true;
+    const bool clientRow = coop::prop_drive_host::ClientSyncerOf(g_eid) != 0;
+    g_rowInSettle |= clientRow;
+    if (clientRow || !g_rowInSettle) return true;   // closed before the walk's end line came: too late here, the next leg does it
+    FVector from{};
+    float radius = 0.f;
+    if (!PuppetAt(from, radius)) return true;
+    const float len = std::hypot(at.X - from.X, at.Y - from.Y);
+    if (len < 1.f || !E::SetComponentLinearVelocity(PR::GetStaticMesh(prop), (at.X - from.X) / len * kShoveCmS,
+                                                    (at.Y - from.Y) / len * kShoveCmS, 0.f)) {
+        Invalid('H', "the host's copy took no speed after push %d", g_leg);
+        return false;
+    }
+    g_shoved = true;
+    g_shovedAt = at;
+    Restart(g_rest);
+    UE_LOGI("[BODY-PUSH-DRILL] [H] push %d: the client's End has landed, the host's own copy is shoved at (%.1f, %.1f, %.1f)",
+            g_leg, at.X, at.Y, at.Z);
+    return true;
+}
+
+// Whether the client's puppet stands against the prop now, by the engine's own distance to its collision.
+bool PuppetAgainst(void* prop) {
+    FVector p{};
+    float radius = 0.f;
+    if (!PuppetAt(p, radius)) return false;
+    const float d = E::GetComponentDistanceToCollision(PR::GetStaticMesh(prop), p);
+    return d >= 0.f && d <= radius + kContactCm;
+}
+
+// The lean arm: true once it has said FAIL. The host's own row stands open on a prop that stands still with the client's
+// puppet against it: the client's copy is locked and its player cannot push it on.
+bool LeanStuck(void* prop, const FVector& at) {
+    const bool hostRow = coop::prop_drive_host::ContextOf(prop, g_eid).open && !coop::prop_drive_host::ClientSyncerOf(g_eid);
+    if (!hostRow || !PuppetAgainst(prop)) {
+        Restart(g_leanStill);
+        return false;
+    }
+    g_leanSeen = true;
+    if (!Stable(g_leanStill, at, /*bodyAtRest=*/true, kLeanStuckTicks)) return false;
+    coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Fail,
+                           "after push %d the client leans on the prop, which stood still for %d ticks, and the host's row on it "
+                           "stays open (body awake %d): the client cannot push it on", g_leg, kLeanStuckTicks,
+                           E::ReadActorRootBodyAwake(prop));
+    UE_LOGI("[BODY-PUSH-DRILL] [H] DONE");
+    Next(Step::Done);
+    return true;
 }
 
 // Both copies have rested: judge them, then let the client go on.
@@ -348,9 +438,10 @@ void Decide(const RC::Pose& client, float clientMovedCm, const FVector& clientEn
         ++g_contacts;
         if (g_legMoved) ++g_moved;
     }
-    char what[110];
-    std::snprintf(what, sizeof(what), "%s %d (host copy moved %.1f cm, client's %.1f; the %s came within %.1f cm)",
-                  hostLeg ? "the host's own push, leg" : "push", g_leg, hostMoved, clientMovedCm,
+    char what[150];
+    std::snprintf(what, sizeof(what), "%s %d%s (host copy moved %.1f cm, client's %.1f; the %s came within %.1f cm)",
+                  hostLeg ? "the host's own push, leg" : "push", g_leg,
+                  g_shoved && g_rowInSettle ? " and a shove of the host's copy" : "", hostMoved, clientMovedCm,
                   hostLeg ? "host's pawn" : "puppet", g_minGap);
     g_before = g_hostRest.loc;
     hits::SayLeg('H', g_leg);
@@ -369,7 +460,10 @@ void Decide(const RC::Pose& client, float clientMovedCm, const FVector& clientEn
         UE_LOGI("[BODY-PUSH-DRILL] [H] push %d: the puppet's centre came %.1f cm from the prop's collision (capsule radius %.1f cm)",
                 g_leg, g_minPuppetCm, g_puppetRadius);
     }
-    if (!RC::Judge(kTag, what, g_hostRest, client, /*sayFail=*/!earlyRed)) {   // the FAIL is said: nothing further runs
+    // Under a lean the puppet stands against the host's copy, which need not rest within the bound: that arm judges the row.
+    g_leaned += Lean() && g_leanSeen && g_clientRow ? 1 : 0;
+    if (Lean()) UE_LOGI("[BODY-PUSH-DRILL] [H] %s, against the prop under the host's row %d", what, g_leanSeen ? 1 : 0);
+    else if (!RC::Judge(kTag, what, g_hostRest, client, /*sayFail=*/!earlyRed)) {   // the FAIL is said: nothing further runs
         if (earlyRed)
             Invalid('H', "red arm body_push_off: push %d rested apart before the host's own leg, which this red is built to fail",
                     g_leg);
@@ -418,7 +512,7 @@ void Decide(const RC::Pose& client, float clientMovedCm, const FVector& clientEn
         return;
     }
     DC::Say(DecidedLine(g_leg));
-    if (g_leg == kLegs) {
+    if (g_leg == (Lean() ? kPushes : kLegs)) {
         Verdict();
         Next(Step::Done);
         return;
@@ -428,7 +522,9 @@ void Decide(const RC::Pose& client, float clientMovedCm, const FVector& clientEn
     g_minPuppetCm = 1.0e9f;
     g_traceTicks = 0;
     g_clientRow = 0;
+    g_leanSeen = false;
     g_hostRow = false;
+    g_rowInSettle = false;
     TrackHits();
     hits::BeginLeg(g_leg);
     if (g_leg > kPushes) {
@@ -486,7 +582,21 @@ void Tick(coop::net::Session& s) {
             if (Expired(kBindBoundMs)) Invalid('H', "the prop's row never closed before the host's own push");
             return;
         }
-        StartHostLeg();
+        StartHostNear();
+        return;
+    }
+    case Step::HostNear: {
+        const int state = g_hostWalk ? g_hostWalk->state.load() : 1;
+        if (state == 0) { Wait('H', "the host's way to its stand"); return; }
+        g_hostWalk.reset();
+        FVector mAt{}, copyAt{};
+        if (state == 2 || !E::TryGetActorLocation(coop::players::Registry::Get().Local(), mAt) ||
+            !E::TryGetActorLocation(g_prop.Get(), copyAt)) {
+            Invalid('H', "the host did not get to a stand by the prop (state %d)", state);
+            return;
+        }
+        if (Dist(copyAt, g_before) > kPollMoveCm) { Invalid('H', "the prop moved before the host's push"); return; }
+        if (Stable(g_rest, mAt, /*bodyAtRest=*/true, kMarkTicks)) StartHostLeg();
         return;
     }
     case Step::HostWalk: {   // the last leg: the host's own player walks into the prop
@@ -521,6 +631,21 @@ void Tick(coop::net::Session& s) {
         // The push's End has landed before the mark: its row is closed (a client's row ends with its rest End, the host's with
         // its own), and the rotation is still as well as the place.
         const bool rowOpen = g_eid && coop::prop_drive_host::ContextOf(prop, g_eid).open;
+        if (Lean()) {
+            if (LeanStuck(prop, at)) return;
+            if (!Stable(g_rest, at, !rowOpen, kMarkTicks)) {   // the client's row too: only its End brings the host's
+                Wait('H', "the host's copy to stand free under the lean of push %d", g_leg);
+                if (Expired(kBindBoundMs)) Invalid('H', "the host's copy never stood free under the lean of push %d", g_leg);
+                return;
+            }
+            if (!RC::Read(prop, g_hostRest)) { Invalid('H', "the prop's pose could not be read at lean %d", g_leg); return; }
+            const bool against = PuppetAgainst(prop);
+            UE_LOGI("[BODY-PUSH-DRILL] [H] lean %d: the prop stands free, the puppet against it %d, its body awake %d", g_leg,
+                    against ? 1 : 0, E::ReadActorRootBodyAwake(prop));
+            Next(Step::WaitClientRest);
+            return;
+        }
+        if (!ShoveOwnCopy(prop, at)) return;
         if (!rowOpen) TraceAfterEnd(prop, at);
         // The host's own leg: the pusher is the host's pawn, which steps back once the End has landed, so a prop resting against
         // it is not held awake by it when the rest is marked.
@@ -550,6 +675,10 @@ void Tick(coop::net::Session& s) {
             if (!RC::Read(prop, g_hostRest)) { Invalid('H', "the prop's pose could not be read at push %d's rest", g_leg); return; }
             UE_LOGI("[BODY-PUSH-DRILL] [H] push %d: the host's copy RESTED at (%.1f, %.1f, %.1f)", g_leg, g_hostRest.loc.X,
                     g_hostRest.loc.Y, g_hostRest.loc.Z);
+            if (g_rowInSettle && g_shoved && Dist(g_hostRest.loc, g_shovedAt) <= kMovedCm) {
+                Invalid('H', "the shove moved the host's copy %.1f cm", Dist(g_hostRest.loc, g_shovedAt));
+                return;
+            }
             if (RedHostArm() && g_leg > kPushes && !g_hostRow && !g_clientRow && g_minGap <= kContactCm &&
                 Dist(g_hostRest.loc, g_before) > kMovedCm) {
                 // Decided here, not at the client's rest line: with the host's push streamed by nobody the client's copy gets
@@ -570,6 +699,8 @@ void Tick(coop::net::Session& s) {
     }
     case Step::WaitClientRest: {
         std::string rest;
+        FVector leanAt{};
+        if (Lean() && E::TryGetActorLocation(g_prop.Get(), leanAt) && LeanStuck(g_prop.Get(), leanAt)) return;
         if (DC::SeenRestOf(RestedPrefix(g_leg), &rest)) {
             float moved = 0.f;
             RC::Pose client;
@@ -610,14 +741,17 @@ void Reset() {
     g_prop.Reset();
     Restart(g_rest);
     g_minGap = 1.0e9f;
-    g_contacts = g_moved = 0;
+    g_contacts = g_moved = g_leaned = 0;
+    Restart(g_leanStill);
     g_hostBackDone = false;
     g_hostBack.reset();
     g_minPuppetCm = 1.0e9f;
     g_traceTicks = 0;
     g_legMoved = false;
+    g_rowInSettle = g_shoved = false;
     g_eid = 0;
     g_clientRow = 0;
+    g_leanSeen = false;
     g_hostRow = false;
     g_hostWalk.reset();
     g_box.Reset();

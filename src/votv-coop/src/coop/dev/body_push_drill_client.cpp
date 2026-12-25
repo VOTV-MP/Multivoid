@@ -58,6 +58,10 @@ bool g_backDone = false;            // this leg's step back has finished
 std::shared_ptr<coop::director::BackgroundWalk> g_backWalk;
 int  g_closedSaidLeg = 0;   // the leg whose wait for the open row to close was said
 uint32_t g_restEnds0 = 0;   // this client's own rest Ends sent when the host's leg began
+std::shared_ptr<coop::director::BackgroundWalk> g_press;   // the lean arm: the walk up against the copy the host's row holds
+int  g_presses = 0;         // ... how many this push has had
+bool g_wasParked = false;
+int  g_freeTicks = 0;       // the lean arm: ticks in a row the copy was free, this player against it
 bool g_armed = false;
 ue_wrap::CachedObjRef g_prop;
 Settle g_rest;
@@ -119,17 +123,52 @@ bool StartWalk(void* player) {
     const float dx = c.X - me.X, dy = c.Y - me.Y;
     const float len = std::hypot(dx, dy);
     if (len < 1.f) { Invalid('C', "this pawn stands on the copy before push %d", g_leg); return false; }
-    const FVector goal{c.X + dx / len * kPastCm, c.Y + dy / len * kPastCm, me.Z};
+    const float past = Lean() ? 0.f : kPastCm;
+    const FVector goal{c.X + dx / len * past, c.Y + dy / len * past, me.Z};
     g_before = c;
     g_legMs = ::GetTickCount64();
     g_backDone = false;
     g_backWalk.reset();
     hits::Track(prop, player, nullptr);
     hits::BeginLeg(g_leg);
-    g_walk = coop::director::StartBackgroundWalk(goal, kReachCm, kWalkDeadlineS, /*carry=*/false, prop);   // the prop is walked into, never deleted
+    g_walk = coop::director::StartBackgroundWalk(goal, Lean() ? kLeanReachCm : kReachCm, kWalkDeadlineS, /*carry=*/false,
+                                                 prop);   // the prop is walked into, never deleted
     UE_LOGI("[BODY-PUSH-DRILL] [C] PUSH %d begins: this pawn (%.0f, %.0f, %.0f), the copy (%.1f, %.1f, %.1f), walking to "
             "(%.0f, %.0f, %.0f)", g_leg, me.X, me.Y, me.Z, c.X, c.Y, c.Z, goal.X, goal.Y, goal.Z);
     return true;
+}
+
+// The lean arm: this player stays against the copy, which is free to push for kLeanTicks in a row: this client's End has gone
+// and no stream moves it. A push sends the copy a few cm ahead of the player, so as the host's row takes it the player walks up
+// against it: the host's figure of it then touches the host's copy while that row is open. Then it says how far the push moved
+// the copy, and the next push starts from here.
+void StepLean(void* prop) {
+    const bool parked = coop::prop_drive_stream::IsParked(prop);
+    FVector c{};
+    if (parked && !g_wasParked && g_presses < kPresses && !g_press && E::TryGetActorLocation(prop, c)) {
+        ++g_presses;
+        g_press = coop::director::StartBackgroundWalk(c, kLeanReachCm, kPressS, /*carry=*/false, prop, /*straight=*/true);
+        UE_LOGI("[BODY-PUSH-DRILL] [C] PUSH %d: the host's row has the copy, this player walks up against it (%d of %d)", g_leg,
+                g_presses, kPresses);
+    }
+    g_wasParked = parked;
+    if (g_press && g_press->state.load() != 0) g_press.reset();
+    if (g_press || !ClosedHere(prop)) {
+        g_freeTicks = 0;
+        Wait('C', "the copy to be free while this player leans on it after push %d", g_leg);
+        if (Expired(kBindBoundMs)) Invalid('C', "the copy was never free for %d ticks after push %d", kLeanTicks, g_leg);
+        return;
+    }
+    if (++g_freeTicks < kLeanTicks) return;
+    RC::Pose pose;
+    if (!RC::Read(prop, pose)) { Invalid('C', "the copy's pose could not be read after the lean of push %d", g_leg); return; }
+    const float moved = Dist(pose.loc, g_before);
+    UE_LOGI("[BODY-PUSH-DRILL] [C] PUSH %d: this player leaned on the copy for %d ticks and it was free, moved %.1f cm", g_leg,
+            kLeanTicks, moved);
+    char head[32];
+    std::snprintf(head, sizeof(head), "%.1f ", moved);
+    DC::Say(RestedPrefix(g_leg) + head + RC::Encode(pose));
+    Next(Step::WaitDecided);
 }
 
 }  // namespace
@@ -197,7 +236,8 @@ void Tick(coop::net::Session& /*s*/) {
         void* prop = g_prop.Get();
         FVector c{};
         if (!prop || !E::TryGetActorLocation(prop, c)) { Invalid('C', "the copy died before push %d", g_leg); return; }
-        const bool closed = ClosedHere(prop);
+        // Against the prop this client may go on syncing it: a push then moves it on, so only the host's row stops the next one.
+        const bool closed = Lean() ? !coop::prop_drive_stream::IsParked(prop) : ClosedHere(prop);
         if (!closed && g_closedSaidLeg != g_leg) {
             g_closedSaidLeg = g_leg;
             UE_LOGI("[BODY-PUSH-DRILL] [C] leg %d waits for the prop's open row to close", g_leg);
@@ -224,6 +264,8 @@ void Tick(coop::net::Session& /*s*/) {
             coop::dev::collision_probe::LogPair(label, player, ue_wrap::prop::GetStaticMesh(g_prop.Get()));
         }
         g_walk.reset();
+        g_freeTicks = g_presses = 0;
+        g_wasParked = false;
         Restart(g_rest);
         Next(Step::SettleAfter);
         return;
@@ -232,6 +274,10 @@ void Tick(coop::net::Session& /*s*/) {
         void* prop = g_prop.Get();
         FVector c{};
         if (!prop || !E::TryGetActorLocation(prop, c)) { Invalid('C', "the copy died after push %d", g_leg); return; }
+        if (Lean()) {
+            StepLean(prop);
+            return;
+        }
         // Marked after the push's End: the drive no longer parks the copy, this client no longer syncs it, and on the host's leg
         // the host's End was applied here; the rotation is still as well as the place.
         FRotator rotNow{};
@@ -316,7 +362,7 @@ void Tick(coop::net::Session& /*s*/) {
         return;
     case Step::WaitDecided:
         if (DC::SeenHas(DecidedLine(g_leg))) {
-            if (g_leg == kLegs) {
+            if (g_leg == (Lean() ? kPushes : kLegs)) {
                 UE_LOGI("[BODY-PUSH-DRILL] [C] DONE");
                 Next(Step::Done);
                 return;
@@ -353,6 +399,7 @@ void Reset() {
     g_prop.Reset();
     Restart(g_rest);
     g_walk.reset();
+    g_press.reset();
     hits::Reset();
 }
 

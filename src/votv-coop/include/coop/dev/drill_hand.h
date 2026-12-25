@@ -28,4 +28,8 @@ inline constexpr const wchar_t* kTapeCls = L"prop_ducttape_C";
 // the game's list_props, loaded at boot on every peer); a "no" here is the finding. Game thread only.
 void SayListedOnHost(const wchar_t* cls);
 
+// The fire key's press as the input system delivers it: the player's own handler throws what it holds (traceThrow,
+// throwShit, thrown, dropGrabObject). False when the handler did not run. Game thread only.
+bool PressFire(void* player);
+
 }  // namespace coop::dev::drill_hand

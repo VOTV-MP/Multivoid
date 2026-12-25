@@ -354,6 +354,15 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/laptop_power_drill_host.cpp
     src/coop/dev/laptop_power_drill_arms.cpp
     src/coop/dev/laptop_power_drill_client.cpp
+    src/coop/dev/pc_parts_drill.cpp
+    src/coop/dev/pc_parts_drill_parts.cpp
+    src/coop/dev/pc_parts_drill_act.cpp
+    src/coop/dev/pc_parts_drill_host.cpp
+    src/coop/dev/pc_parts_drill_late.cpp
+    src/coop/dev/pc_parts_drill_gone.cpp
+    src/coop/dev/pc_parts_drill_pairs.cpp
+    src/coop/dev/pc_parts_drill_alone.cpp
+    src/coop/dev/pc_parts_drill_client.cpp
     src/coop/dev/explosion_drill.cpp
     src/coop/dev/explosion_drill_client.cpp
     src/coop/dev/explosion_drill_fixture.cpp

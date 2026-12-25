@@ -51,6 +51,7 @@ enum class Tag : uint16_t {
     kHostileWorld = 33,  // the hostile drill's computer leg: the sender's word that it cannot send its flood
     kCheatCreature = 34,  // the cheat drill's creature arm: the guest's point, X then Y as float bits
     kEngineHoles = 36,   // the engine holes drill: the host's go and ack, the guest's leg results
+    kPcParts = 37,       // the base computer's loose parts' drill: the step words, the answers and the host's copies
     kStrike = 38,       // the strike drill: the host's points, X then Y then Z as float bits, and both sides' step words
     kCount = 39,
 };

@@ -2,16 +2,17 @@
 // (ini body_push_drill=true / env VOTVCOOP_BODY_PUSH_DRILL; BOTH peers; default off).
 //
 // The host spawns a woodchipper on measured open ground, taller than the step the client's character climbs. The client's
-// director walks it into the woodchipper five times, then the host's own player does once. At each push's rest each peer marks
-// its copy's rest pose (the client in a chat line) and the host compares them (coop/dev/rest_compare), within 1 cm and 1
-// degree, and says which peer held the push's drive row: the pusher's (a client's row for a client push, the host's for its own).
-//   rig: VERDICT body-push PASS     every leg within the bound with its pusher's row, and at least three client pushes with
-//                                   contact (within 5 cm) moved a copy by over 2 cm
-//   rig: VERDICT body-push FAIL     a leg rested past the bound or had the wrong row: said at that leg's rest, no later leg
-//   rig: VERDICT body-push INVALID  a step could not run, or too few pushes made contact and moved a copy
-// Reds, each its own run: body_push_claim_off (client) sends no claim, so a push's row is the host's coast, which fails that
-// push on the row owner; body_push_off (host) streams no push, which fails the host's own leg (a client push that fails first
-// says INVALID). The pushed prop's hit events are counted per push in HITS lines, a probe that no verdict reads.
+// director walks it into the woodchipper five times, then the host's own player does once. At each push's rest the host compares
+// both copies' rest poses (coop/dev/rest_compare), within 1 cm and 1 degree, and says which peer held the push's drive row: it
+// must be the pusher's. As one client push's End lands, the host's own copy is given a speed: both must still rest alike.
+// FAIL is said at the leg that rested past the bound or had the wrong row; INVALID when a step could not run, or too few
+// pushes made contact and moved a copy. Reds, each its own run: body_push_claim_off (client), a push's row is the host's coast;
+// body_push_off (host), which fails the host's own leg; client_end_coast_off (host), which fails the shove's push.
+//
+// The lean arm (body_push_lean, both peers): the client's player walks up against the prop as the host's row takes it after each
+// push, stays there and pushes on from there.
+// PASS: its copy was free for 1200 ticks each time. FAIL: the prop stands still, the client against it, and the host's row
+// on it stays open. No rest is compared and the host does not push. Its red: client_end_still_off (host).
 
 #pragma once
 

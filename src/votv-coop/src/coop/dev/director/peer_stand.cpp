@@ -65,7 +65,7 @@ std::vector<PeerStand> PeerStands(void* walker, const ue_wrap::FVector& from, co
             UE_LOGI("director: no stand beside %s: %s", label.c_str(), why);
             continue;
         }
-        out.push_back({slot, label, at});
+        out.push_back({slot, label, at, peer});
     }
     return out;
 }
