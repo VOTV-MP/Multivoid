@@ -59,6 +59,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/settings_check_drill.cpp
     src/coop/dev/chat_drill.cpp
     src/coop/dev/chat_drill_bubble.cpp
+    src/coop/dev/chat_drill_circle.cpp
     src/coop/dev/chat_drill_complete.cpp
     src/coop/dev/chat_drill_native.cpp
     src/coop/dev/chat_drill_native_client.cpp
@@ -66,10 +67,15 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/chat_drill_native_keys.cpp
     src/coop/dev/chat_drill_native_view.cpp
     src/coop/dev/chat_drill_rich.cpp
+    src/coop/dev/chat_drill_words.cpp
+    src/coop/dev/chat_drill_tabs.cpp
     src/coop/dev/report_window_drill.cpp
     src/coop/dev/report_window_drill_steps.cpp
     src/coop/dev/mod_settings_drill.cpp
     src/coop/dev/mod_settings_drill_pause.cpp
+    src/coop/dev/mod_settings_drill_chat.cpp
+    src/coop/dev/mod_settings_drill_chat_stage.cpp
+    src/coop/dev/mod_settings_drill_chat_editor.cpp
     src/coop/dev/mod_settings_drill_server.cpp
     src/coop/dev/mod_settings_drill_guestrules.cpp
     src/coop/dev/mod_settings_drill_guestrules_guest.cpp

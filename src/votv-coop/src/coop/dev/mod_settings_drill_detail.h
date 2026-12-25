@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+namespace coop::chat_channels_file { struct Stored; }
 namespace coop::net { class Session; }
 namespace coop::plate_style { struct PlateSpec; }
 
@@ -63,14 +64,35 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 // away, for the binds arm, or the boot's return before the menu is installed, or the thanks roll left shown under its row, for
 // the menuline arm, or the state function kept off, for the server arm, or two rows of the expected order swapped, an act staged
 // as a value, the microphone row kept up or the Forget answer clearing nothing, for the headers arm, or the preview drawn under
-// the style Off, for the nameplates arm, or the page button doing nothing, for the page arm; for the guestrules arm a guest's
-// page writing his own file with the config's door
-// open, a wildcard opening the cheats switch, or one budget for every command line.
+// the style Off, for the nameplates arm, or the page button doing nothing, for the page arm; for the guestrules arm a guest's page writing his own file with the config's door
+// open, a wildcard opening the cheats switch, or one budget for every command line; Apply writing no chat choice, for the
+// chat arm; Done working on a table the check refuses, for the chateditor arm.
 enum class RedArm {
     Off, Back, Binds, Escape, Owned, MenuLine, Thanks, Server, Headers, ActStaged, MeterAlways, OffDraws, ForgetNothing,
-    GuestOwnWrite, CheatsWildcard, GuestBudget, PageStays
+    GuestOwnWrite, CheatsWildcard, GuestBudget, ChatApplyOff, ChatEditorCheckOff, PageStays
 };
 RedArm RedNow();
+
+// The chat arm (mod_settings_drill_chat.cpp): the two chat rows of Co-op rules, at the main menu's Settings, or in the pause
+// menu's at a peer of role host. Once per frame tail while the arm is on. Game thread.
+namespace chat {
+void OnFrameTail();
+// What the two chat drills stand on (mod_settings_drill_chat_stage.cpp). Take: the hosted server's chat.json and the
+// install's rows are held as they are; returns what the file chooses.
+coop::chat_channels_file::Stored Take();
+// Both are put back as taken; a no-op when nothing is held. Every ending of a drill runs it.
+void PutBack();
+// `tick` once per frame tail once the mod's sections stand in the Settings of the pause menu (a peer of role host), else
+// in the main menu's, which is pressed once as its button does. `invalid` once, when they never stand.
+void Drive(void (*tick)(), void (*invalid)(const char* why));
+void* Menu();   // the menu whose Settings Drive brought up; null while there is none
+}
+
+// The chateditor arm (mod_settings_drill_chat_editor.cpp): the channel editor behind [Set up...], on the same stage. Once
+// per frame tail while the arm is on. Game thread.
+namespace chat_editor {
+void OnFrameTail();
+}
 
 // The nameplates arm's judges of the preview (mod_settings_drill_preview.cpp): the style Off and the size row. False with `why`.
 // Game thread.

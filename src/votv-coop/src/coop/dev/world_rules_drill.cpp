@@ -2,6 +2,8 @@
 
 #include "coop/dev/world_rules_drill.h"
 
+#include "coop/comms/chat_table.h"
+#include "coop/comms/chat_words.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/config/setting_words.h"
@@ -81,9 +83,12 @@ constexpr const char* kModeHost = "Mode: %s. You change these in Start game, bef
 constexpr const char* kModeGuest = "Mode: %s. The host changes these in Start game, before the world is loaded.";
 constexpr const char* kAllDefaults = "All of them are the game's defaults.";
 constexpr const char* kPair = "%1$s: %2$s";
+constexpr const char* kChatCtx = "settings row";
+constexpr const char* kChatName = "Chat";
+constexpr const char* kChatOwn = "Set by the host";
 
 enum class Step {
-    Ready, Escape, Menu, PressPlayers, Page, PressRules, Open, HoverLine, HoverRule,
+    Ready, Escape, Menu, PressPlayers, Page, PressRules, Open, HoverLine, HoverChat, HoverRule,
     HostWaitGuest, HostChange, HostFollow, HostWaitHeld, HostBack, HostClosed,
     GuestSay, GuestValues, GuestFollow, GuestEscape, GuestClosed, GuestMenuClosed,
     Done
@@ -462,6 +467,32 @@ const WR::CoopLine* LongestLine() {
     return best;
 }
 
+// The chat's line: shown, named, reading the running table's preset (or that the host set his own), and the table's
+// sentences in the strip while the pointer is on it. True once all of it holds.
+bool JudgeChat(const WR::Parts& p) {
+    const WR::CoopLine* const line = WR::DevChatLine();
+    const auto shown = line ? U::WidgetVisibility(line->box) : std::nullopt;
+    if (!shown || *shown == 1) {
+        if (++g_ticks > kFollowTicks) Finish(RV::Outcome::Fail, "the window has no Chat line on the screen");
+        return false;
+    }
+    const auto table = coop::chat_table::Current();
+    const auto preset = coop::chat_channels::PresetOf(*table);
+    const std::wstring name = Wide(l10n::Tc(kChatCtx, kChatName));
+    const std::wstring value = Wide(preset == coop::chat_channels::Preset::Own
+                                        ? l10n::T(kChatOwn)
+                                        : coop::chat_words::PresetName(preset));
+    if (TextOf(line->label) != name || TextOf(line->value) != value) {
+        Finish(RV::Outcome::Fail, "the Chat line reads '%s: %s' where '%s: %s' was due", Narrow(TextOf(line->label)).c_str(),
+               Narrow(TextOf(line->value)).c_str(), Narrow(name).c_str(), Narrow(value).c_str());
+        return false;
+    }
+    std::string sentences;
+    for (const std::string& sentence : coop::chat_words::Sentences(*table))
+        sentences += (sentences.empty() ? "" : "\n") + sentence;
+    return Hover(p, line->button, Wide(sentences.c_str()), "the Chat line");
+}
+
 // The first rule row the list's view holds, by its button.
 void* RuleButtonInView(const WR::Parts& p, void*& row) {
     Rc list;
@@ -534,8 +565,12 @@ void HoverSteps(const WR::Parts& p) {
         }
         if (Hover(p, line->button, Wide(l10n::T(line->row->desc)), line->row->key)) {
             Shot();
-            Go(Step::HoverRule);
+            Go(Step::HoverChat);
         }
+        return;
+    }
+    if (g_step == Step::HoverChat) {
+        if (JudgeChat(p)) Go(Step::HoverRule);
         return;
     }
     void* row = nullptr;
@@ -692,7 +727,7 @@ void Run() {
         Finish(RV::Outcome::Fail, "the window closed by itself");
         return;
     }
-    if (g_step == Step::HoverLine || g_step == Step::HoverRule) HoverSteps(*p);
+    if (g_step == Step::HoverLine || g_step == Step::HoverChat || g_step == Step::HoverRule) HoverSteps(*p);
     else if (IsHost()) HostSteps(*p);
     else GuestSteps(*p);
 }

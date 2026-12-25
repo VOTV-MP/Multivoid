@@ -142,7 +142,9 @@ const char* StepWaits(Step s) {
     return "?";
 }
 
-enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Pictures, Nameplates, MenuLine, Server, GuestRules, Page };
+enum class Mode {
+    Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Pictures, Nameplates, MenuLine, Server, GuestRules, Page, Chat, ChatEditor
+};
 
 Mode ModeNow() {
     static const Mode m = [] {
@@ -150,7 +152,8 @@ Mode ModeNow() {
         return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : v == "binds" ? Mode::Binds
              : v == "binds_pause" ? Mode::BindsPause : v == "profile" ? Mode::Profile : v == "headers" ? Mode::Headers
              : v == "pictures" ? Mode::Pictures : v == "nameplates" ? Mode::Nameplates : v == "menuline" ? Mode::MenuLine
-             : v == "server" ? Mode::Server : v == "guestrules" ? Mode::GuestRules : v == "page" ? Mode::Page : Mode::Off;
+             : v == "server" ? Mode::Server : v == "guestrules" ? Mode::GuestRules : v == "page" ? Mode::Page : v == "chat" ? Mode::Chat
+             : v == "chateditor" ? Mode::ChatEditor : Mode::Off;
     }();
     return m;
 }
@@ -724,6 +727,14 @@ void OnFrameTail(coop::net::Session* session) {
         detail::menuline::OnFrameTail();
         return;
     }
+    if (mode == Mode::Chat) {
+        detail::chat::OnFrameTail();
+        return;
+    }
+    if (mode == Mode::ChatEditor) {
+        detail::chat_editor::OnFrameTail();
+        return;
+    }
     Tick();
 }
 
@@ -737,6 +748,8 @@ RedArm RedNow() {
              : v == "meter_always" ? RedArm::MeterAlways : v == "off_draws" ? RedArm::OffDraws
              : v == "red_forget_nothing" ? RedArm::ForgetNothing : v == "guest_rules_own_write" ? RedArm::GuestOwnWrite
              : v == "cheats_switch_wildcard" ? RedArm::CheatsWildcard : v == "guest_rules_budget" ? RedArm::GuestBudget
+             : v == "chat_apply_off" ? RedArm::ChatApplyOff
+             : v == "chat_editor_check_off" ? RedArm::ChatEditorCheckOff
              : v == "page_stays" ? RedArm::PageStays
              : RedArm::Off;
     }();

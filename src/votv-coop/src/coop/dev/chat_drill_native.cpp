@@ -103,6 +103,8 @@ bool Invalid(const char* fmt, ...) {
 
 void ClearReason() { g_why = Why{}; }
 
+const char* ReasonText() { return g_why.text; }
+
 void Note(const char* fmt, ...) {
     char buf[320];
     va_list ap;
@@ -278,9 +280,17 @@ bool FieldUp() { return ui::chat_bar::ReadForDrill().fieldActive; }
 // that swallows it.
 bool OpenBar() {
     const unsigned key = ui::mod_keys::ChatVk();
+    // Each wait reads `what` when it gives up, so the reason carries the gate as it then stood.
+    char what[240] = "the chat key to be listened to";
+    // A press under a join's cover is dropped for good: the key goes down only once every gate is open.
+    if (!WaitUntil(what, [&what] {
+            const std::string gate = ui::window_filter::ChatOpenBlocker();
+            std::snprintf(what, sizeof what, "the chat key to be listened to (%s)", gate.c_str());
+            return gate.empty();
+        }))
+        return false;
     if (!KeyDown(key)) return false;
-    // The wait reads `what` when it gives up, so the reason carries the gate as it then stood.
-    char what[240] = "the chat key to put the typing bar up";
+    std::snprintf(what, sizeof what, "the chat key to put the typing bar up");
     const bool up = WaitUntil(what, [&what] {
         if (FieldUp()) return true;
         const std::string gate = ui::window_filter::ChatOpenBlocker();

@@ -7,10 +7,13 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/chat_drill_bubble.h"
+#include "coop/dev/chat_drill_circle.h"
 #include "coop/dev/chat_drill_complete.h"
 #include "coop/dev/chat_drill_native.h"
 #include "coop/dev/presented_frame.h"
 #include "coop/dev/chat_drill_rich.h"
+#include "coop/dev/chat_drill_tabs.h"
+#include "coop/dev/chat_drill_words.h"
 #include "coop/dev/drill_chat_pace.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -38,14 +41,15 @@ namespace {
 
 namespace CF = coop::chat_feed;
 
-enum class Arm : uint8_t { Off, History, Seed, I18n, Span, Complete, Rich, Bubble, Native };
+enum class Arm : uint8_t { Off, History, Seed, I18n, Span, Complete, Rich, Bubble, Native, Circle, Words, Tabs };
 
 Arm ArmNow() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::chat_drill);
         return v == "history" ? Arm::History : v == "seed" ? Arm::Seed : v == "i18n" ? Arm::I18n
              : v == "span" ? Arm::Span : v == "complete" ? Arm::Complete : v == "rich" ? Arm::Rich
-             : v == "bubble" ? Arm::Bubble : v == "native" ? Arm::Native : Arm::Off;
+             : v == "bubble" ? Arm::Bubble : v == "native" ? Arm::Native : v == "circle" ? Arm::Circle
+             : v == "words" ? Arm::Words : v == "tabs" ? Arm::Tabs : Arm::Off;
     }();
     return arm;
 }
@@ -416,6 +420,7 @@ bool Begin(coop::net::Session* session) {
     case Arm::Rich:      // likewise
     case Arm::Native:    // likewise
     case Arm::Bubble:    // likewise
+    case Arm::Circle:    // likewise
     case Arm::Off:
         g_phase = Phase::Done;
         break;
@@ -481,8 +486,9 @@ void StepHistoryHost() {
 }  // namespace
 
 void OnBoot() {
-    // The 'native' arm is the one that waits on presented frames and times them.
-    if (ArmNow() == Arm::Native) coop::dev::presented_frame::Need("frame_gaps/chat_drill");
+    // The 'native', 'words' and 'tabs' arms wait on presented frames; 'native' times them too.
+    if (ArmNow() == Arm::Native || ArmNow() == Arm::Words || ArmNow() == Arm::Tabs)
+        coop::dev::presented_frame::Need("frame_gaps/chat_drill");
 }
 
 void Tick(coop::net::Session* session) {
@@ -501,6 +507,18 @@ void Tick(coop::net::Session* session) {
     }
     if (ArmNow() == Arm::Bubble) {
         coop::dev::chat_drill_bubble::Tick(session);
+        return;
+    }
+    if (ArmNow() == Arm::Circle) {
+        coop::dev::chat_drill_circle::Tick(session);
+        return;
+    }
+    if (ArmNow() == Arm::Words) {
+        coop::dev::chat_drill_words::Tick(session);
+        return;
+    }
+    if (ArmNow() == Arm::Tabs) {
+        coop::dev::chat_drill_tabs::Tick(session);
         return;
     }
     if (g_phase == Phase::Ready && !Begin(session)) return;
@@ -561,6 +579,9 @@ void Tick(coop::net::Session* session) {
             if (g_windowN == 0) {
                 AbortCase("no window line sent");
             } else {
+                // A second seed, through the call the join made: the joiner has every line in it, and none may
+                // show twice. It is sent here and now, so the END line, said next, arrives behind it.
+                coop::chat_sync::QueueConnectBroadcastForSlot(2);
                 Say("END " + std::to_string(g_windowN));
                 Finish();
             }
@@ -602,6 +623,9 @@ void OnDisconnect() {
     if (ArmNow() == Arm::Rich) coop::dev::chat_drill_rich::OnDisconnect();
     if (ArmNow() == Arm::Bubble) coop::dev::chat_drill_bubble::OnDisconnect();
     if (ArmNow() == Arm::Native) coop::dev::chat_drill_native::OnDisconnect();
+    if (ArmNow() == Arm::Circle) coop::dev::chat_drill_circle::OnDisconnect();
+    if (ArmNow() == Arm::Words) coop::dev::chat_drill_words::OnDisconnect();
+    if (ArmNow() == Arm::Tabs) coop::dev::chat_drill_tabs::OnDisconnect();
     if (g_chatOpened) CF::SetChatOpen(false);
     g_chatOpened = false;
     g_phase = Phase::Ready;

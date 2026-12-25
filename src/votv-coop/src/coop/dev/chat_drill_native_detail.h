@@ -1,4 +1,4 @@
-// coop/dev/chat_drill_native_detail.h -- what the chat drill's native arm's files share: chat_drill_native.cpp (the thread, the
+// coop/dev/chat_drill_native_detail.h -- what the chat drill's native arm's files share (and the words arm borrows): chat_drill_native.cpp (the thread, the
 // helpers, the order of the legs and the verdict), _keys.cpp (keys, escape, focus, yield), _view.cpp (look, scroll, ttl, evict),
 // _cost.cpp (spread, cost) and _client.cpp (client 1's steps). Private to the drill.
 
@@ -27,6 +27,8 @@ bool Q(const std::function<bool()>& f);
 bool Failed(const char* code, const char* fmt, ...);
 bool Invalid(const char* fmt, ...);
 void ClearReason();
+// What the recorded reason says, empty with none. For a drill that borrows these helpers and says its own verdict.
+const char* ReasonText();
 // One line of the drill in the log, under the drill's own tag.
 void Note(const char* fmt, ...);
 

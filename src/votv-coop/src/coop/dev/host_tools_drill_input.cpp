@@ -75,8 +75,10 @@ bool Type(const char* text) {
 }
 
 bool Erase(int count) {
+    // The character itself, as Type posts: a posted Backspace key becomes its character only when the game reads the key, so
+    // it lands behind the letters typed after it.
     for (int i = 0; i < count; ++i)
-        if (!GW::PostKeyPress(VK_BACK)) return false;
+        if (!GW::PostChar(L'\b')) return false;
     return true;
 }
 
