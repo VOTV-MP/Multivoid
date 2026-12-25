@@ -418,6 +418,9 @@ CFG_ENUM(world_roll_drill, "world_roll_drill", "dev", "off",
     "joiner's copy must show it within 20 s, and then the joiner's own toggle, as its noon would run it with "
     "a red sky live, must be refused, its sky still red. Run it on a fresh host world; every refused step is "
     "logged and ends the arm as invalid.")
+CFG_FLAG(particle_workers_red, "particle_workers_red", "dev", false, "VOTVCOOP_PARTICLE_WORKERS_RED",
+    "Developer red arm: never set. The colliding particles stay on the engine's worker threads, so a particle component "
+    "stopped inside the physics step can hang the game for good.")
 CFG_ENUM(pry_drill, "pry_drill", "dev", "off", "off|host|client|join",
     "VOTVCOOP_PRY_DRILL",
     "Drill (BOTH peers): a stuck pryable (a sign, a torch holder) pried off its wall by its own "

@@ -188,6 +188,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/world_identity.cpp
     src/ue_wrap/engine/engine_nav.cpp
     src/ue_wrap/engine/engine_cvar.cpp
+    src/ue_wrap/engine/particle_collision.cpp
     src/ue_wrap/engine/engine_widget.cpp
     src/ue_wrap/engine/widget_click.cpp
     src/ue_wrap/engine/bound_event.cpp
