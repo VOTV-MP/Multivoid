@@ -462,7 +462,7 @@ inline bool ObjClassMatches(void* obj, const wchar_t* className, uint64_t hash, 
 
 void* FindObject(const wchar_t* name, const wchar_t* className) {
     if (!name) return nullptr;
-    walk_census::NoteArrayWalk(_ReturnAddress());
+    const walk_census::ArrayWalk walk(_ReturnAddress());
     const int32_t n = NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* obj = ObjectAt(i);
@@ -489,7 +489,7 @@ void* FindClass(const wchar_t* className) {
     // A class still being loaded is not handed out yet, nor walked for: its entry holds for when it is.
     if (void* cached = BeginClassWalk(className, hash))
         return (SlotFlags(InternalIndexOf(cached)) & slot_flags::NotYetReadable) ? nullptr : cached;
-    walk_census::NoteArrayWalk(_ReturnAddress());
+    const walk_census::ArrayWalk walk(_ReturnAddress());
     const int32_t n = NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* obj = ObjectAt(i);
@@ -533,7 +533,7 @@ void* FindObjectByClass(const wchar_t* className) {
     if (!className) return nullptr;
     uint64_t hash = 0;
     void* want = BeginClassWalk(className, hash);
-    walk_census::NoteArrayWalk(_ReturnAddress());
+    const walk_census::ArrayWalk walk(_ReturnAddress());
     const int32_t n = NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* obj = ObjectAt(i);
@@ -556,7 +556,7 @@ void* FindClassDefaultObject(const wchar_t* className) {
 std::vector<ObjectRef> ChildObjectsOf(void* outer) {
     std::vector<ObjectRef> out;
     if (!outer) return out;
-    walk_census::NoteArrayWalk(_ReturnAddress());
+    const walk_census::ArrayWalk walk(_ReturnAddress());
     const int32_t n = NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* obj = ObjectAt(i);
@@ -606,7 +606,7 @@ int32_t CountObjectsByClass(const wchar_t* className) {
     int32_t count = 0;
     uint64_t hash = 0;
     void* want = BeginClassWalk(className, hash);
-    walk_census::NoteArrayWalk(_ReturnAddress());
+    const walk_census::ArrayWalk walk(_ReturnAddress());
     const int32_t n = NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* obj = ObjectAt(i);
@@ -623,7 +623,7 @@ std::vector<void*> FindObjectsByClass(const wchar_t* className) {
     if (!className) return out;
     uint64_t hash = 0;
     void* want = BeginClassWalk(className, hash);
-    walk_census::NoteArrayWalk(_ReturnAddress());
+    const walk_census::ArrayWalk walk(_ReturnAddress());
     const int32_t n = NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* obj = ObjectAt(i);

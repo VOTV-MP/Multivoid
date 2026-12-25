@@ -47,7 +47,7 @@ BoundEventStub FindBoundEventStub(void* owner, const wchar_t* prefix, const wcha
         if (it->cls.Raw() == cls && it->prefix == prefix && it->needle == needle) return it->answer;
         ++it;
     }
-    walk_census::NoteArrayWalk(_ReturnAddress());
+    const walk_census::ArrayWalk walk(_ReturnAddress());
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* const o = R::ObjectAt(i);

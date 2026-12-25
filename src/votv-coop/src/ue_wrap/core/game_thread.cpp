@@ -13,6 +13,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/core/walk_census.h"
 #include "ue_wrap/core/world_tick.h"
 
 #include <windows.h>
@@ -366,7 +367,9 @@ void RunFrame() {
     ++g_drainSerial;
     // The frame's own duration, on the same marker and threshold the session's tick uses. The session
     // tick is one of its steps, so this is the OUTER bracket and encloses it: read the pair as
-    // total-and-part, never as two costs to add.
+    // total-and-part, never as two costs to add. The line also names the object-array walks inside the
+    // frame: a first use that looks something up by name is a stall no other marker can tell.
+    walk_census::BeginFrame();
     const auto t0 = std::chrono::steady_clock::now();
     RunIndexShare();
     Pump();
@@ -377,7 +380,12 @@ void RunFrame() {
     Pump();
     const long long ms =
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
-    if (ms >= 10) UE_LOGI("[HITCH-SRC] the mod's frame = %lld ms (OUR code caused this frame's cost)", ms);
+    if (ms >= 10) {
+        const walk_census::FrameWalks w = walk_census::ThisFramesWalks();
+        UE_LOGI("[HITCH-SRC] the mod's frame = %lld ms (OUR code caused this frame's cost); %d object walks took "
+                "%lld ms, the most from %s (%d, %lld ms)", ms, w.walks, w.us / 1000,
+                w.topSite ? D::FormatModuleRva(w.topSite) : "nobody", w.topWalks, w.topUs / 1000);
+    }
 }
 
 bool IsGameThread() {

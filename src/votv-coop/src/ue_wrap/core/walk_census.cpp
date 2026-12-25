@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <iterator>
 
 namespace ue_wrap::walk_census {
 namespace {
@@ -18,9 +19,17 @@ struct Site {
 constexpr int kSites = kSiteSlots;
 Site g_sites[kSites];
 
-}  // namespace
+// One thread's walks since its BeginFrame, by site. Threads do not share it, so it needs no lock.
+struct Ledger {
+    struct Row { void* site; int walks; long long us; };
+    Row       rows[16] = {};
+    int       used = 0;
+    int       walks = 0;
+    long long us = 0;
+};
+thread_local Ledger t_frame;
 
-void NoteArrayWalk(void* callSite) {
+void Count(void* callSite) {
     g_walks.fetch_add(1, std::memory_order_relaxed);
     const size_t h = (reinterpret_cast<uintptr_t>(callSite) >> 4) % kSites;
     for (int k = 0; k < kSites; ++k) {
@@ -33,6 +42,40 @@ void NoteArrayWalk(void* callSite) {
         }
     }
     g_unattributed.fetch_add(1, std::memory_order_relaxed);
+}
+
+}  // namespace
+
+ArrayWalk::ArrayWalk(void* callSite) : site_(callSite), t0_(std::chrono::steady_clock::now()) { Count(callSite); }
+
+ArrayWalk::~ArrayWalk() {
+    const long long us =
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0_).count();
+    Ledger& f = t_frame;
+    ++f.walks;
+    f.us += us;
+    int i = 0;
+    while (i < f.used && f.rows[i].site != site_) ++i;
+    if (i == f.used) {
+        if (f.used == static_cast<int>(std::size(f.rows))) return;
+        f.rows[f.used++] = {site_, 0, 0};
+    }
+    ++f.rows[i].walks;
+    f.rows[i].us += us;
+}
+
+void BeginFrame() { t_frame = {}; }
+
+FrameWalks ThisFramesWalks() {
+    const Ledger& f = t_frame;
+    FrameWalks out{f.walks, f.us};
+    for (int i = 0; i < f.used; ++i)
+        if (!out.topSite || f.rows[i].us > out.topUs) {
+            out.topSite = f.rows[i].site;
+            out.topWalks = f.rows[i].walks;
+            out.topUs = f.rows[i].us;
+        }
+    return out;
 }
 
 unsigned long long ArrayWalkCountTotal() { return g_walks.load(std::memory_order_relaxed); }
