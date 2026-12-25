@@ -1,8 +1,8 @@
-// coop/creatures/creature_births.cpp -- see coop/creatures/creature_births.h.
+// coop/world/shared_births.cpp -- see coop/world/shared_births.h.
 
-#include "coop/creatures/creature_births.h"
+#include "coop/world/shared_births.h"
 
-#include "coop/cheats/creature_press.h"
+#include "coop/cheats/birth_press.h"
 #include "coop/creatures/creature_class.h"  // IsCreature
 #include "coop/dev/births_red.h"            // [dev] the drill's red arms
 #include "coop/dev/rng_roll_census.h"       // channel (a): the guest's deferred spawns the rule leaves alone
@@ -23,7 +23,7 @@
 #include <cstring>
 #include <unordered_map>
 
-namespace coop::creature_births {
+namespace coop::shared_births {
 namespace {
 
 namespace GT = ue_wrap::game_thread;
@@ -31,7 +31,7 @@ namespace R  = ue_wrap::reflection;
 namespace SG = ue_wrap::script_gate;
 namespace UH = ue_wrap::ufunction_hook;
 
-UE_FACT_FN(kRowBeginDeferred, "creature_births", L"GameplayStatics", L"BeginDeferredActorSpawnFromClass", Declared);
+UE_FACT_FN(kRowBeginDeferred, "shared_births", L"GameplayStatics", L"BeginDeferredActorSpawnFromClass", Declared);
 
 // The births that are one player's own, each told by the class of the object whose code bears it, the class born and, where
 // that object bears it elsewhere too, the calling function. Each runs for one machine's own player: its camera, its sleep
@@ -87,7 +87,7 @@ void CountRefusal(void* creatureClass, void* source) {
     const uint32_t n = ++g_refused[KeyOf(name)];
     ++g_refusedTotal;
     if ((n & (n - 1)) != 0) return;
-    UE_LOGI("creature-births: client-refuse '%ls' (source '%ls', call #%u)", R::ToString(name).c_str(),
+    UE_LOGI("shared-births: client-refuse '%ls' (source '%ls', call #%u)", R::ToString(name).c_str(),
             source ? R::ToString(R::NameOf(R::ClassOf(source))).c_str() : L"none", n);
 }
 
@@ -108,7 +108,7 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     CountRefusal(cls, source);
     ue_wrap::FTransform at;
     if (g_xformOff >= 0) std::memcpy(&at, parms + g_xformOff, sizeof(at));
-    coop::cheats::creature_press::OnRefusedBirth(cls, source, frame, g_xformOff >= 0 ? &at : nullptr);
+    coop::cheats::birth_press::OnRefusedBirth(cls, source, frame, g_xformOff >= 0 ? &at : nullptr);
     return SG::Verdict::Cancel;
 }
 
@@ -120,9 +120,9 @@ void InstallHook() {
     g_xformOff = fn ? R::FindParamOffset(fn.Fn(), L"SpawnTransform") : -1;
     if (g_classOff >= 0 && UH::InstallPreHook(fn, &OnBirth, /*armed=*/true)) {
         g_hooked = true;
-        UE_LOGI("creature-births: the guest's refusal is live on BeginDeferredActorSpawnFromClass");
+        UE_LOGI("shared-births: the guest's refusal is live on BeginDeferredActorSpawnFromClass");
     } else {
-        UE_LOGE("creature-births: BeginDeferredActorSpawnFromClass is not hooked (the row, its ActorClass or the hook was "
+        UE_LOGE("shared-births: BeginDeferredActorSpawnFromClass is not hooked (the row, its ActorClass or the hook was "
                 "refused) -- a guest's game makes creatures of its own");
     }
 }
@@ -158,4 +158,4 @@ uint32_t RefusalsOf(const wchar_t* className) {
     return it == g_refused.end() ? 0 : it->second;
 }
 
-}  // namespace coop::creature_births
+}  // namespace coop::shared_births

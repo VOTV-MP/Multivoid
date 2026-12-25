@@ -2,7 +2,7 @@
 // told by class name along the chain, with its broadcast spawn and destroy. The install is idempotent
 // and called every pump tick: the first call caches the session pointer, resolves the function, sets
 // the destroy observer and the spawn catch (npc_world_enum); no class has to be loaded for it
-// (coop/creatures/creature_class). A guest's own births are refused by coop/creatures/creature_births.
+// (coop/creatures/creature_class). A guest's own births are refused by coop/world/shared_births.
 // The client-side receivers live in npc_mirror.h and consume the resolved function references through
 // SetClientRefs, plus the session pointer through the accessor here; this file owns the destroy
 // observer, the reverse map and the lifecycle.

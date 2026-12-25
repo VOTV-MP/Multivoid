@@ -1,5 +1,5 @@
-// coop/cheats/creature_press.h -- a creature a player makes by his own hand: the sandbox's spawn tool or a press of the
-// spawn menu. On a guest the birth is refused (coop/creatures/creature_births); this module says whether a birth was a
+// coop/cheats/birth_press.h -- a creature a player makes by his own hand: the sandbox's spawn tool or a press of the
+// spawn menu. On a guest the birth is refused (coop/world/shared_births); this module says whether a birth was a
 // player's press, asks the host for the spawn tool's, and otherwise tells the guest why nothing came. A menu's press that
 // is the host's to make is cancelled before its birth (coop/cheats/menu_click).
 
@@ -8,7 +8,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"  // CallerFrame
 
-namespace coop::cheats::creature_press {
+namespace coop::cheats::birth_press {
 
 // Whether the birth that `source` issued from `frame` is a player's press. Game thread.
 bool Pressed(void* source, const ue_wrap::ufunction_hook::CallerFrame& frame);
@@ -19,4 +19,4 @@ bool Pressed(void* source, const ue_wrap::ufunction_hook::CallerFrame& frame);
 void OnRefusedBirth(void* creatureClass, void* source, const ue_wrap::ufunction_hook::CallerFrame& frame,
                     const ue_wrap::FTransform* at);
 
-}  // namespace coop::cheats::creature_press
+}  // namespace coop::cheats::birth_press

@@ -47,7 +47,7 @@ inline constexpr const wchar_t* GameplayStaticsClass = L"GameplayStatics";
 // actor of class" graph compiles to; intercepting it is one engine-level hook for every NPC and
 // spawner class (the constant is BeginDeferredSpawnFn below).
 
-// The NPC class allowlist. A guest's game bears none of these but what coop/creatures/creature_births
+// The NPC class allowlist. A guest's game bears none of these but what coop/world/shared_births
 // lets through (the caller reads null); the host's births are enrolled and reach the guest as
 // EntitySpawn, their moves in the EntityPose batch. All are targeting-compatible with the mainPlayer_C orphan puppet
 // (AIPerception, PawnSensing or a Cast to mainPlayer_C reach a real Pawn of the same class).

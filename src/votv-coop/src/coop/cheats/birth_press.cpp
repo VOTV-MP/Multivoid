@@ -1,6 +1,6 @@
-// coop/cheats/creature_press.cpp -- see coop/cheats/creature_press.h.
+// coop/cheats/birth_press.cpp -- see coop/cheats/birth_press.h.
 
-#include "coop/cheats/creature_press.h"
+#include "coop/cheats/birth_press.h"
 
 #include "coop/cheats/cheat_request.h"
 #include "coop/cheats/menu_click.h"
@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <string>
 
-namespace coop::cheats::creature_press {
+namespace coop::cheats::birth_press {
 namespace {
 
 namespace R = ue_wrap::reflection;
@@ -87,19 +87,19 @@ void OnRefusedBirth(void* creatureClass, void* source, const ue_wrap::ufunction_
         coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats) && ToolRow(row)) {
         if (!CanAsk()) {
             Tell(StatusLine(HeldBack()));
-            UE_LOGI("creature-press: this player's spawn tool is held back here (not ready, or too many at once)");
+            UE_LOGI("birth-press: this player's spawn tool is held back here (not ready, or too many at once)");
             return;
         }
         const std::string name = coop::cheats::menu_click::RowName(row);
-        UE_LOGI("creature-press: this player's spawn tool is asked of the host for '%s' at (%.0f, %.0f, %.0f)",
+        UE_LOGI("birth-press: this player's spawn tool is asked of the host for '%s' at (%.0f, %.0f, %.0f)",
                 name.c_str(), at->TX, at->TY, at->TZ);
         SpawnItemAt(name, ue_wrap::FVector{at->TX, at->TY, at->TZ},
                     ue_wrap::engine::QuatToRotator(at->RotX, at->RotY, at->RotZ, at->RotW).Yaw);
         return;
     }
     Tell(std::string(l10n::T("Only the host's game can make creatures here.")));
-    UE_LOGI("creature-press: told the player that '%ls' is the host's to make",
+    UE_LOGI("birth-press: told the player that '%ls' is the host's to make",
             R::ToString(R::NameOf(creatureClass)).c_str());
 }
 
-}  // namespace coop::cheats::creature_press
+}  // namespace coop::cheats::birth_press

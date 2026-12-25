@@ -10,7 +10,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/creature_class.h"
-#include "coop/creatures/creature_births.h"  // OwnOf: the births each player's game makes for itself
+#include "coop/world/shared_births.h"  // OwnOf: the births each player's game makes for itself
 #include "coop/dev/births_red.h"             // [dev] the drill's red arm
 #include "coop/dev/rng_roll_census.h"        // channel (a): the spawns the lane does not enrol
 #include "coop/player/level_visit.h"         // InVisitedMap: a visitor's creature is its own
@@ -145,7 +145,7 @@ coop::element::ElementId EnrollUntrackedNpcActor(void* obj, const std::wstring& 
 }
 
 // The world actors the spawn catch mirrors, each source with its outputs. A creature needs no row: every
-// creature's birth is enrolled, whoever bore it (coop/creatures/creature_births says which are each player's
+// creature's birth is enrolled, whoever bore it (coop/world/shared_births says which are each player's
 // own). A world actor is told by its source, since BeginDeferred is bytecode-internal in these (a CallFunc in
 // their ubergraph, never ProcessEvent-dispatched) and no interceptor sees it: the piramid chain's pyramid, the
 // sell gun's coin mint (the host's own sale and the re-commit of a client's alike; without its row the coin
@@ -305,8 +305,8 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
     if (!cls) return;
     if (coop::creature_class::IsCreature(cls)) {
         // Every creature's birth, but the ones each player's game makes for itself.
-        const auto own = coop::creature_births::OwnOf(srcObj, cls, ue_wrap::ufunction_hook::CurrentCallerFrame());
-        if (own == coop::creature_births::Own::EachPlayers || LeftOutByRed(cls)) return;
+        const auto own = coop::shared_births::OwnOf(srcObj, cls, ue_wrap::ufunction_hook::CurrentCallerFrame());
+        if (own == coop::shared_births::Own::EachPlayers || LeftOutByRed(cls)) return;
     } else {
         coop::dev::rng_roll_census::NotePassThrough(cls, /*isHostRole=*/true);
         if (!srcObj || !IsSourcedWorldActor(srcObj, cls)) return;

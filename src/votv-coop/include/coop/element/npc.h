@@ -3,7 +3,7 @@
 //
 // The lifecycle has three seams: `coop::npc_world_enum` enrols each creature's birth on the host (a
 // catch on UGameplayStatics::BeginDeferredActorSpawnFromClass, drained a tick later: allocate, bind,
-// broadcast EntitySpawn), `coop::creature_births` refuses a guest's own births on the same function,
+// broadcast EntitySpawn), `coop::shared_births` refuses a guest's own births on the same function,
 // and `coop::npc_sync`'s PRE observer on K2_DestroyActor destroys the Npc and broadcasts
 // EntityDestroy.
 

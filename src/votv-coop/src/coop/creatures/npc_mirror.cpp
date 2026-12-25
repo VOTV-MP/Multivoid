@@ -243,7 +243,7 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
         begin.SetRaw(L"SpawnTransform", &xform, sizeof(xform));
         begin.Set<uint8_t>(L"CollisionHandlingOverride", kAlwaysSpawn);
         begin.Set<void*>(L"Owner", nullptr);
-        // Our own mirror: the guest's birth rule (coop/creatures/creature_births) lets this spawn through.
+        // Our own mirror: the guest's birth rule (coop/world/shared_births) lets this spawn through.
         const coop::prop_echo_suppress::ScopedMirrorSpawn mirror;
         if (!Call(g_gsCdo, begin)) {
             UE_LOGE("npc-sync[client OnSpawn]: BeginDeferredActorSpawnFromClass call failed for "

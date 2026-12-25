@@ -243,7 +243,7 @@ pipeline. `[V]` A pocket pickup is the destroy seam; a place is the drop intent.
 
 The host catches every deferred spawn of an allowlisted character class at the native seam, on
 every route, and enrols it at the next pose tick, but the births each player's game makes for
-itself (`coop/creatures/creature_births`); a client's own spawn of one is cancelled, but for the few that file names. Characters that loaded with the
+itself (`coop/world/shared_births`); a client's own spawn of one is cancelled, but for the few that file names. Characters that loaded with the
 level are enrolled by the object scan `[?]`. A save-persisted character on a joiner is adopted by class after a
 deferred poll, never by key, because the kerfur's key is random per peer. Pose is a batch, rotated fair-share past
 a batch's worth. A destroy is caught before it runs; a self-destroy inside the Blueprint is found dead by the pose
@@ -291,8 +291,8 @@ Tools window's button are caught as every birth is, and the allowlist gives
 either an element, so its identity, its spawn on every peer, its pose and its destroy (its own rise-away
 despawn included) are the generic ones. A client's roll is refused (`coop/world/spawn_authority`), so a client
 mints neither the Octa nor the egg `[V]` (`octa_drill` births, measure); an Octa its own menu or toolgun would
-make is asked of the host with the cheats right (`coop/cheats/menu_click`, `creature_press`), else refused at
-the deferred spawn and the player told (`coop/creatures/creature_births`) `[?]`.
+make is asked of the host with the cheats right (`coop/cheats/menu_click`, `birth_press`), else refused at
+the deferred spawn and the player told (`coop/world/shared_births`) `[?]`.
 
 *The mirror.* It is marked between the two halves of its spawn (`coop/creatures/npc_mirror_brain`) and runs
 the game's Blueprint for the eye, with the twelve entries that decide refused (the wander, the target, the

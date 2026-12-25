@@ -38,6 +38,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/fuse_tower_stolen.cpp
     src/coop/world/firefly_sync.cpp
     src/coop/world/spawn_authority.cpp
+    src/coop/world/shared_births.cpp
     src/coop/world/plant_gate.cpp
     src/coop/world/explosion_sync.cpp
     src/coop/world/explosion_request.cpp

@@ -6,7 +6,7 @@
 #include "harness/autotest/meet.h"
 #include "harness/session_runtime.h"
 
-#include "coop/creatures/creature_births.h"  // RefusalTotal
+#include "coop/world/shared_births.h"  // RefusalTotal
 #include "coop/creatures/npc_adoption.h"     // BoundTwin, GhostSweepDone
 #include "coop/dev/drill_marker.h"
 #include "coop/element/registry.h"
@@ -42,7 +42,7 @@ namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
 namespace PS = harness::autotest::peer_signal;
 namespace DM = coop::dev::drill_marker;
-namespace CB = coop::creature_births;
+namespace CB = coop::shared_births;
 namespace LG = coop::session::local_grants;
 using TU::OnGT;
 using TU::Poll;

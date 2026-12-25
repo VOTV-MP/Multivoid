@@ -1,4 +1,4 @@
-// coop/creatures/creature_births.h -- the rule of a creature's birth on a guest: the host's game makes every creature, and a
+// coop/world/shared_births.h -- the rule of a creature's birth on a guest: the host's game makes every creature, and a
 // guest's game makes none but what single player makes for one player alone. A creature is a class on the NPC allowlist or a
 // child of one (coop/creatures/creature_class).
 //
@@ -15,7 +15,7 @@
 
 #include <cstdint>
 
-namespace coop::creature_births {
+namespace coop::shared_births {
 
 // Whose a birth is. A guest's game refuses the host's and keeps the two others.
 enum class Own {
@@ -35,4 +35,4 @@ void Install();
 uint32_t RefusalTotal();
 uint32_t RefusalsOf(const wchar_t* className);  // of one class
 
-}  // namespace coop::creature_births
+}  // namespace coop::shared_births

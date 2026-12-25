@@ -7,7 +7,7 @@
 
 #include "coop/cheats/cheat_request.h"  // AnsweredFor
 #include "coop/commands/command_sync.h"
-#include "coop/creatures/creature_births.h"  // RefusalTotal: the host alone is never refused
+#include "coop/world/shared_births.h"  // RefusalTotal: the host alone is never refused
 #include "coop/creatures/npc_sync.h"        // IsInstalled: the enrolment is up
 #include "coop/creatures/npc_world_enum.h"  // DrainPendingExSpawns: the element, in the body's task
 #include "coop/dev/births_red.h"
@@ -35,7 +35,7 @@
 namespace coop::dev::births_drill::detail {
 namespace {
 
-namespace CB = coop::creature_births;
+namespace CB = coop::shared_births;
 namespace PS = harness::autotest::peer_signal;
 namespace PL = coop::players;
 namespace DM = coop::dev::drill_marker;
@@ -161,7 +161,7 @@ bool Born(std::initializer_list<Kind> kinds, bool rolled, Body body) {
     bool ran = false;
     uint32_t refused = 0;
     OnGT([&] {
-        const uint32_t was = coop::creature_births::RefusalTotal();
+        const uint32_t was = coop::shared_births::RefusalTotal();
         std::vector<Seen> before;
         for (const Kind k : list) {
             Load(k);
@@ -177,7 +177,7 @@ bool Born(std::initializer_list<Kind> kinds, bool rolled, Body body) {
                 if (any) break;
             }
         }
-        refused = coop::creature_births::RefusalTotal() - was;
+        refused = coop::shared_births::RefusalTotal() - was;
         coop::npc_world_enum::DrainPendingExSpawns();
         for (size_t k = 0; k < list.size() && count == 0; ++k) {
             count = static_cast<uint32_t>(NewSince(list[k], before[k]).size());
@@ -536,11 +536,11 @@ void Alone() {
     OnGT([&] {
         Load(Kind::Krampus);
         before = Live(Kind::Krampus);
-        const uint32_t was = coop::creature_births::RefusalTotal();
+        const uint32_t was = coop::shared_births::RefusalTotal();
         FVector at{};
         void* const tree = Near(3000.f, 180.f, at) ? Stand(L"prop_xmastree_C", at) : nullptr;
         ran = tree && SpawnKrampus(tree);
-        refused = coop::creature_births::RefusalTotal() - was;
+        refused = coop::shared_births::RefusalTotal() - was;
         coop::npc_world_enum::DrainPendingExSpawns();
     });
     if (!ran) {

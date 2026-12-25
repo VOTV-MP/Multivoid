@@ -28,7 +28,7 @@ bool IsEnabled();
 // per-pump-tick until latched; self-throttled). No-op when the ini flag is off.
 void Install(coop::net::Session* session);
 
-// Channel (a) entry: a birth hook (creature_births on a guest, npc_world_enum on the host) reports a
+// Channel (a) entry: a birth hook (shared_births on a guest, npc_world_enum on the host) reports a
 // deferred spawn of no creature (actorClass = the UClass* spawned or about to spawn). Any-thread safe.
 void NotePassThrough(void* actorClass, bool isHostRole);
 

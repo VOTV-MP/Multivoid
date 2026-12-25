@@ -73,7 +73,7 @@ ALLOWLIST = [
     "src/coop/build_trust/build_claim.cpp",
     "src/coop/cheats/cheat_request.cpp",
     "src/coop/cheats/cheat_told.cpp",
-    "src/coop/cheats/creature_press.cpp",
+    "src/coop/cheats/birth_press.cpp",
     "src/coop/cheats/sandbox_gate.cpp",
     "src/coop/cheats/self_teleport.cpp",
     "src/coop/cheats/world_cheats.cpp",

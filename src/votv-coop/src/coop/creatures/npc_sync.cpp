@@ -2,7 +2,7 @@
 // PRE that broadcasts EntityDestroy, and the silent register and release the kerfur conversion
 // uses. Creatures are enrolled by npc_world_enum.cpp (the spawn catch and the level
 // walk); the receivers live in npc_mirror.cpp, the pose egress in npc_pose_host.cpp, the install in
-// npc_sync_install.cpp, a guest's refusal of its own births in creature_births.cpp.
+// npc_sync_install.cpp, a guest's refusal of its own births in shared_births.cpp.
 
 #include "coop/creatures/npc_sync.h"
 #include "npc_sync_internal.h"  // the callback the install registers (impl-private, src-local)

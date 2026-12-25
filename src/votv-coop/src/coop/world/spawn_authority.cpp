@@ -209,7 +209,7 @@ constexpr Row kRows[] = {
 
     // The event spawners themselves: a client's copies must never mint children. The bodies that
     // hold the spawns are refused whole, so their other writes are refused with them; the creature
-    // birth rule (coop/creatures/creature_births) stands behind.
+    // birth rule (coop/world/shared_births) stands behind.
     // grayEventController_C (level-placed on both sides): spawn() is the only body with the
     // grayTest BeginDeferred (@2617, the marker loop) -- it also plays the Audio, writes
     // isRaining=false and runs the deac-cams SphereOverlap. begin() (@3064) is the eventer's
