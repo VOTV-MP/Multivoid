@@ -17,6 +17,7 @@
 #include "coop/props/prop_record_claims.h"
 #include "coop/session/code_join_end.h"
 #include "coop/session/host_code.h"
+#include "coop/session/host_start.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/player_handshake.h"
 #include "coop/session/player_handshake_signature.h"
@@ -68,6 +69,9 @@ void RunOnce() {
     static const bool kShownSkinOk = coop::skin_shown::RunSelftest();
     // And the names skins are shown by: each body of the game has one, and a pak keeps its own.
     static const bool kSkinLabelOk = coop::skin_label::RunSelftest();
+    // And the name a hosted game is listed by when its host typed none, with Show my name in server lists on and off.
+    static const bool kGameNameOk = coop::host_start::RunDerivedNameSelftest();
+    (void)kGameNameOk;
     (void)kSkinLabelOk;
     (void)kShippedSkinsOk;
     // And the signature ahead of a client's Join: it rides the Join's lane, and the hold the host keeps it in refuses a

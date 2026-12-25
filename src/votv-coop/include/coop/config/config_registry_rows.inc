@@ -47,7 +47,7 @@
 CFG_FLAG(net_online_services, "net.online_services", "net", true, "VOTVCOOP_NET_ONLINE_SERVICES",
     L10N_MARK("When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for "
     "joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, "
-    "the game's name and version, and how many are playing (no player names). When off, no new "
+    "the game's name and version, and how many are playing (not who). When off, no new "
     "contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already "
     "in progress keeps its connections until it ends."))
 CFG_ROWFLAGS(net_online_services, kRowLive)
@@ -109,14 +109,15 @@ CFG_PLACE(net_lobby_locked, HostWindow)
 // The host window's other answers, remembered like the lock: the name friends see, whether an Open port game shows in the
 // server browser, and how the game is hosted. Read where the window opens and where a host starts, so a set is followed.
 CFG_STRING(net_lobby_name, "net.lobby_name", "net", "", "VOTVCOOP_NET_LOBBY_NAME", false,
-    "The name of the sessions you host, as the server browser lists it. Empty means your display name plus 's game.")
+    "The name of the sessions you host, as the server browser lists it. Empty means your display name plus 's game, or "
+    "Multivoid game with Show my name in server lists off.")
 CFG_SCOPE(net_lobby_name, Host)
 CFG_PLACE(net_lobby_name, HostWindow)
 CFG_ROWFLAGS(net_lobby_name, kRowLive | kRowPersonText)
 CFG_FLAG(net_lobby_listed, "net.lobby_listed", "net", true, "VOTVCOOP_NET_LOBBY_LISTED",
     "Whether a game you host with an open port shows in the server browser. An automatic game is always listed: the server "
     "list is how friends find it. A game that is not shown still registers your address, the game's name and version, and how many "
-    "are playing (no player names) with the server list; that is how its join code works.")
+    "are playing (not who) with the server list; that is how its join code works.")
 CFG_SCOPE(net_lobby_listed, Host)
 CFG_PLACE(net_lobby_listed, HostWindow)
 CFG_ROWFLAGS(net_lobby_listed, kRowLive)

@@ -2044,6 +2044,10 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid 无法挂接到此游戏版本运行脚本的位置，因此无法在玩家之间匹配物体，也无法开始任何多人游戏。请查看是否有适配你游戏版本的 Multivoid 更新。"
 
+#: src/coop/session/host_start.cpp
+msgid "Multivoid game"
+msgstr ""
+
 #: src/ui/bug_report_window.cpp
 msgid "Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept."
 msgstr "Multivoid 会在自己的日志中替换其他玩家的名字、地址和他们写下的文字。UE4SS.log 也包含其他模组的内容：发布文件前请先检查一遍。你在此处输入的内容会被保留。"
@@ -2352,7 +2356,7 @@ msgid "Off: the radio key carries only as far as the voice range, like a normal 
 msgstr "关闭：按电台键说话也只能传到语音范围以内，和普通说话一样。"
 
 #: src/ui/host_session_settings_build.cpp
-msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
+msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (not who) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr "关闭：你的游戏不会显示在列表中，但仍会向服务器列表登记你的地址、游戏名称、版本和当前人数（不含玩家名），让拿到你加入码的好友能加入。在线服务关闭时：不登记任何内容。"
 
 #: src/coop/dev/event_trigger.cpp
@@ -2361,7 +2365,7 @@ msgstr "基地周围出现油渍。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing (no player names).\n"
+"On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
 msgstr ""
@@ -4321,7 +4325,7 @@ msgid "When hurt"
 msgstr "受伤时"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "开启时，Multivoid 会连接自己的服务器列表（用于获取公开游戏和鸣谢名单、检查更新），并借助它的中继服务器，让你无需端口转发即可通过互联网加入。你创建的游戏会列在其中；你隐藏的游戏仍会登记你的地址、游戏名称和版本以及正在游玩的人数（不含玩家名）。关闭时，不会建立任何新的连接：可以在自己的网络中游玩、通过 IP 加入，或使用 Radmin 之类的 VPN 组网。正在进行的游戏会保持连接直到结束。"
 
 #: include/coop/config/config_registry_rows.inc

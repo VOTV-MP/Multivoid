@@ -97,6 +97,7 @@
 #include "coop/dev/radio_rule_drill.h"  // [dev] the radio rule drill
 #include "coop/language/language_choice.h"  // Start: the language chosen at boot and followed after
 #include "coop/session/host_intent.h"
+#include "coop/session/host_start.h"   // DerivedName
 #include "coop/session/server_settings_sync.h"
 #include "coop/session/shutdown.h"
 #include "l10n/l10n.h"
@@ -440,7 +441,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
                 // drains it on its first pass.
                 const std::string w = cfg::ResolveString(coop::config_registry::rows::save);
                 coop::session_manager::HostFromEnv(
-                    coop::session_manager::Nickname() + "'s game", w, netCfg);
+                    coop::host_start::DerivedName(), w, netCfg);
             } else {
                 // The env client goes through the same session_manager door as the browser: the
                 // connect raises the join cover and queues the start, and RunPlayLoop (entered with

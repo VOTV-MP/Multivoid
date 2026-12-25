@@ -14,7 +14,6 @@
 #include "coop/session/host_intent.h"
 #include "coop/session/host_start.h"
 #include "coop/session/host_state.h"
-#include "coop/session/session_manager.h"   // Nickname: the default session name
 #include "coop/text/utf8_codec.h"
 #include "host_session_settings_state.h"  // the state the build half shares
 #include "ui/native_dialog.h"
@@ -152,12 +151,6 @@ bool PaintNotice(const std::string& text, bool failed) {
     return true;
 }
 
-// The default session name: what the browser lists a server by, "<nick>'s game", derived where the row is read.
-std::string DefaultName() {
-    const std::string nick = coop::session_manager::Nickname();
-    return nick.empty() ? std::string("Multivoid game") : nick + "'s game";
-}
-
 // The controls, painted from the three answers. The listing is the Automatic game's own truth (the server list is how friends
 // find it), shown ticked and not editable; an Open port game chooses.
 void Repaint() {
@@ -224,7 +217,7 @@ void DoHost() {
                                                 static_cast<size_t>(kNameMaxBytes));
     while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) name.pop_back();
     name.erase(0, name.find_first_not_of(" \t"));
-    const std::string derived = DefaultName();
+    const std::string derived = coop::host_start::DerivedName();
     const bool isDerived = name.empty() || name == derived;
     if (name.empty()) name = derived;
 
@@ -340,7 +333,7 @@ void Populate() {
     g_haveStatus = false;
     g_writing = true;
     const std::string name = cfg::ResolveString(::coop::config_registry::rows::net_lobby_name);
-    TF::SetText(g_nameField, name.empty() ? DefaultName() : name);
+    TF::SetText(g_nameField, name.empty() ? coop::host_start::DerivedName() : name);
     TF::SetText(g_pwField, cfg::ResolveString(::coop::config_registry::rows::net_lobby_password));
     g_writing = false;
     g_direct = cfg::ResolveEnum(::coop::config_registry::rows::net_lobby_hosting) == "direct";

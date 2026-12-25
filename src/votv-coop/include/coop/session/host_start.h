@@ -22,6 +22,14 @@ namespace coop::host_start {
 // from its own config each time it starts (CMainConfig::Load, serverport).
 uint16_t PlayerListenPort();
 
+// The name a hosted game is listed by when its host typed none: "<nick>'s game", or "Multivoid game" with no nickname or with
+// Show my name in server lists off, so the name does not carry it. Read where a host starts, so a change of the row reaches
+// the next game hosted. Any thread.
+std::string DerivedName();
+
+// The boot selftest of that name, with the row on and off. Logs `host_start name selftest: 3/3 PASS` or FAIL.
+bool RunDerivedNameSelftest();
+
 // Tells the host which UDP port to forward, through host_notice. Called once the listen on `port` has succeeded. Any thread.
 void SayOpenPort(uint16_t port);
 

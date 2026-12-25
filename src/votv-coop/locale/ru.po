@@ -2074,6 +2074,10 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid не смог подключиться к скриптам этой версии игры, поэтому не может сопоставлять объекты у игроков, и сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
+#: src/coop/session/host_start.cpp
+msgid "Multivoid game"
+msgstr "Игра Multivoid"
+
 #: src/ui/bug_report_window.cpp
 msgid "Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept."
 msgstr "Multivoid заменяет имена других игроков, адреса и написанный ими текст в своём логе. В UE4SS.log пишут и другие моды: просмотрите файл, прежде чем публиковать его. То, что вы напишете здесь, не заменяется."
@@ -2382,8 +2386,8 @@ msgid "Off: the radio key carries only as far as the voice range, like a normal 
 msgstr "Выкл.: клавиша рации доносит голос только на дальность голоса, как обычная речь."
 
 #: src/ui/host_session_settings_build.cpp
-msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
-msgstr "Выкл.: игры нет в списке, но она всё равно регистрирует в списке серверов ваш адрес, название и версию игры и число играющих (без имён), чтобы друзья с вашим кодом могли подключиться. Если онлайн-сервисы выключены, ничего не регистрируется."
+msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (not who) with the server list, so friends with your code can join. Online services off: nothing registers."
+msgstr "Выкл.: игры нет в списке, но она всё равно регистрирует в списке серверов ваш адрес, название и версию игры и число играющих (но не кто именно), чтобы друзья с вашим кодом могли подключиться. Если онлайн-сервисы выключены, ничего не регистрируется."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Oil stains appear around the base."
@@ -2391,11 +2395,11 @@ msgstr "Вокруг базы появляются масляные пятна."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing (no player names).\n"
+"On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
 msgstr ""
-"Включено: Multivoid использует свой список серверов для публичных игр, кодов и проверки обновлений, а также ретранслятор, чтобы друзья могли зайти без открытого порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно сообщает ваш адрес, название и версию игры и число игроков, но не их имена.\n"
+"Включено: Multivoid использует свой список серверов для публичных игр, кодов и проверки обновлений, а также ретранслятор, чтобы друзья могли зайти без открытого порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно сообщает ваш адрес, название и версию игры и число игроков, но не кто именно играет.\n"
 "\n"
 "Выключено: Multivoid не обращается ни к одному серверу. Играйте в своей сети, по IP или через VPN вроде Radmin. Уже идущая игра сохраняет соединения до конца."
 
@@ -4356,8 +4360,8 @@ msgid "When hurt"
 msgstr "При ранении"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
-msgstr "Когда включено, Multivoid связывается со своим списком серверов (открытые игры, проверка обновлений, список благодарностей) и со своим ретранслятором (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш адрес, название и версию игры и число играющих (без имён игроков). Когда выключено, новые соединения не открываются: играйте в своей сети, через «По IP» или через VPN-сеть вроде Radmin. Уже идущая игра сохраняет соединения до конца."
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
+msgstr "Когда включено, Multivoid связывается со своим списком серверов (открытые игры, проверка обновлений, список благодарностей) и со своим ретранслятором (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш адрес, название и версию игры и число играющих (но не кто именно). Когда выключено, новые соединения не открываются: играйте в своей сети, через «По IP» или через VPN-сеть вроде Radmin. Уже идущая игра сохраняет соединения до конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."

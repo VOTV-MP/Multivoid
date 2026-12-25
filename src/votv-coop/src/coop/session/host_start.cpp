@@ -13,6 +13,7 @@
 #include "coop/save/save_transfer.h"
 #include "coop/save/slot_lock.h"         // NameHostedSlot
 #include "coop/session/host_code.h"
+#include "coop/session/session_manager.h"   // Nickname
 #include "coop/session/shutdown.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -35,6 +36,12 @@ namespace hs = coop::host_state;
 namespace WI = ue_wrap::world_identity;
 
 namespace {
+
+// DerivedName's decision, from its two inputs.
+std::string DerivedNameFor(const std::string& nick, bool showName) {
+    if (nick.empty() || !showName) return l10n::T("Multivoid game");
+    return nick + "'s game";
+}
 
 std::string CouldNotStartBecause(const char* what) {
     char text[512];
@@ -71,6 +78,20 @@ void LogRefusal(const net::Refusal& r) {
 }
 
 }  // namespace
+
+std::string DerivedName() {
+    return DerivedNameFor(coop::session_manager::Nickname(),
+                          coop::config::ResolveFlag(::coop::config_registry::rows::net_show_my_name));
+}
+
+bool RunDerivedNameSelftest() {
+    const std::string generic = l10n::T("Multivoid game");
+    const bool pass = DerivedNameFor("Ann", true) == "Ann's game" && DerivedNameFor("Ann", false) == generic &&
+                      DerivedNameFor("", true) == generic;
+    if (pass) UE_LOGI("host_start name selftest: 3/3 PASS");
+    else UE_LOGE("host_start name selftest FAIL: a derived game name is wrong");
+    return pass;
+}
 
 void SayOpenPort(uint16_t port) {
     char text[256];

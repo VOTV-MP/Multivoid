@@ -86,7 +86,7 @@ void* BuildScreen() {
     g_pwField = TF::Create(password.controls, Wide(l10n::Tc("field hint", "(none)")).c_str(), 64, kFieldW, false, &quiet);
     HeadMark(listed.controls,
              l10n::T("Off: your game is not listed, but it still registers your address, the game's name and "
-                     "version, and how many are playing (no player names) with the server list, so friends with "
+                     "version, and how many are playing (not who) with the server list, so friends with "
                      "your code can join. Online services off: nothing registers."),
              "Show in the server browser");
     g_listedBtn = NR::BuildCheckButton(listed, &g_listedImage);

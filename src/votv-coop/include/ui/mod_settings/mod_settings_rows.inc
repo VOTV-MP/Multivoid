@@ -40,7 +40,7 @@ MS_SECTION(kConnection, L10N_MARK_C("settings section", "Connection"))
 MS_CHECK_KEPT(net_online_services, kConnection, L10N_MARK("Online services"),
          L10N_MARK("On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so "
                    "friends can join without an open port. The games you host are listed; a hidden one still registers your "
-                   "address, the game's name and version, and how many are playing (no player names).\n\nOff: Multivoid "
+                   "address, the game's name and version, and how many are playing, but not who.\n\nOff: Multivoid "
                    "contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in "
                    "progress keeps its connections until it ends."))
 MS_FAILCLOSED_KEPT(net_ice, kConnection, L10N_MARK("Your address"),
