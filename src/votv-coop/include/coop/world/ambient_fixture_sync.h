@@ -5,7 +5,8 @@
 // alone) are saved actors that stand in the world; a branch's nest is a prop and crosses on the prop lane. None moves, so the
 // host sends each one's place once, and a branch's or an arrow's end, as the engine announces the birth and death
 // (coop/world/ambient_births). A client's hexahive and beehive spawners are refused (coop/world/spawn_authority); the hole its
-// own sus hole spawner rolls is sent to the host and made there (coop/world/sus_hole_intent), and crosses here as any other.
+// own sus hole spawner rolls is sent to the host and made there (coop/world/spawner_roll_intent), and crosses here as
+// any other.
 // A branch is one branch by the key its nest was born with, read at its own edges (getBee, loadData) and kept after a player
 // takes the nest. A client binds the loaded branch of that key, or a loaded arrow at the host's place, spawns a copy only when
 // none is, and gives a branch its nest by the key (the game's own getBee, once the nest's mirror is in the prop key index).

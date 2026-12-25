@@ -17,7 +17,7 @@
 #include "coop/world/host_event_presence.h"  // a host-only event counts on every client
 #include "coop/world/obelisk_sync.h"  // the warning obelisk falls on every machine
 #include "coop/world/sirenpost_sync.h"  // the siren post in one place for every player
-#include "coop/world/sus_hole_intent.h"
+#include "coop/world/spawner_roll_intent.h"
 #include "coop/world/wanderer_sync.h"  // the ghost log, booth, sheet ghost and William in one place
 #include "ue_wrap/core/walk_timer.h"  // per-sync [WALK-TIME] attribution (diagnostic)
 
@@ -48,14 +48,15 @@ void Tick(coop::net::Session& session) {
       coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); }  // the events' lanes: the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
-    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:sus_hole_intent"}; coop::sus_hole_intent::Tick(session); }  // CLIENT: its stamped sus holes go to the host; HOST: the queued ones are made
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:spawner_roll_intent"};
+      coop::spawner_roll_intent::Tick(session); }  // CLIENT: refused rolls go to the host; HOST: the queued are made
 }
 
 void OnDisconnect(DisconnectEdge edge) {
     coop::event_cue_sync::OnDisconnect();  // drop the session the cue watch sends on
     coop::ambient_creature_sync::OnDisconnect();
     coop::ambient_fixture_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its fixtures and their numbers
-    coop::sus_hole_intent::OnDisconnect();
+    coop::spawner_roll_intent::OnDisconnect();
     coop::ambient_births::OnDisconnect(edge);  // on LastPeerLeft the queues stay and the standing are announced again
     coop::event_fire_sync::OnDisconnect(edge);  // restore the client scheduler (allEvents.Num) + drop the queued fires; a host keeps its session
     coop::event_active_sync::OnDisconnect(edge);  // drop the begun-events map and its world stamp; on LastPeerLeft the host keeps both

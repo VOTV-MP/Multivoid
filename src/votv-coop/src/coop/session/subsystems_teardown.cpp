@@ -106,7 +106,6 @@
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/world/ambient_births.h"
 #include "coop/world/ambient_fixture_sync.h"
-#include "coop/world/sus_hole_intent.h"
 #include "coop/world/explosion_sync.h"
 #include "coop/world/explosion_parking.h"
 #include "coop/world/event_fire_sync.h"

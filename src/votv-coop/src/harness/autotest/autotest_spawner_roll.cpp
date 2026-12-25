@@ -6,7 +6,7 @@
 // Arm 4 (autotest_spawner_roll_eyes.cpp): each peer's night eyes are seen by the other. The run order is 3, 2, 1, 4 and
 // the first FAIL or unmeasured step ends it on both peers. The host says `spawner-roll: VERDICT`.
 // Gated by VOTVCOOP_RUN_SPAWNER_ROLL; VOTVCOOP_SPAWNER_ROLL_ARMS names the arms to run (default all); the folder is
-// VOTVCOOP_CAN_DIR. Red arms of the hole: VOTVCOOP_SUS_HOLE_RED.
+// VOTVCOOP_CAN_DIR. Red arms of the hole: VOTVCOOP_SPAWNER_ROLL_RED.
 
 #include "harness/autotest.h"
 #include "harness/autotest/peer_signal.h"
@@ -25,7 +25,7 @@
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/ambient_fixture_sync.h"
-#include "coop/world/sus_hole_intent.h"
+#include "coop/world/spawner_roll_intent.h"
 #include "ue_wrap/actors/ambient_creature.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -50,7 +50,7 @@ namespace EL = coop::element;
 namespace PS = harness::autotest::peer_signal;
 namespace PT = coop::prop_element_tracker;
 namespace R = ue_wrap::reflection;
-namespace SI = coop::sus_hole_intent;
+namespace SI = coop::spawner_roll_intent;
 namespace SR = harness::autotest::spawner_roll;
 using SR::AwaitPeer;
 using SR::Check;
@@ -97,7 +97,7 @@ bool ReadPlace(std::istringstream& in, ue_wrap::FVector& out) {
 }
 
 uint64_t Resolved(const SI::Counters& c) {
-    uint64_t n = c.accepted;
+    uint64_t n = c.made;
     for (const uint64_t r : c.refused) n += r;
     return n;
 }
@@ -201,14 +201,14 @@ bool ClientDropEndArm() {
 
 bool HostClientRollArm() {
     std::unordered_set<void*> before;
-    uint64_t judged0 = 0, accepted0 = 0, near0 = 0;
+    uint64_t judged0 = 0, made0 = 0, near0 = 0;
     OnGameThread([&] {
         std::vector<void*> holes;
         AC::ListHoles(holes);
         before.insert(holes.begin(), holes.end());
         const SI::Counters c = SI::Read();
         judged0 = Resolved(c);
-        accepted0 = c.accepted;
+        made0 = c.made;
         near0 = c.refused[SI::kTooNear];
     });
     PS::Mark("roll-a1-go");
@@ -235,12 +235,12 @@ bool HostClientRollArm() {
     OnGameThread([&] {
         const SI::Counters c = SI::Read();
         UE_LOGI("spawner-roll: judged=%llu made=%llu refused near=%llu far=%llu grass=%llu",
-                static_cast<unsigned long long>(Resolved(c)), static_cast<unsigned long long>(c.accepted),
+                static_cast<unsigned long long>(Resolved(c)), static_cast<unsigned long long>(c.made),
                 static_cast<unsigned long long>(c.refused[SI::kTooNear]),
                 static_cast<unsigned long long>(c.refused[SI::kTooFar]),
                 static_cast<unsigned long long>(c.refused[SI::kNoGrass]));
-        if (!Check(c.accepted > accepted0, "the host made a hole from the client's intent")) return;
-        if (!Check(c.refused[SI::kTooNear] == near0 + 1 && c.accepted == accepted0 + 1,
+        if (!Check(c.made > made0, "the host made a hole from the client's intent")) return;
+        if (!Check(c.refused[SI::kTooNear] == near0 + 1 && c.made == made0 + 1,
                    "an intent from beside its own player is refused, and no hole is made for it"))
             return;
 
@@ -305,26 +305,28 @@ bool HostClientRollArm() {
 
 bool ClientOwnRollArm() {
     if (!AwaitPeer("roll-a1-go")) return false;
-    uint64_t copies0 = 0, sent0 = 0;  // copies0: the hole copies before the host's answer can have come
+    uint64_t copies0 = 0, sent0 = 0, rolled0 = 0;  // copies0: the hole copies before the host's answer can have come
     OnGameThread([&] {
         copies0 = coop::ambient_fixture_sync::Read().holeCopies;
         sent0 = SI::Read().sent;
+        rolled0 = SI::Read().rolled;
     });
     SR::Roll drop, hole;
     if (!SR::TakeRoll(SR::Spawner::Cone, drop) || !SR::TakeRoll(SR::Spawner::Hole, hole)) return false;
     PS::Mark("roll-a1-rolled", Narrow(drop.cls) + " " + SR::Text(drop.at) + " " + SR::Text(hole.at));
 
-    // The red arm `no_intent` sends nothing, by design; its word is that the hole is destroyed.
-    const bool silent = coop::config::ResolveEnum(coop::config_registry::rows::sus_hole_red) == "no_intent";
+    // The red arm `no_intent` sends nothing, by design; its word is that the hole's birth was refused.
+    const bool silent = coop::config::ResolveEnum(coop::config_registry::rows::spawner_roll_red) == "no_intent";
     if (!WaitWorld("this player's roll going to the host as an intent", 60,
-                   [&] { return SI::Read().sent > sent0 || (silent && !hole.actor.Alive()); }))
+                   [&] { return SI::Read().sent > sent0 || (silent && SI::Read().rolled > rolled0); }))
         return false;
     // An intent from beside this player, which the host must refuse.
     OnGameThread([&] {
         ue_wrap::FVector me{};
         if (!SR::LocalPawn() || !E::TryGetActorLocation(SR::LocalPawn(), me)) return;
-        coop::net::SusHoleIntentPayload p{me.X + 2000.f, me.Y, me.Z};
-        harness::session_runtime::Session().SendReliable(coop::net::ReliableKind::SusHoleIntent, &p, sizeof(p));
+        coop::net::SpawnerRollIntentPayload p{
+            me.X + 2000.f, me.Y, me.Z, static_cast<uint8_t>(coop::net::RollProduct::Hole), {}};
+        harness::session_runtime::Session().SendReliable(coop::net::ReliableKind::SpawnerRollIntent, &p, sizeof(p));
     });
 
     std::string text;
@@ -339,7 +341,8 @@ bool ClientOwnRollArm() {
                    [&] { return coop::ambient_fixture_sync::Read().holeCopies > copies0; }))
         return false;
     OnGameThread([&] {
-        Check(SR::HolesNear(hole.at) == 1, "one hole stands at the place, the host's: this player's own is gone");
+        Check(SR::HolesNear(hole.at) == 1,
+              "one hole stands at the place, the host's: this player's own was never born");
     });
     if (SR::Stopped()) return false;
     PS::Mark("roll-a1-seen");

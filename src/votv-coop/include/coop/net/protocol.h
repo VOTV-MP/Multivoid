@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 393;
+inline constexpr uint16_t kProtocolVersion = 394;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1402,11 +1402,11 @@ enum class ReliableKind : uint16_t {
     // (family 2), by which the joiner ends each loaded branch nothing named; a peer that has the number keeps what it has.
     // AmbientFixtureStatePayload.
     AmbientFixtureState = 222,
-    // CLIENT->HOST: a sus hole this client's own spawner rolled, on grass 100 to 500 m from its player: the client's hole is
-    // destroyed and this names its place. Never relayed, not pre-world. The host judges the ring, the grass and the player's
-    // standing holes, makes the hole, and its AmbientFixtureState goes to every peer. A refused intent loses that roll.
-    // Nothing at late join (the host's living holes are a joiner's set). SusHoleIntentPayload.
-    SusHoleIntent = 223,
+    // CLIENT->HOST: a thing this client's own spawner rolled around its camera and did not bear: the product and the
+    // place. Never relayed, not pre-world. The host judges it and makes the thing, which reaches every peer as any host
+    // birth does (a sus hole by AmbientFixtureState). A refused intent loses that roll. Nothing at late join (what the
+    // host made is a joiner's world). SpawnerRollIntentPayload.
+    SpawnerRollIntent = 223,
     // HOST->CLIENT: a cremator's `isActive` after its handle finished (the lever run is on or off), keyed by the
     // cremator's lane key. The receiving copy drives its own handle to match once it is at rest. Host-authored: a
     // client's copy is refused at the host's receive edge; never relayed; Default lane, not pre-world (a pre-world
@@ -2787,13 +2787,22 @@ static_assert(sizeof(AmbientFixtureStatePayload) == 68, "AmbientFixtureStatePayl
 static_assert(sizeof(AmbientFixtureStatePayload) <= 256 - 20 - 8,
               "AmbientFixtureStatePayload must fit in one reliable datagram");
 
-// A sus hole the client's own spawner rolled (SusHoleIntent): where its hole stood. The host places the hole by its own
-// trace at that point, so no rotation crosses.
-struct SusHoleIntentPayload {
-    float x, y, z;  // 12
+// What a spawner's roll bears, as the wire numbers it: a sus hole, and the cone spawner's five (a prop_C under the row
+// pinec_1, the food pinecone, the stick and the two crystals). A guest names no class.
+enum class RollProduct : uint8_t {
+    Hole = 0, Cone = 1, FoodCone = 2, Stick = 3, Crystal = 4, CrystalExplode = 5, Count
 };
-static_assert(sizeof(SusHoleIntentPayload) == 12, "SusHoleIntentPayload must be 12 bytes");
-static_assert(sizeof(SusHoleIntentPayload) <= 256 - 20 - 8, "SusHoleIntentPayload must fit in one reliable datagram");
+
+// A thing the client's own spawner rolled and did not bear (SpawnerRollIntent): which product, and where. The host
+// places a hole by its own trace at that point, so no rotation crosses.
+struct SpawnerRollIntentPayload {
+    float   x, y, z;   // 12 -- finite, within kMaxCoord
+    uint8_t product;   // 1 -- RollProduct
+    uint8_t pad[3];    // 3 -- zero
+};
+static_assert(sizeof(SpawnerRollIntentPayload) == 16, "SpawnerRollIntentPayload must be 16 bytes");
+static_assert(sizeof(SpawnerRollIntentPayload) <= 256 - 20 - 8,
+              "SpawnerRollIntentPayload must fit in one reliable datagram");
 
 // A robot cleaner's switch (RoombaState, RoombaIntent): the cleaner's prop element id and its `active`.
 struct RoombaPayload {

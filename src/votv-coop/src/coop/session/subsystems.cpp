@@ -157,7 +157,7 @@
 #include "coop/interactables/drone_sync.h"
 #include "coop/items/coingun_sync.h"
 #include "coop/items/order_sync.h"
-#include "coop/world/sus_hole_intent.h"
+#include "coop/world/spawner_roll_intent.h"
 #include "coop/world/explosion_sync.h"
 #include "coop/shots/shot_fire_body.h"  // the guns' fire bodies: numbered, and their shot actors held
 #include "coop/world/explosion_parking.h"
@@ -292,7 +292,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::explosion_parking::Install(&session);  // the explosion copy's parking watches: the four verbs, the rune check, the force narrowing (client session only)
     coop::world_load_episode::InstallReplayWatch(session);
     coop::trash_native_hold::Install(&session);  // the join load's clumps held still at their spawn: a catch installed with the world would arm after the load
-    coop::sus_hole_intent::Install(&session);  // the sus hole spawner's holes stamped at their birth, a client's roll sent to the host, from the load window on
+    coop::spawner_roll_intent::Install(&session);  // a client's spawner rolls refused at birth, from the load window on
     coop::walker_lanes::Install(session);  // the walking mannequin: a client's copy never thinks, the host claims it and answers its gaze, a client's gaze goes to the host
     coop::dingus_sync::Install(&session);  // the dingus found: the watch on its touch, and the host's birth subscription ahead of the census seed
     coop::atv_gate::Install(&session);  // an ATV's acts at their own functions, from the load window on
@@ -721,7 +721,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     { PP::Scope _s{PP::Bucket::Interactable}; coop::spill_sync::Tick(); }  // the spills the hook saw
     { PP::Scope _s{PP::Bucket::Interactable}; coop::creature_show_host::Tick(); }  // HOST: creature states that did not go
     { PP::Scope _s{PP::Bucket::Interactable}; coop::ground_hose_sync::Tick(); }  // the hoses' drains, and the waiting states' poll
-    coop::subsystems::world_events::Tick(session);  // the event lanes, the walking trees, the dirt holes and branches, the sus holes: each leg in its own perf scope
+    coop::subsystems::world_events::Tick(session);  // events, trees, fixtures, spawner rolls, each with its perf scope
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_tool_flags::Tick(); }  // the init watch's settle, once a second until it is live; HOST: each sender's queued properties-tool press, judged and paced; CLIENT: the states parked behind a hold
     { PP::Scope _s{PP::Bucket::Balance};       coop::balance_sync::Tick(); }  // host polls saveSlot.Points + broadcasts on change; client retries the pending mirror apply
     { PP::Scope _s{PP::Bucket::Balance};       ue_wrap::ScopedWalkTimer _w{"sync:upgrades"}; coop::upgrade_sync::Tick(session); }  // host polls the upgrade struct + broadcasts on change, and runs one queued purchase a tick a client; client retries the pending mirror

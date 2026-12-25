@@ -1,7 +1,7 @@
 // coop/dispatch/event_dispatch_prop_drive.cpp -- the reliable kinds of world props and world state that no family file
 // of its own carries: a driven prop's stream and its syncer, a second hold refused, containers and pries, hand records,
-// covers, dingus finds, plants, floods, sounds, the ATV, spills, buckets and sus holes. The machines a player runs are
-// event_dispatch_prop_device.cpp's, a world food's event_dispatch_food.cpp's, the ambient creatures' and fixtures'
+// covers, dingus finds, plants, floods, sounds, the ATV, spills, buckets and spawner rolls. The machines a player runs
+// are event_dispatch_prop_device.cpp's, a world food's event_dispatch_food.cpp's, the ambient creatures' and fixtures'
 // event_dispatch_ambient.cpp's and the developer reports' event_dispatch_dev.cpp's. Each case validates at the trust
 // boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
@@ -37,7 +37,7 @@
 #include "coop/world/spill_sync.h"
 #include "coop/props/craft_sync.h"
 #include "coop/props/chip_scrap_sync.h"
-#include "coop/world/sus_hole_intent.h"
+#include "coop/world/spawner_roll_intent.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/devices/atv.h"   // ClampCharge: a host state's battery
 
@@ -500,15 +500,14 @@ bool HandlePropDriveEvent(net::Session& session,
         else ::coop::spill_sync::OnPour(p);
         break;
     }
-    case net::ReliableKind::SusHoleIntent: {
-        // CLIENT->HOST. The place's finiteness, the ring and the slot's range are the lane's to judge (as the spill case).
-        if (session.role() != net::Role::Host || msg.payloadLen < sizeof(net::SusHoleIntentPayload)) {
-            UE_LOGW("event_feed: a malformed or misdirected SusHoleIntent from slot %d -- dropping", msg.senderPeerSlot);
+    case net::ReliableKind::SpawnerRollIntent: {
+        // CLIENT->HOST. The payload's length and fields, the place and the slot's range are the lane's to judge, and
+        // count.
+        if (session.role() != net::Role::Host) {
+            UE_LOGW("event_feed: a misdirected SpawnerRollIntent from slot %d -- dropping", msg.senderPeerSlot);
             break;
         }
-        net::SusHoleIntentPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        ::coop::sus_hole_intent::OnIntent(session, msg.senderPeerSlot, p);
+        ::coop::spawner_roll_intent::OnIntent(session, msg.senderPeerSlot, msg.payload, msg.payloadLen);
         break;
     }
     case net::ReliableKind::ChipScrapAsk: {
