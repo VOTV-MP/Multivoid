@@ -55,7 +55,7 @@ enum class Tag : uint16_t {
     kStrike = 38,       // the strike drill: the host's points, X then Y then Z as float bits, and both sides' step words
     kPileTake = 39,      // the pile take drill: the peers' words, each token the sender's slot, the word and a value
     kAway = 40,        // the away drill: the guest's states and the host's answers, each token a word in the top byte and a value
-    kUsedBox = 41,     // the used box probe: the peers' step words and the element ids they name, the word in the top byte
+    kOpening = 41,     // the opening drill: the peers' step words and the element ids they name, the word in the top byte
     kCount = 42,
 };
 

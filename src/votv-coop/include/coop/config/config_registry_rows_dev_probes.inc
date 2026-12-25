@@ -538,11 +538,11 @@ CFG_FLAG(mirror_sim_census, "mirror_sim_census", "dev", false, "VOTVCOOP_MIRROR_
     "and 60 s later, and names by class those with no reason to: not static, frozen or asleep by its own flag, not "
     "parked, not under a drive, not attached. The host, before any peer is connected, stands a backpack and night "
     "glasses by the KPP gate and tells a world-ready guest their keys. Ends with 'mirror_sim: DONE PASS|FAIL|INVALID'.")
-CFG_FLAG(used_box_probe, "used_box_probe", "dev", false, "VOTVCOOP_USED_BOX_PROBE",
-    "Diagnostic probe (the host and one client, both set): what using a loose order box and a burger does. The host "
-    "spawns boxes, a rug and a burger, each player presses the use keys at its boxes, the game's own graphs are entered "
-    "and the burger advancement is read; every reading is a [USED-BOX] line. It changes nothing the mod does. Ends on "
-    "'rig: VERDICT used-box PASS' once everything was read, INVALID with what was missing; there is no FAIL.")
+CFG_FLAG(opening_drill, "opening_drill", "dev", false, "VOTVCOOP_OPENING_DRILL",
+    "Drill (the host and one client, both set): a guest's opening of a loose order box and a burger is the host's. The "
+    "host opens one box itself, then the client taps the use key on boxes and burgers the host lays; each check is an "
+    "[OPENING] line. While set, no burgerFinder achievement is given on either machine. Ends on 'rig: VERDICT opening "
+    "PASS|FAIL|INVALID'. Reds: opening_red.")
 CFG_ENUM(opening_red, "opening_red", "dev", "off", "off|ask|alt|twice|count|award", "VOTVCOOP_OPENING_RED",
     "Developer red arms of the opening drill (a guest opens an order box and a burger): never set. ask: a guest's "
     "opening is not asked of the host and runs on its own copy. alt: a press on a box without Alt is asked too. twice: "
