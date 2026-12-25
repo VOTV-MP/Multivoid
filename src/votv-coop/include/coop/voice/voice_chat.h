@@ -48,8 +48,9 @@ void Install(coop::net::Session* session);
 void Tick();
 
 // Follow the voice rows: once, at boot. The mode and the two device rows reopen the devices at the next Tick in a session; the
-// output row switches the output there; the key, slider, range and radio reach rows apply at once.
-void SubscribeRows();
+// output row switches the output there; the key, slider, range and radio reach rows apply at once. `session` is this process's one
+// Session, kept from here on: a row told before the session runs reaches it too.
+void SubscribeRows(coop::net::Session& session);
 
 // Wire ingest (display-only state).
 void OnVoiceState(const coop::net::VoiceStatePayload& p, uint8_t senderSlot);

@@ -8,7 +8,7 @@ CFG_FLAG(radio_rule_drill, "radio_rule_drill", "dev", false, "VOTVCOOP_RADIO_RUL
     "its stop marker or the first wrong frame: near (the host inside a 1500 cm range hears it from the speaker's body), far (the "
     "host walked beyond the range: at the volume floor), a client that marks against the rule (the host clears the marks), the host "
     "that marks against it (the clients hear a normal voice), and the rule turned on (a radio).")
-CFG_ENUM(radio_rule_red, "radio_rule_red", "dev", "off", "off|keep|mark|seed", "VOTVCOOP_RADIO_RULE_RED",
+CFG_ENUM(radio_rule_red, "radio_rule_red", "dev", "off", "off|keep|mark|relay", "VOTVCOOP_RADIO_RULE_RED",
     "Developer red arm of radio_rule_drill (never set). keep: the host's relay leaves a radio mark the rule refuses, so leg 3 must "
-    "FAIL. mark: the speaker's capture marks whatever the rule says, so leg 1 must FAIL by the flags the host clears. seed: the host "
-    "never writes its relay when the session starts, so leg 3 must FAIL.")
+    "FAIL. mark: the speaker's capture marks whatever the rule says, so leg 1 must FAIL by the flags the host clears. relay: the host "
+    "never tells its relay the rule, so leg 3 must FAIL.")

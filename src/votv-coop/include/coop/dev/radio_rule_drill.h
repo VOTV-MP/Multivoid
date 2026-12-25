@@ -6,8 +6,8 @@
 // burst's stop marker or the first wrong frame; H alone says `rig: VERDICT radio-rule PASS|FAIL|INVALID` and the first FAIL ends the
 // run. The legs: near (inside the range, a normal voice), far (H walked beyond the range), a client that marks against the rule, the
 // host that marks against it, and the rule turned on again (a radio is heard, so the judge can see one). Reds, row radio_rule_red:
-// keep (the relay leaves the mark), mark (the speaker's capture ignores the rule), seed (the host never writes the relay at the
-// session's start).
+// keep (the relay leaves the mark), mark (the speaker's capture ignores the rule), relay (the host never tells its relay the
+// rule).
 
 #pragma once
 

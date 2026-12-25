@@ -669,7 +669,7 @@ void Start() {
     coop::content_policy::Init();  // the servers this client answered for, and the row that decides what it takes of their content
     coop::content_fetch::Init();   // the files kept of what servers sent: the scan begins
     ui::net_stats_panel::SubscribeRow();
-    coop::voice_chat::SubscribeRows();
+    coop::voice_chat::SubscribeRows(session_runtime::Session());
     coop::ping::SubscribeRows();  // before the window filter, which asks for the ping's key on every press
     ui::mod_keys::SubscribeRows();  // and for the chat, menu and screenshot keys
     ui::mod_settings::InstallCheatKeys();  // what says, in the main menu, whether the cheats' keys hold
