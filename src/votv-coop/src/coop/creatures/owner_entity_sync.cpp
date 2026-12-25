@@ -414,7 +414,10 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
         idx = R::InternalIndexOf(spawned);
         serial = R::SlotSerial(idx);
         ue_wrap::ParamFrame finish(g_finishSpawnFn.Fn());
-        if (!finish.valid()) return;
+        if (!finish.valid()) {
+            DestroyMirrorActor(spawned, idx, serial);
+            return;
+        }
         finish.Set<void*>(L"Actor", spawned);
         finish.SetRaw(L"SpawnTransform", &xform, sizeof(xform));
         if (!ue_wrap::Call(gsCdo, finish)) {
