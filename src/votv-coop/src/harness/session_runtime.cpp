@@ -439,7 +439,6 @@ void RunPlayLoop(bool bootedIntoGameplay) {
     int tick = 0;
     bool wasRunning = false;     // the session's running-to-stopped edge
     bool wasHostSession = false;  // and whether the session that was running was the host's
-    play_tick::SetBootedIntoGameplay(bootedIntoGameplay);
     harness::pump::SetPhase(harness::pump::Phase::Play);
     while (!coop::shutdown::IsShuttingDown()) {
         // A client join abort (Cancel, or a connect failure): end the session here (the thread Stop's

@@ -18,7 +18,6 @@
 #include "coop/net/session.h"
 #include "coop/player/roster.h"
 #include "coop/session/net_pump.h"
-#include "coop/session/subsystems.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/walk_timer.h"
@@ -30,7 +29,6 @@ namespace harness::play_tick {
 namespace {
 
 // The loop's facts, published by the timeline thread.
-std::atomic<bool> g_bootedIntoGameplay{false};
 std::atomic<bool> g_leaving{false};
 
 // The compatibility checks -- sdk_check's names and the fingerprint census's bytecode -- run once a process, in its
@@ -62,17 +60,12 @@ void StartCompatChecksOnce() {
 //
 // DEGRADED fails OPEN, the direction world_identity's header prescribes: a recook that renames one
 // of the three properties the chain needs leaves the kind Unknown for the life of the process, and
-// reading that as "no world" would take the observers below off every path again -- this split's
-// own defect, reintroduced by its instrument. Nothing here fears a false positive: the branch is
-// reached only with no session, and everything it starts re-asks for itself.
+// reading that as "no world" would keep what a world starts below from ever starting. Nothing here
+// fears a false positive: everything it starts re-asks for itself.
 bool InGameplayWorld() {
     if (ue_wrap::world_identity::Degraded()) return true;
     return ue_wrap::world_identity::CurrentWorldKind() ==
            ue_wrap::world_identity::WorldKind::Gameplay;
-}
-
-void SetBootedIntoGameplay(bool bootedIntoGameplay) {
-    g_bootedIntoGameplay.store(bootedIntoGameplay, std::memory_order_release);
 }
 
 void SetLeaving(bool leaving) { g_leaving.store(leaving, std::memory_order_release); }
@@ -93,15 +86,10 @@ void Run(coop::net::Session& session) {
         // The script-gate hold ends with the session's teardown -- TearDownSession ->
         // DisconnectAll releases it, whatever stopped the session -- so this branch leaves it
         // alone. A faulted teardown that left it held is the faulting module's to name, not this
-        // tick's to paper over half-cleared state.
-        if (g_bootedIntoGameplay.load(std::memory_order_acquire)) {
-            // A run that auto-loaded its own world and may yet be joined: keep the coop
-            // observers armed so a session starting on this world does not begin behind.
-            // The boot fact, deliberately -- a player in a single-player world has no
-            // session coming until they click Multiplayer, and the fan-out installs with
-            // it, so arming it under them would change a game nobody asked us to change.
-            coop::subsystems::Install(session);
-        }
+        // tick's to paper over half-cleared state. Nor does it install a lane, whatever world
+        // the run booted into: the installs are the session tick's (net_pump::Tick), after the
+        // gate hold and the key index they read. The world's props listed ahead of that index
+        // are enrolled with their shared keys unjudged, and a guest cannot tell them apart.
         if (inGameplayWorld) {
             // The quick-slot bar's icon edge is not a session's business -- the game
             // publishes its icon tables after its own post-load refresh whether or not

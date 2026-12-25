@@ -25,10 +25,8 @@ namespace coop::subsystems {
 
 // Top-level observer orchestrator: retried each tick. Idempotent --
 // each subsystem's own Install() short-circuits once it has succeeded.
-// Called from net_pump::Tick AND from the non-net "play" scenario branch
-// in harness.cpp (single-instance hands-on play also wants the local
-// grab/prop/weather/npc/item observers running for solo-play behavioural
-// parity with networked play). Game thread only.
+// Called from net_pump::Tick alone, after the gate hold and the key index
+// it reads: a run with no session installs no lane. Game thread only.
 void Install(coop::net::Session& session);
 
 // The HOST's per-joiner connect replay (the snapshot bracket and every connect-time state

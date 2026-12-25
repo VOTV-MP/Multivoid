@@ -553,9 +553,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
         // The native launch (no test env, so the scenario defaults to menu): VOTV's own main menu,
         // where the Join a game button drives coop, and no auto-load into gameplay (a test-only
         // behaviour). RunPlayLoop drains browser-initiated sessions and keeps the shutdown hooks
-        // live at the menu; the coop observers install when a session starts, and the world-scoped
-        // ones the moment this launch reaches a gameplay world, which is the whole point of the
-        // parameter being a boot fact and nothing else.
+        // live at the menu; the coop observers install when a session starts.
         UE_LOGI("harness: ==== MENU mode (native launch) -- Join a game button drives coop ====");
         ue_wrap::log::Flush();  // the boot sequence lands on disk
         // [dev] menu_autoload=1, TEST ONLY: the save load a player reaches through the menu's own

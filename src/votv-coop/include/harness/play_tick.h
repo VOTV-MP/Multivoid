@@ -11,10 +11,6 @@ namespace harness::play_tick {
 // Whether a gameplay world is up now, a degraded world reader counted as one. Any thread.
 bool InGameplayWorld();
 
-// Whether this process auto-loaded a gameplay world of its own at boot. Once, before the first frame.
-// Timeline thread.
-void SetBootedIntoGameplay(bool bootedIntoGameplay);
-
 // Whether a leave of this world for the menu is under way. harness/join_leave says it as one begins and ends, so no
 // frame sees a session ended by a stop site and not yet the leave that stop began. Timeline thread.
 void SetLeaving(bool leaving);
