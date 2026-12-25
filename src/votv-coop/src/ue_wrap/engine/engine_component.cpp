@@ -576,6 +576,14 @@ bool SetComponentTickEnabled(void* component, bool enabled) {
     return Call(component, f);
 }
 
+bool SetTickableWhenPaused(void* component, bool tickable) {
+    if (!component || !R::IsLive(component)) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(component), P::name::SetTickableWhenPausedFn);
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.Set<bool>(L"bTickableWhenPaused", tickable) && Call(component, f);
+}
+
 bool IsComponentTickEnabled(void* component) {
     if (!component || !R::IsLive(component)) return false;
     static void* sFn = nullptr;

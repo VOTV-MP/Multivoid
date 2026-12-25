@@ -1,7 +1,7 @@
 // ui/skin_thumbs.h -- the picture of each skin, baked once from the skin itself and kept.
 //
-// A picture is a 128x128 two-pass portrait of the preview mannequin (coop/player/skin_preview) wearing the skin, shot by
-// ue_wrap/engine/scene_capture (Shoot2) and stored as a PNG in <mod data>/skin_thumbs/. The file's name carries the bake's
+// A picture is a 128x128 portrait of the preview mannequin (coop/player/skin_preview) wearing the skin and looking straight out
+// of it, shot by ue_wrap/engine/scene_capture (ShootPortrait) and stored as a PNG in <mod data>/skin_thumbs/. The file's name carries the bake's
 // version and the stamp of the pak that provides the skin (skins::PakStamp), so a skin whose pak changed, or a bake that
 // changed, finds no file and is baked again; the file a skin no longer matches is deleted when it is. Presentation only: no
 // gameplay or wire state. Game thread only.
@@ -44,6 +44,9 @@ void Hidden();
 void* TextureFor(const std::string& name);
 
 State StateOf(const std::string& name);
+
+// Whether the skin's picture made this run was taken with the head turned to it; true for one an earlier run left.
+bool LooksOut(const std::string& name);
 
 // How many requested skins are Queued or Baking.
 size_t Pending();

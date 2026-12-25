@@ -57,9 +57,11 @@ constexpr uint64_t kCatalogBoundMs = 60000;     // from the scan to the engine's
 constexpr uint64_t kBakeStallMs = 120000;       // without one more picture done (the mannequin never stood, or never wore a skin)
 constexpr uint64_t kMenuStallMs = 20000;        // the same, at the main menu (a picture takes tens of ms; a long bound outlasts the run)
 constexpr int kMenuSettleTicks = 120;           // frames the main menu's widget stands before the arm starts (the nameplate arm's)
+constexpr int kPauseHeldTicks = 120;            // frames the pause must stand by itself: a world's start still takes a pause away
+constexpr uint64_t kPauseBoundMs = 30000;       // from the first pause to one that stands
 constexpr uint64_t kLayoutBoundMs = 30000;      // from the picture list opening to its first row having a place on screen
 
-enum class Mode { Off, One, All, List, Menu };
+enum class Mode { Off, One, All, List, Menu, Paused, PausedRed };
 
 Mode CurMode() {
     static const Mode m = [] {
@@ -68,16 +70,20 @@ Mode CurMode() {
         if (v == "all") return Mode::All;
         if (v == "list") return Mode::List;
         if (v == "menu") return Mode::Menu;
+        if (v == "paused") return Mode::Paused;
+        if (v == "paused_red") return Mode::PausedRed;
         return Mode::Off;
     }();
     return m;
 }
 
+bool InPausedGame() { return CurMode() == Mode::Paused || CurMode() == Mode::PausedRed; }
+
 // How long the bake may go without one more picture before the verdict is INVALID. A skin the mannequin refuses is FAIL at once
 // (its entry is Failed); only a mannequin that never stands waits for this bound, and the menu's is the shorter.
 uint64_t StallBoundMs() { return CurMode() == Mode::Menu ? kMenuStallMs : kBakeStallMs; }
 
-enum class Step { World, Catalog, Baking, List, Done };
+enum class Step { World, Catalog, Pausing, Baking, List, Done };
 
 Step g_step = Step::World;
 uint64_t g_stepMs = 0;
@@ -134,11 +140,12 @@ void StepWorld(coop::net::Session& session, uint64_t now) {
     const std::wstring data = ue_wrap::paths::ModDataDir();
     if (data.empty()) { Say(RV::Outcome::Invalid, "the mod's data folder is unknown"); return; }
     fs::remove_all(fs::path(data) / L"skin_thumbs", ec);
-    if (CurMode() == Mode::One) {
+    if (CurMode() == Mode::One || InPausedGame()) {
         const std::string& worn = coop::local_body::LocalSkinName();
         g_queue.push_back(worn.empty() ? std::string(coop::skins::kNativeSkinName) : worn);
         for (const char* s : kOneSkins)
             if (g_queue[0] != s) g_queue.push_back(s);
+        if (InPausedGame()) { Go(Step::Pausing); return; }
         ST::Request(g_queue);
         g_pending = ST::Pending();
         Go(Step::Baking);
@@ -148,6 +155,21 @@ void StepWorld(coop::net::Session& session, uint64_t now) {
     for (const coop::skins::SkinEntry& e : coop::skins::Entries()) g_names.push_back(e.name);
     coop::skins::RequestUsabilityScan(g_names);
     Go(Step::Catalog);
+}
+
+// Pauses the game and waits until nothing takes the pause away; the skins are asked for only then.
+void StepPausing(uint64_t now) {
+    static int held = 0;
+    if (!ue_wrap::engine::IsGamePaused()) {
+        held = 0;
+        if (now - g_stepMs > kPauseBoundMs) { Say(RV::Outcome::Invalid, "the game did not stay paused"); return; }
+        ue_wrap::engine::SetGamePaused(true);
+        return;
+    }
+    if (++held < kPauseHeldTicks) return;
+    ST::Request(g_queue);
+    g_pending = ST::Pending();
+    Go(Step::Baking);
 }
 
 void StepCatalog(uint64_t now) {
@@ -185,6 +207,7 @@ void Pass(const char* shot) {
 void StepBaking(uint64_t now) {
     // The preview's tick is TickProfile's, which runs in every world. The bake's own tick is asked for here with `shown` true:
     // this probe's arms run with no settings screen, and TickProfile bakes only while the Profile section is on screen.
+    if (InPausedGame() && !ue_wrap::engine::IsGamePaused()) { Say(RV::Outcome::Invalid, "the game did not stay paused"); return; }
     ST::Tick(true);
     for (const std::string& n : g_queue) {
         if (ST::StateOf(n) == ST::State::Failed) {
@@ -211,6 +234,7 @@ void StepBaking(uint64_t now) {
             Say(RV::Outcome::Fail, "the picture of '%s' is %s", n.c_str(), png.empty() ? "missing or empty" : "not a PNG that decodes");
             return;
         }
+        if (!ST::LooksOut(n)) { Say(RV::Outcome::Fail, "the head of '%s' does not look out of its picture", n.c_str()); return; }
         double lum = 0.0, alpha = 0.0;
         Stats(pixels, lum, alpha);
         UE_LOGW("[SKIN-THUMB] %s bytes=%zu size=%dx%d lum=%.1f alpha=%.1f", n.c_str(), png.size(), w, h, lum, alpha);
@@ -256,6 +280,8 @@ void StepList(uint64_t now) {
 
 }  // namespace
 
+bool StaysPaused() { return CurMode() == Mode::PausedRed; }
+
 void TickMenu() {
     if (CurMode() != Mode::Menu || g_step == Step::Done) return;
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
@@ -298,6 +324,7 @@ void Tick(coop::net::Session& session) {
     switch (g_step) {
     case Step::World: StepWorld(session, now); return;
     case Step::Catalog: StepCatalog(now); return;
+    case Step::Pausing: StepPausing(now); return;
     case Step::Baking: StepBaking(now); return;
     case Step::List: StepList(now); return;
     case Step::Done: return;

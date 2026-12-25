@@ -351,6 +351,7 @@ inline constexpr const wchar_t* FinishAddComponentFn = L"FinishAddComponent";   
 inline constexpr const wchar_t* SetTintColorAndOpacityFn = L"SetTintColorAndOpacity";// FLinearColor
 inline constexpr const wchar_t* RequestRedrawFn = L"RequestRedraw";                  // sets bRedrawRequested
 inline constexpr const wchar_t* RequestRenderUpdateFn = L"RequestRenderUpdate";      // forces render-state/RT refresh
+inline constexpr const wchar_t* SetTickableWhenPausedFn = L"SetTickableWhenPaused";  // on UActorComponent
 inline constexpr const wchar_t* SetComponentTickEnabledFn = L"SetComponentTickEnabled";  // on UActorComponent -- a runtime-added WidgetComponent doesn't tick -> never draws its RT
 inline constexpr const wchar_t* IsComponentTickEnabledFn = L"IsComponentTickEnabled";  // on UActorComponent -- a park restarts only a movement it stopped
 inline constexpr const wchar_t* NameplateSetTextFn = L"SetText";                     // UTextBlock::SetText(FText)

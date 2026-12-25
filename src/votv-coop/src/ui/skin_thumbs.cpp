@@ -33,10 +33,11 @@ namespace R  = ue_wrap::reflection;
 namespace fs = std::filesystem;
 
 constexpr int kPixels = 128;            // a picture's width and height
-constexpr float kFovDeg = 30.f;         // the capture's field of view
-constexpr float kAimBelowTop = 0.2f;    // the camera looks this far below the mesh box's top, as a fraction of its height
-constexpr float kViewFraction = 0.45f;  // the share of the box's height, from its top, the view is to hold
-constexpr int kBakeVersion = 1;         // part of a file's name: a change of the look above is a new version
+constexpr float kViewCm = 86.f;         // how much of the body, around its head, the picture holds at least
+constexpr uint8_t kBackground[3] = {72, 62, 58};   // B, G, R: lighter than the darkest skins and darker than the light ones
+constexpr int kBakeVersion = 2;         // part of a file's name: a change of the look above is a new version
+constexpr float kHeadThereDeg = 3.f;    // the head looks into the picture
+constexpr uint64_t kHeadWaitTicks = 120;   // the most a picture waits for it
 
 struct Entry {
     std::string name;
@@ -45,6 +46,7 @@ struct Entry {
     ue_wrap::GcPin texture;             // the picture's texture, once built
     int32_t textureIdx = -1;
     bool textureTried = false;          // a texture build that failed is not asked again for this file
+    bool looksOut = true;               // the head was turned to the picture when it was taken
     const char* why = "";               // a literal: what made the picture fail, for WhyOf
 };
 
@@ -53,7 +55,6 @@ int g_active = -1;                      // the entry being baked
 uint64_t g_tick = 0;
 uint64_t g_wornTick = 0;                // the tick the mannequin was first seen wearing the active skin; 0 = not yet
 double g_requestAt = 0.0;               // QPC ms the active skin was first asked for
-ue_wrap::scene_capture::Rig g_base, g_unlit;
 std::atomic<bool> g_worldChanged{false};
 
 // Game thread, inside the world identity's refresh: only the flag is stored.
@@ -99,12 +100,10 @@ bool FileHasBytes(const std::wstring& path) {
     return fs::is_regular_file(path, ec) && fs::file_size(path, ec) > 0;
 }
 
-// A world change: the picture in progress is given up (its mannequin and capture actors are gone with the world) and every
+// A world change: the picture in progress is given up (its mannequin is gone with the world) and every
 // texture is let go, to be built again from the files.
 void TakeWorldChange() {
     if (!g_worldChanged.exchange(false, std::memory_order_acq_rel)) return;
-    g_base.Destroy();
-    g_unlit.Destroy();
     for (Entry& e : g_entries) {
         e.texture.Release();
         e.textureIdx = -1;
@@ -115,7 +114,7 @@ void TakeWorldChange() {
     g_wornTick = 0;
 }
 
-// Takes `e`'s skin picture with the mannequin as it stands: both rigs made, aimed, shot and composited, encoded and kept.
+// Takes `e`'s skin picture with the mannequin as it stands: shot, encoded and kept.
 // False, said, when a step fails.
 bool Bake(Entry& e, double applyMs) {
     void* const mannequin = SP::Mannequin();
@@ -123,24 +122,13 @@ bool Bake(Entry& e, double applyMs) {
         e.why = "the mannequin was gone at the shot";
         return false;
     }
-    const ue_wrap::FLinearColor clear{0.15f, 0.15f, 0.18f, 1.f};
-    ue_wrap::scene_capture::Framing framing;
     std::vector<uint8_t> pixels, png;
     const double t0 = QpcMs();
-    const bool made = g_base.Create(kPixels, kPixels, kFovDeg, clear, SC::BaseConfig()) &&
-                      g_unlit.Create(kPixels, kPixels, kFovDeg, clear, SC::UnlitConfig());
-    const bool framed = made &&
-                        SC::FrameTop(mannequin, ue_wrap::puppet::GetMeshPlayerVisibleComponent(mannequin), kAimBelowTop, kViewFraction,
-                                     kFovDeg, framing) &&
-                        g_base.Aim(mannequin, framing.location, framing.rotation) &&
-                        g_unlit.Aim(mannequin, framing.location, framing.rotation);
-    const bool shot = framed && SC::Shoot2(g_base, g_unlit, pixels);
-    g_base.Destroy();
-    g_unlit.Destroy();
+    const char* const failed = SC::ShootPortrait(mannequin, ue_wrap::puppet::GetMeshPlayerVisibleComponent(mannequin), kPixels,
+                                                 kViewCm, kBackground, pixels);
     const double t1 = QpcMs();
-    if (!shot || !ue_wrap::png_codec::EncodePng(pixels.data(), kPixels, kPixels, png)) {
-        e.why = !made ? "the capture rigs could not be made" : !framed ? "the mannequin could not be framed (its place or its mesh's bounds)"
-                : !shot ? "the two-pass shot or its readback failed" : "the picture could not be encoded";
+    if (failed || !ue_wrap::png_codec::EncodePng(pixels.data(), kPixels, kPixels, png)) {
+        e.why = failed ? failed : "the picture could not be encoded";
         UE_LOGW("skin_thumbs: the picture of '%s' could not be made (%s)", e.name.c_str(), e.why);
         return false;
     }
@@ -170,7 +158,7 @@ bool Bake(Entry& e, double applyMs) {
         if (file.compare(0, prefix.size(), prefix) == 0 && de.path() != fs::path(e.path)) fs::remove(de.path(), entryEc);
     }
     const double t2 = QpcMs();
-    UE_LOGI("skin_thumbs: baked '%s' apply=%.1f shoot2=%.1f encode=%.1f bytes=%zu", e.name.c_str(), applyMs, t1 - t0, t2 - t1,
+    UE_LOGI("skin_thumbs: baked '%s' apply=%.1f shot=%.1f encode=%.1f bytes=%zu", e.name.c_str(), applyMs, t1 - t0, t2 - t1,
             png.size());
     return true;
 }
@@ -242,6 +230,13 @@ void Tick(bool shown) {
     // would show the body before, so the shot is taken the tick after the skin was first seen worn.
     if (g_wornTick == 0) { g_wornTick = g_tick; return; }
     if (g_tick <= g_wornTick) return;
+    float off = -1.f;
+    e.looksOut = SP::HeadOffDeg(off) && off <= kHeadThereDeg;
+    if (!e.looksOut) {
+        if (g_tick - g_wornTick < kHeadWaitTicks) return;
+        UE_LOGW("skin_thumbs: the head of '%s' is not turned to the picture after %llu ticks (%.0f deg off, -1 = not read); taken "
+                "as it is", e.name.c_str(), static_cast<unsigned long long>(kHeadWaitTicks), static_cast<double>(off));
+    }
     const double applyMs = QpcMs() - g_requestAt;
     e.state = Bake(e, applyMs) ? State::Ready : State::Failed;
     g_active = -1;
@@ -273,6 +268,11 @@ void* TextureFor(const std::string& name) {
 State StateOf(const std::string& name) {
     const Entry* const e = Find(name);
     return e ? e->state : State::Unknown;
+}
+
+bool LooksOut(const std::string& name) {
+    const Entry* const e = Find(name);
+    return !e || e->looksOut;
 }
 
 size_t Pending() {

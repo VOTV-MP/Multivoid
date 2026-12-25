@@ -27,6 +27,10 @@ void* GetStaticMeshComponent(void* actor);
 // fight the pose drive. Game thread.
 bool SetComponentTickEnabled(void* component, bool enabled);
 
+// UActorComponent::SetTickableWhenPaused: a component that does not tick in a paused game (a skeletal mesh by default) takes
+// no new pose there. Game thread.
+bool SetTickableWhenPaused(void* component, bool tickable);
+
 // UActorComponent::IsComponentTickEnabled; false when it does not read. Game thread.
 bool IsComponentTickEnabled(void* component);
 

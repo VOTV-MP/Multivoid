@@ -198,6 +198,7 @@ const FunctionCheck kFunctions[] = {
     {P::name::SceneComponentClass,      P::name::GetSocketLocationFn,        Severity::Important, "bone-anchored nameplate"},
     {P::name::ActorComponentClass,      P::name::DestroyComponentFn,         Severity::Important, "remote pawn local-only system strip"},
     {P::name::ActorComponentClass,      P::name::SetComponentTickEnabledFn,  Severity::Important, "satellite CMC park + widget tick"},
+    {P::name::ActorComponentClass,      P::name::SetTickableWhenPausedFn,    Severity::Important, "the preview body in a paused game"},
     {P::name::SkinnedMeshComponentClass, P::name::SetSkeletalMeshFn,         Severity::Important, "puppet skin"},
     {P::name::SkinnedMeshComponentClass, P::name::SetMasterPoseComponentFn,  Severity::Important, "a skin's outfit over its body"},
     {P::name::SkinnedMeshComponentClass, P::name::GetNumBonesFn,             Severity::Important, "bone enumeration (head/foot find)"},

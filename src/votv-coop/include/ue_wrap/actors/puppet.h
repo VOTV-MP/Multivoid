@@ -115,6 +115,11 @@ struct PuppetHeadLookProbe {
 };
 bool ReadPuppetHeadLookProbe(void* puppetActor, PuppetHeadLookProbe& out);
 
+// How far, in degrees, the puppet's visible head is turned from `worldTarget`: the angle between the head bone's own Z axis,
+// which the AnimBP's LookAt node turns to its target, and the line from the bone to the target. False when the body has no
+// live kerfur AnimInstance or the bone does not read. Game thread.
+bool HeadLookOffDeg(void* puppetActor, const FVector& worldTarget, float& outDeg);
+
 // Diagnostic: log the live AnimInstance's key pose-driver variables off a SkeletalMeshComponent,
 // on the local body and on the puppet, to see which differs. Null-safe.
 void DumpAnimState(const wchar_t* label, void* skeletalMeshComponent);

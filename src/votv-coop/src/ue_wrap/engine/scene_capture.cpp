@@ -10,9 +10,11 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_bones.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/png_codec.h"
 
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
 #include <utility>
@@ -25,6 +27,7 @@ namespace E = ue_wrap::engine;
 
 // ETextureRenderTargetFormat::RTF_RGBA8 and ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList (Engine_enums.hpp).
 constexpr uint8_t kFormatRgba8 = 2;
+constexpr uint8_t kFormatRgba8Srgb = 3;   // RTF_RGBA8_SRGB
 constexpr uint8_t kRenderModeShowOnlyList = 2;
 constexpr uint8_t kImageFormatPng = 1;   // ELowEntryImageFormat::PNG (LowEntryExtendedStandardLibrary_enums.hpp:53)
 
@@ -213,7 +216,7 @@ bool Rig::Create(int width, int height, float fovDeg, const FLinearColor& clear,
         const int32_t w = width, h = height;
         const bool noMips = false;
         if (!f.valid() || !f.Set(L"WorldContextObject", world) || !f.Set(L"Width", w) || !f.Set(L"Height", h) ||
-            !f.Set(L"Format", kFormatRgba8) || !f.Set(L"ClearColor", clear) || !f.Set(L"bAutoGenerateMipMaps", noMips) ||
+            !f.Set(L"Format", config.srgbTarget ? kFormatRgba8Srgb : kFormatRgba8) || !f.Set(L"ClearColor", clear) || !f.Set(L"bAutoGenerateMipMaps", noMips) ||
             !Call(g_m.krlCdo, f)) {
             UE_LOGW("scene_capture: CreateRenderTarget2D call failed");
             return false;
@@ -301,54 +304,79 @@ void Rig::Destroy() {
     if (target && g_m.ok) ReleaseTarget(target);
 }
 
-bool FrameTop(void* subject, void* mesh, float aimBelowTop, float viewFraction, float fovDeg, Framing& out) {
-    constexpr float kPi = 3.14159265358979f;
-    FVector origin{}, extent{};
-    FRotator rot{};
-    if (!subject || !mesh || !E::TryGetActorRotation(subject, rot) ||
-        !E::TryGetComponentBounds(mesh, origin, extent) || extent.Z <= 0.f) {
-        UE_LOGW("scene_capture: the subject's place or its mesh's bounds could not be read");
-        return false;
-    }
-    const float height = extent.Z * 2.f;
-    const float aimZ = origin.Z + extent.Z - height * aimBelowTop;
-    const float dist = height * viewFraction * 0.5f / std::tan(fovDeg * kPi / 360.f);
-    const float yaw = rot.Yaw * kPi / 180.f;
-    out.location = FVector{origin.X + std::cos(yaw) * dist, origin.Y + std::sin(yaw) * dist, aimZ};
-    out.rotation = FRotator{0.f, rot.Yaw + 180.f, 0.f};
-    out.boxHeight = height;
-    out.distance = dist;
-    return true;
+namespace {
+
+// Nothing drawn is the far plane, whose encoded depth is 0 in each channel.
+bool Drawn(const std::vector<uint8_t>& depth, size_t pixel) {
+    return depth[pixel * 4] || depth[pixel * 4 + 1] || depth[pixel * 4 + 2];
 }
 
-Config BaseConfig() {
-    Config c;
-    c.source = Source::BaseColor;
-    return c;
+// How far what is drawn above the middle of a square depth picture reaches from that middle, up and to a side, in pixels.
+void ReachAbove(const std::vector<uint8_t>& depth, int pixels, int& up, int& side) {
+    up = side = 0;
+    const int mid = pixels / 2;
+    for (int y = 0; y < mid; ++y)
+        for (int x = 0; x < pixels; ++x) {
+            if (!Drawn(depth, static_cast<size_t>(y) * static_cast<size_t>(pixels) + static_cast<size_t>(x))) continue;
+            up = (std::max)(up, mid - y);
+            side = (std::max)(side, x < mid ? mid - x : x - mid + 1);
+        }
 }
 
-Config UnlitConfig() {
-    Config c;
-    c.source = Source::FinalColorLDR;
-    c.flagsOff = {L"Lighting"};
-    c.manualExposure = true;
-    return c;
-}
+}  // namespace
 
-bool Shoot2(Rig& base, Rig& unlit, std::vector<uint8_t>& outBgra) {
-    if (!base.valid() || !unlit.valid() || base.width() != unlit.width() || base.height() != unlit.height()) {
-        UE_LOGW("scene_capture: Shoot2 wants two valid rigs of one size (%dx%d and %dx%d)", base.width(), base.height(),
-                unlit.width(), unlit.height());
-        return false;
+const char* ShootPortrait(void* subject, void* mesh, int pixels, float viewCm, const uint8_t (&background)[3],
+                          std::vector<uint8_t>& out) {
+    constexpr float kFovDeg = 30.f, kHalfFovRad = 0.261799388f, kRad = 0.01745329252f;
+    FVector head{};
+    FRotator facing{};
+    if (!subject || !mesh || !E::TryGetActorRotation(subject, facing) || !E::GetBoneWorldLocationByName(mesh, L"head", head))
+        return "the body's facing or its head bone could not be read";
+    const FRotator back{0.f, facing.Yaw + 180.f, 0.f};
+
+    // The albedo is linear, as the scene's buffer holds it: its target encodes it, or every picture is far too dark.
+    Config albedo, glow, depth;
+    albedo.source = Source::BaseColor;
+    albedo.srgbTarget = true;
+    glow.source = Source::FinalColorLDR;
+    glow.flagsOff = {L"Lighting"};
+    glow.manualExposure = true;
+    depth.source = Source::DeviceDepth;
+    const Config* const configs[3] = {&albedo, &glow, &depth};
+    Rig rigs[3];
+    std::vector<uint8_t> read[3];
+    const char* why = nullptr;
+    for (int i = 0; i < 3 && !why; ++i)
+        if (!rigs[i].Create(pixels, pixels, kFovDeg, FLinearColor{0.f, 0.f, 0.f, 1.f}, *configs[i])) why = "a capture rig could not be made";
+    // One drawing of `view` cm, its middle `above` the head bone.
+    const auto shoot = [&](int i, float view, float above) {
+        const float dist = view * 0.5f / std::tan(kHalfFovRad), yaw = facing.Yaw * kRad;
+        const FVector from{head.X + std::cos(yaw) * dist, head.Y + std::sin(yaw) * dist, head.Z + above};
+        if (!rigs[i].Aim(subject, from, back)) why = "a capture rig could not be aimed";
+        else if (!rigs[i].Shoot() || !rigs[i].ReadBgra(read[i])) why = "a drawing or its readback failed";
+    };
+    // The frame: `viewCm` around the head bone, unless the body reaches out of it. Its reach is read off a wide depth picture.
+    constexpr float kWideCm = 256.f, kMarginCm = 4.f;
+    float top = viewCm * 0.5f, view = viewCm;
+    if (!why) shoot(2, kWideCm, 0.f);
+    if (!why) {
+        int up = 0, side = 0;
+        ReachAbove(read[2], pixels, up, side);
+        const float cm = kWideCm / static_cast<float>(pixels);
+        top = (std::max)(top, static_cast<float>(up) * cm + kMarginCm);
+        view = (std::max)(viewCm * 0.5f + top, 2.f * (static_cast<float>(side) * cm + kMarginCm));
     }
-    std::vector<uint8_t> a, b;
-    if (!base.Shoot() || !unlit.Shoot() || !base.ReadBgra(a) || !unlit.ReadBgra(b) || a.size() != b.size()) return false;
-    for (size_t i = 0; i + 3 < a.size(); i += 4) {
-        for (size_t c = 0; c < 3; ++c) a[i + c] = a[i + c] > b[i + c] ? a[i + c] : b[i + c];
-        a[i + 3] = 255;
+    for (int i = 0; i < 3 && !why; ++i) shoot(i, view, top - view * 0.5f);
+    for (Rig& rig : rigs) rig.Destroy();
+    if (why) return why;
+
+    out = std::move(read[0]);
+    for (size_t i = 0; i + 3 < out.size(); i += 4) {
+        const bool body = Drawn(read[2], i / 4);
+        for (size_t c = 0; c < 3; ++c) out[i + c] = !body ? background[c] : out[i + c] > read[1][i + c] ? out[i + c] : read[1][i + c];
+        out[i + 3] = 255;
     }
-    outBgra = std::move(a);
-    return true;
+    return nullptr;
 }
 
 }  // namespace ue_wrap::scene_capture

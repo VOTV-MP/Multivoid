@@ -4,11 +4,10 @@
 //
 // The capture never runs on its own: the component's capture-every-frame and capture-on-movement flags are cleared as the
 // actor is spawned, so a picture exists only when Shoot is called. The primitives drawn are the ones the rig is aimed at
-// (PRM_UseShowOnlyList), so the world behind the subject is the render target's clear colour.
+// (PRM_UseShowOnlyList), so nothing of the world stands behind the subject.
 //
-// Shoot2 is the picture the mod keeps: two rigs, one drawing the albedo (BaseColor) and one the unlit final colour, read back
-// and composited by the larger of each colour channel, opaque. The readback is LowEntry's TextureRenderTarget2DToBytes,
-// which returns PNG bytes that png_codec decodes.
+// ShootPortrait is the picture the mod keeps: the head and shoulders of a body in its own colours, unlit, on one background.
+// The readback is LowEntry's TextureRenderTarget2DToBytes, which returns PNG bytes that png_codec decodes.
 //
 // Every engine member is found by reflection and refused on a mismatch (a class, a function parameter or a property the
 // build does not declare, or of another type), said once. Game thread only.
@@ -26,7 +25,7 @@
 namespace ue_wrap::scene_capture {
 
 // ESceneCaptureSource values the wrapper offers (Engine_enums.hpp:2806 and 2811).
-enum class Source : uint8_t { FinalColorLDR = 2, BaseColor = 7 };
+enum class Source : uint8_t { FinalColorLDR = 2, DeviceDepth = 5, BaseColor = 7 };
 
 // How a picture is taken. All of it is written to the capture component while its actor is still being spawned, before the
 // component registers: the engine turns ShowFlagSettings into the flags a capture draws with as the component registers, so a
@@ -35,24 +34,8 @@ struct Config {
     Source source = Source::FinalColorLDR;     // what the picture holds of the scene
     std::vector<std::wstring> flagsOff;        // engine show flags turned off ("Lighting", "PostProcessing")
     bool manualExposure = false;               // the component's own post-process exposure method is AEM_Manual
+    bool srgbTarget = false;                   // the target encodes what is drawn as a picture's bytes are (a linear source)
 };
-
-// Where a rig stands to draw the top of `subject` as `mesh`, its visible mesh component, shows it: in front of the mesh box's
-// centre (X and Y) along the subject's facing, looking back at it, on the level of the point `aimBelowTop` of the mesh box's
-// height under the box's top, far enough off that the top `viewFraction` of the box's height fills a `fovDeg` view. The box is
-// the mesh component's, not the actor's: a capsule is taller than some bodies. False, said, when the subject's place or the
-// mesh's bounds cannot be read.
-struct Framing {
-    FVector location{};
-    FRotator rotation{};
-    float boxHeight = 0.f;   // the mesh box's height, for the caller's log
-    float distance = 0.f;
-};
-bool FrameTop(void* subject, void* mesh, float aimBelowTop, float viewFraction, float fovDeg, Framing& out);
-
-// The two settings Shoot2 draws with: the albedo from the GBuffer, and the final colour with Lighting off and a manual exposure.
-Config BaseConfig();
-Config UnlitConfig();
 
 class Rig {
 public:
@@ -86,9 +69,13 @@ private:
     int height_ = 0;
 };
 
-// One picture from two rigs made with BaseConfig and UnlitConfig, of one size, aimed at one subject: both are shot, read back
-// and composited into `outBgra` (the larger of each of B, G and R; alpha 255), width * height * 4 bytes. False, said, when a
-// rig is not valid, the sizes differ, or a readback fails.
-bool Shoot2(Rig& base, Rig& unlit, std::vector<uint8_t>& outBgra);
+// A square picture, `pixels` on a side, of the head and shoulders of `subject`, whose body is the skeletal `mesh`: a view
+// `viewCm` high around its head bone, taken from straight in front of the actor, and higher when what stands above that bone
+// (antlers, a large head) would be cut off. Three drawings, made and destroyed here: the albedo, the unlit final colour (what
+// glows), of which each pixel keeps the larger of each channel, and the depth, which tells the body from the background, painted
+// `background` (B, G, R). `out` is BGRA, alpha 255. Null when it was taken, else a
+// literal saying which step failed.
+const char* ShootPortrait(void* subject, void* mesh, int pixels, float viewCm, const uint8_t (&background)[3],
+                          std::vector<uint8_t>& out);
 
 }  // namespace ue_wrap::scene_capture
