@@ -22,11 +22,13 @@
 #include "coop/shots/shot_hosted.h"
 #include "ue_wrap/actors/ambient_creature.h"
 #include "ue_wrap/actors/prop_fire.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/devices/cremator.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/facts/function_row.h"
@@ -355,10 +357,86 @@ bool WalkerSparesPuppet(void* caller, uint8_t slot) {
     return rp && rp->IsRagdollDisplayed();
 }
 
+// HOST: a hit's maker can follow its hit, in the same run, with a 2D sound of its own, played as a UI sound on this
+// machine whoever it hit: a walker's timer_damage a break_flesh_3 (pwm 6238, after the punch, unconditional on the hit's
+// branch), the Krampus's stab its stab_cue, the antibreather's punch a slap. A hit on a peer's puppet cancelled here
+// would still sound on the host, so a pre hook on PlaySound2D, armed by the hit's watch below and cleared after that
+// call (or at the next tick), refuses that creature's one call; the victim plays the sound through the hit's cue. A
+// walker's spared puppet hears none, as the game's own test spares a player lying down. Game thread.
+void* g_soundFn = nullptr;
+bool g_soundHooked = false, g_soundRefused = false;
+void* g_hushSource = nullptr;
+uint32_t g_hushed = 0;
+
+sg::Verdict OnSound2DPre(void* /*context*/, void* source, const uint8_t* /*parms*/) {
+    if (!g_hushSource || source != g_hushSource) return sg::Verdict::Run;
+    g_hushSource = nullptr;
+    ue_wrap::ufunction_hook::SetArmed(g_soundFn, &OnSound2DPre, false);
+    if (++g_hushed <= 3)
+        UE_LOGI("player_damage: refused a %ls's hit sound here -- its victim is a peer (#%u)",
+                R::ClassNameOf(source).c_str(), g_hushed);
+    return sg::Verdict::Cancel;
+}
+
+void InstallSound() {
+    if (g_soundHooked || g_soundRefused) return;
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowPlaySound2D);
+    if (!fn) return;
+    g_soundFn = fn.Fn();
+    if (!ue_wrap::ufunction_hook::InstallPreHook(fn, &OnSound2DPre, /*armed=*/false)) {
+        g_soundRefused = true;
+        UE_LOGE("player_damage: no pre hook on PlaySound2D -- a creature's hit on a peer sounds on the host");
+        return;
+    }
+    g_soundHooked = true;
+}
+
+void HushNextSound(void* creature) {
+    if (!g_soundHooked) return;
+    g_hushSource = creature;
+    ue_wrap::ufunction_hook::SetArmed(g_soundFn, &OnSound2DPre, true);
+}
+
+// The creatures whose punch is followed in the same run by a 2D sound of their own, and the cue the victim plays for it.
+// Matched up the class chain, as a child punches by its parent's graph.
+struct CueClass {
+    const wchar_t* name;
+    uint8_t cue;
+    R::FName fname;
+};
+CueClass g_cueClasses[] = {
+    {ue_wrap::profile::name::NpcClass_Krampus, coop::net::kPlayerHitCueStab, {}},
+    {ue_wrap::profile::name::NpcClass_Antibreather, coop::net::kPlayerHitCueSlap, {}},
+};
+bool g_cueNamesResolved = false;
+
+// The cue of the sound `creature`'s punch ends with; none for a creature of no listed class.
+uint8_t CueOfHitter(void* creature) {
+    if (!creature) return coop::net::kPlayerHitCueNone;
+    if (!g_cueNamesResolved) {
+        for (CueClass& c : g_cueClasses) {
+            c.fname = ue_wrap::fname_utils::StringToFName(c.name);
+            if (c.fname.ComparisonIndex == 0 && c.fname.Number == 0) return coop::net::kPlayerHitCueNone;
+        }
+        g_cueNamesResolved = true;
+    }
+    int hops = 0;
+    for (void* cls = R::ClassOf(creature); cls && hops < 16; cls = R::SuperStructOf(cls), ++hops) {
+        const R::FName& n = R::NameOf(cls);
+        for (const CueClass& c : g_cueClasses)
+            if (n.ComparisonIndex == c.fname.ComparisonIndex && n.Number == c.fname.Number) return c.cue;
+    }
+    return coop::net::kPlayerHitCueNone;
+}
+
 // HOST: the cancelled hit's delivery. Game thread (a script-gate watch).
 void DeliverToOwner(const sg::Call& c, bool punch) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
+    // A creature's own sound after its punch is the victim's: hushed here first, delivered or not, so the host never
+    // hears a hit on another player (a guest still joining, a creature not enrolled yet).
+    const uint8_t cue = punch ? CueOfHitter(c.callerObject) : coop::net::kPlayerHitCueNone;
+    if (cue != coop::net::kPlayerHitCueNone) HushNextSound(c.callerObject);
     if (!punch && DeliverMachineHit(c, coop::net::kCrematorHitVerbDamage)) return;
     // A shot actor the host made for a judged report (coop/shots/shot_hosted) is a hitter beside the creatures: its own
     // begin play calls addDamage on what it traces, and a puppet it strikes is a peer's body. Its `actor` is itself, which
@@ -370,6 +448,7 @@ void DeliverToOwner(const sg::Call& c, bool punch) {
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return;
     if (WalkerSparesPuppet(c.callerObject, slot)) return;
     coop::net::PlayerHitPayload p = punch ? BuildPunch(c) : BuildAddDamage(c);
+    p.cue = cue;
     if (hostedShot) p.sourceEid = 0;
     if (!coop::player_hit::Deliver(slot, p)) return;   // not sent: not delivered (Deliver says and counts it)
     ++g_delivered;
@@ -379,43 +458,6 @@ void DeliverToOwner(const sg::Call& c, bool punch) {
         UE_LOGI("[HIT] sent verb=%s slot=%u creature=%ls caller=%ls", punch ? "punch" : "addDamage",
                 static_cast<unsigned>(slot), R::ClassNameOf(c.callerObject).c_str(), caller.c_str());
     }
-}
-
-// HOST: the walker's timer_damage ends its hit with a 2D break_flesh_3 (pwm 6238, after the punch, unconditional on the hit's
-// branch), the walker's own sound played as a UI sound on this machine whoever it hit. A hit on a peer's puppet cancelled here
-// would still sound on the host, so a pre hook on PlaySound2D, armed by the walker's own hit relay below and cleared after that
-// call (or at the next tick), refuses that walker's one call; the victim plays the sound through kPlayerHitCueWalker. A
-// spared puppet hears none, as the game's own test spares a player lying down. Game thread.
-void* g_soundFn = nullptr;
-bool g_soundHooked = false, g_soundRefused = false;
-void* g_hushWalker = nullptr;
-uint32_t g_hushed = 0;
-
-sg::Verdict OnSound2DPre(void* /*context*/, void* source, const uint8_t* /*parms*/) {
-    if (!g_hushWalker || source != g_hushWalker) return sg::Verdict::Run;
-    g_hushWalker = nullptr;
-    ue_wrap::ufunction_hook::SetArmed(g_soundFn, &OnSound2DPre, false);
-    if (++g_hushed <= 3) UE_LOGI("player_damage: refused the walker's hit sound here -- its victim is a peer (#%u)", g_hushed);
-    return sg::Verdict::Cancel;
-}
-
-void InstallSound() {
-    if (g_soundHooked || g_soundRefused) return;
-    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowPlaySound2D);
-    if (!fn) return;
-    g_soundFn = fn.Fn();
-    if (!ue_wrap::ufunction_hook::InstallPreHook(fn, &OnSound2DPre, /*armed=*/false)) {
-        g_soundRefused = true;
-        UE_LOGE("player_damage: no pre hook on PlaySound2D -- a walker's hit on a peer sounds on the host");
-        return;
-    }
-    g_soundHooked = true;
-}
-
-void HushWalker(void* walker) {
-    if (!g_soundHooked) return;
-    g_hushWalker = walker;
-    ue_wrap::ufunction_hook::SetArmed(g_soundFn, &OnSound2DPre, true);
 }
 
 // HOST: a walker's hit names the damage verb itself, not addDamage, with no actor to carry. The peer runs its addDamage with
@@ -433,7 +475,7 @@ void DeliverWalkerDamage(const sg::Call& c) {
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return;
-    HushWalker(c.callerObject);
+    HushNextSound(c.callerObject);
     if (WalkerSparesPuppet(c.callerObject, slot)) return;
     static R::ParamOffset sDamage{L"damage"};
     coop::net::PlayerHitPayload p{};
@@ -507,6 +549,7 @@ uint32_t RefusedAchievements() { return g_achievementRefused.load(std::memory_or
 uint32_t DeliveredCount() { return g_delivered.load(std::memory_order_relaxed); }
 uint32_t FireHitsDelivered() { return g_fireDelivered.load(std::memory_order_relaxed); }
 uint32_t MirrorHitCount() { return g_mirrorHits.load(std::memory_order_relaxed); }
+uint32_t HushedSounds() { return g_hushed; }
 
 void Tick() {
     // Publish the local pawn for the interceptor's compare (GT here;
@@ -514,8 +557,8 @@ void Tick() {
     g_localPawn.store(coop::players::Registry::Get().Local(), std::memory_order_release);
     InstallSound();
     // A hit whose sound did not follow in its own call: the hush is for that call alone.
-    if (g_hushWalker) {
-        g_hushWalker = nullptr;
+    if (g_hushSource) {
+        g_hushSource = nullptr;
         ue_wrap::ufunction_hook::SetArmed(g_soundFn, &OnSound2DPre, false);
     }
     // The dmghazard probe's red: no refusal is watched, so a puppet takes damage and fire here, and

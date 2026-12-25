@@ -49,7 +49,6 @@ uint32_t g_droppedNoBody = 0;
 uint32_t g_droppedSource = 0;
 uint32_t g_failedApplies = 0;
 uint32_t g_refusedSends = 0;
-uint32_t g_cuesLost = 0;
 bool g_boneSaid = false;
 bool g_noneSaid = false;                          // the first hit with no source creature has been said
 ue_wrap::ObjKeyedCache<bool, 24> g_appliedSaid;   // the source classes whose first applied hit has been said
@@ -101,25 +100,50 @@ bool WellFormed(const coop::net::PlayerHitPayload& p) {
 
 ue_wrap::FVector Vec(const float (&v)[3]) { return ue_wrap::FVector{v[0], v[1], v[2]}; }
 
-// The hit's 2D sound, as its maker's own call plays it: the walker's timer_damage plays break_flesh_3 at full volume and pitch,
-// as a UI sound. Its class is loaded wherever a walker stands, as one must for its hit.
-void PlayCue(void* body, uint8_t cue) {
-    if (cue != coop::net::kPlayerHitCueWalker) return;
-    // The asset is read at its use, here, and held while it lives. A miss is two object-table walks, so it is remembered
+// A hit's 2D sound, as its maker's own call plays it, as a UI sound: the asset, at what volume and pitch, and what has
+// become of it here. Each asset's class is loaded wherever its maker stands, as one must for its hit.
+struct Cue {
+    uint8_t        id;
+    const wchar_t* asset;
+    const wchar_t* cls;     // the asset's class
+    float          volume;
+    float          pitch;
+    void*          sound = nullptr;  // found at its first use, held while it lives
+    uint32_t       missWorld = 0;    // the world a lookup found nothing in
+    bool           lostSaid = false;
+    uint32_t       played = 0;
+};
+Cue g_cues[] = {
+    {coop::net::kPlayerHitCueWalker, L"break_flesh_3", L"SoundWave", 1.f, 1.f},
+    {coop::net::kPlayerHitCueStab, L"stab_cue", L"SoundCue", 1.f, 1.f},
+    {coop::net::kPlayerHitCueSlap, L"impact_bodyH_slap_Cue", L"SoundCue", 1.f, 0.8f},
+};
+
+Cue* CueById(uint8_t id) {
+    for (Cue& c : g_cues)
+        if (c.id == id) return &c;
+    return nullptr;
+}
+
+void PlayCue(void* body, uint8_t id) {
+    Cue* const cue = CueById(id);
+    if (!cue) return;
+    // The asset is read at its use, here, and held while it lives. A miss is an object-table walk, so it is remembered
     // for the world it was made in: the next hit of that world does not walk again, the next world asks again.
-    static void* sSound = nullptr;
-    static uint32_t sMissWorld = 0;
     const uint32_t world = ue_wrap::world_identity::Generation();
-    if ((!sSound || !R::IsLive(sSound)) && sMissWorld != world) {
-        sSound = R::FindObject(L"break_flesh_3", L"SoundWave");
-        if (!sSound) sSound = R::FindObject(L"break_flesh_3", L"SoundCue");
-        sMissWorld = sSound ? 0 : world;
+    if ((!cue->sound || !R::IsLive(cue->sound)) && cue->missWorld != world) {
+        cue->sound = R::FindObject(cue->asset, cue->cls);
+        cue->missWorld = cue->sound ? 0 : world;
     }
-    if (!sSound || !R::IsLive(sSound)) {
-        if (++g_cuesLost == 1) UE_LOGW("player_hit: the walker's hit sound break_flesh_3 is not loaded here -- not played");
+    if (!cue->sound || !R::IsLive(cue->sound)) {
+        if (!cue->lostSaid) {
+            cue->lostSaid = true;
+            UE_LOGW("player_hit: the hit sound %ls is not loaded here -- not played", cue->asset);
+        }
         return;
     }
-    EN::PlaySound2D(body, sSound, 1.f, 1.f, 0.f, true);
+    EN::PlaySound2D(body, cue->sound, cue->volume, cue->pitch, 0.f, true);
+    ++cue->played;
 }
 
 struct ApplyScope {
@@ -228,6 +252,11 @@ bool InApply() { return g_applyDepth > 0; }
 uint32_t AppliedCount() { return g_applied; }
 
 uint32_t AppliedWalkerCount() { return g_appliedWalker; }
+
+uint32_t CuePlayedCount(uint8_t cue) {
+    const Cue* const c = CueById(cue);
+    return c ? c->played : 0;
+}
 
 uint32_t RefusedSendCount() { return g_refusedSends; }
 

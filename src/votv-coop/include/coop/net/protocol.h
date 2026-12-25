@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 398;
+inline constexpr uint16_t kProtocolVersion = 399;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -5213,7 +5213,9 @@ inline constexpr uint8_t kPlayerHitBoneCount     = 6;  // bone: None, chest, hea
 // cue: a sound the hit's maker plays in 2D beside the verb, which the host refused and the victim plays.
 inline constexpr uint8_t kPlayerHitCueNone       = 0;
 inline constexpr uint8_t kPlayerHitCueWalker     = 1;  // a walking mannequin's break_flesh_3
-inline constexpr uint8_t kPlayerHitCueCount      = 2;
+inline constexpr uint8_t kPlayerHitCueStab       = 2;  // a Krampus's stab_cue
+inline constexpr uint8_t kPlayerHitCueSlap       = 3;  // an antibreather's impact_bodyH_slap_Cue, at pitch 0.8
+inline constexpr uint8_t kPlayerHitCueCount      = 4;
 
 struct PlayerHitPayload {
     uint32_t targetElementId;  // the VICTIM's Player Element id (host-stamped)

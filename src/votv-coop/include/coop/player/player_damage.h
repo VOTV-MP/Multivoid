@@ -47,6 +47,10 @@ uint32_t DeliveredCount();
 // owner as a CrematorHit. Any thread.
 uint32_t FireHitsDelivered();
 
+// [dev], for the drill alone. The creatures' hit sounds refused on the host because their victim was a peer. Game
+// thread.
+uint32_t HushedSounds();
+
 // [dev], for the drill alone. On a client, the calls of addDamage or punch on this machine's own player
 // whose caller was a creature of a parked family and that player_hit's apply did not make: a mirror
 // that still hits. A tripwire; the call runs. Any thread.
