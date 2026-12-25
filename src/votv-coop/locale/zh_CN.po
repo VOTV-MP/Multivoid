@@ -4045,6 +4045,10 @@ msgstr "服务器列表拒绝收录这局游戏（%s）。"
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "天空变得一片漆黑，恢复后天上多了一个黑洞。"
 
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "The style is Off, so there is no plate to size."
+msgstr "样式选了“关闭”，没有名牌，也就没有大小可调。"
+
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "The tab \"%1$s\" is heard by everyone."
@@ -4295,6 +4299,10 @@ msgstr "整理会把未使用的行变成注释。"
 #: include/coop/config/config_registry_rows.inc
 msgid "Time speeds up while sleeping"
 msgstr "睡觉时时间加速"
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "To change it, press Copy to Custom."
+msgstr "要修改这一项，请点击“复制到自定义”。"
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."

@@ -56,14 +56,16 @@ using ShownFn = bool (*)(ChosenFn chosen);
 // never disabled, since a disabled slot takes no hover and the description is read on hover); a change of a row that is not
 // enabled in the state last applied stages nothing. `keepStaged`: when the row locks, the value staged for it stays (else it is
 // dropped and the widget shows what the config holds). `token`: what the row's widget shows instead of the row's own value,
-// null or empty for the own value; it points at storage that outlives the call (a literal or a table).
+// null or empty for the own value; it points at storage that outlives the call (a literal or a table). `why`: what a closed row
+// says under the pointer, above its own text, a marked msgid; null for an open row and for one with nothing to say.
 struct RowState {
     bool        shown;
     bool        enabled;
     bool        keepStaged = false;
     const char* token = nullptr;
+    const char* why = nullptr;
     constexpr bool operator==(const RowState& o) const {
-        return shown == o.shown && enabled == o.enabled && keepStaged == o.keepStaged && token == o.token;
+        return shown == o.shown && enabled == o.enabled && keepStaged == o.keepStaged && token == o.token && why == o.why;
     }
 };
 
@@ -313,6 +315,10 @@ struct Section {
     std::string nowShown[kEntryCount];
     uint8_t enabledSet[kEntryCount] = {};         // 1 enabled, 2 disabled
     std::string shownToken[kEntryCount];          // the token the widget was last filled with by a state's `token`
+    // What the row's description holds above and below its own text: the reason the last pass closed it (null: none) and what the
+    // shown choice of a combo adds.
+    const char* why[kEntryCount] = {};
+    std::wstring about[kEntryCount];
     // The game's search test per row, for the text it last ran with: a pass with the same text asks the engine nothing.
     std::wstring filterQuery;
     bool filterKnown[kEntryCount] = {};
@@ -377,6 +383,9 @@ int RowOfSlot(void* slot);
 size_t EntryNamed(const char* ident);
 // A combo whose choices say something of themselves: the row's description, then what the choice of `token` says.
 void DescribeShown(size_t index, const std::string& token);
+// The one writer of a standing row's hover text: why it is closed, its own text, what its shown choice adds; false when it
+// could not be written. (mod_settings_description.cpp.)
+bool DescribeRow(size_t index, const Entry& e);
 // The name a row shows: its msgid's translation, with what the state pass adds to it (Section::everyone, nowShown).
 std::wstring LabelOf(const Entry& e);
 // One standing row's words written again: its name and description, an act's button, a combo's choices.

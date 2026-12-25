@@ -4031,6 +4031,10 @@ msgstr ""
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "The style is Off, so there is no plate to size."
+msgstr ""
+
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "The tab \"%1$s\" is heard by everyone."
@@ -4280,6 +4284,10 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Time speeds up while sleeping"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "To change it, press Copy to Custom."
 msgstr ""
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp

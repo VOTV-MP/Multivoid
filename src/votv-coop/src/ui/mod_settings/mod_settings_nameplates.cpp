@@ -303,15 +303,22 @@ bool ElementState(const Entry& e, RowState& out) {
     size_t n = 0;
     const size_t index = static_cast<size_t>(&e - Entries(n));
     if (index == w.size) {   // open for every style but Off; closed, it keeps what is staged for it
-        out = {true, (g_inPass ? g_passId : ShownPreset()) != PS::PresetId::Off, true, nullptr};
+        const bool off = (g_inPass ? g_passId : ShownPreset()) == PS::PresetId::Off;
+        out = {true, !off, true, nullptr, off ? L10N_MARK("The style is Off, so there is no plate to size.") : nullptr};
         return true;
     }
     if (!IsElement(index)) return false;
     out = {true, true, true, nullptr};
     const PS::PresetId id = g_inPass ? g_passId : ShownPreset();
     if (id == PS::PresetId::Custom) return true;
+    // Under Off the Copy button is closed too, so there is no style to copy from: the preview's own words say why.
+    const char* const reason = id == PS::PresetId::Off ? L10N_MARK("No nameplates are shown.")
+                                                       : L10N_MARK("To change it, press Copy to Custom.");
     for (int k = 0; k < PS::kElementCount; ++k)
-        if (w.element[k] == index) out = {true, g_gateOff, true, PS::ElementToken(PS::Preset(id), static_cast<PS::Element>(k))};
+        if (w.element[k] == index) {
+            const char* const shown = PS::ElementToken(PS::Preset(id), static_cast<PS::Element>(k));
+            out = {true, g_gateOff, true, shown, g_gateOff ? nullptr : reason};
+        }
     return true;
 }
 

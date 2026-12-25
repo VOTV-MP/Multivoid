@@ -4071,6 +4071,10 @@ msgstr "Список серверов отказался публиковать 
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "Небо становится непроглядно чёрным, а потом возвращается уже с чёрной дырой."
 
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "The style is Off, so there is no plate to size."
+msgstr "В строке «Стиль» выбрано «Выкл.», поэтому таблички нет и менять размер не у чего."
+
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "The tab \"%1$s\" is heard by everyone."
@@ -4321,6 +4325,10 @@ msgstr "«Привести файл в порядок» превратит не�
 #: include/coop/config/config_registry_rows.inc
 msgid "Time speeds up while sleeping"
 msgstr "Время ускоряется во сне"
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "To change it, press Copy to Custom."
+msgstr "Чтобы изменить это, нажмите «Скопировать в «Свой»»."
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."

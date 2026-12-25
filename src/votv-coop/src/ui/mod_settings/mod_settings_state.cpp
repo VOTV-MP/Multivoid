@@ -198,6 +198,10 @@ bool ApplyStates() {
         void* const row = sec.row[i].Get();
         if (!row) continue;
         const RowState st = StateOf(entries[i], side);
+        if (st.why != sec.why[i]) {
+            sec.why[i] = st.why;
+            if (!DescribeRow(i, entries[i])) UE_LOGW("%s: the row %s's description could not be written", kTag, NameOf(entries[i]));
+        }
         // A row that has just become locked or hidden shows what the config holds, unless its state keeps the staged value.
         const bool becameLocked = !st.enabled && !sec.locked[i];
         sec.locked[i] = !st.enabled;

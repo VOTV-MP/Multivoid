@@ -290,6 +290,8 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     }
     sec.row[i].Set(row);
     sec.ctl[i].Set(ctl);
+    sec.why[i] = nullptr;   // a new widget holds the row's own text
+    sec.about[i].clear();
     if (!HasValue(e)) return BuildValueless(e, row, ctl, why);
     return e.kind != Kind::Picture || profile::BuildPicture(i, e, row, ctl, changed, why);
 }
@@ -374,8 +376,8 @@ void RelabelEntry(size_t i, const Entry& e) {
     if (!row || !ctl) return;
     std::string token;   // a combo's selection, read while its choices still read as they were filled
     const bool combo = e.kind == Kind::Combo && WidgetToken(i, token);
-    bool ok = FIO::WriteTextProperty(row, L"name", LabelOf(e).c_str()) &&
-              FIO::WriteTextProperty(row, L"description", Wide(l10n::T(e.desc)).c_str());
+    sec.about[i].clear();   // the combo's refill below says it again in the new language
+    bool ok = FIO::WriteTextProperty(row, L"name", LabelOf(e).c_str()) && DescribeRow(i, e);
     if (e.kind == Kind::Action) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
     if (!ok || !calls::Void(row, nullptr, L"beginCalc")) UE_LOGW("%s: the row %s could not be relabelled", kTag, NameOf(e));
     // beginCalc shows a slider row's value box again, which a meter keeps closed to the pointer.
@@ -400,12 +402,11 @@ size_t EntryNamed(const char* ident) {
 void DescribeShown(size_t i, const std::string& token) {
     size_t n = 0;
     const Entry* entries = Entries(n);
-    void* const row = i < n ? Sec().row[i].Get() : nullptr;
-    if (!row) return;
+    if (i >= n || !Sec().row[i].Get()) return;
     for (const Option& o : g_options[i]) {
         if (o.token != token || o.about.empty()) continue;
-        if (!FIO::WriteTextProperty(row, L"description", (Wide(l10n::T(entries[i].desc)) + o.about).c_str()))
-            UE_LOGW("%s: the row %s's description could not be written", kTag, NameOf(entries[i]));
+        Sec().about[i] = o.about;
+        if (!DescribeRow(i, entries[i])) UE_LOGW("%s: the row %s's description could not be written", kTag, NameOf(entries[i]));
         return;
     }
 }

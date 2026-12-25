@@ -3103,6 +3103,9 @@ msgstr "[[The server list refused to list this game (%s).]]"
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "[[The sky goes pitch black, then comes back with a black hole in it.]]"
 
+msgid "The style is Off, so there is no plate to size."
+msgstr "[[The style is Off, so there is no plate to size.]]"
+
 #, c-format
 msgid "The tab \"%1$s\" is heard by everyone."
 msgstr "[[The tab \"%1$s\" is heard by everyone.]]"
@@ -3293,6 +3296,9 @@ msgstr "[[Tidy up turns the lines that are not in use into comments.]]"
 
 msgid "Time speeds up while sleeping"
 msgstr "[[Time speeds up while sleeping]]"
+
+msgid "To change it, press Copy to Custom."
+msgstr "[[To change it, press Copy to Custom.]]"
 
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "[[To host again, leave to the main menu, open Start game and press Host this game.]]"
