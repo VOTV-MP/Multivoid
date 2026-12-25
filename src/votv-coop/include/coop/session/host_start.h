@@ -28,7 +28,7 @@ void SayOpenPort(uint16_t port);
 // The Config a host starts with, chosen from the master's answer to its announce. Hosting never depends on a reachable master (MTA
 // precedent: the server runs regardless of the master list), so all three ways start a session: DIRECT hosts a plain LanDirect
 // UDP listen on `port`; AUTO with the announce ok takes the master's P2P Config; AUTO with no answer falls back to a LanDirect
-// listen on `port`.
+// listen on `port`, which the start refuses when the player chose the relay (net.ice).
 net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uint16_t port,
                               net::online_services::Origin masterOrigin);
 
@@ -46,7 +46,8 @@ net::Refusal PreArmRefusal(bool direct, bool listed);
 //     Open port host whose announce is not made (online services off, the master unreachable or refusing) plays on, joinable by
 //     address, and the announce is kept for a Retry, for Online services coming on, or for a Show tick;
 //   - otherwise the announce runs on a worker, the master's answer chooses the Config (HostSessionConfig, with the dead-master
-//     LanDirect fallback) and the start is queued, hidden after the announce when not `listed`.
+//     LanDirect fallback) and the start is queued, hidden after the announce when not `listed`. An Automatic host whose player
+//     chose the relay (net.ice) has no such fallback: it is refused, since an open port shows the address.
 // `locked` with an empty `password` hosts open and says so. The start is queued with the world's generation (QueueStart), so a
 // player who left the world meanwhile starts nothing. A refusal (this build's substrate, a lobby action in flight, the ICE policy on
 // the chosen Config, a held UDP port for a direct listen) is said through host_notice and ends any lobby it announced; the world stays single player. With online

@@ -213,8 +213,14 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
             net::Config cfg = HostSessionConfig(info, direct, port, slots::OriginOf(masterUrl));
             cfg.lobbyPassword = lobbyPw;
             // Refused before anything is said of the listing or the address: an Automatic host falling back to a held port
-            // says that, not "hosting by address".
-            if (const net::Refusal r = StartRefusal(cfg); r.code != net::EndReason::None) {
+            // says that, not "hosting by address"; and one whose player chose the relay does not fall back at all, since an open
+            // port, and the announce kept for it, would give out the address.
+            net::Refusal r;
+            if (!direct && !info.ok)
+                r = net::OpenFallbackRefusal(net::ResolveIcePolicy(), info.servicesOff,
+                                             info.refusedStatus != 0 ? host_notice::RefusalWord(info) : std::string());
+            if (r.code == net::EndReason::None) r = StartRefusal(cfg);
+            if (r.code != net::EndReason::None) {
                 LogRefusal(r);
                 host_notice::SayCouldNotStart(r);
                 host_code::AnnounceStepFinished(/*skipped=*/false);
@@ -319,13 +325,13 @@ uint16_t PlayerListenPort() {
 // (MTA precedent: the server runs regardless of the master list), so all three ways start a session: DIRECT hosts a plain
 // LanDirect UDP listen on `port` (announced with that port: the master records conn="direct" and the announce's source
 // address, and /v1/join hands joiners "ip:port"); AUTO with the announce ok takes the master's P2P Config; AUTO with no answer
-// falls back to a LanDirect listen on `port`.
+// falls back to a LanDirect listen on `port`, which StartLatched refuses when the player chose the relay (net.ice).
 net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uint16_t port, net::online_services::Origin masterOrigin) {
     if (!direct && info.ok) return hs::LobbyP2PConfig(net::Role::Host, info, masterOrigin);
-    // AUTO with no answer from the master falls back to a LanDirect listen, unconditionally: a joiner needs the host's `gen:`
-    // identity to dial a P2P host, that identity is published by /v1/join alone, and nothing else writes net.host_identity, so
-    // an unlisted P2P host is unreachable even with a healthy signaling server. LanDirect stays reachable with no master
-    // alive, through the Join by IP box that ships.
+    // AUTO with no answer from the master falls back to a LanDirect listen: a joiner needs the host's `gen:` identity to dial a
+    // P2P host, that identity is published by /v1/join alone, and nothing else writes net.host_identity, so an unlisted P2P host
+    // is unreachable even with a healthy signaling server. LanDirect stays reachable with no master alive, through the Join by IP
+    // box that ships.
     net::Config cfg;
     cfg.role = net::Role::Host;
     cfg.topology = net::Topology::LanDirect;

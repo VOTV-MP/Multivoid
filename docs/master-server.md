@@ -110,7 +110,8 @@ A player's `net.ice` says what peers see of their address (`coop/net/ice_policy.
 default, offers every candidate, and `relay` only the TURN relay's, so a peer sees the relay's
 address instead. A relay-only player is refused a direct join, since a direct dial shows the host
 their address, and a brokered session with no TURN server; hosting direct still publishes the
-host's address, since a direct listen has no candidates to choose. Any other value, and a
+host's address, since a direct listen has no candidates to choose. An Automatic host the master does
+not take falls back to a direct listen under `all` and is refused under `relay`, with the reason `[V]`. Any other value, and a
 `multivoid.ini` that cannot be read (unless the environment twin `VOTVCOOP_NET_ICE` sets a valid
 value, which answers first), refuse every brokered session and every direct join rather than fall
 back to `all`. Each refusal is decided when the session starts, under its own code

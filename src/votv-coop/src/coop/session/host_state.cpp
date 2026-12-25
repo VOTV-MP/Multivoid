@@ -13,6 +13,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 
+#include <cstring>
 #include <exception>
 #include <mutex>
 #include <thread>
@@ -292,6 +293,15 @@ std::string CouldNotStartText(const net::Refusal& r) {
     // A save another game hosts is said by its own sentence, in place of a connection code.
     if (r.code == net::EndReason::CouldNotStart && r.detail == net::kSaveHostedElsewhereDetail)
         return l10n::T("Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save.");
+    // An Automatic host whose player chose the relay and whose game the server list did not take: why, and what the player can do.
+    if (r.code == net::EndReason::CouldNotStart && r.detail == net::kRelayListSilentDetail)
+        return l10n::T("Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection.");
+    if (r.code == net::EndReason::CouldNotStart && r.detail.rfind(net::kRelayListRefusedDetail, 0) == 0) {
+        l10n::Fmt(text, sizeof(text),
+                  l10n::T("Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."),
+                  r.detail.c_str() + std::strlen(net::kRelayListRefusedDetail));
+        return text;
+    }
     if (r.detail.empty())
         l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: [%1$s] %2$s"), info.id, l10n::T(info.text));
     else

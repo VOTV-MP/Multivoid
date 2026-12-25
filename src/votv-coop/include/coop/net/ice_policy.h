@@ -39,6 +39,12 @@ IcePolicy ResolveIcePolicy();
 // it governs; relay-only refuses a P2P session with no TURN server, and any direct dial.
 Refusal IcePolicyRefusal(const IcePolicy& policy, const Config& cfg);
 
+// The refusal an Automatic host owes when the master did not take its game and a direct listen is all that is left, or None.
+// The player asked for no open port, so relay-only refuses it here, where a listen the player chose is left alone; an
+// unreadable policy refuses it too. The reason says why the master did not take the game: Online services off, `refusedWord`
+// when it said no, or no answer when that is empty.
+Refusal OpenFallbackRefusal(const IcePolicy& policy, bool servicesOff, const std::string& refusedWord);
+
 // The refusal for a session whose config came from our master's answer (Config::usesOnlineServices)
 // while the online services switch is off: OnlineServicesOff, else None. Read at every start, beside
 // IcePolicyRefusal; a session that already runs is not asked again.

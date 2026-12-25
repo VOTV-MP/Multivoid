@@ -126,6 +126,9 @@ constexpr int kLast = 127;
 static_assert(V(EndReason::kTransportLast) <= kLast, "the code range is 1..127");
 static_assert(k_ESteamNetConnectionEnd_App_Min + kLast <= k_ESteamNetConnectionEnd_App_Max,
               "every code must fit the transport's application range");
+// A family that grows past its range takes the next one's codes, and the first row found would then speak for both.
+static_assert(V(EndReason::kJoinerLast) < V(EndReason::kHostFirst) && V(EndReason::kHostLast) < V(EndReason::kTransportFirst),
+              "a family of codes runs into the next one");
 // Every enumerator has a row: the families are contiguous, so the row count is the sum of the
 // three spans (the self-test below rules out a duplicated code, which is the other way to reach
 // this count).

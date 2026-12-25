@@ -64,6 +64,13 @@ Refusal IcePolicyRefusal(const IcePolicy& policy, const Config& cfg) {
     return {};
 }
 
+Refusal OpenFallbackRefusal(const IcePolicy& policy, bool servicesOff, const std::string& refusedWord) {
+    if (!policy.readable) return {EndReason::IcePolicyUnreadable, UnreadableDetail(policy)};
+    if (!policy.relayOnly) return {};
+    if (servicesOff) return {EndReason::OnlineServicesOff, {}};
+    return {EndReason::CouldNotStart, refusedWord.empty() ? std::string(kRelayListSilentDetail) : kRelayListRefusedDetail + refusedWord};
+}
+
 Refusal OnlineServicesRefusal(const Config& cfg) {
     if (!OnlineServicesRefused(cfg.usesOnlineServices, online_services::On())) return {};
     return {EndReason::OnlineServicesOff, {}};
@@ -153,6 +160,28 @@ bool RunIcePolicySelftest() {
         if (got.detail == d.want) { ++pass; continue; }
         UE_LOGW("ice-policy selftest: %s printed as '%s', expected '%s'", d.what,
                 got.detail.c_str(), d.want.c_str());
+    }
+    // An Automatic host the master did not take: only `all` may go on to an open port.
+    struct Fallback { const char* what; Pol pol; bool servicesOff; const char* word; EndReason want; const char* detail; };
+    static const Fallback kFallback[] = {
+        {"unreadable fallback",         Unreadable, false, "",        kJ28,                         nullptr},
+        {"relay fallback, no answer",   Relay,      false, "",        EndReason::CouldNotStart,     "relay_list_silent"},
+        {"relay fallback, refused",     Relay,      false, "blocked", EndReason::CouldNotStart,     "relay_list_refused=blocked"},
+        {"relay fallback, services off", Relay,     true,  "",        EndReason::OnlineServicesOff, ""},
+        {"all fallback, no answer",     All,        false, "",        kNone,                        ""},
+        {"all fallback, refused",       All,        false, "blocked", kNone,                        ""},
+        {"all fallback, services off",  All,        true,  "",        kNone,                        ""},
+    };
+    for (const Fallback& f : kFallback) {
+        ++total;
+        IcePolicy p;
+        p.readable = f.pol != Unreadable;
+        p.relayOnly = f.pol == Relay;
+        const Refusal got = OpenFallbackRefusal(p, f.servicesOff, f.word);
+        if (got.code == f.want && (!f.detail || got.detail == f.detail)) { ++pass; continue; }
+        UE_LOGW("ice-policy selftest: '%s' -> %s (%s), expected %s", f.what,
+                got.code == kNone ? "none" : Describe(got.code).id, got.detail.c_str(),
+                f.want == kNone ? "none" : Describe(f.want).id);
     }
     // The online-services latch: refused only for a latched session while the switch is off.
     struct Latch { bool latched, on, want; };

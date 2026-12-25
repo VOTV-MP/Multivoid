@@ -1377,6 +1377,15 @@ msgstr "Не удалось запустить мультиплеер: это с
 msgid "Could not start multiplayer: another host action is still running."
 msgstr "Не удалось запустить мультиплеер: другое действие хоста ещё выполняется."
 
+#: src/coop/session/host_state.cpp
+msgid "Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection."
+msgstr "Не удалось запустить мультиплеер: список серверов не ответил, поэтому игру можно запустить, только показав ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Попробуйте через минуту или измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
+
+#: src/coop/session/host_state.cpp
+#, c-format
+msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
+msgstr "Не удалось запустить мультиплеер: список серверов отклонил эту игру (%s), поэтому её можно запустить, только показав ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Чтобы всё же создать игру, измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
+
 #: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
 msgstr "Не удалось начать это подключение -- уже выполняется другое действие."
