@@ -210,7 +210,9 @@
 #include "coop/props/pack_trash_intent.h"
 #include "coop/interactables/verb_lanes.h"  // the interactable lanes on a device's own verbs, at the script gate
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
-#include "coop/creatures/served_player.h"  // a robot the host runs for a client reads that client as its player
+#include "coop/creatures/served_player.h"  // an actor the host runs for a client reads that client as its player
+#include "coop/world/storm_target.h"       // one lightning roll, one player
+#include "coop/world/weather_lightning.h"  // one strike for every player, a show only on a client
 #include "coop/items/broom_push.h"
 #include "coop/props/trash_pile_sync.h"
 #include "coop/save/save_block.h"
@@ -290,6 +292,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::shots::Install(&session);  // the guns' fire-body watches, both roles, from the load window on
     coop::explosion_sync::Install(&session);  // the birth seam on every Blueprint deferred spawn: a client's own explosions dissolve, from the load window on; also the request lane's session and client watches
     coop::explosion_parking::Install(&session);  // the explosion copy's parking watches: the four verbs, the rune check, the force narrowing (client session only)
+    coop::weather_lightning::Install(&session);  // a strike a joiner's own load bears must not run whole: the mute, from the load window on
     coop::world_load_episode::InstallReplayWatch(session);
     coop::trash_native_hold::Install(&session);  // the join load's clumps held still at their spawn: a catch installed with the world would arm after the load
     coop::spawner_roll_intent::Install(&session);  // a client's spawner rolls refused at birth, from the load window on
@@ -440,6 +443,7 @@ void Install(coop::net::Session& session) {
     coop::kerfur_entity::SetSession(&session);  // the stable-KerfurId authority table: the session for the host id-allocation role gate and the broadcasts
     coop::kerfur_convert::Install(&session);  // host-authoritative kerfur on/off conversion (a client's verb refused -> request; the host's verb converges at its return)
     coop::served_player::Install(&session);  // HOST: the player-0 read seams the next two lanes serve through
+    coop::storm_target::Install(&session);  // HOST: each lightning roll around one player
     coop::kerfus_lanes::Install(session);  // the plain kerfur: a client refuses its brain and its verbs, the host sends its state
     coop::kerfur_command::Install(&session);  // host-authoritative kerfur menu relay, serving the requester
     coop::kerfur_command_seat::Install(&session);  // the actionName watch: a relayed radial command is cancelled where it is picked and sent to the host (CLIENT) or handed back (HOST)

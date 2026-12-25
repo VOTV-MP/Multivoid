@@ -1,18 +1,16 @@
-// coop/creatures/served_player.h -- a robot the host runs for a client answers its player-0 reads with that
+// coop/creatures/served_player.h -- an actor the host runs for a client answers its player-0 reads with that
 // client's puppet (HOST).
 //
-// The kerfurs' brains run on the host alone and read "the player" as player 0, the host. A lane that knows
-// whom its robot serves -- kerfus_follow: whoever turned it on; kerfur_command: whoever gave the command --
-// records it here with the seams its robot reads through, and those reads answer that player's puppet: the
-// plain kerfur's GetPlayerCharacter(0) and GetPlayerPawn(0), the Omega's GetPlayerPawn(0) and the disc
-// insert's lib.getMainPlayer(), told at the script-body gate by the variable the insert writes; the natives
-// by post-hooks whose source is the calling robot. Each seam is armed only while a record needs it, and a
-// robot is recorded only while all its seams can answer. Which read is which, and which stay the host's:
-// docs/coop-dispatch-visibility.md. A walking mannequin going for a client is served the same way, for its tick's
-// read of the player's ragdoll and its hit: coop/creatures/walker_target records it against its target. This module
-// writes nothing on the puppet: its hand is written only by coop/player/hand_carry, for the span of a get_reports that
-// carries the client's disc. A get_reports with no disc finds the hand empty and gets the game's own refusal hint,
-// which the host routes to that client. Game thread.
+// Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom
+// it serves -- kerfus_follow, kerfur_command, walker_target (a walking mannequin's tick and hit) and
+// coop/world/storm_target (the outside church, for the one call of its lightning roll) -- records it here with the
+// seams it reads through, and those reads answer that player's puppet: GetPlayerCharacter(0), GetPlayerPawn(0) and
+// the Omega disc insert's lib.getMainPlayer(), told at the script-body gate by the variable the insert writes; the
+// natives by post-hooks whose source is the calling actor. Each seam is armed only while a record needs it, and an
+// actor is recorded only while all its seams can answer. Which read is which, and which stay the host's:
+// docs/coop-dispatch-visibility.md. This module writes nothing on the puppet: its hand is written only by
+// coop/player/hand_carry, for the span of a get_reports that carries the client's disc. A get_reports with no disc
+// finds the hand empty and gets the game's own refusal hint, which the host routes to that client. Game thread.
 
 #pragma once
 
@@ -60,5 +58,8 @@ void OnPeerLeft(uint8_t slot);
 
 // Session end: every record goes and every seam is disarmed.
 void OnDisconnect();
+
+// How many player-0 reads were answered with a served client this session, for the drills. Game thread.
+unsigned long long Answered();
 
 }  // namespace coop::served_player

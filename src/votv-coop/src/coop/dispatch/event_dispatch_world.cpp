@@ -473,10 +473,8 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         break;
     }
     case net::ReliableKind::LightningStrike: {
-        // The discrete lightning strike: the host's POST observer on the deferred spawn caught a
-        // strike spawn (a blueprint-internal spawn inside the cycle's lightning timer) and
-        // broadcast its world location. The client suppressed its own lightning timer through the
-        // interceptor, so no local strike happened; this packet drives the visual.
+        // A lightning strike of the host's world, sent as its begin play left it on the ground: the client
+        // bears its own copy there, a show only (coop/world/weather_lightning).
         if (msg.payloadLen < sizeof(net::LightningStrikePayload)) {
             UE_LOGW("event_feed: LightningStrike payload too short (%zu < %zu)",
                     static_cast<size_t>(msg.payloadLen), sizeof(net::LightningStrikePayload));

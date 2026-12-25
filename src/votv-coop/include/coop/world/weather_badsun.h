@@ -27,7 +27,7 @@ namespace coop::net { class Session; struct BadSunPayload; }
 namespace coop::weather_badsun {
 
 // Cache the session, before weather_sync's install latch: a client's payload that arrives while that latch still
-// waits is kept, not dropped as sessionless. Called first in weather_sync::Install, as weather_lightning::SetSession is.
+// waits is kept, not dropped as sessionless. Called first in weather_sync::Install.
 void SetSession(coop::net::Session* session);
 
 // Once, watch `Spawn Bad Sun` and badSun_C's `remove` at the script gate. Called from weather_sync::Install on every

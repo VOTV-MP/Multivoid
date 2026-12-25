@@ -255,6 +255,8 @@ void Unserve(void* robot) {
     if (g_records.erase(robot)) UpdateArm();
 }
 
+unsigned long long Answered() { return g_answered; }
+
 uint8_t ServedSlot(void* robot) {
     auto it = g_records.find(robot);
     if (it == g_records.end() || !R::IsLiveByIndex(robot, it->second.idx)) return coop::players::kPeerIdHost;

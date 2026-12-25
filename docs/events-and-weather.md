@@ -50,21 +50,30 @@ client that joins mid-flip gets the black hole at its join (the drill's first ri
 
 ### Weather
 
-One actor owns the weather: its scheduler timers for rain, lightning, fog, super fog and
-permanent rain, a dozen state fields, and the mutator functions everything else calls. On the
-host, observers on the five scheduler functions read the state after each fires, dedupe it by
-hash and broadcast it on change and at a joiner's connect (`coop/world/weather_sync`). On a
-client the same five scheduler bodies are cancelled before they run, so the client never rolls
-"rain now", and a received state is applied through the mutator functions rather than field
-writes, because the snow function alone has dozens of Blueprint listeners (`coop/world/weather_rain`).
+One actor owns the weather: its scheduler timers for rain, fog, super fog and permanent rain,
+a dozen state fields, and the mutator functions everything else calls. On the host, observers on
+the four scheduler functions read the state after each fires, dedupe it by hash and broadcast it
+on change and at a joiner's connect (`coop/world/weather_sync`). On a client the same four
+scheduler bodies are cancelled before they run, so the client never rolls "rain now", and a
+received state is applied through the mutator functions rather than field writes, because the
+snow function alone has dozens of Blueprint listeners (`coop/world/weather_rain`). The actor's
+lightning timer only flashes the sky and nothing in the game starts it `[RD]`, so no lane takes it.
+
+A lightning strike is a transient actor that the world's sources bear from their own Blueprint
+graphs, so the script-body gate watches the strike's own begin play on both roles
+(`coop/world/weather_lightning`). The host sends where its begin play put it. On a client every
+strike, the host's copy or one the client's own game bore, begins with the game's two switches for
+a strike's damage and blast written (`ue_wrap/world/lightning_strike`), so it is bolt, light,
+sound and flash only; the client takes the blast once, from the host's explosion `[?]`. The outside
+church's roll that throws a storm's strikes is the host's too, and it is thrown around one player
+picked per roll, so the rate stays one world's (`coop/world/storm_target`); a client's own roll is
+refused `[?]`.
 
 Fog is not a flag: the enable flags are config gates, and the active fog is an actor (the rolling
 fog controller, the super fog) that ramps the height-fog density over its own duration and
-destroys itself; the host mirrors the actor's life (`coop/world/weather_fog`). A lightning
-strike is a transient actor; the host observes its spawn and sends the location
-(`coop/world/weather_lightning`). The red sky is a story event actor that the clock's hour pulse
-toggles at noon on every peer -- a living one ends, else a one-percent roll starts one --
-dispatched inside the Blueprint, where the script-body gate still sees the toggle: the host sends
+destroys itself; the host mirrors the actor's life (`coop/world/weather_fog`). The red sky is a
+story event actor that the clock's hour pulse toggles at noon on every peer -- a living one ends,
+else a one-percent roll starts one -- dispatched inside the Blueprint, where the script-body gate still sees the toggle: the host sends
 its red sky as each toggle leaves it, and a client refuses its own and runs the host's through
 the same toggle (`coop/world/weather_redsky`). The Bad Sun is a story event actor too, but every
 peer runs its own copy by the shared clock and the harm is local: its widget traces from the local
@@ -525,7 +534,7 @@ run is re-sent while it flies; the pyramid's gather in flight
 is re-sent after its mirrors exist; the alarm's current flag is sent unconditionally, and the
 joiner runs the native trigger, which is idempotent against a save that already carried it.
 Emails are seeded as a delta against the blob instant; the task state is sent at the ready
-edge. A one-shot cue a joiner was not present for is missed, by definition. The basement's flood is not one: every pipe's
+edge. A one-shot cue a joiner was not present for is missed, by definition, and so is a lightning strike. The basement's flood is not one: every pipe's
 bit and the flood's level are sent to the joiner at its ready edge, and the host's changes follow `[?]`
 (`coop/dev/flood_drill`, arm `join`: a client that leaves a rising flood and comes back reads the host's pipes and level).
 
@@ -548,6 +557,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | The ball appears above the host's camera, and Joel's roll looks for a player at the radio tower's top on the host, so both follow the game's player 0, which is the host | `[RD]` the gamemode's `ufo_ball` and `ufo_joel` |
 | A joiner's UFO copy starts its flight from the beginning, so it trails the host's by the time the UFO had flown | `[?]` `coop/world/ufo_sync` |
 | Trigger-volume fires (a bed event, a scare a player walks into) run per peer, as the single-player design intends | `[V]` by design, not a gap |
+| A strike a client's own game bears (its lightning rod, a zeus bolt, the lightning tool, the stolas protection volume) is a show for that client alone: it does no damage there and no other player sees it | `[?]` `coop/world/weather_lightning` |
 | Only the pyramid and the alarm have had the one-event-at-a-time pass; every other event rides the generic lanes on the per-row replay policy | `[V]` `coop/world/event_fire_sync`, the replay allowlist |
 
 ## Code map
@@ -555,7 +565,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | Concept | Files |
 |---|---|
 | the clock and the sky | `coop/world/time_sync`, `coop/world/day_edge`, `coop/world/sky_sync`, `ue_wrap/world/daynightcycle`, `ue_wrap/world/profile`, `ue_wrap/world/event_list`, `ue_wrap/world/skysphere` |
-| weather | `coop/world/weather_sync`, `coop/world/weather_rain`, `coop/world/weather_fog`, `coop/world/weather_lightning`, `coop/world/weather_redsky`, `coop/world/weather_badsun`, `coop/world/weather_event_births`, `ue_wrap/world/directionalwind`, `ue_wrap/world/bad_sun` |
+| weather | `coop/world/weather_sync`, `coop/world/weather_rain`, `coop/world/weather_fog`, `coop/world/weather_lightning`, `coop/world/storm_target`, `coop/world/weather_redsky`, `coop/world/weather_badsun`, `coop/world/weather_event_births`, `ue_wrap/world/directionalwind`, `ue_wrap/world/bad_sun`, `ue_wrap/world/lightning_strike` |
 | the world's holidays | `coop/world/holiday_sync`, `ue_wrap/world/game_mode` (the four flags), `ue_wrap/devices/atv` (an ATV's `april1st`); `coop/dev/holiday_drill` |
 | fireflies and the spawners | `coop/world/firefly_sync`, `coop/world/spawn_authority` |
 | events | `coop/world/event_fire_sync`, `coop/world/event_active_sync`, `coop/world/creature_event_relay`, `coop/world/event_cue_sync`, `coop/world/vent_crawler_sync`, `coop/dev/event_trigger` |
@@ -569,4 +579,4 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the Cookier | `coop/world/cookier_sync` |
 | sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
-| tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_vent_crawler.cpp`; the pyramid drill, `coop/dev/pyramid_drill`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |
+| tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_vent_crawler.cpp`; the pyramid drill, `coop/dev/pyramid_drill`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the lightning strike drill, `coop/dev/strike_drill` (`strike_drill`, red arms in `strike_red`; its rig proof is owed `[?]`); the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |

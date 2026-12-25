@@ -45,7 +45,6 @@ namespace GT = ue_wrap::game_thread;
 // menu and live for the process (coop/dev/class_lifetime_probe measures it), so these and the
 // registrations on them hold across a world change.
 UE_FACT_FN(kRowTimerRain, "weather_sync", L"daynightCycle_C", L"timerRain", Declared);
-UE_FACT_FN(kRowTimerLightning, "weather_sync", L"daynightCycle_C", L"timerLightning", Declared);
 UE_FACT_FN(kRowFogEvent, "weather_sync", L"daynightCycle_C", L"fogEvent", Declared);
 UE_FACT_FN(kRowSuperFogEvent, "weather_sync", L"daynightCycle_C", L"superFogEvent", Declared);
 UE_FACT_FN(kRowPermaRainTimer, "weather_sync", L"daynightCycle_C", L"permaRain_timer", Declared);
@@ -55,7 +54,6 @@ UE_FACT_FN(kRowIntComsTriggerSnow, "weather_sync", L"daynightCycle_C", L"intComs
 UE_FACT_FN(kRowChangeWindOrigin, "weather_sync", L"directionalWind_C", L"changeWindOrigin", Declared);
 
 ue_wrap::facts::Resolved g_timerRainFn;
-ue_wrap::facts::Resolved g_timerLightningFn;
 ue_wrap::facts::Resolved g_fogEventFn;
 ue_wrap::facts::Resolved g_superFogEventFn;
 ue_wrap::facts::Resolved g_permaRainTimerFn;
@@ -66,9 +64,6 @@ ue_wrap::facts::Resolved g_permaRainTimerFn;
 ue_wrap::facts::Resolved g_causeRainFn;
 ue_wrap::facts::Resolved g_setRainPropertiesFn;
 ue_wrap::facts::Resolved g_intComsTriggerSnowFn;
-
-// Lightning needs no echo-suppress flag: only the host registers the spawn observer, so a
-// client's Apply broadcasts nothing, and event_feed drops LightningStrike on the host.
 
 bool g_installed = false;
 bool g_observersRegistered = false;     // host POST observers
@@ -81,7 +76,7 @@ bool g_interceptorsRegistered = false;  // client PRE interceptors
 // without re-registration and a disconnected client's wind resumes rolling.
 std::atomic<bool> g_windIsClient{false};
 
-// The fire-time gate for the five scheduler interceptors, the same shape: interceptors live for
+// The fire-time gate for the four scheduler interceptors, the same shape: interceptors live for
 // the process, so an unconditional body left an ex-client suppressing its own weather after
 // disconnect, and a client-only registration left a process that hosted first unsuppressed as a
 // later client. True only while connected as a client.
@@ -222,7 +217,7 @@ void OnSchedulerPost(void* self, void* function, void* /*params*/) {
             static_cast<unsigned long long>(storeSig));
 }
 
-// The client's PRE interceptor on the five schedulers.
+// The client's PRE interceptor on the four schedulers.
 
 bool OnSchedulerPreSuppress(void* /*self*/, void* /*params*/) {
     // True skips the UFunction body. Gated on the connected-as-client atomic: the host and an idle
@@ -259,7 +254,6 @@ bool TryResolveAllFunctions() {
     struct Entry { const ue_wrap::facts::Function* row; ue_wrap::facts::Resolved* out; };
     Entry sched[] = {
         { &kRowTimerRain,       &g_timerRainFn       },
-        { &kRowTimerLightning,  &g_timerLightningFn  },
         { &kRowFogEvent,        &g_fogEventFn        },
         { &kRowSuperFogEvent,   &g_superFogEventFn   },
         { &kRowPermaRainTimer,  &g_permaRainTimerFn  },
@@ -279,10 +273,10 @@ bool TryResolveAllFunctions() {
         if (*e.out) { ++mResolved; continue; }
         if (const ue_wrap::facts::Resolved fn = ue_wrap::facts::ResolveOn(*e.row, cls)) { *e.out = fn; ++mResolved; }
     }
-    // All five schedulers (broadcast and suppression) and all three mutator targets.
-    if (sResolved == 5 && mResolved == 3) return true;
+    // All four schedulers (broadcast and suppression) and all three mutator targets.
+    if (sResolved == 4 && mResolved == 3) return true;
     s_refused = true;
-    UE_LOGE("weather: %d/5 schedulers and %d/3 mutators resolved on %ls -- the weather lane stays off",
+    UE_LOGE("weather: %d/4 schedulers and %d/3 mutators resolved on %ls -- the weather lane stays off",
             sResolved, mResolved, P::name::DaynightCycleClass);
     return false;
 }
@@ -298,8 +292,7 @@ uint32_t WindRollSuppressed() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    // The Bad Sun lane holds its session from the first call, as the lightning lane does (below), so a payload
-    // in the latch's wait is kept.
+    // The Bad Sun lane holds its session from the first call, so a payload in the latch's wait is kept.
     coop::weather_badsun::SetSession(session);
 
     // The wind interceptor sits above the cycle-gated early-out: the directionalWind class may load
@@ -329,14 +322,9 @@ void Install(coop::net::Session* session) {
         }
     }
 
-    // Lightning sits above the early-outs too, and the latch does not wait on it: the host observes
-    // BeginDeferredActorSpawnFromClass (a POST observer; nothing to cancel, the client never spawns
-    // lightning locally since timerLightning is suppressed) and broadcasts the strike, and a client
-    // resolves the spawn path its Apply uses. Either happens whenever the strike class is listed:
-    // one index lookup until then, O(1) once settled.
-    coop::weather_lightning::SetSession(session);
-    if (session && session->role() == coop::net::Role::Host) coop::weather_lightning::RegisterHostObserver();
-    else if (session) coop::weather_lightning::TryResolve();
+    // Lightning sits above the early-outs too, and the latch does not wait on it: a strike's begin play is
+    // watched by name, so it holds from the class's first body, on a host and on a client.
+    coop::weather_lightning::Install(session);
 
     if (g_installed) return;
 
@@ -353,15 +341,14 @@ void Install(coop::net::Session* session) {
         int n = 0;
         struct Tgt { const ue_wrap::facts::Resolved* fn; const ue_wrap::facts::Function* row; };
         const Tgt all[] = {
-            // The five schedulers carry the organic, timer-rolled changes.
+            // The four schedulers carry the organic, timer-rolled changes.
             { &g_timerRainFn,       &kRowTimerRain },
-            { &g_timerLightningFn,  &kRowTimerLightning },
             { &g_fogEventFn,        &kRowFogEvent },
             { &g_superFogEventFn,   &kRowSuperFogEvent },
             { &g_permaRainTimerFn,  &kRowPermaRainTimer },
             // The three mutators carry the changes that bypass the schedulers (a story event
             // calling causeRain or intComs_triggerSnow, a dev command calling setRainProperties).
-            // One callback for all eight: it reads the post-mutation state and dedupes.
+            // One callback for all seven: it reads the post-mutation state and dedupes.
             { &g_causeRainFn,          &kRowCauseRain },
             { &g_setRainPropertiesFn,  &kRowSetRainProperties },
             { &g_intComsTriggerSnowFn, &kRowIntComsTriggerSnow },
@@ -380,21 +367,21 @@ void Install(coop::net::Session* session) {
             ++n;
         }
         g_observersRegistered = true;
-        UE_LOGI("weather: HOST POST observers registered on %d/8 UFunctions "
-                "(5 schedulers + 3 mutators)", n);
+        UE_LOGI("weather: HOST POST observers registered on %d/7 UFunctions "
+                "(4 schedulers + 3 mutators)", n);
     }
 
     // Registered on both roles, since an interceptor can only be added, never removed, and the
     // installed latch is per process; the body gates at fire time.
     if (!g_interceptorsRegistered) {
         int n = 0;
-        const ue_wrap::facts::Resolved* targets[] = { &g_timerRainFn, &g_timerLightningFn, &g_fogEventFn,
-                                                      &g_superFogEventFn, &g_permaRainTimerFn };
+        const ue_wrap::facts::Resolved* targets[] = { &g_timerRainFn, &g_fogEventFn, &g_superFogEventFn,
+                                                      &g_permaRainTimerFn };
         for (const ue_wrap::facts::Resolved* t : targets) {
             if (*t && GT::RegisterInterceptor(*t, &OnSchedulerPreSuppress)) ++n;
         }
         g_interceptorsRegistered = true;
-        UE_LOGI("weather: scheduler PRE interceptors registered on %d/5 UFunctions "
+        UE_LOGI("weather: scheduler PRE interceptors registered on %d/4 UFunctions "
                 "(runtime-gated: suppress only while connected as a CLIENT -- the "
                 "client never decides 'rain now' locally; receives WeatherState "
                 "from the host instead)", n);
@@ -574,10 +561,8 @@ void OnDisconnect() {
     g_pendingApplyPayload = {};
     g_lastSentSig.store(kNoSendYet, std::memory_order_release);
 
-    // The lightning module unregisters its host observer: it is bound to a long-lived engine
-    // UFunction and scoped to one session's role, and a reconnect as a client would fire it on the
-    // wrong peer. The interceptors stay registered for the process and are gated inside their
-    // bodies: causeRain on the rain module's echo flag, the schedulers on the atomic cleared below.
+    // The interceptors stay registered for the process and are gated inside their bodies: causeRain
+    // on the rain module's echo flag, the schedulers on the atomic cleared below.
     coop::weather_rain::OnDisconnect();
     coop::weather_lightning::OnDisconnect();
     coop::weather_redsky::OnDisconnect();
@@ -589,9 +574,9 @@ void OnDisconnect() {
     g_windIsClient.store(false, std::memory_order_release);
     // The scheduler gate too: the local weather rolls resume.
     g_schedulerSuppressActive.store(false, std::memory_order_release);
-    // The latch clears so the next session's Install re-enters and re-registers the lightning
-    // observer. The per-feature registration flags stay set: those callbacks are role-gated inside,
-    // and the UFunction pointers are stable across cycle recreation.
+    // The latch clears so the next session's Install re-enters. The per-feature registration flags
+    // stay set: those callbacks are role-gated inside, and the UFunction pointers are stable across
+    // cycle recreation.
     g_installed = false;
 }
 

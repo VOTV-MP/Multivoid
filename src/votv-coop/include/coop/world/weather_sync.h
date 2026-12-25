@@ -1,15 +1,15 @@
 // coop/world/weather_sync.h -- host-authoritative weather sync.
 //
 // VOTV's weather is owned by a single actor, AdaynightCycle_C. It runs the scheduler timers
-// (timerRain, timerLightning, fogEvent, superFogEvent, permaRain_timer), owns the twelve
-// rain/snow/fog/wind state fields, and exposes the mutator UFunctions (causeRain,
-// setRainProperties, setWindParameters, intComs_triggerSnow, spawnFog, SetFogDensity).
+// (timerRain, fogEvent, superFogEvent, permaRain_timer; its timerLightning has no starter in
+// the game), owns the twelve rain/snow/fog/wind state fields, and exposes the mutator UFunctions
+// (causeRain, setRainProperties, setWindParameters, intComs_triggerSnow, spawnFog, SetFogDensity).
 //
-// The HOST puts a POST observer on the five scheduler UFunctions, reads the post-mutation state off
+// The HOST puts a POST observer on the four scheduler UFunctions, reads the post-mutation state off
 // the cycle, dedups it with FNV-1a, and on a change broadcasts a WeatherStatePayload over the
 // reliable channel. It installs no client-side interceptor, since its own scheduler must run.
 //
-// A CLIENT rolls no weather of its own: it registers PRE-cancel interceptors on those same five
+// A CLIENT rolls no weather of its own: it registers PRE-cancel interceptors on those same four
 // through the multi-slot interceptor table, so the cycle's timers still fire as the engine
 // schedules them while the Blueprint body is skipped.
 
@@ -21,7 +21,7 @@ namespace coop::net { class Session; struct WeatherStatePayload; }
 
 namespace coop::weather_sync {
 
-// Idempotent install. Resolves AdaynightCycle_C + the 5 scheduler UFunctions
+// Idempotent install. Resolves AdaynightCycle_C + the 4 scheduler UFunctions
 // + the 6 mutator UFunctions. Role-aware: HOST registers POST observers
 // (broadcast on state change), CLIENT registers PRE-cancel interceptors
 // (suppress local scheduler). Safe to call every NetPumpTick; retries until
@@ -56,7 +56,6 @@ uint32_t WindRollFired();
 uint32_t WindRollSuppressed();
 
 // DebugForceRain, DebugForceSnow and ReadLocalIsRaining live in coop/world/weather_rain.h, the
-// rain-and-snow cycle-side sub-lane. For a lightning strike, call coop::weather_lightning
-// directly.
+// rain-and-snow cycle-side sub-lane. Lightning strikes are coop/world/weather_lightning's.
 
 }  // namespace coop::weather_sync

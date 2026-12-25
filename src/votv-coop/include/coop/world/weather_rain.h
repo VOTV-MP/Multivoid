@@ -17,9 +17,8 @@ namespace coop::net { class Session; struct WeatherStatePayload; }
 
 namespace coop::weather_rain {
 
-// Session pointer for the Debug* host-role checks (the weather_lightning
-// SetSession shape). Set from weather_sync::Install every re-entry; atomic
-// inside.
+// Session pointer for the Debug* host-role checks. Set from
+// weather_sync::Install every re-entry; atomic inside.
 void SetSession(coop::net::Session* session);
 
 // Idempotent install. Resolves the 5 mutator UFunctions off daynightCycle_C

@@ -1,18 +1,11 @@
-// coop/world/weather_lightning.h -- lightning strike sync.
+// coop/world/weather_lightning.h -- a lightning strike is the host's, seen by every player.
 //
-// Discrete-event broadcast of lightningStrike_C spawns. The strike destroys itself (InitialLifeSpan
-// = 10 on its blueprint CDO), so there is no teardown wire; the client's own lightning never fires,
-// suppressed at the scheduler by weather_sync's timerLightning interceptor. Only the spawn LOCATION
-// crosses the wire.
-//
-// The host observes UGameplayStatics::BeginDeferredActorSpawnFromClass POST, filters by
-// ActorClass == lightningStrike_C and broadcasts the SpawnTransform translation. The host's receive
-// edge refuses a client's copy; on a client the world event dispatcher posts Apply() to the game
-// thread, which re-spawns the actor at the received location through the BeginDeferred +
-// FinishSpawn pair.
-//
-// Depends only on the UGameplayStatics CDO, the lightning class and the spawn UFunctions' param
-// offsets; TryResolve is idempotent and may succeed before the cycle is live.
+// Every source of a strike bears lightningStrike_C from a Blueprint graph, so the strike is caught at its own begin play,
+// watched at the script gate on both roles. The host sends where the strike came down (LightningStrike). On a client
+// every strike, the host's copy or one its own game bore, is bolt, light, sound and flash only: the gamemode's two
+// switches stop its damage to the shared world and its blast, and the host's blast crosses on its own
+// (coop/world/explosion_sync). The strike destroys itself (InitialLifeSpan 10), so nothing ends it on the wire. A
+// joiner is sent no strike while it loads and none is seeded: a strike is over in half a second.
 
 #pragma once
 
@@ -20,34 +13,14 @@ namespace coop::net { class Session; struct LightningStrikePayload; }
 
 namespace coop::weather_lightning {
 
-// Set the session pointer (atomic; reads in the observer callback acquire
-// it). Called from weather_sync::Install on every re-entry so the observer
-// always sees the current session. Pass nullptr to clear (e.g. after Stop).
-void SetSession(coop::net::Session* session);
+// Store the session and register the begin-play watch, once. Safe to call every load tick. Game thread.
+void Install(coop::net::Session* session);
 
-// Resolve the UGameplayStatics CDO + the BeginDeferred / FinishSpawn UFunctions + the
-// lightningStrike_C class + the ActorClass / SpawnTransform param offsets. Idempotent -- fields are
-// cached on first success. Returns true when every dependency is resolved (safe to register the
-// observer / call Apply). The strike class is waited for at the cost of one index lookup; a part of
-// the engine's spawn path that does not resolve refuses the lane for the process, said once.
-bool TryResolve();
-
-// HOST-only: register the POST observer on BeginDeferredActorSpawnFromClass if not already
-// registered AND TryResolve() succeeded. Returns true once settled for the session: the observer is
-// active, or the observer table refused it (said once). False while TryResolve is false, asked
-// again at no cost. Safe to call every net-pump tick.
-bool RegisterHostObserver();
-
-// Receiver: spawn lightningStrike_C at the wire-received location via the standard BeginDeferred +
-// FinishSpawn UGameplayStatics pair. The host-only sender check belongs to the world event
-// dispatcher (senderPeerSlot == 0), not to this function. Game thread only. No-op if TryResolve has
-// not succeeded.
+// A client's copy of the host's strike, borne at the wire's location. Nothing while this player is on another map. The
+// host-only sender check is the world event dispatcher's. Game thread.
 void Apply(const coop::net::LightningStrikePayload& payload);
 
-// Disconnect hook: unregister the POST observer if it was registered.
-// Mirrors weather_sync::OnDisconnect's role-scoped observer cleanup --
-// a reconnect under a different role would otherwise fire the host-only
-// observer on the wrong peer. Called from weather_sync::OnDisconnect.
+// Session end: the session pointer and the said-once latches go.
 void OnDisconnect();
 
 }  // namespace coop::weather_lightning

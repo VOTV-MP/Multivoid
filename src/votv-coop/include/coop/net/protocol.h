@@ -196,7 +196,7 @@ enum class ReliableKind : uint16_t {
     // by the prop's key. KeyedTogglePayload.
     ContainerState = 11,
 
-    // Host to all: the weather scheduler's state. The client suppresses its own five scheduler
+    // Host to all: the weather scheduler's state. The client suppresses its own four scheduler
     // functions on the day-night cycle and applies the host's state through the cycle's own mutators;
     // the host sends on change and on a connect edge. WeatherStatePayload.
     WeatherState = 13,
