@@ -1,47 +1,31 @@
 # Roadmap
 
-Multivoid is a drop-in co-op mod, and the work ahead is one thing done to the end: every system of
-the game played together. The host stays the authority for its world; there is no plan to move
-authority out of the host's game into a separate process. The same three items are on the
-[README](../README.md).
+Where Multivoid is going in the long run, with no dates. The [README](../README.md) lists the same
+four. What already works is in [status.md](status.md), and what is out of reach on purpose is in
+[scope.md](scope.md).
 
-| # | Item | Status |
-|--|--|--|
-| 1 | **Co-op for every system** of the game | **current**: building by clients and the remaining world events are being worked on now |
-| 2 | **Voices of the Void 0.10** | 0.10 is out as an alpha preview; Multivoid stays on 0.9.0n, the stable version, and moves once a stable 0.10 build ships |
-| 3 | **Russian interface**, and the mod following the language chosen in the game | planned |
+## The whole game together
 
-## Co-op for every system (current)
+Every creature, event and machine of the game is to be the same for all players: seen by everyone,
+used by anyone, and still there for a player who joins in the middle. Much of it is built already
+([status.md](status.md) says how far each system is); the rest is taken family by family. Guests are
+to build as the host does, walls included. The caves are the last of it: a co-op game keeps its
+players out of them today, because a session holds one world.
 
-**Built.** The multiplayer foundation: the transport (GameNetworkingSockets, LAN and Internet with
-NAT traversal), sessions of up to sixteen peers (the host's limit, two by default) with a mutual key-based admission and an optional
-password, the master server and the server browser, the join pipeline (the host's world streamed
-to the joiner, then a connect snapshot), remote players with skins, ragdolls, nameplates, chat and
-voice, and the synced world listed on the front page: props, piles, NPCs and the kerfur cycle,
-events, weather, the keyed devices, the signal-processing pipeline, the ATV, sleep, damage and
-death.
+## A server that stays on
 
-**Remaining.** Play-testing breadth (much of the synced world has been exercised by scripted
-runs and not yet by people playing), the tail of game systems still unsynced
-([scope.md](scope.md) says which), and the subsystems shipped in a shape the project
-does not accept as final: the ATV mirror still neutralises the engine's own actor instead of
-driving it, and is queued for a proper rebuild. The trash piles have had theirs: both forms are
-now the game's own actor with the verbs that would author a transition refused, and at a join the
-client binds the piles it loaded itself rather than standing copies beside them
-([piles.md](piles.md)). The per-system status is [status.md](status.md).
+Today a world is up only while its host plays. The goal is a game that hosts by itself: started with
+nobody at the screen, driven from a console, resting while it is empty and waking when a friend joins.
+It will be the same game with the same mod, not a second program that imitates it, so everything that
+works with a host works there too. Not started yet.
 
-**Right now.** The repository itself: the public tree is being rewritten for people, one document
-per subsystem, with the rules in [../CONTRIBUTING.md](../CONTRIBUTING.md) enforced by a commit hook
-and CI gates.
+## Bigger servers
+
+A game holds up to sixteen players, two until the host raises it. Going further needs two things
+first: measurements of what a full server costs the host, and ways to stop one player from spoiling
+the game for everybody, such as limits on what a player may spawn or blow up.
 
 ## Voices of the Void 0.10
 
-0.10 is out as an alpha preview and is not supported. The mod targets one game version at a time
-(the game target in the version pair, see [release.md](release.md)); it adapts to 0.10 when a stable
-0.10 build ships, not before.
-
-## Russian interface
-
-The interface is translated through the locale packs
-([../src/votv-coop/locale/README.md](../src/votv-coop/locale/README.md)). Next: a Russian pack, and
-the mod picking its language from the one chosen in the game rather than a separate setting.
+0.10 is out as an alpha preview and is not supported. Multivoid targets one game version at a time
+([versioning.md](versioning.md)) and moves when a stable 0.10 build ships.

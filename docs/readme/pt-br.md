@@ -76,10 +76,11 @@ O [BUILDING.md](../../BUILDING.md) cobre a toolchain local (Visual Studio, vcpkg
 
 ## Roadmap
 
-O que vem a seguir:
-- **Co-op para todos os sistemas** do jogo. Construção pelos clientes e os eventos do mundo restantes estão em andamento agora.
-- **Voices of the Void 0.10:** a 0.10 já saiu como prévia alpha. O Multivoid continua na 0.9.0n, a versão estável, e passa para a 0.10 quando sair uma build estável da 0.10.
-- **Interface em russo,** e o mod seguindo o idioma escolhido no jogo.
+Para onde vamos:
+- **O jogo inteiro em grupo.** Cada criatura, evento e aparelho igual para todos os jogadores, clientes que constroem a base como o host, e acesso às cavernas, por enquanto fechadas no co-op.
+- **Um servidor que continua ligado.** O jogo roda sozinho, sem ninguém na frente da tela: os amigos entram e saem, e o mundo continua lá sem o host.
+- **Servidores maiores.** Mais do que os dezesseis jogadores de hoje, com as ferramentas de que um host precisa para manter a ordem com tanta gente.
+- **Voices of the Void 0.10,** assim que sair uma versão estável. Até lá, o Multivoid fica na 0.9.0n.
 
 ## Sobre o projeto
 

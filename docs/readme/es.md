@@ -76,10 +76,11 @@ Más: [docs/architecture.md](../architecture.md) (la visión general) y [docs/co
 
 ## Hoja de ruta
 
-Lo que viene:
-- **Cooperativo para todos los sistemas** del juego. La construcción por parte de los clientes y los eventos del mundo restantes se están trabajando ahora.
-- **Voices of the Void 0.10:** la 0.10 ya salió como vista previa alpha. Multivoid se queda en la 0.9.0n, la versión estable, y pasará a la 0.10 cuando salga una build estable de la 0.10.
-- **Interfaz en ruso,** y que el mod siga el idioma elegido en el juego.
+Hacia dónde vamos:
+- **El juego entero en compañía.** Cada criatura, evento y aparato igual para todos los jugadores, clientes que construyen en la base igual que el anfitrión y acceso a las cuevas, por ahora cerradas en cooperativo.
+- **Un servidor que sigue encendido.** El juego funciona solo, sin nadie frente a la pantalla: los amigos entran y salen, y el mundo sigue ahí sin su anfitrión.
+- **Servidores más grandes.** Más de los dieciséis jugadores de hoy, y las herramientas que un anfitrión necesita para mantener el orden entre tanta gente.
+- **Voices of the Void 0.10,** en cuanto salga su versión estable. Hasta entonces, Multivoid se queda en la 0.9.0n.
 
 ## Sobre el proyecto
 

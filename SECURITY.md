@@ -73,7 +73,7 @@ attacker. Encrypting this leg is the next transport-security item on the list.
   above is where one would sit.
 - **Cheat prevention is deliberately not a feature.** Co-op is not competitive, and an
   anti-cheat layer is a different problem from an authority layer. Fixing "any peer can assert
-  anything" is on the roadmap; detecting a cheater is not.
+  anything" is work the project takes on; detecting a cheater is not.
 
 Known weaknesses are tracked privately while they are open, and described publicly once they are
 fixed — in the release notes for the build that fixes them. If you believe a specific weakness is

@@ -27,7 +27,7 @@ Start here, in this order:
 | [scope.md](scope.md) | What is and is not replicated. This one is law: anything not listed is deliberately not synced |
 | [devs-gauntlet.md](devs-gauntlet.md) | The game developers' public statement on why multiplayer mods fail, and the answer to each claim. It is the bar this project builds to |
 | [feasibility.md](feasibility.md) | Whether this is possible at all, answered with measurements |
-| [roadmap.md](roadmap.md) | Where it is going: the phases and where we are in them |
+| [roadmap.md](roadmap.md) | Where it is going in the long run |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | The rules a change must respect, and the shape a commit and a doc must have |
 
 Then, if you are going to touch code:

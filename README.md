@@ -76,10 +76,11 @@ More: [docs/architecture.md](docs/architecture.md) (the overview), [docs/rules.m
 
 ## Roadmap
 
-What comes next:
-- **Co-op for every system** of the game. Building by clients and the remaining world events are being worked on now.
-- **Voices of the Void 0.10:** 0.10 is out as an alpha preview. Multivoid stays on 0.9.0n, the stable version, and moves to 0.10 once a stable 0.10 build ships.
-- **Russian interface,** and the mod following the language chosen in the game.
+Where this is going:
+- **The whole game together.** Every creature, event and machine the same for all players, guests who build the base as the host does, and the caves, which a co-op game keeps closed for now.
+- **A server that stays on.** The game running by itself, with nobody at the screen: friends come and go, and the world is there without its host.
+- **Bigger servers.** More than the sixteen players of today, and the tools a host needs to keep such a crowd in order.
+- **Voices of the Void 0.10,** once it has a stable build. Until then Multivoid stays on 0.9.0n.
 
 ## About the project
 
