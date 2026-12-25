@@ -1,0 +1,24 @@
+# prysthedev (Prys)
+
+One contributor's code, from the [credit ledger](../credits.md#the-ledger).
+
+- **Desk sounds heard across the base** ([#379](https://github.com/VOTV-MP/Multivoid/pull/379)): another player's key press or switch click was heard
+  everywhere on the base; the desk's and the devices' sounds now fade out within 20 m. The same pull request found a
+  component of the desk that was never resolved and would have crashed when its sound played.
+- **The host's posters** ([#381](https://github.com/VOTV-MP/Multivoid/pull/381)): a poster the host placed reached nobody, because its class name was compared
+  letter for letter with one the engine spells in another case.
+- **A put that lost its place** ([#383](https://github.com/VOTV-MP/Multivoid/pull/383)): storing an item with a hotbar key failed when the list moved while the host
+  answered; the item is now found again in the list.
+- **The breaker page** ([#444](https://github.com/VOTV-MP/Multivoid/pull/444)): a guest who pressed a breaker on the PC and walked away had the press refused as out
+  of reach; it now counts from where they stood when they pressed. Kept as the idea; on top, the click is read from the
+  page's own code instead of looking at its widgets every tick.
+- **World backups** ([#446](https://github.com/VOTV-MP/Multivoid/pull/446)): three starts in a row whose backup failed pushed out every good copy of a world; partial
+  copies are now named so and counted apart.
+- **A damaged profile** ([#447](https://github.com/VOTV-MP/Multivoid/pull/447)): a returning player whose stored profile could not be read had nothing saved for the
+  rest of the game; the file is now set aside and a new one is kept.
+- **Orders that vanished** ([#448](https://github.com/VOTV-MP/Multivoid/pull/448)): an order the host dropped took the money and emptied the cart; it is now refused, and
+  both come back.
+- **The garbage container after a rejoin** ([#449](https://github.com/VOTV-MP/Multivoid/pull/449)): after a second join a guest's containers ran on their own again.
+- **Failures that ended the game or filled a disk** ([#450](https://github.com/VOTV-MP/Multivoid/pull/450), [#451](https://github.com/VOTV-MP/Multivoid/pull/451), [#452](https://github.com/VOTV-MP/Multivoid/pull/452), [#453](https://github.com/VOTV-MP/Multivoid/pull/453), [#454](https://github.com/VOTV-MP/Multivoid/pull/454)): an error on the
+  threads of the lobby and the save scan, a folder that stops answering, a list server out of connections, a setting that
+  is no number, and an action log that grew without an end.
