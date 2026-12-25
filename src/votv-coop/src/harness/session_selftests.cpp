@@ -40,6 +40,7 @@
 #include "coop/net/end_reason.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/latest_wins.h"
+#include "coop/net/lobby_access.h"
 #include "coop/net/lobby_code.h"
 #include "coop/net/lobby_password.h"
 #include "coop/net/lobby_proof.h"
@@ -205,6 +206,9 @@ void RunAll() {
     // the test: one password under two host keys must not collide, an empty password must refuse to
     // derive, a tag must not verify against another nonce.
     coop::net::lobby_password::RunSelftest();
+    // And the live password a running host asks: a change that does not move its generation would let the old one in
+    // for a join under way, and no honest run changes it.
+    coop::net::LobbyAccess::RunSelftest();
     // And the permission model: a resolution that answers wrong reads as working until a player is
     // refused or let in.
     coop::permissions::RunSelftest();

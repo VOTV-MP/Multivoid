@@ -152,6 +152,14 @@ bool RunSelftest() {
                       nonce1, kAuthNonceBytes) == 0,
           "the VERIFIER nonce is not where the layout says it is");
 
+    // The password part's three answers. No LAN run changes a password between a challenge and its proof on purpose.
+    using internal::AccessCheck;
+    using internal::JudgeAccess;
+    check(JudgeAccess(false, 3, 3) == AccessCheck::Open, "an open lobby asks for no tag");
+    check(JudgeAccess(false, 4, 3) == AccessCheck::Open, "a password removed since asks for no tag");
+    check(JudgeAccess(true, 3, 3) == AccessCheck::CheckTag, "an unchanged password is checked");
+    check(JudgeAccess(true, 4, 3) == AccessCheck::AskAgain, "a password changed since the challenge is asked again");
+
     if (pass == total) {
         UE_LOGI("peer_admission selftest: ALL PASS (%d checks)", total);
         return true;

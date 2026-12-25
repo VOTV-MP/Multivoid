@@ -94,6 +94,9 @@ constexpr uint64_t kGuessWindowMs = 600'000;
 connect_history::History g_guesses{connect_history::Policy{kMaxGuesses, kGuessWindowMs,
                                                            kGuessWindowMs},
                                    "password guesses"};
+// The generation of the live password the guess history was last cleared for: failures against an earlier password
+// say nothing about this one. Only the host moves the generation.
+uint32_t g_guessGeneration = 0;
 
 // The source a proved peer is counted by: its address where the transport knows one, else the
 // key it has just proved.
@@ -114,6 +117,8 @@ struct HostRow {
     // The flags we sent, inside both signatures, so the client's proof is verified against the blob
     // we challenged with, never against anything that comes back.
     uint8_t  flags = 0;
+    // The generation of the live password this peer was challenged under; one proof ends the row.
+    uint32_t accessGeneration = 0;
     PubKey   remotePub{};
     // Whether the accept edge counted this arrival against the connection cap; false where
     // it could not (no address known there), and then the proof counts it.
@@ -206,7 +211,8 @@ HostResult HostOnPendingReliable(Session& session, int pendIdx, uint32_t hConn,
         AuthChallengePayload out{};
         // The joiner is told what is required: a direct or LAN connect has no browser row, and a
         // guess would either withhold a required proof or emit one to a host that never asked.
-        if (!session.LobbyPassword().empty()) out.flags |= kAuthFlagPasswordRequired;
+        const LobbyAccess::Value access = session.Access().Current();
+        if (!access.password.empty()) out.flags |= kAuthFlagPasswordRequired;
         if (!peer_identity::RandomBytes(out.nonce, sizeof(out.nonce))) {
             // No randomness means no freshness, and a predictable nonce is worse than no exchange,
             // since it looks like one.
@@ -217,6 +223,7 @@ HostResult HostOnPendingReliable(Session& session, int pendIdx, uint32_t hConn,
         }
         std::memcpy(row.nonce, out.nonce, sizeof(row.nonce));
         row.flags = out.flags;
+        row.accessGeneration = access.generation;
 
         // The host proves itself first, over the client's nonce.
         Blob blob;
@@ -320,13 +327,29 @@ HostResult HostOnPendingReliable(Session& session, int pendIdx, uint32_t hConn,
 
         // The lobby password, after the identity and never before: the tag is bound to the peer's
         // public key, and checked against an unproved key it would be checked against a claim.
-        const std::string& want = session.LobbyPassword();
-        if (!want.empty()) {
+        // Read once: the host may change it while this peer is between its challenge and its proof.
+        const LobbyAccess::Value access = session.Access().Current();
+        if (access.generation != g_guessGeneration) {
+            g_guesses.Clear();
+            g_guessGeneration = access.generation;
+        }
+        const internal::AccessCheck check =
+            internal::JudgeAccess(!access.password.empty(), access.generation, row.accessGeneration);
+        if (check != internal::AccessCheck::Open) {
+            const std::string& want = access.password;
             if (!proof.hasPw) {
                 // A distinct reason, shown to a person: "wrong password" for a client that sent
                 // none would send them looking for a typo in a box they never filled in.
                 r.code = EndReason::PasswordRequired;
                 r.reason = "this server needs a password";
+                return r;
+            }
+            if (check == internal::AccessCheck::AskAgain) {
+                // The tag answers the password of the challenge: judging it would let an old one in, or call a friend
+                // caught by the change a guesser.
+                UE_LOGI("peer_admission: the password changed since this peer was challenged -- asking again");
+                r.code = EndReason::PasswordRequired;
+                r.reason = "the password changed during the join";
                 return r;
             }
             // The bound, asked before the HMAC so a flood costs the comparison and not the

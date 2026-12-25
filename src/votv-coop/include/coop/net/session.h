@@ -11,6 +11,7 @@
 #include "coop/net/end_reason.h"           // the code a close carries to the peer
 #include "coop/net/link_kind.h"            // how a player's traffic reaches the session
 #include "coop/net/link_state.h"           // ConnState, LinkStage, HostClose
+#include "coop/net/lobby_access.h"         // the password a running host asks
 #include "coop/net/net_hooks.h"            // the game-side calls the host program sets
 #include "coop/net/net_stats.h"            // session traffic accounting (the one counter owner)
 #include "coop/net/origin_context.h"       // which occupancy a relayed stream packet belongs to
@@ -509,6 +510,7 @@ private:
     void DoStop_(EndReason hostCode = EndReason::HostStopped);
 
     Config cfg_;
+    LobbyAccess access_;  // the host's live password, seeded from cfg_ by Start
     std::thread thread_;
     std::atomic<bool> running_{false};
     // Start's and Stop's lock (Stop above), and the count of the stops of a running session.
@@ -594,10 +596,9 @@ public:
     const std::string& AdvertisedHostIdentity() const { return cfg_.hostIdentity; }
     // Was the destination named by the local player? (Config::selfAddressed; one consumer.)
     bool DestinationIsSelfAddressed() const { return cfg_.selfAddressed; }
-
-    // The configured lobby password, read by peer_admission on the net thread in both roles; cfg_
-    // is written once by Start and never mutated, which makes the unsynchronised read correct.
+    // The password a client proves with, from the config it started with. A host asks the live value, Access().
     const std::string& LobbyPassword() const { return cfg_.lobbyPassword; }
+    LobbyAccess& Access() { return access_; }
 
     // Client: the host admitted us (AssignPeerSlot arrived), so finish the link: the lanes, the
     // send-buffer mirror, the ready flag. Not at the Connected edge, so an unproved link never asks

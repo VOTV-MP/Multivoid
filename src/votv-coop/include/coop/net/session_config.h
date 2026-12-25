@@ -47,10 +47,9 @@ struct Config {
     // identity is not a config field: peer_identity::InstallInto sets it process-wide before any
     // socket exists.
     std::string hostIdentity;
-    // The lobby password: on a host the secret required (empty = open), on a client the one to
-    // present. Never on the wire or in a log; a tag derived from it travels
-    // (coop/net/lobby_password.h), and only to a host the client has bound to the identity it was
-    // sent to.
+    // The lobby password: on a host the one it starts asking (empty = open; coop/net/lobby_access.h holds the live
+    // value after), on a client the one to present. Never on the wire or in a log; a tag derived from it travels
+    // (coop/net/lobby_password.h), and only to a host the client has bound to the identity it was sent to.
     std::string lobbyPassword;
     // ICE candidate sources: STUN (hole-punch) and TURN (a coturn relay with short-lived REST
     // credentials); an empty string disables that path.

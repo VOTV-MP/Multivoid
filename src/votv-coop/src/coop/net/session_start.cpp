@@ -263,6 +263,12 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
             coop::config::ResolveInt(coop::config_registry::rows::net_reliable_rate));
         receiveBudget_.ConfigureStreams(2 * cfg_.sendHz);
     }
+    // The password a host asks starts as this start's and is the host's to change after. A client's start drops what an
+    // earlier hosting left, so no reader of the value takes a client's session for a host's.
+    if (cfg_.role == Role::Host)
+        access_.Seed(cfg_.lobbyPassword);
+    else
+        access_.Unseed();
 
     g_session.store(this, std::memory_order_release);
     SteamNetworkingUtils()->SetGlobalCallback_SteamNetConnectionStatusChanged(

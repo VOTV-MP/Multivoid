@@ -14,6 +14,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/connect_history.cpp
     src/coop/net/connection_tuning.cpp
     src/coop/net/lobby_password.cpp
+    src/coop/net/lobby_access.cpp
     src/coop/net/identity_crypto.cpp
     src/coop/net/identity_key_file.cpp
     src/coop/net/identity_key_file_selftest.cpp

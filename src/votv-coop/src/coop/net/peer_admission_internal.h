@@ -64,4 +64,16 @@ inline void BuildBlob(Blob out, uint8_t dir, const PubKey& hostPub, const PubKey
     (void)o;  // == kBlobBytes; asserted by the static_assert above
 }
 
+// What the host does with a proof's password part, from the live value and the one the peer was challenged under.
+enum class AccessCheck {
+    Open,      // nobody is asked: the tag is not read
+    CheckTag,  // locked, and the value the peer was challenged under still stands
+    AskAgain,  // locked, and changed since the challenge: the peer is asked for the new one, and not called a guesser
+};
+
+inline AccessCheck JudgeAccess(bool locked, uint32_t now, uint32_t atChallenge) {
+    if (!locked) return AccessCheck::Open;
+    return now != atChallenge ? AccessCheck::AskAgain : AccessCheck::CheckTag;
+}
+
 }  // namespace coop::net::peer_admission::internal
