@@ -328,7 +328,12 @@ colours, hunger, sleep, voice icon, away mark, chat bubble, backdrop) open only 
 values while closed; a Size row for the plates in every style `[?]`; a Copy to Custom row starts Custom from the style shown;
 an enlarged preview plate under the rows follows every change before Apply), and Help (the other
 mods of the game with their versions, a row hidden with none, a button that opens the report window, and a button that
-shows `multivoid.ini` in its folder) `[?]`. A setting says where a player changes it at
+shows `multivoid.ini` in its folder) `[?]`.
+A row that does nothing under another choice is greyed, keeps the player's own choice, and says above its help line why and
+what opens it: Speakers while voices play through the game's sound, a Messages row while the host's switch for that kind is
+off, Size under the style Off, the Custom rows and Copy to Custom; the voice activation level is shown only while the
+player talks by voice activation (`mod_settings_row_rules`) `[?]`.
+A setting says where a player changes it at
 its definition (`coop/config/config_registry_rows.inc`), and `.github/ci/settings_rows_gate.py` holds that every product row
 says so and that the rows placed in Settings are the rows of this screen `[?]`. A header is the section's name alone, which
 `.github/ci/connection_words.py` keeps; a text that says "Settings > Multiplayer: Connection" means the button, then the
