@@ -22,3 +22,5 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
 - **Failures that ended the game or filled a disk** ([#450](https://github.com/VOTV-MP/Multivoid/pull/450), [#451](https://github.com/VOTV-MP/Multivoid/pull/451), [#452](https://github.com/VOTV-MP/Multivoid/pull/452), [#453](https://github.com/VOTV-MP/Multivoid/pull/453), [#454](https://github.com/VOTV-MP/Multivoid/pull/454)): an error on the
   threads of the lobby and the save scan, a folder that stops answering, a list server out of connections, a setting that
   is no number, and an action log that grew without an end.
+- **Lookups by class** ([#456](https://github.com/VOTV-MP/Multivoid/pull/456)): twenty-one of them walked every object of the game; they read the mod's own
+  index, and the finders built on that idea ended a stall of some 60 ms when a prop is let go.
