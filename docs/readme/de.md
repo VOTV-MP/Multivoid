@@ -2,17 +2,17 @@
 
 [English](../../README.md) · [Русский](ru.md) · [简体中文](zh-cn.md) · [Português (Brasil)](pt-br.md) · [Español](es.md) · Deutsch · [Français](fr.md)
 
-**Multiplayer für Voices of the Void.** Drop-in-Koop für ein Singleplayer-Spiel auf Unreal Engine 4.27, ohne dass Originaldateien des Spiels verändert werden.
+**Multiplayer für Voices of the Void.** Drop-in-Koop für ein Singleplayer-Spiel auf Basis der Unreal Engine 4.27, ohne dass Originaldateien des Spiels verändert werden.
 
 [![Latest build](https://img.shields.io/github/v/release/VOTV-MP/Multivoid?include_prereleases&label=latest%20build&color=2ea44f&style=flat-square)](https://github.com/VOTV-MP/Multivoid/releases)&nbsp;&nbsp;
 [![Discord](https://img.shields.io/badge/Discord-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/bA6tGBvGMN)&nbsp;&nbsp;
 [![Support on Boosty](https://img.shields.io/badge/Support%20on%20Boosty-F15F2C?style=flat-square&logo=boosty&logoColor=white)](https://boosty.to/pelmentor)
 
-Voices of the Void (VOTV) ist ein Singleplayer-Spiel, in dem man allein ein Signal-Observatorium betreibt. Mit Multivoid betreibt ihr es gemeinsam: Du hostest deinen Spielstand, und Freunde betreten deine Welt. Es befindet sich in der **Alpha**: Die Builds sind Dev-Vorabversionen für die Spielversion **0.9.0n**.
+Voices of the Void (VOTV) ist ein Singleplayer-Spiel, in dem man allein ein Signal-Observatorium betreibt. Mit Multivoid betreibt ihr es gemeinsam: Einer hostet seinen Spielstand, die anderen treten seiner Welt bei. Der Mod ist in der **Alpha**: Die Builds sind Dev-Vorabversionen für die Spielversion **0.9.0n**.
 
 ## Herunterladen
 
-Multivoid ist kostenlos und wird an zwei Orten veröffentlicht:
+Multivoid ist kostenlos und wird an zwei Stellen veröffentlicht:
 
 - auf [**Thunderstore**](https://thunderstore.io/c/voices-of-the-void/p/Pelmentor/Multivoid/) (über r2modman oder den Thunderstore Mod Manager), oder
 - auf der [**Releases-Seite**](https://github.com/VOTV-MP/Multivoid/releases) dieses Repositorys.
@@ -31,20 +31,24 @@ Manuelle Installation, Updates, Linux (Proton), Fehlerbehebung und Deinstallatio
 
 ## Spielen
 
-- **Hosten:** Multiplayer, dann deinen Spielstand hosten. Du legst das Spielerlimit fest, dich selbst eingeschlossen: 2 (Standard), 4, 8 oder 16.
+- **Hosten:** Klicke auf Multiplayer und hoste deinen Spielstand. Du legst das Spielerlimit fest, dich selbst eingeschlossen: 2 (Standard), 4, 8 oder 16.
 - **Beitreten:** Wähle ein Spiel im integrierten **Serverbrowser** oder nutze **Join by IP** mit der Adresse des Hosts.
-- **Standardmäßig offline:** Multivoid kontaktiert keinen Server, weder unseren noch einen anderen, bis du **Online services** unter Settings > Multiplayer: Connection einschaltest. Für das Spielen im eigenen Netzwerk, mit Join by IP oder über ein VPN LAN wie Radmin brauchst du nichts weiter. Schalte sie ein für die öffentliche Serverliste, das Anzeigen deines gehosteten Spiels darin (ein gehostetes Spiel meldet sich bei der Liste an, ob versteckt oder gelistet, die Liste kennt dann also seine Adresse; so funktioniert ein Beitrittscode), das Beitreten über unser Relay ohne Portweiterleitung sowie die Update- und Credits-Prüfungen. Ein laufendes Spiel behält seine Verbindungen, bis es endet. Join by code nutzt ebenfalls die Serverliste und braucht daher Online services.
-- **Ports:** Ein Spiel im Modus **Automatic** braucht Online services und keine weitere Einrichtung: Die Serverliste bringt euch zusammen, daher muss niemand einen Port weiterleiten. In einem Spiel im Modus **Open port** verbinden sich Freunde direkt mit dem PC des Hosts: Der Host leitet einen UDP-Port an ihn weiter, oder ihr spielt im eigenen Netzwerk, wo keine Weiterleitung nötig ist.
+- **Standardmäßig offline:** Multivoid kontaktiert keinen Server, weder unseren noch einen anderen, bis du **Online services** unter Settings > Multiplayer: Connection einschaltest. Für das Spielen im eigenen Netzwerk, mit Join by IP oder über ein VPN LAN wie Radmin brauchst du nichts weiter. Schaltest du Online services während eines Spiels aus, gilt das erst, wenn dieses Spiel endet. Join by code nutzt ebenfalls die Serverliste und braucht daher Online services. Schalte sie ein, wenn du Folgendes nutzen willst:
+  - die öffentliche Serverliste;
+  - die Anzeige deines gehosteten Spiels darin. Ein gehostetes Spiel meldet sich bei der Liste an, ob versteckt oder gelistet, die Liste kennt dann also seine Adresse; so funktioniert ein Beitrittscode;
+  - den Beitritt über unser Relay ohne Portweiterleitung;
+  - die Update- und Credits-Prüfungen.
+- **Ports:** Ein Spiel im Modus **Automatic** braucht Online services und keine weitere Einrichtung: Die Serverliste bringt euch zusammen, daher muss niemand einen Port weiterleiten. In einem Spiel im Modus **Open port** verbinden sich Freunde direkt mit dem PC des Hosts: Der Host richtet dafür eine UDP-Portweiterleitung auf seinen PC ein, oder ihr spielt im eigenen Netzwerk, wo keine Weiterleitung nötig ist.
 - **Ohne Serverliste:** Hoste ein Spiel im Modus Open port mit der Einstellung **Hidden**; Freunde nutzen Join by IP im eigenen Netzwerk oder über ein VPN LAN wie Radmin. Mit eingeschalteten Online services meldet auch ein verstecktes Open-port-Spiel seine Adresse, seinen Namen, seine Version und seine Spielerzahl bei der Serverliste an (keine Spielernamen), damit Freunde per Code beitreten können; mit ausgeschalteten Online services wird nichts an unsere Server gesendet.
-- **F1** öffnet in einer Welt das Werkzeugfenster und im Hauptmenü den Serverbrowser. **T** öffnet den Chat, **F12** speichert ein Bildschirmfoto. Diese Tasten und die Sprachtasten lassen sich unter Settings > Binds ändern. Sprachchat ist eingebaut.
-- Etwas ist kaputtgegangen? Öffne **Settings > Multiplayer: Help > Report a bug**: Das speichert eine Zip-Datei mit den Logs, in der die Adressen anderer Spieler und dein Benutzerordner durch Platzhalter ersetzt sind. Eröffne ein [Issue auf GitHub](https://github.com/VOTV-MP/Multivoid/issues/new) und hänge die Zip-Datei an. Fehlerberichte werden nur auf GitHub angenommen. Gute Berichte werden namentlich genannt.
+- **F1** öffnet im Hauptmenü den Serverbrowser und in einer Welt das Cheat-Menü, sofern du **Cheats** unter Settings > Multiplayer: Co-op rules eingeschaltet hast (standardmäßig sind sie aus). Bei eingeschalteten Cheats schaltet **Home** die freie Kamera ein und aus. **T** öffnet den Chat, **F12** speichert einen Screenshot. Diese Tasten und die Sprachtasten kannst du unter Settings > Binds ändern. Sprachchat ist eingebaut.
+- Etwas ist kaputtgegangen? Öffne **Settings > Multiplayer: Help > Report a bug**: Das speichert eine Zip-Datei mit den Logs, in der die Adressen anderer Spieler und dein Benutzerordner durch Platzhalter ersetzt sind. Eröffne ein [Issue auf GitHub](https://github.com/VOTV-MP/Multivoid/issues/new) und hänge die Zip-Datei an. Fehlerberichte werden nur auf GitHub angenommen. Wer einen guten Bericht einreicht, wird namentlich erwähnt.
 
 ## Was funktioniert
 
-- **Spieler, die du sehen und hören kannst:** vollständige Körper mit euren Skins, Animationen, Ragdolls, Namensschilder mit Ping, Textchat und 3D-Sprachchat.
+- **Spieler, die du sehen und hören kannst:** vollständige Körper mit den jeweiligen Skins, Animationen, Ragdolls, Namensschilder mit Ping, Textchat und 3D-Sprachchat.
 - **Beitritt jederzeit:** Wer beitritt, erhält die gesamte Welt des Hosts, sogar mitten in einem Ereignis, einem Download oder einer Fahrt.
 - **Eine gemeinsame Welt:** Physik-Objekte, die du aufhebst, trägst und wirfst; Müll und Haufen; Kreaturen und NPCs; Weltereignisse und Wetter; Türen, Lichter, Schalter, Tastenfelder und Terminals; Schlaf, Schaden, Essen; das ATV.
-- **Die Signalarbeit gemeinsam:** die Schüssel, Ping, Signalfang, Downloads, Dekodierung, das Wiedergabegerät, Laufwerke und Racks, der Laptop und die Signaldatenbank.
+- **Die Signalarbeit gemeinsam:** die Antennenschüssel, Ping, Signalempfang, Downloads, Dekodierung, das Wiedergabegerät, Laufwerke und Racks, der Laptop und die Signaldatenbank.
 - **Derselbe Build für alle:** Alle Spieler eines Spiels brauchen denselben Multivoid-Build. Bei einem abweichenden Build wird vor dem Beitritt der Grund genannt; ältere Builds spielen weiter miteinander, und Updates werden nie erzwungen.
 
 Wie weit jedes System ist: [docs/status.md](../status.md).
@@ -53,26 +57,26 @@ Wie weit jedes System ist: [docs/status.md](../status.md).
 
 - Clients können noch nicht bauen: Nur der Host setzt, repariert oder entfernt Wände, Poster und Nägel.
 - Manche Explosionen werden noch nicht geteilt.
-- Das Limit von 16 Spielern ist mit Lasttest-Peers getestet; eine echte Sitzung mit 16 Spielern wurde noch nicht gespielt.
+- Das Limit von 16 Spielern ist mit simulierten Spielern unter Last getestet; eine echte Sitzung mit 16 Spielern wurde noch nicht gespielt.
 - Multivoid läuft nur auf der Spielversion 0.9.0n. Die 0.10-Vorschau wird nicht unterstützt.
 
 ## Sprachen
 
-Englisch und Chinesisch (teilweise) werden heute mitgeliefert. Jeder kann die Oberfläche übersetzen, ganz ohne Programmierkenntnisse: [src/votv-coop/locale/README.md](../../src/votv-coop/locale/README.md).
+Die Oberfläche gibt es auf Englisch, Russisch und Chinesisch, und sie richtet sich nach der Sprache, die du im Spiel wählst. Jeder kann eine weitere Sprache hinzufügen oder eine davon korrigieren, ganz ohne Programmierkenntnisse: [src/votv-coop/locale/README.md](../../src/votv-coop/locale/README.md).
 
 ## Wie es funktioniert
 
-Multivoid ist eine einzelne DLL in einem normalen UE4SS-Mod-Ordner. UE4SS lädt sie nur: Die DLL importiert nichts daraus und bringt ihre eigene Reflexion, Hooks, Netzwerk und Oberfläche mit. Sie steuert die Klassen des Spiels selbst über Reflexion, es gibt also keine Asset-Änderungen und keine neu gepackten Spieldateien.
+Multivoid ist eine einzelne DLL in einem normalen UE4SS-Mod-Ordner. UE4SS lädt sie nur: Die DLL importiert nichts daraus und bringt eigene Reflection, eigene Hooks, eigenen Netzwerkcode und eine eigene Oberfläche mit. Sie greift per Reflection direkt auf die Klassen des Spiels zu, es gibt also keine Asset-Änderungen und keine neu gepackten Spieldateien.
 
-Der Host hat die Autorität über Welt, Zufall und Kreaturen; ein Client benennt, was er tun will, und der Host führt es aus. Das Netzwerk trägt 14 unzuverlässige Pose- und Zustandsströme, einen Sprachstrom und einen zuverlässigen, geordneten Kanal auf drei Prioritätsspuren mit 297 Nachrichtenarten.
+Der Host hat die Autorität über Welt, Zufall und Kreaturen; ein Client meldet, was er tun will, und der Host führt es aus. Über das Netzwerk laufen 14 Datenströme für Posen und Zustände ohne Zustellgarantie, ein Sprachstrom und ein Kanal mit garantierter Zustellung in der richtigen Reihenfolge, mit drei Prioritätsstufen und 310 Nachrichtenarten.
 
-Mehr: [docs/architecture.md](../architecture.md) (die Übersicht) und [docs/code-map.md](../code-map.md) (wo sich was befindet). Die Version ist das Paar *Spielversion + Build-Nummer* und wird im Spiel als `Multivoid 0.9.0n b<N>` angezeigt: [docs/release.md](../release.md).
+Mehr: [docs/architecture.md](../architecture.md) (die Übersicht), [docs/rules.md](../rules.md) (welche Einstellungen der Host bestimmt und welche du selbst) und [docs/code-map.md](../code-map.md) (wo sich was befindet). Die Version ist das Paar *Spielversion + Build-Nummer* und wird im Spiel als `Multivoid 0.9.0n b<N>` angezeigt: [docs/release.md](../release.md).
 
 ## Aus dem Quellcode bauen
 
 [BUILDING.md](../../BUILDING.md) behandelt die lokale Toolchain (Visual Studio, vcpkg) und das Bauen aus einem Fork mit GitHub Actions, ganz ohne lokale Toolchain. [CONTRIBUTING.md](../../CONTRIBUTING.md) ist das Regelwerk für Änderungen. Pull Requests sind willkommen: Wenn du Multivoid in einem Fork verbessert hast, schick es hierher, damit jeder Spieler es bekommt.
 
-**Fork oder Pull Request?** Forke Multivoid, wenn du glaubst, es besser zu können, und einen Mod monate- und jahrelang pflegen kannst. Wenn nicht, sende stattdessen einen Pull Request. Er muss nicht perfekt sein: Wir prüfen ihn und vollenden ihn dort, wo er Arbeit braucht.
+**Fork oder Pull Request?** Forke Multivoid, wenn du glaubst, es besser zu können, und einen Mod monate- und jahrelang pflegen kannst. Wenn nicht, sende stattdessen einen Pull Request. Er muss nicht perfekt sein: Wir prüfen ihn und arbeiten ihn dort nach, wo es nötig ist.
 
 ## Roadmap
 
@@ -94,7 +98,7 @@ Ich entwerfe die Architektur, leite die Arbeit, teste sie und treffe jede Releas
 
 ### Danksagungen
 
-Alle, die den Mod verändert haben, in Code, Berichten oder Review, stehen in [docs/credits.md](../credits.md), mit dem, was jeder getan hat:
+Alle, die mit Code, Fehlerberichten oder Reviews zum Mod beigetragen haben, stehen in [docs/credits.md](../credits.md), samt dem jeweiligen Beitrag:
 
 **Code:** [Ghezra](https://github.com/Ghezra) · [arigalit](https://github.com/arigalit) · [petmav](https://github.com/petmav) · [Shinobu2](https://github.com/Shinobu2) · [Wigard](https://github.com/wigarddev) · [Prys](https://github.com/prysthedev) · Tarangok · Marlore · [gust138](https://github.com/gust138) · [AwazonDotCom](https://github.com/AwazonDotCom) · [huoyan1231](https://github.com/huoyan1231) · [Slintchen](https://github.com/Slintchen) · [archhn0madd](https://github.com/archhn0madd) · hediiiqq · [ElvardFIC](https://github.com/ElvardFIC) und [AquaFishhh](https://github.com/AquaFishhh)
 
@@ -102,11 +106,11 @@ Alle, die den Mod verändert haben, in Code, Berichten oder Review, stehen in [d
 
 **Community:** Mkola (Discord, Videos und Shorts)
 
-**Vorarbeit, mit Dank:**
+**Vorarbeiten, denen wir danken:**
 - [MTA:SA](https://github.com/multitheftauto/mtasa-blue): die Architektur, der Multivoid folgt (es wird kein MTA-Code kopiert).
-- [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS): der Loader, das Entwicklungswerkzeug und die Reflexionsalgorithmen, die mit Quellenangabe portiert wurden.
-- VoidTogether: der erste Multiplayer-Versuch für VOTV, beim Entwurf dieses hier studiert. Es wurde kein Code übernommen; wo eine seiner Ideen verwendet wird, nennt der Code sie.
+- [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS): der Loader, das Entwicklungswerkzeug und die Reflection-Algorithmen, die mit Quellenangabe portiert wurden.
+- VoidTogether: der erste Multiplayer-Versuch für VOTV, beim Entwurf von Multivoid studiert. Es wurde kein Code übernommen; wo eine seiner Ideen verwendet wird, nennt der Code sie.
 
 ## Rechtliches
 
-Multivoid ist ein reiner Hook-Mod: Er enthält keinen Code und keine Assets von Voices of the Void. Der Code steht unter der [MIT-Lizenz](../../LICENSE). Die Lizenztexte aller mitgelieferten Komponenten stehen in [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md), auch in der Release-Zip-Datei. Das optionale Starter-Skin-Pak (`scientists.pak`) ist eine Community-Konvertierung von Spiel-Assets Dritter und fällt nicht unter die MIT-Lizenz. Multivoid steht in keiner Verbindung zu den VOTV-Autoren.
+Multivoid ist ein reiner Hook-Mod: Er enthält keinen Code und keine Assets von Voices of the Void. Der Code steht unter der [MIT-Lizenz](../../LICENSE). Die Lizenztexte aller mitgelieferten Komponenten stehen in [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md), auch in der Release-Zip-Datei. Das optionale Starter-Skin-Pak (`scientists.pak`) ist eine Community-Konvertierung von Assets aus anderen Spielen und fällt nicht unter die MIT-Lizenz. Multivoid steht in keiner Verbindung zu den VOTV-Autoren.

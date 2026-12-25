@@ -33,7 +33,7 @@ Manual install, updating, Linux (Proton), troubleshooting and uninstalling: [doc
 
 - **Host:** Multiplayer, then host your save. You set the player limit, yourself included: 2 (the default), 4, 8 or 16.
 - **Join:** pick a game in the built-in **server browser**, or use **Join by IP** with the host's address.
-- **Offline by default:** Multivoid contacts no server, ours or anyone's, until you turn on **Online services** in Settings > Multiplayer: Connection. Playing on your own network, with Join by IP, or over a VPN LAN such as Radmin needs nothing else. Turn it on for the public server list, listing your hosted game (a hosted game registers with the list, hidden or listed, so the list then knows its address; that is how a join code works), joining through our relay without port forwarding, and update and credits checks. A game in progress keeps its connections until it ends. Join by code also uses the server list, so it needs Online services.
+- **Offline by default:** Multivoid contacts no server, ours or anyone's, until you turn on **Online services** in Settings > Multiplayer: Connection. Playing on your own network, with Join by IP, or over a VPN LAN such as Radmin needs nothing else. Turn it on for the public server list, listing your hosted game (a hosted game registers with the list, hidden or listed, so the list then knows its address; that is how a join code works), joining through our relay without port forwarding, and update and credits checks. Turned off during a game, it takes effect when that game ends. Join by code also uses the server list, so it needs Online services.
 - **Ports:** an **Automatic** game needs Online services and no other setup: the server list introduces you, so nobody forwards a port. In an **Open port** game friends connect straight to the host's PC: the host forwards a UDP port to it, or you all play on your own network, where no forwarding is needed.
 - **Without the server list:** host an Open port game set to **Hidden**, and friends use Join by IP on your own network or over a VPN LAN such as Radmin. With Online services on, a hidden Open port game still registers its address, name, version and player count with the server list (no player names) so friends can join by code; with Online services off, nothing is sent to our servers.
 - **F1** opens the server browser in the main menu, and in a world the cheat menu, once "Cheats" is turned on in Settings > Multiplayer: Co-op rules (it is off by default); with cheats on, **Home** turns the free camera on and off. **T** opens chat and **F12** saves a screenshot. These keys and the voice keys can be changed in Settings > Binds. Voice chat is built in.
@@ -58,7 +58,7 @@ How far each system is: [docs/status.md](docs/status.md).
 
 ## Languages
 
-English and Chinese (partial) ship today. Anyone can translate the interface, no programming needed: [src/votv-coop/locale/README.md](src/votv-coop/locale/README.md).
+The interface ships in English, Russian and Chinese and follows the language you choose in the game. Anyone can add another or correct one of these, no programming needed: [src/votv-coop/locale/README.md](src/votv-coop/locale/README.md).
 
 ## How it works
 
