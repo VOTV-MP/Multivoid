@@ -2947,6 +2947,9 @@ msgstr "[[The host sent join data this game could not read. Make sure you both r
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
 msgstr "[[The host stopped sending the world it owed, or the connection stopped delivering it.]]"
 
+msgid "The host turned these messages off for everyone."
+msgstr "[[The host turned these messages off for everyone.]]"
+
 msgid "The host was busy, and this connection was the slowest to prove itself."
 msgstr "[[The host was busy, and this connection was the slowest to prove itself.]]"
 
@@ -3299,6 +3302,9 @@ msgstr "[[Time speeds up while sleeping]]"
 
 msgid "To change it, press Copy to Custom."
 msgstr "[[To change it, press Copy to Custom.]]"
+
+msgid "To choose a device here, turn off Play voices through the game's sound."
+msgstr "[[To choose a device here, turn off Play voices through the game's sound.]]"
 
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "[[To host again, leave to the main menu, open Start game and press Host this game.]]"
@@ -3742,6 +3748,9 @@ msgstr "[[You see nobody within %1$d m. To reach everyone, start with %2$s]]"
 #, c-format
 msgid "You see nobody within %d m."
 msgstr "[[You see nobody within %d m.]]"
+
+msgid "You turned these messages off for everyone, below."
+msgstr "[[You turned these messages off for everyone, below.]]"
 
 #, c-format
 msgid "You unbanned %s."

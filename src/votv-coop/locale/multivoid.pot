@@ -3825,6 +3825,10 @@ msgstr ""
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "The host turned these messages off for everyone."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The host was busy, and this connection was the slowest to prove itself."
 msgstr ""
@@ -4288,6 +4292,10 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp
 msgid "To change it, press Copy to Custom."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "To choose a device here, turn off Play voices through the game's sound."
 msgstr ""
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
@@ -4861,6 +4869,10 @@ msgstr ""
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "You see nobody within %d m."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "You turned these messages off for everyone, below."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp

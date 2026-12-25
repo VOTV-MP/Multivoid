@@ -147,7 +147,7 @@ RowState StateOf(const Entry& e, coop::config::SessionSide side) {
     if (e.kind == Kind::Meter) return {g_devMeterAlways || e.shown(&ChosenOf), true};
     if (!profile::Shows(e.row, &ChosenOf)) return {false, false};
     RowState own{true, true};
-    return part::State(e, own) ? own : ScopeState(e, side);
+    return part::State(e, side, &ChosenOf, own) ? own : ScopeState(e, side);
 }
 
 bool RowStands(size_t i) { return Sec().vis[i] == kSelfHitTestInvisible + 1; }

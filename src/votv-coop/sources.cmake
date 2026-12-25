@@ -287,6 +287,7 @@ set(VOTVCOOP_SOURCES
     src/coop/config/config_selftest.cpp
     src/coop/config/config_review.cpp
     src/coop/config/setting_words.cpp
+    src/coop/config/message_rules.cpp
     src/coop/atomic_file/atomic_file_selftest.cpp
     src/coop/bug_report/report_redact.cpp
     src/coop/bug_report/report_form.cpp

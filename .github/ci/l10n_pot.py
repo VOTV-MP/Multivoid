@@ -165,6 +165,7 @@ ALLOWLIST = [
     "src/ui/mod_settings/mod_settings_host_rows.cpp",
     "src/ui/mod_settings/mod_settings_nameplates.cpp",
     "src/ui/mod_settings/mod_settings_profile.cpp",
+    "src/ui/mod_settings/mod_settings_row_rules.cpp",
     "src/ui/mod_settings/mod_settings_rows.cpp",
     "src/ui/mod_settings/mod_settings_stage.cpp",
     "src/ui/multiplayer_menu.cpp",

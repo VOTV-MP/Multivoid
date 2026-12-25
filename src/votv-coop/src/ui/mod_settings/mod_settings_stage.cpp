@@ -7,7 +7,6 @@
 #include "ui/mod_settings/mod_settings.h"
 
 #include "mod_settings_chat.h"
-#include "mod_settings_mic_level.h"
 #include "mod_settings_page.h"
 #include "mod_settings_part.h"
 #include "mod_settings_profile.h"
@@ -117,10 +116,9 @@ void OnChange(size_t i) {
     DescribeShown(i, token);
     part::Staged(i);   // a section whose rows follow this one applies the states
     StageLinked(i, token);
-    // A row the meter's or the backup skin's rule reads moves a state, and so does a pick on a row whose value in force
-    // has moved under it: its name may gain or lose "(now: ...)". No other change moves a row's state.
-    if (mic_level::Reads(e.row) || profile::Reads(e.row) || !Sec().nowShown[i].empty() ||
-        (HasStaged(i) && e.read() != StagedOver(i)))
+    // A row another row's rule reads moves a state, and so does a pick on a row whose value in force has moved under it:
+    // its name may gain or lose "(now: ...)". No other change moves a row's state.
+    if (part::Reads(e.row) || !Sec().nowShown[i].empty() || (HasStaged(i) && e.read() != StagedOver(i)))
         ApplyStates();
 }
 

@@ -3840,6 +3840,10 @@ msgstr "房主发来了这个游戏读不懂的加入数据。请确认你们运
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
 msgstr "房主停止发送剩余的世界数据，或者连接已无法传送这些数据。"
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "The host turned these messages off for everyone."
+msgstr "房主已为所有人关闭了这类消息。"
+
 #: src/coop/net/end_reason.cpp
 msgid "The host was busy, and this connection was the slowest to prove itself."
 msgstr "房主太忙了，而这个连接完成身份验证最慢。"
@@ -4303,6 +4307,10 @@ msgstr "睡觉时时间加速"
 #: src/ui/mod_settings/mod_settings_nameplates.cpp
 msgid "To change it, press Copy to Custom."
 msgstr "要修改这一项，请点击“复制到自定义”。"
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "To choose a device here, turn off Play voices through the game's sound."
+msgstr "要在这里选择设备，请先关闭“通过游戏自身的声音系统播放语音”。"
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
@@ -4883,6 +4891,10 @@ msgstr "%1$d 米内看不到任何人。要发给所有人，请以 %2$s 开头"
 #, c-format
 msgid "You see nobody within %d m."
 msgstr "%d 米内看不到任何人。"
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "You turned these messages off for everyone, below."
+msgstr "你已在下面为所有人关闭了这类消息。"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, c-format
