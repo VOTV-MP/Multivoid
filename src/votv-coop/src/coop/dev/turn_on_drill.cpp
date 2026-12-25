@@ -6,14 +6,21 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_cursor.h"
 #include "coop/dev/posted_click.h"
+#include "coop/dev/turn_on_drill_fit.h"
+#include "coop/net/end_reason.h"
 #include "coop/net/master_slots.h"
 #include "coop/net/online_services.h"
+#include "coop/session/host_start.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/session_manager.h"
+#include "coop/text/utf8_codec.h"
 #include "ui/browser_input_screens.h"
+#include "ui/host_session_settings.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen_footer.h"
+#include "ui/native_window_frame.h"
 #include "ui/server_browser_actions.h"
 #include "ui/server_browser_panels.h"
 #include "ui/server_browser_surface.h"
@@ -41,6 +48,9 @@ namespace U     = ue_wrap::umg;
 namespace BIS   = ui::browser_input_screens;
 namespace slots = coop::net::master_slots;
 namespace OS    = coop::net::online_services;
+namespace HSS   = ui::host_session_settings;
+namespace WF    = ui::native_window_frame;
+namespace FIT   = coop::dev::turn_on_drill_fit;
 
 constexpr const char* kTag = "turn-on";
 // Every step is bounded from its own start: a wait that never ends says INVALID and names what it waited for. No time decides a
@@ -54,10 +64,10 @@ bool Armed() {
     return s;
 }
 
-enum class Leg { Browser, Code };
-enum class Step { WaitReady, WaitOff, WaitOffer, Shot, Aim, Down, Up, Released, WaitTold, Done };
+enum class Leg { Browser, Code, Host };
+enum class Step { WaitReady, WaitOff, WaitOffer, Shot, Aim, Down, Up, Released, WaitTold, Fit, Done };
 
-const char* LegName(Leg l) { return l == Leg::Browser ? "browser" : "code window"; }
+const char* LegName(Leg l) { return l == Leg::Browser ? "browser" : l == Leg::Code ? "code window" : "host window"; }
 
 const char* StepWaits(Step s) {
     switch (s) {
@@ -70,6 +80,7 @@ const char* StepWaits(Step s) {
     case Step::Up:        return "the press to register on Turn on";
     case Step::Released:  return "the click to take its effect";
     case Step::WaitTold:  return "the change of the switch to be told";
+    case Step::Fit:       return "the Host window's longest texts to be laid out";
     case Step::Done:      return "nothing";
     }
     return "?";
@@ -88,7 +99,9 @@ Leg       g_leg = Leg::Browser;
 void*     g_menu = nullptr;   // the ui_menu_C the run began on, compared and never dereferenced past a change
 uint64_t  g_stepMs = 0;
 uint64_t  g_rowsBefore = 0;   // the list's generation before the release: a fetch asked of a new master moves it
-FileValue g_found;            // the file's line before the drill touched it
+FileValue g_found;            // the switch's line in the file before the drill touched it
+FileValue g_foundLanguage;    // and ui.language's, which the fit check writes
+bool      g_wroteLanguage = false;
 bool      g_wrote = false;    // the drill has set the row, so the line must be put back
 PC::Aim   g_aim;
 
@@ -99,13 +112,13 @@ std::string Trim(const std::string& s) {
 }
 
 // The first line of the key is the authoritative one, as the reader has it.
-FileValue ReadFileValue() {
+FileValue ReadFileValue(const coop::config_registry::Row* row) {
     FileValue out;
     std::vector<std::string> lines;
     const int scan = CF::ListLiveIniLines(lines);
     if (scan == 2) return out;   // unreadable
     out.readable = true;
-    const char* const key = ::coop::config_registry::rows::net_online_services.row->key;
+    const char* const key = row->key;
     for (const std::string& line : lines) {
         const size_t eq = line.find('=');
         if (eq == std::string::npos || _stricmp(Trim(line.substr(0, eq)).c_str(), key) != 0) continue;
@@ -129,14 +142,17 @@ void Go(Step s) {
     g_stepMs = ::GetTickCount64();
 }
 
-// The line the drill found is put back first: the rig ends the game on the verdict.
+// The lines the drill found are put back first: the rig ends the game on the verdict.
+template <class TypedRow>
+void PutBack(const TypedRow& row, const FileValue& found) {
+    const CF::SetResult r = found.present ? CF::SetValue(row, found.value.c_str()) : CF::ResetValue(row);
+    if (r != CF::SetResult::Saved) UE_LOGW("%s: the settings file's own %s line could not be put back", kTag, row.row->key);
+}
+
 void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
-    if (g_wrote) {
-        const auto& row = ::coop::config_registry::rows::net_online_services;
-        const CF::SetResult r = g_found.present ? CF::SetValue(row, g_found.value.c_str()) : CF::ResetValue(row);
-        if (r != CF::SetResult::Saved) UE_LOGW("%s: the settings file's own line could not be put back", kTag);
-    }
+    if (g_wrote) PutBack(::coop::config_registry::rows::net_online_services, g_found);
+    if (g_wroteLanguage) PutBack(::coop::config_registry::rows::ui_language, g_foundLanguage);
     RV::Say(kTag, o, "%s", what);
     Go(Step::Done);
 }
@@ -147,7 +163,27 @@ void FinishLeg(RV::Outcome o, const char* what) {
     Finish(o, text);
 }
 
-void* PressTarget() { return g_leg == Leg::Browser ? ui::server_browser_actions::TurnOnButton() : BIS::TurnOnButton(); }
+void* PressTarget() {
+    if (g_leg == Leg::Browser) return ui::server_browser_actions::TurnOnButton();
+    return g_leg == Leg::Code ? BIS::TurnOnButton() : HSS::TurnOnButton();
+}
+
+// The browser's footer and the window frame's button row lay their buttons out differently.
+std::optional<bool> TurnOnShown() {
+    return g_leg == Leg::Host ? WF::ButtonShown(PressTarget()) : NS::FooterButtonShown(PressTarget());
+}
+
+bool HostLine(std::wstring& out) { return ui::mod_settings::calls::GetText(HSS::StatusText(), L"TextBlock", L"GetText", out); }
+
+std::wstring ServicesOffWide() {
+    const std::string line = HSS::ServicesOffLine();
+    return coop::text::FromUtf8Lossy(line.data(), line.size());
+}
+
+bool ScreenOpen() {
+    if (g_leg == Leg::Browser) return ui::server_browser_surface::IsOpen();
+    return g_leg == Leg::Code ? BIS::IsOpen() : HSS::IsOpen();
+}
 
 // The code window's code box: 1 is Collapsed (the services-off view), 0 is Visible.
 std::optional<uint8_t> CodeBoxVisibility() { return U::WidgetVisibility(BIS::FieldBox(BIS::Kind::JoinCode)); }
@@ -159,9 +195,10 @@ void ReadyTick(void* menu) {
         Finish(RV::Outcome::Invalid, "the drill cursor is not installed: run with drill_cursor=1");
         return;
     }
-    g_found = ReadFileValue();
-    if (!g_found.readable) {
-        Finish(RV::Outcome::Invalid, "multivoid.ini could not be read, so its line could not be put back");
+    g_found = ReadFileValue(::coop::config_registry::rows::net_online_services.row);
+    g_foundLanguage = ReadFileValue(::coop::config_registry::rows::ui_language.row);
+    if (!g_found.readable || !g_foundLanguage.readable) {
+        Finish(RV::Outcome::Invalid, "multivoid.ini could not be read, so its lines could not be put back");
         return;
     }
     g_menu = menu;
@@ -178,14 +215,18 @@ void WaitOffTick() {
     if (g_leg == Leg::Browser) {
         UE_LOGI("%s: opening the browser the way the Join a game button does", kTag);
         ui::server_browser_surface::Open();
-    } else {
+    } else if (g_leg == Leg::Code) {
         UE_LOGI("%s: opening the Join by code window", kTag);
         BIS::Open(BIS::Kind::JoinCode);
+    } else {
+        if (BIS::IsOpen()) return;   // the code window's close is taken at a later menu tick
+        UE_LOGI("%s: opening the Host this game window the way the host bar does", kTag);
+        HSS::Open();
     }
     Go(Step::WaitOffer);
 }
 
-// The screen stands with the switch off: it must show the button (and, in the code window, no boxes).
+// The screen stands with the switch off: it must show the button (the code window no boxes, the Host window its line).
 void WaitOfferTick() {
     if (g_leg == Leg::Browser) {
         if (!ui::server_browser_surface::IsOpen()) return;
@@ -194,7 +235,7 @@ void WaitOfferTick() {
             return;
         }
         if (!ui::server_browser_panels::ServicesOffNoticeShown()) return;
-    } else {
+    } else if (g_leg == Leg::Code) {
         if (!BIS::IsOpen()) return;
         const std::optional<uint8_t> box = CodeBoxVisibility();
         if (!box) return;
@@ -202,8 +243,19 @@ void WaitOfferTick() {
             FinishLeg(RV::Outcome::Fail, "the window shows its code box with online services off");
             return;
         }
+    } else {
+        if (!HSS::IsOpen()) return;
+        std::wstring line;
+        if (!HostLine(line)) {
+            Finish(RV::Outcome::Invalid, "the Host window's status line could not be read");
+            return;
+        }
+        if (line != ServicesOffWide()) {
+            FinishLeg(RV::Outcome::Fail, "online services are off and the window's line does not say so");
+            return;
+        }
     }
-    const std::optional<bool> shown = NS::FooterButtonShown(PressTarget());
+    const std::optional<bool> shown = TurnOnShown();
     if (!shown) {
         Finish(RV::Outcome::Invalid, "the Turn on button's visibility could not be read");
         return;
@@ -215,6 +267,9 @@ void WaitOfferTick() {
     if (g_leg == Leg::Browser) {
         UE_LOGI("rig: SHOT turn-on-browser");
         Go(Step::Shot);
+    } else if (g_leg == Leg::Host) {
+        UE_LOGI("rig: SHOT turn-on-host");
+        Go(Step::Shot);
     } else {
         Go(Step::Aim);
     }
@@ -222,7 +277,7 @@ void WaitOfferTick() {
 
 // The release has been handled: the write is inside the click, so the file says it now or never.
 void ReleasedTick() {
-    const FileValue now = ReadFileValue();
+    const FileValue now = ReadFileValue(::coop::config_registry::rows::net_online_services.row);
     if (now.readable && now.present && now.value == "1") {
         PC::Forget(g_aim);
         ui::native_pointer::Release();
@@ -292,7 +347,7 @@ void ClickTick(bool open) {
 // The screens take the change in the same task that sets the switch's mirror, so the first tail that reads it on decides.
 void ToldTick() {
     if (!OS::On()) return;
-    const std::optional<bool> shown = NS::FooterButtonShown(PressTarget());
+    const std::optional<bool> shown = TurnOnShown();
     if (!shown) {
         Finish(RV::Outcome::Invalid, "the Turn on button's visibility could not be read after the press");
         return;
@@ -315,6 +370,30 @@ void ToldTick() {
         Go(Step::WaitOff);
         return;
     }
+    if (g_leg == Leg::Host) {
+        std::wstring line;
+        if (!HSS::IsOpen() || !HostLine(line)) {
+            FinishLeg(RV::Outcome::Fail, "the Host window did not stay open");
+            return;
+        }
+        if (line == ServicesOffWide()) {
+            FinishLeg(RV::Outcome::Fail, "online services are on and the window's line still says they are off");
+            return;
+        }
+        const coop::net::EndReason refused = coop::host_start::PreArmRefusal(false, true).code;
+        if (refused == coop::net::EndReason::OnlineServicesOff) {
+            FinishLeg(RV::Outcome::Fail, "online services are on and an Automatic host is still refused for them");
+            return;
+        }
+        if (refused != coop::net::EndReason::None) {
+            FinishLeg(RV::Outcome::Invalid, "a host is refused for another reason, so the press cannot be judged");
+            return;
+        }
+        UE_LOGI("%s: the host leg holds: the line and the button followed and a host is not refused", kTag);
+        g_wroteLanguage = true;
+        Go(Step::Fit);
+        return;
+    }
     const std::optional<uint8_t> box = CodeBoxVisibility();
     if (!BIS::IsOpen() || !box) {
         FinishLeg(RV::Outcome::Fail, "the Join by code window did not stay open");
@@ -324,11 +403,36 @@ void ToldTick() {
         FinishLeg(RV::Outcome::Fail, "online services are on and the window still hides its code box");
         return;
     }
-    Finish(RV::Outcome::Pass, "Turn on wrote the file and the browser asked the list; in the code window it wrote the file and the "
-                              "boxes came up in place");
+    BIS::Close();
+    g_leg = Leg::Host;
+    if (!SetRow("0")) {
+        Finish(RV::Outcome::Invalid, "the row could not be set off again");
+        return;
+    }
+    Go(Step::WaitOff);
+}
+
+// The last check, once the Host window stands with online services on: its status box holds its longest texts.
+void FitTick() {
+    std::string why;
+    switch (FIT::Tick(why)) {
+    case FIT::Step::Wait:    return;
+    case FIT::Step::Fail:    Finish(RV::Outcome::Fail, why.c_str()); return;
+    case FIT::Step::Invalid: Finish(RV::Outcome::Invalid, why.c_str()); return;
+    case FIT::Step::Held:
+        Finish(RV::Outcome::Pass, "Turn on wrote the file in all three places: the browser asked the list, the code window's boxes "
+                                  "came up in place, the Host window's line and button followed; its status box holds its longest "
+                                  "texts in English and in Russian");
+        return;
+    }
 }
 
 }  // namespace
+
+bool FixedStatusBox() {
+    static const bool s = CF::ResolveEnum(::coop::config_registry::rows::turn_on_red) == "fixed_status";
+    return Armed() && s;
+}
 
 bool PressWritesNothing() {
     static const bool s = CF::ResolveEnum(::coop::config_registry::rows::turn_on_red) == "no_write";
@@ -364,9 +468,10 @@ void OnFrameTail() {
     case Step::Down:
     case Step::Up:
     case Step::Released:
-        ClickTick(g_leg == Leg::Browser ? ui::server_browser_surface::IsOpen() : BIS::IsOpen());
+        ClickTick(ScreenOpen());
         return;
     case Step::WaitTold:  ToldTick(); return;
+    case Step::Fit:       FitTick(); return;
     case Step::Done:      return;
     }
 }

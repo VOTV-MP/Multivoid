@@ -12,6 +12,7 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/size_box_limits.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/engine/widget_values.h"
 
 #include <cstdint>
@@ -270,6 +271,20 @@ bool SetButtonEnabled(void* button, bool enabled) {
     if (!button || !U::SetWidgetEnabled(button, enabled)) return false;
     void* const text = U::ChildAt(button, 0);
     return text && E::SetTextBlockColorDispatch(text, enabled ? kButtonLabelTone : NS::Dim());
+}
+
+// The button's SizeBox is what the row lays out, so it is what leaves the row (ESlateVisibility: Collapsed 1, Hidden 2,
+// SelfHitTestInvisible 4).
+bool SetButtonShown(void* button, bool shown) {
+    void* const box = U::WidgetParent(button);
+    return box && E::SetWidgetVisibility(box, shown ? 4 : 1);
+}
+
+std::optional<bool> ButtonShown(void* button) {
+    void* const box = U::WidgetParent(button);
+    const std::optional<uint8_t> v = box ? U::WidgetVisibility(box) : std::nullopt;
+    if (!v) return std::nullopt;
+    return *v != 1 && *v != 2;
 }
 
 bool Build(const Spec& spec, Frame& out) {

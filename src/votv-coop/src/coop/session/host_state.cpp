@@ -276,8 +276,8 @@ void Say(const std::string& text, host_state::HostStatusKind kind) {
 std::string CouldNotStartText(const net::Refusal& r) {
     const auto& info = net::Describe(r.code);
     char text[1024];
-    // A held UDP port is said by its own sentence alone, which names the port, the holder and what to do; on two lines, so the
-    // Host window's status box holds it.
+    // A held UDP port is said by its own sentence alone, which names the port and the holder on one line and what to do on the
+    // next.
     int port = 0;
     bool sameProgram = false;
     std::string program;

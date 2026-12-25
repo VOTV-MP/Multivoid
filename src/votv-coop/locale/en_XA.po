@@ -1858,6 +1858,9 @@ msgstr "[[Online services]]"
 msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
 msgstr "[[Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection.]]"
 
+msgid "Online services are off, so you can host only an Open port game with Show in the server browser unticked. Turn them on here to host any other way."
+msgstr "[[Online services are off, so you can host only an Open port game with Show in the server browser unticked. Turn them on here to host any other way.]]"
+
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr "[[Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay.]]"
 

@@ -25,7 +25,7 @@ inline std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(ut
 // The window is the dialogs' (ui/native_window_frame, 800 wide) and its height follows its content.
 inline constexpr int    kWindowW = 800;
 inline constexpr float  kFieldW  = 300.f;
-inline constexpr float  kStatusH = 64.f;
+inline constexpr float  kStatusH = 64.f;   // the status box's least height: a longer text makes the box and the window taller
 // The viewport layer: above the game's menu and its screens, as the picture list's (ui/native_screen_picture_list).
 inline constexpr int    kZOrder  = 1000;
 // The session name's bound in bytes (what the field counts and what travels): 24 codepoints at the 4-byte worst case, about 96
@@ -36,6 +36,7 @@ inline constexpr int32_t kNameMaxBytes = 96;
 // Set while the window is open, null otherwise. The tree is built when the window opens and goes with it.
 extern void* g_backBtn;
 extern void* g_hostBtn;
+extern void* g_turnOnBtn;    // Turn on, shown while Online services hold the server list back
 extern void* g_status;
 extern void* g_whoBtn;       // Who may join: Anyone / Password
 extern void* g_hostingBtn;   // Hosted with: Automatic / Open port

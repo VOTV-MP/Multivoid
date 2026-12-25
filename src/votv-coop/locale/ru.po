@@ -2402,7 +2402,10 @@ msgid ""
 "On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing (no player names).\n"
 "\n"
 "Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
-msgstr "Включено: Multivoid использует свой список серверов для публичных игр, кодов и проверки обновлений, а также ретранслятор, чтобы друзья могли зайти без открытого порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно сообщает ваш адрес, название и версию игры и число игроков, но не их имена.\n\nВыключено: Multivoid не обращается ни к одному серверу. Играйте в своей сети, по IP или через VPN вроде Radmin. Уже идущая игра сохраняет соединения до конца."
+msgstr ""
+"Включено: Multivoid использует свой список серверов для публичных игр, кодов и проверки обновлений, а также ретранслятор, чтобы друзья могли зайти без открытого порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно сообщает ваш адрес, название и версию игры и число игроков, но не их имена.\n"
+"\n"
+"Выключено: Multivoid не обращается ни к одному серверу. Играйте в своей сети, по IP или через VPN вроде Radmin. Уже идущая игра сохраняет соединения до конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
@@ -2427,6 +2430,10 @@ msgstr "Онлайн-сервисы"
 #: src/ui/server_browser_panels.cpp
 msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
 msgstr "Онлайн-сервисы выключены, и Multivoid не обращается ни к одному серверу. Если их включить, появятся список игр, коды подключения и вход без открытого порта; ваши игры попадут в список, а мод будет проверять обновления. Выключить их можно в настройках: Мультиплеер, Подключение."
+
+#: src/ui/host_session_settings.cpp
+msgid "Online services are off, so you can host only an Open port game with Show in the server browser unticked. Turn them on here to host any other way."
+msgstr "Онлайн-сервисы выключены: можно запустить только игру с открытым портом и снятой галочкой «Показывать в списке серверов». Для остальных вариантов включите онлайн-сервисы кнопкой ниже."
 
 #: src/coop/net/end_reason.cpp
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
@@ -5193,7 +5200,7 @@ msgctxt "button"
 msgid "Mute"
 msgstr "Заглушить"
 
-#: src/ui/server_browser_actions.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/server_browser_actions.cpp
 msgctxt "button"
 msgid "Turn on"
 msgstr "Включить"

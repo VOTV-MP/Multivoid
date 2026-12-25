@@ -8,6 +8,8 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/hs_drill.h"          // the drill's red-arm seam
 #include "coop/net/lobby_password.h"    // the password the lock mints
+#include "coop/net/master_slots.h"      // whether Online services hold the chosen server list back
+#include "coop/net/online_services.h"   // and the change of that switch
 #include "coop/net/protocol.h"          // kDefaultPort, for the drill's red
 #include "coop/session/host_intent.h"
 #include "coop/session/host_start.h"
@@ -19,6 +21,8 @@
 #include "ui/native_screen_rows.h"
 #include "ui/native_surface.h"
 #include "ui/native_text_field.h"
+#include "ui/native_window_frame.h"
+#include "ui/services_turn_on.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/save_slots_screen.h"
@@ -35,6 +39,7 @@ namespace ui::host_session_settings {
 namespace detail {
 void* g_backBtn  = nullptr;
 void* g_hostBtn  = nullptr;
+void* g_turnOnBtn = nullptr;
 void* g_status   = nullptr;
 void* g_whoBtn   = nullptr;
 void* g_hostingBtn = nullptr;
@@ -48,8 +53,9 @@ void ReleaseScreen() {
     TF::Release(g_nameField); g_nameField = nullptr;
     TF::Release(g_pwField);   g_pwField   = nullptr;
     // The click rows of the buttons: a row left in the table would keep answering for a widget that is gone.
-    for (void* b : {g_backBtn, g_hostBtn, g_whoBtn, g_hostingBtn, g_listedBtn}) ue_wrap::widget_click::Unbind(b);
-    g_backBtn = nullptr; g_hostBtn = nullptr; g_whoBtn = nullptr; g_hostingBtn = nullptr; g_listedBtn = nullptr;
+    for (void* b : {g_backBtn, g_hostBtn, g_turnOnBtn, g_whoBtn, g_hostingBtn, g_listedBtn}) ue_wrap::widget_click::Unbind(b);
+    g_backBtn = nullptr; g_hostBtn = nullptr; g_turnOnBtn = nullptr;
+    g_whoBtn = nullptr; g_hostingBtn = nullptr; g_listedBtn = nullptr;
     g_listedImage = nullptr;
     g_portText = nullptr;
     g_status = nullptr;
@@ -64,6 +70,7 @@ namespace E  = ue_wrap::engine;
 namespace U  = ue_wrap::umg;
 namespace NR = ui::native_screen_rows;
 namespace SF = ui::native_surface;
+namespace WF = ui::native_window_frame;
 namespace SSS = ue_wrap::save_slots_screen;
 namespace cfg = coop::config;
 
@@ -110,6 +117,32 @@ void SetStatus(const std::wstring& t, const FLinearColor& col) {
     g_haveStatus = true;
     E::SetWidgetText(g_status, t.c_str());
     E::SetTextBlockColorDispatch(g_status, col);
+}
+
+// Whether Online services hold the chosen server list back: only an unlisted Open port game can start then (host_start).
+bool HeldBack() { return coop::net::master_slots::ServicesOffFor(coop::net::master_slots::Selected().url); }
+
+// The line of a window with no outcome to say.
+std::wstring InfoText() { return Widen(HeldBack() ? ServicesOffLine() : g_infoLine); }
+
+// The Turn on button stands only while the switch holds the list back.
+void ShowTurnOn() {
+    if (!WF::SetButtonShown(g_turnOnBtn, HeldBack()))
+        UE_LOGW("host_session_settings: the Turn on button could not be shown or hidden");
+}
+
+// The Online services switch changed while the window stands. The line follows it unless it says something else, such as what
+// the Turn on press had to say.
+void OnServicesChanged() {
+    if (!g_surface.valid()) return;
+    ShowTurnOn();
+    if (g_haveStatus && (g_lastStatus == Widen(ServicesOffLine()) || g_lastStatus == Widen(g_infoLine)))
+        SetStatus(InfoText(), kText);
+}
+
+// The Turn on press writes the switch on; the change itself arrives at OnServicesChanged.
+void TurnOn() {
+    if (const char* said = ui::services_turn_on::Press()) SetStatus(Wide(l10n::T(said)), kBad);
 }
 
 // The notice sink (host_notice::SetWindowSink): while the window is open an outcome of hosting reads on its status line.
@@ -162,7 +195,7 @@ void SetLocked(bool locked) {
         TF::SetText(g_pwField, pw);
         g_writing = false;
     }
-    SetStatus(Widen(g_infoLine), kText);
+    SetStatus(InfoText(), kText);
     Repaint();
 }
 
@@ -207,7 +240,9 @@ void DoHost() {
     // Step 1: what is refused before anything is armed is said here, with Back still there.
     if (const coop::net::Refusal r = coop::host_start::PreArmRefusal(g_direct, g_direct ? g_listed : true); r.code != coop::net::EndReason::None) {
         UE_LOGW("host_session_settings: HOST refused before the arm -- [%s]", coop::net::Describe(r.code).id);
-        SetStatus(Widen(coop::host_notice::CouldNotStartText(r)), kBad);
+        // A host held back by Online services reads the window's own words, which name the button under them.
+        const bool heldBack = r.code == coop::net::EndReason::OnlineServicesOff;
+        SetStatus(Widen(heldBack ? ServicesOffLine() : coop::host_notice::CouldNotStartText(r)), kBad);
         return;
     }
 
@@ -249,7 +284,7 @@ void OnBack() { Close("BACK"); }
 void OnPasswordChanged(void* /*ctx*/) {
     if (g_writing || !g_surface.valid() || g_locked || TF::Text(g_pwField).empty()) return;
     g_locked = true;
-    SetStatus(Widen(g_infoLine), kText);
+    SetStatus(InfoText(), kText);
     Repaint();
 }
 
@@ -284,6 +319,8 @@ void OnButtonClicked(void* button, void* /*params*/) {
         OnBack();
     } else if (button == g_hostBtn) {
         DoHost();
+    } else if (button == g_turnOnBtn) {
+        TurnOn();
     } else if (button == g_whoBtn) {
         SetLocked(!g_locked);
     } else if (button == g_hostingBtn) {
@@ -314,7 +351,8 @@ void Populate() {
     l10n::Fmt(line, sizeof(line), l10n::T("Save: %s. Friends join with Join a game in the main menu."),
               coop::text::ToUtf8(SSS::SelectedSlot(SSS::MainMenuScreen())).c_str());
     g_infoLine = line;
-    SetStatus(Widen(g_infoLine), kText);
+    SetStatus(InfoText(), kText);
+    ShowTurnOn();
     Repaint();
     if (cfg::ResolveFlag(::coop::config_registry::rows::net_lobby_locked)) SetLocked(true);
 
@@ -342,14 +380,17 @@ void Close(const char* why) {
 // The build's last step before it hands the tree over: every button's click.
 bool detail::BindEvents() {
     namespace WC = ue_wrap::widget_click;
-    for (void* b : {g_backBtn, g_hostBtn, g_whoBtn, g_hostingBtn, g_listedBtn})
+    for (void* b : {g_backBtn, g_hostBtn, g_turnOnBtn, g_whoBtn, g_hostingBtn, g_listedBtn})
         if (!WC::BindClicked(b, &OnButtonClicked)) return false;
     return true;
 }
 
 // ============================ public API ===============================================
 
-void Init() { coop::host_notice::SetWindowSink(&PaintNotice); }
+void Init() {
+    coop::host_notice::SetWindowSink(&PaintNotice);
+    coop::net::online_services::OnChange(&OnServicesChanged);
+}
 
 void Open() {
     if (g_surface.valid()) return;   // up, or waiting for its turn on the viewport
@@ -378,6 +419,13 @@ void Open() {
 bool IsOpen() { return g_surface.valid() && SF::IsShown(g_surface); }
 
 void* HostButton() { return g_hostBtn; }
+
+void* TurnOnButton() { return g_turnOnBtn; }
+
+std::string ServicesOffLine() {
+    return l10n::T("Online services are off, so you can host only an Open port game with Show in the server browser "
+                   "unticked. Turn them on here to host any other way.");
+}
 
 void* NameBox() { return TF::Box(g_nameField); }
 

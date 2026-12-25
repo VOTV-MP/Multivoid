@@ -1,5 +1,5 @@
 // ui/host_session_settings_build.cpp -- the session window's widget tree: the dialogs' frame (ui/native_window_frame) with the five
-// answers as settings rows, the port to open under the last of them, the status box and the two hanging buttons. The window's logic
+// answers as settings rows, the port to open under the last of them, the status box and the hanging buttons. The window's logic
 // (its clicks, its host action and its showing) is host_session_settings.cpp; the handles the two share are
 // host_session_settings_state.h.
 
@@ -8,8 +8,11 @@
 #include "ui/native_screen_rows.h"
 #include "ui/native_window_frame.h"
 
+#include "coop/dev/turn_on_drill.h"   // the drill's red: the status box held at one height
+
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/size_box_limits.h"
 #include "ue_wrap/engine/umg_build.h"
 
 namespace ui::host_session_settings::detail {
@@ -31,13 +34,14 @@ void HeadMark(void* controls, const char* help, const char* row) {
     else UE_LOGW("host_session_settings: the \"(?)\" of %s did not spawn -- the row has no help", row);
 }
 
-// A black framed box of fixed height in `col` holding one wrapping line of text: the status line. Returns the text block.
+// A black framed box in `col` holding one wrapping text, at least kStatusH high: the status line. Returns the text block.
 void* BuildStatusBox(void* col) {
     void* const sizer = NS::Spawn(L"SizeBox", col);
     void* const frame = sizer ? NS::AddFramedBox(sizer, NS::Black(), 2.f) : nullptr;
     void* const inner = frame ? NS::Spawn(L"VerticalBox", frame) : nullptr;
     if (!inner) return nullptr;
-    U::SetSizeBoxHeight(sizer, kStatusH);
+    if (coop::dev::turn_on_drill::FixedStatusBox()) U::SetSizeBoxHeight(sizer, kStatusH);
+    else if (!U::SetSizeBoxMinHeight(sizer, kStatusH)) UE_LOGW("host_session_settings: the status box took no least height");
     U::SetContent(sizer, frame);
     if (void* s = U::AddChild(frame, inner)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
@@ -100,9 +104,10 @@ void* BuildScreen() {
     g_status = BuildStatusBox(col);
     if (!g_status) { ReleaseScreen(); return nullptr; }
 
-    // The two hanging buttons: Back at the left, Host the primary at the right.
+    // The hanging buttons: Back at the left, Host the primary at the right, Turn on between them while it has a use.
     g_backBtn = WF::AddButton(frame, l10n::T("Back"), WF::kButtonGapPx);
-    g_hostBtn = g_backBtn ? WF::AddButton(frame, l10n::Tc("button", "Host"), 0.f) : nullptr;
+    g_turnOnBtn = g_backBtn ? WF::AddButton(frame, l10n::Tc("button", "Turn on"), WF::kButtonGapPx) : nullptr;
+    g_hostBtn = g_turnOnBtn ? WF::AddButton(frame, l10n::Tc("button", "Host"), 0.f) : nullptr;
     if (!g_backBtn || !g_hostBtn || !BindEvents()) { ReleaseScreen(); return nullptr; }
 
     UE_LOGI("host_session_settings: screen built (root=%p)", frame.root);

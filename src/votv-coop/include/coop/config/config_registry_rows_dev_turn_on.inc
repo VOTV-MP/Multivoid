@@ -7,8 +7,11 @@ CFG_FLAG(turn_on_drill, "turn_on_drill", "dev", false, "VOTVCOOP_TURN_ON_DRILL",
     "('rig: VERDICT turn-on PASS|FAIL|INVALID'). It sets net.online_services off, opens the browser and presses its Turn on with "
     "posted window messages: the settings file must then say on, the browser must have asked the server list and the button must "
     "be gone. It sets the row off again, opens the Join by code window and presses its Turn on: the file must say on and the code "
-    "boxes must be shown in the same window. The file's own net.online_services line is put back before the verdict. No answer from "
+    "boxes must be shown in the same window. Last it opens the Host this game window: its line must say services are off; after the "
+    "press its line and button must follow and a host must no longer be refused, and its status box must hold its longest texts in "
+    "English and Russian. The file's own net.online_services and ui.language lines are put back before the verdict. No answer from "
     "a master is needed.")
-CFG_ENUM(turn_on_red, "turn_on_red", "dev", "off", "off|no_write", "VOTVCOOP_TURN_ON_RED",
+CFG_ENUM(turn_on_red, "turn_on_red", "dev", "off", "off|no_write|fixed_status", "VOTVCOOP_TURN_ON_RED",
     "Developer red arm of the turn-on drill; never set. no_write -- the press does everything but the write of net.online_services, "
-    "so the drill must FAIL where it reads the settings file.")
+    "so the drill must FAIL where it reads the settings file. fixed_status -- the Host window's status box is held at one height, "
+    "so the drill must FAIL where a long text runs out of it.")

@@ -16,6 +16,7 @@
 #include "ue_wrap/engine/slate_brush.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace ui::native_window_frame {
@@ -72,6 +73,10 @@ bool Build(const Spec& spec, Frame& out);
 void* AddButton(const Frame& frame, const std::string& label, float gapAfter);
 // Such a button live or disabled: a disabled one takes no click and its label is drawn dim. False when a write failed.
 bool SetButtonEnabled(void* button, bool enabled);
+// Such a button shown, or left out with the row closed up over its place. False when the write failed. ButtonShown: nullopt
+// when the widget cannot be read.
+bool SetButtonShown(void* button, bool shown);
+std::optional<bool> ButtonShown(void* button);
 
 // A "(?)" in `hbox`, centred on the line, kMarkGapPx from the text. The mark takes the pointer and hovering it shows `help`
 // (UTF-8) through the widget's own tooltip. Null when it did not spawn.
