@@ -134,6 +134,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/child_prop_break.cpp
     src/coop/props/prop_synth_key.cpp
     src/coop/props/named_child.cpp
+    src/coop/props/part_wake.cpp
     src/coop/props/prop_fresh_spawn.cpp
     src/coop/props/prop_wire_parity.cpp
     src/coop/props/remote_prop_spawn.cpp

@@ -13,6 +13,7 @@
 #include "coop/player/local_streams.h"        // LastHeldActor: this player's grab slot
 #include "coop/props/active_drive.h"          // NowMs
 #include "coop/props/constraint_ties.h"       // CoastAfterClientEnd: whether a cable can draw the prop on
+#include "coop/props/part_wake.h"             // Pump: a part of the computer that woke by itself
 #include "coop/props/prop_drive_join.h"       // Owe, Tick: the props a constraint ties to a driven one
 #include "coop/props/prop_drive_rules.h"      // the epsilons and the rest rule both authors share
 #include "coop/props/prop_drive_stream.h"     // Pump: the apply tick that follows the publish
@@ -645,6 +646,15 @@ static void Tick(coop::net::Session& s) {
                    g_driven.end());
 }
 
+namespace {
+// A part of the base computer that is awake: in no hand and without a row, it is followed until it rests.
+void FollowWoken(void* part) {
+    if (IsDriven(part) || InAHand(part)) return;
+    static const char kWhy[] = "a part woke";
+    if (!CoastCapReached(part, kWhy)) Coast(part, kWhy);
+}
+}  // namespace
+
 void Pump(coop::net::Session& s, bool isHost) {
     coop::prop_syncer::Tick(s, isHost);   // first: the role for a feeder's Claim, and a client's rows of the props it syncs
     coop::props::body_push::Tick(s, isHost);   // a feeder: the props a player's body walks into
@@ -652,6 +662,7 @@ void Pump(coop::net::Session& s, bool isHost) {
         // The order is the point: a client's rows are judged first, so the row's turn in Tick publishes what
         // this tick admitted, and the apply tick then advances the host's copies they just fed.
         coop::prop_syncer_host::Admit(s);
+        coop::part_wake::Tick(s, &FollowWoken);   // ahead of the publish: a row it opens goes out this tick
         Tick(s);
     }
     coop::prop_drive_stream::TickApplyAndDrive(s);
