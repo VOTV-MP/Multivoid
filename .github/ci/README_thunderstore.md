@@ -12,25 +12,25 @@ Voices of the Void (VOTV) is a single-player game about running a signal observa
 
 ## Install and update
 
-Install Multivoid through the mod manager (r2modman or the Thunderstore Mod Manager). It sets up the loader for you; there is nothing else to configure. Update the same way. **Back up your saves** first.
+Install Multivoid through the mod manager (r2modman or the Thunderstore Mod Manager). It sets up the loader for you; there is nothing else to configure. **Back up your saves** first. Update the same way, but note that **an update empties the mod's folder**, where your settings, player key, bans and your guests' inventories are. To keep them, copy them out before the update and back after it: [which files](https://github.com/VOTV-MP/Multivoid/blob/main/docs/install.md#your-files).
 
 Start the game: a **Join a game** button appears in the main menu. Manual install and troubleshooting: [install guide](https://github.com/VOTV-MP/Multivoid/blob/main/docs/install.md).
 
 ## How to play
 
-- **Host:** **Start game** in the main menu, pick a save, then **Host this game (multiplayer)**. For a new world, make it with New game first. You set the player limit, yourself included: 2 (the default), 4, 8 or 16.
+- **Host:** **Start game** in the main menu, pick a save, then **Host this game (multiplayer)**. For a new world, make it with New game first. You set the player limit, yourself included: 2, 4 (the default), 8 or 16.
 - **Join:** **Join a game** in the main menu opens the **server browser**: pick a game there, or use **Join by code**, or **Join by IP** with the host's address.
 - **Online services** are on by default, so the server list, join codes and joining without an open port work right away. They run on our server, `master.multivoid.dev`. Multivoid contacts it when the server browser opens, when you host a game, and when you join one from the list or by code, not when you just start the game. It lists games, introduces you to the host, relays the traffic of an Automatic game when two players cannot connect directly, and answers the update and credits checks. You need no account, and there is no telemetry. The server keeps connection logs: internet addresses, the key that identifies your copy of the mod, the names of hosted games, and which game was joined.
 - **What the list shows about a game:** its name (the host's nickname and "'s game", unless they type another or hide their nickname), the save's name, the day and mode, the version, the player count, the host's description, and whether it has a password, cheats or custom content. It also shows the nicknames of everyone in it and how long they have played, unless the game has a password or the host turns off **Show the players of my game in the list** (Settings > Multiplayer: Hosting). To keep your own nickname out of the player lists, the name search and the default name of a game you host, turn off **Show my name in server lists** (Settings > Multiplayer: Profile). It takes full effect from the next game you join or host.
 - **Who can learn an address:** the list never shows one. But anyone who tries to join an Open port game, or an Automatic one whose host has not chosen **Always use the relay** (Settings > Multiplayer: Connection > Your address), can learn the host's address. A host sees the address of a player who connects directly.
-- **To turn them off:** Settings > Multiplayer: Connection > Online services. Then Multivoid contacts no server, unless you set a custom server list yourself. Playing on your own network, with Join by IP, or over a VPN LAN such as Radmin still works. Turned off during a game, it takes effect when that game ends.
+- **To turn them off:** Settings > Multiplayer: Connection > Online services (the **Multiplayer** button in the game's Settings opens the mod's settings). Then Multivoid contacts no server, unless you set a custom server list yourself. Playing on your own network, with Join by IP, or over a VPN LAN such as Radmin still works. Turned off during a game, it takes effect when that game ends.
 - **Ports:** an **Automatic** game needs Online services and no other setup: the server list introduces you, so nobody forwards a port. In an **Open port** game friends connect straight to the host's PC: the host forwards a UDP port to it, or you all play on your own network, where no forwarding is needed.
 - **Without the server list:** host an Open port game set to **Hidden**, and friends use Join by IP on your own network or over a VPN LAN such as Radmin. With Online services on, a hidden game still registers its address, name (by default with your nickname, unless you hide it in server lists), version and player count with our server, but not who is playing, so that friends can join by code; with Online services off, nothing is sent to our server.
 - **F1** opens the server browser in the main menu, and in a world the cheat menu, once "Cheats" is turned on in Settings > Multiplayer: Co-op rules (it is off by default); with cheats on, **Home** turns the free camera on and off. **T** opens chat and **F12** saves a screenshot. These keys and the voice keys can be changed in Settings > Binds. Voice chat is built in.
 
 ## What works
 
-- **Players you can see and hear:** full bodies with your skins, animation, nameplates with ping, text chat and 3D voice chat.
+- **Players you can see and hear:** full bodies with your skins, animation, nameplates with health, hunger and sleep, text chat and 3D voice chat.
 - **Join at any time:** a joiner receives the host's whole world, even mid-event, mid-download or mid-drive.
 - **One shared world:** physics props, trash, creatures and NPCs, world events and weather, doors, lights, terminals, sleep, damage, food, the ATV.
 - **The signal work, together:** the dish, ping, downloads, decoding, the playback deck, drives, the laptop and the signal database.
