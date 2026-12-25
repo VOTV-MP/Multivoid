@@ -178,7 +178,7 @@ struct SlotCdoDefaults {
 // buffer is read once and pinned.
 // The engine's answer is asked once, on the game thread, and kept: any thread reads the kept answer (the bulk worker that
 // stages a received save does), and a thread that is not the game thread before the answer exists gets an empty one. A
-// failed ask is final and said once, so nothing walks the object array again on every call.
+// failed ask is final and said once, so nothing is asked again on every call.
 std::mutex g_dirLock;
 std::wstring g_dir;          // the kept answer, under g_dirLock
 bool g_dirFailed = false;    // the ask failed for good, under g_dirLock

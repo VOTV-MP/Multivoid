@@ -121,7 +121,7 @@ bool ReadState(void* object, CanState& out) {
 CanState DefaultsOf(void* object) {
     ClassInfo& info = InfoOf(R::ClassOf(object));
     if (info.haveDefaults) return info.defaults;
-    // A miss walks the object array once per class per world (the table goes with the world), not on every new can.
+    // A miss is asked once per class per world (the table goes with the world), not on every new can.
     if (info.missLogged) return CanState{};
     CanState d{};
     void* const cdo = R::FindClassDefaultObject(R::ClassNameOf(object).c_str());

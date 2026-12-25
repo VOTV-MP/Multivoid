@@ -368,7 +368,7 @@ void RunFrame() {
     // The frame's own duration, on the same marker and threshold the session's tick uses. The session
     // tick is one of its steps, so this is the OUTER bracket and encloses it: read the pair as
     // total-and-part, never as two costs to add. The line also names the object-array walks inside the
-    // frame: a first use that looks something up by name is a stall no other marker can tell.
+    // frame: a walk is a stall no other marker can tell.
     walk_census::BeginFrame();
     const auto t0 = std::chrono::steady_clock::now();
     RunIndexShare();

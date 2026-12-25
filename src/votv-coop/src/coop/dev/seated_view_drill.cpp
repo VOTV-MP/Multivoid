@@ -32,7 +32,7 @@ namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 
 constexpr const char* kTag = "seated_view";
-constexpr int kSearchTicks = 60;             // between two looks for an ATV: the look walks the object array
+constexpr int kSearchTicks = 60;             // between two looks for an ATV
 constexpr int kReadTicks = 5;                // the plates are made anew every frame, so a few ticks after an edge they are its own
 constexpr uint64_t kPeerBoundMs = 300000;    // the other player's join, its body and an ATV; INVALID
 constexpr uint64_t kPingBoundMs = 15000;     // the seated ping's own mark; INVALID

@@ -35,8 +35,7 @@ struct FloatArrayRaw {
 ue_wrap::CachedObjRef g_table;  // a cooked asset, so world-stamp-exempt
 std::unordered_map<std::wstring, Swing> g_rows;
 
-// SOFT: the table or a reflection path is not resolvable yet, retried on a throttle, since the table's
-// lookup walks every object. HARD: a verdict about the layout or the data (members missing, the gate
+// SOFT: the table or a reflection path is not resolvable yet, retried on a throttle. HARD: a verdict about the layout or the data (members missing, the gate
 // disagreeing, duplicate keys), which no retry changes.
 enum class Outcome { Never, Soft, Hard, Valid };
 Outcome  g_outcome = Outcome::Never;

@@ -57,7 +57,7 @@ bool ReadLoopActive(int compIdx, bool& outActive);
 
 // Mirror replays (reflected dispatch -- runs ProcessEvent->Invoke->Func, so
 // the caller MUST hold the coop-side wire-apply guard to kill the echo).
-// ReplayPlay resolves the cue by short name (per-name cache; FindObject walk
+// ReplayPlay resolves the cue by short name (per-name cache; FindObject
 // only on a cache miss) and does SetSound(cue)+Play(0) -- the exact native
 // helper shape. ReplaySetActive(idx, on): ON -> SetActive(true,true) (all
 // measured native ON sites use reset semantics), OFF -> SetActive(false,false).

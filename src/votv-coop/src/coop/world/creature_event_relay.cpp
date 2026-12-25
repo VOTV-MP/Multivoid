@@ -195,8 +195,8 @@ void Install(coop::net::Session* session) {
         else
             UE_LOGE("creature_event_relay: the watch on setEvent was refused -- a creature's event is not relayed");
     }
-    // The library's default object, once setEvent has resolved: finding it walks the whole object array, so it is
-    // made once and a failed find is retried on every 120th call.
+    // The library's default object, once setEvent has resolved: found once, and a failed find is retried on every
+    // 120th call.
     if (ResolveSetEvent() && !g_libCdo.Alive()) {
         if (g_libCdoRetry > 0) {
             --g_libCdoRetry;

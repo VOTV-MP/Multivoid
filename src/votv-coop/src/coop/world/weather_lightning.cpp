@@ -100,7 +100,7 @@ void OnStrikePost(const sg::Call& call) {
 bool TryResolve() {
     if (g_spawnPathRefused) return false;
     // The spawn path is the engine's own GameplayStatics, there from boot: a part of it that does not resolve is a fact
-    // of this engine build, said once and not asked again (the default object's lookup walks the object array).
+    // of this engine build, said once and not asked again.
     if (!g_beginDeferredSpawnFn || !g_finishSpawnFn) {
         g_gameplayStaticsCdo = R::FindClassDefaultObject(P::name::GameplayStaticsClass);
         void* gsCls = g_gameplayStaticsCdo ? R::ClassOf(g_gameplayStaticsCdo) : nullptr;

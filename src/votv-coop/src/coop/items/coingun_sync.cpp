@@ -248,7 +248,7 @@ void* g_getMaterialFn = nullptr;                          // UPrimitiveComponent
 bool  g_getMaterialResolveFailed = false;                 // the negative latched, its warning said once
 
 // The declaring class, resolved once for this file, positive and negative both latched: a native
-// class lives as long as the process, and a miss would walk the whole array once per coin.
+// class lives as long as the process, so neither answer is asked for again per coin.
 void* g_primCompCls = nullptr;
 bool  g_primCompResolveFailed = false;
 
@@ -258,7 +258,7 @@ void* PrimitiveComponentClass() {
     if (!g_primCompCls) {
         g_primCompResolveFailed = true;
         UE_LOGW("coingun: UPrimitiveComponent unresolved -- the mirror park and the birth instrument "
-                "are both disabled for this session. Latched: this walk is not repeated per coin.");
+                "are both disabled for this session. Latched: not looked up again per coin.");
     }
     return g_primCompCls;
 }

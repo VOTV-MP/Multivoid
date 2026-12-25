@@ -22,7 +22,7 @@ struct Swing {
 };
 
 // Builds the catalog if it is not built; false when it is unusable, and the caller refuses rather
-// than guess. A table not yet loaded is retried at most every 3 s (its lookup walks every object).
+// than guess. A table not yet loaded is retried at most every 3 s.
 bool Ready();
 
 // The swing of the item named `itemName` (the hold slot's item name, which the game keys the row by).

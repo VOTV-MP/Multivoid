@@ -172,9 +172,8 @@ bool CallInstall(void* box, void* player, void* held, const reflection::FName& h
 bool CallTakeOut(void* box, void* player);
 
 // How many initialServerUpgradeSpawn_C are alive: the one-shot actor that rolls those levels at
-// the gamemode's begin-play and then destroys itself. Counted from the object index; the class
-// lookup walks the array only on a miss, and after a miss waits for the next world. 0 while the
-// class is not loaded.
+// the gamemode's begin-play and then destroys itself. Counted from the object index; after a miss the
+// class lookup waits for the next world. 0 while the class is not loaded.
 int32_t CountUpgradeSpawners();
 
 }  // namespace ue_wrap::serverbox

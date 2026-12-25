@@ -302,7 +302,7 @@ sg::Verdict OnWakeupPre(const sg::Call& c) {
 // never goes live. The class it filters on is looked up once per world.
 void EnsureWakeWatch() {
     if (ArmOf() != Arm::Asleep || g_wakeRefused || !sg::IsInstalled()) return;
-    // A lookup that misses walks the object array, so a miss waits for the next world.
+    // Looked up once per world, a miss included.
     const uint32_t gen = WI::Generation();
     if (gen != g_gmClassGen) {
         g_gmClass = R::FindClass(L"mainGamemode_C");

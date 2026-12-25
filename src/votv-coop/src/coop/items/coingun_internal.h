@@ -61,8 +61,8 @@ void* CoinClass();
 // Install/Tick/OnDisconnect rather than from subsystems.cpp, for the same reason the collect lane
 // is: one public surface, one concept.
 
-// Resolve the host half's reflection. Called INSIDE the sale lane's Install throttle, one tick in 125,
-// because a class or object that is absent costs a whole-array walk per try. Idempotent.
+// Resolve the host half's reflection. Called INSIDE the sale lane's Install throttle, one tick in 125.
+// Idempotent.
 void InstallArbiter();
 
 // True once sellObject resolved (the host half can price a sale) and the watch on its mint's births was

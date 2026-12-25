@@ -143,7 +143,7 @@ bool Install() {
     // profile's mismatch, said then, and the boot thread's later steps wait no longer for it.
     constexpr ULONGLONG kCdoWaitMs = 30000;
     constexpr ULONGLONG kVtableWaitMs = 1000;
-    constexpr DWORD kPollMs = 50;  // the object's poll walks the whole object array by name
+    constexpr DWORD kPollMs = 50;  // until Actor's class is found, each poll walks the object array
     uintptr_t image = 0;
     size_t imageSize = 0;
     ue_wrap::MainModuleRange(image, imageSize);

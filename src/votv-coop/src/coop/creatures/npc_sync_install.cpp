@@ -56,8 +56,7 @@ bool IsInstalled() {
 void Install(coop::net::Session* session) {
     SetSession(session);  // cache (caller guarantees outlives us)
     if (g_installed.load(std::memory_order_acquire)) return;
-    // The throttle guard: every Find call below walks the object array with a string allocation
-    // per entry, so retries are bounded to about one per half second during the unresolved window.
+    // The throttle guard: retries are bounded to about one per half second during the unresolved window.
     static int s_installRetryCountdown = 0;
     if (s_installRetryCountdown > 0) {
         --s_installRetryCountdown;

@@ -66,18 +66,18 @@ int64_t NowMs() {
 }
 
 // The level-placed boxes, held across refreshes (game thread): a box lives as long as its world, so the refresh reads
-// the held actor and walks the object array only for one it does not hold, at most once per world.
+// the held actor and asks for the class's boxes only for one it does not hold, at most once per world.
 ue_wrap::CachedObjRef g_boxRef[kBoxCount];
 uint32_t g_walkedGen = 0;   // the world generation of the last walk, whether or not it found a box
 
-// The live box named `name` among `boxes` (one class walk's result).
+// The live box named `name` among `boxes` (the class's instances).
 void* MatchBox(const std::vector<void*>& boxes, const wchar_t* name) {
     for (void* obj : boxes)
         if (obj && R::IsLive(obj) && R::NameStartsWith(R::NameOf(obj), name)) return obj;
     return nullptr;
 }
 
-// Row `i`'s box: the held actor, else one class walk (the force click's path, never a frame's).
+// Row `i`'s box: the held actor, else one ask for the class's boxes (the force click's path, never a frame's).
 void* BoxFor(int i) {
     if (void* held = g_boxRef[i].Get()) return held;
     void* const found = MatchBox(R::FindObjectsByClass(L"trigger_box_N_C"), kBoxes[i].box);
@@ -146,7 +146,7 @@ void RequestRefresh() {
     if (!g_lastRefreshMs.compare_exchange_strong(last, now, std::memory_order_relaxed)) return;
     GT::Post([] {
         Snap fresh[kBoxCount] = {};
-        // The held boxes are read as they are. One class walk per world finds the rest; a box the walk did not find is
+        // The held boxes are read as they are. One ask per world finds the rest; a box it did not find is
         // not in this world's level, and no later refresh looks for it again.
         const uint32_t gen = ue_wrap::world_identity::Generation();
         bool walked = false;

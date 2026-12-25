@@ -122,8 +122,8 @@ bool ResolvePropData() {
 // ---- list_props and list_weapons ---------------------------------------------------------------
 
 // A DataTable is an asset that outlives a world, so a set built from one is kept until its table is no longer
-// alive. SOFT: the table or a reflected path is not resolvable yet, tried again no sooner than the throttle (its
-// lookup walks every object). HARD: a verdict about the layout or the data (a member missing, duplicate keys,
+// alive. SOFT: the table or a reflected path is not resolvable yet, tried again no sooner than the throttle.
+// HARD: a verdict about the layout or the data (a member missing, duplicate keys,
 // the column gate disagreeing), which no retry changes -- weapon_catalog's outcomes.
 enum class Outcome { Never, Soft, Hard, Valid };
 

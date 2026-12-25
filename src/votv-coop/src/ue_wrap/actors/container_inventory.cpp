@@ -250,8 +250,8 @@ bool IsContainerRecord(const SR::SaveRecord& r) {
 
 bool ResolveContainerRecord(const SR::SaveRecord& r) {
     namespace CR = ue_wrap::class_resolve;
-    // Immediate: the conversion of a stored profile judges every record in one pass and writes it once. A name nothing
-    // holds is not asked for: the ask would walk the object array for it.
+    // Immediate: the conversion of a stored profile judges every record in one pass and writes it once. A name neither
+    // loaded nor a known asset is not asked for: there is nothing to load for it.
     if (!r.className.empty() && !ue_wrap::object_index::ClassByName(r.className.c_str()) &&
         CR::KnownAsset(r.className.c_str()))
         CR::ResolveClass(r.className.c_str(), kContainerFamily, CR::Load::Immediate);

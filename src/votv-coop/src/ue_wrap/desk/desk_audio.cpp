@@ -218,7 +218,7 @@ bool ReplayPlay(int compIdx, const char* cueName) {
     if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
     void* comp = g_comps[compIdx];
 
-    // Resolve the cue (cached; a FindObject walk only on first sight of a name).
+    // Resolve the cue (cached; looked up by name only on first sight).
     void* cue = nullptr;
     auto it = g_cueCache.find(cueName);
     if (it != g_cueCache.end()) {

@@ -562,8 +562,8 @@ bool SetWidgetToolTip(void* widget, const wchar_t* text) {
 bool GetViewportSize(FVector2D& out) {
     void* ctx = GetWorldContext();
     if (!ctx) return false;
-    // The default-object lookup walks the whole object array, and the plate asks every tick: the object and the function are
-    // kept once found, and a miss is asked again after a second at the soonest. A default object never moves.
+    // The plate asks every tick: the object and the function are kept once found, and a miss is asked again after a
+    // second at the soonest. A default object never moves.
     static void* cdo = nullptr;
     static void* fn = nullptr;
     static uint64_t retryAtMs = 0;

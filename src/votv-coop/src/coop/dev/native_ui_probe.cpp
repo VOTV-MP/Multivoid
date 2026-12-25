@@ -253,9 +253,9 @@ void MeasureSwitcher(void* menu) {
 // Donor residency. The ui_menu_C rows read the live menu; a sub-screen's owner is the switcher's
 // own child from the map above, falling back to FindObjectByClass, and both pointers are
 // printed: on this probe's first run FindObjectByClass returned a different non-CDO instance (a
-// WidgetBlueprint carries a template tree not named Default__) and reported every sub-screen
+// WidgetBlueprint carries a template tree that is not a default object) and reported every sub-screen
 // donor as null, while the live child's donors were all resident. The fallback is memoised per
-// class name: it walks the whole GUObjectArray, and the table names one class six times.
+// class name: the table names one class six times.
 void MeasureDonors(void* menu, const char* phase) {
     const wchar_t* lastCls = nullptr;
     void* lastFound = nullptr;

@@ -494,8 +494,8 @@ bool CallTakeOut(void* box, void* player) {
 
 int32_t CountUpgradeSpawners() {
     if (!g_spawnerCls.Alive()) {
-        // A class lookup that misses walks the object array, so after a miss the next lookup waits
-        // for a new world: the class loads with a world or not at all.
+        // After a miss the next lookup waits for a new world: the class loads with a world or not at
+        // all.
         const uint32_t gen = world_identity::Generation();
         if (g_spawnerMissed && gen == g_spawnerMissGen) return 0;
         void* cls = R::FindClass(L"initialServerUpgradeSpawn_C");

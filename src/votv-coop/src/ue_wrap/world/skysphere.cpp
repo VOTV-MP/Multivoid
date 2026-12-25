@@ -92,16 +92,16 @@ bool EnsureResolved() {
 
 void* Sky() {
     if (g_skyCache.Alive()) return g_skyCache.Raw();  // steady-state: array-slot reads only
-    // The sky actor is a singleton that, once found, stays live. THROTTLE the GUObjectArray
-    // scan to once/sec so a transient miss can never become a per-call walk (the standing
-    // per-frame-FindObjectByClass ban). Game-thread-only -> the static is unguarded.
+    // The sky actor is a singleton that, once found, stays live. THROTTLE the lookup to once/sec
+    // so a transient miss is not looked up on every call. Game-thread-only -> the static is
+    // unguarded.
     static std::chrono::steady_clock::time_point s_lastScan{};
     const auto now = std::chrono::steady_clock::now();
     if (now - s_lastScan < std::chrono::seconds(1)) return nullptr;
     s_lastScan = now;
     if (!EnsureResolved()) return nullptr;
     g_skyCache.Set(R::FindObjectByClass(L"newsky_C"));
-    return g_skyCache.Raw();  // fresh from the walk (null on miss)
+    return g_skyCache.Raw();  // fresh from the lookup (null on miss)
 }
 
 bool ReadSky(FRotator& skyWorldRot, float& moonPhase) {

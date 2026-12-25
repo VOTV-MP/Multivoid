@@ -34,10 +34,10 @@ constexpr int kSettleSec  = 8;
 constexpr int kWatchSec   = 60;
 
 // The local player pawn (mainPlayer_C with a controller -- the definitive local-vs-puppet
-// discriminator). The lookup is a full GUObjectArray walk that also allocates its result vector,
-// so it is throttled: the settle state re-enters every tick until the player exists, and an
-// unthrottled retry there would put that walk on the gameplay tick for as long as the world takes
-// to come up. One attempt a second, and nullptr in between.
+// discriminator). The lookup allocates its result vector, so it is throttled: the settle state
+// re-enters every tick until the player exists, and an unthrottled retry there would put it on the
+// gameplay tick for as long as the world takes to come up. One attempt a second, and nullptr in
+// between.
 std::chrono::steady_clock::time_point g_lastPlayerScan{};
 
 void* LocalPlayer() {

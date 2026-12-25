@@ -320,10 +320,8 @@ void Tick() {
         coop::config::ResolveFlag(::coop::config_registry::rows::store_table_probe);
     if (!s_enabled || g_done) return;
 
-    // THROTTLE THE WORK, not just the log. `FindObject` is a full GUObjectArray walk that renders
-    // an FName per object; running it every frame while the table is unresolved is a per-frame
-    // stall that reads as a game problem, not a probe problem. And give up loudly rather than
-    // retrying forever in silence.
+    // THROTTLE THE WORK, not just the log: the lookup is not run every frame while the table is
+    // unresolved. And give up loudly rather than retrying forever in silence.
     static uint64_t s_lastTryMs = 0;
     static int32_t  s_tries     = 0;
     const uint64_t nowMs = static_cast<uint64_t>(

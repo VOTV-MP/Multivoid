@@ -11,9 +11,9 @@ namespace coop::death_screen {
 
 // The cleanup window: how many pump ticks after a revive the cleanup is re-attempted, and how many ticks apart. The
 // measured case needs ONE attempt; each is a no-op once the artifact is gone, and the run stops the moment all three
-// read clear. The stride is not cosmetic: an attempt walks the whole GUObjectArray once, for the bloodLoss actors (the
-// black screens come from the object index), so the stuck case -- an effect actor whose own tick never destroys it --
-// would spend 120 consecutive pump ticks walking a ~293k array. Same wall-clock window, an eighth of the walks. A
+// read clear. The stride is not cosmetic: the stuck case -- an effect actor whose own tick never destroys it -- would
+// otherwise ask for the bloodLoss actors on 120 consecutive pump ticks. Same wall-clock window, an eighth of the
+// asks. A
 // refused travel's own black-screen window in death_revive runs on the same two numbers.
 inline constexpr int kScreenCleanupTicks = 120;
 inline constexpr int kScreenCleanupStride = 8;

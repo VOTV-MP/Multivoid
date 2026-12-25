@@ -2,8 +2,8 @@
 //
 // KismetSystemLibrary's K2_ClearTimer, which builds the delegate from the two and so answers the blueprint's own
 // K2_SetTimerDelegate({self, name}) arm; its K2_SetTimer makes that same arm from outside. The library's default object
-// is a whole-array walk to find and never goes away, so it and the function are found once here and kept. The name
-// crosses as an FString whose count and capacity include the terminator. Game thread.
+// never goes away, so it and the functions are found once here and kept. The name crosses as an FString whose count and
+// capacity include the terminator. Game thread.
 
 #pragma once
 

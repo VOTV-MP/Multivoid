@@ -427,8 +427,7 @@ void LiftSaleRefusal() { g_refusalLifted = true; }
 namespace internal {
 
 void InstallArbiter() {
-    // Called from the sale lane's Install inside its throttle, one tick in 125: a class or object that
-    // is absent is a whole-array walk per try.
+    // Called from the sale lane's Install inside its throttle, one tick in 125.
     if (!g_libCdo)        g_libCdo        = R::FindClassDefaultObject(L"lib_C");
     if (!g_sellObjectFn && g_libCdo)
         g_sellObjectFn = R::FindFunction(R::ClassOf(g_libCdo), L"sellObject");

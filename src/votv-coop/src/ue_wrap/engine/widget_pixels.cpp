@@ -36,7 +36,7 @@ FnCache g_toViewport {L"SlateBlueprintLibrary", L"LocalToViewport",   nullptr, f
 FnCache g_localSize  {L"SlateBlueprintLibrary", L"GetLocalSize",      nullptr, false};
 FnCache g_scale      {L"WidgetLayoutLibrary",   L"GetViewportScale",  nullptr, false};
 
-// A library's default object, found once: the lookup walks the whole object array, and the object never moves.
+// A library's default object, asked once: it never moves.
 void* DefaultObjectOf(const wchar_t* cls) {
     void* const cdo = R::FindClassDefaultObject(cls);
     if (!cdo) UE_LOGE("widget_pixels: %ls has no default object", cls);

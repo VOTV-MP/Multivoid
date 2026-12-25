@@ -82,8 +82,8 @@ void SetWorldGatherHook(WorldGatherFn fn) { g_gatherHook.store(fn, std::memory_o
 
 bool InstallGatherWatch() {
     if (g_getEventFn) return true;
-    // The cheap preconditions first, and a failure that cannot heal is final: every lookup below
-    // walks the object array, and this is retried from a 1 Hz tick for as long as it answers false.
+    // The cheap preconditions first, and a failure that cannot heal is final: this is retried from a 1 Hz tick
+    // for as long as it answers false.
     static bool s_final = false;
     if (s_final || !script_gate::IsInstalled()) return false;
     void* libCls = R::FindClass(L"lib_C");

@@ -54,8 +54,8 @@ void* LivePtr(void* obj, int32_t off) {
 
 bool EnsureResolved() {
     if (g_resolved.load(std::memory_order_acquire)) return true;
-    // A resolve that fails is not tried again in the same world: a class lookup that misses walks the object array,
-    // and the classes load with a world or not at all (ue_wrap/devices/serverbox.cpp, CountUpgradeSpawners).
+    // A resolve that fails is not tried again in the same world: the classes load with a world or not at all
+    // (ue_wrap/devices/serverbox.cpp, CountUpgradeSpawners).
     const uint32_t gen = world_identity::Generation();
     if (g_failedGen.load(std::memory_order_acquire) == gen) return false;
     const auto failed = [gen]() {

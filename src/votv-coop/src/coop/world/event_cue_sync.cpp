@@ -173,8 +173,8 @@ void Send(coop::net::Session& s, int slot, int cueId, const ue_wrap::FVector& lo
     g_sent.fetch_add(1, std::memory_order_relaxed);
 }
 
-// A born cue's template is matched by its name: the pointer lookup (CueTemplate) walks the object array
-// on a miss, and every component born would ask. Made once.
+// A born cue's template is matched by its name: the pointer lookup (CueTemplate) looks through every loaded
+// particle system until it finds it, and every component born would ask. Made once.
 void MintBornNames() {
     if (g_cueNamesResolved) return;
     for (int i = 0; i < kCueCount; ++i)

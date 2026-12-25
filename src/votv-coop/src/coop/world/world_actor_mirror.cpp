@@ -101,9 +101,8 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
         UE_LOGW("world-actor[client OnSpawn]: loc out of bounds -- dropping (eid=%u)", payload.elementId);
         return;
     }
-    // Trust-boundary allowlist gate: only allowlisted class names materialise (a peer could send
-    // an arbitrary class name, which would otherwise force class-lookup walks of the object
-    // array).
+    // Trust-boundary allowlist gate: only allowlisted class names materialise, since a peer could send
+    // an arbitrary class name.
     if (!D::IsAllowlistedClassNameW(classW)) {
         UE_LOGW("world-actor[client OnSpawn]: class '%ls' not on WA allowlist -- rejecting (eid=%u)",
                 classW.c_str(), payload.elementId);

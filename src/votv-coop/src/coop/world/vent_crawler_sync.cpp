@@ -250,9 +250,9 @@ float TrackAt(const std::vector<Track>& tracks, const wchar_t* name, float t, fl
 
 // ---- CLIENT: the vent's swing, through the engine's own math -------------------------------------------------------
 
-// An engine object or function found by name once, and again only when its ref has died: the lookups walk the object
-// array (FindObject, the class default objects) or a class's function list, so none runs per footstep or swing frame.
-// A miss is asked again at most once a second, so a missing asset or function costs no walk per frame either.
+// An engine object or function found by name once, and again only when its ref has died, so that no lookup by name
+// runs per footstep or swing frame. A miss is asked again at most once a second, so a missing asset or function is not
+// looked up every frame either.
 struct HeldRef {
     ue_wrap::CachedObjRef ref;
     Clock::time_point missAt{};

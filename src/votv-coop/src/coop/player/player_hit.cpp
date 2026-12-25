@@ -128,8 +128,8 @@ Cue* CueById(uint8_t id) {
 void PlayCue(void* body, uint8_t id) {
     Cue* const cue = CueById(id);
     if (!cue) return;
-    // The asset is read at its use, here, and held while it lives. A miss is an object-table walk, so it is remembered
-    // for the world it was made in: the next hit of that world does not walk again, the next world asks again.
+    // The asset is read at its use, here, and held while it lives. A miss is remembered for the world it was made in:
+    // the next hit of that world does not look it up again, the next world does.
     const uint32_t world = ue_wrap::world_identity::Generation();
     if ((!cue->sound || !R::IsLive(cue->sound)) && cue->missWorld != world) {
         cue->sound = R::FindObject(cue->asset, cue->cls);

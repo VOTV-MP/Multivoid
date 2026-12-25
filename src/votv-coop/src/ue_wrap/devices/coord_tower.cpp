@@ -50,7 +50,7 @@ constexpr int kSoundCount = sizeof(kSoundFields) / sizeof(kSoundFields[0]);
 int32_t  g_offSound[kSoundCount] = {};
 bool     g_membersResolved = false;
 bool     g_latchedOff = false;  // the class loaded without a member: it will not appear later
-uint64_t g_missMs = 0;          // a class lookup that misses walks the object array; hold off after one
+uint64_t g_missMs = 0;          // when the class lookup last missed; the next waits 2 s
 
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -209,8 +209,8 @@ int32_t IdOf(void* tower) {
     void* cls = R::ClassOf(tower);
     if (!cls) return -1;
     if (!g_membersResolved || !g_cls.Alive() || cls != g_cls.Raw()) {
-        // The tower in hand names its class, so the lookup that would walk the object array is never needed
-        // here: a name compare, and the property chain on the first one.
+        // The tower in hand names its class, so no lookup of it is needed: a name compare, and the property
+        // chain on the first one.
         if (!R::NameEquals(R::NameOf(cls), kClassName) || !Adopt(cls)) return -1;
     }
     return IntAt(tower, g_offId);

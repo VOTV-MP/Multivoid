@@ -155,8 +155,8 @@ std::wstring GetInteractableKeyString(void* obj) {
 
 KeyField KeyFieldOf(void* cls) {
     if (!cls) return KeyField::None;
-    // Both bases through the object index, which answers a class that is not loaded in one lookup; FindClass
-    // would walk the object array on every such miss, once per class asked.
+    // Both bases asked of the object index, which answers a class that is not loaded in one lookup, once per class
+    // asked.
     void* prop = object_index::ClassByName(P::name::PropClass);
     if (prop && WalksToBase(cls, prop)) return KeyField::Prop;
     void* bits = object_index::ClassByName(L"trashBitsPile_C");
