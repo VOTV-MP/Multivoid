@@ -50,6 +50,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/mod_settings/mod_settings_help.cpp
     src/ui/mod_settings/mod_settings_content.cpp
     src/ui/mod_settings/mod_settings_mic_level.cpp
+    src/ui/mod_settings/mod_settings_row_rules.cpp
     src/ui/mod_settings/mod_settings_section.cpp
     src/ui/mod_settings/mod_settings_stage.cpp
     src/ui/mod_settings/mod_settings_staged.cpp

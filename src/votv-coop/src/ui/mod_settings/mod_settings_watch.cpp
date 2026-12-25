@@ -13,6 +13,7 @@
 #include "mod_settings_binds_detail.h"
 #include "mod_settings_nameplates.h"
 #include "mod_settings_profile.h"
+#include "mod_settings_row_rules.h"
 
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
@@ -226,7 +227,10 @@ void TryInstall() {
     if (now < g_nextTryMs) return;
     g_nextTryMs = now + kTryEveryMs;
     ++g_tries;
-    if (g_tries == 1) nameplates::Register();   // the section's hooks go into the shared layer's table, once
+    if (g_tries == 1) {   // the section's hooks and the rows' own rules go into the shared layer's table, once
+        nameplates::Register();
+        row_rules::Register();
+    }
     bool pending = false;
     for (W& w : g_w) {
         if (w.state != State::Pending) continue;
