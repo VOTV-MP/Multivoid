@@ -79,7 +79,7 @@ void* BuildScreen() {
 
     g_nameField = TF::Create(name.controls, Wide(l10n::Tc("field hint", "server name")).c_str(), kNameMaxBytes, kFieldW);
     if (!g_nameField) { ReleaseScreen(); return nullptr; }
-    g_whoBtn = NR::BuildValueButton(who, L"");
+    g_whoBtn = NR::BuildValueButton(who, L"", kValueW);
     // 64, matching the join prompt: the authoring side must not truncate what the joining side accepts. An empty box says
     // "(none)" in grey: the foreground is what the hint is drawn from.
     const ue_wrap::FLinearColor quiet = NS::Srgb(0xA0, 0xA0, 0xA0);
@@ -90,7 +90,7 @@ void* BuildScreen() {
                      "your code can join. Online services off: nothing registers."),
              "Show in the server browser");
     g_listedBtn = NR::BuildCheckButton(listed, &g_listedImage);
-    g_hostingBtn = NR::BuildValueButton(hosting, L"");
+    g_hostingBtn = NR::BuildValueButton(hosting, L"", kValueW);
     // Plain text: this window reads the port and never writes it. The logic fills it (Repaint).
     HeadMark(port.controls,
              l10n::T("Friends outside your network can join only when this UDP port is forwarded to this PC in your router. "

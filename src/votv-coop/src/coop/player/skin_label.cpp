@@ -60,7 +60,7 @@ const Label* Find(const std::string& skin) {
 bool ReadsAsId(const std::string& label) {
     std::string low = label;
     std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return low.find('_') != std::string::npos || low.find("kerfur") != std::string::npos;
+    return low.find('_') != std::string::npos || low.rfind("kerfur", 0) == 0;
 }
 
 }  // namespace

@@ -176,6 +176,8 @@ def parse_po_tail(text):
         nonlocal cur, raw, lead
         if cur is not None and not cur["obsolete"]:
             if cur["id"] is None:
+                if cur["has_str"]:
+                    raise ValueError("a msgstr with no msgid after %r" % (entries[-1]["id"] if entries else ""))
                 lead.append(raw)
             else:
                 cur["lead"], lead = lead, []

@@ -5377,8 +5377,6 @@ msgctxt "button"
 msgid "Game settings"
 msgstr "游戏设置"
 
-msgstr ""
-
 #: src/ui/host_session_settings_build.cpp
 msgctxt "button"
 msgid "Host"

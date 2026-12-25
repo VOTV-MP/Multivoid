@@ -173,6 +173,15 @@ def main():
         and unq('"\\7"') == "\a")
     arm("an escape the runtime refuses is refused (value 0, above 377, no hex digit, unknown)",
         all(unq(t) == ValueError for t in ('"\\0"', '"\\x00"', '"\\400"', '"\\x"', '"\\q"')))
+    def parses(text):
+        try:
+            return len(pk.parse_po(text)[2])
+        except ValueError:
+            return ValueError
+
+    arm("a msgstr that a blank line cuts off from its msgid is refused, as the runtime refuses it",
+        parses('msgid "A"\nmsgstr "x"\n\nmsgstr ""\n') == ValueError
+        and parses('msgid "A"\nmsgstr "x"\n\nmsgid "B"\nmsgstr ""\n') == 2)
     text = "a\ag\bh\fi\vj\x1b\t\r\x7f\"\\k"
     arm("control characters are written as escapes", pk.quote(text) == '"a\\ag\\bh\\fi\\vj\\033\\t\\r\\177\\"\\\\k"',
         pk.quote(text))
