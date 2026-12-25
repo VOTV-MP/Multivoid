@@ -33,8 +33,8 @@ namespace WC = ue_wrap::widget_click;
 constexpr float kBoxPx     = 32.f;   // the game's checkbox
 constexpr float kBoxBorder  = 2.f;
 constexpr float kTickInset  = 8.f;   // the fill keeps clear of the frame
-constexpr float kLeftGapPx  = 16.f;  // from the tabs, and from the box before
-constexpr float kLabelGapPx = 8.f;
+constexpr float kLeftGapPx  = 12.f;  // from the tabs, and from the box before
+constexpr float kLabelGapPx = 6.f;
 constexpr int   kLabelPx    = 14;   // body text; both labels share the strip's width with the tabs
 
 struct Control {
@@ -156,6 +156,7 @@ bool BuildOne(void* parent, Control& c) {
     const std::wstring label = coop::text::FromUtf8Lossy(l10n::Tc("server_browser", c.label));
     void* text = NS::AddText(row, label.c_str(), kLabelPx, NS::Text(), NS::kJustLeft, 0.f);
     if (!text) return false;
+    NS::SetHSlot(NS::SlotOf(text), 0.f, NS::kLeft, NS::kCenter);   // else it stands above the middle of its box
 
     if (!U::WrapFlat(btn, row)) return false;
     if (void* s = NS::AddHFill(parent, btn, 0.f, NS::kLeft, NS::kCenter))
