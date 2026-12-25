@@ -8,9 +8,8 @@
 //   maxt = lerp(1, 0.05, powr ^ 4)    the seconds between its tick's beeps
 //   the beep's pitch lerp(1, 1.5, powr ^ 2), and eff_metalDetectorPulse at the hit with `opacity` lerp(0.1, 1, powr).
 // With nothing found `maxt` is 2 and the pitch 0.8; the pulse comes with a found item alone (the check's bytecode, offsets
-// 2470-2856 and 3237-3306: each power is the KismetMathLibrary's MultiplyMultiply, which the pseudo-C++ prints as a
-// product). The beeping component is the detector's own audio component, restarted by each found check and by its tick
-// every `maxt`.
+// 2470-2856 and 3237-3306: each power is the KismetMathLibrary's MultiplyMultiply). The beeping component is the
+// detector's own audio component, restarted by each found check and by its tick every `maxt`.
 
 #pragma once
 
