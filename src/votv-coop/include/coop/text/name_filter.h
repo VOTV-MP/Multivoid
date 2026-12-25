@@ -19,6 +19,10 @@ namespace coop::text {
 // (`SanitizeUtf8`: a chat line may keep a TAB); the three line terminators are in both.
 bool IsDeniedInName(uint32_t cp);
 
+// Unicode's space separators, U+0020 among them. The line and paragraph separators and the zero-width space are not:
+// a name's filter denies those outright.
+bool IsSpaceSeparator(uint32_t cp);
+
 // The one character filter of a displayed name: a player's nickname, a chat speaker's name, a
 // thanks-list entry or title. A nickname adds NFC, its cap and dash trims (`SanitizeNickname`);
 // the thanks list adds its `Trim` and its byte cap; the speaker name takes the result as it is.

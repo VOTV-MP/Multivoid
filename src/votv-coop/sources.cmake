@@ -70,6 +70,12 @@ set(VOTVCOOP_SOURCES
     src/coop/comms/peer_action_feed.cpp
     src/coop/comms/chat_rich.cpp
     src/coop/comms/chat_rich_selftest.cpp
+    src/coop/comms/chat_channels.cpp
+    src/coop/comms/chat_channels_selftest.cpp
+    src/coop/comms/chat_channels_file.cpp
+    src/coop/comms/chat_channels_file_selftest.cpp
+    src/coop/comms/chat_resolve.cpp
+    src/coop/comms/chat_resolve_selftest.cpp
     src/coop/notice/hint_feed.cpp
     src/coop/notice/hint_queue.cpp
     src/coop/notice/hint_queue_selftest.cpp

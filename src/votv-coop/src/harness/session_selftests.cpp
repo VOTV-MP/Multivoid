@@ -12,7 +12,10 @@
 #include "coop/cheats/cheat_told.h"
 #include "coop/commands/commands_selftest.h"
 #include "coop/commands/config_scope_selftest.h"
+#include "coop/comms/chat_channels.h"
+#include "coop/comms/chat_channels_file.h"
 #include "coop/comms/chat_rate.h"
+#include "coop/comms/chat_resolve.h"
 #include "coop/comms/chat_sync.h"
 #include "coop/comms/mute_notice.h"
 #include "coop/creatures/creature_show_copy.h"
@@ -174,6 +177,12 @@ void RunAll() {
     // separators, a space between two of them, a cap landing mid-character -- none of which a typed
     // drill line reaches.
     coop::chat_sync::RunChatLineSelftest();
+    // And the table of the chat's channels, its file and its packing: a row the check lets through reaches every player,
+    // a file a host wrote by hand must stay as it is when it is refused, and no honest host sends the bytes it refuses.
+    coop::chat_channels::RunSelftest();
+    coop::chat_channels_file::RunSelftest();
+    // And where a typed line goes: which sign picks a channel and which leaves the line plain.
+    coop::chat_resolve::RunSelftest();
     // And the lobby password inside it: if the salt were ignored, every locked lobby would open to
     // one table, and the only visible difference is that joins keep succeeding. The negatives are
     // the test: one password under two host keys must not collide, an empty password must refuse to
