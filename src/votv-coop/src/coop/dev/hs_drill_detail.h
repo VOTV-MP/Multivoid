@@ -108,6 +108,10 @@ struct HostVerdict {
 };
 void HostBegin();
 bool HostStartFailed(std::string& text);
+
+// A failed notice that is a verdict by itself, asked at every tick of the walk: the play-alone notice in any arm but the one that
+// expects it, and, with `beforeArm`, a start the window's Host had refused before anything armed. The FAIL's reason, or empty.
+std::string NoticeFail(bool beforeArm);
 HostVerdict HostTick(HostWalk& walk, const coop::host_intent::Tally& tally, uint64_t frame, uint64_t nowMs, uint64_t waitedSinceMs);
 
 // The host window's key steps (hs_drill_window.cpp), run once with the window open before the Host press: a posted Enter and a

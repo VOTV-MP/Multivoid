@@ -9,7 +9,7 @@
 //                                the window's Host: PASS at consumed plus `rig: READY hosting` with no surface held;
 //                                FAIL at a drop, a failed host notice or a gate hold left after the consume (hs_drill_host.cpp).
 //   arms of the host walk        hs_force_early_return, hs_drill_version_back, hs_drill_rehost, hs_drill_expect_fallback, hs_drill_port,
-//                                hs_drill_port_busy (hs_drill_port_busy.cpp), hs_drill_relay.
+//                                hs_drill_port_busy (hs_drill_port_busy.cpp), hs_drill_relay, hs_drill_expect_alone.
 //   new save (hs_drill_newsave)  the game's create form: hs_drill_newsave.cpp.
 // Every verdict is decided at its event and said once as `rig: VERDICT hs-drill DONE -- <reason>`; a bound ends INVALID only.
 // DEV-ONLY: it posts messages into the game window and loads a save.

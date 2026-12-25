@@ -41,6 +41,9 @@ CFG_FLAG(hs_bind_red, "hs_bind_red", "dev", false, "VOTVCOOP_HS_BIND_RED",
     "RED of the host intent (coop/session/host_intent): the bind of an armed intent to the game's lib_C::loadLevel refuses, as if "
     "the game's load had not come from the armed Play, so the load drops the intent (`hs: intent dropped (loadLevel did not "
     "bind)`) and no session starts. Read once per process. A run with it on must end on that line; it changes no setting.")
+CFG_FLAG(hs_alone_red, "hs_alone_red", "dev", false, "VOTVCOOP_HS_ALONE_RED",
+    "RED of the host intent's play-alone notice (with hs_bind_red and hs_drill_expect_alone): a drop that should be told is not "
+    "marked, so no notice comes at the world's Gameplay edge and the walk must end FAIL. Changes no setting.")
 CFG_FLAG(hs_sp_red, "hs_sp_red", "dev", false, "VOTVCOOP_HS_SP_RED",
     "RED of the plain Play: with hs_drill alone, the drill arms the host intent on the slot before it calls the game's plain Play, as "
     "if the product left an intent standing, so the world that loads consumes it (`hs: world ready, intent consumed -> hosting`). The "
@@ -55,6 +58,11 @@ CFG_FLAG(hs_drill_expect_fallback, "hs_drill_expect_fallback", "dev", false, "VO
     "the host says so (host_notice's unlisted notice, after `host_start: the announce failed`): PASS needs that notice before "
     "`rig: READY hosting`, and a run where it never came is FAIL. Run it with net.lobby_listed on, net.lobby_hosting automatic and "
     "net.master_custom naming nothing that answers. Changes no setting.")
+CFG_FLAG(hs_drill_expect_alone, "hs_drill_expect_alone", "dev", false, "VOTVCOOP_HS_DRILL_EXPECT_ALONE",
+    "With hs_drill_host and hs_bind_red: the drop `loadLevel did not bind` is expected, and the walk waits for the world's "
+    "Gameplay edge (`hs: world ready, no intent`). PASS when exactly one failed notice has been said there and it is the "
+    "play-alone one; none or another is FAIL. In every other arm that notice is a FAIL. Without hs_bind_red the walk is "
+    "INVALID. Changes no setting.")
 CFG_FLAG(hs_drill_relay, "hs_drill_relay", "dev", false, "VOTVCOOP_HS_DRILL_RELAY",
     "With hs_drill_host: the dead-master arm under Always use the relay. PASS when the start is refused with the relay's own "
     "reason and the way back to hosting, "

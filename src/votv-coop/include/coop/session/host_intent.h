@@ -14,9 +14,6 @@
 //   PENDING-LOAD     armed and the Play under way: the game loaded the slot and its loadLevel is yet to come;
 //   PENDING-VERSION  the slot's save is of another game version: the game's Launch-anyways panel is open and decides;
 //   BOUND            the game's loadLevel for this intent ran; the world it opens will start the session.
-//
-// A drop the player did not call off, after their Play stood, leaves them in the world they meant to host: the next Gameplay edge with
-// no session and no join says so, once (host_notice::SayPlayingAlone). The menu forgets it, and so does a new arm.
 
 #pragma once
 
@@ -27,7 +24,9 @@ namespace coop::net { class Session; }
 namespace coop::host_intent {
 
 // Every state has an ending the world announces: a PENDING intent ends at a world change that did not bind, a BOUND one at the
-// Gameplay edge that consumes it or at a later world that settles as not Gameplay (the menu), whichever comes.
+// Gameplay edge that consumes it or at a later world that settles as not Gameplay (the menu), whichever comes. A drop the player
+// did not call off is told once, at the next Gameplay edge with no session and no join (host_notice::SayPlayingAlone); the menu and
+// a new arm forget it.
 enum class State { None, PendingLoad, PendingVersion, Bound };
 
 // What the host window asks of a hosted session: host_start::StartHostingWorld's arguments but the slot, which is the game's.

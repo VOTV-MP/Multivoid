@@ -4191,7 +4191,7 @@ msgstr "该玩家的模组没有 Multivoid 正式版的签名，自行编译的�
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
-#: src/coop/session/host_state.cpp
+#: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
 msgstr "这局游戏没有对外开放：加载的世界不是 Multivoid 等待的那个。你现在是单人游玩。"
 

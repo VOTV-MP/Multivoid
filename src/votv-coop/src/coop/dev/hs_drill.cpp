@@ -384,6 +384,9 @@ void PressTick(void* menu) {
         }
     }
     if (!w) {
+        // The window closes on its Host before the game's Play runs, so a Play that stays in the menu leaves no button: the armed
+        // intent is the press's effect.
+        if (g_target == kHostBtn && Effect(g_target, menu)) return Advance();
         if (++g_ticks >= kBoundTicks) Finish(false, "the widget for %s never resolved", NameOf(g_target));
         return;
     }
@@ -491,11 +494,9 @@ void Tick() {
         if (r.end != D::ArmEnd::Going) return;
     }
 
-    // The window's Host was pressed and its start was refused before anything armed. A drop after the arm (the forced early
-    // return, the version panel's Back) says "Could not start" too; that one is the drop's own line, judged by the world step.
-    if (std::string said; g_watchSay && g_step == Step::Press && coop::host_intent::Tallies().dropped == 0 &&
-                          D::HostStartFailed(said)) {
-        FinishFail("the host start said: %s", said.c_str());
+    // A notice that decides by itself (hs_drill_host.cpp), a refusal of the window's Host before anything armed among them.
+    if (const std::string why = D::NoticeFail(g_watchSay && g_step == Step::Press); !why.empty()) {
+        FinishFail("%s", why.c_str());
         return;
     }
 

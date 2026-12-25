@@ -4177,7 +4177,7 @@ msgstr ""
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr ""
 
-#: src/coop/session/host_state.cpp
+#: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
 msgstr ""
 

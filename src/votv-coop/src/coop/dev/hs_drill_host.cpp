@@ -3,7 +3,8 @@
 //
 // Every end is decided where its cause is said, never by the bound: a failed notice (a start refused, failed or discarded), a drop of
 // the intent, a world ready with no intent, the intent's script-gate hold read after its consume, or the consume plus `rig: READY
-// hosting`. The bound is the last arm and ends INVALID only. The walk itself (the presses, the steps) stays in hs_drill.cpp.
+// hosting`. The bound is the last arm and ends INVALID only. The alone arm (hs_drill_expect_alone) expects a drop and is decided at
+// the world's Gameplay edge, where the play-alone notice is due. The walk itself (the presses, the steps) stays in hs_drill.cpp.
 
 #include "coop/dev/hs_drill.h"
 
@@ -51,6 +52,24 @@ void OnMilestone(const char* milestone) {
     if (milestone && std::strcmp(milestone, "hosting") == 0) g_hostings.fetch_add(1, std::memory_order_acq_rel);
 }
 
+bool ExpectAlone() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_expect_alone);
+    return s;
+}
+
+// A start's notice with the line about the way back to hosting, as the product words it.
+std::string WithTheWayBack(std::string said) {
+    said += '\n';
+    said += l10n::T("To host again, leave to the main menu, open Start game and press Host this game.");
+    return said;
+}
+
+// The play-alone notice, written out here so that a changed product text is caught.
+std::string AloneText() {
+    return WithTheWayBack(l10n::T("This game is not hosted: the world that loaded is not the one Multivoid was waiting for. "
+                                  "You are playing alone."));
+}
+
 HostVerdict Say(HostEnd end, const char* fmt, ...) {
     char reason[300];
     va_list args;
@@ -94,10 +113,8 @@ HostVerdict RelayTick(const HostWalk& w, const HI::Tally& t) {
     std::string said;
     if (!HostStartFailed(said)) return {};
     // The relay's own reason, and under it the way back to hosting: a start refused once the world stands.
-    std::string want =
-        coop::host_notice::CouldNotStartText({coop::net::EndReason::CouldNotStart, coop::net::kRelayListSilentDetail});
-    want += '\n';
-    want += l10n::T("To host again, leave to the main menu, open Start game and press Host this game.");
+    const std::string want = WithTheWayBack(
+        coop::host_notice::CouldNotStartText({coop::net::EndReason::CouldNotStart, coop::net::kRelayListSilentDetail}));
     if (said != want) return Say(HostEnd::Fail, "the host start said: %s", said.c_str());
     if (coop::host_state::g_actionBusy.load()) return {};
     if (t.consumed < w.round) return Say(HostEnd::Fail, "the start was refused and the intent was not consumed");
@@ -105,6 +122,21 @@ HostVerdict RelayTick(const HostWalk& w, const HI::Tally& t) {
     if (coop::host_state::PeekDeferredAnnounce(kept)) return Say(HostEnd::Fail, "the start was refused and an announce is still kept");
     if (HI::HoldsGate()) return Say(HostEnd::Fail, "the start was refused and the host intent still holds the script gate");
     return Say(HostEnd::Pass, "refused with the relay's own reason, nothing hosts, no announce is kept");
+}
+
+// The alone arm after its drop: the notice is due at the world's Gameplay edge and is said in that same edge, so the first tick
+// that reads the edge's count decides.
+HostVerdict AloneTick(const HI::Tally& t, uint64_t now, uint64_t waitedSinceMs) {
+    if (t.worldReadyNoIntent == 0) {
+        if (now - waitedSinceMs >= kWorldBoundMs)
+            return Say(HostEnd::Invalid, "no world became ready after the drop within the bound");
+        return {};
+    }
+    const coop::host_notice::Said said = coop::host_notice::SaidSoFar();
+    if (said.failed == 1 && said.lastFailed == AloneText())
+        return Say(HostEnd::Pass, "the drop was told once, in the world that stands");
+    return Say(HostEnd::Fail, "the world is ready after the drop, failed notices: %u, the last: %s", said.failed,
+               said.lastFailed.c_str());
 }
 
 }  // namespace
@@ -118,16 +150,30 @@ bool HostStartFailed(std::string& text) {
     return true;
 }
 
+std::string NoticeFail(bool beforeArm) {
+    const coop::host_notice::Said said = coop::host_notice::SaidSoFar();
+    if (said.failed == 0) return {};
+    if (!ExpectAlone() && said.lastFailed == AloneText()) return "the play-alone notice was said, and this arm does not expect it";
+    // A drop after the arm says "Could not start" too; that one is the drop's own line, judged by the world step.
+    if (beforeArm && HI::Tallies().dropped == 0) return "the host start said: " + said.lastFailed;
+    return {};
+}
+
 HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t now, uint64_t waitedSinceMs) {
     std::string summary;
     WatchWorld(frame, now, summary);   // the world kinds still logged
+    if (ExpectAlone() && !coop::config::ResolveFlag(::coop::config_registry::rows::hs_bind_red))
+        return Say(HostEnd::Invalid, "the alone arm needs hs_bind_red");
     // A drop is judged first: an expected drop (the forced early return, the version panel's Back) tells the player why with a
     // "Could not start" notice of its own, which is that drop's line, not a failed start.
     if (t.dropped > 0) {
         const char* const why = HI::LastDropWhy();
-        const bool expected = (ForcedDrop() && std::strcmp(why, "witness") == 0) || (w.backPressed && std::strcmp(why, "version back") == 0);
+        const bool alone = ExpectAlone() && std::strcmp(why, "loadLevel did not bind") == 0;
+        const bool expected = alone || (ForcedDrop() && std::strcmp(why, "witness") == 0) ||
+                              (w.backPressed && std::strcmp(why, "version back") == 0);
         if (!expected) return Say(HostEnd::Fail, "intent dropped (%s)", why);
         if (HI::HoldsGate()) return Say(HostEnd::Fail, "the intent dropped (%s) and still holds the script gate", why);
+        if (alone) return AloneTick(t, now, waitedSinceMs);
         UE_LOGI("hs_drill: the intent dropped at '%s', as it must, and released the script gate; playing a slot plain", why);
         return Say(HostEnd::Plain, "%s", why);
     }

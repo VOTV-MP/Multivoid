@@ -68,6 +68,12 @@ bool ForceEarlyReturn() {
     return s;
 }
 
+// The dev red of the play-alone notice (hs_alone_red): a drop that should be told is not marked, so nothing is said of it.
+bool AloneRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_alone_red);
+    return s;
+}
+
 // The end of an intent, whatever its state: the one place the hold is released and the fields are cleared.
 void Clear() {
     g_intent.state = State::None;
@@ -87,11 +93,11 @@ void Drop(const char* why) {
     Clear();
 }
 
-// The end of a hosted Play that the player neither called off nor was told of: the window is gone by then, and the world they land in
-// is the one they meant to host.
+// The end of a hosted Play that the player neither called off nor was told of: the window is gone by then, and the world they land
+// in is the one they meant to host.
 void DropAndTell(const char* why) {
     Drop(why);
-    g_tellAlone = true;
+    g_tellAlone = !AloneRed();
 }
 
 bool SessionRunning() {
@@ -157,8 +163,8 @@ void OnWorldChange() noexcept {
 }
 
 // A world settled as not Gameplay (the menu) after the bind: the bound load never reached a gameplay world, and nothing else will
-// end the intent. The bind's own world settled earlier, so only a later one (a later generation) counts. Nothing is told here: whoever
-// stands in the menu is not playing alone in a world.
+// end the intent. The bind's own world settled earlier, so only a later one (a later generation) counts. Nothing is told here:
+// whoever stands in the menu is not playing alone in a world.
 void OnNonGameplay() noexcept {
     if (g_intent.state == State::Bound && g_intent.boundGeneration < WI::Generation()) DropAndTell("no gameplay world");
     g_tellAlone = false;

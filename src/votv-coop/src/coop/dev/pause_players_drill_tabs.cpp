@@ -7,6 +7,7 @@
 #include "coop/commands/command_sync.h"
 #include "l10n/l10n.h"
 #include "ui/pause_players/pause_players_dev.h"
+#include "ui/pause_players/pause_players_sizes.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 
@@ -20,6 +21,7 @@ namespace {
 namespace CS  = coop::command_sync;
 namespace Dev = ui::pause_players::dev;
 namespace RV  = coop::rig_verdict;
+namespace SZ  = ui::pause_players::sizes;
 namespace U   = ue_wrap::umg;
 
 // What the drill expects the page to say, looked up as the page looks it up (named, so no catalogue reference is added).
@@ -51,7 +53,8 @@ Res LayoutJudge() {
             "verdict on it)",
             sw, sh, side.x + side.w, sw);
     const bool inside = panel.y >= -0.5f && panel.y + panel.h <= sh + 0.5f && back.y >= -0.5f && back.y + back.h <= sh + 0.5f;
-    if (!Near(side.y, panel.y) || !Near(panel.w, 600.f) || !Near(panel.h, 760.f) || !Near(list.h, 384.f) || !inside) {
+    if (!Near(side.y, panel.y) || !Near(panel.w, 600.f) || !Near(panel.h, 760.f) ||
+        !Near(list.h, SZ::kHostCards * SZ::kCardH) || !inside) {
         FinishF(RV::Outcome::Fail,
                 "the host's layout: panel %.1fx%.1f at y %.1f, right panel at y %.1f, list %.1f high, inside the screen %d",
                 panel.w, panel.h, panel.y, side.y, list.h, inside ? 1 : 0);
