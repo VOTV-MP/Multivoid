@@ -1,7 +1,7 @@
 // ue_wrap/core/object_index_detail.h -- PRIVATE seam between the object_index translation units:
-// object_index.cpp (the index, the class listing, the listener fan-out, the answers to reflection's
-// finders), object_index_find.cpp (InstancesWhere) and object_index_selftest.cpp (the boot check, which
-// drives the listing and the fan-out on fake classes). Not public API.
+// object_index.cpp (the index, the class listing, the pending events, the listener fan-out),
+// object_index_find.cpp (the answers to reflection's finders, InstancesWhere) and object_index_selftest.cpp
+// (the boot check, which drives the listing and the fan-out on fake classes). Not public API.
 
 #pragma once
 
@@ -46,6 +46,11 @@ Tenant LiveTenant(void* liveCls, void* cls);
 void NotifyClassAppeared(void* cls, void* firstObj);
 void NotifyClassGone(void* cls);
 void NotifyClassUnlisted(void* cls, uint64_t listingId);
+
+// The object of a listed slot while the slot still holds the one linked there, else null.
+void* ListedTenant(int32_t slot);
+// The class every class's class derives from; null before a meta-class is known.
+void* ClassOfClasses();
 
 // The class named `name` among the listed ones: the newest listed loaded one, else null with `*loading`
 // (when given) set to one of the name still being loaded, if any.

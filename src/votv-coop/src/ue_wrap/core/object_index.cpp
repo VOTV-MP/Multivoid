@@ -606,30 +606,12 @@ uint64_t ClassListingId(void* cls) {
 
 namespace detail {
 
-void* ListedClassByName(const wchar_t* name, void** loading) {
-    if (!name || !*name) return nullptr;
-    const auto it = g_classSlotsByName.find(std::wstring_view(name));
-    if (it == g_classSlotsByName.end()) return nullptr;
-    void* best = nullptr;
-    size_t bestPos = 0;
-    for (int32_t i : it->second) {
-        const Slot& s = g_slots[static_cast<size_t>(i)];
-        if (TenantOf(i, s.obj, s.cls) != Tenant::Named) continue;
-        // A class still being loaded is not found yet, as reflection::FindClass answers.
-        if (R::SlotFlags(i) & R::slot_flags::NotYetReadable) {
-            if (loading) *loading = s.obj;
-            continue;
-        }
-        if (it->second.size() == 1) return s.obj;
-        const auto pos = g_classLogPosByObj.find(s.obj);
-        const size_t at = pos == g_classLogPosByObj.end() ? 0 : static_cast<size_t>(pos->second);
-        if (!best || at > bestPos) {
-            best = s.obj;
-            bestPos = at;
-        }
-    }
-    return best;
+void* ListedTenant(int32_t slot) {
+    const Slot& s = g_slots[static_cast<size_t>(slot)];
+    return TenantOf(slot, s.obj, s.cls) == Tenant::Named ? s.obj : nullptr;
 }
+
+void* ClassOfClasses() { return g_metas.empty() ? nullptr : R::ClassOf(g_metas.front()); }
 
 bool UnappliedEvents(const Event** first, size_t* count) {
     if (g_draining) return false;
@@ -638,51 +620,6 @@ bool UnappliedEvents(const Event** first, size_t* count) {
     *count = g_pending.size() - g_pendingHead;
     return true;
 }
-
-bool StillBorn(const Event& ev) { return ev.created && !IsDeadTenant(ev.obj, ev.index, ev.cls); }
-
-// The answers to reflection's finders (reflection::ClassIndex): the tables, plus the births the engine
-// announced and no drain has applied, so that "not there" is true at the instant it is asked. Nothing
-// here applies an event: a finder is called from listeners' callbacks and from inside ForEach* walks,
-// where a drain would change the lists under the walker.
-static bool Usable() { return game_thread::IsGameThread() && g_seeded; }
-
-static void* ClassByNameNow(const wchar_t* name, bool loadingToo, bool* sure) {
-    *sure = true;
-    void* loading = nullptr;
-    if (void* const cls = ListedClassByName(name, &loading)) return cls;
-    const Event* births = nullptr;
-    size_t n = 0;
-    if (!UnappliedEvents(&births, &n)) {
-        *sure = false;
-        return nullptr;
-    }
-    // Every class's class derives from the class of classes (ClassOf of any of them): a birth is asked that first,
-    // by pointers, and only a class object's name is rendered.
-    void* const classOfClasses = g_metas.empty() ? nullptr : R::ClassOf(g_metas.front());
-    // Newest first, so of two unapplied classes of one name the later born answers, as the tables do.
-    for (size_t i = n; i-- > 0;) {
-        const Event& ev = births[i];
-        if (!StillBorn(ev) || !R::IsDescendantOfAny(ev.cls, &classOfClasses, 1) ||
-            !R::NameEquals(R::NameOf(ev.obj), name))
-            continue;
-        if (!(R::SlotFlags(ev.index) & R::slot_flags::NotYetReadable)) return ev.obj;
-        if (!loading) loading = ev.obj;
-    }
-    return loadingToo ? loading : nullptr;
-}
-
-static bool EachOfNow(void* cls, InstanceFn visit, void* ctx) {
-    const Event* births = nullptr;
-    size_t n = 0;
-    if (!UnappliedEvents(&births, &n)) return false;
-    ForEachInstance(cls, visit, ctx);
-    for (size_t i = 0; i < n; ++i)
-        if (births[i].cls == cls && StillBorn(births[i])) visit(ctx, births[i].obj, births[i].index);
-    return true;
-}
-
-const R::ClassIndex kClassIndex{&Usable, &ClassByNameNow, &EachOfNow};
 
 }  // namespace detail
 

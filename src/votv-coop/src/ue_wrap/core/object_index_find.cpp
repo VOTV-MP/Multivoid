@@ -1,8 +1,9 @@
-// ue_wrap/core/object_index_find.cpp -- InstancesWhere: every instance of the classes a test takes,
-// from the index's lists and the births no drain has applied. It applies no event.
+// ue_wrap/core/object_index_find.cpp -- the index's answers to a search: reflection's finders by class
+// name and InstancesWhere, from the index's lists and the births no drain has applied. No event is applied.
 #include "ue_wrap/core/object_index.h"
 
 #include "object_index_detail.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/uobject_listeners.h"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -52,6 +54,80 @@ bool DyingOrLoading(int32_t index) {
 }
 
 }  // namespace
+
+namespace detail {
+
+void* ListedClassByName(const wchar_t* name, void** loading) {
+    if (!name || !*name) return nullptr;
+    const auto it = g_classSlotsByName.find(std::wstring_view(name));
+    if (it == g_classSlotsByName.end()) return nullptr;
+    void* best = nullptr;
+    size_t bestPos = 0;
+    for (int32_t i : it->second) {
+        void* const obj = ListedTenant(i);
+        if (!obj) continue;
+        // A class still being loaded is not found yet, as reflection::FindClass answers.
+        if (R::SlotFlags(i) & R::slot_flags::NotYetReadable) {
+            if (loading) *loading = obj;
+            continue;
+        }
+        if (it->second.size() == 1) return obj;
+        const auto pos = g_classLogPosByObj.find(obj);
+        const size_t at = pos == g_classLogPosByObj.end() ? 0 : static_cast<size_t>(pos->second);
+        if (!best || at > bestPos) {
+            best = obj;
+            bestPos = at;
+        }
+    }
+    return best;
+}
+
+bool StillBorn(const Event& ev) { return ev.created && !IsDeadTenant(ev.obj, ev.index, ev.cls); }
+
+// The answers to reflection's finders (reflection::ClassIndex): the tables, plus the births the engine
+// announced and no drain has applied, so that "not there" is true at the instant it is asked. Nothing
+// here applies an event: a finder is called from listeners' callbacks and from inside ForEach* walks,
+// where a drain would change the lists under the walker.
+static bool Usable() { return game_thread::IsGameThread() && g_seeded; }
+
+static void* ClassByNameNow(const wchar_t* name, bool loadingToo, bool* sure) {
+    *sure = true;
+    void* loading = nullptr;
+    if (void* const cls = ListedClassByName(name, &loading)) return cls;
+    const Event* births = nullptr;
+    size_t n = 0;
+    if (!UnappliedEvents(&births, &n)) {
+        *sure = false;
+        return nullptr;
+    }
+    // Every class's class derives from the class of classes (ClassOf of any of them): a birth is asked that first,
+    // by pointers, and only a class object's name is rendered.
+    void* const classOfClasses = ClassOfClasses();
+    // Newest first, so of two unapplied classes of one name the later born answers, as the tables do.
+    for (size_t i = n; i-- > 0;) {
+        const Event& ev = births[i];
+        if (!StillBorn(ev) || !R::IsDescendantOfAny(ev.cls, &classOfClasses, 1) ||
+            !R::NameEquals(R::NameOf(ev.obj), name))
+            continue;
+        if (!(R::SlotFlags(ev.index) & R::slot_flags::NotYetReadable)) return ev.obj;
+        if (!loading) loading = ev.obj;
+    }
+    return loadingToo ? loading : nullptr;
+}
+
+static bool EachOfNow(void* cls, InstanceFn visit, void* ctx) {
+    const Event* births = nullptr;
+    size_t n = 0;
+    if (!UnappliedEvents(&births, &n)) return false;
+    ForEachInstance(cls, visit, ctx);
+    for (size_t i = 0; i < n; ++i)
+        if (births[i].cls == cls && StillBorn(births[i])) visit(ctx, births[i].obj, births[i].index);
+    return true;
+}
+
+const R::ClassIndex kClassIndex{&Usable, &ClassByNameNow, &EachOfNow};
+
+}  // namespace detail
 
 std::vector<void*> InstancesWhere(bool (*accept)(void* cls, void* anyInstance)) {
     UE_ASSERT_GAME_THREAD("object_index::InstancesWhere");
