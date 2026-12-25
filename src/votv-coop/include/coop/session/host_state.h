@@ -186,6 +186,10 @@ std::string RefusalWord(const net::lobby::HostInfo& info);
 // A host start discarded because its world is gone: "Multiplayer cancelled: you left the world." as a failure. Any thread.
 void SayCancelled();
 
+// A hosted Play that ended with no session, told in the world that stands: that this game is not hosted and the player is alone in it,
+// with WithHostAgain's line, as a failure. Any thread.
+void SayPlayingAlone();
+
 // What Say has said since boot, for the host-start drill: how many notices were failures (a refused, failed or discarded start,
 // the text of the last in `lastFailed`) and how many said the host is unlisted (the announce got no answer, so the session is
 // hosted by address). Any thread.

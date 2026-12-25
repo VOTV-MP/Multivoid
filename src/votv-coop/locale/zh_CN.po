@@ -4191,6 +4191,10 @@ msgstr "该玩家的模组没有 Multivoid 正式版的签名，自行编译的�
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
+#: src/coop/session/host_state.cpp
+msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
+msgstr "这局游戏没有对外开放：加载的世界不是 Multivoid 等待的那个。你现在是单人游玩。"
+
 #: src/coop/net/end_reason.cpp
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr "这是开放端口的游戏：加入后房主会看到你的地址。要加入，请把“你的地址”设为“尽可能直连”。"

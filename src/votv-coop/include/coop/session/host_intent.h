@@ -14,6 +14,9 @@
 //   PENDING-LOAD     armed and the Play under way: the game loaded the slot and its loadLevel is yet to come;
 //   PENDING-VERSION  the slot's save is of another game version: the game's Launch-anyways panel is open and decides;
 //   BOUND            the game's loadLevel for this intent ran; the world it opens will start the session.
+//
+// A drop the player did not call off, after their Play stood, leaves them in the world they meant to host: the next Gameplay edge with
+// no session and no join says so, once (host_notice::SayPlayingAlone). The menu forgets it, and so does a new arm.
 
 #pragma once
 

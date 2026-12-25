@@ -347,4 +347,10 @@ void SayCancelled() {
     Say(l10n::T("Multiplayer cancelled: you left the world."), host_state::HostStatusKind::Failed);
 }
 
+void SayPlayingAlone() {
+    Say(WithHostAgain(l10n::T("This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are "
+                              "playing alone.")),
+        host_state::HostStatusKind::Failed);
+}
+
 }  // namespace coop::host_notice

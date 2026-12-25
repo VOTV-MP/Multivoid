@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/session/host_start.h"
+#include "coop/session/host_state.h"
 #include "coop/session/join_progress.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -53,6 +54,8 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 Tally g_tally;
 const char* g_lastDropWhy = "";
 bool g_installed = false;
+// A drop the player did not call off, not yet told: they are to read it in the world that stands.
+bool g_tellAlone = false;
 
 bool BindRed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_bind_red);
@@ -84,9 +87,24 @@ void Drop(const char* why) {
     Clear();
 }
 
+// The end of a hosted Play that the player neither called off nor was told of: the window is gone by then, and the world they land in
+// is the one they meant to host.
+void DropAndTell(const char* why) {
+    Drop(why);
+    g_tellAlone = true;
+}
+
 bool SessionRunning() {
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     return s && s->running();
+}
+
+// Said once, in a world that is ready, and only when the player really is alone in it.
+void TellAlone() {
+    if (!g_tellAlone) return;
+    g_tellAlone = false;
+    if (SessionRunning() || coop::join_progress::Active()) return;
+    coop::host_notice::SayPlayingAlone();
 }
 
 // H4: the POST of lib_C::loadLevel, which a Cancel from another consumer would skip, so the body ran. A pending intent binds when
@@ -105,7 +123,7 @@ void OnLoadLevelPost(const sg::Call& call) {
         case State::None:
             return;
         case State::Bound:
-            Drop("a further loadLevel");
+            DropAndTell("a further loadLevel");
             return;
         case State::PendingLoad:
         case State::PendingVersion:
@@ -116,7 +134,7 @@ void OnLoadLevelPost(const sg::Call& call) {
     const bool binds = !BindRed() && g_intent.screen.Is(ctx) && ps.read && ps.slotName == g_intent.slot &&
                        g_intent.saveSeen != nullptr && ps.save == g_intent.saveSeen;
     if (!binds) {
-        Drop("loadLevel did not bind");
+        DropAndTell("loadLevel did not bind");
         return;
     }
     g_intent.state = State::Bound;
@@ -135,18 +153,20 @@ void OnVersionBackPost(const sg::Call& call) {
 // change), so a new world that arrives with the intent unbound is not this Play's, and nothing can finish it.
 void OnWorldChange() noexcept {
     if (g_intent.state == State::PendingLoad || g_intent.state == State::PendingVersion)
-        Drop("a new world arrived that did not bind");
+        DropAndTell("a new world arrived that did not bind");
 }
 
 // A world settled as not Gameplay (the menu) after the bind: the bound load never reached a gameplay world, and nothing else will
-// end the intent. The bind's own world settled earlier, so only a later one (a later generation) counts.
+// end the intent. The bind's own world settled earlier, so only a later one (a later generation) counts. Nothing is told here: whoever
+// stands in the menu is not playing alone in a world.
 void OnNonGameplay() noexcept {
-    if (g_intent.state == State::Bound && g_intent.boundGeneration < WI::Generation()) Drop("no gameplay world");
+    if (g_intent.state == State::Bound && g_intent.boundGeneration < WI::Generation()) DropAndTell("no gameplay world");
+    g_tellAlone = false;
 }
 
 // H5: the world became Gameplay. A BOUND intent whose bind generation is lower than this world's is consumed, provided no session
 // runs and no join is in progress; with no intent, the world is the game's own, and nothing starts.
-void OnGameplay() noexcept {
+void EndAtGameplay() noexcept {
     const uint32_t generation = WI::Generation();
     switch (g_intent.state) {
         case State::None:
@@ -155,13 +175,13 @@ void OnGameplay() noexcept {
             return;
         case State::PendingLoad:
         case State::PendingVersion:
-            Drop("a world became Gameplay before the Play's load bound");
+            DropAndTell("a world became Gameplay before the Play's load bound");
             return;
         case State::Bound:
             break;
     }
     if (g_intent.boundGeneration >= generation) {
-        Drop("the world that is ready is not a later world than the bind's");
+        DropAndTell("the world that is ready is not a later world than the bind's");
         return;
     }
     if (SessionRunning()) {
@@ -178,6 +198,12 @@ void OnGameplay() noexcept {
     Clear();   // the hold goes with the intent: the session's own begins at its start
     UE_LOGI("hs: world ready, intent consumed -> hosting");
     coop::host_start::StartHostingWorld(slot, values.name, values.listed, values.password, values.direct);
+}
+
+// The world is ready: the intent ends first, so a drop made here is told in the same edge.
+void OnGameplay() noexcept {
+    EndAtGameplay();
+    TellAlone();
 }
 
 }  // namespace
@@ -219,6 +245,7 @@ bool Arm(void* screen, const Values& values, std::string& why) {
         return false;
     }
     if (g_intent.state != State::None) Drop("superseded by a new arm");
+    g_tellAlone = false;   // an earlier Play's end says nothing of this one
     g_hold.emplace("host_intent");
     g_intent.values = values;
     g_intent.slot = slot;

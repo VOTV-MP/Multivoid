@@ -4217,6 +4217,10 @@ msgstr "У этой сборки нет подписи релиза Multivoid. �
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "Это событие может испортить сохранение, поэтому ему можно назначить только сочетание с Ctrl."
 
+#: src/coop/session/host_state.cpp
+msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
+msgstr "Эта игра не открыта для других: загрузился не тот мир, которого ждал Multivoid. Вы играете в одиночку."
+
 #: src/coop/net/end_reason.cpp
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr "Это игра с открытым портом: при подключении хост увидит ваш адрес. Чтобы войти, в настройке «Ваш адрес» выберите «Подключаться напрямую, когда возможно»."
