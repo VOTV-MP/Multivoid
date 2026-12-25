@@ -537,9 +537,9 @@ bool Shown(int t) {
     case kHookLoading:
         return coop::hook_retrieve::FindHook(Widen(g_ids.hookLoading)) != nullptr;
     case kEyer:
-        return coop::owner_entity_sync::dev::MirrorLive(0, static_cast<uint16_t>(g_ids.eyer));
+        return coop::owner_entity_sync::dev::MirrorActor(0, static_cast<uint16_t>(g_ids.eyer)) != nullptr;
     case kEyerAlone:
-        return coop::owner_entity_sync::dev::MirrorLive(0, static_cast<uint16_t>(g_ids.eyerAlone));
+        return coop::owner_entity_sync::dev::MirrorActor(0, static_cast<uint16_t>(g_ids.eyerAlone)) != nullptr;
     case kBoard:
         return DO::HolderOf(Widen(g_ids.board).c_str()) == 0;   // the host holds it, as this peer was told
     case kWisp:

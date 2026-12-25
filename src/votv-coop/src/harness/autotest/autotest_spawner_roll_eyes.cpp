@@ -32,10 +32,25 @@ bool Night() {
            (hour >= 20 || hour <= 4);
 }
 
-// This peer's ticker bears an eye, the lane records it, and `mark` carries "<slot> <number>" to the other peer.
-bool Own(const char* mark) {
+// The other peer's eyes, named by `mark`, stand here as a copy.
+bool See(const char* mark) {
+    int slot = 0;
+    uint16_t seq = 0;
+    if (!AwaitEyes(mark, slot, seq)) return false;
+    if (!WaitWorld("the copy of the other peer's eyes", 60,
+                   [&] { return OE::dev::MirrorActor(slot, seq) != nullptr; }))
+        return false;
+    return Check(true, "the other peer's eyes stand here as a copy");
+}
+
+}  // namespace
+
+void SetEyeNight() {
+    OnGameThread([] { coop::dev::set_clock::SetClock(kEyeDayShown, 23, 0); });
+}
+
+bool OwnEye(const char* mark, Roll& eye) {
     if (!WaitWorld("night from day 4 on this peer's clock", 60, [] { return Night(); })) return false;
-    Roll eye;
     if (!TakeRoll(Spawner::Eyes, eye)) return false;
     uint16_t seq = 0;
     int slot = 0;
@@ -56,36 +71,31 @@ bool Own(const char* mark) {
     return true;
 }
 
-// The other peer's eyes, named by `mark`, stand here as a copy.
-bool See(const char* mark) {
+bool AwaitEyes(const char* mark, int& slot, uint16_t& seq) {
     std::string text;
     if (!AwaitPeer(mark, text)) return false;
     std::istringstream in(text);
-    int slot = 0;
-    unsigned seq = 0;
-    if (!(in >> slot >> seq)) {
+    unsigned number = 0;
+    if (!(in >> slot >> number)) {
         Invalid("the other peer's word of its eyes did not read: '%s'", text.c_str());
         return false;
     }
-    if (!WaitWorld("the copy of the other peer's eyes", 60,
-                   [&] { return OE::dev::MirrorLive(slot, static_cast<uint16_t>(seq)); }))
-        return false;
-    return Check(true, "the other peer's eyes stand here as a copy");
+    seq = static_cast<uint16_t>(number);
+    return true;
 }
 
-}  // namespace
-
 bool EyesArm() {
+    Roll eye;
     if (!IsClientRole()) {
-        OnGameThread([] { coop::dev::set_clock::SetClock(kEyeDayShown, 23, 0); });
-        if (!Own("roll-eye-host") || !AwaitPeer("roll-eye-host-seen")) return false;
+        SetEyeNight();
+        if (!OwnEye("roll-eye-host", eye) || !AwaitPeer("roll-eye-host-seen")) return false;
         PS::Mark("roll-eye-turn");
         return See("roll-eye-client");
     }
     if (!See("roll-eye-host")) return false;
     PS::Mark("roll-eye-host-seen");
     if (!AwaitPeer("roll-eye-turn")) return false;
-    return Own("roll-eye-client");
+    return OwnEye("roll-eye-client", eye);
 }
 
 }  // namespace harness::autotest::spawner_roll

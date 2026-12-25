@@ -602,6 +602,7 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_ambient_creature.cpp
     src/harness/autotest/autotest_ambient_field.cpp
     src/harness/autotest/autotest_spawner_roll.cpp
+    src/harness/autotest/autotest_spawner_roll_copy.cpp
     src/harness/autotest/autotest_spawner_roll_eyes.cpp
     src/harness/autotest/autotest_spawner_roll_join.cpp
     src/harness/autotest/autotest_spawner_roll_judge.cpp

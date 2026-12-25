@@ -95,6 +95,14 @@ void DropsNear(const std::wstring& cls, const ue_wrap::FVector& at, std::vector<
 
 // The eyes arm, both roles.
 bool EyesArm();
+// Sets this host's clock to a night from the day the eye ticker asks for.
+void SetEyeNight();
+// This peer's ticker bears an eye, the lane records it, and `mark` carries its owner and number to the other peer.
+bool OwnEye(const char* mark, Roll& eye);
+// Waits for `mark` and reads the owner and number it carries.
+bool AwaitEyes(const char* mark, int& slot, uint16_t& seq);
+// The copy arm, both roles: the host owns an eye and looks away, the client looks at its copy.
+bool CopyArm();
 // The judge arm, both roles: the client's forged intents.
 bool JudgeArm();
 // The mid-join arm: the client's roll before its world is announced, then both roles.

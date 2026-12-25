@@ -3,12 +3,13 @@
 // Every birth comes from a spawner's own ReceiveTick. Arm 3: the host's forest drop reaches the client. Arm 2: its end
 // does too. Arm 1: a client's drop is made by the host, with its sus hole after it as the fence; the hole stands 100 to
 // 500 m from the client, once, stays when the host's copy ends, and a forged intent from beside its player is refused.
-// Arm 4 (autotest_spawner_roll_eyes.cpp): each peer's night eyes are seen by the other. Arm 6 (..._judge.cpp): forged
-// intents are refused. Arm 7 (..._join.cpp): a drop a client rolls while it joins is made. The run order is 7, 3, 2,
-// 1, 4, 6 and the first FAIL or unmeasured step ends it on both peers. The host says `spawner-roll: VERDICT`.
+// Arm 4 (autotest_spawner_roll_eyes.cpp): each peer's night eyes are seen by the other. Arm 5 (..._copy.cpp): a copy of
+// another player's eye decides nothing under this player's look. Arm 6 (..._judge.cpp): forged intents are refused.
+// Arm 7 (..._join.cpp): a drop a client rolls while it joins is made. The run order is 7, 3, 2, 1, 4, 5, 6 and the
+// first FAIL or unmeasured step ends it on both peers. The host says `spawner-roll: VERDICT`.
 // Gated by VOTVCOOP_RUN_SPAWNER_ROLL; VOTVCOOP_SPAWNER_ROLL_ARMS names the arms to run (default all but 7, which is
 // unmeasured when no roll can be had before ready); the folder is VOTVCOOP_CAN_DIR. Red arms:
-// VOTVCOOP_SPAWNER_ROLL_RED.
+// VOTVCOOP_SPAWNER_ROLL_RED, and for arm 5 the config row mirror_brain_red=eyer_C.
 
 #include "harness/autotest.h"
 #include "harness/autotest/peer_signal.h"
@@ -75,14 +76,14 @@ bool ReadArms() {
     const std::string text = coop::config::ReadEnv("VOTVCOOP_SPAWNER_ROLL_ARMS");
     std::istringstream in(text);
     for (std::string token; std::getline(in, token, ',');) {
-        if (token.size() != 1 || std::string("123467").find(token[0]) == std::string::npos) {
+        if (token.size() != 1 || std::string("1234567").find(token[0]) == std::string::npos) {
             Invalid("VOTVCOOP_SPAWNER_ROLL_ARMS names no arm: '%s'", token.c_str());
             return false;
         }
         g_arms.on[token[0] - '0'] = true;
     }
     if (text.empty())
-        for (const int i : {1, 2, 3, 4, 6}) g_arms.on[i] = true;
+        for (const int i : {1, 2, 3, 4, 5, 6}) g_arms.on[i] = true;
     if (g_arms.on[2] && !g_arms.on[3]) {
         Invalid("arm 2 ends the drop arm 3 made: name both");
         return false;
@@ -362,6 +363,7 @@ void HostBody() {
     if (g_arms.on[2] && !HostDropEndArm()) return;
     if (g_arms.on[1] && !HostClientRollArm()) return;
     if (g_arms.on[4] && !SR::EyesArm()) return;
+    if (g_arms.on[5] && !SR::CopyArm()) return;
     if (g_arms.on[6] && !SR::JudgeArm()) return;
 }
 
@@ -379,6 +381,7 @@ void ClientBody() {
     if (g_arms.on[2] && !ClientDropEndArm()) return;
     if (g_arms.on[1] && !ClientOwnRollArm()) return;
     if (g_arms.on[4] && !SR::EyesArm()) return;
+    if (g_arms.on[5] && !SR::CopyArm()) return;
     if (g_arms.on[6] && !SR::JudgeArm()) return;
 }
 

@@ -531,9 +531,9 @@ uint16_t OwnedSeq(const void* actor) {
         if (actor && o.actor == actor) return o.seq;
     return 0;
 }
-bool MirrorLive(int ownerSlot, uint16_t seq) {
+void* MirrorActor(int ownerSlot, uint16_t seq) {
     const auto it = g_mirrors.find(Key(ownerSlot, seq));
-    return it != g_mirrors.end() && R::IsLiveByIndex(it->second.actor, it->second.idx);
+    return it != g_mirrors.end() && R::IsLiveByIndex(it->second.actor, it->second.idx) ? it->second.actor : nullptr;
 }
 int MirrorCount() {
     int n = 0;

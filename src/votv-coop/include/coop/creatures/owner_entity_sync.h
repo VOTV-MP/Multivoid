@@ -67,8 +67,8 @@ namespace dev {   // the drills and the fog probe read both tables
 // The sequence number of this peer's own entity on `actor`, 0 when the owned list holds no row for it. Compares the
 // pointer and reads nothing through it. Game thread.
 uint16_t OwnedSeq(const void* actor);
-// Whether a live mirror of `ownerSlot`'s entity `seq` stands here. Game thread.
-bool MirrorLive(int ownerSlot, uint16_t seq);
+// The live mirror of `ownerSlot`'s entity `seq` that stands here, or null. Game thread.
+void* MirrorActor(int ownerSlot, uint16_t seq);
 // How many live mirrors of other peers' entities stand here. Game thread.
 int MirrorCount();
 }  // namespace dev
