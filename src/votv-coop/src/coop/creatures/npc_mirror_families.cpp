@@ -169,8 +169,8 @@ constexpr int32_t kGeomOcta[] = {
 
 // npc_krampus_C. Refused with the rest: BeginPlay (it walks off, takes this machine's player as its owner, arms its
 // timers and counts its event; the mesh's parent and the hint are set up for the copy), the hunt with its leap and
-// fireballs, the stab sphere's overlap (the host's stab reaches a guest as a delivered hit, coop/player/player_damage)
-// and ReceiveDestroyed (it gives back a count a copy never took).
+// fireballs, the stab sphere's overlap (the host's stabs a guest, coop/creatures/krampus_stab, delivered by
+// coop/player/player_damage) and ReceiveDestroyed (it gives back a count a copy never took).
 constexpr int32_t kKrampus[] = {
     // step: the footstep notify. It plays a sound at the creature and nothing more.
     8937,
@@ -188,9 +188,9 @@ constexpr int32_t kFunguy[] = {
     4222,
 };
 
-// npc_goreSlither_C. Refused with the rest: BeginPlay (it starts the walk and the sight timer; the mesh's parent and the
-// squirm's phase are set up for the copy), the senses, the walk, the jump and its landing, the bite, its own addDamage
-// (a guest's swing is judged on the host) and the water.
+// npc_goreSlither_C. Refused with the rest: BeginPlay (it starts the walk and the sight timer; the mesh's parent and
+// the squirm's phase are set up for the copy), the senses, the walk, the jump and its landing, the bite, its own
+// addDamage (a guest's swing is judged on the host) and the water.
 constexpr int32_t kGoreSlither[] = {
     // ReceiveTick: the squirm, the spring arm swung and the mesh turned by the walking speed, which the pose drive
     // writes. Its other branches act on a movement this machine does not tick, or need `underwater`, which only a

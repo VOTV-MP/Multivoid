@@ -263,6 +263,7 @@
 #include "coop/creatures/npc_mirror_brain.h"  // a parked family's mirror runs none of its Blueprint graph
 #include "coop/creatures/wisp_field.h"  // the blue wisp's field takes a machine's own player alone
 #include "coop/creatures/wisp_touch.h"  // a coloured wisp's touch of a guest
+#include "coop/creatures/krampus_stab.h"  // the Krampus's stab of a guest
 #include "coop/creatures/walker_lanes.h"  // the walking mannequin: its brain refused on a client, its claim, state and gaze
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_sync.h"  // the hook lane: owner-phase stream, mirrors, the tick park
@@ -334,6 +335,7 @@ void Install(coop::net::Session& session) {
     coop::creature_show_host::Install(&session);  // the spawn sends, the marked runs, the births
     coop::wisp_field::Install(&session);  // the blue wisp's field: each machine lifts its own player
     coop::wisp_touch::Install(&session);  // the other wisps' touch of a guest: the host sees it, the guest runs it
+    coop::krampus_stab::Install(&session);  // the Krampus stabs the guest who walked into him, on the host
     coop::alarm_sync::Install(&session);  // base radar alarm shared-world toggle (a 1 Hz active poll on both roles)
     coop::serverbox_sync::Install(&session);  // the server boxes' break state: the verbs run on the host, a client's repair sent there
     coop::server_upgrade_sync::Install(&session);  // the servers' upgrades: ops at the box's two verbs + host canonical

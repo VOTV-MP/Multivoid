@@ -10,4 +10,9 @@ namespace ue_wrap::krampus {
 // game's library did not take it. Game thread.
 bool ShowArrivalHint(void* krampus);
 
+// `stabPlayer`, the player the class's stabs punch: null before its first hunt. Read puts it in `player`. False when
+// the class has no such property. Game thread.
+bool ReadStabPlayer(void* krampus, void*& player);
+bool WriteStabPlayer(void* krampus, void* player);
+
 }  // namespace ue_wrap::krampus
