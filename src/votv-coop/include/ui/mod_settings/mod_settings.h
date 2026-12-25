@@ -108,10 +108,10 @@ void*       Control(const coop::config_registry::Row* row, size_t nth = 0);
 bool WidgetValue(const coop::config_registry::Row* row, std::string& token, size_t nth = 0);
 bool Staged(const coop::config_registry::Row* row, std::string& token, size_t nth = 0);
 
-// How many times each event has run, and the row the last change was of (null before any). `skinWrites` counts the skin row's
-// writer's requests to the local body.
+// How many times each event has run, and the row the last change was of (null before any). `states` counts the state passes,
+// `skinWrites` the skin row's writer's requests to the local body.
 struct Counts {
-    uint32_t start = 0, change = 0, apply = 0, back = 0, reset = 0, fill = 0, skinWrites = 0;
+    uint32_t start = 0, change = 0, apply = 0, back = 0, reset = 0, fill = 0, states = 0, skinWrites = 0;
     const coop::config_registry::Row* lastChanged = nullptr;
 };
 Counts Seen();
@@ -258,6 +258,8 @@ void  DevChatWriteOff(bool off);
 void  DevActsStage(bool on);
 // Dev: while on, a meter's row stands whatever its own rule says; applied at the next state pass (the headers arm's red).
 void  DevMeterAlways(bool on);
+// Dev: while on, no Messages row closes under the host's rule; applied at the next state pass (the closed arm's red).
+void  DevNoMessageRule(bool on);
 // Dev: while on, the Forget dialog's Forget clears nothing (the headers arm's red).
 void  DevForgetNothing(bool on);
 

@@ -91,6 +91,8 @@ ALLOWLIST = [
     "src/coop/dev/event_trigger.cpp",
     "src/coop/dev/hs_drill_host.cpp",
     "src/coop/dev/hs_drill_window.cpp",
+    "src/coop/dev/mod_settings_drill_closed.cpp",
+    "src/coop/dev/mod_settings_drill_closed_pair.cpp",
     "src/coop/dev/mod_settings_drill_page.cpp",
     "src/coop/dev/mod_settings_drill_refused.cpp",
     "src/coop/dispatch/event_feed.cpp",

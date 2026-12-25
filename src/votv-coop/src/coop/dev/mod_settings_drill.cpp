@@ -144,7 +144,7 @@ const char* StepWaits(Step s) {
 
 enum class Mode {
     Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Pictures, Nameplates, MenuLine, Server, GuestRules, Page, Chat,
-    ChatEditor, Refused
+    ChatEditor, Refused, Closed, ClosedGuest
 };
 
 Mode ModeNow() {
@@ -154,7 +154,8 @@ Mode ModeNow() {
              : v == "binds_pause" ? Mode::BindsPause : v == "profile" ? Mode::Profile : v == "headers" ? Mode::Headers
              : v == "pictures" ? Mode::Pictures : v == "nameplates" ? Mode::Nameplates : v == "menuline" ? Mode::MenuLine
              : v == "server" ? Mode::Server : v == "guestrules" ? Mode::GuestRules : v == "page" ? Mode::Page : v == "chat" ? Mode::Chat
-             : v == "chateditor" ? Mode::ChatEditor : v == "refused" ? Mode::Refused : Mode::Off;
+             : v == "chateditor" ? Mode::ChatEditor : v == "refused" ? Mode::Refused : v == "closed" ? Mode::Closed
+             : v == "closedguest" ? Mode::ClosedGuest : Mode::Off;
     }();
     return m;
 }
@@ -704,6 +705,15 @@ void OnFrameTail(coop::net::Session* session) {
         detail::pause::OnFrameTail(&detail::guestrules::Tick);
         return;
     }
+    if (mode == Mode::ClosedGuest) {
+        detail::closed_pair::Feed(session);
+        detail::pause::OnFrameTail(&detail::closed_pair::Tick);
+        return;
+    }
+    if (mode == Mode::Closed) {
+        detail::closed::OnFrameTail();
+        return;
+    }
     if (mode == Mode::Binds || mode == Mode::BindsPause) {
         detail::binds::OnFrameTail(mode == Mode::BindsPause);
         return;
@@ -757,6 +767,7 @@ RedArm RedNow() {
              : v == "chat_editor_check_off" ? RedArm::ChatEditorCheckOff
              : v == "page_stays" ? RedArm::PageStays
              : v == "refused_silent" ? RedArm::RefusedSilent
+             : v == "messages_rule_off" ? RedArm::MessagesRuleOff
              : RedArm::Off;
     }();
     return r;

@@ -168,7 +168,8 @@ void Install() {
     g_ignorePopups = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_popups);
     g_noCoalesce = coop::config::ResolveFlag(CR::rows::hint_feed_no_coalesce);
     ue_wrap::hint_rows::SetLayOutOff(coop::config::ResolveFlag(CR::rows::hint_row_layout_off));
-    for (const CR::EnumRow* const player : kKinds) {   // before the first read, so a set in between is delivered; a repeat is a no-op
+    // Before the first read, so a set in between is delivered; a repeat is a no-op.
+    for (const CR::EnumRow* const player : kKinds) {
         coop::config::Subscribe(*player, &RefreshPlaces);
         if (const CR::FlagRow* rule = coop::config::HostRowOf(*player)) coop::config::Subscribe(*rule, &RefreshPlaces);
     }

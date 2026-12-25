@@ -3,6 +3,8 @@
 
 #include "mod_settings_row_rules.h"
 
+#include "ui/mod_settings/mod_settings.h"
+
 #include "mod_settings_cheats.h"
 #include "mod_settings_mic_level.h"
 #include "mod_settings_nameplates.h"
@@ -19,6 +21,8 @@ namespace {
 
 namespace CF = coop::config;
 namespace CR = coop::config_registry;
+
+bool g_devNoMessageRule = false;   // the drill's red: no Messages row closes
 
 void Close(RowState& out, const char* why) {
     out.enabled = false;
@@ -44,7 +48,7 @@ bool Voice(const Entry& e, CF::SessionSide side, ChosenFn chosen, RowState& out)
 // with no session, the choice standing on this page, staged or not.
 bool Messages(const Entry& e, CF::SessionSide side, ChosenFn chosen, RowState& out) {
     const CR::FlagRow* const rule = CF::HostRowOf(e.row);
-    if (!rule) return false;
+    if (!rule || g_devNoMessageRule) return false;
     out = ScopeState(e, side);
     const bool guest = side == CF::SessionSide::Client;
     if (guest ? CF::ResolveFlag(*rule) : chosen(rule->row) != "0") return true;
@@ -69,3 +73,9 @@ bool Reads(const CR::Row* row) {
 void Register() { part::RegisterRules(&State, &Reads); }
 
 }  // namespace ui::mod_settings::detail::row_rules
+
+namespace ui::mod_settings {
+
+void DevNoMessageRule(bool on) { detail::row_rules::g_devNoMessageRule = on; }
+
+}  // namespace ui::mod_settings

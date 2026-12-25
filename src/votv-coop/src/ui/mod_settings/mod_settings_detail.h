@@ -436,6 +436,8 @@ void OnReset();
 // answers, then each area's visibility, in one pass; the search text is read from the screen's box each time. False when
 // the sections do not stand; else whether a search text stands. Game thread.
 bool ApplyStates();
+// How many state passes have run to their end.
+uint32_t StatePasses();
 // What the state pass applied is forgotten, so the next pass writes every widget (the widgets were all filled again).
 void ForgetApplied();
 // Whether the row stood on the screen at the last pass: neither its own state nor the search hid it.

@@ -94,7 +94,7 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
-CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|pictures|nameplates|menuline|server|guestrules|page|chat|chateditor|refused", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
+CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|pictures|nameplates|menuline|server|guestrules|page|chat|chateditor|refused|closed|closedguest", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
     "Drill (one peer, drill_cursor on). menu (solo, at the main menu): opens the game's settings screen through the main "
     "menu's own Settings handler and changes four of the mod's rows (a checkbox, a float slider, a combo, a text row) with "
     "posted mouse messages and keys, presses Apply and judges that the config holds each new value, each row's subscriber "
@@ -163,8 +163,15 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "rows are put back; ends on 'rig: VERDICT mod-settings-chat'. chateditor (where chat runs): [Set up...] opens the "
     "channel editor on Role play; a channel is added, named and given a sign, the sentences are read, the picture "
     "chat-editor is taken, a second 'Everyone' puts Done off with the fault said, the name is mended, Done stages and Apply "
-    "writes the server's chat.json; the file and the rows are put back; ends on 'rig: VERDICT mod-settings-chateditor'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|owned|menuline|thanks|server|headers|act_staged|meter_always|off_draws|red_forget_nothing|guest_rules_own_write|cheats_switch_wildcard|guest_rules_budget|chat_apply_off|chat_editor_check_off|page_stays|refused_silent", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+    "writes the server's chat.json; the file and the rows are put back; ends on 'rig: VERDICT mod-settings-chateditor'. closed "
+    "(solo, at the main menu, posts no click): picks what closes or hides another row (the game's sound against Speakers, the "
+    "talk mode against the activation level, the nameplate style, each of the host's Messages rules) and judges that the row "
+    "under it closed or hid, said why under the pointer and opened again; takes the pictures settings-closed-voice and "
+    "settings-closed-messages; ends on 'rig: VERDICT mod-settings-closed'. closedguest (host and guest of one session, in a "
+    "world): the host turns the skin changes rule off and on, and the guest's open page must close his Skin changes row with the "
+    "guest's sentence and open it again with his own value; ends on the guest's 'rig: VERDICT mod-settings-closed' PASS, or "
+    "either peer's FAIL or INVALID.")
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|owned|menuline|thanks|server|headers|act_staged|meter_always|off_draws|red_forget_nothing|guest_rules_own_write|cheats_switch_wildcard|guest_rules_budget|chat_apply_off|chat_editor_check_off|page_stays|refused_silent|messages_rule_off", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
@@ -189,7 +196,8 @@ CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|ba
     "must FAIL with 'the foot does not name the refused row'. "
     "chat_apply_off (with chat): Apply writes no chat choice, so the "
     "drill must FAIL right after Apply. chat_editor_check_off (with chateditor): Done works on a table the check "
-    "refuses, so the drill must FAIL at the two alike names.")
+    "refuses, so the drill must FAIL at the two alike names. messages_rule_off (with closed): the Messages rows stay open "
+    "whatever the host's rule says, so the drill must FAIL at the first rule it turns off.")
 CFG_FLAG(drill_drop_first_press, "drill_drop_first_press", "dev", false, "VOTVCOOP_DRILL_DROP_FIRST_PRESS",
     "Developer red arm of the posted-click press check (never set otherwise): the first button-down a drill posts in the run "
     "is not posted, as a press Slate never took. A drill that waits for its button to read pressed (the mod-settings drills) "

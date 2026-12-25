@@ -264,6 +264,7 @@ Counts Seen() {
     c.back = ev.backSeq;
     c.reset = ev.resetSeq;
     c.fill = ev.fillSeq;
+    c.states = detail::StatePasses();
     c.skinWrites = detail::profile::SkinWrites();
     if (ev.lastRow >= 0) {
         size_t n = 0;

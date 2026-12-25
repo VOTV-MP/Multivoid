@@ -77,12 +77,45 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 // as a value, the microphone row kept up or the Forget answer clearing nothing, for the headers arm, or the preview drawn under
 // the style Off, for the nameplates arm, or the page button doing nothing, for the page arm; for the guestrules arm a guest's page writing his own file with the config's door
 // open, a wildcard opening the cheats switch, or one budget for every command line; Apply writing no chat choice, for the
-// chat arm; Done working on a table the check refuses, for the chateditor arm; Apply leaving the foot alone, for the refused arm.
+// chat arm; Done working on a table the check refuses, for the chateditor arm; Apply leaving the foot alone, for the refused arm;
+// the Messages rows left open whatever the host's rule says, for the closed arm.
 enum class RedArm {
     Off, Back, Binds, Escape, Owned, MenuLine, Thanks, Server, Headers, ActStaged, MeterAlways, OffDraws, ForgetNothing,
-    GuestOwnWrite, CheatsWildcard, GuestBudget, ChatApplyOff, ChatEditorCheckOff, PageStays, RefusedSilent
+    GuestOwnWrite, CheatsWildcard, GuestBudget, ChatApplyOff, ChatEditorCheckOff, PageStays, RefusedSilent, MessagesRuleOff
 };
 RedArm RedNow();
+
+// The closed arms: rows that another row's choice or the host's rule closes or hides, judged as a player meets them,
+// `rig: VERDICT mod-settings-closed`. `closed` runs at the main menu (mod_settings_drill_closed.cpp), `closedguest` on a host
+// and a guest of one session (mod_settings_drill_closed_pair.cpp). Game thread.
+namespace closed {
+inline constexpr const char* kVerdictTag = "mod-settings-closed";
+// What a closed row says under the pointer: the msgids the product marks.
+inline constexpr const char* kWhyGuest = "The host turned these messages off for everyone.";
+inline constexpr const char* kWhyHost = "You turned these messages off for everyone, below.";
+inline constexpr const char* kWhySpeakers = "To choose a device here, turn off Play voices through the game's sound.";
+inline constexpr const char* kWhyCopy = "To change it, press Copy to Custom.";
+inline constexpr const char* kWhyNoPlates = "No nameplates are shown.";
+inline constexpr const char* kWhySize = "The style is Off, so there is no plate to size.";
+
+// A row as a player meets it: whether it stands, whether it answers, and its words under the pointer. False when unread.
+struct Look {
+    bool         stands = false;
+    bool         answers = false;
+    std::wstring words;
+};
+bool Read(const coop::config_registry::Row* row, Look& out);
+// Each is empty when the row is as named, else what is wrong. Closed: it says `why`, a blank line and `own`; open: `own` alone.
+std::string WrongClosed(const coop::config_registry::Row* row, const char* why, const std::wstring& own);
+std::string WrongOpen(const coop::config_registry::Row* row, const std::wstring& own);
+std::string WrongHidden(const coop::config_registry::Row* row);
+
+void OnFrameTail();
+}
+namespace closed_pair {
+void Feed(coop::net::Session* session);
+void Tick();
+}
 
 // The chat arm (mod_settings_drill_chat.cpp): the two chat rows of Co-op rules, at the main menu's Settings, or in the pause
 // menu's at a peer of role host. Once per frame tail while the arm is on. Game thread.

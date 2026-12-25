@@ -46,6 +46,7 @@ constexpr uint8_t kSelfHitTestInvisible = 4;
 bool g_expandedBySearch = false;
 // A pass is running: a widget set from inside it is not a change, and the pass does not start another.
 bool g_applying = false;
+uint32_t g_statePasses = 0;   // the passes run to their end
 bool g_filling = false;
 // Dev switches of the server arm: the state function, and the config's notice of the server rows, taken away.
 bool g_devStatesOff = false;
@@ -174,6 +175,8 @@ void FillShown(size_t i) {
     g_filling = false;
 }
 
+uint32_t StatePasses() { return g_statePasses; }
+
 bool ApplyStates() {
     Section& sec = Sec();
     void* const settings = sec.settings.Get();
@@ -281,6 +284,7 @@ bool ApplyStates() {
         if (void* area = sec.area[s].Get())
             SetVisibility(area, sec.areaVis[s], areaHasRow[s] ? kSelfHitTestInvisible : kCollapsed);
     g_applying = false;
+    ++g_statePasses;
     return searching;
 }
 
