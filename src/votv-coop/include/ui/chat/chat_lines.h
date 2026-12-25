@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace ui::chat_lines {
@@ -13,8 +14,9 @@ namespace ui::chat_lines {
 // every tick; it returns at once while nothing is open, moving or waiting.
 void Tick();
 
-// The width the chat's lines take, in Slate units, which the typing bar takes too. False without a viewport.
-bool MeasureWidth(float& out);
+// The width the chat's lines take, in Slate units, which the typing bar takes too, and the height of the open history,
+// whose top the bar's tabs stand on. False without a viewport.
+bool Measure(float& width, float& openHeight);
 
 // The history shows and can be scrolled. False shuts it and follows the newest line again.
 void SetOpen(bool open);
@@ -38,6 +40,7 @@ struct DrillRow {
     void*    box = nullptr;
     float    alpha = 0.f;       // as last written; negative before the first
     float    height = 0.f;      // Slate units
+    std::string tag;            // its channel's name as built, empty for none
 };
 struct DrillView {
     void* root = nullptr;

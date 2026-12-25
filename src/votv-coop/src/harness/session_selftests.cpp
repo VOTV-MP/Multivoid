@@ -14,9 +14,14 @@
 #include "coop/commands/config_scope_selftest.h"
 #include "coop/comms/chat_channels.h"
 #include "coop/comms/chat_channels_file.h"
+#include "coop/comms/chat_circle.h"
+#include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_rate.h"
 #include "coop/comms/chat_resolve.h"
 #include "coop/comms/chat_sync.h"
+#include "coop/comms/chat_table.h"
+#include "coop/comms/chat_tabs.h"
+#include "coop/comms/chat_words.h"
 #include "coop/comms/mute_notice.h"
 #include "coop/creatures/creature_show_copy.h"
 #include "coop/creatures/creature_show_wire.h"
@@ -177,12 +182,24 @@ void RunAll() {
     // separators, a space between two of them, a cap landing mid-character -- none of which a typed
     // drill line reaches.
     coop::chat_sync::RunChatLineSelftest();
+    // And the line numbers a client keeps to show no line twice: a hole, or a number past the ring's size, is met by
+    // no drill of a few lines.
+    coop::chat_sync::RunSeenLinesSelftest();
+    // And the feed's answer on a line it still holds, which only a second seed long after the first asks.
+    coop::chat_feed::RunSelftest();
     // And the table of the chat's channels, its file and its packing: a row the check lets through reaches every player,
     // a file a host wrote by hand must stay as it is when it is refused, and no honest host sends the bytes it refuses.
     coop::chat_channels::RunSelftest();
     coop::chat_channels_file::RunSelftest();
+    coop::chat_table::RunSelftest();
     // And where a typed line goes: which sign picks a channel and which leaves the line plain.
     coop::chat_resolve::RunSelftest();
+    // And the chat's tabs: the counts and what a changed table carries over, which a drill meets only in part.
+    coop::chat_tabs::RunSelftest();
+    // And the cut a long channel name takes in the bar's label.
+    coop::chat_words::RunSelftest();
+    // And who hears a line: the edge of the circle, a place that is no number and a hidden plate are met by no drill.
+    coop::chat_circle::RunSelftest();
     // And the lobby password inside it: if the salt were ignored, every locked lobby would open to
     // one table, and the only visible difference is that joins keep succeeding. The negatives are
     // the test: one password under two host keys must not collide, an empty password must refuse to

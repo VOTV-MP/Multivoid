@@ -21,9 +21,9 @@ namespace coop::chat_feed {
 // The most live lines shown at once; the oldest retires when a new line overflows.
 inline constexpr int kMaxLines = 6;
 
-// The most retained history lines, chosen by product reference and bounded by measurement: the
-// store is a few tens of KB, and the join seed it implies is a small fraction of the reliable
-// inbox cap.
+// The most retained history lines of one tab (coop/comms/chat_tabs.h), so talk in one takes no
+// history from another: chosen by product reference and bounded by measurement. One tab's store is
+// a few tens of KB, and the join seed it implies is a small fraction of the reliable inbox cap.
 inline constexpr int kMaxRetained = 100;
 
 // Paging back through history freezes eviction, or the rows being read vanish as new ones
@@ -31,7 +31,8 @@ inline constexpr int kMaxRetained = 100;
 // one name for that allowance, and the ceiling below is derived from it.
 inline constexpr int kRetentionFreezeFactor = 2;
 
-// The most rows the retained tier can hold at once, pinned.
+// The most rows of one tab the retained tier can hold at once, pinned. With six tabs at the most, the
+// tier is bounded at six times this.
 inline constexpr int kMaxHeldLines = kMaxRetained * kRetentionFreezeFactor;
 
 static_assert(kRetentionFreezeFactor >= 1,
@@ -58,13 +59,15 @@ void Push(const std::wstring& line, Keep keep);
 void Push(const std::string& utf8Line, Keep keep);
 
 // Append a wire-authored chat line the host committed at `lineSeq`, the total order every peer
-// sorts by. The line starts with the speaker's nick; the byte length and the colour are
+// sorts by; 0 is a line with no number (a nearby one), which sorts behind the newest numbered
+// line and may not be seeded. The line starts with the speaker's nick; the byte length and the colour are
 // resolved by the receiver at apply time. Seeded rows are a joiner's history: they land
 // retained, never live, so arriving in a lobby does not replay a conversation across the
 // screen. Applying a row also advances the local sort base, so a locally authored line pushed
-// afterwards sorts after it. Always History. Game thread.
+// afterwards sorts after it. `channel` is the channel it was said in and `tag` that channel's name, empty for the main
+// one; the tag is drawn before the line and is no part of its text. Always History. Game thread.
 void PushWireChat(const std::string& utf8Line, uint8_t nickByteLen, uint32_t nickArgb,
-                  uint32_t lineSeq, bool seeded);
+                  uint32_t lineSeq, bool seeded, uint16_t channel, const std::string& tag);
 
 // Append a peer-action line, the chat shape with the action flag set, so the HUD draws the
 // predicate in the action colour. The nick is the span [nickBegin, nickBegin + nickByteLen) of the
@@ -95,6 +98,8 @@ struct RowView {
     std::string_view   line;
     unsigned           nickBegin;
     bool               retained;
+    uint16_t           channel;  // 0 for a line that is no chat line
+    std::string_view   tag;      // its channel's name, empty for the main one
 };
 
 // Call `fn` for every row the store holds: the live tier, then the retained tier, each in store
@@ -112,7 +117,9 @@ void ForEachRow(const std::function<void(const RowView&)>& fn);
 // frozen at birth and resolved once by the receiver when the line is composed (coop/comms/chat_nick_color.h);
 // `nickBegin` and `nickLen` mark the nick's bytes -- at the start of a chat row, anywhere in a peer-action line, whose
 // translated sentence may put the actor mid-line -- and nickLen 0 is an event line in one colour. `action` is a
-// peer-action line, whose predicate is drawn in the action colour; `live` says which tier the line is in.
+// peer-action line, whose predicate is drawn in the action colour; `live` says which tier the line is in. `channel` and
+// `tag` are a chat line's channel and that channel's name, empty for the main one; the tag borrows the store's string too.
+// `passing` is a line to this player alone (Keep::Transient), which is never in the retained tier.
 struct LineView {
     uint64_t         key;
     std::string_view text;
@@ -121,7 +128,24 @@ struct LineView {
     uint32_t         nickArgb;
     bool             action;
     bool             live;
+    uint16_t         channel;
+    std::string_view tag;
+    bool             passing;
 };
+
+// The lines of the channel `from` go on under the channel `to`: a changed table gave the channel another id
+// (coop/comms/chat_tabs.h). Each line keeps its own tag. Game thread.
+void Rename(uint16_t from, uint16_t to);
+
+// The tabs changed: each tab's history comes down to its cap now, not when the next line arrives. Game thread.
+void Trim();
+
+// Whether either tier holds the wire line numbered `lineSeq`. Game thread.
+bool HoldsWire(uint32_t lineSeq);
+
+// HoldsWire's rules on a store of made-up lines. Run at each session start; prints
+// `chat-feed selftest: ALL PASS (N checks)` or one `FAIL` line per failing case.
+bool RunSelftest();
 
 // Moves with every change of what the store holds: a line born, retired or evicted, a row seeded, the store cleared. It
 // never goes back, so a view compares it with the one it saw. Game thread.

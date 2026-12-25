@@ -6,6 +6,7 @@
 
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_log.h"
+#include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
@@ -219,6 +220,7 @@ bool FeedHas(const std::string& line) {
 // One well-formed chat line, the sentinel the repeat arms send behind their burst on the same ordered lane.
 bool SendChatLine(coop::net::Session* s, const std::string& text) {
     coop::net::ChatMessagePayload line{};
+    line.channel = coop::chat_sync::PlainChannel();
     const size_t n = std::min(text.size(), sizeof(line.text));
     std::memcpy(line.text, text.data(), n);
     line.len = static_cast<uint8_t>(n);
@@ -242,6 +244,7 @@ bool SendFloodBurst(coop::net::Session* s, int count, const std::string& sentine
         }
     }
     coop::net::ChatMessagePayload line{};
+    line.channel = coop::chat_sync::PlainChannel();
     const size_t n = std::min(sentinel.size(), sizeof(line.text));
     std::memcpy(line.text, sentinel.data(), n);
     line.len = static_cast<uint8_t>(n);

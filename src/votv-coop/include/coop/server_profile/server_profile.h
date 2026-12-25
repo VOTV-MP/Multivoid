@@ -45,7 +45,8 @@ struct HostingId {
 HostingId IdForHosting(std::string_view hostNickUtf8);
 
 // Once per HOST session start, on the TimelineThread, before the config's session layer is
-// filled; never on a client. Resolves the hosted server (setting `net.server` from the nickname at
+// filled; also on the game thread, cold, when the host writes a server's store before a first
+// hosting (coop/comms/chat_choice); never on a client. Resolves the hosted server (setting `net.server` from the nickname at
 // the first host start) and creates its folder when absent. RETURNS the folder it created or
 // adopted, empty when it could not be made or the config refused the server row: the host session
 // continues and the failure is logged. A store takes this value at its load and keeps it (the ban

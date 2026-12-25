@@ -8,7 +8,11 @@
 #include "ui/chat/chat_bar.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/comms/chat_resolve.h"
 #include "coop/comms/chat_sync.h"
+#include "coop/comms/chat_table.h"
+#include "coop/comms/chat_tabs.h"
+#include "coop/comms/chat_words.h"
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -16,9 +20,11 @@
 #include "coop/input/input_owner.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/chat/chat_bar_label.h"
 #include "ui/chat/chat_emoji_grid.h"
 #include "ui/chat/chat_lines.h"
 #include "ui/chat/chat_suggest.h"
+#include "ui/chat/chat_tab_strip.h"
 #include "ui/native_keys.h"
 #include "ui/native_screen.h"
 #include "ui/native_surface.h"
@@ -40,6 +46,7 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -51,6 +58,12 @@ namespace SF = ui::native_surface;
 namespace TF = ui::native_text_field;
 namespace CS = ui::chat_suggest;
 namespace EG = ui::chat_emoji_grid;
+namespace LB = ui::chat_bar_label;
+namespace ST = ui::chat_tab_strip;
+namespace RS = coop::chat_resolve;
+namespace CT = coop::chat_table;
+namespace CW = coop::chat_words;
+namespace TB = coop::chat_tabs;
 namespace U  = ue_wrap::umg;
 namespace E  = ue_wrap::engine;
 namespace P  = ue_wrap::profile;
@@ -81,6 +94,11 @@ struct Bar {
     TF::Field* field = nullptr;
     float textPx = 0.f;
     bool buttonShown = false;
+    bool shortHint = false;       // the field's hint is the one that fits beside a label
+    std::shared_ptr<const coop::chat_channels::Table> table;   // the one the label was made from
+    uint32_t revision = 0;        // chat_table's, when `table` was taken
+    uint16_t tab = 0;             // the open tab the label was made for
+    bool unconfirmed = false;     // a new table sends the line elsewhere: the next Enter only says so
 };
 
 std::atomic<bool> g_open{false};
@@ -122,6 +140,67 @@ std::string HeldToCap(const std::string& from, const std::string& to) {
     return to.substr(0, begin) + to.substr(end);
 }
 
+const char* Hint(bool besideLabel) {
+    return besideLabel ? l10n::T("Enter = send") : l10n::T("Enter = send, Esc = close, Up/Down = history");
+}
+
+// The label says who would hear the line as it stands, by the table it was made from. A line held for a second look has one
+// under every table, or there would be nothing to look at. An emptied line has nothing left to confirm.
+void Retarget() {
+    if (g_text.empty()) g_bar.unconfirmed = false;
+    const RS::Target target = RS::Resolve(*g_bar.table, g_text, g_bar.tab);
+    const coop::chat_channels::Channel* const row = CT::Find(*g_bar.table, target.channel);
+    const bool shows = row && !target.command && (g_bar.unconfirmed || CW::NeedsLabel(*g_bar.table));
+    LB::Say(shows ? row : nullptr, TF::Box(g_bar.field));
+    if (shows != g_bar.shortHint) {
+        g_bar.shortHint = shows;
+        TF::SetHint(g_bar.field, Hint(shows));
+    }
+    if (!g_bar.unconfirmed) LB::Blink(false);
+}
+
+// The words drill's red: a changed table never leaves the bar unconfirmed.
+bool ConfirmOff() {
+    static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::chat_confirm_off);
+    return v;
+}
+
+// The host's table moved since the label was made. When the line in the bar would now go to another channel, the bar is
+// unconfirmed: the label blinks and the next Enter sends nothing.
+void FollowTable() {
+    if (!g_bar.built) return;
+    const uint32_t revision = CT::Revision();
+    if (revision == g_bar.revision) return;
+    const auto live = CT::Current();
+    // The open tab goes on under its successor, so each side is asked with its own.
+    const uint16_t tab = TB::Now().Open();
+    const RS::Target was = RS::Resolve(*g_bar.table, g_text, g_bar.tab);
+    const RS::Target now = RS::Resolve(*live, g_text, tab);
+    if (!was.command && g_text.find_first_not_of(' ') != std::string::npos && was.channel != now.channel && !ConfirmOff()) {
+        g_bar.unconfirmed = true;
+        LB::Blink(true);
+    }
+    g_bar.revision = revision;
+    g_bar.table = live;
+    g_bar.tab = tab;
+    Retarget();
+}
+
+// The player chose another tab, which only changes what the label says.
+void ShowTab() {
+    g_bar.tab = TB::Now().Open();
+    Retarget();
+    ST::Sync();
+}
+
+void OnTabClicked(uint16_t tab) {
+    if (!g_bar.built) return;
+    FollowTable();
+    TB::SetOpen(tab);
+    ShowTab();
+    TF::Focus(g_bar.field);
+}
+
 // The line written by us, within the cap: the box is focused first, so the caret goes to the end. The model is written
 // before the box, whose change event then finds nothing new.
 void Write(std::string next) {
@@ -129,6 +208,7 @@ void Write(std::string next) {
     g_caret = g_text.size();
     TF::Focus(g_bar.field);
     TF::SetText(g_bar.field, g_text);
+    Retarget();
 }
 
 // The suggestions for the text and the caret as they are; the emoji grid gives way to a list, one panel under the bar at a time.
@@ -197,6 +277,7 @@ void OnChange(void*) {
     if (cut) TF::SetText(g_bar.field, g_text);
     g_historyAt = -1;
     CS::StopCycle();
+    Retarget();
     RefreshList();
     ShowButton();
 }
@@ -206,9 +287,21 @@ void OnFocusMoved(void*) {
 }
 
 void Submit() {
+    FollowTable();
     if (!g_text.empty()) {
-        if (g_text[0] == '/') coop::command_sync::Submit(g_text.substr(1));
-        else coop::chat_sync::QueueSend(g_text);
+        const RS::Target target = RS::Resolve(*g_bar.table, g_text, g_bar.tab);
+        if (target.command) {
+            coop::command_sync::Submit(g_text.substr(1));
+        } else if (g_bar.unconfirmed) {
+            g_bar.unconfirmed = false;
+            Retarget();
+            coop::chat_feed::Push(std::string(CW::LookAgainText()), coop::chat_feed::Keep::Transient);
+            return;   // the bar stays open with the line
+        } else {
+            // A guest without a table of its host's was shown no label, and names no channel.
+            const uint16_t channel = coop::chat_sync::PlainChannel() == 0 ? 0 : target.channel;
+            coop::chat_sync::QueueSend(channel, std::string(target.text));
+        }
         if (g_history.empty() || g_history.back() != g_text) {
             g_history.push_back(g_text);
             if (g_history.size() > kHistoryMax) g_history.pop_front();
@@ -243,8 +336,15 @@ void Arrow(int direction) {
     Recall(direction);
 }
 
+// On an empty line Tab opens the next tab, when there are tabs; else it completes.
 void Tab() {
     ++g_tabs;
+    if (g_text.empty() && TB::Now().Drawn()) {
+        FollowTable();
+        TB::Next();
+        ShowTab();
+        return;
+    }
     if (!CS::Cycling()) RefreshList();
     if (const auto edit = CS::Tab()) Apply(*edit);
 }
@@ -281,11 +381,14 @@ void OnKey(SF::Key key) {
 void Teardown() {
     if (!g_bar.built) return;
     coop::chat_feed::SetChatOpen(false);
+    TB::SetBarOpen(false);
     coop::input::input_owner::PublishNativeOwnsText(false);
     ui::chat_lines::SetOpen(false);
     TF::Release(g_bar.field);
     CS::Forget();
     EG::Forget();
+    LB::Forget();
+    ST::Forget();
     if (g_bar.button) WC::Unbind(g_bar.button);
     g_bar = Bar{};
     g_text.clear();
@@ -301,10 +404,10 @@ void OnReleased() {
     Teardown();
 }
 
-// The widgets: a canvas, and on it the field's row with the panels under it.
+// The widgets: a canvas, and on it the field's row with the panels under it, and the tabs over the lines.
 bool BuildTree(void*& root) {
-    float width = 0.f;
-    if (!ui::chat_lines::MeasureWidth(width)) return false;
+    float width = 0.f, openHeight = 0.f;
+    if (!ui::chat_lines::Measure(width, openHeight)) return false;
     void* ovl = nullptr;
     if (!NS::SpawnTreeRoot(E::GetWorldContext(), root, ovl)) return false;
     void* const tree = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree);
@@ -331,14 +434,18 @@ bool BuildTree(void*& root) {
         !U::CallOneValue(slot, L"CanvasPanelSlot", L"SetPosition", position, sizeof(position)) ||
         !U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAutoSize", &autoSize, sizeof(autoSize)))
         return false;
+    if (!ST::Build(canvas, tree, width, kLeftPx, openHeight, &OnTabClicked))
+        UE_LOGW("chat_bar: the tab strip did not build -- the tabs open by Tab alone");
 
     g_bar.tree = tree;
     g_bar.textPx = kBaseTextPx * coop::config::ResolveFloat(::coop::config_registry::rows::ui_chat_size);
     U::AddChild(col, line);
     // The cap is the bar's, in bytes: a cut by the field would take the line's end, not the end of what was put in.
+    const float fieldPx = width - kButtonPx - kPanelGapPx;
+    if (!LB::Build(line, tree, width, fieldPx, kPanelGapPx, g_bar.textPx)) return false;
     const ue_wrap::FLinearColor white = NS::Text();   // as the lines above it
-    g_bar.field = TF::Create(line, W(l10n::T("Enter = send, Esc = close, Up/Down = history")).c_str(),
-                             INT32_MAX, width - kButtonPx - kPanelGapPx, false, &white, false);
+    g_bar.field = TF::Create(line, W(Hint(false)).c_str(),
+                             INT32_MAX, fieldPx, false, &white, false);
     if (!g_bar.field) return false;
 
     U::SetSizeBoxWidth(size, kButtonPx);
@@ -373,6 +480,8 @@ void Abandon() {
     if (g_bar.field) TF::Release(g_bar.field);
     CS::Forget();
     EG::Forget();
+    LB::Forget();
+    ST::Forget();
     if (g_bar.button) WC::Unbind(g_bar.button);
     g_bar = Bar{};
     g_open.store(false, std::memory_order_relaxed);
@@ -398,11 +507,17 @@ void DoOpen() {
         return;
     }
     g_bar.built = true;
+    g_bar.revision = CT::Revision();   // before the table, so a change between the two is met at the next tick
+    g_bar.table = CT::Current();
     TF::SetOnChange(g_bar.field, &OnChange, nullptr);
     TF::SetOnFocusMoved(g_bar.field, &OnFocusMoved, nullptr);
     g_leftSeen = ui::native_keys::LeftPresses();
     g_text.clear();
     g_caret = 0;
+    TB::SetBarOpen(true);
+    g_bar.tab = TB::Now().Open();   // the tab the bar was shut on, when it still stands
+    Retarget();
+    ST::Sync();
     TF::Focus(g_bar.field);
     if (!drill::Disabled(drill::Fix::TtlCall)) coop::chat_feed::SetChatOpen(true);
     coop::input::input_owner::PublishNativeOwnsText(true);
@@ -433,7 +548,15 @@ void Close() {
 }
 
 void Tick() {
-    if (IsOpen() && ui::pause_menu_state::IsPauseMenuOpen()) Close();
+    TB::Follow();   // the tabs follow a changed table with the bar shut too
+    if (!IsOpen()) return;
+    if (ui::pause_menu_state::IsPauseMenuOpen()) {
+        Close();
+        return;
+    }
+    FollowTable();
+    ST::Sync();
+    LB::Tick();
 }
 
 DrillView ReadForDrill() {
@@ -441,6 +564,9 @@ DrillView ReadForDrill() {
     view.fieldActive = IsOpen() && g_bar.built && TF::Focused(g_bar.field);
     view.tabsHandled = g_tabs;
     view.applied = g_applied;
+    view.label = LB::Words();
+    view.labelShown = !view.label.empty();
+    view.unconfirmed = g_bar.unconfirmed;
     std::memcpy(view.line, g_text.data(), std::min(g_text.size(), kMaxBytes));
     return view;
 }

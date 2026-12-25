@@ -22,6 +22,7 @@ struct Data {
     uint8_t     nickBegin = 0, nickLen = 0;
     uint32_t    nickArgb = 0;
     bool        action = false, live = false;
+    std::string tag;            // its channel's name, empty for the main one and in the channel's own tab
 };
 
 struct Row {
@@ -32,6 +33,7 @@ struct Row {
     float               alpha = -1.f;       // last written
     bool                waiting = false;    // retired, standing with the live rows until the history holds its line
     bool                hidden = false;
+    std::string         tag;                // as built
 };
 
 // Where the rows are built, and at what size.
@@ -53,10 +55,12 @@ extern std::vector<Row> g_next;          // a rebuild's, ascending by key
 extern std::vector<Row> g_live;          // birth order
 extern std::deque<Data> g_queue;         // the history lines to build, ascending by key
 extern bool g_rebuilding;
+extern bool g_oldTabShown;               // the history box still holds the tab just left, until the swap
 extern int g_builtPeak;                  // the most history rows one FeedQueue has built, for a drill
 
-// The store copied into g_lines and g_keys.
-void CollectLines();
+// The store copied into g_lines and g_keys. With tabs drawn (coop/comms/chat_tabs.h) the history lines are the open
+// tab's, and so are the live ones while the bar is open (`barOpen`), with the lines to this player alone.
+void CollectLines(bool barOpen);
 const Data* FindLine(uint64_t key);
 void FillRow(Row& row, const Data& d);
 // The rows' heights read again from the engine's own layout. A row is first measured off the screen, at a layout scale of 1;
@@ -70,7 +74,9 @@ void StartRebuild();
 void RetireRows();
 // The retained lines the box being filled does not have yet, queued.
 void QueueRetained();
-// New live lines built at once.
+// Live rows whose line's tag the bar or a tab changed, filled again.
+void RetagLiveRows();
+// Live lines without a row built at once, the rows in the order the store holds their lines.
 void AddLiveRows();
 // The rebuilt box takes the old one's place.
 void Swap();

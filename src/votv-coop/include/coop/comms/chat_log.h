@@ -5,12 +5,12 @@
 // peer's TTL and overflow, and it starts empty for whoever just arrived. Seeding a joiner from a
 // peer's feed would hand them somebody else's notifications as the lobby's history, so the
 // history had to be CREATED rather than snapshotted. This is it: an ordered record of every chat
-// line the host has committed, each with the host-assigned lineSeq that IS the total order every
-// peer sorts by. Only the host holds it; a client receives rows and renders them.
+// line the host has committed for everyone, each with the host-assigned lineSeq that IS the total order every peer
+// sorts by; each channel keeps a tab's worth. A nearby line has no number and is not here. Only the host holds it.
 //
 // Two histories, deliberately: the log is identical for everyone, the feed stays each peer's own
-// view. So the claim is narrow and stated narrowly -- THE CHAT SUBSEQUENCE IS IDENTICAL ACROSS
-// PEERS, the full interleaving is per-peer. HOST AND GAME THREAD ONLY: the authoring and the
+// view. So the claim is narrow and stated narrowly -- THE SUBSEQUENCE OF NUMBERED CHAT LINES IS
+// IDENTICAL ACROSS PEERS, the full interleaving is per-peer. HOST AND GAME THREAD ONLY: the authoring and the
 // lineSeq assignment are one act, at one authority, on one thread, because the relay path that
 // used to carry chat fires on the NET thread, before the game thread it would order against.
 
@@ -30,12 +30,13 @@ struct Row {
                                // by the time a joiner reads this row the slot may hold
                                // somebody else entirely
     uint32_t    nickArgb = 0;  // the speaker's CUSTOM colour then, 0 = they had none
+    uint16_t    channel = 0;   // the id of the channel it was written to
     std::string nick;          // UTF-8, as it was when they said it
     std::string text;          // UTF-8, the message
 };
 
 // Commit a line and return its lineSeq. Host, game thread.
-uint32_t Append(uint8_t slot, const std::string& nick, uint32_t nickArgb,
+uint32_t Append(uint8_t slot, const std::string& nick, uint32_t nickArgb, uint16_t channel,
                 const std::string& text);
 
 // Walk the retained record oldest-first. Host, game thread.

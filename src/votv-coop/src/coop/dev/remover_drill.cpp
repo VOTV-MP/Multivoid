@@ -4,6 +4,7 @@
 #include "remover_drill_detail.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/hook_plant.h"
@@ -361,6 +362,7 @@ bool AtRest() {
 bool SayToHost(coop::net::Session* s, const std::string& text) {
     coop::net::ChatMessagePayload p{};
     if (text.empty() || text.size() > sizeof(p.text)) return false;
+    p.channel = coop::chat_sync::PlainChannel();
     std::memcpy(p.text, text.data(), text.size());
     p.len = static_cast<uint8_t>(text.size());
     return s->SendReliable(coop::net::ReliableKind::ChatMessage, &p, sizeof(p));

@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 401;
+inline constexpr uint16_t kProtocolVersion = 402;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -324,8 +324,8 @@ enum class ReliableKind : uint16_t {
     // that position. InventoryPickupPayload.
     InventoryPickup = 47,
 
-    // Client to host only: a typed chat line. The host records it and answers with ChatSpeaker and
-    // ChatLine. ChatMessagePayload.
+    // Client to host only: a typed chat line and the channel it is written to. The host answers with ChatSpeaker and
+    // ChatLine to who hears it, or with ChatAnswer. ChatMessagePayload.
     ChatMessage = 48,
 
     // Host to all, about once a second per turbine: the six driver floats of a wind turbine, keyed
@@ -613,13 +613,13 @@ enum class ReliableKind : uint16_t {
     // flags byte is the host's reading of the container's overlap arming (bit 0 armed; coop/props/container_arming).
     ContainerContents = 118,
 
-    // Host to all, the origin included: one chat line with the host-assigned sequence that orders
-    // the conversation; flag bit 0 marks a join-seed row, which lands retained and never live. Always
-    // preceded by ChatSpeaker. ChatLinePayload.
+    // Host to who hears it, the origin included: one chat line of a channel. A line everyone hears carries the
+    // host-assigned sequence that orders the conversation; a nearby line has none and is recorded nowhere. Flag bit 0
+    // marks a join-seed row, which lands retained and never live. Always preceded by ChatSpeaker. ChatLinePayload.
     ChatLine = 119,
 
-    // Host to all: who the following ChatLine is from (nick, colour, slot), sent before every live
-    // line and once per speaker in a seed burst. ChatSpeakerPayload.
+    // Host to who gets the line: who the following ChatLine is from (nick, colour, slot), sent before every
+    // live line and once per speaker in a seed burst. ChatSpeakerPayload.
     ChatSpeaker = 120,
 
     // Host to one client: the order you forwarded was not performed, and why. The host also sends
@@ -1853,6 +1853,15 @@ enum class ReliableKind : uint16_t {
     // Default lane behind the prop's spawn. Host authored: a client's copy is refused at the host's receive edge; never
     // relayed; not pre-world. Late join: none, a give answers an act.
     HandGive = 457,
+    // HOST->CLIENTS: the chat's channel table whole (coop/comms/chat_table): a client labels and shows lines by it and
+    // names one of its rows in a ChatMessage. On the Default lane, ahead of the chat lines that use it. Host authored: a
+    // client's copy is refused at the host's receive edge; never relayed; not pre-world. Late join: sent at the joiner's
+    // world-ready, ahead of the chat history. ChatChannelsPayload.
+    ChatChannels = 458,
+    // HOST->one CLIENT: why the chat line that client sent was not taken, or that nobody it could see heard it. Stateless,
+    // so it is sent pre-world too: a loading guest may talk. Host authored: a client's copy is refused at the host's
+    // receive edge; never relayed. Late join: none, it answers an act. ChatAnswerPayload.
+    ChatAnswer = 459,
     // HOST->CLIENTS: a level building's own prop (a bunkhouse door, built by its parent on every machine and so with no
     // element) broke on the host; a client destroys its copy (coop/props/child_prop_break). Named by class and portable key.
     // Late join: at its world-ready a joiner is sent every one broken in this world. Host authored: a client's copy is
@@ -5444,10 +5453,11 @@ static_assert(sizeof(InventoryPickupPayload) == 12, "InventoryPickupPayload must
 // A typed chat line (ChatMessage), text only: the speaker is the transport's sender slot, so a
 // peer cannot speak as someone else. UTF-8, length-prefixed, not NUL-terminated.
 struct ChatMessagePayload {
-    uint8_t len;        // bytes used in text[] (0 < len <= sizeof(text))
-    char    text[203];  // the line, UTF-8
+    uint16_t channel;   // the id of the channel it is written to; 0 = the sender holds no table yet, the main one
+    uint8_t  len;       // bytes used in text[] (0 < len <= sizeof(text))
+    char     text[203]; // the line, UTF-8
 };
-static_assert(sizeof(ChatMessagePayload) == 204, "ChatMessagePayload must be 204 bytes");
+static_assert(sizeof(ChatMessagePayload) == 206, "ChatMessagePayload must be 206 bytes");
 static_assert(sizeof(ChatMessagePayload) <= 256 - 20 - 8,
               "ChatMessagePayload must fit in one reliable datagram");
 
@@ -5519,17 +5529,53 @@ static_assert(sizeof(ChatSpeakerPayload) <= 256 - 20 - 8,
 
 // One host-authored chat line (ChatLine); see the kind for why chat is host-authored.
 struct ChatLinePayload {
-    uint32_t lineSeq;     // host-monotone; THE total order (0 is never a real line)
+    uint32_t lineSeq;     // host-monotone; THE total order. 0 only with the Unrecorded flag
     uint16_t speakerId;   // names the ChatSpeaker that preceded this row
-    uint8_t  flags;       // bit0 = part of a JOIN SEED -> lands retained, never live
+    uint16_t channel;     // the id of the channel it was written to (ChatChannels)
+    uint8_t  flags;       // kChatLineFlagSeed, kChatLineFlagUnrecorded; any other bit refuses the line
     uint8_t  len;         // bytes used in text[]
     char     text[203];   // the message, UTF-8
 };
-static_assert(sizeof(ChatLinePayload) == 211, "ChatLinePayload must be 211 bytes");
+static_assert(sizeof(ChatLinePayload) == 213, "ChatLinePayload must be 213 bytes");
 static_assert(sizeof(ChatLinePayload) <= 256 - 20 - 8,
               "ChatLinePayload must fit in one reliable datagram");
 
-inline constexpr uint8_t kChatLineFlagSeed = 0x01;
+inline constexpr uint8_t kChatLineFlagSeed = 0x01;        // part of a JOIN SEED -> lands retained, never live
+inline constexpr uint8_t kChatLineFlagUnrecorded = 0x02;  // a nearby line: no number, in no record
+
+// ChatAnswerPayload (ChatAnswer). `metres` is the channel's reach for NobodyNear, 1..1000, and 0 for ChannelGone.
+enum class ChatAnswerReason : uint8_t { ChannelGone = 1, NobodyNear = 2 };
+struct ChatAnswerPayload {
+    uint8_t  reason;  // ChatAnswerReason
+    uint16_t metres;
+};
+static_assert(sizeof(ChatAnswerPayload) == 3, "ChatAnswerPayload must be 3 bytes");
+static_assert(sizeof(ChatAnswerPayload) <= 256 - 20 - 8,
+              "ChatAnswerPayload must fit in one reliable datagram");
+
+// One channel of the chat's table as it travels (ChatChannelsPayload). The name is the host's own, UTF-8 and zero-padded;
+// a row with a word has none. coop/comms/chat_table packs it and judges it at the receipt.
+struct ChatChannelRow {
+    uint16_t id;        // what a line names; never 0 in a used row
+    uint16_t metres;    // who hears, 0 = everyone
+    char     sign;      // what stands before a line to pick the channel, 0 = none
+    uint8_t  flags;     // kChatChannelTab, kChatChannelOverhead
+    uint8_t  word;      // coop::chat_channels::Word
+    char     name[30];
+};
+static_assert(sizeof(ChatChannelRow) == 37, "ChatChannelRow must be 37 bytes");
+
+inline constexpr uint8_t kChatChannelTab = 0x01;
+inline constexpr uint8_t kChatChannelOverhead = 0x02;
+
+// The host's channel table whole, host to client only: `count` rows used, the rest zero.
+struct ChatChannelsPayload {
+    uint8_t        count;
+    ChatChannelRow rows[6];
+};
+static_assert(sizeof(ChatChannelsPayload) == 223, "ChatChannelsPayload must be 223 bytes");
+static_assert(sizeof(ChatChannelsPayload) <= 256 - 20 - 8,
+              "ChatChannelsPayload must fit in one reliable datagram");
 
 // One turbine's driver state (TurbineState): the six inputs of the turbine's own spring and
 // integrator; the receiver writes them raw and the turbine's tick does the rest.

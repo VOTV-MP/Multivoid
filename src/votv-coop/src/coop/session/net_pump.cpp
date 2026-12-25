@@ -313,7 +313,7 @@ void TearDownSession(coop::net::Session& session, const char* why) {
     // its UI.
     coop::chat_feed::Reset();
     coop::hint_feed::Reset();  // the hint rows waiting or delayed would otherwise be raised in the menu
-    coop::chat_sync::Reset();  // the record + the applied range die with the session
+    coop::chat_sync::Reset();  // the record + the applied line numbers die with the session
     coop::chat_bubbles::ResetSlots();
     coop::nameplate::ResetSlots();
     coop::session_ended::surfaces.Call();

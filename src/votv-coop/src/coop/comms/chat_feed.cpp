@@ -1,5 +1,6 @@
 #include "coop/comms/chat_feed.h"
 
+#include "coop/comms/chat_tabs.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/text/utf8_codec.h"
@@ -9,6 +10,7 @@
 #include "ue_wrap/core/log.h"
 
 #include <intrin.h>  // _ReturnAddress: the sink log names the code that pushed a line
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -37,6 +39,8 @@ struct Entry {
     uint8_t     nickLen = 0;
     uint8_t     action = 0;
     Keep        keep = Keep::Transient;
+    uint16_t    channel = 0;           // a chat line's channel, and its name below
+    std::string tag;
 };
 
 // Lines queued by PushDelayed, promoted into the live tier by Tick once due. The due time is
@@ -112,9 +116,9 @@ void SetText(Entry& e, const std::string& utf8) {
     e.text = coop::text::CapUtf8Bytes(utf8, kMaxTextBytes);
 }
 
-// The total order (chat_feed.h): one key, two producers. A wire row sits at (its host line
-// sequence, 0). A locally authored row (a join line, a peer action, this peer's own notices)
-// sits at (the newest host line applied so far, a tiebreak), so it lands immediately after the
+// The total order (chat_feed.h): one key, two producers. A numbered wire row sits at (its host line
+// sequence, 0). A row with no number (a nearby line off the wire, a join line, a peer action, this peer's
+// own notices) sits at (the newest host line applied so far, a tiebreak), so it lands immediately after the
 // last thing actually said and before the next; without that base a connecting notice would
 // sort in front of a joiner's entire seeded history, since a local counter starting at 1 is
 // below every line sequence.
@@ -130,6 +134,12 @@ uint64_t WireKey(uint32_t lineSeq) { return static_cast<uint64_t>(lineSeq) << 32
 // drill must go red.
 bool NoRetain() {
     static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::chat_no_retain);
+    return v;
+}
+
+// The tabs drill's must-fail control: with this set, one cap holds every tab's history, so talk in one takes another's.
+bool CapAll() {
+    static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::chat_cap_all);
     return v;
 }
 
@@ -241,6 +251,24 @@ public:
             Retire("expire", now);
     }
 
+    void Rename(uint16_t from, uint16_t to) {
+        for (std::deque<Entry>* tier : {&live_, &retained_})
+            for (Entry& e : *tier)
+                if (e.channel == from) e.channel = to;
+        ++revision_;
+    }
+
+    void Trim() { CapRetained(); }
+
+    // The whole key, not its upper half: a line this peer made carries there the number of the wire line it follows.
+    bool HoldsWire(uint32_t lineSeq) const {
+        const uint64_t key = WireKey(lineSeq);
+        for (const std::deque<Entry>* tier : {&live_, &retained_})
+            for (const Entry& e : *tier)
+                if (e.key == key) return true;
+        return false;
+    }
+
     void ClearAll() {
         live_.clear();
         retained_.clear();
@@ -288,13 +316,19 @@ private:
         // feature.
         const bool frozen = g_retentionFrozen.load(std::memory_order_relaxed);
         const size_t cap = static_cast<size_t>(frozen ? kMaxHeldLines : kMaxRetained);
-        while (retained_.size() > cap) {
+        if (retained_.size() <= cap) return;   // no tab can be over
+        // The cap is each tab's own. Walked newest first, so a line past its tab's cap is among that tab's oldest.
+        const coop::chat_tabs::Model& tabs = coop::chat_tabs::Now();
+        std::array<size_t, coop::chat_channels::kMaxRows> held{};
+        for (size_t i = retained_.size(); i-- > 0;) {
+            const size_t tab = CapAll() ? 0 : static_cast<size_t>(tabs.IndexFor(retained_[i].channel));
+            if (++held[tab] <= cap) continue;
             if (frozen) {
-                UE_LOGW("feed: retained ceiling hit while paged back (%zu > %zu) -- "
-                        "evicting the oldest history line", retained_.size(), cap);
+                UE_LOGW("feed: retained ceiling hit while paged back (past %zu in a tab) -- "
+                        "evicting its oldest history line", cap);
             }
-            NoteDestroyed(retained_.front().text, retained_.front().key, NowMs());
-            retained_.pop_front();
+            NoteDestroyed(retained_[i].text, retained_[i].key, NowMs());
+            retained_.erase(retained_.begin() + static_cast<std::ptrdiff_t>(i));
             ++revision_;
         }
     }
@@ -351,17 +385,25 @@ void Push(const std::string& utf8Line, Keep keep) {
 }
 
 void PushWireChat(const std::string& utf8Line, uint8_t nickByteLen, uint32_t nickArgb,
-                  uint32_t lineSeq, bool seeded) {
+                  uint32_t lineSeq, bool seeded, uint16_t channel, const std::string& tag) {
+    // An unrecorded line is never part of a join seed, which is read from the record.
+    if (lineSeq == 0 && seeded) {
+        UE_LOGW("feed: a seeded line with no number -- dropped");
+        return;
+    }
     const uint64_t now = NowMs();
     AdvanceSuspension(now);
     Entry e;
     SetText(e, utf8Line);
-    e.key = WireKey(lineSeq);
+    // A line with no number stands where an action line does: behind the newest numbered one.
+    e.key = lineSeq != 0 ? WireKey(lineSeq) : NextKey();
     e.bornMs = now;
     e.bornSuspendedMs = g_suspendedMs;
     e.nickLen  = (nickByteLen <= e.text.size()) ? nickByteLen : 0;
     e.nickArgb = nickArgb;
     e.keep     = Keep::History;
+    e.channel  = channel;
+    e.tag      = tag;
     // The base advances for both tiers: a seeded row is still the newest thing this peer knows was
     // said, so a local notice pushed after the seed must sort after it.
     if (lineSeq > g_wireBase) g_wireBase = lineSeq;
@@ -439,11 +481,57 @@ void ForEachRow(const std::function<void(const RowView&)>& fn) {
                 if (cut != 0 && text.compare(cut, 2, ": ") == 0) cut += 2;
                 line = text.substr(cut);
             }
-            fn(RowView{e.key, nick, line, e.nickBegin, retained});
+            fn(RowView{e.key, nick, line, e.nickBegin, retained, e.channel, e.tag});
         }
     };
     walk(g_store.live(), false);
     walk(g_store.retained(), true);
+}
+
+void Rename(uint16_t from, uint16_t to) {
+    UE_ASSERT_GAME_THREAD("g_store (chat_feed::Rename)");
+    g_store.Rename(from, to);
+}
+
+void Trim() {
+    UE_ASSERT_GAME_THREAD("g_store (chat_feed::Trim)");
+    g_store.Trim();
+}
+
+bool HoldsWire(uint32_t lineSeq) {
+    UE_ASSERT_GAME_THREAD("g_store (chat_feed::HoldsWire)");
+    return g_store.HoldsWire(lineSeq);
+}
+
+bool RunSelftest() {
+    int pass = 0, total = 0;
+    auto check = [&](bool ok, const char* what) {
+        ++total;
+        if (ok) { ++pass; return; }
+        UE_LOGE("chat-feed selftest FAIL: %s", what);
+    };
+
+    // A store of its own, filled far below any cap, so nothing of the live one is read or written.
+    Store store;
+    const auto seed = [&store](uint64_t key) {
+        Entry e;
+        e.key = key;
+        store.Seed(std::move(e));
+    };
+    seed(WireKey(3));
+    seed(WireKey(5) | 1u);   // a line of this peer's own, made after wire line 5
+    check(store.HoldsWire(3), "a held line's number is told");
+    check(!store.HoldsWire(4), "a number no line has is not");
+    check(!store.HoldsWire(5), "a line of the peer's own does not answer for the number it follows");
+    store.ClearAll();
+    check(!store.HoldsWire(3), "a dropped line's number is not told");
+
+    if (pass == total) {
+        UE_LOGI("chat-feed selftest: ALL PASS (%d checks)", total);
+        return true;
+    }
+    UE_LOGE("chat-feed selftest: %d/%d checks passed", pass, total);
+    return false;
 }
 
 uint32_t Revision() {
@@ -460,7 +548,8 @@ void ForEachLine(const std::function<void(const LineView&)>& fn) {
     UE_ASSERT_GAME_THREAD("g_store (chat_feed::ForEachLine)");
     auto walk = [&fn](const std::deque<Entry>& tier, bool live) {
         for (const Entry& e : tier)
-            fn(LineView{e.key, e.text, e.nickBegin, e.nickLen, e.nickArgb, e.action != 0, live});
+            fn(LineView{e.key, e.text, e.nickBegin, e.nickLen, e.nickArgb, e.action != 0, live, e.channel, e.tag,
+                        e.keep == Keep::Transient});
     };
     walk(g_store.retained(), false);
     walk(g_store.live(), true);

@@ -56,6 +56,11 @@ void Set(uint8_t slot, Reason reason, bool on) {
     Apply(slot);
 }
 
+bool Hidden(uint8_t slot) {
+    UE_ASSERT_GAME_THREAD("puppet_hide::Hidden");
+    return slot < kSlots && g_reasons[slot] != 0;
+}
+
 void OnPuppetSpawned(uint8_t slot) {
     UE_ASSERT_GAME_THREAD("puppet_hide::OnPuppetSpawned");
     if (slot >= kSlots) return;

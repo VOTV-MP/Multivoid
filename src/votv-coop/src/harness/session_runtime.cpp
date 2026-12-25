@@ -12,6 +12,9 @@
 #include "harness/session_selftests.h"
 #include "harness/world_boot.h"
 
+#include "coop/comms/chat_choice.h"
+#include "coop/comms/chat_sync.h"
+#include "coop/comms/chat_table.h"
 #include "coop/config/config.h"
 #include "coop/creatures/npc_sync.h"
 #include "coop/dev/dev_gate.h"
@@ -259,6 +262,10 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
         coop::ban_list::Load(serverDir);
         // The mute list, from the same folder: asked at every chat line and voice frame.
         coop::mute_list::Load(serverDir);
+        // The chat's channels, from the same folder: the file is judged here, a host whose file is refused is told, and
+        // the table it asks for is live before Start. chat_sync::Reset, called above on this thread, restarted the ids.
+        coop::chat_table::SetHost(coop::chat_choice::LoadAtHostStart(serverDir));
+        coop::chat_sync::NoteSessionTable();
         // The server's permission store, read here and published to the game thread before
         // Start spawns the net thread, so every check a client's line causes sees it.
         coop::permissions::host::OnHostStart(

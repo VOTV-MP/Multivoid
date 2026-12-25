@@ -36,6 +36,7 @@ struct Style {
     uint8_t  rowAlign = 2;             // a row's horizontal alignment (ui::native_screen's kLeft or kCenter)
     ue_wrap::FLinearColor body;        // every run but the nick's
     ue_wrap::FLinearColor nick;        // the run inside the line's nick span
+    ue_wrap::FLinearColor tag;         // the channel's name before the line
 };
 
 // Why a build refused; the user that builds says it in its own log.
@@ -69,12 +70,13 @@ struct Budget {
     unsigned peak = 0;                 // the most characters one step animated
 };
 
-// The rows of `line` built into `holder` in place of what it held, `tree` the outer of every piece. `nickBegin` and `nickLen`
-// are the nick's byte span, 0 and 0 for none; `plain` builds the line as one plain run, with no tags, emotes or nick.
+// The rows of `line` built into `holder` in place of what it held, `tree` the outer of every piece. `tag`, when not empty,
+// stands first on the first row as "[tag] " in plain words. `nickBegin` and `nickLen` are the nick's byte span in `line`,
+// 0 and 0 for none; `plain` builds the line as one plain run, with no tags, emotes or nick.
 // A failed build leaves the holder with no rows, says false and names the step in `out.fault`. True with no rows: the line
 // holds nothing to show.
-bool Build(void* tree, void* holder, std::string_view line, size_t nickBegin, size_t nickLen, const Style& style, bool plain,
-           Built& out);
+bool Build(void* tree, void* holder, std::string_view tag, std::string_view line, size_t nickBegin, size_t nickLen,
+           const Style& style, bool plain, Built& out);
 
 // The effects of the animated pieces, from the one clock, once a 30 Hz step: only these are written, and a colour only when
 // its 8-bit value moved. `px` is the line's base size, which the shake's travel follows. A line the step's budget does not

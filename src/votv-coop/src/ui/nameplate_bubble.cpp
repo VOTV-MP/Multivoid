@@ -100,7 +100,7 @@ bool Build(State& s, std::string_view line, bool plain) {
     style.rowAlign = NS::kCenter;
     style.body = BodyColour();
     style.nick = BodyColour();
-    const bool ok = ui::chat_line::Build(s.tree, s.holder, line, 0, 0, style, plain, s.content);
+    const bool ok = ui::chat_line::Build(s.tree, s.holder, {}, line, 0, 0, style, plain, s.content);
     switch (s.content.fault) {
         case ui::chat_line::Fault::Stage:
             UE_LOGW("nameplate_bubble: the measuring stage did not build");

@@ -276,6 +276,7 @@ void RemotePlayer::SetVitals(float health01, float food01, float sleep01) {
 
 void RemotePlayer::SetTargetPose(const coop::net::PoseSnapshot& snap) {
     if (!valid()) { actor_ = nullptr; return; }
+    lastPoseMs_ = NowMs();
 
     // The vitals ride the pose packet and snap (the nameplate, the hit judge's alive test); before the
     // interpolation branches, so they apply on the first packet, a teleport snap and the normal
@@ -489,6 +490,7 @@ void RemotePlayer::Destroy() {
     // The plush display is a separate actor that would outlive the puppet as an orphan: torn down first, with its latches,
     // and also for a puppet whose body already went (a world change), so a respawn starts un-ragdolled.
     ragdoll_.TeardownForDestroy();
+    lastPoseMs_ = 0;  // this object is used again for the slot's next player
     if (!actor_) return;
     ResetBurning();
     // The AnimInstance dies with the actor, so no field cleanup.

@@ -532,8 +532,8 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::kerfur_command_answer::OnPeerGone(static_cast<uint8_t>(slot));  // a consumed-held answer it was owed
     coop::signal_sync::OnDisconnectSlot(slot);
     coop::email_sync::OnDisconnectSlot(slot);
-    // Shut the chat lane's per-slot seed gate: the next occupant's applied range starts empty, so
-    // it must get its seed before it hears a live line.
+    // Shut the chat lane's per-slot seed gate: the next occupant has none of the history, so it
+    // must get its seed before it hears a live line.
     coop::chat_sync::OnSlotDisconnected(slot);
     coop::command_sync::OnSlotDisconnected(slot);  // the leaver's command rate bucket and notice clocks
     coop::moderation::cremate::OnDisconnectSlot(slot);  // the leaver's trip to the crematorium ends

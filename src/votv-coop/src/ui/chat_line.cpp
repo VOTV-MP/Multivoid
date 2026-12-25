@@ -278,8 +278,8 @@ bool HasEmoteCb(std::string_view name, void*) { return CE::BrushFor(name) != nul
 
 }  // namespace
 
-bool Build(void* tree, void* holder, std::string_view line, size_t nickBegin, size_t nickLen, const Style& style, bool plain,
-           Built& out) {
+bool Build(void* tree, void* holder, std::string_view tag, std::string_view line, size_t nickBegin, size_t nickLen,
+           const Style& style, bool plain, Built& out) {
     out.anims.clear();
     out.rows = out.emotes = out.effectEmotes = out.animatedRuns = out.animChars = 0;
     out.fault = Fault::None;
@@ -301,6 +301,10 @@ bool Build(void* tree, void* holder, std::string_view line, size_t nickBegin, si
     if (!b.stage || !U::AddChild(holder, b.stage)) { out.fault = Fault::Stage; return false; }
     E::SetWidgetVisibility(b.stage, kCollapsed);
 
+    if (!tag.empty()) {
+        b.colour = style.tag;
+        AddWords(b, "[" + std::string(tag) + "] ");
+    }
     for (const auto& seg : segs) {
         if (b.full || b.failed) break;
         b.colour = seg.isNick ? style.nick : style.body;

@@ -3,6 +3,7 @@
 #include "ui/chat/chat_rows.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/comms/chat_tabs.h"
 #include "coop/dev/chat_drill_native.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
@@ -25,6 +26,7 @@ std::vector<Row> g_next;
 std::vector<Row> g_live;
 std::deque<Data> g_queue;
 bool g_rebuilding = false;
+bool g_oldTabShown = false;
 int g_builtPeak = 0;
 
 namespace {
@@ -52,6 +54,7 @@ cl::Style StyleFor(const Data& d) {
     s.nick = d.nickLen ? NS::Srgb(static_cast<int>((d.nickArgb >> 16) & 255), static_cast<int>((d.nickArgb >> 8) & 255),
                                   static_cast<int>(d.nickArgb & 255))
                        : s.body;
+    s.tag = NS::Srgb(150, 150, 150);
     return s;
 }
 
@@ -63,10 +66,11 @@ void ReadHeight(Row& row) {
 }  // namespace
 
 void FillRow(Row& row, const Data& d) {
-    if (!cl::Build(g_boxes.tree, row.box, d.text, d.nickBegin, d.nickLen, StyleFor(d), false, row.built))
+    if (!cl::Build(g_boxes.tree, row.box, d.tag, d.text, d.nickBegin, d.nickLen, StyleFor(d), false, row.built))
         UE_LOGW("chat_lines: a line of %zu bytes did not build (step %d)", d.text.size(), static_cast<int>(row.built.fault));
     U::ForceLayoutPrepass(row.box);
     ReadHeight(row);
+    row.tag = d.tag;
 }
 
 void ReadHeights(std::vector<Row>& rows) {
@@ -109,9 +113,19 @@ bool Holds(const std::vector<Row>& rows, uint64_t key) {
 
 }  // namespace
 
-void CollectLines() {
+void CollectLines(bool barOpen) {
+    const coop::chat_tabs::Model& tabs = coop::chat_tabs::Now();
     size_t n = 0;
-    feed::ForEachLine([&n](const feed::LineView& v) {
+    feed::ForEachLine([&n, &tabs, barOpen](const feed::LineView& v) {
+        // A shut chat shows every live line. In its channel's own tab a line has no tag: the history's always, a live
+        // one while the bar is open.
+        bool untagged = false;
+        if (tabs.Drawn()) {
+            const uint16_t tab = tabs.TabOf(v.channel);
+            const bool open = tab == tabs.Open();
+            if (!open && (!v.live || (barOpen && !v.passing))) return;
+            untagged = open && tab != tabs.Main() && (!v.live || barOpen);
+        }
         if (n == g_lines.size()) g_lines.emplace_back();
         Data& d = g_lines[n++];
         d.key = v.key;
@@ -121,6 +135,7 @@ void CollectLines() {
         d.nickArgb = v.nickArgb;
         d.action = v.action;
         d.live = v.live;
+        d.tag.assign(untagged ? std::string_view{} : v.tag);
     });
     g_lines.resize(n);
     g_keys.clear();
@@ -163,6 +178,7 @@ void Swap() {
     g_history = std::move(g_next);
     g_next.clear();
     g_rebuilding = false;
+    g_oldTabShown = false;
     DropHandedOver();
 }
 
@@ -175,6 +191,7 @@ void StartRebuild() {
     if (!g_boxes.next || !U::AddChild(g_boxes.holder, g_boxes.next)) {
         UE_LOGW("chat_lines: the history's second box did not attach");
         g_boxes.next = nullptr;
+        g_oldTabShown = false;
         return;
     }
     E::SetWidgetVisibility(g_boxes.next, kCollapsed);
@@ -191,7 +208,8 @@ void RetireRows() {
         Row& row = g_live[i];
         const Data* const d = row.waiting ? nullptr : FindLine(row.key);
         if (!d || d->live) { ++i; continue; }
-        if (!g_rebuilding && g_queue.empty() && (g_history.empty() || row.key > g_history.back().key)) {
+        const bool newest = g_history.empty() || row.key > g_history.back().key;
+        if (!g_rebuilding && !g_oldTabShown && g_queue.empty() && newest) {
             U::RemoveChild(g_boxes.live, row.box);
             U::AddChild(g_boxes.history, row.box);
             E::SetWidgetRenderOpacity(row.box, 1.f);
@@ -222,12 +240,26 @@ void QueueRetained() {
     }
 }
 
-// New live lines are built at once.
+void RetagLiveRows() {
+    for (Row& row : g_live)
+        if (const Data* const d = FindLine(row.key); d && d->tag != row.tag) FillRow(row, *d);
+}
+
+// A line the bar's state or a tab lets back in may be older than a row that stands: from the first such line on, each
+// row that stands is moved to the end, behind it, with its widgets.
 void AddLiveRows() {
+    bool gap = false;
     for (const Data& d : g_lines) {
         if (!d.live) continue;
-        const bool have = std::any_of(g_live.begin(), g_live.end(), [&d](const Row& r) { return r.key == d.key; });
-        if (!have) AddRow(g_boxes.live, d, g_live);
+        const auto at = std::find_if(g_live.begin(), g_live.end(), [&d](const Row& r) { return r.key == d.key; });
+        if (at == g_live.end()) {
+            AddRow(g_boxes.live, d, g_live);
+            gap = true;
+        } else if (gap) {
+            U::RemoveChild(g_boxes.live, at->box);
+            U::AddChild(g_boxes.live, at->box);
+            std::rotate(at, at + 1, g_live.end());
+        }
     }
 }
 

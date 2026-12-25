@@ -74,8 +74,17 @@ set(VOTVCOOP_SOURCES
     src/coop/comms/chat_channels_selftest.cpp
     src/coop/comms/chat_channels_file.cpp
     src/coop/comms/chat_channels_file_selftest.cpp
+    src/coop/comms/chat_choice.cpp
+    src/coop/comms/chat_table.cpp
+    src/coop/comms/chat_table_selftest.cpp
     src/coop/comms/chat_resolve.cpp
     src/coop/comms/chat_resolve_selftest.cpp
+    src/coop/comms/chat_words.cpp
+    src/coop/comms/chat_words_selftest.cpp
+    src/coop/comms/chat_tabs.cpp
+    src/coop/comms/chat_tabs_selftest.cpp
+    src/coop/comms/chat_circle.cpp
+    src/coop/comms/chat_circle_selftest.cpp
     src/coop/notice/hint_feed.cpp
     src/coop/notice/hint_queue.cpp
     src/coop/notice/hint_queue_selftest.cpp
@@ -102,6 +111,7 @@ set(VOTVCOOP_SOURCES
     src/coop/dispatch/event_dispatch_state.cpp
     src/coop/dispatch/event_dispatch_world.cpp
     src/coop/comms/chat_sync.cpp
+    src/coop/comms/chat_sync_selftest.cpp
     src/coop/comms/mute_notice.cpp
     src/coop/comms/ping.cpp
     src/coop/comms/chat_rate.cpp

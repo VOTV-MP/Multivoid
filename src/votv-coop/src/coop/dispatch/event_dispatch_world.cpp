@@ -321,6 +321,14 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         coop::chat_sync::OnChatLine(lp);
         break;
     }
+    case net::ReliableKind::ChatChannels:
+        // The host's channel table, host to client. The receipt judges the size and every field before it takes it.
+        coop::chat_sync::OnTable(msg.payload, msg.payloadLen);
+        break;
+    case net::ReliableKind::ChatAnswer:
+        // The host's answer to this client's own line, host to client; judged whole by the receipt.
+        coop::chat_sync::OnChatAnswer(msg.payload, msg.payloadLen);
+        break;
     case net::ReliableKind::WorldSaved: {
         // The host saved its world or tried to, host to client. Only the host authors: the host's receive edge refuses a
         // client's copy (client_authorship.h).

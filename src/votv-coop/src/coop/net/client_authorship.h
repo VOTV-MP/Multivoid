@@ -279,6 +279,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PropSaveData:
     case ReliableKind::EventCue:
     case ReliableKind::ChatSpeaker:
+    case ReliableKind::ChatChannels:  // the host's channel table
+    case ReliableKind::ChatAnswer:    // the host's answer to one client's line
     case ReliableKind::PileResyncRequest:
     case ReliableKind::SkySignalCatch:
     case ReliableKind::DeskState:

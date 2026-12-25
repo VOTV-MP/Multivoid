@@ -3,6 +3,7 @@
 #include "coop/dev/hostile_drill_walk.h"
 
 #include "coop/comms/chat_log.h"
+#include "coop/comms/chat_sync.h"
 #include "coop/element/registry.h"
 #include "coop/items/save_record_wire.h"
 #include "coop/net/blob_chunks.h"
@@ -86,6 +87,7 @@ bool OwnJoinOver() {
 
 bool SendChatLine(coop::net::Session* s, const std::string& text) {
     coop::net::ChatMessagePayload line{};
+    line.channel = coop::chat_sync::PlainChannel();
     const size_t n = text.size() < sizeof(line.text) ? text.size() : sizeof(line.text);
     std::memcpy(line.text, text.data(), n);
     line.len = static_cast<uint8_t>(n);

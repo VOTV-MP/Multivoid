@@ -3,6 +3,7 @@
 #include "coop/dev/hostile_drill_hand.h"
 
 #include "coop/comms/chat_log.h"
+#include "coop/comms/chat_sync.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -80,6 +81,7 @@ std::vector<uint8_t> BuildForgedHand(uint8_t slot, const char* cls) {
 
 bool SendChatLine(coop::net::Session* s, const std::string& text) {
     coop::net::ChatMessagePayload line{};
+    line.channel = coop::chat_sync::PlainChannel();
     const size_t n = text.size() < sizeof(line.text) ? text.size() : sizeof(line.text);
     std::memcpy(line.text, text.data(), n);
     line.len = static_cast<uint8_t>(n);

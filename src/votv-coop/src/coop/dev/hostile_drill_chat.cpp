@@ -4,6 +4,7 @@
 
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_log.h"
+#include "coop/comms/chat_sync.h"
 #include "coop/dev/drill_chat_pace.h"
 #include "coop/dispatch/event_feed.h"
 #include "coop/net/protocol.h"
@@ -62,6 +63,7 @@ bool OwnJoinOver() {
 
 bool SendLine(coop::net::Session* s, std::string_view text) {
     coop::net::ChatMessagePayload p{};
+    p.channel = coop::chat_sync::PlainChannel();
     const size_t n = std::min(text.size(), sizeof(p.text));
     std::memcpy(p.text, text.data(), n);
     p.len = static_cast<uint8_t>(n);

@@ -22,6 +22,9 @@ enum class Reason : uint8_t {
 // the next call for it (the puppet drive's birth call, or any Set).
 void Set(uint8_t slot, Reason reason, bool on);
 
+// Whether any reason holds for the slot: its copy is hidden from everyone, a body spawned or not yet.
+bool Hidden(uint8_t slot);
+
 // The slot's body was just spawned: it starts shown, so a held reason hides it now.
 void OnPuppetSpawned(uint8_t slot);
 

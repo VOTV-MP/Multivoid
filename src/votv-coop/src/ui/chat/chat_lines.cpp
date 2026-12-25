@@ -10,6 +10,7 @@
 #include "ui/chat/chat_lines.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/comms/chat_tabs.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/text/utf8_codec.h"
@@ -105,7 +106,8 @@ bool g_listening = false;
 bool g_brushesSettled = false;
 bool g_dirty = true;
 bool g_newTree = false;
-uint32_t g_seenRevision = 0, g_seenEpoch = 0, g_seenBrush = 0;
+uint32_t g_seenRevision = 0, g_seenEpoch = 0, g_seenBrush = 0, g_seenTabs = 0;
+uint16_t g_seenTab = 0;           // the tab the history is of; 0 with no tabs
 
 bool g_open = false, g_appliedOpen = false;
 bool g_paused = false, g_appliedPaused = false;
@@ -180,6 +182,7 @@ void Forget() {
     g_live.clear();
     g_queue.clear();
     g_rebuilding = false;
+    CW::g_oldTabShown = false;
     g_moreShown = false;
     g_animShown = false;
     g_viewMoved = false;
@@ -350,6 +353,7 @@ void Seen(uint32_t revision, uint32_t epoch, uint32_t brush) {
     g_seenRevision = revision;
     g_seenEpoch = epoch;
     g_seenBrush = brush;
+    g_seenTabs = coop::chat_tabs::Revision();
     g_dirty = false;
 }
 
@@ -359,7 +363,7 @@ void Sync(uint32_t revision, uint32_t epoch, uint32_t brush) {
     if (HaveTree() && !SF::IsShown(g_tree.surface)) { g_dirty = true; return; }
     const bool newEpoch = epoch != g_seenEpoch;
     const bool newBrushes = brush != g_seenBrush;
-    CW::CollectLines();
+    CW::CollectLines(g_open);
     g_newestKey = g_keys.empty() ? 0 : g_keys.back();
     if (!HaveTree()) {
         if (g_lines.empty() && !g_open) { Seen(revision, epoch, brush); return; }
@@ -376,6 +380,16 @@ void Sync(uint32_t revision, uint32_t epoch, uint32_t brush) {
     g_newTree = false;
     if (resized) ApplySize();
 
+    // The rows of a tab just left stand until those of the new one are built; the view goes to its end.
+    const coop::chat_tabs::Model& tabs = coop::chat_tabs::Now();
+    const uint16_t tab = tabs.Drawn() ? tabs.Open() : 0;
+    const bool otherTab = tab != g_seenTab;
+    g_seenTab = tab;
+    if (otherTab) {
+        CW::g_oldTabShown = true;
+        SetPinned(false);
+    }
+
     if (newEpoch) {
         // The keys started again: no row is carried over.
         for (const Row& r : g_history) U::RemoveChild(g_boxes.history, r.box);
@@ -383,9 +397,10 @@ void Sync(uint32_t revision, uint32_t epoch, uint32_t brush) {
         g_history.clear();
         g_live.clear();
         g_queue.clear();
+        CW::g_oldTabShown = false;
         SetPinned(false);
     } else {
-        const float gone = CW::DropVanished(g_history, g_boxes.history);
+        const float gone = CW::g_oldTabShown ? 0.f : CW::DropVanished(g_history, g_boxes.history);
         CW::DropVanished(g_next, g_boxes.next);
         CW::DropVanished(g_live, g_boxes.live);
         for (auto it = g_queue.begin(); it != g_queue.end();)
@@ -396,13 +411,16 @@ void Sync(uint32_t revision, uint32_t epoch, uint32_t brush) {
         }
     }
 
+    CW::RetagLiveRows();   // before a row moves into the history, which takes it as it is
     CW::RetireRows();
-    if (restyle || (newEpoch && g_rebuilding)) {
+    if (restyle || otherTab || (newEpoch && g_rebuilding)) {
         CW::StartRebuild();
         // A waiting row keeps its look: the rebuild supplies its line.
-        for (Row& r : g_live) {
-            if (r.waiting) continue;
-            if (const Data* const d = CW::FindLine(r.key)) CW::FillRow(r, *d);
+        if (restyle) {
+            for (Row& r : g_live) {
+                if (r.waiting) continue;
+                if (const Data* const d = CW::FindLine(r.key)) CW::FillRow(r, *d);
+            }
         }
     } else {
         CW::QueueRetained();
@@ -526,7 +544,8 @@ void Tick() {
     const uint32_t revision = feed::Revision();
     const uint32_t epoch = feed::Epoch();
     const uint32_t brush = CE::BrushRevision();
-    const bool changed = g_dirty || revision != g_seenRevision || epoch != g_seenEpoch || brush != g_seenBrush;
+    const bool changed = g_dirty || revision != g_seenRevision || epoch != g_seenEpoch || brush != g_seenBrush ||
+                         coop::chat_tabs::Revision() != g_seenTabs;
     if (!changed && g_queue.empty() && !g_rebuilding && g_live.empty() && g_reveal == g_rampTo && !g_animShown &&
         !g_viewMoved && g_heightTicks == 0)
         return;
@@ -572,16 +591,17 @@ DrillView ReadForDrill(bool resetPeak) {
 void RowsForDrill(std::vector<DrillRow>& history, std::vector<DrillRow>& live) {
     history.clear();
     live.clear();
-    for (const Row& r : g_history) history.push_back({r.key, r.box, r.alpha, r.height});
-    for (const Row& r : g_live) live.push_back({r.key, r.box, r.alpha, r.height});
+    for (const Row& r : g_history) history.push_back({r.key, r.box, r.alpha, r.height, r.tag});
+    for (const Row& r : g_live) live.push_back({r.key, r.box, r.alpha, r.height, r.tag});
 }
 
 unsigned EffectPeak() { return g_budget.peak; }
 
-bool MeasureWidth(float& out) {
+bool Measure(float& width, float& openHeight) {
     Metrics metrics;
     if (!ReadMetrics(metrics)) return false;
-    out = metrics.width;
+    width = metrics.width;
+    openHeight = metrics.height;
     return true;
 }
 
