@@ -88,6 +88,7 @@ uint8_t g_clientRow = 0;                  // the client slot whose row stood on 
 bool g_hostRow = false;                   // ... and whether a host coast row stood on it
 RC::Pose g_hostRest;
 Settle g_leanStill;                       // the lean arm: the prop still under the host's own open row
+bool g_leanRowPressed = false;            // ... and whether the client's puppet stood against the prop under that row
 bool g_leanSeen = false;                  // this push: the client's puppet stood against the prop under the host's own row
 int  g_leaned = 0;                        // the pushes in which it did
 
@@ -406,22 +407,24 @@ bool PuppetAgainst(void* prop) {
     float radius = 0.f;
     if (!PuppetAt(p, radius)) return false;
     const float d = E::GetComponentDistanceToCollision(PR::GetStaticMesh(prop), p);
-    return d >= 0.f && d <= radius + kContactCm;
+    return d >= 0.f && d <= radius + kLeanGapCm;
 }
 
-// The lean arm: true once it has said FAIL. The host's own row stands open on a prop that stands still with the client's
-// puppet against it: the client's copy is locked and its player cannot push it on.
+// The lean arm: true once it has said FAIL. The prop stands still under the client's press and the host's own row on it stays
+// open: the client's copy is locked and its player cannot push it on. A row on a prop that still moves is right to stand.
 bool LeanStuck(void* prop, const FVector& at) {
-    const bool hostRow = coop::prop_drive_host::ContextOf(prop, g_eid).open && !coop::prop_drive_host::ClientSyncerOf(g_eid);
-    if (!hostRow || !PuppetAgainst(prop)) {
+    FRotator rot{};
+    if (!coop::prop_drive_host::ContextOf(prop, g_eid).open || coop::prop_drive_host::ClientSyncerOf(g_eid) ||
+        !E::TryGetActorRotation(prop, rot)) {
         Restart(g_leanStill);
+        g_leanRowPressed = false;
         return false;
     }
-    g_leanSeen = true;
-    if (!Stable(g_leanStill, at, /*bodyAtRest=*/true, kLeanStuckTicks)) return false;
+    if (PuppetAgainst(prop)) g_leanSeen = g_leanRowPressed = true;
+    if (!Stable(g_leanStill, at, /*bodyAtRest=*/true, kLeanStuckTicks, &rot) || !g_leanRowPressed) return false;
     coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Fail,
-                           "after push %d the client leans on the prop, which stood still for %d ticks, and the host's row on it "
-                           "stays open (body awake %d): the client cannot push it on", g_leg, kLeanStuckTicks,
+                           "after push %d the client pressed on the prop, which stood still for %d ticks, and the host's row on it "
+                           "stayed open (body awake %d): the client could not push it on", g_leg, kLeanStuckTicks,
                            E::ReadActorRootBodyAwake(prop));
     UE_LOGI("[BODY-PUSH-DRILL] [H] DONE");
     Next(Step::Done);
@@ -743,6 +746,7 @@ void Reset() {
     g_minGap = 1.0e9f;
     g_contacts = g_moved = g_leaned = 0;
     Restart(g_leanStill);
+    g_leanRowPressed = false;
     g_hostBackDone = false;
     g_hostBack.reset();
     g_minPuppetCm = 1.0e9f;

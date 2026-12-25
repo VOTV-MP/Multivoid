@@ -11,8 +11,8 @@
 //
 // The lean arm (body_push_lean, both peers): the client's player walks up against the prop as the host's row takes it after each
 // push, stays there and pushes on from there.
-// PASS: its copy was free for 1200 ticks each time. FAIL: the prop stands still, the client against it, and the host's row
-// on it stays open. No rest is compared and the host does not push. Its red: client_end_still_off (host).
+// PASS: its copy was free for 1200 ticks each time. FAIL: the prop stands still under the press and the host's row on it stays
+// open. No rest is compared and the host does not push. Its red: still_end_off (host).
 
 #pragma once
 

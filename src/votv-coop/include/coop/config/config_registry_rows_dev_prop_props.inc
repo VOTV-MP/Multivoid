@@ -24,9 +24,9 @@ CFG_FLAG(body_push_drill, "body_push_drill", "dev", false, "VOTVCOOP_BODY_PUSH_D
     "pose and the host compares it with its own, within 1 cm and 1 degree. The host says rig: VERDICT body-push PASS, FAIL "
     "(a push rested apart: said at that push) or INVALID.")
 CFG_FLAG(body_push_lean, "body_push_lean", "dev", false, "VOTVCOOP_BODY_PUSH_LEAN",
-    "The body-push drill's lean arm (BOTH peers, with body_push_drill): the client's body walks into the prop, stays against it "
-    "for 1200 ticks and then pushes it on, five times. FAIL: the prop stands still, the client against it, and the "
-    "host's row on it stays open, so the client could not push it.")
+    "The body-push drill's lean arm (BOTH peers, with body_push_drill): the client's body walks into the prop, walks up "
+    "against it again as the host's row takes it, stays there for 1200 ticks and then pushes it on, five times. FAIL: the "
+    "prop stands still under the press and the host's row on it stays open, so the client could not push it.")
 CFG_FLAG(body_push_off, "body_push_off", "dev", false, "VOTVCOOP_BODY_PUSH_OFF",
     "Developer red arm of the body-push drill: never set outside a drill's run (the constraint-join drill requires it, so a "
     "body's push never gives a member its row). The host sees a body's push and streams nothing for it, so in the "
