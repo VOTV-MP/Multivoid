@@ -361,7 +361,8 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
         coop::mirror_defer::SetHostHidden(elementId, spawned, true);
     // A creature of a family that is not parked ran its BeginPlay in the finish, so its own setEvent(true) is
     // registered: the relay retracts it and applies the host's count. A parked family's BeginPlay was refused: the
-    // zombie never calls setEvent, and the hound's true comes from the presentation set-up below, after this call.
+    // zombie never calls setEvent, the Krampus's true is not taken (its false is refused with it), and the hound's and
+    // the antibreather's true come from the presentation set-up below, after this call.
     coop::creature_event_relay::OnMirrorBound(eid, spawned);
     // The presentation its refused BeginPlay would have set up.
     coop::npc_mirror_brain::SetUpPresentation(spawned, coop::npc_mirror_brain::Origin::Spawned);

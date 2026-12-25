@@ -87,7 +87,7 @@ struct PerViewerClass {
 PerViewerClass g_perViewer[] = {
     { L"killerwisp_C" },     // rendered = player 0 within 5000 and not avoidPlayer (killerwisp.cpp:225-267)
     { L"fossilhound_C" },    // rendered = camera 0 within 10000 (the Blueprint listing of fossilhound_C, lines 252-281)
-    { L"antibreather_C" },   // rendered = camera 0 within 10000 (antibreather.cpp:944-952)
+    { L"antibreather_C" },   // rendered = camera 0 within 10000 (the Blueprint listing of antibreather_C, lines 944-952)
     { L"eg_C" },             // rendered = WasRecentlyRendered(0.5) (eg.cpp:124-136)
 };
 bool g_perViewerResolved = false;

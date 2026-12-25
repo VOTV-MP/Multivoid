@@ -1,13 +1,12 @@
 // coop/creatures/npc_mirror_brain.h -- a creature mirror's Blueprint makes only what its family's row lets run.
-// A mirror is the creature's whole Blueprint running on a client: every body its BeginPlay armed (timers, delay
-// resumes, overlap and montage delegates, move callbacks) fires on the client's clock and acts there. The host's
-// copy decides; the pose stream moves the mirror. So a mirror of a parked class has its event graph refused
-// entry by entry but the few its family's row lists; the row's presentation (the mesh's parent, the animation instance
-// kept and its setUp) shows what a refused BeginPlay would have.
-//   - FAMILIES (by class name, IsParkedClass; rows in npc_mirror_families.cpp): the zombie and every class below it,
-//     the fossilhound, the eight coloured wisps (only what a viewer sees runs), the Geom Octa (only its twelve
-//     decisions refused, relayed by coop/creatures/geom_octa_sync) and the night eyes' copies
-//     (coop/creatures/owner_entity_sync). Every other family keeps its own hits for now.
+// A mirror is the creature's whole Blueprint running on a client: every body its BeginPlay armed (timers, delay resumes,
+// overlap and montage delegates, move callbacks) fires on the client's clock and acts there. The host's copy decides;
+// the pose stream moves the mirror. So a mirror of a parked class has its event graph refused entry by entry but the few
+// its family's row lists; the row's presentation (mesh parent, animation instance, setUp) shows what BeginPlay would.
+//   - FAMILIES (by class name, IsParkedClass; rows in npc_mirror_families.cpp): the zombie, the fossilhound, the eight
+//     coloured wisps (only what a viewer sees runs), the Geom Octa (only its twelve decisions refused, relayed by
+//     coop/creatures/geom_octa_sync), the Krampus, the Duende, the goreSlither and the antibreather, each with every
+//     class below it, and the night eyes' copies (coop/creatures/owner_entity_sync). Others keep their own hits.
 //   - THE MARK: set when a mirror is born, or when a client's own save-loaded twin is bound; a client's own creature
 //     is never marked and runs whole. It is the actor's slot and the slot's serial, true only while the slot holds
 //     that serial, so a recycled address is never a mirror and a mark nothing removed matches nothing.
