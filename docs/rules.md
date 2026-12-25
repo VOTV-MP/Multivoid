@@ -100,6 +100,21 @@ about skin changes, and the voice keys and the ping key in the game's own key bi
 only your own screen, sound, input or connection; some of it lives only in `multivoid.ini`. These
 rows are not listed one by one here.
 
+## The chat's channels
+
+Who hears what players write is a server rule too, but no line of the config: it is kept in the hosted server's
+`chat.json`, so `/set` does not know it and no right opens it to a guest. The host picks it in Settings >
+Multiplayer: Co-op rules > **Chat**, and it is written at the game's Apply; while hosting it takes effect at once for
+everyone. The choices:
+
+- **One for everyone** (the default): one channel that everyone hears.
+- **Nearby, and everyone with !**: a plain line is heard by the players nearby, a line that starts with `!` by everyone.
+- **Role play**: nearby talk, `!` for everyone, and an out-of-character tab.
+- **Russian and English**: two channels everyone hears, one tab each.
+- **Your own**: the host's own channels.
+
+The row's description says who hears each channel of the choice shown. `[?]`
+
 ## What a joiner sees
 
 - **Server rules.** While you are joined, a server rule takes the host's value, whatever your own
@@ -158,7 +173,8 @@ rows are not listed one by one here.
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
   picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
   before the game's own Play runs.
-- **World rules**, on the pause menu's Players page: every server rule with a label, at the host's value, read only `[V]`.
+- **World rules**, on the pause menu's Players page: every server rule with a label, at the host's value, read only `[V]`,
+  and a **Chat** line for the chat's channels `[?]`.
 
 ## Example: voice range
 

@@ -11,17 +11,56 @@ and how voice rides the same connection as everything else.
 ### Chat
 
 T opens the bar; Enter sends; Escape closes without sending and falls through to the game. A
-client's line reaches the host as an intent, the host commits it to the lobby's record with a
-monotone sequence number and broadcasts a speaker line and the text to every ready client, the
-origin included (`coop/comms/chat_sync`, `coop/comms/chat_log`). The host authors chat rather
-than relaying it because of a threading fact: a relay fires on the net thread as the packet
-arrives, before the inbox drains on the game thread, so there is no point on a relay path where
-an order exists; the commit and the broadcast have to be one act, at one authority, on one
-thread.
+client's line reaches the host as an intent naming its channel, and the host decides who hears
+it (`coop/comms/chat_sync`). A line for everyone is committed to the lobby's record with a
+monotone sequence number and sent, a speaker line and then the text, to every ready client, the
+origin included (`coop/comms/chat_log`). The host authors chat rather than relaying it because of
+a threading fact: a relay fires on the net thread as the packet arrives, before the inbox drains
+on the game thread, so there is no point on a relay path where an order exists; the commit and the
+broadcast have to be one act, at one authority, on one thread.
 
-The record is the lobby's chat and is identical for everyone. The feed is each peer's own view
+Who hears a line is the host's rule: a table of one to six channels, from `chat.json` in the hosted
+server's folder, which the host sends to every player; with no file there is one channel that
+everyone hears (`coop/comms/chat_channels`, `coop/comms/chat_table`). A channel either reaches
+everyone or has a distance in metres. A line of the second sort is nearby: it has no sequence
+number, is recorded nowhere and is sent only to who hears it, the players within that distance of
+the speaker (`coop/comms/chat_circle`). A player hidden from everyone (in another map, in a
+nightmare, or the host while it dreams) or whose position has not arrived for two seconds neither
+hears a nearby line nor is heard. The speaker is told on their own screen when nobody they could
+see heard, and when the channel they wrote to is gone. A channel may also turn the bubble off.
+
+The host arranges this in Settings > Multiplayer: Co-op rules > Chat: a preset or their own channels, written to
+`chat.json` at the game's Apply (`coop/comms/chat_choice`). While hosting, the new table takes effect at once and is
+sent to every player. The pause menu's World rules window shows what is in force. `[?]`
+Their own channels are arranged in the window behind Chat channels > Set up... (`ui/chat/chat_editor`): a row per
+channel, the table's sentences and a picture of the chat it gives. A `chat.json` the mod cannot read is copied to
+`chat.json.refused` before the host's next choice replaces it. `[?]`
+A plain line goes to the first channel. A channel may carry a sign, one of `! # $ % & * + = ~`: a line that starts with
+it, after any spaces and with something said behind it, goes to that channel without the sign (`! hello` says `hello`),
+while `!` or `!!!` alone stay plain (`coop/comms/chat_resolve`). Whenever the table is more than one channel that everyone
+hears, the bar says left of the field who will hear the line as it stands, always by the hearers: `Everyone:`,
+`Nearby, 15 m:`, or a host's own name with `everyone` or the metres (`ui/chat/chat_bar_label`, the words in
+`coop/comms/chat_words`). A command shows no label. When the host changes the chat while a line is in the bar and it
+would now go to another channel, the label shows the new one and blinks, and the first Enter sends nothing and says to
+look; the second sends. Everyone who had a table is told when it changes. A line of a channel that is not the first
+carries that channel's name in brackets before the nickname, in gray; the bubble over a head has none `[?]`.
+
+A channel may ask for a tab of its own. With any such channel the chat has tabs: the first channel's, which also
+holds every channel without one, and one for each that asks (`coop/comms/chat_tabs`). While the bar is open one of
+the game's buttons per tab stands over the lines (`ui/chat/chat_tab_strip`); a click opens a tab, and so does Tab on an
+empty line, while with text Tab completes. The open chat shows the open tab's lines, where its own channel's lines
+have no name in brackets, and the lines meant for this player alone; a line typed in a channel's tab goes to that
+channel, signs included. The closed chat shows every channel. A tab counts the lines said in it that were not seen
+there, up to `99+`, and each keeps its own last hundred lines. The host's record keeps each channel's last hundred of
+the lines for everyone, and a player who joins is given those of the channels the table still has; nearby lines are in no
+record, so none of them reaches a joiner `[?]`. A table the host changes carries each tab's lines and
+count to the tab that succeeds it; a tab with no successor leaves its lines in the first one, under the name they had
+`[?]`.
+
+The record is what everyone heard and is identical for everyone. The feed is each peer's own view
 (`coop/comms/chat_feed`): chat lines beside that player's own notices (a skin change, a connect
-in progress), in two tiers, live with a fade and then retained as the history the bar reveals.
+in progress), in two tiers, live with a fade and then retained as the history the bar reveals, the last hundred of each
+tab.
 Which lines retire into history is a class the pusher names, because no rule over the text could
 tell "connecting to a host" from a line about someone else. A nickname's colour is resolved once
 when the line is composed and frozen into it, so a two-hour-old message never repaints when its
@@ -182,7 +221,8 @@ tool against that is a ban.
 
 | State | Owner | Shape |
 |---|---|---|
-| a chat line | the host's record | a client's line is an intent; the host commits and broadcasts |
+| a chat line | the host | a client's line is an intent; the host decides who hears it, and records it when everyone does |
+| the chat's channel table | the host | from `chat.json` in the server's folder; sent to all, applied by the host |
 | a mute | the host | a record by player id with its end, in the server's folder; the roster row carries the flag |
 | a ping | the host | a client's ping is an ask; the host judges it and sends it to all |
 | the feed | each peer | its own view, two tiers |
@@ -196,8 +236,10 @@ tool against that is a ban.
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `ChatMessage` | a client to the host | the typed line, as an intent |
-| `ChatSpeaker`, `ChatLine` | the host to all | who the following line is from; the committed line with its sequence |
+| `ChatMessage` | a client to the host | the typed line and its channel, as an intent |
+| `ChatSpeaker`, `ChatLine` | the host to who hears it | who the following line is from; the line with its channel, and its sequence unless it is nearby |
+| `ChatChannels` | the host to a client | the channel table whole |
+| `ChatAnswer` | the host to one client | why a line was not taken, or that nobody near heard it, with the metres |
 | `PingAsk` | a client to the host | the point its view ray hit |
 | `Ping` | the host to all | the pinging player's slot and the point |
 | `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop and radio |
@@ -206,10 +248,12 @@ tool against that is a ban.
 
 ## Late join
 
-The joiner receives the lobby's record one line per message at its ready edge, landing retained
+The joiner receives the host's channel table and then the lobby's record one line per message at
+its ready edge; nearby lines are in no record, so a joiner gets none of them. The history lands retained
 rather than replayed across the screen: the feed is clear on arrival and the history is there
-under T. Live chat toward a slot starts only after its seed has been sent, and the applied range
-is contiguous so a seed can never be discarded as old. Voice presence states are replayed. The radios' jam needs no
+under T. Live chat toward a slot starts only after its seed has been sent, so the history arrives
+before anything said after it. A client knows each line by its number and shows it once, so a seed
+sent again adds nothing. Voice presence states are replayed. The radios' jam needs no
 answer for a joiner: it lives on the host, whose count is the game's own, so a joiner's radio is dropped like anyone's
 while an event runs, and a host that starts hosting during an event reads its count at its first tick (`coop/voice/jam`).
 The reach rule reaches a joiner in the settings snapshot, by key, and a host's saved value is applied when its session starts;
@@ -236,9 +280,9 @@ frame and told when their world is up; everyone else who joins reads the mute in
 
 | Concept | Files |
 |---|---|
-| chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
+| chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_channels`, `coop/comms/chat_channels_file`, `coop/comms/chat_choice`, `coop/comms/chat_table`, `coop/comms/chat_circle`, `coop/comms/chat_resolve`, `coop/comms/chat_words`, `coop/comms/chat_tabs`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/mod_settings/mod_settings_chat`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_bar_label`, `ui/chat/chat_tab_strip`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat/chat_editor`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |
-| tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |
+| tests | the `chatdrill` scenario (arms `history`, `seed` and `i18n`, each with a must-fail injection, `circle`, with two `[?]`, `words`, with one `[?]`, and `tabs`, with one `[?]`); the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |

@@ -226,8 +226,10 @@ behind geometry (widgets of the game's own UI, `ui/nameplate_compose` and `ui/na
 computer picture, stands before the name of a player whose pause menu has been up, or whose game window has not been in
 front, for 3 seconds without a break, and goes at once when they are back (`coop/player/away_state`); the viewer's
 `ui.plate.away` shows or hides it under Custom `[?]`. Then the chat's lines with a
-fading tail (`ui/chat/chat_lines`); and the voice lines (`ui/voice_lines`). T opens the chat bar, Enter sends, and one Escape
-closes it without sending; the next Escape opens the game's pause menu (`ui/chat/chat_bar`). The tilde
+fading tail (`ui/chat/chat_lines`); and the voice lines (`ui/voice_lines`). T opens the chat bar, Enter sends (after the host changed the chat under a typed line, the first one only says so), and one Escape
+closes it without sending; the next Escape opens the game's pause menu (`ui/chat/chat_bar`). When the host's chat has
+tabs, a strip of them stands over the lines while the bar is open, and Tab on an empty line opens the next one
+(`ui/chat/chat_tab_strip`) `[?]`. The tilde
 key is the game's, always. The players in a session are listed on the pause menu's Players page (`ui/pause_players/`): a card per player, and for the viewer's own grants a row of actions on the picked one. The mod's native buttons carry the game's own menu
 sounds in their style, so they honour its volume settings (`ue_wrap/engine/slate_brush`) `[?]`.
 
