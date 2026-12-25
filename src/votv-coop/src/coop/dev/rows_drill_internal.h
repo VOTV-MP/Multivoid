@@ -7,6 +7,8 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
 #include <sstream>
@@ -108,6 +110,13 @@ void Show(bool host, const char* part, const Body& body);
 void Trace(bool host, const char* part, const Body& body);
 // The guest's turn of the step, command `n`: its answer, or empty when `verb` is not one of the step's.
 std::string FollowGuest(int n, const std::string& verb, std::istringstream& args);
+
+// ---- the meow a follower makes over a stolen kerfur, watched by both halves (rows_drill_follow.cpp). Game thread. ----
+
+bool IsMeow(void* sound);
+// A pre hook of the drill's own on the native of `row`, installed once and armed: the function, null when it is not in.
+// ufunction_hook::SetArmed stops it.
+void* WatchCalls(const ue_wrap::facts::Function& row, ue_wrap::ufunction_hook::PreNativeCallback hook);
 
 // ---- the follower step: the host's parts (rows_drill_rob.cpp) ----
 

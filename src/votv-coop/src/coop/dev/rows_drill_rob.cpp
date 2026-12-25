@@ -1,13 +1,15 @@
 // coop/dev/rows_drill_rob.cpp -- the follower step of the creature rows' drill: the host's parts, each with a fresh
 // following Ariral. One punch on a guest with empty hands; no punch while they lie; the thing a guest holds, taken,
-// carried, thrown and at rest; a guest's food, eaten; and what a player who joins again has, the host's own slapper
-// not among it. The host moves the follower, never a player, and alone says the verdict: each PASS is decided by an
-// event, a time bound only says INVALID. The guest's turns are rows_drill_follow.cpp's. See coop/dev/rows_drill.h.
+// carried, thrown and at rest; the meow over a kerfur it makes off with; a guest's food, eaten; and what a player who
+// joins again has, the host's own slapper not among it. The host moves the follower, never a player, and alone says the
+// verdict: each PASS is decided by an event, a time bound only says INVALID. The guest's turns are
+// rows_drill_follow.cpp's. See coop/dev/rows_drill.h.
 
 #include "rows_drill_internal.h"  // what the halves share (src-local)
 
 #include "drill_creature_stage.h"  // the stage of the creature drills (src-local)
 
+#include "coop/cheats/item_spawn.h"
 #include "coop/creatures/follower_host.h"
 #include "coop/creatures/npc_world_enum.h"
 #include "coop/dev/spawn_npc.h"
@@ -25,6 +27,7 @@
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 
@@ -32,9 +35,14 @@
 #include <string>
 #include <vector>
 
+UE_FACT_FN(kRowSpawnSoundOn, "rows_drill", L"GameplayStatics", L"SpawnSoundAttached", Declared);
+
 namespace coop::dev::rows_drill::detail {
 namespace {
 
+namespace H  = ue_wrap::ufunction_hook;
+namespace sg = ue_wrap::script_gate;
+namespace IS = coop::cheats::item_spawn;
 namespace ST = coop::dev::drill_stage;
 namespace PD = coop::player_damage;
 namespace AF = ue_wrap::arir_follower;
@@ -183,6 +191,12 @@ bool AwaySpot(FVector& spot) {
     return placed;
 }
 
+// The follower throws when its own graph says so, now and then within a second of the taking. A carry shorter than this is
+// over before the guest's copies can be seen beside each other three reads in a row: it judges nothing and is staged again.
+constexpr uint64_t kCarrySeenMs = 1500;
+constexpr int      kCarryTries = 3;
+bool g_shortCarry = false;
+
 // The command `verb` with `spot`, watched by the guest: `take` runs, on the game thread, until the follower holds the
 // brick, and from then on it is held at `spot`, so that the guest's copy of the brick is beside its follower only if it
 // goes where the host's goes. Then the follower's own throw.
@@ -191,6 +205,7 @@ bool CarriedAway(const char* verb, const FVector& spot, ue_wrap::CachedObjRef& b
     int n = 0;
     if (!SendWatched(TU::Text("follow %hs %.0f %.0f %.0f", verb, spot.X, spot.Y, spot.Z), n)) return false;
     bool taken = false, inHand = false;
+    uint64_t takenAt = 0, thrownAt = 0;
     const auto carry = [&] {
         TU::OnGT([&] {
             if (!taken) {
@@ -198,6 +213,7 @@ bool CarriedAway(const char* verb, const FVector& spot, ue_wrap::CachedObjRef& b
                 void* const held = HeldBy(g_f);
                 if (IsThing(held, kThingCls, kThingItem)) {
                     taken = true;
+                    takenAt = ::GetTickCount64();
                     brick.Set(held);
                 }
             }
@@ -216,12 +232,18 @@ bool CarriedAway(const char* verb, const FVector& spot, ue_wrap::CachedObjRef& b
             const bool attached = prop && E::GetAttachParentActor(prop, parent) && parent && parent == Live(g_f);
             gone = HeldBy(g_f) != brick.Raw() || (inHand && !attached);
             inHand = inHand || attached;
+            if (gone && thrownAt == 0) thrownAt = ::GetTickCount64();
         });
         return gone;
     };
     std::string text;
     const TU::Answer answer = TU::Await(n, 120, text, letGo, carry);
-    if (answer == TU::Answer::Gone) TU::Fail("the carried thing did not move on the guest");
+    if (answer == TU::Answer::Gone) {
+        g_shortCarry = thrownAt - takenAt < kCarrySeenMs;
+        UE_LOGI("rows: the follower threw the thing %llu ms after it took it, before the guest had seen it carried",
+                static_cast<unsigned long long>(thrownAt - takenAt));
+        if (!g_shortCarry) TU::Fail("the carried thing did not move on the guest");
+    }
     if (answer != TU::Answer::Ok) return false;
     if (!taken) {
         TU::Invalid("the host never saw its follower take the brick");
@@ -255,7 +277,7 @@ void* Brick() { return g_brick.Get(); }
 
 // A brick the guest lets go of still streams its fall when the follower takes it, and goes on doing so in the hand. One
 // that lies at rest is streamed by nothing but the carry, so the second take, off the ground, is what judges that.
-bool Rob() {
+bool RobOnce() {
     Remove(g_f);
     g_f = Body{};
     g_brick = {};
@@ -277,7 +299,107 @@ bool Rob() {
            AtRest(g_brick);
 }
 
-// ---- 4: a guest's food ----
+bool Rob() {
+    for (int i = 0; i < kCarryTries; ++i) {
+        g_shortCarry = false;
+        if (RobOnce()) return true;
+        if (!g_shortCarry || TU::Over()) return false;
+    }
+    TU::Invalid("the follower threw the thing too soon to be judged, %d times", kCarryTries);
+    return false;
+}
+
+// ---- 4: the meow over a stolen kerfur ----
+
+constexpr char     kKerfurRow[] = "kerfus";  // the game's list_props row of p_kerfus_C, the plain kerfur
+constexpr float    kKerfurBesideCm = 150.f;
+constexpr uint32_t kHostMeows = 8;     // the guest answers at three: at the host's eighth its silence is judged
+constexpr int      kMeowSeconds = 60;  // with no meow of the host's own by then, nothing was measured
+
+uint32_t g_hostMeows = 0;  // the follower's meows since the guest watches. Game thread
+int32_t  g_hostMeowSound = -1;
+
+sg::Verdict OnHostMeow(void* /*context*/, void* sourceObject, const uint8_t* parms) {
+    if (sourceObject && sourceObject == Live(g_f) && IsMeow(H::ReadParam<void*>(parms, g_hostMeowSound, nullptr)))
+        ++g_hostMeows;
+    return sg::Verdict::Run;
+}
+
+// A plain kerfur stood beside the follower by the gamemode's own spawn verb, and the key both sides know it by.
+bool StandKerfur(Body& out, std::wstring& key) {
+    bool stood = false;
+    TU::OnGT([&] {
+        FVector at{};
+        std::vector<void*> made;
+        stood = ST::PlaceAhead(Live(g_f), kKerfurBesideCm, at, 90.f) &&
+                IS::SpawnAt(kKerfurRow, at, 0.f, made) == IS::Result::Ok && !made.empty();
+        if (stood) out.ref.Set(made.front());
+    });
+    if (stood && TU::Poll("the kerfur to have its key", 30, [&] {
+            void* const thing = Live(out);
+            key = thing ? ue_wrap::prop::GetKeyString(thing) : std::wstring();
+            return !key.empty() && key != L"None";
+        }))
+        return true;
+    TU::Invalid("no plain kerfur with a key could be stood beside the follower");
+    return false;
+}
+
+// The follower takes the kerfur as `lift` has it take the brick, and is held at `spot`. The guest's three meows are its
+// answer; its silence is judged at the host's eighth. A bound only says INVALID.
+bool MeowHeard(const std::wstring& key, const FVector& spot, const Body& kerfur) {
+    int n = 0;
+    if (!SendWatched(TU::Text("follow meow %ls", key.c_str()), n)) return false;
+    TU::OnGT([] { g_hostMeows = 0; });
+    const uint64_t bound = ::GetTickCount64() + static_cast<uint64_t>(kMeowSeconds) * 1000;
+    bool taken = false, silent = false;
+    const auto carry = [&] {
+        TU::OnGT([&] {
+            void* const follower = Live(g_f);
+            void* const thing = Live(kerfur);
+            if (!taken && follower && thing) {
+                bool took = false;
+                if (HeldBy(g_f) != thing && AF::Pickup(follower, thing, took) && took) AF::PickupAnim(follower);
+                taken = HeldBy(g_f) == thing;
+            }
+            if (taken && follower) E::SetActorLocation(follower, spot);
+            Trace(true, "meow", g_f);
+            silent = g_hostMeows >= kHostMeows;
+            if (g_hostMeows == 0 && ::GetTickCount64() > bound)
+                TU::Invalid("the host's follower never meowed, %hs the kerfur", taken ? "with" : "without");
+        });
+        if (silent && !TU::Over()) {
+            TU::Fail("the guest heard no meow over its kerfur");
+            TU::Abort(n);
+        }
+    };
+    std::string text;
+    return TU::Await(n, kMeowSeconds * 2, text, &Never, carry) == TU::Answer::Ok;
+}
+
+bool Meow() {
+    Remove(g_f);
+    g_f = Body{};
+    FVector spot{};
+    Body kerfur;
+    std::wstring key;
+    if (!Stand(90) || !GuestHolds("none", L"") || !Fresh(&ST::Puppet) || !Slapped(true) || !AwaySpot(spot) ||
+        !StandKerfur(kerfur, key))
+        return false;
+    void* hook = nullptr;
+    TU::OnGT([&] {
+        hook = WatchCalls(kRowSpawnSoundOn, &OnHostMeow);
+        if (hook) g_hostMeowSound = R::FindParamOffset(hook, L"Sound");
+    });
+    if (!hook) TU::Invalid("the host's watch on the meow is not in");
+    const bool heard = hook && MeowHeard(key, spot, kerfur);
+    if (hook) TU::OnGT([hook] { H::SetArmed(hook, &OnHostMeow, false); });
+    Remove(g_f);  // it meows until it ends
+    Remove(kerfur);
+    return heard;
+}
+
+// ---- 5: a guest's food ----
 
 bool Feed() {
     FVector spot{};
@@ -327,7 +449,7 @@ bool Feed() {
     return false;
 }
 
-// ---- 5: a player who joins again ----
+// ---- 6: a player who joins again ----
 
 // The host's own slapper, born as the treehouse bears each player's: no element, so it is this machine's alone.
 bool OwnSlapper(Body& out) {
@@ -410,8 +532,8 @@ bool Join() {
 }  // namespace
 
 bool FollowHost() {
-    bool (*const parts[])() = {&Punch, &Lying, &Rob, &Feed, &Join};
-    const char* const names[] = {"punch", "lying", "rob", "feed", "join"};
+    bool (*const parts[])() = {&Punch, &Lying, &Rob, &Meow, &Feed, &Join};
+    const char* const names[] = {"punch", "lying", "rob", "meow", "feed", "join"};
     for (size_t i = 0; i < std::size(parts); ++i) {
         if (!parts[i]() || TU::Over()) {
             TU::OnGT([&] { Show(true, names[i], g_f); });

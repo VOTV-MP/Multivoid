@@ -1,7 +1,7 @@
 // coop/dev/rows_drill_follow.cpp -- the follower step of the creature rows' drill: the guest's turns, and the
 // readings both sides log. The guest judges what it alone can see: the hits on its own player, its copy of what the
-// follower carries, and what a player who joins again has of it. The host's parts are rows_drill_rob.cpp's. A copy
-// that hits this player is said by every answer. See coop/dev/rows_drill.h.
+// follower carries, the meows over it, and what a player who joins again has of it. The host's parts are
+// rows_drill_rob.cpp's. A copy that hits this player is said by every answer. See coop/dev/rows_drill.h.
 
 #include "rows_drill_internal.h"  // what the halves share (src-local)
 
@@ -22,7 +22,9 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/object_path.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/creature_presenter.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
@@ -36,8 +38,12 @@
 #include <string>
 #include <vector>
 
+UE_FACT_FN(kRowPlayAt, "rows_drill", L"GameplayStatics", L"PlaySoundAtLocation", Declared);
+
 namespace coop::dev::rows_drill::detail {
 
+namespace H  = ue_wrap::ufunction_hook;
+namespace sg = ue_wrap::script_gate;
 namespace ST = coop::dev::drill_stage;
 namespace PS = harness::autotest::peer_signal;
 namespace PD = coop::player_damage;
@@ -70,6 +76,16 @@ float Cm(const FVector& a, const FVector& b) {
 bool IsThing(void* obj, const wchar_t* cls, const wchar_t* item) {
     return obj && R::IsLive(obj) && R::ClassNameOf(obj) == cls &&
            _wcsicmp(ue_wrap::prop::GetPropNameString(obj).c_str(), item) == 0;
+}
+
+bool IsMeow(void* sound) {
+    return sound && ue_wrap::object_path::Of(sound).find(L"kerfur2meow") != std::wstring::npos;
+}
+
+void* WatchCalls(const ue_wrap::facts::Function& row, H::PreNativeCallback hook) {
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(row);
+    if (!fn || !H::InstallPreHook(fn, hook, /*armed=*/true) || !H::SetArmed(fn.Fn(), hook, true)) return nullptr;
+    return fn.Fn();
 }
 
 namespace {
@@ -370,6 +386,52 @@ std::string Fed(int n) {
     });
 }
 
+// The meows this player hears: all of them, and those over its own copy of the carried thing. Game thread.
+uint32_t g_meows = 0, g_meowsAtThing = 0;
+int32_t  g_meowSound = -1, g_meowPlace = -1;
+
+sg::Verdict OnMeow(void* /*context*/, void* /*sourceObject*/, const uint8_t* parms) {
+    if (!IsMeow(H::ReadParam<void*>(parms, g_meowSound, nullptr))) return sg::Verdict::Run;
+    ++g_meows;
+    void* const copy = coop::prop_key_index::Find(g_thingKey);
+    FVector at{};
+    if (copy && E::TryGetActorLocation(copy, at) && Cm(at, H::ReadParam<FVector>(parms, g_meowPlace, {})) <= 150.f)
+        ++g_meowsAtThing;
+    return sg::Verdict::Run;
+}
+
+// The host's follower makes off with a kerfur, its key the host's word: three meows over this player's copy of it
+// answer. A silence is the host's to judge, and ends the wait by its word.
+std::string Meowed(int n, std::istringstream& args) {
+    std::string key;
+    if (!(args >> key)) return "INVALID the kerfur's key does not parse";
+    // The host counts from here on, so this player's copy stands first: without it a silence would say nothing.
+    const std::wstring thing(key.begin(), key.end());
+    if (!TU::Poll("this player's copy of the kerfur", 60, [&] { return coop::prop_key_index::Find(thing) != nullptr; }))
+        return "INVALID this player never had a copy of the kerfur";
+    void* hook = nullptr;
+    TU::OnGT([&] {
+        g_thingKey = thing;
+        g_meows = g_meowsAtThing = 0;
+        hook = WatchCalls(kRowPlayAt, &OnMeow);
+        if (!hook) return;
+        g_meowSound = R::FindParamOffset(hook, L"Sound");
+        g_meowPlace = R::FindParamOffset(hook, L"Location");
+    });
+    if (!hook) return "INVALID the guest's watch on sounds is not in";
+    Watching(n);
+    const std::string answer = Until("too few meows came over the guest's kerfur", "meow", 90, 100, [n] {
+        std::string aborted;
+        if (PS::Peek(TU::AbortName(n).c_str(), aborted)) return std::string("GONE");
+        return std::string(g_meowsAtThing >= 3 ? "ok" : "");
+    });
+    TU::OnGT([hook] {
+        H::SetArmed(hook, &OnMeow, false);
+        UE_LOGI("rows: the guest heard %u meow(s), %u of them over its kerfur", g_meows, g_meowsAtThing);
+    });
+    return answer;
+}
+
 // What this player has of the host's two after joining again. The turns are taken once the join's ghost sweep is done
 // (RunGuest), so every mirror of the join is here and one reading decides.
 std::string Rejoined() {
@@ -404,6 +466,7 @@ std::string Turn(int n, const std::string& what, std::istringstream& args) {
     if (what == "rob") return Robbed(n, args, true);
     if (what == "lift") return Robbed(n, args, false);
     if (what == "rest") return Rest(args);
+    if (what == "meow") return Meowed(n, args);
     if (what == "feed") return Fed(n);
     if (what == "joined") return Rejoined();
     return "INVALID no such follow command: " + what;
