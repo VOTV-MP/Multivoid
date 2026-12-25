@@ -21,6 +21,7 @@
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/engine/widget_state.h"
+#include "ue_wrap/engine/widget_values.h"
 
 #include <algorithm>
 #include <cmath>
@@ -162,6 +163,36 @@ void FillInfo(size_t i, const Entry& e, void* row) {
         UE_LOGW("%s: the row %s could not be written", kTag, e.ident);
 }
 
+// Where an EditableTextBox's WidgetStyle keeps its font and its foreground colour, as offsets from the box; -1 when not found.
+struct BoxStyleAt {
+    int32_t font = -1, fore = -1, foreSize = 0;
+};
+BoxStyleAt StyleOf(void* box) {
+    BoxStyleAt at;
+    const int32_t style = R::FindPropertyOffset(R::ClassOf(box), L"WidgetStyle");
+    if (style < 0) return at;
+    for (const auto& f : R::EnumerateStructFields(R::PropertyInnerStruct(R::ClassOf(box), L"WidgetStyle"))) {
+        if (::_wcsicmp(f.name.c_str(), L"Font") == 0) at.font = style + f.offset;
+        if (::_wcsicmp(f.name.c_str(), L"ForegroundColor") == 0) {
+            at.fore = style + f.offset;
+            at.foreSize = f.size;
+        }
+    }
+    return at;
+}
+
+// A font's size copied from the FSlateFontInfo at `srcOff` of `src` onto the one at `dstOff` of `dst`, and with `face` its face
+// too (the font object and the typeface's name). Member by member: the struct also holds a shared pointer, left alone.
+bool CloneFont(void* dst, size_t dstOff, void* src, size_t srcOff, bool face) {
+    constexpr size_t kNameBytes = 8;   // an FName
+    const size_t size = P::off::FSlateFontInfo_Size, name = P::off::FSlateFontInfo_TypefaceFontName;
+    bool ok = U::CloneStyle(dst, dstOff + size, src, srcOff + size, sizeof(int32_t), nullptr, 0);
+    if (face)
+        ok = ok && U::CloneStyle(dst, dstOff, src, srcOff, sizeof(void*), nullptr, 0) &&
+             U::CloneStyle(dst, dstOff + name, src, srcOff + name, kNameBytes, nullptr, 0);
+    return ok;
+}
+
 // A fact's value is the button's own label, in the button's small font. It takes the size and the colour of the value a slider
 // row shows, read off this row's own value box (the slot holds one on every page, collapsed on this one). Raw copies: before
 // the row is attached.
@@ -170,25 +201,66 @@ bool StyleFactValue(void* row, const char** why) {
     void* const box = NS::DonorField(row, L"textbox_value");
     if (!ExpectClass(text, L"TextBlock", L"text_button", why) || !ExpectClass(box, L"EditableTextBox", L"textbox_value", why))
         return false;
-    const int32_t style = R::FindPropertyOffset(R::ClassOf(box), L"WidgetStyle");
+    const BoxStyleAt from = StyleOf(box);
     const int32_t colour = R::FindPropertyOffset(R::ClassOf(text), L"ColorAndOpacity");
     const int32_t colourSize = R::StructSize(R::PropertyInnerStruct(R::ClassOf(text), L"ColorAndOpacity"));
-    int32_t font = -1, fore = -1, foreSize = 0;
-    for (const auto& f : R::EnumerateStructFields(R::PropertyInnerStruct(R::ClassOf(box), L"WidgetStyle"))) {
-        if (::_wcsicmp(f.name.c_str(), L"Font") == 0) font = f.offset;
-        if (::_wcsicmp(f.name.c_str(), L"ForegroundColor") == 0) {
-            fore = f.offset;
-            foreSize = f.size;
-        }
-    }
-    const size_t size = P::off::FSlateFontInfo_Size;
-    if (style < 0 || colour < 0 || font < 0 || fore < 0 || colourSize <= 0 || colourSize != foreSize ||
-        !U::CloneStyle(text, P::off::UTextBlock_Font + size, box, style + font + size, sizeof(int32_t), nullptr, 0) ||
-        !U::CloneStyle(text, colour, box, style + fore, foreSize, nullptr, 0)) {
+    if (colour < 0 || from.font < 0 || from.fore < 0 || colourSize <= 0 || colourSize != from.foreSize ||
+        !CloneFont(text, P::off::UTextBlock_Font, box, from.font, false) ||
+        !U::CloneStyle(text, colour, box, from.fore, from.foreSize, nullptr, 0)) {
         *why = "a fact row's value could not take the size and colour of a slider's value";
         return false;
     }
     return true;
+}
+
+// The slot's own text box is drawn in a tiny font. It takes the face and size of the field the game itself gives a player to type
+// in on this screen (textbox_search), for the typed text and the hint alike, but no size above the row's own label's, which is
+// known to fit the row. Its frame stays. Before the row is attached.
+bool StyleTextBox(void* settings, void* row, void* box) {
+    void* const search = NS::DonorField(settings, L"textbox_search");
+    void* const label = NS::DonorField(row, L"textv");
+    if (!search || R::ClassNameOf(search) != L"EditableTextBox" || !label || R::ClassNameOf(label) != L"TextBlock") return false;
+    const BoxStyleAt from = StyleOf(search), to = StyleOf(box);
+    if (from.font < 0 || to.font < 0) return false;
+    int32_t searchPx = 0, labelPx = 0;
+    std::memcpy(&searchPx, static_cast<uint8_t*>(search) + from.font + P::off::FSlateFontInfo_Size, sizeof(searchPx));
+    std::memcpy(&labelPx, static_cast<uint8_t*>(label) + P::off::UTextBlock_Font + P::off::FSlateFontInfo_Size, sizeof(labelPx));
+    if (searchPx <= 0 || labelPx <= 0 || !CloneFont(box, to.font, search, from.font, true)) return false;
+    if (labelPx < searchPx && !CloneFont(box, to.font, label, P::off::UTextBlock_Font, false)) return false;
+    static bool said = false;
+    if (!said) {
+        said = true;
+        UE_LOGI("%s: a text row takes the search field's face at size %d (the search field's %d, the row label's %d)", kTag,
+                std::min(searchPx, labelPx), searchPx, labelPx);
+    }
+    return true;
+}
+
+// The box takes the right half of its row, as far left as a drop-down reaches: a description or an address is longer than the
+// slot's own box. Only a box that lies on a canvas is moved.
+bool WidenTextBox(void* box) {
+    void* const canvas = U::WidgetParent(box);
+    void* const slot = canvas && R::ClassNameOf(canvas) == L"CanvasPanel" ? NS::SlotOf(box) : nullptr;  // deslop: allow raw-string -- a reflected class name, never shown
+    const float anchors[4] = {0.5f, 0.f, 1.f, 0.f};
+    const float place[4] = {0.f, 0.f, 0.f, 32.f};   // no inset; the drop-down's own height
+    const float align[2] = {0.f, 0.f};
+    const bool autoSize = false;
+    return slot && U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAnchors", anchors, sizeof(anchors)) &&
+           U::CallOneValue(slot, L"CanvasPanelSlot", L"SetOffsets", place, sizeof(place)) &&
+           U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAlignment", align, sizeof(align)) &&
+           U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAutoSize", &autoSize, sizeof(autoSize));
+}
+
+// A text row made readable. A part that cannot be done is warned once, and that part of the row stays as the game made it.
+void ShapeTextRow(void* settings, void* row, void* box) {
+    const bool font = StyleTextBox(settings, row, box);
+    const bool wide = WidenTextBox(box);
+    static bool said = false;
+    if ((!font || !wide) && !said) {
+        said = true;
+        UE_LOGW("%s: a text row's box could not take %s%s%s", kTag, font ? "" : "the search field's font",
+                !font && !wide ? " or " : "", wide ? "" : "its width");
+    }
 }
 
 // What only an act, a fact or a meter needs once its row stands: an act's button answers a press, a fact's is bare text (the
@@ -226,6 +298,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
              calls::SetFloat(ctl, L"Slider", L"SetMaxValue", L"InValue", static_cast<float>(e.hi));
     if (e.kind == Kind::Action) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
     if (e.kind == Kind::Info && !StyleFactValue(row, why)) return false;
+    if (e.kind == Kind::Text) ShapeTextRow(settings, row, ctl);
     // beginCalc is the row's own Construct step: the label, the switcher's page, the value box's visibility.
     if (!ok || !calls::Void(row, nullptr, L"beginCalc") ||
         !(e.kind == Kind::Picture ? profile::AttachPicture(body, row) : U::AddChild(body, row) != nullptr)) {
