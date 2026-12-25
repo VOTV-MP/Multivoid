@@ -52,7 +52,6 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/keys_drill.cpp
     src/coop/dev/keys_drill_menu.cpp
     src/coop/dev/browser_state_drill.cpp
-    src/coop/dev/data_drill.cpp
     src/coop/dev/native_dialog_drill.cpp
     src/coop/dev/native_dialog_drill_offer.cpp
     src/coop/dev/native_dialog_drill_reopen.cpp

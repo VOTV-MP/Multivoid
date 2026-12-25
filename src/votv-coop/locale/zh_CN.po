@@ -1255,11 +1255,6 @@ msgstr "仍然继续"
 msgid "Copied"
 msgstr "已复制"
 
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "Copied: %2$s. They do not apply to %1$s, the server this PC hosts."
-msgstr "已复制：%2$s。这些内容不适用于这台电脑主持的服务器 %1$s。"
-
 #: src/ui/mod_settings/mod_settings_nameplates.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Copy"
 msgstr "复制"
@@ -1801,11 +1796,6 @@ msgstr "你看到的其他玩家头顶名牌的样子。“关闭”：在你的
 msgid "I am stuck"
 msgstr "我卡住了"
 
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "If you take them, whatever has been made in %s since is kept there, renamed with .replaced and the date."
-msgstr "如果取用它们，此后在 %s 中生成的内容仍留在原处，只是名称后会加上 .replaced 和日期。"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
 msgstr "开放麦克风模式下，多大声才会被听到。设置得略高于房间里的噪音。"
@@ -1817,11 +1807,6 @@ msgstr "在我面前"
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "In the world"
 msgstr "世界中"
-
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "In use: %s."
-msgstr "正在使用：%s。"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "It stalks you; the other players see a harmless copy."
@@ -2039,11 +2024,6 @@ msgstr "金钱"
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr "有更多自定义内容可供下载：暂停菜单 > 玩家 > 自定义内容"
 
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "Moved before, and there only as an old copy: %s. Its bans are in force; its rights are not."
-msgstr "数据此前已迁移，那里只剩旧副本：%s。其中的封禁仍然有效，权限则无效。"
-
 #: src/coop/session/host_state.cpp
 msgid "Multiplayer cancelled: you left the world."
 msgstr "多人游戏已取消：你离开了世界。"
@@ -2070,36 +2050,9 @@ msgstr "Multivoid"
 msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes to it are not saved."
-msgstr "Multivoid 能读取存档旁的文件夹，但无法写入：%s。里面的内容照常使用，但所做的更改不会保存。"
-
-#: src/ui/data_folder_dialog.cpp
-msgid "Multivoid cannot make or read its folder beside your saves, and it has no folder of its own: nothing is saved."
-msgstr "Multivoid 无法创建或读取存档旁的文件夹，模组自身的文件夹也不存在：什么都不会保存。"
-
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "Multivoid cannot make or read its folder beside your saves, so it uses the mod's folder instead: %s."
-msgstr "Multivoid 无法创建或读取存档旁的文件夹，因此改用模组文件夹：%s。"
-
 #: src/coop/net/end_reason.cpp
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid 无法挂接到此游戏版本运行脚本的位置，因此无法在玩家之间匹配物体，也无法开始任何多人游戏。请查看是否有适配你游戏版本的 Multivoid 更新。"
-
-#: src/ui/rights_seal_dialog.cpp
-#, c-format
-msgid "Multivoid could not write to %s, so the rights are still not used."
-msgstr "Multivoid 无法写入 %s，因此权限仍未启用。"
-
-#: src/ui/data_folder_dialog.cpp
-msgid "Multivoid files"
-msgstr "Multivoid 文件"
-
-#: src/ui/data_folder_dialog.cpp
-msgid "Multivoid keeps its settings, bans and rights beside your saves, one set for every install on this PC."
-msgstr "Multivoid 把设置、封禁和权限保存在存档旁，这台电脑上的所有游戏安装共用一套。"
 
 #: src/ui/bug_report_window.cpp
 msgid "Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept."
@@ -2336,12 +2289,7 @@ msgstr "未连接到房主。"
 msgid "Not enough space."
 msgstr "空间不足。"
 
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "Not in use: %s."
-msgstr "未使用：%s。"
-
-#: src/ui/content_offer_dialog.cpp src/ui/rights_seal_dialog.cpp
+#: src/ui/content_offer_dialog.cpp
 msgid "Not now"
 msgstr "暂时不要"
 
@@ -2943,10 +2891,6 @@ msgstr "服务器列表无法访问：改为按地址创建游戏。"
 msgid "Server password"
 msgstr "服务器密码"
 
-#: src/ui/rights_seal_dialog.cpp
-msgid "Server rights"
-msgstr "服务器权限"
-
 #: src/coop/session/server_settings_sync.cpp
 #, c-format
 msgid "Server setting changed: %1$s is now %2$s."
@@ -3153,10 +3097,6 @@ msgstr "已生成 %d 个。"
 msgid "Speakers"
 msgstr "扬声器"
 
-#: src/ui/data_folder_dialog.cpp
-msgid "Start fresh"
-msgstr "从头开始"
-
 #: src/coop/cheats/cheat_request.cpp
 msgid "Started."
 msgstr "已开始。"
@@ -3200,10 +3140,6 @@ msgstr "Tab = 补全，上/下 = 选择，点击 = 选定"
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Take back what I gave"
 msgstr "收回我给的权限"
-
-#: src/ui/data_folder_dialog.cpp
-msgid "Take them at the next start"
-msgstr "下次启动时取用"
 
 #: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
@@ -3720,11 +3656,6 @@ msgstr "加入还没开始就失败了。错误信息见日志。"
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "模组文字的语言。“自动”跟随游戏语言。更改立即生效。"
 
-#: src/ui/rights_seal_dialog.cpp
-#, c-format
-msgid "The mod cannot tell whether the rights of server %s were made on this PC."
-msgstr "模组无法判断服务器 %s 的权限是否是在这台电脑上创建的。"
-
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -3836,33 +3767,16 @@ msgid "The report holds your position in the world."
 msgstr "报告中包含你在世界中的位置。"
 
 #: include/coop/permissions/permission_files.h
+msgid "The rights are not read: the server folder's `home` file cannot be compared with this PC. Delete that file, then /mv reload."
+msgstr "未读取权限：无法将服务器文件夹中的 `home` 文件与这台电脑比对。请删除该文件，然后执行 /mv reload。"
+
+#: include/coop/permissions/permission_files.h
 msgid "The rights could not be marked as made on this PC, so nothing was changed."
 msgstr "无法将权限标记为在这台电脑上创建，因此未做任何更改。"
 
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "The rights file cannot be read, so nothing is given."
 msgstr "权限文件无法读取，因此没有授予任何权限。"
-
-#: include/coop/permissions/permission_files.h
-msgid "The rights here are an old copy, because the folder beside your saves cannot be read. Nothing was changed."
-msgstr "这里的权限是旧副本，因为存档旁的文件夹无法读取。未做任何更改。"
-
-#: src/ui/pause_players/pause_players_rights.cpp
-msgid "The rights here are an old copy, from the mod's folder, so nothing is given."
-msgstr "这里的权限是模组文件夹中的旧副本，因此不授予任何权限。"
-
-#: src/ui/rights_seal_dialog.cpp
-#, c-format
-msgid "The rights of server %s were made on another PC."
-msgstr "服务器 %s 的权限是在另一台电脑上创建的。"
-
-#: src/ui/pause_players/pause_players_rights.cpp
-msgid "The rights of this server are not in use until you answer the question about them, so nothing is given."
-msgstr "在你回答关于此服务器权限的问题之前，这些权限不会生效，因此不授予任何权限。"
-
-#: include/coop/permissions/permission_files.h
-msgid "The rights of this server are not in use yet. Answer the question on the Players page first."
-msgstr "此服务器的权限尚未生效。请先在“玩家”页面上回答问题。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
@@ -4013,11 +3927,6 @@ msgstr "该玩家的模组没有 Multivoid 正式版的签名，自行编译的�
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "This install had others, and they are not in use: %s."
-msgstr "这个游戏安装还有另一份数据，目前未使用：%s。"
-
 #: src/coop/net/end_reason.cpp
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr "这是开放端口的游戏：加入后房主会看到你的地址。要加入，请把“你的地址”设为“尽可能直连”。"
@@ -4131,10 +4040,6 @@ msgstr "整理会把未使用的行变成注释。"
 msgid "Time speeds up while sleeping"
 msgstr "睡觉时时间加速"
 
-#: src/ui/data_folder_dialog.cpp
-msgid "To use the others, close the game and copy them over."
-msgstr "要使用另一份，请关闭游戏后将其复制过去。"
-
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "离得太远，无法放置。"
@@ -4236,14 +4141,6 @@ msgstr "未测试的游戏版本"
 msgid "Until someone lifts it"
 msgstr "直到解除"
 
-#: src/ui/rights_seal_dialog.cpp
-msgid "Until you use them, only you may run commands. Bans and mutes stay in force."
-msgstr "在你启用权限之前，只有你能执行命令。封禁和禁言仍然有效。"
-
-#: src/ui/rights_seal_dialog.cpp
-msgid "Until you use them, the rights stay as they were last read. Bans and mutes stay in force."
-msgstr "在你启用这些权限之前，仍沿用上次读取的权限。封禁和禁言仍然有效。"
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Up to 1 GB"
 msgstr "最多 1 GB"
@@ -4273,15 +4170,6 @@ msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的
 #: include/coop/permissions/rights_lines.h
 msgid "Use the 3D printer"
 msgstr "使用3D打印机"
-
-#: src/ui/rights_seal_dialog.cpp
-msgid "Use them"
-msgstr "启用"
-
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "Used from the mod's folder: %1$s. That folder: %2$s."
-msgstr "模组文件夹中正在使用的内容：%1$s。文件夹位置：%2$s。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice activation level"
@@ -4750,11 +4638,6 @@ msgstr "你的地址"
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "multivoid.ini 中的地址设置（net.ice）不是 all 或 relay，或者该文件无法读取，因此互联网联机会被拒绝。请在“设置 > 多人游戏：连接 > 你的地址”中设置好。"
 
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgid "Your answer could not be saved in %s, so nothing was changed. Multivoid asks again later."
-msgstr "无法将你的回答保存到 %s，因此未做任何更改。Multivoid 稍后会再次询问。"
-
 #: src/coop/items/player_profile_notices.cpp
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "你背包里的东西太多，房主无法保存，因此你携带的东西不会被保存。请把一部分放进世界中的某个容器里。"
@@ -4860,10 +4743,6 @@ msgstr "你离开了这个世界，你的服务器已关闭。请从菜单重新
 #, c-format
 msgid "Your setting for players' cheats now decides for %s."
 msgstr "%s 现在沿用你对玩家的作弊设置。"
-
-#: src/ui/data_folder_dialog.cpp
-msgid "Your settings, bans and rights beside the saves are gone. This install still has the ones from before the move."
-msgstr "存档旁的设置、封禁和权限不见了。这份游戏安装仍保留着迁移前的那一份。"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Your turn on this board has ended."
@@ -5279,32 +5158,6 @@ msgctxt "button"
 msgid "Open Settings"
 msgstr "打开设置"
 
-#: src/ui/data_folder_dialog.cpp
-#, c-format
-msgctxt "data_folder"
-msgid "bans and rights of server %s"
-msgstr "服务器 %s 的封禁和权限"
-
-#: src/ui/data_folder_dialog.cpp
-msgctxt "data_folder"
-msgid "bans and rights of your servers"
-msgstr "你的服务器的封禁和权限"
-
-#: src/ui/data_folder_dialog.cpp
-msgctxt "data_folder"
-msgid "players seen before"
-msgstr "以前见过的玩家"
-
-#: src/ui/data_folder_dialog.cpp
-msgctxt "data_folder"
-msgid "remembered servers"
-msgstr "已记住的服务器"
-
-#: src/ui/data_folder_dialog.cpp
-msgctxt "data_folder"
-msgid "settings"
-msgstr "设置"
-
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "downloaded files"
 msgid "Clear"
@@ -5325,7 +5178,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr "取消"
 
-#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_folder_dialog.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp src/ui/rights_seal_dialog.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "hud"
 msgid "OK"
 msgstr "确定"

@@ -13,6 +13,7 @@
 #include "coop/cheats/world_cheats.h"
 #include "coop/commands/command_sync.h"
 #include "coop/config/config_registry.h"
+#include "coop/permissions/permission_files.h"
 #include "coop/permissions/permission_host.h"
 #include "coop/permissions/rights_lines.h"
 #include "coop/text/utf8_codec.h"
@@ -161,19 +162,6 @@ void PutEnabled(void* button, int& held, bool on) {
 // is compared with the second kept at the paint.
 bool Lapsed(const Block& b) { return b.expiry != 0 && PH::NowSeconds() > b.expiry; }
 
-// Why none of the store is in force.
-const char* ShutText() {
-    switch (PH::StoreSealed()) {
-    case PH::Sealed::Unanswered:
-        return l10n::T("The rights of this server are not in use until you answer the question about them, so nothing "
-                       "is given.");
-    case PH::Sealed::OldCopy:
-        return l10n::T("The rights here are an old copy, from the mod's folder, so nothing is given.");
-    case PH::Sealed::No: break;
-    }
-    return l10n::T("The rights file cannot be read, so nothing is given.");
-}
-
 // The block's widgets from the store, read only when the player or the permission answers moved or one of them ran out.
 void Paint(Block& b) {
     char text[256];
@@ -193,7 +181,9 @@ void Paint(Block& b) {
     cache::PutVisible(b.body, b.bodyVis, broken ? kCollapsed : kShownVis);
     cache::PutVisible(b.broken, b.brokenVis, broken ? kShownVis : kCollapsed);
     if (broken) {
-        cache::PutText(b.brokenText, b.brokenSaid, Wide(ShutText()));
+        cache::PutText(b.brokenText, b.brokenSaid,
+                       Wide(PH::SealUnjudged() ? l10n::T(coop::permissions::kSealUnjudgedRefusal.data())
+                                               : l10n::T("The rights file cannot be read, so nothing is given.")));
         return;
     }
     b.view = PH::RightsOf(b.target.id);

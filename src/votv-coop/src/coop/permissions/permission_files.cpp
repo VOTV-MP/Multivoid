@@ -2,6 +2,8 @@
 
 #include "coop/permissions/permission_files.h"
 
+#include "coop/permissions/home_seal.h"
+
 #include <nlohmann/json.hpp>
 
 #define WIN32_LEAN_AND_MEAN
@@ -240,15 +242,6 @@ bool ReadFile(const fs::path& path, std::string* text) {
     return !f.bad();
 }
 
-// Whether `serverDir` carries this PC's seal where its seal is judged, writing it when it does not. Asked only
-// of a server folder whose store is empty, where nothing of another PC's is left to take in.
-bool SealOwn(const fs::path& serverDir, const home_seal::Rule& seal) {
-    if (!seal.judged || home_seal::Read(serverDir, seal.mine) == home_seal::Seal::Own) return true;
-    std::error_code ec;
-    fs::create_directories(serverDir, ec);
-    return home_seal::Write(serverDir, seal.mine);
-}
-
 // A key as the log prints it: quoted, with `"`, `\` and the control bytes (< 0x20, 0x7F) escaped,
 // so an empty key is visible and no byte splits the line.
 std::string QuotedKey(const std::string& key) {
@@ -353,26 +346,19 @@ void ReportMissingGroups(const Model& m, std::string_view stem, bool group, Load
     }
 }
 
-StoreRead ReadStoreTexts(const fs::path& dir, const home_seal::Rule& seal, std::vector<HolderText>* texts,
-                         LoadReport* report) {
+bool ReadStoreTexts(const fs::path& dir, std::vector<HolderText>* texts, LoadReport* report) {
     texts->clear();
     std::error_code ec;
     const bool exists = fs::exists(dir, ec);
     if (ec) {
-        if (IsNotFound(ec)) return StoreRead::Read;
-        if (home_seal::Shuts(seal, dir.parent_path())) return StoreRead::SealedOut;
+        if (IsNotFound(ec)) return true;
         report->problems.push_back("permissions: could not read the folder");
-        return StoreRead::Unreadable;
+        return false;
     }
-    if (!exists) return StoreRead::Read;
+    if (!exists) return true;
 
-    // Both listed before any file is opened: a sealed out store is not read at all.
-    const size_t before = report->problems.size();
     const auto groupFiles = ListHolders(dir / "groups", "groups", *report);
     const auto userFiles = ListHolders(dir / "users", "users", *report);
-    const bool holds = !groupFiles.empty() || !userFiles.empty() || report->problems.size() != before;
-    if (holds && home_seal::Shuts(seal, dir.parent_path())) return StoreRead::SealedOut;
-
     for (const bool groups : {true, false}) {
         for (const auto& [stem, path] : groups ? groupFiles : userFiles) {
             if (groups ? !IsValidGroupName(stem) : !IsPlayerIdStem(stem)) {
@@ -388,7 +374,7 @@ StoreRead ReadStoreTexts(const fs::path& dir, const home_seal::Rule& seal, std::
             texts->push_back(HolderText{stem, groups, std::move(text)});
         }
     }
-    return StoreRead::Read;
+    return true;
 }
 
 LoadReport LoadHolders(const std::vector<HolderText>& texts, Model& m) {
@@ -404,15 +390,10 @@ LoadReport LoadHolders(const std::vector<HolderText>& texts, Model& m) {
     return report;
 }
 
-LoadReport LoadStore(const fs::path& dir, const home_seal::Rule& seal, Model& m) {
+LoadReport LoadStore(const fs::path& dir, Model& m) {
     LoadReport report;
     std::vector<HolderText> texts;
-    switch (ReadStoreTexts(dir, seal, &texts, &report)) {
-        case StoreRead::SealedOut: report.sealedOut = true; return report;
-        case StoreRead::Unreadable: return report;
-        case StoreRead::Read: break;
-    }
-    report.empty = texts.empty() && report.problems.empty();
+    if (!ReadStoreTexts(dir, &texts, &report)) return report;
     LoadReport loaded = LoadHolders(texts, m);
     report.groups = loaded.groups;
     report.users = loaded.users;
@@ -491,37 +472,34 @@ atomic_file::Result WriteHolderFile(const fs::path& dir, bool group, std::string
     return atomic_file::Write(path, *text, atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
 }
 
-LoadReport LoadAtStart(const fs::path& serverDir, const home_seal::Rule& seal, Model& m, bool* sealFailed) {
-    *sealFailed = false;
-    LoadReport report = LoadStore(serverDir / L"permissions", seal, m);
-    if (report.empty) *sealFailed = !SealOwn(serverDir, seal);
+LoadReport LoadAtStart(const fs::path& serverDir, const std::string& mine, Model& m) {
+    const HomeClaim claim = ClaimHome(serverDir, mine);
+    LoadReport report;
+    if (!claim.ok) {
+        report.problems.push_back(claim.why);
+    } else {
+        report = LoadStore(serverDir / L"permissions", m);
+        report.unmarked = claim.why;
+    }
+    report.aside = claim.aside;
+    report.unjudged = claim.unjudged;
     return report;
 }
 
-std::vector<std::string> ReadForChange(const fs::path& dir, const home_seal::Rule& seal,
-                                       std::vector<HolderText>* texts, LoadReport* report) {
-    if (seal.oldCopy) {
+std::vector<std::string> ReadForChange(const fs::path& dir, const std::string& mine, std::vector<HolderText>* texts,
+                                       LoadReport* report) {
+    const HomeClaim claim = ClaimHome(dir.parent_path(), mine);
+    report->aside = claim.aside;
+    report->unjudged = claim.unjudged;
+    if (!claim.marked) {
         texts->clear();
-        return {std::string(kOldCopyRefusal)};
+        report->problems.push_back(claim.why);
+        return {std::string(claim.unjudged ? kSealUnjudgedRefusal : kSealFailedRefusal)};
     }
-    switch (ReadStoreTexts(dir, seal, texts, report)) {
-        case StoreRead::SealedOut: return {std::string(SealedRefusal(seal))};
-        case StoreRead::Unreadable: return {"Could not read the permission files."};
-        case StoreRead::Read: break;
-    }
-    if (texts->empty() && report->problems.empty() && !SealOwn(dir.parent_path(), seal))
-        return {std::string(kSealFailedRefusal)};
+    if (!ReadStoreTexts(dir, texts, report)) return {"Could not read the permission files."};
     return {};
 }
 
-bool AsksForSeal(const fs::path& serverDir, const home_seal::Rule& seal) {
-    // The seal is looked at first: a folder that carries this PC's has no store to read here.
-    if (seal.oldCopy || !home_seal::Shuts(seal, serverDir)) return false;
-    std::vector<HolderText> texts;
-    LoadReport report;
-    return ReadStoreTexts(serverDir / L"permissions", seal, &texts, &report) == StoreRead::SealedOut;
-}
-
-bool ShouldLoad(const LoadReport& report) { return report.problems.empty() && !report.sealedOut; }
+bool ShouldLoad(const LoadReport& report) { return report.problems.empty(); }
 
 }  // namespace coop::permissions

@@ -29,7 +29,6 @@
 #include "ui/pause_players/pause_players_records.h"
 #include "ui/pause_players/pause_players_rights.h"
 #include "ui/pause_players/pause_players_state.h"
-#include "ui/rights_seal_dialog.h"
 #include "ui/skin_thumbs.h"
 #include "ui/world_rules_window.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -422,9 +421,6 @@ void OnPlayersClicked(void*, void*) {
     void* const sw = Switcher(menu);
     if (g_owner.Show(sw, g_pageBuilt) != NS::PageOwner::ShowResult::Shown) return;
     OpenWork();
-    // The refusal of an edit names this page: the host is asked here about the folder he hosts, for rights a
-    // session started without and for rights put on disk during it. A guest hosts none, so is asked nothing.
-    ui::rights_seal_dialog::AskIfHostedSealed();
 }
 
 bool InSession() {

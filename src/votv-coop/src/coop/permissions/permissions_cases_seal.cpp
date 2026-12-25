@@ -1,8 +1,13 @@
-// coop/permissions/permissions_cases_seal.cpp -- a server folder's seal through the three reads of its
+// coop/permissions/permissions_cases_seal.cpp -- a server folder's claim (home_seal.h) through the reads of its
 // store: a host start's (LoadAtStart), and an edit's and a reload's (ReadForChange).
 
+#include "coop/permissions/home_seal.h"
 #include "coop/permissions/permission_files.h"
 #include "coop/permissions/permissions_selftest.h"
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
 
 #include <fstream>
 #include <iterator>
@@ -21,130 +26,134 @@ std::string Text(const fs::path& file) {
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
+// A server folder `name` holding the group `staff`, its `home` file holding `home` (null: none).
+fs::path Server(const fs::path& scratch, const char* name, const char* home) {
+    const fs::path server = scratch / "seal" / name;
+    std::error_code ec;
+    fs::create_directories(server, ec);
+    const std::string staff = kStaff;
+    if (!WriteHolderFile(server / "permissions", true, "staff", &staff).ok()) return {};
+    if (home) std::ofstream(server / kHomeFile, std::ios::binary) << home;
+    return server;
+}
+
 struct Outcome {
-    bool sealedOut;  // the three reads each refused it and left its files and its seal as they were
-    bool loaded;     // the three reads each gave the group
+    bool start;    // the host start read the group
+    bool change;   // the read before an edit gave it too
+    fs::path aside;
 };
 
-// A server folder `name` holding one group, its seal as `made` says (null: none), read by `rule`.
-Outcome ReadThrice(const fs::path& scratch, const char* name, const char* made, const home_seal::Rule& rule) {
-    const fs::path server = scratch / "seal" / name;
-    const fs::path store = server / "permissions";
-    std::error_code ec;
-    fs::create_directories(server, ec);
-    if (!WriteHolderFile(store, true, "staff", nullptr).ok()) return {};
-    const std::string staff = kStaff;
-    if (!WriteHolderFile(store, true, "staff", &staff).ok()) return {};
-    if (made && !home_seal::Write(server, made)) return {};
-    const std::string before = Text(server / home_seal::kFile);
-
-    Model start;
-    bool sealFailed = true;
-    const LoadReport at = LoadAtStart(server, rule, start, &sealFailed);
-    std::vector<HolderText> texts;
-    LoadReport read;
-    const std::vector<std::string> change = ReadForChange(store, rule, &texts, &read);
-    const bool untouched =
-        Text(store / "groups" / "staff.json") == staff && Text(server / home_seal::kFile) == before && !sealFailed;
-
-    const bool refused = at.sealedOut && !ShouldLoad(at) && !start.FindGroup("staff") && texts.empty() &&
-                         change.size() == 1 && change[0] == (rule.oldCopy ? kOldCopyRefusal : kSealedRefusal);
-    const bool given = !at.sealedOut && ShouldLoad(at) && start.FindGroup("staff") && texts.size() == 1 &&
-                       change.empty();
-    return {refused && untouched, given && untouched};
-}
-
-// A store sealed out, then emptied while the session runs: the read before the next edit seals the folder, and
-// what is written after it is read by that session and by the next start.
-void EmptiedCase(CheckSink& sink, const fs::path& scratch, const home_seal::Rule& judged) {
-    const fs::path server = scratch / "seal" / "emptied";
-    const fs::path store = server / "permissions";
-    std::error_code ec;
-    fs::create_directories(server, ec);
-    const std::string staff = kStaff;
-    Model before;
-    bool sealFailed = true;
-    const bool shut = WriteHolderFile(store, true, "staff", &staff).ok() && home_seal::Write(server, "another") &&
-                      LoadAtStart(server, judged, before, &sealFailed).sealedOut &&
-                      WriteHolderFile(store, true, "staff", nullptr).ok();
-    std::vector<HolderText> texts;
-    LoadReport read;
-    // A seal that cannot be replaced: nothing may be written under it.
-    const fs::path seal = server / home_seal::kFile;
-    const fs::perms writing = fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write;
-    fs::permissions(seal, writing, fs::perm_options::remove, ec);
-    const std::vector<std::string> held = ReadForChange(store, judged, &texts, &read);
-    fs::permissions(seal, writing, fs::perm_options::add, ec);
-    sink.Check(shut && held.size() == 1 && held[0] == kSealFailedRefusal &&
-                   home_seal::Read(server, "pc") == home_seal::Seal::Foreign,
-               "seal: an emptied store whose seal cannot be written takes no change");
-
-    const std::vector<std::string> reload = ReadForChange(store, judged, &texts, &read);
-    const bool sealed = reload.empty() && texts.empty() && home_seal::Read(server, "pc") == home_seal::Seal::Own;
-    const bool granted = WriteHolderFile(store, true, "staff", &staff).ok();
-    const std::vector<std::string> second = ReadForChange(store, judged, &texts, &read);
-    Model next;
-    const LoadReport at = LoadAtStart(server, judged, next, &sealFailed);
-    sink.Check(sealed && granted && second.empty() && texts.size() == 1 && !at.sealedOut && next.FindGroup("staff"),
-               "seal: rights made after a sealed out store was emptied are this PC's, then and at the next start");
-}
-
-// An old copy whose store holds nothing: it is in no one's way, and it still takes no change.
-void OldEmptyCase(CheckSink& sink, const fs::path& scratch) {
-    const home_seal::Rule old{false, true, "pc"};
-    const fs::path server = scratch / "seal" / "old-empty";
-    const fs::path store = server / "permissions";
-    std::error_code ec;
-    fs::create_directories(server, ec);
+Outcome Read(const fs::path& server, const std::string& mine) {
     Model m;
-    bool sealFailed = true;
-    const LoadReport at = LoadAtStart(server, old, m, &sealFailed);
+    const LoadReport at = LoadAtStart(server, mine, m);
     std::vector<HolderText> texts;
     LoadReport read;
-    const std::vector<std::string> change = ReadForChange(store, old, &texts, &read);
-    sink.Check(!at.sealedOut && ShouldLoad(at) && !sealFailed && change.size() == 1 && change[0] == kOldCopyRefusal &&
-                   fs::is_empty(server, ec) && !ec,
-               "seal: an old copy with an empty store takes no change and nothing is written into it");
+    const std::vector<std::string> refusal = ReadForChange(server / "permissions", mine, &texts, &read);
+    return {ShouldLoad(at) && m.FindGroup("staff") != nullptr, refusal.empty() && texts.size() == 1,
+            at.aside};
+}
+
+// The store and the seal are what Server put there.
+bool Untouched(const fs::path& server, const char* home) {
+    return Text(server / "permissions" / "groups" / "staff.json") == kStaff && Text(server / kHomeFile) == home;
+}
+
+void OwnCases(CheckSink& sink, const fs::path& scratch) {
+    const fs::path mine = Server(scratch, "mine", "bound=pc\n");
+    const Outcome own = Read(mine, "pc");
+    sink.Check(own.start && own.change && own.aside.empty() && Untouched(mine, "bound=pc\n"),
+               "seal: this PC's rights are read");
+
+    const fs::path unmarked = Server(scratch, "unmarked", nullptr);
+    const Outcome first = Read(unmarked, "pc");
+    sink.Check(first.start && first.change && first.aside.empty() && Untouched(unmarked, "bound=pc\n"),
+               "seal: rights in a folder with no seal are read and the folder is marked");
+
+    const fs::path none = Server(scratch, "no-id", "bound=none\n");
+    sink.Check(Read(none, "none").start && Untouched(none, "bound=none\n"),
+               "seal: a PC with no id reads what was marked with none");
+}
+
+void ForeignCases(CheckSink& sink, const fs::path& scratch) {
+    const fs::path server = Server(scratch, "foreign", "bound=another\n");
+    const Outcome outcome = Read(server, "pc");
+    std::error_code ec;
+    sink.Check(!outcome.start && !outcome.change && Text(outcome.aside / "groups" / "staff.json") == kStaff &&
+                   !fs::exists(server / "permissions", ec) && Text(server / kHomeFile) == "bound=pc\n",
+               "seal: another PC's rights are set aside and an empty store starts");
+    const std::string staff = kStaff;
+    const bool granted = WriteHolderFile(server / "permissions", true, "staff", &staff).ok();
+    const Outcome next = Read(server, "pc");
+    sink.Check(granted && next.start && next.change && next.aside.empty(),
+               "seal: rights made after are this PC's");
+
+    const fs::path edited = Server(scratch, "foreign-edit", "bound=another\n");
+    std::vector<HolderText> texts;
+    LoadReport read;
+    sink.Check(ReadForChange(edited / "permissions", "pc", &texts, &read).empty() && texts.empty() &&
+                   !read.aside.empty() && Text(edited / kHomeFile) == "bound=pc\n",
+               "seal: another PC's rights are set aside before an edit too");
+
+    const fs::path bare = scratch / "seal" / "bare";
+    fs::create_directories(bare, ec);
+    std::ofstream(bare / kHomeFile, std::ios::binary) << "bound=another\n";
+    Model m;
+    const LoadReport at = LoadAtStart(bare, "pc", m);
+    sink.Check(ShouldLoad(at) && at.aside.empty() && Text(bare / kHomeFile) == "bound=pc\n",
+               "seal: a folder of another PC with no rights is marked and nothing moves");
+}
+
+void RefusedCases(CheckSink& sink, const fs::path& scratch) {
+    // A file held open in the store: its folder cannot be renamed.
+    const fs::path held = Server(scratch, "rename-refused", "bound=another\n");
+    const HANDLE file = ::CreateFileW((held / "permissions" / "groups" / "staff.json").c_str(), GENERIC_READ, 0,
+                                      nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    const Outcome refused = Read(held, "pc");
+    std::vector<HolderText> texts;
+    LoadReport read;
+    const std::vector<std::string> refusal = ReadForChange(held / "permissions", "pc", &texts, &read);
+    if (file != INVALID_HANDLE_VALUE) ::CloseHandle(file);
+    sink.Check(file != INVALID_HANDLE_VALUE && !refused.start && !refused.change && refusal.size() == 1 &&
+                   refusal[0] == kSealFailedRefusal && texts.empty() && Untouched(held, "bound=another\n"),
+               "seal: rights that cannot be set aside are not read and take no change");
+
+    // A seal that cannot be replaced: another PC's rights are gone from the store, the empty store gives the
+    // defaults, and no change is written into a folder that does not carry this PC's mark.
+    const fs::path stuck = Server(scratch, "write-refused", "bound=another\n");
+    const fs::perms writing = fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write;
+    std::error_code ec;
+    fs::permissions(stuck / kHomeFile, writing, fs::perm_options::remove, ec);
+    Model m;
+    const LoadReport at = LoadAtStart(stuck, "pc", m);
+    LoadReport change;
+    const std::vector<std::string> unmarked = ReadForChange(stuck / "permissions", "pc", &texts, &change);
+    fs::permissions(stuck / kHomeFile, writing, fs::perm_options::add, ec);
+    sink.Check(ShouldLoad(at) && !at.unmarked.empty() && !m.FindGroup("staff") && unmarked.size() == 1 &&
+                   unmarked[0] == kSealFailedRefusal && Text(stuck / kHomeFile) == "bound=another\n",
+               "seal: an empty store that cannot be marked gives the defaults and takes no change");
+
+    // Seals that cannot be compared: nothing moves and nothing is read, and the answers say which file.
+    const fs::path noId = Server(scratch, "no-id-other", "bound=pc\n");
+    const Outcome noIdRead = Read(noId, "none");
+    const fs::path garbled = Server(scratch, "garbled", "x\n");
+    const Outcome garbledRead = Read(garbled, "pc");
+    Model unread;
+    const LoadReport start = LoadAtStart(garbled, "pc", unread);
+    LoadReport edit;
+    const std::vector<std::string> named = ReadForChange(garbled / "permissions", "pc", &texts, &edit);
+    sink.Check(!noIdRead.start && !noIdRead.change && Untouched(noId, "bound=pc\n") && !garbledRead.start &&
+                   !garbledRead.change && Untouched(garbled, "x\n") && start.unjudged && named.size() == 1 &&
+                   named[0] == kSealUnjudgedRefusal,
+               "seal: a seal that cannot be compared leaves the rights and reads none");
 }
 
 }  // namespace
 
 void RunSealCases(CheckSink& sink, const std::filesystem::path& scratch) {
     if (scratch.empty()) return;
-    const home_seal::Rule judged{true, false, "pc"};
-    sink.Check(ReadThrice(scratch, "mine", "pc", judged).loaded, "seal: this PC's rights are read");
-    sink.Check(ReadThrice(scratch, "foreign", "another", judged).sealedOut,
-               "seal: another PC's rights are sealed out of the start, an edit and a reload");
-    sink.Check(ReadThrice(scratch, "missing", nullptr, judged).sealedOut,
-               "seal: rights in a folder with no seal are sealed out");
-    const home_seal::Rule noId{true, false, "none"};
-    sink.Check(ReadThrice(scratch, "none", "none", noId).loaded && ReadThrice(scratch, "none-pc", "pc", noId).sealedOut,
-               "seal: a PC with no id trusts only a seal made with none");
-    sink.Check(ReadThrice(scratch, "old-copy", "pc", {false, true, "pc"}).sealedOut,
-               "seal: an old copy is sealed out whatever its seal says");
-    sink.Check(ReadThrice(scratch, "unjudged", "another", {false, false, "pc"}).loaded,
-               "seal: rights in the mod's own folder are not judged");
-    EmptiedCase(sink, scratch, judged);
-    OldEmptyCase(sink, scratch);
-    sink.Check(home_seal::Read(scratch / "seal" / "foreign", "pc") == home_seal::Seal::Foreign &&
-                   home_seal::Read(scratch / "seal" / "missing", "pc") == home_seal::Seal::Missing &&
-                   home_seal::Read(scratch / "seal" / "foreign", "none") == home_seal::Seal::Unknown &&
-                   home_seal::Read(scratch / "seal" / "none", "pc") == home_seal::Seal::Unknown,
-               "seal: another PC is named only where both ids were read");
-
-    sink.Check(AsksForSeal(scratch / "seal" / "foreign", judged) && !AsksForSeal(scratch / "seal" / "mine", judged) &&
-                   !AsksForSeal(scratch / "seal" / "old-copy", {false, true, "pc"}),
-               "seal: the question is owed for sealed out rights, and not for an old copy");
-
-    const std::filesystem::path empty = scratch / "seal" / "empty";
-    std::error_code ec;
-    std::filesystem::create_directories(empty, ec);
-    Model m;
-    bool sealFailed = true;
-    const LoadReport first = LoadAtStart(empty, judged, m, &sealFailed);
-    sink.Check(!first.sealedOut && first.empty && ShouldLoad(first) && !sealFailed &&
-                   home_seal::Read(empty, "pc") == home_seal::Seal::Own,
-               "seal: a host start seals an empty store's folder and asks nothing");
+    OwnCases(sink, scratch);
+    ForeignCases(sink, scratch);
+    RefusedCases(sink, scratch);
 }
 
 }  // namespace coop::permissions

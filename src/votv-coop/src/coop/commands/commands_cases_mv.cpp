@@ -49,7 +49,6 @@ struct Fake {
     // What `info` and `listgroups` read, and what `reload` answers and was asked by.
     perm::Model live;
     bool broken = false;
-    bool sealed = false;
     std::vector<std::string> reloadLines;
     int reloadCalls = 0;
     std::string reloadActor;
@@ -130,7 +129,6 @@ std::string NoNick(std::string_view) { return std::string(); }
 int64_t Now() { return kNow; }
 const perm::Model& Live() { return F().live; }
 bool StoreBroken() { return F().broken; }
-std::string_view SealedRefusal() { return F().sealed ? perm::kOldCopyRefusal : std::string_view(); }
 std::vector<std::string> Reload(const std::string& actorId) {
     ++F().reloadCalls;
     F().reloadActor = actorId;
@@ -148,7 +146,6 @@ mv::Ports MakePorts() {
     p.reload = &Reload;
     p.live = &Live;
     p.storeBroken = &StoreBroken;
-    p.sealedRefusal = &SealedRefusal;
     p.recordNick = &NoNick;
     p.hostHoldsLog = &HostHoldsLog;
     p.now = &Now;
@@ -549,11 +546,6 @@ void ReadingRows(Checker& check, const Registry& reg) {
     check(Replied(Run(reg, console, "mv user Cy info"), broken) && Replied(Run(reg, console, "mv group default info"), broken) &&
               Replied(Run(reg, console, "mv listgroups"), broken),
           "mv: with a broken store info and listgroups say so");
-    F().sealed = true;
-    const std::string sealed(perm::kOldCopyRefusal);
-    check(Replied(Run(reg, console, "mv user Cy info"), sealed) && Replied(Run(reg, console, "mv listgroups"), sealed),
-          "mv: with a sealed out store info and listgroups say that instead");
-    F().sealed = false;
     F().broken = false;
 
     F().reloadLines = {"Reloaded: 1 groups, 2 users."};

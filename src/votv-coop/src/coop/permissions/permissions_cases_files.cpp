@@ -368,15 +368,13 @@ void DiskCases(CheckSink& sink, const std::filesystem::path& scratch) {
     std::error_code ec;
     sink.Check(WriteHolderFile(scratch, true, "staff", &text).ok() && fs::is_regular_file(file, ec),
                "disk: a write creates the folder and the file");
-    // No seal is judged here: the seal's own cases are in permissions_cases_seal.
-    const home_seal::Rule seal;
     std::vector<HolderText> texts;
     LoadReport read;
-    sink.Check(ReadStoreTexts(scratch, seal, &texts, &read) == StoreRead::Read && read.problems.empty() &&
+    sink.Check(ReadStoreTexts(scratch, &texts, &read) && read.problems.empty() &&
                    texts.size() == 1 && texts[0].stem == "staff" && texts[0].group && texts[0].text == text,
                "disk: ReadStoreTexts returns the file written");
     Model m;
-    const LoadReport loaded = LoadStore(scratch, seal, m);
+    const LoadReport loaded = LoadStore(scratch, m);
     sink.Check(loaded.groups == 1 && loaded.users == 0 && loaded.problems.empty() && m.FindGroup("staff") != nullptr,
                "disk: LoadStore loads the one group with no problem");
 
@@ -384,7 +382,7 @@ void DiskCases(CheckSink& sink, const std::filesystem::path& scratch) {
     std::vector<HolderText> again;
     LoadReport readAgain;
     sink.Check(WriteHolderFile(scratch, true, "staff", &second).ok() &&
-                   ReadStoreTexts(scratch, seal, &again, &readAgain) == StoreRead::Read && again.size() == 1 &&
+                   ReadStoreTexts(scratch, &again, &readAgain) && again.size() == 1 &&
                    again[0].text == second,
                "disk: a second write replaces the file whole");
 
@@ -395,7 +393,7 @@ void DiskCases(CheckSink& sink, const std::filesystem::path& scratch) {
 
     std::vector<HolderText> none;
     LoadReport missing;
-    sink.Check(ReadStoreTexts(scratch / "nowhere", seal, &none, &missing) == StoreRead::Read && none.empty() &&
+    sink.Check(ReadStoreTexts(scratch / "nowhere", &none, &missing) && none.empty() &&
                    missing.problems.empty(),
                "disk: a missing folder is read as an empty store");
 
@@ -403,7 +401,7 @@ void DiskCases(CheckSink& sink, const std::filesystem::path& scratch) {
                "disk: the hand-written fixtures are written");
     std::vector<HolderText> skipped;
     LoadReport skipReport;
-    sink.Check(ReadStoreTexts(scratch, seal, &skipped, &skipReport) == StoreRead::Read && skipped.empty() &&
+    sink.Check(ReadStoreTexts(scratch, &skipped, &skipReport) && skipped.empty() &&
                    ReportHas(skipReport, "bad name: not a valid group name, file skipped") &&
                    ReportHas(skipReport, "abc: not a 32 hex player id, file skipped"),
                "disk: a bad group name and a bad player id are skipped with their problems");

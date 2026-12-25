@@ -987,10 +987,6 @@ msgstr "[[Continue anyway]]"
 msgid "Copied"
 msgstr "[[Copied]]"
 
-#, c-format
-msgid "Copied: %2$s. They do not apply to %1$s, the server this PC hosts."
-msgstr "[[Copied: %2$s. They do not apply to %1$s, the server this PC hosts.]]"
-
 msgid "Copy"
 msgstr "[[Copy]]"
 
@@ -1399,10 +1395,6 @@ msgstr "[[How you see the plates over others. Off: hides them all on your screen
 msgid "I am stuck"
 msgstr "[[I am stuck]]"
 
-#, c-format
-msgid "If you take them, whatever has been made in %s since is kept there, renamed with .replaced and the date."
-msgstr "[[If you take them, whatever has been made in %s since is kept there, renamed with .replaced and the date.]]"
-
 msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
 msgstr "[[In Open mic, how loud you must be to be heard. Set it just above the noise in your room.]]"
 
@@ -1411,10 +1403,6 @@ msgstr "[[In front of me]]"
 
 msgid "In the world"
 msgstr "[[In the world]]"
-
-#, c-format
-msgid "In use: %s."
-msgstr "[[In use: %s.]]"
 
 msgid "It stalks you; the other players see a harmless copy."
 msgstr "[[It stalks you; the other players see a harmless copy.]]"
@@ -1580,10 +1568,6 @@ msgstr "[[Money]]"
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr "[[More custom content is offered: pause menu > Players > Custom content]]"
 
-#, c-format
-msgid "Moved before, and there only as an old copy: %s. Its bans are in force; its rights are not."
-msgstr "[[Moved before, and there only as an old copy: %s. Its bans are in force; its rights are not.]]"
-
 msgid "Multiplayer cancelled: you left the world."
 msgstr "[[Multiplayer cancelled: you left the world.]]"
 
@@ -1604,29 +1588,8 @@ msgstr "[[Multivoid]]"
 msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr "[[Multivoid %1$s b%2$d%3$s%4$s]]"
 
-#, c-format
-msgid "Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes to it are not saved."
-msgstr "[[Multivoid can read its folder beside your saves but cannot write to it: %s. What is there is used, and changes to it are not saved.]]"
-
-msgid "Multivoid cannot make or read its folder beside your saves, and it has no folder of its own: nothing is saved."
-msgstr "[[Multivoid cannot make or read its folder beside your saves, and it has no folder of its own: nothing is saved.]]"
-
-#, c-format
-msgid "Multivoid cannot make or read its folder beside your saves, so it uses the mod's folder instead: %s."
-msgstr "[[Multivoid cannot make or read its folder beside your saves, so it uses the mod's folder instead: %s.]]"
-
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "[[Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.]]"
-
-#, c-format
-msgid "Multivoid could not write to %s, so the rights are still not used."
-msgstr "[[Multivoid could not write to %s, so the rights are still not used.]]"
-
-msgid "Multivoid files"
-msgstr "[[Multivoid files]]"
-
-msgid "Multivoid keeps its settings, bans and rights beside your saves, one set for every install on this PC."
-msgstr "[[Multivoid keeps its settings, bans and rights beside your saves, one set for every install on this PC.]]"
 
 msgid "Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept."
 msgstr "[[Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept.]]"
@@ -1804,10 +1767,6 @@ msgstr "[[Not connected to the host.]]"
 
 msgid "Not enough space."
 msgstr "[[Not enough space.]]"
-
-#, c-format
-msgid "Not in use: %s."
-msgstr "[[Not in use: %s.]]"
 
 msgid "Not now"
 msgstr "[[Not now]]"
@@ -2265,9 +2224,6 @@ msgstr "[[Server list unreachable: hosting by address.]]"
 msgid "Server password"
 msgstr "[[Server password]]"
 
-msgid "Server rights"
-msgstr "[[Server rights]]"
-
 #, c-format
 msgid "Server setting changed: %1$s is now %2$s."
 msgstr "[[Server setting changed: %1$s is now %2$s.]]"
@@ -2424,9 +2380,6 @@ msgstr "[[Spawned %d.]]"
 msgid "Speakers"
 msgstr "[[Speakers]]"
 
-msgid "Start fresh"
-msgstr "[[Start fresh]]"
-
 msgid "Started."
 msgstr "[[Started.]]"
 
@@ -2459,9 +2412,6 @@ msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
 
 msgid "Take back what I gave"
 msgstr "[[Take back what I gave]]"
-
-msgid "Take them at the next start"
-msgstr "[[Take them at the next start]]"
 
 #, c-format
 msgid "Taken back what you gave %s, who may still use cheats: the permission files allow it."
@@ -2852,10 +2802,6 @@ msgid "The language of the mod's texts. Automatic follows the game's language. A
 msgstr "[[The language of the mod's texts. Automatic follows the game's language. A change applies at once.]]"
 
 #, c-format
-msgid "The mod cannot tell whether the rights of server %s were made on this PC."
-msgstr "[[The mod cannot tell whether the rights of server %s were made on this PC.]]"
-
-#, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgstr[0] "[[The mod was updated: %u of your bags came back empty. The host keeps your old profile.]]"
@@ -2939,27 +2885,14 @@ msgstr "[[The report could not be made.]]"
 msgid "The report holds your position in the world."
 msgstr "[[The report holds your position in the world.]]"
 
+msgid "The rights are not read: the server folder's `home` file cannot be compared with this PC. Delete that file, then /mv reload."
+msgstr "[[The rights are not read: the server folder's `home` file cannot be compared with this PC. Delete that file, then /mv reload.]]"
+
 msgid "The rights could not be marked as made on this PC, so nothing was changed."
 msgstr "[[The rights could not be marked as made on this PC, so nothing was changed.]]"
 
 msgid "The rights file cannot be read, so nothing is given."
 msgstr "[[The rights file cannot be read, so nothing is given.]]"
-
-msgid "The rights here are an old copy, because the folder beside your saves cannot be read. Nothing was changed."
-msgstr "[[The rights here are an old copy, because the folder beside your saves cannot be read. Nothing was changed.]]"
-
-msgid "The rights here are an old copy, from the mod's folder, so nothing is given."
-msgstr "[[The rights here are an old copy, from the mod's folder, so nothing is given.]]"
-
-#, c-format
-msgid "The rights of server %s were made on another PC."
-msgstr "[[The rights of server %s were made on another PC.]]"
-
-msgid "The rights of this server are not in use until you answer the question about them, so nothing is given."
-msgstr "[[The rights of this server are not in use until you answer the question about them, so nothing is given.]]"
-
-msgid "The rights of this server are not in use yet. Answer the question on the Players page first."
-msgstr "[[The rights of this server are not in use yet. Answer the question on the Players page first.]]"
 
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "[[The same colour as a code, such as #FF8900. Empty is the default colour.]]"
@@ -3075,10 +3008,6 @@ msgstr "[[This copy of the mod carries no signature of a Multivoid release. A bu
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "[[This event can wreck a save, so only a Ctrl combination can be bound to it.]]"
 
-#, c-format
-msgid "This install had others, and they are not in use: %s."
-msgstr "[[This install had others, and they are not in use: %s.]]"
-
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr "[[This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it.]]"
 
@@ -3164,9 +3093,6 @@ msgstr "[[Tidy up turns the lines that are not in use into comments.]]"
 msgid "Time speeds up while sleeping"
 msgstr "[[Time speeds up while sleeping]]"
 
-msgid "To use the others, close the game and copy them over."
-msgstr "[[To use the others, close the game and copy them over.]]"
-
 msgid "Too far away to place this."
 msgstr "[[Too far away to place this.]]"
 
@@ -3244,12 +3170,6 @@ msgstr "[[Untested game version]]"
 msgid "Until someone lifts it"
 msgstr "[[Until someone lifts it]]"
 
-msgid "Until you use them, only you may run commands. Bans and mutes stay in force."
-msgstr "[[Until you use them, only you may run commands. Bans and mutes stay in force.]]"
-
-msgid "Until you use them, the rights stay as they were last read. Bans and mutes stay in force."
-msgstr "[[Until you use them, the rights stay as they were last read. Bans and mutes stay in force.]]"
-
 msgid "Up to 1 GB"
 msgstr "[[Up to 1 GB]]"
 
@@ -3272,13 +3192,6 @@ msgstr "[[Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s.
 
 msgid "Use the 3D printer"
 msgstr "[[Use the 3D printer]]"
-
-msgid "Use them"
-msgstr "[[Use them]]"
-
-#, c-format
-msgid "Used from the mod's folder: %1$s. That folder: %2$s."
-msgstr "[[Used from the mod's folder: %1$s. That folder: %2$s.]]"
 
 msgid "Voice activation level"
 msgstr "[[Voice activation level]]"
@@ -3639,10 +3552,6 @@ msgstr "[[Your address]]"
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "[[Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address.]]"
 
-#, c-format
-msgid "Your answer could not be saved in %s, so nothing was changed. Multivoid asks again later."
-msgstr "[[Your answer could not be saved in %s, so nothing was changed. Multivoid asks again later.]]"
-
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "[[Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world.]]"
 
@@ -3722,9 +3631,6 @@ msgstr "[[Your server closed when you left the world. Host again from the menu.]
 #, c-format
 msgid "Your setting for players' cheats now decides for %s."
 msgstr "[[Your setting for players' cheats now decides for %s.]]"
-
-msgid "Your settings, bans and rights beside the saves are gone. This install still has the ones from before the move."
-msgstr "[[Your settings, bans and rights beside the saves are gone. This install still has the ones from before the move.]]"
 
 msgid "Your turn on this board has ended."
 msgstr "[[Your turn on this board has ended.]]"
@@ -4042,27 +3948,6 @@ msgstr "[[Mute]]"
 msgctxt "button"
 msgid "Open Settings"
 msgstr "[[Open Settings]]"
-
-#, c-format
-msgctxt "data_folder"
-msgid "bans and rights of server %s"
-msgstr "[[bans and rights of server %s]]"
-
-msgctxt "data_folder"
-msgid "bans and rights of your servers"
-msgstr "[[bans and rights of your servers]]"
-
-msgctxt "data_folder"
-msgid "players seen before"
-msgstr "[[players seen before]]"
-
-msgctxt "data_folder"
-msgid "remembered servers"
-msgstr "[[remembered servers]]"
-
-msgctxt "data_folder"
-msgid "settings"
-msgstr "[[settings]]"
 
 msgctxt "downloaded files"
 msgid "Clear"
