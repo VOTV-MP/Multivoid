@@ -7,7 +7,7 @@
 //   puzzlesolve, puzzleflood -- beside the drill's broken generator the client solves its panel and presses
 //           Activate, or sends a burst of inputs that the host takes at its rate.
 //   upgrade[red], upgraderepair[red|lossred] -- installs the host hands the client, a repair after one (grid_drill_upgrade.h).
-//   page -- the client clicks a breaker on the computer's page and walks away: the host takes that press and
+//   page -- the client clicks a breaker on the computer's page and leaves it: the host takes that press and
 //           refuses one clicked from out of reach (grid_drill_page.h).
 //   join -- the host breaks the drill's generator as it hosts; the joiner must find the blackout and its puzzle.
 //   lockout, lockjoin, red, puzzlered -- the desk virus's 60 s lockout, at world-ready or during the join; the controls.

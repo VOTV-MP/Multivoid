@@ -39,6 +39,9 @@ constexpr float kAwayReachCm = 150.f;
 constexpr int   kAwayDeadlineS = 110;
 // Out of the host's reach of the computer, its pads for the target's size and the puppet's lag included (some 12 m).
 constexpr float kAwayUU = 2000.f;
+// A walker this far from the computer has left it: its click is with the host, and the way out may be placed. The page
+// waits some 10 s at the least, too short for the stairs and the doors on foot.
+constexpr float kLeftUU = 500.f;
 constexpr uint64_t kOpenBoundMs = 15000;
 // The page's delay is at most 25 s; this says only that no press ever followed the click.
 constexpr uint64_t kPressBoundMs = 60000;
@@ -51,6 +54,7 @@ uint64_t g_legMs = 0;
 uint64_t g_sent0 = 0;
 uint8_t  g_maskBefore = 0;
 std::shared_ptr<DR::BackgroundWalk> g_away;
+bool     g_placing = false;  // the walk away has left the computer: its next walk takes the director's stage
 R::InstanceOffset g_downWidget{L"breakerComp_down"};  // ui_laptop_C
 R::InstanceOffset g_gamemode{L"gamemode"};            // ui_breakerComp_C, set as the widget is built
 
@@ -67,6 +71,12 @@ void Go(Leg l) {
 void StopWalk() {
     if (g_away && g_away->state.load() == 0) DR::CancelBackgroundWalk(*g_away);
     g_away.reset();
+    g_placing = false;
+}
+
+void WalkAway(bool fromHere) {
+    g_away = DR::StartBackgroundWalk({PN::kKPPSpawnX, PN::kKPPSpawnY, PN::kKPPSpawnZ}, kAwayReachCm, kAwayDeadlineS,
+                                     false, nullptr, false, fromHere);
 }
 
 void End() {
@@ -114,6 +124,20 @@ bool ReadDistToComputer(void* player, float& uu) {
     return true;
 }
 
+// The walk away starts on foot; once the player has left the computer it goes on as a staged walk, which the director
+// places at the KPP anchor. One walk ends before the next begins, since both hold the same keys.
+void LeaveComputer(void* player) {
+    if (!g_away) return;
+    float dist = 0.f;
+    if (!g_placing) {
+        if (!ReadDistToComputer(player, dist) || dist <= kLeftUU) return;
+        g_placing = true;
+        if (g_away->state.load() == 0) DR::CancelBackgroundWalk(*g_away);
+    } else if (g_away->goal.walkFromHere && g_away->state.load() != 0) {
+        WalkAway(/*fromHere=*/false);
+    }
+}
+
 }  // namespace
 
 PageState PageTick(void* player) {
@@ -158,16 +182,14 @@ PageState PageTick(void* player) {
         }
         UE_LOGI("[GRID-DRILL] client: clicked the download breaker on the page %s", g_far ? "from out of reach"
                                                                                            : "at the computer");
-        if (!g_far) {
-            g_away = DR::StartBackgroundWalk({PN::kKPPSpawnX, PN::kKPPSpawnY, PN::kKPPSpawnZ}, kAwayReachCm,
-                                             kAwayDeadlineS, false, nullptr, false, /*walkFromHere=*/true);
-        }
+        if (!g_far) WalkAway(/*fromHere=*/true);
         Go(Leg::Press);
         break;
     }
     case Leg::Press: {
         // The press follows the page's delay; the near click's walk goes on until it does.
         if (coop::power_panel::ClientPressesSent() == g_sent0) {
+            LeaveComputer(player);
             if (now - g_legMs > kPressBoundMs) Abandon("no press followed the click on the page");
             break;
         }
