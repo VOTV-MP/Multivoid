@@ -473,6 +473,10 @@ msgid "%s server list address is not valid"
 msgstr "[[%s server list address is not valid]]"
 
 #, c-format
+msgid "%s's game"
+msgstr "[[%s's game]]"
+
+#, c-format
 msgid "%s, unsigned build"
 msgstr "[[%s, unsigned build]]"
 

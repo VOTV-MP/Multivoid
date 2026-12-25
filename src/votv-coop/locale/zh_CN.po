@@ -579,6 +579,11 @@ msgstr "%s 现在帮你管理游戏。"
 msgid "%s server list address is not valid"
 msgstr "%s 服务器列表的地址无效"
 
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "%s's game"
+msgstr "%s 的游戏"
+
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "%s, unsigned build"

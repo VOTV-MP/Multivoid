@@ -23,8 +23,8 @@ namespace coop::host_start {
 uint16_t PlayerListenPort();
 
 // The name a hosted game is listed by when its host typed none: "<nick>'s game", or "Multivoid game" with no nickname or with
-// Show my name in server lists off, so the name does not carry it. Read where a host starts, so a change of the row reaches
-// the next game hosted. Any thread.
+// Show my name in server lists off, so the name does not carry it; both in the host's language, and listed as the host reads them.
+// Read where a host starts, so a change of the row or the language reaches the next game hosted. Any thread.
 std::string DerivedName();
 
 // The boot selftest of that name, with the row on and off. Logs `host_start name selftest: 3/3 PASS` or FAIL.

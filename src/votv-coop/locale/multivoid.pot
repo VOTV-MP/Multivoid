@@ -582,6 +582,11 @@ msgstr ""
 msgid "%s server list address is not valid"
 msgstr ""
 
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "%s's game"
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "%s, unsigned build"

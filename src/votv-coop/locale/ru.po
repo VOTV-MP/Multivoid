@@ -595,6 +595,11 @@ msgstr "%s теперь помогает вести игру."
 msgid "%s server list address is not valid"
 msgstr "Адрес списка серверов %s недействителен"
 
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "%s's game"
+msgstr "Игра %s"
+
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "%s, unsigned build"
