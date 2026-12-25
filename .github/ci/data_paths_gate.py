@@ -55,7 +55,7 @@ EXE_PATH_FILES = {
     "ue_wrap/core/paths.cpp": "ExeDir itself",
     "loader/cppmod_entry.cpp": "the scan for an older mod DLL beside the exe",
     "harness/sdk_check.cpp": "the compatibility report's exe line",
-    "ue_wrap/core/reflection.cpp": "LogGameVersion, the exe's file version",
+    "ue_wrap/core/reflection_health.cpp": "LogGameVersion, the exe's file version",
 }
 
 EXE_DIR_CALL = re.compile(r"\bExeDir\s*\(")

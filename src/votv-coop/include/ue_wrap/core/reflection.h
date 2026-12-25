@@ -33,6 +33,8 @@ bool IsResolved();
 
 // The resolved ProcessEvent, for the detour to trampoline through (0 until Resolve succeeds).
 uintptr_t ProcessEventAddr();
+// The address of FName::ToString, 0 while unresolved.
+uintptr_t FNameToStringAddr();
 
 // Call a UFunction on `object` through UObject::ProcessEvent. `params` points to the function's
 // parameter struct (inputs in, outputs and the return written back), nullptr for a

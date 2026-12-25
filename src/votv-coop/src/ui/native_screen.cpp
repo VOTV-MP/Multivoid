@@ -67,7 +67,7 @@ void* ReadPtr(void* base, int32_t off) {
 
 // A sub-screen donor is read off the switcher's own child list: FindObjectByClass returns a
 // different non-CDO instance (a WidgetBlueprint's widget-tree template is not named Default__, so
-// the CDO skip in reflection.cpp keeps it), and every donor field read through it is null.
+// the CDO skip in reflection_find.cpp keeps it), and every donor field read through it is null.
 void* SwitcherChild(void* switcher, const wchar_t* className) {
     const int32_t n = U::ChildCount(switcher);
     for (int32_t i = 0; i < n && i < 64; ++i) {

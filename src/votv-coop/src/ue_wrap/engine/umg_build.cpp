@@ -43,7 +43,7 @@ void* Resolve(FnCache& c) {
     c.ptr = R::FindFunction(k, c.fn);
     if (!c.ptr)
         UE_LOGE("umg: %ls::%ls unresolved -- FindFunction matches the OWNING class only "
-                "(reflection.cpp:493); is this the right owner after a recook?", c.cls, c.fn);
+                "(reflection_find.cpp); is this the right owner after a recook?", c.cls, c.fn);
     return c.ptr;
 }
 
