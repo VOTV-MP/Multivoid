@@ -187,7 +187,8 @@ void TickActing(coop::net::Session& s) {
     }
     if (!g_rest.Tick()) return Overdue("the rest after its act", RestMs());
     Part p;
-    if (!ReadPart(kMouse, p) || Cm(p.at, g_act.From()) < kMovedCm)
+    // In the rest arm a throw that goes nowhere, as one aimed down at the desk, leaves a rest to compare all the same.
+    if (!ReadPart(kMouse, p) || (ArmNow() != Arm::Rest && Cm(p.at, g_act.From()) < kMovedCm))
         return Finish(RV::Outcome::Invalid, "the client's act did not move the mouse");
     UE_LOGI("pc-parts-drill: client moved the mouse %.0f cm", Cm(p.at, g_act.From()));
     Acted(s);
