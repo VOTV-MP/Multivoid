@@ -51,7 +51,7 @@
 #include "coop/player/stat_orders.h"  // an admin's orders to a player's stats: the kept session, the tokens answered Left
 #include "coop/voice/voice_chat.h"
 #include "coop/element/bind_wait.h"  // OnSlotLeft / Clear: the messages held for a deferred bind
-#include "coop/props/host_spawn_watcher.h"  // HOST mirror of those ambient spawner outputs (the pinecone scare)
+#include "coop/props/host_spawn_watcher.h"  // the host's queued births
 #include "coop/props/prop_drop_intent.h"  // client-place -> host-auth keyed-prop DROP INTENT
 #include "coop/cheats/cheat_request.h"  // the host's cheat tools, and a player's request for one
 #include "coop/cheats/cheat_run.h"      // the creatures guests asked for
@@ -229,7 +229,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::rig_verdict::Rearm();  // a drill that restarts after this says its own verdict, after the probes said theirs
     coop::prop_drop_intent::Reset();  // clear the client park set + pending places
     coop::prop_spawn_authoring::Reset();  // drop the menu bracket + the resolved spawn verbs
-    coop::host_spawn_watcher::OnDisconnect();  // drop the ambient-prop death-watch list
+    coop::host_spawn_watcher::OnDisconnect();  // drop the queued births and the session pointer
     coop::kerfur_convert::OnDisconnect();  // clear the open conversion verbs
     coop::kerfur_form_assembler::OnDisconnect();  // dump the containment SUMMARY (always)
     // The session's hold on the script gate ends with the session's state here -- the one release path,

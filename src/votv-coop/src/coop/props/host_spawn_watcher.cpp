@@ -22,23 +22,18 @@
 #include "coop/props/remote_prop_spawn.h"
 #include "coop/session/host_world_settle.h"  // Settled: the host's start-up births are not live edits
 #include "coop/shots/shot_rows.h"            // HasShowCopy: a shot actor the watchers are cued to, never expressed
-#include "coop/props/join_membership_sweep.h"  // the join claim and sweep
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"  // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/container_inventory.h"  // IsContainer (a tracked container still owes its contents)
 #include "ue_wrap/actors/prop.h"            // IsDescendantOfProp (the keyed-prop gate for the Q-menu seam)
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/core/types.h"       // FTransform (the reflected SpawnTransform param layout)
 #include "ue_wrap/core/ufunction_hook.h"  // the FinishSpawningActor Func patch, the keyed spawn seam
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
-#include <cmath>          // asin/atan2 for the FQuat -> FRotator conversion
 #include <cstdint>
-#include <string>
 #include <unordered_set>
 #include <vector>
 
@@ -47,14 +42,11 @@ namespace {
 
 namespace P  = ue_wrap::profile;
 namespace R  = ue_wrap::reflection;
-namespace GT = ue_wrap::game_thread;
 namespace PT = coop::prop_element_tracker;
 
-UE_FACT_FN(kRowBeginDeferredSpawn, "host_spawn_watcher", L"GameplayStatics",
-           L"BeginDeferredActorSpawnFromClass", Declared);
 UE_FACT_FN(kRowFinishSpawningActor, "host_spawn_watcher", L"GameplayStatics", L"FinishSpawningActor", Declared);
 
-// The atomic session pointer: the POST observer is registered once but fires for the session
+// The atomic session pointer: the finish hook is patched once but fires for the session's
 // lifetime, and the harness re-stores the boot-lifetime pointer through the install.
 std::atomic<coop::net::Session*> g_session{nullptr};
 
@@ -62,170 +54,17 @@ inline coop::net::Session* LoadSession() {
     return g_session.load(std::memory_order_acquire);
 }
 
-// Resolved-once dependencies; object-array entries do not unload in the shipped engine.
-ue_wrap::facts::Resolved g_beginDeferredFn;
-int32_t g_classParamOff     = -1;   // ActorClass UClass* param
-int32_t g_returnParamOff     = -1;   // ReturnValue AActor* param
-int32_t g_xformParamOff      = -1;   // the SpawnTransform param, the spawn pose; the actor is not positioned yet at the POST
-ue_wrap::facts::Resolved g_finishSpawnFn;  // FinishSpawningActor, the keyed sandbox-menu seam
-int32_t g_finishReturnOff    = -1;       // FinishSpawningActor ReturnValue (the finished actor)
-bool    g_observerRegistered = false;  // also the permanent give-up latch
-bool    g_classesResolved    = false;
+bool g_installDone = false;  // the one install attempt is spent
 
-// The ambient-prop class set (the pinecone spawner's outputs), resolved from the profile's
-// mirror class list. Exact-pointer matched: these are leaf classes with no in-scope
-// subclasses, so a hierarchy walk is unnecessary.
-void* g_propClasses[ue_wrap::profile::name::kAmbientPropSpawnMirrorClassesSize] = {};
-
-bool IsMirroredPropClass(void* cls) {
-    if (!cls) return false;
-    for (void* c : g_propClasses) {
-        if (c && c == cls) return true;
-    }
-    return false;
-}
-
-// The death-watch for the mirrored transient props. A pinecone self-expires through its
-// lifespan (an engine destroy; the spawner-spawned actor has no observable blueprint destroy),
-// so each broadcast prop is liveness-checked and a destroy for its eid emitted the tick its
-// actor dies. Game thread only, guarded on the producer side by the POST's game-thread gate.
-struct WatchedProp {
-    void*    actor       = nullptr;
-    int32_t  internalIdx = -1;   // captured live -> IsLiveByIndex without deref
-    uint32_t eid         = 0;    // PropDestroy identity (key=None)
-};
-std::vector<WatchedProp> g_watched;
-// The cap is a runaway backstop: pinecones spawn on a random multi-second interval and expire
-// after minutes, so only a handful are live at once. A shed entry silently loses that prop's
-// despawn, hence the warning on overflow.
-constexpr size_t kMaxWatched = 256;
-
-void WatchSpawnedProp(void* actor, uint32_t eid) {
-    if (!actor || eid == 0 || eid == coop::element::kInvalidId) return;
-    const int32_t idx = R::InternalIndexOf(actor);
-    if (idx < 0) return;
-    for (auto& w : g_watched) {
-        if (w.eid == eid) { w.actor = actor; w.internalIdx = idx; return; }
-    }
-    if (g_watched.size() >= kMaxWatched) {
-        UE_LOGW("host_spawn_watcher: watch cap %zu hit -- shedding eid=%u (its despawn is lost)",
-                kMaxWatched, g_watched.front().eid);
-        g_watched.erase(g_watched.begin());
-    }
-    g_watched.push_back(WatchedProp{actor, idx, eid});
-}
-
-// The owner POST observer on the deferred spawn, peer-symmetric: the ambient set is an owner
-// effect, since the pinecone spawner anchors at the local player's camera, so each peer rolls
-// its own forest drops and broadcasts them, the firefly authority shape on the prop spawn
-// pipeline. It fires for every deferred spawn (NPCs, lightning, every prop), filtered fast by
-// an exact class-pointer match against the small ambient set before any actor dereference.
-void OnSpawnPost(void* /*self*/, void* /*function*/, void* params) {
-    if (!params || g_classParamOff < 0 || g_returnParamOff < 0 || g_xformParamOff < 0) return;
-
-    // Any connected peer broadcasts its own ambient spawns, the owner effect. The mirror-scope
-    // check kills the echo: a wire mirror is spawned through this same UFunction by the spawn
-    // receiver, and this POST fires inside that call, before the actor exists to carry a mirror
-    // mark.
-    auto* s = LoadSession();
-    if (!s || !s->connected()) return;
-    if (coop::prop_echo_suppress::InMirrorSpawnScope()) return;
-
-    void* actorClass = *reinterpret_cast<void**>(
-        reinterpret_cast<uint8_t*>(params) + g_classParamOff);
-    // The ambient-prop mirror (the pinecone, stick and crystal spawner output, a keyless spawn).
-    // Fast-reject everything else by exact class-pointer compare before any actor dereference.
-    // Pile and clump grabs do not come through here: their deferred spawn is EX_CallMath, invisible
-    // to this ProcessEvent hook, and they sync through the use-press and held-edge seams instead.
-    if (!IsMirroredPropClass(actorClass)) return;  // fast reject (exact pointer compares)
-
-    void* actor = *reinterpret_cast<void**>(
-        reinterpret_cast<uint8_t*>(params) + g_returnParamOff);
-    if (!actor || !R::IsLive(actor)) return;               // spawn failed / dead
-
-    // Dedupe: if this actor is already a tracked prop Element (an unexpected overlap with the
-    // keyed init-observer path, or a double POST) skip; never broadcast two eids for one actor.
-    // The processed-init mark below also makes a later init POST on this actor a no-op.
-    if (PT::GetPropElementIdForActor(actor) != coop::element::kInvalidId) return;
-
-    const std::wstring cls = R::ClassNameOf(actor);
-
-    // Mint the keyless prop Element (a None key, so the eid is the cross-peer identity, the trash
-    // clump precedent) and the init dedupe latch. Marking the init processed here is deliberate
-    // double-broadcast prevention: these classes' init is blueprint-internal and never fires our
-    // init POST observer, so it is a no-op today; if a recook ever made one observable, the latch
-    // makes the init POST skip rather than double-send.
-    PT::MarkProcessedInit(actor);
-    PT::MarkPropElement(actor, L"", cls, PT::EnrollSource::kExpressSeam);
-    const coop::element::ElementId eid = PT::GetPropElementIdForActor(actor);
-    if (eid == coop::element::kInvalidId) {
-        UE_LOGW("host_spawn_watcher: MarkPropElement gave kInvalidId for '%ls' -- "
-                "skipping PropSpawn (Registry full?)", cls.c_str());
-        return;
-    }
-
-    coop::net::PropSpawnPayload p{};
-    p.className.len = 0;
-    for (size_t i = 0; i < cls.size() && i < 63; ++i)
-        p.className.data[p.className.len++] = static_cast<char>(cls[i]);
-    p.key.len      = 0;   // key=None: the eid is the identity
-    p.propName.len = 0;   // these classes carry their own mesh (no list_props row)
-
-    // Read the spawn-transform param, not the actor's location: at the deferred-spawn POST the
-    // actor exists but is not yet positioned (the transform is applied by the later finish, the
-    // deferred two-step), so it sits at the origin until then, and a location read mirrored the
-    // prop to the world origin. The wrapper's FTransform is the reflected param layout,
-    // static-asserted, so the type-safe cast avoids hand-offset slips. Pure reads, thread-safe.
-    const auto* xt = reinterpret_cast<const ue_wrap::FTransform*>(
-        reinterpret_cast<const uint8_t*>(params) + g_xformParamOff);
-    p.locX   = xt->TX; p.locY = xt->TY; p.locZ = xt->TZ;
-    p.scaleX = xt->SX; p.scaleY = xt->SY; p.scaleZ = xt->SZ;
-    // Quaternion to rotator in degrees, the standard engine conversion.
-    const float qx = xt->RotX, qy = xt->RotY, qz = xt->RotZ, qw = xt->RotW;
-    const float sinp  = 2.f * (qw * qy - qz * qx);
-    const float sinpc = sinp > 1.f ? 1.f : (sinp < -1.f ? -1.f : sinp);
-    constexpr float kRadToDeg = 57.29577951308232f;
-    p.rotPitch = std::asin(sinpc) * kRadToDeg;
-    p.rotYaw   = std::atan2(2.f * (qw * qz + qx * qy), 1.f - 2.f * (qy * qy + qz * qz)) * kRadToDeg;
-    p.rotRoll  = std::atan2(2.f * (qw * qx + qy * qz), 1.f - 2.f * (qx * qx + qy * qy)) * kRadToDeg;
-    p.chipType = 0;       // not trash
-    // Single-player parity: the mirror spawns simulating, so it drops under the client's own
-    // physics (the local fall is intentionally not synced). No heavy, frozen, static or sleep
-    // reads: the spawner output is a fresh falling prop, and those bools may not be initialised
-    // yet before the finish.
-    p.physFlags = coop::net::propspawn_flags::kSimulatePhysics;
-    p.initLinVelX = p.initLinVelY = p.initLinVelZ = 0.f;
-    p.initAngVelX = p.initAngVelY = p.initAngVelZ = 0.f;
-    p.elementId = static_cast<uint32_t>(eid);
-
-    if (s->SendPropSpawn(p)) {
-        // No save record: these ambient mirrors are broadcast KEYLESS (the eid is the identity, a
-        // few lines up), and a record is addressed by Key. Nothing to carry either way -- a
-        // spawner's fresh prop has no save state yet.
-        UE_LOGI("host_spawn_watcher: MIRROR ambient spawn cls='%ls' eid=%u at (%.0f,%.0f,%.0f) "
-                "-- client spawns + drops it under local physics",
-                cls.c_str(), p.elementId, p.locX, p.locY, p.locZ);
-    } else {
-        UE_LOGW("host_spawn_watcher: SendPropSpawn failed for '%ls' eid=%u (channel busy?) -- "
-                "client missed this spawn; despawn-watch still armed", cls.c_str(), p.elementId);
-    }
-    // Self-claim (an open connect-snapshot bracket must not sweep our fresh prop) and enrol the
-    // death-watch for the lifespan expiry or consumption despawn.
-    coop::join_membership_sweep::RecordClaimIfTracking(actor);
-    WatchSpawnedProp(actor, p.elementId);
-}
-
-// The keyed spawn seam, a Func patch on the finish. A ProcessEvent POST observer here caught
-// only the dispatched route (the sandbox menu, the toolgun); the drop and quick-slot place
-// run the inventory's EX_CallMath finish, invisible to a POST observer, so drops waited for
-// the safety census. The Func patch funnels every dispatch route, the pile-thunk precedent,
-// and strictly supersedes the observer. The callback only enqueues: at the finish's return
-// inside the take verb the key is still the placeholder (the load restores the saved key
-// after the finish; the take bracket exists for exactly this), and the hand's view actor has
-// not yet been written to the held slot, which the hand exclusion below needs. The drain, next
-// pump tick, adopts once the whole blueprint call has completed. One express attempt per
-// entry (the express latches the processed-init mark on first touch); a still-unkeyed actor
-// falls to the safety census.
+// The keyed spawn seam, a Func patch on the finish. A ProcessEvent observer sees only the dispatched
+// route (the sandbox menu, the toolgun); the drop and quick-slot place run the inventory's EX_CallMath
+// finish, invisible to it. The Func patch funnels every dispatch route, the pile-thunk precedent. The
+// callback only enqueues: at the finish's return inside the take verb the key is still the placeholder
+// (the load restores the saved key after the finish; the take bracket exists for exactly this), and the
+// hand's view actor has not yet been written to the held slot, which the hand exclusion below needs. The
+// drain, next pump tick, adopts once the whole blueprint call has completed. One express attempt per
+// entry (the express latches the processed-init mark on first touch); a still-unkeyed actor falls to
+// the safety census.
 struct PendingFinishedSpawn {
     void*   actor = nullptr;
     int32_t idx   = -1;
@@ -344,108 +183,27 @@ void RegisterFamily(FamilyIsClassFn isClass, FamilyBirthFn onBirth, FamilyDrainF
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (g_observerRegistered) return;
+    if (g_installDone) return;
 
-    // Throttle a retry to about once a second of the pump while GameplayStatics, or an ambient-prop
-    // class the lane mirrors, does not resolve: a class miss walks the whole array.
+    // Throttle a retry to about once a second of the pump while GameplayStatics does not resolve: a
+    // class miss walks the whole array.
     static int s_retry = 0;
     if (s_retry > 0) { --s_retry; return; }
+    if (!R::FindClass(P::name::GameplayStaticsClass)) { s_retry = 60; return; }
+    g_installDone = true;  // one attempt with the class there: a miss past this point is permanent
 
-    if (!g_beginDeferredFn) {
-        void* gsCls = R::FindClass(P::name::GameplayStaticsClass);
-        if (!gsCls) { s_retry = 60; return; }
-        g_beginDeferredFn = ue_wrap::facts::Resolve(kRowBeginDeferredSpawn);
-        if (!g_beginDeferredFn) {
-            UE_LOGW("host_spawn_watcher: %ls.%ls not found -- disabled for process lifetime",
-                    kRowBeginDeferredSpawn.Class(), kRowBeginDeferredSpawn.Name());
-            g_observerRegistered = true;  // permanent give-up latch (don't re-walk)
-            return;
-        }
-        g_classParamOff  = R::FindParamOffset(g_beginDeferredFn.Fn(), L"ActorClass");
-        g_returnParamOff = R::FindParamOffset(g_beginDeferredFn.Fn(), L"ReturnValue");
-        g_xformParamOff  = R::FindParamOffset(g_beginDeferredFn.Fn(), L"SpawnTransform");
-        if (g_classParamOff < 0 || g_returnParamOff < 0 || g_xformParamOff < 0) {
-            UE_LOGW("host_spawn_watcher: BeginDeferred ActorClass@%d ReturnValue@%d SpawnTransform@%d not found -- disabled",
-                    g_classParamOff, g_returnParamOff, g_xformParamOff);
-            g_observerRegistered = true;
-            return;
-        }
-        // The finish, the keyed sandbox-spawn seam on the same GameplayStatics class. Non-fatal if
-        // missing: the keyless pinecone detector on the deferred spawn is independent and still
-        // installs.
-        g_finishSpawnFn = ue_wrap::facts::Resolve(kRowFinishSpawningActor);
-        if (g_finishSpawnFn) {
-            g_finishReturnOff = R::FindParamOffset(g_finishSpawnFn.Fn(), L"ReturnValue");
-            if (g_finishReturnOff < 0) {
-                UE_LOGW("host_spawn_watcher: FinishSpawningActor ReturnValue param not found -- Q-menu keyed sync disabled");
-                g_finishSpawnFn = {};
-            }
-        } else {
-            UE_LOGW("host_spawn_watcher: FinishSpawningActor UFunction not found -- Q-menu keyed sync disabled");
-        }
-    }
-
-    // Resolve the ambient-prop classes. A partial result is fine (unresolved slots stay null and
-    // never match); retry until all bind, since they load on gameplay-level entry.
-    if (!g_classesResolved) {
-        size_t resolved = 0;
-        for (size_t i = 0; i < P::name::kAmbientPropSpawnMirrorClassesSize; ++i) {
-            if (!g_propClasses[i])
-                g_propClasses[i] = R::FindClass(P::name::kAmbientPropSpawnMirrorClasses[i]);
-            if (g_propClasses[i]) ++resolved;
-        }
-        if (resolved < P::name::kAmbientPropSpawnMirrorClassesSize) {
-            s_retry = 60;
-            return;  // wait for the full set before going live (no partial coverage)
-        }
-        g_classesResolved = true;
-    }
-
-    if (!GT::RegisterPostObserver(g_beginDeferredFn, &OnSpawnPost)) {
-        UE_LOGE("host_spawn_watcher: RegisterPostObserver FAILED (observer table full?) -- disabled");
-        g_observerRegistered = true;  // give up (don't retry a full table forever)
+    const ue_wrap::facts::Resolved finishFn = ue_wrap::facts::Resolve(kRowFinishSpawningActor);
+    if (!finishFn || R::FindParamOffset(finishFn.Fn(), L"ReturnValue") < 0) {
+        UE_LOGW("host_spawn_watcher: FinishSpawningActor or its ReturnValue not found -- the world's births are "
+                "not expressed at their finish");
         return;
     }
-    // The keyed spawn seam, the finish Func patch, non-fatal: the keyless pinecone detector above
-    // is independent, so a failure here leaves it working. It catches every dispatch route: the
-    // menu and toolgun route the old observer covered, and the EX_CallMath take route (the drop,
-    // the quick-slot place, the inventory drop) it could never see.
-    if (g_finishSpawnFn) {
-        if (ue_wrap::ufunction_hook::InstallPostHook(g_finishSpawnFn, &OnFinishSpawnFunc)) {
-            UE_LOGI("host_spawn_watcher: FinishSpawningActor Func-patched "
-                    "(keyed spawn seam, all dispatch routes -- drop/place spawns adopt next tick)");
-        } else {
-            UE_LOGW("host_spawn_watcher: FinishSpawningActor Func patch FAILED (table full?) "
-                    "-- keyed spawn seam off (pinecone keyless detector still active)");
-        }
+    if (!ue_wrap::ufunction_hook::InstallPostHook(finishFn, &OnFinishSpawnFunc)) {
+        UE_LOGW("host_spawn_watcher: FinishSpawningActor Func patch FAILED (table full?) -- keyed spawn seam off");
+        return;
     }
-    g_observerRegistered = true;
-    UE_LOGI("host_spawn_watcher: POST observer registered on %ls @ %p "
-            "(ActorClass@%d, ReturnValue@%d, %zu ambient-prop classes resolved)",
-            kRowBeginDeferredSpawn.Name(), g_beginDeferredFn.Fn(),
-            g_classParamOff, g_returnParamOff,
-            P::name::kAmbientPropSpawnMirrorClassesSize);
-}
-
-void TickWatchedProps(coop::net::Session* s) {
-    // Mutates the game-thread-only watch list and sends destroys. The caller is the pump on the
-    // game thread, asserted locally so a future off-thread call site is caught at the boundary.
-    // Peer-symmetric: each peer death-watches the ambient props it broadcast, and the watch list
-    // only ever holds own spawns.
-    UE_ASSERT_GAME_THREAD("host_spawn_watcher::TickWatchedProps");
-    if (!s || !s->connected() || g_watched.empty()) return;
-    for (size_t i = 0; i < g_watched.size();) {
-        WatchedProp& w = g_watched[i];
-        if (R::IsLiveByIndex(w.actor, w.internalIdx)) { ++i; continue; }
-        // The actor died (the lifespan expired, or it was consumed): despawn the mirror.
-        coop::net::PropDestroyPayload dp{};
-        dp.key.len   = 0;        // key=None: eid-only
-        dp.elementId = w.eid;
-        s->SendPropDestroy(dp);
-        UE_LOGI("host_spawn_watcher: watched ambient prop eid=%u died -> PropDestroy (despawn mirror)",
-                w.eid);
-        g_watched.erase(g_watched.begin() + i);
-    }
+    UE_LOGI("host_spawn_watcher: FinishSpawningActor Func-patched "
+            "(keyed spawn seam, all dispatch routes -- drop/place spawns adopt next tick)");
 }
 
 // A birth this host simulates -- a spawn-menu prop in mid-air, a forage drop, a prop built from a
@@ -573,17 +331,10 @@ void ArmSpawnRecord(bool on) {
 
 bool SpawnSent(uint32_t eid) { return g_spawnSent.count(eid) != 0; }
 bool SpawnRefused(uint32_t eid) { return g_spawnRefused.count(eid) != 0; }
-
-bool Watches(uint32_t eid) {
-    for (const WatchedProp& w : g_watched)
-        if (w.eid == eid) return true;
-    return false;
-}
 }  // namespace dev
 
 
 void OnDisconnect() {
-    g_watched.clear();
     g_pendingFinished.clear();
     g_session.store(nullptr, std::memory_order_release);
 }

@@ -318,7 +318,7 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
 
 void InstallExSpawnCatch() {
     // Idempotent per UFunction and callback inside the hook install; it chains after any other
-    // Func thunk on the same UFunction (the trash collect's ambient-prop observer), and both fire.
+    // Func thunk on the same UFunction (the trash collect's re-pile patch), and both fire.
     if (ue_wrap::ufunction_hook::InstallPostHook(ue_wrap::facts::Resolve(kRowBeginDeferredSpawn),
                                                  &OnBeginDeferredExSpawn)) {
         UE_LOGI("npc-sync[births]: live -- every creature born in the host's game is enrolled at the next pump, "

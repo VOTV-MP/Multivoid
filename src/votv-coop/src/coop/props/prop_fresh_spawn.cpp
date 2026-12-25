@@ -109,9 +109,8 @@ void* Materialize(const coop::net::PropSpawnPayload& payload, int senderSlot,
     xform.SY = payload.scaleY;
     xform.SZ = payload.scaleZ;
     // Phase 1: the deferred spawn, an uninitialised actor. The mirror-spawn scope: this UFunction
-    // call dispatches through ProcessEvent, so the ambient broadcaster's spawn POST observer fires
-    // inside it, before the actor exists to be marked a mirror; the scope is its re-entrancy guard
-    // (see prop_echo_suppress.h).
+    // call dispatches through ProcessEvent, so the spawn watchers run inside it, before the actor
+    // exists to be marked a mirror; the scope tells them so (see prop_echo_suppress.h).
     constexpr uint8_t kAlwaysSpawn = 1;
     void* spawned = nullptr;
     {
@@ -225,25 +224,6 @@ void* Materialize(const coop::net::PropSpawnPayload& payload, int senderSlot,
         ue_wrap::container_inventory::ClearLoot(ue_wrap::container_inventory::InventoryOf(spawned));
     UE_LOGI("remote_prop::OnSpawn: spawned %p of '%ls' at (%.1f, %.1f, %.1f)",
             spawned, classW.c_str(), payload.locX, payload.locY, payload.locZ);
-    // Ambient owner-effect mirrors (the pinecone, stick and crystal): the native prop
-    // self-expires by the spawner's lifespan, and the mirror's despawn normally arrives through
-    // the owner's death-watch destroy, but an owner that disconnects would leave the mirror
-    // orphaned forever. So the mirror gets its own lifespan, longer than the native one, so the
-    // wire destroy wins in the normal case and an orphan self-reaps.
-    if (payload.key.len == 0) {
-        for (size_t i = 0; i < P::name::kAmbientPropSpawnMirrorClassesSize; ++i) {
-            if (classW != P::name::kAmbientPropSpawnMirrorClasses[i]) continue;
-            if (!ue_wrap::engine::SetActorLifeSpan(spawned, 900.f)) {
-                static bool s_said = false;   // GT-only path (event drain)
-                if (!s_said) {
-                    s_said = true;
-                    UE_LOGW("remote_prop::OnSpawn: Actor.SetLifeSpan did not run -- "
-                            "ambient-mirror orphan backstop disabled");
-                }
-            }
-            break;
-        }
-    }
     // Stamp the trash variant and keep the mirror clump from self-converting. The wire chipType,
     // read off the held clump at grab time, is authoritative for the variant; chipPiles are not
     // co-located cross-peer (the spawner places them with the unseeded RNG and the client boots a

@@ -241,9 +241,8 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
     ue_wrap::FVector loc{};
     if (!E::TryGetActorLocation(puppetActor, loc)) return;   // retried next tick: the puppet is not placed yet
     const ue_wrap::FRotator rot{};
-    // The begin dispatches through ProcessEvent, so the spawn observers (the ambient broadcaster's among
-    // them, which a held pinecone, stick or crystal passes) run inside it, before the actor exists to be
-    // marked; the mirror-spawn scope tells them it is a display's.
+    // The begin dispatches through ProcessEvent, so the spawn watchers run inside it, before the actor
+    // exists to be marked; the mirror-spawn scope tells them it is a display's.
     void* actor = nullptr;
     {
         coop::prop_echo_suppress::ScopedMirrorSpawn mirrorScope;

@@ -48,9 +48,10 @@ registries say so as such a registration takes its slot (`game_thread: the obser
 never fire`); an actor's end of play has its native seam, `ue_wrap/engine/actor_end_play`. `[V]`
 
 The same `GameplayStatics` function is in both lists. `BeginDeferredActorSpawnFromClass` reaches
-`ProcessEvent` from a spawner's native caller and is `EX_CallMath` from a Blueprint graph; the pile
-grab's clump spawn logged zero fires on an observer that fires for every pinecone. "Catches it
-for the spawner, so catches it for the clump" is a category error. `[V]`
+`ProcessEvent` from a native or reflected caller, as a spawn the mod makes itself does, and is
+`EX_CallMath` from a Blueprint graph: the pile grab's clump spawn logged zero fires on an observer of
+it. "It fires for a spawn of ours, so it fires for the game's" is a category error. `[V]` The forest
+spawners' own drops logged none either. `[?]`
 
 ## The seams
 

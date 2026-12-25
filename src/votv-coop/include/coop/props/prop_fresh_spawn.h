@@ -3,9 +3,8 @@
 //
 // ONE concept: the deferred-spawn pipeline for a wire-expressed prop with no local match --
 //   BeginDeferredActorSpawnFromClass -> claim -> setKey(wire key) BEFORE Finish -> SP-parity
-//   identity row write -> echo-suppress mark -> FinishSpawningActor -> ambient-mirror lifespan
-//   backstop -> trash variant stamp -> SP-parity physics -> mirror bind + key index +
-//   defer-hide.
+//   identity row write -> echo-suppress mark -> FinishSpawningActor -> trash variant stamp ->
+//   SP-parity physics -> mirror bind + key index + defer-hide.
 // The RECEIVER half -- dedup, converge and fuzzy binding -- stays in remote_prop_spawn.cpp.
 // Call sites: remote_prop_spawn::OnSpawn's no-match tail; remote_prop::OnConvert reaches it
 // through OnSpawn (skipBind=true, binds E itself).

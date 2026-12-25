@@ -2,7 +2,7 @@
 // rejoins alone, and the host's removals of it must reach that client too. Each thing is made on the route its lane records
 // as the host's own: two anchored hooks (the adopted table), the night eyes made with a client there and a second pair made
 // with the host alone (the owner-entity list), a plain wisp far from every player at night (the NPC table), a pinecone (the
-// spawn death-watch), a found dingus (the found set) and a whiteboard the host has a pen down on (the device claims). The
+// world prop lane), a found dingus (the found set) and a whiteboard the host has a pen down on (the device claims). The
 // second hook ends while the rejoiner loads. Run as the config row host_keep_drill says; the judge is the rejoined client,
 // and a time bound says INVALID only. Game thread.
 

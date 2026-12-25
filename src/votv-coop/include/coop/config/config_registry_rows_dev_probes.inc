@@ -1,6 +1,6 @@
 // coop/config/config_registry_rows_dev_probes.inc -- the [dev] diagnostic probes and censuses that sat
-// together in the dev row list, moved in their order: the place/birth key probe, the spawn match probe, the lifetime trace, the pinecone and
-// store readouts, the hotbar icon readout, the heap, drone and pile probes, the performance probe and its
+// together in the dev row list, moved in their order: the place/birth key probe, the spawn match probe, the lifetime
+// trace, the store readout, the hotbar icon readout, the heap, drone and pile probes, the performance probe and its
 // variants, the light probes and census, the script gate log, the RNG roll census and the leak probe. Included by
 // config_registry_rows_dev.inc where they stood, so each row keeps its place in every expansion of the list. The
 // entry forms are config_registry_rows.inc's.
@@ -45,8 +45,6 @@ CFG_FLAG(spawn_match_probe, "spawn_match_probe", "dev", false, nullptr,
     "destroy landing on an adopted actor. Walks the whole object array per fuzzy spawn while on.")
 CFG_FLAG(eid_lifetime_trace, "eid_lifetime_trace", "dev", false, nullptr,
     "Diagnostic trace: entity-id lifetimes (mint/adopt/destroy).")
-CFG_FLAG(pinecone_probe, "pinecone_probe", "dev", false, nullptr,
-    "Diagnostic probe: pinecone prop behavior.")
 CFG_FLAG(live_store_readout, "live_store_readout", "dev", false, nullptr,
     "Diagnostic readout: the live GObjStack container store.")
 CFG_FLAG(hotbar_icon_probe, "hotbar_icon_probe", "dev", false, "VOTVCOOP_HOTBAR_ICON_PROBE",

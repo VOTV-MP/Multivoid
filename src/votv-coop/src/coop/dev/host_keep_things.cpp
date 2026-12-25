@@ -19,7 +19,6 @@
 #include "coop/player/players_registry.h"  // Local, Puppet, kMaxPeers
 #include "coop/player/remote_player.h"
 #include "coop/props/dingus_sync.h"
-#include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/props/prop_snapshot.h"  // IsBracketClosed: a joiner's snapshot is over
@@ -200,7 +199,7 @@ bool Holds(int t) {
     case kEyerAlone: return coop::owner_entity_sync::dev::OwnedSeq(m.raw) != 0;
     case kWisp: return coop::npc_sync::GetNpcIdForActor(m.raw) != EL::kInvalidId;
     case kBoard: return !m.key.empty() && DO::HolderOf(Widen(m.key).c_str()) == 0;
-    case kPine: return PineEid() != 0 && coop::host_spawn_watcher::dev::Watches(PineEid());
+    case kPine: return PineEid() != 0;
     default:    return !m.key.empty() && coop::dingus_sync::dev::FoundHas(Widen(m.key));
     }
 }
@@ -467,14 +466,13 @@ void RemoveThings() {
 }
 
 // The witness cup goes only once every word the two removals could cause is behind the host: both actors are dead (the
-// hook's end is handed out at the next tick's drain), the pinecone's lane row is spent and its element reaped. Its destroy
+// hook's end is handed out at the next tick's drain), and the pinecone's element is reaped. Its destroy
 // rides the same ordered lane, so the client that no longer holds it has had whatever was sent about the other two.
 void RemovingStep() {
     const bool hookDone = !g_made[kHook].staged || !g_made[kHook].ref.Alive();
     const bool pineDone = !g_made[kPine].staged ||
                           (!g_made[kPine].ref.Alive() &&
-                           (!g_pineRemoved || (!coop::host_spawn_watcher::dev::Watches(g_pineRemoved) &&
-                                               !EL::Registry::Get().Get(g_pineRemoved))));
+                           (!g_pineRemoved || !EL::Registry::Get().Get(g_pineRemoved)));
     if (!hookDone || !pineDone) {
         if (Elapsed(kSightBound))
             HostSaysInvalid(std::string("the host's own removal did not finish: ") + (hookDone ? "pinecone" : "hook"));

@@ -198,20 +198,6 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);
 
-// The transient physics props the host's ambient spawners materialise through
-// BeginDeferredActorSpawnFromClass whose own Init is BP-internal (EX_LocalVirtualFunction, past
-// the ProcessEvent detour). The spawn call is observable, so coop/host_spawn_watcher catches it at
-// the BeginDeferred POST seam, mirrors the prop host-to-client through the PropSpawn pipeline
-// (keyless, eid-routed) and death-watches its SetLifeSpan(600) expiry. Exact-pointer matched leaf
-// classes. Local fall physics diverges per peer by design.
-inline constexpr const wchar_t* kAmbientPropSpawnMirrorClasses[] = {
-    L"prop_food_pinecone_C",  // the scare: spawns high, drops, bounces, rolls / lies
-    L"prop_stick_C",          // pineconeSpawner forage branch
-    L"prop_crystal_C",        // pineconeSpawner forage branch
-};
-inline constexpr size_t kAmbientPropSpawnMirrorClassesSize =
-    sizeof(kAmbientPropSpawnMirrorClasses) / sizeof(kAmbientPropSpawnMirrorClasses[0]);
-
 inline constexpr const wchar_t* BeginDeferredSpawnFn = L"BeginDeferredActorSpawnFromClass";
 inline constexpr const wchar_t* FinishSpawningActorFn = L"FinishSpawningActor";
 

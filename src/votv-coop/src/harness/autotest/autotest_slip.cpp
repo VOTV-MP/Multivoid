@@ -202,8 +202,8 @@ Watch WatchFor(int ms) {
 // on the RISING edge of `dead` and disarms on the falling one, so a latched flag means the next
 // real death produces no edge, never arms, and net_pump's !ArmedForThisDeath() branch tears the
 // session down. The drill would leave the process unable to survive a death. The peel goes too:
-// E::SpawnActor runs the keyed spawn seam, which is OWNER-SYMMETRIC (host_spawn_watcher.h), so an
-// abandoned fixture is adopted and broadcast to the other peer.
+// E::SpawnActor runs the keyed spawn seam (host_spawn_watcher.h), so on the host an abandoned fixture
+// is adopted and broadcast to the other peer.
 void TearDown(ue_wrap::CachedObjRef& peel) {
     auto report = std::make_shared<int>(0);   // bit 0 = dead cleared, 1 = woken, 2 = peel destroyed
     void* p = peel.Get();

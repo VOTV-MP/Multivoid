@@ -379,8 +379,8 @@ void Install(coop::net::Session* session) {
 
     // The Func patch on BeginDeferredActorSpawnFromClass, so the clump's chipPile spawn (an
     // EX_CallMath, invisible to ProcessEvent) is caught. Its own latch, retried until
-    // GameplayStatics resolves; host_spawn_watcher's observer on the same UFunction is a separate
-    // mechanism, and the forwarder is transparent.
+    // GameplayStatics resolves; the other hooks on the same UFunction are separate mechanisms, and
+    // the forwarder is transparent.
     if (!g_repileThunkInstalled) {
         const ue_wrap::facts::Resolved bdFn = ue_wrap::facts::Resolve(kRowBeginDeferredSpawn);
         if (bdFn) {
