@@ -153,7 +153,6 @@ uint8_t g_putBackPlate = 0;
 uint32_t g_putBackEid = 0;
 uint32_t g_putBackHintedEid = 0;
 uint32_t g_answers[8] = {};   // the drill's read: op 5 answers seen, by CoverReason
-uint32_t g_lastTakeOffEid = 0;
 uint32_t g_clientPlateDestroys = 0;
 uint32_t g_deskStatesApplied = 0;
 
@@ -458,11 +457,8 @@ void OnState(const coop::net::CoverPayload& p) {
     if (!IsClient()) return;
     if (p.op == N::kCoverOpAnswer) {
         if (p.bits < sizeof(g_answers) / sizeof(g_answers[0])) ++g_answers[p.bits];
-        if (p.eid && p.bits == static_cast<uint8_t>(N::CoverReason::Ok)) g_lastTakeOffEid = p.eid;
-        if (p.eid && p.index < N::kCoverDeskPanels)
-            UE_LOGI("cover_sync: CLIENT the host took plate %u off -- its prop eid %u lies where the plate was", p.index, p.eid);
-        else UE_LOGI("cover_sync: CLIENT the host answered this player's ask of %hs %u: %hs",
-                     p.what == N::kCoverDesk ? "plate" : "station", p.index, ReasonName(p.bits));
+        UE_LOGI("cover_sync: CLIENT the host answered this player's ask of %hs %u: %hs",
+                p.what == N::kCoverDesk ? "plate" : "station", p.index, ReasonName(p.bits));
         // The answer to the put-back asked a moment ago: a refusal for a prop already shown it is not shown again.
         const bool putBack = g_putBackPending && p.what == N::kCoverDesk && p.index == g_putBackPlate;
         if (putBack) g_putBackPending = false;
@@ -490,8 +486,6 @@ void OnState(const coop::net::CoverPayload& p) {
 }
 
 uint32_t AnswersSeen(uint8_t reason) { return reason < sizeof(g_answers) / sizeof(g_answers[0]) ? g_answers[reason] : 0; }
-
-uint32_t LastTakeOffEid() { return g_lastTakeOffEid; }
 
 uint32_t DeskStatesApplied() { return g_deskStatesApplied; }
 

@@ -6434,7 +6434,7 @@ struct CoverPayload {
     uint8_t  index;  // ops 1-3, 5: the plate; a station: its place in the gamemode's list
     uint8_t  bits;   // op 0 desk: plates on in bits 0-3, unbolted in bits 4-7; op 0 station and op 4: bit 0 open;
                      // op 1: bit 0 the plate unbolted, as the sender wants it; op 5: a CoverReason
-    uint32_t eid;    // op 3: the plate prop's element id; op 5: the plate the host spawned, 0 when refused
+    uint32_t eid;    // op 3: the plate prop's element id; 0 in the other ops
 };
 static_assert(sizeof(CoverPayload) == 8, "CoverPayload must be 8 bytes");
 // A fire extinguisher's foam (FireExtState, FireExtIntent).

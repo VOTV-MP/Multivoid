@@ -3,7 +3,8 @@
 //
 // The host changes a plate and the first station's door before the client's world is up (arm `join`). The client walks to
 // the desk with the director and, at each arm, acts as a player does and judges its own copy: `unbolt`, `stale` (the same
-// unbolt asked again: Already, the plate stays), `takeoff`, `carried` (a put-back of a prop nobody carried back is refused),
+// unbolt asked again: Already, the plate stays), `takeoff` (the plate comes into the hand), `carried` (let go by the
+// game's drop, a put-back of a prop nobody carried back is refused),
 // `putback` (the prop carried to its lid is eaten); then, placed by the game's teleport beside the station, `door` and
 // `reach` (a desk ask from out of reach
 // is answered OutOfReach and changes nothing). After each arm the client tells the host what its copy shows and the host
@@ -23,10 +24,13 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/aimed_grab.h"
+#include "coop/dev/drill_peer.h"
 #include "coop/net/protocol.h"
 #include "coop/element/registry.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/hand_give.h"
 #include "coop/props/prop_drive_stream.h"
+#include "coop/props/prop_hold.h"
 #include "coop/session/teleport_client.h"
 #include "coop/props/join_membership_sweep.h"
 #include "coop/session/host_world_settle.h"
@@ -281,6 +285,27 @@ bool HostChange() {
     });
 }
 
+// The host's own sight of the let-go: the client's hold on the plate first, then, once the client says it has let go, no
+// hold on it.
+bool HostSeesLetGo() {
+    const auto hold = [] {  // 1 held, 0 not, -1 no plate prop here
+        return OnGameThreadValue([] {
+            void* const prop = PlateProp();
+            if (!prop) return -1;
+            return coop::prop_hold::WhoHolds(prop, 0) != coop::prop_hold::Holder::None ? 1 : 0;
+        });
+    };
+    if (!PS::WaitFor("the host to see the client's hold on the plate", kWalkBound, [&] { return hold() == 1; })) return false;
+    PS::Mark("hold_seen");
+    std::string word;
+    if (!PS::WaitFor("the host to see the client let the plate go", kWalkBound,
+                     [&] { return PS::Peek("let_go", word) && hold() == 0; }))
+        return false;
+    UE_LOGI("cover: the host saw the client let the plate go");
+    PS::Mark("release_seen");
+    return true;
+}
+
 void RunHost(bool measure) {
     if (!WaitHostReady()) return;
     if (measure) cover_measure::Start();
@@ -290,16 +315,18 @@ void RunHost(bool measure) {
     if (!HostArm("join", kBits | kOpened)) return;
     if (measure) cover_measure::Census();
     if (!PS::Await("client_at_desk", kWalkBound)) return;
-    if (!HostArm("unbolt", kBits) || !HostArm("stale", kBits) || !HostArm("takeoff", kBits | kProps) ||
+    if (!HostArm("unbolt", kBits) || !HostArm("stale", kBits) || !HostArm("takeoff", kBits | kProps) || !HostSeesLetGo() ||
         !HostArm("carried", kBits | kProps) || !HostArm("putback", kBits | kProps))
         return;
     if (!PS::Await("client_at_station", kStagedWalkBound)) return;
     if (!HostArm("door", kBits | kOpened) || !HostArm("reach", kBits)) return;
     std::string word;
     if (!PS::AwaitText("client_done", word, kStepBound) || word != "ok") return;
+    std::string refusedAs;
+    PS::Peek("carried_reason", refusedAs);
     RV::Say(kTag, RV::Outcome::Pass,
-            "the join, an unbolt, a repeated unbolt, a take-off, a put-back, a refused put-back, a door and an out-of-reach "
-            "ask held on both peers");
+            "the join, an unbolt, a repeated unbolt, a take-off, a put-back, a refused put-back (%s), a door and an "
+            "out-of-reach ask held on both peers", refusedAs.c_str());
 }
 
 // ---- the client ----------------------------------------------------------------------------------------------------
@@ -400,16 +427,34 @@ bool ArmStale() {
     });
 }
 
+bool HeldHere(void* prop) {
+    ue_wrap::engine::MainPlayerGrabState gs{};
+    return prop && ue_wrap::engine::ReadMainPlayerGrabState(coop::players::Registry::Get().Local(), gs) &&
+           (gs.grabbingActor == prop || gs.holdingActor == prop);
+}
+
 bool ArmTakeOff() {
     static uint32_t refused0 = 0;
+    static uint64_t mark = 0;
     return ClientArm("takeoff", [](std::string& why) {
         refused0 = Refusals();
+        mark = coop::dev::drill_peer::LogSize();
         SetLooking(Desk(), 0);
         return PressE(Desk()) || (why = "the E press did not run", false);
     }, [](std::string& why) {
         if (Refusals() > refused0) { why = "the host refused the take-off of plate 0"; return Judge::Fail; }
+        const uint32_t eid = coop::hand_give::dev::LastGiveEid();
+        char needle[48];
+        std::snprintf(needle, sizeof(needle), "hand_give: eid=%u", eid);
+        std::string line;
+        if (eid == 0 || !coop::dev::drill_peer::LineSince(mark, needle, line)) return Judge::Pending;
+        if (line.find("taken into the hand") == std::string::npos) {
+            const size_t from = line.find("hand_give:");
+            why = "the plate prop was given and not taken: " + line.substr(from == std::string::npos ? 0 : from);
+            return Judge::Fail;
+        }
         const Snap s = Read();
-        return !On(s, 0) && s.props >= 1 && CS::LastTakeOffEid() != 0 ? Judge::Pass : Judge::Pending;
+        return !On(s, 0) && s.props >= 1 && HeldHere(PlateProp()) ? Judge::Pass : Judge::Pending;
     });
 }
 
@@ -425,17 +470,36 @@ void* FreeCopy(uint32_t eid) {
     return !coop::prop_drive_stream::IsParked(prop) && E::IsActorRootSimulatingPhysics(prop) ? prop : nullptr;
 }
 
-// A put-back asked for a plate prop nobody has carried back: refused, and the plate stays off. Asked of the take-off's own
-// prop, which the arm before left on its lid, before anything carries it. The host refuses it as a prop still fresh on its lid
-// (Busy) or, once it has fallen off, as not on the lid (OutOfReach); any other answer, NotHeld included, is a wrong refusal.
-// The hold test (NotHeld) is not judged by any arm: it needs the host's own player to hold the prop.
+bool WalkBackFromDesk();
+bool LaneArmed() { return OnGameThreadValue([] { return CS::PlateArmed(0); }); }
+
+// A put-back asked for a plate prop nobody has carried back: refused, and the plate stays off. The take-off's own prop is
+// carried back from the desk and let go by the game's own drop, and asked for once the host has seen the let-go. The host
+// refuses it as a prop still fresh (Busy) or as not on the lid (OutOfReach); any other answer, NotHeld included, is a wrong
+// refusal. The hold test (NotHeld) is not judged by any arm: it needs the host's own player to hold the prop.
 bool ArmCarried() {
     static uint32_t busy0 = 0, reach0 = 0, other0 = 0;
-    return ClientArm("carried", [](std::string& why) {
+    static const char* refusedAs = "";
+    if (!OnGameThreadValue([] { return HeldHere(PlateProp()); })) {
+        RV::Say(kTag, RV::Outcome::Invalid, "carried: the plate prop is not held after the take-off");
+        return false;
+    }
+    if (!WalkBackFromDesk() || !PS::WaitFor("the lane to arm the plate prop", 20, [] { return LaneArmed(); })) return false;
+    if (!PS::Await("hold_seen")) return false;
+    if (!OnGameThreadValue([] {
+            return coop::director::CallOnPlayer(coop::players::Registry::Get().Local(), L"dropGrabObject") &&
+                   !HeldHere(PlateProp());
+        })) {
+        RV::Say(kTag, RV::Outcome::Invalid, "carried: the game's drop did not run");
+        return false;
+    }
+    PS::Mark("let_go");
+    if (!PS::Await("release_seen")) return false;
+    const bool held = ClientArm("carried", [](std::string& why) {
         busy0 = Seen(N::CoverReason::Busy);
         reach0 = Seen(N::CoverReason::OutOfReach);
         other0 = Seen(N::CoverReason::NotHeld) + Seen(N::CoverReason::NoStation);
-        const uint32_t eid = CS::LastTakeOffEid();
+        const uint32_t eid = coop::hand_give::dev::LastGiveEid();
         if (eid == 0 || On(Read(), 0) || !PlateProp()) { why = "no plate prop of the take-off, or plate 0 is on"; return false; }
         return CS::DrillAsk(N::kCoverOpPutBack, N::kCoverDesk, 0, 0, eid) || (why = "the ask was not sent", false);
     }, [](std::string& why) {
@@ -444,17 +508,15 @@ bool ArmCarried() {
             why = "the put-back of a prop nobody holds was refused for the wrong reason (not Busy or OutOfReach)";
             return Judge::Fail;
         }
-        return Seen(N::CoverReason::Busy) > busy0 || Seen(N::CoverReason::OutOfReach) > reach0 ? Judge::Pass : Judge::Pending;
+        if (Seen(N::CoverReason::Busy) > busy0) refusedAs = "Busy";
+        else if (Seen(N::CoverReason::OutOfReach) > reach0) refusedAs = "OutOfReach";
+        else return Judge::Pending;
+        UE_LOGI("cover: the put-back of the plate let go was refused: %s", refusedAs);
+        return Judge::Pass;
     });
+    if (held) PS::Mark("carried_reason", refusedAs);
+    return held;
 }
-
-bool HeldHere(void* prop) {
-    ue_wrap::engine::MainPlayerGrabState gs{};
-    return prop && ue_wrap::engine::ReadMainPlayerGrabState(coop::players::Registry::Get().Local(), gs) &&
-           (gs.grabbingActor == prop || gs.holdingActor == prop);
-}
-
-bool LaneArmed() { return OnGameThreadValue([] { return CS::PlateArmed(0); }); }
 
 // Before each grab try: the director walks the client to a NavMesh point about 120 cm from the prop copy's current pose, on
 // the side toward the client, and the player turns to face it, so the aim fan starts within arm's reach and in view. A prop no
@@ -529,8 +591,7 @@ bool GrabPlateProp(uint32_t eid) {
 // The held prop carried beyond the lane's arming distance from its plate: the lane's own line (the prop in this player's hand,
 // off its lid) is the readiness event. A grab that already holds it there needs no walk; otherwise the director walks the
 // player back from the desk, still holding it.
-bool CarryPlateAway() {
-    if (PS::WaitFor("the lane to arm the plate prop", 3, [&] { return LaneArmed(); }, false)) return true;
+bool WalkBackFromDesk() {
     ue_wrap::FVector me{}, plate{}, away{};
     const bool read = OnGameThreadValue([&] {
         void* const mesh = AD::PlateMesh(Desk(), 0);
@@ -544,18 +605,24 @@ bool CarryPlateAway() {
         return true;
     });
     if (!read) {
-        RV::Say(kTag, RV::Outcome::Invalid, "putback: the player or plate 0 did not read");
+        RV::Say(kTag, RV::Outcome::Invalid, "the player or plate 0 did not read");
         return false;
     }
-    if (!WalkNear("a place back from the signal desk", away, 150.f)) return false;
-    return PS::WaitFor("the lane to arm the plate prop", 20, [&] { return LaneArmed(); });
+    return WalkNear("a place back from the signal desk", away, 150.f);
+}
+
+bool CarryPlateAway() {
+    if (PS::WaitFor("the lane to arm the plate prop", 3, [&] { return LaneArmed(); }, false)) return true;
+    return WalkBackFromDesk() && PS::WaitFor("the lane to arm the plate prop", 20, [&] { return LaneArmed(); });
 }
 
 // The prop carried back to its lid, still held: the plate is on and the prop gone, from a CoverState applied after the
 // prop's destroy (its destroy and the state ride different lanes, so never judged in the gap). A hold that drops on the way
 // is INVALID: the arm measures the put-back, not the hold.
 bool ArmPutBack() {
-    if (!GrabPlateProp(CS::LastTakeOffEid()) || !CarryPlateAway()) return false;
+    const bool held = OnGameThreadValue([] { return HeldHere(PlateProp()); });
+    if (!held && !GrabPlateProp(coop::hand_give::dev::LastGiveEid())) return false;
+    if (!CarryPlateAway()) return false;
     static bool s_gone = false;
     static uint32_t s_statesAtGone = 0;
     return ClientArm("putback", [](std::string& why) {

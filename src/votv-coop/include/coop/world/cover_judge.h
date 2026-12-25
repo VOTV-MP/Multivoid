@@ -9,10 +9,10 @@ struct CoverPayload;
 
 namespace coop::cover_judge {
 
-// HOST, once: a slot that leaves is owed no answer, and its queued asks are dropped.
+// HOST, once: the queued asks of a slot that leaves are dropped.
 void Install();
 
-// HOST, per frame: the answers owed, the fresh plate props tended, the queued asks judged, the doors sent.
+// HOST, per frame: the fresh plate props tended, the queued asks judged.
 void Tick();
 
 // HOST: a client's ask, queued for its judge.
@@ -32,7 +32,7 @@ void OnDoorFinished(void* gen);
 bool IsFresh(void* actor);
 bool AnyFresh();
 
-// Session end: the queued asks, the answers owed and the sent records are cleared.
+// Session end: the queued asks and the sent records are cleared.
 void OnDisconnect();
 
 }  // namespace coop::cover_judge

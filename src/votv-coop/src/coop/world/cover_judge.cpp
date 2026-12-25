@@ -17,6 +17,7 @@
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/props/hand_give.h"
 #include "coop/props/prop_hold.h"
 #include "coop/world/cover_shared.h"
 #include "ue_wrap/actors/item_spawn.h"
@@ -94,14 +95,13 @@ void SendDoor(int index, bool open, int slot) {
     Send(p, slot);
 }
 
-// An ask's answer to its sender: the verdict in `bits`, and a granted take-off's prop in `eid`.
-void Answer(int slot, uint8_t what, uint8_t index, N::CoverReason why, uint32_t eid = 0) {
+// An ask's answer to its sender: the verdict in `bits`.
+void Answer(int slot, uint8_t what, uint8_t index, N::CoverReason why) {
     N::CoverPayload p{};
     p.op = N::kCoverOpAnswer;
     p.what = what;
     p.index = index;
     p.bits = static_cast<uint8_t>(why);
-    p.eid = eid;
     Send(p, slot);
 }
 
@@ -110,16 +110,8 @@ bool EyeOf(int slot, ue_wrap::FVector& eye) {
     return rp.valid() && rp.TryGetEyePosition(eye);
 }
 
-// A granted take-off's answer waits for its prop's element id, which the spawn seam gives it after the spawn returns.
-struct Owed {
-    int slot = -1;
-    uint8_t plate = 0;
-    ue_wrap::CachedObjRef prop;
-    uint64_t since = 0;
-};
-std::vector<Owed> g_owed;
-// A granted take-off's prop, born on its lid, falls off it by its own physics and can brush the lid again until its asker
-// picks it up by hand, as any prop. As the desk's own panelTakeoff waits for the prop's end-overlap, the host's desk does
+// A granted take-off's prop, born on its lid, falls off it by its own physics and can brush the lid again until its
+// asker's hold arrives. As the desk's own panelTakeoff waits for the prop's end-overlap, the host's desk does
 // not set that prop back until it has been seen off its lid in a hold: panelTakeoff is held while it is fresh, and the
 // desk's set-back is refused for it at the gate, since an end-overlap of another actor clears the flag between ticks.
 struct Fresh {
@@ -170,28 +162,8 @@ void TendFresh() {
     if (!g_fresh.empty() && desk) AD::WriteTakeoff(desk, true);
 }
 
-// Each tick while a take-off's answer is owed: the prop's element id is given by the spawn seam after the spawn returns,
-// and nothing else announces it here, so it is read until it binds or the prop is gone (2 s).
-void PayOwed() {
-    const uint64_t now = NowMs();
-    for (size_t i = 0; i < g_owed.size();) {
-        Owed& o = g_owed[i];
-        void* const prop = o.prop.Get();
-        const EL::ElementId eid = prop ? EL::Registry::Get().EidForActor(prop) : EL::kInvalidId;
-        if (eid == EL::kInvalidId && prop && now - o.since < 2000) {
-            ++i;
-            continue;
-        }
-        // The plate did come off: the asker is told so (Ok); a prop whose id never bound is said in the log, not as a refusal.
-        Answer(o.slot, N::kCoverDesk, o.plate, N::CoverReason::Ok, eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid));
-        UE_LOGI("cover_sync: HOST slot %d's plate %u is prop eid %u -- answered%hs", o.slot, o.plate,
-                eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid), eid == EL::kInvalidId ? " (no element id bound)" : "");
-        g_owed.erase(g_owed.begin() + static_cast<std::ptrdiff_t>(i));
-    }
-}
-
 // A take-off: the plate off on the host's desk, and its prop the host's, spawned where the plate was, so every peer
-// has it. The asker picks it up by hand, as any prop; no hold is handed to it.
+// has it. The caller gives it to the asker's hand, as the game's own take-off puts it in the taker's.
 void* TakeOff(void* desk, uint8_t plate, uint8_t bits) {
     void* const mesh = AD::PlateMesh(desk, plate);
     // The plate's prop class is loaded when this host has not: a plate no one has taken off is not a prop yet.
@@ -260,11 +232,8 @@ void JudgeDesk(const Ask& a) {
         const bool ok = reach && PlateLoose(bits, plate) && PlateOn(bits, plate) && !busy;
         void* const prop = ok ? TakeOff(desk, plate, bits) : nullptr;
         if (prop) {
-            g_owed.emplace_back();
-            g_owed.back().slot = a.slot;
-            g_owed.back().plate = plate;
-            g_owed.back().prop.Set(prop);
-            g_owed.back().since = NowMs();
+            Answer(a.slot, N::kCoverDesk, plate, N::CoverReason::Ok);
+            coop::hand_give::Give(static_cast<uint8_t>(a.slot), prop);
             g_fresh.emplace_back();
             g_fresh.back().prop.Set(prop);
             g_fresh.back().plate = plate;
@@ -338,9 +307,8 @@ void JudgeDoor(const Ask& a) {
 }  // namespace
 
 // The plates and the doors are sent by the game's own announcements (OnDeskUpdated, OnDoorFinished); this is what remains on
-// a tick: the queued asks, and the two waits above.
+// a tick: the queued asks and the fresh plates above.
 void Tick() {
-    PayOwed();
     TendFresh();
     std::vector<Ask> asks;
     asks.swap(g_asks);
@@ -417,14 +385,10 @@ void OnIntent(int senderSlot, const coop::net::CoverPayload& p) {
     g_asks.push_back({senderSlot, p, now});
 }
 
-// A slot that left or was replaced is owed no answer, and its queued asks are not judged for its successor.
+// The queued asks of a slot that left or was replaced are not judged for its successor.
 static void OnSlotReplaced(int slot, const coop::roster_ledger::Row&, const coop::roster_ledger::Row&) {
     for (size_t i = 0; i < g_asks.size();) {
         if (g_asks[i].slot == slot) g_asks.erase(g_asks.begin() + static_cast<std::ptrdiff_t>(i));
-        else ++i;
-    }
-    for (size_t i = 0; i < g_owed.size();) {
-        if (g_owed[i].slot == slot) g_owed.erase(g_owed.begin() + static_cast<std::ptrdiff_t>(i));
         else ++i;
     }
 }
@@ -433,7 +397,6 @@ void Install() { coop::roster_ledger::SubscribeSlotReplaced(&OnSlotReplaced); }
 
 void OnDisconnect() {
     g_asks.clear();
-    g_owed.clear();
     // The hold TendFresh keeps on the desk's set-back ends with the records, as it ends with the last fresh prop.
     if (!g_fresh.empty())
         if (void* const desk = AD::Find()) AD::WriteTakeoff(desk, false);
