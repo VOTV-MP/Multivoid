@@ -4,11 +4,12 @@
 // walk of the array, then every class name the walk met and 20 names no class has are asked and compared
 // with what the walk found. Two timed passes, 20 s after this peer's world is ready and 60 s after the
 // first, and one in the first frame where at least 500 births are unapplied (a level load). Each ends on
-// `class_index parity: classes=<n> differ=<n> namesake=<n> ms=<n> pass=<1/2|2/2|load>`, the first ten
-// differences named; the load line says births=, and the 2/2 line says whether the load pass ran.
-// `namesake` is how many differences are on a name two classes share, where the index answers with the
-// newer and a walk with the lower slot, and up to ten such pairs are named by path; a pass is clean when
-// differ equals namesake. Armed by class_index_parity=1. Game thread.
+// `class_index parity: classes=<n> differ=<n> namesake=<n> ms=<n> pass=<1/2|2/2|load>`; the load line says
+// births=, the 2/2 line whether the load pass ran, and each name two classes share is listed by path on one
+// line of the run. `namesake` counts the differences where the index's answer is, or is taken from, a loaded
+// class of such a name (it takes the newest, a walk the lowest slot); every other difference is a line
+// `class_index parity FAIL:`, and a pass is clean when differ equals namesake. Armed by class_index_parity=1.
+// Game thread.
 
 #pragma once
 

@@ -666,9 +666,9 @@ bool Settled() {
 void Tick() {
     auto* s = hook::GetSession();
     const bool connected = s && s->connected();
-    // The resolve walks three classes and two functions, and a miss is not memoised, so a world
-    // without the bay window would pay those walks every frame. Sixty frames between tries, the
-    // shape the neighbouring installs use; the first success latches inside EnsureResolved.
+    // A resolve that fails is not memoised, so a world without the bay window would ask again
+    // every frame. Sixty frames between tries, the shape the neighbouring installs use; the first
+    // success latches inside EnsureResolved.
     if (g_resolveRetry > 0) { --g_resolveRetry; return; }
     if (!WC::EnsureResolved()) {
         g_resolveRetry = 60;

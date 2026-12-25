@@ -48,9 +48,8 @@ void*   g_refreshFn    = nullptr;
 
 bool Resolve() {
     if (g_off.ok) return true;
-    // Throttled here rather than at each call site: every lookup below is a GUObjectArray walk,
-    // and until the world's classes are loaded they all fail -- which, at the readers' 8 Hz, is a
-    // per-frame full-array scan for the whole time the main menu is up.
+    // Throttled here rather than at each call site: until the world's classes are loaded the lookups
+    // below fail, and the readers would ask again at their 8 Hz for as long as the main menu is up.
     static std::chrono::steady_clock::time_point s_lastTry{};
     const auto now = std::chrono::steady_clock::now();
     if (s_lastTry != std::chrono::steady_clock::time_point{} &&

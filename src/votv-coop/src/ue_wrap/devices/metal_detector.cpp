@@ -158,8 +158,8 @@ bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, flo
     if (!Finite(at) || !Finite(normal)) return PulseStopped(kNotFinite, "the hit or its normal is not finite");
     void* const tmpl = Resolve(g_pulse, kPulsePath);
     if (!tmpl) return PulseStopped(kNoAsset, "eff_metalDetectorPulse is not loaded");
-    // Looked up once for the process, a miss included: a class that does not resolve is a walk of the whole object array each
-    // time it is asked for, four times a second per remote holder (each failed step says so once below).
+    // Looked up once for the process, a miss included, and not again four times a second per remote holder
+    // (each failed step says so once below).
     if (!s_resolved) {
         s_resolved = true;
         s_gameplayStatics = R::FindClassDefaultObject(P::name::GameplayStaticsClass);

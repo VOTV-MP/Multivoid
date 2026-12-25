@@ -3,9 +3,8 @@
 // FindClass, FindObject, FindObjectByClass, FindObjectsByClass and CountObjectsByClass where the object
 // index cannot answer them, reflection.h) notes its caller's return address here; the perf probe prints
 // the rate and, every ten seconds, the six call sites most of the window's walks came from, as module+RVA
-// the payload's linker map resolves. A finder a finder calls (FindClassDefaultObject calls FindObject)
-// names that finder; object_index::InstancesWhere notes the walk it falls back to. FindFunction reads a
-// class's own list.
+// the payload's linker map resolves. object_index::InstancesWhere notes the walk it falls back to.
+// FindFunction reads a class's own list.
 // A loop written by hand over NumObjects and ObjectAt calls no finder and is not counted.
 // Each walk is timed too, so a frame of ours that ran long can say how much of it was walks and whose
 // (ThisFramesWalks, printed on the [HITCH-SRC] line of ue_wrap/core/game_thread.cpp).

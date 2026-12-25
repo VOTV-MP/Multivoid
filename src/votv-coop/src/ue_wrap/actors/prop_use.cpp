@@ -53,8 +53,8 @@ bool ReadAt(R::InstanceOffset& off, void* obj, T& out) {
 }
 
 // The value of the field `field` (an FField class `type`: "FloatProperty", "IntProperty") on the default object of the
-// Blueprint class named `className`, as the bytes of a T. The default object is found once, by walking the object array;
-// the answer is kept per class and field, a failed read too: a loaded class's default object does not change, and the
+// Blueprint class named `className`, as the bytes of a T. The answer is
+// kept per class and field, a failed read too: a loaded class's default object does not change, and the
 // callers pass a class they found loaded. False when the class has no default object, or no such field of that type.
 bool ReadClassDefaultRaw(const wchar_t* className, const wchar_t* field, const wchar_t* type, void* out, size_t size) {
     struct Known {

@@ -32,7 +32,7 @@ struct HitLayout {
 };
 
 // Fill `layout` from the engine's HitResult struct; false, and the fields as they resolved, when the struct
-// or a member is not found or a member does not fit the size. Walks the object array for the struct:
+// or a member is not found or a member does not fit the size. Finds the struct by name:
 // resolve once at install, not per dispatch. Game thread.
 bool ResolveHitLayout(HitLayout& layout);
 

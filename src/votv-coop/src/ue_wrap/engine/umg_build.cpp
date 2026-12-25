@@ -301,13 +301,11 @@ bool CursorToWidgetAbsolute(const FVector2D& screenPos, FVector2D& out) {
 namespace {
 
 // The library's functions are static, so they dispatch on the class default object, as the
-// engine's own function-library calls do. Latched, and that is the difference between a read
-// and a full-array scan: the default-object lookup is the uncached object find, which walks
-// the whole array rendering every object's name, and this is called per row per moving frame
-// by the browser's hover pass. A default object never moves for the life of the process, so
-// one resolve is all there is; a dynamic-initialiser static runs it exactly once, including
-// when it fails, where a latch of success only would re-walk on every call with an
-// unthrottled error log beside it (which the log flushes on every non-info line).
+// engine's own function-library calls do. Latched: this is called per row per moving frame by
+// the browser's hover pass, and a default object never moves for the life of the process, so
+// one resolve is all there is. A dynamic-initialiser static runs it exactly once, a failure
+// included, where a latch of success only would ask again on every call, with an unthrottled
+// error log beside it (which the log flushes on every non-info line).
 void* SlateLibrary() {
     static void* const sLib = [] {
         void* lib = R::FindClassDefaultObject(L"SlateBlueprintLibrary");

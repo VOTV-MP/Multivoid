@@ -305,7 +305,7 @@ void Install(coop::net::Session* session) {
 void Tick(coop::net::Session& session) {
     if (!session.running() || session.role() != coop::net::Role::Host) return;
     // The weapon table is built once the host's session runs, not on a client's first hit: its build
-    // finds the table by walking every object. Ready() throttles a retry while the table is not loaded.
+    // reads the whole table. Ready() throttles a retry while the table is not loaded.
     static bool s_weaponsReady = false;
     if (!s_weaponsReady) s_weaponsReady = ue_wrap::weapon_catalog::Ready();
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {

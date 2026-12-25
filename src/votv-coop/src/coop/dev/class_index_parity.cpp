@@ -12,6 +12,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -30,8 +31,6 @@ namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
 
 constexpr int       kAbsentNames = 20;
-constexpr int       kNamedDifferences = 10;
-constexpr int       kNamedPairs = 10;
 constexpr int       kPasses = 2;           // the timed ones
 constexpr size_t    kLoadBirths = 500;     // unapplied births that mark a level load
 constexpr ULONGLONG kFirstAfterReadyMs = 20000;
@@ -44,6 +43,7 @@ std::atomic<ULONGLONG> g_readyAtMs{0};  // the first world-ready milestone, said
 int       g_passesDone = 0;
 ULONGLONG g_dueMs = 0;  // when the pass after the first may start
 bool      g_loadPassDone = false;
+std::unordered_set<uint64_t> g_sharedSaid;  // the shared names a summary line has listed
 
 void OnMilestone(const char* milestone) {
     if (!milestone || (std::strcmp(milestone, "hosting") != 0 && std::strcmp(milestone, "world-ready") != 0 &&
@@ -114,69 +114,99 @@ std::wstring PathOf(void* obj) {
 }
 
 struct Pass {
-    Walked walked;
-    int    classes = 0;
-    int    differ = 0;
-    int    namesake = 0;  // of `differ`, on a name two classes share
-    std::unordered_set<uint64_t> pairs;  // the shared names already said
-    std::wstring differences;
-    std::wstring paths;
+    Walked         walked;
+    const wchar_t* which = L"";  // the pass's name in its lines
+    int            classes = 0;
+    int            differ = 0;
+    int            namesake = 0;  // of `differ`, those a shared name explains
 };
 
-// `named` is every class object of `name`; more than one makes the difference a namesake's.
-void Differs(Pass& pass, const wchar_t* finder, const std::wstring& name, const std::vector<void*>& named,
-             size_t walk, size_t index) {
-    const bool shared = named.size() >= 2;
-    if (shared) ++pass.namesake;
-    if (shared && static_cast<int>(pass.pairs.size()) < kNamedPairs &&
-        pass.pairs.insert(NameKey(R::NameOf(named.front()))).second) {
-        pass.paths += L"; " + name + L" is";
-        for (void* cls : named) pass.paths += L" " + PathOf(cls);
-    }
-    if (pass.differ++ >= kNamedDifferences) return;
-    wchar_t line[256];
-    std::swprintf(line, 256, L"; %ls %ls walk=%zx index=%zx", finder, name.c_str(), walk, index);
-    pass.differences += line;
+const std::vector<void*>& InstancesOf(const Pass& pass, void* cls) {
+    static const std::vector<void*> kNone;
+    const auto found = pass.walked.instances.find(cls);
+    return found != pass.walked.instances.end() ? found->second : kNone;
 }
 
+// Whether `cls`, the class the index answered with or from, is one of the loaded classes of a name two or more
+// share. There the index takes the newest and a walk the lowest slot, so the two may differ.
+bool OfNamesake(const std::vector<void*>& named, void* cls) {
+    return named.size() >= 2 && cls && std::find(named.begin(), named.end(), cls) != named.end() &&
+           !(R::SlotFlags(R::InternalIndexOf(cls)) & R::slot_flags::NotYetReadable);
+}
+
+void Differs(Pass& pass, const wchar_t* finder, const std::wstring& name, size_t walk, size_t index, bool namesake) {
+    ++pass.differ;
+    if (namesake) {
+        ++pass.namesake;
+        return;
+    }
+    UE_LOGW("class_index parity FAIL: %ls %ls walk=%zx index=%zx pass=%ls", finder, name.c_str(), walk, index,
+            pass.which);
+}
+
+// One object or class from each side. `from` is the class the index's answer is or belongs to.
 void CompareOne(Pass& pass, const wchar_t* finder, const std::wstring& name, const std::vector<void*>& named,
-                void* walk, void* index) {
+                void* walk, void* index, void* from) {
     if (walk != index)
-        Differs(pass, finder, name, named, reinterpret_cast<size_t>(walk), reinterpret_cast<size_t>(index));
+        Differs(pass, finder, name, reinterpret_cast<size_t>(walk), reinterpret_cast<size_t>(index),
+                index && OfNamesake(named, from));
 }
 
 // The finders for `name` against what the walk found; `named` is empty for a name no class has.
 void Compare(Pass& pass, const std::wstring& name, const std::vector<void*>& named) {
-    static const std::vector<void*> kNone;
     void* const readable = ReadableClass(named);
-    CompareOne(pass, L"FindClass", name, named, readable, R::FindClass(name.c_str()));
+    void* const answered = R::FindClass(name.c_str());
+    CompareOne(pass, L"FindClass", name, named, readable, answered, answered);
     // The finders of instances take a class still loading where no loaded one of the name stands.
     void* const cls = readable || named.empty() ? readable : named.front();
-    const auto found = pass.walked.instances.find(cls);
-    const std::vector<void*>& walkAll = found != pass.walked.instances.end() ? found->second : kNone;
+    const std::vector<void*>& walkAll = InstancesOf(pass, cls);
     const std::vector<void*> indexAll = R::FindObjectsByClass(name.c_str());
-    if (walkAll != indexAll)
-        Differs(pass, L"FindObjectsByClass(count)", name, named, walkAll.size(), indexAll.size());
+    if (walkAll != indexAll) {
+        // A shared name explains a whole other list only: every instance of one loaded class of the name.
+        void* const from = indexAll.empty() ? nullptr : R::ClassOf(indexAll.front());
+        Differs(pass, L"FindObjectsByClass(count)", name, walkAll.size(), indexAll.size(),
+                OfNamesake(named, from) && indexAll == InstancesOf(pass, from));
+    }
     const size_t count = static_cast<size_t>(R::CountObjectsByClass(name.c_str()));
-    if (count != walkAll.size()) Differs(pass, L"CountObjectsByClass", name, named, walkAll.size(), count);
-    CompareOne(pass, L"FindObjectByClass", name, named, walkAll.empty() ? nullptr : walkAll.front(),
-               R::FindObjectByClass(name.c_str()));
+    if (count != walkAll.size()) {
+        bool other = false;  // the count is that of another loaded class of the name
+        for (void* c : named) other = other || (count != 0 && OfNamesake(named, c) && InstancesOf(pass, c).size() == count);
+        Differs(pass, L"CountObjectsByClass", name, walkAll.size(), count, other);
+    }
+    void* const one = R::FindObjectByClass(name.c_str());
+    CompareOne(pass, L"FindObjectByClass", name, named, walkAll.empty() ? nullptr : walkAll.front(), one,
+               one ? R::ClassOf(one) : nullptr);
     if (!walkAll.empty()) {
         const std::wstring first = R::ToString(R::NameOf(walkAll.front()));
-        CompareOne(pass, L"FindObject", name, named, walkAll.front(), R::FindObject(first.c_str(), name.c_str()));
+        void* const byName = R::FindObject(first.c_str(), name.c_str());
+        CompareOne(pass, L"FindObject", name, named, walkAll.front(), byName, byName ? R::ClassOf(byName) : nullptr);
     }
     const auto def = pass.walked.defaults.find(Lowered(name));
+    void* const indexDef = R::FindClassDefaultObject(name.c_str());
     CompareOne(pass, L"FindClassDefaultObject", name, named,
-               def != pass.walked.defaults.end() ? def->second : nullptr, R::FindClassDefaultObject(name.c_str()));
+               def != pass.walked.defaults.end() ? def->second : nullptr, indexDef,
+               indexDef ? R::ClassOf(indexDef) : nullptr);
 }
 
 bool TakeEveryClass(void*, void*) { return true; }
+
+// Every name two or more classes share that no earlier line has listed, each with its classes' paths.
+std::wstring NewSharedNames(const Walked& walked) {
+    std::wstring out;
+    for (const auto& [key, named] : walked.classes) {
+        if (named.size() < 2 || !g_sharedSaid.insert(key).second) continue;
+        out += L"; " + R::ToString(R::NameOf(named.front())) + L" is";
+        for (void* cls : named) out += L" " + PathOf(cls);
+    }
+    return out;
+}
 
 // One whole pass in this frame, so that nothing the game thread does comes between the walk and the answers.
 // `pass_` names it in its line, and `tail` ends the line.
 void RunPass(const wchar_t* pass_, const std::wstring& tail) {
     const auto t0 = std::chrono::steady_clock::now();
     Pass pass;
+    pass.which = pass_;
     pass.walked = WalkOnce();
     static const std::vector<void*> kNone;
     for (const auto& [key, named] : pass.walked.classes) {
@@ -187,17 +217,16 @@ void RunPass(const wchar_t* pass_, const std::wstring& tail) {
         Compare(pass, L"ClassIndexParityAbsent" + std::to_wstring(i) + L"_C", kNone);
     const std::vector<void*> all = OI::InstancesWhere(&TakeEveryClass);
     if (all != pass.walked.live)
-        Differs(pass, L"InstancesWhere(count)", L"of every class", kNone, pass.walked.live.size(), all.size());
+        Differs(pass, L"InstancesWhere(count)", L"of every class", pass.walked.live.size(), all.size(), false);
 
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    // A difference on a shared name is expected: the index answers with the newer class, a walk with the
-    // lower slot.
+    const std::wstring shared = NewSharedNames(pass.walked);
     if (pass.differ == pass.namesake)
-        UE_LOGI("class_index parity: classes=%d differ=%d namesake=%d ms=%.1f pass=%ls%ls%ls%ls", pass.classes,
-                pass.differ, pass.namesake, ms, pass_, tail.c_str(), pass.differences.c_str(), pass.paths.c_str());
+        UE_LOGI("class_index parity: classes=%d differ=%d namesake=%d ms=%.1f pass=%ls%ls%ls", pass.classes,
+                pass.differ, pass.namesake, ms, pass_, tail.c_str(), shared.c_str());
     else
-        UE_LOGW("class_index parity: classes=%d differ=%d namesake=%d ms=%.1f pass=%ls%ls%ls%ls", pass.classes,
-                pass.differ, pass.namesake, ms, pass_, tail.c_str(), pass.differences.c_str(), pass.paths.c_str());
+        UE_LOGW("class_index parity: classes=%d differ=%d namesake=%d ms=%.1f pass=%ls%ls%ls", pass.classes,
+                pass.differ, pass.namesake, ms, pass_, tail.c_str(), shared.c_str());
 }
 
 }  // namespace
@@ -213,7 +242,9 @@ void Tick() {
     UE_ASSERT_GAME_THREAD("class_index_parity::Tick");
     // Before the seed the finders walk, and the check would compare a walk with a walk.
     if (!OI::IsSeeded()) return;
-    // A level load leaves births no drain has applied, which the finders must count as a walk does.
+    // A level load leaves births no drain has applied, which the finders must count as a walk does. The pass
+    // over them is dear: up to four instance finders each pass over every unapplied birth for each class name, in one frame
+    // of the load or join it watches. Estimated, not measured: under a second at 16000 births, seconds at 200000.
     if (!g_loadPassDone) {
         const size_t births = OI::UnappliedBirths();
         if (births >= kLoadBirths) {

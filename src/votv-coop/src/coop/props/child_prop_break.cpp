@@ -184,7 +184,7 @@ void OnWorldChange() noexcept {
 void Serve(int slot, const Queued& q) {
     if (!g_session->IsSlotWorldReady(slot)) return Refuse(slot, Text(Why::NotReady));
     if (!q.haveEye) return Refuse(slot, Text(Why::NoEye));
-    // The class is the sender's word and finding it walks every object: the judge's tests that need no target come first.
+    // The class is the sender's word, and Find reads every instance of it: the judge's tests that need no target come first.
     ue_wrap::weapon_catalog::Swing swing;
     const char* why = nullptr;
     if (!coop::hit_judge::SwingReady(slot, swing, why)) return Refuse(slot, why);

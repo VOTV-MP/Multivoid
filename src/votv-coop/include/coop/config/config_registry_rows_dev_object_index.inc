@@ -21,5 +21,6 @@ CFG_FLAG(class_index_parity, "class_index_parity", "dev", false, "VOTVCOOP_CLASS
     "Probe, on either peer: the object index's answers to the finders against one walk of the object array, for every "
     "class name the walk meets and 20 names no class has, each pass in one frame: 20 s after its world is ready, 60 s "
     "after that, and in the first frame with 500 unapplied births (a level load). Each pass ends on 'class_index parity: "
-    "classes=<n> differ=<n> namesake=<n> ms=<n> pass=<which>' with the first 10 differences named; namesake are those on "
-    "a name two classes share, and a pass is clean when differ equals it. Read-only.")
+    "classes=<n> differ=<n> namesake=<n> ms=<n> pass=<which>'; namesake are the differences where the index answered "
+    "with a loaded class of a name two classes share, every other one is a 'class_index parity FAIL:' line, and a "
+    "pass is clean when differ equals namesake. Read-only.")

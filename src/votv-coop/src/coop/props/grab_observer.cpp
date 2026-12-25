@@ -43,9 +43,8 @@ UE_FACT_FN(kRowGrabFinishedFunc, "grab_observer", L"mainPlayer_C", L"grab__Finis
 // the body short-circuits.
 std::atomic<bool> g_installed{false};
 // The retry throttle: while the classes have not resolved (the splash window, tens of
-// seconds), a class find walks the full object array with a string allocation per entry,
-// and pumping that at ~60 Hz is the install-loop bomb. Wait N ticks between retries; 60
-// ticks is about half a second, matching the NPC sync's countdown.
+// seconds), an Install at ~60 Hz would ask and warn every tick. Wait N ticks between
+// retries; 60 ticks is about half a second, matching the NPC sync's countdown.
 std::atomic<int> g_installRetryCountdown{0};
 
 // Primary: the physics-handle component, the light grab path. `self` is the handle, owned by
@@ -178,8 +177,7 @@ void GrabObserver_grab_Finished_PRE(void* self, void* /*function*/, void* /*para
 
 void Install() {
     if (g_installed.load(std::memory_order_acquire)) return;
-    // Throttle the retries to avoid four full class finds at ~60 Hz during the pre-possession
-    // window (the splash and the game's load screen).
+    // Throttled through the pre-possession window: see g_installRetryCountdown.
     if (g_installRetryCountdown.load(std::memory_order_relaxed) > 0) {
         g_installRetryCountdown.fetch_sub(1, std::memory_order_relaxed);
         return;

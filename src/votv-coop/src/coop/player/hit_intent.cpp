@@ -278,8 +278,8 @@ bool Serve(coop::net::Session& s, int slot, const Queued& q) {
 }
 
 void ServeQueues(coop::net::Session& s) {
-    // The weapon table is built once the host's session runs, not on a client's first hit: its build finds the table
-    // by walking every object.
+    // The weapon table is built once the host's session runs, not on a client's first hit: its build reads the whole
+    // table.
     static bool sWeaponsReady = false;
     if (!sWeaponsReady) sWeaponsReady = ue_wrap::weapon_catalog::Ready();
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {

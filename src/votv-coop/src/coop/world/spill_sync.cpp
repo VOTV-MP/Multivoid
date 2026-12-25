@@ -682,7 +682,7 @@ void Tick() {
     if (!GS::EnsureResolved()) return;
     if (!g_hooked) {
         static uint32_t sTry = 0;
-        if (sTry++ % 125u != 0u) return;   // GameplayStatics resolves by a walk of the whole array
+        if (sTry++ % 125u != 0u) return;   // not resolved yet: a try every 125th call
         if (!g_finish) g_finish = ue_wrap::facts::Resolve(kRowFinishSpawningActor);
         if (!g_finish || !ue_wrap::ufunction_hook::InstallPostHook(g_finish, &OnFinishSpawnPost)) return;
         g_hooked = true;
