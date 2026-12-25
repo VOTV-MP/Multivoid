@@ -64,5 +64,9 @@ net::Refusal PreArmRefusal(bool direct, bool listed);
 bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, const std::string& password,
                        bool direct);
 
+// Host the env-configured session (net.role=host) the way a hosted Play does at its world's start: StartHostingWorld in the save
+// `world`, posted to the game thread. Its lobby is HIDDEN unless the dev row env_host_listed says otherwise: script and test
+// lobbies stay out of the players' list. A master that is down is logged and hosting continues.
+void HostFromEnv(const std::string& name, const std::string& world, const net::Config& env);
 
 }  // namespace coop::host_start

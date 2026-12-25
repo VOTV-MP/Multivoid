@@ -18,6 +18,7 @@
 #include <cstring>
 #include <deque>
 #include <string>
+#include <vector>
 
 namespace coop::chat_feed {
 
@@ -341,6 +342,17 @@ private:
 Store g_store;
 uint32_t g_epoch = 0;   // the resets, game thread
 
+// The tabs took another table: a line goes on under its channel's new id, and each tab's history comes down to its cap now,
+// not when the next line arrives (tabs that went into one hold one tab's lines).
+void TabsFollowed(const std::vector<coop::chat_tabs::Rename>& renames) {
+    UE_ASSERT_GAME_THREAD("g_store (chat_feed::TabsFollowed)");
+    for (const coop::chat_tabs::Rename& r : renames) g_store.Rename(r.from, r.to);
+    g_store.Trim();
+}
+
+// As the program loads, so no table is followed without the lines.
+[[maybe_unused]] const bool g_keepsTheLines = (coop::chat_tabs::SetLineKeeper(&TabsFollowed), true);
+
 }  // namespace
 
 // UTF-8-encode a wide string: a forward to the text module's encoder, the one owner. A
@@ -486,16 +498,6 @@ void ForEachRow(const std::function<void(const RowView&)>& fn) {
     };
     walk(g_store.live(), false);
     walk(g_store.retained(), true);
-}
-
-void Rename(uint16_t from, uint16_t to) {
-    UE_ASSERT_GAME_THREAD("g_store (chat_feed::Rename)");
-    g_store.Rename(from, to);
-}
-
-void Trim() {
-    UE_ASSERT_GAME_THREAD("g_store (chat_feed::Trim)");
-    g_store.Trim();
 }
 
 bool HoldsWire(uint32_t lineSeq) {

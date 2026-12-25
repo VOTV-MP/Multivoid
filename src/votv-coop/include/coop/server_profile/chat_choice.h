@@ -1,4 +1,4 @@
-// coop/comms/chat_choice.h -- the host's choice of chat for the server this install hosts: the preset and the own table
+// coop/server_profile/chat_choice.h -- the host's choice of chat for the server this install hosts: the preset and the own table
 // that server's chat.json keeps (coop/comms/chat_channels_file). A running host session's choice is the file of the folder
 // that session opened; outside one it is the folder hosting would open. A SERVER RULE: only the host writes it.
 

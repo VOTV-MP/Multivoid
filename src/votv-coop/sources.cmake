@@ -74,7 +74,6 @@ set(VOTVCOOP_SOURCES
     src/coop/comms/chat_channels_selftest.cpp
     src/coop/comms/chat_channels_file.cpp
     src/coop/comms/chat_channels_file_selftest.cpp
-    src/coop/comms/chat_choice.cpp
     src/coop/comms/chat_table.cpp
     src/coop/comms/chat_table_selftest.cpp
     src/coop/comms/chat_resolve.cpp
@@ -512,6 +511,7 @@ set(VOTVCOOP_SOURCES
     src/coop/net/announce_facts.cpp
     src/coop/net/udp_port_holder.cpp
     src/coop/player/hunger_share.cpp
+    src/coop/server_profile/chat_choice.cpp
     src/coop/server_profile/server_profile.cpp
     src/coop/server_profile/server_profile_selftest.cpp
     src/coop/language/language_choice.cpp

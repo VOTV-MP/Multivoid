@@ -1,6 +1,5 @@
-// coop/session/session_manager.cpp -- the session actions behind the menus: the update check, the version gate, the nickname, the
-// lobby list and the env host's hand-off to host_start (the listing and the pending start are
-// coop/session/host_state). The join lane is session_join.cpp. Master-server HTTP runs on detached workers.
+// coop/session/session_manager.cpp -- the session actions behind the menus: the update check, the version gate, the nickname and
+// the lobby list (the listing and the pending start are coop/session/host_state). The join lane is session_join.cpp. Master-server HTTP runs on detached workers.
 
 #include "coop/session/session_manager.h"
 #include "coop/game_build/game_build.h"
@@ -8,18 +7,15 @@
 #include "coop/session/host_state.h"  // the action latch, the announcer, the start hand-off
 
 #include "coop/build_trust/build_trust.h"  // StatusSuffix on the label, TrustsTestKey for the list's marks
-#include "coop/config/config.h"           // ResolveFlag -- the env host's env_host_listed row
 #include "coop/config/config_registry.h"  // T7: the my-name default constant
 #include "coop/net/lobby_announcer.h"
 #include "coop/net/master_slots.h"  // which master a new lobby, the list and the update check use
 #include "coop/net/protocol.h"  // kProtocolVersion (the b<N> build rev), kDefaultPort
-#include "coop/session/host_start.h"
 #include "coop/session/shutdown.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/version.h"  // kGameTarget -- the game half of the Paper-pair identity (CMake-generated)
 #include "l10n/l10n.h"
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 
 #include <exception>
@@ -137,19 +133,6 @@ uint64_t RowsDataGeneration() { return Client().DataGeneration(); }
 
 bool RowsHaveData() { return Client().HasData(); }
 size_t RowsListed() { return Client().Listed(); }
-
-void HostFromEnv(const std::string& name, const std::string& world, const net::Config& env) {
-    // On the game thread: the start names the host slot and reads the world's generation there. The env host's lobby is
-    // created HIDDEN unless the dev row env_host_listed says otherwise (a script or test lobby never shows in the browser,
-    // not even for a beat; joiners connect by address or, with the row, through the browser).
-    const bool listed = coop::config::ResolveFlag(coop::config_registry::rows::env_host_listed);
-    ue_wrap::game_thread::Post([name, world, env, listed] {
-        coop::host_start::StartHostingWorld(coop::text::FromUtf8Lossy(world.data(), world.size()), name, listed,
-                                            env.lobbyPassword,
-                                            /*direct=*/env.topology == net::Topology::LanDirect);
-    });
-}
-
 
 void SetPlayerCountSource(int (*fn)()) {
     // Announcer() lives for the process and the setter only stores the pointer, so installing it

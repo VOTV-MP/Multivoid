@@ -133,13 +133,6 @@ struct LineView {
     bool             passing;
 };
 
-// The lines of the channel `from` go on under the channel `to`: a changed table gave the channel another id
-// (coop/comms/chat_tabs.h). Each line keeps its own tag. Game thread.
-void Rename(uint16_t from, uint16_t to);
-
-// The tabs changed: each tab's history comes down to its cap now, not when the next line arrives. Game thread.
-void Trim();
-
 // Whether either tier holds the wire line numbered `lineSeq`. Game thread.
 bool HoldsWire(uint32_t lineSeq);
 

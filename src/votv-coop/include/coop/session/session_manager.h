@@ -202,14 +202,4 @@ uint64_t RequestedBeatsSent();
 // Any thread.
 net::lobby::AnsweredBeat LastAnsweredBeat();
 
-// Host the env-configured session (net.role=host) the way a hosted Play does at its world's start: announce the lobby
-// HIDDEN (the heartbeat keeps it alive, the browser never lists it: script and test lobbies must
-// not pollute the list), choose the session Config from the master's answer (a P2P host takes its
-// signaling token from it; a LanDirect host announces its listen port; no answer starts a
-// LanDirect listen on `env.port`), and queue the start the harness drains. `env` keeps every field
-// the environment set; only the transport fields come from the answer. Posts to the game thread, where
-// host_start::StartHostingWorld runs; a master
-// that is down is logged and hosting continues.
-void HostFromEnv(const std::string& name, const std::string& world, const coop::net::Config& env);
-
 }  // namespace coop::session_manager

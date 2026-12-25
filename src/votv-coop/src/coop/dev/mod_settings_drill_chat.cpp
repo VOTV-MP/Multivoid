@@ -1,5 +1,5 @@
 // coop/dev/mod_settings_drill_chat.cpp -- the mod-settings drill's chat arm: the Chat and Chat channels rows of
-// Co-op rules on our page of Settings, whose value is the chat.json of the server this install hosts (coop/comms/chat_choice). It runs
+// Co-op rules on our page of Settings, whose value is the chat.json of the server this install hosts (coop/server_profile/chat_choice). It runs
 // at the main menu's Settings, or, at a peer of role host, in the pause menu's Settings of the hosted world. Legs: both rows
 // stand; a pick writes nothing before Apply; Apply writes it (and in a session sets the running table); Back drops a pick;
 // Reset all leaves the choice; an own table is written by Apply, also when the choice already is Your own. It leaves the
@@ -10,7 +10,7 @@
 
 #include "coop/comms/chat_channels.h"
 #include "coop/comms/chat_channels_file.h"
-#include "coop/comms/chat_choice.h"
+#include "coop/server_profile/chat_choice.h"
 #include "coop/comms/chat_table.h"
 #include "coop/config/config.h"
 #include "coop/session/rig_verdict.h"

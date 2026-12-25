@@ -2,7 +2,6 @@
 
 #include "coop/comms/chat_tabs.h"
 
-#include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_table.h"
 
 #include <atomic>
@@ -46,6 +45,7 @@ Model g_model;                        // game thread, as the two below
 std::optional<uint32_t> g_table;      // chat_table's revision g_model follows
 uint32_t g_revision = 0;
 std::atomic<bool> g_startOver{false};
+constinit void (*g_followed)(const std::vector<Rename>& renames) = nullptr;   // SetLineKeeper; set as the program loads
 
 }  // namespace
 
@@ -127,11 +127,13 @@ void Follow() {
         g_model = Model{};
         g_model.SetBarOpen(barOpen);
     }
-    // The model is whole before the store is told, since the store asks it where a line stands.
-    for (const Rename& r : g_model.Follow(*coop::chat_table::Current())) coop::chat_feed::Rename(r.from, r.to);
-    coop::chat_feed::Trim();   // tabs that went into one hold one tab's lines
+    // The model is whole before the keeper is told, since the keeper asks it where a line stands.
+    const std::vector<Rename> renames = g_model.Follow(*coop::chat_table::Current());
+    if (g_followed) g_followed(renames);
     ++g_revision;
 }
+
+void SetLineKeeper(void (*followed)(const std::vector<Rename>& renames)) { g_followed = followed; }
 
 const Model& Now() {
     Follow();

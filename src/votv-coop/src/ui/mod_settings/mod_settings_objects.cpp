@@ -4,6 +4,7 @@
 
 #include "mod_settings_detail.h"
 
+#include "ui/mod_settings/mod_settings.h"   // Built
 #include "ui/native_screen.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -65,3 +66,9 @@ bool CloneProp(void* dst, void* src, const wchar_t* prop) {
 }
 
 }  // namespace ui::mod_settings::detail
+
+namespace ui::mod_settings {
+
+bool Built() { return detail::Sec().built && detail::Sec().settings.Get(); }
+
+}  // namespace ui::mod_settings

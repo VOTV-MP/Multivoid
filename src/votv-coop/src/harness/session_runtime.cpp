@@ -12,7 +12,7 @@
 #include "harness/session_selftests.h"
 #include "harness/world_boot.h"
 
-#include "coop/comms/chat_choice.h"
+#include "coop/server_profile/chat_choice.h"
 #include "coop/comms/chat_sync.h"
 #include "coop/comms/chat_table.h"
 #include "coop/config/config.h"

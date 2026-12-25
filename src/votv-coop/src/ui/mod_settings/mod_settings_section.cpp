@@ -459,7 +459,7 @@ bool EndArea(void* scroll, const Area& a, const char** why) {
     return true;
 }
 
-bool Make(void* settings, ChangedFn changed, const char** why) {
+bool Make(void* settings, ChangedFn changed, void (*shown)(), const char** why) {
     Section& sec = Sec();
     void* const scroll = page::MakeList(settings, why);
     if (!scroll) return false;
@@ -468,7 +468,7 @@ bool Make(void* settings, ChangedFn changed, const char** why) {
             Unmake(scroll);
             return false;
         }
-    if (!page::AddButton(settings, why)) {
+    if (!page::AddButton(settings, shown, why)) {
         Unmake(scroll);
         return false;
     }
@@ -614,7 +614,6 @@ int RowOfSlot(void* slot) {
 
 }  // namespace detail
 
-bool Built() { return detail::Sec().built && detail::Sec().settings.Get(); }
 void* Screen() { return Built() ? detail::Sec().settings.Get() : nullptr; }
 void* Scroll() { return Built() ? detail::Sec().scroll.Get() : nullptr; }
 

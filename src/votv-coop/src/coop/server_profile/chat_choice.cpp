@@ -1,6 +1,6 @@
-// coop/comms/chat_choice.cpp -- see coop/comms/chat_choice.h.
+// coop/server_profile/chat_choice.cpp -- see coop/server_profile/chat_choice.h.
 
-#include "coop/comms/chat_choice.h"
+#include "coop/server_profile/chat_choice.h"
 
 #include "coop/comms/chat_sync.h"
 #include "coop/comms/chat_table.h"

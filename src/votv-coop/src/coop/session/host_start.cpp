@@ -17,6 +17,7 @@
 #include "coop/session/shutdown.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -328,6 +329,17 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
     } catch (...) {
         return failed("an unknown error");
     }
+}
+
+void HostFromEnv(const std::string& name, const std::string& world, const net::Config& env) {
+    // On the game thread: the start names the host slot and reads the world's generation there. The env host's lobby is
+    // created HIDDEN unless the dev row env_host_listed says otherwise (a script or test lobby never shows in the browser,
+    // not even for a beat; joiners connect by address or, with the row, through the browser).
+    const bool listed = coop::config::ResolveFlag(coop::config_registry::rows::env_host_listed);
+    ue_wrap::game_thread::Post([name, world, env, listed] {
+        StartHostingWorld(coop::text::FromUtf8Lossy(world.data(), world.size()), name, listed, env.lobbyPassword,
+                          /*direct=*/env.topology == net::Topology::LanDirect);
+    });
 }
 
 uint16_t PlayerListenPort() {

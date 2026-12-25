@@ -5,7 +5,7 @@
 #include "mod_settings_drill_detail.h"
 
 #include "coop/comms/chat_channels_file.h"
-#include "coop/comms/chat_choice.h"
+#include "coop/server_profile/chat_choice.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "ui/mod_settings/mod_settings.h"

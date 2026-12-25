@@ -10,8 +10,9 @@ namespace ui::mod_settings::detail::page {
 // Null, with why, when it could not be made.
 void* MakeList(void* settings, const char** why);
 
-// The page button at the end of the screen's button row, the row widened by it. Called once the sections stand.
-bool AddButton(void* settings, const char** why);
+// The page button at the end of the screen's button row, the row widened by it. Called once the sections stand. `shown` runs
+// each time our page comes up.
+bool AddButton(void* settings, void (*shown)(), const char** why);
 
 // The button and our list taken off again, the row's width and the game's list as they were found.
 void Remove();

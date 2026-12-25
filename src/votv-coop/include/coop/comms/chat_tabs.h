@@ -64,9 +64,13 @@ private:
 // Reset.
 const Model& Now();
 
-// Brings the tabs to the live table (coop/comms/chat_table.h), renames the store's lines where a tab went on under
-// another id and trims each tab's history to its cap. One atomic read while the table stands.
+// Brings the tabs to the live table (coop/comms/chat_table.h) and tells the keeper of the lines. One atomic read while
+// the table stands.
 void Follow();
+
+// The one keeper of the lines, called after the tabs took another table with the channels whose lines go on under another
+// id. `Now` already answers for the new table. Set before the first Follow.
+void SetLineKeeper(void (*followed)(const std::vector<Rename>& renames));
 
 void SetOpen(uint16_t tab);
 void Next();

@@ -3,7 +3,7 @@
 #include "mod_settings_chat.h"
 
 #include "coop/comms/chat_channels_file.h"
-#include "coop/comms/chat_choice.h"
+#include "coop/server_profile/chat_choice.h"
 #include "coop/comms/chat_words.h"
 #include "coop/text/utf8_codec.h"
 #include "ui/chat/chat_editor.h"

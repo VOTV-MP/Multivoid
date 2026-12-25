@@ -1,5 +1,5 @@
 // ui/mod_settings/mod_settings_chat.h -- the chat's two rows of Multiplayer: Co-op rules: Chat, whose value is the choice the
-// hosted server's chat.json keeps (coop/comms/chat_choice) and not a config row, and Chat channels with its button. The
+// hosted server's chat.json keeps (coop/server_profile/chat_choice) and not a config row, and Chat channels with its button. The
 // host's own table is held here beside the staged word until the game's Apply writes it. A private header of
 // ui/mod_settings (src tree). Game thread.
 

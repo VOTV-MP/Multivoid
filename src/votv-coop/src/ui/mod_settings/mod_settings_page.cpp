@@ -40,6 +40,7 @@ constexpr uint8_t kCollapsed = 1;   // ESlateVisibility
 constexpr float kButtonWidth = 1.6f;
 
 bool g_stays = false;   // the dev red arm: a press of the button changes nothing
+void (*g_shown)() = nullptr;   // the builder's, run each time our page comes up
 
 // FSlateChildSize.
 struct ChildSize {
@@ -167,7 +168,8 @@ void* MakeList(void* settings, const char** why) {
     return list;
 }
 
-bool AddButton(void* settings, const char** why) {
+bool AddButton(void* settings, void (*shown)(), const char** why) {
+    g_shown = shown;
     void* const binds = NS::DonorField(settings, L"button_binds");
     if (!ExpectClass(binds, L"Button", L"button_binds", why)) return false;
     void* const row = U::WidgetParent(binds);
@@ -231,7 +233,7 @@ bool ShowPage(Page page) {
     ue_wrap::engine::SetWidgetVisibility(ours, show ? sec.gameVis : detail::page::kCollapsed);
     sec.ours = show;
     detail::page::Relabel();
-    if (show) RefreshStates();   // the search box's text filters the page that is shown
+    if (show && detail::page::g_shown) detail::page::g_shown();
     return true;
 }
 

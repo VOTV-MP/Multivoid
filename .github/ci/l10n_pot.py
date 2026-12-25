@@ -80,7 +80,7 @@ ALLOWLIST = [
     "src/coop/commands/command_complete.cpp",
     "src/coop/commands/command_sync.cpp",
     "src/coop/comms/chat_channels_file.cpp",
-    "src/coop/comms/chat_choice.cpp",
+    "src/coop/server_profile/chat_choice.cpp",
     "src/coop/comms/chat_words.cpp",
     "src/coop/comms/mute_notice.cpp",
     "src/coop/comms/peer_action_feed.cpp",

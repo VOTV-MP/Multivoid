@@ -350,8 +350,8 @@ bool EndArea(void* scroll, const Area& a, const char** why);
 // OnChange, so the row kind never calls the stage.
 using ChangedFn = void (*)(size_t index);
 // Added to the started screen: false, with why, when a widget could not be made. `changed` is what the rows that change by
-// themselves call when they do.
-bool Make(void* settings, ChangedFn changed, const char** why);
+// themselves call when they do; `shown` runs each time our page comes up.
+bool Make(void* settings, ChangedFn changed, void (*shown)(), const char** why);
 // Every row's widget set to its row's value, or one row's. No handler runs for a set (the combo's, a Direct selection, is
 // ignored by the watch).
 void FillAll();
