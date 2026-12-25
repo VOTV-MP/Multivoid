@@ -601,7 +601,9 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/ground_hose_drill_forge.cpp
     src/harness/autotest/autotest_ambient_creature.cpp
     src/harness/autotest/autotest_ambient_field.cpp
-    src/harness/autotest/autotest_sus_hole.cpp
+    src/harness/autotest/autotest_spawner_roll.cpp
+    src/harness/autotest/autotest_spawner_roll_eyes.cpp
+    src/harness/autotest/spawner_roll_drill_common.cpp
     src/harness/autotest/autotest_cargo_lift.cpp
     src/harness/autotest/autotest_cover.cpp
     src/harness/autotest/autotest_cover_measure.cpp
