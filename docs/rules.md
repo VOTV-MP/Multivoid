@@ -120,7 +120,7 @@ rows are not listed one by one here.
 ## Where they live
 
 - **Settings** (the game's own screen, from the main menu or the pause menu), the mod's sections,
-  each headed "Multiplayer: " and a name `[?]`:
+  on the page behind its Multiplayer button, each headed with its name `[?]`:
   - Profile: your name, skin, name colour, and whether server lists show your name.
   - Connection: Online services, Your address, Custom server list.
   - Hosting (the host's): Player limit, Server description, Port (UDP), Show the players of my game in the

@@ -93,6 +93,7 @@ void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
     }
     Section& s = Sec();
     if (s.built && s.settings.Is(screen)) {
+        ShowPage(Page::Game);   // every opening of Settings starts at the game's page
         OnOpen();   // start() copied the game's saved settings in again; our rows are filled from theirs
         profile::OnScreenUp(self);
         return;
@@ -264,12 +265,12 @@ void TryInstall() {
 }
 
 // A meter's reading is announced by nobody (the microphone's level is written by the capture thread), so it is read on a
-// clock, while the settings screen is up and neither the row's rule nor the search hides the row.
+// clock, while the settings screen is up on our page and neither the row's rule nor the search hides the row.
 constexpr int64_t kMeterEveryMs = 50;
 int64_t g_nextMeterMs = 0;
 
 void FollowMeters() {
-    if (!profile::ScreenUp()) return;
+    if (!profile::ScreenUp() || PageShown() != Page::Ours) return;
     const int64_t now = NowMs();
     if (now < g_nextMeterMs) return;
     g_nextMeterMs = now + kMeterEveryMs;
@@ -291,7 +292,11 @@ const char* BindsObserverMissing() {
 
 }  // namespace detail
 
-bool PressSettings(void* menu) { return ue_wrap::engine::CallBoundEvent(menu, detail::kMsOpen.Name()); }
+bool PressSettings(void* menu) {
+    if (!ue_wrap::engine::CallBoundEvent(menu, detail::kMsOpen.Name())) return false;
+    ShowPage(Page::Ours);   // the handler has run: the sections stand, when they could be made
+    return true;
+}
 
 void OnLanguageChanged() {
     if (Built()) {

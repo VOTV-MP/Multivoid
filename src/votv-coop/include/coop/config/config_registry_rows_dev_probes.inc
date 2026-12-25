@@ -94,7 +94,7 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
-CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|pictures|nameplates|menuline|server|guestrules", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
+CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|pictures|nameplates|menuline|server|guestrules|page", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
     "Drill (one peer, drill_cursor on). menu (solo, at the main menu): opens the game's settings screen through the main "
     "menu's own Settings handler and changes four of the mod's rows (a checkbox, a float slider, a combo, a text row) with "
     "posted mouse messages and keys, presses Apply and judges that the config holds each new value, each row's subscriber "
@@ -119,8 +119,8 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "once) and that [Open folder] asks for the settings file (the drill's stand-in opens no window), "
     "scrolls the game's last sections and the mod's into view together, gives the first "
     "header a text no view holds and judges that the cut check calls it cut (INVALID when it does not), puts the header's "
-    "text back, and judges that each header starts with 'Multiplayer: ' (in another language, with the first header's text up "
-    "to its colon), reads as the section was built and is not cut (the width its text asks for fits the width "
+    "text back, and judges that no header begins with the page button's word (Multiplayer, or its translation), "
+    "reads as the section was built and is not cut (the width its text asks for fits the width "
     "it is painted in and the settings view); ends on 'rig: VERDICT mod-settings-headers' as soon as that is judged, naming "
     "the language the game started in. pictures (solo, at the main menu): presses Settings and says 'rig: SHOT "
     "section-<name>' for each of the mod's sections with its header at the top (-2 and on while it goes on below the view); "
@@ -149,8 +149,12 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "guestrules (host and client of one session, in a world, drill_cursor on both): the guest's Settings with no right "
     "show no rule row; the host grants the rights and the guest moves all the rules and presses Apply; a row moved under "
     "him, a right taken and given, `multivoid.*` with three refused lines, a join again and the game's end follow; ends on "
-    "the guest's 'rig: VERDICT mod-settings-guestrules' PASS, or either peer's FAIL or INVALID.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|owned|menuline|thanks|server|headers|act_staged|meter_always|off_draws|red_forget_nothing|guest_rules_own_write|cheats_switch_wildcard|guest_rules_budget", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+    "the guest's 'rig: VERDICT mod-settings-guestrules' PASS, or either peer's FAIL or INVALID. page (solo, at the main menu, "
+    "drill_cursor on): every press by the cursor -- Settings (the game's list shown), the Multiplayer button (ours), a check box "
+    "of ours, the button back and again (the staged value held), the search box (our rows filter and return), Back, Settings "
+    "once more (the game's page); takes the pictures settings-page-game and settings-page-ours; ends on 'rig: VERDICT "
+    "mod-settings-page'.")
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|owned|menuline|thanks|server|headers|act_staged|meter_always|off_draws|red_forget_nothing|guest_rules_own_write|cheats_switch_wildcard|guest_rules_budget|page_stays", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
@@ -170,7 +174,8 @@ CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|ba
     "through the row's own writer with its door open, so his own file changes and the drill must FAIL right after Apply. "
     "cheats_switch_wildcard (with guestrules): a wildcard opens the cheats switch too, so the drill must FAIL at "
     "`multivoid.*`. guest_rules_budget (with guestrules): every line takes from one budget, so the host drops some of the "
-    "guest's Apply and the drill must FAIL on its line.")
+    "guest's Apply and the drill must FAIL on its line. page_stays (with page): a press of the page button changes nothing, "
+    "so the drill must FAIL at the first press of it.")
 CFG_FLAG(drill_drop_first_press, "drill_drop_first_press", "dev", false, "VOTVCOOP_DRILL_DROP_FIRST_PRESS",
     "Developer red arm of the posted-click press check (never set otherwise): the first button-down a drill posts in the run "
     "is not posted, as a press Slate never took. A drill that waits for its button to read pressed (the mod-settings drills) "

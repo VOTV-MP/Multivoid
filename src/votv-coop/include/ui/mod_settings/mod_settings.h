@@ -1,7 +1,8 @@
 // ui/mod_settings/mod_settings.h -- the mod's own settings inside the game's own Settings screen.
 //
-// Ten "Multiplayer: ..." sections, each a header cloned from the game's Misc section over the game's own settings slots
-// (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and the pause menu's own in a world. The
+// Ten sections, each a header cloned from the game's Misc section over the game's own settings slots
+// (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and the pause menu's own in a world.
+// They stand on a page of their own, a list beside the game's that a button in the screen's button row swaps in. The
 // rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply writes it through the row's own
 // writer, Back (or the screen opening again) drops it, Reset sends every row to its default but the player's own choices and the
 // host's rules (mod_settings_state.cpp). A row carries a variableIndex no game switch has, so settingsCopy is never written.
@@ -28,8 +29,9 @@ namespace ui::mod_settings {
 // every 50 ms while the settings screen is up; two tests otherwise.
 void OnFrameTail();
 
-// The menu's Settings button pressed as the player presses it: its bound event, run on `menu` (the main or the pause menu). False
-// when the call was refused. Game thread. (mod_settings_watch.cpp, which holds the stub's name once.)
+// The menu's Settings button pressed as the player presses it: its bound event, run on `menu` (the main or the pause menu), and
+// then our page shown, since whoever calls this opens Settings for one of our rows. False when the call was refused. Game
+// thread. (mod_settings_watch.cpp, which holds the stub's name once.)
 bool PressSettings(void* menu);
 
 // Once per pump frame tail: what the Profile section needs each frame. The settings screen is up from the Settings press to its
@@ -42,6 +44,18 @@ void TickProfile();
 // The mod's language changed (coop/language): the standing sections and the Binds screen's rows are relabelled on the widgets
 // that stand, so folded areas, the scroll offset, staged values and click bindings stay. Game thread.
 void OnLanguageChanged();
+
+// ---- our page ----
+
+// Which list of the settings screen is shown: the game's own, or ours. Every press of the menu's Settings button starts at the
+// game's; the screen's own button swaps them, and staged values, folds and scroll places stay.
+enum class Page : uint8_t { Game, Ours };
+// False when the sections do not stand. Game thread. (mod_settings_page.cpp.)
+bool ShowPage(Page page);
+Page PageShown();
+void* PageButton();            // the button that swaps them, or null
+void* GameScroll();            // the game's own list, or null
+void DevPageStays(bool on);    // the page drill's red: a press of the button changes nothing
 
 // ---- the areas and the rows ----
 
@@ -82,7 +96,7 @@ WatchState Watches(const char** deadWhich);
 bool        Built();
 const char* BuildFailure();                 // null while none
 void*       Screen();                       // the ui_settings_C the sections were added to, or null
-void*       Scroll();                       // its scroll box, or null
+void*       Scroll();                       // our list's scroll box, or null
 // The widget a player presses for this row, or null; `nth` picks among the entries of one row, as WidgetValue's does.
 void*       Control(const coop::config_registry::Row* row, size_t nth = 0);
 

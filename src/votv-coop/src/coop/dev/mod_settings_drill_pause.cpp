@@ -268,6 +268,7 @@ void Tick() {
             return;
         }
         if (g_arm) {
+            MS::ShowPage(MS::Page::Ours);   // the arms read and press our rows
             UE_LOGI("%s: pause: the screen %p stands with the sections; the arm takes over", kTag, shown);
             Go(Step::Hand);
             return;

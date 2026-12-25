@@ -63,11 +63,12 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 // away, for the binds arm, or the boot's return before the menu is installed, or the thanks roll left shown under its row, for
 // the menuline arm, or the state function kept off, for the server arm, or two rows of the expected order swapped, an act staged
 // as a value, the microphone row kept up or the Forget answer clearing nothing, for the headers arm, or the preview drawn under
-// the style Off, for the nameplates arm; for the guestrules arm a guest's page writing his own file with the config's door
+// the style Off, for the nameplates arm, or the page button doing nothing, for the page arm; for the guestrules arm a guest's
+// page writing his own file with the config's door
 // open, a wildcard opening the cheats switch, or one budget for every command line.
 enum class RedArm {
     Off, Back, Binds, Escape, Owned, MenuLine, Thanks, Server, Headers, ActStaged, MeterAlways, OffDraws, ForgetNothing,
-    GuestOwnWrite, CheatsWildcard, GuestBudget
+    GuestOwnWrite, CheatsWildcard, GuestBudget, PageStays
 };
 RedArm RedNow();
 
@@ -204,6 +205,12 @@ void OnFrameTail();
 // time and judges nothing. Once per frame tail while either arm is on. Game thread.
 namespace headers {
 void OnFrameTail(bool pictures);
+}
+
+// The page arm (mod_settings_drill_page.cpp): our page of Settings by the cursor alone, `rig: VERDICT mod-settings-page`. Once
+// per frame tail while the arm is on. Game thread.
+namespace page_arm {
+void OnFrameTail();
 }
 
 // The menuline arm: the drill that judges the main menu with multiplayer_menu_off on -- our line absent, the host bar on Start

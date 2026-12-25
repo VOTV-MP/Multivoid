@@ -1873,7 +1873,7 @@ msgid "Joining and leaving messages"
 msgstr ""
 
 #: include/ui/browser_code_window.h
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
+msgid "Joining by code uses the server list, and Online services are off. Turn them on, or join by IP."
 msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
@@ -5128,6 +5128,11 @@ msgstr ""
 msgid "yourself"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_page.cpp
+msgctxt "button"
+msgid "Game settings"
+msgstr ""
+
 #: src/ui/host_session_settings_build.cpp
 msgctxt "button"
 msgid "Host"
@@ -5141,6 +5146,11 @@ msgstr ""
 #: src/ui/server_browser_actions.cpp
 msgctxt "button"
 msgid "Join by code"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_page.cpp
+msgctxt "button"
+msgid "Multiplayer"
 msgstr ""
 
 #: src/ui/moderation_window.cpp
@@ -5326,52 +5336,52 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Co-op rules"
+msgid "Co-op rules"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Connection"
+msgid "Connection"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Custom content"
+msgid "Custom content"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Help"
+msgid "Help"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Hosting"
+msgid "Hosting"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Interface"
+msgid "Interface"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Messages"
+msgid "Messages"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Nameplates"
+msgid "Nameplates"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Profile"
+msgid "Profile"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Voice chat"
+msgid "Voice chat"
 msgstr ""
 
 #: src/ui/thanks_msgids.inc

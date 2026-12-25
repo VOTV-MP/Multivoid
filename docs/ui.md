@@ -308,23 +308,27 @@ closes the screen `[V]`.
 
 ### The mod's settings, in the game's Settings screen
 
-The mod's own settings are rows of the game's own Settings screen (`ui/mod_settings`), in ten sections after the game's, by
-subject `[?]`: Multiplayer: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex,
-whether server lists show your name), Multiplayer: Connection (online services, your address, custom server list), Multiplayer:
-Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
-Multiplayer: Custom content (with a button that forgets the remembered servers, after a dialog asks), Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (the chat's
-text size, network stats, language, the two Hide rows), Multiplayer: Messages (where each kind of system line shows, and the host's five switches), and Multiplayer:
+The mod's own settings are rows of the game's own Settings screen (`ui/mod_settings`), on a page of their own: a Multiplayer
+button beside Hide all, Language and Binds swaps the game's list for ours in the same window, and reads "Game settings" there
+to swap back; every opening of Settings starts at the game's list, while staged values, folded sections and scroll places
+survive a swap `[?]`. They stand in ten sections, by
+subject `[?]`: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex,
+whether server lists show your name), Connection (online services, your address, custom server list),
+Hosting and Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
+Custom content (with a button that forgets the remembered servers, after a dialog asks), Voice chat (with the host's voice range), Interface (the chat's
+text size, network stats, language, the two Hide rows), Messages (where each kind of system line shows, and the host's five switches),
 Nameplates (a style: Off, Minimal, HUD stats (the default),
 Terminal, Classic bar or Custom `[?]`; the twelve Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, away mark, chat bubble, backdrop) open only while the style is Custom and show the shown style's
 values while closed; a Size row for the plates in every style `[?]`; a Copy to Custom row starts Custom from the style shown; whether your own name shows above your head is the
 last row; an enlarged preview plate under the rows follows every change before Apply; while the server denies this player
-hiding their nameplate, the section opens with a line saying so `[?]`), and Multiplayer: Help (the other
+hiding their nameplate, the section opens with a line saying so `[?]`), and Help (the other
 mods of the game with their versions, a row hidden with none, a button that opens the report window, and a button that
 shows `multivoid.ini` in its folder) `[?]`. A setting says where a player changes it at
 its definition (`coop/config/config_registry_rows.inc`), and `.github/ci/settings_rows_gate.py` holds that every product row
-says so and that the rows placed in Settings are the rows of this screen `[?]`. Every header starts with "Multiplayer: ", which
-`.github/ci/connection_words.py` keeps. Each row is one of the game's own settings slots, so it
+says so and that the rows placed in Settings are the rows of this screen `[?]`. A header is the section's name alone, which
+`.github/ci/connection_words.py` keeps; a text that says "Settings > Multiplayer: Connection" means the button, then the
+section. Each row is one of the game's own settings slots, so it
 looks and hovers like the game's, and its description is the help line the screen shows at the bottom. One thing differs on
 these rows: a drop-down is as wide as its widest choice, at least the game's own width and at most half the row
 (`mod_settings_combo_width`), so only a choice longer than that is cut `[?]`. The table of the rows is
@@ -335,10 +339,10 @@ below is the one exception). The game's model
 is kept: a change is staged, Apply writes every staged value through the row's own config writer, Back and a new press drop it,
 and Reset sends every row to its default except the text rows (name, master address, exact colour), the skin, the colour preset and the nameplate Custom rows (Reset sets the style back to HUD stats), which keep what the player chose. The skin row is the
 game slot's button page: a picture of the skin (drawn from the skin on the preview mannequin and kept in the mod's data folder) beside its name, and
-a click opens the kit's picture list; the pictures bake one a tick only while the Multiplayer: Profile section is on screen `[?]`. A
+a click opens the kit's picture list; the pictures bake one a tick only while the Profile section is on screen `[?]`. A
 row's description says when it applies at the next launch. The game's own settings are never written by these rows `[?]`. The rig
-drill is `mod_settings_drill` (`menu`, `pause`, `binds`, `binds_pause`, `profile` and `headers`, which judges that every header
-starts with "Multiplayer: ", or in a translation with one shared prefix, and is not cut).
+drill is `mod_settings_drill` (`menu`, `pause`, `binds`, `binds_pause`, `profile`, `page` for the button and the two lists, and
+`headers`, which judges that no header begins with the button's word and none is cut).
 
 The mod's keys (push to talk, radio push to talk, whisper, mute microphone, the ping, chat, the server list, the cheat
 menu, the free camera, and the screenshot) are rows of the game's Binds

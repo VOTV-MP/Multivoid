@@ -14,7 +14,7 @@
 // sends every row to its default EXCEPT the text rows, Profile's skin and colour, the nameplate Custom rows and how much is
 // kept on this PC (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT) and the host's rules: Reset asks no confirmation, so what was chosen stays.
 
-MS_SECTION(kProfile, L10N_MARK_C("settings section", "Multiplayer: Profile"))
+MS_SECTION(kProfile, L10N_MARK_C("settings section", "Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
         L10N_MARK("The name other players see. Applies when you next join or host."))
 MS_SKIN(player_skin, kProfile, L10N_MARK("Skin"),
@@ -33,7 +33,7 @@ MS_CHECK(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists"),
          L10N_MARK("For you alone: people who look at the list see that you play there, and can find you by name. Hosts can "
                    "turn names off for their game. Applies when you next join; at once when you host."))
 
-MS_SECTION(kConnection, L10N_MARK_C("settings section", "Multiplayer: Connection"))
+MS_SECTION(kConnection, L10N_MARK_C("settings section", "Connection"))
 MS_CHECK(net_online_services, kConnection, L10N_MARK("Online services"),
          L10N_MARK("On: the public game list, join codes, joining over the internet without opening a port, update checks. "
                    "Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n\nA game you "
@@ -55,14 +55,14 @@ MS_TEXT(net_master_custom, kConnection, L10N_MARK("Custom server list"),
 // change is written as /set writes it. ENUM is a combo over an enum row (a fail-closed one too), METRES a combo of distances
 // over a float row (its token is centimetres), PICK a combo over a string row (it reads the value in force), TEXT a text box,
 // NUMBER a text box over an int row (what the row refuses is not taken).
-MS_SECTION(kHosting, L10N_MARK_C("settings section", "Multiplayer: Hosting"))
+MS_SECTION(kHosting, L10N_MARK_C("settings section", "Hosting"))
 MS_SERVER_ENUM(net_max_players, kHosting, OptionsPlayerLimit)
 MS_SERVER_TEXT(net_description, kHosting)
 MS_SERVER_NUMBER(net_port, kHosting)
 MS_SERVER_CHECK(net_list_names, kHosting)
 MS_SERVER_CHECK(net_allow_other_builds, kHosting)
 
-MS_SECTION(kCoopRules, L10N_MARK_C("settings section", "Multiplayer: Co-op rules"))
+MS_SECTION(kCoopRules, L10N_MARK_C("settings section", "Co-op rules"))
 MS_SERVER_CHECK(net_cheats, kCoopRules)
 MS_SERVER_ENUM(net_allow_player_cheats, kCoopRules, OptionsCheats)
 MS_SERVER_ENUM(world_sleep_speedup, kCoopRules, OptionsSleep)
@@ -71,7 +71,7 @@ MS_SERVER_PICK(world_holidays, kCoopRules, OptionsHolidays)
 MS_SERVER_CHECK(world_backrooms, kCoopRules)
 MS_SERVER_CHECK(world_ragdoll_plush, kCoopRules)
 
-MS_SECTION(kContent, L10N_MARK_C("settings section", "Multiplayer: Custom content"))
+MS_SECTION(kContent, L10N_MARK_C("settings section", "Custom content"))
 MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers"),
               L10N_MARK("Pictures and printed models a host made. Ask me when I join a server: you choose then, "
                         "for the files listed. An answer the mod remembers for a server covers later files too and "
@@ -90,7 +90,7 @@ MS_ACTION(content_clear, kContent, L10N_MARK("Downloaded files"),
                     "from another server; clearing takes that away."),
           L10N_MARK("Clear..."), content::AskClear)
 
-MS_SECTION(kVoice, L10N_MARK_C("settings section", "Multiplayer: Voice chat"))
+MS_SECTION(kVoice, L10N_MARK_C("settings section", "Voice chat"))
 MS_CHECK(voice_enabled, kVoice, L10N_MARK("Voice chat"),
          L10N_MARK("Hear and talk to other players. Applies when you next join or host; to silence everyone now, set "
                    "Volume of other players to 0."))
@@ -121,7 +121,7 @@ MS_CHECK(voice_through_game, kVoice, L10N_MARK("Play voices through the game's s
          L10N_MARK("On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can "
                    "play on a separate device."))
 
-MS_SECTION(kInterface, L10N_MARK_C("settings section", "Multiplayer: Interface"))
+MS_SECTION(kInterface, L10N_MARK_C("settings section", "Interface"))
 MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),
          L10N_MARK("While you are connected to other players: your ping and how much data the game sends and receives, in "
                    "the lower right corner."))
@@ -136,7 +136,7 @@ MS_FLOAT(ui_chat_size, kInterface, L10N_MARK("Chat text size"),
          L10N_MARK("Makes the text of the chat bigger or smaller, on your screen only."),
          0.75, 2.0, 2)
 
-MS_SECTION(kMessages, L10N_MARK_C("settings section", "Multiplayer: Messages"))
+MS_SECTION(kMessages, L10N_MARK_C("settings section", "Messages"))
 MS_ENUM(ui_messages_connecting, kMessages, L10N_MARK("Somebody is connecting"),
         L10N_MARK("Only the host gets these. With Enable info popups off in the game's own settings, popups go to the "
                   "chat."),
@@ -169,7 +169,7 @@ MS_SERVER_CHECK(chat_shared_work, kMessages)
 MS_SERVER_CHECK(chat_host_rest, kMessages)
 MS_SERVER_CHECK(chat_player_cheats, kMessages)
 
-MS_SECTION(kNameplates, L10N_MARK_C("settings section", "Multiplayer: Nameplates"))
+MS_SECTION(kNameplates, L10N_MARK_C("settings section", "Nameplates"))
 MS_FAILCLOSED(ui_plate_preset, kNameplates, L10N_MARK("Style"),
               L10N_MARK("How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the "
                         "health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health "
@@ -213,7 +213,7 @@ MS_FLOAT(ui_plate_size, kNameplates, L10N_MARK("Size"),
 MS_CHECK(nameplate, kNameplates, L10N_MARK("Show my name above my head"),
          L10N_MARK("Off: other players see no plate over you, neither name nor health."))
 
-MS_SECTION(kHelp, L10N_MARK_C("settings section", "Multiplayer: Help"))
+MS_SECTION(kHelp, L10N_MARK_C("settings section", "Help"))
 MS_ACTION(help_report_bug, kHelp, L10N_MARK("Report a bug"),
           L10N_MARK("Saves a file about what went wrong, for you to attach on GitHub. Nothing is sent."),
           L10N_MARK("Write a report"), help::OpenReport)

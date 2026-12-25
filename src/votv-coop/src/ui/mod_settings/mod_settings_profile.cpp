@@ -244,8 +244,8 @@ void OnExpansion(void* area, void* params) {
     g_expanded = params ? *(static_cast<const uint8_t*>(params) + kExpansionStateAt) != 0 : AreaExpanded(area);
 }
 
-// The surface that shows the pictures is on screen: the settings screen is up and the Profile area is open.
-bool EvaluateShown() { return ScreenUp() && g_expanded; }
+// The surface that shows the pictures is on screen: the settings screen is up on our page and the Profile area is open.
+bool EvaluateShown() { return ScreenUp() && PageShown() == Page::Ours && g_expanded; }
 
 // Every usable skin asked of the baker; asked again when the engine settles one more.
 void RequestUsable() {

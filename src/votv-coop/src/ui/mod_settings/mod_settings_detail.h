@@ -262,7 +262,13 @@ inline constexpr const wchar_t* kMenuSwitcher = L"switcher_widgets";
 // The objects of the section, held across ticks by slot and serial.
 struct Section {
     ue_wrap::CachedObjRef settings;               // the ui_settings_C the section was added to
-    ue_wrap::CachedObjRef scroll;                 // its scrollboxRoot
+    ue_wrap::CachedObjRef scroll;                 // our own scroll box, the areas in it (mod_settings_page)
+    // Our page: the game's list beside ours and the visibility it was found with, the button that swaps them and its word,
+    // the button row's canvas slot and the offsets it had, and whether ours is the list shown.
+    ue_wrap::CachedObjRef gameList, pageButton, pageLabel, rowSlot;
+    float rowOffsets[4] = {};
+    uint8_t gameVis = 0;
+    bool ours = false;
     ue_wrap::CachedObjRef area[kSectionCount];    // one UExpandableArea per section
     ue_wrap::CachedObjRef head[kSectionCount];    // the text block of a section's head line (null for a section with none)
     ue_wrap::CachedObjRef row[kEntryCount];       // the uicomp_settingsSlot_C of each row
@@ -300,6 +306,9 @@ void* AreaHeader(void* area);
 // An object a raw read or write is about to touch is live and of the class the call names; false, with why, when it is not.
 // (mod_settings_objects.cpp.)
 bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why);
+// A struct property of `src` copied whole onto the same property of `dst`, its brushes' handles zeroed; false when the two do
+// not hold it at one offset. A raw write. (mod_settings_objects.cpp.)
+bool CloneProp(void* dst, void* src, const wchar_t* prop);
 
 // What the section and the Binds screen's rows both build with (mod_settings_section.cpp).
 // CreateWidget, a widget of a Blueprint class: declared in ui/mod_settings/mod_settings_calls.h.

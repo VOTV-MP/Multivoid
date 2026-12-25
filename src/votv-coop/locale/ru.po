@@ -1897,8 +1897,8 @@ msgid "Joining and leaving messages"
 msgstr "Сообщения о входе и выходе"
 
 #: include/ui/browser_code_window.h
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
-msgstr "Для входа по коду нужен список серверов, а онлайн-сервисы выключены. Включите их («Настройки» > «Мультиплеер: Подключение») или подключитесь по IP."
+msgid "Joining by code uses the server list, and Online services are off. Turn them on, or join by IP."
+msgstr "Для входа по коду нужен список серверов, а онлайн-сервисы выключены. Включите их или подключитесь по IP."
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Jumping the day forward runs every event scheduled in between at once."
@@ -5166,6 +5166,11 @@ msgstr "записан сборкой с другим форматом журн�
 msgid "yourself"
 msgstr "вы сами"
 
+#: src/ui/mod_settings/mod_settings_page.cpp
+msgctxt "button"
+msgid "Game settings"
+msgstr "Настройки игры"
+
 #: src/ui/host_session_settings_build.cpp
 msgctxt "button"
 msgid "Host"
@@ -5180,6 +5185,11 @@ msgstr "По IP"
 msgctxt "button"
 msgid "Join by code"
 msgstr "По коду"
+
+#: src/ui/mod_settings/mod_settings_page.cpp
+msgctxt "button"
+msgid "Multiplayer"
+msgstr "Мультиплеер"
 
 #: src/ui/moderation_window.cpp
 msgctxt "button"
@@ -5364,53 +5374,53 @@ msgstr "вкл"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Co-op rules"
-msgstr "Мультиплеер: Правила коопа"
+msgid "Co-op rules"
+msgstr "Правила коопа"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Connection"
-msgstr "Мультиплеер: Подключение"
+msgid "Connection"
+msgstr "Подключение"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Custom content"
-msgstr "Мультиплеер: Пользовательский контент"
+msgid "Custom content"
+msgstr "Пользовательский контент"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Help"
-msgstr "Мультиплеер: Справка"
+msgid "Help"
+msgstr "Справка"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Hosting"
-msgstr "Мультиплеер: Создание игры"
+msgid "Hosting"
+msgstr "Создание игры"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Interface"
-msgstr "Мультиплеер: Интерфейс"
+msgid "Interface"
+msgstr "Интерфейс"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Messages"
-msgstr "Мультиплеер: Сообщения"
+msgid "Messages"
+msgstr "Сообщения"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Nameplates"
-msgstr "Мультиплеер: Таблички"
+msgid "Nameplates"
+msgstr "Таблички"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Profile"
-msgstr "Мультиплеер: Профиль"
+msgid "Profile"
+msgstr "Профиль"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Voice chat"
-msgstr "Мультиплеер: Голосовой чат"
+msgid "Voice chat"
+msgstr "Голосовой чат"
 
 #: src/ui/thanks_msgids.inc
 msgctxt "thanks section"

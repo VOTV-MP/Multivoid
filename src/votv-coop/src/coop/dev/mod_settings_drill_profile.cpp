@@ -367,6 +367,7 @@ void Effect() {
     case Press::Settings: {
         if (!MS::Built() || seen.fill == g_before.fill) return;
         g_sawBuilt = true;
+        MS::ShowPage(MS::Page::Ours);   // the Profile section stands on our page
         g_saved = MS::Snapshot();
         g_origBackup = LB::LocalBackupSkinCopy();
         g_origColour = CF::ResolveString(CR::rows::nick_color);

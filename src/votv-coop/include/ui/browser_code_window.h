@@ -22,7 +22,7 @@ inline constexpr const char* kLabelCustom = L10N_MARK("Game code (custom list)")
 // What the window says in place of its boxes while Online services are off: the Public list is the server list a code is asked of.
 // The window then offers Join by IP, Turn on and no code box; the button turns the switch on where the player stands.
 inline constexpr const char* kLabelServicesOff = L10N_MARK(
-    "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP.");
+    "Joining by code uses the server list, and Online services are off. Turn them on, or join by IP.");
 
 // What the window shows for the selected list and for what holds a join by code back (lobby_code::CodeJoinRefusalReason): the
 // label's msgid, and whether the boxes and the confirm are there. Without the boxes the window offers Join by IP instead.

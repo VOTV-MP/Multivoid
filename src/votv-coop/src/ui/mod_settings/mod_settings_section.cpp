@@ -1,10 +1,11 @@
 // ui/mod_settings/mod_settings_section.cpp -- the sections and their rows: the game's own settings slots in expandable areas of
-// ours at the end of ui_settings_C's scroll box, each row filled from its config row. See ui/mod_settings/mod_settings.h.
+// ours in the list of our page (mod_settings_page), each row filled from its config row. See ui/mod_settings/mod_settings.h.
 
 #include "ui/mod_settings/mod_settings.h"
 
 #include "mod_settings_combo_width.h"
 #include "mod_settings_host_rows.h"
+#include "mod_settings_page.h"
 #include "mod_settings_part.h"
 #include "mod_settings_profile.h"
 
@@ -87,23 +88,6 @@ bool Configure(const Entry& e, void* row, void* settings) {
              FIO::WriteIntProperty(row, L"max", static_cast<int32_t>(std::ceil(e.hi))) &&
              FIO::WriteIntProperty(row, L"decimals", e.decimals);
     return ok;
-}
-
-// A struct property of the donor copied whole onto the same property of `dst`, both read from the live class: its offset and size
-// are the engine's own. A brush inside it (the property itself, or a member of FSlateBrush's size) has its unreflected handle
-// zeroed by the style helper.
-bool CloneProp(void* dst, void* src, const wchar_t* prop) {
-    void* cls = R::ClassOf(dst);
-    const int32_t off = R::FindPropertyOffset(cls, prop);
-    void* type = R::PropertyInnerStruct(cls, prop);
-    const int32_t size = type ? R::StructSize(type) : 0;
-    if (off < 0 || size <= 0 || R::FindPropertyOffset(R::ClassOf(src), prop) != off) return false;
-    std::vector<size_t> brushes;
-    if (static_cast<size_t>(size) == P::off::FSlateBrush_Size) brushes.push_back(0);
-    for (const auto& f : R::EnumerateStructFields(type))
-        if (static_cast<size_t>(f.size) == P::off::FSlateBrush_Size) brushes.push_back(static_cast<size_t>(f.offset));
-    return U::CloneStyle(dst, static_cast<size_t>(off), src, static_cast<size_t>(off), static_cast<size_t>(size),
-                         brushes.data(), static_cast<int>(brushes.size()));
 }
 
 // A section header made the game's own: a section of the screen the area goes into is the donor (`donorMember` of `owner`). The
@@ -343,13 +327,14 @@ bool MakeSection(int s, void* settings, void* scroll, ChangedFn changed, const c
     return true;
 }
 
-// A build that failed leaves nothing behind: the areas already attached to the scroll box come off it, and the section forgets its
-// objects, so the next press builds all three again. A section that failed before its own attach was never in the tree, and its
-// widgets are the engine's to collect.
+// A build that failed leaves nothing behind: the areas already attached to the scroll box come off it, our page's list and button
+// with them, and the section forgets its objects, so the next press builds all of it again. A section that failed before its own
+// attach was never in the tree, and its widgets are the engine's to collect.
 void Unmake(void* scroll) {
     Section& sec = Sec();
     for (int s = 0; s < kSectionCount; ++s)
         if (void* area = sec.area[s].Get()) U::RemoveChild(scroll, area);
+    page::Remove();
     sec = Section();
     profile::OnUnmade();
     part::Unmade();
@@ -463,15 +448,18 @@ bool EndArea(void* scroll, const Area& a, const char** why) {
 
 bool Make(void* settings, ChangedFn changed, const char** why) {
     Section& sec = Sec();
-    void* scroll = NS::DonorField(settings, L"scrollboxRoot");
-    if (!ExpectClass(scroll, L"ScrollBox", L"scrollboxRoot", why)) return false;
+    void* const scroll = page::MakeList(settings, why);
+    if (!scroll) return false;
     for (int s = 0; s < kSectionCount; ++s)
         if (!MakeSection(s, settings, scroll, changed, why)) {
             Unmake(scroll);
             return false;
         }
+    if (!page::AddButton(settings, why)) {
+        Unmake(scroll);
+        return false;
+    }
     sec.settings.Set(settings);
-    sec.scroll.Set(scroll);
     sec.built = true;
     UE_LOGI("%s: BUILT %d sections, %zu rows in %p", kTag, static_cast<int>(kSectionCount), static_cast<size_t>(kEntryCount),
             settings);
@@ -489,6 +477,7 @@ void Relabel() {
             E::SetWidgetText(header, Wide(l10n::Tc(kSectionCtx, sections[s].header)).c_str());
     for (size_t i = 0; i < n; ++i) RelabelEntry(i, entries[i]);
     part::Relabel();
+    page::Relabel();
     std::fill(std::begin(sec.filterKnown), std::end(sec.filterKnown), false);   // the search matches on the labels
 }
 

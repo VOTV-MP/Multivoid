@@ -1873,8 +1873,8 @@ msgid "Joining and leaving messages"
 msgstr "加入和离开消息"
 
 #: include/ui/browser_code_window.h
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
-msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请在 设置 > 多人游戏：连接 中开启，或通过 IP 加入。"
+msgid "Joining by code uses the server list, and Online services are off. Turn them on, or join by IP."
+msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请开启，或通过 IP 加入。"
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Jumping the day forward runs every event scheduled in between at once."
@@ -5138,6 +5138,11 @@ msgstr "由使用另一种日志格式的构建写入"
 msgid "yourself"
 msgstr "你自己"
 
+#: src/ui/mod_settings/mod_settings_page.cpp
+msgctxt "button"
+msgid "Game settings"
+msgstr ""
+
 #: src/ui/host_session_settings_build.cpp
 msgctxt "button"
 msgid "Host"
@@ -5152,6 +5157,11 @@ msgstr "通过 IP 加入"
 msgctxt "button"
 msgid "Join by code"
 msgstr "通过加入码加入"
+
+#: src/ui/mod_settings/mod_settings_page.cpp
+msgctxt "button"
+msgid "Multiplayer"
+msgstr ""
 
 #: src/ui/moderation_window.cpp
 msgctxt "button"
@@ -5336,53 +5346,53 @@ msgstr "开"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Co-op rules"
-msgstr "多人游戏：合作规则"
+msgid "Co-op rules"
+msgstr "合作规则"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Connection"
-msgstr "多人游戏：连接"
+msgid "Connection"
+msgstr "连接"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Custom content"
-msgstr "多人游戏：自定义内容"
+msgid "Custom content"
+msgstr "自定义内容"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Help"
-msgstr "多人游戏：帮助"
+msgid "Help"
+msgstr "帮助"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Hosting"
-msgstr "多人游戏：创建游戏"
+msgid "Hosting"
+msgstr "创建游戏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Interface"
-msgstr "多人游戏：界面"
+msgid "Interface"
+msgstr "界面"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Messages"
-msgstr "多人游戏：消息"
+msgid "Messages"
+msgstr "消息"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Nameplates"
-msgstr "多人游戏：名牌"
+msgid "Nameplates"
+msgstr "名牌"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Profile"
-msgstr "多人游戏：个人资料"
+msgid "Profile"
+msgstr "个人资料"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: Voice chat"
-msgstr "多人游戏：语音聊天"
+msgid "Voice chat"
+msgstr "语音聊天"
 
 #: src/ui/thanks_msgids.inc
 msgctxt "thanks section"

@@ -172,6 +172,7 @@ void ClearTick() {
         if (const char* failure = MS::BuildFailure()) return Invalid("the settings sections were not built: %s", failure);
         if (!menu || !MS::Built() || MS::Screen() != ui::native_screen::DonorField(menu, L"umg_settings") || MS::Seen().fill == 0)
             return;
+        MS::ShowPage(MS::Page::Ours);   // the row stands on our page
         MS::ExpandAreaOf(CR::rows::content_keep.row);
         g_scrolled = false;
         return Step(At::Scroll);

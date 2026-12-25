@@ -223,6 +223,7 @@ bool BackTo(void* menu, int want) {
 }
 
 void ScrollToModRow() {
+    MS::ShowPage(MS::Page::Ours);   // the row stands on our page
     void* const row = MS::RowWidget(CR::rows::ui_language.row);
     if (row && MS::Scroll()) U::ScrollWidgetIntoView(MS::Scroll(), row);
 }
