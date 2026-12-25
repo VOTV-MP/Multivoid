@@ -177,7 +177,7 @@ void OnGameplay() noexcept {
     ++g_tally.consumed;
     Clear();   // the hold goes with the intent: the session's own begins at its start
     UE_LOGI("hs: world ready, intent consumed -> hosting");
-    coop::host_start::StartHostingWorld(slot, values.name, values.listed, values.locked, values.password, values.direct);
+    coop::host_start::StartHostingWorld(slot, values.name, values.listed, values.password, values.direct);
 }
 
 }  // namespace

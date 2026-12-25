@@ -145,7 +145,7 @@ void HostFromEnv(const std::string& name, const std::string& world, const net::C
     const bool listed = coop::config::ResolveFlag(coop::config_registry::rows::env_host_listed);
     ue_wrap::game_thread::Post([name, world, env, listed] {
         coop::host_start::StartHostingWorld(coop::text::FromUtf8Lossy(world.data(), world.size()), name, listed,
-                                            /*locked=*/!env.lobbyPassword.empty(), env.lobbyPassword,
+                                            env.lobbyPassword,
                                             /*direct=*/env.topology == net::Topology::LanDirect);
     });
 }

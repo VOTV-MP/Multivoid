@@ -62,13 +62,12 @@ the players live by.
 | Show the players of my game in the list | `net.list_names` | Whether the server list shows who is playing. A password-locked server never shows names. |
 | Server description | `net.description` | A few words shown in the server list, up to 240 bytes. |
 | Port (UDP) | `net.port` | The UDP port an Open port host listens on, and the one to open in the router. Applies to the next game you host. |
-| Who may join (Host this game window) | `net.lobby_locked` | Whether the sessions you host ask for the password: Anyone or Password. |
-| Password (Host this game window) | `net.lobby_password` | The password for a locked session. One is made for you when you lock with the box empty. |
+| Password (Host this game window) | `net.lobby_password` | The password of the sessions you host. Empty means anyone may join. |
 | Session name (Host this game window) | `net.lobby_name` | The name the server list shows for the sessions you host. Empty means your display name plus 's game, or Multivoid game with Show my name in server lists off. `[?]` |
-| Show in the server browser (Host this game window) | `net.lobby_listed` | Whether a game you host with an open port shows in the server browser. An Automatic game is always listed. A game that is not shown still registers your address, the game's name and version, and how many are playing (not who) with the server list; that is how its join code works. |
-| Hosted with (Host this game window) | `net.lobby_hosting` | How friends reach the games you host: `auto` (Automatic), where the server list introduces them to you with no setup, or `direct` (Open port), where they connect straight to a port you forward. |
+| Show in the server browser (Host this game window) | `net.lobby_listed` | Whether a game you host shows in the server browser. A game that is not shown is found by its join code only: it still registers your address, the game's name and version, and how many are playing (not who) with the server list. |
+| How friends reach your game (Multiplayer: Connection) | `net.lobby_hosting` | `auto` (Automatic), where the server list introduces friends to you with no setup, or `direct` (Open port), where they connect straight to a port you forward. Applies to the next game you host. |
 | (no label; set for you) | `net.server` | The name of the server this install hosts. It is made from your nickname the first time you host. |
-| (no label; test launches only) | `net.topology` | Read only by test launches. Hosting from the Host this game window follows Hosted with, so setting it in the file changes nothing. |
+| (no label; test launches only) | `net.topology` | Read only by test launches. Hosting from the Host this game window follows How friends reach your game, so setting it in the file changes nothing. |
 | (no label; ini only) | `net.connect_cap` | How many connections one address may open per window before it is refused. 0 means no cap. |
 | (no label; ini only) | `net.connect_window_s` | The length of that window, in seconds. |
 | (no label; ini only) | `net.reliable_burst` | How many messages one player may send at once. |
@@ -171,7 +170,7 @@ The row's description says who hears each channel of the choice shown. `[?]`
   at once (a few, such as Allow other mod builds, from the next join); the host's own are kept as his own value
   for the games he hosts next. `[?]`
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
-  picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
+  picked: Session name, Password and Show in the server browser, chosen
   before the game's own Play runs.
 - **World rules**, on the pause menu's Players page: every server rule with a label, at the host's value, read only `[V]`,
   and a **Chat** line for the chat's channels `[?]`.

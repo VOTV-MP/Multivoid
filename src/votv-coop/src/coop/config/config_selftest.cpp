@@ -315,6 +315,9 @@ SelftestTally SelftestFailClosedSession() {
     expect("an old flag word keeps its meaning", kept);
     expect("a typo and an empty value are not rewritten",
            !internal::CheatRowWordFor("maybe") && !internal::CheatRowWordFor(""));
+    expect("a remembered password goes with a lock that was off, and stays with one that was on",
+           internal::UnlockedLine("0") && internal::UnlockedLine("no") && internal::UnlockedLine("") &&
+               !internal::UnlockedLine("1") && !internal::UnlockedLine("yes"));
     auto below = [&](const char* bytes, size_t n) {
         FILE* f = nullptr;
         if (_wfopen_s(&f, scratch.c_str(), L"wb") != 0 || !f) return std::string("<no scratch>");

@@ -56,12 +56,12 @@ net::Refusal PreArmRefusal(bool direct, bool listed);
 //   - otherwise the announce runs on a worker, the master's answer chooses the Config (HostSessionConfig, with the dead-master
 //     LanDirect fallback) and the start is queued, hidden after the announce when not `listed`. An Automatic host whose player
 //     chose the relay (net.ice) has no such fallback: it is refused, since an open port shows the address.
-// `locked` with an empty `password` hosts open and says so. The start is queued with the world's generation (QueueStart), so a
+// A `password` that is not empty is asked of everyone who joins, and the server list shows the lock. The start is queued with the world's generation (QueueStart), so a
 // player who left the world meanwhile starts nothing. A refusal (this build's substrate, a lobby action in flight, the ICE policy on
 // the chosen Config, a held UDP port for a direct listen) is said through host_notice and ends any lobby it announced; the world stays single player. With online
 // services off the announce is not made and the host falls back to a LanDirect listen, saying so (the window refused that case
 // earlier, in PreArmRefusal; the env and rehost callers reach it). False when refused or busy before anything was announced.
-bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
+bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, const std::string& password,
                        bool direct);
 
 

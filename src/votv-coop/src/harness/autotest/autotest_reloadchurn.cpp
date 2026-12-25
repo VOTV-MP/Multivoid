@@ -360,7 +360,7 @@ std::wstring      g_rehostSlot;   // the game thread, written before the arming
 
 void OnRehostWorld() noexcept {
     if (!g_rehostArmed.exchange(false)) return;
-    coop::host_start::StartHostingWorld(g_rehostSlot, "Rig Host", /*listed=*/false, /*locked=*/false, /*password=*/"",
+    coop::host_start::StartHostingWorld(g_rehostSlot, "Rig Host", /*listed=*/false, /*password=*/"",
                                         /*direct=*/true);
 }
 

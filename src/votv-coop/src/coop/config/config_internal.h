@@ -131,6 +131,8 @@ bool WriteIniKeyAtPath(const std::wstring& path, const char* key, const char* va
 // The token an old flag word of net.allow_player_cheats is rewritten as, "yes" or "no"; null when the stored value
 // is a token already or is no flag word (the fail-closed read refuses the latter). Pure.
 const char* CheatRowWordFor(const std::string& stored);
+// Whether the retired net.lobby_locked said the password beside it was not asked for. Pure.
+bool UnlockedLine(const std::string& stored);
 
 // The one locked line removal: takes IniMutex, drops every `key` line from the ini at `path`.
 // `removed` is their count; false when the file could not be read or rewritten (nothing lost),

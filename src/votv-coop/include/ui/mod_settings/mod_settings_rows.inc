@@ -52,6 +52,11 @@ MS_FAILCLOSED_KEPT(net_ice, kConnection, L10N_MARK("Your address"),
                         "Automatic game then needs the server list to start.\n\nIf you host an Open port game, anyone who tries "
                         "to join can learn your address, whichever you choose here. Applies to the next game you join or host."),
               OptionsRoute)
+MS_ENUM(net_lobby_hosting, kConnection, L10N_MARK("How friends reach your game"),
+        L10N_MARK("For the games you host.\n\nAutomatic: our server introduces your friends to you, and nobody sets up a "
+                  "router.\n\nOpen port: friends connect straight to your PC. For friends outside your network you forward the "
+                  "UDP port (Multiplayer: Hosting) in your router. Applies to the next game you host."),
+        OptionsHosting)
 MS_TEXT(net_master_custom, kConnection, L10N_MARK("Custom server list"),
         L10N_MARK("The address of another server list with its port, such as lists.example.org:8080. Restart the game, then "
                   "pick the Custom tab in Join a game."))

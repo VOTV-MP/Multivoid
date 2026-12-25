@@ -157,10 +157,11 @@ HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t n
                        static_cast<unsigned>(coop::host_start::PlayerListenPort()));
         if (PortRowArm()) {
             const unsigned open = coop::host_code::Now().openPort;
-            const unsigned row = coop::host_start::PlayerListenPort();
+            const bool direct = coop::config::ResolveEnum(::coop::config_registry::rows::net_lobby_hosting) == "direct";
+            const unsigned row = direct ? coop::host_start::PlayerListenPort() : 0u;
             if (open != row)
-                return Say(HostEnd::Fail, "the hosted session's open port is %u and the window's port row read %u", open, row);
-            UE_LOGI("hs_drill: the hosted session's open port is %u, as the window's port row read", open);
+                return Say(HostEnd::Fail, "the hosted session's open port is %u and the window's game has %u (0: Automatic)", open, row);
+            UE_LOGI("hs_drill: the hosted session's open port is %u, as the window said (0: Automatic)", open);
         }
         if (w.round < (Rehost() ? 2u : 1u)) return Say(HostEnd::Return, "round %u is hosted", w.round);
         return Say(HostEnd::Pass, "the intent was consumed and the session is hosting (round %u, bound %u, armed %u%s)", w.round, t.bound,

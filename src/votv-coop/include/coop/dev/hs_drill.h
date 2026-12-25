@@ -24,7 +24,7 @@ void Tick();
 // RED of the host window's keys (hs_drill_window_red): the window's Escape and Enter handler is to do nothing. One latched read.
 bool WindowKeysOff();
 
-// RED of the window's port row (hs_drill_port_red): under Open port the row is to read the default port, not net.port. One latched
+// RED of the window's port line (hs_drill_port_red): for an Open port game it is to name the default port, not net.port. One latched
 // read.
 bool PortRowFixed();
 

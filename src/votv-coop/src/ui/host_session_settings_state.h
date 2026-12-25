@@ -25,8 +25,8 @@ inline std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(ut
 // The window is the dialogs' (ui/native_window_frame, 800 wide) and its height follows its content.
 inline constexpr int    kWindowW = 800;
 inline constexpr float  kFieldW  = 300.f;
-inline constexpr float  kValueW  = 190.f;  // a value button: the Russian word for "Automatic" does not fit the usual width
 inline constexpr float  kStatusH = 64.f;   // the status box's least height: a longer text makes the box and the window taller
+inline constexpr float  kStatusOpenPortH = 104.f;  // and with the line about the port under it
 // The viewport layer: above the game's menu and its screens, as the picture list's (ui/native_screen_picture_list).
 inline constexpr int    kZOrder  = 1000;
 // The session name's bound in bytes (what the field counts and what travels): 24 codepoints at the 4-byte worst case, about 96
@@ -39,11 +39,9 @@ extern void* g_backBtn;
 extern void* g_hostBtn;
 extern void* g_turnOnBtn;    // Turn on, shown while Online services hold the server list back
 extern void* g_status;
-extern void* g_whoBtn;       // Who may join: Anyone / Password
-extern void* g_hostingBtn;   // Hosted with: Automatic / Open port
 extern void* g_listedBtn;    // Show in the server browser
 extern void* g_listedImage;
-extern void* g_portText;     // Port to open: the port of an Open port game, read only
+extern bool  g_direct;       // the game will be an Open port one (net.lobby_hosting), read before the build
 extern TF::Field* g_pwField;
 extern TF::Field* g_nameField;
 

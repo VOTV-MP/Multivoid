@@ -584,7 +584,7 @@ msgstr "%s（未签名版本）"
 msgid "%s, updates not checked"
 msgstr "%s，未检查更新"
 
-#: src/ui/host_session_settings.cpp src/ui/pause_players/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "%u (UDP)"
 msgstr "%u (UDP)"
@@ -958,8 +958,8 @@ msgid "Answers and warnings"
 msgstr "回应与警告"
 
 #: src/ui/host_session_settings.cpp
-msgid "Anyone"
-msgstr "任何人"
+msgid "Anyone can find this game in the server list and join it. To let only friends in, set a password."
+msgstr "所有人都能在服务器列表中找到并加入这局游戏。只想和好友一起玩，请设置密码。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
@@ -993,7 +993,7 @@ msgstr "已向房主发出请求……"
 msgid "Attach it to your issue on GitHub."
 msgstr "请将它附到你在 GitHub 上的问题中。"
 
-#: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
 msgid "Automatic"
 msgstr "自动"
 
@@ -1364,10 +1364,6 @@ msgstr "无法连接到该地址——请检查地址；也可能是已有另一
 msgid "Could not find the log."
 msgstr "找不到日志。"
 
-#: src/ui/host_session_settings.cpp
-msgid "Could not generate a password on this system -- the lock stays off."
-msgstr "无法在这个系统上生成密码——密码锁保持未启用。"
-
 #: src/coop/session/host_code.cpp
 msgid "Could not get a new code"
 msgstr "无法获取新的加入码"
@@ -1609,6 +1605,10 @@ msgstr "所有服务器都被你的筛选条件排除了"
 msgid "Everyone asleep"
 msgstr "所有人睡觉"
 
+#: src/ui/host_session_settings.cpp
+msgid "Everyone sees this game in the server list. Only players who know the password can join."
+msgstr "所有人都能在服务器列表中看到这局游戏，但只有知道密码的玩家才能加入。"
+
 #: src/coop/comms/chat_words.cpp
 msgid "Everyone:"
 msgstr "所有人："
@@ -1661,6 +1661,20 @@ msgstr "对你创建的游戏中的所有人生效。“重置一切”不会更
 msgid "For how long"
 msgstr "时长"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid ""
+"For the games you host.\n"
+"\n"
+"Automatic: our server introduces your friends to you, and nobody sets up a router.\n"
+"\n"
+"Open port: friends connect straight to your PC. For friends outside your network you forward the UDP port (Multiplayer: Hosting) in your router. Applies to the next game you host."
+msgstr ""
+"用于你创建的游戏。\n"
+"\n"
+"自动：由我们的服务器帮好友与你建立连接，谁都不用设置路由器。\n"
+"\n"
+"开放端口：好友直接连接到你的电脑。要让你网络之外的好友加入，请在路由器中转发 UDP 端口（见“多人游戏：创建游戏”）。从你下次创建游戏时起生效。"
+
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
 msgstr "用于你创建的游戏。除非另有说明，更改会立即生效。“重置一切”不会更改这些设置。"
@@ -1699,13 +1713,17 @@ msgstr "自由相机"
 msgid "Freeze, make static, put to sleep."
 msgstr "冻结、设为静态、使其休眠。"
 
+#: src/ui/host_session_settings.cpp
+msgid "Friends join with the join code and the password. The code is in the pause menu, under Players."
+msgstr "好友用加入码和密码加入。加入码在暂停菜单的“玩家”页面中。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Friends join with the join code. You will find it in the pause menu, under Players."
+msgstr "好友用加入码加入。加入码在暂停菜单的“玩家”页面中。"
+
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."
 msgstr "只有在路由器中将此 UDP 端口转发到这台电脑后，你网络之外的好友才能加入。同一网络或使用 VPN 的好友无需任何设置。"
-
-#: src/ui/host_session_settings_build.cpp
-msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing. Change it in Settings > Multiplayer: Hosting."
-msgstr "只有在路由器中将此 UDP 端口转发到这台电脑后，你网络之外的好友才能加入。同一网络或使用 VPN 的好友无需任何设置。可在“设置 > 多人游戏：创建游戏”中更改。"
 
 # draft before the English changed: "Friends outside your network cannot reach your game (check the port)" -> "你的网络之外的朋友无法连接到你的游戏（请检查端口）"
 #: src/coop/session/host_code.cpp
@@ -1849,10 +1867,6 @@ msgstr "创建游戏"
 msgid "Host this game (multiplayer)"
 msgstr "用这个存档创建多人游戏"
 
-#: src/ui/host_session_settings_build.cpp
-msgid "Hosted with"
-msgstr "创建方式"
-
 #: src/coop/dev/event_trigger.cpp
 msgid "Hostile tentacle balls appear and a base transformer breaks."
 msgstr "出现敌对的触手球，基地的一个变压器损坏。"
@@ -1860,6 +1874,10 @@ msgstr "出现敌对的触手球，基地的一个变压器损坏。"
 #: include/coop/config/config_registry_rows.inc
 msgid "How far a voice carries. One value for everyone in the game. A whisper always stays near."
 msgstr "声音能传多远。游戏中所有人使用同一数值。耳语始终只有附近的人能听到。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "How friends reach your game"
+msgstr "好友如何连接到你的游戏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."
@@ -2305,10 +2323,6 @@ msgstr "不显示任何名牌。"
 msgid "No password"
 msgstr "无密码"
 
-#: src/coop/session/host_start.cpp
-msgid "No password is set, so this game is open to anyone."
-msgstr "未设置密码，所以任何人都可以加入这局游戏。"
-
 #: src/ui/server_browser_pane.cpp
 msgid "No players listed"
 msgstr "没有列出玩家"
@@ -2458,10 +2472,6 @@ msgstr "关闭：其他玩家看不到你头顶的名牌，既没有名字也没
 msgid "Off: the radio key carries only as far as the voice range, like a normal voice."
 msgstr "关闭：按电台键说话也只能传到语音范围以内，和普通说话一样。"
 
-#: src/ui/host_session_settings_build.cpp
-msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (not who) with the server list, so friends with your code can join. Online services off: nothing registers."
-msgstr "关闭：你的游戏不会显示在列表中，但仍会向服务器列表登记你的地址、游戏名称、版本和当前人数（不含玩家名），让拿到你加入码的好友能加入。在线服务关闭时：不登记任何内容。"
-
 #: src/coop/dev/event_trigger.cpp
 msgid "Oil stains appear around the base."
 msgstr "基地周围出现油渍。"
@@ -2484,6 +2494,16 @@ msgstr "开启：倒下的玩家会变成毛绒 Kel，和单人游戏一样。�
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "开启：声音从玩家所在位置传来，游戏内摄像机会录下它。关闭：语音可在单独的设备上播放。"
 
+#: src/ui/host_session_settings_build.cpp
+msgid ""
+"On: everyone sees your game in Join a game.\n"
+"\n"
+"Off: only friends with your join code can find it. For the code to work, your game still registers your address, the game's name and version, and how many are playing (not who) with the server list. With Online services off nothing registers, and there is no code."
+msgstr ""
+"开启：所有人都能在“加入游戏”中看到你的游戏。\n"
+"\n"
+"关闭：只有拿到你加入码的好友才能找到它。为了让加入码可用，你的游戏仍会向服务器列表登记你的地址、游戏名称、版本和当前人数（不含玩家名）。在线服务关闭时不登记任何内容，也就没有加入码。"
+
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
 msgstr "所有人一个频道"
@@ -2505,8 +2525,20 @@ msgid "Online services are off, so Multivoid contacts no server. If you turn the
 msgstr "在线服务已关闭，因此 Multivoid 不会连接任何服务器。开启后，你可以使用游戏列表和加入码，不用开放端口也能加入游戏；模组还会检查更新，你创建的游戏会显示在列表中，除非你将其隐藏。之后可以在“设置 > 多人游戏：连接”中重新关闭。"
 
 #: src/ui/host_session_settings.cpp
-msgid "Online services are off, so you can host only an Open port game with Show in the server browser unticked. Turn them on here to host any other way."
-msgstr "在线服务已关闭，你只能创建“开放端口”游戏，并且要取消勾选“显示在服务器列表中”。想用其他方式创建游戏，请在此开启在线服务。"
+msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address, and need the password."
+msgstr "在线服务已关闭，因此没有加入码。好友用“通过 IP 加入”输入你的地址来加入，并且需要密码。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address."
+msgstr "在线服务已关闭，因此没有加入码。好友用“通过 IP 加入”输入你的地址来加入。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Online services are off, so this game cannot be in the server browser. Turn them on here, or untick Show in the server browser."
+msgstr "在线服务已关闭，因此这局游戏无法显示在服务器列表中。请在此开启在线服务，或取消勾选“显示在服务器列表中”。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Online services are off, so this game cannot start. Turn them on here, or host an Open port game: Settings > Multiplayer: Connection > How friends reach your game."
+msgstr "在线服务已关闭，因此无法开始这局游戏。请在此开启在线服务，或创建“开放端口”游戏：设置 > 多人游戏：连接 > 好友如何连接到你的游戏。"
 
 #: src/coop/net/end_reason.cpp
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
@@ -2557,9 +2589,14 @@ msgstr "打开文件夹"
 msgid "Open mic"
 msgstr "开放麦克风"
 
-#: src/ui/host_session_settings.cpp src/ui/server_browser_pane.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
 msgid "Open port"
 msgstr "开放端口"
+
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your router."
+msgstr "开放端口：只有在路由器中将 UDP 端口 %u 转发到这台电脑后，你网络之外的好友才能加入。"
 
 #: src/ui/pause_players/pause_players_page.cpp
 msgid "Opens the list of what this game offers, so you can choose again."
@@ -2595,7 +2632,7 @@ msgstr "其他玩家看到的是方块，而不是你的模型“%1$s”：%2$s�
 msgid "Own colour"
 msgstr "自选颜色"
 
-#: src/ui/browser_input_screens.cpp src/ui/host_session_settings.cpp src/ui/host_session_settings_build.cpp
+#: src/ui/browser_input_screens.cpp src/ui/host_session_settings_build.cpp
 msgid "Password"
 msgstr "密码"
 
@@ -2715,10 +2752,6 @@ msgstr "弹出提示"
 #: include/coop/config/config_registry_rows.inc
 msgid "Port (UDP)"
 msgstr "端口（UDP）"
-
-#: src/ui/host_session_settings_build.cpp
-msgid "Port to open"
-msgstr "需开放的端口"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Port to open:"
@@ -2919,10 +2952,10 @@ msgstr "保存报告"
 msgid "Save the file as UTF-8 and start the game again."
 msgstr "请将文件另存为 UTF-8，然后重新启动游戏。"
 
-#: src/ui/host_session_settings.cpp
+#: src/ui/host_session_settings_build.cpp
 #, c-format
-msgid "Save: %s. Friends join with Join a game in the main menu."
-msgstr "存档：%s。好友在主菜单的“加入游戏”中加入。"
+msgid "Save: %s"
+msgstr "存档：%s"
 
 #: src/ui/host_tools/event_words.cpp
 #, c-format
@@ -4177,6 +4210,14 @@ msgstr "这个服务器已满。"
 msgid "This server list does not support game codes."
 msgstr "此服务器列表不支持加入码。"
 
+#: src/ui/host_session_settings.cpp
+msgid "This server list is not on a secure connection, so there is no join code and nobody could find this game. Tick Show in the server browser."
+msgstr "与此服务器列表的连接不安全，因此没有加入码，谁都找不到这局游戏。请勾选“显示在服务器列表中”。"
+
+#: src/ui/host_session_settings.cpp
+msgid "This server list is not on a secure connection, so there is no join code. Friends join with Join by IP, by your address, and the password if you set one."
+msgstr "与此服务器列表的连接不安全，因此没有加入码。好友用“通过 IP 加入”输入你的地址来加入；如果设了密码，还需要密码。"
+
 #: src/coop/net/end_reason.cpp
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
 msgstr "这个服务器需要密码，但这台电脑无法得知自己连接的是哪位房主。"
@@ -4281,10 +4322,6 @@ msgstr "开启"
 #: include/coop/commands/command_dispatcher.h
 msgid "Type /help for the commands."
 msgstr "输入 /help 查看命令。"
-
-#: src/ui/host_session_settings.cpp
-msgid "Type a password, or set Who may join to Anyone."
-msgstr "请输入密码，或将“谁可以加入”设为“任何人”。"
 
 #: src/ui/browser_input_screens.cpp
 msgid "Type an address first -- host or host:port."
@@ -4562,10 +4599,6 @@ msgstr "白到红"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who hears what players write in the chat."
 msgstr "玩家在聊天中发的消息，谁能看到。"
-
-#: src/ui/host_session_settings_build.cpp
-msgid "Who may join"
-msgstr "谁可以加入"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Who must sleep for the night to pass quickly. Only the host sleeping: the host alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
@@ -5337,10 +5370,6 @@ msgstr "刚刚更新"
 #: include/coop/permissions/rights_lines.h
 msgid "use the 3D printer"
 msgstr "使用3D打印机"
-
-#: src/ui/host_session_settings.cpp
-msgid "usually not needed"
-msgstr "通常无需"
 
 #: src/ui/server_browser_pane.cpp
 msgid "verified"

@@ -31,8 +31,7 @@ enum class State { None, PendingLoad, PendingVersion, Bound };
 struct Values {
     std::string name;            // the session's name, UTF-8
     bool        listed = true;
-    bool        locked = false;
-    std::string password;
+    std::string password;        // empty: anyone may join
     bool        direct = false;  // an open port; false = Automatic (brokered)
 };
 

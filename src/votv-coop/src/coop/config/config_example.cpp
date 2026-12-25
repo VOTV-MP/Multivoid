@@ -369,6 +369,8 @@ const char* CheatRowWordFor(const std::string& stored) {
     const int flag = FlagVerdict(stored);
     return flag > 0 ? "yes" : flag < 0 ? "no" : nullptr;
 }
+
+bool UnlockedLine(const std::string& stored) { return FlagVerdict(stored) <= 0; }
 }  // namespace internal
 
 void MigrateRetiredIniValues() {
@@ -409,6 +411,26 @@ void MigrateRetiredIniValues() {
         else
             UE_LOGW("config: could not rewrite net.allow_player_cheats (the writer's line above says why) -- it "
                     "reads as no until it is a token");
+    }
+
+    // `net.lobby_locked` said whether the password beside it was asked for. A password now is asked whenever there is one, so one
+    // remembered with the lock off goes with the line, or the player's next game would be locked unasked. The password first:
+    // while the lock's line stands the step runs again. An Automatic game was shown whatever net.lobby_listed held, so an "off"
+    // kept from an Open port game goes too, or the player's next game would be hidden unasked.
+    const std::string lock = internal::ReadLiveIniValue("net.lobby_locked", kAbsent, nullptr, nullptr);
+    if (lock != kAbsent) {
+        int removed = 0;
+        const bool cleared = !internal::UnlockedLine(lock) ||
+                             internal::RemoveIniKeyAtPath(internal::LiveIniPath(), config_registry::rows::net_lobby_password.row->key, removed);
+        int lines = 0;
+        const std::string how = internal::ReadLiveIniValue(config_registry::rows::net_lobby_hosting.row->key, kAbsent, nullptr, nullptr);
+        const bool shown = how == "direct" ||
+                           internal::RemoveIniKeyAtPath(internal::LiveIniPath(), config_registry::rows::net_lobby_listed.row->key, lines);
+        if (cleared && shown && internal::RemoveIniKeyAtPath(internal::LiveIniPath(), "net.lobby_locked", lines))
+            UE_LOGI("config: the retired net.lobby_locked is gone; %s", removed > 0 ? "the password it kept unused went with it"
+                                                                                    : "the password, if any, stands");
+        else
+            UE_LOGW("config: could not retire net.lobby_locked (the writer's line above says why) -- a remembered password may be asked for");
     }
 
     // How an old ini is read: `net.masters` was a list of masters, and a player who put one of

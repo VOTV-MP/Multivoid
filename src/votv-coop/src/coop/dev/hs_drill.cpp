@@ -191,7 +191,6 @@ void DoPlay(void* screen) {
         coop::host_intent::Values v;
         v.name     = "hs drill game";
         v.listed   = false;
-        v.locked   = coop::config::ResolveFlag(::coop::config_registry::rows::net_lobby_locked);
         v.password = coop::config::ResolveString(::coop::config_registry::rows::net_lobby_password);
         v.direct   = coop::config::ResolveEnum(::coop::config_registry::rows::net_topology) == "lan";
         called = coop::host_intent::Arm(screen, v, intentWhy) && coop::host_intent::Play(intentWhy);

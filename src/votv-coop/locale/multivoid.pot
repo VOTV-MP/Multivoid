@@ -587,7 +587,7 @@ msgstr ""
 msgid "%s, updates not checked"
 msgstr ""
 
-#: src/ui/host_session_settings.cpp src/ui/pause_players/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "%u (UDP)"
 msgstr ""
@@ -964,7 +964,7 @@ msgid "Answers and warnings"
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
-msgid "Anyone"
+msgid "Anyone can find this game in the server list and join it. To let only friends in, set a password."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -999,7 +999,7 @@ msgstr ""
 msgid "Attach it to your issue on GitHub."
 msgstr ""
 
-#: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
 msgid "Automatic"
 msgstr ""
 
@@ -1367,10 +1367,6 @@ msgstr ""
 msgid "Could not find the log."
 msgstr ""
 
-#: src/ui/host_session_settings.cpp
-msgid "Could not generate a password on this system -- the lock stays off."
-msgstr ""
-
 #: src/coop/session/host_code.cpp
 msgid "Could not get a new code"
 msgstr ""
@@ -1612,6 +1608,10 @@ msgstr ""
 msgid "Everyone asleep"
 msgstr ""
 
+#: src/ui/host_session_settings.cpp
+msgid "Everyone sees this game in the server list. Only players who know the password can join."
+msgstr ""
+
 #: src/coop/comms/chat_words.cpp
 msgid "Everyone:"
 msgstr ""
@@ -1664,6 +1664,15 @@ msgstr ""
 msgid "For how long"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid ""
+"For the games you host.\n"
+"\n"
+"Automatic: our server introduces your friends to you, and nobody sets up a router.\n"
+"\n"
+"Open port: friends connect straight to your PC. For friends outside your network you forward the UDP port (Multiplayer: Hosting) in your router. Applies to the next game you host."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
 msgstr ""
@@ -1703,12 +1712,16 @@ msgstr ""
 msgid "Freeze, make static, put to sleep."
 msgstr ""
 
-#: src/ui/pause_players/pause_players_status.cpp
-msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."
+#: src/ui/host_session_settings.cpp
+msgid "Friends join with the join code and the password. The code is in the pause menu, under Players."
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp
-msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing. Change it in Settings > Multiplayer: Hosting."
+#: src/ui/host_session_settings.cpp
+msgid "Friends join with the join code. You will find it in the pause menu, under Players."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."
 msgstr ""
 
 #: src/coop/session/host_code.cpp
@@ -1852,16 +1865,16 @@ msgstr ""
 msgid "Host this game (multiplayer)"
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp
-msgid "Hosted with"
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "Hostile tentacle balls appear and a base transformer breaks."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "How far a voice carries. One value for everyone in the game. A whisper always stays near."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "How friends reach your game"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2304,10 +2317,6 @@ msgstr ""
 msgid "No password"
 msgstr ""
 
-#: src/coop/session/host_start.cpp
-msgid "No password is set, so this game is open to anyone."
-msgstr ""
-
 #: src/ui/server_browser_pane.cpp
 msgid "No players listed"
 msgstr ""
@@ -2457,10 +2466,6 @@ msgstr ""
 msgid "Off: the radio key carries only as far as the voice range, like a normal voice."
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp
-msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (not who) with the server list, so friends with your code can join. Online services off: nothing registers."
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "Oil stains appear around the base."
 msgstr ""
@@ -2478,6 +2483,13 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
+msgstr ""
+
+#: src/ui/host_session_settings_build.cpp
+msgid ""
+"On: everyone sees your game in Join a game.\n"
+"\n"
+"Off: only friends with your join code can find it. For the code to work, your game still registers your address, the game's name and version, and how many are playing (not who) with the server list. With Online services off nothing registers, and there is no code."
 msgstr ""
 
 #: src/coop/comms/chat_words.cpp
@@ -2501,7 +2513,19 @@ msgid "Online services are off, so Multivoid contacts no server. If you turn the
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
-msgid "Online services are off, so you can host only an Open port game with Show in the server browser unticked. Turn them on here to host any other way."
+msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address, and need the password."
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address."
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Online services are off, so this game cannot be in the server browser. Turn them on here, or untick Show in the server browser."
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Online services are off, so this game cannot start. Turn them on here, or host an Open port game: Settings > Multiplayer: Connection > How friends reach your game."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -2553,8 +2577,13 @@ msgstr ""
 msgid "Open mic"
 msgstr ""
 
-#: src/ui/host_session_settings.cpp src/ui/server_browser_pane.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
 msgid "Open port"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your router."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_page.cpp
@@ -2589,7 +2618,7 @@ msgstr ""
 msgid "Own colour"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp src/ui/host_session_settings.cpp src/ui/host_session_settings_build.cpp
+#: src/ui/browser_input_screens.cpp src/ui/host_session_settings_build.cpp
 msgid "Password"
 msgstr ""
 
@@ -2708,10 +2737,6 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Port (UDP)"
-msgstr ""
-
-#: src/ui/host_session_settings_build.cpp
-msgid "Port to open"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -2913,9 +2938,9 @@ msgstr ""
 msgid "Save the file as UTF-8 and start the game again."
 msgstr ""
 
-#: src/ui/host_session_settings.cpp
+#: src/ui/host_session_settings_build.cpp
 #, c-format
-msgid "Save: %s. Friends join with Join a game in the main menu."
+msgid "Save: %s"
 msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
@@ -4171,6 +4196,14 @@ msgstr ""
 msgid "This server list does not support game codes."
 msgstr ""
 
+#: src/ui/host_session_settings.cpp
+msgid "This server list is not on a secure connection, so there is no join code and nobody could find this game. Tick Show in the server browser."
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "This server list is not on a secure connection, so there is no join code. Friends join with Join by IP, by your address, and the password if you set one."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
 msgstr ""
@@ -4274,10 +4307,6 @@ msgstr ""
 
 #: include/coop/commands/command_dispatcher.h
 msgid "Type /help for the commands."
-msgstr ""
-
-#: src/ui/host_session_settings.cpp
-msgid "Type a password, or set Who may join to Anyone."
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp
@@ -4553,10 +4582,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who hears what players write in the chat."
-msgstr ""
-
-#: src/ui/host_session_settings_build.cpp
-msgid "Who may join"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -5324,10 +5349,6 @@ msgstr ""
 
 #: include/coop/permissions/rights_lines.h
 msgid "use the 3D printer"
-msgstr ""
-
-#: src/ui/host_session_settings.cpp
-msgid "usually not needed"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp

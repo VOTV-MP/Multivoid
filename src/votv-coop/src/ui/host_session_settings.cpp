@@ -7,7 +7,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/hs_drill.h"          // the drill's red-arm seam
-#include "coop/net/lobby_password.h"    // the password the lock mints
+#include "coop/net/lobby_announcer.h"   // whether the chosen server list gives join codes
 #include "coop/net/master_slots.h"      // whether Online services hold the chosen server list back
 #include "coop/net/online_services.h"   // and the change of that switch
 #include "coop/net/protocol.h"          // kDefaultPort, for the drill's red
@@ -40,11 +40,9 @@ void* g_backBtn  = nullptr;
 void* g_hostBtn  = nullptr;
 void* g_turnOnBtn = nullptr;
 void* g_status   = nullptr;
-void* g_whoBtn   = nullptr;
-void* g_hostingBtn = nullptr;
 void* g_listedBtn  = nullptr;
 void* g_listedImage = nullptr;
-void* g_portText = nullptr;
+bool  g_direct = false;
 TF::Field* g_pwField   = nullptr;
 TF::Field* g_nameField = nullptr;
 
@@ -52,11 +50,10 @@ void ReleaseScreen() {
     TF::Release(g_nameField); g_nameField = nullptr;
     TF::Release(g_pwField);   g_pwField   = nullptr;
     // The click rows of the buttons: a row left in the table would keep answering for a widget that is gone.
-    for (void* b : {g_backBtn, g_hostBtn, g_turnOnBtn, g_whoBtn, g_hostingBtn, g_listedBtn}) ue_wrap::widget_click::Unbind(b);
+    for (void* b : {g_backBtn, g_hostBtn, g_turnOnBtn, g_listedBtn}) ue_wrap::widget_click::Unbind(b);
     g_backBtn = nullptr; g_hostBtn = nullptr; g_turnOnBtn = nullptr;
-    g_whoBtn = nullptr; g_hostingBtn = nullptr; g_listedBtn = nullptr;
+    g_listedBtn = nullptr;
     g_listedImage = nullptr;
-    g_portText = nullptr;
     g_status = nullptr;
 }
 }  // namespace detail
@@ -84,17 +81,11 @@ const FLinearColor kBad  = NS::Bad();
 // The window's place on the viewport: valid from the open until it is closed or the surface released it.
 SF::Handle g_surface;
 
-// The three answers, set from the rows when the window shows and by the controls after. Read through these: the mapping of
-// control to meaning lives here.
-bool g_locked = false;   // Who may join: Anyone (false) / Password
-bool g_direct = false;   // Hosted with: Automatic (false) / Open port
-bool g_listed = true;    // Show in the server browser, which only an Open port game can choose
+// Show in the server browser, as the tick stands.
+bool g_listed = true;
 
 // Whether the window is writing a field itself: the password field's change event is then not the player's.
 bool g_writing = false;
-
-// The line the window opened with.
-std::string g_infoLine;
 
 // ---- helpers ----
 
@@ -121,8 +112,25 @@ void SetStatus(const std::wstring& t, const FLinearColor& col) {
 // Whether Online services hold the chosen server list back: only an unlisted Open port game can start then (host_start).
 bool HeldBack() { return coop::net::master_slots::ServicesOffFor(coop::net::master_slots::Selected().url); }
 
-// The line of a window with no outcome to say.
-std::wstring InfoText() { return Widen(HeldBack() ? ServicesOffLine() : g_infoLine); }
+// Who can join the game these answers make, and how, in the words of the player who is about to host it.
+std::string WhoCanJoin() {
+    const std::string list = coop::net::master_slots::Selected().url;
+    std::string line = WhoCanJoinText(g_listed, !TF::Text(g_pwField).empty(), HeldBack(), coop::net::lobby::CodesAllowedFor(list));
+    if (g_direct && line != ServicesOffLine()) {
+        // The drill's red arm names the default port whatever net.port says.
+        const uint16_t listen = coop::dev::hs_drill::PortRowFixed() ? coop::net::kDefaultPort : coop::host_start::PlayerListenPort();
+        char port[400];
+        l10n::Fmt(port, sizeof(port),
+                  l10n::T("Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your "
+                          "router."),
+                  static_cast<unsigned>(listen));
+        line += "\n";
+        line += port;
+    }
+    return line;
+}
+
+void ShowWhoCanJoin() { SetStatus(Widen(WhoCanJoin()), kText); }
 
 // The Turn on button stands only while the switch holds the list back.
 void ShowTurnOn() {
@@ -130,13 +138,12 @@ void ShowTurnOn() {
         UE_LOGW("host_session_settings: the Turn on button could not be shown or hidden");
 }
 
-// The Online services switch changed while the window stands. The line follows it unless it says something else, such as what
-// the Turn on press had to say.
+// The Online services switch changed while the window stands: who can join changes with it, and whatever an earlier press had
+// to say is over.
 void OnServicesChanged() {
     if (!g_surface.valid()) return;
     ShowTurnOn();
-    if (g_haveStatus && (g_lastStatus == Widen(ServicesOffLine()) || g_lastStatus == Widen(g_infoLine)))
-        SetStatus(InfoText(), kText);
+    ShowWhoCanJoin();
 }
 
 // The Turn on press writes the switch on; the change itself arrives at OnServicesChanged.
@@ -151,47 +158,6 @@ bool PaintNotice(const std::string& text, bool failed) {
     return true;
 }
 
-// The controls, painted from the three answers. The listing is the Automatic game's own truth (the server list is how friends
-// find it), shown ticked and not editable; an Open port game chooses.
-void Repaint() {
-    NR::SetValueText(g_whoBtn, g_locked ? Wide(l10n::T("Password")).c_str() : Wide(l10n::T("Anyone")).c_str());
-    NR::SetValueText(g_hostingBtn, g_direct ? Wide(l10n::T("Open port")).c_str() : Wide(l10n::T("Automatic")).c_str());
-    NR::SetCheck(g_listedImage, g_direct ? g_listed : true);
-    U::SetWidgetEnabled(g_listedBtn, g_direct);
-    // The port an Open port game will listen on. An Automatic game needs one only when it falls back to hosting by address, so its
-    // row stays, greyed, and says "usually"; the window keeps its size.
-    char port[64];
-    if (g_direct) {
-        // The drill's red arm paints the default port whatever net.port says.
-        const uint16_t listen = coop::dev::hs_drill::PortRowFixed() ? coop::net::kDefaultPort : coop::host_start::PlayerListenPort();
-        l10n::Fmt(port, sizeof(port), l10n::T("%u (UDP)"), static_cast<unsigned>(listen));
-    }
-    E::SetWidgetText(g_portText, Wide(g_direct ? port : l10n::T("usually not needed")).c_str());
-    U::SetWidgetEnabled(g_portText, g_direct);
-}
-
-// Turning the lock on mints a password at once (an empty box at this moment is how "1234" happens), but only when the box is
-// empty, so toggling off and on keeps a value the player typed or already gave out.
-void SetLocked(bool locked) {
-    if (locked == g_locked) return;
-    g_locked = locked;
-    if (g_locked && TF::Text(g_pwField).empty()) {
-        const std::string pw = coop::net::lobby_password::Generate();
-        if (pw.empty()) {
-            // Fail closed: the RNG refused, so the lock stays off; a padlock with no secret is a false promise.
-            g_locked = false;
-            SetStatus(Wide(l10n::T("Could not generate a password on this system -- the lock stays off.")), kBad);
-            Repaint();
-            return;
-        }
-        g_writing = true;
-        TF::SetText(g_pwField, pw);
-        g_writing = false;
-    }
-    SetStatus(InfoText(), kText);
-    Repaint();
-}
-
 // ============================ actions ==================================================
 
 void Close(const char* why);
@@ -204,12 +170,8 @@ void DoHost() {
         SetStatus(Wide(l10n::T("Already starting...")), kBad);
         return;
     }
-    const std::string pw = g_locked ? TF::Text(g_pwField) : std::string();
-    if (g_locked && pw.empty()) {
-        // A lock with no secret is refused, not announced: the player emptied the box, so they type one or choose Anyone.
-        SetStatus(Wide(l10n::T("Type a password, or set Who may join to Anyone.")), kBad);
-        return;
-    }
+    // What the box says is the whole truth: a password in it is asked of everyone, an empty box asks nobody.
+    const std::string pw = TF::Text(g_pwField);
 
     // The name is sanitised and byte-capped at this boundary (it goes to the master and every browser); a blank falls back to the
     // derived name, and a name that is the derived one is stored as the empty row, so it keeps following the nickname.
@@ -222,16 +184,13 @@ void DoHost() {
     if (name.empty()) name = derived;
 
     // Persisted before the attempt, so the next session opens with the answers as the host left them whether this start succeeds
-    // or not. The password is written only when there is one: an unconditional write would let an open host erase the remembered
-    // password.
-    if (g_locked) cfg::SetValue(::coop::config_registry::rows::net_lobby_password, pw.c_str());
-    cfg::SetValue(::coop::config_registry::rows::net_lobby_locked, g_locked ? "1" : "0");
+    // or not.
+    cfg::SetValue(::coop::config_registry::rows::net_lobby_password, pw.c_str());
     cfg::SetValue(::coop::config_registry::rows::net_lobby_name, isDerived ? "" : name.c_str());
     cfg::SetValue(::coop::config_registry::rows::net_lobby_listed, g_listed ? "1" : "0");
-    cfg::SetValue(::coop::config_registry::rows::net_lobby_hosting, g_direct ? "direct" : "auto");
 
     // Step 1: what is refused before anything is armed is said here, with Back still there.
-    if (const coop::net::Refusal r = coop::host_start::PreArmRefusal(g_direct, g_direct ? g_listed : true); r.code != coop::net::EndReason::None) {
+    if (const coop::net::Refusal r = coop::host_start::PreArmRefusal(g_direct, g_listed); r.code != coop::net::EndReason::None) {
         UE_LOGW("host_session_settings: HOST refused before the arm -- [%s]", coop::net::Describe(r.code).id);
         // A host held back by Online services reads the window's own words, which name the button under them.
         const bool heldBack = r.code == coop::net::EndReason::OnlineServicesOff;
@@ -241,14 +200,13 @@ void DoHost() {
 
     coop::host_intent::Values values;
     values.name     = name;
-    values.listed   = g_direct ? g_listed : true;   // an Automatic game is always listed
-    values.locked   = g_locked;
+    values.listed   = g_listed;
     values.password = pw;
     values.direct   = g_direct;
     // The password is never logged: a log line is the easiest place for it to end up in a screenshot.
-    UE_LOGI("host_session_settings: HOST -- slot='%s' direct=%d listed=%d locked=%d name='%s'",
+    UE_LOGI("host_session_settings: HOST -- slot='%s' direct=%d listed=%d password=%d name='%s'",
             ue_wrap::log::Text(SSS::SelectedSlot(SSS::MainMenuScreen())).c_str(),
-            values.direct ? 1 : 0, values.listed ? 1 : 0, values.locked ? 1 : 0, ue_wrap::log::Text(name).c_str());
+            values.direct ? 1 : 0, values.listed ? 1 : 0, pw.empty() ? 0 : 1, ue_wrap::log::Text(name).c_str());
 
     // Step 2 and 3: arm the intent (it takes the script gate's hold), close the window, then the game's own Play on the slot
     // screen. A refusal of the arm keeps the window up; a Play that did not stand has dropped its intent itself. The window is
@@ -272,13 +230,9 @@ void DoHost() {
 // Back closes the window; the Start game screen it stands over is still there, as the player left it.
 void OnBack() { Close("BACK"); }
 
-// A password typed while Who may join says Anyone means a password was wanted: the lock goes on with what was typed, so a typed
-// secret is never silently dropped.
+// The password typed or emptied changes who can join.
 void OnPasswordChanged(void* /*ctx*/) {
-    if (g_writing || !g_surface.valid() || g_locked || TF::Text(g_pwField).empty()) return;
-    g_locked = true;
-    SetStatus(InfoText(), kText);
-    Repaint();
+    if (!g_writing && g_surface.valid()) ShowWhoCanJoin();
 }
 
 // The surface hands Escape and Enter here (the window is modal, so a focused box never sees them). A key that finds a box
@@ -314,14 +268,10 @@ void OnButtonClicked(void* button, void* /*params*/) {
         DoHost();
     } else if (button == g_turnOnBtn) {
         TurnOn();
-    } else if (button == g_whoBtn) {
-        SetLocked(!g_locked);
-    } else if (button == g_hostingBtn) {
-        g_direct = !g_direct;
-        Repaint();
-    } else if (button == g_listedBtn && g_direct) {
+    } else if (button == g_listedBtn) {
         g_listed = !g_listed;
-        Repaint();
+        NR::SetCheck(g_listedImage, g_listed);
+        ShowWhoCanJoin();
     }
 }
 
@@ -336,21 +286,13 @@ void Populate() {
     TF::SetText(g_nameField, name.empty() ? coop::host_start::DerivedName() : name);
     TF::SetText(g_pwField, cfg::ResolveString(::coop::config_registry::rows::net_lobby_password));
     g_writing = false;
-    g_direct = cfg::ResolveEnum(::coop::config_registry::rows::net_lobby_hosting) == "direct";
     g_listed = cfg::ResolveFlag(::coop::config_registry::rows::net_lobby_listed);
-    g_locked = false;   // through the mint path below rather than assigned, so an ini with locked=1 and no password gets a secret
-
-    char line[300];
-    l10n::Fmt(line, sizeof(line), l10n::T("Save: %s. Friends join with Join a game in the main menu."),
-              coop::text::ToUtf8(SSS::SelectedSlot(SSS::MainMenuScreen())).c_str());
-    g_infoLine = line;
-    SetStatus(InfoText(), kText);
+    NR::SetCheck(g_listedImage, g_listed);
+    ShowWhoCanJoin();
     ShowTurnOn();
-    Repaint();
-    if (cfg::ResolveFlag(::coop::config_registry::rows::net_lobby_locked)) SetLocked(true);
 
-    UE_LOGI("host_session_settings: shown with locked=%d direct=%d listed=%d", g_locked ? 1 : 0, g_direct ? 1 : 0,
-            g_listed ? 1 : 0);
+    UE_LOGI("host_session_settings: shown with password=%d direct=%d listed=%d", TF::Text(g_pwField).empty() ? 0 : 1,
+            g_direct ? 1 : 0, g_listed ? 1 : 0);
 }
 
 // Takes the window down: the boxes let go of the keyboard, the surface hides the tree, and the fields, click rows and handles
@@ -373,7 +315,7 @@ void Close(const char* why) {
 // The build's last step before it hands the tree over: every button's click.
 bool detail::BindEvents() {
     namespace WC = ue_wrap::widget_click;
-    for (void* b : {g_backBtn, g_hostBtn, g_turnOnBtn, g_whoBtn, g_hostingBtn, g_listedBtn})
+    for (void* b : {g_backBtn, g_hostBtn, g_turnOnBtn, g_listedBtn})
         if (!WC::BindClicked(b, &OnButtonClicked)) return false;
     return true;
 }
@@ -391,6 +333,8 @@ void Open() {
     // refuses to start from. One that stands here is a path nobody read, so it is said.
     if (ui::native_dialog::IsOpen())
         UE_LOGE("host_session_settings: a dialog is up as the window opens -- they are not meant to stand together");
+    // How friends reach the game is the player's setting (Settings, Multiplayer: Connection); the window says what it means.
+    g_direct = cfg::ResolveEnum(::coop::config_registry::rows::net_lobby_hosting) == "direct";
     void* const root = BuildScreen();
     if (root) {
         SF::Callbacks cb;
@@ -416,8 +360,29 @@ void* HostButton() { return g_hostBtn; }
 void* TurnOnButton() { return g_turnOnBtn; }
 
 std::string ServicesOffLine() {
-    return l10n::T("Online services are off, so you can host only an Open port game with Show in the server browser "
-                   "unticked. Turn them on here to host any other way.");
+    if (g_direct)
+        return l10n::T("Online services are off, so this game cannot be in the server browser. Turn them on here, or untick Show in "
+                       "the server browser.");
+    return l10n::T("Online services are off, so this game cannot start. Turn them on here, or host an Open port game: Settings > "
+                   "Multiplayer: Connection > How friends reach your game.");
+}
+
+std::string WhoCanJoinText(bool listed, bool password, bool servicesOff, bool codes) {
+    if (servicesOff && !(g_direct && !listed)) return ServicesOffLine();
+    if (listed)
+        return password ? l10n::T("Everyone sees this game in the server list. Only players who know the password can join.")
+                        : l10n::T("Anyone can find this game in the server list and join it. To let only friends in, set a password.");
+    if (servicesOff)
+        return password ? l10n::T("Online services are off, so there is no join code. Friends join with Join by IP, by your address, "
+                                  "and need the password.")
+                        : l10n::T("Online services are off, so there is no join code. Friends join with Join by IP, by your address.");
+    if (!codes)
+        return g_direct ? l10n::T("This server list is not on a secure connection, so there is no join code. Friends join with Join "
+                                  "by IP, by your address, and the password if you set one.")
+                        : l10n::T("This server list is not on a secure connection, so there is no join code and nobody could find this "
+                                  "game. Tick Show in the server browser.");
+    return password ? l10n::T("Friends join with the join code and the password. The code is in the pause menu, under Players.")
+                    : l10n::T("Friends join with the join code. You will find it in the pause menu, under Players.");
 }
 
 void* NameBox() { return TF::Box(g_nameField); }
@@ -426,11 +391,15 @@ bool NameFocused() { return TF::Focused(g_nameField); }
 
 std::string NameText() { return TF::Text(g_nameField); }
 
-void* HostingButton() { return g_hostingBtn; }
+void* PasswordBox() { return TF::Box(g_pwField); }
 
-bool OpenPortChosen() { return g_surface.valid() && g_direct; }
+bool PasswordFocused() { return TF::Focused(g_pwField); }
 
-void* PortValue() { return g_portText; }
+std::string PasswordText() { return TF::Text(g_pwField); }
+
+void* ListedButton() { return g_listedBtn; }
+
+bool OpenPortGame() { return g_surface.valid() && g_direct; }
 
 void* StatusText() { return g_status; }
 

@@ -20,13 +20,14 @@ CFG_FLAG(hs_drill_host, "hs_drill_host", "dev", false, "VOTVCOOP_HS_DRILL_HOST",
     "(ui/host_session_settings), whose values are the net.lobby_* rows. PASS when the intent is consumed and `rig: READY hosting` follows, FAIL the moment it is "
     "dropped. With net.lobby_hosting automatic, net.lobby_listed on and the master down, the same walk is the dead-master arm.")
 CFG_FLAG(hs_drill_port, "hs_drill_port", "dev", false, "VOTVCOOP_HS_DRILL_PORT",
-    "With hs_drill_host: after the window's key steps the drill reads the window's port row under both answers of \"Hosted with\" "
-    "(greyed and \"usually not needed\" under Automatic, the port under Open port), leaves it on Open port with a picture of it in "
-    "coop-screenshots, and at hosting judges the session's open port against it. The run sets net.port off the default (mp.py "
-    "--port); on the default the drill is INVALID. Changes no setting.")
+    "With hs_drill_host: after the window's key steps the drill types a password, unticks Show in the server browser and erases the "
+    "password, and reads the line under the answers after each: it must say who can join the game they make, and for an Open port "
+    "game (net.lobby_hosting direct) name net.port. A picture of each in coop-screenshots. Then the hidden game is hosted and its "
+    "open port judged. An Open port run sets net.port off the default (mp.py --port); on the default the drill is INVALID. The "
+    "run's settings must open the window listed, with no password.")
 CFG_FLAG(hs_drill_port_red, "hs_drill_port_red", "dev", false, "VOTVCOOP_HS_DRILL_PORT_RED",
-    "RED of the window's port row (with hs_drill_port): under Open port the window paints the default port whatever net.port says, "
-    "so with net.port off the default the walk must end FAIL (`under Open port the port row reads`). Changes no setting.")
+    "RED of the window's port line (with hs_drill_port and net.lobby_hosting direct): the window names the default port whatever "
+    "net.port says, so with net.port off the default the walk must end FAIL (`the window says of the port`). Changes no setting.")
 CFG_FLAG(hs_drill_port_busy, "hs_drill_port_busy", "dev", false, "VOTVCOOP_HS_DRILL_PORT_BUSY",
     "With hs_drill_host and net.lobby_hosting direct: the drill binds a plain IPv4 UDP socket on net.port and holds it, and the "
     "host's check of the port counts this process's own sockets. PASS when the window's Host is refused and the status line names "

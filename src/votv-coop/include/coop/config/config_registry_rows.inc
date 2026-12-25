@@ -82,8 +82,7 @@ CFG_LABEL(net_show_my_name, L10N_MARK("Show my name in server lists"))
 // bug report.
 CFG_STRING(net_lobby_password, "net.lobby_password", "net", "", "VOTVCOOP_NET_LOBBY_PASSWORD",
     false,
-    "Password for sessions you host with the lock on. Generated for you when you first turn "
-    "the lock on; change it to anything you like. Only players you give it to can join.")
+    "Password for the sessions you host. Empty means anyone may join; with one set, only players you give it to can.")
 CFG_SCOPE(net_lobby_password, Host)
 CFG_PLACE(net_lobby_password, HostWindow)
 // The password offered when joining someone else's locked session, a different secret from
@@ -101,13 +100,9 @@ CFG_STRING(net_join_password, "net.join_password", "net", "", "VOTVCOOP_NET_JOIN
     "Leave empty -- the server browser asks you when you click Connect on a locked server.")
 CFG_SCOPE(net_join_password, Machine)
 CFG_FILE_ONLY(net_join_password, "a script's or a screenless join's: Join a game asks for the password")
-CFG_FLAG(net_lobby_locked, "net.lobby_locked", "net", false, "VOTVCOOP_NET_LOBBY_LOCKED",
-    "Whether the sessions you host require the password above. Set from the hosting window; "
-    "remembered so your next session starts the way your last one did.")
-CFG_SCOPE(net_lobby_locked, Host)
-CFG_PLACE(net_lobby_locked, HostWindow)
-// The host window's other answers, remembered like the lock: the name friends see, whether an Open port game shows in the
-// server browser, and how the game is hosted. Read where the window opens and where a host starts, so a set is followed.
+// The host window's other answers, remembered like the password: the name friends see and whether the game shows in the server
+// browser; and how friends reach it, which is a setting of its own. Read where the window opens and where a host starts, so a
+// set is followed.
 CFG_STRING(net_lobby_name, "net.lobby_name", "net", "", "VOTVCOOP_NET_LOBBY_NAME", false,
     "The name of the sessions you host, as the server browser lists it. Empty means your display name plus 's game, or "
     "Multivoid game with Show my name in server lists off.")
@@ -115,8 +110,7 @@ CFG_SCOPE(net_lobby_name, Host)
 CFG_PLACE(net_lobby_name, HostWindow)
 CFG_ROWFLAGS(net_lobby_name, kRowLive | kRowPersonText)
 CFG_FLAG(net_lobby_listed, "net.lobby_listed", "net", true, "VOTVCOOP_NET_LOBBY_LISTED",
-    "Whether a game you host with an open port shows in the server browser. An automatic game is always listed: the server "
-    "list is how friends find it. A game that is not shown still registers your address, the game's name and version, and how many "
+    "Whether a game you host shows in the server browser. A game that is not shown is found by its join code only. It still registers your address, the game's name and version, and how many "
     "are playing (not who) with the server list; that is how its join code works.")
 CFG_SCOPE(net_lobby_listed, Host)
 CFG_PLACE(net_lobby_listed, HostWindow)
@@ -125,7 +119,7 @@ CFG_ENUM(net_lobby_hosting, "net.lobby_hosting", "net", "auto", "auto|direct", "
     "How the games you host are reached: auto = the server list introduces your friends to you (no setup), direct = an open "
     "port friends connect to straight (you forward the port).")
 CFG_SCOPE(net_lobby_hosting, Host)
-CFG_PLACE(net_lobby_hosting, HostWindow)
+CFG_PLACE(net_lobby_hosting, Settings)
 CFG_STRING(net_server, "net.server", "net", "", "VOTVCOOP_NET_SERVER", false,
     "The server this install hosts: the name of its folder under multivoid_servers. "
     "Set from your nickname the first time you host; empty means you have not hosted yet.")

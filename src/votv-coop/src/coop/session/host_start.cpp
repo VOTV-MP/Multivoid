@@ -145,7 +145,7 @@ void AnnounceHiddenInBackground() {
 }
 
 // The start once the one-action latch is the caller's: released on every path, here or by the worker that takes it over.
-bool StartLatched(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
+bool StartLatched(const std::wstring& slot, const std::string& name, bool listed, const std::string& password,
                   bool direct) {
     using hs::g_actionBusy;
     coop::dev::world_kind_probe::CensusIfOn("at the host session start");
@@ -155,15 +155,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
     const std::string world = coop::text::ToUtf8(slot);
     const std::string masterUrl = slots::Selected().url;
     const uint16_t port = PlayerListenPort();
-    // The secret this session will require: empty unless `locked`. A lock with no secret is not announced: the padlock in the
-    // browser is a promise, so with nothing to check the session is honestly open and the player is told.
-    const std::string lobbyPw = locked ? password : std::string();
-    if (locked && lobbyPw.empty()) {
-        UE_LOGW("host_start: asked to host LOCKED with an EMPTY password -- hosting OPEN instead. A padlock nothing enforces is "
-                "worse than no padlock: it tells the host they are protected.");
-        host_notice::Say(l10n::T("No password is set, so this game is open to anyone."));
-        locked = false;
-    }
+    const bool locked = !password.empty();
 
     // An Open port host on a held port announces nothing and begins no session.
     if (direct) {
@@ -186,7 +178,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         cfg.role = net::Role::Host;
         cfg.topology = net::Topology::LanDirect;
         cfg.port = port;
-        cfg.lobbyPassword = lobbyPw;
+        cfg.lobbyPassword = password;
         if (const net::Refusal r = StartRefusal(cfg); r.code != net::EndReason::None) {
             LogRefusal(r);
             host_notice::SayCouldNotStart(r);
@@ -209,7 +201,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
     const uint64_t announcerGen = hs::Announcer().Generation();
     host_code::BeginSession(masterUrl, direct ? port : uint16_t{0});
     host_notice::Say(l10n::T("Starting multiplayer..."));
-    std::thread([masterUrl, name, world, locked, listed, direct, lobbyPw, port, generation, announcerGen] {
+    std::thread([masterUrl, name, world, locked, listed, direct, password, port, generation, announcerGen] {
         // An exception escaping a detached thread is std::terminate; the store(false) is outside the try so the latch clears on
         // every path.
         bool announced = false;
@@ -232,7 +224,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
             }
 
             net::Config cfg = HostSessionConfig(info, direct, port, slots::OriginOf(masterUrl));
-            cfg.lobbyPassword = lobbyPw;
+            cfg.lobbyPassword = password;
             // Refused before anything is said of the listing or the address: an Automatic host falling back to a held port
             // says that, not "hosting by address"; and one whose player chose the relay does not fall back at all, since an open
             // port, and the announce kept for it, would give out the address.
@@ -252,7 +244,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                 return;
             }
             if (info.ok && !listed) {
-                // The lobby is CREATED hidden: the master holds it, the browser never lists it, and its id is never joined.
+                // The lobby is CREATED hidden: the master holds it, the browser never lists it, and friends join it by its code.
                 hs::g_listedState.store(false, std::memory_order_relaxed);
                 UE_LOGI("host_start: announced HIDDEN -- lobby=%s world='%s'", lobby::LogId(info.lobbyId, false).c_str(),
                         ue_wrap::log::Text(world).c_str());
@@ -278,7 +270,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                         host_notice::Say(l10n::T(net::Describe(net::EndReason::OnlineServicesOff).text), hs::HostStatusKind::Unlisted);
                     else if (info.refusedStatus != 0)
                         host_notice::SayRefused(info);
-                    else if (listed)
+                    else
                         host_notice::Say(l10n::T("Server list unreachable: hosting by address."), hs::HostStatusKind::Unlisted);
                 }
             } else {
@@ -306,7 +298,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
 }  // namespace
 
 
-bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
+bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, const std::string& password,
                        bool direct) {
     UE_ASSERT_GAME_THREAD("host_start::StartHostingWorld");
     if (const net::Refusal r = hs::SubstrateRefusal(); r.code != net::EndReason::None) {
@@ -330,7 +322,7 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
         return false;
     };
     try {
-        return StartLatched(slot, name, listed, locked, password, direct);
+        return StartLatched(slot, name, listed, password, direct);
     } catch (const std::exception& e) {
         return failed(e.what());
     } catch (...) {

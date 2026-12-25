@@ -133,6 +133,11 @@ void OptionsRoute(std::vector<Option>& out) {
     out.push_back({"relay", Wide(l10n::T("Always use the relay"))});
 }
 
+void OptionsHosting(std::vector<Option>& out) {
+    out.push_back({"auto", Wide(l10n::T("Automatic"))});
+    out.push_back({"direct", Wide(l10n::T("Open port"))});
+}
+
 // Where a kind of message goes; the answers offer no way to hide them (coop/notice/hint_feed).
 void OptionsMessage(std::vector<Option>& out) {
     out.push_back({"popup", Wide(l10n::T("Popup"))});

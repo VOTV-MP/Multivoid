@@ -68,21 +68,19 @@ nothing, so only the Host button hosts:
 
 - Session name, which the server list shows; empty means the player's name and "'s game", or "Multivoid game" with
   Show my name in server lists off `[?]`.
-- Who may join: Anyone or Password, with the password field.
-- Show in the server browser, a choice only for an Open port game; an Automatic game is always listed, since the
-  server list is how friends find it. Not listed is not unregistered: the game still registers your address, the game's name and version, and how many are playing (not who) with the server list, so a friend with the join code can join `[?]`. With Online services off nothing registers.
-- Hosted with: Automatic, where the server list introduces friends with no setup, or Open port, where friends
-  connect straight to a forwarded port.
-- Port to open: the UDP port (`net.port`) an Open port game listens on, as plain text the window never writes; for
-  Automatic the row is greyed and reads "usually not needed", since such a game needs a port only when it falls back to
-  hosting by address `[?]`.
+- Password: empty means anyone may join.
+- Show in the server browser. Not listed is not unregistered: the game still registers your address, the game's name and version, and how many are playing (not who) with the server list, so a friend with the join code can join `[?]`. With Online services off nothing registers.
+
+Under them one line says who can join the game these answers make, and how; it follows every change, and for an Open port
+game it names the port to forward. How friends reach the game (Automatic or Open port) and the port are settings of the PC,
+in Multiplayer: Connection and Hosting: the window reads them and never writes them.
 
 Host first checks what would refuse the session (the substrate, the ICE policy, for Open port a UDP port another
 program holds `[?]`) and shows it on the window's status
 line with nothing started. Then it records a host intent (`coop/session/host_intent`) and runs the game's own Play.
 The intent binds to that one load, and multiplayer starts once the world is up (`coop/session/host_start`); a plain
 Play never carries an intent and is single player exactly as without the mod. Friends find a listed game in Join a
-game, and join an Open port game by its address. The answers are kept as `net.lobby_name`, `net.lobby_locked`,
+game, and join an Open port game by its address. The answers are kept as `net.lobby_name`,
 `net.lobby_password`, `net.lobby_listed` and `net.lobby_hosting`.
 
 The top row of the game's own build labels gets one more native label: the mod's game target and

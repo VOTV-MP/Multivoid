@@ -1,6 +1,6 @@
 // coop/dev/hs_drill_window.cpp -- the key steps of the host walk's session window (see coop/dev/hs_drill.h and hs_drill_detail.h): what
 // a posted Enter and Escape do in the window's name box and with no box focused, and that a closing window gives the keyboard back
-// to the game's menu. With hs_drill_port, then, what the window's port row reads under each answer of "Hosted with".
+// to the game's menu. With hs_drill_port, then, what the line under the window's answers says as they change.
 //
 // The instrument is a count of the game's own ui_menu_C::OnKeyDown calls with the key Escape (a post observer, registered only
 // when the walk is on). The main menu's save page answers Escape with nothing, so what the count proves is whether the menu HEARS
@@ -23,6 +23,7 @@
 #include "coop/net/protocol.h"   // kDefaultPort
 #include "coop/session/host_intent.h"
 #include "coop/session/host_start.h"
+#include "coop/text/utf8_codec.h"
 #include "harness/screenshot.h"
 #include "ui/host_session_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
@@ -77,15 +78,15 @@ constexpr uint64_t kSettlePasses = 30;      // the window's layout is given this
 constexpr int      kQuietPasses = 2;        // the drains after a key's hand-over that a "does not reach the menu" read waits out
 constexpr wchar_t  kTyped[] = L"hostwin";   // typed after the click in the name box
 
-constexpr int      kShotSettleTicks = 30;   // the ticks a repaint is given before the port row's picture
+constexpr int      kShotSettleTicks = 30;   // the ticks a repaint is given before a picture of the line
 
 // The legs, in order. A box leg clicks the name box, and Enter (or Escape) is posted to it. Close1 is the closing Escape with the
 // menu's keyboard give-back skipped once, Control a posted Escape the menu must not hear then; the walk presses the bar again
 // (Reopen1), Escape leaves the box again, Close2 is the closing Escape with the give-back made, and Heard one more Escape that
-// the menu must hear exactly once. The walk presses the bar a last time (Reopen2), Port runs with hs_drill_port, and it
+// the menu must hear exactly once. The walk presses the bar a last time (Reopen2), Answers runs with hs_drill_port, and it
 // goes on to the Host press.
-enum class Phase { EnterInBox, EscapeInBox, Close1, Control, Reopen1, EscapeInBox2, Close2, Heard, Reopen2, Port, Done };
-enum class Sub { Aim, Down, Up, WaitFocus, WaitText, PostKey, WaitKey, ReadRow, WaitFlip, Shot };
+enum class Phase { EnterInBox, EscapeInBox, Close1, Control, Reopen1, EscapeInBox2, Close2, Heard, Reopen2, Answers, Done };
+enum class Sub { Aim, Down, Up, WaitFocus, WaitText, PostKey, WaitKey, ReadLine, Shot };
 
 struct State {
     Phase    phase = Phase::EnterInBox;
@@ -103,8 +104,7 @@ struct State {
     uint32_t escBefore = 0;    // the menu's Escape count when the key was posted
     uint32_t unreadBefore = 0; // the menu's unreadable-key count at that moment
     uint64_t settleFrom = 0;   // the drain count when the window was seen open again, 0 before
-    unsigned answersRead = 0;  // the port row read under Automatic (1) and under Open port (2)
-    bool     wasOpen = false;  // the answer "Hosted with" showed before it was clicked
+    int      state = 0;        // which of the four answers of kAnswers is read
 } g;
 
 // The game's menu's OnKeyDown calls, counted by the post observer: Escape, and those whose key could not be read. The menu runs
@@ -413,7 +413,7 @@ WindowVerdict HeardLeg() {
 }
 
 // The window opened again: its name reads as the first time. The first reopening goes on to the box legs, once the layout has had
-// its drains; the second ends the key steps, or goes on to the port row the same way.
+// its drains; the second ends the key steps, or goes on to the answers the same way.
 WindowVerdict ReopenLeg() {
     if (!HSS::IsOpen()) return {};
     if (const std::string now = HSS::NameText(); now != g.firstName)
@@ -427,71 +427,107 @@ WindowVerdict ReopenLeg() {
     if (g.settleFrom == 0) g.settleFrom = GT::DrainSerial();
     if (GT::DrainSerial() < g.settleFrom + kSettlePasses) return {};
     UE_LOGI("hs_drill: window: opened again, the name box reads '%s' as it did the first time", g.firstName.c_str());
-    Next(g.phase == Phase::Reopen2 ? Phase::Port : Phase::EscapeInBox2, g.phase == Phase::Reopen2 ? Sub::ReadRow : Sub::Aim);
+    Next(g.phase == Phase::Reopen2 ? Phase::Answers : Phase::EscapeInBox2, g.phase == Phase::Reopen2 ? Sub::ReadLine : Sub::Aim);
     return {};
 }
 
-// The port row under one answer of "Hosted with": live and reading `port` under Open port, greyed and "usually not needed" under
-// Automatic. The rig reads its UI in English.
-WindowVerdict JudgePortRow(bool open, unsigned port) {
-    void* const value = HSS::PortValue();
-    const std::optional<bool> live = ue_wrap::umg::WidgetIsEnabled(value);
-    std::wstring text;
-    if (!live || !ui::mod_settings::calls::GetText(value, L"TextBlock", L"GetText", text))
-        return Say(WindowEnd::Invalid, "the port row's value could not be read");
-    const std::wstring expected = open ? std::to_wstring(port) + L" (UDP)" : std::wstring(L"usually not needed");
-    const char* const answer = open ? "Open port" : "Automatic";
-    if (text != expected || *live != open)
-        return Say(WindowEnd::Fail, "under %s the port row reads '%ls' and is %s; it must read '%ls' and be %s", answer, text.c_str(),
-                   *live ? "live" : "greyed", expected.c_str(), open ? "live" : "greyed");
-    UE_LOGI("hs_drill: window: under %s the port row reads '%ls' and is %s", answer, text.c_str(), open ? "live" : "greyed");
+// The four games the tick and the password make, in the order the drill makes them: a password typed, the tick off, the password
+// erased. It ends on the game no list shows, which is the one the walk then hosts.
+struct Answers {
+    bool           listed;
+    bool           password;
+    const wchar_t* shot;
+};
+constexpr Answers kAnswers[] = {{true, false, L"host-window-listed.png"},
+                                {true, true, L"host-window-listed-password.png"},
+                                {false, true, L"host-window-hidden-password.png"},
+                                {false, false, L"host-window-hidden.png"}};
+constexpr int     kAnswerCount = sizeof(kAnswers) / sizeof(kAnswers[0]);
+constexpr wchar_t kSecret[] = L"moss";
+
+// The line under the answers: who can join the game the drill's own clicks have made, and for an Open port game the port of
+// net.port. The words are the window's own table; that the screen follows the answers is what is judged.
+WindowVerdict JudgeLine(const Answers& a) {
+    std::wstring shown;
+    if (!ui::mod_settings::calls::GetText(HSS::StatusText(), L"TextBlock", L"GetText", shown))
+        return Say(WindowEnd::Invalid, "the window's line could not be read");
+    const std::string line = coop::text::ToUtf8(shown);
+    const std::string who = HSS::WhoCanJoinText(a.listed, a.password, false, true);
+    const char* const made = a.listed ? (a.password ? "a listed game with a password" : "a listed game")
+                                      : (a.password ? "a hidden game with a password" : "a hidden game");
+    if (line.compare(0, who.size(), who) != 0) return Say(WindowEnd::Fail, "under %s the window says '%s'", made, line.c_str());
+    const std::string rest = line.substr(who.size());
+    const std::string port = std::to_string(static_cast<unsigned>(coop::host_start::PlayerListenPort()));
+    if (HSS::OpenPortGame() ? rest.find(port) == std::string::npos : !rest.empty())
+        return Say(WindowEnd::Fail, "under %s the window says of the port: '%s' (Open port: %s, net.port %s)", made, rest.c_str(),
+                   HSS::OpenPortGame() ? "yes" : "no", port.c_str());
+    UE_LOGI("hs_drill: window: under %s it says '%s'", made, line.c_str());
     return {};
 }
 
-// The port row is read under both answers, "Hosted with" cycled between them by posted clicks. The run sets the port off the
-// default, or a row with a fixed number would pass. The leg leaves the window on Open port, with a picture of it, for the
-// walk's Host press.
-WindowVerdict PortLeg() {
-    if (!HSS::IsOpen()) return Say(WindowEnd::Fail, "the window closed while its port row was read");
-    void* const button = HSS::HostingButton();
-    if (!button) return Say(WindowEnd::Invalid, "the window has no Hosted with button");
+// The answers' leg: the line is read and photographed under each of kAnswers, made by posted clicks and characters. A run of an
+// Open port game sets the port off the default, or a line with a fixed number would pass.
+WindowVerdict AnswersLeg() {
+    if (!HSS::IsOpen()) return Say(WindowEnd::Fail, "the window closed while its answers were changed");
+    const Answers& now = kAnswers[g.state];
     switch (g.sub) {
-        case Sub::ReadRow: {
-            const unsigned port = coop::host_start::PlayerListenPort();
-            if (port == coop::net::kDefaultPort)
-                return Say(WindowEnd::Invalid, "net.port is the default, so the row proves nothing (run with mp.py --port)");
-            const bool open = HSS::OpenPortChosen();
-            const WindowVerdict v = JudgePortRow(open, port);
+        case Sub::ReadLine: {
+            if (g.state == 0 && HSS::OpenPortGame() && coop::host_start::PlayerListenPort() == coop::net::kDefaultPort)
+                return Say(WindowEnd::Invalid, "net.port is the default, so the line proves nothing (run with mp.py --port)");
+            if (g.state == 0 && (!HSS::PasswordText().empty() || !coop::config::ResolveFlag(::coop::config_registry::rows::net_lobby_listed)))
+                return Say(WindowEnd::Invalid, "the window did not open as a listed game with no password: the run's settings say otherwise");
+            const WindowVerdict v = JudgeLine(now);
             if (v.end != WindowEnd::Going) return v;
-            g.answersRead |= open ? 2u : 1u;
-            g.wasOpen = open;
-            g.sub = open && g.answersRead == 3u ? Sub::Shot : Sub::Aim;
+            g.sub = Sub::Shot;
+            g.ticks = 0;
+            return {};
+        }
+        case Sub::Shot:
+            if (++g.ticks < kShotSettleTicks) return {};
+            // A picture for a person; the verdict is the line's text.
+            if (!harness::screenshot::CaptureNamed(now.shot)) UE_LOGW("hs_drill: the window's picture was not taken");
+            if (++g.state == kAnswerCount) {
+                g.phase = Phase::Done;
+                return Say(WindowEnd::Done, "the window's key steps and its answers are done");
+            }
+            g.sub = Sub::Aim;
             g.ticks = 0;
             PC::Forget(g.aim);
             return {};
-        }
-        case Sub::Aim:
-        case Sub::Down:
-        case Sub::Up: {
+        case Sub::WaitFocus:
+            if (!HSS::PasswordFocused()) {
+                if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "a click on the password box never gave it the keyboard");
+                return {};
+            }
+            for (const wchar_t* p = kSecret; *p; ++p)
+                if (!GW::PostChar(now.password ? *p : L'\b')) return NoWindow();
+            g.sub = Sub::WaitText;
+            g.ticks = 0;
+            return {};
+        case Sub::WaitText:
+            if (HSS::PasswordText() != (now.password ? coop::text::ToUtf8(kSecret) : std::string())) {
+                if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "the characters posted to the password box never landed");
+                return {};
+            }
+            g.sub = Sub::ReadLine;
+            return {};
+        default: {
+            // The step to this state from the one before: the tick, or the password box.
+            const bool tick = now.listed != kAnswers[g.state - 1].listed;
             bool released = false;
-            const WindowVerdict v = Click("the port row", button, "the Hosted with button", released);
+            const WindowVerdict v = Click("the answers", tick ? HSS::ListedButton() : HSS::PasswordBox(),
+                                          tick ? "the Show in the server browser tick" : "the password box", released);
             if (released) {
-                g.sub = Sub::WaitFlip;
+                g.sub = tick ? Sub::WaitKey : Sub::WaitFocus;
                 g.ticks = 0;
+                g.settleFrom = GT::DrainSerial();
             }
             return v;
         }
-        case Sub::WaitFlip:
-            if (HSS::OpenPortChosen() != g.wasOpen) g.sub = Sub::ReadRow;
-            else if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "the click on Hosted with never cycled its answer");
+        case Sub::WaitKey:
+            // The release is with the game's queue: its click has run once the drains after it have.
+            if (GT::DrainSerial() >= g.settleFrom + kSettlePasses) g.sub = Sub::ReadLine;
             return {};
-        case Sub::Shot:
-            if (++g.ticks < kShotSettleTicks) return {};
-            // A picture for a person; the row's verdict is its text and its state.
-            if (!harness::screenshot::CaptureNamed(L"host-window-port.png")) UE_LOGW("hs_drill: the window's picture was not taken");
-            g.phase = Phase::Done;
-            return Say(WindowEnd::Done, "the window's key steps and its port row are done");
-        default: return {};
     }
 }
 
@@ -528,7 +564,7 @@ WindowVerdict WindowTick(void* menu) {
         case Phase::Heard:        return HeardLeg();
         case Phase::Reopen1:
         case Phase::Reopen2:      return ReopenLeg();
-        case Phase::Port:         return PortLeg();
+        case Phase::Answers:      return AnswersLeg();
         case Phase::Done:         return Say(WindowEnd::Done, "done");
     }
     return {};

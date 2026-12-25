@@ -88,7 +88,7 @@ HostPasswordCache g_hostPw;
 // checking: failing closed is right only when failing open would admit, and here it could
 // only deny. The collateral: peers behind one carrier NAT share an address row, and ten wrong
 // guesses between them lock it for ten minutes, far above what typing costs and far below a
-// search of the 30-bit generated password.
+// search of a password that is no word.
 constexpr int      kMaxGuesses    = 10;
 constexpr uint64_t kGuessWindowMs = 600'000;
 connect_history::History g_guesses{connect_history::Policy{kMaxGuesses, kGuessWindowMs,
