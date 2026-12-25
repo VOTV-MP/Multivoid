@@ -1,5 +1,5 @@
 // coop/dev/mute_drill_players.cpp -- the mute drill's two clients. A speaks, is muted, and judges what reaches it: the
-// notices it is told, its voice line, the plate line and the Nameplates head. B joins late and judges what it sees of
+// notices it is told, its voice line, the plate line and the plate head line. B joins late and judges what it sees of
 // A: the roster row, the plate, A's line and voice, and the Players page under multivoid.mute. See
 // coop/dev/mute_drill.h.
 
@@ -110,7 +110,7 @@ bool JudgeNotice(uint32_t low, uint32_t high, const char* reason) {
     return true;
 }
 
-// The Nameplates head, read in Settings opened in the world, then the screen left. Sub `from` to `from`+2.
+// The plate head line, read in Settings opened in the world, then the screen left. Sub `from` to `from`+2.
 bool JudgeHead(int from, bool stands) {
     if (g.sub == from) {
         if (OpenSettings()) g.sub = from + 1;
@@ -118,8 +118,8 @@ bool JudgeHead(int from, bool stands) {
     }
     if (g.sub == from + 1) {
         bool shown = false;
-        if (!ReadPlateHead(shown)) return PeerInvalid(Why::Screen, "the Nameplates head cannot be read");
-        UE_LOGI("mute_drill: A in Settings: the Nameplates head %s", shown ? "stands" : "is gone");
+        if (!ReadPlateHead(shown)) return PeerInvalid(Why::Screen, "the plate head line cannot be read");
+        UE_LOGI("mute_drill: A in Settings: the plate head line %s", shown ? "stands" : "is gone");
         if (shown != stands) return PeerFail(stands ? Why::HeadMissing : Why::HeadStands, shown ? "stands" : "gone");
         g.sub = from + 2;
         return false;
@@ -351,7 +351,7 @@ bool ReadsCard() {
 constexpr Step kFirstLife[] = {
     {"voice chat on", kStepMs, &ArmA},
     {"the host's leg 0", kBootMs, &SpeakFirst},
-    {"to be denied hiding, and the Nameplates head", kStepMs, &Denied},
+    {"to be denied hiding, and the plate head line", kStepMs, &Denied},
     {"the mute notice and the line's refusal", kStepMs, &MutedInPlay},
     {"the host's end", kIdleMs, &Idle},
 };

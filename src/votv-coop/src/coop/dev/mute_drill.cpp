@@ -118,8 +118,8 @@ const char* WhyText(Why why) {
     case Why::ToastMissing: return "the plate denial was never said";
     case Why::ToastTwice:   return "the plate denial was said more than once";
     case Why::NotDenied:    return "the client does not read itself denied hiding its plate";
-    case Why::HeadMissing:  return "the Nameplates head does not stand while hiding is denied";
-    case Why::HeadStands:   return "the Nameplates head still stands after the permission came back";
+    case Why::HeadMissing:  return "the plate head line does not stand while hiding is denied";
+    case Why::HeadStands:   return "the plate head line still stands after the permission came back";
     case Why::LateRow:      return "the late joiner's row of A does not say muted";
     case Why::LatePlate:    return "the late joiner does not draw A's plate";
     case Why::NoFrames:     return "no voice frame of an unmuted player arrived";

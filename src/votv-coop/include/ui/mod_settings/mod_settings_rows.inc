@@ -29,6 +29,8 @@ MS_COLOUR(nick_color, kProfile, L10N_MARK("Name colour"),
                     "nameplate style may show it white."))
 MS_COLOUR_TEXT(nick_color, kProfile, L10N_MARK("Name colour, exact (#RRGGBB)"),
                L10N_MARK("The same colour as a code, such as #FF8900. Empty is the default colour."))
+MS_CHECK_KEPT(nameplate, kProfile, L10N_MARK("Show my name above my head"),
+         L10N_MARK("Off: other players see no plate over you, neither name nor health."))
 MS_CHECK_KEPT(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists"),
          L10N_MARK("For you alone: people who look at the list see that you play there, and can find you by name. Hosts can "
                    "turn names off for their game. Applies when you next join; at once when you host."))
@@ -101,6 +103,10 @@ MS_ENUM(voice_mode, kVoice, L10N_MARK("Talk mode"),
                   "distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like "
                   "a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."),
         OptionsTalkMode)
+MS_PICK(voice_mic_device, kVoice, L10N_MARK("Microphone"),
+        L10N_MARK("The device your voice comes from."), OptionsMicrophones)
+MS_FLOAT(voice_mic_gain_db, kVoice, L10N_MARK("My microphone boost"),
+         L10N_MARK("Makes you louder or quieter for the others."), -40.0, 24.0, 0)
 MS_FLOAT(voice_threshold_db, kVoice, L10N_MARK("Voice activation level"),
          L10N_MARK("In Open mic, how loud you must be to be heard. Set it just above the noise in your room."),
          -100.0, 0.0, 0)
@@ -108,18 +114,14 @@ MS_METER(voice_mic_level, kVoice, L10N_MARK("Your microphone now"),
          L10N_MARK("How loud you are at this moment. You are heard when it passes the activation level above. It moves only "
                    "in a co-op game."),
          -100.0, 0.0, mic_level::Read, mic_level::Shown)
-MS_PICK(voice_mic_device, kVoice, L10N_MARK("Microphone"),
-        L10N_MARK("The device your voice comes from."), OptionsMicrophones)
-MS_FLOAT(voice_mic_gain_db, kVoice, L10N_MARK("My microphone boost"),
-         L10N_MARK("Makes you louder or quieter for the others."), -40.0, 24.0, 0)
+MS_CHECK(voice_through_game, kVoice, L10N_MARK("Play voices through the game's sound"),
+         L10N_MARK("On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can "
+                   "play on a separate device."))
 MS_PICK(voice_output_device, kVoice, L10N_MARK("Speakers"),
         L10N_MARK("The device other players' voices play on, while they do not play through the game's sound."),
         OptionsSpeakers)
 MS_SERVER_METRES(voice_distance_cm, kVoice, OptionsRange)
 MS_SERVER_CHECK(voice_radio_reach_all, kVoice)
-MS_CHECK(voice_through_game, kVoice, L10N_MARK("Play voices through the game's sound"),
-         L10N_MARK("On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can "
-                   "play on a separate device."))
 
 MS_SECTION(kInterface, L10N_MARK_C("settings section", "Interface"))
 MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),
@@ -176,6 +178,8 @@ MS_FAILCLOSED(ui_plate_preset, kNameplates, L10N_MARK("Style"),
                         "sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for "
                         "the ready styles."),
               OptionsPlatePreset)
+MS_FLOAT(ui_plate_size, kNameplates, L10N_MARK("Size"),
+         L10N_MARK("Makes the plates bigger or smaller, on your screen only."), 0.75, 1.75, 2)
 MS_FAILCLOSED_KEPT(ui_plate_name_font, kNameplates, L10N_MARK("Name font"),
                    L10N_MARK("The game's menu font or its terminal font."),
                    OptionsPlateNameFont)
@@ -208,10 +212,6 @@ MS_CHECK_KEPT(ui_plate_bubble, kNameplates, L10N_MARK("Chat bubble"),
 MS_FAILCLOSED_KEPT(ui_plate_backdrop, kNameplates, L10N_MARK("Backdrop"),
                    L10N_MARK("A dark box behind the plate, for bright ground."),
                    OptionsPlateBackdrop)
-MS_FLOAT(ui_plate_size, kNameplates, L10N_MARK("Size"),
-         L10N_MARK("Makes the plates bigger or smaller, on your screen only."), 0.75, 1.75, 2)
-MS_CHECK_KEPT(nameplate, kNameplates, L10N_MARK("Show my name above my head"),
-         L10N_MARK("Off: other players see no plate over you, neither name nor health."))
 
 MS_SECTION(kHelp, L10N_MARK_C("settings section", "Help"))
 MS_ACTION(help_report_bug, kHelp, L10N_MARK("Report a bug"),

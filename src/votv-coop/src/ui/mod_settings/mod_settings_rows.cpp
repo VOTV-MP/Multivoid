@@ -219,8 +219,8 @@ void OptionsPlateBackdrop(std::vector<Option>& out) {
     out.push_back({"box", Wide(l10n::T("Dark box"))});
 }
 
-// The Nameplates section's head line: the msgid saying the server does not let this player hide their nameplate, else
-// null. It asks nothing of the side.
+// Profile's head line, where the row for the player's own plate stands: the msgid saying the server does not let this player
+// hide their nameplate, else null. It asks nothing of the side.
 HeadText NameplatesHead(coop::config::SessionSide /*side*/, bool /*rowStands*/) {
     return {coop::plate_right::DeniedHere() ? coop::plate_right::DeniedLine() : nullptr, {}};
 }
@@ -279,7 +279,7 @@ const SectionInfo* Sections(size_t& count) {
     static const bool headed = [] {
         kSections[kHosting].head = &host_rows::HostingHead;
         kSections[kCoopRules].head = &host_rows::CoopRulesHead;
-        kSections[kNameplates].head = &NameplatesHead;
+        kSections[kProfile].head = &NameplatesHead;
         return true;
     }();
     (void)headed;

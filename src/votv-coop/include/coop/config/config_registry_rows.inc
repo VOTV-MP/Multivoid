@@ -277,7 +277,7 @@ CFG_PLACE(player_backup_skin, Settings)
 CFG_BOUND(player_backup_skin, Validated, "ShippedNumber")
 CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
     "Show my name above my head. Off: other players no longer see the floating name and health over your "
-    "head, including players who join later (also a row in Settings > Multiplayer: Nameplates).")
+    "head, including players who join later (also a row in Settings > Multiplayer: Profile).")
 CFG_SCOPE(nameplate, Player)
 CFG_PLACE(nameplate, Settings)
 CFG_BOUND(nameplate, Node, "multivoid.plate.hide")

@@ -19,7 +19,7 @@ void Install(coop::net::Session* session);
 // no session and before the host's first answer.
 bool DeniedHere();
 
-// The line's msgid: the toast and the head of Settings > Multiplayer: Nameplates say the same.
+// The line's msgid: the toast and the head of Settings > Multiplayer: Profile say the same.
 const char* DeniedLine();
 
 // Says the line in the hint feed.

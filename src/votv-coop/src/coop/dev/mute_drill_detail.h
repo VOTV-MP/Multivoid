@@ -96,7 +96,7 @@ bool Press(void* widget, const char* what);
 bool CloseMenu();               // the pause menu's resume
 bool OpenSettings();            // the pause menu, then the game's Settings with the mod's sections
 bool CloseSettings();           // the screen's Back, then the menu's resume
-bool ReadPlateHead(bool& shown);   // the head line of Multiplayer: Nameplates; false when it cannot be read
+bool ReadPlateHead(bool& shown);   // the plate head line, under Multiplayer: Profile; false when it cannot be read
 bool Picture(const wchar_t* file);   // stands still, is shot, stands still again
 void ResetScreens();            // a step that changes starts every instrument afresh
 
