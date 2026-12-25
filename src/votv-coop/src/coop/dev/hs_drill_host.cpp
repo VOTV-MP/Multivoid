@@ -5,8 +5,14 @@
 // the intent, a world ready with no intent, the intent's script-gate hold read after its consume, or the consume plus `rig: READY
 // hosting`. The bound is the last arm and ends INVALID only. The walk itself (the presses, the steps) stays in hs_drill.cpp.
 
+#include "coop/dev/hs_drill.h"
+
 #include "hs_drill_detail.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/net/end_reason.h"
+#include "coop/net/ice_policy.h"
 #include "coop/session/host_code.h"
 #include "coop/session/host_intent.h"
 #include "coop/session/host_start.h"
@@ -24,7 +30,14 @@
 #include <cstring>
 #include <string>
 
-namespace coop::dev::hs_drill::detail {
+namespace coop::dev::hs_drill {
+
+bool RelayCheckOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_relay_red);
+    return s;
+}
+
+namespace detail {
 namespace {
 
 namespace NS = ui::native_screen;
@@ -67,6 +80,29 @@ HostVerdict PressVersionBack(HostWalk& w, const HI::Tally& t) {
     return {};
 }
 
+// The relay arm: the master does not answer an Automatic host whose player chose the relay. Decided at hosting (the FAIL) or when
+// the start's worker is through with its refusal: nothing can start after that.
+HostVerdict RelayTick(const HostWalk& w, const HI::Tally& t) {
+    static const bool s_measures = coop::net::ResolveIcePolicy().relayOnly &&
+                                   coop::config::ResolveEnum(::coop::config_registry::rows::net_lobby_hosting) == "auto";
+    if (!s_measures) return Say(HostEnd::Invalid, "the relay arm needs net.ice relay and net.lobby_hosting auto");
+    if (g_hostings.load(std::memory_order_acquire) >= w.round && coop::host_code::Now().openPort == 0)
+        return Say(HostEnd::Invalid, "the server list answered: the relay arm needs one that does not");
+    if (g_hostings.load(std::memory_order_acquire) >= w.round)
+        return Say(HostEnd::Fail, "the session is hosting by address with net.ice relay");
+    std::string said;
+    if (!HostStartFailed(said)) return {};
+    static const std::string s_silent =
+        coop::host_notice::CouldNotStartText({coop::net::EndReason::CouldNotStart, coop::net::kRelayListSilentDetail});
+    if (said != s_silent) return Say(HostEnd::Fail, "the host start said: %s", said.c_str());
+    if (coop::host_state::g_actionBusy.load()) return {};
+    if (t.consumed < w.round) return Say(HostEnd::Fail, "the start was refused and the intent was not consumed");
+    coop::host_state::DeferredAnnounce kept;
+    if (coop::host_state::PeekDeferredAnnounce(kept)) return Say(HostEnd::Fail, "the start was refused and an announce is still kept");
+    if (HI::HoldsGate()) return Say(HostEnd::Fail, "the start was refused and the host intent still holds the script gate");
+    return Say(HostEnd::Pass, "refused with the relay's own reason, nothing hosts, no announce is kept");
+}
+
 }  // namespace
 
 void HostBegin() { coop::rig_ready::milestones.Add(&OnMilestone); }
@@ -91,7 +127,9 @@ HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t n
         UE_LOGI("hs_drill: the intent dropped at '%s', as it must, and released the script gate; playing a slot plain", why);
         return Say(HostEnd::Plain, "%s", why);
     }
-    if (std::string said; HostStartFailed(said)) return Say(HostEnd::Fail, "the host start said: %s", said.c_str());
+    if (RelayArm()) {
+        if (HostVerdict v = RelayTick(w, t); v.end != HostEnd::Wait) return v;
+    } else if (std::string said; HostStartFailed(said)) return Say(HostEnd::Fail, "the host start said: %s", said.c_str());
     if (VersionBack() && !w.backPressed) {
         const HI::State st = HI::CurrentState();
         if (st == HI::State::PendingVersion) return PressVersionBack(w, t);
@@ -134,4 +172,5 @@ HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t n
     return {};
 }
 
-}  // namespace coop::dev::hs_drill::detail
+}  // namespace detail
+}  // namespace coop::dev::hs_drill

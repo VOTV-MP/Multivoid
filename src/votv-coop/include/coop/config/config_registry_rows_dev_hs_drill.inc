@@ -53,6 +53,13 @@ CFG_FLAG(hs_drill_expect_fallback, "hs_drill_expect_fallback", "dev", false, "VO
     "the host says so (host_notice's unlisted notice, after `host_start: the announce failed`): PASS needs that notice before "
     "`rig: READY hosting`, and a run where it never came is FAIL. Run it with net.lobby_listed on, net.lobby_hosting automatic and "
     "net.master_custom naming nothing that answers. Changes no setting.")
+CFG_FLAG(hs_drill_relay, "hs_drill_relay", "dev", false, "VOTVCOOP_HS_DRILL_RELAY",
+    "With hs_drill_host: the dead-master arm under Always use the relay. PASS when the start is refused with the relay's own reason, "
+    "no session hosts and no announce is kept; `rig: READY hosting` is FAIL. Run it with net.online_services on, net.ice relay, net.lobby_hosting "
+    "auto and net.master_custom naming nothing that answers. Changes no setting.")
+CFG_FLAG(hs_drill_relay_red, "hs_drill_relay_red", "dev", false, "VOTVCOOP_HS_DRILL_RELAY_RED",
+    "RED of the relay arm (with hs_drill_relay): the host does not ask net.ice before it falls back to an open port, so the walk must "
+    "end FAIL (`the session is hosting by address with net.ice relay`). Changes no setting.")
 CFG_STRING(hs_drill_slot_good, "hs_drill_slot_good", "dev", "", "VOTVCOOP_HS_DRILL_SLOT_GOOD", false,
     "The slot the hs_drill plays after the version panel's Back (hs_drill_version_back): a slot whose version matches the game's, "
     "named in full as the slot list holds it. Empty ends that arm at once.")

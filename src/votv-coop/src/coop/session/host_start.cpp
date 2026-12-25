@@ -4,7 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/hs_drill.h"           // the busy-port arm's two seams
+#include "coop/dev/hs_drill.h"           // the busy-port and relay arms' seams
 #include "coop/dev/world_kind_probe.h"   // its census of the world's actors at the host start
 #include "coop/net/end_reason.h"
 #include "coop/net/ice_policy.h"
@@ -216,7 +216,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
             // says that, not "hosting by address"; and one whose player chose the relay does not fall back at all, since an open
             // port, and the announce kept for it, would give out the address.
             net::Refusal r;
-            if (!direct && !info.ok)
+            if (!direct && !info.ok && !coop::dev::hs_drill::RelayCheckOff())
                 r = net::OpenFallbackRefusal(net::ResolveIcePolicy(), info.servicesOff,
                                              info.refusedStatus != 0 ? host_notice::RefusalWord(info) : std::string());
             if (r.code == net::EndReason::None) r = StartRefusal(cfg);

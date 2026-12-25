@@ -79,6 +79,7 @@ bool HostMode();
 bool SpRed();
 bool ForcedDrop();
 bool ExpectFallback();
+bool RelayArm();   // the dead-master arm under net.ice=relay: the start is refused, nothing hosts and no announce is kept
 bool VersionBack();
 bool Rehost();
 

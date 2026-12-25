@@ -250,6 +250,10 @@ bool ExpectFallback() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_expect_fallback);
     return s;
 }
+bool RelayArm() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_relay);
+    return s;
+}
 bool VersionBack() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_version_back);
     return s;
