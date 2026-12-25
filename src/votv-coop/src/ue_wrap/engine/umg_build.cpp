@@ -665,6 +665,13 @@ bool SetAutoWrapText(void* textBlock, bool wrap) {
         return c ? R::FindFunction(c, L"SetAutoWrapText") : nullptr;
     }();
     if (!sFn) return false;
+    // ETextWrappingPolicy: 1 lets a word longer than the whole line break inside itself, 0 cuts it off.
+    static const int32_t sPolicyAt = [] {
+        const int32_t at = R::FindPropertyOffset(R::FindClass(P::name::TextBlockClass), L"WrappingPolicy");
+        if (at < 0) UE_LOGW("umg: a text block has no WrappingPolicy -- a word longer than its line is cut off");
+        return at;
+    }();
+    if (sPolicyAt >= 0) *(static_cast<uint8_t*>(textBlock) + sPolicyAt) = wrap ? 1 : 0;
     ParamFrame f(sFn);
     f.Set<bool>(L"InAutoTextWrap", wrap);
     return Call(textBlock, f);

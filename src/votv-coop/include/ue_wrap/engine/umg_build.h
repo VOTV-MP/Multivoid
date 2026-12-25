@@ -161,7 +161,8 @@ bool TextColour(void* textBlock, FLinearColor& out);
 
 // UTextBlock::SetAutoWrapText: wrap a line instead of cutting it off. Clipping is right for a
 // table cell, wrong for prose, where a truncated sentence reads as a rendering fault. Through
-// the UFunction, so it lands on a constructed tree too.
+// the UFunction, so it lands on a constructed tree too. A word longer than the whole line (a folder's path) breaks inside
+// itself: a field the Slate text reads when it is made, so that part is for a block not yet on the screen.
 bool SetAutoWrapText(void* textBlock, bool wrap);
 
 // UScrollBox::SetAlwaysShowScrollbar: the bar's track is drawn, and its width taken from the content, whether or not the content
