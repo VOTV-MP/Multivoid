@@ -76,6 +76,13 @@ bool InstallInstrument();
 // Ticks the spawner's own ReceiveTick until the instrument has a birth of its. False when a peer stopped, or, as
 // INVALID, when the world holds no such spawner or it bore nothing.
 bool TakeRoll(Spawner which, Roll& out);
+// One batch of those ticks on this game-thread task: true when the instrument saw a birth begun. `present` is false
+// when this world holds no such spawner. Game thread.
+bool TickForRoll(Spawner which, Roll& out, bool& present);
+
+std::string Narrow(const std::wstring& w);  // a class name, ASCII both ways
+std::wstring Widen(const std::string& s);
+float LifeSpanLeft(void* actor);  // seconds left, 0 for one that lives for ever, -1 when it could not be asked
 
 float Flat(const ue_wrap::FVector& a, const ue_wrap::FVector& b);
 std::string Text(const ue_wrap::FVector& v);  // "x y z", as a signal carries a place
@@ -88,5 +95,10 @@ void DropsNear(const std::wstring& cls, const ue_wrap::FVector& at, std::vector<
 
 // The eyes arm, both roles.
 bool EyesArm();
+// The judge arm, both roles: the client's forged intents.
+bool JudgeArm();
+// The mid-join arm: the client's roll before its world is announced, then both roles.
+bool EarlyRollLeg();
+bool JoinArm();
 
 }  // namespace harness::autotest::spawner_roll

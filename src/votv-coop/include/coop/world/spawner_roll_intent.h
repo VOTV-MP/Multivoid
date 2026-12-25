@@ -66,6 +66,9 @@ void OnDisconnect();
 // The families of roll, each with a queue and a budget of its own.
 enum Family : uint8_t { kHole, kDrop, kCrystal, kFamilyCount };
 
+// [dev] Whether the spawn hook stands armed: a drill's own hook installed after it wraps it. Game thread.
+bool Armed();
+
 // Why an intent went nowhere, for the counters.
 enum Reason : uint8_t {
     kMalformed, kQueueFull, kTooNear, kTooFar, kTooEarly, kStanding, kNoGrass, kNotMade, kReasonCount

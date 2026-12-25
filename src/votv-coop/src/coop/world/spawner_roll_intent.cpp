@@ -257,11 +257,18 @@ void MakeHole(const Payload& p, int slot, float distUU) {
             at.X, at.Y, at.Z, distUU / 100.f, sl.standing.size());
 }
 
+// The drill's red arm: the day a crystal is rolled past is not judged.
+bool RedDayUnjudged() {
+    static const bool s_red =
+        coop::config::ResolveEnum(coop::config_registry::rows::spawner_roll_red) == "early_accepted";
+    return s_red;
+}
+
 // The host's drop or crystal, born as its spawner's graph bears it: at the named point with the class's own collision
 // handling, the cone under its row name, for 600 s. It is no mirror, so the host's finish hook expresses it keyed to
 // every peer, and its death watch ends it.
 void MakeThing(const Product& row, const Payload& p, int slot, float distUU) {
-    if (row.afterDay > 0) {
+    if (row.afterDay > 0 && !RedDayUnjudged()) {
         int hour = 0, minute = 0, day = 0;
         if (!ue_wrap::daynightcycle::ReadTimeZ(hour, minute, day) || day <= row.afterDay) {
             Refuse(kTooEarly, slot, p, nullptr);
@@ -431,6 +438,8 @@ void OnDisconnect() {
     g_outbox.clear();
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) g_slots[slot] = Slot{};
 }
+
+bool Armed() { return g_armed; }
 
 Counters Read() { return g_counters; }
 

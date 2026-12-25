@@ -171,28 +171,28 @@ bool InstallInstrument() {
     return ok;
 }
 
+bool TickForRoll(Spawner which, Roll& out, bool& present) {
+    void* const spawner = FindSpawner(kSpawners[static_cast<int>(which)].cls);
+    present = spawner != nullptr;
+    if (!spawner) return false;
+    g_want = which;
+    g_seen = false;
+    UH::SetArmed(g_beginFn, &OnBegin, true);
+    UH::SetArmed(g_finishFn, &OnFinish, true);
+    for (int i = 0; i < kTicksPerTask && !g_seen; ++i) TickOnce(spawner);
+    UH::SetArmed(g_beginFn, &OnBegin, false);
+    UH::SetArmed(g_finishFn, &OnFinish, false);
+    g_want = Spawner::None;
+    if (g_seen) out = g_roll;
+    return g_seen;
+}
+
 bool TakeRoll(Spawner which, Roll& out) {
     const SpawnerRow& row = kSpawners[static_cast<int>(which)];
     for (int done = 0; done < row.maxTicks; done += kTicksPerTask) {
         if (Stopped()) return false;
         bool present = true, got = false;
-        OnGameThread([&] {
-            void* const spawner = FindSpawner(row.cls);
-            if (!spawner) {
-                present = false;
-                return;
-            }
-            g_want = which;
-            g_seen = false;
-            UH::SetArmed(g_beginFn, &OnBegin, true);
-            UH::SetArmed(g_finishFn, &OnFinish, true);
-            for (int i = 0; i < kTicksPerTask && !g_seen; ++i) TickOnce(spawner);
-            UH::SetArmed(g_beginFn, &OnBegin, false);
-            UH::SetArmed(g_finishFn, &OnFinish, false);
-            g_want = Spawner::None;
-            got = g_seen;
-            if (got) out = g_roll;
-        });
+        OnGameThread([&] { got = TickForRoll(which, out, present); });
         if (!present) {
             Invalid("this world holds no %ls", row.cls);
             return false;
@@ -205,6 +205,16 @@ bool TakeRoll(Spawner which, Roll& out) {
     }
     Invalid("%ls bore nothing in %d ticks", row.cls, row.maxTicks);
     return false;
+}
+
+std::string Narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); }
+std::wstring Widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+
+float LifeSpanLeft(void* actor) {
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"GetLifeSpan");
+    ue_wrap::ParamFrame f(fn);
+    if (!fn || !f.valid() || !ue_wrap::Call(actor, f)) return -1.f;
+    return f.Get<float>(L"ReturnValue");
 }
 
 float Flat(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {

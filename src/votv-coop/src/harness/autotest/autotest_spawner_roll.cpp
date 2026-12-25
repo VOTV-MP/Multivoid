@@ -3,10 +3,12 @@
 // Every birth comes from a spawner's own ReceiveTick. Arm 3: the host's forest drop reaches the client. Arm 2: its end
 // does too. Arm 1: a client's drop is made by the host, with its sus hole after it as the fence; the hole stands 100 to
 // 500 m from the client, once, stays when the host's copy ends, and a forged intent from beside its player is refused.
-// Arm 4 (autotest_spawner_roll_eyes.cpp): each peer's night eyes are seen by the other. The run order is 3, 2, 1, 4 and
-// the first FAIL or unmeasured step ends it on both peers. The host says `spawner-roll: VERDICT`.
-// Gated by VOTVCOOP_RUN_SPAWNER_ROLL; VOTVCOOP_SPAWNER_ROLL_ARMS names the arms to run (default all); the folder is
-// VOTVCOOP_CAN_DIR. Red arms of the hole: VOTVCOOP_SPAWNER_ROLL_RED.
+// Arm 4 (autotest_spawner_roll_eyes.cpp): each peer's night eyes are seen by the other. Arm 6 (..._judge.cpp): forged
+// intents are refused. Arm 7 (..._join.cpp): a drop a client rolls while it joins is made. The run order is 7, 3, 2,
+// 1, 4, 6 and the first FAIL or unmeasured step ends it on both peers. The host says `spawner-roll: VERDICT`.
+// Gated by VOTVCOOP_RUN_SPAWNER_ROLL; VOTVCOOP_SPAWNER_ROLL_ARMS names the arms to run (default all but 7, which is
+// unmeasured when no roll can be had before ready); the folder is VOTVCOOP_CAN_DIR. Red arms:
+// VOTVCOOP_SPAWNER_ROLL_RED.
 
 #include "harness/autotest.h"
 #include "harness/autotest/peer_signal.h"
@@ -27,7 +29,6 @@
 #include "coop/world/ambient_fixture_sync.h"
 #include "coop/world/spawner_roll_intent.h"
 #include "ue_wrap/actors/ambient_creature.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
@@ -59,7 +60,7 @@ using SR::OnGameThread;
 using SR::WaitWorld;
 
 struct Arms {
-    bool on[5] = {};
+    bool on[8] = {};  // indexed by the arm's number
 };
 Arms g_arms;
 
@@ -74,14 +75,14 @@ bool ReadArms() {
     const std::string text = coop::config::ReadEnv("VOTVCOOP_SPAWNER_ROLL_ARMS");
     std::istringstream in(text);
     for (std::string token; std::getline(in, token, ',');) {
-        if (token.size() != 1 || token[0] < '1' || token[0] > '4') {
+        if (token.size() != 1 || std::string("123467").find(token[0]) == std::string::npos) {
             Invalid("VOTVCOOP_SPAWNER_ROLL_ARMS names no arm: '%s'", token.c_str());
             return false;
         }
         g_arms.on[token[0] - '0'] = true;
     }
     if (text.empty())
-        for (int i = 1; i <= 4; ++i) g_arms.on[i] = true;
+        for (const int i : {1, 2, 3, 4, 6}) g_arms.on[i] = true;
     if (g_arms.on[2] && !g_arms.on[3]) {
         Invalid("arm 2 ends the drop arm 3 made: name both");
         return false;
@@ -89,19 +90,8 @@ bool ReadArms() {
     return true;
 }
 
-std::string Narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); }
-std::wstring Widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }
-
 bool ReadPlace(std::istringstream& in, ue_wrap::FVector& out) {
     return static_cast<bool>(in >> out.X >> out.Y >> out.Z);
-}
-
-// The remaining life of an actor in seconds, 0 for one that lives for ever, -1 when it could not be asked.
-float LifeSpanLeft(void* actor) {
-    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"GetLifeSpan");
-    ue_wrap::ParamFrame f(fn);
-    if (!fn || !f.valid() || !ue_wrap::Call(actor, f)) return -1.f;
-    return f.Get<float>(L"ReturnValue");
 }
 
 // ---- arm 3: the host's drop ----
@@ -121,7 +111,7 @@ bool HostDropArm() {
     // The hole is begun after the drop's row went out, and crosses on the same ordered lane.
     SR::Roll fence;
     if (!SR::TakeRoll(SR::Spawner::Hole, fence)) return false;
-    PS::Mark("roll-a3-fence", Narrow(g_drop.cls) + " " + std::to_string(static_cast<uint32_t>(g_dropEid)) + " " +
+    PS::Mark("roll-a3-fence", SR::Narrow(g_drop.cls) + " " + std::to_string(static_cast<uint32_t>(g_dropEid)) + " " +
                                   SR::Text(g_drop.at) + " " + SR::Text(fence.at));
     return AwaitPeer("roll-a3-seen");
 }
@@ -141,7 +131,7 @@ bool ClientDropArm() {
     if (!WaitWorld("the host's fence hole", 60, [&] { return SR::HolesNear(fence) >= 1; })) return false;
     OnGameThread([&] {
         std::vector<void*> drops;
-        SR::DropsNear(Widen(cls), at, drops);
+        SR::DropsNear(SR::Widen(cls), at, drops);
         for (void* d : drops)
             if (EL::Registry::Get().EidForActor(d) == g_dropEid) g_dropCopy.Set(d);
         Check(g_dropCopy.Raw() != nullptr, "the host's drop stands here under the host's element id");
@@ -265,10 +255,10 @@ bool HostClientRollArm() {
         if (!Check(off >= 9000.f && off <= 51000.f, "it stands 100 to 500 m from the client")) return;
 
         std::vector<void*> drops;
-        SR::DropsNear(Widen(cls), dropAt, drops);
+        SR::DropsNear(SR::Widen(cls), dropAt, drops);
         bool made = false;
         for (void* d : drops)
-            if (LifeSpanLeft(d) > 0.f) {
+            if (SR::LifeSpanLeft(d) > 0.f) {
                 made = true;
                 stands.Set(d);
             }
@@ -308,7 +298,7 @@ bool ClientOwnRollArm() {
     });
     SR::Roll drop, hole;
     if (!SR::TakeRoll(SR::Spawner::Cone, drop) || !SR::TakeRoll(SR::Spawner::Hole, hole)) return false;
-    PS::Mark("roll-a1-rolled", Narrow(drop.cls) + " " + SR::Text(drop.at) + " " + SR::Text(hole.at));
+    PS::Mark("roll-a1-rolled", SR::Narrow(drop.cls) + " " + SR::Text(drop.at) + " " + SR::Text(hole.at));
 
     // The red arm `no_intent` sends nothing, by design; its word is that both births were refused.
     const bool silent = coop::config::ResolveEnum(coop::config_registry::rows::spawner_roll_red) == "no_intent";
@@ -367,24 +357,29 @@ void HostBody() {
     if (!ReadArms()) return;
     if (!AwaitPeer("roll-client-ready", 480) || !SR::InstallInstrument()) return;
     PS::Mark("roll-host-ready");
+    if (g_arms.on[7] && !SR::JoinArm()) return;
     if (g_arms.on[3] && !HostDropArm()) return;
     if (g_arms.on[2] && !HostDropEndArm()) return;
     if (g_arms.on[1] && !HostClientRollArm()) return;
     if (g_arms.on[4] && !SR::EyesArm()) return;
+    if (g_arms.on[6] && !SR::JudgeArm()) return;
 }
 
 void ClientBody() {
     if (!ReadArms()) return;
+    if (g_arms.on[7] && !SR::EarlyRollLeg()) return;
     if (!WaitWorld("this client's world", 240,
                    [] { return SR::LocalPawn() && coop::net_pump::HasAnnouncedWorldReady(); }))
         return;
     if (!SR::InstallInstrument()) return;
     PS::Mark("roll-client-ready");
     if (!AwaitPeer("roll-host-ready")) return;
+    if (g_arms.on[7] && !SR::JoinArm()) return;
     if (g_arms.on[3] && !ClientDropArm()) return;
     if (g_arms.on[2] && !ClientDropEndArm()) return;
     if (g_arms.on[1] && !ClientOwnRollArm()) return;
     if (g_arms.on[4] && !SR::EyesArm()) return;
+    if (g_arms.on[6] && !SR::JudgeArm()) return;
 }
 
 // The host judges: the client's tally comes by its last signal, and a client that left none was not measured.
