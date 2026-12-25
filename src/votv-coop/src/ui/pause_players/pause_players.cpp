@@ -628,6 +628,7 @@ uint16_t OpenPort() { return detail::OpenPortNow(); }
 std::wstring PortLine() { return detail::PortTextNow(); }
 void* PortCopyButton() { return detail::PortCopyButtonNow(); }
 void* PasswordChangeButton() { return detail::PasswordChangeButtonNow(); }
+void* PasswordShowButton() { return detail::PasswordShowButtonNow(); }
 std::wstring PasswordLine() { return detail::PasswordTextNow(); }
 std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }
 std::wstring ReplyLine() { return detail::ReplyNow(); }

@@ -397,6 +397,7 @@ std::wstring CountTextNow() {
 uint16_t OpenPortNow() { return g_view.openPort; }
 void* PortCopyButtonNow() { return g_w.portCopyBtn; }
 void* PasswordChangeButtonNow() { return g_w.passChangeBtn; }
+void* PasswordShowButtonNow() { return g_w.passShowBtn; }
 
 std::wstring PasswordTextNow() {
     std::wstring out;

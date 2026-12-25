@@ -110,6 +110,7 @@ uint16_t OpenPortNow();               // [dev] the stored open port, 0 with none
 std::wstring PortTextNow();           // [dev] the port line's value as the widget holds it, empty while the line is not shown
 void* PortCopyButtonNow();            // [dev]
 void* PasswordChangeButtonNow();      // [dev]
+void* PasswordShowButtonNow();        // [dev]
 std::wstring PasswordTextNow();       // [dev] the password line's value as the widget holds it, empty while it is not shown
 std::wstring CountTextNow();          // [dev] the count line as the widget holds it
 

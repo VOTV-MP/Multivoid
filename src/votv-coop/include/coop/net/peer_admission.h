@@ -97,11 +97,23 @@ bool ClientProvedHost();
 // (LAN, plain UDP) it is the key of whoever answered, which is trust on first use.
 std::string ProvedHostKey();
 
+// [dev] The access drill's hold on the joiner's side (coop/dev/access_drill.h): while on, a finished proof and its
+// connection are kept instead of sent. Any thread.
+void DrillHoldProof(bool on);
+// [dev] A finished proof is being held. Any thread.
+bool DrillProofHeld();
+// Client, net thread, once per pump pass: hands over a held proof once the hold is off, false while there is none.
+// The pump sends it and says whether the transport took it.
+bool ClientTakeHeldProof(uint32_t& hConn, AuthProofPayload& proof);
+void ClientHeldProofSent(bool sent);
+// [dev] Host: the sources with a row in the password-guess history, as the net thread last left it. Any thread.
+int DrillGuessRows();
+
 // Client: forget the exchange (session stop or link closed), the published key with it. Everything in this module
-// but that snapshot runs on the net thread with no lock: both park edges, the pending drain and the client's status
-// callback; it touches no engine object, so it runs while a joining client has no world. A
-// caller must be on the net thread or run after it is joined, which is why the session stop
-// calls this after joining the net thread.
+// but that snapshot and the access drill's atomics runs on the net thread with no lock: both park
+// edges, the pending drain and the client's status callback; it touches no engine object, so it runs
+// while a joining client has no world. A caller must be on the net thread or run after it is joined,
+// which is why the session stop calls this after joining the net thread.
 void ClientReset();
 
 // The selftest of the blob construction and the verify decision, run once per session start

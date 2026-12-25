@@ -4,6 +4,7 @@
 
 #include "coop/session/host_access.h"
 
+#include "coop/dev/access_red.h"  // [dev] the access drill's red on the beat
 #include "coop/net/session.h"
 #include "coop/session/host_state.h"
 #include "coop/session/session_manager.h"
@@ -29,6 +30,7 @@ net::Session* Hosting() {
 // The heartbeat thread's source of the beat's `locked`: no value outside a running hosting, never "open". The lobby and
 // its first beats exist before the session starts, and a false there would unlock a locked row in the list.
 std::optional<bool> BeatLocked() {
+    if (coop::dev::access_red::BeatStruck()) return std::nullopt;  // [dev] the beat says nothing of the lock
     net::Session* const s = Hosting();
     if (!s) return std::nullopt;
     return s->Access().Locked();

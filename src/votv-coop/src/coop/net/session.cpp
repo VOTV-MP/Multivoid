@@ -12,6 +12,7 @@
 
 #include "coop/dev/traffic_census.h"
 #include "coop/dev/wire_census.h"
+#include "coop/net/peer_admission.h"   // the held proof's release
 #include "coop/net/peer_identity.h"    // GuidForPublicKey -- the proved storage name
 #include "ice_config.h"         // co-located: TickTurnCredential
 #include "session_lanes.h"      // co-located private header (src tree, not include/)
@@ -509,8 +510,17 @@ void Session::NetThread() {
         // this thread).
         sockets->RunCallbacks();
 
-        // 1b) Close pending sockets that never proved an identity (eight relaxed loads).
-        if (cfg_.role == Role::Host) SweepPending();
+        // 1b) The host closes pending sockets that never proved an identity (eight relaxed loads); a client sends a
+        // proof the access drill's [dev] hold kept, once the hold is off.
+        if (cfg_.role == Role::Host) {
+            SweepPending();
+        } else {
+            uint32_t conn = 0;
+            AuthProofPayload proof{};
+            if (peer_admission::ClientTakeHeldProof(conn, proof))
+                peer_admission::ClientHeldProofSent(
+                    SendRawReliableToConn(conn, ReliableKind::AuthProof, &proof, sizeof(proof)));
+        }
 
         // 2) Drain inbound messages to empty every iteration: a full batch means more may be
         // queued, so the receive loops until a partial batch, and only then does the idle sleep run
