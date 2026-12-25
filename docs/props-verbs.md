@@ -82,8 +82,10 @@ it), the reply's count for the drill, and the six-byte state.
 - **HostAction** (`prop_act_hostact`, family 27, HostRun): a client's action 4 on a bandage bag (opened, a bandage made), a scuba
   mask with a tank (the tank taken off), a toilet roll (a sheet torn off) or a brick stack (a brick taken). The host runs the
   prop's own action 4 with the asker's body, so what it makes is the host's and reaches every player, and the count moves on
-  the host alone (the stock carries it). A brick stack's brick is spawned at its socket for the asker to pick up: the host
-  cannot put an item in a client's hands. Its op is the kind (1..4).
+  the host alone (the stock carries it). A brick stack's brick is spawned at its socket and given to the asker's hand
+  (`coop/props/hand_give`) `[?]`. Its op is the kind (1..4).
+- **TrashPile** (`prop_act_trash`, family 39, state kind 21, HostRun): a take from a dispenser pile by hand or by the
+  vacuum; the pile's two counts are its state. See [piles.md](piles.md) `[?]`.
 - **Gadget** (`prop_act_gadget`, family 29, state kind 14, HostRun, a wanted state): a camcorder tripod's angles (each turn asked as the angles
   it leaves) and a table clock's alarm (its menu's setting and its switch; a want may stop a ringing, never start one); and a
   Lambert's heal, kept to each machine's own player while that player's (scaled) capsule is in the Lambert's 250 cm sphere, its beam hidden otherwise as the game's own body hides

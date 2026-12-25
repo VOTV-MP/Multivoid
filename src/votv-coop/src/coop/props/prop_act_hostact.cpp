@@ -8,8 +8,8 @@
 // (pickupObjectDirect), ending itself at none. On a client each made its props on that client alone, its copy's count moved
 // alone, and a stack or a mask could give the same brick or tank twice. Now a client's action 4 is cancelled and asked
 // (Apply::HostRun): the host runs the prop's own action 4 with the asker's body as its player, or, for the brick stack, counts
-// the brick off, spawns it at the socket and ends the stack at none (the host cannot put an item in a client's hands, so the
-// brick lies there for the asker). The stock family keeps each count (coop/props/prop_act_stock). Ported from
+// the brick off, spawns it at the socket, ends the stack at none and gives the brick to the asker's hand
+// (coop/props/hand_give). The stock family keeps each count (coop/props/prop_act_stock). Ported from
 // Ghezra/Multivoid's prop verb lane (#312-#349). Game thread.
 
 #include "prop_act_kit.h"  // co-located private header: the families' ask, the host's run scope, the gamemode's spawn of a row
@@ -19,6 +19,7 @@
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/props/hand_give.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_judge.h"
@@ -119,9 +120,11 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload&, vo
         void* const socket = K::Comp(target, L"a");
         ue_wrap::FVector at{};
         if (!socket || !E::TryGetComponentLocation(socket, at)) E::TryGetActorLocation(target, at);
-        ok = K::SpawnRow(L"brick", at) != nullptr;
+        void* const brick = K::SpawnRow(L"brick", at);
+        ok = brick != nullptr;
         if (ok) --*bricks;
         if (ok) coop::prop_act_state::Changed(target);   // no body of the stack's ran to tell it
+        if (ok) coop::hand_give::Give(slot, brick);      // the game's own action puts it in the taker's hands
         if (ok && *bricks <= 0) E::DestroyActor(target);
     } else {
         const K::HostRunScope running;
