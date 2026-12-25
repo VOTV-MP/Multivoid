@@ -38,7 +38,8 @@ namespace {
 // element in the same call drains after it (npc_world_enum::DrainPendingExSpawns). This is
 // the ONLY programmatic NPC-spawn trigger (VOTV NPCs spawn only from purchase/scripted
 // events). Game thread only. The spawn refs come from npc_sync::GetDevSpawnRefs.
-void* SpawnNpcAt(const wchar_t* className, const ue_wrap::FTransform& xform, void (*beforeFinish)(void*) = nullptr) {
+void* SpawnNpcAt(const wchar_t* className, const ue_wrap::FTransform& xform, void (*beforeFinish)(void*) = nullptr,
+                 void* bornBy = nullptr) {
     using ue_wrap::ParamFrame;
     using ue_wrap::Call;
     coop::npc_sync::DevSpawnRefs refs;
@@ -64,13 +65,14 @@ void* SpawnNpcAt(const wchar_t* className, const ue_wrap::FTransform& xform, voi
             UE_LOGE("spawn_npc: ParamFrame(BeginDeferred) invalid");
             return nullptr;
         }
-        begin.Set<void*>(L"WorldContextObject", worldCtx);
+        begin.Set<void*>(L"WorldContextObject", bornBy ? bornBy : worldCtx);
         begin.Set<void*>(L"ActorClass", actorClass);
         begin.SetRaw(L"SpawnTransform", &xform, sizeof(xform));
         begin.Set<uint8_t>(L"CollisionHandlingOverride", kAlwaysSpawn);
         begin.Set<void*>(L"Owner", nullptr);
-        // The birth catch queues the new creature as this returns. (Dev spawns are host-side.)
-        if (!Call(refs.gsCdo, begin)) {
+        // The birth catch queues the new creature as this returns. (Dev spawns are host-side.) The catch reads who
+        // births by the object the call is run on.
+        if (!Call(bornBy ? bornBy : refs.gsCdo, begin)) {
             UE_LOGE("spawn_npc: BeginDeferred call failed for '%ls'", className);
             return nullptr;
         }
@@ -219,12 +221,12 @@ DWORD WINAPI FileTriggerThread(LPVOID) {
 }  // namespace
 
 // A drill's door alone, so net.cheats is not asked here: no player path calls it.
-void* SpawnAt(const wchar_t* className, const ue_wrap::FVector& at, void (*beforeFinish)(void*)) {
+void* SpawnAt(const wchar_t* className, const ue_wrap::FVector& at, void (*beforeFinish)(void*), void* bornBy) {
     ue_wrap::FTransform xform{};
     xform.TX = at.X;
     xform.TY = at.Y;
     xform.TZ = at.Z;
-    return SpawnNpcAt(className, xform, beforeFinish);
+    return SpawnNpcAt(className, xform, beforeFinish, bornBy);
 }
 
 void SpawnKerfurOmega() { PostSpawnKerfur(); }

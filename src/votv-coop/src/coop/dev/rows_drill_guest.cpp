@@ -8,6 +8,7 @@
 
 #include "coop/creatures/npc_adoption.h"  // GhostSweepDone
 #include "coop/creatures/npc_mirror_brain.h"
+#include "coop/dev/director/routes.h"
 #include "coop/net/protocol.h"  // the cues
 #include "coop/player/player_damage.h"
 #include "coop/player/player_hit.h"
@@ -71,15 +72,6 @@ std::string Watched(const char* missing, int seconds, Read read) {
         ::Sleep(100);
     }
     return std::string("INVALID ") + missing;
-}
-
-// A step begins with this player on their feet: one lying down takes no damage from addDamage (the game's own rule), and
-// the Duende's punch of the step before may still have them down.
-bool OnFeet() {
-    return TU::Poll("this player on their feet", 60, [] {
-        bool down = true, dead = true;
-        return E::ReadMainPlayerRagdollState(coop::players::Registry::Get().Local(), down, dead) && !down && !dead;
-    });
 }
 
 // This player crouched or upright by the game's own call, and the camera come to rest.
@@ -312,7 +304,8 @@ std::string Rendered() {
     });
 }
 
-// The host names its place; this player walks 60 m from it by the director.
+// The host names its place; this player walks 60 m from it by the director, to a point a route joins to the host's place:
+// the NavMesh also lies where no player can walk from the map, and the nearest point alone may be on such a piece.
 std::string Away(std::istringstream& args) {
     FVector host{}, goal{};
     if (!(args >> host.X >> host.Y >> host.Z)) return "INVALID the host's place does not parse";
@@ -320,16 +313,21 @@ std::string Away(std::istringstream& args) {
     bool found = false;
     OnGT([&] {
         void* const me = coop::players::Registry::Get().Local();
-        const float dir[4][2] = {{1.f, 0.f}, {-1.f, 0.f}, {0.f, 1.f}, {0.f, -1.f}};
+        const float dir[8][2] = {{1.f, 0.f},   {-1.f, 0.f},   {0.f, 1.f},   {0.f, -1.f},
+                                 {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}};
+        // A lake's ice runs on under its shore, and the NavMesh with it: a point there is passed by.
+        constexpr float kHeadCm = 180.f;
         for (const auto& d : dir)
             if (!found && me && E::ProjectToNav(me, {host.X + d[0] * kAwayCm, host.Y + d[1] * kAwayCm, host.Z},
-                                                {1000.f, 1000.f, 20000.f}, &goal))
-                found = true;
+                                                {1000.f, 1000.f, 2000.f}, &goal) &&
+                SkyFault(me, {goal.X, goal.Y, goal.Z + kHeadCm}).empty())
+                found = coop::director::RouteInLegs(me, host, goal, 300.f);
     });
-    if (!found) return "INVALID no navmesh point 60 m from the host";
+    if (!found) return "INVALID no point 60 m from the host under the open sky with a route from it";
     if (!harness::autotest::meet::WalkToPoint(TU::Tag(), goal, 300.f, "60 m from the host"))
         return "INVALID the walk 60 m from the host did not finish";
-    return "ok";
+    const std::string fault = GroundFault();
+    return fault.empty() ? "ok" : "INVALID " + fault;
 }
 
 std::string Run(int n, const std::string& text) {
@@ -364,6 +362,8 @@ std::string Run(int n, const std::string& text) {
     if (verb == "eye") return Eye(args);
     if (verb == "shroom") return Shroom();
     if (verb == "rendered") return Rendered();
+    const std::string followed = FollowGuest(n, verb, args);
+    if (!followed.empty()) return followed;
     return "INVALID no such command: " + text;
 }
 

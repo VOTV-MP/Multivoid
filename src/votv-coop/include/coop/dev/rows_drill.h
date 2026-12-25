@@ -5,11 +5,14 @@
 // says `rig: VERDICT rows PASS|FAIL|INVALID`. In every step the guest's copy hits nobody and its graph is seen refused.
 // MUTATES the world: creatures stood, moved and destroyed, their fields written as the game writes them.
 // Steps: krampus, duende, slither, crouch (the eye the host judges a guest by, crouched and upright, a hit in each,
-// and none with the creature behind them), antibreather; `on` is all of them, two players. join is the third player's
+// and none with the creature behind them), antibreather; `on` is all of them, two players. follower, not part of `on`,
+// judges the following Ariral, two players, the rig's --rejoin with --rejoin-marker 'rows: the follower stands for the
+// rejoin': one punch, none while the guest lies, the thing a guest holds taken and at rest in one place, their food
+// eaten, and a player who joins again has the copy and not the host's own slapper. join is the third player's
 // arm: the host stands a Duende, a goreSlither, an antibreather with a mushroom and a Krampus, says
 // `rows: the join arm stands` (the rig's --rejoin-marker, with --rejoin-role client2), and the peer that joins again
-// judges its own copies. Reds: the krampus_stab_off row, the guest's crouch_bit_off for crouch, and mirror_brain_red
-// naming npc_funguy_C or antibreather_C.
+// judges its own copies. Reds: the krampus_stab_off row, the guest's crouch_bit_off for crouch, mirror_brain_red
+// naming npc_funguy_C or antibreather_C (npc_arirFollower_C for follower), and follower_red for follower.
 
 #pragma once
 

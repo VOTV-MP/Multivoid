@@ -17,7 +17,6 @@
 #include "harness/session_runtime.h"
 
 #include "ue_wrap/actors/krampus.h"
-#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/kismet_timer.h"
@@ -40,47 +39,19 @@ namespace FI = ue_wrap::field_io;
 namespace E  = ue_wrap::engine;
 using ue_wrap::FVector;
 
-const char* const kSteps[] = {"krampus", "duende", "slither", "crouch", "antibreather", "join"};
-
-struct Body {
-    ue_wrap::CachedObjRef ref;
-};
+// The last two are the ones `on` does not run.
+const char* const kSteps[] = {"krampus", "duende", "slither", "crouch", "antibreather", "follower", "join"};
 
 std::string Num(int n) { return std::to_string(n); }
-void* Me() { return coop::players::Registry::Get().Local(); }
-void* Live(const Body& b) { return b.ref.Get(); }
 
 bool PuppetAt(FVector& out) {
     void* const puppet = ST::Puppet();
     return puppet && E::TryGetActorLocation(puppet, out);
 }
 
-// The creature onto the guest, `dx` cm aside: the creature moves, never a player.
-bool Bring(const Body& b, float dx) {
-    FVector at{};
-    void* const actor = Live(b);
-    return actor && PuppetAt(at) && E::SetActorLocation(actor, FVector{at.X + dx, at.Y, at.Z});
-}
-
 // The creature of `c` 15 m from the guest, `turn` degrees off their front and `lift` cm up, enrolled.
 bool Raise(Cls c, Body& out, float lift = 0.f, float turn = 0.f) {
-    bool ok = false;
-    TU::OnGT([&] {
-        FVector at{};
-        if (!ST::PlaceAhead(ST::Puppet(), 1500.f, at, turn)) return;
-        at.Z += lift;
-        void* actor = nullptr;
-        ok = ST::StandAt(kClass[c].cls, kClass[c].path, at, actor);
-        if (actor) out.ref.Set(actor);
-    });
-    if (!ok) TU::Invalid("a %ls could not be stood with its element", kClass[c].cls);
-    return ok;
-}
-
-void Remove(const Body& b) {
-    TU::OnGT([&] {
-        if (void* const actor = Live(b)) E::DestroyActor(actor);
-    });
+    return detail::Raise(kClass[c].cls, kClass[c].path, out, &ST::Puppet, lift, turn);
 }
 
 bool Begin(Cls c) { return TU::Asked("begin " + Num(c), 90); }
@@ -94,14 +65,8 @@ bool End(Cls c, const Body& b) {
 // runs each 100 ms until the guest's answer is in.
 template <class Act, class Hold>
 bool Action(const std::string& command, int seconds, Act act, Hold hold) {
-    const int n = TU::Send(command);
-    if (!TU::Poll("the guest watching", 90, [n] {
-            std::string text;
-            return PS::Peek(WatchingName(n).c_str(), text) || PS::Peek(TU::AckName(n).c_str(), text);
-        })) {
-        TU::Invalid("the guest never watched for '%hs'", command.c_str());
-        return false;
-    }
+    int n = 0;
+    if (!SendWatched(command, n)) return false;
     TU::OnGT(act);
     std::string text;
     return TU::Await(n, seconds, text, [] { return false; }, hold) == TU::Answer::Ok;
@@ -473,6 +438,7 @@ bool Run(const std::string& step) {
     if (step == "slither") return Slither();
     if (step == "crouch") return Crouch();
     if (step == "antibreather") return Antibreather();
+    if (step == "follower") return FollowHost();
     return Join();
 }
 
@@ -487,9 +453,21 @@ bool Known(const std::vector<std::string>& steps) {
 
 }  // namespace
 
+bool SendWatched(const std::string& command, int& n) {
+    const int sent = TU::Send(command);
+    n = sent;
+    if (TU::Poll("the guest watching", 90, [sent] {
+            std::string text;
+            return PS::Peek(WatchingName(sent).c_str(), text) || PS::Peek(TU::AckName(sent).c_str(), text);
+        }))
+        return true;
+    TU::Invalid("the guest never watched for '%hs'", command.c_str());
+    return false;
+}
+
 void RunHost(const std::string& list) {
     std::vector<std::string> steps = TU::Split(list);
-    if (steps.size() == 1 && steps[0] == "on") steps.assign(std::begin(kSteps), std::end(kSteps) - 1);  // not join
+    if (steps.size() == 1 && steps[0] == "on") steps.assign(std::begin(kSteps), std::end(kSteps) - 2);
     if (!Known(steps)) {
         coop::rig_verdict::Say(TU::Tag(), coop::rig_verdict::Outcome::Invalid,
                                "rows_drill '%hs' is not off, on or a list of the steps", list.c_str());

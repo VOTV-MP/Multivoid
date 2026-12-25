@@ -5,10 +5,13 @@
 
 #include "drill_turns.h"  // the two-peer turns (src-local)
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
+#include <sstream>
 #include <string>
+#include <vector>
 
 namespace coop::dev::rows_drill::detail {
 
@@ -51,10 +54,63 @@ void WatchKrampusHint();                        // the hint feed's watch, once
 bool SawKrampusHint();
 void ForgetKrampusHint();
 
+// ---- a step's creature and this player (rows_drill_reads.cpp) ----
+
+struct Body {
+    ue_wrap::CachedObjRef ref;  // a creature the host stood
+};
+inline void* Live(const Body& b) { return b.ref.Get(); }
+
+void* Me();  // this player, or null. Game thread
+
+// The host stands `cls`, loaded from `path`, 15 m from the actor `of` answers, `turn` degrees off its front and `lift`
+// cm up, with its element; false, and said, when it could not. Called off the game thread, `of` runs on it.
+bool Raise(const wchar_t* cls, const wchar_t* path, Body& out, void* (*of)(), float lift = 0.f, float turn = 0.f);
+
+bool BringTo(const Body& b, void* of, float dx);  // the creature `dx` cm aside of the actor `of`. Game thread
+bool Bring(const Body& b, float dx);              // the same onto the guest, on the host. Game thread
+void Remove(const Body& b);                       // the creature destroyed. Off the game thread
+bool OnFeet();  // waits for this player to be alive and not lying down. Off the game thread
+// This player stands on something and has no landscape above them: empty, or what is wrong. A player under the map or
+// falling through it measures nothing. Waits 10 s for a landing. Off the game thread.
+std::string GroundFault();
+// Is a landscape over a head at `head`, looked for from the sky down past trees and roofs? Empty when none is, or what is
+// wrong. `asker` is an actor of the world. Game thread.
+std::string SkyFault(void* asker, const ue_wrap::FVector& head);
+
 // ---- the halves ----
 
 void RunHost(const std::string& list);
 void RunGuest();
 void RunThird();
+
+// The host sends `command` and waits until the guest has its baselines (or has answered it), so what the host does
+// next is after them. `n` is the command's number; false, and said, when the guest never watched. Off the game thread.
+bool SendWatched(const std::string& command, int& n);  // rows_drill_host.cpp
+
+// ---- the follower step: the guest's half and the readings (rows_drill_follow.cpp) ----
+
+inline constexpr wchar_t kFollower[] = L"npc_arirFollower_C";
+inline constexpr wchar_t kSlapper[] = L"arirSlapper_C";
+// Two list_props rows and the class of the item each one puts in a hand.
+inline constexpr wchar_t kFoodItem[] = L"burger";
+inline constexpr wchar_t kFoodCls[] = L"prop_food_C";
+inline constexpr wchar_t kThingItem[] = L"brick";
+inline constexpr wchar_t kThingCls[] = L"prop_C";
+
+std::vector<void*> InstancesOf(const wchar_t* cls);  // the live actors of exactly `cls` here. Game thread
+float Cm(const ue_wrap::FVector& a, const ue_wrap::FVector& b);
+// `obj` is a live prop of the class `cls` under the list_props name `item`. Game thread.
+bool IsThing(void* obj, const wchar_t* cls, const wchar_t* item);
+// What this machine reads of the follower step now, as one line: Show writes it, Trace at most every 200 ms and only
+// when a word of it changed or 2 s passed. On the host `body` is the follower the part stood. Game thread.
+void Show(bool host, const char* part, const Body& body);
+void Trace(bool host, const char* part, const Body& body);
+// The guest's turn of the step, command `n`: its answer, or empty when `verb` is not one of the step's.
+std::string FollowGuest(int n, const std::string& verb, std::istringstream& args);
+
+// ---- the follower step: the host's parts (rows_drill_rob.cpp) ----
+
+bool FollowHost();  // the host's step, off the game thread
 
 }  // namespace coop::dev::rows_drill::detail

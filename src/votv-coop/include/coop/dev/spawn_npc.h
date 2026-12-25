@@ -27,8 +27,10 @@ void SpawnKerfurOmega();
 
 // Spawn `className` (an allowlisted NPC) at `at`, unrotated, through the same deferred pair, so the host's lane
 // announces it; the actor, or null when the refs, the class or the spawn fail. `beforeFinish`, when given, runs on the
-// begun actor before its BeginPlay. A drill's entry: the caller is on the game thread, and on the host. Game thread.
-void* SpawnAt(const wchar_t* className, const ue_wrap::FVector& at, void (*beforeFinish)(void*) = nullptr);
+// begun actor before its BeginPlay. `bornBy`, when given, is the object the birth is run on and its world context, as
+// that object's own graph births the class. A drill's entry: the caller is on the game thread, and on the host.
+void* SpawnAt(const wchar_t* className, const ue_wrap::FVector& at, void (*beforeFinish)(void*) = nullptr,
+              void* bornBy = nullptr);
 
 // Test-spawn the classes the npc_sync allowlist added, in front of the host -- THE reliable mirror
 // test. The game's wisps and ventCrawler events do not reliably produce a creature in front of the
