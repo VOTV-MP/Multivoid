@@ -31,7 +31,8 @@ Each peer streams its own pose per tick as an unreliable, newest-wins message: p
 pitch, the head-to-body yaw delta, speed, a byte of state bits, and health, food and sleep as
 fractions (`coop/player/local_streams`). Receivers interpolate in MTA's fixed-window linear form
 (`coop/element/lerp_window`): the error is cached once when a packet arrives and applied
-linearly over the window, then the target is snapped so float drift cannot accumulate.
+linearly over the window, then the target is snapped so float drift cannot accumulate. How
+every copy is kept smooth between messages, at any frame rate: [motion.md](motion.md).
 
 Two things the game's first-person pawn never produces are synthesised on the receiver. Turning
 in place (`coop/player/puppet_body_yaw`): standing, the body yaw holds and the head leads,

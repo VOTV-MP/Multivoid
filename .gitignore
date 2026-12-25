@@ -273,6 +273,7 @@ docs/**
 !docs/join.md
 !docs/master-server.md
 !docs/moderation.md
+!docs/motion.md
 !docs/npcs-and-kerfur.md
 !docs/piles.md
 !docs/players.md

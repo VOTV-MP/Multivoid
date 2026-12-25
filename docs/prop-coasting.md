@@ -2,7 +2,7 @@
 
 A prop nobody holds can still move: a hook pulls it, a broom pushes it, a body walks into it, it is born falling, or a hand
 lets go of it. This page is how the host streams such a prop to rest. The holding, throwing and dropping that precede it are
-in [props.md](props.md).
+in [props.md](props.md), and how a copy moves between two poses in [motion.md](motion.md).
 
 ## The set of driven props
 
