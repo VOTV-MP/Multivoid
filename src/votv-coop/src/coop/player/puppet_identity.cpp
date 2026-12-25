@@ -127,7 +127,7 @@ RowCounter g_counters[kRowCount] = {
     {"kelura", 0}, {"orborb", 0}, {"wellTp.begin", 0}, {"wellTp.end", 0}, {"dreamBoulder", 0}, {"mapTransition", 0},
     {"trigger.openLevel", 0}, {"trigger.spikes", 0}, {"dream_climb", 0}, {"dream_jump", 0}, {"dream_run.fin", 0},
     {"dream_run.wok", 0}, {"dreamfillDoor", 0}, {"grunt", 0}, {"shower", 0}, {"birch", 0}, {"erie", 0},
-    {"skullzone", 0}, {"settings", 0},
+    {"skullzone", 0}, {"settings", 0}, {"radiation", 0},
 };
 uint32_t g_logged = 0;  // a bit per row: said since the last resolve
 

@@ -1,7 +1,8 @@
-// coop/player/puppet_identity_scan.cpp -- the four native seams of coop/player/puppet_identity: the three scans a
-// Blueprint reads the result of (birch's overlap loop, the angry erie's sphere, the shower's trace), which drop a
-// puppet from what the Blueprint is about to read, and the native the grunt's touch ends in that belongs to the
-// toucher's own machine alone (its camera turn), refused while a puppet's touch of the grunt is running.
+// coop/player/puppet_identity_scan.cpp -- the four native seams of coop/player/puppet_identity: the scans a
+// Blueprint reads the result of (birch's overlap loop, the angry erie's sphere, the radiation component's pawn
+// sphere, the shower's trace), which drop a puppet from what the Blueprint is about to read, and the native the
+// grunt's touch ends in that belongs to the toucher's own machine alone (its camera turn), refused while a
+// puppet's touch of the grunt is running.
 
 #include "puppet_identity_internal.h"  // the rows and seams shared with the main file (src-local)
 
@@ -80,7 +81,7 @@ struct ScanRow {
     int            endCount;
     bool           ready;
 };
-enum ScanIndex : int { kBirchRow, kErieRow, kShowerRow, kScanCount };
+enum ScanIndex : int { kBirchRow, kErieRow, kShowerRow, kRadiationRow, kScanCount };
 ScanRow g_scan[kScanCount] = {
     {kBirch, kOverlap, L"birch_C", L"ExecuteUbergraph_birch", L"CallFunc_GetOverlappingActors_OverlappingActors", 5,
      nullptr, 0, nullptr, -1, {}, 0, false},
@@ -88,6 +89,8 @@ ScanRow g_scan[kScanCount] = {
      L"CallFunc_SphereOverlapActors_OutActors", 1, nullptr, 0, nullptr, -1, {}, 0, false},
     {kShower, kTrace, L"prop_shower_C", L"ExecuteUbergraph_prop_shower", L"CallFunc_LineTraceSingleForObjects_OutHit",
      1, nullptr, 0, nullptr, -1, {}, 0, false},
+    {kRadiation, kSphere, L"comp_radiation_C", L"ExecuteUbergraph_comp_radiation",
+     L"CallFunc_SphereOverlapActors_OutActors_1", 1, nullptr, 0, nullptr, -1, {}, 0, false},
 };
 
 constexpr uint64_t kNoVersion = UINT64_MAX;
@@ -101,16 +104,21 @@ void* NativeFn(Seam& seam) {
     return seam.fn;
 }
 
-// Is the call this post reports one of the row's pinned calls: the row resolved, the caller the row's
-// ubergraph, the code standing at one of the calls' ends, and the row's class not unloaded since the resolve
-// (tested last, once the call is known to be the row's). Fills `frame` with the caller's frame.
-bool OwnCall(const ScanRow& row, UH::CallerFrame& frame) {
-    if (!row.ready) return false;
-    frame = UH::CurrentCallerFrame();
-    if (frame.function != row.ubergraph || !frame.locals) return false;
+// Is the call from `frame` one of the row's pinned calls: the row resolved, the caller the row's ubergraph, the
+// code standing at one of the calls' ends, and the row's class not unloaded since the resolve (tested last, once
+// the call is known to be the row's).
+bool PinnedCall(const ScanRow& row, const UH::CallerFrame& frame) {
+    if (!row.ready || frame.function != row.ubergraph || !frame.locals) return false;
     for (int i = 0; i < row.endCount; ++i)
         if (frame.codeOffset == row.ends[i]) return ClassStands(row.resolvedCls, row.resolvedListing);
     return false;
+}
+
+// PinnedCall for a seam of one row, which reads no frame until that row is resolved. Fills `frame`.
+bool OwnCall(const ScanRow& row, UH::CallerFrame& frame) {
+    if (!row.ready) return false;
+    frame = UH::CurrentCallerFrame();
+    return PinnedCall(row, frame);
 }
 
 // Birch's five overlap scans of its kill loop: the puppets leave the list the loop is about to walk.
@@ -121,15 +129,20 @@ void OnOverlapPost(void*, void*, void*) {
     if (CL::RemoveActors(frame.locals, row.outOffset, &IsPuppetBodyFn, nullptr) > 0) NoteRefused(row.counter, nullptr);
 }
 
-// The angry erie's sphere: the puppets leave the list, and the answer the Blueprint tests is whether any is left.
+// The two spheres, the angry erie's and the radiation component's pawn sphere: the puppets leave the list. The
+// erie's Blueprint tests the answer, whether any is left; the radiation graph reads the list alone, and without
+// the puppet each machine's source acts on its own player, whose hazsuit is the one it asks about. A call of
+// neither costs the frame read and two pointer compares.
 void OnSpherePost(void*, void*, void*) {
-    const ScanRow& row = g_scan[kErieRow];
-    UH::CallerFrame frame;
-    if (!OwnCall(row, frame)) return;
+    const UH::CallerFrame frame = UH::CurrentCallerFrame();
+    const ScanRow* row = nullptr;
+    if (frame.function == g_scan[kErieRow].ubergraph) row = &g_scan[kErieRow];
+    else if (frame.function == g_scan[kRadiationRow].ubergraph) row = &g_scan[kRadiationRow];
+    if (!row || !PinnedCall(*row, frame)) return;
     int remaining = -1;
-    if (CL::RemoveActors(frame.locals, row.outOffset, &IsPuppetBodyFn, nullptr, &remaining) > 0)
-        NoteRefused(row.counter, nullptr);
-    if (remaining < 0) return;
+    if (CL::RemoveActors(frame.locals, row->outOffset, &IsPuppetBodyFn, nullptr, &remaining) > 0)
+        NoteRefused(row->counter, nullptr);
+    if (row->counter != kErie || remaining < 0) return;
     if (bool* answer = static_cast<bool*>(UH::CurrentResult())) *answer = remaining > 0;
 }
 

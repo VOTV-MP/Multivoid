@@ -1,12 +1,12 @@
 // coop/player/puppet_identity.h -- a remote player's puppet is never "this machine's player".
 //
-// A puppet is an unpossessed mainPlayer_C, so a Blueprint that casts "the actor that touched me" to the player passes
-// it and does what only this machine's player earns: saves, quits, travels, leaves a dream, turns the camera. Each such
-// path is refused at its own seam for a puppet body (players::Registry::IsPuppetBody), unchanged for this machine's
-// player and in single player. A stub that tests no toucher is cancelled whole, as is the settings apply, which the game
-// runs on every player body; a chain the host needs other work from is cut at the one callee that is this machine's
-// alone (a scope mark read by a later seam); a scan whose result the Blueprint reads has the puppet removed from it.
-// Every row runs on every machine, host and client alike. Game thread.
+// A puppet is an unpossessed mainPlayer_C, so a Blueprint that casts an actor that touched it, or one it found near,
+// to the player passes it and does what only this machine's player earns: saves, quits, travels, leaves a dream,
+// turns the camera, loses saved maximum health to radiation. Each such path is refused at its own seam for a puppet
+// body (players::Registry::IsPuppetBody), unchanged for this machine's player and in single player. A stub that tests
+// no toucher is cancelled whole, as is the settings apply, which the game runs on every player body; a chain the host
+// needs other work from is cut at the one callee that is this machine's alone (a scope mark read by a later seam); a
+// scan whose result the Blueprint reads has the puppet removed from it. Every row runs on every machine. Game thread.
 //
 // Divergence from MTA, whose handlers test a positive local identity (CClientGame.cpp:4481, IsLocalPlayer) and
 // deliver a pickup's personal effect to the toucher's own client (Server CPickup.cpp:435-438): here a deny-list
