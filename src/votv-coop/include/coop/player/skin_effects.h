@@ -16,6 +16,7 @@
 
 #include "ue_wrap/core/types.h"
 
+#include <array>
 #include <string>
 
 namespace coop::skin_effects {
@@ -45,6 +46,14 @@ void OnBodyDestroyed(void* bodyActor);
 // meshes (peer_ragdoll, plush style), and floating sparks/light over a hidden
 // body give the trick away. Audio keeps playing (the peer is still there).
 void SetRigVisible(void* bodyActor, bool visible);
+
+// An outfit is a second mesh over the body and posed by it, as the game's updateDrip dresses a kerfur (kerfur_maid's dress);
+// Apply puts one on each of the body's two meshes. Here every outfit is hidden and shown with its mesh: sitting, falling,
+// noclip, the hide setting, a peer's fall. Once a tick; a body without an outfit costs one compare.
+void Tick();
+
+// The outfits on this body: on mesh_playerVisible, then on the character mesh; null where there is none.
+std::array<void*, 2> OutfitsOf(void* bodyActor);
 
 // The volume the DEFAULT step (lib_C::step via votv_lib::CharacterStep) should
 // run at for this body: `fallback` normally, 0 when a REPLACE-mode rig (mynet)

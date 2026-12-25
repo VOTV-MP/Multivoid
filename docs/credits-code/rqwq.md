@@ -7,3 +7,6 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   the keyboard away was the only one to see it. rqwq wrote the first version that made the five one thing owned by the
   host. What shipped keeps the idea and does it another way: the parts became props like any other, moved by the same
   streams.
+- **The maid's body and face**: the maid skin put her dress on as the whole body, so she had no head and no arms, in the
+  picture and in the world. rqwq found the cause, that the game keeps a kerfur's body and lets the dress follow its pose, and
+  wrote a version for their own fork. What shipped keeps that and makes the dress hide wherever the body hides.

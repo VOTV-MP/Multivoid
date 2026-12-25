@@ -1,5 +1,5 @@
 // coop/config/config_registry_rows_dev_ragdoll_drill.inc -- the [dev] rows of the fallen peer's drill (coop/dev/ragdoll_body_drill): its
-// arm and the ten red knobs, each one `if` in the product at the site it withholds. Included by config_registry_rows_dev_siblings.inc
+// arm and the eleven red knobs, each one `if` in the product at the site it withholds. Included by config_registry_rows_dev_siblings.inc
 // after config_registry_rows_dev_ragdoll.inc. The entry forms are config_registry_rows.inc's. Nothing here ships enabled.
 
 CFG_ENUM(ragdoll_drill, "ragdoll_drill", "dev", "off", "off|body|plush|follow|join|join2|skin|longflop|hostile|cost|push", "VOTVCOOP_RAGDOLL_DRILL",
@@ -8,7 +8,8 @@ CFG_ENUM(ragdoll_drill, "ragdoll_drill", "dev", "off", "off|body|plush|follow|jo
     "end and the recover. plush: two rises under world.ragdoll_plush. follow: a body fall whose sender's plush is moved 3 m after the "
     "rise. join: the host lies down (its auto get-up off) before the client joins; the joiner judges the rise and its place, then the "
     "end. join2: the first client lies down and a second joins (run with --clients 2). skin: the sender wears a builtin and then a "
-    "pak skin, and changes skin during a third fall (a guard that the engine keeps the bodies simulating). longflop: a 60 s fall with the auto get-up off, reported and never judged. hostile: forged ragdoll poses, the client "
+    "pak skin, and changes skin during a third fall (a guard that the engine keeps the bodies simulating); the builtin one's dress is judged on "
+    "both peers' screens. longflop: a 60 s fall with the auto get-up off, reported and never judged. hostile: forged ragdoll poses, the client "
     "sending and the host judging the caps. cost (the HOST only; the client idles): 14 spare puppets fall and rest in a row in front "
     "of the host, and the host's frame time (the gap between presents, uncapped) is judged against the build sheet's bound: falling "
     "+2 ms, resting +0.5 ms over a body-free baseline. push (the host falls, the client judges; the host pins world.ragdoll_plush "
@@ -46,3 +47,8 @@ CFG_FLAG(ragdoll_drill_capsule_aside, "ragdoll_drill_capsule_aside", "dev", fals
     "Developer red of the ragdoll drill (the viewer): never set. A body rise sets the fallen puppet's capsule to no collision for the "
     "fall, so nothing pushes a player standing in the body's way (arm push fails its body round: the player moved under 10 cm, "
     "\"did not push\").")
+CFG_ENUM(skin_outfit_red, "skin_outfit_red", "dev", "off", "off|none|stay|sight", "VOTVCOOP_SKIN_OUTFIT_RED",
+    "Developer red of the ragdoll drill's skin arm (both peers): never set. none: the maid's dress is never put on (the arm fails: "
+    "wears no dress). stay: the dress does not follow the body's meshes, so it hangs in the air over a fallen player (the arm fails: "
+    "the dress is drawn while a mesh is hidden). sight: both dresses are drawn for everyone, so a player sees the one of the whole body "
+    "before their own eyes (the arm fails: not drawn for the same players).")

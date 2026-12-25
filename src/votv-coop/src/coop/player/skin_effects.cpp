@@ -18,15 +18,20 @@
 
 #include "coop/player/puppet_footsteps.h"
 #include "coop/player/skin_registry.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pose_follower.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/scs_rig.h"
 #include "ue_wrap/core/sdk_profile.h"
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <map>
@@ -45,10 +50,9 @@ namespace Pup = ue_wrap::puppet;
 // The skin to variant-class map. The variant class is the game's own carrier of the skin's
 // effect identity: its construction script adds the variant rig, and its default object
 // holds the face material index, the type and the footstep sound. Meshes without a
-// dedicated class (the maid dress, krampus) map to the base class, the kerfur body with the
-// base life rig. The face flag gates the render-target face to the four omega bodies whose
-// mesh has the screen slot (the maid mesh is single-slot; a default-object index alone is
-// not mesh evidence).
+// dedicated class (the maid, krampus) map to the base class, the kerfur body with the
+// base life rig. The face flag gates the render-target face to the omega bodies whose mesh has
+// the screen slot (a default-object index alone is not mesh evidence).
 struct Profile {
     const char* skin;
     const wchar_t* variantStem;  // /Game/objects/<stem>.<stem>_C
@@ -59,13 +63,15 @@ struct Profile {
     // additive: the footstep sound layered by the stepped verb over the audible default.
     // Bytecode-derived per variant.
     bool stepReplace;
+    const wchar_t* outfit = nullptr;  // a second mesh worn over the body
 };
 constexpr Profile kProfiles[] = {
     {"kerfur_omega",        L"kerfurOmega",              true,  false, false},
     {"kerfur_omega_h",      L"kerfurOmega_2",            true,  false, false},
     {"kerfur_omega_m",      L"kerfurOmega_1",            true,  false, false},
     {"kerfur_omega_nc",     L"kerfurOmega_0",            true,  false, false},
-    {"kerfur_maid",         L"kerfurOmega",              false, false, false},
+    {"kerfur_maid",         L"kerfurOmega",              true,  false, false,
+     L"/Game/meshes/kerfurAnthro/sk/KerfurO_maid.KerfurO_maid"},
     {"kerfur_ariral",       L"kerfurOmega_ariral",       false, false, false},
     {"kerfur_ariral_suit",  L"kerfurOmega_ariral1",      false, false, false},
     {"kerfur_keljoy",       L"kerfurOmega_keljoy",       false, false, false},
@@ -160,11 +166,24 @@ struct Rig {
     void* stepEmitter = nullptr;  // eff_mynetEmitterStep (mynet only)
     int32_t stepEmitterIdx = -1;
     bool stepReplace = false;     // Profile::stepReplace (mynet mutes the default)
+    std::array<ue_wrap::CachedObjRef, 2> outfits;  // on the body's two meshes, in MeshesOf's order
+    bool hasOutfit = false;       // the skin wears one
     int32_t fmi = -1;  // face slot this rig overrode (cleared on teardown)
     coop::puppet_footsteps::Stride stride{};
     bool visible = true;
 };
 std::map<void*, Rig> g_rigs;
+
+// The ragdoll drill's reds: `none` puts no outfit on, `stay` leaves it where it was put on.
+bool OutfitRed(const char* red) {
+    static const std::string s_red = ::coop::config::ResolveEnum(::coop::config_registry::rows::skin_outfit_red);
+    return s_red == red;
+}
+
+// A body's two meshes: the one a player's own eyes see, without its head and arms, and the whole one everybody else sees.
+std::array<void*, 2> MeshesOf(void* bodyActor) {
+    return {Pup::GetMeshPlayerVisibleComponent(bodyActor), Pup::GetNativeBodyMeshComponent(bodyActor)};
+}
 
 // Drop entries whose body actor is gone (a world change, respawn churn). Bounded by the peer
 // count; the walk is trivial and runs only on Apply.
@@ -190,6 +209,8 @@ void TeardownRig(void* bodyActor, Rig& r, bool actorDying) {
     if (!actorDying) {
         for (auto& [comp, idx] : r.comps)
             if (R::IsLiveByIndex(comp, idx)) E::DestroyComponent(comp, bodyActor);
+        for (const auto& outfit : r.outfits)
+            if (void* comp = outfit.Get()) E::DestroyComponent(comp, bodyActor);
         // Clear the face-slot override, or the dead face actor's render-target material stays
         // painted on the next skin's mesh (the client model clears slot 0 only; the screen slot is
         // this rig's own write).
@@ -201,6 +222,7 @@ void TeardownRig(void* bodyActor, Rig& r, bool actorDying) {
         }
     }
     r.comps.clear();
+    for (auto& outfit : r.outfits) outfit.Reset();
 }
 
 // The make-face mirror: deferred-spawn the face class ten units up, set the type property by
@@ -379,7 +401,7 @@ void Apply(void* bodyActor, const std::string& skinName) {
         // sentient nodes), so emptiness is not a rebuild signal; components die only with the
         // actor, whose liveness the sweep above proved.
         const bool faceOk = !r.faceActor || R::IsLiveByIndex(r.faceActor, r.faceIdx);
-        if (r.skin == skinName && faceOk) return;
+        if (r.skin == skinName && faceOk && (!r.hasOutfit || (r.outfits[0].Alive() && r.outfits[1].Alive()))) return;
         TeardownRig(bodyActor, r, /*actorDying=*/false);
         g_rigs.erase(it);
     }
@@ -455,6 +477,17 @@ void Apply(void* bodyActor, const std::string& skinName) {
         }
     }
 
+    if (prof->outfit && !OutfitRed("none")) {
+        rig.hasOutfit = true;
+        const auto meshes = MeshesOf(bodyActor);
+        for (size_t i = 0; i < meshes.size(); ++i) {
+            rig.outfits[i].Set(E::AddPoseFollower(bodyActor, meshes[i], LoadCached(prof->outfit)));
+            if (rig.outfits[i].Raw() && !OutfitRed("sight")) E::CopySight(meshes[i], rig.outfits[i].Raw());
+            if (!rig.outfits[i].Raw())
+                UE_LOGW("skin_effects: '%s' on %p -- its outfit did not go on mesh %zu", skinName.c_str(), bodyActor, i);
+        }
+    }
+
     // The step effect identity: the variant default object's footstep sound (the keljoy squeak,
     // the mynet bolt), the variant's step routing mode, and the mynet burst.
     if (footstepSound) {
@@ -471,12 +504,28 @@ void Apply(void* bodyActor, const std::string& skinName) {
     }
 
     UE_LOGI("skin_effects: rig '%s' on %p -- %d SCS comp(s), face=%s (type=%d fmi=%d), "
-            "stepSound=%s, stepBurst=%s",
+            "stepSound=%s, stepBurst=%s, outfit=%s",
             skinName.c_str(), bodyActor, made, rig.faceActor ? "YES" : "no",
             faceType, fmi, rig.stepSound ? "YES" : "no",
-            rig.stepEmitter ? "YES" : "no");
+            rig.stepEmitter ? "YES" : "no", rig.outfits[0].Raw() && rig.outfits[1].Raw() ? "YES" : "no");
 
     g_rigs.emplace(bodyActor, std::move(rig));
+}
+
+void Tick() {
+    if (OutfitRed("stay")) return;
+    for (auto& [body, rig] : g_rigs) {
+        if (!rig.hasOutfit || !R::IsLiveByIndex(body, rig.actorIdx)) continue;
+        const auto meshes = MeshesOf(body);
+        for (size_t i = 0; i < meshes.size(); ++i)
+            if (void* outfit = rig.outfits[i].Get()) E::FollowLeader(outfit, meshes[i]);
+    }
+}
+
+std::array<void*, 2> OutfitsOf(void* bodyActor) {
+    const auto it = g_rigs.find(bodyActor);
+    if (it == g_rigs.end()) return {};
+    return {it->second.outfits[0].Get(), it->second.outfits[1].Get()};
 }
 
 void OnBodyDestroyed(void* bodyActor) {

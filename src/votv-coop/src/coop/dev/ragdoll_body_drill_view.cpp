@@ -80,6 +80,7 @@ bool g_jerkOpen = false;     // inside a jerk: from its crossing until the speed
 float g_jerkPeak[kJerkPeaks] = {};  // the peaks of the first jerks, cm/s
 float g_restMax = 0.f;       // the body's largest pelvis speed in the window, cm/s
 uint32_t g_posesAtEnd = 0;
+int g_recoverTicks = 0;
 bool g_haveSnap = false, g_enoughSaid = false, g_haveLast = false, g_judged = false;
 FVector g_snapLoc{}, g_lastPelvis{};
 std::string g_skinAtArm;  // the skin the puppet wore when the fall was armed
@@ -450,6 +451,7 @@ bool JudgeBody(uint64_t now) {
     }
     SayWhatItLayOn(p, st);
     JointsReport();
+    if (p.OwnFallenMesh() && !JudgeOutfit(p.actor(), p.AppliedSkin(), "fallen")) return false;
     if (g_s.skinMidFall) {
         // An engine guard, with no product code behind it: the swap rebuilds the body's physics bodies and the engine itself keeps
         // them simulating (measured), so the body must still fall. If a game update changes SetSkeletalMesh, this leg catches it.
@@ -563,6 +565,7 @@ bool DecideRecover() {
              static_cast<double>(kRecoverCm));
         return false;
     }
+    if (!JudgeOutfit(p.actor(), p.AppliedSkin(), "recover")) return false;
     Fact("recover ok: the Mesh is attached%s and both meshes are shown", g_haveSnap && !g_s.plush ? " at its saved transform" : "");
     return true;
 }
@@ -646,6 +649,7 @@ void ViewTick() {
             g_phase = Phase::WaitRecover;
             g_endMs = now;
             g_posesAtEnd = PosesOf(g_s.slot);
+            g_recoverTicks = 0;
             Raise(ViewEvent::Ended);
         } else {
             SampleFall(p.OwnFallenMesh(), now);
@@ -657,7 +661,8 @@ void ViewTick() {
         }
         break;
     case Phase::WaitRecover:
-        if (PosesOf(g_s.slot) > g_posesAtEnd) {
+        // A few ticks on: the outfit follows the body's meshes once a tick, after the display ended.
+        if (++g_recoverTicks > 5 && PosesOf(g_s.slot) > g_posesAtEnd) {
             if (!DecideRecover()) return;
             g_phase = Phase::Off;
             Raise(ViewEvent::Recovered);

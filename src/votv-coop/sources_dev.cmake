@@ -709,6 +709,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/ragdoll_body_drill_drive.cpp
     src/coop/dev/ragdoll_body_drill_hostile.cpp
     src/coop/dev/ragdoll_body_drill_joints.cpp
+    src/coop/dev/ragdoll_body_drill_outfit.cpp
     src/coop/dev/ragdoll_body_drill_join.cpp
     src/coop/dev/ragdoll_body_drill_push.cpp
     src/coop/dev/ragdoll_body_drill_rounds.cpp

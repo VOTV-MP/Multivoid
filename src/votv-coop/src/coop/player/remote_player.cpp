@@ -444,7 +444,7 @@ void RemotePlayer::Tick() {
         };
         if (wantFlash) {
             if (sHfg) hfgClasses("before flash");
-            E::ApplyHurtTint(actor_, hurtSavedMaterials_);
+            E::ApplyHurtTint(actor_, hurtSavedMaterials_, coop::skin_effects::OutfitsOf(actor_));
             if (sHfg) UE_LOGI("[HFG] flash on, collection forced ran=%d", E::ForceGarbageCollection() ? 1 : 0);
         } else {
             E::RestoreHurtTint(hurtSavedMaterials_);

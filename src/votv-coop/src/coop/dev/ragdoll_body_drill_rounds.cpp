@@ -207,10 +207,13 @@ void DriverTick() {
     // The fall ends on the viewer's word: the viewer says INVALID itself when the fall does not settle in time.
     if (rag && !g_upIssued && Heard(Word::Enough, r)) {
         g_upIssued = true;
+        if (!JudgeOutfit(local, coop::local_body::LocalSkinNameCopy(), "own body down")) return;
         const bool ok = E::ForceMainPlayerGetUp(local);
         Fact("round %d: got up (forceGetUp ok=%d) after the viewer's enough", r, ok ? 1 : 0);
     }
-    if (!rag && Heard(Word::Done, r)) Advance();
+    if (!rag && Heard(Word::Done, r)) {
+        if (JudgeOutfit(local, coop::local_body::LocalSkinNameCopy(), "own body up")) Advance();
+    }
 }
 
 }  // namespace

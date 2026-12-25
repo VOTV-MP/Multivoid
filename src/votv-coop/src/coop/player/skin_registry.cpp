@@ -44,7 +44,8 @@ constexpr ShippedSkin kShipped[] = {
     {  3, "kerfur_omega_h",      L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_h.kerfurOmegaV1_h", nullptr },
     {  4, "kerfur_omega_m",      L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_m.kerfurOmegaV1_m", nullptr },
     {  5, "kerfur_omega_nc",     L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_nc.kerfurOmegaV1_nc", nullptr },
-    {  6, "kerfur_maid",         L"/Game/meshes/kerfurAnthro/sk/KerfurO_maid.KerfurO_maid", nullptr },
+    // The omega body; its dress is a second mesh over it (coop/player/skin_effects).
+    {  6, "kerfur_maid",         L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1.kerfurOmegaV1", nullptr },
     {  7, "kerfur_ariral",       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_ariralSkin.kerfurOmega_ariralSkin",
        nullptr },
     {  8, "kerfur_ariral_suit",

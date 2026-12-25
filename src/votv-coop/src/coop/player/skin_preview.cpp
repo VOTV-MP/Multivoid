@@ -10,6 +10,7 @@
 #include "coop/player/skin_preview.h"
 
 #include "coop/player/client_model.h"
+#include "coop/player/skin_effects.h"
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
@@ -78,6 +79,7 @@ void SpawnMannequin() {
 
 void HideMannequin() {
     if (!g_mannequin) return;
+    coop::skin_effects::OnBodyDestroyed(g_mannequin);   // the face is an actor of its own
     if (R::IsLiveByIndex(g_mannequin, g_mannequinIdx)) E::DestroyActor(g_mannequin);
     g_mannequin    = nullptr;
     g_mannequinIdx = -1;

@@ -231,6 +231,7 @@ inline constexpr const wchar_t* SkeletalMeshComponentClass = L"SkeletalMeshCompo
 inline constexpr const wchar_t* SkinnedMeshComponentClass = L"SkinnedMeshComponent";
 inline constexpr const wchar_t* SetSkeletalMeshFn = L"SetSkeletalMesh";   // USkinnedMeshComponent
 inline constexpr const wchar_t* SetAnimClassFn = L"SetAnimClass";         // USkeletalMeshComponent
+inline constexpr const wchar_t* SetMasterPoseComponentFn = L"SetMasterPoseComponent";  // USkinnedMeshComponent
 
 // UStaticMeshComponent::SetStaticMesh: the trash-proxy mirror's mesh swap (pile <-> clump, the
 // mesh resolved from chipType through getChipPileType); resolved from its own class.

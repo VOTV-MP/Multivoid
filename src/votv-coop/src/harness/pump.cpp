@@ -67,6 +67,7 @@
 #include "coop/player/revive_protection.h"
 #include "coop/player/leave_in_event.h"
 #include "coop/player/run_end_travel.h"
+#include "coop/player/skin_effects.h"
 #include "coop/player/vidcam_hint.h"
 #include "coop/save/new_save_forget.h"
 #include "coop/session/host_intent.h"
@@ -355,6 +356,8 @@ void TickFrameTail() {
     ui::mod_settings::OnFrameTail();
     // The Profile section's skin pictures and list, while that section is on screen; a few flag reads when no screen is up.
     ui::mod_settings::TickProfile();
+    // A skin's dress hidden and shown with its body, in session or out of one; one compare per body without a dress.
+    coop::skin_effects::Tick();
     // [dev] The mod-settings drill: opens the game's settings screen and drives the
     // presses of its rows and buttons; a latched read when the row is off.
     coop::dev::mod_settings_drill::OnFrameTail(g_session.load(std::memory_order_acquire));

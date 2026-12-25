@@ -294,7 +294,7 @@ void* ResolveMaterialByName(const wchar_t* name) {
     return (m && R::IsLive(m)) ? m : nullptr;
 }
 
-bool ApplyHurtTint(void* puppet, std::vector<SavedMaterial>& saved) {
+bool ApplyHurtTint(void* puppet, std::vector<SavedMaterial>& saved, const std::array<void*, 2>& outfits) {
     // Self-protecting: the caller is edge-gated, but the guard makes the API safe for any caller.
     if (!saved.empty()) return false;
     ResolveMatFns();
@@ -306,6 +306,8 @@ bool ApplyHurtTint(void* puppet, std::vector<SavedMaterial>& saved) {
     Tally tally;
     TintComponent(PuppetVisibleMesh(puppet, P::off::ACharacter_Mesh), world, built, saved, tally);
     TintComponent(PuppetVisibleMesh(puppet, P::off::AmainPlayer_mesh_playerVisible), world, built, saved, tally);
+    for (void* outfit : outfits)
+        if (outfit && R::IsLive(outfit)) TintComponent(outfit, world, built, saved, tally);
     const long long us =
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
     g_lastBuildUs = us;

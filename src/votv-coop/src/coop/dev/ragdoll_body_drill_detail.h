@@ -6,6 +6,7 @@
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
+#include <string>
 
 namespace coop::net { class Session; }
 
@@ -81,6 +82,10 @@ void SayAssetSettings();                     // once: the asset's projection set
 // ---- the sender's side (ragdoll_body_drill_drive.cpp, _stand.cpp) -------------------------------------------------------------
 bool LandOnLandscape(void* local, ue_wrap::FVector* at);
 bool LocalRagdolling();
+
+// A skin's outfit on `body`, judged where the skin wears one (ragdoll_body_drill_outfit.cpp); true for every other skin. False
+// after a verdict.
+bool JudgeOutfit(void* body, const std::string& skin, const char* when);
 // The follow arm's verb: the local plush moved 3 m to a floor-traced point, velocities zeroed. False when no floor was found.
 bool MovePlushAway();
 
