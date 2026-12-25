@@ -313,9 +313,8 @@ const Entry* Entries(size_t& count) {
     MS_ENTRY(Kind::Combo, sec, id, label, desc, 0, 0, 0, &opts, EnumAccess<CR::rows::id>)
 #define MS_FAILCLOSED(id, sec, label, desc, opts) \
     MS_ENTRY(Kind::Combo, sec, id, label, desc, 0, 0, 0, &opts, FailClosedAccess<CR::rows::id>)
-// The nameplate Custom rows are kept by the game's Reset: it sets the style back to its default and leaves what Custom holds as
-// chosen.
-// So is how much is kept on this PC: a Reset back to less would delete the oldest kept files with no question.
+// Rows the game's Reset keeps: it asks nothing, so what reaches others or was built by hand stays (the table's head names them).
+// A Reset back to less kept on this PC would delete the oldest kept files with no question.
 #define MS_CHECK_KEPT(id, sec, label, desc) \
     {Kind::Check, sec, CR::rows::id.row, label, desc, 0, 0, 0, nullptr, &FlagAccess<CR::rows::id>::Read, \
      &FlagAccess<CR::rows::id>::Write, nullptr, Link::None},

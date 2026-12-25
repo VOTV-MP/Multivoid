@@ -594,7 +594,7 @@ CFG_SCOPE(net_allow_other_builds, Host)
 CFG_PLACE(net_allow_other_builds, Settings)
 CFG_ROWFLAGS(net_allow_other_builds, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(net_allow_other_builds, L10N_MARK("Allow other mod builds"))
-CFG_ENUM(net_max_players, "net.max_players", "net", "2", "2|4|8|16", "VOTVCOOP_NET_MAX_PLAYERS",
+CFG_ENUM(net_max_players, "net.max_players", "net", "4", "2|4|8|16", "VOTVCOOP_NET_MAX_PLAYERS",
     L10N_MARK("How many can play at once, you included. A lower number removes nobody who is already in."))
 CFG_SCOPE(net_max_players, Host)
 CFG_PLACE(net_max_players, Settings)

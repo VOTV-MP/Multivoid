@@ -10,9 +10,9 @@
 //   MS_ACTION(ident, section, label, desc, button, onPress)   an act: no row and no value, a button that calls onPress at once
 //   MS_INFO(ident, section, label, desc, read) / MS_METER(ident, section, label, desc, lo, hi, read, shown)   no row: a short
 //                                           text read at the screen's opening / a live reading on a slider that takes no pointer
-// `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. Reset
-// sends every row to its default EXCEPT the text rows, Profile's skin and colour, the nameplate Custom rows and how much is
-// kept on this PC (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT) and the host's rules: Reset asks no confirmation, so what was chosen stays.
+// `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc.
+// Reset asks no confirmation, so it keeps the text rows, the host's rules and every MS_CHECK_KEPT / MS_FAILCLOSED_KEPT row: skin,
+// colour, Online services, Your address, Voice chat, both name rows, the Custom plate rows and how much is kept on this PC.
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
@@ -29,18 +29,18 @@ MS_COLOUR(nick_color, kProfile, L10N_MARK("Name colour"),
                     "nameplate style may show it white."))
 MS_COLOUR_TEXT(nick_color, kProfile, L10N_MARK("Name colour, exact (#RRGGBB)"),
                L10N_MARK("The same colour as a code, such as #FF8900. Empty is the default colour."))
-MS_CHECK(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists"),
+MS_CHECK_KEPT(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists"),
          L10N_MARK("For you alone: people who look at the list see that you play there, and can find you by name. Hosts can "
                    "turn names off for their game. Applies when you next join; at once when you host."))
 
 MS_SECTION(kConnection, L10N_MARK_C("settings section", "Connection"))
-MS_CHECK(net_online_services, kConnection, L10N_MARK("Online services"),
+MS_CHECK_KEPT(net_online_services, kConnection, L10N_MARK("Online services"),
          L10N_MARK("On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so "
                    "friends can join without an open port. The games you host are listed; a hidden one still registers your "
                    "address, the game's name and version, and how many are playing (no player names).\n\nOff: Multivoid "
                    "contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in "
                    "progress keeps its connections until it ends."))
-MS_FAILCLOSED(net_ice, kConnection, L10N_MARK("Your address"),
+MS_FAILCLOSED_KEPT(net_ice, kConnection, L10N_MARK("Your address"),
               L10N_MARK("Who sees your internet address when you join a game. Connect directly when possible: the host "
                         "sees it. Always use the relay: the host does not, only our relay and the server list; you cannot "
                         "join games with an open port then.\n\nIf you host with an open port, everyone who joins sees your "
@@ -91,7 +91,7 @@ MS_ACTION(content_clear, kContent, L10N_MARK("Downloaded files"),
           L10N_MARK("Clear..."), content::AskClear)
 
 MS_SECTION(kVoice, L10N_MARK_C("settings section", "Voice chat"))
-MS_CHECK(voice_enabled, kVoice, L10N_MARK("Voice chat"),
+MS_CHECK_KEPT(voice_enabled, kVoice, L10N_MARK("Voice chat"),
          L10N_MARK("Hear and talk to other players. Applies when you next join or host; to silence everyone now, set "
                    "Volume of other players to 0."))
 MS_FLOAT(voice_volume, kVoice, L10N_MARK("Volume of other players"),
@@ -210,7 +210,7 @@ MS_FAILCLOSED_KEPT(ui_plate_backdrop, kNameplates, L10N_MARK("Backdrop"),
                    OptionsPlateBackdrop)
 MS_FLOAT(ui_plate_size, kNameplates, L10N_MARK("Size"),
          L10N_MARK("Makes the plates bigger or smaller, on your screen only."), 0.75, 1.75, 2)
-MS_CHECK(nameplate, kNameplates, L10N_MARK("Show my name above my head"),
+MS_CHECK_KEPT(nameplate, kNameplates, L10N_MARK("Show my name above my head"),
          L10N_MARK("Off: other players see no plate over you, neither name nor health."))
 
 MS_SECTION(kHelp, L10N_MARK_C("settings section", "Help"))

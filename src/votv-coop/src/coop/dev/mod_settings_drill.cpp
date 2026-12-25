@@ -309,11 +309,11 @@ void JudgeBack() {
     Go(Step::Reopen);
 }
 
-// Leg 3's end: the check, slider and combo rows read their defaults, in the config and on the widget, and the text row KEPT the
-// value Apply wrote (a text row is what the player typed, and Reset leaves it).
+// Leg 3's end: the check and slider rows read their defaults, in the config and on the widget, and the text row and the address
+// combo KEPT what Apply wrote (the player's text and who sees their address are not Reset's to change).
 void JudgeReset() {
     for (int s = 0; s < kSlots; ++s) {
-        const bool kept = s == kText;
+        const bool kept = s == kText || s == kCombo;
         const char* what = kept ? "the value it kept" : "its default";
         const std::string want = kept ? g_changed[s] : DefaultToken(s), now = ConfigToken(s);
         std::string widget;
@@ -331,7 +331,7 @@ void JudgeReset() {
     FinishF(RV::Outcome::Pass,
             "a change of a check, a slider, a combo and a text row was staged, written by Apply with its subscriber told, and "
             "left the game's settings byte-identical; Back left the ini as it was and the next open showed it; Reset sent the "
-            "check, slider and combo rows to their defaults and kept the text row");
+            "check and slider rows to their defaults and kept the text row and the address combo");
 }
 
 // The button of this leg's class, enabled state and press point, said once per button; false when the leg has ended INVALID.
