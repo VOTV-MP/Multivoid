@@ -64,7 +64,8 @@ bool StruckPoint(void* creature, FVector& out) {
     return true;
 }
 
-std::string Swing(const std::wstring& cls) {
+// `away` looks from the struck point exactly the other way: the host refuses that swing.
+std::string Swing(const std::wstring& cls, bool away) {
     ue_wrap::CachedObjRef mirror;
     if (!TU::Poll("the creature's mirror", 30, [&] {
             if (void* const m = MirrorOf(cls)) mirror.Set(m);
@@ -76,11 +77,12 @@ std::string Swing(const std::wstring& cls) {
         void* const me = PL::Registry::Get().Local();
         void* const ctrl = me ? E::GetController(me) : nullptr;
         FVector at{};
-        if (ctrl && StruckPoint(m, at))
-            E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), at));
+        if (!ctrl || !StruckPoint(m, at)) return;
+        const FVector eye = E::GetCameraLocation();
+        E::SetControlRotation(ctrl, away ? coop::director::LookAt(at, eye) : coop::director::LookAt(eye, at));
     };
     TU::OnGT(face);
-    Frames(30);
+    if (!Frames(30)) return "INVALID no frames were counted";
     bool struck = false;
     TU::OnGT([&] {
         face();
@@ -139,7 +141,7 @@ bool GuardSelf(bool on) {
 }
 
 std::string GuestCommand(const std::string& command) {
-    const std::string kSwing = "swing ";
+    const std::string kSwing = "swing ", kBackswing = "backswing ";
     if (command == "guard" || command == "unguard") {
         bool ok = false;
         TU::OnGT([&] { ok = GuardSelf(command == "guard"); });
@@ -151,7 +153,9 @@ std::string GuestCommand(const std::string& command) {
         return took ? "ok" : "INVALID the axe could not be taken";
     }
     if (command.compare(0, kSwing.size(), kSwing) == 0)
-        return Swing(std::wstring(command.begin() + kSwing.size(), command.end()));
+        return Swing(std::wstring(command.begin() + kSwing.size(), command.end()), false);
+    if (command.compare(0, kBackswing.size(), kBackswing) == 0)
+        return Swing(std::wstring(command.begin() + kBackswing.size(), command.end()), true);
     return {};
 }
 

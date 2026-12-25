@@ -64,6 +64,7 @@ void PassAll();                        // PASS -- steps passed: ...
 void Fail(const char* fmt, ...);       // the verdict, once
 void Invalid(const char* fmt, ...);
 bool Over();  // the verdict is said
+const std::string& Said();  // the verdict as said, `PASS|FAIL|INVALID: why`; empty while none is
 
 enum class Answer { Ok, Gone, Over };
 

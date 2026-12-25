@@ -69,6 +69,11 @@ void SetUpPresentation(void* actor, Origin origin);
 // twin, whose own BeginPlay ran it (counted each time).
 uint32_t AdoptedKickSkips();
 
+// [dev], for a drill: on a client, the graph runs refused on mirrors since the session began, and the mirrors set up,
+// for the family whose row names the class `className` (a child class is its parent's row). Game thread.
+uint32_t RefusedRuns(const wchar_t* className);
+uint32_t SetUps(const wchar_t* className);
+
 // Register the watches and subscribe to the death seam, each once per process. Called every pump tick by the
 // install fanout, which is also the retry until each piece latches. Game thread.
 void Install();

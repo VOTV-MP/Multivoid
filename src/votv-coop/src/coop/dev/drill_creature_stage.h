@@ -20,7 +20,8 @@ bool Frames(int n);                       // waits for n presented frames; the d
 bool GuestReady();                        // on the guest: its player stands and its join is done. Game thread
 void* MirrorOf(const std::wstring& cls);  // on the guest, the mirror of `cls` nearest this player. Game thread
 
-// The guest's turns every creature drill takes: `guard`, `unguard`, `axe`, `swing <cls>`; empty for any other command.
+// The guest's turns every creature drill takes: `guard`, `unguard`, `axe`, `swing <cls>`, `backswing <cls>` (looking
+// away); empty for any other command.
 std::string GuestCommand(const std::string& command);
 
 // This machine's player held invincible (startInvinc), or put back. False when the hold does not stand. Game thread.

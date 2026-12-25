@@ -24,6 +24,7 @@
 #include "coop/dev/join_minimized_drill.h"  // [dev] minimizes the window at boot, before its first frame
 #include "coop/dev/chat_drill.h"  // [dev] OnBoot: the readers of presented frames ask for them at boot
 #include "coop/dev/show_census.h"  // [dev] OnBoot: its frame timing
+#include "coop/dev/rows_drill.h"
 #include "coop/dev/show_drill.h"   // [dev] OnBoot: the same
 #include "coop/dev/backup_skin_drill.h"  // [dev] stages its pick before the skin is read
 #include "coop/dev/input_focus_probe.h"
@@ -709,6 +710,7 @@ void Start() {
     coop::dev::join_abort_drill::OnBoot();
     coop::dev::chat_drill::OnBoot();
     coop::dev::show_census::OnBoot();
+    coop::dev::rows_drill::OnBoot();
     coop::dev::show_drill::OnBoot();
     coop::dev::nameplate_probe::OnBoot();
     coop::dev::ragdoll_body_drill::OnBoot();

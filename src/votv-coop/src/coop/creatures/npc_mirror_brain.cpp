@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <string>
 
 namespace coop::npc_mirror_brain {
@@ -115,6 +116,7 @@ struct Watch {
     bool           liveWarned = false;
 };
 Watch g_watches[kFamilyCount];
+uint32_t g_setUps[kFamilyCount];  // [dev] the mirrors each row set up
 
 // [dev] mirror_brain_red names the one class whose graph watch a run leaves unregistered, so that class's mirror keeps
 // every decision and its drill must see it act on its own.
@@ -403,9 +405,26 @@ void SetUpPresentation(void* actor, Origin origin) {
     if (!actor || !R::IsLive(actor) || !IsMarkedMirror(actor)) return;
     const Family* const family = ParkedFamilyOf(R::ClassOf(actor));
     const char* presentation = "none";
-    if (family && HasPresentation(*family))
-        presentation = Present(*family, actor, origin == Origin::Adopted) ? "set up" : "incomplete";
+    if (family && HasPresentation(*family)) {
+        const bool all = Present(*family, actor, origin == Origin::Adopted);
+        presentation = all ? "set up" : "incomplete";
+        if (all) ++g_setUps[family - kFamilies];
+    }
     UE_LOGI("npc_mirror_brain: %ls mirror brain off, presentation %s", R::ClassNameOf(actor).c_str(), presentation);
+}
+
+uint32_t RefusedRuns(const wchar_t* className) {
+    uint32_t n = 0;
+    for (size_t i = 0; i < g_refusalCount; ++i)
+        if (std::wcscmp(kFamilies[g_refusals[i].row].cls, className) == 0) n += g_refusals[i].count;
+    return n;
+}
+
+uint32_t SetUps(const wchar_t* className) {
+    uint32_t n = 0;
+    for (size_t i = 0; i < kFamilyCount; ++i)
+        if (std::wcscmp(kFamilies[i].cls, className) == 0) n += g_setUps[i];
+    return n;
 }
 
 void Install() {

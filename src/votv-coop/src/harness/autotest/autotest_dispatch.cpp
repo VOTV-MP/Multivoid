@@ -21,6 +21,7 @@
 #include "coop/dev/drive_box_drill.h"
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
+#include "coop/dev/rows_drill.h"
 #include "coop/dev/a1_drill.h"
 #include "coop/dev/births_drill.h"
 #include "coop/dev/show_census.h"
@@ -360,6 +361,12 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     if (!births.empty() && births != "off") {
         UE_LOGI("harness: births_drill set (%s) -- spawning births drill thread", RoleStr(role));
         if (HANDLE h = ::CreateThread(nullptr, 0, &coop::dev::births_drill::Thread, nullptr, 0, nullptr)) ::CloseHandle(h);
+    }
+    // What a guest's copies of the Krampus, the Duende, the goreSlither and the antibreather do.
+    const std::string rows = cfg::ResolveString(coop::config_registry::rows::rows_drill);
+    if (!rows.empty() && rows != "off") {
+        UE_LOGI("harness: rows_drill set (%s) -- spawning rows drill thread", RoleStr(role));
+        if (HANDLE h = ::CreateThread(nullptr, 0, &coop::dev::rows_drill::Thread, nullptr, 0, nullptr)) ::CloseHandle(h);
     }
     // What creatures show: the host raises them beside the guest and counts.
     SpawnIfEnum(coop::config_registry::rows::show_census, "show census", &coop::dev::show_census::Thread, role);

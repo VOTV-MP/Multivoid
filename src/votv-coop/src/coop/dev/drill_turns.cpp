@@ -22,6 +22,7 @@ int g_seq = 0;        // the last command sent
 bool g_over = false;  // the verdict is said
 std::string g_step = "stage";
 std::string g_passed;
+std::string g_said;   // the verdict as said
 
 std::string Format(const char* fmt, va_list args) {
     char text[384];
@@ -31,6 +32,7 @@ std::string Format(const char* fmt, va_list args) {
 void Verdict(RV::Outcome outcome, const std::string& why) {
     if (g_over) return;
     g_over = true;
+    g_said = (outcome == RV::Outcome::Fail ? "FAIL: " : "INVALID: ") + why;
     RV::Say(g_tag, outcome, "step %hs: %hs (passed: %hs)", g_step.c_str(), why.c_str(),
             g_passed.empty() ? "none" : g_passed.c_str());
 }
@@ -85,7 +87,10 @@ void StepPassed() {
     UE_LOGI("%hs: step %hs passed", g_tag, g_step.c_str());
     g_passed += (g_passed.empty() ? "" : " ") + g_step;
 }
-void PassAll() { RV::Say(g_tag, RV::Outcome::Pass, "steps passed: %hs", g_passed.c_str()); }
+void PassAll() {
+    g_said = "PASS: " + g_passed;
+    RV::Say(g_tag, RV::Outcome::Pass, "steps passed: %hs", g_passed.c_str());
+}
 void Fail(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
@@ -99,6 +104,7 @@ void Invalid(const char* fmt, ...) {
     va_end(args);
 }
 bool Over() { return g_over; }
+const std::string& Said() { return g_said; }
 
 int Send(const std::string& command) {
     PS::Mark(CmdName(++g_seq).c_str(), command);
