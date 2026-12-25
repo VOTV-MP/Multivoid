@@ -125,11 +125,11 @@ void* BuildWall(void* unfinished) {
     void* const fn = R::FindDispatchFunctionCached(R::ClassOf(unfinished), L"buildWall");
     ue_wrap::ParamFrame f(fn);
     if (!fn || !f.valid() || !f.Set<bool>(L"isCheat", true)) return nullptr;
-    coop::host_spawn_watcher::dev::CaptureBirths(true);
+    coop::host_spawn_watcher::CaptureBirths(true);
     const bool ran = ue_wrap::Call(unfinished, f);
-    coop::host_spawn_watcher::dev::CaptureBirths(false);
+    coop::host_spawn_watcher::CaptureBirths(false);
     if (!ran) return nullptr;
-    for (const ue_wrap::CachedObjRef& born : coop::host_spawn_watcher::dev::CapturedBirths()) {
+    for (const ue_wrap::CachedObjRef& born : coop::host_spawn_watcher::CapturedBirths()) {
         void* const a = born.Get();
         if (a && R::ClassNameOf(a) == L"customWall_C") return a;
     }

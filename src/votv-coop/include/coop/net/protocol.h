@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 399;
+inline constexpr uint16_t kProtocolVersion = 400;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1854,6 +1854,10 @@ enum class ReliableKind : uint16_t {
     // joiner. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
     // Mid-join: a joiner is sent the states read from the creature behind its spawn; past acts are not sent again.
     CreatureShow = 456,
+    // HOST->ONE CLIENT: a prop the host made is for this player's hand (HandGivePayload, coop/props/hand_give). On the
+    // Default lane behind the prop's spawn. Host authored: a client's copy is refused at the host's receive edge; never
+    // relayed; not pre-world. Late join: none, a give answers an act.
+    HandGive = 457,
     // HOST->CLIENTS: a level building's own prop (a bunkhouse door, built by its parent on every machine and so with no
     // element) broke on the host; a client destroys its copy (coop/props/child_prop_break). Named by class and portable key.
     // Late join: at its world-ready a joiner is sent every one broken in this world. Host authored: a client's copy is
@@ -4501,6 +4505,12 @@ static_assert(sizeof(KeyedScalarPayload) == 40, "KeyedScalarPayload must be 40 b
 inline constexpr float kGrimeDirtMax = 300.f;
 static_assert(sizeof(KeyedScalarPayload) <= 256 - 20 - 8,
               "KeyedScalarPayload must fit in one reliable datagram");
+
+// The prop the host made for the receiver's hand (HandGive).
+struct HandGivePayload {
+    uint32_t eid;   // its element id
+};
+static_assert(sizeof(HandGivePayload) == 4, "HandGivePayload must be 4 bytes");
 
 // A dispenser pile's counters (TrashPileState): the displayed count is their sum. adopt 1 writes as
 // is; 0 applies the per-component minimum, so concurrent collects converge.

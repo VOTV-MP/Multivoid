@@ -10,6 +10,10 @@ CFG_ENUM(pile_take_probe, "pile_take_probe", "dev", "off", "off|host|guest", "VO
     "host prints the pile states, pile ends, destroys and prop births that reach it. rig: VERDICT pile_take PASS when every leg "
     "has printed its fact, INVALID naming the leg and what was missing.")
 
+CFG_FLAG(hand_give_off, "hand_give_off", "dev", false, "VOTVCOOP_HAND_GIVE_OFF",
+    "Drill red (CLIENT, with a pile take drill on both peers): 1 lets the host's give arrive and says so, and the client "
+    "does not take the prop into its hand, so the drill must FAIL. 0 = the prop is taken, as designed.")
+
 CFG_ENUM(pile_defer_drill, "pile_defer_drill", "dev", "off", "off|check|giveup", "VOTVCOOP_PILE_DEFER_DRILL",
     "Drill (BOTH peers, the same value; run it on a fresh host world that rehosts, with one client): the joiner counts "
     "every pile whose bind was deferred to the quiescence sweep, reads bind_wait's tallies and, 20 s after its "

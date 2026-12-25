@@ -305,7 +305,6 @@ bool IsPendingSpawn(void* actor) {
     return false;
 }
 
-namespace dev {
 void CaptureBirths(bool on) {
     g_captureBirths = on;
     if (on) g_capturedBirths.clear();
@@ -313,6 +312,7 @@ void CaptureBirths(bool on) {
 
 const std::vector<ue_wrap::CachedObjRef>& CapturedBirths() { return g_capturedBirths; }
 
+namespace dev {
 namespace {
 std::unordered_set<uint32_t> g_spawnSent, g_spawnRefused;   // GT-only, armed by a drill
 

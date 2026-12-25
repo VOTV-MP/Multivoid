@@ -586,7 +586,7 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
     size_t fresh = 0, poisoned = 0;
     std::string eids, npcs;
     bool ready = true;
-    for (const ue_wrap::CachedObjRef& born : coop::host_spawn_watcher::dev::CapturedBirths()) {
+    for (const ue_wrap::CachedObjRef& born : coop::host_spawn_watcher::CapturedBirths()) {
         void* const actor = born.Get();
         if (!actor) continue;
         const bool food = ue_wrap::food::IsFood(actor);

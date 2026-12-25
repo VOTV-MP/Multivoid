@@ -1,0 +1,173 @@
+// coop/props/hand_give.cpp -- see coop/props/hand_give.h.
+
+#include "coop/props/hand_give.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/element/bind_wait.h"
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/props/host_spawn_watcher.h"
+#include "coop/props/prop_drive_stream.h"
+#include "coop/props/remote_prop.h"
+#include "remote_prop_drive.h"   // RemoteHandHolderOf (src-private, not under include/)
+#include "coop/props/trash_channel.h"
+
+#include "ue_wrap/actors/player_grab.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
+
+#include <cstring>
+#include <vector>
+
+namespace coop::hand_give {
+namespace {
+
+namespace E = ue_wrap::engine;
+namespace N = coop::net;
+namespace R = ue_wrap::reflection;
+
+constexpr float kReachCm = 400.f;   // a piece farther from the camera than this is not taken
+
+struct Owed {
+    uint8_t slot = 0;
+    ue_wrap::CachedObjRef actor;
+};
+std::vector<Owed> g_owed;       // HOST: gives waiting for their prop's element id
+std::vector<uint32_t> g_ready;  // CLIENT: given props bound here, not yet taken
+uint32_t g_lastGiveEid = 0;
+
+bool TakeOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::hand_give_off);
+    return s;
+}
+
+void ReplayGive(const uint8_t* bytes, size_t n, int /*senderSlot*/) {
+    uint32_t eid = 0;
+    if (n != sizeof(eid)) return;
+    std::memcpy(&eid, bytes, sizeof(eid));
+    g_ready.push_back(eid);
+}
+
+// Why the player does not take the piece now, or null.
+const char* Refusal(void* local, void* actor) {
+    bool ragdoll = false, dead = false;
+    if (E::ReadMainPlayerRagdollState(local, ragdoll, dead) && (ragdoll || dead)) return "the player is dead or fallen";
+    void* seat = nullptr;
+    if (E::ReadMainPlayerSittingOn(local, seat) && seat) return "the player is seated";
+    E::MainPlayerGrabState hands{};
+    if (!E::ReadMainPlayerGrabState(local, hands)) return "the player's hands cannot be read";
+    if (hands.grabbingActor && R::IsLive(hands.grabbingActor)) return "the player holds something";
+    if (coop::trash_channel::ClientCarryEid() != coop::element::kInvalidId) return "the player carries a clump";
+    uint8_t holder = 0;
+    uint16_t holdGen = 0;
+    if (coop::remote_prop::RemoteHandHolderOf(actor, holder, holdGen)) return "another player holds it";
+    ue_wrap::FVector cam{}, at{};
+    if (!E::ReadMainPlayerCameraLocation(local, cam) || !E::TryGetActorLocation(actor, at))
+        return "its distance cannot be read";
+    const float dx = at.X - cam.X, dy = at.Y - cam.Y, dz = at.Z - cam.Z;
+    return dx * dx + dy * dy + dz * dz > kReachCm * kReachCm ? "it is too far from the player" : nullptr;
+}
+
+void Take(void* local, uint32_t eid) {
+    void* const actor = coop::remote_prop::ResolveLiveActorByEid(eid);
+    if (!actor) {
+        UE_LOGI("hand_give: eid=%u not taken, the prop is gone", eid);
+        return;
+    }
+    if (TakeOff()) {
+        UE_LOGI("hand_give: eid=%u: the give came and was not taken (hand_give_off)", eid);
+        return;
+    }
+    if (const char* why = Refusal(local, actor)) {
+        UE_LOGI("hand_give: eid=%u lies where it is: %s", eid, why);
+        return;
+    }
+    // A birth still falling is parked here, and the game grips only a simulating body.
+    coop::prop_drive_stream::UnparkForGrab(actor);
+    if (ue_wrap::player_grab::PickUpIntoHand(local, actor))
+        UE_LOGI("hand_give: eid=%u taken into the hand", eid);
+    else
+        UE_LOGI("hand_give: eid=%u lies where it is: the game's grip did not hold it", eid);
+}
+
+}  // namespace
+
+void Give(uint8_t slot, void* actor) {
+    if (!actor) return;
+    Owed o;
+    o.slot = slot;
+    o.actor.Set(actor);
+    g_owed.push_back(o);
+}
+
+void HostTick(N::Session& session) {
+    if (g_owed.empty()) return;
+    size_t kept = 0;
+    for (size_t i = 0; i < g_owed.size(); ++i) {
+        const Owed o = g_owed[i];
+        void* const actor = o.actor.Get();
+        if (!actor) {
+            UE_LOGI("hand_give: the prop for slot %u is gone before its give", static_cast<unsigned>(o.slot));
+            continue;
+        }
+        const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(actor);
+        if (eid != coop::element::kInvalidId) {
+            N::HandGivePayload p{};
+            p.eid = static_cast<uint32_t>(eid);
+            if (!session.SendReliableToSlot(o.slot, N::ReliableKind::HandGive, &p, sizeof(p)))
+                UE_LOGW("hand_give: eid=%u for slot %u was not sent", p.eid, static_cast<unsigned>(o.slot));
+            continue;
+        }
+        if (coop::host_spawn_watcher::IsPendingSpawn(actor)) {
+            g_owed[kept++] = o;
+            continue;
+        }
+        UE_LOGW("hand_give: the prop for slot %u has no id and none is coming; it lies where it was made",
+                static_cast<unsigned>(o.slot));
+    }
+    g_owed.resize(kept);
+}
+
+void OnGive(uint32_t eid) {
+    g_lastGiveEid = eid;
+    if (coop::remote_prop::ResolveLiveActorByEid(eid)) {
+        g_ready.push_back(eid);
+        return;
+    }
+    const uint16_t kind = static_cast<uint16_t>(N::ReliableKind::HandGive);
+    if (!coop::element::bind_wait::Hold(eid, kind, /*senderSlot=*/0, &ReplayGive, &eid, sizeof(eid), /*coalesce=*/true))
+        coop::element::bind_wait::NoteNeverBound(kind, eid);
+}
+
+void TakeReady(void* local) {
+    if (g_ready.empty() || !local) return;
+    for (size_t i = 0; i < g_ready.size(); ++i) Take(local, g_ready[i]);
+    g_ready.clear();
+}
+
+void OnPeerLeft(uint8_t slot) {
+    size_t kept = 0;
+    for (size_t i = 0; i < g_owed.size(); ++i)
+        if (g_owed[i].slot != slot) g_owed[kept++] = g_owed[i];
+    g_owed.resize(kept);
+}
+
+void OnClientWorldReady() { g_ready.clear(); }
+
+void OnDisconnect() {
+    g_owed.clear();
+    g_ready.clear();
+    g_lastGiveEid = 0;
+}
+
+namespace dev {
+uint32_t LastGiveEid() { return g_lastGiveEid; }
+}  // namespace dev
+
+}  // namespace coop::hand_give

@@ -663,6 +663,14 @@ void PendingYieldCounts(uint32_t& pending, uint32_t& unyielded) {
     unyielded = g_unyieldedN;
 }
 
+void UnparkForGrab(void* actor) {
+    for (auto& [eid, dr] : g_drives)
+        if (dr.d.LiveActor() == actor) {
+            if (!dr.locked) GiveBackPhysics(dr, actor);   // a locked copy simulates: its lock goes once the hand has it
+            return;
+        }
+}
+
 bool IsParked(void* actor) {
     UE_ASSERT_GAME_THREAD("prop_drive_stream::IsParked");
     if (!actor) return false;

@@ -133,17 +133,17 @@ void TakeOut() {
     ue_wrap::FVector at{};
     if (!me || !E::TryGetComponentLocation(box, at)) return Finish(RV::Outcome::Invalid, "the bin or its player does not read");
     HSW::dev::ArmSpawnRecord(true);
-    HSW::dev::CaptureBirths(true);
+    HSW::CaptureBirths(true);
     const bool ran = ue_wrap::prop_use::CallActionOptionIndex(bin, me, box, at, kUseAction, box);
-    HSW::dev::CaptureBirths(false);
-    for (const ue_wrap::CachedObjRef& birth : HSW::dev::CapturedBirths()) {
+    HSW::CaptureBirths(false);
+    for (const ue_wrap::CachedObjRef& birth : HSW::CapturedBirths()) {
         void* const a = birth.Get();
         if (a && !E::IsChildActor(a) && ue_wrap::prop::GetPropNameString(a) == g_row) g_born.Set(a);
     }
     if (!ran || !g_born.Get()) {
         HSW::dev::ArmSpawnRecord(false);
         return Finish(RV::Outcome::Invalid, "the bin's use (ran=%d) bore no prop of the keyboard's row '%ls' (%zu births)",
-                      ran ? 1 : 0, g_row.c_str(), HSW::dev::CapturedBirths().size());
+                      ran ? 1 : 0, g_row.c_str(), HSW::CapturedBirths().size());
     }
     Enter(Phase::Born);
 }

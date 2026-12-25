@@ -140,6 +140,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/remote_prop_spawn.cpp
     src/coop/props/join_membership_sweep.cpp
     src/coop/props/host_spawn_watcher.cpp
+    src/coop/props/hand_give.cpp
     src/coop/props/trash_channel.cpp
     src/coop/props/trash_grab_intent.cpp
     src/coop/props/trash_collect_sync.cpp

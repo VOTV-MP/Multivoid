@@ -64,11 +64,12 @@ bool IsPendingSpawn(void* actor);
 // connected host. Net disconnect.
 void OnDisconnect();
 
-namespace dev {   // the act drill's unpack steps read this
 // While on, every spawn finished on the game thread is recorded, whatever the filters after it decide; turning it on
-// clears the record. prop_act_host brackets an unpack's roll with it, so the record is exactly the actors that call made.
+// clears the record. The host brackets a call with it, so the record is exactly the actors that call made.
 void CaptureBirths(bool on);
 const std::vector<ue_wrap::CachedObjRef>& CapturedBirths();
+
+namespace dev {   // the drills read these
 // While armed, every PropSpawn the session's funnel took is recorded by its element id (coop/net/prop_spawn_hook.h):
 // SpawnSent when the send entered the stream or the backlog, SpawnRefused when the session refused it. Arming clears the
 // record; disarming leaves the seam null. A birth's eid is minted before its spawn goes out (the census walk mints with

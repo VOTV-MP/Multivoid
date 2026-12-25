@@ -23,6 +23,7 @@
 #include "coop/interactables/window_draw_stream.h"  // OnClientWorldReady: the bay window's picture wait begins
 #include "coop/props/prop_key_index.h"     // CanAnswer at the world-ready gate
 #include "coop/props/join_membership_sweep.h"  // OnClientWorldReadyResetSweep
+#include "coop/props/hand_give.h"  // OnClientWorldReady: the gives of the world left
 #include "coop/props/prop_act_state.h"  // OnClientWorldReady: the prop states held
 #include "coop/props/roomba_sync.h"  // OnClientWorldReady: the cleaners bound and the states held
 #include "coop/player/peer_ragdoll_asset.h"  // PrepareForSession: the fallen peer's body asset
@@ -230,6 +231,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::dev::building_join_drill::NoteWorldReady();  // [dev] the rejoined client reads what the host lost (a latched read when off)
                 coop::kerfur_prop_adoption::OnClientWorldReady();  // drop the stale prop-kerfur pending set
                 coop::prop_act_state::OnClientWorldReady();  // the prop states held for the old world go
+                coop::hand_give::OnClientWorldReady();  // and the props waiting for a hand there
                 coop::content_policy::offer::OnWorldReady();  // one of the facts the custom-content window waits for
                 coop::roomba_sync::OnClientWorldReady();  // the cleaners bound and the states held for the old world go
                 coop::peer_ragdoll_asset::PrepareForSession();  // the fallen peer's body asset: loaded, checked, patched and pinned for this world

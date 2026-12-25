@@ -85,6 +85,10 @@ void PendingYieldCounts(uint32_t& pending, uint32_t& unyielded);
 // claims a prop that simulates asks this first. Game thread.
 bool IsParked(void* actor);
 
+// A hand is about to grip `actor`: a drive that parked its physics gives them back, as the game grips only a simulating
+// body; a locked copy simulates and stays locked until the hand has it. The drive's row stays, so a grip not made has the copy parked again.
+void UnparkForGrab(void* actor);
+
 // True when a join-window correction read under drive context (gen, open) is older than what this
 // copy holds of that prop's drive: a live drive row of a newer generation, or else the END pose
 // ApplyEnd wrote onto the eid's CURRENTLY bound actor, of a newer generation, or of the same one

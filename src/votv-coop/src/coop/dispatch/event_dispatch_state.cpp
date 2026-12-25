@@ -11,6 +11,7 @@
 #include "coop/interactables/atv_passenger.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/player/sleep_sync.h"
+#include "coop/props/hand_give.h"  // HOST->CLIENT a prop the host made for this player's hand
 #include "coop/interactables/device_occupancy.h"
 #include "coop/world/email_sync.h"
 #include "coop/world/decal_inbox.h"
@@ -719,6 +720,18 @@ bool HandleStateEvent(net::Session& session,
         // A client's answer to a query, matched to its token on the host. coop::stat_orders.
         coop::stat_orders::HandleQueryReply(session, msg);
         break;
+    case net::ReliableKind::HandGive: {
+        // A prop the host made for this player's hand; a client's copy is refused at the host's receive edge.
+        if (msg.payloadLen != sizeof(net::HandGivePayload)) {
+            UE_LOGW("event_feed: HandGive payload %zu bytes, wanted %zu -- dropping",
+                    static_cast<size_t>(msg.payloadLen), sizeof(net::HandGivePayload));
+            break;
+        }
+        net::HandGivePayload give{};
+        std::memcpy(&give, msg.payload, sizeof(give));
+        coop::hand_give::OnGive(give.eid);
+        break;
+    }
     default:
         return false;  // not a state-family kind -> event_feed tries the next family
     }

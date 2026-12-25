@@ -42,9 +42,9 @@ using coop::net::PropActFamily;
 bool RollUnpack(void* actor, uint8_t slot, uint32_t eid) {
     g_rollingUnpack = true;
     // The births of this call are named exactly: the act drill's unpack steps say their contents from them.
-    coop::host_spawn_watcher::dev::CaptureBirths(true);
+    coop::host_spawn_watcher::CaptureBirths(true);
     const bool rolled = ue_wrap::prop_use::CallUnpackSpawn(actor);
-    coop::host_spawn_watcher::dev::CaptureBirths(false);
+    coop::host_spawn_watcher::CaptureBirths(false);
     g_rollingUnpack = false;
     if (!rolled) {
         ++g_tally[static_cast<int>(Tally::UnpackRollFailed)];
@@ -63,10 +63,10 @@ bool Convert(void* actor, uint8_t slot, uint32_t eid) {
     before.Set(actor);
     constexpr uint8_t kConvertAction = 4;   // the action the foods' and the bomb box's bodies switch on; it reads no player
     // The births of this call are named exactly: the act drill's convert steps say what the host made from them.
-    coop::host_spawn_watcher::dev::CaptureBirths(true);
+    coop::host_spawn_watcher::CaptureBirths(true);
     const bool ran = ue_wrap::prop_use::CallActionOptionIndex(actor, coop::players::Registry::Get().Local(), nullptr, {},
                                                              kConvertAction, nullptr);
-    coop::host_spawn_watcher::dev::CaptureBirths(false);
+    coop::host_spawn_watcher::CaptureBirths(false);
     if (!before.Is(actor)) {
         ++g_conversionsRun;
         return true;

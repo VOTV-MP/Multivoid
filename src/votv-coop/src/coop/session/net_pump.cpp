@@ -32,6 +32,7 @@
 #include "coop/net/fake_link_steps.h"  // Tick, and the joiner's `wr` origin
 #include "coop/net/session.h"
 #include "coop/player/puppet_drive.h"      // the puppet array and its drive
+#include "coop/props/hand_give.h"
 #include "coop/props/prop_key_index.h"     // Tick before the inbox
 #include "coop/props/registry_reaper.h"    // the reaper and the re-seed engine
 #include "coop/props/remote_prop_spawn.h"  // OnClientWorldReadyResetSweep (deferred prop sweep per-world reset)
@@ -700,8 +701,11 @@ void Tick(coop::net::Session& session) {
             isHost ? worldUp
                    : (IsWorldSettled() &&
                       coop::join_membership_sweep::HasLoadTailQuiesced());
-        if (poseAuthoritative)
+        if (poseAuthoritative) {
+            // Before the streams read the hand: the drive yields to the hand they cache, and parks a later grip again.
+            coop::hand_give::TakeReady(g_netLocal.Raw());
             coop::local_streams::Tick(session, g_netLocal.Raw(), ue_wrap::world_identity::LocalController());
+        }
     }
 
     // The per-slot puppet drive (coop/player/puppet_drive); the worldReadyAnnounced load is

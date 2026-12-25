@@ -319,6 +319,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SwingerRestPose:
     case ReliableKind::GeomOctaEvent:
     case ReliableKind::CreatureShow:   // what a host creature showed: a client authors none
+    case ReliableKind::HandGive:       // a prop the host made for one guest's hand: a client gives none
     case ReliableKind::DevLoadFiller:
     case ReliableKind::SpillState:
     case ReliableKind::SpillPour:
