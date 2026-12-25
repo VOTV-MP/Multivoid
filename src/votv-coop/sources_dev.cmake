@@ -17,6 +17,11 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/meadow_selftest_rows.cpp
     src/coop/dev/order_probe.cpp
     src/coop/dev/spawn_order_probe.cpp
+    src/coop/dev/used_box_probe.cpp
+    src/coop/dev/used_box_probe_guest.cpp
+    src/coop/dev/used_box_probe_host.cpp
+    src/coop/dev/used_box_probe_press.cpp
+    src/coop/dev/used_box_probe_world.cpp
     src/coop/dev/prop_birth_key_probe.cpp
     src/coop/dev/impact_damage_probe.cpp
     src/coop/dev/build_probe.cpp

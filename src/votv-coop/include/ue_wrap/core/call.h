@@ -88,6 +88,11 @@ private:
 // Game thread only.
 bool Call(void* object, ParamFrame& frame);
 
+// Run `object`'s own ubergraph function `graph` from byte `entry`, the parameter its event stubs pass (EntryPoint),
+// the function resolved on the object's class. False for a null object, when the function does not resolve or takes
+// no EntryPoint, or when the call did not run. Game thread.
+bool CallGraphEntry(void* object, const wchar_t* graph, int32_t entry);
+
 // What the reflected-call path costs, as counts rather than as an assertion. `frames` is every
 // ParamFrame that resolved a frame size (a malformed UFunction is refused and logged, and is not
 // one), `allocs` the subset that heap-allocated -- so `frames - allocs` is exactly the zero-size

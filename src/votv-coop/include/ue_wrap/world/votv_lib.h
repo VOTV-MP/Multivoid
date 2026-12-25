@@ -45,6 +45,13 @@ bool AddHint(const std::wstring& text, uint8_t type, void* worldContext);
 // until lib_C resolves. Game thread.
 bool SetSettings(void* worldContext);
 
+// Dispatch lib_C::progressAdvancement(advancement, disablePopup, worldContext): the machine's own save gains one step
+// of `advancement` (saveSlot.prAdvanc, its row added the first time), with the popup unless disabled. `finished` and
+// `name` are the call's own out values, as a Blueprint caller reads them; outside the story mode the body does nothing
+// and leaves them false and None. False until lib_C resolves, or when the call fails. Game thread (ProcessEvent).
+bool ProgressAdvancement(ue_wrap::reflection::FName advancement, bool disablePopup, void* worldContext, bool& finished,
+                         ue_wrap::reflection::FName& name);
+
 // What lib_C::Prop To Object(name) answers: the class a prop name spawns as (null for a plain prop), whether it is a
 // food, the row's `parseNameToObject` (the spawned actor's name is then stamped and its init() run, as the snack's
 // script does) and the food row's bytes (a Fstruct_food, written to a spawned food's `foodData`). The lookup in

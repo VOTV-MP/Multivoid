@@ -120,6 +120,16 @@ bool SetSettings(void* worldContext) {
     return f.valid() && f.Set<void*>(L"__WorldContext", worldContext) && ue_wrap::Call(g_libCdo.Raw(), f);
 }
 
+bool ProgressAdvancement(R::FName advancement, bool disablePopup, void* worldContext, bool& finished, R::FName& name) {
+    void* const fn = worldContext && advancement.ComparisonIndex != 0 ? Fn(L"progressAdvancement") : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid() || !f.Set<R::FName>(L"advancement", advancement) || !f.Set<bool>(L"disablePopup", disablePopup) ||
+        !f.Set<void*>(L"__WorldContext", worldContext) || !ue_wrap::Call(g_libCdo.Raw(), f))
+        return false;
+    return f.GetRaw(L"finished", &finished, sizeof(finished)) && f.GetRaw(L"name", &name, sizeof(name));
+}
+
 bool PropToObject(R::FName prop, void* worldContext, PropObject& out) {
     // The row's own member offset inside Fstruct_prop, read once from the struct (the GUID suffix of a Blueprint struct's
     // member moves with a recook, its human prefix does not).

@@ -111,6 +111,13 @@ Applied PopOrder();
 // the feed line. Game thread.
 int32_t RestoreCartItems(const std::vector<std::wstring>& rowNames);
 
+// Dev: write `order` into the Fstruct_storeOrder at `orderStruct`, an object's own field (a loose order box's
+// `order`, on a deferred spawn), its items built as AppendOrder builds them, in a buffer on the engine heap that the
+// object frees with itself. Each item gets its own empty FText, which the object releases. The field's array must be
+// empty, so nothing is orphaned. It takes items without a store row only: one with a row is refused. False, nothing
+// written, when an item is refused or cannot be built here, or the heap is unresolved. Game thread.
+bool WriteOrderInto(void* orderStruct, const QueuedOrder& order);
+
 // Client, dev only: place a shop order the way a player does. Run the laptop's own
 // generateStore, find the shop slots whose stamped name matches `rowNames`, addStoreCart each,
 // then makeAnOrder with the resulting cart. Returns the summed price of the items added (0 on

@@ -410,6 +410,35 @@ Applied AppendOrder(const QueuedOrder& order, int* leftOut) {
     return Applied::Done;
 }
 
+bool WriteOrderInto(void* orderStruct, const QueuedOrder& order) {
+    uint8_t* const field = static_cast<uint8_t*>(orderStruct);
+    if (!field || order.items.empty() || *reinterpret_cast<void* const*>(field + kOrderItemsOff)) return false;
+    for (const QueuedItem& item : order.items)
+        if (!item.row.empty()) {
+            UE_LOGW("order_economy: WriteOrderInto -- the store row '%ls' is not taken here", item.row.c_str());
+            return false;
+        }
+    std::vector<uint8_t> itemsBuf;
+    uint8_t built[kOrderStride];
+    int left = 0;
+    ue_wrap::store_catalog::Layout lay;
+    if (!BuildQueuedOrder(order, itemsBuf, built, left) || left > 0 || !ue_wrap::store_catalog::ReadLayout(lay))
+        return false;
+    // The builder's pinned empty text carries one reference for all its copies, which a verb's deep copy counts
+    // again; an object written here releases one per item, so each item takes a text minted for it.
+    for (size_t at = 0; at < itemsBuf.size(); at += static_cast<size_t>(kItemStride))
+        if (!ue_wrap::ftext_utils::MintFText(L"", itemsBuf.data() + at + lay.subcategory)) return false;
+    void* const heap = R::EngineAlloc(itemsBuf.size());
+    if (!heap) return false;
+    std::memcpy(heap, itemsBuf.data(), itemsBuf.size());
+    const auto n = static_cast<int32_t>(itemsBuf.size() / static_cast<size_t>(kItemStride));
+    *reinterpret_cast<void**>(field + kOrderItemsOff + 0)     = heap;
+    *reinterpret_cast<int32_t*>(field + kOrderItemsOff + 8)   = n;
+    *reinterpret_cast<int32_t*>(field + kOrderItemsOff + 12)  = n;
+    *reinterpret_cast<float*>(field + kOrderTimeOff)          = order.eta;
+    return true;
+}
+
 bool MakeDailyOrder() {
     if (!CanCommit()) return false;  // makeAnOrder's sendShop reads the drone and the tower
     void* cycle = ue_wrap::daynightcycle::Cycle();

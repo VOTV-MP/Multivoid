@@ -92,12 +92,6 @@ void* ComponentOf(void* o, R::InstanceOffset& f) {
     return v && R::IsLive(v) ? v : nullptr;
 }
 
-// One entry of the crate's own graph, as the game's own graph reaches it.
-bool CallEntry(void* crate, int32_t entry) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(crate), kUbergraph));
-    return f.valid() && f.Set<int32_t>(L"EntryPoint", entry) && ue_wrap::Call(crate, f);
-}
-
 // ---- the state ----
 
 bool Read(void* prop, uint8_t* buf, uint8_t& len) {
@@ -172,7 +166,7 @@ void PostAction(const sg::Call& c) {
     if (!c.object || g_marked.Raw() != c.object) return;
     void* const crate = g_marked.Get();
     g_marked.Reset();
-    if (crate) CallEntry(crate, kUserLegEntry);
+    if (crate) ue_wrap::CallGraphEntry(crate, kUbergraph, kUserLegEntry);
 }
 
 // ---- the host's half ----
@@ -196,7 +190,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload&, vo
         coop::prop_act_state::SendStateTo(slot, crate);
         return true;
     }
-    if (!CallEntry(crate, kAlarmEntry) || !FlagOf(crate, alarm) || !alarm) return false;
+    if (!ue_wrap::CallGraphEntry(crate, kUbergraph, kAlarmEntry) || !FlagOf(crate, alarm) || !alarm) return false;
     UE_LOGI("prop_act: slot %u's alarm of an arir crate ran on the host", static_cast<unsigned>(slot));
     coop::prop_act_state::Changed(crate);
     return true;

@@ -200,6 +200,7 @@
 #include "coop/dev/prop_act_port_drill.h"   // [dev] the families ported from the prop verb lane onto prop_act
 #include "coop/dev/pd_measure.h"   // [dev] what a hit the host runs on its own prop yields, and what reaches a client
 #include "coop/dev/add_component_probe.h"   // [dev] whether the native-function seam sees a gun's AddComponent
+#include "coop/dev/used_box_probe.h"   // [dev] what using a loose order box and a burger does, on both peers
 #include "coop/dev/native_spawn_probe.h"  // [dev] every allowlisted creature a Blueprint graph spawns here
 #include "coop/dev/hand_record_drill.h"  // [dev] a held item's record on the other players' mirrors of that hand, judged by the host
 #include "coop/dev/miner_drill.h"  // [dev] the mining rig drill: use, claim, record and join, judged by the host
@@ -309,6 +310,7 @@ void Install(coop::net::Session& session) {
     coop::dev::clump_drill::Install(session);  // [dev] the clump birth drill (no-op unless clump_drill is set)
     coop::dev::native_spawn_probe::Install(&session);  // [dev] the native-spawn record (no-op unless native_spawn_probe is set; installed once)
     coop::dev::impact_damage_probe::Install();  // [dev] the impactDamage watch (a latched read unless impact_damage_probe=1)
+    coop::dev::used_box_probe::Install();  // [dev] the used box probe's two watches (a latched read unless used_box_probe=1)
     coop::dev::feedback_probe::Install(&session);  // [dev] the hint watch and the 2D sound hook (a latched read unless feedback_probe=1)
     coop::dev::kerfur_seat_probe::Install(&session);  // [dev] the actionName and useSelectedAction watches (a latched read unless kerfur_seat_probe=1)
     coop::dev::atv_gate_drill::Install(&session);  // [dev] the rejoined client's held announce (a latched read unless atv_gate_drill is on in its second life)
@@ -354,6 +356,7 @@ void EndSession() {
     coop::dev::container_intent_drill::OnDisconnect();  // [dev] the target, the screen and the walk belong to one session
     coop::dev::join_prop_loss_drill::OnDisconnect();  // [dev] the cans, the pair and the steps belong to one session
     coop::dev::impact_damage_probe::OnDisconnect();  // [dev] the session's call count is said and cleared
+    coop::dev::used_box_probe::OnDisconnect();  // [dev] the probe's steps start over
     coop::dev::build_probe::OnDisconnect();  // [dev] the steps and the peers' marks start over; the world records stay
     coop::dev::build_state_probe::OnDisconnect();  // [dev] the steps and the peers' marks start over
     coop::dev::feedback_probe::OnDisconnect();  // [dev] the window's dropped count is said
@@ -729,6 +732,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::away_drill::Tick(&session);  // [dev] the away mark's drill (a latched read when off)
     coop::dev::pd_measure::Tick(&session);  // [dev] the host-run hit measure (a latched enum read when off)
     coop::dev::add_component_probe::Tick(&session);  // [dev] the AddComponent seam probe (a latched flag read when off)
+    coop::dev::used_box_probe::Tick(&session);  // [dev] the used box probe (a latched flag read when off)
     coop::dev::death_seam_census::Tick();  // [dev] every element end the death seam announces (latched read when off)
     coop::dev::damage_probe::Tick();  // [dev] every player damage verb call: whose body, source, caller (latched read when off)
     coop::dev::hand_record_drill::Tick(&session);  // [dev] the held item's record drill (a latched read when off)

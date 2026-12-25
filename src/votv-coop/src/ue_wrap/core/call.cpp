@@ -217,4 +217,10 @@ bool Call(void* object, ParamFrame& frame) {
     return reflection::CallFunction(object, frame.function(), frame.data());
 }
 
+bool CallGraphEntry(void* object, const wchar_t* graph, int32_t entry) {
+    if (!object) return false;
+    ParamFrame f(reflection::FindDispatchFunctionCached(reflection::ClassOf(object), graph));
+    return f.valid() && f.Set<int32_t>(L"EntryPoint", entry) && Call(object, f);
+}
+
 }  // namespace ue_wrap
