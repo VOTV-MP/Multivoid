@@ -15,9 +15,11 @@ namespace coop::dev::births_drill::detail {
 
 namespace TU = coop::dev::drill_turns;
 
-// The classes the steps bear; the number goes into commands and into the marker's token.
+// The classes the steps bear; the number goes into commands and into the marker's token. From Fireball on they are no
+// creatures: listed world actors.
 enum class Kind : uint32_t {
-    Kerfur, Follower, Deer, Krampus, Slither, Antibreather, PigBeater, Shooter, Hound, Slapper, Zombie, Count
+    Kerfur, Follower, Deer, Krampus, Slither, Antibreather, PigBeater, Shooter, Hound, Slapper, Zombie, Fireball, Wendussy,
+    Fire, Count
 };
 const wchar_t* ClassName(Kind kind);
 
@@ -50,6 +52,12 @@ bool HitEgg(void* egg, void* player);
 bool TryPigShooter(void* treehouse);
 bool TickHound(void* ticker);
 bool SpawnSlithers(void* spawner);
+bool ThrowFireball(void* krampus);
+bool BreakBottle(void* bottle);  // a bomb bottle's own break, which lights its fires
+
+// A world actor's mirror made on this machine, counted by class for the steps that judge one by its making.
+void NoteMade(const wchar_t* className);
+uint32_t Made(Kind kind);
 
 uint32_t GrayboarsNear(void* treehouse);  // the grayboars within its 100 m reach
 bool SlapperFree();                       // the gamemode counts no slapper and no boar invasion runs

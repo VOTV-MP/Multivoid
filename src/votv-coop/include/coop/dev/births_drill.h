@@ -1,13 +1,15 @@
-// coop/dev/births_drill.h -- [dev] the creature births' drill (the births_drill row, VOTVCOOP_BIRTHS_DRILL, BOTH peers,
-// VOTVCOOP_CAN_DIR on both): who bears a creature in a two-player game. The host drives, the guest runs the host's
-// commands, and the host alone says `rig: VERDICT births PASS|FAIL|INVALID`. After a step's body the host counts what
-// his game bore of the step's classes, drains his enrolment and sends a drill marker with class and count; the guest
-// judges on the marker's receipt. MUTATES the world: the clock, the moon, creatures and props stood, the spawn menu's
-// right granted and taken back.
-// Steps, in this order: kept (before the guest joins the host stands a kerfur and a follower: the guest's adoption binds
-// both), loading (a deer born while the guest loads), krampus, slithers, follower, egg, treehouse, hound, toolgun, thief,
-// rejoin. `on` is all of them; a list names the ones wanted; `alone` is the host with no guest, whose tree must bear.
-// The rig's marks: `births: the kept creatures stand` (--client-after, for kept) and `births: the guest is ready to
+// coop/dev/births_drill.h -- [dev] the creature births' drill (the births_drill row, VOTVCOOP_BIRTHS_DRILL, BOTH
+// peers, VOTVCOOP_CAN_DIR on both): who bears a creature or a listed world actor in a two-player game. The host
+// drives, the guest runs the host's commands, and the host alone says `rig: VERDICT births PASS|FAIL|INVALID`. After
+// a step's body the host counts what his game bore of the step's classes, drains his enrolment and sends a drill
+// marker with class and count; the guest judges on the marker's receipt. MUTATES the world: the clock, the moon,
+// creatures and props stood, the spawn menu's right granted and taken back.
+// Steps, in this order: kept (before the guest joins the host stands a kerfur and a follower: the guest's adoption
+// binds both), loading (a deer born while the guest loads), krampus, slithers, follower, egg, treehouse, hound,
+// toolgun, fireball (a krampus throws one, and the guest's mirror is judged by its making), toolactor (one press of
+// the guest's spawn tool for a world actor), ownfire (the guest's own bottle lights its own fires), thief, rejoin.
+// `on` is all of them; a list names the ones wanted; `alone` is the host with no guest, whose tree must bear. The
+// rig's marks: `births: the kept creatures stand` (--client-after, for kept) and `births: the guest is ready to
 // rejoin` (--rejoin-marker, for rejoin). Reds: the births_red row (coop/dev/births_red.h).
 
 #pragma once
@@ -17,6 +19,9 @@
 namespace coop::net { class Session; }
 
 namespace coop::dev::births_drill {
+
+// A world actor's mirror was made here: counted while the drill is on. Game thread.
+void NoteMirror(const wchar_t* className);
 
 // Opens the marker's door when the row is set. Safe every tick. Game thread.
 void Install(coop::net::Session* session);

@@ -49,6 +49,7 @@ using TU::Poll;
 using ue_wrap::FVector;
 
 Seen g_seen[static_cast<size_t>(Kind::Count)];
+uint32_t g_madeSeen[static_cast<size_t>(Kind::Count)];  // the mirrors made by the snapshot
 
 Seen& SeenOf(Kind kind) { return g_seen[static_cast<size_t>(kind)]; }
 
@@ -66,10 +67,11 @@ std::string Snap(std::istringstream& args) {
             for (const Kind k : kinds) {
                 loaded = Load(k) && loaded;
                 SeenOf(k) = Live(k);
+                g_madeSeen[static_cast<size_t>(k)] = Made(k);
             }
         }))
         return "INVALID the snapshot task faulted";
-    return loaded ? "ok" : "INVALID a creature class did not load here";
+    return loaded ? "ok" : "INVALID a class of the step did not load here";
 }
 
 // The marker has been received, so what the host's lane sent before it has been applied.
@@ -95,6 +97,23 @@ std::string Judge(std::istringstream& args) {
         return TU::Text("FAIL the guest has %zu of the %u '%ls' it should", got, want, ClassName(kind));
     if (own && bound != 0) return TU::Text("FAIL the guest's own '%ls' is a copy", ClassName(kind));
     if (!own && bound != got) return TU::Text("FAIL %zu '%ls' of the guest's own", got - bound, ClassName(kind));
+    return "ok";
+}
+
+// A mirror that may not last is judged by its making: exactly the marker's count since the snapshot.
+std::string MadeHere(std::istringstream& args) {
+    uint32_t marker = 0, k = 0;
+    args >> marker >> k;
+    if (!Poll("the host's marker", 60, [marker] { return DM::Count(DM::Tag::kBirths) >= marker; }))
+        return "INVALID the host's marker never came";
+    const uint32_t token = DM::TokenAt(DM::Tag::kBirths, marker - 1);
+    const Kind kind = static_cast<Kind>(token >> 16);
+    const uint32_t want = token & 0xffffu;
+    if (static_cast<uint32_t>(kind) != k || want == 0) return "INVALID the host's marker is not this step's";
+    uint32_t got = 0;
+    if (!OnGT([&] { got = Made(kind) - g_madeSeen[static_cast<size_t>(kind)]; }))
+        return "INVALID the count task faulted";
+    if (got != want) return TU::Text("FAIL the guest was made %u mirrors of '%ls', not %u", got, ClassName(kind), want);
     return "ok";
 }
 
@@ -256,6 +275,34 @@ std::string OwnEgg() {
     return out;
 }
 
+// The guest's own bomb bottle, broken 30 m away, lights its own two fires, which are taken away once judged.
+std::string OwnFire() {
+    std::string out;
+    if (!OnGT([&] {
+            Load(Kind::Fire);
+            FVector at{};
+            void* const bottle = Near(3000.f, 0.f, at) ? Stand(L"prop_bombBottle_C", at) : nullptr;
+            const Seen before = Live(Kind::Fire);
+            const uint32_t was = CB::RefusalsOf(ClassName(Kind::Fire));
+            if (!bottle || !BreakBottle(bottle)) {
+                out = "INVALID the guest's bottle could not be broken";
+                return;
+            }
+            const std::vector<void*> fires = NewSince(Kind::Fire, before);
+            if (CB::RefusalsOf(ClassName(Kind::Fire)) != was)
+                out = "FAIL the guest's own bottle was refused its fire";
+            else if (fires.empty())
+                out = "INVALID the guest's bottle tried no fire (its ground trace)";
+            else if (fires.size() != 2)
+                out = TU::Text("FAIL the guest's own bottle lit %zu fires, not 2", fires.size());
+            else
+                out = "ok";
+            for (void* const one : fires) E::DestroyActor(one);
+        }))
+        return "INVALID the bottle task faulted";
+    return out;
+}
+
 // ---- the two private steps and the walk ----
 
 std::string Apart() {
@@ -311,9 +358,9 @@ std::string Thief() {
     return refused ? "FAIL the guest's own slapper was refused" : "ok";
 }
 
-// Two presses of the spawn tool with a creature picked, by a player with the cheats: no birth here, no line, and each is
-// asked of the host.
-std::string ToolGun() {
+// `presses` presses of the spawn tool with `pick`, a row of `kind`, by a player with the cheats: no birth here, no line,
+// and each is asked of the host.
+std::string ToolGun(Kind kind, const wchar_t* pick, uint32_t presses) {
     if (!Poll("the host's grant of the spawn menu", 60, [] {
             return LG::Has(coop::permissions::grants::Projected::SandboxMenu) &&
                    LG::Has(coop::permissions::grants::Projected::Cheats);
@@ -335,18 +382,18 @@ std::string ToolGun() {
                 out = "INVALID no toolgun could be stood";
                 return;
             }
-            Load(Kind::Zombie);
-            const Seen before = Live(Kind::Zombie);
+            Load(kind);
+            const Seen before = Live(kind);
             const uint32_t refusals = CB::RefusalTotal();
             const uint64_t hints = HintRefusals();
             void* const cls = R::ClassOf(gun);
             ue_wrap::ParamFrame hold(R::FindDispatchFunctionCached(cls, L"playerHoldPre"));
             ue_wrap::ParamFrame press(R::FindDispatchFunctionCached(cls, L"playerHandUse_LMB"));
             const bool held = hold.valid() && hold.Set<void*>(L"player", me) && ue_wrap::Call(gun, hold);
-            if (!held || !ue_wrap::toolgun::WritePick(gun, tool, L"zombie")) {
+            if (!held || !ue_wrap::toolgun::WritePick(gun, tool, pick)) {
                 out = "INVALID the toolgun would not take the pick";
             } else {
-                for (int i = 0; i < 2 && out.empty(); ++i) {
+                for (uint32_t i = 0; i < presses && out.empty(); ++i) {
                     const FVector ground{at.X + 250.f, at.Y, at.Z - 90.f};
                     if (!press.valid() || !press.Set<void*>(L"player", me) ||
                         !E::WriteMainPlayerHitResult(me, nullptr, nullptr, ground) || !ue_wrap::Call(gun, press))
@@ -356,12 +403,12 @@ std::string ToolGun() {
             const uint32_t refused = CB::RefusalTotal() - refusals;
             const uint64_t said = HintRefusals() - hints;
             if (out.empty()) {
-                if (!NewSince(Kind::Zombie, before).empty())
-                    out = "FAIL the guest's spawn tool bore a zombie";
-                else if (refused != 2)
-                    out = TU::Text("INVALID %u of the two presses reached a birth", refused);
+                if (!NewSince(kind, before).empty())
+                    out = TU::Text("FAIL the guest's spawn tool bore a '%ls'", ClassName(kind));
+                else if (refused != presses)
+                    out = TU::Text("INVALID %u of the %u presses reached a birth", refused, presses);
                 else if (said != 0)
-                    out = TU::Text("FAIL %llu refusal lines stand for two presses that were the host's to make",
+                    out = TU::Text("FAIL %llu refusal lines stand for presses that were the host's to make",
                                    static_cast<unsigned long long>(said));
                 else
                     out = "ok";
@@ -397,6 +444,7 @@ std::string Run(const std::string& text) {
     args >> verb;
     if (verb == "snap") return Snap(args);
     if (verb == "judge") return Judge(args);
+    if (verb == "made") return MadeHere(args);
     if (verb == "kept") return Kept(args);
     if (verb == "copy") return Copy(args);
     if (verb == "own") {
@@ -405,10 +453,12 @@ std::string Run(const std::string& text) {
         if (what == "slithers") return OwnSlithers();
         if (what == "treehouse") return OwnTreehouse();
         if (what == "egg") return OwnEgg();
+        if (what == "fire") return OwnFire();
     }
     if (verb == "apart") return Apart();
     if (verb == "thief") return Thief();
-    if (verb == "toolgun") return ToolGun();
+    if (verb == "toolgun") return ToolGun(Kind::Zombie, L"zombie", 2);
+    if (verb == "toolactor") return ToolGun(Kind::Wendussy, L"wendigo_npc", 1);
     if (verb == "rejoin") return "ok";
     if (verb == "counts") return Counts(args);
     return "INVALID no such command: " + text;

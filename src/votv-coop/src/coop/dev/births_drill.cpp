@@ -27,6 +27,10 @@ bool Armed() {
 
 }  // namespace
 
+void NoteMirror(const wchar_t* className) {
+    if (Armed() && className) detail::NoteMade(className);
+}
+
 void Install(coop::net::Session* /*session*/) {
     if (!Armed()) return;
     coop::dev::drill_marker::Enable();

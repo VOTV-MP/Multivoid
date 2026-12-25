@@ -4,6 +4,7 @@
 //   guest  a guest's game bears every creature of its own: the refusal lets all births through.
 //   host   a creature born while a drill step's body runs is not enrolled.
 //   load   the save load is not told apart, so a guest's own save load is refused its creatures.
+//   table  of the table of one player's own births only the creatures' rows are read.
 
 #pragma once
 
@@ -11,6 +12,7 @@ namespace coop::dev::births_red {
 
 bool GuestBears();  // red `guest`
 bool LoadStruck();  // red `load`
+bool TableStruck();  // red `table`
 
 // Red `host`, and a step's body runs: the birth is left out. Game thread.
 bool HostLeavesOut();

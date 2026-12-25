@@ -7,6 +7,7 @@
 #include "coop/element/registry.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
+#include "coop/world/world_actor_sync.h"  // WorldActorFamily
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -21,6 +22,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cwchar>
 
 namespace coop::dev::births_drill::detail {
 namespace {
@@ -34,8 +36,11 @@ using ue_wrap::FVector;
 const wchar_t* const kNames[] = {
     L"kerfurOmega_C", L"npc_arirFollower_C", L"deer_C", L"npc_krampus_C", L"npc_goreSlither_C", L"antibreather_C",
     L"npc_ariral_pigBeater_C", L"npc_ariral_shooter_C", L"fossilhound_C", L"arirSlapper_C", L"npc_zombie_C",
+    L"fireball_C", L"wendussy_C", L"fire_C",
 };
 static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(Kind::Count));
+
+uint32_t g_made[static_cast<size_t>(Kind::Count)];  // mirrors made here, game thread
 
 std::vector<std::pair<void*, int32_t>> InstancesOf(const wchar_t* className) {
     std::vector<std::pair<void*, int32_t>> out;
@@ -60,8 +65,17 @@ ue_wrap::ParamFrame FrameFor(void* object, const wchar_t* verb) {
 const wchar_t* ClassName(Kind kind) { return kNames[static_cast<size_t>(kind)]; }
 
 bool Load(Kind kind) {
-    return CR::ResolveClass(ClassName(kind), coop::npc_sync::NpcFamily(), CR::Load::Immediate).cls != nullptr;
+    const CR::Family& family =
+        kind < Kind::Fireball ? coop::npc_sync::NpcFamily() : coop::world_actor_sync::WorldActorFamily();
+    return CR::ResolveClass(ClassName(kind), family, CR::Load::Immediate).cls != nullptr;
 }
+
+void NoteMade(const wchar_t* className) {
+    for (size_t i = 0; i < static_cast<size_t>(Kind::Count); ++i)
+        if (std::wcscmp(className, kNames[i]) == 0) ++g_made[i];
+}
+
+uint32_t Made(Kind kind) { return g_made[static_cast<size_t>(kind)]; }
 
 Seen Live(Kind kind) { return Seen{InstancesOf(ClassName(kind))}; }
 
@@ -147,6 +161,10 @@ bool TickHound(void* ticker) {
 }
 
 bool SpawnSlithers(void* spawner) { return ue_wrap::component_calls::CallParamlessNamed(spawner, L"spawn"); }
+
+bool ThrowFireball(void* krampus) { return ue_wrap::component_calls::CallParamlessNamed(krampus, L"throwFireball"); }
+
+bool BreakBottle(void* bottle) { return ue_wrap::component_calls::CallParamlessNamed(bottle, L"broken"); }
 
 uint32_t GrayboarsNear(void* treehouse) {
     FVector at{};

@@ -3,14 +3,15 @@
 
 CFG_STRING(births_drill, "births_drill", "dev", "", "VOTVCOOP_BIRTHS_DRILL", false,
     "Autonomous drill (BOTH peers, VOTVCOOP_CAN_DIR on both; MUTATES the world: the clock, the moon, creatures and "
-    "props stood): who bears a creature in a two-player game. off (or empty) is no drill; on is every step in order; "
-    "or a list of steps parted by commas or + (kept, loading, krampus, slithers, follower, egg, treehouse, hound, "
-    "toolgun, thief, rejoin); alone is the host with no guest. Read by coop/dev/births_drill.h. The host says `rig: "
-    "VERDICT births PASS|FAIL|INVALID`; kept needs the rig's --client-after at `births: the kept creatures stand`, "
-    "rejoin its --rejoin at `births: the guest is ready to rejoin`.")
+    "props stood): who bears a creature or a listed world actor in a two-player game. off (or empty) is no drill; on is "
+    "every step in order; or a list of steps parted by commas or + (kept, loading, krampus, slithers, follower, egg, "
+    "treehouse, hound, toolgun, fireball, toolactor, ownfire, thief, rejoin); alone is the host with no "
+    "guest. Read by coop/dev/births_drill.h. The host says `rig: VERDICT births PASS|FAIL|INVALID`; kept needs the "
+    "rig's --client-after at `births: the kept creatures stand`, rejoin its --rejoin at `births: the guest is ready to rejoin`.")
 CFG_ENUM(births_red, "births_red", "dev", "off",
-    "off|guest|host|load",
+    "off|guest|host|load|table",
     "VOTVCOOP_BIRTHS_RED",
     "Developer red arm of births_drill: never set, and ignored outside a process the test rig started. guest: a "
     "guest's game bears every creature of its own. host: a creature born while a drill step's body runs is not "
-    "enrolled. load: the save load is not told apart, so a guest's own save load is refused its creatures.")
+    "enrolled. load: the save load is not told apart, so a guest's own save load is refused its creatures. table: of the "
+    "births that are one player's own only the creatures' are told apart, so a guest's own fire is refused.")

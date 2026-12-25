@@ -22,6 +22,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <unordered_map>
 
 namespace coop::shared_births {
@@ -43,6 +44,8 @@ struct Each {
     const wchar_t* within;  // null: from any of the source's code
     Own            own;
 };
+// The creatures' rows come first: red `table` (coop/dev/births_red) reads them alone.
+constexpr size_t kCreatureRows = 4;
 constexpr Each kEach[] = {
     {L"treehouse_C", L"arirSlapper_C", nullptr, Own::EachPlayers},
     {L"mainGamemode_C", L"arirSlapper_C", L"ExecuteUbergraph_mainGamemode", Own::EachPlayers},  // the wake
@@ -156,7 +159,9 @@ bool IsShared(void* cls) {
 Own OwnOf(void* source, void* cls, const UH::CallerFrame& frame) {
     if (!source) return Own::Hosts;
     const R::FName& born = R::NameOf(cls);
-    for (const Each& e : kEach) {
+    const size_t rows = coop::dev::births_red::TableStruck() ? kCreatureRows : std::size(kEach);
+    for (size_t i = 0; i < rows; ++i) {
+        const Each& e = kEach[i];
         if (!R::NameEquals(born, e.born) || !R::NameEquals(R::NameOf(R::ClassOf(source)), e.source)) continue;
         if (!e.within || (frame.function && R::NameEquals(R::NameOf(frame.function), e.within))) return e.own;
     }

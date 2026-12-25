@@ -47,8 +47,8 @@ using TU::OnGT;
 using TU::Poll;
 using ue_wrap::FVector;
 
-const char* const kSteps[] = {"kept", "loading", "krampus", "slithers", "follower", "egg",
-                              "treehouse", "hound", "toolgun", "thief", "rejoin"};
+const char* const kSteps[] = {"kept", "loading", "krampus", "slithers", "follower", "egg", "treehouse",
+                              "hound", "toolgun", "fireball", "toolactor", "ownfire", "thief", "rejoin"};
 
 std::vector<Kind> g_born;  // the kinds the host bore in front of the guest, for the rejoin
 uint32_t g_markers = 0;    // markers sent
@@ -134,18 +134,25 @@ bool Moon() {
     return false;
 }
 
-// The marker goes behind what the host's lane sent, and the guest judges on its receipt. `own`: the class is one each
-// player bears for himself, so the guest's are not copies.
-bool Judged(Kind kind, uint32_t count, bool own) {
-    bool sent = false;
-    OnGT([&] {
-        sent = DM::Send(Session(), DM::Tag::kBirths, (static_cast<uint32_t>(kind) << 16) | count);
-    });
+// The marker goes behind what the host's lane sent, and the guest judges on its receipt. Game thread.
+bool SendMarker(Kind kind, uint32_t count) {
+    return DM::Send(Session(), DM::Tag::kBirths, (static_cast<uint32_t>(kind) << 16) | count);
+}
+
+// The guest's judgement on a marker already sent, by `verb`.
+bool OnMarker(const char* verb, Kind kind, bool sent, const char* more = "") {
     if (!sent) {
         Invalid("the drill marker did not send");
         return false;
     }
-    return Turn("judge " + Num(++g_markers) + " " + Num(static_cast<uint32_t>(kind)) + (own ? " own" : " copies"), 180);
+    return Turn(std::string(verb) + " " + Num(++g_markers) + " " + Num(static_cast<uint32_t>(kind)) + more, 180);
+}
+
+// `own`: the class is one each player bears for himself, so the guest's are not copies.
+bool Judged(Kind kind, uint32_t count, bool own) {
+    bool sent = false;
+    OnGT([&] { sent = SendMarker(kind, count); });
+    return OnMarker("judge", kind, sent, own ? " own" : " copies");
 }
 
 // The guest takes its count of `kinds`; `body` runs on the host, a rolled one again until it bore one, at most 200
@@ -379,7 +386,9 @@ bool Hound() {
     });
 }
 
-bool ToolGun() {
+// The guest's spawn tool with `kind` picked, pressed `presses` times by a guest granted the spawn menu: each press asked of
+// the host and served here once. `before` is what stood here of the kind before; the served ones are left standing.
+bool Presses(Kind kind, uint32_t presses, const char* command, Seen& before) {
     std::string head;
     OnGT([&] {
         const coop::roster_ledger::Row& row = coop::roster_ledger::Get(1);
@@ -390,7 +399,6 @@ bool ToolGun() {
         return false;
     }
     const std::string node = G::kProjected[static_cast<size_t>(G::Projected::SandboxMenu)].node;
-    Seen before;
     uint32_t answered = 0;
     const auto answeredOk = [] { return coop::cheats::AnsweredFor(1, coop::net::CheatReason::Ok); };
     const auto answeredAny = [] {
@@ -401,33 +409,107 @@ bool ToolGun() {
     };
     uint32_t answeredBefore = 0;
     OnGT([&] {
-        Load(Kind::Zombie);
-        before = Live(Kind::Zombie);
+        Load(kind);
+        before = Live(kind);
         answered = answeredOk();
         answeredBefore = answeredAny();
         coop::command_sync::Submit(head + "set " + node + " true");
     });
-    const bool ok = Turn("toolgun", 180);
-    // Each press asked once and each made here. Both answers in, of whatever reason, the counts are final.
-    const bool both = ok && Poll("the two asks of the guest's spawn tool", 30,
-                                 [&] { return answeredAny() >= answeredBefore + 2; });
+    const bool ok = Turn(command, 180);
+    // Each press asked once and each made here. All answers in, of whatever reason, the counts are final.
+    const bool all = ok && Poll("the asks of the guest's spawn tool", 30,
+                                [&] { return answeredAny() >= answeredBefore + presses; });
     OnGT([&] { coop::command_sync::Submit(head + "unset " + node); });
     if (!ok) return false;
     uint32_t got = 0;
     size_t more = 0;
     OnGT([&] {
         got = answeredOk() - answered;
-        const std::vector<void*> born = NewSince(Kind::Zombie, before);
-        more = born.size();
-        for (void* const one : born) ue_wrap::engine::DestroyActor(one);
+        more = NewSince(kind, before).size();
     });
-    if (!both) {
-        Invalid("the host's two answers to the guest's spawn tool never came");
+    if (!all) {
+        Invalid("the host's answers to the guest's spawn tool never came");
         return false;
     }
-    if (got == 2 && more == 2) return true;
-    Fail("two presses of the guest's spawn tool: %u asks served and %zu zombies here", got, more);
+    if (got == presses && more == presses) return true;
+    Fail("%u presses of the guest's spawn tool: %u asks served and %zu '%ls' here", presses, got, more, ClassName(kind));
     return false;
+}
+
+void DestroySince(Kind kind, const Seen& before) {
+    OnGT([&] {
+        for (void* const one : NewSince(kind, before)) ue_wrap::engine::DestroyActor(one);
+    });
+}
+
+bool ToolGun() {
+    Seen before;
+    const bool ok = Presses(Kind::Zombie, 2, "toolgun", before);
+    DestroySince(Kind::Zombie, before);
+    return ok;
+}
+
+// One press for a world actor: one here, enrolled, and one mirror made on the guest.
+bool ToolActor() {
+    if (!Turn("snap " + Num(static_cast<uint32_t>(Kind::Wendussy)), 120)) return false;
+    Seen before;
+    if (!Presses(Kind::Wendussy, 1, "toolactor", before)) return false;
+    bool enrolled = false, sent = false;
+    OnGT([&] {
+        coop::npc_world_enum::DrainPendingExSpawns();
+        const std::vector<void*> born = NewSince(Kind::Wendussy, before);
+        enrolled = born.size() == 1 && HasElement(born.front());
+        sent = enrolled && SendMarker(Kind::Wendussy, 1);
+    });
+    if (!enrolled) {
+        Fail("the host did not enrol the wendussy the guest asked for");
+        return false;
+    }
+    const bool seen = OnMarker("made", Kind::Wendussy, sent);
+    DestroySince(Kind::Wendussy, before);
+    return seen;
+}
+
+// A standing krampus throws on his own, and the guest would count that throw: the step's krampus stands alone, throws once
+// and is taken away in the same task.
+bool Fireball() {
+    if (!Night()) return false;
+    OnGT([] {
+        for (const auto& one : Live(Kind::Krampus).live) ue_wrap::engine::DestroyActor(one.first);
+    });
+    if (!Turn("snap " + Num(static_cast<uint32_t>(Kind::Fireball)), 120)) return false;
+    bool ran = false, enrolled = false, sent = false;
+    size_t count = 0;
+    OnGT([&] {
+        Load(Kind::Krampus);
+        Load(Kind::Fireball);
+        FVector at{};
+        void* const tree = Near(3000.f, 180.f, at) ? Stand(L"prop_xmastree_C", at) : nullptr;
+        const Seen none = Live(Kind::Krampus);
+        if (!tree || !SpawnKrampus(tree)) return;
+        const std::vector<void*> stood = NewSince(Kind::Krampus, none);
+        if (stood.empty()) return;
+        const Seen before = Live(Kind::Fireball);
+        {
+            coop::dev::births_red::InStep step;  // red `host`: the fireball is left out of the enrolment
+            ran = ThrowFireball(stood.front());
+        }
+        coop::npc_world_enum::DrainPendingExSpawns();
+        const std::vector<void*> mine = NewSince(Kind::Fireball, before);
+        count = mine.size();
+        enrolled = count == 1 && HasElement(mine.front());
+        for (void* const one : stood) ue_wrap::engine::DestroyActor(one);
+        sent = enrolled && SendMarker(Kind::Fireball, 1);
+    });
+    if (!ran || count == 0) {
+        Invalid(ran ? "the krampus threw no fireball" : "no krampus could be stood to throw");
+        return false;
+    }
+    if (!enrolled) {
+        Fail("one throw of the host's krampus left %zu fireballs here, not one enrolled", count);
+        return false;
+    }
+    return OnMarker("made", Kind::Fireball, sent);
 }
 
 bool Thief() {
@@ -522,6 +604,9 @@ bool Run(const std::string& step) {
     if (step == "treehouse") return Treehouse();
     if (step == "hound") return Hound();
     if (step == "toolgun") return ToolGun();
+    if (step == "fireball") return Fireball();
+    if (step == "toolactor") return ToolActor();
+    if (step == "ownfire") return Turn("own fire", 180);
     if (step == "thief") return Thief();
     return Rejoin();
 }
