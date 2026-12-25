@@ -133,8 +133,8 @@ bool EnsureBase() {
 
 // The canonical live saveSlot pointer (mainGameInstance.save_gameInst). null if
 // the save isn't registered yet. Pointing THROUGH the GameInstance (rather than
-// FindObjectByClass(saveSlot_C), which walks GUObjectArray and can surface a
-// stale menu-era UsaveSlot_C from ui_saveSlots arrays) is the unambiguous path.
+// FindObjectByClass(saveSlot_C), which can surface a stale menu-era
+// UsaveSlot_C from ui_saveSlots arrays) is the unambiguous path.
 void* ResolveSlot() {
     if (!EnsureBase()) return nullptr;
     void* gi = world_singleton::GameInstance();

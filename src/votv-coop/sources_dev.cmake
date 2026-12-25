@@ -223,6 +223,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/run_and_wait_selftest.cpp
     src/coop/dev/world_singleton_parity.cpp
     src/coop/dev/function_lookup_parity.cpp
+    src/coop/dev/class_index_parity.cpp
     src/coop/dev/container_opener_probe.cpp
     src/coop/dev/container_writer_probe.cpp
     src/coop/dev/container_view_drill.cpp

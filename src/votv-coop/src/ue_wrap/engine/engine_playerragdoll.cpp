@@ -140,7 +140,7 @@ bool ResolvePhysicsFns() {
     }
     // Resolve the 4 UPrimitiveComponent velocity ops. Cache the class pointer once so
     // a single still-unresolved fn (e.g. a transient FindFunction miss) re-runs only
-    // its own FindFunction, NOT a fresh FindClass GUObjectArray walk every frame (the
+    // its own FindFunction, NOT a fresh FindClass every frame (the
     // per-pointer-independent guard pattern the sibling SceneComponent lookups use).
     if (!g_getLinVelFn || !g_getAngVelFn || !g_setLinVelFn || !g_setAngVelFn) {
         static ue_wrap::CachedObjRef sPrimCompCls;

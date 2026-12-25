@@ -1,6 +1,7 @@
 // ue_wrap/core/reflection_find.cpp -- reflection's finders by name: an object, a class, a function, the
-// instances of a class and its default object, with the class cache the walks share. Declared in
-// reflection.h.
+// instances of a class and its default object. A finder by name asks the object index where it can
+// (reflection::ClassIndex) and walks the object array where it cannot; a class's default object is read
+// from the class. Declared in reflection.h.
 #include "ue_wrap/core/reflection.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -9,10 +10,14 @@
 
 #include <intrin.h>  // _ReturnAddress: a walk names its caller
 
+#include <algorithm>
+#include <atomic>
+#include <climits>
 #include <cwchar>
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace ue_wrap::reflection {
@@ -97,10 +102,155 @@ inline bool ObjClassMatches(void* obj, const wchar_t* className, uint64_t hash, 
     PrimeClassWalk(className, hash, cls);
     return true;
 }
+
+// The object index's table (SetClassIndex), and the table while it may be asked.
+std::atomic<const ClassIndex*> g_index{nullptr};
+
+const ClassIndex* UsableIndex() {
+    const ClassIndex* const index = g_index.load(std::memory_order_acquire);
+    return index && index->usable() ? index : nullptr;
+}
+
+using Visit = void (*)(void* ctx, void* obj, int32_t index);
+
+// Visits, from the object index, every object of exactly the class named, default objects included, in no
+// order; one may come twice. False: the index cannot tell now, and the caller walks. True with nothing
+// visited: there is no class of the name, or it has no object.
+bool EachOfClass(const wchar_t* className, Visit visit, void* ctx) {
+    const ClassIndex* const index = UsableIndex();
+    if (!index) return false;
+    bool sure = false;
+    // A class still being loaded counts: the walk hands out what it has of one.
+    void* const cls = index->classByName(className, /*loadingToo=*/true, &sure);
+    if (!cls) return sure;
+    return index->eachOf(cls, visit, ctx);
+}
+
+// The lowest slot visited: with `name`, of the objects of that name; else of all but the default object.
+struct Lowest {
+    const wchar_t* name;
+    int32_t        index = INT32_MAX;
+    void*          obj = nullptr;
+};
+
+void TakeLowest(void* ctx, void* obj, int32_t index) {
+    auto* const lowest = static_cast<Lowest*>(ctx);
+    if (index >= lowest->index) return;
+    if (lowest->name ? !NameEquals(NameOf(obj), lowest->name) : IsDefaultObject(obj)) return;
+    lowest->index = index;
+    lowest->obj = obj;
+}
+
+using Found = std::vector<std::pair<int32_t, void*>>;  // slot, object
+
+void TakeInstance(void* ctx, void* obj, int32_t index) {
+    if (!IsDefaultObject(obj)) static_cast<Found*>(ctx)->emplace_back(index, obj);
+}
+
+// The instances of the class named, each once, in slot order, from the object index. False as EachOfClass.
+bool IndexedInstances(const wchar_t* className, std::vector<void*>& out) {
+    Found found;
+    if (!EachOfClass(className, &TakeInstance, &found)) return false;
+    std::sort(found.begin(), found.end());
+    found.erase(std::unique(found.begin(), found.end()), found.end());
+    out.reserve(found.size());
+    for (const auto& f : found) out.push_back(f.second);
+    return true;
+}
+
+// `site` is the finder's caller, which a walk is counted against (walk_census).
+void* WalkClass(const wchar_t* className, void* site) {
+    // The cache the three sibling walkers have. Without it every call walked the whole object
+    // array rendering a name per entry, and hundreds of call sites paid that; the load case was a
+    // class resolved per inbound world-actor spawn while the game-thread pump drained dozens of
+    // spawns in one frame. BeginClassWalk revalidates the slot and re-compares the name, so this
+    // is the siblings' semantics exactly. A miss is deliberately not cached: a class can load
+    // later.
+    uint64_t hash = 0;
+    // A class still being loaded is not handed out yet, nor walked for: its entry holds for when it is.
+    if (void* cached = BeginClassWalk(className, hash))
+        return (SlotFlags(InternalIndexOf(cached)) & slot_flags::NotYetReadable) ? nullptr : cached;
+    const walk_census::ArrayWalk walk(site);
+    const int32_t n = NumObjects();
+    for (int32_t i = 0; i < n; ++i) {
+        void* obj = ObjectAt(i);
+        if (!obj) continue;
+        if (!NameEquals(NameOf(obj), className)) continue;
+        // A class still being loaded is not found yet: its function list and its properties are linked
+        // as its load finishes, so a lookup through it now would miss what it will hold.
+        if (SlotFlags(i) & slot_flags::NotYetReadable) continue;
+        // The exact name match above already excludes instances, which carry numeric suffixes; only
+        // the handful of name matches pay for the meta-class's string.
+        if (IsClassObject(obj)) {
+            PrimeClassWalk(className, hash, obj);
+            return obj;
+        }
+    }
+    return nullptr;
+}
+
+void* WalkObjectByClass(const wchar_t* className, void* site) {
+    uint64_t hash = 0;
+    void* want = BeginClassWalk(className, hash);
+    const walk_census::ArrayWalk walk(site);
+    const int32_t n = NumObjects();
+    for (int32_t i = 0; i < n; ++i) {
+        void* obj = ObjectAt(i);
+        if (!obj) continue;
+        if (!ObjClassMatches(obj, className, hash, want)) continue;
+        if (IsDefaultObject(obj)) continue;
+        return obj;
+    }
+    return nullptr;
+}
+
+std::vector<void*> WalkObjectsByClass(const wchar_t* className, void* site) {
+    std::vector<void*> out;
+    uint64_t hash = 0;
+    void* want = BeginClassWalk(className, hash);
+    const walk_census::ArrayWalk walk(site);
+    const int32_t n = NumObjects();
+    for (int32_t i = 0; i < n; ++i) {
+        void* obj = ObjectAt(i);
+        if (!obj) continue;
+        if (!ObjClassMatches(obj, className, hash, want)) continue;
+        if (IsDefaultObject(obj)) continue;
+        out.push_back(obj);
+    }
+    return out;
+}
+
 }  // namespace
+
+void SetClassIndex(const ClassIndex* index) { g_index.store(index, std::memory_order_release); }
+
+bool IsClassObject(void* obj) {
+    // Every UClass-derived meta-type ends in "Class" (BlueprintGeneratedClass,
+    // WidgetBlueprintGeneratedClass, DynamicClass and the rest), so the suffix match takes
+    // blueprint-generated classes too.
+    const std::wstring meta = ClassNameOf(obj);
+    return meta.size() >= 5 && meta.compare(meta.size() - 5, 5, L"Class") == 0;
+}
+
+bool IsDefaultObject(void* obj) {
+    if (!obj) return false;
+    const int32_t flags = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(obj) + O::UObject_ObjectFlags);
+    return (flags & O::RF_ClassDefaultObject) != 0;
+}
+
+void* DefaultObjectOf(void* cls) {
+    if (!cls) return nullptr;
+    void* const def = *reinterpret_cast<void**>(static_cast<uint8_t*>(cls) + O::UClass_ClassDefaultObject);
+    // The class's own pointer; the slot and the class are still asked, so one being torn down is not handed out.
+    return def && IsLive(def) && ClassOf(def) == cls ? def : nullptr;
+}
 
 void* FindObject(const wchar_t* name, const wchar_t* className) {
     if (!name) return nullptr;
+    if (className) {
+        Lowest named{name};
+        if (EachOfClass(className, &TakeLowest, &named)) return named.obj;
+    }
     const walk_census::ArrayWalk walk(_ReturnAddress());
     const int32_t n = NumObjects();
     for (int32_t i = 0; i < n; ++i) {
@@ -118,37 +268,12 @@ void* FindObject(const wchar_t* name, const wchar_t* className) {
 
 void* FindClass(const wchar_t* className) {
     if (!className) return nullptr;
-    // The cache the three sibling walkers have. Without it every call walked the whole object
-    // array rendering a name per entry, and hundreds of call sites paid that; the load case was a
-    // class resolved per inbound world-actor spawn while the game-thread pump drained dozens of
-    // spawns in one frame. BeginClassWalk revalidates the slot and re-compares the name, so this
-    // is the siblings' semantics exactly. A miss is deliberately not cached: a class can load
-    // later.
-    uint64_t hash = 0;
-    // A class still being loaded is not handed out yet, nor walked for: its entry holds for when it is.
-    if (void* cached = BeginClassWalk(className, hash))
-        return (SlotFlags(InternalIndexOf(cached)) & slot_flags::NotYetReadable) ? nullptr : cached;
-    const walk_census::ArrayWalk walk(_ReturnAddress());
-    const int32_t n = NumObjects();
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = ObjectAt(i);
-        if (!obj) continue;
-        if (!NameEquals(NameOf(obj), className)) continue;
-        // A class still being loaded is not found yet: its function list and its properties are linked
-        // as its load finishes, so a lookup through it now would miss what it will hold.
-        if (SlotFlags(i) & slot_flags::NotYetReadable) continue;
-        // Its meta-class identifies it as a class object: every UClass-derived meta-type ends in
-        // "Class" (BlueprintGeneratedClass, WidgetBlueprintGeneratedClass, DynamicClass and the
-        // rest), so the suffix match resolves blueprint-generated classes too, and the exact name
-        // match above already excludes instances, which carry numeric suffixes. Only the handful of
-        // name matches pay for the string.
-        const std::wstring meta = ClassNameOf(obj);
-        if (meta.size() >= 5 && meta.compare(meta.size() - 5, 5, L"Class") == 0) {
-            PrimeClassWalk(className, hash, obj);
-            return obj;
-        }
+    if (const ClassIndex* const index = UsableIndex()) {
+        bool sure = false;
+        void* const cls = index->classByName(className, /*loadingToo=*/false, &sure);
+        if (cls || sure) return cls;
     }
-    return nullptr;
+    return WalkClass(className, _ReturnAddress());
 }
 
 void* FindFunction(void* owningClass, const wchar_t* funcName) {
@@ -170,30 +295,27 @@ void* FindFunction(void* owningClass, const wchar_t* funcName) {
 
 void* FindObjectByClass(const wchar_t* className) {
     if (!className) return nullptr;
-    uint64_t hash = 0;
-    void* want = BeginClassWalk(className, hash);
-    const walk_census::ArrayWalk walk(_ReturnAddress());
-    const int32_t n = NumObjects();
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = ObjectAt(i);
-        if (!obj) continue;
-        if (!ObjClassMatches(obj, className, hash, want)) continue;
-        // Skip the class default object, named Default__<Class>.
-        if (NameStartsWith(NameOf(obj), L"Default__")) continue;
-        return obj;
-    }
-    return nullptr;
+    Lowest instance{nullptr};
+    if (EachOfClass(className, &TakeLowest, &instance)) return instance.obj;
+    return WalkObjectByClass(className, _ReturnAddress());
 }
 
 void* FindClassDefaultObject(const wchar_t* className) {
     if (!className) return nullptr;
-    std::wstring defName = L"Default__";
-    defName += className;
-    return FindObject(defName.c_str());
+    if (const ClassIndex* const index = UsableIndex()) {
+        bool sure = false;
+        void* const cls = index->classByName(className, /*loadingToo=*/true, &sure);
+        if (cls || sure) return DefaultObjectOf(cls);
+    }
+    // Off the game thread, before the seed, inside a drain: WalkClass passes over a class still loading, whose
+    // default object is then not found here; a finder is asked again.
+    return DefaultObjectOf(WalkClass(className, _ReturnAddress()));
 }
 
 int32_t CountObjectsByClass(const wchar_t* className) {
     if (!className) return 0;
+    std::vector<void*> ofClass;
+    if (IndexedInstances(className, ofClass)) return static_cast<int32_t>(ofClass.size());
     int32_t count = 0;
     uint64_t hash = 0;
     void* want = BeginClassWalk(className, hash);
@@ -203,7 +325,7 @@ int32_t CountObjectsByClass(const wchar_t* className) {
         void* obj = ObjectAt(i);
         if (!obj) continue;
         if (!ObjClassMatches(obj, className, hash, want)) continue;
-        if (NameStartsWith(NameOf(obj), L"Default__")) continue;  // skip CDO
+        if (IsDefaultObject(obj)) continue;
         ++count;
     }
     return count;
@@ -212,17 +334,7 @@ int32_t CountObjectsByClass(const wchar_t* className) {
 std::vector<void*> FindObjectsByClass(const wchar_t* className) {
     std::vector<void*> out;
     if (!className) return out;
-    uint64_t hash = 0;
-    void* want = BeginClassWalk(className, hash);
-    const walk_census::ArrayWalk walk(_ReturnAddress());
-    const int32_t n = NumObjects();
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = ObjectAt(i);
-        if (!obj) continue;
-        if (!ObjClassMatches(obj, className, hash, want)) continue;
-        if (NameStartsWith(NameOf(obj), L"Default__")) continue;  // skip CDO
-        out.push_back(obj);
-    }
+    if (!IndexedInstances(className, out)) return WalkObjectsByClass(className, _ReturnAddress());
     return out;
 }
 

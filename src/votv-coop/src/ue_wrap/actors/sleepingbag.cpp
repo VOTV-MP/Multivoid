@@ -11,8 +11,8 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 
-// The class index answers a class that is not loaded in one lookup; FindClass would walk the whole
-// object array on every miss, and these tests run per spawned prop and per interaction.
+// The class index answers a class that is not loaded in one lookup, which suits tests that run per
+// spawned prop and per interaction.
 bool IsChild(void* actor, const wchar_t* baseName) {
     if (!actor || !R::IsLive(actor)) return false;
     void* base = object_index::ClassByName(baseName);

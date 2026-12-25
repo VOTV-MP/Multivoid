@@ -53,9 +53,8 @@ constexpr uint8_t kPolicyStream = 1;      // EFontLoadingPolicy::Stream (0 LazyL
 constexpr uint8_t kBoundInclusive = 1;    // ERangeBoundTypes::Inclusive
 }  // namespace lay
 
-// EObjectFlags (UE4.27 ObjectMacros.h): the class default object, and an object whose load has not finished
-// (NeedInitialization, NeedLoad, NeedPostLoad, NeedPostLoadSubobjects).
-constexpr int32_t kRfClassDefaultObject = 0x10;
+// EObjectFlags (UE4.27 ObjectMacros.h) of an object whose load has not finished (NeedInitialization, NeedLoad,
+// NeedPostLoad, NeedPostLoadSubobjects).
 constexpr int32_t kRfNotLoaded = 0x200 | 0x400 | 0x1000 | 0x2000;
 
 // A font born or listed and not yet looked at.
@@ -307,7 +306,7 @@ bool Settle(const Pending& p, bool& wrote) {
     const int32_t flags =
         *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(p.obj) + P::off::UObject_ObjectFlags);
     if (flags & kRfNotLoaded) return false;
-    if (flags & kRfClassDefaultObject) return true;
+    if (flags & P::off::RF_ClassDefaultObject) return true;
     const wchar_t* const name = TableName(p.obj);
     if (name && Write(p.obj, name)) {
         g_written.push_back(name);

@@ -7,7 +7,6 @@
 #include "ue_wrap/desk/console_desk.h"
 #include "ue_wrap/desk/desk_press.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 
 #include <cstring>
@@ -160,8 +159,8 @@ bool CallPressSlot(void* desk, void* player, int slot) {
 void* ClassForByte(uint8_t byte) {
     if (!class_ready::IsReady(g_group) || byte >= kProbeMax) return nullptr;
     if (g_probed[byte]) return g_classForByte[byte];
-    if (!g_libCdo) g_libCdo = object_index::DefaultObjectOf(g_libCls);
-    if (!g_libCdo) return nullptr;  // its birth has not drained: transient, asked again, nothing cached
+    if (!g_libCdo) g_libCdo = R::DefaultObjectOf(g_libCls);
+    if (!g_libCdo) return nullptr;  // the class holds none yet: transient, asked again, nothing cached
     ue_wrap::ParamFrame f(g_physModToActorFn);
     if (!f.valid()) return nullptr;  // transient -- do NOT negative-cache
     f.Set<uint8_t>(L"physmod", byte);

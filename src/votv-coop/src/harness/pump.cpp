@@ -11,6 +11,7 @@
 #include "coop/props/constraint_ties.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/dev/bug_report_drill.h"
+#include "coop/dev/class_index_parity.h"
 #include "coop/dev/class_lifetime_probe.h"
 #include "coop/dev/class_load_probe.h"
 #include "coop/dev/class_ready_drill.h"
@@ -305,6 +306,9 @@ void TickFrameTail() {
     // a class the menu loads is judged too; each a latched read when off.
     coop::dev::world_singleton_parity::Tick();
     coop::dev::function_lookup_parity::Tick();
+    // [dev] The index's answers to the class finders against the walk, twice after the world is ready; a latched
+    // read when off.
+    coop::dev::class_index_parity::Tick();
     // [dev] Whether a class and its functions outlive the world that loaded them; a latched read when off.
     coop::dev::class_lifetime_probe::Tick();
     // [dev] When each class was listed, read loaded, and met its default object and first instance, from the first tick to a world;

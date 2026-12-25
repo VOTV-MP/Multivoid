@@ -8,7 +8,6 @@
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/desk/console_desk.h"  // Instance, AtlasWidget
 
@@ -166,7 +165,7 @@ void* LocalTerminal() {
 
 void* CreateTerminal(void* worldContext) {
     if (!worldContext || !EnsureResolved()) return nullptr;
-    if (!g_wblCdo) g_wblCdo = object_index::DefaultObjectOf(g_wblCls);   // read on first use, dropped with the class
+    if (!g_wblCdo) g_wblCdo = R::DefaultObjectOf(g_wblCls);   // read on first use, dropped with the class
     if (!g_wblCdo) return nullptr;
     ParamFrame f(g_fnCreate);
     void* cls = TerminalClass();

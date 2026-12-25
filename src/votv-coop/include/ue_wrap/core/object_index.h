@@ -46,6 +46,11 @@ bool InDrain();
 // load may be missing until then: the events apply in order, so at zero every one is in. Game thread.
 size_t Backlog();
 
+// The births the engine has announced and no drain has applied, at this instant: a level load leaves many. It
+// moves what the listeners queued behind the pending events, as a finder does, and applies nothing; it costs a
+// pass over them. Zero before the seed and inside a drain. Game thread.
+size_t UnappliedBirths();
+
 using InstanceFn = void (*)(void* ctx, void* obj, int32_t index);
 using ClassFn    = void (*)(void* ctx, void* cls, void* anyInstance);
 
@@ -53,11 +58,6 @@ using ClassFn    = void (*)(void* ctx, void* cls, void* anyInstance);
 // slot still holds it, it is not unreachable, and its class is `cls`. Returns the count handed out.
 // Game thread; the callback must not create or destroy objects.
 size_t ForEachInstance(void* cls, InstanceFn fn, void* ctx);
-
-// The default object of `cls`: the listed instance of exactly `cls` named Default__*, found through the index and never by a
-// walk of the object array; the walk stops at the first one. Null when the index lists none (the class has no default object
-// yet, or its birth has not drained). Game thread.
-void* DefaultObjectOf(void* cls);
 
 // Every class with at least one such instance, with one of them. Same contract.
 size_t ForEachClass(ClassFn fn, void* ctx);

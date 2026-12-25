@@ -125,8 +125,7 @@ bool UiInputModeUp() {
 // later, parked immediately. So it installs from Init on the first
 // posted task, and the 1 Hz tick retries a BOUNDED number of times.
 //
-// Bounded, and on the slow cadence: a seam that has not taken in ten tries is not going to, and a
-// class that is not found costs a whole-array walk per try (FindClass caches only a hit).
+// Bounded, and on the slow cadence: a seam that has not taken in ten tries is not going to.
 enum class SeamState { Pending, Installed, GaveUp };
 SeamState g_seam = SeamState::Pending;
 int  g_seamTries = 0;

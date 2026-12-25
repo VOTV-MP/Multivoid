@@ -30,9 +30,8 @@ namespace R = reflection;
 void* g_numBonesFn = nullptr, *g_boneNameFn = nullptr, *g_socketLocFn = nullptr;
 
 bool ResolveBoneFns() {
-    // All-resolved latch FIRST: without it every call paid TWO full GUObjectArray FindClass walks
-    // -- the per-frame-walk pattern that costs frames.
-    // UFunctions are process-lifetime; resolve once.
+    // All-resolved latch FIRST: UFunctions are process-lifetime, so they are resolved once and a later
+    // call looks nothing up.
     if (g_numBonesFn && g_boneNameFn && g_socketLocFn) return true;
     if (void* sk = R::FindClass(P::name::SkinnedMeshComponentClass)) {
         if (!g_numBonesFn) g_numBonesFn = R::FindFunction(sk, P::name::GetNumBonesFn);

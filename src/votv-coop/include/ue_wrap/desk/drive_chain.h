@@ -34,7 +34,7 @@ bool IsDriveClass(void* cls);
 bool IsRackClass(void* cls);
 
 // The resolved prop_drive_C class (null pre-resolve) -- spawn/refund callers
-// skip a FindClass walk.
+// skip a lookup by name.
 void* DriveClass();
 
 // The live slot ACTOR for a role (desk slots via the cached desk actor's

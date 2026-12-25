@@ -1,9 +1,10 @@
 // ue_wrap/core/walk_census.h -- how often the reflection finders walk the whole object array, and from
-// where. Every finder that scans GUObjectArray end to end (FindObject, FindClass on a miss,
-// FindObjectByClass, FindObjectsByClass, ChildObjectsOf, CountObjectsByClass) notes its caller's return
-// address here; the perf probe prints the rate and, every ten seconds, the six call sites most of the
-// window's walks came from, as module+RVA the payload's linker map resolves. A finder a finder calls
-// (FindClassDefaultObject calls FindObject) names that finder. FindFunction reads a class's own list.
+// where. Every finder that scans GUObjectArray end to end (ChildObjectsOf, FindObject with no class, and
+// FindClass, FindObject, FindObjectByClass, FindObjectsByClass and CountObjectsByClass where the object
+// index cannot answer them, reflection.h) notes its caller's return address here; the perf probe prints
+// the rate and, every ten seconds, the six call sites most of the window's walks came from, as module+RVA
+// the payload's linker map resolves. A finder a finder calls (FindClassDefaultObject calls FindObject)
+// names that finder. FindFunction reads a class's own list.
 // A loop written by hand over NumObjects and ObjectAt calls no finder and is not counted.
 // Each walk is timed too, so a frame of ours that ran long can say how much of it was walks and whose
 // (ThisFramesWalks, printed on the [HITCH-SRC] line of ue_wrap/core/game_thread.cpp).

@@ -164,9 +164,17 @@ const FName& NameOf(void* uobject);   // NamePrivate
 void*        ClassOf(void* uobject);  // ClassPrivate
 void*        OuterOf(void* uobject);  // OuterPrivate
 
-// Lookups by name. FindObject and the by-class finders walk GUObjectArray, and FindClass does on a
-// miss (a hit is cached); FindFunction reads the class's own function list. All match on the
-// object's NamePrivate (the leaf name, not a path).
+// Lookups by name. All match on the object's NamePrivate (the leaf name, not a path). Where a class
+// is named, the answer comes from the object index once it has seeded and the caller is the game
+// thread (ClassIndex): a miss walks nothing and counts every birth the engine has announced. Off the
+// game thread, before the seed, and inside a drain for what the index cannot complete there, they
+// walk GUObjectArray instead, as does FindObject with no class name (FindClass caches a walk's hit).
+// Where two classes share a name, the index answers with the newest listed one (after a world change
+// the older one is the one dying), with one no drain has listed only when none of the name is listed,
+// and a walk with the lowest slot; FindObject with a class name looks at that one class's objects.
+// The index never hands out an unreachable object; an object marked for death, and an instance still
+// being built, it does hand out, as a walk does: the caller checks liveness. FindFunction reads the
+// class's own function list. A class's default object is read from the class (DefaultObjectOf).
 
 // First object whose name is `name`; with a non-null `className`, its class name must match
 // too.
@@ -176,6 +184,31 @@ void* FindObject(const wchar_t* name, const wchar_t* className = nullptr);
 // FindClass(L"mainPlayer_C"). A class still being loaded is not found yet: its function list and
 // its properties are linked as its load finishes.
 void* FindClass(const wchar_t* className);
+
+// True when `obj` is a class object, judged by its meta-class's name ("...Class").
+bool IsClassObject(void* obj);
+
+// True when `obj` is a class's default object (RF_ClassDefaultObject).
+bool IsDefaultObject(void* obj);
+
+// The default object of `cls`, read from the class's own pointer (UClass::ClassDefaultObject): null when
+// `cls` is null or holds none yet, and when what it holds is not a live object of the class. `cls` must
+// be a live class. Costs two reads and a slot check.
+void* DefaultObjectOf(void* cls);
+
+// The object index's answers to the finders. The index hands its table in once it has seeded, so
+// this layer asks it without including it.
+struct ClassIndex {
+    // Seeded, and this is the game thread: the other two are asked only then.
+    bool (*usable)();
+    // The class named `name`, the newest loaded one; with `loadingToo`, one still loading where no
+    // loaded one is. Null with `*sure` false: the index cannot tell now.
+    void* (*classByName)(const wchar_t* name, bool loadingToo, bool* sure);
+    // Visits every object of exactly `cls`, default objects included, in no order; one may come twice. The
+    // visitor only reads. False, and nothing visited: the index cannot tell now.
+    bool (*eachOf)(void* cls, void (*visit)(void* ctx, void* obj, int32_t index), void* ctx);
+};
+void SetClassIndex(const ClassIndex* index);
 
 // A UFunction named `funcName` declared by `owningClass`, read from the class's own function list
 // (UStruct::Children), never the object array; it does not climb to super classes. This answers WHICH
@@ -207,23 +240,26 @@ void* FindDispatchFunction(void* cls, const wchar_t* funcName, void** outDeclari
 // Game thread only.
 void* FindDispatchFunctionCached(void* cls, const wchar_t* funcName);
 
-// First object whose class name is `className` in object-array order, skipping nulls and
-// the class default object (names starting with "Default__"). There is NO liveness test and
-// no world filter: after a menu-to-game cycle the departed world's instance sits at a lower
-// index and wins -- it once handed a joiner a save serialised from a gamemode whose world no
-// longer existed. One-of-a-kind objects come from ue_wrap/world/world_singleton instead; a site
-// that can run across a world change compares world_identity::WorldOf against CurrentWorld.
+// First object whose class name is `className` in object-array order, skipping nulls and the class
+// default object. There is NO liveness test and no world filter: after a menu-to-game cycle the departed
+// world's instance sits at a lower index and wins -- it once handed a joiner a save serialised from a
+// gamemode whose world no longer existed. One-of-a-kind objects come from ue_wrap/world/world_singleton
+// instead; a site that can run across a world change compares world_identity::WorldOf against
+// CurrentWorld.
 void* FindObjectByClass(const wchar_t* className);
 
-// The Class Default Object of a class given by name. Static BlueprintCallable UFunctions are
-// dispatched on the CDO.
+// The Class Default Object of a class given by name: the class found as above, one still loading
+// counting, then its own pointer (DefaultObjectOf). Static BlueprintCallable UFunctions are dispatched
+// on it. A walk passes over a class still loading, so off the game thread or before the seed such a
+// class answers null: ask again.
 void* FindClassDefaultObject(const wchar_t* className);
 
 // Count of live instances whose class name is `className`, skipping the CDO.
 int32_t CountObjectsByClass(const wchar_t* className);
 
-// All live instances whose class name is `className`, skipping the CDO. A linear walk: one-shot
-// or low-rate use only, never per frame.
+// All live instances whose class name is `className`, skipping the CDO, in object-array order. It
+// copies the list, and walks the object array where the index cannot answer: one-shot or low-rate
+// use only, never per frame.
 std::vector<void*> FindObjectsByClass(const wchar_t* className);
 
 // Allocation-free name compares. ToString constructs a std::wstring per call plus the engine's

@@ -4,7 +4,6 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_anim.h"       // AnimInstanceOf
@@ -48,7 +47,7 @@ struct Static {
         if (fn && self) return true;
         void* const found = R::FindClass(cls);
         if (!found) return false;
-        if (!self) self = object_index::DefaultObjectOf(found);
+        if (!self) self = R::DefaultObjectOf(found);
         if (!fn) fn = R::FindFunction(found, name);
         return fn && self;
     }

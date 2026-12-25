@@ -85,7 +85,7 @@ std::set<std::pair<std::wstring, uint32_t>> g_refusedSaid;
 
 // The claim is by NAME because a lane declares its class before that class is loaded; the
 // resolved answer is cached per UClass, so the name compare happens once per class. ClassByName is one hash probe, a miss
-// (a claimed class this world has not loaded) included: FindClass would walk the whole object array for each such name.
+// (a claimed class this world has not loaded) included.
 const table::Resolved& ResolveFor(void* cls) {
     const auto it = g_resolved.find(cls);
     if (it != g_resolved.end()) return it->second;

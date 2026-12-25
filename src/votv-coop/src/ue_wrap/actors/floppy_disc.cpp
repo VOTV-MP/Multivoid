@@ -6,7 +6,6 @@
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 
 namespace ue_wrap::floppy_disc {
@@ -67,7 +66,7 @@ bool ReadDiscContent(void* discActor, DiscContent& out) {
 bool ReadDefaultReadWrites(void* discClass, int32_t& out) {
     if (!IsDiscClass(discClass)) return false;
     // Read at each ask, a disc put into a container: a class unloads with its world, so nothing keyed by one is kept.
-    void* const cdo = object_index::DefaultObjectOf(discClass);
+    void* const cdo = R::DefaultObjectOf(discClass);
     if (!cdo) return false;
     out = *reinterpret_cast<const int32_t*>(reinterpret_cast<const uint8_t*>(cdo) + g_offReadWrites);
     return true;

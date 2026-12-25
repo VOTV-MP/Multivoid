@@ -115,6 +115,7 @@ inline constexpr const char* kSigVulkanViewportPresentBody =
 // ---- struct offsets (stable within UE4.27; re-check on an engine bump) ----
 namespace off {
 inline constexpr size_t UObject_ObjectFlags = 0x08;   // int32 EObjectFlags -- RF_BeginDestroyed 1<<15 / RF_FinishDestroyed 1<<16 name the destruction STAGE
+inline constexpr int32_t RF_ClassDefaultObject = 0x10;  // the EObjectFlags bit of a class's default object
 inline constexpr size_t UObject_InternalIndex = 0x0C;  // int32 -- slot in GUObjectArray (O(1) liveness check)
 inline constexpr size_t UObject_ClassPrivate = 0x10;
 inline constexpr size_t UObject_NamePrivate = 0x18;
@@ -310,6 +311,10 @@ inline constexpr size_t UStruct_SuperStruct = 0x40;
 // UStruct Children and UField Next); function_lookup_parity checks it.
 inline constexpr size_t UStruct_Children = 0x48;
 inline constexpr size_t UField_Next = 0x28;
+// UClass::ClassDefaultObject, the class's default object, as RE-UE4SS's member layout gives it
+// (reference/RE-UE4SS/assets/MemberVarLayoutTemplates/MemberVariableLayout_4_27_Template.ini:834,
+// MIT); class_index_parity checks it against the objects named Default__*.
+inline constexpr size_t UClass_ClassDefaultObject = 0x118;
 
 // The APawn / AActor fields that make a spawned pawn act as a local player, zeroed in the
 // deferred-spawn window so a remote pawn never auto-possesses or takes input (Engine.hpp: APawn

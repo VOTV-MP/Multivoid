@@ -1,5 +1,6 @@
-// coop/config/config_registry_rows_dev_object_index.inc -- the [dev] rows of the object index's class-callback probe and its red
-// arm, and the red of its share inside a level load. Included by config_registry_rows_dev.inc, so each row keeps its place in every expansion of the list. The entry forms are
+// coop/config/config_registry_rows_dev_object_index.inc -- the [dev] rows of the object index: its class-callback probe and its
+// red arm, the red of its share inside a level load, and the check of its answers to the class finders. Included by
+// config_registry_rows_dev.inc, so each row keeps its place in every expansion of the list. The entry forms are
 // config_registry_rows.inc's.
 
 CFG_ENUM(object_index_probe, "object_index_probe", "dev", "off", "off|classes", "VOTVCOOP_OBJECT_INDEX_PROBE",
@@ -16,3 +17,9 @@ CFG_FLAG(index_share_off, "index_share_off", "dev", false, "VOTVCOOP_INDEX_SHARE
     "Developer red arm: never set. No ProcessEvent dispatch takes the object index's share inside a level load, only the mod's "
     "frame does, so a class read inside a load is answered before it is listed: with tick_probe=1 its 'late walker' and 'late "
     "clump' counts in a join with pile_defer_drill=check then differ.")
+CFG_FLAG(class_index_parity, "class_index_parity", "dev", false, "VOTVCOOP_CLASS_INDEX_PARITY",
+    "Probe, on either peer: the object index's answers to the finders against one walk of the object array, for every "
+    "class name the walk meets and 20 names no class has, each pass in one frame: 20 s after its world is ready, 60 s "
+    "after that, and in the first frame with 500 unapplied births (a level load). Each pass ends on 'class_index parity: "
+    "classes=<n> differ=<n> namesake=<n> ms=<n> pass=<which>' with the first 10 differences named; namesake are those on "
+    "a name two classes share, and a pass is clean when differ equals it. Read-only.")

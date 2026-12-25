@@ -13,12 +13,12 @@ namespace {
 namespace OI = ue_wrap::object_index;
 namespace R  = ue_wrap::reflection;
 
-// The library is a native class, so its default object is found once, through the object index, and kept.
+// The library is a native class, so its default object is asked once and kept.
 void* Library() {
     static void* s_lib = nullptr;
     if (!s_lib) {
         void* const cls = OI::ClassByName(L"KismetInternationalizationLibrary");
-        s_lib = cls ? OI::DefaultObjectOf(cls) : nullptr;
+        s_lib = R::DefaultObjectOf(cls);
     }
     return s_lib;
 }

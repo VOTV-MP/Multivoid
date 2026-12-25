@@ -54,13 +54,12 @@ std::atomic<void*>    g_waitClass{nullptr};
 std::atomic<HANDLE>   g_birthEvent{nullptr};  // read by Uninstall on another thread
 constexpr DWORD       kWaitHeartbeatMs = 10000;  // the wait's one diagnostic line; never a verdict
 constexpr int         kWaitMaxHops = 64;  // SuperStruct hops from a born object's class
-constexpr int32_t     kRfClassDefaultObject = 0x10;  // EObjectFlags::RF_ClassDefaultObject, set by the constructor
 
 // An object that counts as the waited-for birth: its class is `want` or derived, and it is not that class's default object
 // (a default object is built by PreInit's own pass, in an order that says nothing of the engine's progress).
 bool IsWaitedBirth(void* obj, void* want) {
     const int32_t flags = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(obj) + O::UObject_ObjectFlags);
-    if (flags & kRfClassDefaultObject) return false;
+    if (flags & O::RF_ClassDefaultObject) return false;  // set by the constructor
     return reflection::IsDescendantOfAny(reflection::ClassOf(obj), &want, 1, kWaitMaxHops);
 }
 

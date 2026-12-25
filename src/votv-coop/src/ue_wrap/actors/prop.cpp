@@ -125,7 +125,7 @@ void ResolveExtraBases() {
     void* chip  = g_actorChipPileCls.load(std::memory_order_acquire);
     // Only the classes not yet found are asked for. A stored pointer is never asked again even if
     // liveness later says otherwise; no level reload covers these classes. The class index answers a
-    // class that is not loaded in one lookup, where FindClass would walk the object array.
+    // class that is not loaded in one lookup.
     if (!trash) {
         trash = object_index::ClassByName(L"trashBitsPile_C");
         if (trash) g_trashBitsPileCls.store(trash, std::memory_order_release);

@@ -185,8 +185,7 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (g_installDone) return;
 
-    // Throttle a retry to about once a second of the pump while GameplayStatics does not resolve: a
-    // class miss walks the whole array.
+    // Throttle a retry to about once a second of the pump while GameplayStatics does not resolve.
     static int s_retry = 0;
     if (s_retry > 0) { --s_retry; return; }
     if (!R::FindClass(P::name::GameplayStaticsClass)) { s_retry = 60; return; }

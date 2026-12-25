@@ -52,9 +52,8 @@ struct Worst {
 bool IsFood(void* actor) {
     if (!actor) return false;
     if (!g_foodCls) {
-        // FindClass walks the WHOLE object array, and a Blueprint class loads on demand -- in a
-        // world with no food it never loads at all. So the lookup is throttled to 1 Hz, rather than
-        // paid once per record of a join drain.
+        // A Blueprint class loads on demand, and in a world with no food it never loads at all. So
+        // the lookup is throttled to 1 Hz, rather than paid once per record of a join drain.
         const uint64_t now = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now().time_since_epoch()).count());

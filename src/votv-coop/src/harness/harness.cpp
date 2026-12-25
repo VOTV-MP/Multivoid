@@ -34,6 +34,7 @@
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/ragdoll_body_drill.h"
 #include "coop/dev/object_index_probe.h"
+#include "coop/dev/class_index_parity.h"
 #include "coop/dev/tick_probe.h"
 #include "coop/dev/worldless_frames.h"
 #include "coop/dev/language_probe.h"  // [dev] what language the game runs in
@@ -715,6 +716,7 @@ void Start() {
     coop::dev::nameplate_probe::OnBoot();
     coop::dev::ragdoll_body_drill::OnBoot();
     coop::dev::object_index_probe::OnBoot();  // [dev] the red of the index's share inside a load
+    coop::dev::class_index_parity::OnBoot();  // [dev] the index's answers to the class finders against the walk
     coop::dev::tick_probe::OnBoot();  // [dev] the world tick's detour goes in here when the row is on
 
     // The Join entry point: the native button injected above NEW GAME in VOTV's main menu,

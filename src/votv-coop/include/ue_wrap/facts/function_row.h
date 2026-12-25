@@ -106,8 +106,7 @@ private:
 
 // A Declared or Dispatch row's function, on the game thread; empty when the class is not loaded, does not
 // have the function, or the row is of another mode (logged once per row). The class is found as
-// reflection::FindClass finds it, which walks the object array the first time and on every miss: a site
-// that already looked its class up resolves with ResolveOn.
+// reflection::FindClass finds it; a site that already looked its class up resolves with ResolveOn.
 Resolved Resolve(const Function& row);
 
 // A row's function on a class the caller already holds, by the row's mode: a RuntimeClass row's site

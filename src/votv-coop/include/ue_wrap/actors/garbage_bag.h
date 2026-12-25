@@ -16,9 +16,8 @@
 namespace ue_wrap::garbage_bag {
 
 // The two tools' classes, for a consumer that gates a hot callback on them: produce the class in
-// an installer, on a throttle, and COMPARE in the callback. Null until the class is loaded, and a
-// FindClass miss is not memoised, so a caller that asks per press pays a full object walk per press
-// in every world that holds no bag. Game thread.
+// an installer, on a throttle, and COMPARE in the callback. Null until the class is loaded. Game
+// thread.
 void* FoldClass();
 void* RollClass();
 

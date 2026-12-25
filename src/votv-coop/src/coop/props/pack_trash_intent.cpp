@@ -231,9 +231,7 @@ sg::Verdict OnHandUsePre(const sg::Call& call) {
     if (!s || !s->connected() || s->role() != coop::net::Role::Client) return sg::Verdict::Run;
     // The class gate: every hand-usable tool declares this verb -- 146 classes do -- so without it a
     // knife swing would enter here. COMPARE only: the two classes are PRODUCED by Install, under its
-    // throttle. Resolving them here would call FindClass on every left click of every one of those
-    // classes, and a FindClass miss is not memoised, so in a world holding no bag each click would
-    // pay two full object-array walks. That is the coin gun's defect exactly.
+    // throttle. A lookup by name does not belong on every left click of every one of those classes.
     if (!call.object || (!g_foldCls && !g_rollCls)) return sg::Verdict::Run;
     void* const cls = R::ClassOf(call.object);
     const bool isFold = g_foldCls && cls == g_foldCls;
@@ -318,8 +316,8 @@ void Install(coop::net::Session* session) {
         else
             UE_LOGE("[PACK-TRASH] the hand-use watch was refused -- a client's pack-trash use is not asked of the host");
     }
-    // Install is the per-tick retry pump and a FindClass miss is not memoised, so the resolve of a
-    // class the world may not hold is bound to about 1 Hz, the coin gun's shape.
+    // Install is the per-tick retry pump, so the resolve of a class the world may not hold is bound to
+    // about 1 Hz, the coin gun's shape.
     if (g_foldCls && g_rollCls) return;
     static uint32_t sResolveN = 0;
     if ((sResolveN++ % 125u) != 0u) return;

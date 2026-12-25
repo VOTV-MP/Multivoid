@@ -14,16 +14,12 @@ namespace {
 namespace R = reflection;
 namespace P = profile;
 
-constexpr int32_t kRF_ClassDefaultObject = 0x10;  // EObjectFlags (UE4.27), at UObject_ObjectFlags
-
 }  // namespace
 
 bool IsTakeable(void* obj, int32_t index, bool actorClass, void* runningWorld) {
     if (!obj) return false;
     if (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) return false;
-    if (*reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(obj) + P::off::UObject_ObjectFlags) &
-        kRF_ClassDefaultObject)
-        return false;
+    if (R::IsDefaultObject(obj)) return false;
     void* const w = world_identity::WorldOf(obj);
     if (actorClass && !w) return false;
     return !(w && runningWorld && w != runningWorld);

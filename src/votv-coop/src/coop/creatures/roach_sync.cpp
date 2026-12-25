@@ -393,10 +393,9 @@ bool FindLookMeshes() {
 }
 
 // The summoner's tick interval, read once from its class default object (the way lib_C's and GameplayStatics' defaults are
-// reached, R::FindClassDefaultObject, a walk of the object array). 0 while it cannot be read: the class is not loaded yet
-// (the object index says so without a walk, and only a loaded class is walked for its default object), or the read
-// failed or gave no interval, which is tried again after kIntervalRetryMs, never at every poll. Nothing is latched
-// but a value read.
+// reached, R::FindClassDefaultObject). 0 while it cannot be read: the class is not loaded yet, or the read failed or
+// gave no interval, which is tried again after kIntervalRetryMs, never at every poll. Nothing is latched but a value
+// read.
 constexpr long long kIntervalRetryMs = 30000;
 long long g_intervalRetryMs = 0;
 long long SummonEveryMs() {

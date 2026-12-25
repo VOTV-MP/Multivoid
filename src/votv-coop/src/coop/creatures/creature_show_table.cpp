@@ -7,7 +7,6 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/object_path.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -93,17 +92,6 @@ void Build(void* cls, void* defaults, Lists& out) {
     out.tag = static_cast<uint16_t>(h ^ (h >> 16) ^ (h >> 32) ^ (h >> 48));
 }
 
-// The default object of `cls`. One just loaded may wait in the index's queue; a miss here would leave lists that differ
-// from a peer's, so the queue is applied before it is believed.
-void* DefaultsOf(void* cls) {
-    void* defaults = ue_wrap::object_index::DefaultObjectOf(cls);
-    if (!defaults) {
-        ue_wrap::object_index::DrainAll();
-        defaults = ue_wrap::object_index::DefaultObjectOf(cls);
-    }
-    return defaults;
-}
-
 }  // namespace
 
 AssetKind KindOf(void* asset) {
@@ -134,7 +122,7 @@ const Lists* Of(void* cls) {
     g_cached.erase(std::remove_if(g_cached.begin(), g_cached.end(),
                                   [](const std::unique_ptr<Cached>& c) { return !c->cls.Alive(); }),
                    g_cached.end());
-    void* const defaults = DefaultsOf(cls);
+    void* const defaults = R::DefaultObjectOf(cls);
     if (!defaults) {
         static bool s_said = false;
         if (!s_said) {

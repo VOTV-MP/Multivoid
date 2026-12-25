@@ -8,7 +8,6 @@
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/fname_utils.h"    // StringToFName: the Kinds' names, and the component lookup's
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
@@ -560,7 +559,7 @@ void* ComponentByName(void* actor, const wchar_t* name) {
         }
         return nullptr;
     }
-    if (!g_cdoCodeLib) g_cdoCodeLib = object_index::DefaultObjectOf(g_codeLibCls);   // read on first use, dropped with the class
+    if (!g_cdoCodeLib) g_cdoCodeLib = R::DefaultObjectOf(g_codeLibCls);   // read on first use, dropped with the class
     if (!g_cdoCodeLib) return nullptr;
     const R::FName n = ue_wrap::fname_utils::StringToFName(name);
     if (n.ComparisonIndex == 0 && n.Number == 0) return nullptr;

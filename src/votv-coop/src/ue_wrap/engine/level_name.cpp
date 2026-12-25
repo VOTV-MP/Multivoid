@@ -16,7 +16,7 @@ namespace P = ue_wrap::profile;
 
 std::wstring CurrentLevelName() {
     // The default object and the function are a native class's own and outlive every world, so each is found once and asked
-    // again only after the engine replaced it: FindClassDefaultObject walks the whole object array.
+    // again only after the engine replaced it.
     static CachedObjRef sCdo;
     static CachedObjRef sFn;
     void* const ctx = GetWorldContext();
