@@ -10,8 +10,8 @@
 #include "coop/net/ice_policy.h"
 #include "coop/net/master_slots.h"
 #include "coop/net/udp_port_holder.h"
-#include "coop/player_data/slot_pass.h"  // NameHostedSlot
 #include "coop/save/save_transfer.h"
+#include "coop/save/slot_lock.h"         // NameHostedSlot
 #include "coop/session/host_code.h"
 #include "coop/session/shutdown.h"
 #include "coop/text/utf8_codec.h"
@@ -129,7 +129,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
     using hs::g_actionBusy;
     coop::dev::world_kind_probe::CensusIfOn("at the host session start");
     coop::save_transfer::SetHostSlot(slot);
-    coop::player_data::NameHostedSlot(slot);  // the save this start holds (harness/host_slot_gate)
+    coop::slot_lock::NameHostedSlot(slot);    // the save this start holds (harness/host_slot_gate)
     const uint32_t generation = WI::Generation();
     const std::string world = coop::text::ToUtf8(slot);
     const std::string masterUrl = slots::Selected().url;

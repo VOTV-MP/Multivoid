@@ -51,8 +51,8 @@ Result Write(const std::filesystem::path& target, std::string_view bytes, Mode m
              const _SECURITY_ATTRIBUTES* security = nullptr);
 
 // For a writer that made its own temporary and closed it (the bug report's zip, streamed into
-// TempPathFor; a file or folder copied into the player data folder): the move as Write's, never
-// flushed. A failure leaves the temporary in place (its owner retries or removes it).
+// TempPathFor): the move as Write's, never flushed. A failure leaves the temporary in place (its
+// owner retries or removes it).
 Result Commit(const std::filesystem::path& temp, const std::filesystem::path& target, Mode mode);
 
 // failedAt == Step::Move and the error is ERROR_ALREADY_EXISTS or ERROR_FILE_EXISTS.

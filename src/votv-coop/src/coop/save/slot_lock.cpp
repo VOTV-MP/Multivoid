@@ -1,6 +1,6 @@
-// coop/player_data/slot_lock.cpp -- see coop/player_data/slot_lock.h.
+// coop/save/slot_lock.cpp -- see coop/save/slot_lock.h.
 
-#include "coop/player_data/slot_lock.h"
+#include "coop/save/slot_lock.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -8,12 +8,17 @@
 #define NOMINMAX
 #include <windows.h>
 
-namespace coop::player_data {
+#include <mutex>
+
+namespace coop::slot_lock {
 
 namespace {
 
 // A kernel object's name is at most MAX_PATH, and a save's name may be as long as a file's.
 constexpr size_t kNameCap = 200;
+
+std::mutex g_hostedMu;
+std::wstring g_hosted;  // under g_hostedMu
 
 }  // namespace
 
@@ -25,7 +30,7 @@ bool SlotLock::Acquire(const std::wstring& scope, const std::wstring& slot, uint
     if (name.size() > kNameCap) name = name.substr(0, kNameCap) + std::to_wstring(name.size());
     HANDLE mutex = ::CreateMutexW(nullptr, FALSE, (L"Local\\multivoid-slot-" + name).c_str());
     if (!mutex) {
-        UE_LOGW("player_data: the lock of a save slot cannot be made (Win32 %lu)", ::GetLastError());
+        UE_LOGW("slot_lock: the lock of a save slot cannot be made (Win32 %lu)", ::GetLastError());
         return false;
     }
     const DWORD got = ::WaitForSingleObject(mutex, waitMs);
@@ -44,4 +49,14 @@ void SlotLock::Release() {
     mutex_ = nullptr;
 }
 
-}  // namespace coop::player_data
+void NameHostedSlot(const std::wstring& slot) {
+    std::lock_guard<std::mutex> hold(g_hostedMu);
+    g_hosted = slot;
+}
+
+std::wstring HostedSlot() {
+    std::lock_guard<std::mutex> hold(g_hostedMu);
+    return g_hosted;
+}
+
+}  // namespace coop::slot_lock

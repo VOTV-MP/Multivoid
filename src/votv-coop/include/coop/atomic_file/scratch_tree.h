@@ -1,11 +1,9 @@
-// coop/player_data/scratch_tree.h -- what the boot selftests of the players' files share: a scratch folder
-// of made-up files in the mod's data folder, read back as a listing, and a second drive stood in for by a
-// seam that refuses a rename the way Windows does across drives. For selftests only.
+// coop/atomic_file/scratch_tree.h -- what the boot selftests of the mod's files share: a scratch folder of
+// made-up files in the mod's folder, read back as a listing. For selftests only.
 
 #pragma once
 
 #include "coop/atomic_file/atomic_file.h"
-#include "coop/player_data/slot_move.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -19,7 +17,7 @@
 #include <system_error>
 #include <vector>
 
-namespace coop::player_data::scratch {
+namespace coop::atomic_file::scratch {
 
 // Makes `<dir>\<prefix><pid>`, empty. The folders of runs that are gone (a kill inside a selftest) are
 // removed whole.
@@ -34,7 +32,7 @@ inline std::filesystem::path Make(const std::wstring& dir, const std::wstring& p
             const std::wstring digits = std::wstring(fd.cFileName).substr(prefix.size());
             if (digits.empty() || digits.size() > 10 || digits.find_first_not_of(L"0123456789") != std::wstring::npos)
                 continue;
-            if (atomic_file::ProcessRunning(static_cast<unsigned long>(std::stoull(digits)))) continue;
+            if (ProcessRunning(static_cast<unsigned long>(std::stoull(digits)))) continue;
             fs::remove_all(fs::path(dir) / fd.cFileName, ec);
         } while (::FindNextFileW(h, &fd));
         ::FindClose(h);
@@ -72,16 +70,4 @@ inline std::vector<std::string> Tree(const std::filesystem::path& root) {
     return found;
 }
 
-// A rename from under `old` to under `there` answers as Windows does across drives.
-inline MoveSeams OtherDrive(const std::filesystem::path& old, const std::filesystem::path& there) {
-    MoveSeams seams;
-    seams.rename = [from = old.native(), to = there.native()](const std::filesystem::path& a,
-                                                             const std::filesystem::path& b) -> unsigned long {
-        if (a.native().compare(0, from.size(), from) == 0 && b.native().compare(0, to.size(), to) == 0)
-            return ERROR_NOT_SAME_DEVICE;
-        return RenameThrough(a, b);
-    };
-    return seams;
-}
-
-}  // namespace coop::player_data::scratch
+}  // namespace coop::atomic_file::scratch

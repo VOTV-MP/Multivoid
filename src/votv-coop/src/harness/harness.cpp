@@ -67,10 +67,7 @@
 #include "coop/mod_data/legacy_note.h"      // the old-place notices, the empty-folder warning
 #include "coop/net/master_slots.h"         // the master list and the chosen slot
 #include "coop/net/peer_identity.h"        // the durable Ed25519 identity
-#include "coop/player_data/adoption.h"         // RunSelftest: the taking over of an older install's files
-#include "coop/player_data/folder_settle.h"    // CompareWithEngine: the computed folder beside the engine's
-#include "coop/player_data/slot_pass.h"        // StartPass: the players' files move to that folder
-#include "coop/player/player_profile_store.h"  // MoveRow: the stored inventories
+#include "coop/player/player_profile_store.h"  // RunSetSelftest: the stored inventories
 #include "coop/net/announce_facts.h"       // the facts the host tells the master, wired at boot
 #include "coop/net/player_limit.h"         // the host's player-limit row, mirrored for the net thread
 #include "coop/player/local_body.h"         // SetInitialSkin
@@ -228,13 +225,10 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     coop::net::peer_identity::RunBindingSelftest();
     // The store of downloaded files, on a store of its own in a scratch folder.
     coop::content_store::RunSelftest(&coop::net::Sha256);
-    coop::player_data::RunPassSelftest();  // the move of the players' files, on scratch folders
-    coop::data_home::RunSelftest(&coop::net::Sha256);  // the settings, bans and rights taken over, on scratch folders
     coop::player_profile_store::RunSetSelftest();  // a set meeting a save name again, on scratch folders
     // Which data layout these bytes keep and where the mod's data folder is: the line a rig run reads
-    // to know the bytes it is measuring (dl2: what the mod can make again is in the mod folder; the player
-    // key, the players' saved data and the settings, bans and rights are in the player data folder, which
-    // the rig makes the mod folder; beside the exe stay the logs, the reports and what a player authors).
+    // to know the bytes it is measuring (dl2: everything the mod keeps for itself is in the mod folder;
+    // beside the exe stay the logs, the reports and what a player authors).
     UE_LOGI("data: layout dl2, folder %ls", ue_wrap::paths::ModDataDir().empty()
                                               ? L"(none)" : ue_wrap::paths::ModDataDir().c_str());
     // The durable player identity: an Ed25519 keypair whose public key is the network identity and
@@ -624,17 +618,8 @@ void Start() {
     coop::join_window_baseline::Install(&session_runtime::Session());
     // The SaveGames directory the engine names is asked once, on the game thread, and every other thread (the bulk worker that
     // stages a received save, the session-start backup) reads the kept answer; the sweep is posted behind that ask.
-    // The pass over the players' files starts on its own worker behind that answer, and a host start waits for its end.
     ue_wrap::game_thread::Post([] {
-        const coop::player_data::SettleOnExit settled;    // a host start's wait ends however this task does
-        coop::player_data::CompareWithEngine(ue_wrap::save_browser::SaveGamesDir());
-        coop::player_data::PassInput pass;
-        pass.items = {coop::player_profile_store::MoveRow()};
-        pass.savesDir = ue_wrap::save_browser::SaveGamesDir();
-        const std::string dieAfter = cfg::ResolveEnum(coop::config_registry::rows::keepid_die_after);
-        pass.dieAfter = dieAfter == "off" ? 0 : dieAfter.front();
-        pass.onOpenOnly = cfg::ResolveFlag(coop::config_registry::rows::keepid_slot_on_open);
-        coop::player_data::StartPass(std::move(pass));
+        coop::legacy_note::NoteSavesFolder(ue_wrap::save_browser::SaveGamesDir());
         coop::save_transfer::CleanupStaleSlotsAtBoot();
     });
     // The roster reads this session.

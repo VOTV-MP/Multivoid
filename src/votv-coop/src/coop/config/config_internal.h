@@ -30,7 +30,7 @@ enum class IniScan { Ok = 0, Absent = 1, Unreadable = 2 };
 // The one process-wide multivoid.ini lock (readers + writers + rebuilds).
 std::mutex& IniMutex();
 
-// multivoid.ini where coop/player_data/data_home says it lives this run; empty when it lives nowhere.
+// multivoid.ini in the mod's folder; empty when there is no folder.
 std::wstring LiveIniPath();
 
 // Deliver every line of `path` to `cb` -- unbounded, trailing newline kept, a CRLF ending as LF --

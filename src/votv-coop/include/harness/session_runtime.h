@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include <cstdint>
 #include <string>
 
 namespace coop::net {
@@ -32,11 +31,8 @@ coop::net::Session& Session();
 // Start. ONE code path for "start a coop session" (RULE 2) -- called by the
 // env-configured boot (play scenario) AND the browser drain in RunPlayLoop.
 // TimelineThread only. Returns Start()'s success; `why`, when given, gets Start()'s reason on a
-// false return from Start (a start skipped for shutdown leaves it as the caller set it). A host start
-// made for one world passes its `worldGeneration`: when that world is gone after the wait for the
-// players' files, nothing starts and `why` says None.
-bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why = nullptr,
-                      uint32_t worldGeneration = 0);
+// false return from Start (a start skipped for shutdown leaves it as the caller set it).
+bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why = nullptr);
 
 // End a CLIENT session from a timeline stop site (a join abort, a Cancel, a world that will not
 // load) and put the player at the menu: the one owner of the client-role guard the three sites

@@ -6,9 +6,8 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/mod_data/legacy_note.h"
-#include "coop/player_data/data_home.h"
-
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/paths.h"
 
 #include <filesystem>
 #include <system_error>
@@ -32,7 +31,9 @@ bool IsIdByte(char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') 
 }  // namespace
 
 std::wstring ServerDir(std::string_view id) {
-    return coop::data_home::PathOf(coop::data_home::ServerUnit(std::wstring(id.begin(), id.end())));
+    const std::wstring data = ue_wrap::paths::ModDataDir();
+    if (data.empty()) return {};
+    return data + L"\\multivoid_servers\\" + std::wstring(id.begin(), id.end());
 }
 
 bool IsValidId(std::string_view id) {

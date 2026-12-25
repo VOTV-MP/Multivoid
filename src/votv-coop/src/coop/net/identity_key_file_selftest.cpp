@@ -6,7 +6,7 @@
 
 #include "identity_key_file.h"
 
-#include "coop/player_data/scratch_tree.h"
+#include "coop/atomic_file/scratch_tree.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -108,7 +108,7 @@ bool RunLoadSelftestBody() {
         UE_LOGI("identity load selftest: skipped -- no data folder");
         return true;
     }
-    const fs::path scratch = coop::player_data::scratch::Make(dataDir, L"multivoid.selftest-key.");
+    const fs::path scratch = coop::atomic_file::scratch::Make(dataDir, L"multivoid.selftest-key.");
     int pass = 0, total = 0;
     auto check = [&](bool ok, const char* what) {
         ++total;
