@@ -142,9 +142,13 @@ void OnApply() {
             continue;
         }
         ++refused;
-        if (chat_setting::KeepsRefused(e)) kept = i;
         const std::string shown = e.row ? coop::config_registry::ValueForLog(e.row, token) : token;
         UE_LOGW("%s: the row %s refused '%s'", kTag, NameOf(e), shown.c_str());
+        if (chat_setting::KeepsRefused(e)) {   // the choice is a good one: its file could not be written
+            kept = i;
+            AddLine(foot, l10n::T("The chat's channels could not be saved."));
+            continue;
+        }
         char line[384];
         l10n::Fmt(line, sizeof(line), l10n::T("%1$s was not changed: %2$s"),
                   e.labelCtx ? l10n::Tc(e.labelCtx, e.label) : l10n::T(e.label), Takes(e).c_str());

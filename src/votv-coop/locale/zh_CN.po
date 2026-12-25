@@ -3506,7 +3506,7 @@ msgstr "封禁文件里有这个版本读不了的条目，所以现在添加的
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "基地停电，随后有荧光灯管从上方掉落。"
 
-#: src/coop/server_profile/chat_choice.cpp
+#: src/coop/server_profile/chat_choice.cpp src/ui/mod_settings/mod_settings_stage.cpp
 msgid "The chat's channels could not be saved."
 msgstr "聊天频道保存失败。"
 

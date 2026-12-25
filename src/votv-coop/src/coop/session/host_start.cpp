@@ -310,7 +310,7 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
     }
     if (hs::g_actionBusy.exchange(true)) {
         UE_LOGW("host_start: action busy -- the host start is ignored");
-        host_notice::Say(l10n::T("Could not start multiplayer: another host action is still running."),
+        host_notice::Say(host_notice::WithHostAgain(l10n::T("Could not start multiplayer: another host action is still running.")),
                          hs::HostStatusKind::Failed);
         return false;
     }
