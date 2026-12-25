@@ -54,14 +54,20 @@ bool HandleSignalEvent(net::Session& session, const net::Session::ReliableMessag
 
 // CLIENT->HOST intent and request family: a client asks the host to perform something it alone is
 // authoritative for. Read the case for its gate rather than assuming one. GrabIntent, ThrowIntent,
-// PropDropIntent, ReelEjectIntent, DoorVerbIntent, CameraToggleIntent, LaptopTabReport and KeypadIntent check role()==Host AND a client
+// PropDropIntent and ReelEjectIntent check role()==Host AND a client
 // sender slot; KerfurConvertRequest checks the role only, mapping an out-of-range
 // slot to the 0xFF sentinel and handing it on; RoachConsumed defers both gates to
 // roach_sync::OnConsumedIntent. PropPropsIntent (a press of the toolgun's prop-properties tool) and its answer
-// PropPropsState sit beside the remover's pair and hand their bytes to the lane, which checks the role and the format,
-// as LaptopPowerIntent (a press of the base computer's power button) does.
+// PropPropsState sit beside the remover's pair and hand their bytes to the lane, which checks the role and the format.
 bool HandleIntentEvent(net::Session& session,
                        const net::Session::ReliableMessage& msg);
+
+// Device-intent family: the presses on the station's fixed devices, a client's ask that the host use one. A door, a security
+// camera, a keypad, the coffee maker, the laptop's tab and the drone console check role()==Host and a client sender slot
+// here; the power button and the reset of the computer's loose parts hand theirs to the module, which checks. The drive
+// eraser, a desk verb and a ping's verdict also carry the host's answer.
+bool HandleDeviceIntentEvent(net::Session& session,
+                             const net::Session::ReliableMessage& msg);
 
 // Container-act family: a client's take of a record out of a world container, or put into one. The request and
 // the commit check role()==Host AND a client sender slot, and hand the chunk to the host's lane; the reply is the

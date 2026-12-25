@@ -1,9 +1,9 @@
 // coop/dispatch/event_dispatch_state.cpp -- the keyed device-state reliable-kind case bodies:
 // the keyed toggle family, the keypad, the power panel, the ATV, the drone, the window and
 // grime scalars, the trash pile counters, the kerfur convert, the device claim, the PC user's tab, sleep, email,
-// voice, the host's server-scope settings, a machine's local dev grants, and an admin's stat orders and queries. The client-to-host intent cases live in
-// event_dispatch_intent.cpp and the signal-pipeline cases in event_dispatch_signal.cpp; see
-// coop/dispatch/event_dispatch.h.
+// voice, the host's server-scope settings, a machine's local dev grants, and an admin's stat orders and queries. The
+// client-to-host intent cases live in event_dispatch_intent.cpp and event_dispatch_device_intent.cpp, the
+// signal-pipeline cases in event_dispatch_signal.cpp; see coop/dispatch/event_dispatch.h.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
@@ -622,9 +622,9 @@ bool HandleStateEvent(net::Session& session,
         coop::voice_chat::OnVoiceState(vp, slot);
         break;
     }
-    // The client-to-host requests (the door open, the kerfur convert and command, the grab and
+    // The client-to-host requests (the kerfur convert and command, the grab and
     // throw intents, the prop drop, and the pile resync kept for its planned sender) are in
-    // event_dispatch_intent.cpp.
+    // event_dispatch_intent.cpp, the door open in event_dispatch_device_intent.cpp.
     case net::ReliableKind::KerfurConvert: {
         // The host-to-all kerfur form-transition broadcast, the sole conversion-transition signal. Client-only
         // apply: the host converged its own conversion inline through the silent element ops, so it never applies

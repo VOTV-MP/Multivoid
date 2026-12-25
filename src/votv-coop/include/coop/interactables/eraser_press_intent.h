@@ -28,7 +28,7 @@ void Install(coop::net::Session* session);
 // Settle the watches; HOST: run one queued press a tick a sender, or wait for its body or its drive's insert.
 void Tick(coop::net::Session& session);
 
-// HOST: a client's press. CLIENT: the host's press or resume, to show (event_dispatch_intent).
+// HOST: a client's press. CLIENT: the host's press or resume, to show (event_dispatch_device_intent).
 void OnEraserPressIntent(coop::net::Session& session, const coop::net::EraserPressIntentPayload& payload,
                          uint8_t senderSlot);
 

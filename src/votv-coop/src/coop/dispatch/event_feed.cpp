@@ -1,8 +1,6 @@
 // coop/dispatch/event_feed.cpp -- the per-tick reliable-message drain: the per-slot Join edge, then the
-// ReliableKind dispatch switch. The kind-to-handler table lives here; the case bodies for the
-// eleven families (entity, state, signal, intent, container-act, requester-feedback, kerfur-command, economy,
-// prop-drive, world, cremator) live in event_dispatch_<family>.cpp. Session, handshake, snapshot and dev-key cases
-// stay inline.
+// ReliableKind dispatch switch. The kind-to-handler table lives here; the families' case bodies live in
+// event_dispatch_<family>.cpp, a file a family. Session, handshake, snapshot and dev-key cases stay inline.
 
 #include "coop/dispatch/event_feed.h"
 
@@ -455,6 +453,7 @@ void Update(net::Session& session, void* localPlayer) {
             if (HandleStateEvent(session, msg, localPlayer)) break;
             if (HandleSignalEvent(session, msg)) break;
             if (HandleIntentEvent(session, msg)) break;
+            if (HandleDeviceIntentEvent(session, msg)) break;
             if (HandleContainerActEvent(session, msg)) break;
             if (HandleCrematorEvent(session, msg)) break;
             if (HandleCargoLiftEvent(session, msg)) break;
