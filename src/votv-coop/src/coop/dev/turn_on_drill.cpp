@@ -14,6 +14,7 @@
 #include "coop/session/rig_verdict.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ui/browser_input_screens.h"
 #include "ui/host_session_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
@@ -174,6 +175,12 @@ std::optional<bool> TurnOnShown() {
 }
 
 bool HostLine(std::wstring& out) { return ui::mod_settings::calls::GetText(HSS::StatusText(), L"TextBlock", L"GetText", out); }
+
+// What the press says of a write held and not saved, as the Host window's line must end with it.
+std::wstring HeldNoteWide() {
+    return coop::text::FromUtf8Lossy(
+        l10n::T("Online services are on until you close the game: the settings file could not be written."));
+}
 
 std::wstring ServicesOffWide() {
     const std::string line = HSS::ServicesOffLine();
@@ -380,6 +387,13 @@ void ToldTick() {
             FinishLeg(RV::Outcome::Fail, "online services are on and the window's line still says they are off");
             return;
         }
+        if (PressHeld()) {
+            const std::wstring note = L"\n" + HeldNoteWide();
+            if (line.size() < note.size() || line.compare(line.size() - note.size(), note.size(), note) != 0) {
+                FinishLeg(RV::Outcome::Fail, "the window's line lost what the press said about the file it could not write");
+                return;
+            }
+        }
         const coop::net::EndReason refused = coop::host_start::PreArmRefusal(false, true).code;
         if (refused == coop::net::EndReason::OnlineServicesOff) {
             FinishLeg(RV::Outcome::Fail, "online services are on and an Automatic host is still refused for them");
@@ -436,6 +450,16 @@ bool FixedStatusBox() {
 
 bool PressWritesNothing() {
     static const bool s = CF::ResolveEnum(::coop::config_registry::rows::turn_on_red) == "no_write";
+    return Armed() && s;
+}
+
+bool PressHeld() {
+    static const bool s = CF::ResolveFlag(::coop::config_registry::rows::turn_on_drill_held);
+    return Armed() && s;
+}
+
+bool NoteLost() {
+    static const bool s = CF::ResolveEnum(::coop::config_registry::rows::turn_on_red) == "note_lost";
     return Armed() && s;
 }
 

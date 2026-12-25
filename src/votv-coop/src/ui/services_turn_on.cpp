@@ -6,7 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/turn_on_drill.h"   // the red arm that leaves the write out
+#include "coop/dev/turn_on_drill.h"   // the drill's arms of the press
 #include "ue_wrap/core/log.h"
 
 namespace ui::services_turn_on {
@@ -17,7 +17,11 @@ const char* Press() {
         UE_LOGW("services_turn_on: the write is left out by turn_on_red");
         return nullptr;
     }
-    switch (coop::config::SetValue(::coop::config_registry::rows::net_online_services, "1")) {
+    coop::config::SetResult result = coop::config::SetValue(::coop::config_registry::rows::net_online_services, "1");
+    // The drill's held arm: the file is written, and the press is answered as if it had not been.
+    if (result == coop::config::SetResult::Saved && coop::dev::turn_on_drill::PressHeld())
+        result = coop::config::SetResult::HeldNotSaved;
+    switch (result) {
     case coop::config::SetResult::Saved:
         return nullptr;
     case coop::config::SetResult::HeldNotSaved:

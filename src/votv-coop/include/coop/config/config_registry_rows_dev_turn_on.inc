@@ -11,7 +11,12 @@ CFG_FLAG(turn_on_drill, "turn_on_drill", "dev", false, "VOTVCOOP_TURN_ON_DRILL",
     "press its line and button must follow and a host must no longer be refused, and its status box must hold its longest texts in "
     "English and Russian. The file's own net.online_services and ui.language lines are put back before the verdict. No answer from "
     "a master is needed.")
-CFG_ENUM(turn_on_red, "turn_on_red", "dev", "off", "off|no_write|fixed_status", "VOTVCOOP_TURN_ON_RED",
+CFG_FLAG(turn_on_drill_held, "turn_on_drill_held", "dev", false, "VOTVCOOP_TURN_ON_DRILL_HELD",
+    "With turn_on_drill: each press's write is answered as held for the run and not saved (the file is written all the same), so "
+    "the Host window leg also demands that its line still ends with what the press said after the switch's change has repainted "
+    "it.")
+CFG_ENUM(turn_on_red, "turn_on_red", "dev", "off", "off|no_write|fixed_status|note_lost", "VOTVCOOP_TURN_ON_RED",
     "Developer red arm of the turn-on drill; never set. no_write -- the press does everything but the write of net.online_services, "
     "so the drill must FAIL where it reads the settings file. fixed_status -- the Host window's status box is held at one height, "
-    "so the drill must FAIL where a long text runs out of it.")
+    "so the drill must FAIL where a long text runs out of it. note_lost (with turn_on_drill_held) -- the Host window keeps "
+    "nothing of what the press said, so the drill must FAIL at the line the change repainted.")

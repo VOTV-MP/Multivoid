@@ -94,7 +94,7 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
-CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|pictures|nameplates|menuline|server|guestrules|page|chat|chateditor", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
+CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|pictures|nameplates|menuline|server|guestrules|page|chat|chateditor|refused", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
     "Drill (one peer, drill_cursor on). menu (solo, at the main menu): opens the game's settings screen through the main "
     "menu's own Settings handler and changes four of the mod's rows (a checkbox, a float slider, a combo, a text row) with "
     "posted mouse messages and keys, presses Apply and judges that the config holds each new value, each row's subscriber "
@@ -153,7 +153,10 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "drill_cursor on): every press by the cursor -- Settings (the game's list shown), the Multiplayer button (ours), a check box "
     "of ours, the button back and again (the staged value held), the search box (our rows filter and return), Back, Settings "
     "once more (the game's page); takes the pictures settings-page-game and settings-page-ours; ends on 'rig: VERDICT "
-    "mod-settings-page'. "
+    "mod-settings-page'. refused (solo, at the main menu, posts no click): opens Settings, stages a colour that is none "
+    "and a port past the range, presses Apply and judges that the foot names both rows with what they take, in the table's "
+    "order, that both boxes and rows are as they were, and that the game's hover sentence returns when the page changes; takes "
+    "the picture settings-refused; ends on 'rig: VERDICT mod-settings-refused'. "
     "chat (at the main menu, or in a hosted world at a peer of role host): both chat rows of Co-op rules stand; a pick "
     "writes nothing before Apply, Apply writes the server's chat.json and in a session sets the running table, Back drops "
     "a pick, Reset all leaves the choice, and an own table is written over an own table too; the file and the install's "
@@ -161,7 +164,7 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "channel editor on Role play; a channel is added, named and given a sign, the sentences are read, the picture "
     "chat-editor is taken, a second 'Everyone' puts Done off with the fault said, the name is mended, Done stages and Apply "
     "writes the server's chat.json; the file and the rows are put back; ends on 'rig: VERDICT mod-settings-chateditor'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|owned|menuline|thanks|server|headers|act_staged|meter_always|off_draws|red_forget_nothing|guest_rules_own_write|cheats_switch_wildcard|guest_rules_budget|chat_apply_off|chat_editor_check_off|page_stays", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|owned|menuline|thanks|server|headers|act_staged|meter_always|off_draws|red_forget_nothing|guest_rules_own_write|cheats_switch_wildcard|guest_rules_budget|chat_apply_off|chat_editor_check_off|page_stays|refused_silent", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
@@ -182,7 +185,8 @@ CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|ba
     "cheats_switch_wildcard (with guestrules): a wildcard opens the cheats switch too, so the drill must FAIL at "
     "`multivoid.*`. guest_rules_budget (with guestrules): every line takes from one budget, so the host drops some of the "
     "guest's Apply and the drill must FAIL on its line. page_stays (with page): a press of the page button changes nothing, "
-    "so the drill must FAIL at the first press of it. "
+    "so the drill must FAIL at the first press of it. refused_silent (with refused): Apply leaves the foot alone, so the drill "
+    "must FAIL with 'the foot does not name the refused row'. "
     "chat_apply_off (with chat): Apply writes no chat choice, so the "
     "drill must FAIL right after Apply. chat_editor_check_off (with chateditor): Done works on a table the check "
     "refuses, so the drill must FAIL at the two alike names.")

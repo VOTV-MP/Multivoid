@@ -78,8 +78,8 @@ void* BuildScreen() {
     l10n::Fmt(save, sizeof(save), l10n::T("Save: %1$s. Up to %2$d players, you included."),
               coop::text::ToUtf8(SSS::SelectedSlot(SSS::MainMenuScreen())).c_str(), std::atoi(limit.c_str()));
     const ue_wrap::FLinearColor quiet = NS::Srgb(0xA0, 0xA0, 0xA0);
-    if (!WF::AddTextLine(col, save, quiet, WF::kBodyMarginPx, WF::kCheckGapPx))
-        UE_LOGW("host_session_settings: the line naming the save did not spawn");
+    g_saveLine = WF::AddTextLine(col, save, quiet, WF::kBodyMarginPx, WF::kCheckGapPx);
+    if (!g_saveLine) UE_LOGW("host_session_settings: the line naming the save did not spawn");
 
     // ---- the three answers, as the game's settings rows ----
     void* section = NR::BuildSection(col, nullptr);

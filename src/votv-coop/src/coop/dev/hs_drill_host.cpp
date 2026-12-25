@@ -18,6 +18,7 @@
 #include "coop/session/host_start.h"
 #include "coop/session/host_state.h"
 #include "coop/session/rig_ready.h"
+#include "l10n/l10n.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/bound_event.h"
@@ -92,9 +93,12 @@ HostVerdict RelayTick(const HostWalk& w, const HI::Tally& t) {
         return Say(HostEnd::Fail, "the session is hosting by address with net.ice relay");
     std::string said;
     if (!HostStartFailed(said)) return {};
-    static const std::string s_silent =
+    // The relay's own reason, and under it the way back to hosting: a start refused once the world stands.
+    std::string want =
         coop::host_notice::CouldNotStartText({coop::net::EndReason::CouldNotStart, coop::net::kRelayListSilentDetail});
-    if (said != s_silent) return Say(HostEnd::Fail, "the host start said: %s", said.c_str());
+    want += '\n';
+    want += l10n::T("To host again, leave to the main menu, open Start game and press Host this game.");
+    if (said != want) return Say(HostEnd::Fail, "the host start said: %s", said.c_str());
     if (coop::host_state::g_actionBusy.load()) return {};
     if (t.consumed < w.round) return Say(HostEnd::Fail, "the start was refused and the intent was not consumed");
     coop::host_state::DeferredAnnounce kept;

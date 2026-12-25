@@ -327,7 +327,7 @@ msgstr ""
 msgid "%1$s triggered the event %2$s %3$d times"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_stage.cpp
+#: src/coop/dev/mod_settings_drill_refused.cpp src/ui/mod_settings/mod_settings_stage.cpp
 #, c-format
 msgid "%1$s was not changed: %2$s"
 msgstr ""
@@ -2213,7 +2213,7 @@ msgstr ""
 msgid "Name colour"
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc
+#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/mod_settings_drill_refused.cpp
 msgid "Name colour, exact (#RRGGBB)"
 msgstr ""
 
@@ -2537,7 +2537,7 @@ msgstr ""
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr ""
 
-#: src/ui/services_turn_on.cpp
+#: src/coop/dev/turn_on_drill.cpp src/ui/services_turn_on.cpp
 msgid "Online services are on until you close the game: the settings file could not be written."
 msgstr ""
 
@@ -2740,7 +2740,7 @@ msgstr ""
 msgid "Popup"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc
+#: include/coop/config/config_registry_rows.inc src/coop/dev/mod_settings_drill_refused.cpp
 msgid "Port (UDP)"
 msgstr ""
 
@@ -2943,7 +2943,7 @@ msgstr ""
 msgid "Save the file as UTF-8 and start the game again."
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp
+#: src/coop/dev/hs_drill_window.cpp src/ui/host_session_settings_build.cpp
 #, c-format
 msgid "Save: %1$s. Up to %2$d players, you included."
 msgstr ""
@@ -4254,7 +4254,7 @@ msgstr ""
 msgid "Time speeds up while sleeping"
 msgstr ""
 
-#: src/coop/session/host_state.cpp
+#: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr ""
 
@@ -5123,11 +5123,11 @@ msgstr ""
 msgid "it cannot be empty"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_stage.cpp
+#: src/coop/dev/mod_settings_drill_refused.cpp src/ui/mod_settings/mod_settings_stage.cpp
 msgid "it takes a colour such as #FFA500"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_stage.cpp
+#: src/coop/dev/mod_settings_drill_refused.cpp src/ui/mod_settings/mod_settings_stage.cpp
 #, c-format
 msgid "it takes a whole number from %1$d to %2$d"
 msgstr ""

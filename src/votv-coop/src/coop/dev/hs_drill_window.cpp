@@ -25,6 +25,7 @@
 #include "coop/session/host_start.h"
 #include "coop/text/utf8_codec.h"
 #include "harness/screenshot.h"
+#include "l10n/l10n.h"
 #include "ui/host_session_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_keys.h"
@@ -45,6 +46,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <string>
 
@@ -104,7 +106,7 @@ struct State {
     uint32_t escBefore = 0;    // the menu's Escape count when the key was posted
     uint32_t unreadBefore = 0; // the menu's unreadable-key count at that moment
     uint64_t settleFrom = 0;   // the drain count when the window was seen open again, 0 before
-    int      state = 0;        // which of the four answers of kAnswers is read
+    int      state = 0;        // which of the answers of kAnswers is read
 } g;
 
 // The game's menu's OnKeyDown calls, counted by the post observer: Escape, and those whose key could not be read. The menu runs
@@ -431,19 +433,23 @@ WindowVerdict ReopenLeg() {
     return {};
 }
 
-// The four games the tick and the password make, in the order the drill makes them: a password typed, the tick off, the password
-// erased. It ends on the game no list shows, which is the one the walk then hosts.
+// The games the tick and the password box make, in the order the drill makes them: blanks typed, which ask no password, a
+// password typed in their place, the tick off, the password erased. It ends on the game no list shows, which is the one the
+// walk then hosts.
 struct Answers {
     bool           listed;
-    bool           password;
+    const wchar_t* typed;   // what the password box holds
     const wchar_t* shot;
+    bool password() const { return std::wstring(typed).find_first_not_of(L' ') != std::wstring::npos; }
 };
-constexpr Answers kAnswers[] = {{true, false, L"host-window-listed.png"},
-                                {true, true, L"host-window-listed-password.png"},
-                                {false, true, L"host-window-hidden-password.png"},
-                                {false, false, L"host-window-hidden.png"}};
-constexpr int     kAnswerCount = sizeof(kAnswers) / sizeof(kAnswers[0]);
 constexpr wchar_t kSecret[] = L"moss";
+constexpr wchar_t kBlanks[] = L"    ";
+constexpr Answers kAnswers[] = {{true, L"", L"host-window-listed.png"},
+                                {true, kBlanks, L"host-window-listed-blanks.png"},
+                                {true, kSecret, L"host-window-listed-password.png"},
+                                {false, kSecret, L"host-window-hidden-password.png"},
+                                {false, L"", L"host-window-hidden.png"}};
+constexpr int     kAnswerCount = sizeof(kAnswers) / sizeof(kAnswers[0]);
 
 // The line under the answers: who can join the game the drill's own clicks have made, and for an Open port game the port of
 // net.port. The words are the window's own table; that the screen follows the answers is what is judged.
@@ -452,9 +458,11 @@ WindowVerdict JudgeLine(const Answers& a) {
     if (!ui::mod_settings::calls::GetText(HSS::StatusText(), L"TextBlock", L"GetText", shown))
         return Say(WindowEnd::Invalid, "the window's line could not be read");
     const std::string line = coop::text::ToUtf8(shown);
-    const std::string who = HSS::WhoCanJoinText(a.listed, a.password, false, true);
-    const char* const made = a.listed ? (a.password ? "a listed game with a password" : "a listed game")
-                                      : (a.password ? "a hidden game with a password" : "a hidden game");
+    const std::string who = HSS::WhoCanJoinText(a.listed, a.password(), false, true);
+    const char* const made = a.password() ? (a.listed ? "a listed game with a password" : "a hidden game with a password")
+                             : *a.typed   ? "a listed game with only blanks for a password"
+                             : a.listed   ? "a listed game"
+                                          : "a hidden game";
     if (line.compare(0, who.size(), who) != 0) return Say(WindowEnd::Fail, "under %s the window says '%s'", made, line.c_str());
     const std::string rest = line.substr(who.size());
     const std::string port = std::to_string(static_cast<unsigned>(coop::host_start::PlayerListenPort()));
@@ -462,6 +470,22 @@ WindowVerdict JudgeLine(const Answers& a) {
         return Say(WindowEnd::Fail, "under %s the window says of the port: '%s' (Open port: %s, net.port %s)", made, rest.c_str(),
                    HSS::OpenPortGame() ? "yes" : "no", port.c_str());
     UE_LOGI("hs_drill: window: under %s it says '%s'", made, line.c_str());
+    return {};
+}
+
+// The quiet line under the title: the save the run plays and the player limit the settings hold.
+WindowVerdict JudgeSaveLine() {
+    std::wstring shown;
+    if (!ui::mod_settings::calls::GetText(HSS::SaveLineText(), L"TextBlock", L"GetText", shown))
+        return Say(WindowEnd::Invalid, "the window's line naming the save could not be read");
+    const std::string slot = coop::config::ResolveString(::coop::config_registry::rows::hs_drill_slot);
+    const std::string limit = coop::config::ResolveEnum(::coop::config_registry::rows::net_max_players);
+    char want[400];
+    l10n::Fmt(want, sizeof(want), l10n::T("Save: %1$s. Up to %2$d players, you included."), slot.c_str(),
+              std::atoi(limit.c_str()));
+    const std::string line = coop::text::ToUtf8(shown);
+    if (line != want) return Say(WindowEnd::Fail, "the line naming the save says '%s', not '%s'", line.c_str(), want);
+    UE_LOGI("hs_drill: window: the line under the title says '%s'", line.c_str());
     return {};
 }
 
@@ -476,6 +500,8 @@ WindowVerdict AnswersLeg() {
                 return Say(WindowEnd::Invalid, "net.port is the default, so the line proves nothing (run with mp.py --port)");
             if (g.state == 0 && (!HSS::PasswordText().empty() || !coop::config::ResolveFlag(::coop::config_registry::rows::net_lobby_listed)))
                 return Say(WindowEnd::Invalid, "the window did not open as a listed game with no password: the run's settings say otherwise");
+            if (g.state == 0)
+                if (const WindowVerdict v = JudgeSaveLine(); v.end != WindowEnd::Going) return v;
             const WindowVerdict v = JudgeLine(now);
             if (v.end != WindowEnd::Going) return v;
             g.sub = Sub::Shot;
@@ -494,18 +520,24 @@ WindowVerdict AnswersLeg() {
             g.ticks = 0;
             PC::Forget(g.aim);
             return {};
-        case Sub::WaitFocus:
+        case Sub::WaitFocus: {
             if (!HSS::PasswordFocused()) {
                 if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "a click on the password box never gave it the keyboard");
                 return {};
             }
-            for (const wchar_t* p = kSecret; *p; ++p)
-                if (!GW::PostChar(now.password ? *p : L'\b')) return NoWindow();
+            // From the end of the text (the click may have set the caret inside it): what it holds rubbed out, the new typed.
+            const size_t held = HSS::PasswordText().size();   // ASCII, so a byte a character
+            if (held && !GW::PostKeyPress(VK_END)) return NoWindow();
+            for (size_t i = 0; i < held; ++i)
+                if (!GW::PostChar(L'\b')) return NoWindow();
+            for (const wchar_t* p = now.typed; *p; ++p)
+                if (!GW::PostChar(*p)) return NoWindow();
             g.sub = Sub::WaitText;
             g.ticks = 0;
             return {};
+        }
         case Sub::WaitText:
-            if (HSS::PasswordText() != (now.password ? coop::text::ToUtf8(kSecret) : std::string())) {
+            if (HSS::PasswordText() != coop::text::ToUtf8(now.typed)) {
                 if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "the characters posted to the password box never landed");
                 return {};
             }

@@ -231,8 +231,9 @@ void* NameplatePreviewCaption();
 float NameplatePreviewScale();
 // Dev: while on, the preview draws a plate under the style Off too (the nameplates arm's red).
 void  DevNameplateOffDraws(bool on);
-// The widget of `row` takes `token` and its change handler runs, as a player's pick does (false when the row is not in the table).
-bool  DevNameplatePick(const coop::config_registry::Row* row, const std::string& token);
+// The widget of `row` takes `token` and its change handler runs, as a player's pick does (false when the row is not in the table);
+// `nth` picks among the entries of one row, as WidgetValue's does.
+bool  DevNameplatePick(const coop::config_registry::Row* row, const std::string& token, size_t nth = 0);
 // Dev: while on, a closed Custom row stays enabled, so it stages its change (the nameplates arm's red step).
 void  DevNameplateGateOff(bool off);
 // The staged values are dropped and every widget is set from the config again, as the screen opening does.

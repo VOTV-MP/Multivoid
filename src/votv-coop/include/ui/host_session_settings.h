@@ -54,5 +54,7 @@ void* ListedButton();
 // the window is not open).
 bool OpenPortGame();
 void* StatusText();
+// The quiet line naming the save and the player limit: its text block, null while the window is not open.
+void* SaveLineText();
 
 }  // namespace ui::host_session_settings

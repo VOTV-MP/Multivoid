@@ -39,6 +39,7 @@ extern void* g_backBtn;
 extern void* g_hostBtn;
 extern void* g_turnOnBtn;    // Turn on, shown while Online services hold the server list back
 extern void* g_status;
+extern void* g_saveLine;     // the quiet line naming the save and the player limit
 extern void* g_listedBtn;    // Show in the server browser
 extern void* g_listedImage;
 extern bool  g_direct;       // the game will be an Open port one (net.lobby_hosting), read before the build

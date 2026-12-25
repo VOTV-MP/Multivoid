@@ -77,10 +77,10 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 // as a value, the microphone row kept up or the Forget answer clearing nothing, for the headers arm, or the preview drawn under
 // the style Off, for the nameplates arm, or the page button doing nothing, for the page arm; for the guestrules arm a guest's page writing his own file with the config's door
 // open, a wildcard opening the cheats switch, or one budget for every command line; Apply writing no chat choice, for the
-// chat arm; Done working on a table the check refuses, for the chateditor arm.
+// chat arm; Done working on a table the check refuses, for the chateditor arm; Apply leaving the foot alone, for the refused arm.
 enum class RedArm {
     Off, Back, Binds, Escape, Owned, MenuLine, Thanks, Server, Headers, ActStaged, MeterAlways, OffDraws, ForgetNothing,
-    GuestOwnWrite, CheatsWildcard, GuestBudget, ChatApplyOff, ChatEditorCheckOff, PageStays
+    GuestOwnWrite, CheatsWildcard, GuestBudget, ChatApplyOff, ChatEditorCheckOff, PageStays, RefusedSilent
 };
 RedArm RedNow();
 
@@ -238,6 +238,12 @@ void OnFrameTail();
 // time and judges nothing. Once per frame tail while either arm is on. Game thread.
 namespace headers {
 void OnFrameTail(bool pictures);
+}
+
+// The refused arm (mod_settings_drill_refused.cpp): what the page's foot says about a value a writer refuses,
+// `rig: VERDICT mod-settings-refused`. Once per frame tail while the arm is on. Game thread.
+namespace refused {
+void OnFrameTail();
 }
 
 // The page arm (mod_settings_drill_page.cpp): our page of Settings by the cursor alone, `rig: VERDICT mod-settings-page`. Once

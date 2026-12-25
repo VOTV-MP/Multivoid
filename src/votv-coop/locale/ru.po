@@ -333,7 +333,7 @@ msgstr "Игрок %1$s запустил событие %2$s"
 msgid "%1$s triggered the event %2$s %3$d times"
 msgstr "Игрок %1$s запустил событие %2$s (раз: %3$d)"
 
-#: src/ui/mod_settings/mod_settings_stage.cpp
+#: src/coop/dev/mod_settings_drill_refused.cpp src/ui/mod_settings/mod_settings_stage.cpp
 #, c-format
 msgid "%1$s was not changed: %2$s"
 msgstr "Настройка «%1$s» не изменена: %2$s"
@@ -2243,7 +2243,7 @@ msgstr "Название"
 msgid "Name colour"
 msgstr "Цвет имени"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
+#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/mod_settings_drill_refused.cpp
 msgid "Name colour, exact (#RRGGBB)"
 msgstr "Точный цвет имени (#RRGGBB)"
 
@@ -2573,7 +2573,7 @@ msgstr "Онлайн-сервисы выключены, поэтому запу�
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr "Онлайн-сервисы выключены. Чтобы пользоваться ретранслятором, включите их: Настройки > Мультиплеер: Подключение > Онлайн-сервисы."
 
-#: src/ui/services_turn_on.cpp
+#: src/coop/dev/turn_on_drill.cpp src/ui/services_turn_on.cpp
 msgid "Online services are on until you close the game: the settings file could not be written."
 msgstr "Онлайн-сервисы включены, пока не закроете игру: не удалось записать файл настроек."
 
@@ -2778,7 +2778,7 @@ msgstr "Очки"
 msgid "Popup"
 msgstr "Всплывающее"
 
-#: include/coop/config/config_registry_rows.inc
+#: include/coop/config/config_registry_rows.inc src/coop/dev/mod_settings_drill_refused.cpp
 msgid "Port (UDP)"
 msgstr "Порт (UDP)"
 
@@ -2981,7 +2981,7 @@ msgstr "Сохранить отчёт"
 msgid "Save the file as UTF-8 and start the game again."
 msgstr "Сохраните файл в кодировке UTF-8 и запустите игру снова."
 
-#: src/ui/host_session_settings_build.cpp
+#: src/coop/dev/hs_drill_window.cpp src/ui/host_session_settings_build.cpp
 #, c-format
 msgid "Save: %1$s. Up to %2$d players, you included."
 msgstr "Сохранение: %1$s. До %2$d игроков, считая вас."
@@ -4294,7 +4294,7 @@ msgstr "«Привести файл в порядок» превратит не�
 msgid "Time speeds up while sleeping"
 msgstr "Время ускоряется во сне"
 
-#: src/coop/session/host_state.cpp
+#: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "Чтобы создать игру снова, выйдите в главное меню, откройте «Start game» и нажмите «Открыть эту игру (мультиплеер)»."
 
@@ -5171,11 +5171,11 @@ msgstr "хост"
 msgid "it cannot be empty"
 msgstr "поле не может быть пустым"
 
-#: src/ui/mod_settings/mod_settings_stage.cpp
+#: src/coop/dev/mod_settings_drill_refused.cpp src/ui/mod_settings/mod_settings_stage.cpp
 msgid "it takes a colour such as #FFA500"
 msgstr "нужен цвет вроде #FFA500"
 
-#: src/ui/mod_settings/mod_settings_stage.cpp
+#: src/coop/dev/mod_settings_drill_refused.cpp src/ui/mod_settings/mod_settings_stage.cpp
 #, c-format
 msgid "it takes a whole number from %1$d to %2$d"
 msgstr "нужно целое число от %1$d до %2$d"

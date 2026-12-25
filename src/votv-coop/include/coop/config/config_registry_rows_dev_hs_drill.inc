@@ -20,7 +20,8 @@ CFG_FLAG(hs_drill_host, "hs_drill_host", "dev", false, "VOTVCOOP_HS_DRILL_HOST",
     "(ui/host_session_settings), whose values are the net.lobby_* rows. PASS when the intent is consumed and `rig: READY hosting` follows, FAIL the moment it is "
     "dropped. With net.lobby_hosting automatic, net.lobby_listed on and the master down, the same walk is the dead-master arm.")
 CFG_FLAG(hs_drill_port, "hs_drill_port", "dev", false, "VOTVCOOP_HS_DRILL_PORT",
-    "With hs_drill_host: after the window's key steps the drill types a password, unticks Show in the server browser and erases the "
+    "With hs_drill_host: after the window's key steps the drill reads the line naming the save and the player limit, then types "
+    "blanks in the password box (which ask no password), types a password, unticks Show in the server browser and erases the "
     "password, and reads the line under the answers after each: it must say who can join the game they make, and for an Open port "
     "game (net.lobby_hosting direct) name net.port. A picture of each in coop-screenshots. Then the hidden game is hosted and its "
     "open port judged. An Open port run sets net.port off the default (mp.py --port); on the default the drill is INVALID. The "
@@ -55,7 +56,8 @@ CFG_FLAG(hs_drill_expect_fallback, "hs_drill_expect_fallback", "dev", false, "VO
     "`rig: READY hosting`, and a run where it never came is FAIL. Run it with net.lobby_listed on, net.lobby_hosting automatic and "
     "net.master_custom naming nothing that answers. Changes no setting.")
 CFG_FLAG(hs_drill_relay, "hs_drill_relay", "dev", false, "VOTVCOOP_HS_DRILL_RELAY",
-    "With hs_drill_host: the dead-master arm under Always use the relay. PASS when the start is refused with the relay's own reason, "
+    "With hs_drill_host: the dead-master arm under Always use the relay. PASS when the start is refused with the relay's own "
+    "reason and the way back to hosting, "
     "no session hosts and no announce is kept; `rig: READY hosting` is FAIL. Run it with net.online_services on, net.ice relay, net.lobby_hosting "
     "auto and net.master_custom naming nothing that answers. Changes no setting.")
 CFG_FLAG(hs_drill_relay_red, "hs_drill_relay_red", "dev", false, "VOTVCOOP_HS_DRILL_RELAY_RED",

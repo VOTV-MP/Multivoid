@@ -143,7 +143,8 @@ const char* StepWaits(Step s) {
 }
 
 enum class Mode {
-    Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Pictures, Nameplates, MenuLine, Server, GuestRules, Page, Chat, ChatEditor
+    Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Pictures, Nameplates, MenuLine, Server, GuestRules, Page, Chat,
+    ChatEditor, Refused
 };
 
 Mode ModeNow() {
@@ -153,7 +154,7 @@ Mode ModeNow() {
              : v == "binds_pause" ? Mode::BindsPause : v == "profile" ? Mode::Profile : v == "headers" ? Mode::Headers
              : v == "pictures" ? Mode::Pictures : v == "nameplates" ? Mode::Nameplates : v == "menuline" ? Mode::MenuLine
              : v == "server" ? Mode::Server : v == "guestrules" ? Mode::GuestRules : v == "page" ? Mode::Page : v == "chat" ? Mode::Chat
-             : v == "chateditor" ? Mode::ChatEditor : Mode::Off;
+             : v == "chateditor" ? Mode::ChatEditor : v == "refused" ? Mode::Refused : Mode::Off;
     }();
     return m;
 }
@@ -723,6 +724,10 @@ void OnFrameTail(coop::net::Session* session) {
         detail::page_arm::OnFrameTail();
         return;
     }
+    if (mode == Mode::Refused) {
+        detail::refused::OnFrameTail();
+        return;
+    }
     if (mode == Mode::MenuLine) {
         detail::menuline::OnFrameTail();
         return;
@@ -751,6 +756,7 @@ RedArm RedNow() {
              : v == "chat_apply_off" ? RedArm::ChatApplyOff
              : v == "chat_editor_check_off" ? RedArm::ChatEditorCheckOff
              : v == "page_stays" ? RedArm::PageStays
+             : v == "refused_silent" ? RedArm::RefusedSilent
              : RedArm::Off;
     }();
     return r;

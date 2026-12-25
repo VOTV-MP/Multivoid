@@ -422,11 +422,11 @@ int NameplatePreviewHealth() {
 }
 
 
-bool DevNameplatePick(const coop::config_registry::Row* row, const std::string& token) {
+bool DevNameplatePick(const coop::config_registry::Row* row, const std::string& token, size_t nth) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row) {
+        if (entries[i].row == row && nth-- == 0) {
             detail::FillToken(i, token);
             detail::OnChange(i);
             return true;

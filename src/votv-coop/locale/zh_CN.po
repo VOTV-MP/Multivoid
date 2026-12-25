@@ -327,7 +327,7 @@ msgstr "%1$s 触发了事件 %2$s"
 msgid "%1$s triggered the event %2$s %3$d times"
 msgstr "%1$s 触发了事件 %2$s %3$d 次"
 
-#: src/ui/mod_settings/mod_settings_stage.cpp
+#: src/coop/dev/mod_settings_drill_refused.cpp src/ui/mod_settings/mod_settings_stage.cpp
 #, c-format
 msgid "%1$s was not changed: %2$s"
 msgstr "“%1$s”未更改：%2$s"
@@ -2219,7 +2219,7 @@ msgstr "名称"
 msgid "Name colour"
 msgstr "名字颜色"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
+#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/mod_settings_drill_refused.cpp
 msgid "Name colour, exact (#RRGGBB)"
 msgstr "名字颜色，精确值（#RRGGBB）"
 
@@ -2549,7 +2549,7 @@ msgstr "在线服务已关闭，因此无法开始这局游戏。请在此开启
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr "在线服务已关闭。要使用中继，请在“设置 > 多人游戏：连接 > 在线服务”中开启。"
 
-#: src/ui/services_turn_on.cpp
+#: src/coop/dev/turn_on_drill.cpp src/ui/services_turn_on.cpp
 msgid "Online services are on until you close the game: the settings file could not be written."
 msgstr "在线服务会保持开启，直到你关闭游戏：设置文件无法写入。"
 
@@ -2754,7 +2754,7 @@ msgstr "点数"
 msgid "Popup"
 msgstr "弹出提示"
 
-#: include/coop/config/config_registry_rows.inc
+#: include/coop/config/config_registry_rows.inc src/coop/dev/mod_settings_drill_refused.cpp
 msgid "Port (UDP)"
 msgstr "端口（UDP）"
 
@@ -2957,7 +2957,7 @@ msgstr "保存报告"
 msgid "Save the file as UTF-8 and start the game again."
 msgstr "请将文件另存为 UTF-8，然后重新启动游戏。"
 
-#: src/ui/host_session_settings_build.cpp
+#: src/coop/dev/hs_drill_window.cpp src/ui/host_session_settings_build.cpp
 #, c-format
 msgid "Save: %1$s. Up to %2$d players, you included."
 msgstr "存档：%1$s。最多 %2$d 名玩家（包括你）。"
@@ -4268,7 +4268,7 @@ msgstr "整理会把未使用的行变成注释。"
 msgid "Time speeds up while sleeping"
 msgstr "睡觉时时间加速"
 
-#: src/coop/session/host_state.cpp
+#: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "要再次创建游戏，请返回主菜单，打开“开始游戏”，然后点击“用这个存档创建多人游戏”。"
 
@@ -5143,11 +5143,11 @@ msgstr "房主"
 msgid "it cannot be empty"
 msgstr "不能为空"
 
-#: src/ui/mod_settings/mod_settings_stage.cpp
+#: src/coop/dev/mod_settings_drill_refused.cpp src/ui/mod_settings/mod_settings_stage.cpp
 msgid "it takes a colour such as #FFA500"
 msgstr "需要填写颜色代码，例如 #FFA500"
 
-#: src/ui/mod_settings/mod_settings_stage.cpp
+#: src/coop/dev/mod_settings_drill_refused.cpp src/ui/mod_settings/mod_settings_stage.cpp
 #, c-format
 msgid "it takes a whole number from %1$d to %2$d"
 msgstr "需要填写 %1$d 到 %2$d 之间的整数"

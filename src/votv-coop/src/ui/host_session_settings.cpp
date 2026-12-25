@@ -7,6 +7,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/hs_drill.h"          // the drill's red-arm seam
+#include "coop/dev/turn_on_drill.h"     // and the Turn on drill's
 #include "coop/net/lobby_announcer.h"   // whether the chosen server list gives join codes
 #include "coop/net/master_slots.h"      // whether Online services hold the chosen server list back
 #include "coop/net/online_services.h"   // and the change of that switch
@@ -40,6 +41,7 @@ void* g_backBtn  = nullptr;
 void* g_hostBtn  = nullptr;
 void* g_turnOnBtn = nullptr;
 void* g_status   = nullptr;
+void* g_saveLine = nullptr;
 void* g_listedBtn  = nullptr;
 void* g_listedImage = nullptr;
 bool  g_direct = false;
@@ -55,6 +57,7 @@ void ReleaseScreen() {
     g_listedBtn = nullptr;
     g_listedImage = nullptr;
     g_status = nullptr;
+    g_saveLine = nullptr;
 }
 }  // namespace detail
 
@@ -165,8 +168,9 @@ void OnServicesChanged() {
 // The Turn on press writes the switch on; the change itself arrives at OnServicesChanged, and what the press said is kept
 // for the line that change repaints. A press that failed stays red: no change follows it.
 void TurnOn() {
-    g_turnOnSaid = ui::services_turn_on::Press();
-    if (g_turnOnSaid) SetStatus(Wide(l10n::T(g_turnOnSaid)), kBad);
+    const char* const said = ui::services_turn_on::Press();
+    g_turnOnSaid = coop::dev::turn_on_drill::NoteLost() ? nullptr : said;   // the drill's red keeps nothing
+    if (said) SetStatus(Wide(l10n::T(said)), kBad);
 }
 
 // The notice sink (host_notice::SetWindowSink): while the window is open an outcome of hosting reads on its status line.
@@ -423,5 +427,7 @@ void* ListedButton() { return g_listedBtn; }
 bool OpenPortGame() { return g_surface.valid() && g_direct; }
 
 void* StatusText() { return g_status; }
+
+void* SaveLineText() { return g_saveLine; }
 
 }  // namespace ui::host_session_settings
