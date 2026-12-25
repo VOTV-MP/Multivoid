@@ -66,10 +66,11 @@ Host at the right). It is built when the bar is clicked and released with a leve
 Escape or Enter in a text box only leaves the box and keeps its text; with no box focused Escape is Back and Enter does
 nothing, so only the Host button hosts:
 
-- Session name, which the server list shows; empty means the player's name and "'s game".
+- Session name, which the server list shows; empty means the player's name and "'s game", or "Multivoid game" with
+  Show my name in server lists off `[?]`.
 - Who may join: Anyone or Password, with the password field.
 - Show in the server browser, a choice only for an Open port game; an Automatic game is always listed, since the
-  server list is how friends find it. Not listed is not unregistered: the game still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so a friend with the join code can join `[?]`. With Online services off nothing registers.
+  server list is how friends find it. Not listed is not unregistered: the game still registers your address, the game's name and version, and how many are playing (not who) with the server list, so a friend with the join code can join `[?]`. With Online services off nothing registers.
 - Hosted with: Automatic, where the server list introduces friends with no setup, or Open port, where friends
   connect straight to a forwarded port.
 - Port to open: the UDP port (`net.port`) an Open port game listens on, as plain text the window never writes; for
@@ -311,18 +312,18 @@ closes the screen `[V]`.
 The mod's own settings are rows of the game's own Settings screen (`ui/mod_settings`), on a page of their own: a Multiplayer
 button beside Hide all, Language and Binds swaps the game's list for ours in the same window, and reads "Game settings" there
 to swap back; every opening of Settings starts at the game's list, while staged values, folded sections and scroll places
-survive a swap `[?]`. They stand in ten sections, by
+survive a swap `[?]`. Hide all on our page folds our sections while any stands open, else opens them `[?]`. They
+stand in ten sections, by
 subject `[?]`: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex,
-whether server lists show your name), Connection (online services, your address, custom server list),
+whether your own name shows above your head, whether server lists show your name; while the server denies this player hiding their nameplate, it opens with a line saying so), Connection (online services, your address, custom server list),
 Hosting and Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
 Custom content (with a button that forgets the remembered servers, after a dialog asks), Voice chat (with the host's voice range), Interface (the chat's
 text size, network stats, language, the two Hide rows), Messages (where each kind of system line shows, and the host's five switches),
 Nameplates (a style: Off, Minimal, HUD stats (the default),
 Terminal, Classic bar or Custom `[?]`; the twelve Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, away mark, chat bubble, backdrop) open only while the style is Custom and show the shown style's
-values while closed; a Size row for the plates in every style `[?]`; a Copy to Custom row starts Custom from the style shown; whether your own name shows above your head is the
-last row; an enlarged preview plate under the rows follows every change before Apply; while the server denies this player
-hiding their nameplate, the section opens with a line saying so `[?]`), and Help (the other
+values while closed; a Size row for the plates in every style `[?]`; a Copy to Custom row starts Custom from the style shown;
+an enlarged preview plate under the rows follows every change before Apply), and Help (the other
 mods of the game with their versions, a row hidden with none, a button that opens the report window, and a button that
 shows `multivoid.ini` in its folder) `[?]`. A setting says where a player changes it at
 its definition (`coop/config/config_registry_rows.inc`), and `.github/ci/settings_rows_gate.py` holds that every product row
@@ -337,7 +338,7 @@ these rows: a drop-down is as wide as its widest choice, at least the game's own
 Reset are followed by process-event observers on their widget-delegate handlers, with no script-gate hold `[?]` (the Binds screen
 below is the one exception). The game's model
 is kept: a change is staged, Apply writes every staged value through the row's own config writer, Back and a new press drop it,
-and Reset sends every row to its default except the text rows (name, master address, exact colour), the skin, the colour preset and the nameplate Custom rows (Reset sets the style back to HUD stats), which keep what the player chose. The skin row is the
+and Reset sends every row to its default except the text rows (name, master address, exact colour), the skin, the colour preset, the nameplate Custom rows (Reset sets the style back to HUD stats) and Show my name above my head, Show my name in server lists, Online services, Your address and Voice chat, which keep what the player chose. The skin row is the
 game slot's button page: a picture of the skin (drawn from the skin on the preview mannequin and kept in the mod's data folder) beside its name, and
 a click opens the kit's picture list; the pictures bake one a tick only while the Profile section is on screen `[?]`. A
 row's description says when it applies at the next launch. The game's own settings are never written by these rows `[?]`. The rig
