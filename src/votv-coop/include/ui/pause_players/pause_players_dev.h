@@ -51,6 +51,11 @@ uint16_t OpenPort();
 std::wstring PortLine();
 void* PortCopyButton();
 
+// The password line: its Change button (ui/host_access_window) and its value as the widget reads, empty while the line is not
+// shown.
+void* PasswordChangeButton();
+std::wstring PasswordLine();
+
 // What reads on screen is a button's tint times its label's colour: the live values of Help & Info's button (button_Help,
 // tex_btnhelp) and of the Players button and its label, each colour as r, g, b, a, the label's use rule beside it.
 struct HighlightView {

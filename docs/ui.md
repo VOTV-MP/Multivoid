@@ -263,7 +263,10 @@ on the nearest safe floor, and the line under the buttons says whether it did `[
 (`ui/moderation_window`) `[?]`; the crematorium takes a second press. Each acts through the same command line a typed command would
 (`tp #<n>`, `tphere #<n>`, `kick #<n>`, `ban` or `banid`, `cremate #<n>`), and the host's reply shows under the buttons.
 Another player's volume and a mute for you alone are on the details. The host also sees the join code, masked, with
-Show, Copy and New code, and a switch for whether the game is listed `[?]`. While the game listens on a port (Open port,
+Show, Copy and New code, and a switch for whether the game is listed `[?]`. Under the code the host reads the password the
+running game asks for, `none` or a mask, with Show and Copy while there is one, and **Change**: its window holds the
+password in a masked box, and Save takes effect for the next player who joins and is kept for the next hosting; an empty
+box asks nobody, and players already in the game stay (`ui/host_access_window`, `coop/session/host_access`) `[?]`. While the game listens on a port (Open port,
 or Automatic fallen back to hosting by address) the host also reads the port to open, with a Copy that puts the number
 alone on the clipboard and, unlike the code's, leaves it there `[?]`.
 
@@ -473,6 +476,6 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the report window | `ui/bug_report_window`, `coop/bug_report` |
 | the HUD | `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format` |
 | the video camera's hint row | `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
-| the Players page | the `ui/pause_players/` folder (the page, its model, the cards of its windowed list, action band, details, status lines and the host's record tabs), `coop/input/clipboard` |
+| the Players page | the `ui/pause_players/` folder (the page, its model, the cards of its windowed list, action band, details, status lines and the host's record tabs), `ui/host_access_window`, `coop/session/host_access`, `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |
 | tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`), the network stats drill (`netstats_drill`, two players) and the voice lines drill (`voice_lines_drill`, two players) |

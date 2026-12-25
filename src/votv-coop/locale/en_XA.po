@@ -907,6 +907,9 @@ msgstr "[[Cannot sit]]"
 msgid "Careful"
 msgstr "[[Careful]]"
 
+msgid "Change"
+msgstr "[[Change]]"
+
 msgid "Change the co-op rules"
 msgstr "[[Change the co-op rules]]"
 
@@ -1239,6 +1242,9 @@ msgstr "[[Emoji: click one to add it, or type : and a name]]"
 
 msgid "Empty it before putting it in a shared container."
 msgstr "[[Empty it before putting it in a shared container.]]"
+
+msgid "Empty: nobody is asked for a password."
+msgstr "[[Empty: nobody is asked for a password.]]"
 
 msgid "Enter = send"
 msgstr "[[Enter = send]]"
@@ -2046,6 +2052,15 @@ msgstr "[[Password]]"
 msgid "Password  (leave empty if the server has none)"
 msgstr "[[Password  (leave empty if the server has none)]]"
 
+msgid "Password changed."
+msgstr "[[Password changed.]]"
+
+msgid "Password removed."
+msgstr "[[Password removed.]]"
+
+msgid "Password:"
+msgstr "[[Password:]]"
+
 msgid "Physics"
 msgstr "[[Physics]]"
 
@@ -2106,6 +2121,9 @@ msgstr "[[Players]]"
 #, c-format
 msgid "Players (%1$d/%2$d)"
 msgstr "[[Players (%1$d/%2$d)]]"
+
+msgid "Players already in the game stay."
+msgstr "[[Players already in the game stay.]]"
 
 msgid "Players get this when you press Apply in Settings."
 msgstr "[[Players get this when you press Apply in Settings.]]"
@@ -2694,6 +2712,9 @@ msgstr "[[The ban file has entries this version cannot read, so bans made now la
 
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "[[The base power cuts out, then fluorescent tubes fall from above.]]"
+
+msgid "The change holds until you close the game: the settings file could not be written."
+msgstr "[[The change holds until you close the game: the settings file could not be written.]]"
 
 msgid "The chat's channels could not be saved."
 msgstr "[[The chat's channels could not be saved.]]"
@@ -4189,6 +4210,10 @@ msgid "Replace"
 msgstr "[[Replace]]"
 
 msgctxt "button"
+msgid "Save"
+msgstr "[[Save]]"
+
+msgctxt "button"
 msgid "Turn on"
 msgstr "[[Turn on]]"
 
@@ -4303,6 +4328,10 @@ msgstr "[[Public]]"
 msgctxt "one player"
 msgid "Banned"
 msgstr "[[Banned]]"
+
+msgctxt "password line"
+msgid "none"
+msgstr "[[none]]"
 
 msgctxt "players page button"
 msgid "Custom content"

@@ -2,9 +2,9 @@
 //
 // A user widget whose overlay holds two things: the list panel's column (a framed box over Back's band, centred on the
 // screen) and the details column, a box of the same size that sits at the panel's right edge. A host's panel is taller and
-// starts with the tabs: its Playing tab is what a guest's panel holds, one card shorter, and the record lists take its place
-// on the other two (ui/pause_players/pause_players_sizes.h). The donors are the browser's: the fill and Back from
-// ui_saveSlots_C, the scroll bar and the frame from ui_settings_C.
+// starts with the tabs: its Playing tab is what a guest's panel holds, two cards shorter, with a host's own lines under
+// it, and the record lists take its place on the other two (ui/pause_players/pause_players_sizes.h). The donors are the
+// browser's: the fill and Back from ui_saveSlots_C, the scroll bar and the frame from ui_settings_C.
 
 #include "ui/pause_players/pause_players.h"
 

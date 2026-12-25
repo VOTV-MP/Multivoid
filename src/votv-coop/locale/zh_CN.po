@@ -1006,7 +1006,7 @@ msgstr "自动"
 msgid "Away mark"
 msgstr "暂离图标"
 
-#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "返回"
 
@@ -1146,6 +1146,10 @@ msgstr "无法坐下"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr "小心"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Change"
+msgstr "更改"
 
 #: include/coop/permissions/rights_lines.h
 msgid "Change the co-op rules"
@@ -1586,6 +1590,10 @@ msgstr "表情符号：点一个添加，或输入 : 加名称"
 msgid "Empty it before putting it in a shared container."
 msgstr "放进共用容器之前，请先把它清空。"
 
+#: src/ui/host_access_window.cpp
+msgid "Empty: nobody is asked for a password."
+msgstr "留空则任何人无需密码即可加入。"
+
 #: src/ui/chat/chat_bar.cpp
 msgid "Enter = send"
 msgstr "Enter = 发送"
@@ -1836,7 +1844,7 @@ msgstr "隐藏"
 msgid "Hidden, a number, a number only when hurt, ten sticks, or a bar."
 msgstr "隐藏、数字、仅受伤时显示数字、十根短条或血条。"
 
-#: src/ui/pause_players/pause_players_status.cpp
+#: src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Hide"
 msgstr "隐藏"
 
@@ -2637,13 +2645,25 @@ msgstr "其他玩家看到的是方块，而不是你的模型“%1$s”：%2$s�
 msgid "Own colour"
 msgstr "自选颜色"
 
-#: src/ui/browser_input_screens.cpp src/ui/host_session_settings_build.cpp
+#: src/ui/browser_input_screens.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp
 msgid "Password"
 msgstr "密码"
 
 #: src/ui/browser_input_screens.cpp
 msgid "Password  (leave empty if the server has none)"
 msgstr "密码（服务器没设密码就留空）"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Password changed."
+msgstr "密码已更改。"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Password removed."
+msgstr "密码已移除。"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Password:"
+msgstr "密码："
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Physics"
@@ -2725,6 +2745,10 @@ msgstr "玩家"
 #, c-format
 msgid "Players (%1$d/%2$d)"
 msgstr "玩家（%1$d/%2$d）"
+
+#: src/ui/host_access_window.cpp
+msgid "Players already in the game stay."
+msgstr "已在游戏中的玩家不受影响。"
 
 #: src/ui/chat/chat_editor.cpp
 msgid "Players get this when you press Apply in Settings."
@@ -3088,7 +3112,7 @@ msgstr "设置 > 多人游戏：连接 > 自定义服务器列表"
 msgid "Settings file"
 msgstr "设置文件"
 
-#: src/ui/content_offer_dialog.cpp src/ui/pause_players/pause_players_status.cpp
+#: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
 msgstr "显示"
 
@@ -3505,6 +3529,10 @@ msgstr "封禁文件里有这个版本读不了的条目，所以现在添加的
 #: src/coop/dev/event_trigger.cpp
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "基地停电，随后有荧光灯管从上方掉落。"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "The change holds until you close the game: the settings file could not be written."
+msgstr "设置文件无法写入，因此此更改只保留到你关闭游戏为止。"
 
 #: src/coop/server_profile/chat_choice.cpp src/ui/mod_settings/mod_settings_stage.cpp
 msgid "The chat's channels could not be saved."
@@ -5466,6 +5494,11 @@ msgctxt "button"
 msgid "Replace"
 msgstr "替换"
 
+#: src/ui/host_access_window.cpp
+msgctxt "button"
+msgid "Save"
+msgstr "保存"
+
 #: src/ui/host_session_settings_build.cpp src/ui/server_browser_actions.cpp
 msgctxt "button"
 msgid "Turn on"
@@ -5551,7 +5584,7 @@ msgctxt "downloaded files"
 msgid "Clear"
 msgstr "清除"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings_build.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "(none)"
 msgstr "（无）"
@@ -5610,6 +5643,11 @@ msgstr "公开"
 msgctxt "one player"
 msgid "Banned"
 msgstr "已封禁"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgctxt "password line"
+msgid "none"
+msgstr "无"
 
 #: src/ui/pause_players/pause_players.cpp src/ui/pause_players/pause_players_page.cpp
 msgctxt "players page button"

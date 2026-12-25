@@ -92,4 +92,8 @@ void SetText(Field* f, const std::string& utf8);
 // The placeholder drawn while the box is empty, when what it says is not known at Create.
 void SetHint(Field* f, const std::string& utf8);
 
+// Masks or unmasks what a box of one line shows, on the standing box too; its text is kept. False, and nothing changes,
+// when the box is gone, is a box of several lines, or the engine's call did not resolve.
+bool SetMasked(Field* f, bool masked);
+
 }  // namespace ui::native_text_field

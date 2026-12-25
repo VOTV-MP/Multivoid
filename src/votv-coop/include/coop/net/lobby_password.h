@@ -58,6 +58,10 @@ bool ComputeTag(const std::array<uint8_t, 32>& key, const peer_identity::PubKey&
 // used.
 bool TagsEqual(const Tag& a, const Tag& b);
 
+// What a host's password box asks: its text as typed, or none when it holds only blanks. Blanks around a real password stay,
+// since a joiner types what the host typed.
+std::string FromBox(std::string typed);
+
 // The selftest, run beside the identity and admission ones. It drives the real derivation and
 // the real comparison, and its arms are the ones no LAN drill can stage: the same password
 // under two host keys must not collide, a one-character difference must not collide, an empty

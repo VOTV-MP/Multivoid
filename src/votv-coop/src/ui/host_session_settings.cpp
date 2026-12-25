@@ -9,6 +9,7 @@
 #include "coop/dev/hs_drill.h"          // the drill's red-arm seam
 #include "coop/dev/turn_on_drill.h"     // and the Turn on drill's
 #include "coop/net/lobby_announcer.h"   // whether the chosen server list gives join codes
+#include "coop/net/lobby_password.h"    // what a password box asks
 #include "coop/net/master_slots.h"      // whether Online services hold the chosen server list back
 #include "coop/net/online_services.h"   // and the change of that switch
 #include "coop/net/protocol.h"          // kDefaultPort, for the drill's red
@@ -119,13 +120,8 @@ void SetStatus(const std::wstring& t, const FLinearColor& col) {
 // Whether Online services hold the chosen server list back: only an unlisted Open port game can start then (host_start).
 bool HeldBack() { return coop::net::master_slots::ServicesOffFor(coop::net::master_slots::Selected().url); }
 
-// The password as the answers read it: what the box holds, or none when it holds only blanks. Blanks around a real one stay,
-// since a joiner types what the host typed.
-std::string Password() {
-    std::string pw = TF::Text(g_pwField);
-    if (pw.find_first_not_of(" \t") == std::string::npos) pw.clear();
-    return pw;
-}
+// The password as the answers read it.
+std::string Password() { return coop::net::lobby_password::FromBox(TF::Text(g_pwField)); }
 
 // Who can join the game these answers make, and how, in the words of the player who is about to host it.
 std::string WhoCanJoin() {

@@ -367,6 +367,18 @@ void SetHint(Field* f, const std::string& utf8) {
     CallText(Edit(f), L"SetHintText", T::FromUtf8Lossy(utf8.data(), utf8.size()));
 }
 
+bool SetMasked(Field* f, bool masked) {
+    void* const edit = Edit(f);
+    if (!edit || f->multiLine) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(edit), L"SetIsPassword");
+    if (fn) {
+        ue_wrap::ParamFrame frame(fn);
+        if (frame.Set<bool>(L"bIsPassword", masked) && ue_wrap::Call(edit, frame)) return true;
+    }
+    UE_LOGE("[native_text_field] SetIsPassword did not run -- a text box keeps its mask as it was");
+    return false;
+}
+
 void SetOnSubmit(Field* f, Callback cb, void* ctx) {
     if (!f) return;
     if (f->multiLine) {

@@ -73,6 +73,11 @@ static bool DeriveKeyAt(const std::string& password, const peer_identity::PubKey
     return true;
 }
 
+std::string FromBox(std::string typed) {
+    if (typed.find_first_not_of(" \t") == std::string::npos) typed.clear();
+    return typed;
+}
+
 bool DeriveKey(const std::string& password, const peer_identity::PubKey& hostPub,
                std::array<uint8_t, 32>& outKey) {
     return DeriveKeyAt(password, hostPub, kIterations, outKey);
@@ -193,6 +198,9 @@ bool RunSelftest() {
 
     check(ComputeTag(kOther, hostA, client, nonce1, tOtherKey), "the tag under a wrong key");
     check(!TagsEqual(t1, tOtherKey), "a wrong password must NOT produce the right tag");
+
+    check(FromBox(" \t ").empty() && FromBox("").empty(), "a box of blanks asks no password");
+    check(FromBox(" a b ") == " a b ", "blanks around a real password stay");
 
     if (pass == total)
         UE_LOGI("lobby_password selftest: ALL PASS (%d checks)", total);

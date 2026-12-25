@@ -1012,7 +1012,7 @@ msgstr ""
 msgid "Away mark"
 msgstr ""
 
-#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr ""
 
@@ -1148,6 +1148,10 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Change"
 msgstr ""
 
 #: include/coop/permissions/rights_lines.h
@@ -1589,6 +1593,10 @@ msgstr ""
 msgid "Empty it before putting it in a shared container."
 msgstr ""
 
+#: src/ui/host_access_window.cpp
+msgid "Empty: nobody is asked for a password."
+msgstr ""
+
 #: src/ui/chat/chat_bar.cpp
 msgid "Enter = send"
 msgstr ""
@@ -1834,7 +1842,7 @@ msgstr ""
 msgid "Hidden, a number, a number only when hurt, ten sticks, or a bar."
 msgstr ""
 
-#: src/ui/pause_players/pause_players_status.cpp
+#: src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Hide"
 msgstr ""
 
@@ -2623,12 +2631,24 @@ msgstr ""
 msgid "Own colour"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp src/ui/host_session_settings_build.cpp
+#: src/ui/browser_input_screens.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp
 msgid "Password"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp
 msgid "Password  (leave empty if the server has none)"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Password changed."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Password removed."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Password:"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -2710,6 +2730,10 @@ msgstr ""
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "Players (%1$d/%2$d)"
+msgstr ""
+
+#: src/ui/host_access_window.cpp
+msgid "Players already in the game stay."
 msgstr ""
 
 #: src/ui/chat/chat_editor.cpp
@@ -3073,7 +3097,7 @@ msgstr ""
 msgid "Settings file"
 msgstr ""
 
-#: src/ui/content_offer_dialog.cpp src/ui/pause_players/pause_players_status.cpp
+#: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
 msgstr ""
 
@@ -3489,6 +3513,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The base power cuts out, then fluorescent tubes fall from above."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "The change holds until you close the game: the settings file could not be written."
 msgstr ""
 
 #: src/coop/server_profile/chat_choice.cpp src/ui/mod_settings/mod_settings_stage.cpp
@@ -5446,6 +5474,11 @@ msgctxt "button"
 msgid "Replace"
 msgstr ""
 
+#: src/ui/host_access_window.cpp
+msgctxt "button"
+msgid "Save"
+msgstr ""
+
 #: src/ui/host_session_settings_build.cpp src/ui/server_browser_actions.cpp
 msgctxt "button"
 msgid "Turn on"
@@ -5531,7 +5564,7 @@ msgctxt "downloaded files"
 msgid "Clear"
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings_build.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "(none)"
 msgstr ""
@@ -5589,6 +5622,11 @@ msgstr ""
 #: src/ui/pause_players/pause_players_records.cpp
 msgctxt "one player"
 msgid "Banned"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgctxt "password line"
+msgid "none"
 msgstr ""
 
 #: src/ui/pause_players/pause_players.cpp src/ui/pause_players/pause_players_page.cpp

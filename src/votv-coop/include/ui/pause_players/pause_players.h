@@ -85,7 +85,8 @@ std::wstring BandLabelNow(int which);  // [dev] a band button's label as the wid
 void ReplyOpen();             // registers the reply observer (per open)
 void ReplyClose();
 
-// ui/pause_players/pause_players_status.cpp: the count line, the listed toggle, the join code line, the port line.
+// ui/pause_players/pause_players_status.cpp: the count line, the listed toggle, the join code line, the password line, the
+// port line.
 bool BuildStatus(void* column, void* donorBtn);
 void StatusRefresh();
 void StatusClose();           // the close work: the Copy label is restored
@@ -108,6 +109,8 @@ bool JoinCodeIsNow(const std::string& code);   // [dev] the page holds this code
 uint16_t OpenPortNow();               // [dev] the stored open port, 0 with none
 std::wstring PortTextNow();           // [dev] the port line's value as the widget holds it, empty while the line is not shown
 void* PortCopyButtonNow();            // [dev]
+void* PasswordChangeButtonNow();      // [dev]
+std::wstring PasswordTextNow();       // [dev] the password line's value as the widget holds it, empty while it is not shown
 std::wstring CountTextNow();          // [dev] the count line as the widget holds it
 
 // ui/pause_players/pause_players_details.cpp: the details column's content, the voice volume and mute.

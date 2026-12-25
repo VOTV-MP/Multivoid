@@ -1028,7 +1028,7 @@ msgstr "Автоматически"
 msgid "Away mark"
 msgstr "Значок «отвлёкся»"
 
-#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "Назад"
 
@@ -1168,6 +1168,10 @@ msgstr "Нельзя сесть"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr "Осторожно"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Change"
+msgstr "Изменить"
 
 #: include/coop/permissions/rights_lines.h
 msgid "Change the co-op rules"
@@ -1608,6 +1612,10 @@ msgstr "Эмодзи: щёлкните, чтобы добавить, или вв
 msgid "Empty it before putting it in a shared container."
 msgstr "Опустошите его, прежде чем класть в общий контейнер."
 
+#: src/ui/host_access_window.cpp
+msgid "Empty: nobody is asked for a password."
+msgstr "Если оставить поле пустым, пароль не потребуется."
+
 #: src/ui/chat/chat_bar.cpp
 msgid "Enter = send"
 msgstr "Enter = отправить"
@@ -1860,7 +1868,7 @@ msgstr "Скрыто"
 msgid "Hidden, a number, a number only when hurt, ten sticks, or a bar."
 msgstr "Скрыто, число, число только при ранении, десять палочек или полоса."
 
-#: src/ui/pause_players/pause_players_status.cpp
+#: src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Hide"
 msgstr "Скрыть"
 
@@ -2661,13 +2669,25 @@ msgstr "Другие игроки видят ящик вместо вашей м
 msgid "Own colour"
 msgstr "Свой цвет"
 
-#: src/ui/browser_input_screens.cpp src/ui/host_session_settings_build.cpp
+#: src/ui/browser_input_screens.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp
 msgid "Password"
 msgstr "Пароль"
 
 #: src/ui/browser_input_screens.cpp
 msgid "Password  (leave empty if the server has none)"
 msgstr "Пароль  (оставьте пустым, если на сервере его нет)"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Password changed."
+msgstr "Пароль изменён."
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Password removed."
+msgstr "Пароль убран."
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Password:"
+msgstr "Пароль:"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Physics"
@@ -2749,6 +2769,10 @@ msgstr "Игроки"
 #, c-format
 msgid "Players (%1$d/%2$d)"
 msgstr "Игроки (%1$d/%2$d)"
+
+#: src/ui/host_access_window.cpp
+msgid "Players already in the game stay."
+msgstr "Тех, кто уже в игре, это не отключит."
 
 #: src/ui/chat/chat_editor.cpp
 msgid "Players get this when you press Apply in Settings."
@@ -3112,7 +3136,7 @@ msgstr "Настройки > Мультиплеер: Подключение > С
 msgid "Settings file"
 msgstr "Файл настроек"
 
-#: src/ui/content_offer_dialog.cpp src/ui/pause_players/pause_players_status.cpp
+#: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
 msgstr "Показать"
 
@@ -3529,6 +3553,10 @@ msgstr "В файле банов есть записи, которые эта в
 #: src/coop/dev/event_trigger.cpp
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "На базе пропадает электричество, затем сверху падают люминесцентные лампы."
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "The change holds until you close the game: the settings file could not be written."
+msgstr "Не удалось записать файл настроек, поэтому изменение будет действовать только до закрытия игры."
 
 #: src/coop/server_profile/chat_choice.cpp src/ui/mod_settings/mod_settings_stage.cpp
 msgid "The chat's channels could not be saved."
@@ -5494,6 +5522,11 @@ msgctxt "button"
 msgid "Replace"
 msgstr "Заменить"
 
+#: src/ui/host_access_window.cpp
+msgctxt "button"
+msgid "Save"
+msgstr "Сохранить"
+
 #: src/ui/host_session_settings_build.cpp src/ui/server_browser_actions.cpp
 msgctxt "button"
 msgid "Turn on"
@@ -5579,7 +5612,7 @@ msgctxt "downloaded files"
 msgid "Clear"
 msgstr "Очистить"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings_build.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "(none)"
 msgstr "(нет)"
@@ -5638,6 +5671,11 @@ msgstr "Публичные"
 msgctxt "one player"
 msgid "Banned"
 msgstr "Забанен"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgctxt "password line"
+msgid "none"
+msgstr "нет"
 
 #: src/ui/pause_players/pause_players.cpp src/ui/pause_players/pause_players_page.cpp
 msgctxt "players page button"

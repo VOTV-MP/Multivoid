@@ -1,20 +1,25 @@
 // ui/pause_players/pause_players_status.cpp -- the Players page's status lines under the band. See ui/pause_players/pause_players.h.
 //
 // Line 1: the player count and, for the host, the "Show in server browser" toggle. Line 2, host only: the join code, masked by
-// default, with Show, Copy and New code. Line 3, a host whose game listens on a port: the port to open in the router, with Copy.
-// The two are one stored value (SetJoinCode) applied at each build and open; no character of a code reaches a log line. The
-// reply line under these is the band's.
+// default, with Show, Copy and New code. Line 3, host only, while the game runs: the password, masked, with Show and Copy
+// while there is one, and Change (ui/host_access_window). Line 4, a host whose game listens on a port: the port to open in the
+// router, with Copy. The code and the port are one stored value (SetJoinCode) applied at each build and open; the password is
+// read from the running game at each refresh and kept nowhere here. No character of a code or a password reaches a log line.
+// The reply line under these is the band's.
 
 #include "ui/pause_players/pause_players.h"
 #include "ui/pause_players/pause_players_sizes.h"
 
 #include "coop/input/clipboard.h"
+#include "coop/session/host_access.h"
 #include "coop/session/host_state.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/host_access_window.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
+#include "ui/native_window_frame.h"
 #include "ui/pause_players/pause_players_code.h"
 #include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_model.h"
@@ -27,6 +32,7 @@
 #include "ue_wrap/engine/widget_state.h"
 
 #include <cstdio>
+#include <optional>
 #include <string>
 
 namespace ui::pause_players {
@@ -38,13 +44,19 @@ namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace NR = ui::native_screen_rows;
 namespace WC = ue_wrap::widget_click;
+namespace WF = ui::native_window_frame;
 namespace M  = ui::pause_players::model;
 namespace CB = coop::input::clipboard;
 
 constexpr float kSmallBtnH = 24.f;
+constexpr float kPassMaxW = 170.f;   // a long password shown wraps here, so its line's buttons stay in the panel
+// A password of more characters than this is cut on the line, so it keeps to three wrapped lines and the page's lines stay
+// in its frame; Copy gives it whole and the window's box holds it.
+constexpr size_t kPassShownMax = 48;
 
-JoinCodeView g_view;            // the stored code state; cleared at a session end
-bool         g_show = false;    // the plain text, for this session only
+JoinCodeView g_view;                // the stored code state; cleared at a session end
+bool         g_show = false;        // the code in plain text, for this session only
+bool         g_showPass = false;    // the password in plain text, for this session only
 
 struct Widgets {
     void* count = nullptr;
@@ -65,6 +77,14 @@ struct Widgets {
     void* retryBox = nullptr;
     void* retryBtn = nullptr;
     void* until = nullptr;         // the second line of an until-the-game-ends code
+    void* passRow = nullptr;       // label, value, Show, Copy, Change; collapsed with no running game of ours
+    void* passText = nullptr;      // "none", the mask or the password
+    void* passShowBox = nullptr;
+    void* passShowBtn = nullptr;
+    void* passCopyBox = nullptr;
+    void* passCopyBtn = nullptr;
+    void* passChangeBox = nullptr;
+    void* passChangeBtn = nullptr;
     void* portRow = nullptr;       // label, port, Copy; collapsed with no port to open
     void* portText = nullptr;
     void* portCopyBox = nullptr;
@@ -75,6 +95,14 @@ Widgets g_w;
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
 const wchar_t* kMask = L"\u2022\u2022\u2022\u2022-\u2022\u2022\u2022\u2022";
+// The same however long the password is: the mask tells nothing about it.
+const wchar_t* kPassMask = L"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
+
+// The password as shown with Show: whole, or its start and three dots.
+std::wstring Cut(const std::wstring& password) {
+    if (coop::text::CountCodepoints(password) <= kPassShownMax) return password;
+    return coop::text::CapCodepoints(password, kPassShownMax - 3) + L"...";
+}
 
 // The code as shown: eight characters take a dash in the middle.
 std::wstring Shown() {
@@ -101,17 +129,17 @@ void OnShowClicked(void*, void*) {
 }
 
 void RestoreCopyLabels() {
-    for (void* b : {g_w.copyBtn, g_w.portCopyBtn})
+    for (void* b : {g_w.copyBtn, g_w.passCopyBtn, g_w.portCopyBtn})
         if (b) SetLabelOf(b, l10n::T("Copy"));
 }
 
 // The 2 s label restore of a successful copy, fired by the clipboard's tick. It holds one restore, the last copy's, so that one
-// restores both Copy buttons.
+// restores every Copy button.
 void OnCopyLabelDue() {
     if (page_state::PageLive()) RestoreCopyLabels();
 }
 
-// What a Copy button says after its copy. The other button's label goes back: the clipboard no longer holds what it copied.
+// What a Copy button says after its copy. The other buttons' labels go back: the clipboard no longer holds what they copied.
 void SayCopied(void* btn, CB::CopyResult r, const char* what) {
     RestoreCopyLabels();
     SetLabelOf(btn, r == CB::CopyResult::Ok ? l10n::T("Copied") : l10n::T("Try again"));
@@ -124,6 +152,38 @@ void OnCopyClicked(void*, void*) {
     // The drill's red says Ok without writing the clipboard.
     const CB::CopyResult r = dev::Red("clipboard") ? CB::CopyResult::Ok : CB::CopyText(Wide(g_view.code.c_str()), &OnCopyLabelDue);
     SayCopied(g_w.copyBtn, r, "the join code");
+}
+
+void OnPassShowClicked(void*, void*) {
+    if (!page_state::PageShown()) return;
+    g_showPass = !g_showPass;
+    detail::StatusRefresh();
+}
+
+// A secret's copy, wiped as the code's is. The password is read at the press.
+void OnPassCopyClicked(void*, void*) {
+    if (!page_state::PageShown()) return;
+    const auto access = coop::host_access::Now();
+    if (!access || access->password.empty()) return;
+    const CB::CopyResult r = CB::CopyText(Wide(access->password.c_str()), &OnCopyLabelDue);
+    SayCopied(g_w.passCopyBtn, r, "the password");
+}
+
+// The window's Save changed the running game's password: the reply line says which way.
+void OnPasswordSaved(bool removed, bool kept) {
+    if (!kept) {
+        detail::ShowReply(Wide(l10n::T("The change holds until you close the game: the settings file could not be written.")));
+        return;
+    }
+    detail::ShowReply(Wide(removed ? l10n::T("Password removed.") : l10n::T("Password changed.")));
+}
+
+// Another press, as the band's buttons are: the reply line empties and an armed crematorium is dropped.
+void OnPassChangeClicked(void*, void*) {
+    if (!page_state::PageShown()) return;
+    detail::ShowReply(L"");
+    detail::DropArm();
+    ui::host_access_window::Open(&OnPasswordSaved);
 }
 
 // The number alone: it is typed into a router's form. No secret, so it stays on the clipboard for as long as the router's page
@@ -231,7 +291,25 @@ bool BuildStatus(void* column, void* donorBtn) {
                                           "Give it only to friends."));
     for (void* b : {g_w.showBtn, g_w.copyBtn, g_w.newBtn}) SetTip(b, tip);
 
-    // Line 3: the port to open (host only), apart from the code area: a game with no code still listens on it.
+    // Line 3: the password (host only), apart from the code area: a game with no code still has one.
+    g_w.passRow = NS::Spawn(L"HorizontalBox", column);
+    if (!g_w.passRow) return false;
+    if (void* s = NS::AddVFill(column, g_w.passRow, 0.f, NS::kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, sizes::kLineInsetPx, 6.f, 0.f, 0.f);
+    NS::AddText(g_w.passRow, Wide(l10n::T("Password:")).c_str(), 12, NS::Text(), NS::kJustLeft, 0.f);
+    void* const passBox = WF::AddWrappedText(g_w.passRow, "", 12, NS::Value(), NS::kJustLeft, kPassMaxW, 6.f);
+    g_w.passText = passBox ? U::ChildAt(passBox, 0) : nullptr;
+    if (!g_w.passText) return false;
+    g_w.passShowBtn = SmallButton(g_w.passRow, donorBtn, l10n::T("Show"), &g_w.passShowBox, &OnPassShowClicked);
+    g_w.passCopyBtn = SmallButton(g_w.passRow, donorBtn, l10n::T("Copy"), &g_w.passCopyBox, &OnPassCopyClicked);
+    g_w.passChangeBtn = SmallButton(g_w.passRow, donorBtn, l10n::T("Change"), &g_w.passChangeBox, &OnPassChangeClicked);
+    if (!g_w.passShowBtn || !g_w.passCopyBtn || !g_w.passChangeBtn) {
+        UE_LOGE("pause_players: the password line did not build or bind");
+        ForgetStatus();
+        return false;
+    }
+
+    // Line 4: the port to open (host only), apart from the code area: a game with no code still listens on it.
     g_w.portRow = NS::Spawn(L"HorizontalBox", column);
     if (!g_w.portRow) return false;
     if (void* s = NS::AddVFill(column, g_w.portRow, 0.f, NS::kFill, NS::kTop))
@@ -271,6 +349,21 @@ void StatusRefresh() {
         E::SetWidgetText(g_w.portText, Wide(buf).c_str());
     }
 
+    // The password's line: the host's, while its game runs, whatever the code's state.
+    const auto access = host ? coop::host_access::Now() : std::nullopt;
+    E::SetWidgetVisibility(g_w.passRow, access ? 0 : 1);
+    if (access) {
+        const bool set = !access->password.empty();
+        if (!set) g_showPass = false;   // a password set later starts masked
+        const std::wstring shown = !set       ? Wide(l10n::Tc("password line", "none"))
+                                   : g_showPass ? Cut(Wide(access->password.c_str()))
+                                                : std::wstring(kPassMask);
+        E::SetWidgetText(g_w.passText, shown.c_str());
+        E::SetWidgetVisibility(g_w.passShowBox, set ? 0 : 1);
+        E::SetWidgetVisibility(g_w.passCopyBox, set ? 0 : 1);
+        SetLabelOf(g_w.passShowBtn, g_showPass ? l10n::T("Hide") : l10n::T("Show"));
+    }
+
     const bool codeLine = host && g_view.state != CodeState::Empty;
     E::SetWidgetVisibility(g_w.codeBox, codeLine ? 0 : 1);
     if (!codeLine) return;
@@ -303,6 +396,14 @@ std::wstring CountTextNow() {
 
 uint16_t OpenPortNow() { return g_view.openPort; }
 void* PortCopyButtonNow() { return g_w.portCopyBtn; }
+void* PasswordChangeButtonNow() { return g_w.passChangeBtn; }
+
+std::wstring PasswordTextNow() {
+    std::wstring out;
+    if (g_w.passRow && ue_wrap::umg::WidgetVisibility(g_w.passRow) == uint8_t{0})
+        ui::mod_settings::calls::GetText(g_w.passText, L"TextBlock", L"GetText", out);
+    return out;
+}
 
 std::wstring PortTextNow() {
     std::wstring out;
@@ -318,11 +419,13 @@ void StatusClose() {
 void StatusSessionEnd() {
     g_view = JoinCodeView{};
     g_show = false;
+    g_showPass = false;
     StatusRefresh();
 }
 
 void ForgetStatus() {
-    for (void* b : {g_w.listed, g_w.showBtn, g_w.copyBtn, g_w.newBtn, g_w.retryBtn, g_w.portCopyBtn})
+    for (void* b : {g_w.listed, g_w.showBtn, g_w.copyBtn, g_w.newBtn, g_w.retryBtn, g_w.passShowBtn, g_w.passCopyBtn,
+                    g_w.passChangeBtn, g_w.portCopyBtn})
         if (b) WC::Unbind(b);
     g_w = Widgets{};
 }

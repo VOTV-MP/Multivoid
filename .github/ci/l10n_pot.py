@@ -137,6 +137,7 @@ ALLOWLIST = [
     "src/coop/world/cover_sync.cpp",
     "src/harness/world_boot.cpp",
     "src/ui/moderation_window.cpp",
+    "src/ui/host_access_window.cpp",
     "src/ui/browser_code_window.cpp",
     "src/ui/browser_input_screens.cpp",
     "src/ui/password_catcher.cpp",
