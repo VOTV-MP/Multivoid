@@ -16,16 +16,19 @@
 #include "coop/world/spawn_authority.h"
 
 #include "ue_wrap/actors/ambient_creature.h"
+#include "ue_wrap/actors/prop.h"  // WritePropName
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/daynightcycle.h"  // ReadTimeZ
 
 #include <chrono>
 #include <cmath>
@@ -40,6 +43,7 @@ namespace {
 
 namespace AC = ue_wrap::ambient_creature;
 namespace E = ue_wrap::engine;
+namespace OI = ue_wrap::object_index;
 namespace R = ue_wrap::reflection;
 namespace SG = ue_wrap::script_gate;
 namespace UH = ue_wrap::ufunction_hook;
@@ -49,15 +53,26 @@ using Payload = coop::net::SpawnerRollIntentPayload;
 // graph.
 UE_FACT_FN(kRowBeginDeferred, "spawner_roll_intent", L"GameplayStatics", L"BeginDeferredActorSpawnFromClass", Declared);
 
-// The products, indexed by coop::net::RollProduct: the class whose graph bears it, and the class born.
+// The products, indexed by coop::net::RollProduct: the class whose graph bears it, the class born, the prop's Name row
+// where the graph writes one, the family whose queue and budget it takes, and the day number the graph rolls it past.
 struct Product {
     const wchar_t* spawner;
     const wchar_t* cls;
+    const wchar_t* propName;
+    Family family;
+    int afterDay;  // 0: any day
 };
+constexpr const wchar_t* kCones = L"pineconeSpawner_C";
 constexpr Product kProducts[] = {
-    {L"ticker_susHoleSpawner_C", L"susDirtHole_C"},
+    {L"ticker_susHoleSpawner_C", L"susDirtHole_C", nullptr, kHole, 0},
+    {kCones, L"prop_C", L"pinec_1", kDrop, 0},
+    {kCones, L"prop_food_pinecone_C", nullptr, kDrop, 0},
+    {kCones, L"prop_stick_C", nullptr, kDrop, 0},
+    {kCones, L"prop_crystal_C", nullptr, kCrystal, 10},
+    {kCones, L"prop_crystal_explode_C", nullptr, kCrystal, 20},
 };
 constexpr size_t kProductCount = std::size(kProducts);
+static_assert(kProductCount == static_cast<size_t>(coop::net::RollProduct::Count));
 
 // The spawner's ring around its camera (100 to 500 m), the trace's own height window (10 m either way of the rolled
 // point) and the host's tolerance for where its trace meets the ground against where the client's did.
@@ -66,11 +81,16 @@ constexpr float kRingFarUU = 50000.f;
 constexpr float kGrassToleranceUU = 200.f;
 // The rolls a guest's game holds until its world is announced.
 constexpr size_t kOutbox = 4;
-// A player's queue, and the holes the host made for it that may stand. The spawner's own pace is one roll in 300 to
-// 600 s.
+// The cone spawner's ring is 100 m flat with a 4 m trace radius, its trace 20 m up and 10 m down: with the authority's
+// 600 uu pose pad this is a ball of 10700 uu round the client's body. A drop lives the graph's 600 s.
+constexpr float kDropReachUU = 10100.f;
+constexpr float kDropLifeS = 600.f;
+// A player's queue of each family, and the holes the host made for it that may stand. The budgets follow the spawners'
+// own pace: the hole's is one roll in 300 to 600 s, the cone's fastest tick is 15 s, and a crystal is 1 roll in 100.
 constexpr size_t kMaxPending = 4;
 constexpr size_t kMaxStanding = 4;
-constexpr coop::net::IntentBudget kBudget{2.0f, 1.0f / 300.0f};
+constexpr coop::net::IntentBudget kBudgets[kFamilyCount] = {
+    {2.0f, 1.0f / 300.0f}, {2.0f, 1.0f / 15.0f}, {1.0f, 1.0f / 600.0f}};
 
 uint64_t NowMs() {
     return static_cast<uint64_t>(
@@ -180,10 +200,10 @@ struct Standing {
     int32_t index = -1;
 };
 
-// One client: its queued intents with their bucket, the holes made for it that still stand, and what was said of it.
-// All of it clears with the occupant.
+// One client: its queued intents of each family with their buckets, the holes made for it that still stand, and what
+// was said of it. All of it clears with the occupant.
 struct Slot {
-    coop::net::IntentQueue<Payload> queue;
+    coop::net::IntentQueue<Payload> queue[kFamilyCount];
     std::vector<Standing> standing;
     uint32_t said = 0;     // a bit per Reason, said once for this occupant
     bool waitSaid = false;
@@ -200,15 +220,80 @@ void Refuse(Reason why, int slot, const Payload& p, const char* more) {
             p.product, p.x, p.y, p.z, ReasonName(why), more ? ": " : "", more ? more : "");
 }
 
-// False keeps the intent at its sender's queue head: the host has no body for the sender yet, so the ring cannot be
+// The drill's red arm: no place is judged, neither a hole's inner ring nor the ball of a drop or a crystal.
+bool RedPlaceUnjudged() {
+    static const bool s_red =
+        coop::config::ResolveEnum(coop::config_registry::rows::spawner_roll_red) == "out_of_ring_accepted";
+    return s_red;
+}
+
+// The host's sus hole: the spawner's ring, the standing cap and its own trace for grass.
+void MakeHole(const Payload& p, int slot, float distUU) {
+    Slot& sl = g_slots[slot];
+    if (distUU < kRingNearUU && !RedPlaceUnjudged()) {
+        Refuse(kTooNear, slot, p, nullptr);
+        return;
+    }
+    if (sl.standing.size() >= kMaxStanding) {
+        Refuse(kStanding, slot, p, nullptr);
+        return;
+    }
+    // The spawner's own test of a spot, run here on the named point: grass, at the height the client named.
+    const ue_wrap::FVector named{p.x, p.y, p.z};
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator rot{};
+    if (!AC::HoleSpot(named, at, rot) || std::fabs(at.Z - p.z) > kGrassToleranceUU) {
+        Refuse(kNoGrass, slot, p, nullptr);
+        return;
+    }
+    void* hole = AC::SpawnFixture(false, at, rot);
+    if (!hole) {
+        Refuse(kNotMade, slot, p, nullptr);
+        return;
+    }
+    sl.standing.push_back(Standing{hole, R::InternalIndexOf(hole)});
+    ++g_counters.made[kHole];
+    UE_LOGI("[SPAWNER-ROLL] slot %d's hole made at (%.0f %.0f %.0f), %.0f m from its player (%zu stand for it)", slot,
+            at.X, at.Y, at.Z, distUU / 100.f, sl.standing.size());
+}
+
+// The host's drop or crystal, born as its spawner's graph bears it: at the named point with the class's own collision
+// handling, the cone under its row name, for 600 s. It is no mirror, so the host's finish hook expresses it keyed to
+// every peer, and its death watch ends it.
+void MakeThing(const Product& row, const Payload& p, int slot, float distUU) {
+    if (row.afterDay > 0) {
+        int hour = 0, minute = 0, day = 0;
+        if (!ue_wrap::daynightcycle::ReadTimeZ(hour, minute, day) || day <= row.afterDay) {
+            Refuse(kTooEarly, slot, p, nullptr);
+            return;
+        }
+    }
+    const ue_wrap::FVector at{p.x, p.y, p.z};
+    void* const cls = OI::ClassByName(row.cls);
+    void* const thing = cls ? E::BeginDeferredSpawn(cls, at, {}, /*collision=*/0) : nullptr;
+    if (thing && row.propName) ue_wrap::prop::WritePropName(thing, ue_wrap::fname_utils::StringToFName(row.propName));
+    if (!thing || !E::FinishDeferredSpawn(thing, at, {})) {
+        if (thing && R::IsLive(thing)) E::DestroyActor(thing);
+        Refuse(kNotMade, slot, p, nullptr);
+        return;
+    }
+    if (!E::SetActorLifeSpan(thing, kDropLifeS)) UE_LOGW("[SPAWNER-ROLL] a %ls took no lifespan", row.cls);
+    ++g_counters.made[row.family];
+    UE_LOGI("[SPAWNER-ROLL] slot %d's %ls made at (%.0f %.0f %.0f), %.0f m from its player", slot, row.cls, at.X, at.Y,
+            at.Z, distUU / 100.f);
+}
+
+// False keeps the intent at its sender's queue head: the host has no body for the sender yet, so no distance can be
 // measured, and the intent waits for it. Everything else is made or refused, and consumed.
 bool Execute(coop::net::Session& s, const Payload& p, int slot) {
     Slot& sl = g_slots[slot];
+    const Product& row = kProducts[p.product];  // OnIntent refused a product past the table
     const ue_wrap::FVector named{p.x, p.y, p.z};
     // The point's distance from the body: the outer bound and the pose pad are the authority's, over the degenerate
-    // segment (start == end) that a single point is; the inner bound is the measured distance.
+    // segment (start == end) that a single point is; a hole's inner bound is the measured distance.
     const coop::element::IntentSubject subject =
-        coop::element::IntentTarget::ForClientIntent(s, static_cast<uint8_t>(slot), kRingFarUU)
+        coop::element::IntentTarget::ForClientIntent(s, static_cast<uint8_t>(slot),
+                                                     row.family == kHole ? kRingFarUU : kDropReachUU)
             .AuthorizeSegment(named, named);
     if (subject.outcome == coop::element::IntentOutcome::NoBody) {
         if (!sl.waitSaid) {
@@ -218,45 +303,26 @@ bool Execute(coop::net::Session& s, const Payload& p, int slot) {
         return false;
     }
     sl.waitSaid = false;
-    if (!subject) {
+    if (!subject && (row.family == kHole || !RedPlaceUnjudged())) {
         Refuse(kTooFar, slot, p, coop::element::OutcomeName(subject.outcome));
         return true;
     }
-    // The drill's red arm: the ring's inner bound is not judged, so a point beside its player goes on to the trace.
-    static const bool s_redNearAccepted =
-        coop::config::ResolveEnum(coop::config_registry::rows::spawner_roll_red) == "out_of_ring_accepted";
-    if (subject.distUU < kRingNearUU && !s_redNearAccepted) {
-        Refuse(kTooNear, slot, p, nullptr);
-        return true;
-    }
-    if (sl.standing.size() >= kMaxStanding) {
-        Refuse(kStanding, slot, p, nullptr);
-        return true;
-    }
-    // The spawner's own test of a spot, run here on the named point: grass, at the height the client named.
-    ue_wrap::FVector at{};
-    ue_wrap::FRotator rot{};
-    if (!AC::HoleSpot(named, at, rot) || std::fabs(at.Z - p.z) > kGrassToleranceUU) {
-        Refuse(kNoGrass, slot, p, nullptr);
-        return true;
-    }
-    void* hole = AC::SpawnFixture(false, at, rot);
-    if (!hole) {
-        Refuse(kNotMade, slot, p, nullptr);
-        return true;
-    }
-    sl.standing.push_back(Standing{hole, R::InternalIndexOf(hole)});
-    ++g_counters.made;
-    UE_LOGI("[SPAWNER-ROLL] slot %d's hole made at (%.0f %.0f %.0f), %.0f m from its player (%zu stand for it)", slot,
-            at.X, at.Y, at.Z, subject.distUU / 100.f, sl.standing.size());
+    if (row.family == kHole)
+        MakeHole(p, slot, subject.distUU);
+    else
+        MakeThing(row, p, slot, subject.distUU);
     return true;
 }
 
 void HostTick(coop::net::Session& s) {
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
-        g_slots[slot].queue.Serve(kBudget, NowMs, [&](const Payload& p) {
-            return Execute(s, p, slot) ? coop::net::Served::Done : coop::net::Served::Wait;
-        });
+        for (int family = 0; family < kFamilyCount; ++family) {
+            g_slots[slot].queue[family].Serve(kBudgets[family], NowMs, [&](const Payload& p) {
+                if (!Execute(s, p, slot)) return coop::net::Served::Wait;
+                ++g_counters.judged[family];
+                return coop::net::Served::Done;
+            });
+        }
     }
 }
 
@@ -267,7 +333,8 @@ const char* ReasonName(Reason why) {
         case kMalformed: return "the intent does not name a product and a finite point in the world";
         case kQueueFull: return "the sender's queue is full";
         case kTooNear: return "the point is nearer than the spawner's ring";
-        case kTooFar: return "the point is beyond the spawner's ring";
+        case kTooFar: return "the point is beyond the spawner's reach";
+        case kTooEarly: return "the spawner does not roll this before a later day";
         case kStanding: return "the sender's holes already stand at the cap";
         case kNoGrass: return "the host's trace finds no grass there";
         case kNotMade: return "the thing did not spawn";
@@ -334,7 +401,8 @@ void OnIntent(coop::net::Session& session, int senderSlot, const uint8_t* payloa
         return;
     }
     Payload copy = p;
-    if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxPending)) Refuse(kQueueFull, senderSlot, p, nullptr);
+    if (!g_slots[senderSlot].queue[kProducts[p.product].family].Push(std::move(copy), kMaxPending))
+        Refuse(kQueueFull, senderSlot, p, nullptr);
 }
 
 void OnHoleEnded(void* obj, int32_t index) {
@@ -349,13 +417,14 @@ void OnHoleEnded(void* obj, int32_t index) {
 }
 
 void OnDisconnect() {
-    uint64_t refused = 0;
+    uint64_t made = 0, refused = 0;
+    for (const uint64_t n : g_counters.made) made += n;
     for (const uint64_t n : g_counters.refused) refused += n;
-    if (g_counters.rolled || g_counters.sent || g_counters.received || g_counters.made || refused)
+    if (g_counters.rolled || g_counters.sent || g_counters.received || made || refused)
         UE_LOGI("[SPAWNER-ROLL] session end -- rolled=%llu lost=%llu sent=%llu received=%llu made=%llu refused=%llu",
                 static_cast<unsigned long long>(g_counters.rolled), static_cast<unsigned long long>(g_counters.lost),
                 static_cast<unsigned long long>(g_counters.sent), static_cast<unsigned long long>(g_counters.received),
-                static_cast<unsigned long long>(g_counters.made), static_cast<unsigned long long>(refused));
+                static_cast<unsigned long long>(made), static_cast<unsigned long long>(refused));
     g_counters = Counters{};
     g_lostSaid = false;
     if (g_armed && UH::SetArmed(g_hookFn, &OnRoll, false)) g_armed = false;

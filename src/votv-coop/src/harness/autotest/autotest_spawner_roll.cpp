@@ -96,12 +96,6 @@ bool ReadPlace(std::istringstream& in, ue_wrap::FVector& out) {
     return static_cast<bool>(in >> out.X >> out.Y >> out.Z);
 }
 
-uint64_t Resolved(const SI::Counters& c) {
-    uint64_t n = c.made;
-    for (const uint64_t r : c.refused) n += r;
-    return n;
-}
-
 // The remaining life of an actor in seconds, 0 for one that lives for ever, -1 when it could not be asked.
 float LifeSpanLeft(void* actor) {
     void* const fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"GetLifeSpan");
@@ -207,8 +201,8 @@ bool HostClientRollArm() {
         AC::ListHoles(holes);
         before.insert(holes.begin(), holes.end());
         const SI::Counters c = SI::Read();
-        judged0 = Resolved(c);
-        made0 = c.made;
+        judged0 = c.judged[SI::kHole];
+        made0 = c.made[SI::kHole];
         near0 = c.refused[SI::kTooNear];
     });
     PS::Mark("roll-a1-go");
@@ -225,7 +219,7 @@ bool HostClientRollArm() {
     // The client's forged intent goes out after its own roll's, so its judgement is the fence for both.
     if (!WaitWorld("the host judging the client's intents", 60, [&] {
             const SI::Counters c = SI::Read();
-            return c.refused[SI::kTooNear] > near0 || Resolved(c) >= judged0 + 2;
+            return c.refused[SI::kTooNear] > near0 || c.judged[SI::kHole] >= judged0 + 2;
         }))
         return false;
 
@@ -234,13 +228,14 @@ bool HostClientRollArm() {
     ue_wrap::FVector at{};
     OnGameThread([&] {
         const SI::Counters c = SI::Read();
-        UE_LOGI("spawner-roll: judged=%llu made=%llu refused near=%llu far=%llu grass=%llu",
-                static_cast<unsigned long long>(Resolved(c)), static_cast<unsigned long long>(c.made),
+        UE_LOGI("spawner-roll: holes judged=%llu made=%llu refused near=%llu far=%llu grass=%llu",
+                static_cast<unsigned long long>(c.judged[SI::kHole]),
+                static_cast<unsigned long long>(c.made[SI::kHole]),
                 static_cast<unsigned long long>(c.refused[SI::kTooNear]),
                 static_cast<unsigned long long>(c.refused[SI::kTooFar]),
                 static_cast<unsigned long long>(c.refused[SI::kNoGrass]));
-        if (!Check(c.made > made0, "the host made a hole from the client's intent")) return;
-        if (!Check(c.refused[SI::kTooNear] == near0 + 1 && c.made == made0 + 1,
+        if (!Check(c.made[SI::kHole] > made0, "the host made a hole from the client's intent")) return;
+        if (!Check(c.refused[SI::kTooNear] == near0 + 1 && c.made[SI::kHole] == made0 + 1,
                    "an intent from beside its own player is refused, and no hole is made for it"))
             return;
 
@@ -315,10 +310,10 @@ bool ClientOwnRollArm() {
     if (!SR::TakeRoll(SR::Spawner::Cone, drop) || !SR::TakeRoll(SR::Spawner::Hole, hole)) return false;
     PS::Mark("roll-a1-rolled", Narrow(drop.cls) + " " + SR::Text(drop.at) + " " + SR::Text(hole.at));
 
-    // The red arm `no_intent` sends nothing, by design; its word is that the hole's birth was refused.
+    // The red arm `no_intent` sends nothing, by design; its word is that both births were refused.
     const bool silent = coop::config::ResolveEnum(coop::config_registry::rows::spawner_roll_red) == "no_intent";
-    if (!WaitWorld("this player's roll going to the host as an intent", 60,
-                   [&] { return SI::Read().sent > sent0 || (silent && SI::Read().rolled > rolled0); }))
+    if (!WaitWorld("this player's two rolls going to the host as intents", 60,
+                   [&] { return SI::Read().sent >= sent0 + 2 || (silent && SI::Read().rolled >= rolled0 + 2); }))
         return false;
     // An intent from beside this player, which the host must refuse.
     OnGameThread([&] {

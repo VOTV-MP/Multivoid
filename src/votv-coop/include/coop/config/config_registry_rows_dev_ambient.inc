@@ -17,6 +17,6 @@ CFG_ENUM(ambient_field_red, "ambient_field_red", "dev", "off", "off|no_rows|no_b
 CFG_ENUM(spawner_roll_red, "spawner_roll_red", "dev", "off", "off|no_intent|out_of_ring_accepted",
     "VOTVCOOP_SPAWNER_ROLL_RED",
     "Developer red arm of the spawner roll drill: never set; set on BOTH peers. no_intent (the client): the "
-    "birth its own spawner rolled is refused and no intent is sent, so the host must FAIL on a hole never made. "
-    "out_of_ring_accepted (the host): the ring's inner bound is not judged, so the drill's near intent must FAIL on "
-    "a refusal that never came.")
+    "births its own spawners rolled are refused and no intent is sent, so the host must FAIL on a hole never made. "
+    "out_of_ring_accepted (the host): no place is judged, neither a hole's inner ring nor a drop's ball, so the "
+    "drill's near intent must FAIL on a refusal that never came.")
