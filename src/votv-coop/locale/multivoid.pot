@@ -2537,7 +2537,7 @@ msgstr ""
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr ""
 
-#: src/coop/dev/turn_on_drill.cpp src/ui/services_turn_on.cpp
+#: src/coop/dev/turn_on_drill.cpp src/coop/dev/turn_on_drill_fit.cpp src/ui/services_turn_on.cpp
 msgid "Online services are on until you close the game: the settings file could not be written."
 msgstr ""
 
@@ -2586,7 +2586,7 @@ msgstr ""
 msgid "Open port"
 msgstr ""
 
-#: src/ui/host_session_settings.cpp
+#: src/coop/dev/turn_on_drill_fit.cpp src/ui/host_session_settings.cpp
 #, c-format
 msgid "Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your router."
 msgstr ""
@@ -4868,7 +4868,7 @@ msgstr ""
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr ""
 
-#: src/ui/settings_check_dialog.cpp
+#: src/coop/player/local_body.cpp src/ui/settings_check_dialog.cpp
 msgid "Your body skin could not be saved. It will be gone after you close the game."
 msgstr ""
 

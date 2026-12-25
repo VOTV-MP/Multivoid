@@ -2573,7 +2573,7 @@ msgstr "Онлайн-сервисы выключены, поэтому запу�
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr "Онлайн-сервисы выключены. Чтобы пользоваться ретранслятором, включите их: Настройки > Мультиплеер: Подключение > Онлайн-сервисы."
 
-#: src/coop/dev/turn_on_drill.cpp src/ui/services_turn_on.cpp
+#: src/coop/dev/turn_on_drill.cpp src/coop/dev/turn_on_drill_fit.cpp src/ui/services_turn_on.cpp
 msgid "Online services are on until you close the game: the settings file could not be written."
 msgstr "Онлайн-сервисы включены, пока не закроете игру: не удалось записать файл настроек."
 
@@ -2622,7 +2622,7 @@ msgstr "Открытый микрофон"
 msgid "Open port"
 msgstr "Открытый порт"
 
-#: src/ui/host_session_settings.cpp
+#: src/coop/dev/turn_on_drill_fit.cpp src/ui/host_session_settings.cpp
 #, c-format
 msgid "Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your router."
 msgstr "Открытый порт: друзья из других сетей смогут войти, только если UDP-порт %u на роутере проброшен на этот компьютер."
@@ -4915,7 +4915,7 @@ msgstr "Ваш адрес в multivoid.ini (net.ice) -- не all и не relay, 
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "В ваших сумках больше, чем хост может сохранить, поэтому то, что вы несёте, не сохраняется. Переложите часть в контейнер в мире."
 
-#: src/ui/settings_check_dialog.cpp
+#: src/coop/player/local_body.cpp src/ui/settings_check_dialog.cpp
 msgid "Your body skin could not be saved. It will be gone after you close the game."
 msgstr "Не удалось сохранить скин персонажа. Он пропадёт после закрытия игры."
 

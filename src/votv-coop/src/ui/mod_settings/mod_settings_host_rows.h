@@ -70,11 +70,15 @@ struct Text {
     static CF::SetResult Write(const std::string& t) { return Put(R.row, t); }
 };
 
-// An int row in a text box. What is not a number of the row's range is refused by the row itself, and the box shows the old value.
+// An int row in a text box. What is not a number of the row's range is refused by the row itself, and the box shows the old value;
+// an emptied box is the row's default, the number its hint shows.
 template <const CR::IntRow& R>
 struct Number {
     static std::string Read() { return std::to_string(CF::ResolveInt(R)); }
-    static CF::SetResult Write(const std::string& t) { return Put(R.row, t); }
+    static CF::SetResult Write(const std::string& t) {
+        const bool blank = t.find_first_not_of(" \t") == std::string::npos;
+        return Put(R.row, blank ? std::to_string(R.row->defI) : t);
+    }
 };
 
 // The choices of the combos, listed in coop/config/setting_words.

@@ -2549,7 +2549,7 @@ msgstr "在线服务已关闭，因此无法开始这局游戏。请在此开启
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr "在线服务已关闭。要使用中继，请在“设置 > 多人游戏：连接 > 在线服务”中开启。"
 
-#: src/coop/dev/turn_on_drill.cpp src/ui/services_turn_on.cpp
+#: src/coop/dev/turn_on_drill.cpp src/coop/dev/turn_on_drill_fit.cpp src/ui/services_turn_on.cpp
 msgid "Online services are on until you close the game: the settings file could not be written."
 msgstr "在线服务会保持开启，直到你关闭游戏：设置文件无法写入。"
 
@@ -2598,7 +2598,7 @@ msgstr "开放麦克风"
 msgid "Open port"
 msgstr "开放端口"
 
-#: src/ui/host_session_settings.cpp
+#: src/coop/dev/turn_on_drill_fit.cpp src/ui/host_session_settings.cpp
 #, c-format
 msgid "Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your router."
 msgstr "开放端口：只有在路由器中将 UDP 端口 %u 转发到这台电脑后，你网络之外的好友才能加入。"
@@ -4889,7 +4889,7 @@ msgstr "multivoid.ini 中的地址设置（net.ice）不是 all 或 relay，或�
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "你背包里的东西太多，房主无法保存，因此你携带的东西不会被保存。请把一部分放进世界中的某个容器里。"
 
-#: src/ui/settings_check_dialog.cpp
+#: src/coop/player/local_body.cpp src/ui/settings_check_dialog.cpp
 msgid "Your body skin could not be saved. It will be gone after you close the game."
 msgstr "无法保存你的角色皮肤。关闭游戏后它将丢失。"
 

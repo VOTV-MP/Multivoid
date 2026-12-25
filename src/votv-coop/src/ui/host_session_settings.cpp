@@ -157,8 +157,7 @@ void ShowTurnOn() {
         UE_LOGW("host_session_settings: the Turn on button could not be shown or hidden");
 }
 
-// The Online services switch changed while the window stands: who can join changes with it, and whatever an earlier press had
-// to say is over.
+// The Online services switch changed while the window stands: who can join changes with it.
 void OnServicesChanged() {
     if (!g_surface.valid()) return;
     ShowTurnOn();

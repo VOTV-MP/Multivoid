@@ -65,7 +65,8 @@ struct State {
     uint64_t                 shotMs = 0;
 } g;
 
-// Every refusal a press of Host can leave on the line, the port one among them, and the window's own held-back line.
+// Every refusal a press of Host can leave on the line, the port one among them, the window's own held-back line, and the longest
+// answer it gives: a listed Open port game with a password, under it what a press of Turn on that was not saved said.
 std::vector<std::string> LongestTexts() {
     namespace net = coop::net;
     const auto said = [](const net::Refusal& r) { return coop::host_notice::CouldNotStartText(r); };
@@ -79,7 +80,14 @@ std::vector<std::string> LongestTexts() {
     net::IcePolicy unread = refused;
     unread.fileUnreadable = true;
     unread.fileFault = CF::IniFaultWords(CF::IniFault::NotText);
+    char port[400];
+    l10n::Fmt(port, sizeof(port),
+              l10n::T("Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your "
+                      "router."),
+              65535u);
     std::vector<std::string> out = {
+        HSS::WhoCanJoinText(true, true, false, true) + "\n" + port + "\n" +
+            l10n::T("Online services are on until you close the game: the settings file could not be written."),
         HSS::ServicesOffLine(),
         said({net::EndReason::ScriptHooksUnavailable, "the script loop could not be hooked"}),
         said({net::EndReason::ScriptHooksUnavailable, "the prop key watches were refused"}),

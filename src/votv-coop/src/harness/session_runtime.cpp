@@ -92,14 +92,7 @@ coop::net::Session g_session;
 
 void Post(GT::Task t) { GT::Post(std::move(t)); }
 
-// A host start is made for one world (`generation`, 0 = none), and its announce takes seconds: a player
-// who quit or loaded elsewhere meanwhile must not have a session started in the world they went to.
-bool HostWorldGone(uint32_t generation) {
-    return generation != 0 && (ue_wrap::world_identity::Generation() != generation ||
-                               ue_wrap::world_identity::CurrentWorldKind() != ue_wrap::world_identity::WorldKind::Gameplay);
-}
-
-// Its lobby ends, and the player is told.
+// A host start whose world is gone (coop::host_state::HostWorldGone): its lobby ends, and the player is told.
 void DropStaleHostStart(uint32_t generation) {
     UE_LOGI("harness: discarding stale host start -- the world it was made for is gone (gen %u, now %u)", generation,
             ue_wrap::world_identity::Generation());
@@ -528,7 +521,7 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                     // start whose join is no longer Active is discarded rather than ghost-started.
                     if (pending.role == coop::net::Role::Client && !coop::join_progress::Active()) {
                         UE_LOGI("harness: discarding stale browser client start -- join no longer active (cancelled/failed)");
-                    } else if (pending.role == coop::net::Role::Host && HostWorldGone(pendingGeneration)) {
+                    } else if (pending.role == coop::net::Role::Host && coop::host_state::HostWorldGone(pendingGeneration)) {
                         DropStaleHostStart(pendingGeneration);
                     } else {
                         started = true;

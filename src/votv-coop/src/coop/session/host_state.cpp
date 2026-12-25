@@ -12,6 +12,7 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <cstring>
 #include <exception>
@@ -64,6 +65,12 @@ net::Refusal SubstrateRefusal() {
     if (coop::prop_key_index::Unavailable())
         return {net::EndReason::ScriptHooksUnavailable, "the prop key watches were refused"};
     return {};
+}
+
+bool HostWorldGone(uint32_t worldGeneration) {
+    namespace WI = ue_wrap::world_identity;
+    return worldGeneration != 0 &&
+           (WI::Generation() != worldGeneration || WI::CurrentWorldKind() != WI::WorldKind::Gameplay);
 }
 
 void QueueStart(const net::Config& cfg, uint32_t worldGeneration) {

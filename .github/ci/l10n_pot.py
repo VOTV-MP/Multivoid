@@ -198,6 +198,7 @@ ALLOWLIST = [
     "src/ui/server_browser_table.cpp",
     "src/coop/player/skin_label.cpp",
     "src/coop/dev/turn_on_drill.cpp",
+    "src/coop/dev/turn_on_drill_fit.cpp",
     "src/ui/services_turn_on.cpp", "src/ui/mod_settings/mod_settings_page.cpp",
     "src/ui/settings_check_dialog.cpp",
     "src/ui/thanks_msgids.inc",

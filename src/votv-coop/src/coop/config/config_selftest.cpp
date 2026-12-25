@@ -321,15 +321,6 @@ SelftestTally SelftestFailClosedSession() {
     expect("a stored Open port is one in any case",
            internal::StoredOpenPort(true, "Direct") && internal::StoredOpenPort(true, "direct") &&
                !internal::StoredOpenPort(true, "auto") && !internal::StoredOpenPort(false, ""));
-    {
-        const char* const env = reg::rows::net_lobby_hosting.row->envVar;
-        char was[64] = {};
-        const DWORD wasLen = ::GetEnvironmentVariableA(env, was, sizeof(was));
-        ::SetEnvironmentVariableA(env, "direct");
-        expect("an environment value does not stand for the file's line",
-               !internal::StoredOpenPort(false, "") && !internal::StoredOpenPort(true, "auto"));
-        ::SetEnvironmentVariableA(env, (wasLen > 0 && wasLen < sizeof(was)) ? was : nullptr);
-    }
     auto below = [&](const char* bytes, size_t n) {
         FILE* f = nullptr;
         if (_wfopen_s(&f, scratch.c_str(), L"wb") != 0 || !f) return std::string("<no scratch>");

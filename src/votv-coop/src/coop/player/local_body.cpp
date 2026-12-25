@@ -104,6 +104,15 @@ void* NativeBodyMesh() {
     return nullptr;
 }
 
+namespace {
+// A pick is worn at once and its line in the file is written then, after the page's Apply has answered, so a line that
+// could not be written is said here and not at the page's foot.
+void SayNotKept() {
+    coop::hint_feed::Say(l10n::T("Your body skin could not be saved. It will be gone after you close the game."),
+                         coop::hint_feed::Kind::Refusal);
+}
+}  // namespace
+
 void RequestSkin(const std::string& name) {
     if (!coop::skins::IsValidSkinName(name)) {
         UE_LOGW("local_body: RequestSkin('%s') rejected (invalid name)", name.c_str());
@@ -136,16 +145,19 @@ void RequestSkin(const std::string& name) {
         }
         // Persist only what resolved. (File IO from the game thread is what the ordering
         // costs; it is one ini write per deliberate skin change, not a hot path.)
-        coop::config::WriteIniValue(coop::config_registry::rows::player_skin, name.c_str());
+        bool kept = coop::config::WriteIniValue(coop::config_registry::rows::player_skin, name.c_str());
         const coop::net::SkinRecord before = g_record;
         // A shipped pick is what peers without a later pak pick are to see.
         if (coop::skins::ShippedNumber(name) != 0) {
-            coop::config::SetValue(coop::config_registry::rows::player_backup_skin, name.c_str());
+            kept = coop::config::SetValue(coop::config_registry::rows::player_backup_skin, name.c_str()) ==
+                       coop::config::SetResult::Saved && kept;
             g_backup = name;
         }
+        if (!kept) SayNotKept();
         SetSkinInternal(name);
         g_applied = false;  // Tick re-applies to the local pawn (also un-latches a pak-missing skip)
-        UE_LOGI("local_body: skin -> '%s' (persisted; applying to local body + announcing)", name.c_str());
+        UE_LOGI("local_body: skin -> '%s' (%s; applying to local body + announcing)", name.c_str(),
+                kept ? "persisted" : "NOT persisted");
         AnnounceIfChanged(before);
     });
 }
@@ -161,10 +173,12 @@ bool RequestBackupSkin(const std::string& name) {
     }
     ue_wrap::game_thread::Post([name] {
         const coop::net::SkinRecord before = g_record;
-        coop::config::SetValue(coop::config_registry::rows::player_backup_skin, name.c_str());
+        const bool kept = coop::config::SetValue(coop::config_registry::rows::player_backup_skin, name.c_str()) ==
+                          coop::config::SetResult::Saved;
+        if (!kept) SayNotKept();
         g_backup = name;
         SetSkinInternal(g_skin);   // the record is made of both
-        UE_LOGI("local_body: backup skin -> '%s' (persisted)", name.c_str());
+        UE_LOGI("local_body: backup skin -> '%s' (%s)", name.c_str(), kept ? "persisted" : "NOT persisted");
         AnnounceIfChanged(before);
     });
     return true;

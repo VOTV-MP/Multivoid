@@ -206,9 +206,10 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         // An exception escaping a detached thread is std::terminate; the store(false) is outside the try so the latch clears on
         // every path.
         bool announced = false;
-        const auto failed = [&announced](const char* what) {
+        const auto failed = [&announced, generation](const char* what) {
             UE_LOGW("host_start: worker exception -- host NOT started: %s", ue_wrap::log::Text(what).c_str());
-            host_notice::Say(CouldNotStartBecause(what), hs::HostStatusKind::Failed);
+            if (hs::HostWorldGone(generation)) host_notice::SayCancelled();
+            else host_notice::Say(CouldNotStartBecause(what), hs::HostStatusKind::Failed);
             if (announced) hs::EndHostedLobby();
         };
         try {
@@ -236,7 +237,9 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
             if (r.code == net::EndReason::None) r = StartRefusal(cfg);
             if (r.code != net::EndReason::None) {
                 LogRefusal(r);
-                host_notice::SayCouldNotStart(r);
+                // A player who left the world while the list was asked is not told how to leave it.
+                if (hs::HostWorldGone(generation)) host_notice::SayCancelled();
+                else host_notice::SayCouldNotStart(r);
                 host_code::AnnounceStepFinished(/*skipped=*/false);
                 // The lobby it announced goes with the refused start, and the listing mirrors return to the no-lobby values
                 // even when nothing was announced (EndHostedLobby is a no-op for the announcer then).

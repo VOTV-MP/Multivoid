@@ -43,6 +43,10 @@ net::Refusal SubstrateRefusal();
 // passes 0, which is no check.
 void QueueStart(const net::Config& cfg, uint32_t worldGeneration);
 
+// Whether the world a host start was made for (`worldGeneration`, 0 = none) is gone: an announce takes seconds, and a player who
+// quit or loaded elsewhere meanwhile must not get a session, or a word about one, in the world they went to. Any thread.
+bool HostWorldGone(uint32_t worldGeneration);
+
 // The harness seam: if an action queued a session start, move the Config into `out` and return true, clearing the pending flag.
 // The harness polls this from its tick loop, then brings up the session, the sync modules and the pump. `worldGeneration`, when
 // given, receives the world a HOST start was made for, 0 for a client start.
