@@ -1,6 +1,6 @@
 // coop/creatures/npc_world_enum.cpp -- see the header. The host's enrolment of creatures and
-// world actors: the deferred-spawn catch and the level-load object-array walk, the walk and the
-// drain's creatures funnelled into one enrol body (an Npc Element, the bound actor, the reverse
+// world actors: the deferred-spawn catch and the level-load pass over the world's creatures, that pass
+// and the drain's creatures funnelled into one enrol body (an Npc Element, the bound actor, the reverse
 // map, the spawn's broadcast), the drain's world actors into the world-actor lane's. The two
 // pieces of host-side npc_sync state this needs (the host-sync-disabled gate and the
 // actor-to-eid reverse-map insert) go through npc_sync's public accessors; the NPC Element store
@@ -28,6 +28,7 @@
 #include "ue_wrap/engine/engine.h"   // TryGetActorLocation / TryGetActorRotation
 #include "ue_wrap/actors/kerfur.h"   // HasSaveKey -- the walk's savePersisted gate
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"      // creature class names (the red arms)
 #include "ue_wrap/core/ufunction_hook.h"   // the spawn-catch thunk
@@ -304,23 +305,12 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
     // [dev] join_walk_red=nowisp: the walk leaves an untracked plain wisp out, the drill's red.
     static const bool s_redNoWisp = coop::config::ResolveEnum(::coop::config_registry::rows::join_walk_red) == "nowisp";
 
-    const int32_t n = R::NumObjects();
     int registered = 0, found = 0, alreadyTracked = 0;
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = R::ObjectAt(i);
-        if (!obj) continue;
-        // The fast filter first, matching the prop connect-edge walk: the subclass-aware allowlist
-        // check is a few pointer compares over the super chain, and almost all of the object array
-        // is not an NPC and never pays for the string allocations below.
-        void* cls = R::ClassOf(obj);
-        if (!cls || !coop::creature_class::IsCreature(cls)) continue;
-        // The liveness guard before the string allocations: skip a purged but not yet reaped slot
-        // without paying for a name render; also required before the index read touches the
-        // object's memory.
+    for (void* obj : ue_wrap::object_index::InstancesWhere(
+             [](void* cls, void*) { return coop::creature_class::IsCreature(cls); })) {
+        // The liveness guard before the string allocations; also required before the index read
+        // touches the object's memory.
         if (!R::IsLive(obj)) continue;
-        // Skip the class-default objects, the class template rather than a world instance.
-        const std::wstring objName = R::ToString(R::NameOf(obj));
-        if (objName.rfind(L"Default__", 0) == 0) continue;
         ++found;
         // Skip actors already tracked (enrolled by the drain or the kerfur conversion this session,
         // or a prior connect re-scan). The reverse map is the constant-time gate; without it every
@@ -328,7 +318,7 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
         if (coop::npc_sync::GetNpcIdForActor(obj) != coop::element::kInvalidId) { ++alreadyTracked; continue; }
         // A visited map's creature is the visitor's alone.
         if (coop::level_visit::InVisitedMap(obj)) continue;
-        const std::wstring clsName = R::ToString(R::NameOf(cls));
+        const std::wstring clsName = R::ClassNameOf(obj);
         if (s_redNoWisp && clsName == P::name::NpcClass_Wisp) continue;
         const coop::element::ElementId eid = EnrollUntrackedNpcActor(
             obj, clsName,
@@ -341,8 +331,8 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
     }
     if (found > 0)
         UE_LOGI("npc-sync[world-enum]: registered %d pre-existing world NPC(s) "
-                "(%d allowlisted instance(s) in world, %d already tracked; scanned %d GUObjectArray slots)",
-                registered, found, alreadyTracked, n);
+                "(%d allowlisted instance(s) in world, %d already tracked)",
+                registered, found, alreadyTracked);
     return registered;
 }
 

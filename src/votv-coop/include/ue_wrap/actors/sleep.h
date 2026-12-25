@@ -63,7 +63,7 @@ bool SetGlobalTimeDilation(float v);
 float GetGlobalTimeDilation();
 
 // ---- dev-drill helpers (coop/dev/midnight_drill and coop/dev/sleep_drill) ----
-// First live bed actor (bed_C or a descendant), or null. One GUObjectArray walk per call --
+// First live bed actor (bed_C or a descendant) in slot order, or null. It asks every class --
 // one-shot use only.
 void* FindBed();
 // The bed actor (bed_C or a descendant) nearest `from`, or null; one pass over the object index per

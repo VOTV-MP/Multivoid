@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -17,6 +18,7 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/widget_focus.h"
@@ -370,15 +372,13 @@ void Init() {
 
 // Two cadences. The fast path is a pointer read plus one UFunction call and covers every
 // surface reached through Enter Interface (the console, the notebook, the laptop, the
-// inventory). The full path walks GUObjectArray and catches the menu-only fields (the
-// save-slot rename, the settings search); at 10 Hz that would be a per-frame full-array scan,
-// so it runs at 1 Hz -- and only while a widget can hold focus at all. A field in one of those
-// surfaces can be focused for up to a second
-// before a hotkey stops taking its key.
+// inventory). The full path asks every live widget and catches the menu-only fields (the
+// save-slot rename, the settings search); two dispatches a widget is too much for 10 Hz, so it
+// runs at 1 Hz -- and only while a widget can hold focus at all. A field in one of those
+// surfaces can be focused for up to a second before a hotkey stops taking its key.
 void TickGameThread(bool doFullScan) {
     // Both cadences ride one bucket. The fast path is two field reads, so the bucket's ms/second
-    // is what ONE full scan costs -- the number the scan's own array walk and its two reflected
-    // calls per widget were never measured against.
+    // is what ONE full scan costs, its two reflected calls per widget among it.
     coop::dev::perf_probe::Scope perfScope(coop::dev::perf_probe::Bucket::InputOwner);
     // The refresh floor for world_identity, and it comes first. CurrentWorld memoises on a 100 ms
     // timer and is refreshed by whoever calls it, which is not a floor; this tick is one: 10 Hz,
@@ -387,8 +387,8 @@ void TickGameThread(bool doFullScan) {
     // after it resumes must already know the new world, or it resolves the pawn against the
     // previous one, the dead-pawn read this term exists to refuse.
     (void)ue_wrap::world_identity::CurrentWorld();
-    // On the slow cadence only: once installed this is one compare, but a retry walks the object
-    // array, so it may not ride the 10 Hz path.
+    // On the slow cadence only: once installed this is one compare, but a retry looks six verbs up
+    // by name, so it may not ride the 10 Hz path.
     if (doFullScan) InstallInputModeSeam();
     ResolveOnce();
     if (!g_fnHasKeyboardFocus || !g_clsUserWidget) {
@@ -449,7 +449,7 @@ void TickGameThread(bool doFullScan) {
 
     // The pass instrument. The bucket above accumulates, so it can only say what the two cadences
     // cost per second together; this says what ONE pass costs in the one frame it runs in, which
-    // is what a walk of every UObject has to be judged against. The call count is the reflected
+    // is what that frame has to be judged against. The call count is the reflected
     // counter's own delta, not two per widget: the sticky-owner check below pays calls too, and a
     // widget that answers the first question never gets asked the second.
     const unsigned long long passT0 = PP::Armed() ? PP::NowTicks() : 0;
@@ -464,14 +464,14 @@ void TickGameThread(bool doFullScan) {
         Remember(lastOwner);
     }
 
-    const int32_t n = R::NumObjects();
-    for (int32_t i = 0; i < n && !owns; ++i) {
-        void* o = R::ObjectAt(i);
-        if (!o || o == g_lastOwner.Raw()) continue;  // already asked (identity compare only)
-        void* cls = R::ClassOf(o);
-        if (!DerivesFromUserWidget(cls)) continue;
-        // NameStartsWith: a ToString per widget per scan allocated.
-        if (R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
+    // The widgets, from the object index, listed only when the sticky owner did not answer.
+    std::vector<void*> widgets;
+    if (!owns)
+        widgets = ue_wrap::object_index::InstancesWhere(
+            [](void* cls, void*) { return DerivesFromUserWidget(cls); });
+    for (void* o : widgets) {
+        if (owns) break;
+        if (o == g_lastOwner.Raw()) continue;  // already asked (identity compare only)
         if (!R::IsLive(o)) continue;
         // Without the template test the 1 Hz scan issued about 9,300 reflected HasKeyboardFocus dispatches per pass, in
         // one frame; with it, 3,733 -- and since a widget that answers no is then asked the second question, the pass still
@@ -482,9 +482,9 @@ void TickGameThread(bool doFullScan) {
         if (OwnsUserZeroFocus(o)) { owns = true; Remember(o); g_lastOwner.Set(o); }
     }
     if (passT0) {
-        UE_LOGI("[perf] input_owner scan: %d of %d objects asked, %llu reflected calls, %.2f ms "
+        UE_LOGI("[perf] input_owner scan: %d of %zu widgets asked, %llu reflected calls, %.2f ms "
                 "(one frame, once a second)",
-                asked, n, R::CoopCallCountTotal() - passCalls0,
+                asked, widgets.size(), R::CoopCallCountTotal() - passCalls0,
                 PP::TicksToMs(PP::NowTicks() - passT0));
     }
     if (!owns) g_lastOwner.Reset();
@@ -582,7 +582,7 @@ bool KeyFreeOfTextOwner(unsigned vk) {
     // entering an interface, and every hotkey dead for up to a second after leaving one. Checked,
     // not assumed: off the game thread the published atomic is used.
     if (ue_wrap::game_thread::IsGameThread()) {
-        // The interface term live; the scan term as published, since it walks GUObjectArray and
+        // The interface term live; the scan term as published, since it sweeps every widget and
         // covers menu-only surfaces whose staleness costs a hotkey, never a character.
         if (InterfaceOwnsTextLive(/*resolving=*/false)) return false;
         return !g_scanOwnsText.load(std::memory_order_relaxed);

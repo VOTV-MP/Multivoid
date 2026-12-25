@@ -68,6 +68,7 @@ struct Walked {
     std::unordered_map<void*, std::vector<void*>>    instances;  // by class object, default objects apart
     std::unordered_map<uint64_t, std::vector<void*>> classes;    // class objects by their own name
     std::unordered_map<std::wstring, void*>          defaults;   // the first Default__<name>, by <name> lowered
+    std::vector<void*>                               live;       // all InstancesWhere may hand out
 };
 
 Walked WalkOnce() {
@@ -84,7 +85,10 @@ Walked WalkOnce() {
         // The default objects are found by name here, which checks the pointer a finder reads from the class.
         if (R::NameStartsWith(name, kDefault))
             out.defaults.try_emplace(Lowered(R::ToString(name).substr(std::wcslen(kDefault))), obj);
-        if (!R::IsDefaultObject(obj)) out.instances[cls].push_back(obj);
+        if (!R::IsDefaultObject(obj)) {
+            out.instances[cls].push_back(obj);
+            if (!(R::SlotFlags(i) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable))) out.live.push_back(obj);
+        }
         const auto [meta, fresh] = isMeta.try_emplace(cls, false);
         if (fresh) meta->second = R::IsClassObject(obj);
         if (meta->second) out.classes[NameKey(name)].push_back(obj);
@@ -165,6 +169,8 @@ void Compare(Pass& pass, const std::wstring& name, const std::vector<void*>& nam
                def != pass.walked.defaults.end() ? def->second : nullptr, R::FindClassDefaultObject(name.c_str()));
 }
 
+bool TakeEveryClass(void*, void*) { return true; }
+
 // One whole pass in this frame, so that nothing the game thread does comes between the walk and the answers.
 // `pass_` names it in its line, and `tail` ends the line.
 void RunPass(const wchar_t* pass_, const std::wstring& tail) {
@@ -178,6 +184,9 @@ void RunPass(const wchar_t* pass_, const std::wstring& tail) {
     }
     for (int i = 0; i < kAbsentNames; ++i)
         Compare(pass, L"ClassIndexParityAbsent" + std::to_wstring(i) + L"_C", kNone);
+    const std::vector<void*> all = OI::InstancesWhere(&TakeEveryClass);
+    if (all != pass.walked.live)
+        Differs(pass, L"InstancesWhere(count)", L"of every class", kNone, pass.walked.live.size(), all.size());
 
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     // A difference on a shared name is expected: the index answers with the newer class, a walk with the

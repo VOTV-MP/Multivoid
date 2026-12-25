@@ -539,20 +539,15 @@ int DestroyUntrackedClientNpcs() {
             tracked.insert(m->GetActor());
     }
 
-    const int32_t n = R::NumObjects();
+    // The creatures alone, from the object index; a copy, so a destroy below changes nothing under the loop.
+    const std::vector<void*> npcs = ue_wrap::object_index::InstancesWhere(
+        [](void* cls, void*) { return coop::creature_class::IsCreature(cls); });
     int destroyed = 0, found = 0;
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = R::ObjectAt(i);
-        if (!obj) continue;
-        // The class filter first: a few pointer compares, and almost nothing in GUObjectArray is an
-        // NPC.
-        void* cls = R::ClassOf(obj);
-        if (!cls || !coop::creature_class::IsCreature(cls)) continue;
+    for (void* obj : npcs) {
         if (tracked.count(obj) > 0) continue;  // a legitimate host mirror -- KEEP
-        // The liveness guard before any deref.
+        // The liveness guard before any deref: a destroy below may take another with it.
         if (!R::IsLive(obj)) continue;
-        // CDOs skipped.
-        if (R::NameStartsWith(R::NameOf(obj), L"Default__")) continue;
+        void* const cls = R::ClassOf(obj);
         // The one caller is npc_adoption::Tick, once per world, after the snapshot is delivered and
         // every adoption has bound the client's own save kerfur as a mirror (so it is tracked and
         // kept). Anything still untracked is a ghost: an enemy born outside the birth rule, or a
@@ -565,9 +560,9 @@ int DestroyUntrackedClientNpcs() {
                 obj, R::ToString(R::NameOf(cls)).c_str());
     }
     if (found > 0)
-        UE_LOGI("npc-mirror[reconcile]: swept %d untracked ghost NPC(s) (scanned %d "
-                "GUObjectArray slots, %zu tracked mirror(s))",
-                destroyed, n, mirrors.size());
+        UE_LOGI("npc-mirror[reconcile]: swept %d untracked ghost NPC(s) (of %zu NPC(s) in the "
+                "world, %zu tracked mirror(s))",
+                destroyed, npcs.size(), mirrors.size());
     return destroyed;
 }
 

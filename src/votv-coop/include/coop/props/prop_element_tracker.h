@@ -142,7 +142,7 @@ void CollectTrackedKeyedPropKeys(std::unordered_set<std::wstring>& out);
 // The save-time position of every live tracked chipPile by host eid, captured once at the scratch
 // save so the host can stamp each pile's snapshot with the position the client loaded it at.
 // Keyless piles only; an unseeded pile is minted by the walk (a WARN when it cannot be, or its
-// location cannot be read, and that pile carries no key). One GUObjectArray walk on the game thread,
+// location cannot be read, and that pile carries no key). One pass over the piles on the game thread,
 // at the connect edge.
 void CollectTrackedPileTransforms(
     std::unordered_map<coop::element::ElementId, ue_wrap::FVector>& out);
@@ -156,7 +156,7 @@ void CollectTrackedClumpTransforms(
 // The save-time position of every live off-form kerfur by host eid, at the same instant and with
 // the same inline self-seed of an unseeded eid; the host carries it on a window turn-on's
 // KerfurConvert so the joining client retires its stale local off-prop at the exact key. One
-// walk, game thread, connect edge.
+// pass over the off-form kerfurs, game thread, connect edge.
 void CollectTrackedKerfurTransforms(
     std::unordered_map<coop::element::ElementId, ue_wrap::FVector>& out);
 

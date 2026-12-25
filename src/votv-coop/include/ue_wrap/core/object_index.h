@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace ue_wrap::object_index {
 
@@ -66,6 +67,14 @@ size_t ForEachClass(ClassFn fn, void* ctx);
 // class whose parent chain reaches `base`, so a Blueprint subclass with no body of its own is met with its parent's.
 // Same contract; a walk of the listed classes per call.
 size_t ForEachInstanceOfKind(void* base, InstanceFn fn, void* ctx);
+
+// Every instance of each loaded class `accept` takes, copied, in slot order, for a caller that would else
+// walk the object array. `accept` is asked once a class, with one of its instances. Default objects and
+// objects still loading or dying are left out. It counts the births no drain has applied and applies none;
+// before the seed and inside a drain it walks the object array. The list is a copy, so the caller may
+// create or destroy objects as it goes and re-checks liveness when it does. Game thread; event or 1 Hz
+// rate. `accept` may ask a finder; it must not drain (Drain, DrainAll): it is asked while the lists are walked.
+std::vector<void*> InstancesWhere(bool (*accept)(void* cls, void* anyInstance));
 
 // A number that moves whenever a class gains its first listed instance or loses its last. ClassByName
 // answers null while a class loads, and the class finishing moves no number, so a list derived from

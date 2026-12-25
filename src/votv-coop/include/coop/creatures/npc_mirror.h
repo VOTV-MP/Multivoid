@@ -75,7 +75,7 @@ void PruneDeadClientMirrors();
 // on. Returns the count.
 // Order-independent of mirror arrival: a tracked mirror is kept whether it materialised before
 // or after the sweep, so it may run any time after the allowlist resolves. A no-op off the
-// client. Game thread; one object-array walk per call, fired once per announce.
+// client. Game thread; one pass over the world's creatures per call, fired once per announce.
 int DestroyUntrackedClientNpcs();
 
 // The client pose drive: drain the latest EntityPose batch, open an interpolation window per

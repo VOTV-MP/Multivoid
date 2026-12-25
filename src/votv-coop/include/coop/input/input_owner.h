@@ -27,18 +27,18 @@ void Init();
 
 // Game thread. `doFullScan` picks the cadence: false is the fast path only (a pointer read and
 // one UFunction call, covering everything reachable through the active interface), true also
-// walks the object array for any focused game widget, the census outliers. The fast form at
-// about 10 Hz, the full form at about 1 Hz; the full walk at frame rate would be the per-frame
-// full-array scan this project bans. Never from the window procedure or the render thread.
+// asks every live game widget whether it has focus, the census outliers. The fast form at about
+// 10 Hz, the full form at about 1 Hz, since it pays up to two dispatches a widget. Never from the
+// window procedure or the render thread.
 //
-// The full walk runs only while a widget can hold focus at all -- a precondition, not a throttle:
-// in game-only input the engine has focused the viewport and the walk has nothing to find.
+// The full scan runs only while a widget can hold focus at all -- a precondition, not a throttle:
+// in game-only input the engine has focused the viewport and the scan has nothing to find.
 // Unconditional, it cost up to 7,626 dispatches and 5.7 to 16.1 ms inside ONE frame, once a
 // second, on a 8.4 to 9.1 ms frame.
 //
-// The walk ITSELF is unchanged and still owed a fix: with a UI up it costs one such pass whenever
-// focus is not on the remembered widget. The proper fix remains to answer at the hotkey edge
-// rather than sweep for the answer; not done, since a naive move makes a press pay the walk.
+// With a UI up it still costs one such pass of dispatches whenever focus is not on the remembered
+// widget. The proper fix remains to answer at the hotkey edge rather than sweep for the answer;
+// not done, since a naive move makes a press pay the sweep.
 void TickGameThread(bool doFullScan);
 
 // Game thread, from a native surface of ours with a text field, when it opens and when it goes: the term for a field of

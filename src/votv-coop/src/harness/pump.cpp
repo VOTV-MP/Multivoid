@@ -197,7 +197,7 @@ void TickShutdownHooks() {
 }
 
 // Republishes "does the game own typed text" on two cadences (coop/input/input_owner.h): the cheap
-// path at ~10 Hz, the GUObjectArray walk at ~1 Hz. Driven from the frame tail, so it runs at the
+// path at ~10 Hz, the scan of every widget at ~1 Hz. Driven from the frame tail, so it runs at the
 // menu and in a world alike with no present involved; the tail runs on the game thread, which is
 // where the tick's UFunction calls belong. Game thread only, so plain state.
 void TickInputOwner() {

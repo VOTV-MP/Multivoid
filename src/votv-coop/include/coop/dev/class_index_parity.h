@@ -1,6 +1,6 @@
 // coop/dev/class_index_parity.h -- [dev] reflection's finders, answered by the object index, against the
 // object array: FindClass, FindClassDefaultObject, FindObject with a class name, FindObjectByClass,
-// FindObjectsByClass and CountObjectsByClass. A pass is one frame: one
+// FindObjectsByClass, CountObjectsByClass, and InstancesWhere over every class. A pass is one frame: one
 // walk of the array, then every class name the walk met and 20 names no class has are asked and compared
 // with what the walk found. Two timed passes, 20 s after this peer's world is ready and 60 s after the
 // first, and one in the first frame where at least 500 births are unapplied (a level load). Each ends on
