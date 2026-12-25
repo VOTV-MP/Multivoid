@@ -7,12 +7,12 @@
 // lights of 42, 27 light groups of 42, 25 containers of 56), which is what leaves a client's
 // radiotelescope door unopenable by any host state.
 //
-// This module answers the identity question at OUR layer -- principle 3, where our parallel
-// hierarchy owns network identity and the engine object owns rendering, physics and state. It NEVER
-// writes the game's Key: that route is shut twice over, since the mint runs inside a
-// UserConstructionScript at map load and so cannot be pre-empted, and rewriting it afterwards
-// collides with prop_element_tracker's host-only re-key invariant and with the child-actor
-// exclusion.
+// This module answers it at OUR layer (principle 3: our hierarchy owns network identity). It writes
+// no Key, and the game's mint cannot be pre-empted: it runs in a UserConstructionScript at map load.
+// coop/props/named_child does write one from a name computed here, for the base computer's loose
+// parts, on each machine on purpose: the host-only re-key rule guards the uniqueness of RANDOM keys
+// and this one is unique by construction, the child-actor exclusion is lifted for those parts alone,
+// and a child is never saved (Aprop_C::ignoreSave). One the garbage bin took is no child when it comes back, and is re-keyed.
 
 #pragma once
 
@@ -47,7 +47,8 @@ std::wstring PortableIdentity(void* actor);
 // The prefix is deliberate and diagnosable: a `mv_` key in a log is OURS, an `rk_` or `cs_` key is
 // prop_synth_key's, and anything else is the game's. Note the contrast with prop_synth_key's `rk_`,
 // which is RANDOM on purpose because it PERSISTS into the save; ours is DETERMINISTIC on purpose
-// because it must be identical on two machines and is never written into the game at all.
+// because it must be identical on two machines. This token is never written into the game (the
+// `nc_` key of coop/props/named_child is, over the same hash).
 std::wstring PortableWireKey(void* actor);
 
 // The hash, exposed for a caller that already holds the readable form.

@@ -23,6 +23,7 @@
 #include "coop/interactables/garbage_bin_sync.h"  // NoteDestroyed
 #include "coop/props/glowstick_sync.h"  // NoteDestroyed
 #include "coop/player/hand_item.h"  // IsLocalHandViewActor
+#include "coop/props/named_child.h"  // Excluded: which child actors are props of the session
 #include "coop/props/prop_drop_intent.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_echo_suppress.h"
@@ -145,8 +146,12 @@ void DestroySeamBody(void* self, HandView handView) {
     // A dying parent-owned sub-actor (a kerfur's eye camera on every toggle) is destroyed by its
     // parent's engine cascade on every peer, so broadcasting its keyed destroy is at best wire
     // noise (per-peer random keys never match) and at worst a same-key hazard. A cheap read; only
-    // keyed actors reach it.
-    if (ue_wrap::engine::IsChildActor(self)) return;
+    // keyed actors reach it. A loose part of the base computer is every player's prop: one the host removed or binned is
+    // gone for all. A guest's own copy is not theirs to end (remote_prop refuses it), so nothing is asked.
+    // [dev] gonequiet: the drill's red arm says nothing of the host's either.
+    if (ue_wrap::engine::IsChildActor(self) &&
+        (s->role() != coop::net::Role::Host || coop::named_child::Excluded(self) || coop::named_child::Red("gonequiet")))
+        return;
     const std::wstring keyStr = ue_wrap::prop::GetInteractableKeyString(self);
     // An empty name stringifies to None. A keyed prop broadcasts by key; the non-keyable trash
     // clump (its key never sticks and always reads None) rides our eid instead, key None plus eid,

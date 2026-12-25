@@ -132,6 +132,8 @@ void OnBreakPost(void* context, void* /*sourceObject*/, void* /*result*/) {
     for (size_t i = 0; i < g_breakFns.size(); ++i) g_breakFns[i](context);
 }
 
+constexpr size_t kSaySeeded = 24;   // the by-name ties of a world said one by one
+
 struct SeedCtx {
     size_t total;
     size_t seeded;
@@ -155,6 +157,9 @@ void SeedInstance(void* ctx, void* obj, int32_t) {
     t.a.Set(a);
     t.b.Set(b);
     ++s->seeded;
+    if (s->seeded <= kSaySeeded)
+        UE_LOGI("constraint_ties: by name: %ls of %ls ties %ls and %ls", R::ToString(R::NameOf(obj)).c_str(),
+                R::ClassNameOf(R::OuterOf(obj)).c_str(), R::ClassNameOf(a).c_str(), R::ClassNameOf(b).c_str());
 }
 
 // The first question after the world changed: the old world's entries go, and the constraints the level configures by name

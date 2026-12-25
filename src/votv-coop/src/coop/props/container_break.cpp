@@ -16,6 +16,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/props/hacksaw_cut.h"   // the client's saw learns that its cut is made, or refused
+#include "coop/props/named_child.h"      // IsNamedKey: a part of the base computer
 #include "coop/props/prop_drive_host.h"  // ClientSyncerOf: the client whose row stands on a prop
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
@@ -278,6 +279,12 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
     void* c = NamedProp(p, key);
     if (!c || !R::IsLive(c) || (!p.sawn && !ci::IsContainer(c))) {
         Refuse(s, slot, key, p, coop::net::kContainerBreakNotFound);
+        return;
+    }
+    // A part of the base computer is not cut: its destroy for a guest is refused (remote_prop), so the scraps would be made
+    // beside a part that stands. [dev] cut: the drill's red arm leaves the test out.
+    if (p.sawn && coop::named_child::IsNamedKey(key) && !coop::named_child::Red("cut")) {
+        Refuse(s, slot, key, p, coop::net::kContainerBreakNotTaken);
         return;
     }
     if (p.sawn) {

@@ -21,6 +21,7 @@
 #include "coop/net/protocol.h"
 #include "coop/player/hand_item.h"  // CollectHandAxisActors / IsHandAxisActor: what the sweep spares
 #include "coop/player/players_registry.h"  // Registry::Local: the player whose grab the sweep releases
+#include "coop/props/named_child.h"  // the base computer's parts, which join the universe
 #include "coop/props/pile_spawn_bind.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_lifecycle.h"
@@ -142,6 +143,14 @@ void BeginClaimTracking() {
             "unclaimed in-universe locals will be destroyed at SnapshotComplete");
 }
 
+void TakeComputerParts() {
+    UE_ASSERT_GAME_THREAD("join_membership_sweep::TakeComputerParts");
+    coop::named_child::NameLocal([](void* part) {
+        coop::prop_element_tracker::MarkPropElement(part, ue_wrap::prop::GetInteractableKeyString(part), R::ClassNameOf(part),
+                                                    coop::prop_element_tracker::EnrollSource::kPassiveCensus);
+    });
+}
+
 // The one sweep, driven by TickClientReconcile once the load tail has quiesced.
 static void RunDivergenceSweep_(void* localPlayer) {
     if (!g_claimTrackingActive) {
@@ -150,6 +159,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
         UE_LOGW("join_membership_sweep: claim sweep requested but tracking is not armed -- skipping");
         return;
     }
+    TakeComputerParts();
     coop::dev::pile_orphan_drill::NoteSweepBegin();  // [dev] the orphan drill's precondition (a latched bool read when off)
     // The universe is what the host snapshot can express a binding for: keyed interactables and the
     // keyless trash lineage (a chip pile or a garbage clump at rest, eid-expressed). Any other

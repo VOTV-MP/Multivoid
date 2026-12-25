@@ -7,6 +7,7 @@
 #include "coop/element/object_scan_hub.h"  // the parity pass rides its slices
 #include "coop/player/hand_item.h"         // CollectHandAxisActors: a hand is never a holder
 #include "coop/player/players_registry.h"  // kMaxPeers
+#include "coop/props/named_child.h"        // which child actors are props of the session
 #include "ue_wrap/actors/prop.h"           // KeyFieldOf, ReadKeyField
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -14,7 +15,6 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"   // the prop base name
-#include "ue_wrap/engine/engine.h"          // IsChildActor
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -344,8 +344,8 @@ constexpr int kEveryLane = -1;
 
 // A holder counts when its slot still holds it with its serial and no kill flags, it is readable, its class
 // still keeps a key field holding the key it was indexed under, it is of the lane the read is for, it is
-// neither a child actor nor a hand, and it belongs to the world the game is running (the scan hub's rule,
-// object_scan_hub.cpp).
+// neither a hand nor a child actor the prop lanes leave out (coop/props/named_child), and it belongs to the world
+// the game is running (the scan hub's rule, object_scan_hub.cpp).
 Verdict Judge(const Holder& h, void* world, int lane) {
     if (!R::IsLiveByIndex(h.obj, h.idx) || R::SlotSerial(h.idx) != h.serial) return Verdict::Dead;
     if (R::SlotFlags(h.idx) & R::slot_flags::NotYetReadable) return Verdict::Excluded;
@@ -353,7 +353,7 @@ Verdict Judge(const Holder& h, void* world, int lane) {
     if (fl.f == KeyField::None) return Verdict::Dead;
     if (!SameName(ue_wrap::prop::ReadKeyField(h.obj, fl.f), h.key)) return Verdict::Moved;
     if (lane != kEveryLane && static_cast<int>(h.lane) != lane) return Verdict::Excluded;
-    if (ue_wrap::engine::IsChildActor(h.obj) || IsHand(h.obj)) return Verdict::Excluded;
+    if (coop::named_child::Excluded(h.obj) || IsHand(h.obj)) return Verdict::Excluded;
     if (world && WI::WorldOf(h.obj) != world) return Verdict::Excluded;
     return Verdict::Counts;
 }

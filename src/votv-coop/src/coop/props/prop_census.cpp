@@ -88,8 +88,8 @@ SeedCounts SeedWalk_(std::vector<void*>* outNewActors) {
         if (coop::shots::HasShowCopy(R::ClassOf(obj))) continue;
         // A ChildActorComponent child (the kerfur's eye camera) is parent-owned, never an
         // independent world prop; kept out of the known set and the new list so the steady re-seed
-        // never treats a toggle-fresh one as new and broadcasts it. Matches the Init and
-        // MarkPropElement gates.
+        // never treats a toggle-fresh one as new and broadcasts it. Matches the Init gate; the base
+        // computer's named parts are enrolled by coop/props/named_child, never by a census.
         if (ue_wrap::engine::IsChildActor(obj)) continue;
         const std::wstring nm = R::ToString(R::NameOf(obj));
         if (nm.rfind(L"Default__", 0) == 0) { ++c.cdo; continue; }

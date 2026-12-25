@@ -292,6 +292,11 @@ bool EnsureHeldItemBroadcast(void* heldActor, coop::net::Session* s) {
         return false;  // keyed AND tracker-known: the peer has it; pose stream suffices
     }
 
+    // No child actor is announced from a hand: each machine holds its own copy, and announced it went out as a spawn
+    // under a key minted here and no element id. A named part of the base computer with no row yet (coop/props/
+    // named_child) stays local until the row comes, or this would mint a second identity for it.
+    if (ue_wrap::engine::IsChildActor(heldActor)) return false;
+
     const std::wstring cls = R::ClassNameOf(heldActor);
     // Aprop_C items get a force-minted Key (their construction script holds it). The non-Aprop_C
     // clump is not keyable (setKey does not stick), so it rides the same pipeline identified by

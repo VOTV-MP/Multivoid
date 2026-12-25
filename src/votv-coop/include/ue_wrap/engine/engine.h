@@ -87,9 +87,10 @@ FVector GetActorScale3D(void* actor);
 
 // True iff `actor` was spawned by a UChildActorComponent (a kerfur's eye camera, a console screen
 // child): the parent's construction script spawns and destroys these on every peer (Aprop_C's
-// ignoreSave = ignoreSav || IsChildActor()), so they carry no cross-peer identity. A raw read of
-// the reflected ParentComponent weak pointer, safe off the game thread; a set pointer means child
-// actor even mid-teardown.
+// ignoreSave = ignoreSav || IsChildActor()), so they carry no cross-peer identity; the base
+// computer's five parts are given one (coop/props/named_child). A raw read of the reflected
+// ParentComponent weak pointer, safe off the game thread; a set pointer means child actor even
+// mid-teardown.
 bool IsChildActor(void* actor);
 
 // The same read, saying whether it could be made: `readable` is false when the Actor class is not loaded yet or

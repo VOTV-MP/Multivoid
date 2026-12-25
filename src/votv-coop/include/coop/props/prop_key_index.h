@@ -59,7 +59,8 @@ enum class Lane : uint8_t { Prop, Building, Count };
 void RegisterLane(Lane lane, bool (*isClass)(void* cls), uint64_t (*epoch)());
 
 // The live actor of the current world that holds `key` in the Prop lane, the lowest slot of those that do; a
-// child actor and a player's hand are never one. `out` is set on Hit only.
+// player's hand is never one, nor a child actor the prop lanes leave out (coop/props/named_child). `out` is set on
+// Hit only.
 Read Resolve(const std::wstring& key, void** out);
 
 // Resolve for a lane named.

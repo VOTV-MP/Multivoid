@@ -17,6 +17,7 @@
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/props/named_child.h"
 #include "coop/props/prop_hold.h"
 #include "coop/props/toolgun_limits.h"
 #include "coop/props/toolgun_sight.h"
@@ -238,6 +239,10 @@ Verdict Judge(coop::net::Session& s, uint8_t slot, const Queued& q, void** out) 
     if (ue_wrap::prop::IsTrashBitsPile(actor)) return Decided(RemoverReason::Unsupported, "a trash bits pile");
     if (coop::kerfur_entity::IsKerfurPropClass(R::ClassOf(actor)))
         return Decided(RemoverReason::Unsupported, "a kerfur prop");
+    // [dev] remover: the drill's red arm leaves this test out.
+    if (!coop::named_child::Red("remover") &&
+        coop::named_child::IsNamedKey(ue_wrap::prop::GetInteractableKeyString(actor)))
+        return Decided(RemoverReason::Unsupported, "a part of the base computer");
 
     namespace GN = coop::permissions::gameplay_nodes;
     if (!coop::permissions::host::Allows(guid, GN::kToolgunRemove.node, GN::kToolgunRemove.defaultGranted, false))

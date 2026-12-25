@@ -33,6 +33,11 @@ void BeginClaimTracking();
 // costs one bool read). Called from remote_prop_spawn::OnSpawn + the self-announce sites. Game thread.
 void RecordClaimIfTracking(void* actor);
 
+// CLIENT: names the base computer's five parts (coop/props/named_child) and takes them into the sweep's universe, so a part
+// the host no longer has goes with it. At the host's row for one, and ahead of the sweep, which a host with none of the
+// five left sends no row before. Idempotent. Game thread.
+void TakeComputerParts();
+
 // Record that THIS peer's own player deliberately created `actor` (a spawn-menu or toolgun birth).
 // A different fact from a claim, and unconditional where a claim is bracket-scoped: a claim says
 // the host accounted for the actor in the bracket now open, and BeginClaimTracking clears it, while

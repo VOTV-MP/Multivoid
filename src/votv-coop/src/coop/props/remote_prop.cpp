@@ -124,6 +124,7 @@ void GiveBackAtEnd(ActiveDrive& drive, void* actor, int slot, bool simulate) {
 void Tick(coop::net::Session& session) {
     // Every game-thread tick, from net_pump::Tick.
     UE_ASSERT_GAME_THREAD("g_drives (remote_prop::Tick)");
+    FlushDestroyRefusals();
     if (!session.connected()) {
         ForceRelease();
         return;

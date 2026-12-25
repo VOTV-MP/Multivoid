@@ -28,6 +28,15 @@ bool EnsureResolved();
 // The single placed stationary laptop (cached ptr + IsLiveByIndex re-check).
 void* Instance();
 
+// The five loose parts of a laptop: the child actors of its pcpart_* components, in the game's own order (the case,
+// the keyboard, the mouse, the speaker, the ZIP slot).
+inline constexpr int kPartCount = 5;
+const wchar_t* PartComponent(int i);
+void* PartOf(void* laptop, int i);  // null when the component or its child is not there. Game thread.
+// The laptop's setPcPartsDefaults, the settings screen's reset of the five to their places. False when the call did
+// not run. Game thread.
+bool CallResetParts(void* laptop);
+
 // The actor the laptop's interface is shown on: the laptop itself, or a portable PC a player works it through as
 // its remote terminal (the interface widget's nearestActor, which each writes as a player enters it); null before
 // any has. Game thread.

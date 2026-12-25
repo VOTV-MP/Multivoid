@@ -735,6 +735,8 @@ CFG_DEV_DEFAULT_SCOPE
 #include "coop/config/config_registry_rows_dev_voice_engine.inc"
 // The computer's power drill's arm and red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_laptop_power.inc"
+// The base computer's loose parts: their drill's arm and red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_pc_parts.inc"
 // The [net] and [voice] rows only a test or a drill sets (the fake link, the send-rate knobs, the role and peer, the
 // voice tone and loopback): their own file, one concept.
 #include "coop/config/config_registry_rows_dev_test_knobs.inc"

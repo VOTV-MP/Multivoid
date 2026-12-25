@@ -25,4 +25,7 @@ void DestroyEchoSuppressed(void* actor);
 // calls it; the watch is the destroy TU's state).
 void ResetWireDestroys();
 
+// Says the summed line of the destroy TU's refusal log once its window is over. Called by Tick, in remote_prop.cpp.
+void FlushDestroyRefusals();
+
 }  // namespace coop::remote_prop

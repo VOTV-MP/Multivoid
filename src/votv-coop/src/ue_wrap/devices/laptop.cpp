@@ -45,6 +45,21 @@ int32_t g_offInstantHit = -1, g_offStartup = -1;  // laptop.instantHit (bool) an
 // the dispatch cache, which climbs to the declaring class (RemoveFromParent is UWidget's).
 R::InstanceOffset g_widgetBufferSlots{L"bufferSlots"};  // ui_laptop.bufferSlots (TArray<UUserWidget*>)
 R::InstanceOffset g_widgetNearestActor{L"nearestActor"};  // ui_laptop.nearestActor (AActor*)
+R::InstanceOffset g_childActor{L"ChildActor"};            // UChildActorComponent.ChildActor
+
+constexpr const wchar_t* kPartComponents[kPartCount] = {L"pcpart_block", L"pcpart_keyboard", L"pcpart_mouse",
+                                                        L"pcpart_speakerR", L"pcpart_zip"};
+R::InstanceOffset g_partOffsets[kPartCount] = {
+    R::InstanceOffset{kPartComponents[0]}, R::InstanceOffset{kPartComponents[1]},
+    R::InstanceOffset{kPartComponents[2]}, R::InstanceOffset{kPartComponents[3]},
+    R::InstanceOffset{kPartComponents[4]}};
+
+// The live object `owner`'s property at `off` points to, or null.
+void* LiveAt(void* owner, int32_t off) {
+    if (off < 0) return nullptr;
+    void* const o = *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(owner) + off);
+    return (o && R::IsLive(o)) ? o : nullptr;
+}
 
 void* WidgetOf(void* inst) {
     if (g_offWidget < 0) return nullptr;
@@ -117,6 +132,18 @@ bool EnsureResolved() {
 void* Instance() {
     if (!class_ready::IsReady(g_group)) return nullptr;
     return world_singleton::Find(L"laptop_C");
+}
+
+const wchar_t* PartComponent(int i) { return (i >= 0 && i < kPartCount) ? kPartComponents[i] : L""; }
+
+void* PartOf(void* laptop, int i) {
+    if (!laptop || i < 0 || i >= kPartCount) return nullptr;
+    void* const comp = LiveAt(laptop, g_partOffsets[i].Of(laptop));
+    return comp ? LiveAt(comp, g_childActor.Of(comp)) : nullptr;
+}
+
+bool CallResetParts(void* laptop) {
+    return laptop && component_calls::CallParamlessNamed(laptop, L"setPcPartsDefaults");
 }
 
 void* TerminalInUse() {
