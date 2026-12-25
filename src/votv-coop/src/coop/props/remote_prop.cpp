@@ -94,11 +94,17 @@ bool HeldStepOff_() {
     return s_off;
 }
 
-// What the tick's slide and the frame step's ask before they write a copy: a pose is still ahead of it, and the game
-// is not moving it. A mesh that simulates is the tick's to re-latch, or is dragged by this peer's own player.
-bool SlideMayWrite(const ActiveDrive& drive) {
-    if (!LerpInFlight(drive) || !drive.LiveActor()) return false;   // at rest or gone: nothing is asked of the engine
+// What the tick asks before it shows a copy: a pose is held, the copy lives and the game is not moving it by physics. A
+// mesh that simulates is the tick's to re-latch, or is dragged by this peer's own player.
+bool CopyMayBeWritten(const ActiveDrive& drive) {
+    if (!drive.ring.count || !drive.LiveActor()) return false;
     return !(drive.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(drive.mesh));
+}
+
+// The frame step's question: a pose is still ahead of the copy. At rest nothing is asked of the engine; a copy the game
+// moved at rest is the tick's.
+bool SlideMayWrite(const ActiveDrive& drive) {
+    return LerpInFlight(drive) && CopyMayBeWritten(drive);
 }
 
 // The owners a copy can have besides the drive of `slot`: another slot's drive or the host's driven-prop channel
@@ -205,8 +211,11 @@ void Tick(coop::net::Session& session) {
             }
         }
         // The interpolation advances every tick, pose or no pose: a smooth follow between sends,
-        // and a stream gap freezes at the last target.
-        if (SlideMayWrite(drive)) AdvanceLerp(drive, nowMs);
+        // and a stream gap freezes at the last target. Asked at rest too: a prop's copy the game moved goes back to the hand.
+        // Not a trash mirror's: a clump that comes to rest unpiled sends no release, so this drive outlives the hand and
+        // would pin the clump against the next roll.
+        if (CopyMayBeWritten(drive))
+            AdvanceLerp(drive, nowMs, drive.isTrashMirror ? Astray::Leave : Astray::PutBack);
         // The stream-stop release, for a held item that is not a trash mirror: 500 ms of silence is a release.
         // A trash mirror freezes through a gap and releases only on the reliable edge (a throw, a
         // ToPile convert, a disconnect), so a hitch mid-walk no longer drops the carried pile.
@@ -244,7 +253,7 @@ void StepDrives() {
     UE_ASSERT_GAME_THREAD("g_drives (remote_prop::StepDrives)");
     const uint64_t nowMs = NowMs();
     for (ActiveDrive& drive : g_drives) {
-        if (SlideMayWrite(drive)) AdvanceLerp(drive, nowMs);
+        if (SlideMayWrite(drive)) AdvanceLerp(drive, nowMs, Astray::Leave);
     }
 }
 

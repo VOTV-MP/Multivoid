@@ -17,6 +17,7 @@
 #pragma once
 
 #include "ue_wrap/engine/engine.h"      // SetActorLocationAndRotation
+#include "ue_wrap/engine/engine_attach.h"  // TryGetRootPoseRaw
 #include "ue_wrap/core/reflection.h"  // IsLive
 #include "ue_wrap/core/types.h"       // FVector / FRotator
 
@@ -47,6 +48,9 @@ constexpr float    kSnapDistSq      = kSnapDist * kSnapDist;
 // carry over 12 cm/s moves on each frame.
 constexpr float    kLerpEpsLocSq  = 0.05f * 0.05f;  // 0.05 cm
 constexpr float    kLerpEpsRotDeg = 0.1f;           // the angle between the two orientations, degrees
+// Moved away: where the copy is, farther than either of these from where it was last written (MovedAway).
+constexpr float    kMovedAwaySq   = 1.f * 1.f;      // 1 cm
+constexpr float    kMovedAwayDeg  = 1.f;
 
 // One received pose and when it arrived.
 struct PoseSample {
@@ -221,28 +225,48 @@ inline bool WithinLerpEps(const ue_wrap::FVector& a, const ue_wrap::FRotator& ar
     return dl < kLerpEpsLocSq && E::RotatorAngleDeg(ar, br) < kLerpEpsRotDeg;
 }
 
-// Whether AdvanceLerp still has a way to go: a pose is held and the written transform is short of the newest one.
+// Whether the slide still has a way to go: a pose is held and the written transform is short of the newest one. It says
+// nothing of where the copy is (MovedAway).
 inline bool LerpInFlight(const ActiveDrive& d) {
     return d.ring.count && !WithinLerpEps(d.renderedLoc, d.renderedRot, d.ring.Newest().loc, d.ring.Newest().rot);
 }
 
+// Whether the copy stands away from where the drive last wrote it: the game moved it (the base computer's reset puts its
+// parts back). Nothing announces a plain location write, so the place is read, from memory with no engine call; one off by
+// more than the bound is written back (Astray::PutBack). A pose that does not read (an attached root, an unresolved offset)
+// is not moved. Game thread.
+inline bool MovedAway(const ActiveDrive& d, void* actor) {
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator turn{};
+    if (!E::TryGetRootPoseRaw(actor, at, turn)) return false;
+    const float dx = at.X - d.renderedLoc.X, dy = at.Y - d.renderedLoc.Y, dz = at.Z - d.renderedLoc.Z;
+    return dx * dx + dy * dy + dz * dz > kMovedAwaySq || E::RotatorAngleDeg(turn, d.renderedRot) > kMovedAwayDeg;
+}
+
+// What a drive at rest does with a copy that is not where it was last written. Only a drive that is over when its copy has
+// another mover may put it back: one that outlives its use would pull the copy out of the next hand.
+enum class Astray { Leave, PutBack };
+
 // Write the copy where the delayed clock now stands (called EVERY tick and frame, not only on a new pose). No-op without
 // a pose or a live actor. Game thread.
-inline void AdvanceLerp(ActiveDrive& d, uint64_t nowMs) {
+inline void AdvanceLerp(ActiveDrive& d, uint64_t nowMs, Astray astray) {
     if (!d.ring.count) return;
     void* const a = d.LiveActor();
     if (!a) return;
     const PoseSample shown = ShowAt(d, nowMs);
-    // Dirty-gate: skip the write (a ParamFrame heap alloc + ProcessEvent) when
-    // neither position nor orientation moved beyond an epsilon since the LAST WRITTEN transform.
-    if (WithinLerpEps(shown.loc, shown.rot, d.renderedLoc, d.renderedRot)) return;   // no redundant write
+    // Dirty-gate: skip the write (a ParamFrame heap alloc + ProcessEvent) when neither position nor orientation moved beyond
+    // an epsilon since the LAST WRITTEN transform and the copy still stands there, or is not this drive's to put back.
+    if (WithinLerpEps(shown.loc, shown.rot, d.renderedLoc, d.renderedRot) &&
+        (astray == Astray::Leave || !MovedAway(d, a)))
+        return;
     E::SetActorLocationAndRotation(a, shown.loc, shown.rot);
     d.renderedLoc = shown.loc;
     d.renderedRot = shown.rot;
 }
 
-// Write the copy where the drive last showed it, for a copy the game has moved since: the write gate compares with our
-// last write, not with the actor, so the slide alone would leave it where the game put it. Game thread.
+// Write the copy where the drive last showed it, at once and however little it moved: for a copy the game's physics had
+// taken and the caller has just parked again (and for SettleAtNewest). AdvanceLerp writes a resting copy only past MovedAway's
+// bound, and only for a drive that puts it back. Game thread.
 inline void WriteShown(const ActiveDrive& d) {
     if (!d.ring.count) return;
     void* const a = d.LiveActor();

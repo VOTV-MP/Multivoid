@@ -86,7 +86,8 @@ void StepDrives() {
     UE_ASSERT_GAME_THREAD("trash_clump_pose_stream::StepDrives");
     const uint64_t nowMs = AD::NowMs();
     for (auto& [eid, d] : g_carryDrives) {
-        if (d.LiveActor()) AD::AdvanceLerp(d, nowMs);
+        // The host says nothing when a clump comes to rest as a clump, so a drive here can outlive the carry and the next hand.
+        if (d.LiveActor()) AD::AdvanceLerp(d, nowMs, AD::Astray::Leave);
     }
 }
 
