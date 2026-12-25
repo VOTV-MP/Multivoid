@@ -215,6 +215,12 @@ void StepBaking(uint64_t now) {
             return;
         }
     }
+    for (const std::string& n : g_queue) {
+        if (ST::StateOf(n) == ST::State::Ready && !ST::LooksOut(n)) {
+            Say(RV::Outcome::Fail, "the head of '%s' does not look out of its picture", n.c_str());
+            return;
+        }
+    }
     const size_t pending = ST::Pending();
     if (pending != 0) {
         if (pending != g_pending) { g_pending = pending; g_stepMs = now; }
@@ -234,7 +240,6 @@ void StepBaking(uint64_t now) {
             Say(RV::Outcome::Fail, "the picture of '%s' is %s", n.c_str(), png.empty() ? "missing or empty" : "not a PNG that decodes");
             return;
         }
-        if (!ST::LooksOut(n)) { Say(RV::Outcome::Fail, "the head of '%s' does not look out of its picture", n.c_str()); return; }
         double lum = 0.0, alpha = 0.0;
         Stats(pixels, lum, alpha);
         UE_LOGW("[SKIN-THUMB] %s bytes=%zu size=%dx%d lum=%.1f alpha=%.1f", n.c_str(), png.size(), w, h, lum, alpha);

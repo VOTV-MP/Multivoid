@@ -136,6 +136,7 @@ void Tick() {
         g_why = g_appliedOk ? "the skin is worn"
                             : g_nativeMesh ? "the skin's body mesh did not apply" : "the class's own body has no mesh, so the skin did not apply";
         if (g_appliedOk) {
+            coop::skin_effects::FaceRunsInPause(g_mannequin);
             UE_LOGI("skin_preview: applied '%s' to mannequin", want.c_str());
         } else {
             UE_LOGW("skin_preview: apply '%s' failed (mesh missing?) -- mannequin keeps previous",

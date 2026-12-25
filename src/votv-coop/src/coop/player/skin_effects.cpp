@@ -522,6 +522,17 @@ void Tick() {
     }
 }
 
+void FaceRunsInPause(void* bodyActor) {
+    const auto it = g_rigs.find(bodyActor);
+    if (it == g_rigs.end() || !it->second.faceActor || !R::IsLiveByIndex(it->second.faceActor, it->second.faceIdx)) return;
+    void* const face = it->second.faceActor;
+    for (const wchar_t* name : {L"SceneCaptureComponent2D", L"face"}) {
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(face), name);
+        if (off < 0 || !E::SetTickableWhenPaused(ReadAt<void*>(face, off, nullptr), true))
+            UE_LOGW("skin_effects: the face's %ls stands still in a paused game", name);
+    }
+}
+
 std::array<void*, 2> OutfitsOf(void* bodyActor) {
     const auto it = g_rigs.find(bodyActor);
     if (it == g_rigs.end()) return {};

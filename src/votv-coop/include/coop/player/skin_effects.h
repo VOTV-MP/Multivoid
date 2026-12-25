@@ -55,6 +55,10 @@ void Tick();
 // The outfits on this body: on mesh_playerVisible, then on the character mesh; null where there is none.
 std::array<void*, 2> OutfitsOf(void* bodyActor);
 
+// Lets this body's face draw its screen in a paused game too: the face is an actor of its own, whose capture and animation stand
+// still there, and a screen never drawn is black. For the preview's mannequin; nothing for a body without a face.
+void FaceRunsInPause(void* bodyActor);
+
 // The volume the DEFAULT step (lib_C::step via votv_lib::CharacterStep) should
 // run at for this body: `fallback` normally, 0 when a REPLACE-mode rig (mynet)
 // is active -- the native mynet passes volume 0 to lib step, muting the
