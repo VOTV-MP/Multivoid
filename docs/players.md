@@ -210,7 +210,8 @@ The Settings > Multiplayer: Profile section lists the skins with a picture of ea
 second row under it, "Backup skin", picks the shipped skin seen by players who lack the picked one; a shipped pick
 becomes the backup, and a hidden row keeps its value (`ui/mod_settings/mod_settings_profile`). On the Players
 page a card's picture is the skin on that player's body here and "Skin" names what they wear; while that is a
-pak this machine cannot wear, its label reads "Skin (not installed)". Your own card reads both from
+pak this machine cannot wear, its label reads "Skin (not installed)". A row "Multivoid" stands there only for a player whose build is
+unsigned ([versioning.md](versioning.md)). Your own card reads both skin lines from
 `coop/player/local_body` [V]. Making a skin from a GoldSrc model, without the editor, is
 a converter that needs no editor; the starter bundle is `assets/paks/README.md`.
 

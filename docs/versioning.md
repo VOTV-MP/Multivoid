@@ -21,10 +21,17 @@ release page is a drift detector, never the authority ([release.md](release.md))
 Build 299 raised the player cap to sixteen and widened the per-player acknowledgement arrays of the power panel, power grid
 and fuse tower messages, so a peer on an earlier build cannot join one on 299.
 
-An unofficial build -- any `main.dll` without its release signature -- shows `(unofficial build)`
-after the version. A host refuses a player on a build of the other kind -- an unofficial build on an
-official host (MV-H30), the official build on a modified host (MV-H31) -- unless it allows other
-builds (`net.allow_other_builds`).
+An unsigned build -- any `main.dll` without a valid release signature beside it -- shows
+`(unsigned build)` after the version. A host refuses a player on a build of the other kind -- an
+unsigned build on a release host (MV-H30), a release build on an unsigned host (MV-H31) -- unless
+"Allow other mod builds" is on (`net.allow_other_builds`).
+
+The host checks each joining player's signature and tells every player the result, so the Players
+page shows "unsigned build" for such a player, the host included; the server list checks what each
+server announces and says it in More info. The mark says one thing: this copy sent no signature of
+a release that verifies. A home-made build looks the same, and it is no proof of anything about the
+player or the server: a changed build can send a release's signature. A build this game cannot judge
+has no mark.
 
 Two peers play together only when their pairs are byte-equal. The build number rides every
 packet header, so a peer on another build never parses a message; the game target rides the

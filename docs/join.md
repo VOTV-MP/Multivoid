@@ -37,9 +37,10 @@ another build never parses a message at all. The game target rides the Join payl
 compared byte for byte; on a mismatch the host kicks with a reason and the client shows why. The
 game build each side runs (`coop/game_build`: the executable's link stamp and the pak's index
 hash) follows it and is compared the same way, so one Multivoid on two different games is refused.
-The build's own hash and whether it is the official build ride the same payload: a host on the
-official build refuses another build (MV-H30), and a host on a modified build refuses the official
-one (MV-H31), unless the host allows other builds.
+The build's own hash rides the same payload, and a signed build sends its release signature just
+ahead of it, in a message of its own. The host checks that signature itself: a host on a release
+build refuses another build (MV-H30), and a host on an unsigned build refuses a release one
+(MV-H31), unless the host allows other builds ([versioning.md](versioning.md)).
 
 Before any of that, at the accept edge, the host applies two policies that cost no handshake and
 no seat. First, an address the host ended for sending more than a player can is refused for ten minutes (`MV-H32`; the
@@ -408,8 +409,8 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-H27` | The host could not accept the connection |
 | `MV-H28` | The host closed the connection with no code of its own; its words are shown |
 | `MV-H29` | Too many connections in a short time from one address, or from one proved identity over a relayed internet route; the cap is a host setting |
-| `MV-H30` | The host runs the official build and this client another one (its build hash differs); the popup says to install the official release |
-| `MV-H31` | The host runs a modified build and this client the official one |
+| `MV-H30` | The host runs a release build and this client another one (its build hash differs); the popup says to install the release build |
+| `MV-H31` | The host runs an unsigned build and this client a release one |
 | `MV-H32` | This client sent more messages than the host's bound allows (a host setting), or was refused for ten minutes after such a close |
 | `MV-H33` | This client asked the host for its world a second time in one visit, which the game never does |
 | `MV-H34` | This client announced its world ready far more often than a join does (a flood past the host's replay burst) |

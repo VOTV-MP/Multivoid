@@ -15,7 +15,7 @@ host validates and commits contested writes), `local` (never shared).
 
 | System | Synced | Owner | Late join | State |
 |---|---|---|---|---|
-| Session, join, roster | admission with a mutual key challenge and an optional password, slot assignment, the version gate, the roster and nicknames | host | the join itself, behind a world-ready barrier | works |
+| Session, join, roster | admission with a mutual key challenge and an optional password, slot assignment, the version gate, the roster and nicknames, the mark of an unsigned build | host | the join itself, behind a world-ready barrier; the roster rows carry each mark | works |
 | Save transfer | the host's live world streamed to the joiner, then the connect snapshot of every synced element | host | this is the join | works |
 | Remote player body | pose stream, ragdoll and faint display, the held item, footsteps | peer | the spawn is the seed | works |
 | Nameplates, colours, skins | nickname, ping, health, hunger and sleep, the viewer's plate style, visibility preference, colour, the body skin | peer, arbitrated by the host for uniqueness | at join | works |
