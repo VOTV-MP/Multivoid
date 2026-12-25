@@ -22,6 +22,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -41,6 +42,13 @@ struct Owed {
 std::vector<Owed> g_owed;       // HOST: gives waiting for their prop's element id
 std::vector<uint32_t> g_ready;  // CLIENT: given props bound here, not yet taken
 uint32_t g_lastGiveEid = 0;
+dev::Found g_lastFound;
+
+// The pile take drill reads how the copy was found; no other take pays for the reading.
+bool DrillArmed() {
+    static const bool s = coop::config::ResolveEnum(coop::config_registry::rows::pile_take_drill) != "off";
+    return s;
+}
 
 bool TakeOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::hand_give_off);
@@ -79,6 +87,10 @@ void Take(void* local, uint32_t eid) {
     if (!actor) {
         UE_LOGI("hand_give: eid=%u not taken, the prop is gone", eid);
         return;
+    }
+    if (DrillArmed()) {   // before the unpark below changes what it reads
+        const ue_wrap::FVector v = E::GetActorVelocity(actor);
+        g_lastFound = {coop::prop_drive_stream::IsParked(actor), std::sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)};
     }
     if (TakeOff()) {
         UE_LOGI("hand_give: eid=%u: the give came and was not taken (hand_give_off)", eid);
@@ -164,10 +176,12 @@ void OnDisconnect() {
     g_owed.clear();
     g_ready.clear();
     g_lastGiveEid = 0;
+    g_lastFound = {};
 }
 
 namespace dev {
 uint32_t LastGiveEid() { return g_lastGiveEid; }
+Found LastFound() { return g_lastFound; }
 }  // namespace dev
 
 }  // namespace coop::hand_give

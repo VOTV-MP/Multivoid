@@ -53,7 +53,7 @@ enum class Tag : uint16_t {
     kEngineHoles = 36,   // the engine holes drill: the host's go and ack, the guest's leg results
     kPcParts = 37,       // the base computer's loose parts' drill: the step words, the answers and the host's copies
     kStrike = 38,       // the strike drill: the host's points, X then Y then Z as float bits, and both sides' step words
-    kPileTake = 39,      // the pile take probe: the wall clock of the host's brick spawn, then the brick's element id
+    kPileTake = 39,      // the pile take drill: the peers' words, each token the sender's slot, the word and a value
     kCount = 40,
 };
 

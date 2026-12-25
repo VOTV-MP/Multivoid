@@ -6,7 +6,7 @@
 // pile's two counts are the family's state, told when `getTrashProp` has run on the host: every taker of the game (the
 // hand, the vacuum, the broom, the roomba) passes that one function, and a joiner takes them in the state snapshot.
 //
-// MTA judges a pickup on the server, confirms it and gives the thing (Server/mods/deathmatch/logic/CPickup.cpp:379-480).
+// MTA judges a pickup on the server, confirms it and gives the thing (CPickup.cpp:379-480).
 // Two differences: the guest asks here, because the take is a key press and not a touch the server sees; and the host does
 // not test first that the taker can receive (CanUse), because the hand is the guest's own to know at the moment the piece
 // arrives, and a piece not taken into it lies by the pile for anyone.

@@ -2,18 +2,15 @@
 // each of two peers sees them (cover_drill row, VOTVCOOP_COVER_DRILL; the folder is VOTVCOOP_CAN_DIR).
 //
 // The host changes a plate and the first station's door before the client's world is up (arm `join`). The client walks to
-// the desk with the director and, at each arm, acts as a player does and judges its own copy: `unbolt`, `stale` (the same
-// unbolt asked again: Already, the plate stays), `takeoff` (the plate comes into the hand), `carried` (let go by the
-// game's drop, a put-back of a prop nobody carried back is refused),
-// `putback` (the prop carried to its lid is eaten); then, placed by the game's teleport beside the station, `door` and
-// `reach` (a desk ask from out of reach
-// is answered OutOfReach and changes nothing). After each arm the client tells the host what its copy shows and the host
-// compares it with its own. A failed arm is said FAIL at once and no later arm runs; the host says `rig: VERDICT cover
-// PASS` when all held. A verdict is decided at its event (the answer, or the change a red lets through); a time bound
-// says INVALID only. Reds are host rows: cover_judge_off (`reach` FAILs), cover_wanted_off (`stale`), cover_hold_judge_off
-// (`carried`), cover_announce_off (`unbolt`). cover_drill=measure runs the same arms with cover_measure logging on both peers.
-// Not measured: the powertool's sound after a cancelled client unscrew (the arms call unscrewPanel directly, so the unbolt's
-// sound timer never runs), and the host judge's hold test (NotHeld), which needs the host's own player to hold the prop.
+// the desk with the director, acts as a player does and judges its own copy: `unbolt`, `stale` (the same unbolt asked
+// again: Already), `takeoff` (the plate comes into the hand), `carried` (let go by the game's drop; a put-back of a prop
+// nobody carried back is refused), `putback` (carried to its lid, it is eaten), then, teleported beside the station, `door`
+// and `reach` (a desk ask from out of reach is OutOfReach and changes nothing). The host compares each arm's copy with its
+// own. A failed arm is said FAIL at once and no later one runs; the host says `rig: VERDICT cover PASS` when all held. A
+// verdict is decided at its event; a time bound says INVALID only. Reds are host rows: cover_judge_off (`reach` FAILs),
+// cover_wanted_off (`stale`), cover_hold_judge_off (`carried`), cover_announce_off (`unbolt`). cover_drill=measure logs
+// cover_measure on both peers. Not measured: the powertool's sound after a cancelled client unscrew (the arms call
+// unscrewPanel directly), and the host judge's hold test (NotHeld), which needs the host's player holding the prop.
 
 
 #include "harness/autotest.h"
