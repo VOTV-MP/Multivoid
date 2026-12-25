@@ -622,7 +622,6 @@ void Tick(coop::net::Session& s) {
                     static_cast<double>(movedByWalk), static_cast<double>(kPollMoveCm));
             return;
         }
-        DC::Say(EndPrefix(g_leg) + std::to_string(state));
         Restart(g_rest);
         Next(Step::Settle);
         return;
@@ -669,6 +668,9 @@ void Tick(coop::net::Session& s) {
             UE_LOGI("[BODY-PUSH-DRILL] [H] the host's step back ended in state %d (1 reached, 2 failed)", back);
             g_hostBack.reset();
             g_hostBackDone = true;
+            // Said only now: a step back that is stuck can shove the prop once more, and the client marks its copy's rest from
+            // this line on.
+            DC::Say(EndPrefix(g_leg) + std::to_string(back));
             Restart(g_rest);
             return;
         }
