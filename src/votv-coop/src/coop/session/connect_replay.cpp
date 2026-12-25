@@ -83,7 +83,6 @@
 #include "coop/props/prop_drive_host.h"    // HOST: the props a hook drags, streamed while they move
 #include "coop/interactables/verb_lanes.h"  // the interactable lanes on a device's own verbs, at the script gate
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
-#include "coop/props/trash_pile_sync.h"
 #include "coop/player/item_activate.h"
 #include "coop/net/snapshot_send_scope.h"  // the divergence deletes pass the slot's join gate
 #include "coop/creatures/npc_sync.h"
@@ -154,7 +153,7 @@ void ConnectReplayForSlot(int slot) {
     // included; a set not taken whole is retried from the lane's tick and can land after it.
     coop::dish_hashcode_sync::QueueConnectBroadcastForSlot(slot);
     coop::prop_snapshot::TriggerForSlot(slot);
-    coop::child_prop_break::OnPeerWorldReady(slot);  // every bunkhouse door broken in this world
+    coop::child_prop_break::OnPeerWorldReady(static_cast<uint8_t>(slot));  // every bunkhouse door broken in this world
     coop::bucket_sync::OnPeerWorldReady(slot);  // every bucket's water and concrete
     coop::prop_drive_host::OnPeerWorldReady();  // every driven prop's pose again, so the joiner parks the resting ones the delta gate would never send it
     coop::kerfus_lanes::OnPeerWorldReady(slot);  // and every Kerfus's on, charging and energy
@@ -226,7 +225,6 @@ void ConnectReplayForSlot(int slot) {
     coop::comp_sync::QueueConnectBroadcastForSlot(slot);  // the refiner's seed (CompState + CompData)
     coop::voice_chat::ReplayPeerStatesToSlot(slot);  // voice mute/disabled states -> joiner
     coop::window_sync::QueueConnectBroadcastForSlot(slot);  // base-window clean (adopt=1)
-    coop::trash_pile_sync::QueueConnectBroadcastForSlot(slot);  // pile counters (adopt=1) + depleted-key replay
     coop::npc_world_enum::RegisterExistingWorldNpcs(slot);  // pre-existing/level-load NPCs (the save's kerfur) -> the peers already in; the joiner (slot) is skipped, its connect broadcast below sends it and it adopts its twin
     coop::building_enrol::EnrolLivePieces();  // the level's and the save's walls, nails and posters get rows (after the join's deletes above, which read the world, never rows)
     coop::building_snapshot::SendPiecesToSlot(slot);  // and every piece with a row goes to the joiner, then the replay's end: held behind the prop snapshot's spawns

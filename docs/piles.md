@@ -115,25 +115,23 @@ the broom drill, landed as a pile 0.0 cm from the host's on the client.
 
 ### Trash-bits piles
 
-The dispenser piles ("uses 6 of 7") are keyed save actors; a press, the vacuum or the broom
-dispenses items and decrements a counter pair inside the Blueprint. Each peer polls its
-indexed piles and broadcasts the pair on a decrease; receivers apply a per-component minimum,
-so concurrent collects converge, and the host's connect snapshot is applied as sent
-(`coop/props/trash_pile_sync`). Depletion destroys the pile inside the Blueprint, caught by a
-death-watch in the poll and broadcast as the ordinary keyed destroy: outside a transition window,
-an indexed pile that vanishes is a depletion if this peer has just run a destroying verb on it, or
-if it vanished near the local camera, and any other disappearance is a sublevel stream-out. The
-first rule exists because the host runs a client's broom stroke on its own pile, which can die
-anywhere in the world; widening the camera test to every player's body instead would read a
-stream-out beside a remote player as a depletion. The dispensed item is born keyless and grabbed the same frame; the held-edge broadcast mints it a
-key and spawns the mirror on every peer (`coop/props/trash_collect_sync`).
+The dispenser piles ("uses 6 of 7") are keyed save actors. A press, the vacuum, the broom or the roomba takes one bit
+inside the Blueprint (`getTrashProp`), spawns its item and ends the pile at the last bit. A guest's take is the host's:
+the guest's `playerGrabbed` and `vacuumed` are refused at the script-body gate and asked of the host as a family of the
+prop verb lane (`coop/props/prop_act_trash`), one ask in flight at a time. The host runs the pile's own `vacuumed` body
+on its pile, and for a take by hand gives the item to the asker's hand (`HandGive`, `coop/props/hand_give`: the asker's
+game grips it with `pickupObjectDirect`). The item is the host's prop and reaches everyone as any birth does, and the
+pile's end crosses as the ordinary destroy. The two counts are the family's state: the host tells them when
+`getTrashProp` has run, and a joiner takes them in the state snapshot `[?]`.
+
+The item of the host's own take is born keyless and grabbed the same frame; the held-edge broadcast mints it a key and
+spawns the mirror on every peer (`coop/props/trash_collect_sync`).
 
 The vacuum and the broom put their items on the floor: each pop spawns a real actor at a rolled
 transform, one per vacuum call and up to three per broom stroke, and the pile is destroyed once
 both counters reach zero. A client's broom authors none of that, since the host runs every stroke
-(below), and the trash, the counter drop and the depletion leave the host on the three channels
-above. The host names a pile to the depletion watch as its `broomed` runs, which is how a pile a
-client's stroke empties far from the host's camera still reads as a depletion.
+(below), and the trash, the counts and the pile's end leave the host on the channels
+above.
 
 ### The shovel and the rake
 
@@ -221,7 +219,7 @@ replacement for the position key.
 | a carried clump | the host | a client's grab is performed on the host; the pose is host-originated |
 | grab, throw, land | the host, by intent | a client's press is an intent, reach-checked |
 | the pile-to-clump identity | the host | one id, rebound onto each successor at its birth, guarded by the sync context |
-| a dispenser's counters | each peer, minimum wins | the host as sent at join |
+| a dispenser's counts and takes | the host, by intent | a client's take is refused at the script gate and asked; the host runs the pile's own verb and tells the counts |
 | a broom stroke | the host | a client's stroke is what it read of its holder; the host runs the stroke with those reads, reach- and rate-checked |
 | a native a joiner has not bound | the host | only host messages move it (converts, position corrections, pose streams); the joiner runs no morph of it (`coop/props/trash_morph_gate`), and a clump of it is held still from its load spawn (`coop/props/trash_native_hold`) |
 | a shovel's or rake's scoop | the host, by intent | a client's `turnIntoScrap` is refused and sent as the pile's id and place; the host queues it and runs it, reach-checked, at four a second, for a sender holding a shovel or a rake |
@@ -240,8 +238,10 @@ replacement for the position key.
 | `TrashCarryPose` (stream) | the host to all | per-id poses for client-grabbed clumps and the clumps a broom sets rolling |
 | `PropPose` (stream) | the host to all | the host's own held clump and its flight |
 | `PropSnapPos` | the host to one joiner | a position correction for a pile moved in the window; it carries the host's drive context for the prop (claim generation and open), and the client drops one older than a drive END still on its copy `[?]` |
-| `TrashPileState` | each peer, relayed | a dispenser's counter pair |
-| `PropDestroy` | either role | a depleted dispenser |
+| `PropActRequest`, `PropActReply` | a client to the host, and back | a take from a dispenser pile, by hand or by the vacuum |
+| `PropActState` | the host to all and to a joiner | a dispenser's two counts |
+| `HandGive` | the host to one client | the id of a prop the host made for that client's hand |
+| `PropDestroy` | the host to all | a depleted dispenser |
 
 ## Late join
 
@@ -272,8 +272,8 @@ the host may have moved or removed the pile since.
 |---|---|
 | A clump has its collision off for its whole life -- carried and in flight -- so a player walks through the ball someone else is holding or has thrown. The pile it lands as has the game's own collision | `[V]` `coop/props/trash_mirror` |
 | Trash dropped into a garbage container is glued by the host's container alone (every client's has its brain cancelled); the host sends what it holds and its two pickup flags (`GarbageBinState`), and a client's copy writes the flags and glues and lets go of the props it lists as the container's own glue does. The state is applied whole, once every listed prop is here; a container listing more than one message carries is logged on the host and not sent, and props it holds without a key are not shown | `[V]` `coop/interactables/garbage_bin_sync`; `harness/autotest/autotest_container_gaps.cpp`: on the code before it the client's container showed none of the host's disc and could be picked up, on this one it holds it and cannot, and lets go when the host's tips |
-| Dispenser piles born by an event carry per-process keys and never resolve across peers | `[V]` `coop/props/trash_pile_sync` |
-| A client's vacuum on a dispenser pile spawns its item on that client only: the host runs the broom's stroke, not the vacuum's suction | `[V]` the vacuum verb's bytecode; `coop/items/broom_stroke` refuses the broom's stroke alone |
+| A dispenser pile that is no shared copy on a client cannot be taken from by that client | `[V]` code: `coop/props/prop_act_trash` cancels the take and logs it |
+| A client's vacuum takes one bit from the dispenser piles per round trip to the host, not one a frame | `[?]` code: `coop/props/prop_act_trash` keeps one ask in flight |
 | A client's bag is spent whatever the host answers: the tool and the roll's count are per-peer state with no lane, so the client spends its own on the press and a host refusal -- out of reach, a target of another type -- costs it that bag | `[V]` code: `coop/props/pack_trash_intent` sends and spends in the same press, and the host's deny paths answer no one |
 | A bagged pile makes its bag on the host, so a client sees it a round trip late, and the game's own pack sound and hint play on the packing client alone | `[V]` code: `coop/props/pack_trash_intent` refuses the client's body and the bag rides `PropSpawn` |
 | A client's broom stroke acts a round trip late on that client: its swing animates at once, and the clumps, trash and pushes arrive with the host's messages | `[V]` code: `coop/items/broom_stroke` refuses the stroke at its notify, inside the montage the press started |
@@ -288,7 +288,7 @@ the host may have moved or removed the pile since.
 | identity and the transitions | `coop/props/trash_channel`, `coop/props/trash_grab_intent.cpp`, `coop/props/trash_roll` (a broom stroke's clumps) |
 | the mirrors, in both forms | `coop/props/trash_mirror`, and `coop/props/trash_morph_gate` for the verbs a client refuses |
 | the client's grab and throw | `coop/props/trash_use_intercept`, `coop/player/puppet_carry_drive`, `coop/props/trash_clump_pose_stream`, `coop/props/active_drive` |
-| the dispenser piles | `coop/props/trash_pile_sync`, `coop/props/trash_collect_sync` |
+| the dispenser piles | `coop/props/prop_act_trash`, `coop/props/hand_give`, `ue_wrap/actors/trash_pile` |
 | the broom | `coop/items/broom_stroke` (every stroke the host's), `coop/items/broom_push` (what it pushes), `ue_wrap/actors/broom` |
 | the shovel and the rake | `coop/props/chip_scrap_sync` |
 | bagging a pile | `coop/props/pack_trash_intent`, and the bag family's tests in `ue_wrap/actors/prop` |

@@ -226,10 +226,10 @@ capture's: the capture is the only writer, an id sits in exactly one of the capt
 maps, and the row is the key's one carrier (no convert repeats it). The snapshot drain is keyed by
 id and resolves each to its element's current actor at its turn. `[?]`
 
-A DISPENSER pile (`trashBitsPile_C`, the "uses 6 of 7" one) is the opposite: it is a save actor and
-its save key IS its cross-peer identity, which is what its counter mirror, its depletion destroy and
-the host's watch on the broom verb all name it by. Every fact and every open item is on
-[piles.md](piles.md). `[V]`
+A DISPENSER pile (`trashBitsPile_C`, the "uses 6 of 7" one) is the opposite: it is a save actor,
+bound to the host's at the join by its save key. Its two counts are state the host tells by element id,
+a client's take is asked of the host by that id, and its end at the last bit is the ordinary destroy.
+Every fact and every open item is on [piles.md](piles.md). `[?]`
 
 ## Held items
 

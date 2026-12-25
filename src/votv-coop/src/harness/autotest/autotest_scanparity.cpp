@@ -56,7 +56,7 @@ struct ProbeRow {
     bool portable;         // the interactable channels index under a portable identity where one exists
 };
 
-// The 12 consumers' OLD-shape filters -- the independent control, calling each consumer's public
+// The 11 consumers' OLD-shape filters -- the independent control, calling each consumer's public
 // wrapper predicate directly and never the hub registry. The key is the consumer's real rule:
 // the channels replace the game's key by the portable identity where one exists.
 const ProbeRow kRows[] = {
@@ -76,7 +76,6 @@ const ProbeRow kRows[] = {
     {"turbine",    &ue_wrap::windturbine::IsTurbine,    nullptr,                             true, false},
     {"grime",      &ue_wrap::grime::IsGrime,            nullptr,                             true, false},
     {"atv",        &ue_wrap::atv::IsAtv,                &ue_wrap::atv::GetKeyString,         true, false},
-    {"trash_pile", &ue_wrap::prop::IsTrashBitsPile,     &ue_wrap::prop::GetInteractableKeyString, true, false},
 };
 constexpr int kNumRows = static_cast<int>(sizeof(kRows) / sizeof(kRows[0]));
 

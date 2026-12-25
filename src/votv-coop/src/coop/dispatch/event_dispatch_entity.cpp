@@ -42,7 +42,6 @@
 #include "coop/props/remote_prop_spawn.h"
 #include "coop/props/bracket_position_wait.h"  // OnDestroy: a destroy of a waiting spawn
 #include "coop/props/join_membership_sweep.h"  // HasLoadTailQuiesced
-#include "coop/props/trash_pile_sync.h"
 
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -262,12 +261,7 @@ bool HandleEntityEvent(net::Session& session,
         }
         // localPlayer is passed so OnDestroy can release a held physics-handle grab of the doomed
         // actor before K2_DestroyActor; the handle would otherwise read a dangling component next
-        // frame. The keyed echo guard for the dispenser-pile counter channel: a wire destroy must
-        // not re-broadcast from our own death watch.
-        if (p.key.len > 0) {
-            const std::wstring dkey = coop::net::StringFromWireKey(p.key);
-            coop::trash_pile_sync::NotifyWireDestroy(dkey);
-        }
+        // frame.
         coop::dev::dronesack_drill::NoteWirePropDestroy(p.elementId, p.key.data, p.key.len, msg.senderPeerSlot);
         coop::dev::pile_take_probe::NoteWireDestroy(p, msg.senderPeerSlot);   // [dev] a latched read when off
         // A spawn waiting for the snapshot bracket's end is dropped by its own eid, or by its key for a key-only destroy.

@@ -9,7 +9,9 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
 
+#include "coop/element/registry.h"
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/trash_pile.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
@@ -28,6 +30,7 @@ namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
 namespace OI = ue_wrap::object_index;
 namespace UP = ue_wrap::prop;
+namespace TP = ue_wrap::trash_pile;
 
 constexpr uint64_t kSettleBoundMs = 180000;   // the join never settles: INVALID
 constexpr uint64_t kPickBoundMs = 120000;     // too few piles after the join settled: INVALID
@@ -59,7 +62,6 @@ struct Watch {
     void* hold = nullptr;
 };
 
-std::unordered_set<std::wstring> g_hostKeys;   // the piles the host's join snapshot named
 std::unordered_set<std::wstring> g_used;       // piles taken from by this process: a rejoin takes others
 Leg g_leg = Leg::Ready;
 Step g_step = Step::Act;
@@ -102,11 +104,12 @@ void PickPiles(void* me, uint64_t now) {
         if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) continue;
         Pick p;
         p.key = PileKey(obj);
-        if (p.key.empty() || holders[p.key] != 1 || !UP::ReadTrashPileAmounts(obj, p.a, p.b)) continue;
+        if (p.key.empty() || holders[p.key] != 1 || !TP::ReadAmounts(obj, p.a, p.b)) continue;
         ++seen;
         if (p.a + p.b < 2) continue;
         ++two;
-        if (!g_hostKeys.count(p.key)) continue;
+        const uint32_t eid = EidOf(obj);   // a shared copy of the host's: the guest takes only from those
+        if (!eid || !coop::element::Registry::IsAllowedHostAllocatedEid(static_cast<coop::element::ElementId>(eid))) continue;
         ++named;
         ue_wrap::FVector at{};
         if (g_used.count(p.key) || !E::TryGetActorLocation(obj, at)) continue;
@@ -118,7 +121,7 @@ void PickPiles(void* me, uint64_t now) {
     if (fit.size() < kWanted) {
         if (now - g_settledAt > kPickBoundMs)
             Invalid("ready", "%zu piles fit, five are needed (with a key of their own %d, with two or more %d, of those named "
-                    "by the host %d)", fit.size(), seen, two, named);
+                    "the host's %d)", fit.size(), seen, two, named);
         return;
     }
     std::sort(fit.begin(), fit.end(), [](const Pick& x, const Pick& y) { return x.distCm < y.distCm; });
@@ -168,7 +171,7 @@ void WatchFrame(const char* leg, void* me, bool first) {
 bool Take(const char* leg, Verb verb, Pick& pick, void* me) {
     void* const pile = pick.pile.Get();
     int a0 = 0, b0 = 0;
-    if (!pile || !UP::ReadTrashPileAmounts(pile, a0, b0)) {
+    if (!pile || !TP::ReadAmounts(pile, a0, b0)) {
         Invalid(leg, "the pile %ls is gone before the take", pick.key.c_str());
         return false;
     }
@@ -177,7 +180,7 @@ bool Take(const char* leg, Verb verb, Pick& pick, void* me) {
     const bool heard = BeginBirths();
     g_watch = Watch{};
     g_watch.startMs = NowMs();
-    const bool ran = verb == Verb::Vacuum ? CallVacuumed(pile)
+    const bool ran = verb == Verb::Vacuum ? TP::CallVacuumed(pile)
                                           : SetLooking(me) && CallPlayerGrabbed(pile, me, CameraPoint(kAimAheadCm));
     EndBirths(born, gone);
     if (!ran) {
@@ -186,7 +189,7 @@ bool Take(const char* leg, Verb verb, Pick& pick, void* me) {
     }
     int a1 = 0, b1 = 0;
     void* const after = pick.pile.Get();
-    if (after && UP::ReadTrashPileAmounts(after, a1, b1))
+    if (after && TP::ReadAmounts(after, a1, b1))
         Say("%s: pile %ls A=%d B=%d before, A=%d B=%d after", leg, pick.key.c_str(), a0, b0, a1, b1);
     else
         Say("%s: pile %ls A=%d B=%d before, the pile ended", leg, pick.key.c_str(), a0, b0);
@@ -296,7 +299,7 @@ void LastLeg(void* me) {
 void EmptyLeg(void* me) {
     if (g_step == Step::Act) {
         void* const pile = g_empty.pile.Get();
-        if (!pile || !UP::WriteTrashPileAmounts(pile, 0, 0))
+        if (!pile || !TP::WriteAmounts(pile, 0, 0))
             return Invalid("empty", "the pile %ls could not be written to 0 and 0", g_empty.key.c_str());
         Say("empty: wrote A=0 B=0 on the pile %ls", g_empty.key.c_str());
         if (Take("empty", Verb::Hand, g_empty, me)) g_step = Step::Watch;
@@ -342,10 +345,6 @@ bool HandsReleased(const char* leg, void* me) {
     return false;
 }
 
-void GuestNoteHostKey(const std::wstring& key) {
-    if (!key.empty()) g_hostKeys.insert(key);
-}
-
 void GuestTick(coop::net::Session& s) {
     BrickPoll(s);
     if (Stopped() || g_leg == Leg::Done) return;
@@ -380,7 +379,6 @@ void GuestTick(coop::net::Session& s) {
 }
 
 void GuestReset() {
-    g_hostKeys.clear();
     g_leg = Leg::Ready;
     g_step = Step::Act;
     g_hand = g_vacuum = g_last = g_empty = Pick{};

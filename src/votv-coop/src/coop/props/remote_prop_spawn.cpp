@@ -5,7 +5,6 @@
 
 #include "coop/props/remote_prop_spawn.h"
 
-#include "coop/props/trash_pile_sync.h"  // the sweep's death-watch unwatch
 #include "coop/props/bracket_position_wait.h"  // a position match inside the snapshot bracket waits
 
 #include "coop/element/element.h"

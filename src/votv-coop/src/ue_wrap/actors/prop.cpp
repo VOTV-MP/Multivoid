@@ -271,33 +271,9 @@ bool IsTrashBitsPile(void* obj) {
     return WalksToBase(R::ClassOf(obj), TrashBitsPileCls());
 }
 
-bool EnsureTrashBitsPileResolved() {
-    // One resolve attempt per call; cheap once latched.
-    ResolveExtraBases();
-    return TrashBitsPileCls() != nullptr;
-}
-
 bool EnsurePropBaseResolved() {
     // The reseed hub consumer's resolve.
     return PropBaseClass() != nullptr;
-}
-
-// The trash pile's collect counters, raw int32 fields per the header dump; the displayed uses
-// count is their sum, formatted live by the look-at, so no refresh verb is needed.
-bool ReadTrashPileAmounts(void* actor, int32_t& a, int32_t& b) {
-    if (!actor || !IsTrashBitsPile(actor)) return false;
-    const uint8_t* base = reinterpret_cast<const uint8_t*>(actor);
-    a = *reinterpret_cast<const int32_t*>(base + 0x0260);
-    b = *reinterpret_cast<const int32_t*>(base + 0x0264);
-    return true;
-}
-
-bool WriteTrashPileAmounts(void* actor, int32_t a, int32_t b) {
-    if (!actor || !IsTrashBitsPile(actor)) return false;
-    uint8_t* base = reinterpret_cast<uint8_t*>(actor);
-    *reinterpret_cast<int32_t*>(base + 0x0260) = a;
-    *reinterpret_cast<int32_t*>(base + 0x0264) = b;
-    return true;
 }
 
 R::FName GetPropName(void* prop) {

@@ -136,7 +136,7 @@ enum class MsgType : uint8_t {
 inline constexpr size_t kReliableKindSpace = 1024;
 
 // Payload kinds carried inside a Reliable message. A retired value is never reused: 16, 17, 21,
-// 22, 24, 26, 29, 43, 44, 69, 71, 106, 138, 188, 306, 307, 308, 309, 317 and 318 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
+// 22, 24, 26, 29, 43, 44, 46, 69, 71, 106, 138, 188, 306, 307, 308, 309, 317 and 318 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
 // (ReliableHeader::kind), so a kind may take any value below kReliableKindSpace. The first kind at or past 256
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
@@ -319,11 +319,6 @@ enum class ReliableKind : uint16_t {
 
     // Client to host: my world is loaded. The only trigger of the host's connect replay. No payload.
     ClientWorldReady = 45,
-
-    // Any peer, relayed by the host: a dispenser pile's two counters, keyed by the actor's Key. The
-    // receiver applies the per-component minimum, or the host's values as is on a connect snapshot.
-    // TrashPileStatePayload.
-    TrashPileState = 46,
 
     // Any peer, relayed by the host: I collected an item here; other peers play the pickup cue at
     // that position. InventoryPickupPayload.
@@ -3965,7 +3960,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // coop/props/prop_act_tape) names the target prop by `eid` and carries op 1 in verb[0]; no
                                      // state kind. The host repairs the prop and counts the tape's uses; its answer carries the
                                      // outcome and the uses left (PropActReplyPayload::detail and ::count).
-                                     PropTape = 37 };
+                                     PropTape = 37,
+                                     // TrashPile (a take from a dispenser pile, coop/props/prop_act_trash) carries op 1 (by hand)
+                                     // or 2 (by vacuum) in verb[0]; its state kind is 21, the pile's two counts.
+                                     TrashPile = 39 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
@@ -4511,19 +4509,6 @@ struct HandGivePayload {
     uint32_t eid;   // its element id
 };
 static_assert(sizeof(HandGivePayload) == 4, "HandGivePayload must be 4 bytes");
-
-// A dispenser pile's counters (TrashPileState): the displayed count is their sum. adopt 1 writes as
-// is; 0 applies the per-component minimum, so concurrent collects converge.
-struct TrashPileStatePayload {
-    WireKey  key;        // 32 -- Aactor_save_C::Key (FName string; save-persisted)
-    int16_t  amountA;    // 2  -- AtrashBitsPile_C::amountA
-    int16_t  amountB;    // 2  -- AtrashBitsPile_C::amountB
-    uint8_t  adopt;      // 1
-    uint8_t  _pad[3];    // 3
-};
-static_assert(sizeof(TrashPileStatePayload) == 40, "TrashPileStatePayload must be 40 bytes");
-static_assert(sizeof(TrashPileStatePayload) <= 256 - 20 - 8,
-              "TrashPileStatePayload must fit in one reliable datagram");
 
 // A broom stroke (BroomStroke): the three things a stroke reads of its holder, as the client's
 // stroke read them, in world units. The segment is what the trace runs along; the push adds the

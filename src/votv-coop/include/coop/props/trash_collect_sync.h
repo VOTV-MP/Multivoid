@@ -1,18 +1,11 @@
-// coop/props/trash_collect_sync.h -- mirror a freshly-spawned-and-grabbed item (the VOTV trash-pile
-// collect).
+// coop/props/trash_collect_sync.h -- a thing held that no other peer has heard of, and the chip piles' seams.
 //
-// Pressing E on a trashBitsPile_C ("trash stack") spawns one Aprop_C trash item and auto-grabs
-// it into the player's hands the same frame. The item is born with Key == None, because its BP
-// UCS has not minted a NewGuid yet, so the held-prop pose stream would emit unmatchable
-// PropPose key='None' and the Init POST broadcast would skip it -- the held item never mirrors.
-//
-// The collect CANNOT be caught with a UFunction observer: trashBitsPile_C::playerTryToCollect is
-// dispatched BP->BP through ProcessInternal, which bypasses our ProcessEvent detour entirely
-// (measured: a POST observer installed and NEVER fired while the item was clearly held). So
-// detection happens where the engine state IS visible -- net_pump's held-prop send, which
-// already resolves grabbing_actor every tick. From the mint onward the existing pose stream
-// carries the item into the collector's hands, and PropRelease/PropDestroy unwind it like any
-// held prop.
+// A prop can be born and gripped in one frame with Key == None, because its BP UCS has not minted a NewGuid yet (the
+// host's own take from a trash stack makes one so), so the held-prop pose stream would name it by key 'None' and the
+// Init POST broadcast would skip it. The game's BP->BP calls go through ProcessInternal, past our ProcessEvent detour, so
+// detection happens where the held state is visible: the new-held edge of the local streams, which resolves
+// grabbing_actor every tick. From the mint onward the pose stream carries it, and PropRelease/PropDestroy unwind it like
+// any held prop. The chip piles' grab and re-pile seam and the use-press family are installed here too.
 
 #pragma once
 

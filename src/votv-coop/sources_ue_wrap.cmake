@@ -259,6 +259,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/world/physsound_table.cpp
     src/ue_wrap/actors/prop.cpp
     src/ue_wrap/actors/player_grab.cpp
+    src/ue_wrap/actors/trash_pile.cpp
     src/ue_wrap/actors/ambient_creature.cpp
     src/ue_wrap/actors/prop_keys.cpp
     src/ue_wrap/actors/prop_flags.cpp

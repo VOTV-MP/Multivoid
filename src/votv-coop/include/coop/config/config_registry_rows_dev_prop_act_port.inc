@@ -7,11 +7,12 @@ CFG_FLAG(prop_act_port_ask_off, "prop_act_port_ask_off", "dev", false, "VOTVCOOP
     "Developer red arm of the ported families' drill (the CLIENT): never set. A client's verb on a ported family's prop is not "
     "asked of the host: the game's own body runs on its copy alone, the host never runs it, and the drill must say FAIL (the "
     "verb never ran on the host). It also leaves a client's use of batteries unasked, so the act drill's batteries row must "
-    "FAIL.")
+    "FAIL. The trash pile family reads it too: a guest then takes from its own copy (coop/props/prop_act_trash).")
 CFG_FLAG(prop_act_port_tell_off, "prop_act_port_tell_off", "dev", false, "VOTVCOOP_PROP_ACT_PORT_TELL_OFF",
     "Developer red arm of the ported families' drill's tell arms (the HOST): never set. A ported family's own body that moved its "
     "state on the host (a curio worked by the host's player) tells no client, so the witness's copy keeps its old state and the "
-    "drill must say FAIL (the witness's copy did not take the host's state).")
+    "drill must say FAIL (the witness's copy did not take the host's state). The trash pile family reads it too: the guest's "
+    "counts of a pile then stay as they were.")
 CFG_FLAG(prop_act_port_gate_off, "prop_act_port_gate_off", "dev", false, "VOTVCOOP_PROP_ACT_PORT_GATE_OFF",
     "Developer red arm of the ported families' drill's gate arms (the CLIENT): never set. A body that is the host's alone (a "
     "varg's water entry) runs on a client's copy too, so its copy moves on its own and the drill must say FAIL (the client's "

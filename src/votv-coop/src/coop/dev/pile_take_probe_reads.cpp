@@ -167,12 +167,6 @@ bool CallPlayerGrabbed(void* pile, void* player, const ue_wrap::FVector& at) {
     return ue_wrap::Call(pile, f);
 }
 
-bool CallVacuumed(void* pile) {
-    ue_wrap::ParamFrame f(Function(pile, L"vacuumed"));
-    // The vacuum calls it with a zero location.
-    return f.valid() && f.Set<ue_wrap::FVector>(L"location", ue_wrap::FVector{}) && ue_wrap::Call(pile, f);
-}
-
 bool CallPickupDirect(void* player, void* actor) {
     ue_wrap::ParamFrame f(Function(player, L"pickupObjectDirect"));
     return f.valid() && f.Set<void*>(L"actor", actor) && f.Set<void*>(L"component", nullptr) && ue_wrap::Call(player, f);

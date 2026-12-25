@@ -190,7 +190,6 @@
 #include "coop/world/time_sync.h"
 #include "coop/interactables/window_draw_stream.h"
 #include "coop/interactables/window_sync.h"
-#include "coop/session/join_progress.h"
 #include "coop/session/world_load_episode.h"
 #include "coop/interactables/garbage_sync.h"
 #include "coop/props/pile_look.h"
@@ -216,7 +215,6 @@
 #include "coop/world/storm_target.h"       // one lightning roll, one player
 #include "coop/world/weather_lightning.h"  // one strike for every player, a show only on a client
 #include "coop/items/broom_push.h"
-#include "coop/props/trash_pile_sync.h"
 #include "coop/save/save_block.h"
 #include "coop/save/save_button_disable.h"
 #include "coop/save/save_notice.h"
@@ -431,7 +429,6 @@ void Install(coop::net::Session& session) {
     coop::window_sync::Install(&session);  // base-window dirt scalar (the "main huge window")
     coop::window_draw_stream::Install(&session);  // the bay window's draw stream
     coop::grime_sync::Install(&session);  // surface grime (walls/ceiling/floor dirt decals)
-    coop::trash_pile_sync::Install(&session);  // trash pile collect counters
     coop::broom_stroke::Install(&session);  // a client's broom stroke is run by the host, with what the client's stroke read
     coop::pack_trash_intent::Install(&session);  // a client's bagging of a pile is run by the host
     coop::requester_feedback::Install(&session);  // the hint, gloss and sound seams a verb the host runs for a client is held to (the desk's press and the kerfur command wait on Ready)
@@ -586,8 +583,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::detector_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // its detector's check budget and what was last heard of it
 }
 
-void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
-                  bool fleeing) {
+void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     namespace PP = coop::dev::perf_probe;
     // Per-tick drains for subsystems that retry until the reliable channel accepts a queued
     // connect-time broadcast, and apply per-peer payloads that arrived before the puppet spawned.
@@ -711,11 +707,6 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     { PP::Scope _s{PP::Bucket::Interactable}; coop::player_profile_stream::Tick(); }  // HOST: a hand-over's news a guest has not taken goes again
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:hotbar_icons"}; coop::hotbar_icon_edge::Tick(); }  // the game publishes its prop-icon tables AFTER its own post-load refresh of the quick-slot bar and tells only the equipment panel -- rebuild the bar once per world when they arrive
     coop::dev::dev_lanes::TickInventory(session);  // [dev] the live store readout and the pickup drill, each in its perf bucket
-    // The trash pile collect-counter poll and depletion death-watch; a chipPile re-grab fires from
-    // the use-press observer that trash_collect_sync installs, not from a per-tick liveness sweep.
-    { PP::Scope _s{PP::Bucket::TrashWatch};
-      const bool inTransition = fleeing || coop::join_progress::Active();
-      coop::trash_pile_sync::Tick(inTransition); }  // counter poll + depletion death-watch (transition-gated)
     if (isHost) { PP::Scope _s{PP::Bucket::TrashWatch};
       { coop::dev::clump_drill::CostScope _cost;  // [dev] the clump drill times the two calls below (a latched read when it is off)
       coop::trash_channel::TickCarry(session, coop::local_streams::LastHeldActor());  // birth-cert prune + land-settle commit + guaranteed carry termination (dead/rest lanes close)

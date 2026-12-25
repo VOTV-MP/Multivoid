@@ -543,6 +543,12 @@ const Pending* NewestWanted(uint8_t family, uint32_t eid) {
     return nullptr;
 }
 
+bool InFlight(uint8_t family) {
+    for (const Pending& p : g_wanted)
+        if (p.family == family) return true;
+    return false;
+}
+
 namespace detail {
 std::vector<Pending>& Wanted() { return g_wanted; }
 }  // namespace detail

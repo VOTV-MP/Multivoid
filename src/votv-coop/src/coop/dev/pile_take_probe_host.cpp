@@ -1,5 +1,5 @@
 // coop/dev/pile_take_probe_host.cpp -- what the host prints while a guest is in its world: each keyed pile that changes or ends,
-// the pile states, destroys and prop births that reach it, and one brick it spawns in front of each guest's puppet. With no
+// the destroys and prop births that reach it, and one brick it spawns in front of each guest's puppet. With no
 // guest it prints nothing. See coop/dev/pile_take_probe.h.
 
 #include "pile_take_probe_detail.h"
@@ -14,6 +14,7 @@
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/spawner_stamp.h"
+#include "ue_wrap/actors/trash_pile.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -30,6 +31,7 @@ namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
 namespace OI = ue_wrap::object_index;
 namespace UP = ue_wrap::prop;
+namespace TP = ue_wrap::trash_pile;
 namespace DM = coop::dev::drill_marker;
 
 constexpr uint64_t kFindEveryMs = 1000;
@@ -77,19 +79,6 @@ std::wstring SenderText(const std::wstring& key) {
     return it == g_sender.end() ? std::wstring(L"slot=none") : L"slot=" + std::to_wstring(it->second);
 }
 
-// The live piles filed under `key`, the first of them into `one`.
-int PilesOf(const std::wstring& key, void*& one) {
-    int n = 0;
-    one = nullptr;
-    for (const HostPile& p : g_piles) {
-        void* const pile = p.key == key ? p.ref.Get() : nullptr;
-        if (!pile) continue;
-        if (!one) one = pile;
-        ++n;
-    }
-    return n;
-}
-
 void Found(void*, void* obj, int32_t index) { g_found.push_back({obj, index}); }
 
 void FindPiles() {
@@ -103,7 +92,7 @@ void FindPiles() {
         if (!R::IsLive(f.obj) || R::NameStartsWith(R::NameOf(f.obj), L"Default__")) continue;
         HostPile p;
         p.key = PileKey(f.obj);
-        if (p.key.empty() || !UP::ReadTrashPileAmounts(f.obj, p.a, p.b)) continue;
+        if (p.key.empty() || !TP::ReadAmounts(f.obj, p.a, p.b)) continue;
         g_known[f.idx] = f.obj;
         p.ref.Set(f.obj);
         g_piles.push_back(std::move(p));
@@ -121,7 +110,7 @@ void ReadPiles() {
                 SenderText(p.key).c_str());
             continue;
         }
-        if (!UP::ReadTrashPileAmounts(pile, a, b) || (a == p.a && b == p.b)) continue;
+        if (!TP::ReadAmounts(pile, a, b) || (a == p.a && b == p.b)) continue;
         Say("host: pile changed key=%ls A=%d->%d B=%d->%d, last sender %ls", p.key.c_str(), p.a, a, p.b, b,
             SenderText(p.key).c_str());
         p.a = a;
@@ -218,20 +207,6 @@ void HostTick(coop::net::Session& s) {
     }
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot)
         if (s.IsSlotWorldReady(slot)) BrickFor(s, slot, now);
-}
-
-void HostNotePileState(const coop::net::TrashPileStatePayload& p, int senderSlot) {
-    const std::wstring key = ProbeWireText(p.key.data, p.key.len, sizeof(p.key.data));
-    g_sender[key] = senderSlot;
-    void* pile = nullptr;
-    const int held = PilesOf(key, pile);
-    int a = 0, b = 0;
-    if (pile && UP::ReadTrashPileAmounts(pile, a, b))
-        Say("host: pile state received key=%ls A=%d B=%d from slot %d, this peer's pile holds A=%d B=%d (piles of this key %d)",
-            key.c_str(), p.amountA, p.amountB, senderSlot, a, b, held);
-    else
-        Say("host: pile state received key=%ls A=%d B=%d from slot %d, this peer has no such pile", key.c_str(), p.amountA,
-            p.amountB, senderSlot);
 }
 
 void HostNoteDestroy(const coop::net::PropDestroyPayload& p, int senderSlot) {

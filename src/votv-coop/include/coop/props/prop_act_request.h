@@ -98,6 +98,8 @@ inline constexpr size_t kMaxWanted = 8;
 // request and a reply of its own, up to the family's queueDepth in flight for one target (the lane's 2 when it names none) and kMaxWanted in
 // all; a press past either is cancelled, said once. An AtCommit ask stays one for the client, its reservation being single.
 const Pending* NewestWanted(uint8_t family, uint32_t eid);
+// Whether an ask of `family` is in flight here, on any target: a family that keeps one ask at a time cancels a press past it.
+bool InFlight(uint8_t family);
 
 namespace dev {   // called only from src/coop/dev/ (the act drills); compiled always, inert unless called
 struct LastReply { uint16_t id = 0; uint8_t granted = 0, reason = 0; uint32_t count = 0; };

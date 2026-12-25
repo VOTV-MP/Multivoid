@@ -29,7 +29,6 @@
 #include "coop/props/save_identity_bind.h"
 #include "coop/props/snapshot_census.h"
 #include "coop/props/trash_native_hold.h"  // IsHeld: a body the join's load froze and no row bound
-#include "coop/props/trash_pile_sync.h"
 #include "coop/shots/shot_show.h"  // IsCopy: what the sweep spares
 #include "coop/element/mirror_defer.h"
 #include "ue_wrap/engine/engine.h"
@@ -272,13 +271,6 @@ static void RunDivergenceSweep_(void* localPlayer) {
                 continue;
             }
         }
-        // A swept trashBitsPile is unwatched from the counter channel before it dies: the sweep
-        // runs after join_progress::Complete in the same drain, and the next tick's death-watch
-        // would otherwise see a near-camera vanish and broadcast a keyed PropDestroy for a pile the
-        // host still has.
-        if (ue_wrap::prop::IsTrashBitsPile(a)) {
-            coop::trash_pile_sync::NotifyWireDestroy(key);
-        }
         doomed.push_back(a);
         doomedClass.push_back(acls);
         ++doomedByClass[acls];
@@ -336,9 +328,6 @@ static void RunDivergenceSweep_(void* localPlayer) {
                     ++claimedByClass[acls];
                     continue;
                 }
-            }
-            if (ue_wrap::prop::IsTrashBitsPile(ke.actor)) {
-                coop::trash_pile_sync::NotifyWireDestroy(liveKey);      // unwatch before the death, as above
             }
             doomed.push_back(ke.actor);
             doomedClass.push_back(acls);

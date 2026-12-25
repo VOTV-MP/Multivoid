@@ -82,21 +82,12 @@ void* GarbageClumpClass();
 // on it rather than testing an instance. Null until the class is loaded. Game thread.
 void* TrashBitsPileClass();
 
-// The AtrashBitsPile_C test and its collect counters, amountA and amountB
-// (raw int32); the displayed count is their sum, formatted live by lookAt, so raw writes are
-// consistent (no refresh verb exists). The pair returns false for any other actor.
+// The AtrashBitsPile_C test; its counters and its verb are ue_wrap/actors/trash_pile.
 bool IsTrashBitsPile(void* obj);
-// A readiness probe for the scan hub: attempts the extra-base resolve once and says whether
-// trashBitsPile_C is known, so the hub benches that consumer instead of letting IsTrashBitsPile
-// re-ask per memo-missed class per pass. A resolved class is stored for good; a class that is not
-// loaded costs one class-index lookup on every call.
-bool EnsureTrashBitsPileResolved();
 
 // True once the Aprop base class resolves; IsKeyedInteractable is vacuously false before that,
 // and the re-seed consumer sits the pass out.
 bool EnsurePropBaseResolved();
-bool ReadTrashPileAmounts(void* actor, int32_t& a, int32_t& b);
-bool WriteTrashPileAmounts(void* actor, int32_t a, int32_t b);
 
 // The per-class Key reader for keyed interactables: an Aprop_C reads its own Key FName, a
 // trashBitsPile or a building piece the Aactor_save_C one, and a chipPile or clump has no native

@@ -16,7 +16,6 @@ namespace coop::net {
 class Session;
 struct PropSpawnPayload;
 struct PropDestroyPayload;
-struct TrashPileStatePayload;
 }  // namespace coop::net
 
 namespace coop::dev::pile_take_probe::detail {
@@ -62,7 +61,6 @@ bool SetLooking(void* player);
 
 // The game's own verbs, by reflection; false when the call could not run.
 bool CallPlayerGrabbed(void* pile, void* player, const ue_wrap::FVector& at);
-bool CallVacuumed(void* pile);
 bool CallPickupDirect(void* player, void* actor);
 
 // What lets go of what the hands hold: dropGrabObject for grabbing_actor, throwHoldingProp for holding_actor.
@@ -71,7 +69,6 @@ void ReleaseHands(void* player);
 // ---- pile_take_probe_guest.cpp, pile_take_probe_brick.cpp ----
 void GuestTick(coop::net::Session& s);
 void GuestReset();
-void GuestNoteHostKey(const std::wstring& key);
 void GuestNoteSpawn(const coop::net::PropSpawnPayload& p);
 
 struct TakeTimes {
@@ -97,6 +94,5 @@ void HostTick(coop::net::Session& s);
 void HostReset();
 void HostNoteSpawn(const coop::net::PropSpawnPayload& p, int senderSlot);
 void HostNoteDestroy(const coop::net::PropDestroyPayload& p, int senderSlot);
-void HostNotePileState(const coop::net::TrashPileStatePayload& p, int senderSlot);
 
 }  // namespace coop::dev::pile_take_probe::detail

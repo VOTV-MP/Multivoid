@@ -103,14 +103,4 @@ void NoteWireDestroy(const coop::net::PropDestroyPayload& p, int senderSlot) {
     if (Row() == Half::Host && senderSlot > 0) detail::HostNoteDestroy(p, senderSlot);
 }
 
-void NoteWirePileState(const coop::net::TrashPileStatePayload& p, int senderSlot) {
-    const Half half = Row();
-    if (half == Half::Host && senderSlot > 0) {
-        detail::HostNotePileState(p, senderSlot);
-    } else if (half == Half::Guest && senderSlot == 0 && p.adopt != 0) {
-        // The host's join snapshot names every pile it holds: the guest takes only from those.
-        detail::GuestNoteHostKey(detail::ProbeWireText(p.key.data, p.key.len, sizeof(p.key.data)));
-    }
-}
-
 }  // namespace coop::dev::pile_take_probe

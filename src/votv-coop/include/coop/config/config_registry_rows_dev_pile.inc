@@ -7,7 +7,7 @@ CFG_ENUM(pile_take_probe, "pile_take_probe", "dev", "off", "off|host|guest", "VO
     "does on a guest, every line beginning pile_take:. The guest takes from four piles of its world by the game's verbs: by hand, "
     "by the vacuum, by hand until the pile ends, and by hand from a pile it wrote to 0 and 0; then it picks up a brick the host "
     "spawned in front of it. It prints each pile's counters, what is born, what the hands hold, element ids and two times. The "
-    "host prints the pile states, pile ends, destroys and prop births that reach it. rig: VERDICT pile_take PASS when every leg "
+    "host prints the pile changes and ends, and the destroys and prop births that reach it. rig: VERDICT pile_take PASS when every leg "
     "has printed its fact, INVALID naming the leg and what was missing.")
 
 CFG_FLAG(hand_give_off, "hand_give_off", "dev", false, "VOTVCOOP_HAND_GIVE_OFF",

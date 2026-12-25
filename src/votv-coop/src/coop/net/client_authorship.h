@@ -77,7 +77,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::BulkChunk:
     case ReliableKind::BulkEnd:
     case ReliableKind::ClientWorldReady:
-    case ReliableKind::TrashPileState:
     case ReliableKind::InventoryPickup:
     case ReliableKind::ChatMessage:
     case ReliableKind::LockerDoorState:

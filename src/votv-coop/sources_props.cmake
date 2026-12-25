@@ -31,6 +31,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_consume.cpp
     src/coop/props/prop_act_kitchen.cpp
     src/coop/props/prop_act_stock.cpp
+    src/coop/props/prop_act_trash.cpp
     src/coop/props/prop_act_torch.cpp
     src/coop/props/prop_act_usedon.cpp
     src/coop/props/prop_act_hostact.cpp
@@ -147,7 +148,6 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/trash_use_intercept.cpp
     src/coop/props/trash_morph_gate.cpp
     src/coop/props/trash_native_hold.cpp
-    src/coop/props/trash_pile_sync.cpp
     src/coop/props/trash_mirror.cpp
     src/coop/props/trash_clump_pose_stream.cpp
     src/coop/props/trash_roll.cpp

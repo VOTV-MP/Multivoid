@@ -637,7 +637,7 @@ void Tick(coop::net::Session& session) {
     // NPC streams, dev probes), world-up-gated whole: every one acts on gameplay-world state, and a
     // queued connect broadcast describes in-world state, so waiting costs nothing.
     if (worldUp) {
-        coop::subsystems::TickGameplay(session, isConnected, isHost, g_fleeing);
+        coop::subsystems::TickGameplay(session, isConnected, isHost);
     }
 
     if (g_netLocal.Raw() && !g_netLocal.Alive()) g_netLocal.Reset();

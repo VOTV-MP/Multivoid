@@ -11,7 +11,7 @@
 // switched in (reference/mtasa-blue/Client/multiplayer_sa/multiplayer_keysync.cpp, SwitchContext).
 // What the stroke then does leaves the host on the channels that already carry it: the swept clumps
 // (coop/props/trash_roll), the dispensed trash and the pushed bodies (coop/items/broom_push), and
-// the dispenser piles' counters and deaths (coop/props/trash_pile_sync). Game thread.
+// the dispenser piles' counters (coop/props/prop_act_trash) and ends (the pile's destroy). Game thread.
 
 #pragma once
 

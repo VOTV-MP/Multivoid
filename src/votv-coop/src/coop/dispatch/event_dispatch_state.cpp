@@ -1,13 +1,12 @@
 // coop/dispatch/event_dispatch_state.cpp -- the keyed device-state reliable-kind case bodies:
 // the keyed toggle family, the keypad, the power panel, the ATV, the drone, the window and
-// grime scalars, the trash pile counters, the kerfur convert, the device claim, the PC user's tab, sleep, email,
+// grime scalars, the kerfur convert, the device claim, the PC user's tab, sleep, email,
 // voice, the host's server-scope settings, a machine's local dev grants, and an admin's stat orders and queries. The
 // client-to-host intent cases live in event_dispatch_intent.cpp and event_dispatch_device_intent.cpp, the
 // signal-pipeline cases in event_dispatch_signal.cpp; see coop/dispatch/event_dispatch.h.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
-#include "coop/dev/pile_take_probe.h"  // NoteWirePileState (the pile take probe's lines)
 #include "coop/interactables/atv_passenger.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/player/sleep_sync.h"
@@ -34,7 +33,6 @@
 #include "coop/player/stat_orders.h"  // an admin's orders to a player's stats and effects, and their answers
 #include "coop/session/server_settings_sync.h"  // the host's server-scope rows on a client
 #include "coop/props/container_contents_sync.h"  // the container stack slice lane
-#include "coop/props/trash_pile_sync.h"
 #include "coop/interactables/turbine_sync.h"
 #include "coop/interactables/window_draw_stream.h"
 #include "coop/object_content/kinds/window_grime.h"  // WindowWant: the host answers with the window's picture
@@ -384,35 +382,6 @@ bool HandleStateEvent(net::Session& session,
             std::memcpy(&done, msg.payload, sizeof(done));
             coop::decal_inbox::PushDone(done);
         }
-        break;
-    }
-    case net::ReliableKind::TrashPileState: {
-        // The trash pile collect counters. Symmetric, keyed by the pile's save key; the host relays
-        // a client's collect. The receiver applies a per-component minimum for a live edge, or the
-        // values as sent for the host's adopt snapshot, trust-gated inside.
-        if (msg.payloadLen < sizeof(net::TrashPileStatePayload)) {
-            UE_LOGW("event_feed: TrashPileState payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::TrashPileStatePayload));
-            break;
-        }
-        net::TrashPileStatePayload tp{};
-        std::memcpy(&tp, msg.payload, sizeof(tp));
-        if (tp.amountA < 0 || tp.amountA > 10000 || tp.amountB < 0 || tp.amountB > 10000) {
-            UE_LOGW("event_feed: TrashPileState amounts (%d,%d) out of range -- dropping",
-                    static_cast<int>(tp.amountA), static_cast<int>(tp.amountB));
-            break;
-        }
-        if (tp.adopt != 0 && tp.adopt != 1) {
-            UE_LOGW("event_feed: TrashPileState adopt=%u out of range -- dropping",
-                    static_cast<unsigned>(tp.adopt));
-            break;
-        }
-        const uint8_t tpSlot =
-            (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
-                ? static_cast<uint8_t>(msg.senderPeerSlot)
-                : static_cast<uint8_t>(0xFF);
-        coop::dev::pile_take_probe::NoteWirePileState(tp, msg.senderPeerSlot);   // [dev] a latched read when off
-        coop::trash_pile_sync::OnReliable(tp, tpSlot);
         break;
     }
     case net::ReliableKind::TurbineState: {

@@ -168,7 +168,6 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // BuryState is not relayable: the host holds the mounds and the holes and sends every row itself; a client authors none.
     // BuryAsk is not relayable either: a dig, a use or a throw is an ask the host judges and runs itself; BuryAnswer is the host's, and
     // BuryCarry (the held item of a use) is a client's word for the host alone.
-    case ReliableKind::TrashPileState:    // symmetric
     case ReliableKind::FireflySpawn:      // each peer spawns near its own camera and shares
     case ReliableKind::OwnerEntitySpawn:  // each peer owns its stalker; every peer must see it
     case ReliableKind::OwnerEntityPose:

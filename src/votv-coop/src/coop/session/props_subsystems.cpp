@@ -53,7 +53,6 @@
 #include "coop/props/trash_channel.h"
 #include "coop/props/trash_clump_pose_stream.h"
 #include "coop/props/trash_collect_sync.h"
-#include "coop/props/trash_pile_sync.h"
 #include "coop/props/clump_birth.h"
 #include "coop/props/trash_roll.h"
 #include "coop/props/dingus_sync.h"
@@ -116,7 +115,6 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::props::prop_record_refresh::OnDisconnect());  // session release, counters, the drill red's map
     COOP_CLEANUP_STEP("disconnect", coop::props::prop_can_state::OnDisconnect());  // its counters (what is known of every can goes with the world)
     COOP_CLEANUP_STEP("disconnect", coop::prop_throw::OnDisconnect());  // the thrower's records of its own throws
-    COOP_CLEANUP_STEP("disconnect", coop::trash_pile_sync::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::pack_trash_intent::OnDisconnect());  // with no session the game's own bagging stands
     COOP_CLEANUP_STEP("disconnect", coop::trash_collect_sync::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::trash_channel::OnDisconnect());  // drop the per-eid trash sync-time-context map

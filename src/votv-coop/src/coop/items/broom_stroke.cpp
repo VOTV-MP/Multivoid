@@ -11,7 +11,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/active_drive.h"         // NowMs
-#include "coop/props/trash_pile_sync.h"      // NoteAuthoredDeath
 
 #include "ue_wrap/actors/broom.h"
 #include "ue_wrap/actors/prop.h"             // IsTrashBitsPile / GetInteractableKeyString
@@ -204,15 +203,10 @@ void OnHolderVelocity(void* context, void* source, void* /*result*/) {
     }
 }
 
-// A dispenser pile the host strikes may be the pile's last stroke, and when the stroke is a
-// client's the pile dies beside that client, wherever the host's camera is. The depletion watch
-// judges a death it cannot see by that camera, so the host names the pile first. The trash the body
-// then knocks out of the pile is caught while it runs.
+// The trash the body knocks out of a dispenser pile is caught while it runs.
 sg::Verdict OnBroomed(const sg::Call& call) {
     if (!IsHostSession(g_session.load(std::memory_order_acquire)) || !UP::IsTrashBitsPile(call.object))
         return sg::Verdict::Run;
-    const std::wstring key = UP::GetInteractableKeyString(call.object);   // a raw field read
-    if (!key.empty() && key != L"None") coop::trash_pile_sync::NoteAuthoredDeath(key);
     coop::broom_push::OnDispenseBegin(call.object);
     return sg::Verdict::Run;
 }

@@ -78,12 +78,9 @@ void ReleaseSessionGateHold();
 void InstallLoadWatchers(coop::net::Session& session);
 
 // Per-tick gameplay-world subsystem chain: the connect-broadcast retry drains,
-// every module's poll/apply Tick, the NPC pose stream/mirror, the trash
-// death-watches, and the dev probes. The caller gates this on worldUp (all of
-// it acts on gameplay-world state that cannot exist at the menu) and passes
-// `fleeing` so the transition-window gate (g_fleeing || join_progress::Active)
-// can suppress the death-watch destroy false-positives during stream-out.
-void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
-                  bool fleeing);
+// every module's poll/apply Tick, the NPC pose stream/mirror, and the dev probes.
+// The caller gates this on worldUp (all of it acts on gameplay-world state that
+// cannot exist at the menu).
+void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost);
 
 }  // namespace coop::subsystems
