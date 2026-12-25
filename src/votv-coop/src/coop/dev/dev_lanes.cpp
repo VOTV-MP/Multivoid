@@ -245,6 +245,7 @@
 #include "coop/dev/toggle_drill.h"  // [dev] whether a toggle device's state crosses both ways
 #include "coop/dev/world_first_check.h"  // [dev] client_world_first's verdict
 #include "coop/dev/vitals_keepalive.h"  // [dev] autonomous long-exposure keepalive (ini vitals_keepalive_sec)
+#include "coop/dev/strike_drill.h"  // [dev] a lightning strike is one for every player
 #include "coop/dev/world_roll_drill.h"  // [dev] the day's world rolls: the host's crosses, a client's own is refused
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/crowbarpry_drill.h"   // [dev] a client pries a board, its crowbar judged on the host
@@ -281,6 +282,7 @@ void Install(coop::net::Session& session) {
     coop::dev::prop_act_drill::Install(&session);  // [dev] the act drill's phase says it is armed (no-op unless prop_act_drill is set)
     coop::dev::bulk_drill::Install(&session);  // [dev] the bulk drill's Dev stream types (no-op unless bulk_drill=1)
     coop::dev::world_roll_drill::Install(&session);  // [dev] the world roll drill (no-op unless world_roll_drill is set)
+    coop::dev::strike_drill::Install(&session);  // [dev] the lightning strike drill (no-op unless strike_drill=on)
     coop::dev::kerfur_menu_drill::Install(&session);  // [dev] the kerfur menu drill (no-op unless kerfur_menu_drill=1)
     coop::dev::kerfur_convert_drill::Install(&session);  // [dev] the kerfur conversion drill (no-op unless kerfur_convert_drill=1)
     coop::dev::kerfus_drill::Install(&session);  // [dev] the Kerfus drill (no-op unless kerfus_drill=1)
@@ -329,6 +331,7 @@ void EndSession() {
     coop::dev::creature_hit_drill::OnDisconnect();  // [dev] the client's steps back to the first; the host keeps its creature
     coop::dev::hostile_drill::OnDisconnect();  // [dev] back to WaitArm; a rejoin re-arms
     coop::dev::world_roll_drill::OnDisconnect();  // [dev] back to the first phase
+    coop::dev::strike_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::kerfur_menu_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::kerfur_convert_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::kerfus_drill::OnDisconnect();  // [dev] back to the first phase
@@ -527,6 +530,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::creature_hit_drill::Tick();  // [dev] the creature hit drill's steps (a single enum read when off)
     coop::dev::hostile_drill::Tick();  // [dev] the receive-boundary drill's arm/judge (a single enum read when off)
     coop::dev::world_roll_drill::Tick();  // [dev] the world roll drill's arms (a single enum read when off)
+    coop::dev::strike_drill::Tick();  // [dev] the lightning strike drill (one config read when off)
     coop::dev::kerfur_menu_drill::Tick();  // [dev] the kerfur menu drill's phases (a single bool read when off)
     coop::dev::kerfur_convert_drill::Tick();  // [dev] the kerfur conversion drill's phases (a single bool read when off)
     coop::dev::kerfus_drill::Tick();  // [dev] the Kerfus drill's phases (a single bool read when off)

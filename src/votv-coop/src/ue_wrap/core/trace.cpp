@@ -153,6 +153,41 @@ int Cast(void* worldCtx, const FVector& start, const FVector& end, const uint8_t
     return Read(f, worldCtx, ignore, nIgnore, out, size);
 }
 
+// One KismetSystemLibrary overlap call, whose shape parameters `shape` writes; `fn` keeps the function of `name`.
+template <class Shape>
+bool Overlap(void*& fn, const wchar_t* name, const Shape& shape, void* worldCtx, const uint8_t* types, int32_t nTypes,
+             void* const* ignore, int32_t nIgnore, void** out, int32_t maxOut, int32_t* count) {
+    if (count) *count = 0;
+    if (!worldCtx || !types || nTypes <= 0 || !out || maxOut <= 0 || !count || nIgnore < 0 || (nIgnore > 0 && !ignore))
+        return false;
+    if (!g_kslCdo) g_kslCdo = R::FindClassDefaultObject(L"KismetSystemLibrary");
+    if (!fn)
+        if (void* kc = R::FindClass(L"KismetSystemLibrary")) fn = R::FindFunction(kc, name);
+    if (!fn || !g_kslCdo) return false;
+    ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<void*>(L"WorldContextObject", worldCtx);
+    shape(f);
+    TArrayControl objTypes{const_cast<uint8_t*>(types), nTypes, nTypes};
+    f.SetRaw(L"ObjectTypes", &objTypes, sizeof(objTypes));
+    if (nIgnore > 0) {
+        TArrayControl ignored{const_cast<void**>(ignore), nIgnore, nIgnore};
+        f.SetRaw(L"ActorsToIgnore", &ignored, sizeof(ignored));
+    }
+    if (!ue_wrap::Call(g_kslCdo, f)) return false;
+    // OutActors is the engine's own array, filled on the engine heap: read it and release it there.
+    TArrayControl got{};
+    if (!f.GetRaw(L"OutActors", &got, sizeof(got))) return false;
+    if (got.data && got.num > 0) {
+        void* const* actors = static_cast<void* const*>(got.data);
+        const int32_t n = got.num < maxOut ? got.num : maxOut;
+        for (int32_t i = 0; i < n; ++i) out[i] = actors[i];
+        *count = n;
+    }
+    if (got.data) R::EngineFree(got.data);
+    return true;
+}
+
 }  // namespace
 
 bool LineHitForObjects(void* worldCtx, const FVector& start, const FVector& end, const uint8_t* objectTypes,
@@ -193,37 +228,20 @@ bool LineHitStatDyn(void* worldCtx, const FVector& start, const FVector& end, Hi
 bool SphereOverlapActors(void* worldCtx, const FVector& center, float radius, const uint8_t* objectTypes, int32_t nTypes,
                          void* const* ignore, int32_t nIgnore, void** out, int32_t maxOut, int32_t* count) {
     if (count) *count = 0;
-    if (!worldCtx || !objectTypes || nTypes <= 0 || !out || maxOut <= 0 || !count || nIgnore < 0 ||
-        (nIgnore > 0 && !ignore))
-        return false;
-    static void* s_overlapFn = nullptr;
-    if (!g_kslCdo) g_kslCdo = R::FindClassDefaultObject(L"KismetSystemLibrary");
-    if (!s_overlapFn)
-        if (void* kc = R::FindClass(L"KismetSystemLibrary")) s_overlapFn = R::FindFunction(kc, L"SphereOverlapActors");
-    if (!s_overlapFn || !g_kslCdo) return false;
-    ParamFrame f(s_overlapFn);
-    if (!f.valid()) return false;
-    f.Set<void*>(L"WorldContextObject", worldCtx);
-    f.Set<ue_wrap::FVector>(L"SpherePos", center);
-    f.Set<float>(L"SphereRadius", radius);
-    TArrayControl types{const_cast<uint8_t*>(objectTypes), nTypes, nTypes};
-    f.SetRaw(L"ObjectTypes", &types, sizeof(types));
-    if (nIgnore > 0) {
-        TArrayControl ignored{const_cast<void**>(ignore), nIgnore, nIgnore};
-        f.SetRaw(L"ActorsToIgnore", &ignored, sizeof(ignored));
-    }
-    if (!ue_wrap::Call(g_kslCdo, f)) return false;
-    // OutActors is the engine's own array, filled on the engine heap: read it and release it there.
-    TArrayControl got{};
-    if (!f.GetRaw(L"OutActors", &got, sizeof(got))) return false;
-    if (got.data && got.num > 0) {
-        void* const* actors = static_cast<void* const*>(got.data);
-        const int32_t n = got.num < maxOut ? got.num : maxOut;
-        for (int32_t i = 0; i < n; ++i) out[i] = actors[i];
-        *count = n;
-    }
-    if (got.data) R::EngineFree(got.data);
-    return true;
+    static void* s_fn = nullptr;
+    return Overlap(s_fn, L"SphereOverlapActors", [&](ParamFrame& f) {
+        f.Set<ue_wrap::FVector>(L"SpherePos", center);
+        f.Set<float>(L"SphereRadius", radius);
+    }, worldCtx, objectTypes, nTypes, ignore, nIgnore, out, maxOut, count);
+}
+
+bool BoxOverlapActors(void* worldCtx, const FVector& center, const FVector& halfExtent, const uint8_t* objectTypes,
+                      int32_t nTypes, void* const* ignore, int32_t nIgnore, void** out, int32_t maxOut, int32_t* count) {
+    static void* s_fn = nullptr;
+    return Overlap(s_fn, L"BoxOverlapActors", [&](ParamFrame& f) {
+        f.Set<ue_wrap::FVector>(L"BoxPos", center);
+        f.Set<ue_wrap::FVector>(L"BoxExtent", halfExtent);
+    }, worldCtx, objectTypes, nTypes, ignore, nIgnore, out, maxOut, count);
 }
 
 }  // namespace ue_wrap::trace

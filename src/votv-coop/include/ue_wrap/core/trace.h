@@ -85,4 +85,8 @@ bool LineHitStatDyn(void* worldCtx, const FVector& start, const FVector& end, Hi
 bool SphereOverlapActors(void* worldCtx, const FVector& center, float radius, const uint8_t* objectTypes, int32_t nTypes,
                          void* const* ignore, int32_t nIgnore, void** out, int32_t maxOut, int32_t* count);
 
+// The same over an axis-aligned box of `halfExtent` around `center` (KismetSystemLibrary::BoxOverlapActors). Game thread.
+bool BoxOverlapActors(void* worldCtx, const FVector& center, const FVector& halfExtent, const uint8_t* objectTypes,
+                      int32_t nTypes, void* const* ignore, int32_t nIgnore, void** out, int32_t maxOut, int32_t* count);
+
 }  // namespace ue_wrap::trace
