@@ -521,3 +521,7 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   guest. The request refused the copy's graph whole, sent the host's landing, wake and voices to every player and to a joiner, and
   delivered the punch. Kept: the cause, the refusal and the punch. On top: the landing, the pose and the voices travel with the
   shows and looks every creature shares, and the copy keeps its own footsteps.
+- **An Ariral that robs a guest as it robs the host** ([#399](https://github.com/VOTV-MP/Multivoid/pull/399)): the host's following
+  Ariral found nothing in a guest's hand and punched them, and a guest's own copy of it took their food and hit them besides. The
+  request found both causes and had the owner of the hand drop the food. Kept: the causes and that drop. On top: it holds for
+  anything a guest holds, not food alone, the host asks and waits for the drop, and what the Ariral carries moves on every screen.
