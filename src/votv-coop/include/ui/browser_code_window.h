@@ -9,7 +9,6 @@
 #pragma once
 
 #include "l10n/mark.h"
-#include "ui/settings_door.h"
 
 #include <string>
 
@@ -21,7 +20,7 @@ inline constexpr const char* kLabelPublic = L10N_MARK("Game code (public list)")
 inline constexpr const char* kLabelCustom = L10N_MARK("Game code (custom list)");
 
 // What the window says in place of its boxes while Online services are off: the Public list is the server list a code is asked of.
-// The window then offers Join by IP, Open Settings and no code box; the text names where the switch is, and the button goes there.
+// The window then offers Join by IP, Turn on and no code box; the button turns the switch on where the player stands.
 inline constexpr const char* kLabelServicesOff = L10N_MARK(
     "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP.");
 
@@ -45,11 +44,11 @@ struct Widgets {
     void* box2     = nullptr;
     void* okBtn    = nullptr;   // the footer's Join
     void* altBtn   = nullptr;   // Join by IP
-    void* settingsBtn = nullptr;   // Open Settings
+    void* turnOnBtn = nullptr;   // Turn on
 };
 // Writes CurrentView() onto the widgets, at every showing and again when a confirm finds Online services gone off under the open
-// window: the label, the boxes shown or collapsed, the Join enabled and shown only with the boxes, and Join by IP and Open
-// Settings shown only without them. A hidden button goes with the room it takes, so the row keeps to the window's width. Game
+// window: the label, the boxes shown or collapsed, the Join enabled and shown only with the boxes, and Join by IP and Turn
+// on shown only without them. A hidden button goes with the room it takes, so the row keeps to the window's width. Game
 // thread.
 void ApplyView(const Widgets& w);
 
@@ -66,10 +65,6 @@ struct Verdict {
 // server list can be sent one, and calls session_manager::JoinByCode with it and the typed `password` (empty when the host has
 // none). Game thread.
 Verdict Confirm(const std::string& typedCode, const std::string& typedPassword);
-
-// The window's Open Settings button: the game's Settings at the Online services row, and the Back that follows calls `back`, which
-// opens this window again, and it then decides its view anew. Game thread.
-void OpenSettings(ui::settings_door::BackFn back);
 
 // Whether `text` has the shape of a game code: what lobby_code::NormaliseForSend takes (8 characters of the codes' alphabet, a dash
 // allowed at the fifth place), so never a text with a dot or a colon. The Join by IP window refuses such a text rather than guess

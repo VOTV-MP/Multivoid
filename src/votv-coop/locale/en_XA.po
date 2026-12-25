@@ -1078,6 +1078,9 @@ msgstr "[[Could not start the identity exchange with this host.]]"
 msgid "Could not start the report."
 msgstr "[[Could not start the report.]]"
 
+msgid "Could not turn on online services."
+msgstr "[[Could not turn on online services.]]"
+
 msgid "Could not write the report file."
 msgstr "[[Could not write the report file.]]"
 
@@ -1852,11 +1855,14 @@ msgstr "[[One random gift or prank by the arirals, picked by your standing with 
 msgid "Online services"
 msgstr "[[Online services]]"
 
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services."
-msgstr "[[Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services.]]"
+msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
+msgstr "[[Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection.]]"
 
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr "[[Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay.]]"
+
+msgid "Online services are on until you close the game: the settings file could not be written."
+msgstr "[[Online services are on until you close the game: the settings file could not be written.]]"
 
 msgid "Online services: server list, hosting list, relay"
 msgstr "[[Online services: server list, hosting list, relay]]"
@@ -1878,9 +1884,6 @@ msgstr "[[Only the host's game can make this here.]]"
 
 msgid "Only you can lift a ban."
 msgstr "[[Only you can lift a ban.]]"
-
-msgid "Open Settings"
-msgstr "[[Open Settings]]"
 
 #, c-format
 msgid "Open UDP port %u in your router for friends outside your network."
@@ -3135,6 +3138,9 @@ msgstr "[[Try again in a moment.]]"
 msgid "Turn cheats on and off"
 msgstr "[[Turn cheats on and off]]"
 
+msgid "Turn on"
+msgstr "[[Turn on]]"
+
 msgid "Type /help for the commands."
 msgstr "[[Type /help for the commands.]]"
 
@@ -3940,8 +3946,8 @@ msgid "Mute"
 msgstr "[[Mute]]"
 
 msgctxt "button"
-msgid "Open Settings"
-msgstr "[[Open Settings]]"
+msgid "Turn on"
+msgstr "[[Turn on]]"
 
 msgctxt "downloaded files"
 msgid "Clear"

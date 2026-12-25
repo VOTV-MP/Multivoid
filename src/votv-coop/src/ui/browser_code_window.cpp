@@ -4,7 +4,6 @@
 
 #include "l10n/l10n.h"
 
-#include "coop/config/config_registry.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/lobby_code.h"
 #include "coop/net/master_slots.h"
@@ -37,7 +36,7 @@ View CurrentView() {
 
 // The selected list's name over the code box, or what holds a join by code back in its place with the boxes gone and nothing to
 // confirm. With no code to type, the Join that would confirm it is gone; Join by IP stands where the boxes are gone (the address
-// window is the way on), and so does Open Settings (the switch that took the boxes away is one press off).
+// window is the way on), and so does Turn on (the switch that took the boxes away is one press off).
 void ApplyView(const Widgets& w) {
     namespace E = ue_wrap::engine;
     namespace NS = ui::native_screen;
@@ -55,7 +54,7 @@ void ApplyView(const Widgets& w) {
         shown = NS::SetFooterButtonShown(w.okBtn, view.boxes) && shown;
     }
     if (w.altBtn) shown = NS::SetFooterButtonShown(w.altBtn, !view.boxes) && shown;
-    if (w.settingsBtn) shown = NS::SetFooterButtonShown(w.settingsBtn, !view.boxes) && shown;
+    if (w.turnOnBtn) shown = NS::SetFooterButtonShown(w.turnOnBtn, !view.boxes) && shown;
     static bool said = false;
     if (!shown && !said) {
         said = true;
@@ -64,11 +63,6 @@ void ApplyView(const Widgets& w) {
 }
 
 bool LooksLikeCode(const std::string& text) { return LC::NormaliseForSend(text).has_value(); }
-
-void OpenSettings(ui::settings_door::BackFn back) {
-    UE_LOGI("browser_code_window: the window sends the player to Settings > Multiplayer: Connection > Online services");
-    ui::settings_door::OpenAt(*coop::config_registry::rows::net_online_services.row, back);
-}
 
 // The refusal is asked again before anything else: the window is only set up at its showing, and with the switch off no code
 // helps, so the answer is the services-off view, never a text about the list's address. Then what is typed is classified

@@ -1378,6 +1378,10 @@ msgstr ""
 msgid "Could not start the report."
 msgstr ""
 
+#: src/ui/services_turn_on.cpp
+msgid "Could not turn on online services."
+msgstr ""
+
 #: src/coop/bug_report/report_bundle.cpp
 msgid "Could not write the report file."
 msgstr ""
@@ -2396,11 +2400,15 @@ msgid "Online services"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services."
+msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
+msgstr ""
+
+#: src/ui/services_turn_on.cpp
+msgid "Online services are on until you close the game: the settings file could not be written."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2429,10 +2437,6 @@ msgstr ""
 
 #: include/coop/permissions/rights_lines.h
 msgid "Only you can lift a ban."
-msgstr ""
-
-#: src/ui/browser_input_screens.cpp
-msgid "Open Settings"
 msgstr ""
 
 #: src/coop/session/host_start.cpp
@@ -4090,6 +4094,10 @@ msgstr ""
 msgid "Turn cheats on and off"
 msgstr ""
 
+#: src/ui/browser_input_screens.cpp
+msgid "Turn on"
+msgstr ""
+
 #: include/coop/commands/command_dispatcher.h
 msgid "Type /help for the commands."
 msgstr ""
@@ -5142,7 +5150,7 @@ msgstr ""
 
 #: src/ui/server_browser_actions.cpp
 msgctxt "button"
-msgid "Open Settings"
+msgid "Turn on"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_content.cpp

@@ -80,9 +80,9 @@ void OnScreenUp(void* menu);
 void OnScreenGone(void* screen);
 // A key reached the menu `menu` (its OnKeyDown has run). The game's Escape leaves the settings screen through the screen's resume,
 // a Blueprint-to-Blueprint call no process-event observer sees and the script gate sees only while held, and ends in the menu's
-// root page with no Back handler run: the page the switcher holds is read here, once per key, while the screen is up. True when
-// this key found the screen left (the caller tells the settings-left observers); it is true once per leave.
-bool OnMenuKey(void* menu);
+// root page with no Back handler run: the page the switcher holds is read here, once per key, while the screen is up, and a
+// screen found left is taken as gone.
+void OnMenuKey(void* menu);
 // The sections were dropped: the open list and the held widgets are given up.
 void OnUnmade();
 

@@ -1375,6 +1375,10 @@ msgstr "无法开始与房主交换身份信息。"
 msgid "Could not start the report."
 msgstr "无法开始报告。"
 
+#: src/ui/services_turn_on.cpp
+msgid "Could not turn on online services."
+msgstr ""
+
 #: src/coop/bug_report/report_bundle.cpp
 msgid "Could not write the report file."
 msgstr "无法写入报告文件。"
@@ -2400,12 +2404,16 @@ msgid "Online services"
 msgstr "在线服务"
 
 #: src/ui/server_browser_panels.cpp
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services."
-msgstr "在线服务已关闭。开启之前，Multivoid 不会联系任何服务器：“设置 > 多人游戏：连接 > 在线服务”。"
+msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
+msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr "在线服务已关闭。要使用中继，请在“设置 > 多人游戏：连接 > 在线服务”中开启。"
+
+#: src/ui/services_turn_on.cpp
+msgid "Online services are on until you close the game: the settings file could not be written."
+msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Online services: server list, hosting list, relay"
@@ -2434,10 +2442,6 @@ msgstr "这个只能由房主的游戏生成。"
 #: include/coop/permissions/rights_lines.h
 msgid "Only you can lift a ban."
 msgstr "只有你能解除封禁。"
-
-#: src/ui/browser_input_screens.cpp
-msgid "Open Settings"
-msgstr "打开设置"
 
 #: src/coop/session/host_start.cpp
 #, c-format
@@ -4096,6 +4100,10 @@ msgstr "请稍后再试。"
 msgid "Turn cheats on and off"
 msgstr "开启和关闭作弊"
 
+#: src/ui/browser_input_screens.cpp
+msgid "Turn on"
+msgstr ""
+
 #: include/coop/commands/command_dispatcher.h
 msgid "Type /help for the commands."
 msgstr "输入 /help 查看命令。"
@@ -5152,8 +5160,8 @@ msgstr "禁言"
 
 #: src/ui/server_browser_actions.cpp
 msgctxt "button"
-msgid "Open Settings"
-msgstr "打开设置"
+msgid "Turn on"
+msgstr ""
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "downloaded files"

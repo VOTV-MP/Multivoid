@@ -41,7 +41,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/host_tools_drill_reads.cpp
     src/coop/dev/host_tools_drill_input.cpp
     src/coop/dev/host_tools_drill_menu_key.cpp
-    src/coop/dev/settings_opener_drill.cpp
+    src/coop/dev/turn_on_drill.cpp
     src/coop/dev/hs_drill.cpp
     src/coop/dev/hs_drill_read.cpp
     src/coop/dev/hs_drill_host.cpp

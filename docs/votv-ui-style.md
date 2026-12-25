@@ -165,7 +165,7 @@ the bottom, as the game's is. A title too long for one line wraps inside the win
 with it, in every window of this shape `[?]`.
 Join by IP, Join by code and the password prompt are small windows (620 wide, one label and one field, a
 second pair for the password box) under the one Footer below. With Online services off the Join by code window drops its boxes for one
-sentence and two secondary buttons, Join by IP and Open Settings (the game's Settings at Online services, its Back or Escape returning to the window) `[?]`. A window that takes text uses the Settings search box
+sentence and two secondary buttons, Join by IP and Turn on (writes the Online services row on; the boxes come back in the same window) `[?]`. A window that takes text uses the Settings search box
 (40 high, font 16, left padding 7).
 
 **Footer** (the one footer of our windows; the server browser's is the standard):

@@ -9,6 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/end_reason.h"
+#include "coop/net/online_services.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/dev/direct_password_drill.h"
@@ -21,6 +22,7 @@
 #include "ui/native_text_field.h"
 #include "ui/password_catcher.h"
 #include "ui/server_browser_page.h"    // the browser this one hands over to and returns to
+#include "ui/services_turn_on.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
@@ -75,7 +77,7 @@ struct Screen {
     void*      backBtn = nullptr;
     void*      okBtn   = nullptr;
     void*      altBtn  = nullptr;   // a secondary action the Spec asks for (the code window's Join by IP), nullptr otherwise
-    void*      settingsBtn = nullptr;   // the code window's Open Settings, after Join by IP, nullptr otherwise
+    void*      turnOnBtn = nullptr;   // the code window's Turn on, after Join by IP, nullptr otherwise
     void*      status  = nullptr;
     void*      label   = nullptr;   // the first box's label, which the code window rewrites at every showing
     void*      label2  = nullptr;   // the second box's label, nullptr unless the Spec asks for one
@@ -90,9 +92,8 @@ struct Screen {
 constexpr int kScreens = 3;
 Screen  g_screen[kScreens];          // indexed by Kind
 
-// Which lobby the password prompt is for, captured when Connect was pressed rather than read
-// back from the selection at OK: the list re-fetches every 5 s and a refresh re-sorts it, so
-// the highlighted row may be a different server by then.
+// Which lobby the password prompt is for, captured when Connect was pressed rather than read back from the selection at OK:
+// the list re-fetches every 5 s and a refresh re-sorts it, so the highlighted row may be a different server by then.
 struct PendingJoin {
     std::string masterUrl;   // the master the lobby was listed on; the join goes through it
     std::string lobbyId;
@@ -145,18 +146,17 @@ struct Spec {
     const char* hint;
     const char* confirm;
     int32_t     maxLen;
-    // An optional second field; a null label means one box, which is the lobby password prompt. A
-    // Spec row rather than a Kind branch in the builder, so the shapes differ in data, not in
-    // construction.
+    // An optional second field; a null label means one box, which is the lobby password prompt. A Spec row rather than a
+    // Kind branch in the builder, so the shapes differ in data, not in construction.
     const char* label2  = nullptr;
     const char* hint2   = nullptr;
     int32_t     maxLen2 = 0;
     // Whether the first box masks what is typed: a password, and a game code (a capability on a stream).
     bool        maskFirst = false;
-    // An optional secondary button after Back. The code window's is Join by IP, shown only while Online services hold the code
-    // box away (ApplyCodeView).
+    // Optional secondary buttons after Back: the code window's Join by IP and Turn on, shown only while Online services hold the
+    // code box away (ApplyCodeView).
     const char* altLabel = nullptr;
-    const char* settingsLabel = nullptr;   // an Open Settings button after it, shown with it (ApplyCodeView)
+    const char* turnOnLabel = nullptr;
 };
 const Spec kSpec[kScreens] = {
     // Two boxes: the address, and a password left empty when the server has none. The password cap
@@ -174,12 +174,11 @@ const Spec kSpec[kScreens] = {
     {Door::Code, L10N_MARK("Join by code"), CW::kLabelPublic, L10N_MARK("ABCD-2345"),
      L10N_MARK_C("server_browser", "Join"), 16,
      L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64, true, L10N_MARK("Join by IP"),
-     L10N_MARK("Open Settings")},
+     L10N_MARK("Turn on")},
 };
 static_assert(sizeof(kSpec) / sizeof(kSpec[0]) == kScreens, "one Spec row per window");
 
-// The inverse of Idx. Two call sites open-coded the ternary, and a third screen would
-// have made both confirm the wrong one: the table's order is the Kind's value, and a selftest holds it.
+// The inverse of Idx: the table's order is the Kind's value, and a selftest holds it.
 Kind KindOf(int idx) { return static_cast<Kind>(idx); }
 int  Idx(Kind k) { return static_cast<int>(k); }
 
@@ -200,7 +199,7 @@ void ReleaseScreen(Screen& s) {
     ue_wrap::widget_click::Unbind(s.backBtn);
     ue_wrap::widget_click::Unbind(s.okBtn);
     ue_wrap::widget_click::Unbind(s.altBtn);
-    ue_wrap::widget_click::Unbind(s.settingsBtn);
+    ue_wrap::widget_click::Unbind(s.turnOnBtn);
 }
 
 // Every window's handles and the page latch, dropped. Release, not Destroy: a tree that died with its menu takes no call.
@@ -233,6 +232,7 @@ void WireFields(Screen& s) {
 
 // Back's and the confirm's own clicks, heard as events (see OnButtonClicked below).
 void OnButtonClicked(void* button, void* params);
+void OnServicesChanged();   // the switch's listener (below)
 
 // Binds both buttons' OnClicked. The text-field drill's red arm leaves them unbound: a dev probe's switch on the
 // production path, as the Join a game button's drill has.
@@ -244,7 +244,7 @@ bool BindButtons(Screen& s) {
     namespace WC = ue_wrap::widget_click;
     return WC::BindClicked(s.backBtn, &OnButtonClicked) && WC::BindClicked(s.okBtn, &OnButtonClicked) &&
            (!s.altBtn || WC::BindClicked(s.altBtn, &OnButtonClicked)) &&
-           (!s.settingsBtn || WC::BindClicked(s.settingsBtn, &OnButtonClicked));
+           (!s.turnOnBtn || WC::BindClicked(s.turnOnBtn, &OnButtonClicked));
 }
 
 bool BuildOne(void* switcher, Kind kind, void* backDonor) {
@@ -280,9 +280,8 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     s.status = NS::AddText(col, L"", 16, kText, NS::kJustLeft, 0.f);
     if (s.status) U::SetAutoWrapText(s.status, true);   // a long reason wraps in the column, above the footer
 
-    // A spacer with all the slack, so the footer sits at the bottom of the window. One weighted
-    // empty widget; a Fill slot on the footer would make the footer's own height the window's
-    // leftover.
+    // A spacer with all the slack, so the footer sits at the bottom of the window. One weighted empty widget; a Fill slot
+    // on the footer would make the footer's own height the window's leftover.
     if (void* spacer = NS::Spawn(L"Spacer", col)) NS::AddVFill(col, spacer, 1.f, NS::kFill, NS::kFill);
 
     // The one footer: Back at the left, the confirm at the right (docs/votv-ui-style.md, Footer).
@@ -296,20 +295,20 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
             const std::wstring altLabel = coop::text::FromUtf8Lossy(l10n::T(spec.altLabel));
             s.altBtn = NS::BuildFooterSecondary(footRow, backDonor, altLabel.c_str());
             altOk = s.altBtn != nullptr;
-            if (altOk && spec.settingsLabel) {
-                const std::wstring settingsLabel = coop::text::FromUtf8Lossy(l10n::T(spec.settingsLabel));
-                altOk = (s.settingsBtn = NS::BuildFooterSecondary(footRow, backDonor, settingsLabel.c_str())) != nullptr;
+            if (altOk && spec.turnOnLabel) {
+                const std::wstring turnOnLabel = coop::text::FromUtf8Lossy(l10n::T(spec.turnOnLabel));
+                altOk = (s.turnOnBtn = NS::BuildFooterSecondary(footRow, backDonor, turnOnLabel.c_str())) != nullptr;
             }
         }
         // The footer's status slot stays empty here: this window's status line is above the footer, wrapping.
         s.okBtn = s.backBtn && altOk && NS::BuildFooterStatus(footRow)
                       ? NS::BuildFooterPrimary(footRow, backDonor, okLabel.c_str()) : nullptr;
-        // Released here too: the next tick rebuilds and mints a second Field, stranding this one in
-        // the module's live list.
+        // Released here too: the next tick rebuilds and mints a second Field, stranding this one in the module's live list.
         if (!s.backBtn || !s.okBtn || !BindButtons(s)) { ReleaseScreen(s); return false; }
         NS::AddVFill(col, footRow, 0.f, NS::kFill, NS::kBottom);
     }
 
+    if (spec.door == Door::Code) coop::net::online_services::OnChange(&OnServicesChanged);   // kept once
     s.root = shell.root;
     s.rootRef.Set(s.root);
     s.scrim = shell.scrim;
@@ -320,9 +319,8 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
         UE_LOGE("browser_input_screens: built '%s' but could NOT place it in the menu "
                 "switcher (AddChild slot=%p, GetChildIndex=-1) -- it cannot be shown this "
                 "menu", spec.title, slot);
-        // The field goes with it: clearing the root alone leaves the heap Field alive and in the
-        // live list, and the next tick rebuilds and leaks another. Release, not Destroy: the tree
-        // just built is orphaned.
+        // The field goes with it: clearing the root alone leaves the heap Field alive and in the live list, and the next
+        // tick rebuilds and leaks another. Release, not Destroy: the tree just built is orphaned.
         ReleaseScreen(s);
         s.root = nullptr;
         return false;
@@ -370,8 +368,7 @@ void ConfirmLobbyPassword(Screen& s) {
     Hide("joining");
 }
 
-// The code window's view for the moment it shows (ui/browser_code_window writes it). Set at every showing, since the selected
-// list can change between two, and again when a confirm finds Online services gone off under the open window.
+// The code window's view (ui/browser_code_window writes it): at every showing, and when Online services change under it.
 void ApplyCodeView(Screen& s) {
     CW::Widgets w;
     w.label = s.label;
@@ -380,8 +377,16 @@ void ApplyCodeView(Screen& s) {
     w.box2 = TF::Box(s.field2);
     w.okBtn = s.okBtn;
     w.altBtn = s.altBtn;
-    w.settingsBtn = s.settingsBtn;
+    w.turnOnBtn = s.turnOnBtn;
     CW::ApplyView(w);
+}
+
+// The online-services switch changed (told on the game thread): an open Join by code window takes its view anew, in place.
+void OnServicesChanged() {
+    Screen& s = g_screen[Idx(Kind::JoinCode)];
+    if (OpenIdx() != Idx(Kind::JoinCode) || !s.rootRef.Get()) return;
+    ApplyCodeView(s);
+    if (CW::CurrentView().boxes) TF::Focus(s.field);   // the code box takes the keyboard, as at a showing
 }
 
 // The Join by code window's confirm (ui/browser_code_window decides). The code lives in this window's masked box and nowhere
@@ -419,12 +424,11 @@ void ConfirmAddress(Screen& s) {
                             "as NAME:port."), kBad);
         return;
     }
-    // ConnectDirect owns the refusal: it parses the address and answers false for a bad one, so
-    // there is no second parser here. The password is this window's second box and is set
-    // unconditionally: an empty box writes an empty string, which is both "this server has none"
-    // and the clear that stops a value typed for a previous server riding along. An open server
-    // ignores whatever is typed: the host sets the password-required flag only when its own lobby
-    // password is non-empty, and its check sits inside that branch.
+    // ConnectDirect owns the refusal: it parses the address and answers false for a bad one, so there is no second parser
+    // here. The password is this window's second box and is set unconditionally: an empty box writes an empty string, which
+    // is both "this server has none" and the clear that stops a value typed for a previous server riding along. An open
+    // server ignores whatever is typed: the host sets the password-required flag only when its own lobby password is non-
+    // empty, and its check sits inside that branch.
     sm::SetJoinPassword(s.field2 ? TF::Text(s.field2) : std::string());
     coop::net::Refusal refused;
     if (!sm::ConnectDirect(value, &refused, sm::JoinRoute::DirectScreen)) {
@@ -494,8 +498,7 @@ NS::PageOwner::ShowResult Show(Kind kind) {
         TF::SetText(s.field, std::string());
     if (s.field2) TF::SetText(s.field2, std::string());
     if (codeWindow) ApplyCodeView(s);
-    // Focused on open, on the box the player always fills in. The engine's own Tab navigation moves to
-    // the other; so does a click, which focuses the box it lands on.
+    // Focused on open, on the box the player always fills in; Tab or a click moves to the other.
     TF::Focus(s.field);
     if (asked) {
         if (!codeWindow) TF::SetText(s.field, ask.address);
@@ -519,9 +522,8 @@ void Hide(const char* why) {
     g_page.Hide(g_switcher, why);
 }
 
-// Back returns to the browser, not the main menu: these windows are only reached from it.
-// Restoring the index alone is not enough, since the browser tracks its own shown flag; Open
-// puts both back in agreement.
+// Back returns to the browser, not the main menu: these windows are only reached from it. Restoring the index alone is not
+// enough, since the browser tracks its own shown flag; Open puts both back in agreement.
 void BackToBrowser() {
     Hide("BACK");
     SB::Open();
@@ -534,9 +536,6 @@ void OnFieldSubmit(void* ctx) {
     const int idx = static_cast<int>(static_cast<Screen*>(ctx) - g_screen);
     if (OpenIdx() == idx) Confirm(KindOf(idx));
 }
-
-// Where the settings screen's Back leads from the code window's Open Settings: the window itself, which decides its view anew.
-void ReopenCodeWindow() { Open(Kind::JoinCode); }
 
 // Back's and the confirm's own click, caught as the engine completes it (ue_wrap/widget_click): Slate delivers it only to
 // the window it happened in, so no foreground test is needed. The screen acts only while it is the one on screen, since
@@ -553,16 +552,17 @@ void OnButtonClicked(void* button, void* /*params*/) {
         UE_LOGI("browser_input_screens: the code window sends the player to Join by IP");
         ui::password_catcher::ForgetAsk();
         RequestOpen(Kind::DirectConnect);
-    } else if (s.settingsBtn && button == s.settingsBtn) CW::OpenSettings(&ReopenCodeWindow);
+    } else if (s.turnOnBtn && button == s.turnOnBtn) {
+        if (const char* said = ui::services_turn_on::Press()) SetStatus(g_screen[open], l10n::T(said), kBad);
+    }
 }
 
 void PollChrome() {
     const int open = OpenIdx();
     if (open < 0) return;
 
-    // Escape with no field holding the keyboard goes back, on the release of a press that began while
-    // the window was live. A focused box takes the Escape itself and records that press's id: its
-    // release is skipped here.
+    // Escape with no field holding the keyboard goes back, on the release of a press that began while the window was live.
+    // A focused box takes the Escape itself and records that press's id: its release is skipped here.
     uint32_t press = 0;
     if (g_esc.Take(press) && !TF::TookEscapePress(press)) {
         BackToBrowser();
@@ -627,7 +627,7 @@ void* ConfirmButton(Kind kind) {
     return g_screen[Idx(kind)].okBtn;
 }
 
-void* SettingsButton() { return g_screen[Idx(Kind::JoinCode)].settingsBtn; }
+void* TurnOnButton() { return g_screen[Idx(Kind::JoinCode)].turnOnBtn; }
 
 bool FieldFocused(Kind kind) {
     return TF::Focused(g_screen[Idx(kind)].field);
@@ -785,8 +785,8 @@ bool RunSelftest() {
           "the two join windows carry the host's password box");
     // Only the code window offers a way to the IP window, for the moment Online services take its boxes away.
     check(kSpec[Idx(Kind::JoinCode)].altLabel != nullptr && kSpec[Idx(Kind::DirectConnect)].altLabel == nullptr &&
-              kSpec[Idx(Kind::LobbyPassword)].altLabel == nullptr && kSpec[Idx(Kind::JoinCode)].settingsLabel != nullptr,
-          "the code window alone carries a Join by IP button, and an Open Settings beside it");
+              kSpec[Idx(Kind::LobbyPassword)].altLabel == nullptr && kSpec[Idx(Kind::JoinCode)].turnOnLabel != nullptr,
+          "the code window alone carries a Join by IP button, and a Turn on beside it");
     // The code window's label names the selected list, and a refusal takes the boxes' place.
     check(CW::RunSelftest(), "the code window's view");
     // And what the end of a code join does with the code the window holds.

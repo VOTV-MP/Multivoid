@@ -1,5 +1,5 @@
 // ui/server_browser_actions.h -- the native server browser's buttons: Refresh in the top strip, and the footer's Join by IP,
-// Join by code, Open Settings and Join. Before it, the native screen could show servers and select one and then do nothing
+// Join by code, Turn on and Join. Before it, the native screen could show servers and select one and then do nothing
 // with either.
 //
 // PRINCIPLE 7: this is presentation. It authors no joining of its own -- it calls the `coop::session_manager` entry points.
@@ -13,7 +13,7 @@ namespace ui::server_browser_actions {
 // `ui_saveSlots_C.button_back`, so the buttons carry its press and hover sounds). False if the button could not be built.
 bool BuildRefresh(void* strip, void* donorBtn);
 
-// Builds the footer's buttons into `footer`, a HorizontalBox, after Back: Join by IP, Join by code and Open Settings on the left
+// Builds the footer's buttons into `footer`, a HorizontalBox, after Back: Join by IP, Join by code and Turn on on the left
 // (the last only while the list says Online services are off, SyncEnabled), then Join at the right edge. Returns false if any
 // button could not be built; the caller treats that as a build failure rather than shipping a footer with a hole in it.
 bool BuildFooter(void* footer, void* donorBtn);
@@ -29,10 +29,10 @@ bool BindEvents();
 // the slot, the list or the pick changed.
 void SyncEnabled();
 
-// Open Settings is shown while the list shows the Online-services-off notice (panels::ServicesOffNoticeShown) and hidden
+// Turn on is shown while the list shows the Online-services-off notice (panels::ServicesOffNoticeShown) and hidden
 // otherwise. SyncEnabled does it too; the menu tick calls it after the list's own repaint, which can raise or clear the notice.
 // Cheap per call: it asks the engine on a change only.
-void SyncSettings();
+void SyncTurnOn();
 
 // Join the picked server, as the button does: a double click and Enter call it too. Every way it can decline is a sentence in
 // the status cell and a token in LastOutcome.
@@ -51,7 +51,7 @@ void Forget();
 // the whole path -- layout, hit test, Slate's click, our bound handler -- and not just the tail.
 void* JoinButton();
 void* RefreshButton();
-void* SettingsButton();
+void* TurnOnButton();
 
 // WHAT THE LAST CLICK DECIDED, as a short stable token. Empty until one is handled.
 //
@@ -60,7 +60,7 @@ void* SettingsButton();
 //
 // Tokens: "connect:none" (nothing selected) / "connect:self" (your own server) / "connect:full" / "connect:password" /
 // "connect:started" / "connect:refused" (refused before it started; the connect-failed notice is up) / "connect:busy" /
-// "connect:nomaster" / "refresh" / "direct" / "code" / "settings". They are
+// "connect:nomaster" / "refresh" / "direct" / "code" / "turn_on". They are
 // TOKENS, not the player-facing text: the sentences are free to be reworded and translated, and an assertion must not break when
 // they are.
 const char* LastOutcome();

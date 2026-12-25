@@ -1397,6 +1397,10 @@ msgstr "Не удалось начать обмен ключами с этим �
 msgid "Could not start the report."
 msgstr "Не удалось начать отчёт."
 
+#: src/ui/services_turn_on.cpp
+msgid "Could not turn on online services."
+msgstr "Не удалось включить онлайн-сервисы."
+
 #: src/coop/bug_report/report_bundle.cpp
 msgid "Could not write the report file."
 msgstr "Не удалось записать файл отчёта."
@@ -2424,12 +2428,16 @@ msgid "Online services"
 msgstr "Онлайн-сервисы"
 
 #: src/ui/server_browser_panels.cpp
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services."
-msgstr "Онлайн-сервисы выключены. Multivoid не обращается ни к одному серверу, пока вы их не включите: Настройки > Мультиплеер: Подключение > Онлайн-сервисы."
+msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
+msgstr "Онлайн-сервисы выключены, и Multivoid не обращается ни к одному серверу. Если их включить, появятся список игр, коды подключения и вход без открытого порта; ваши игры попадут в список, а мод будет проверять обновления. Выключить их можно в настройках: Мультиплеер, Подключение."
 
 #: src/coop/net/end_reason.cpp
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr "Онлайн-сервисы выключены. Чтобы пользоваться ретранслятором, включите их: Настройки > Мультиплеер: Подключение > Онлайн-сервисы."
+
+#: src/ui/services_turn_on.cpp
+msgid "Online services are on until you close the game: the settings file could not be written."
+msgstr "Онлайн-сервисы включены, пока не закроете игру: не удалось записать файл настроек."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Online services: server list, hosting list, relay"
@@ -2458,10 +2466,6 @@ msgstr "Это может создать только игра хоста."
 #: include/coop/permissions/rights_lines.h
 msgid "Only you can lift a ban."
 msgstr "Снять бан можете только вы."
-
-#: src/ui/browser_input_screens.cpp
-msgid "Open Settings"
-msgstr "Открыть настройки"
 
 #: src/coop/session/host_start.cpp
 #, c-format
@@ -4122,6 +4126,10 @@ msgstr "Повторите через мгновение."
 msgid "Turn cheats on and off"
 msgstr "Включать и выключать читы"
 
+#: src/ui/browser_input_screens.cpp
+msgid "Turn on"
+msgstr "Включить"
+
 #: include/coop/commands/command_dispatcher.h
 msgid "Type /help for the commands."
 msgstr "Введите /help, чтобы увидеть команды."
@@ -5180,8 +5188,8 @@ msgstr "Заглушить"
 
 #: src/ui/server_browser_actions.cpp
 msgctxt "button"
-msgid "Open Settings"
-msgstr "Настройки"
+msgid "Turn on"
+msgstr "Включить"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "downloaded files"

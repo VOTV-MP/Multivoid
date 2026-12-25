@@ -106,7 +106,6 @@
 #include "ui/chat/chat_bar.h"
 #include "coop/session/session_ended.h"
 #include "ui/mod_settings/mod_settings.h"
-#include "ui/mod_settings/settings_opener.h"
 #include "ui/identity_notice.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/event_binds.h"
@@ -714,9 +713,6 @@ void Start() {
     ui::game_build_dialog::Init();
     ui::settings_check_dialog::Init();   // after the game build popup, which the kit then shows first
     ui::content_offer_dialog::Init();
-    // The door the browser and the code window press Open Settings through: the opener listens for the settings sections and their
-    // Back, and fills it.
-    ui::mod_settings::settings_opener::Install();
 
     // The Players page of the pause menu: its two pause-menu watches, its session-end surface and its observers. Once, before
     // any session can exist.

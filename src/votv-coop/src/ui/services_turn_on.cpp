@@ -1,0 +1,32 @@
+// ui/services_turn_on.cpp -- see ui/services_turn_on.h.
+
+#include "ui/services_turn_on.h"
+
+#include "l10n/mark.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/turn_on_drill.h"   // the red arm that leaves the write out
+#include "ue_wrap/core/log.h"
+
+namespace ui::services_turn_on {
+
+const char* Press() {
+    UE_LOGI("services_turn_on: the player turns Online services on");
+    if (coop::dev::turn_on_drill::PressWritesNothing()) {
+        UE_LOGW("services_turn_on: the write is left out by turn_on_red");
+        return nullptr;
+    }
+    switch (coop::config::SetValue(::coop::config_registry::rows::net_online_services, "1")) {
+    case coop::config::SetResult::Saved:
+        return nullptr;
+    case coop::config::SetResult::HeldNotSaved:
+        return L10N_MARK("Online services are on until you close the game: the settings file could not be written.");
+    case coop::config::SetResult::Refused:
+        break;
+    }
+    UE_LOGW("services_turn_on: Online services could not be turned on");
+    return L10N_MARK("Could not turn on online services.");
+}
+
+}  // namespace ui::services_turn_on

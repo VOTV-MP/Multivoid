@@ -51,8 +51,8 @@ std::string FieldText(Kind kind);
 void* FieldBox(Kind kind);
 bool FieldFocused(Kind kind);
 void* ConfirmButton(Kind kind);
-// The Join by code window's Open Settings button, for the same; null before the screen is built. Game thread.
-void* SettingsButton();
+// The Join by code window's Turn on button, for the same; null before the screen is built. Game thread.
+void* TurnOnButton();
 
 // The second box of `kind`'s screen (Join by IP's password), for the drill that Tabs into it: its text, and whether
 // it holds the keyboard focus. Empty / false when the screen has no second box or is not built. Game thread.

@@ -209,7 +209,6 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/widget_pixels.cpp
     src/ue_wrap/engine/widget_state.cpp
     src/ue_wrap/engine/widget_focus.cpp
-    src/ue_wrap/engine/os_cursor.cpp
     src/ue_wrap/engine/text_box_style.cpp
     src/ue_wrap/engine/object_spawn.cpp
     src/ue_wrap/engine/font_letters.cpp

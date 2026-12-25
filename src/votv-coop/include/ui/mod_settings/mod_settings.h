@@ -43,17 +43,8 @@ void TickProfile();
 // that stand, so folded areas, the scroll offset, staged values and click bindings stay. Game thread.
 void OnLanguageChanged();
 
-// ---- for the opener (ui/mod_settings/settings_opener) ----
+// ---- the areas and the rows ----
 
-// A callback with no arguments, on the game thread.
-using Observer = void (*)();
-// Told after the game's Settings button was pressed and the sections stand in the screen it shows (built then, or refilled, at
-// that press): the moment a row can be scrolled to. A press that built nothing tells nobody. A fixed small list: a function is
-// kept once, and a full list refuses the rest, said once.
-void OnSectionsBuilt(Observer fn);
-// Told when the settings screen was left: after its own Back ran (whichever screen's sections stand in it), or when a key given to
-// the menu took the player off it (the game's Escape). The same list shape.
-void OnSettingsLeft(Observer fn);
 // The area of the mod's sections that holds `row` is opened, as the player's click on its header does; true when the call was made.
 // The areas are opened once at the build and the player may fold one, so a caller that scrolls to a row opens its area first.
 bool ExpandAreaOf(const coop::config_registry::Row* row);
