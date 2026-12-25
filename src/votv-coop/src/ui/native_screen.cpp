@@ -481,30 +481,6 @@ void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fo
     void* b = Spawn(P::name::ButtonClass, parent);
     if (!b) return nullptr;
     U::CloneButtonStyle(b, donorBtn);
-    // A probe: the face, size and outline the game puts on the donor's own label, logged once per
-    // donor for the first four, so "two faces or one" is a measurement rather than a screenshot
-    // reading.
-    static int sReported = 0;
-    if (donorBtn && sReported < 4) {
-        // A UButton is a UContentWidget: a panel with exactly one child.
-        if (void* dt = U::ChildAt(donorBtn, 0)) {
-            auto* d = reinterpret_cast<uint8_t*>(dt) + P::off::UTextBlock_Font;
-            void* face = *reinterpret_cast<void**>(d);
-            const int32_t sz = *reinterpret_cast<int32_t*>(d + P::off::FSlateFontInfo_Size);
-            const int32_t ol = *reinterpret_cast<int32_t*>(
-                d + P::off::FSlateFontInfo_OutlineSettings + P::off::FFontOutlineSettings_OutlineSize);
-            UE_LOGW("native_screen[fontprobe] donor '%ls' label class=%ls font='%ls' size=%d "
-                    "outline=%d -- ours will be font_ui size=%d outline=0",
-                    R::ToString(R::NameOf(donorBtn)).c_str(), R::ClassNameOf(dt).c_str(),
-                    face ? R::ToString(R::NameOf(face)).c_str() : L"<null>", sz, ol, fontSize);
-            ++sReported;
-        } else {
-            UE_LOGW("native_screen[fontprobe] donor '%ls' has no content widget -- cannot read "
-                    "the face the game gives its own buttons",
-                    R::ToString(R::NameOf(donorBtn)).c_str());
-            ++sReported;
-        }
-    }
     if (void* t = Spawn(P::name::TextBlockClass, b)) {
         // A standalone button's label is #FF8900, not the in-row accent and not white
         // (docs/votv-ui-style.md, Text).
