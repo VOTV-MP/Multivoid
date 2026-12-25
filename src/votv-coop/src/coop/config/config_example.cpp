@@ -371,6 +371,10 @@ const char* CheatRowWordFor(const std::string& stored) {
 }
 
 bool UnlockedLine(const std::string& stored) { return FlagVerdict(stored) <= 0; }
+
+bool StoredOpenPort(bool have, const std::string& stored) {
+    return EnumFromRaw(config_registry::rows::net_lobby_hosting.row, have, stored) == "direct";
+}
 }  // namespace internal
 
 void MigrateRetiredIniValues() {
@@ -424,7 +428,8 @@ void MigrateRetiredIniValues() {
                              internal::RemoveIniKeyAtPath(internal::LiveIniPath(), config_registry::rows::net_lobby_password.row->key, removed);
         int lines = 0;
         const std::string how = internal::ReadLiveIniValue(config_registry::rows::net_lobby_hosting.row->key, kAbsent, nullptr, nullptr);
-        const bool shown = how == "direct" ||
+        // The file's line, in any case; an environment value is ignored on purpose.
+        const bool shown = internal::StoredOpenPort(how != kAbsent, how) ||
                            internal::RemoveIniKeyAtPath(internal::LiveIniPath(), config_registry::rows::net_lobby_listed.row->key, lines);
         if (cleared && shown && internal::RemoveIniKeyAtPath(internal::LiveIniPath(), "net.lobby_locked", lines))
             UE_LOGI("config: the retired net.lobby_locked is gone; %s", removed > 0 ? "the password it kept unused went with it"

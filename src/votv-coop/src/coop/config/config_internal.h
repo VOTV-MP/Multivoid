@@ -133,6 +133,9 @@ bool WriteIniKeyAtPath(const std::wstring& path, const char* key, const char* va
 const char* CheatRowWordFor(const std::string& stored);
 // Whether the retired net.lobby_locked said the password beside it was not asked for. Pure.
 bool UnlockedLine(const std::string& stored);
+// Whether the file's own net.lobby_hosting line names an Open port game, read as the row reads it; `have` false is no line.
+// Pure: an environment value belongs to one launch and does not decide what is removed from the file for good.
+bool StoredOpenPort(bool have, const std::string& stored);
 
 // The one locked line removal: takes IniMutex, drops every `key` line from the ini at `path`.
 // `removed` is their count; false when the file could not be read or rewritten (nothing lost),
