@@ -1083,7 +1083,10 @@ msgid ""
 "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, the free camera, a teleport to the host and events that cannot break the save, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page."
-msgstr "По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, свободная камера, телепорт к хосту и события, которые не могут испортить сохранение. Всё это в любом режиме. Нет: ничего из этого.\n\nДля отдельного игрока хост может решить это на странице «Игроки»."
+msgstr ""
+"По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, свободная камера, телепорт к хосту и события, которые не могут испортить сохранение. Всё это в любом режиме. Нет: ничего из этого.\n"
+"\n"
+"Для отдельного игрока хост может решить это на странице «Игроки»."
 
 #: src/coop/config/setting_words.cpp
 msgid "By the date"
@@ -1846,7 +1849,10 @@ msgid ""
 "Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
-msgstr "Предметы, деньги, существа, события и свободная камера в одном меню. В игре оно открывается клавишей F1, если вы не назначили другую в «Binds». Работает в любом режиме и с любым сохранением, и в одиночной игре тоже. В кооперативе об этом сообщается всем игрокам.\n\nЧиты есть только у хоста. Что получают остальные игроки, решает настройка «Разрешить игрокам читы» ниже."
+msgstr ""
+"Предметы, деньги, существа, события и свободная камера в одном меню. В игре оно открывается клавишей F1, если вы не назначили другую в «Binds». Работает в любом режиме и с любым сохранением, и в одиночной игре тоже. В кооперативе об этом сообщается всем игрокам.\n"
+"\n"
+"Читы есть только у хоста. Что получают остальные игроки, решает настройка «Разрешить игрокам читы» ниже."
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Its beam and blast run on the host."
@@ -4420,7 +4426,12 @@ msgid ""
 "Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
 "\n"
 "If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host."
-msgstr "Кто видит ваш интернет-адрес. В списке игр его никогда нет, и другие гости игры его не получают.\n\n«Подключаться напрямую, когда возможно»: адрес видит хост игры, в которую вы входите, а если игру запускаете вы, его может узнать любой, кто пытается войти, даже без пароля. «Всегда использовать ретранслятор»: когда вы входите в игру или запускаете её в режиме «Автоматически», адрес видят только наш ретранслятор и наш сервер; войти в игру с открытым портом тогда нельзя. Игра в режиме «Автоматически» тогда запускается только при доступном списке серверов.\n\nЕсли вы запускаете игру с открытым портом, ваш адрес может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Действует со следующей игры, в которую вы войдёте или которую запустите."
+msgstr ""
+"Кто видит ваш интернет-адрес. В списке игр его никогда нет, и другие гости игры его не получают.\n"
+"\n"
+"«Подключаться напрямую, когда возможно»: адрес видит хост игры, в которую вы входите, а если игру запускаете вы, его может узнать любой, кто пытается войти, даже без пароля. «Всегда использовать ретранслятор»: когда вы входите в игру или запускаете её в режиме «Автоматически», адрес видят только наш ретранслятор и наш сервер; войти в игру с открытым портом тогда нельзя. Игра в режиме «Автоматически» тогда запускается только при доступном списке серверов.\n"
+"\n"
+"Если вы запускаете игру с открытым портом, ваш адрес может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Действует со следующей игры, в которую вы войдёте или которую запустите."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
@@ -5418,6 +5429,136 @@ msgstr "Профиль"
 msgctxt "settings section"
 msgid "Voice chat"
 msgstr "Голосовой чат"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "ARG plush"
+msgstr "ARG-плюш"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Alien"
+msgstr "Пришелец"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Antibreather"
+msgstr "Антибризер"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Ariral"
+msgstr "Арирал"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Ariral (suit)"
+msgstr "Арирал (костюм)"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Dr. Kel"
+msgstr "Доктор Кел"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Erie"
+msgstr "Erie"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Erie v4"
+msgstr "Erie v4"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Fleshly"
+msgstr "Из плоти"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Furfur"
+msgstr "Furfur"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Igetis"
+msgstr "Igetis"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Keljoy"
+msgstr "Keljoy"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Krampus"
+msgstr "Крампус"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Maid"
+msgstr "Горничная"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Mannequin"
+msgstr "Манекен"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Maxwell"
+msgstr "Maxwell"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Monique"
+msgstr "Monique"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Mynet"
+msgstr "Mynet"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Omega (blue)"
+msgstr "Омега (синий)"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Omega (no color)"
+msgstr "Омега (без цвета)"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Omega (pink)"
+msgstr "Омега (розовый)"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Omega (red)"
+msgstr "Омега (красный)"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Scrappy Keith"
+msgstr "Scrappy Keith"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Skeleton"
+msgstr "Скелет"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Skerfuro"
+msgstr "Skerfuro"
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Varg skeleton"
+msgstr "Скелет варга"
 
 #: src/ui/thanks_msgids.inc
 msgctxt "thanks section"

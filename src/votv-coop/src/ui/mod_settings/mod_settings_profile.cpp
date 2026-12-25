@@ -10,6 +10,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/player/local_body.h"
 #include "coop/player/nick_color.h"
+#include "coop/player/skin_label.h"
 #include "coop/player/skin_preview.h"
 #include "coop/player/skin_registry.h"
 #include "coop/text/utf8_codec.h"
@@ -30,7 +31,6 @@
 
 #include <cctype>
 #include <cstdint>
-#include <cwctype>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -69,15 +69,10 @@ constexpr Preset kPresets[] = {
     {L10N_MARK("Pink"), "FF6FD0"},   {L10N_MARK("Red"), "FF4A4A"},    {L10N_MARK("Grey"), "A5A5A5"},
 };
 
-std::wstring Wide(const std::string& s) { return std::wstring(s.begin(), s.end()); }   // a skin name is [A-Za-z0-9_-]
-
-// A skin's label: its name with the underscores as spaces and the first letter in capitals.
-std::wstring LabelOf(const std::string& name) {
-    std::wstring w = Wide(name);
-    for (wchar_t& c : w)
-        if (c == L'_') c = L' ';
-    if (!w.empty()) w[0] = static_cast<wchar_t>(std::towupper(w[0]));
-    return w;
+// A skin's name as a player reads it (coop/player/skin_label), widened for a native text.
+std::wstring LabelOf(const std::string& skin) {
+    const std::string label = coop::skin_label::Of(skin);
+    return coop::text::FromUtf8Lossy(label.data(), label.size());
 }
 
 // RRGGBB in capitals out of `s` (with or without a leading '#'); false when it is not six hex digits.

@@ -1,0 +1,18 @@
+// coop/player/skin_label.h -- the name a player reads for a skin. A body of the game itself (a row of the shipped table with no
+// pak behind it, the stock body among them) has a name in the mod's language. A skin that comes from a pak is shown by its own
+// name, character for character. The id stays what is stored, sent, logged and typed.
+
+#pragma once
+
+#include <string>
+
+namespace coop::skin_label {
+
+// UTF-8, looked up at the call. Any thread.
+std::string Of(const std::string& skin);
+
+// The boot selftest (once per process): every body of the game has a name of its own, without the id's underscores and
+// prefix, and a pak's name comes back unchanged. Logs `skin_label selftest: N/N PASS` or the first failing case.
+bool RunSelftest();
+
+}  // namespace coop::skin_label

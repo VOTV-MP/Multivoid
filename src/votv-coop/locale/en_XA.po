@@ -4141,6 +4141,110 @@ msgctxt "settings section"
 msgid "Voice chat"
 msgstr "[[Voice chat]]"
 
+msgctxt "skin"
+msgid "ARG plush"
+msgstr "[[ARG plush]]"
+
+msgctxt "skin"
+msgid "Alien"
+msgstr "[[Alien]]"
+
+msgctxt "skin"
+msgid "Antibreather"
+msgstr "[[Antibreather]]"
+
+msgctxt "skin"
+msgid "Ariral"
+msgstr "[[Ariral]]"
+
+msgctxt "skin"
+msgid "Ariral (suit)"
+msgstr "[[Ariral (suit)]]"
+
+msgctxt "skin"
+msgid "Dr. Kel"
+msgstr "[[Dr. Kel]]"
+
+msgctxt "skin"
+msgid "Erie"
+msgstr "[[Erie]]"
+
+msgctxt "skin"
+msgid "Erie v4"
+msgstr "[[Erie v4]]"
+
+msgctxt "skin"
+msgid "Fleshly"
+msgstr "[[Fleshly]]"
+
+msgctxt "skin"
+msgid "Furfur"
+msgstr "[[Furfur]]"
+
+msgctxt "skin"
+msgid "Igetis"
+msgstr "[[Igetis]]"
+
+msgctxt "skin"
+msgid "Keljoy"
+msgstr "[[Keljoy]]"
+
+msgctxt "skin"
+msgid "Krampus"
+msgstr "[[Krampus]]"
+
+msgctxt "skin"
+msgid "Maid"
+msgstr "[[Maid]]"
+
+msgctxt "skin"
+msgid "Mannequin"
+msgstr "[[Mannequin]]"
+
+msgctxt "skin"
+msgid "Maxwell"
+msgstr "[[Maxwell]]"
+
+msgctxt "skin"
+msgid "Monique"
+msgstr "[[Monique]]"
+
+msgctxt "skin"
+msgid "Mynet"
+msgstr "[[Mynet]]"
+
+msgctxt "skin"
+msgid "Omega (blue)"
+msgstr "[[Omega (blue)]]"
+
+msgctxt "skin"
+msgid "Omega (no color)"
+msgstr "[[Omega (no color)]]"
+
+msgctxt "skin"
+msgid "Omega (pink)"
+msgstr "[[Omega (pink)]]"
+
+msgctxt "skin"
+msgid "Omega (red)"
+msgstr "[[Omega (red)]]"
+
+msgctxt "skin"
+msgid "Scrappy Keith"
+msgstr "[[Scrappy Keith]]"
+
+msgctxt "skin"
+msgid "Skeleton"
+msgstr "[[Skeleton]]"
+
+msgctxt "skin"
+msgid "Skerfuro"
+msgstr "[[Skerfuro]]"
+
+msgctxt "skin"
+msgid "Varg skeleton"
+msgstr "[[Varg skeleton]]"
+
 msgctxt "thanks section"
 msgid "Contributors"
 msgstr "[[Contributors]]"

@@ -9,6 +9,7 @@
 #include "coop/net/beat_gap.h"
 #include "coop/net/join_wire.h"
 #include "coop/player/nickname_arbiter.h"
+#include "coop/player/skin_label.h"
 #include "coop/player/skin_registry.h"
 #include "coop/player/skin_shown.h"
 #include "coop/props/active_drive.h"
@@ -65,6 +66,9 @@ void RunOnce() {
     static const bool kShippedSkinsOk = coop::skins::RunSelftest();
     // What is shown for each record and verdict, and the bound on the pak names asked for one player.
     static const bool kShownSkinOk = coop::skin_shown::RunSelftest();
+    // And the names skins are shown by: each body of the game has one, and a pak keeps its own.
+    static const bool kSkinLabelOk = coop::skin_label::RunSelftest();
+    (void)kSkinLabelOk;
     (void)kShippedSkinsOk;
     // And the signature ahead of a client's Join: it rides the Join's lane, and the hold the host keeps it in refuses a
     // second one and gives another connection nothing. No honest run sends two, or one for a connection that has gone.

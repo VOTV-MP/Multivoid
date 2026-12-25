@@ -38,6 +38,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/local_death_edge.cpp
     src/coop/player/client_model.cpp
     src/coop/player/skin_effects.cpp
+    src/coop/player/skin_label.cpp
     src/coop/player/skin_registry.cpp
     src/coop/player/skin_registry_selftest.cpp
     src/coop/player/skin_shown.cpp

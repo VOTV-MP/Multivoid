@@ -32,6 +32,7 @@
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/player/skin_label.h"
 #include "coop/player/skin_registry.h"
 #include "coop/session/player_prefs_wire.h"
 #include "l10n/l10n.h"
@@ -77,14 +78,14 @@ namespace {
 std::string Worn(const net::SkinRecord& record) { return net::WornName(record, &coop::skins::BackupName); }
 
 // The "<nick> changed skin to <skin>" line: something a PEER did. Said when the worn name changed; a new backup behind
-// the same worn name changes bodies alone. The skin is its registry token, shown as the name it is. Whether it shows,
-// and where, is the player's row and the host's chat.skin_changes (coop/notice/hint_feed, Ghezra/Multivoid issue 56);
+// the same worn name changes bodies alone. The skin is named as a player reads it (coop/player/skin_label). Whether the line
+// shows, and where, is the player's row and the host's chat.skin_changes (coop/notice/hint_feed, Ghezra/Multivoid issue 56);
 // the skin itself changes either way.
 void PushSkinChangedLine(uint8_t describedSlot, const std::string& skin) {
     const std::string nickUtf8 = coop::chat_feed::ToUtf8(NicknameForSlot(describedSlot));
     char line[256];
     if (l10n::Fmt(line, sizeof(line), l10n::T("%1$s changed skin to %2$s"), nickUtf8.c_str(),
-                  skin.c_str()) >= 0)
+                  coop::skin_label::Of(skin).c_str()) >= 0)
         coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Skin);
 }
 

@@ -16,6 +16,7 @@
 #include "coop/permissions/grants_core.h"
 #include "coop/permissions/rights_lines.h"
 #include "coop/permissions/rights_told.h"
+#include "coop/player/skin_label.h"
 #include "coop/session/local_grants.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
@@ -424,7 +425,8 @@ void DetailsRefresh() {
     char ping[16];
     ui::link_format::FormatPing(e->ping, e->link, ping, sizeof(ping));
     cache::PutText(g_w.ping, g_held.ping, noLink ? std::wstring(L"-") : Wide(ping));
-    cache::PutText(g_w.skin, g_held.skin, Wide(e->worn.empty() ? l10n::T("Default") : e->worn.c_str()));
+    cache::PutText(g_w.skin, g_held.skin,
+                   Wide(e->worn.empty() ? l10n::T("Default") : coop::skin_label::Of(e->worn).c_str()));
     cache::PutText(g_w.skinLabel, g_held.skinLabel,
                    Wide(e->notHere ? l10n::T("Skin (not installed)") : l10n::T("Skin")));
     const bool unsignedBuild = e->build == coop::roster_ledger::BuildMark::Unsigned;

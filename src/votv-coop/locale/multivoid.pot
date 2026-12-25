@@ -5390,6 +5390,136 @@ msgctxt "settings section"
 msgid "Voice chat"
 msgstr ""
 
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "ARG plush"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Alien"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Antibreather"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Ariral"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Ariral (suit)"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Dr. Kel"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Erie"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Erie v4"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Fleshly"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Furfur"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Igetis"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Keljoy"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Krampus"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Maid"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Mannequin"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Maxwell"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Monique"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Mynet"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Omega (blue)"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Omega (no color)"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Omega (pink)"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Omega (red)"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Scrappy Keith"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Skeleton"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Skerfuro"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "Varg skeleton"
+msgstr ""
+
 #: src/ui/thanks_msgids.inc
 msgctxt "thanks section"
 msgid "Contributors"
