@@ -1,5 +1,6 @@
 // ue_wrap/core/object_index_find.cpp -- the index's answers to a search: reflection's finders by class
-// name and InstancesWhere, from the index's lists and the births no drain has applied. No event is applied.
+// name, ClassByName and InstancesWhere, from the index's lists and the births no drain has applied. No event
+// is applied.
 #include "ue_wrap/core/object_index.h"
 
 #include "object_index_detail.h"
@@ -24,26 +25,6 @@ namespace {
 namespace R = reflection;
 using Event = uobject_listeners::Event;
 using Found = std::pair<int32_t, void*>;  // slot, object: what was found, answered in slot order
-
-// The unapplied births that are class objects, oldest first: a name no listed class answers is looked for among
-// these, not among every unapplied birth (a level load leaves tens of thousands). Game thread.
-struct ClassBirth {
-    uint64_t number;  // the event's place in the order heard (detail::FirstUnappliedNumber)
-    Event    ev;
-};
-std::vector<ClassBirth> g_classBirths;
-uint64_t g_lookedAt = 0;  // the events numbered below this have been looked at
-
-// Looks once at each unapplied event not looked at yet and keeps the births of class objects. `first` is the
-// number of events[0].
-void KeepNewClassBirths(const Event* events, size_t count, uint64_t first) {
-    // Every class's class derives from the class of classes: a birth is asked that by pointers, with no name read.
-    void* const classOfClasses = detail::ClassOfClasses();
-    for (size_t i = g_lookedAt > first ? static_cast<size_t>(g_lookedAt - first) : 0; i < count; ++i)
-        if (detail::StillBorn(events[i]) && R::IsDescendantOfAny(events[i].cls, &classOfClasses, 1))
-            g_classBirths.push_back(ClassBirth{first + i, events[i]});
-    g_lookedAt = first + count;
-}
 
 void AppendListed(void* found, void* obj, int32_t index) {
     static_cast<std::vector<Found>*>(found)->emplace_back(index, obj);
@@ -73,11 +54,10 @@ bool DyingOrLoading(int32_t index) {
     return (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) != 0;
 }
 
-}  // namespace
-
-namespace detail {
-
+// The class named `name` among the listed ones: the newest listed loaded one, else null with `*loading`
+// (when given) set to one of the name still being loaded, if any.
 void* ListedClassByName(const wchar_t* name, void** loading) {
+    using namespace detail;
     if (!name || !*name) return nullptr;
     const auto it = g_classSlotsByName.find(std::wstring_view(name));
     if (it == g_classSlotsByName.end()) return nullptr;
@@ -88,8 +68,7 @@ void* ListedClassByName(const wchar_t* name, void** loading) {
         if (!obj) continue;
         // The tenant test compares the meta-class, which every Blueprint class shares: a class unloaded, its slot and
         // address taken by another before the death drains, passes it. The other's name does not.
-        const R::FName& now = R::NameOf(obj);
-        if (now.ComparisonIndex != listed.name.ComparisonIndex || now.Number != listed.name.Number) continue;
+        if (!SameFName(R::NameOf(obj), listed.name)) continue;
         // A class still being loaded is not found yet, as reflection::FindClass answers.
         if (R::SlotFlags(listed.index) & R::slot_flags::NotYetReadable) {
             if (loading) *loading = obj;
@@ -106,54 +85,59 @@ void* ListedClassByName(const wchar_t* name, void** loading) {
     return best;
 }
 
-bool StillBorn(const Event& ev) { return ev.created && !IsDeadTenant(ev.obj, ev.index, ev.cls); }
-
-void DropClassBirthsBelow(uint64_t number) {
-    size_t n = 0;
-    while (n < g_classBirths.size() && g_classBirths[n].number < number) ++n;
-    g_classBirths.erase(g_classBirths.begin(), g_classBirths.begin() + static_cast<ptrdiff_t>(n));
-}
-
 // The answers to reflection's finders (reflection::ClassIndex): the tables, plus the births the engine
 // announced and no drain has applied, so that "not there" is true at the instant it is asked. Nothing
 // here applies an event: a finder is called from listeners' callbacks and from inside ForEach* walks,
 // where a drain would change the lists under the walker.
-static bool Usable() { return game_thread::IsGameThread() && g_seeded; }
+bool Usable() { return game_thread::IsGameThread() && detail::g_seeded; }
 
-static void* ClassByNameNow(const wchar_t* name, bool loadingToo, bool* sure) {
+void* ClassByNameNow(const wchar_t* name, bool loadingToo, bool* sure) {
     *sure = true;
     void* loading = nullptr;
     if (void* const cls = ListedClassByName(name, &loading)) return cls;
-    const Event* births = nullptr;
-    size_t n = 0;
-    if (!UnappliedEvents(&births, &n)) {
+    const std::vector<detail::ClassBirth>* const births = detail::WaitingClassBirths();
+    if (!births) {
         *sure = false;
         return nullptr;
     }
-    KeepNewClassBirths(births, n, FirstUnappliedNumber());
     // Newest first, so of two unapplied classes of one name the later born answers, as the tables do.
-    for (size_t i = g_classBirths.size(); i-- > 0;) {
-        const Event& ev = g_classBirths[i].ev;
-        if (!StillBorn(ev) || !R::NameEquals(R::NameOf(ev.obj), name)) continue;
+    for (size_t i = births->size(); i-- > 0;) {
+        const Event& ev = (*births)[i].ev;
+        if (!detail::StillBorn(ev) || !R::NameEquals(R::NameOf(ev.obj), name)) continue;
         if (!(R::SlotFlags(ev.index) & R::slot_flags::NotYetReadable)) return ev.obj;
         if (!loading) loading = ev.obj;
     }
     return loadingToo ? loading : nullptr;
 }
 
-static bool EachOfNow(void* cls, InstanceFn visit, void* ctx) {
+bool EachOfNow(void* cls, InstanceFn visit, void* ctx) {
     const Event* births = nullptr;
     size_t n = 0;
-    if (!UnappliedEvents(&births, &n)) return false;
+    if (!detail::UnappliedEvents(&births, &n)) return false;
     ForEachInstance(cls, visit, ctx);
     for (size_t i = 0; i < n; ++i)
-        if (births[i].cls == cls && StillBorn(births[i])) visit(ctx, births[i].obj, births[i].index);
+        if (births[i].cls == cls && detail::StillBorn(births[i])) visit(ctx, births[i].obj, births[i].index);
     return true;
 }
 
 const R::ClassIndex kClassIndex{&Usable, &ClassByNameNow, &EachOfNow};
 
-}  // namespace detail
+}  // namespace
+
+void AnswerFinders() { R::SetClassIndex(&kClassIndex); }
+
+void* ClassByName(const wchar_t* name) {
+    UE_ASSERT_GAME_THREAD("object_index::ClassByName");
+    return ListedClassByName(name, nullptr);
+}
+
+size_t UnappliedBirths() {
+    UE_ASSERT_GAME_THREAD("object_index::UnappliedBirths");
+    const Event* events = nullptr;
+    size_t n = 0;
+    if (!detail::g_seeded || !detail::UnappliedEvents(&events, &n)) return 0;
+    return static_cast<size_t>(std::count_if(events, events + n, &detail::StillBorn));
+}
 
 std::vector<void*> InstancesWhere(bool (*accept)(void* cls, void* anyInstance)) {
     UE_ASSERT_GAME_THREAD("object_index::InstancesWhere");

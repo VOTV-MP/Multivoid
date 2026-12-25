@@ -310,6 +310,7 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
         StandDownUnsupportedBuild();
         return 0;
     }
+    ue_wrap::object_index::AnswerFinders();  // reflection's finders by class name ask the index once it is seeded
     // Every function lookup below waits for the engine object: the boot thread races the engine's PreInit, where a class object
     // exists before its functions are built.
     if (!WaitForEngineObject()) return 0;

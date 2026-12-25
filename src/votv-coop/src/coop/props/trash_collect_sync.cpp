@@ -121,8 +121,8 @@ void OnBeginDeferredSpawnObserve(void* /*context*/, void* srcObj, void* newActor
             // mainGamemode's BP functions, so the source object is the gamemode. Without this gate
             // every client chipPile spawn while connected (our own wire-driven landings and mirror
             // spawns included) consumed the keyless cursor and shifted every later bind by one. The
-            // class resolve is latched, and a miss is retried at most every 2 s (FindClass is a
-            // full walk; an unthrottled retry would run it per spawn); until it resolves, spawns
+            // class resolve is latched, and a miss is retried at most every 2 s, not once per
+            // spawn; until it resolves, spawns
             // count as non-load, which is correct, since a save-load spawn cannot precede its own
             // gamemode.
             static void* sGmCls = nullptr;

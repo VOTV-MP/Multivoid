@@ -46,8 +46,8 @@ uint64_t NowMs() {
 // element counts the engine wrote, and anything outside this is not one.
 constexpr int32_t kMaxCount = 200000;
 
-// How many passes a delegate name gets before the resolver stops asking. Each miss is a full
-// object-array walk with no cache, so a name this build does not have must not be asked forever.
+// How many passes a delegate name gets before the resolver stops asking. A miss is not cached,
+// so a name this build does not have must not be asked forever.
 constexpr int kMaxOverlapTries = 30;
 
 // One device class's slot. `hasZip` and `hasNametype` say which members the CLASS declares, so

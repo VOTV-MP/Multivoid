@@ -478,8 +478,7 @@ inline constexpr const wchar_t* SetInnerConeAngleFn = L"SetInnerConeAngle";
 
 // The flashlight click is the USoundWave `/Game/audio/effects/flashlight.flashlight`; the receiver
 // plays it at the puppet's location through UGameplayStatics::PlaySoundAtLocation. Resolved by
-// leaf name `flashlight` filtered by class `SoundWave` (a GUObjectArray walk, done once and
-// cached).
+// leaf name `flashlight` filtered by class `SoundWave`, once, and cached.
 inline constexpr const wchar_t* FlashlightClickSoundName = L"flashlight";
 inline constexpr const wchar_t* SoundWaveClass           = L"SoundWave";
 inline constexpr const wchar_t* PlaySoundAtLocationFn    = L"PlaySoundAtLocation";

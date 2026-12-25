@@ -44,7 +44,7 @@ std::wstring SurfaceName(void* component) {
 bool ConvexVolume(void* component, float& cm3) {
     void* mesh = AssetOf(component);
     if (!mesh) return false;
-    // Latched: the library's default object and its function are each a walk of the object array by name.
+    // Latched, so a call does not look the library's default object and its function up by name again.
     static CachedObjRef s_lib;
     static void* s_fn = nullptr;
     if (!s_lib.Alive()) {

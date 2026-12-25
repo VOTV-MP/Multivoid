@@ -221,7 +221,7 @@ bool Ready() {
     if (g_valid && g_table.Alive()) return true;
     if (g_outcome == Outcome::Hard) return false;  // a verdict; retrying cannot change it
     if (g_outcome == Outcome::Soft && NowMs() - g_lastAttemptMs < kRebuildThrottleMs)
-        return false;  // the retry is a full GUObjectArray walk -- do not run it per call
+        return false;  // a try reads the whole table -- do not run it per call
     Build();
     return g_valid;
 }

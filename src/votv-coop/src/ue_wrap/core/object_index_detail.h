@@ -1,7 +1,7 @@
 // ue_wrap/core/object_index_detail.h -- PRIVATE seam between the object_index translation units:
-// object_index.cpp (the index, the class listing, the pending events, the listener fan-out),
-// object_index_find.cpp (the answers to reflection's finders, InstancesWhere) and object_index_selftest.cpp
-// (the boot check, which drives the listing and the fan-out on fake classes). Not public API.
+// object_index.cpp (the index, the class listing, the pending events and the class births among them, the
+// listener fan-out), object_index_find.cpp (the answers to a search, built on the former, which never calls
+// it) and object_index_selftest.cpp (the boot check, on fake classes). Not public API.
 
 #pragma once
 
@@ -31,6 +31,10 @@ struct NamedSlot {
     reflection::FName name;
 };
 
+inline bool SameFName(const reflection::FName& a, const reflection::FName& b) {
+    return a.ComparisonIndex == b.ComparisonIndex && a.Number == b.Number;
+}
+
 // Whether a slot's tenant is the object an event or an entry names.
 enum class Tenant { Named, Gone, Recycled };
 
@@ -55,16 +59,9 @@ void NotifyClassUnlisted(void* cls, uint64_t listingId);
 
 // The object of a listed slot while the slot still holds the one linked there, else null.
 void* ListedTenant(int32_t slot);
-// The class every class's class derives from; null before a meta-class is known.
-void* ClassOfClasses();
-// Events are numbered in the order heard, from boot: the number of the first UnappliedEvents hands out.
-uint64_t FirstUnappliedNumber();
-// A drain applied every event numbered below `number`: the finders forget the class births among them.
-void DropClassBirthsBelow(uint64_t number);
-
-// The class named `name` among the listed ones: the newest listed loaded one, else null with `*loading`
-// (when given) set to one of the name still being loaded, if any.
-void* ListedClassByName(const wchar_t* name, void** loading);
+// The name the slot's class is listed under, while `now`, the FName its object carries, is the one it was listed
+// with; null otherwise. Engine-free.
+const wchar_t* ListedNameOf(int32_t slot, reflection::FName now);
 // The events heard and not applied: moves what the listeners queued behind the pending ones and applies
 // nothing. The range is valid until the next drain or call. False inside a drain, which holds a
 // reference into the pending events.
@@ -72,8 +69,15 @@ bool UnappliedEvents(const uobject_listeners::Event** first, size_t* count);
 // A birth that still reads as reported: its slot holds the object, not unreachable, of the class it
 // was born with.
 bool StillBorn(const uobject_listeners::Event& ev);
-// The finders' table, handed to reflection at the seed.
-extern const reflection::ClassIndex kClassIndex;
+// An unapplied birth of a class object, and its event's place in the order heard since boot.
+struct ClassBirth {
+    uint64_t                 number;
+    uobject_listeners::Event ev;
+};
+// The class births no drain has applied, oldest first, from the events UnappliedEvents would hand out: a name no
+// listed class answers is looked for among these, not among every unapplied birth (a level load leaves tens of
+// thousands). Each event is looked at once; one still loading stays. Null inside a drain.
+const std::vector<ClassBirth>* WaitingClassBirths();
 
 // The read of one log position the announce and the replay make: ClassLogAt in the drain, a fake in the boot check.
 using LogLookup = void* (*)(size_t position, bool* loaded);

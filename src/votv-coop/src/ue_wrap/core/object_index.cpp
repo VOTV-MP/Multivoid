@@ -77,6 +77,9 @@ std::vector<Event>                       g_pending;  // events taken from the li
 size_t                                   g_pendingHead = 0;
 // The events compaction has removed from the front of g_pending: g_pending[k] is event number g_pendingBase + k.
 uint64_t                                 g_pendingBase = 0;
+// The unapplied class births (WaitingClassBirths), and the number below which the events have been looked at.
+std::vector<ClassBirth>                  g_classBirths;
+uint64_t                                 g_classLookedAt = 0;
 // What a drain took and has not applied yet: Backlog(). The pending list itself also holds what a
 // finder moved there to look at (UnappliedEvents), which no drain has taken.
 size_t                                   g_leftByDrain = 0;
@@ -378,7 +381,6 @@ void Seed() {
         if (g_classes[cls].count == 1) NotifyClassAppeared(cls, obj);
     }
     g_seeded = true;
-    R::SetClassIndex(&kClassIndex);  // the finders ask the index from here on, on this thread
     g_summarySince = std::chrono::steady_clock::now();
     UE_LOGI("object_index: seeded %zu objects in %zu classes from %d slots in %lld us; %zu loaded classes "
             "under %zu names by %zu meta-classes",
@@ -429,6 +431,13 @@ bool Install() {
 }
 
 namespace {
+// The drain applied every event before the pending head: the class births among them are listed now.
+void DropAppliedClassBirths() {
+    size_t n = 0;
+    while (n < g_classBirths.size() && g_classBirths[n].number < g_pendingBase + g_pendingHead) ++n;
+    g_classBirths.erase(g_classBirths.begin(), g_classBirths.begin() + static_cast<ptrdiff_t>(n));
+}
+
 // The drain with a budget: Drain's per-batch one, or none for DrainAll. The caller checked the thread.
 size_t DrainWith(size_t budget) {
     if (!g_installed || g_draining) return 0;
@@ -456,7 +465,7 @@ size_t DrainWith(size_t budget) {
         g_pending.erase(g_pending.begin(), g_pending.begin() + static_cast<ptrdiff_t>(g_pendingHead));
         g_pendingHead = 0;
     }
-    DropClassBirthsBelow(FirstUnappliedNumber());
+    DropAppliedClassBirths();
     game_thread::NoteIndexBacklog(-static_cast<int>(applied));
     AnnounceLoaded(&ClassLogAt);
     g_applied += applied;
@@ -536,14 +545,6 @@ bool IsSeeded() { return g_seeded; }
 
 size_t Backlog() { return g_leftByDrain; }
 
-size_t UnappliedBirths() {
-    UE_ASSERT_GAME_THREAD("object_index::UnappliedBirths");
-    const Event* events = nullptr;
-    size_t n = 0;
-    if (!g_seeded || !detail::UnappliedEvents(&events, &n)) return 0;
-    return static_cast<size_t>(std::count_if(events, events + n, &detail::StillBorn));
-}
-
 size_t ForEachInstance(void* cls, InstanceFn fn, void* ctx) {
     auto it = g_classes.find(cls);
     if (it == g_classes.end()) return 0;
@@ -613,13 +614,18 @@ uint64_t ClassListingId(void* cls) {
 namespace detail {
 
 void* ListedTenant(int32_t slot) {
+    if (slot >= static_cast<int32_t>(g_slots.size())) return nullptr;
     const Slot& s = g_slots[static_cast<size_t>(slot)];
     return TenantOf(slot, s.obj, s.cls) == Tenant::Named ? s.obj : nullptr;
 }
 
-void* ClassOfClasses() { return g_metas.empty() ? nullptr : R::ClassOf(g_metas.front()); }
-
-uint64_t FirstUnappliedNumber() { return g_pendingBase + g_pendingHead; }
+const wchar_t* ListedNameOf(int32_t slot, R::FName now) {
+    const auto listed = g_classNameBySlot.find(slot);
+    if (listed == g_classNameBySlot.end()) return nullptr;
+    for (const NamedSlot& e : g_classSlotsByName.find(listed->second)->second)
+        if (e.index == slot) return SameFName(e.name, now) ? listed->second.c_str() : nullptr;
+    return nullptr;
+}
 
 bool UnappliedEvents(const Event** first, size_t* count) {
     if (g_draining) return false;
@@ -629,19 +635,32 @@ bool UnappliedEvents(const Event** first, size_t* count) {
     return true;
 }
 
-}  // namespace detail
+bool StillBorn(const Event& ev) { return ev.created && !IsDeadTenant(ev.obj, ev.index, ev.cls); }
 
-void* ClassByName(const wchar_t* name) {
-    UE_ASSERT_GAME_THREAD("object_index::ClassByName");
-    return ListedClassByName(name, nullptr);
+const std::vector<ClassBirth>* WaitingClassBirths() {
+    const Event* events = nullptr;
+    size_t count = 0;
+    if (!UnappliedEvents(&events, &count)) return nullptr;
+    const uint64_t first = g_pendingBase + g_pendingHead;  // the number of events[0]
+    // Every class's class derives from the class of classes: a birth is asked that by pointers, with no name read.
+    void* const classOfClasses = g_metas.empty() ? nullptr : R::ClassOf(g_metas.front());
+    for (size_t i = g_classLookedAt > first ? static_cast<size_t>(g_classLookedAt - first) : 0; i < count; ++i)
+        if (StillBorn(events[i]) && R::IsDescendantOfAny(events[i].cls, &classOfClasses, 1))
+            g_classBirths.push_back(ClassBirth{first + i, events[i]});
+    g_classLookedAt = first + count;
+    return &g_classBirths;
 }
+
+}  // namespace detail
 
 const wchar_t* ClassListedName(void* cls) {
     UE_ASSERT_GAME_THREAD("object_index::ClassListedName");
     const auto pos = g_classLogPosByObj.find(cls);
     if (pos == g_classLogPosByObj.end()) return nullptr;
-    const auto listed = g_classNameBySlot.find(g_classLog[pos->second].index);
-    return listed == g_classNameBySlot.end() ? nullptr : listed->second.c_str();
+    const int32_t slot = g_classLog[pos->second].index;
+    // Read only while its slot holds it: a class unloaded since, its death not applied, has no name here.
+    if (ListedTenant(slot) != cls) return nullptr;
+    return ListedNameOf(slot, R::NameOf(cls));
 }
 
 Parity DebugCompareWithWalk() {

@@ -223,12 +223,11 @@ void OnUpdPost(const sg::Call& call) {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (!GT::IsGameThread()) return;
-    // Throttle the class walks while a class is unresolved, the shape prop_spawn_authoring and
-    // prop_drop_intent use: this Install is the per-tick retry pump, a FindClass MISS is not cached
-    // (a class can load later), and a walk renders a name per object, so an unresolved class would
-    // cost one full object-array walk per frame for as long as the world goes without one. A class
-    // that IS resolved costs a memoised lookup, so the pass below still runs every frame for it and
-    // re-arms the watch when a world load hands back a new function.
+    // Throttle the class finds while a class is unresolved, the shape prop_spawn_authoring and
+    // prop_drop_intent use: this Install is the per-tick retry pump and a FindClass MISS is not
+    // cached (a class can load later). A class that IS resolved costs a memoised lookup, so the
+    // pass below still runs every frame for it and re-arms the watch when a world load hands back
+    // a new function.
     static int s_retry = 0;
     if (s_retry > 0) { --s_retry; return; }
     for (size_t i = 0; i < std::size(kWatched); ++i) {

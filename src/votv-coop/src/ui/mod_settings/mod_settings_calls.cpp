@@ -120,7 +120,7 @@ bool GetText(void* obj, const wchar_t* cls, const wchar_t* fn, std::wstring& out
 }
 
 bool FilterWidget(void* worldContext, const wchar_t* name, const wchar_t* prompt, bool& match) {
-    // The default object is found by a walk of the object array, so it is resolved once and again only when it died.
+    // The default object is resolved once, and again only when it died.
     static ue_wrap::CachedObjRef libRef;
     static void* filterFn = nullptr;
     void* lib = libRef.Get();

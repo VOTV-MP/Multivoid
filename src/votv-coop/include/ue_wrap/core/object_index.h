@@ -36,6 +36,10 @@ size_t Drain();
 
 bool IsSeeded();
 
+// Hand reflection's finders the index's answers (reflection::SetClassIndex). Once, at boot beside Install: they ask only on
+// the game thread once the index is seeded, and walk the object array until then.
+void AnswerFinders();
+
 // True while the drain's callbacks run (a listener's OnClassLoaded, a class_ready `ready`): the engine's object array is
 // being walked, so a callback there may read and may not create or destroy an object; it posts the work to the game thread
 // instead. engine::DestroyActor and the spawn wrappers assert it false. Game thread.
@@ -110,10 +114,10 @@ uint64_t ClassListingId(void* cls);
 // Game thread.
 void* ClassByName(const wchar_t* name);
 
-// The short name the index lists the class object `cls` under now, or null when it lists no such class. Reads the index's
-// own listing, never the object: a pointer to a class unloaded since answers null. The text is the index's own, valid until
-// the next drain or the class's unlisting, so a caller compares it at once and keeps no pointer to it. One hash lookup, no
-// allocation. Game thread (asserted).
+// The short name the index lists the class object `cls` under now, or null when it lists no such class. `cls` is read only
+// while its listed slot holds it: a pointer to a class unloaded since answers null, its death applied or not. The text is
+// the index's own, valid until the next drain or the class's unlisting, so a caller compares it at once and keeps no
+// pointer to it. No allocation. Game thread (asserted).
 const wchar_t* ClassListedName(void* cls);
 
 // Every birth and death of a listed object, and every class's first appearance and last departure, at the drain
