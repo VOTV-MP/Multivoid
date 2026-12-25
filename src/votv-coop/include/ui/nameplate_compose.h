@@ -87,4 +87,7 @@ bool Build(Composed& c, void* tree, void* parent, const coop::plate_style::Plate
 // visibility, the voice icon, the away mark), so the layout Slate arranged is stale. The spec must be the one Build was given.
 bool Update(Composed& c, const PlateData& d);
 
+// [dev] The away drill's seam: Update shows the away mark's box whatever the data says. Off outside the drill.
+void DevNeverCollapse(bool on);
+
 }  // namespace ui::nameplate_compose

@@ -45,6 +45,7 @@
 #include "coop/custom_picture/custom_picture.h"
 #include "coop/object_content/content.h"
 #include "coop/permissions/permissions_selftest.h"
+#include "coop/player/away_state.h"
 #include "coop/player/hand_history.h"
 #include "coop/player/plate_style.h"
 #include "coop/player/stat_orders_wire.h"
@@ -149,6 +150,8 @@ void RunAll() {
     // And the nameplate spec: a preset table, a fail-closed parse or a stick count that is off changes every plate drawn, and no
     // honest run notices which preset it was in.
     coop::plate_style::RunSelftest();
+    // And the away clock: a time off by one, or a break that does not restart the run, marks a present player as gone.
+    coop::away_state::RunSelftest();
     // And the explosion recipes: a source whose numbers are off, or a pill level left unclamped, blasts
     // with parameters its Blueprint never uses, and no honest run notices.
     coop::explosion_recipe::RunSelftest();

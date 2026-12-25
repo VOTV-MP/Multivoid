@@ -38,6 +38,15 @@ bool SetImageBox(void* image, void* material, const FLinearColor& tint = FLinear
 // a masked material. Same refusals as SetImageBox.
 bool SetImageCell(void* image, void* texture, float u0, float v0, float u1, float v1, float px);
 
+// What an image widget's brush holds of a cell: its resource and UV region.
+struct ImageCell {
+    void* resource = nullptr;
+    float u0 = 0.f, v0 = 0.f, u1 = 0.f, v1 = 0.f;
+    bool  regionValid = false;
+};
+// Reads the widget's own brush. False when it cannot be read.
+bool ReadImageCell(void* image, ImageCell& out);
+
 // How a button is dressed: one face material in the four states (Normal as authored, Hovered and Pressed tinted down,
 // Disabled as Pressed), no padding, the two sounds.
 struct ButtonLook {

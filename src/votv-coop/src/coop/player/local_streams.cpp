@@ -72,6 +72,7 @@ coop::element::ElementId g_lastHeldEid = coop::element::kInvalidId;
 // the release, so a receiver can tell a late pose of an ended hold from the next hold. Wraps, skips 0.
 uint16_t g_holdGen = 0;
 uint64_t g_propEmitCount = 0;
+bool g_devNoAwayBit = false;   // [dev] the away drill's seam (DevNoAwayBit)
 
 // The release branch below re-enters EVERY pump tick for the whole flight of a thrown clump --
 // it deliberately keeps the held cache so the stream continues -- while its verdict stays
@@ -124,7 +125,7 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     static const bool crouchBitOff = coop::config::ResolveFlag(coop::config_registry::rows::crouch_bit_off);
     if (!crouchBitOff && ue_wrap::puppet::ReadCharacterIsCrouched(local)) out.stateBits |= coop::net::kStateBitCrouched;
     // The away bit: this player's pause menu is up or another window is in front (coop/player/away_state).
-    if (coop::away_state::Away()) out.stateBits |= coop::net::kStateBitAway;
+    if (coop::away_state::Away() && !g_devNoAwayBit) out.stateBits |= coop::net::kStateBitAway;
     // The ragdoll bit: isRagdoll is the AnimBP gate every ragdoll cause flips (the C key, an
     // exhaustion faint, a KO), synced as a display flag so the puppet flops on the other screens; a
     // death is excluded by `dead`. One wrapper read.
@@ -396,6 +397,8 @@ void SendHeldRelease(coop::net::Session& session) {
 }
 
 }  // namespace
+
+void DevNoAwayBit(bool on) { g_devNoAwayBit = on; }
 
 void NotifyPropEidRebound(void* actor) {
     // The held-eid cache refreshes when the held actor's identity rebinds mid-carry; otherwise it

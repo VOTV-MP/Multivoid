@@ -256,7 +256,7 @@ void Judge(const coop::nameplate::Plate& pl, const ui::nameplate_widget::Parts& 
     }
     // What the viewer's style names of the plate, at the snapshot's health: the elements present and absent, the health element's
     // text or fill, the stat numbers.
-    if (!style::Check(parts, coop::plate_style::Current(), pl.healthPct, pl.foodPct, pl.sleepPct, invalid, why, sizeof(why), 0)) {
+    if (!style::Check(parts, coop::plate_style::Current(), pl.healthPct, pl.foodPct, pl.sleepPct, pl.away, invalid, why, sizeof(why), 0)) {
         Say(invalid ? RV::Outcome::Invalid : RV::Outcome::Fail, "%s", why);
         return;
     }

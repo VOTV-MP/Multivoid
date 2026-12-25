@@ -215,6 +215,25 @@ bool SetImageCell(void* image, void* texture, float u0, float v0, float u1, floa
     return Apply(image, l.setBrushFn, L"InBrush", blob, "UImage::SetBrush");
 }
 
+bool ReadImageCell(void* image, ImageCell& out) {
+    out = ImageCell{};
+    if (!Resolve()) return false;
+    const Layout& l = g_layout;
+    if (l.uvRegion < 0 || l.uvMin < 0 || l.uvMax < 0 || l.uvValid < 0) return false;
+    std::vector<uint8_t> blob;
+    if (!CopyOut(image, l.imageBrush, l.brushSize, blob)) return false;
+    float min[2] = {}, max[2] = {};
+    std::memcpy(&out.resource, blob.data() + l.resource, sizeof(out.resource));
+    std::memcpy(min, blob.data() + l.uvRegion + l.uvMin, sizeof(min));
+    std::memcpy(max, blob.data() + l.uvRegion + l.uvMax, sizeof(max));
+    out.u0 = min[0];
+    out.v0 = min[1];
+    out.u1 = max[0];
+    out.v1 = max[1];
+    out.regionValid = blob[l.uvRegion + l.uvValid] != 0;
+    return true;
+}
+
 bool SetButtonStyle(void* button, const ButtonLook& look) {
     if (!button || !look.face || !Resolve()) return false;
     const Layout& l = g_layout;

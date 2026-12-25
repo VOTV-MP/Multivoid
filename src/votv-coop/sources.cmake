@@ -381,6 +381,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/local_streams.cpp
     src/coop/player/local_streams_ragdoll.cpp
     src/coop/player/away_state.cpp
+    src/coop/player/away_state_selftest.cpp
     src/coop/interactables/device_occupancy.cpp
     src/coop/interactables/claim_table.cpp
     src/coop/interactables/desk_fsm_hold.cpp

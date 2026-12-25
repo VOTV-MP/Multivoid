@@ -36,7 +36,7 @@ std::string StoredOf(const std::vector<MS::SavedValue>& now, const CR::Row* row)
     return "<none>";
 }
 
-// The config holds the style `preset` and the eleven rows of `spec`, and nothing is staged: the first that does not is said in `why`.
+// The config holds the style `preset` and the twelve rows of `spec`, and nothing is staged: the first that does not is said in `why`.
 bool StoredIs(const char* preset, const PS::PlateSpec& spec, const char* what, char* why, size_t len) {
     const std::vector<MS::SavedValue> now = MS::Snapshot();
     const std::string style = StoredOf(now, CR::rows::ui_plate_preset.row);

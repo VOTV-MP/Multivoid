@@ -2,7 +2,6 @@
 
 #include "coop/player/away_state.h"
 
-#include "coop/input/input_owner.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/engine/ui_menu.h"
 
@@ -11,8 +10,15 @@
 namespace coop::away_state {
 namespace {
 
+namespace IO = coop::input::input_owner;
+
 Clock g_clock;         // game thread
 bool  g_away = false;  // game thread
+
+// The away drill's seams, game thread.
+std::optional<IO::Front> g_devFront;
+bool g_devIgnoreMenu = false;
+void (*g_devAfterTick)(uint64_t) = nullptr;
 
 }  // namespace
 
@@ -40,11 +46,16 @@ void Reset() {
 
 void Tick(uint64_t nowMs) {
     UE_ASSERT_GAME_THREAD("away_state::Tick");
-    const bool menuUp = ue_wrap::ui_menu::PauseMenuUp();
-    const bool inFront = coop::input::input_owner::ForegroundNow() == coop::input::input_owner::Front::Ours;
+    const bool menuUp = !g_devIgnoreMenu && ue_wrap::ui_menu::PauseMenuUp();
+    const bool inFront = (g_devFront ? *g_devFront : IO::ForegroundNow()) == IO::Front::Ours;
     g_away = Step(g_clock, menuUp || !inFront, nowMs);
+    if (g_devAfterTick) g_devAfterTick(nowMs);
 }
 
 bool Away() { return g_away; }
+
+void DevFront(std::optional<IO::Front> front) { g_devFront = front; }
+void DevIgnoreMenu(bool on) { g_devIgnoreMenu = on; }
+void DevAfterTick(void (*fn)(uint64_t nowMs)) { g_devAfterTick = fn; }
 
 }  // namespace coop::away_state

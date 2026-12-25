@@ -11,7 +11,10 @@
 
 #pragma once
 
+#include "coop/input/input_owner.h"
+
 #include <cstdint>
+#include <optional>
 
 namespace coop::away_state {
 
@@ -39,5 +42,16 @@ void Reset();
 
 // The last Tick's answer.
 bool Away();
+
+// The clock's selftest, on stated times; once per process. coop/player/away_state_selftest.cpp.
+void RunSelftest();
+
+// [dev] The away drill's seams (coop/dev/away_drill.h), off outside it. Game thread.
+// What Tick takes for Windows' answer about the foreground, nullopt to ask Windows.
+void DevFront(std::optional<coop::input::input_owner::Front> front);
+// Tick reads the pause menu as down.
+void DevIgnoreMenu(bool on);
+// Called at the end of each Tick with the time Tick was given, so the drill reads the answer on the tick it was made.
+void DevAfterTick(void (*fn)(uint64_t nowMs));
 
 }  // namespace coop::away_state

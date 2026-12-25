@@ -32,6 +32,8 @@
 #include <cstdio>
 #include <functional>
 #include <initializer_list>
+#include <iterator>
+#include <optional>
 #include <string>
 
 namespace coop::dev::nameplate_drill_style {
@@ -81,10 +83,13 @@ constexpr uint64_t kHurtBoundMs = 120000;   // from the host's cue to client 1's
 // Ticks running, with client 1 in view, after which a plate that has not followed the style is a failure. The drill and the plates
 // tick once each in the same frame, so by then the plates have had the row's change many times over.
 constexpr int kOffSettleTicks = 30;
+// Ticks the away mark may differ from the pose: the plate is written from the snapshot before this one.
+constexpr int kAwayCatchUpTicks = 3;
 
 // What custom holds in a run, before an entry's own health and place: every element on, the health a bar, the terminal face on white,
 // the fixed red.
-constexpr const char* kCustomTokens[PS::kElementCount] = {"terminal", "white", "1", "bar", "below", "red", "1", "1", "1", "1", "box"};
+constexpr const char* kCustomTokens[] = {"terminal", "white", "1", "bar", "below", "red", "1", "1", "1", "1", "box", "1"};
+static_assert(std::size(kCustomTokens) == PS::kElementCount, "a token per element");
 
 enum class Ph { Write, Wait, Cue, Off, Back };   // Off, Back: the style Off over the first entry's plate, then that entry again
 
@@ -101,6 +106,7 @@ std::string g_fails;                    // every failed style, one reason each
 ue_wrap::CachedObjRef g_offRoot;        // the plate that stood when Off was set
 uint32_t g_offShown = 0;                // its shown ticks then
 int g_offTicks = 0;                     // ticks running on which the plate had not yet followed the style
+int g_awayTicks = 0;                    // ticks running on which the away mark differed from the pose
 
 bool SetRow(const CR::FailClosedEnumRow& row, const char* token) { return CF::SetValue(row, token) != CF::SetResult::Refused; }
 bool SetRow(const CR::FlagRow& row, const char* token) { return CF::SetValue(row, token) != CF::SetResult::Refused; }
@@ -118,7 +124,7 @@ bool WriteCustom(const char* const (&t)[PS::kElementCount]) {
            SetRow(CR::rows::ui_plate_health_place, t[4]) && SetRow(CR::rows::ui_plate_health_colours, t[5]) &&
            SetRow(CR::rows::ui_plate_hunger, t[6]) && SetRow(CR::rows::ui_plate_sleep, t[7]) &&
            SetRow(CR::rows::ui_plate_voice, t[8]) && SetRow(CR::rows::ui_plate_bubble, t[9]) &&
-           SetRow(CR::rows::ui_plate_backdrop, t[10]);
+           SetRow(CR::rows::ui_plate_backdrop, t[10]) && SetRow(CR::rows::ui_plate_away, t[11]);
 }
 
 // The spec an entry expects of the rows it wrote: a preset's own table; for custom the tokens above; for the unknown-health style
@@ -139,6 +145,7 @@ PS::PlateSpec Expected(int entry) {
 // whose change makes the plates read the style. False when a row refused its value.
 bool WriteEntry(int entry) {
     g_wrote = true;
+    g_awayTicks = 0;   // each entry has its own catch-up
     PS::DevRefuseHealthRead(entry == kUnknown || entry == kRed);
     PS::DevParseUnknownAsOff(entry == kRed);
     const Entry& e = kEntries[entry == kRed ? kUnknown : entry];
@@ -198,6 +205,17 @@ std::string Label(int entry, int pass) {
     return s;
 }
 
+// Whether the away mark is still on its way to the pose. A mark that cannot be read, or that stays different, is left to
+// the check.
+bool AwayPending(const coop::nameplate::Plate& pl, const ui::nameplate_widget::Parts& parts) {
+    const std::optional<uint8_t> vis = parts.awayBox ? U::WidgetVisibility(parts.awayBox) : std::nullopt;
+    if (!vis || (*vis != kCollapsed) == pl.away) {
+        g_awayTicks = 0;
+        return false;
+    }
+    return ++g_awayTicks <= kAwayCatchUpTicks;
+}
+
 // What the entry's wait still lacks, null when the event came: the plate rebuilt to the spec the rows now read, shown, caught up with
 // the snapshot's health, laid out, the head still, and for the hurt pass the cue's health with the flash over and the plate in the open.
 const char* Lacking(const coop::nameplate::Plate* pl, ui::nameplate_widget::Parts& parts, D::Reading& r, bool& unreadable) {
@@ -207,6 +225,7 @@ const char* Lacking(const coop::nameplate::Plate* pl, ui::nameplate_widget::Part
     if (!(parts.spec == PS::Current())) return "the plate is not yet built to the spec the rows read";
     if (parts.shownTicks < D::kPresentedTicks) return "the plate is not yet shown";
     if (!CaughtUp(parts, pl->healthPct)) return "the plate has not caught up with the snapshot's health";
+    if (AwayPending(*pl, parts)) return "the plate has not caught up with the snapshot's away state";
     if (g_pass == 1 && pl->healthPct != kHurtPct) return "the snapshot does not hold the cue's health";
     if (g_pass == 1 && (pl->flash || pl->occluded)) return "the plate's hurt flash is running or the plate is behind something";
     if (!D::HeadStill()) return "the projected head has not stood still";
@@ -227,7 +246,7 @@ bool Judge(int entry, const coop::nameplate::Plate& pl, const ui::nameplate_widg
     if (entry == kRed) {
         // The red: the plate is of a broken parser, and the check of the plate's own elements, which judged every style above,
         // must refuse it. Asked without the rows' compare, which would refuse it before a widget is looked at.
-        const bool holds = CheckElements(parts, expected, pl.healthPct, food, sleep, invalid, buf, sizeof(buf), tol);
+        const bool holds = CheckElements(parts, expected, pl.healthPct, food, sleep, pl.away, invalid, buf, sizeof(buf), tol);
         if (invalid) { why = "the broken parser's plate could not be judged: " + std::string(buf); return true; }
         if (holds) {
             UE_LOGW("[NAMEPLATE-DRILL] style red FAIL: the check accepted the plate of a broken parser");
@@ -239,7 +258,7 @@ bool Judge(int entry, const coop::nameplate::Plate& pl, const ui::nameplate_widg
     }
     D::ShootNamed(std::string("nameplate_") + kEntries[entry].name + (g_pass == 1 ? "_hurt" : ""));
     const bool ok = D::JudgePosition(pl, parts, r, invalid, buf, sizeof(buf)) &&
-                    Check(parts, expected, pl.healthPct, food, sleep, invalid, buf, sizeof(buf), tol) &&
+                    Check(parts, expected, pl.healthPct, food, sleep, pl.away, invalid, buf, sizeof(buf), tol) &&
                     (g_pass == 0 || CheckColour(parts, expected, pl.healthPct, invalid, buf, sizeof(buf))) &&
                     (!kEntries[entry].layout || D::CheckLayout(parts, expected, invalid, buf, sizeof(buf)));
     if (ok) {
@@ -360,7 +379,7 @@ Run BackTick(uint64_t now, std::string& why) {
                 bool invalid = false;
                 D::LogReading("off_back", *pl, r);
                 const bool ok = D::JudgePosition(*pl, parts, r, invalid, buf, sizeof(buf)) &&
-                                Check(parts, Expected(g_i), pl->healthPct, pl->foodPct, pl->sleepPct, invalid, buf, sizeof(buf), 0);
+                                Check(parts, Expected(g_i), pl->healthPct, pl->foodPct, pl->sleepPct, pl->away, invalid, buf, sizeof(buf), 0);
                 if (!ok) {
                     why = (invalid ? std::string() : g_fails) + "off, then " + kEntries[g_i].name + ": " + buf;
                     return invalid ? Run::Invalid : Run::Fail;
@@ -382,16 +401,23 @@ Run BackTick(uint64_t now, std::string& why) {
 
 bool CaughtUp(const ui::nameplate_widget::Parts& parts, int healthPct) { return parts.healthApplied == healthPct; }
 
-bool Check(const ui::nameplate_widget::Parts& p, const PS::PlateSpec& spec, int hp, int food, int sleep, bool& invalid, char* why,
-           size_t n, int statTol) {
+bool Check(const ui::nameplate_widget::Parts& p, const PS::PlateSpec& spec, int hp, int food, int sleep, bool away, bool& invalid,
+           char* why, size_t n, int statTol) {
     invalid = false;
     if (!(PS::Current() == spec)) return Why(why, n, "the style rows read as a spec the style does not name");
-    return CheckElements(p, spec, hp, food, sleep, invalid, why, n, statTol);
+    return CheckElements(p, spec, hp, food, sleep, away, invalid, why, n, statTol);
 }
 
-bool CheckElements(const ui::nameplate_widget::Parts& p, const PS::PlateSpec& spec, int hp, int food, int sleep, bool& invalid,
-                   char* why, size_t n, int statTol) {
+bool CheckElements(const ui::nameplate_widget::Parts& p, const PS::PlateSpec& spec, int hp, int food, int sleep, bool away,
+                   bool& invalid, char* why, size_t n, int statTol) {
     invalid = false;
+    if ((p.away != nullptr) != spec.away) return Why(why, n, "the away mark is %d, the style says %d", p.away != nullptr, spec.away);
+    if (p.awayBox) {
+        const std::optional<uint8_t> vis = U::WidgetVisibility(p.awayBox);
+        if (!vis) { invalid = true; return Why(why, n, "the away mark's visibility could not be read"); }
+        if ((*vis != kCollapsed) != away)
+            return Why(why, n, "the away mark shows %d, the player's pose says %d", *vis != kCollapsed, away);
+    }
     if ((p.ping != nullptr) != spec.ping) return Why(why, n, "the ping element is %d, the style says %d", p.ping != nullptr, spec.ping);
     if ((p.backdrop != nullptr) != spec.backdrop)
         return Why(why, n, "the backdrop is %d, the style says %d", p.backdrop != nullptr, spec.backdrop);
@@ -548,6 +574,7 @@ void StylesEnd() {
     CF::ResetValue(CR::rows::ui_plate_voice);
     CF::ResetValue(CR::rows::ui_plate_bubble);
     CF::ResetValue(CR::rows::ui_plate_backdrop);
+    CF::ResetValue(CR::rows::ui_plate_away);
 }
 
 void TickClient(coop::net::Session& session) {

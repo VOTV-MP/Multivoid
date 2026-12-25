@@ -1,6 +1,6 @@
 // coop/dev/mod_settings_drill_nameplates.cpp -- the mod-settings drill's nameplates arm: at the main menu it opens Settings by the
 // menu's own handler, seeds the Custom rows to values no style holds, and judges the Nameplates section. The Style combo's first
-// row is pressed and picks Off (mod_settings_drill_preview.cpp judges it); under each style but Custom the eleven rows are closed
+// row is pressed and picks Off (mod_settings_drill_preview.cpp judges it); under each style but Custom the twelve rows are closed
 // on its values and stage nothing; Custom opens them on the stored values; then a size is picked; Copy stages the shown style;
 // Back drops it; the screen opened again keeps a following preview; Apply stores a second Copy and Reset returns the style to
 // `minimal`, keeping the rows (from Copy on: mod_settings_drill_copy.cpp). Every row ends at its default. The combo and the Copy,
@@ -34,6 +34,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
@@ -58,9 +59,10 @@ constexpr const wchar_t* kBackButton = L"button_exit";
 constexpr const wchar_t* kApplyButton = L"button_apply";
 constexpr const wchar_t* kResetButton = L"button_reset";
 
-// What the Custom rows are seeded to. Minimal differs from the seed in all eleven rows; under another style some rows tie (Terminal's
+// What the Custom rows are seeded to. Minimal differs from the seed in all twelve rows; under another style some rows tie (Terminal's
 // own font, name colour, ping, health and backdrop equal the seed's), so only the others tell a stored value from a style's there.
-constexpr const char* kSeed[PS::kElementCount] = {"terminal", "white", "1", "sticks", "above", "greenred", "1", "1", "0", "0", "box"};
+constexpr const char* kSeed[] = {"terminal", "white", "1", "sticks", "above", "greenred", "1", "1", "0", "0", "box", "0"};
+static_assert(std::size(kSeed) == PS::kElementCount, "a seed per element");
 
 // What a row's widget holds, or an empty text when it cannot be read.
 std::string WidgetOf(const CR::Row* row) {
@@ -90,6 +92,7 @@ const CR::Row* ElementRow(int k) {
     case PS::Element::Voice:         return CR::rows::ui_plate_voice.row;
     case PS::Element::Bubble:        return CR::rows::ui_plate_bubble.row;
     case PS::Element::Backdrop:      return CR::rows::ui_plate_backdrop.row;
+    case PS::Element::Away:          return CR::rows::ui_plate_away.row;
     }
     return nullptr;
 }
@@ -106,7 +109,7 @@ int HealthKind(const PS::PlateSpec& spec) {
     return -1;
 }
 
-// The eleven rows hold `spec`'s values and are closed (open = false) or open: the first that does not is said in `why`.
+// The twelve rows hold `spec`'s values and are closed (open = false) or open: the first that does not is said in `why`.
 bool JudgeRows(const PS::PlateSpec& spec, bool open, const char* what, char* why, size_t len, bool allowStaged) {
     for (int k = 0; k < PS::kElementCount; ++k) {
         const CR::Row* row = ElementRow(k);
@@ -193,6 +196,7 @@ void ResetRows() {
     CF::ResetValue(CR::rows::ui_plate_voice);
     CF::ResetValue(CR::rows::ui_plate_bubble);
     CF::ResetValue(CR::rows::ui_plate_backdrop);
+    CF::ResetValue(CR::rows::ui_plate_away);
     CF::ResetValue(CR::rows::ui_plate_size);
 }
 
@@ -405,7 +409,7 @@ void Tick() {
         Go(Step::JudgeSeed);
         return;
 
-    // The seed alone: the screen filled with the style Terminal in the config shows its eleven rows closed on Terminal's values.
+    // The seed alone: the screen filled with the style Terminal in the config shows its twelve rows closed on Terminal's values.
     case Step::JudgeSeed: {
         const PS::PlateSpec& spec = PS::Preset(PS::PresetId::Terminal);
         if (!JudgeRows(spec, false, "seeded terminal", why, sizeof(why)) || !PreviewIs(HealthKind(spec), "seeded terminal", why, sizeof(why))) {
@@ -458,12 +462,12 @@ void Tick() {
             return;
         }
         UE_LOGI("%s: nameplates: off picked from the list: no plate in the preview and the caption says so; Copy, Size and the "
-                "eleven rows closed", kTag);
+                "twelve rows closed", kTag);
         Go(Step::Pick);
         return;
     }
 
-    // Each style that draws but Custom: picked, its eleven rows must be closed on its own values; a change of a closed row's widget must
+    // Each style that draws but Custom: picked, its twelve rows must be closed on its own values; a change of a closed row's widget must
     // stage nothing.
     case Step::Pick:
         if (!MS::DevNameplatePick(CR::rows::ui_plate_preset.row, PS::PresetToken(kStyles[g_style]))) {
@@ -485,7 +489,7 @@ void Tick() {
             FinishF(RV::Outcome::Fail, "%s: a closed row staged a change: its health row holds '%s'", name, staged.c_str());
             return;
         }
-        UE_LOGI("%s: nameplates: %s: eleven rows closed on the style's values, nothing staged, preview health kind %d", kTag, name,
+        UE_LOGI("%s: nameplates: %s: twelve rows closed on the style's values, nothing staged, preview health kind %d", kTag, name,
                 HealthKind(spec));
         const bool hud = kStyles[g_style] == PS::PresetId::Hud;   // its closed rows are the arm's first picture
         const Step next = ++g_style < kStyleCount ? Step::Pick : Step::RedGate;
@@ -526,7 +530,7 @@ void Tick() {
             Finish(RV::Outcome::Fail, why);
             return;
         }
-        UE_LOGI("%s: nameplates: custom: eleven rows open on the stored values, preview health kind %d", kTag, HealthKind(spec));
+        UE_LOGI("%s: nameplates: custom: twelve rows open on the stored values, preview health kind %d", kTag, HealthKind(spec));
         // The picture shows the new element: the number form of the health, placed with the stats (a stage the copy leg overwrites).
         MS::DevNameplatePick(ElementRow(static_cast<int>(PS::Element::Health)), "number");
         MS::DevNameplatePick(ElementRow(static_cast<int>(PS::Element::HealthPlace)), "stats");

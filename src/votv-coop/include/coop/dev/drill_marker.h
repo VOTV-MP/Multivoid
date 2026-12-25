@@ -54,7 +54,8 @@ enum class Tag : uint16_t {
     kPcParts = 37,       // the base computer's loose parts' drill: the step words, the answers and the host's copies
     kStrike = 38,       // the strike drill: the host's points, X then Y then Z as float bits, and both sides' step words
     kPileTake = 39,      // the pile take drill: the peers' words, each token the sender's slot, the word and a value
-    kCount = 40,
+    kAway = 40,        // the away drill: the guest's states and the host's answers, each token a word in the top byte and a value
+    kCount = 41,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

@@ -356,11 +356,15 @@ void UpdateVoice(Composed& c, const PlateData& d, bool& resized) {
     Visible(c.voiceBox, c.voiceVis, d.voice == Voice::Idle ? kCollapsed : kShown, resized);
 }
 
+bool g_devNeverCollapse = false;   // [dev] the away drill's seam (DevNeverCollapse)
+
 void UpdateAway(Composed& c, const PlateData& d, bool& resized) {
-    Visible(c.awayBox, c.awayVis, d.away ? kShown : kCollapsed, resized);
+    Visible(c.awayBox, c.awayVis, d.away || g_devNeverCollapse ? kShown : kCollapsed, resized);
 }
 
 }  // namespace
+
+void DevNeverCollapse(bool on) { g_devNeverCollapse = on; }
 
 bool Update(Composed& c, const PlateData& d) {
     bool resized = false;

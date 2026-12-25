@@ -132,13 +132,13 @@ void End();
 namespace nameplates {
 void OnFrameTail();
 
-// What the arm's legs share, for the judges in mod_settings_drill_copy.cpp. The eleven Custom rows by element index, and the
+// What the arm's legs share, for the judges in mod_settings_drill_copy.cpp. The twelve Custom rows by element index, and the
 // token the arm seeds each with.
 const coop::config_registry::Row* ElementRow(int k);
 const char* SeedToken(int k);
 // The preview's health element a style's table names.
 int HealthKind(const coop::plate_style::PlateSpec& spec);
-// The eleven rows hold `spec`'s values and are closed or open; false with `why`.
+// The twelve rows hold `spec`'s values and are closed or open; false with `why`.
 bool JudgeRows(const coop::plate_style::PlateSpec& spec, bool open, const char* what, char* why, size_t len,
                bool allowStaged = false);
 // The preview's health element is of kind `want`; false with `why`.

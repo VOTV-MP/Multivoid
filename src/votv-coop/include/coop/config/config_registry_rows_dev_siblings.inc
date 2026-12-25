@@ -256,3 +256,5 @@
 #include "coop/config/config_registry_rows_dev_rows.inc"
 // The /save command's row: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_spots.inc"
+// The away mark's drill: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_away.inc"

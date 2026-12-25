@@ -39,14 +39,15 @@ inline constexpr int kHurtSleepPct = 80;
 bool CaughtUp(const ui::nameplate_widget::Parts& parts, int healthPct);
 
 // Host: the plate compared with what `expected` names, at `healthPct`, `foodPct` and `sleepPct` (the stat numbers may differ from
-// them by `statTol`, the game's own drain between the set and the read). The rows must read as `expected` too. True when it holds;
-// false with the first difference in `why`. Invalid (false, `invalid` set) when a text could not be read.
+// them by `statTol`, the game's own drain between the set and the read), its away mark shown exactly when `away`, the player's
+// pose. The rows must read as `expected` too. True when it holds; false with the first difference in `why`. Invalid (false,
+// `invalid` set) when a text or a visibility could not be read.
 bool Check(const ui::nameplate_widget::Parts& parts, const coop::plate_style::PlateSpec& expected, int healthPct, int foodPct,
-           int sleepPct, bool& invalid, char* why, size_t whyLen, int statTol);
+           int sleepPct, bool away, bool& invalid, char* why, size_t whyLen, int statTol);
 
 // Host: Check without the rows' compare: the plate's own elements only.
 bool CheckElements(const ui::nameplate_widget::Parts& parts, const coop::plate_style::PlateSpec& expected, int healthPct, int foodPct,
-                   int sleepPct, bool& invalid, char* why, size_t whyLen, int statTol);
+                   int sleepPct, bool away, bool& invalid, char* why, size_t whyLen, int statTol);
 
 // Host: the colour the health text holds against `spec`'s colour at `healthPct`, within the 8-bit rounding of a colour written
 // through sRGB; the sticks' closing bracket is the lit colour too. A bar is not judged: no reader returns an image's tint.

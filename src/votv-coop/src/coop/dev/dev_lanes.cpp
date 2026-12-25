@@ -6,6 +6,7 @@
 
 #include "coop/dev/sleep_speedup_drill.h"  // [dev] whose sleep speeds the world up, one arm per value of the host's row
 #include "coop/dev/atv_probe.h"
+#include "coop/dev/away_drill.h"      // [dev] a player who is away says so, and the plates show it
 #include "coop/dev/blackout_drill.h"  // [dev] a blackout on both peers, for the lanes' dev probe
 #include "coop/dev/client_model_probe.h"  // kel-vs-scientist side-by-side visual check (ini client_model_probe=1)
 #include "coop/dev/container_join_drill.h"  // [dev] an edit no world-ready peer could take reaches the joiner
@@ -328,6 +329,7 @@ void EndSession() {
     coop::dev::lookat_churn_probe::OnDisconnect();  // [dev] the aim episodes, after the run's last reading
     coop::dev::rollover_watch::OnDisconnect();  // [dev] the per-world arm and the session's watch totals
     coop::dev::midnight_drill::OnDisconnect();  // [dev] back to the first phase
+    coop::dev::away_drill::OnDisconnect();  // [dev] INVALID if the session ended under it, its seams and window back
     coop::dev::sleep_drill::OnDisconnect();  // [dev] back to the first phase, the host's nightmare chance restored
     coop::dev::sleep_speedup_drill::OnDisconnect();  // [dev] back to the first phase, the host's nightmare chance restored
     coop::dev::badsun_drill::OnDisconnect();  // [dev] back to the first phase
@@ -724,6 +726,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::prop_tape_drill::Tick(&session);  // [dev] the tape drill (a latched enum read when off)
     coop::dev::prop_act_port_drill::Tick(&session);  // [dev] the ported families' drill (a latched string read when off)
     coop::dev::pile_take_drill::Tick(&session);  // [dev] the pile take drill (a latched enum read when off)
+    coop::dev::away_drill::Tick(&session);  // [dev] the away mark's drill (a latched read when off)
     coop::dev::pd_measure::Tick(&session);  // [dev] the host-run hit measure (a latched enum read when off)
     coop::dev::add_component_probe::Tick(&session);  // [dev] the AddComponent seam probe (a latched flag read when off)
     coop::dev::death_seam_census::Tick();  // [dev] every element end the death seam announces (latched read when off)

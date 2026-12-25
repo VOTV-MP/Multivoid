@@ -13,6 +13,10 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/nameplate_drill_style.cpp
     src/coop/dev/nameplate_drill_layout.cpp
     src/coop/dev/nameplate_stage.cpp
+    src/coop/dev/away_drill.cpp
+    src/coop/dev/away_drill_host.cpp
+    src/coop/dev/away_drill_guest.cpp
+    src/coop/dev/away_drill_read.cpp
     src/coop/dev/mute_drill.cpp
     src/coop/dev/mute_drill_host.cpp
     src/coop/dev/mute_drill_players.cpp
