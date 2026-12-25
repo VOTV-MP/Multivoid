@@ -2,14 +2,14 @@
 // same way, so the wire names a sound by its place in the table and never by a path.
 //
 // An entry is every distinct sound the game's `list_physSound` table names in its impact column (what a melee hit plays
-// for the struck material), plus the vent knocker's knock, the church's bell, a scrubbed grime decal's squelch and the
-// sounds a hand item plays to its own player alone (a mop's or a sponge's dip, a bucket's scoop, its
-// water thrown out, its fuel poured, the effect items' fire sound). The entries are sorted by path, so the
-// order is the same on every peer whatever order the game's table stores its rows in, and a peer's table is identified
-// by a digest of the paths (FNV-1a over the sorted paths joined by newlines): a receiver whose own digest differs drops
-// the sound. Each entry carries what the game does with it: the callers that play it, its attenuation, and the volume and
-// pitch range its callers pass (read from the three Blueprint calls), so the host judges a client's ask by the index alone
-// and a sound is never taken from a value the sender wrote.
+// for the struck material), plus the vent knocker's knock, the church's bell, a lightning analyzer's spark, a scrubbed
+// grime decal's squelch and the sounds a hand item plays to its own player alone (a mop's or a sponge's dip, a
+// bucket's scoop, its water thrown out, its fuel poured, the effect items' fire sound). The entries are sorted by
+// path, so the order is the same on every peer whatever order the game's table stores its rows in, and a peer's table
+// is identified by a digest of the paths (FNV-1a over the sorted paths joined by newlines): a receiver whose own digest
+// differs drops the sound. Each entry carries what the game does with it: the callers that play it, its attenuation,
+// and the volume and pitch range its callers pass (read from the Blueprint calls), so the host judges a client's ask by
+// the index alone and a sound is never taken from a value the sender wrote.
 // MTA's sound id (playSoundFrontEnd's 7-bit id) and Source's sound precache index are the same idea: an index into a
 // table both sides hold. Game thread.
 
@@ -28,6 +28,7 @@ enum Caller : uint8_t {
     kBell   = 4,   // church_C's bell, an actor of the host's world
     kGrime  = 8,   // grime_C's clean: a scrubbed decal's squelch, from the machine whose player cleaned it
     kHand   = 16,  // a held item's PlaySound2D (cleaning, an effect item's fire), sent placed at its player, from its machine
+    kSpark  = 32,  // lightningHeightAnalyzer_C's sparks, an actor of the host's world
 };
 
 struct Entry {

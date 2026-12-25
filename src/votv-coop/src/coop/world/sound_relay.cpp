@@ -46,7 +46,7 @@ using Verdict = ue_wrap::script_gate::Verdict;
 UE_FACT_FN(kRowPlaySoundAt, "sound_relay", L"GameplayStatics", L"PlaySoundAtLocation", Dispatch);
 UE_FACT_FN(kRowPlaySound2D, "sound_relay", L"GameplayStatics", L"PlaySound2D", Dispatch);
 
-constexpr uint64_t kRefusalSayMs = 10000;
+constexpr uint64_t kRepeatSayMs = 10000;  // how often a repeating line is said
 
 // The Blueprint functions whose sounds are relayed, with the class that declares each. kOwnPlayer: sent by the machine
 // whose own player ran it, either role. kHostWorld: an actor that lives on the host alone, sent by the host. kGrime: a
@@ -67,6 +67,8 @@ constexpr Caller kCallers[] = {
     // ubergraph holds every PlaySoundAtLocation of the chime, so that is the frame the call is seen from.
     {L"church_C", L"ExecuteUbergraph_church", From::kHostWorld, C::kBell},
     {L"grime_C", L"ExecuteUbergraph_grime", From::kGrime, C::kGrime},   // a scrubbed decal's squelch (its clean's Sound)
+    // The sparks a lightning analyzer throws over its point before it strikes; the host's roll bears it.
+    {L"lightningHeightAnalyzer_C", L"ExecuteUbergraph_lightningHeightAnalyzer", From::kHostWorld, C::kSpark},
 };
 constexpr int kCallerCount = static_cast<int>(sizeof(kCallers) / sizeof(kCallers[0]));
 
@@ -87,6 +89,12 @@ std::unordered_map<std::wstring, ue_wrap::CachedObjRef> g_assets;   // path -> t
 
 bool SendOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::sound_send_off);
+    return s;
+}
+
+// The strike drill's red arm: a lightning analyzer's sparks are not sent.
+bool SparksOff() {
+    static const bool s = coop::config::ResolveEnum(::coop::config_registry::rows::strike_red) == "no_sparks";
     return s;
 }
 
@@ -121,13 +129,36 @@ int CallerIndex(void* caller) {
     return -1;
 }
 
-// Counts a refusal and says it, the first of its kind at once and then at most every kRefusalSayMs.
+// An analyzer throws fifty sparks in seven seconds, and no receiver can tell one analyzer's from another's, so each
+// per-sound line of an entry a spark may play is said at most every kRepeatSayMs, the rest counted.
+struct Repeat {
+    uint64_t nextMs = 0;
+    unsigned held = 0;
+};
+Repeat g_sparkPlayedHere, g_sparkSent, g_sparkPlayed;
+
+// Whether to say `entry`'s line now; `held` is how many went unsaid since the last one said.
+bool SayNow(const C::Entry& entry, Repeat& r, unsigned& held) {
+    held = 0;
+    if (!(entry.callers & C::kSpark)) return true;
+    const uint64_t now = ::GetTickCount64();
+    if (now < r.nextMs) {
+        ++r.held;
+        return false;
+    }
+    r.nextMs = now + kRepeatSayMs;
+    held = r.held;
+    r.held = 0;
+    return true;
+}
+
+// Counts a refusal and says it, the first of its kind at once and then at most every kRepeatSayMs.
 void Refuse(int senderSlot, Refusal why, unsigned index) {
     const int w = static_cast<int>(why);
     ++g_counts.refused[w];
     const uint64_t now = ::GetTickCount64();
     if (now < g_nextRefusalSayMs[w]) return;
-    g_nextRefusalSayMs[w] = now + kRefusalSayMs;
+    g_nextRefusalSayMs[w] = now + kRepeatSayMs;
     UE_LOGI("sound_relay: refused %s -- slot %d's sound index %u (%u so far)", RefusalName(why), senderSlot, index,
             g_counts.refused[w]);
 }
@@ -190,11 +221,15 @@ bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
     }
     ++g_counts.playedHere;
     g_counts.lastPlayedHere = index;
-    UE_LOGI("sound_relay: played here index %u '%ls'", static_cast<unsigned>(index), path.c_str());
+    unsigned held = 0;
+    if (SayNow(*entry, g_sparkPlayedHere, held))
+        UE_LOGI("sound_relay: played here index %u '%ls' (%u unsaid before it)", static_cast<unsigned>(index),
+                path.c_str(), held);
     if (SendOff()) {
         UE_LOGI("sound_relay: sound_send_off: index %u is not sent", static_cast<unsigned>(index));
         return false;
     }
+    if (SparksOff() && (entry->callers & C::kSpark)) return false;
     N::SoundAtPayload p{};
     p.sound = index;
     std::memcpy(p.loc, at, sizeof(p.loc));
@@ -203,7 +238,9 @@ bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
     p.catalogue = C::Digest();
     s.SendReliable(N::ReliableKind::SoundAt, &p, sizeof(p));
     ++g_counts.sent;
-    UE_LOGI("sound_relay: sent index %u at (%.0f,%.0f,%.0f)", static_cast<unsigned>(index), p.loc[0], p.loc[1], p.loc[2]);
+    if (SayNow(*entry, g_sparkSent, held))
+        UE_LOGI("sound_relay: sent index %u at (%.0f,%.0f,%.0f) (%u unsaid before it)", static_cast<unsigned>(index),
+                p.loc[0], p.loc[1], p.loc[2], held);
     return false;
 }
 
@@ -378,9 +415,12 @@ void OnSoundAt(int senderSlot, const N::SoundAtPayload& p) {
     C::Clamp(*entry, out.volume, out.pitch);
     ue_wrap::engine::PlaySoundAtLocation(local, sound, {out.loc[0], out.loc[1], out.loc[2]}, att, out.volume, out.pitch);
     ++g_counts.played;
+    if (entry->callers & C::kSpark) ++g_counts.playedSparks;
     g_counts.lastPlayed = p.sound;
-    UE_LOGI("sound_relay: slot %d's index %u played '%ls' at (%.0f,%.0f,%.0f)", senderSlot, static_cast<unsigned>(p.sound),
-            entry->path.c_str(), p.loc[0], p.loc[1], p.loc[2]);
+    unsigned held = 0;
+    if (SayNow(*entry, g_sparkPlayed, held))
+        UE_LOGI("sound_relay: slot %d's index %u played '%ls' at (%.0f,%.0f,%.0f) (%u unsaid before it)", senderSlot,
+                static_cast<unsigned>(p.sound), entry->path.c_str(), p.loc[0], p.loc[1], p.loc[2], held);
     // The host sends a client's judged sound to every other client, with the digest and the values it played.
     if (host) s->SendReliable(N::ReliableKind::SoundAt, &out, sizeof(out), senderSlot);
 }
