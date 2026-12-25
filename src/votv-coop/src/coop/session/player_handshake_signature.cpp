@@ -6,11 +6,14 @@
 
 #include "player_handshake_detail.h"
 
+#include "coop/dev/buildmark_red.h"
+#include "coop/dev/hostile_drill_buildsig.h"
 #include "coop/net/protocol.h"
 #include "coop/version.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 
+#include <algorithm>
 #include <cstring>
 #include <mutex>
 
@@ -88,11 +91,16 @@ void CloseSignatureOf(coop::net::Session& session, int slot) {
 
 bool SendBuildSignature(coop::net::Session& session, int slot) {
     const coop::build_trust::BuildIdentity& claim = coop::build_trust::Claim();
-    if (claim.step != coop::build_trust::SelfStep::SigPresent) return true;  // a build with no signature sends none
+    namespace drill = coop::dev::hostile_drill::buildsig;
+    if (claim.step != coop::build_trust::SelfStep::SigPresent) {
+        drill::NoSignature();
+        return true;  // a build with no signature sends none
+    }
     coop::net::BuildSignaturePayload p{};
     p.keyId = claim.sig.keyId;
     static_assert(sizeof(p.sig) == coop::build_trust::kSigBytes);
     std::memcpy(p.sig, claim.sig.sig, sizeof(p.sig));
+    if (drill::Armed()) return drill::SendBeforeJoin(session, slot, p);  // [dev] the forged send
     return session.SendReliableToSlot(slot, coop::net::ReliableKind::BuildSignature, &p, sizeof(p));
 }
 
@@ -112,8 +120,9 @@ void HandleBuildSignature(coop::net::Session& session, const coop::net::Session:
 
     coop::net::BuildSignaturePayload p{};
     SignatureRefusal why = SignatureRefusal::Size;
-    if (msg.payloadLen == sizeof(p)) {
-        std::memcpy(&p, msg.payload, sizeof(p));
+    // [dev] The size red takes any length, the missing bytes read as zero.
+    if (msg.payloadLen == sizeof(p) || coop::dev::buildmark_red::Is(coop::dev::buildmark_red::Arm::Size)) {
+        std::memcpy(&p, msg.payload, std::min<size_t>(msg.payloadLen, sizeof(p)));
         if (p.keyId == 0)
             why = SignatureRefusal::Key;
         else if (g_hold.Closed(slot, generation))
@@ -127,9 +136,15 @@ void HandleBuildSignature(coop::net::Session& session, const coop::net::Session:
         UE_LOGW("player_handshake: slot %d BuildSignature refused (%s), the link kept", slot, RefusalName(why));
 }
 
+uint32_t SignatureRefusalsOf(coop::net::Session& session, int slot, SignatureRefusal why) {
+    UE_ASSERT_GAME_THREAD("g_hold (SignatureRefusalsOf)");
+    return g_hold.Refused(slot, session.peerGenerationForSlot(slot), why);
+}
+
 bool PeerSignatureVerifies(coop::net::Session& session, int slot, const uint8_t* joinSha) {
     SignatureHold::Held held;
     if (!g_hold.Take(slot, session.peerGenerationForSlot(slot), &held)) return false;
+    if (coop::dev::buildmark_red::Is(coop::dev::buildmark_red::Arm::Trust)) return true;  // [dev] red
     // What the peer signed, rebuilt from the host's own game target and build number, both equal to the peer's
     // by the time the build is judged, and the hash its Join claims.
     coop::build_trust::SigFile sig;

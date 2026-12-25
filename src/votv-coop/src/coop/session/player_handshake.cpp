@@ -13,6 +13,7 @@
 #include "coop/game_build/game_build.h"    // the Join's game build
 #include "coop/config/config.h"           // persist a host-assigned name
 #include "coop/config/config_registry.h"  // the my-name default
+#include "coop/dev/hostile_drill_buildsig.h"  // the build_signature arm's signature after the Join
 #include "coop/text/utf8_codec.h"
 #include "coop/session/session_manager.h"
 #include "coop/moderation/mute.h"
@@ -262,10 +263,12 @@ void MaybeSendJoinToSlot(net::Session& session, int slot,
     if (session.SendReliableToSlot(slot, net::ReliableKind::Join,
                                    joinPayload.data(),
                                    static_cast<int>(joinPayload.size()))) {
-        if (isClient)
+        if (isClient) {
             g_cliJoinStage = ClientJoinStage::JoinSent;
-        else
+            coop::dev::hostile_drill::buildsig::SendAfterJoin(session, slot);  // [dev] a no-op unless its arm sent
+        } else {
             g_joinSent[slot] = true;
+        }
     }
     // A failed send is retried next tick.
 }

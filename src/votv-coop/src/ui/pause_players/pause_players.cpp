@@ -613,6 +613,7 @@ void OpenPage() { OnPlayersClicked(nullptr, nullptr); }
 void PickCard(int rank) { OnCardClicked(rank); }
 std::wstring SkinLine() { return detail::SkinNow(); }
 bool NotHereShown() { return detail::NotHereNow(); }
+bool BuildRowNow(BuildRowView& out) { return detail::BuildRowNow(out); }
 void* CardPicture(int rank) { return pool::CardPictureNow(rank); }
 uint16_t OpenPort() { return detail::OpenPortNow(); }
 std::wstring PortLine() { return detail::PortTextNow(); }

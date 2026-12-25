@@ -24,7 +24,7 @@ namespace ui::moderation_window { struct Target; }   // ui/moderation_window.h
 
 namespace ui::pause_players {
 
-namespace dev { struct VolumeView; struct HighlightView; }   // pause_players_dev.h
+namespace dev { struct VolumeView; struct HighlightView; struct BuildRowView; }   // pause_players_dev.h
 
 // Registers the watches (retried at the session milestones until the script gate takes them), the always-on observers and the
 // session-end surface. Boot, once; idempotent.
@@ -102,6 +102,7 @@ std::wstring DescNow();               // [dev] the details column's text as the 
 std::wstring OwnRightsNow();          // [dev] the guest's own row as the widget holds it
 std::wstring SkinNow();               // [dev] the Skin row's value as the widget holds it
 bool NotHereNow();                    // [dev] the line under it about a skin that is not here stands
+bool BuildRowNow(dev::BuildRowView& out);   // [dev] the picked player's build row and its meaning, as drawn
 int JoinCodeStateNow();               // [dev] the stored code state, a CodeState
 bool JoinCodeIsNow(const std::string& code);   // [dev] the page holds this code as its Code state
 uint16_t OpenPortNow();               // [dev] the stored open port, 0 with none

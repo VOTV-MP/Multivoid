@@ -2,6 +2,7 @@
 
 #include "coop/net/lobby_client.h"
 #include "coop/build_trust/build_trust.h"  // MarkOfLobby: each listed row's build claim
+#include "coop/dev/buildmark_red.h"  // the browser red: a row's claim is not checked
 #include "coop/game_build/game_build.h"
 
 #include "coop/net/http_client.h"
@@ -163,8 +164,9 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter, b
     // One signature check per kept row that carries a claim, once per fetch; the screen only reads the mark.
     out.reserve(parsed.size());
     for (Listed& item : parsed) {
-        item.row.build = coop::build_trust::MarkOfLobby(item.sha, item.key, item.sig, item.row.game, item.row.proto,
-                                                        trustTestKey);
+        if (!coop::dev::buildmark_red::Is(coop::dev::buildmark_red::Arm::Browser))  // [dev] red: the claim goes unchecked
+            item.row.build = coop::build_trust::MarkOfLobby(item.sha, item.key, item.sig, item.row.game,
+                                                            item.row.proto, trustTestKey);
         out.push_back(std::move(item.row));
     }
     st = std::to_string(out.size()) + (out.size() == 1 ? " server" : " servers");

@@ -57,6 +57,9 @@ private:
 // link kept. A client refuses it by its role.
 void HandleBuildSignature(coop::net::Session& session, const coop::net::Session::ReliableMessage& msg);
 
+// The refusals counted against `slot`'s present connection, for a drill's judge. Game thread.
+uint32_t SignatureRefusalsOf(coop::net::Session& session, int slot, SignatureRefusal why);
+
 // The boot selftest of the hold (once per process): logs the verdict and returns it.
 bool RunSignatureHoldSelftest();
 

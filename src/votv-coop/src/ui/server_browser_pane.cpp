@@ -581,5 +581,7 @@ void*   PlayersBody() { return g_playersBody; }
 void*   MoreInfoBody() { return g_moreBody; }
 void*   ConnectionLine() { return g_fConnection.ValueWidget(); }
 void*   AlreadyInLine() { return g_fIn.ValueWidget(); }
+void*   MultivoidLine() { return g_fMultivoid.ValueWidget(); }
+void*   BuildNoteLine() { return g_buildNote.w; }
 
 }  // namespace ui::server_browser_pane

@@ -17,6 +17,7 @@
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/buildmark_red.h"
 #include "coop/game_build/game_build.h"
 #include "coop/net/join_wire.h"
 #include "coop/net/session.h"
@@ -192,10 +193,13 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
     // host can host friends on the release build. A client judges no host.
     bool admittedOther = false;
     bool peerSigned = false;  // the signature this connection sent ahead of its Join verifies
+    bool markSigned = false;  // what the host marks this player's build as
     if (verdict.empty() && session.role() == net::Role::Host) {
         peerSigned = PeerSignatureVerifies(session, senderSlot, peerSha);
         const bool sameBytes =
             std::memcmp(peerSha, coop::build_trust::Claim().sha256, coop::build_trust::kShaBytes) == 0;
+        // [dev] The hash red marks by an equal hash instead of by the signature.
+        markSigned = coop::dev::buildmark_red::Is(coop::dev::buildmark_red::Arm::Hash) ? sameBytes : peerSigned;
         // The kinds are compared only for a differing hash: a same-build join cannot change the
         // verdict. A release host refuses any other hash, an unsigned host a release client.
         bool hostSigned = false;
@@ -227,7 +231,7 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
         }
         // The host's own mark on this player, set ahead of the rows that carry it (HandleJoinMessage).
         if (session.role() == net::Role::Host)
-            coop::roster_ledger::SetBuildMark(senderSlot, peerSigned ? coop::roster_ledger::BuildMark::Signed
+            coop::roster_ledger::SetBuildMark(senderSlot, markSigned ? coop::roster_ledger::BuildMark::Signed
                                                                      : coop::roster_ledger::BuildMark::Unsigned);
         return false;
     }

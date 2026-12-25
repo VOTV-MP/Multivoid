@@ -18,6 +18,7 @@
 #include "player_handshake_detail.h"
 
 #include "coop/config/config.h"
+#include "coop/dev/buildmark_red.h"  // the row red: the mark is left out of a row
 #include "coop/element/player.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -102,9 +103,11 @@ std::vector<uint8_t> BuildRowForSlot(int slot) {
     // Every peer's row carries the mute, so a card can say it; MTA keeps its flag on the server.
     const uint8_t prefs = static_cast<uint8_t>(PrefsFlagsForSlot(slot) |
                                                (row.mutedOnServer ? coop::player_prefs_wire::kRowMuted : 0));
+    // [dev] The row red leaves the mark out, so a client reads "unknown".
+    const uint8_t mark = coop::dev::buildmark_red::Is(coop::dev::buildmark_red::Arm::Row)
+                             ? 0 : static_cast<uint8_t>(row.buildMark);
     return BuildRosterRowPayload(static_cast<uint8_t>(slot), row.playerNo, eid,
-                                 row.linkKind, row.pingMs, row.originContext,
-                                 static_cast<uint8_t>(row.buildMark), row.nick, row.record, prefs,
+                                 row.linkKind, row.pingMs, row.originContext, mark, row.nick, row.record, prefs,
                                  coop::nick_color::PackedForSlot(slot));
 }
 

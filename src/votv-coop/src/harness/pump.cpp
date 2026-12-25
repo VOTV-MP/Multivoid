@@ -14,6 +14,7 @@
 #include "coop/dev/class_lifetime_probe.h"
 #include "coop/dev/class_load_probe.h"
 #include "coop/dev/class_ready_drill.h"
+#include "coop/dev/buildmark_drill.h"
 #include "coop/dev/pause_players_drill.h"
 #include "coop/dev/hint_feed_drill.h"
 #include "coop/dev/mods_drill.h"
@@ -361,6 +362,7 @@ void TickFrameTail() {
     coop::dev::language_probe::OnFrameTail();
     coop::dev::language_drill::OnFrameTail();
     coop::dev::pause_players_drill::OnFrameTail();
+    coop::dev::buildmark_drill::OnFrameTail(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
     coop::dev::mute_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
     coop::dev::radio_rule_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
     ui::host_tools::window::Tick();   // the Tools window's timed reads; a flag read while it is closed

@@ -38,6 +38,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/engine/widget_click.h"
 
 #include <algorithm>
@@ -115,6 +116,12 @@ struct Held {
 Held g_held;
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
+
+// The paragraph that says what the "unsigned build" row means.
+std::wstring BuildMeaning() {
+    return Wide(l10n::T("This copy of the mod carries no signature of a Multivoid release. A build someone compiled "
+                        "themselves looks the same. It says nothing about the player."));
+}
 
 unsigned g_volumeWrites = 0;  // the drill reads it: a rebind must never add to it
 
@@ -479,12 +486,7 @@ void DetailsRefresh() {
     const std::wstring note = rights_block::Note(rights_block::Place::Seat);
     if (!note.empty()) body = body.empty() ? note : body + L"\n\n" + note;
     // Last: what the "unsigned build" row above means.
-    if (unsignedBuild) {
-        const std::wstring meaning = Wide(l10n::T("This copy of the mod carries no signature of a Multivoid release. A "
-                                                  "build someone compiled themselves looks the same. It says nothing "
-                                                  "about the player."));
-        body = body.empty() ? meaning : body + L"\n\n" + meaning;
-    }
+    if (unsignedBuild) body = body.empty() ? BuildMeaning() : body + L"\n\n" + BuildMeaning();
     cache::PutText(g_w.desc, g_held.desc, body);
 }
 
@@ -528,6 +530,19 @@ std::wstring SkinNow() {
     std::wstring out;
     if (g_w.skin) ui::mod_settings::calls::GetText(g_w.skin, L"TextBlock", L"GetText", out);
     return out;
+}
+
+bool BuildRowNow(dev::BuildRowView& out) {
+    const M::Entry* e = M::ByPlayerNo(M::PickedNo());
+    out.playerNo = e ? e->playerNo : 0;
+    if (!e || !g_w.buildBox) return false;
+    out.mark = e->build;
+    out.row.clear();
+    const std::optional<uint8_t> vis = U::WidgetVisibility(g_w.buildBox);
+    if (!vis) return false;
+    if (*vis != 1 && !ui::mod_settings::calls::GetText(g_w.build, L"TextBlock", L"GetText", out.row)) return false;
+    out.help = DescNow().find(BuildMeaning()) != std::wstring::npos;
+    return true;
 }
 
 bool NotHereNow() {

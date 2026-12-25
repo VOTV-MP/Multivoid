@@ -5,6 +5,7 @@
 #pragma once
 
 #include "coop/permissions/grants_core.h"
+#include "coop/player/roster_ledger.h"  // BuildMark, the build row's
 
 #include <cstdint>
 #include <string>
@@ -97,6 +98,17 @@ void* RightsRunButton(bool records);
 void* RightsClearButton(bool records);
 // The text the page gives an answer on the cheats button, in the interface's language.
 std::wstring RightsCheatsAnswer(coop::permissions::grants::OwnAnswer answer);
+
+// The details column's build row for the picked player, read off the widgets: the text of the "Multivoid" row, empty
+// while the row is collapsed, and whether the column's text holds the paragraph that says what it means. False with no
+// pick (playerNo is then 0), and when a widget could not be read.
+struct BuildRowView {
+    uint16_t playerNo = 0;
+    coop::roster_ledger::BuildMark mark = coop::roster_ledger::BuildMark::Unknown;   // what the page was drawn from
+    std::wstring row;
+    bool help = false;
+};
+bool BuildRowNow(BuildRowView& out);
 
 // Synthetic rows through the model's entry (replacing earlier ones; 0 removes them), redrawn as the observers redraw.
 void SetSynthetic(int count);

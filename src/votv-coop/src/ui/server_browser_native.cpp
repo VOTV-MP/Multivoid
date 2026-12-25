@@ -31,6 +31,7 @@
 #include "ui/native_text_field.h"        // TookEscapePress() -- a press a focused field took is the field's
 #include "coop/dev/native_text_probe.h"   // the text-box ladder: which focus lets a native field take text?
 #include "coop/dev/native_click_probe.h"   // the click probe: does a posted click reach our button and box?
+#include "coop/dev/buildmark_drill.h"
 #include "coop/dev/connwords_drill.h"  // dev drill: the connection words on the rows and the pane
 #include "coop/dev/offline_drill.h"    // dev drill: the offline switch on the browser
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
@@ -544,6 +545,7 @@ void DropScreen() {
     g_root = g_backBtn = g_scrimW = g_frame = g_column = nullptr;
     coop::dev::connwords_drill::OnMenuGone();
     coop::dev::offline_drill::OnMenuGone();
+    coop::dev::buildmark_drill::OnBrowserGone();
     panels::Forget();
     g_page.ForgetMenu();
     g_buildAttempts = 0;
@@ -684,6 +686,8 @@ void OnMenuTick(void* menu, void* switcher) {
     coop::dev::connwords_drill::Tick(menu, g_page.Shown());
     // The dev drill of the offline switch; off unless its row is set.
     coop::dev::offline_drill::Tick(menu, g_page.Shown());
+    // The browser arm of the build mark drill; off unless its row is set.
+    coop::dev::buildmark_drill::TickBrowser(menu, g_page.Shown());
 
     // Reconcile in both directions: a sibling screen (or ESC reaching a stale widgetEnter, which
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we

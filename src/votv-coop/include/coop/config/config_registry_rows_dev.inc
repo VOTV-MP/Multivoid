@@ -99,6 +99,16 @@ CFG_STRING(build_claim_file, "build_claim_file", "dev", "", "VOTVCOOP_BUILD_CLAI
     "absolute path: the hash and signature of that file, taken only when the test key signed it over a hash that "
     "begins with TEST. Read once at start.")
 CFG_ROWFLAGS(build_claim_file, kRowPersonText)
+CFG_ENUM(buildmark_drill, "buildmark_drill", "dev", "off", "off|list|send|page|browser", "VOTVCOOP_BUILDMARK_DRILL",
+    "Drill of the build mark. list: prints each player's mark from the roster when it changes, and the Players page's "
+    "picked player while it is open. send (the host): the same, and one BuildSignature to a client whose world is ready. "
+    "page (a client): the same, and opens the Players page and picks the host's card, then its own. browser (solo, main "
+    "menu, drill_cursor on, build_trust_test_key on, net.master_custom at tools/fake_master.py --build-marks): picks each "
+    "of its rows and reads More info's Multivoid line; says 'rig: VERDICT buildmark-browser'. Writes nothing.")
+CFG_ENUM(buildmark_red, "buildmark_red", "dev", "off", "off|trust|row|hash|browser|size", "VOTVCOOP_BUILDMARK_RED",
+    "Developer red arm of the build mark's proof: never set on a player's install. trust: a host takes any signature as "
+    "good. row: a host leaves a player's mark out of the roster row. hash: a host marks by an equal hash instead of a "
+    "signature. browser: a server list row's claim is not checked. size: a host takes a signature of any size.")
 CFG_FLAG(selftest_break_identity, "selftest_break_identity", "dev", false, "VOTVCOOP_SELFTEST_BREAK_IDENTITY",
     "Makes the identity selftest's key-write case fail on purpose (a red arm).")
 CFG_ENUM(subject_drill, "subject_drill", "dev", "off", "off|insert|own|carry|carryred", "VOTVCOOP_SUBJECT_DRILL",

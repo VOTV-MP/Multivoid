@@ -39,7 +39,7 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "cord_malformed|cord_bad_op|cord_reach|cord_flood|cord_dead_sender|"
     "coffee_malformed|coffee_wrong_class|coffee_reach|coffee_flood|coffee_forged_record|coffee_dead_sender|"
     "grime_measure|grime_last|grime_far|grime_notool|grime_gone|grime_fast|grime_rain|grime_dry|grime_joinleak|grime_mega|grime_stale_gen|"
-    "dingus_report|kdress_ask|bucket_ask|prefs_malformed",
+    "dingus_report|kdress_ask|bucket_ask|prefs_malformed|build_signature",
     "VOTVCOOP_HOSTILE_DRILL",
     "Receive-boundary drill (BOTH peers). signal_park: a client floods refused saved-signal rows "
     "(size 0, so the game's own gate rejects each) and the host must keep them from filling the apply "
@@ -147,6 +147,10 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "short and with a flag of 2; a skin one byte long, one byte short and with a name length of 49), then one well-formed "
     "nameplate change; the host must refuse and count each malformed one, answer each with its own value for the client's "
     "slot, keep the stored values unchanged until the last one and apply it; red prefs_check_legacy. "
+    "build_signature: a client whose claim carries a signature (build_claim_file) sends, ahead of its Join, a "
+    "BuildSignature of 64 bytes, one of 66, one with key id 0, its real one and the same again, then one more after "
+    "the Join; the host must refuse size 2, key 1, twice 1 and late 1 by its own counts, keep the link and mark the "
+    "client signed; red buildmark_red=size. "
     "Drill only.")
 
 // The act drill: an honest client takes and uses shared props through the real verbs, and the host judges what it
