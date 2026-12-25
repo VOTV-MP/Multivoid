@@ -9,8 +9,10 @@
 #include "coop/dev/command_drill_perm.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/players_registry.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
+#include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -24,7 +26,7 @@ namespace {
 
 namespace CS = coop::command_sync;
 
-enum class Mode : uint8_t { Off, On, Red, Grant, GrantRed, HostDeny, Goto, GotoRed, GotoDeny, GotoState, Perm, PermRed };
+enum class Mode : uint8_t { Off, On, Red, Grant, GrantRed, HostDeny, Spot, Goto, GotoRed, GotoDeny, GotoState, Perm, PermRed };
 
 Mode ModeNow() {
     static const Mode mode = [] {
@@ -34,6 +36,7 @@ Mode ModeNow() {
                : v == "grant"     ? Mode::Grant
                : v == "grantred"  ? Mode::GrantRed
                : v == "hostdeny"  ? Mode::HostDeny
+               : v == "spot"      ? Mode::Spot
                : v == "goto"      ? Mode::Goto
                : v == "gotored"   ? Mode::GotoRed
                : v == "gotodeny"  ? Mode::GotoDeny
@@ -218,6 +221,14 @@ void OnHostDenyReply(std::string_view line) {
     Finish();
 }
 
+// The host's one line of spot: the place it stands at, saved. What the place is good for is in the reply.
+void OnSpotReply(std::string_view line) {
+    const bool saved = StartsWith(line, "Saved \"rig test\"");
+    coop::rig_verdict::Say("command-spot", saved ? coop::rig_verdict::Outcome::Pass : coop::rig_verdict::Outcome::Fail,
+                           "the reply was: %s", std::string(line).c_str());
+    Finish();
+}
+
 // Every delivered reply line of this peer, in order.
 void Observe(std::string_view line) {
     if (g_phase == Phase::WaitA) OnPhaseA(line);
@@ -225,6 +236,7 @@ void Observe(std::string_view line) {
     else if (g_phase == Phase::WaitControl) OnControl(line);
     else if (g_phase == Phase::WaitB) OnPhaseB(line);
     else if (g_phase == Phase::WaitFirst && ModeNow() == Mode::HostDeny) OnHostDenyReply(line);
+    else if (g_phase == Phase::WaitFirst && ModeNow() == Mode::Spot) OnSpotReply(line);
     else if (g_phase == Phase::WaitFirst) OnGrantReply(line);
 }
 
@@ -244,12 +256,13 @@ void Tick(coop::net::Session* session) {
     switch (g_phase) {
     case Phase::Ready:
         g_isHost = session->role() == coop::net::Role::Host;
-        // grant and grantred are a client's, hostdeny the host's: the other role has nothing to do.
-        if ((ModeNow() == Mode::HostDeny && !g_isHost) || (IsGrantMode() && g_isHost)) {
+        // grant and grantred are a client's, hostdeny and spot the host's: the other role has nothing to do.
+        if (((ModeNow() == Mode::HostDeny || ModeNow() == Mode::Spot) && !g_isHost) || (IsGrantMode() && g_isHost)) {
             g_phase = Phase::Done;
             return;
         }
         if (!g_isHost && !ClientReady(session)) return;
+        if (ModeNow() == Mode::Spot && !coop::players::Registry::Get().Local()) return;  // no body to save the place of yet
         g_replies = 0;
         g_accepted = 0;
         CS::AddReplyObserver(&Observe);
@@ -257,6 +270,11 @@ void Tick(coop::net::Session* session) {
             g_phase = Phase::WaitFirst;
             CS::Submit(ModeNow() == Mode::GrantRed ? kBanidLine : kUnbanLine);
             UE_LOGI("[CMD-DRILL] %s sent its line", g_isHost ? "host" : "client");
+            return;
+        }
+        if (ModeNow() == Mode::Spot) {
+            g_phase = Phase::WaitFirst;
+            CS::Submit("save rig test");
             return;
         }
         g_phase = Phase::WaitA;
