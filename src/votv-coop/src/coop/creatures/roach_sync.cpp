@@ -183,7 +183,7 @@ long long g_lastPollMs = 0;
 // The client reads the same pace off a snapshot's page count, the time its roaches take to walk to its poses.
 long long SendEveryMs(int pages) { return std::max(250LL, 100LL * pages); }
 
-// A rotation axis on the wire, as UE's FRotator::CompressAxisToShort packs it: 65536 a turn.
+// A rotation axis on the wire: 65536 steps a turn, a whole turn wrapping to 0.
 uint16_t PackAxis(float deg) {
     return static_cast<uint16_t>(static_cast<int32_t>(std::lround(deg * 65536.f / 360.f)) & 0xFFFF);
 }

@@ -82,18 +82,15 @@ inline FTransform MakeTransform(const FVector& location) {
     return t;
 }
 
-// Normalize a degree angle into the canonical FRotator axis range (-180, 180]. The equivalent of
-// UE4's FRotator::NormalizeAxis(float Angle).
+// A degree angle as the same direction within (-180, 180], the range a rotator's axis is compared in.
 // AController::GetControlRotation returns the RAW ControlRotation field, which the input system
 // accumulates unnormalized in [0, 360): looking 10 deg DOWN reads back as Pitch=350, not -10. A
 // puppet whose source looked below the horizontal used to freeze, because 350 failed
 // coop::net::ValidatePose's (-90, 90) bound and the whole pose packet was dropped. Values enter
 // PoseSnapshot already in the canonical range, so the bound sees what it expects.
 inline float NormalizeAxis(float deg) {
-    deg = std::fmod(deg, 360.f);
-    if (deg > 180.f)  deg -= 360.f;
-    if (deg < -180.f) deg += 360.f;
-    return deg;
+    const float nearest = std::remainder(deg, 360.f);  // from -180 to 180, both ends included
+    return nearest == -180.f ? 180.f : nearest;
 }
 
 }  // namespace ue_wrap

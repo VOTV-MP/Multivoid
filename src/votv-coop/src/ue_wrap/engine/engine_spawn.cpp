@@ -14,7 +14,6 @@
 #include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/core/sdk_profile.h"
 
-#include <cmath>
 #include <cstdint>
 
 namespace ue_wrap::engine {
@@ -42,20 +41,10 @@ bool ResolveSpawn() {
     return g_gsCdo && g_beginSpawnFn && g_finishSpawnFn;
 }
 
-// Build a transform with rotation from an FRotator (degrees to quaternion). UE4 uses Pitch=Y,
-// Yaw=Z, Roll=X for the rotator-to-quaternion order.
+// A place and a turn as one transform, scale 1.
 FTransform MakeTransform(const FVector& location, const FRotator& rotation) {
     FTransform t = MakeTransform(location);
-    const float pitch = rotation.Pitch * 0.00872664625f;  // deg -> rad / 2
-    const float yaw   = rotation.Yaw   * 0.00872664625f;
-    const float roll  = rotation.Roll  * 0.00872664625f;
-    const float sp = std::sin(pitch), cp = std::cos(pitch);
-    const float sy = std::sin(yaw),   cy = std::cos(yaw);
-    const float sr = std::sin(roll),  cr = std::cos(roll);
-    t.RotX =  cr * sp * sy - sr * cp * cy;
-    t.RotY = -cr * sp * cy - sr * cp * sy;
-    t.RotZ =  cr * cp * sy - sr * sp * cy;
-    t.RotW =  cr * cp * cy + sr * sp * sy;
+    RotatorToQuat(rotation.Pitch, rotation.Yaw, rotation.Roll, t.RotX, t.RotY, t.RotZ, t.RotW);
     return t;
 }
 

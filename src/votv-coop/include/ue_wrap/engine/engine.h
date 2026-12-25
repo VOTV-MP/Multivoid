@@ -212,14 +212,13 @@ float GetActorCharacterRadius(void* mainPlayerPawn);
 // One lookup when cached; the objects are the world singleton's. Game thread.
 void* GetWorldContext();
 
-// FRotator to FQuat, UE4.27's own formula (ZYX, left-handed): the body of FRotator::Quaternion() in
-// Runtime/Core/Public/Math/Rotator.h. The negative Y term is UE4's convention, not a defect; a
-// right-handed reference shows the opposite signs.
+// A rotator as a quaternion {x, y, z, w} with the engine's axes (X forward, Y right, Z up, left-handed): a turn by yaw
+// about Z, then by pitch about -Y (up is positive), then by roll about -X, each about the axes the one before left.
 void RotatorToQuat(float pitchDeg, float yawDeg, float rollDeg,
                    float& qx, float& qy, float& qz, float& qw);
 
-// The inverse, FQuat to FRotator in UE4.27's convention (the pitch singularity handled as the
-// engine does, at +-90 degrees). The quaternion is taken as a unit one.
+// The inverse, of a unit quaternion: pitch from -90 to 90, yaw and roll from -180 to 180. Straight up and down many pairs
+// of yaw and roll are one orientation, and one of them is given.
 FRotator QuatToRotator(float qx, float qy, float qz, float qw);
 
 // The orientation `t` of the way from `a` to `b` (both unit, {x, y, z, w}): the two mixed by weight, `b` with the sign

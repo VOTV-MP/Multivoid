@@ -645,38 +645,51 @@ void* GetWorldContext() {
 // SpawnSoundAttenuation and PlaySoundAtLocation live in ue_wrap/engine/engine_audio.cpp; the
 // declarations remain in engine.h.
 
+namespace {
+
+constexpr float kDegToRad = 3.14159265358979323846f / 180.f;
+
+// The turn made by `second` and then by `first`, each {x, y, z, w}.
+void ComposeTurns(const float first[4], const float second[4], float out[4]) {
+    const FVector u{first[0], first[1], first[2]}, v{second[0], second[1], second[2]};
+    const float s = first[3], t = second[3];
+    out[0] = s * v.X + t * u.X + (u.Y * v.Z - u.Z * v.Y);
+    out[1] = s * v.Y + t * u.Y + (u.Z * v.X - u.X * v.Z);
+    out[2] = s * v.Z + t * u.Z + (u.X * v.Y - u.Y * v.X);
+    out[3] = s * t - (u.X * v.X + u.Y * v.Y + u.Z * v.Z);
+}
+
+float Dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+}  // namespace
+
 void RotatorToQuat(float pitchDeg, float yawDeg, float rollDeg,
                    float& qx, float& qy, float& qz, float& qw) {
-    constexpr float kHalfDegToRad = 0.0087266462599716478846184538424431f;  // (pi/180)/2
-    const float sp = std::sin(pitchDeg * kHalfDegToRad);
-    const float cp = std::cos(pitchDeg * kHalfDegToRad);
-    const float sy = std::sin(yawDeg   * kHalfDegToRad);
-    const float cy = std::cos(yawDeg   * kHalfDegToRad);
-    const float sr = std::sin(rollDeg  * kHalfDegToRad);
-    const float cr = std::cos(rollDeg  * kHalfDegToRad);
-    qx =  cr * sp * sy - sr * cp * cy;
-    qy = -cr * sp * cy - sr * cp * sy;
-    qz =  cr * cp * sy - sr * sp * cy;
-    qw =  cr * cp * cy + sr * sp * sy;
+    const float yaw = yawDeg * kDegToRad / 2.f, pitch = pitchDeg * kDegToRad / 2.f, roll = rollDeg * kDegToRad / 2.f;
+    const float aboutUp[4]      = {0.f, 0.f, std::sin(yaw), std::cos(yaw)};
+    const float aboutRight[4]   = {0.f, -std::sin(pitch), 0.f, std::cos(pitch)};
+    const float aboutForward[4] = {-std::sin(roll), 0.f, 0.f, std::cos(roll)};
+    float headed[4], q[4];
+    ComposeTurns(aboutUp, aboutRight, headed);
+    ComposeTurns(headed, aboutForward, q);
+    qx = q[0]; qy = q[1]; qz = q[2]; qw = q[3];
 }
 
 FRotator QuatToRotator(float x, float y, float z, float w) {
-    constexpr float kRadToDeg  = 57.295779513082320876798154814105f;
-    constexpr float kThreshold = 0.4999995f;   // the pitch singularity, as the engine tests it
-    const float test = z * x - w * y;
-    const float yaw  = std::atan2(2.f * (w * z + x * y), 1.f - 2.f * (y * y + z * z)) * kRadToDeg;
+    // Where the turn takes the forward and the right axis.
+    const float forward[3] = {1.f - 2.f * (y * y + z * z), 2.f * (x * y + w * z), 2.f * (x * z - w * y)};
+    const float right[3]   = {2.f * (x * y - w * z), 1.f - 2.f * (x * x + z * z), 2.f * (y * z + w * x)};
+    const float pitch = std::atan2(forward[2], std::sqrt(forward[0] * forward[0] + forward[1] * forward[1]));
+    const float yaw   = std::atan2(forward[1], forward[0]);
+    // The roll is read against the right axis of the same heading with no roll, so straight up and down, where the
+    // heading is any, the two still make up the one orientation.
+    const float level[3] = {-std::sin(yaw), std::cos(yaw), 0.f};
+    const float above[3] = {-forward[2] * level[1], forward[2] * level[0],
+                            forward[0] * level[1] - forward[1] * level[0]};
     FRotator r;
-    if (test < -kThreshold) {
-        r.Pitch = -90.f; r.Yaw = yaw;
-        r.Roll  = NormalizeAxis(-yaw - 2.f * std::atan2(x, w) * kRadToDeg);
-    } else if (test > kThreshold) {
-        r.Pitch = 90.f; r.Yaw = yaw;
-        r.Roll  = NormalizeAxis(yaw - 2.f * std::atan2(x, w) * kRadToDeg);
-    } else {
-        r.Pitch = std::asin(2.f * test) * kRadToDeg;
-        r.Yaw   = yaw;
-        r.Roll  = std::atan2(-2.f * (w * x + y * z), 1.f - 2.f * (x * x + y * y)) * kRadToDeg;
-    }
+    r.Pitch = pitch / kDegToRad;
+    r.Yaw   = yaw / kDegToRad;
+    r.Roll  = std::atan2(-Dot(right, above), Dot(right, level)) / kDegToRad;
     return r;
 }
 

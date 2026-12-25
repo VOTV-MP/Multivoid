@@ -220,16 +220,24 @@ float Wrap(float d) {
     return d;
 }
 
-// UE's FRotator -> FQuat (Yaw about Z, Pitch about Y, Roll about X; degrees), as {x, y, z, w}.
+// An orientation in double: a float one leaves an angle near 0 uncertain by some hundredths of a degree.
 struct Quat {
     double x, y, z, w;
 };
 
+// The turn made by `b` and then by `a`.
+Quat Then(const Quat& a, const Quat& b) {
+    return {a.w * b.x + b.w * a.x + a.y * b.z - a.z * b.y, a.w * b.y + b.w * a.y + a.z * b.x - a.x * b.z,
+            a.w * b.z + b.w * a.z + a.x * b.y - a.y * b.x, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+
+// Yaw about Z, pitch about -Y, roll about -X, as ue_wrap::engine::RotatorToQuat; `pyr` is pitch, yaw, roll in degrees.
 Quat FromRot(const float* pyr) {
     const double k = 3.14159265358979323846 / 360.0;
-    const double sp = std::sin(pyr[0] * k), cp = std::cos(pyr[0] * k), sy = std::sin(pyr[1] * k), cy = std::cos(pyr[1] * k),
-                 sr = std::sin(pyr[2] * k), cr = std::cos(pyr[2] * k);
-    return {cr * sp * sy - sr * cp * cy, -cr * sp * cy - sr * cp * sy, cr * cp * sy - sr * sp * cy, cr * cp * cy + sr * sp * sy};
+    const Quat yaw{0, 0, std::sin(pyr[1] * k), std::cos(pyr[1] * k)};
+    const Quat pitch{0, -std::sin(pyr[0] * k), 0, std::cos(pyr[0] * k)};
+    const Quat roll{-std::sin(pyr[2] * k), 0, 0, std::cos(pyr[2] * k)};
+    return Then(Then(yaw, pitch), roll);
 }
 
 constexpr double kRad = 180.0 / 3.14159265358979323846;

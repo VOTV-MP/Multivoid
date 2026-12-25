@@ -2,7 +2,6 @@
 
 #include "coop/dev/rest_compare.h"
 
-#include "coop/props/prop_drive_rules.h"
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/core/log.h"
@@ -36,7 +35,7 @@ float Cm(const Pose& a, const Pose& b) {
     return std::sqrt(x * x + y * y + z * z);
 }
 
-float Deg(const Pose& a, const Pose& b) { return coop::prop_drive_rules::TurnDeg(a.rot, b.rot); }
+float Deg(const Pose& a, const Pose& b) { return ue_wrap::engine::RotatorAngleDeg(a.rot, b.rot); }
 
 bool Judge(const char* tag, const char* what, const Pose& host, const Pose& client, bool sayFail) {
     const float cm = Cm(host, client), deg = Deg(host, client);

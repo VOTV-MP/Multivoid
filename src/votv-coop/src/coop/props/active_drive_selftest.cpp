@@ -96,6 +96,30 @@ bool RunSlideSelftest() {
     const ue_wrap::FVector here{1.f, 2.f, 3.f};
     ok(WithinLerpEps(here, Rot{90.f, 30.f, 10.f}, here, Rot{90.f, 50.f, 30.f}), "one orientation at pitch 90 read as a turn");
     ok(!WithinLerpEps(here, Rot{0.f, 0.2f, 0.f}, here, Rot{}), "a 0.2 degree turn read as none");
+    // The conversions the slide turns by: each axis alone gives its known quaternion, and an orientation comes back as
+    // itself, at the poles too, where its yaw and roll are not unique.
+    const auto isQuat = [](const Rot& r, float x, float y, float z, float w) {
+        float q[4];
+        E::RotatorToQuat(r.Pitch, r.Yaw, r.Roll, q[0], q[1], q[2], q[3]);
+        const auto near = [](float a, float b) { return a - b < 1e-5f && b - a < 1e-5f; };
+        return near(q[0], x) && near(q[1], y) && near(q[2], z) && near(q[3], w);
+    };
+    constexpr float kHalf = 0.70710678f;  // the sine and the cosine of half a right angle
+    ok(isQuat({0.f, 90.f, 0.f}, 0.f, 0.f, kHalf, kHalf) && isQuat({90.f, 0.f, 0.f}, 0.f, -kHalf, 0.f, kHalf) &&
+           isQuat({0.f, 0.f, 90.f}, -kHalf, 0.f, 0.f, kHalf), "a right angle about one axis gave another quaternion");
+    ok(isQuat({10.f, 20.f, 30.f}, -0.2392983f, -0.1276794f, 0.1448781f, 0.9515485f), "pitch 10 yaw 20 roll 30 gave another quaternion");
+    bool same = true;
+    for (const Rot& r : {Rot{10.f, 20.f, 30.f}, Rot{-70.f, 170.f, -150.f}, Rot{90.f, 40.f, 10.f}, Rot{-90.f, 40.f, 10.f},
+                         Rot{89.99f, -120.f, 75.f}}) {
+        float q[4];
+        E::RotatorToQuat(r.Pitch, r.Yaw, r.Roll, q[0], q[1], q[2], q[3]);
+        same = same && E::RotatorAngleDeg(r, E::QuatToRotator(q[0], q[1], q[2], q[3])) < 0.05f;
+    }
+    ok(same, "an orientation did not come back from its quaternion");
+    // An axis is brought to its one name: the end of the range is 180, from either side.
+    using ue_wrap::NormalizeAxis;
+    ok(NormalizeAxis(-180.f) == 180.f && NormalizeAxis(180.f) == 180.f && NormalizeAxis(350.f) == -10.f &&
+           NormalizeAxis(-725.f) == -5.f, "an axis did not wrap into its range");
     if (pass == total) UE_LOGI("active_drive selftest: %d of %d passed", pass, total);
     return pass == total;
 }

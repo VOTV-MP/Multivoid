@@ -1151,7 +1151,7 @@ msgstr "Читы в этой игре выключены."
 
 #: src/coop/cheats/world_cheats.cpp
 msgid "Cheats are on in this game: for the host, and for the players the host allows."
-msgstr "В этой игре включены читы: для хоста и для тех, кому он их разрешит."
+msgstr "В этой игре включены читы: для хоста и для тех, кому он их разрешает."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Cheats players use"

@@ -34,7 +34,7 @@ void RunOnce() {
     static const bool kNickArbiterOk = coop::nickname_arbiter::RunNicknameArbiterSelftest();
     static const bool kNickSanitizerOk = coop::player_handshake::RunNicknameSanitizerSelftest();
     static const bool kNoveltyOk = coop::text::RunNoveltyLedgerSelftest();
-    static const bool kTurnDegOk = coop::prop_drive_rules::RunTurnDegSelftest();
+    static const bool kTurnOk = coop::prop_drive_rules::RunTurnSelftest();
     static const bool kKeepOk = coop::prop_record_claims::RunKeepSelftest();
     static const bool kSlideOk = coop::active_drive::RunSlideSelftest();
     // And a client's nail link: a copy waiting on its two ends links only when both have bound, which no live run can force
@@ -73,7 +73,7 @@ void RunOnce() {
     (void)kNickArbiterOk;
     (void)kNickSanitizerOk;
     (void)kNoveltyOk;
-    (void)kTurnDegOk;
+    (void)kTurnOk;
     (void)kKeepOk;
     (void)kSlideOk;
     (void)kNailLinkOk;

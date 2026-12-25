@@ -1,6 +1,5 @@
 // coop/props/body_push.cpp -- see coop/props/body_push.h.
 
-#include "coop/props/prop_drive_rules.h"
 #include "coop/props/body_push.h"
 
 #include "coop/config/config.h"
@@ -22,6 +21,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/walk_timer.h"
 #include "ue_wrap/devices/atv.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/world_identity.h"
 
@@ -248,7 +248,7 @@ void Tick(coop::net::Session& s, bool isHost) {
         }
         // The move is from an anchor, not from the last read: a prop slid at under 3 cm per read (a heavy one a pawn shoves)
         // would otherwise never be a push. The anchor follows a prop that no body is near and is re-set by each move read.
-        const bool moved = Dist2(loc, w.loc) > kMoveCm * kMoveCm || coop::prop_drive_rules::TurnDeg(rot, w.rot) > kTurnDeg;
+        const bool moved = Dist2(loc, w.loc) > kMoveCm * kMoveCm || ue_wrap::engine::RotatorAngleDeg(rot, w.rot) > kTurnDeg;
         const bool fell = moved && Fell(w.loc, loc);
         if (moved || BodyCm2(body, loc) > kTouchCm * kTouchCm) {
             w.loc = loc;

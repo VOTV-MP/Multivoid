@@ -4030,8 +4030,7 @@ static_assert(sizeof(ServerUpgradeCanonicalPayload) <= 256 - 20 - 8,
 
 // One page of the roach snapshot (RoachState): the full live set in array order, paged; pages of
 // one snapshot share seq. The client assembles the pages and applies by ordinal. A roach walks
-// walls and ceilings, so each entry carries its whole rotation, packed as UE's FRotator::CompressAxisToShort
-// packs one (65536 a turn).
+// walls and ceilings, so each entry carries its whole rotation, 65536 steps a turn on each axis.
 struct RoachStatePayload {
     uint32_t seq;         // 4 -- snapshot sequence (per-host monotonic)
     uint8_t  page;        // 1 -- 0-based page index
