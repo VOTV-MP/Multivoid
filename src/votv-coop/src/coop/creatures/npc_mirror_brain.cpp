@@ -403,8 +403,8 @@ void SetUpPresentation(void* actor, Origin origin) {
     if (!actor || !R::IsLive(actor) || !IsMarkedMirror(actor)) return;
     const Family* const family = ParkedFamilyOf(R::ClassOf(actor));
     const char* presentation = "none";
-    if (family && family->setUp)
-        presentation = family->setUp(actor, origin == Origin::Adopted) ? "set up" : "incomplete";
+    if (family && HasPresentation(*family))
+        presentation = Present(*family, actor, origin == Origin::Adopted) ? "set up" : "incomplete";
     UE_LOGI("npc_mirror_brain: %ls mirror brain off, presentation %s", R::ClassNameOf(actor).c_str(), presentation);
 }
 

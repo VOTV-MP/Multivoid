@@ -5,7 +5,6 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
@@ -20,14 +19,9 @@ namespace {
 namespace P = profile;
 namespace R = reflection;
 
-constexpr const wchar_t* kAnimClass = L"fossilhound_Skeleton_AnimBlueprint_C";
-
 R::InstanceOffset g_springArm{L"SpringArm"};
 R::InstanceOffset g_anim{L"anim"};
 R::InstanceOffset g_owner{L"owner"};  // on the AnimBP: the creature whose velocity it reads
-
-// EAttachmentRule::KeepRelative, which BeginPlay passes for all three rules.
-constexpr uint8_t kKeepRelative = 0;
 
 // A live object in the pointer slot `off` bytes into `base`, or null.
 void* LiveAt(void* base, size_t off) {
@@ -54,34 +48,14 @@ bool Failed(void* hound, const char* step) {
     return false;
 }
 
-// Mesh->K2_AttachToComponent(SpringArm, None, KeepRelative x3, true).
-bool AttachMesh(void* hound, void* mesh) {
-    const int32_t off = g_springArm.Of(hound);
-    void* arm = off >= 0 ? LiveAt(hound, static_cast<size_t>(off)) : nullptr;
-    void* fn = arm ? R::FindDispatchFunctionCached(R::ClassOf(mesh), L"K2_AttachToComponent") : nullptr;
-    ParamFrame f(fn);
-    if (!fn || !f.valid()) return false;
-    const R::FName none{};
-    f.Set<void*>(L"Parent", arm);
-    f.SetRaw(L"SocketName", &none, sizeof(none));
-    f.Set<uint8_t>(L"LocationRule", kKeepRelative);
-    f.Set<uint8_t>(L"RotationRule", kKeepRelative);
-    f.Set<uint8_t>(L"ScaleRule", kKeepRelative);
-    f.Set<bool>(L"bWeldSimulatedBodies", true);
-    return Call(mesh, f);
-}
-
-// this.anim = the mesh's animation instance, this.anim.owner = this, when that instance is the class's AnimBP.
-// A mesh with another animation blueprint is the game's own failed cast: nothing to write.
-bool WriteAnim(void* hound, void* mesh) {
-    void* anim = LiveAt(mesh, P::off::USkeletalMesh_AnimScriptInstance);
-    void* base = object_index::ClassByName(kAnimClass);
-    void* animCls = anim ? R::ClassOf(anim) : nullptr;
-    if (!animCls || !base || !R::IsDescendantOfAny(animCls, &base, 1)) return true;
+// this.anim.owner = this, when `anim` holds an instance: a mesh with another animation blueprint is the game's own
+// failed cast, and then `anim` stays empty and there is nothing to write.
+bool WriteAnimOwner(void* hound) {
     const int32_t animOff = g_anim.Of(hound);
+    void* anim = animOff >= 0 ? LiveAt(hound, static_cast<size_t>(animOff)) : nullptr;
+    if (!anim) return true;
     const int32_t ownerOff = g_owner.Of(anim);
-    if (animOff < 0 || ownerOff < 0) return false;
-    *reinterpret_cast<void**>(static_cast<uint8_t*>(hound) + animOff) = anim;
+    if (ownerOff < 0) return false;
     *reinterpret_cast<void**>(static_cast<uint8_t*>(anim) + ownerOff) = hound;
     return true;
 }
@@ -132,13 +106,7 @@ void* SpringArm(void* hound) {
 bool ApplyBeginPlayPresentation(void* hound, bool ownBeginPlayRan) {
     if (!hound || !R::IsLive(hound)) return false;
     bool ok = true;
-    void* mesh = LiveAt(hound, P::off::ACharacter_Mesh);
-    if (!mesh) {
-        ok = Failed(hound, "mesh");
-    } else {
-        if (!AttachMesh(hound, mesh)) ok = Failed(hound, "attach");
-        if (!WriteAnim(hound, mesh)) ok = Failed(hound, "anim");
-    }
+    if (!WriteAnimOwner(hound)) ok = Failed(hound, "anim");
     if (ownBeginPlayRan) {
         static bool sSaid = false;
         if (!sSaid) {

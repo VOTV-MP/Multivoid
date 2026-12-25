@@ -81,7 +81,7 @@ bool WriteAsset(void* mirror, const B::Family& family, const B::Look& look, void
     if (look.where != B::Look::Where::Mesh)
         return ue_wrap::field_io::WriteObjectProperty(target, look.property, asset);
     if (!ue_wrap::engine::SetSkeletalMesh(target, asset)) return false;
-    return !family.setUp || family.setUp(mirror, /*adopted=*/true);
+    return B::Present(family, mirror, /*adopted=*/true);
 }
 
 // The timeline a Timeline look names on `creature`; null when the class has no such member.

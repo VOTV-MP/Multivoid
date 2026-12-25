@@ -180,8 +180,6 @@ constexpr int32_t kEyer[] = {
     16,
 };
 
-bool SetUpZombie(void* actor, bool) { return ue_wrap::zombie::ApplyBeginPlayPresentation(actor); }
-
 // What the zombie family shows that each machine would pick for itself or never learn, in the order of writing: the
 // skin (the construction script picks one of `randomZombieSkin` on every machine), the gait the animation walks with,
 // the animation's `rise` and the climb out of the ground (before the hidden row, so the mesh is down when the copy
@@ -207,6 +205,9 @@ constexpr Look kHoundLooks[] = {
     {Look::Where::Actor, nullptr, Look::Kind::ActorSolid, 0, 1, nullptr},
     {Look::Where::Actor, nullptr, Look::Kind::ActorHidden, 0, 1, nullptr},
 };
+
+// The hound's BeginPlay hangs its mesh on the spring arm, all three rules KeepRelative.
+constexpr MeshParent kHoundMesh{L"SpringArm"};
 
 // [dev], for the drill alone: the per-viewer kicks left out for a twin whose own BeginPlay ran.
 uint32_t g_adoptedKickSkips = 0;
@@ -262,17 +263,18 @@ void ArmDeerFloor(coop::element::ElementId eid) {
 // nearness, each viewer's own) and for the lean of its body on the floor; the floor the tick reads is the pose drive's
 // to refresh.
 constexpr Family kFamilies[] = {
-    // class, graph, allowed, count, replayed, replayedCount, setUp, keepActorTick, onMirror, ownStates
-    {P::name::NpcClass_Zombie, &kRowZombie, kZombie, std::size(kZombie), nullptr, 0, &SetUpZombie, false, nullptr,
-     false, kZombieLooks, std::size(kZombieLooks)},
-    {L"npc_zombie_alienSummoner_C", &kRowSummoner, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr, false,
-     kZombieLooks, std::size(kZombieLooks)},
-    {L"npc_zombie_corpse_C", &kRowCorpse, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr, false, kZombieLooks,
-     std::size(kZombieLooks)},
-    {L"npc_zombie_skerfuro_C", &kRowSkerfuro, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr, false, kZombieLooks,
-     std::size(kZombieLooks)},
+    // class, graph, allowed, count, replayed, replayedCount, setUp, keepActorTick, onMirror, ownStates, looks,
+    // lookCount, meshParent, animClass
+    {P::name::NpcClass_Zombie, &kRowZombie, kZombie, std::size(kZombie), nullptr, 0, nullptr, false, nullptr,
+     false, kZombieLooks, std::size(kZombieLooks), {}, ue_wrap::zombie::kAnimClass},
+    {L"npc_zombie_alienSummoner_C", &kRowSummoner, nullptr, 0, nullptr, 0, nullptr, false, nullptr, false,
+     kZombieLooks, std::size(kZombieLooks), {}, ue_wrap::zombie::kAnimClass},
+    {L"npc_zombie_corpse_C", &kRowCorpse, nullptr, 0, nullptr, 0, nullptr, false, nullptr, false, kZombieLooks,
+     std::size(kZombieLooks), {}, ue_wrap::zombie::kAnimClass},
+    {L"npc_zombie_skerfuro_C", &kRowSkerfuro, nullptr, 0, nullptr, 0, nullptr, false, nullptr, false, kZombieLooks,
+     std::size(kZombieLooks), {}, ue_wrap::zombie::kAnimClass},
     {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), nullptr, 0, &SetUpFossilhound,
-     false, nullptr, false, kHoundLooks, std::size(kHoundLooks)},
+     false, nullptr, false, kHoundLooks, std::size(kHoundLooks), kHoundMesh, ue_wrap::fossilhound::kAnimClass},
     {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), kGeomOctaReplayed,
      std::size(kGeomOctaReplayed), nullptr, true, nullptr, true},
     {P::name::NpcClass_WispW, &kRowWispW, kWispW, std::size(kWispW), kWispWReplayed, std::size(kWispWReplayed), nullptr,
@@ -385,8 +387,20 @@ const Family* FamilyOfClass(void* cls) {
     return nullptr;
 }
 
+bool Present(const Family& family, void* actor, bool adopted) {
+    bool ran = true;
+    if (family.meshParent.component)
+        ran = ue_wrap::creature_body::AttachMesh(actor, family.meshParent.component, family.meshParent.rules);
+    if (family.animClass) ran = ue_wrap::creature_body::KeepAnim(actor, family.animClass) && ran;
+    if (family.setUp) ran = family.setUp(actor, adopted) && ran;
+    return ran;
+}
+
 void ParkMirror(void* actor, coop::element::ElementId eid) {
-    const Family* const family = FamilyOfClass(R::ClassOf(actor));
+    // A class with no row of its own takes the nearest parked row up its chain, as the graph watch and the set-up do.
+    void* const cls = R::ClassOf(actor);
+    const Family* family = FamilyOfClass(cls);
+    if (!family) family = ParkedFamilyOf(cls);
     if (family && family->keepActorTick)
         ue_wrap::puppet::DisableMovementTick(actor);
     else

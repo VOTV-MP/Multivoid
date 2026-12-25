@@ -2,7 +2,8 @@
 // A mirror is the creature's whole Blueprint running on a client: every body its BeginPlay armed (timers, delay
 // resumes, overlap and montage delegates, move callbacks) fires on the client's clock and acts there. The host's
 // copy decides; the pose stream moves the mirror. So a mirror of a parked class has its event graph refused
-// entry by entry but the few its family's row lists; the row's setUp shows what a refused BeginPlay would have.
+// entry by entry but the few its family's row lists; the row's presentation (the mesh's parent, the animation instance
+// kept and its setUp) shows what a refused BeginPlay would have.
 //   - FAMILIES (by class name, IsParkedClass; rows in npc_mirror_families.cpp): the zombie and every class below it,
 //     the fossilhound, the eight coloured wisps (only what a viewer sees runs), the Geom Octa (only its twelve
 //     decisions refused, relayed by coop/creatures/geom_octa_sync) and the night eyes' copies
@@ -59,7 +60,7 @@ void PrepareBirth(void* actor);
 enum class Origin : uint8_t { Spawned, Adopted };
 
 // After the mirror is installed: the presentation its class's BeginPlay set up and the refused graph no longer
-// does. On an adopted twin the zombie's setup is run again (it writes the same animation instance); only the hound's
+// does. On an adopted twin it is run again (the mesh and the animation instance are written the same); only the hound's
 // per-viewer loop is not kicked a second time, since its own BeginPlay started it. A no-op for an actor that is not a
 // marked mirror. A family with nothing to set up (the Octa, whose BeginPlay ran, and every coloured wisp but the fire
 // one) is said as `presentation none`. Game thread.

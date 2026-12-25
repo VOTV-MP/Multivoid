@@ -6,6 +6,7 @@
 
 #include "coop/creatures/creature_show_table.h"  // AssetKind
 #include "coop/element/element.h"                // ElementId
+#include "ue_wrap/actors/creature_body.h"        // AttachRules
 
 #include <cstddef>
 #include <cstdint>
@@ -39,6 +40,12 @@ struct Look {
 // The longest place a Timeline look carries, ms.
 inline constexpr int32_t kTimelineMaxMs = 600000;
 
+// Where a class's BeginPlay hangs its mesh: on the component its property `component` holds, by these rules.
+struct MeshParent {
+    const wchar_t* component = nullptr;  // null for a mesh that stays where its class put it
+    ue_wrap::creature_body::AttachRules rules{};
+};
+
 struct Family {
     const wchar_t* cls;
     // The fact row of the class's event graph; null for a class whose brain is not parked.
@@ -50,7 +57,8 @@ struct Family {
     // what they show, so the host sends none of it.
     const int32_t* replayed;
     size_t         replayedCount;
-    // Shows what the refused BeginPlay would have, false when a step did not run; null when there is nothing to show.
+    // Shows what the refused BeginPlay would have past the mesh's parent and `anim` (meshParent, animClass below),
+    // false when a step did not run; null when there is nothing more to show.
     // `adopted`: the mirror is a twin the client's own save loaded, whose BeginPlay ran whole (Origin::Adopted).
     bool (*setUp)(void* actor, bool adopted);
     // The install of a mirror, spawned or adopted, parks its actor tick unless the row keeps it; the movement tick is
@@ -63,7 +71,21 @@ struct Family {
     // The creature's look, at most kCreatureShowLooks values (coop/net/protocol.h); none for a family without one.
     const Look* looks = nullptr;
     size_t      lookCount = 0;
+    // The mesh's parent and the AnimBP kept in `anim`, both the class's BeginPlay's (ue_wrap/actors/creature_body);
+    // no component and null for a class whose BeginPlay sets neither.
+    MeshParent     meshParent{};
+    const wchar_t* animClass = nullptr;
 };
+
+// What the refused BeginPlay would have shown, set up on the mirror `actor` by its family's row, in its order: the
+// mesh's parent, the animation instance in `anim`, then the row's setUp. Every step runs; false when one did not.
+// `adopted` is setUp's. Game thread.
+bool Present(const Family& family, void* actor, bool adopted);
+
+// Whether the row has anything for Present to set up.
+inline bool HasPresentation(const Family& family) {
+    return family.meshParent.component || family.animClass || family.setUp;
+}
 
 inline constexpr size_t kFamilyCount = 17;
 extern const Family kFamilies[];  // kFamilyCount rows
@@ -88,9 +110,9 @@ const Family* ParkedFamilyOf(void* cls);
 // thread.
 const Family* FamilyOfClass(void* cls);
 
-// The install's park of `actor`, the mirror of element `eid`, by its class's row (a class with none has both ticks
-// parked): the movement tick, the actor tick unless the row keeps it, what the row arms, and the kerfur's timers.
-// Game thread.
+// The install's park of `actor`, the mirror of element `eid`, by its class's row, or else by the nearest parked row up
+// its chain (a class with neither has both ticks parked): the movement tick, the actor tick unless the row keeps it,
+// what the row arms, and the kerfur's timers. Game thread.
 void ParkMirror(void* actor, coop::element::ElementId eid);
 
 }  // namespace coop::npc_mirror_brain
