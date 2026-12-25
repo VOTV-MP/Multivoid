@@ -23,6 +23,10 @@ msgstr[0] "[[%1$d file, %2$s. It is downloaded again when a server shows it.]]"
 msgstr[1] "[[%1$d files, %2$s. They are downloaded again when a server shows them.]]"
 
 #, c-format
+msgid "%1$d of %2$d"
+msgstr "[[%1$d of %2$d]]"
+
+#, c-format
 msgid "%1$d/%2$d"
 msgstr "[[%1$d/%2$d]]"
 
@@ -311,6 +315,10 @@ msgid "%1$s, %2$d hidden by your filters"
 msgstr "[[%1$s, %2$d hidden by your filters]]"
 
 #, c-format
+msgid "%1$s, %2$d m:"
+msgstr "[[%1$s, %2$d m:]]"
+
+#, c-format
 msgid "%1$s, %2$s"
 msgstr "[[%1$s, %2$s]]"
 
@@ -321,6 +329,10 @@ msgstr "[[%1$s, %2$s and %3$s joined the game]]"
 #, c-format
 msgid "%1$s, and %2$d more"
 msgstr "[[%1$s, and %2$d more]]"
+
+#, c-format
+msgid "%1$s, everyone:"
+msgstr "[[%1$s, everyone:]]"
 
 #, c-format
 msgid "%1$s: %2$llu file to download, %3$s"
@@ -427,6 +439,10 @@ msgstr "[[%s (radio)]]"
 #, c-format
 msgid "%s (without passwords)"
 msgstr "[[%s (without passwords)]]"
+
+#, c-format
+msgid "%s The words do not show over the head."
+msgstr "[[%s The words do not show over the head.]]"
 
 #, c-format
 msgid "%s also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
@@ -544,6 +560,9 @@ msgstr "[[A box appears in the base; it explodes when you use it.]]"
 msgid "A box of cookies appears in the base."
 msgstr "[[A box of cookies appears in the base.]]"
 
+msgid "A channel's name cannot have [ ] < > : / in it."
+msgstr "[[A channel's name cannot have [ ] < > : / in it.]]"
+
 msgid "A crate with a vaccine and a note urging you to use it appears in the base."
 msgstr "[[A crate with a vaccine and a note urging you to use it appears in the base.]]"
 
@@ -578,6 +597,14 @@ msgid "A huge alien ship passes over and the whole world shakes."
 msgstr "[[A huge alien ship passes over and the whole world shakes.]]"
 
 #, c-format
+msgid "A line that starts with %1$s is heard by everyone."
+msgstr "[[A line that starts with %1$s is heard by everyone.]]"
+
+#, c-format
+msgid "A line that starts with %1$s is heard by players within %2$d m."
+msgstr "[[A line that starts with %1$s is heard by players within %2$d m.]]"
+
+#, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
 msgstr "[[A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it.]]"
 
@@ -589,6 +616,13 @@ msgstr "[[A notebook and a small camp with crates and food appear far from the b
 
 msgid "A picnic with empty shrimp packs and a heater appears far from the base."
 msgstr "[[A picnic with empty shrimp packs and a heater appears far from the base.]]"
+
+msgid "A plain line is heard by everyone."
+msgstr "[[A plain line is heard by everyone.]]"
+
+#, c-format
+msgid "A plain line is heard by players within %d m."
+msgstr "[[A plain line is heard by players within %d m.]]"
 
 msgid "A plant cannot be buried in a hole."
 msgstr "[[A plant cannot be buried in a hole.]]"
@@ -649,6 +683,9 @@ msgstr "[[Above or below the name, below hunger and sleep, or in one row with th
 
 msgid "Add"
 msgstr "[[Add]]"
+
+msgid "Add a channel"
+msgstr "[[Add a channel]]"
 
 msgid "Add or remove"
 msgstr "[[Add or remove]]"
@@ -879,11 +916,38 @@ msgstr "[[Changed co-op rules]]"
 msgid "Changed from the game's defaults: %s."
 msgstr "[[Changed from the game's defaults: %s.]]"
 
+#, c-format
+msgid "Channel %d has the name of another channel."
+msgstr "[[Channel %d has the name of another channel.]]"
+
+#, c-format
+msgid "Channel %d has the sign of another channel."
+msgstr "[[Channel %d has the sign of another channel.]]"
+
+#, c-format
+msgid "Channel %d is not right."
+msgstr "[[Channel %d is not right.]]"
+
+#, c-format
+msgid "Channel %d needs a name."
+msgstr "[[Channel %d needs a name.]]"
+
+#, c-format
+msgid "Channel %d needs a sign or a tab of its own, or nobody can write to it."
+msgstr "[[Channel %d needs a sign or a tab of its own, or nobody can write to it.]]"
+
+#, c-format
+msgid "Channel %d: from 1 to 1000 m."
+msgstr "[[Channel %d: from 1 to 1000 m.]]"
+
 msgid "Chat"
 msgstr "[[Chat]]"
 
 msgid "Chat bubble"
 msgstr "[[Chat bubble]]"
+
+msgid "Chat channels"
+msgstr "[[Chat channels]]"
 
 msgid "Chat text size"
 msgstr "[[Chat text size]]"
@@ -1175,6 +1239,9 @@ msgstr "[[Emoji: click one to add it, or type : and a name]]"
 msgid "Empty it before putting it in a shared container."
 msgstr "[[Empty it before putting it in a shared container.]]"
 
+msgid "Enter = send"
+msgstr "[[Enter = send]]"
+
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "[[Enter = send, Esc = close, Up/Down = history]]"
 
@@ -1189,6 +1256,9 @@ msgstr "[[Every server is left out by your filters]]"
 
 msgid "Everyone asleep"
 msgstr "[[Everyone asleep]]"
+
+msgid "Everyone:"
+msgstr "[[Everyone:]]"
 
 msgid "Fallen players look like the plush Kel"
 msgstr "[[Fallen players look like the plush Kel]]"
@@ -1649,6 +1719,9 @@ msgstr "[[Names as announced by the host]]"
 msgid "Names show when the host updates Multivoid"
 msgstr "[[Names show when the host updates Multivoid]]"
 
+msgid "Nearby, and everyone with !"
+msgstr "[[Nearby, and everyone with !]]"
+
 msgid "Needs a password"
 msgstr "[[Needs a password]]"
 
@@ -1786,6 +1859,9 @@ msgstr "[[Not removable right now]]"
 msgid "Not said"
 msgstr "[[Not said]]"
 
+msgid "Not sent: the host changed the chat. Up arrow brings your line back."
+msgstr "[[Not sent: the host changed the chat. Up arrow brings your line back.]]"
+
 msgid "Nothing"
 msgstr "[[Nothing]]"
 
@@ -1842,6 +1918,9 @@ msgstr "[[On: a player who falls down turns into the plush Kel, as in single pla
 
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "[[On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device.]]"
+
+msgid "One for everyone"
+msgstr "[[One for everyone]]"
 
 msgid "One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again."
 msgstr "[[One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again.]]"
@@ -1992,6 +2071,9 @@ msgstr "[[Players]]"
 msgid "Players (%1$d/%2$d)"
 msgstr "[[Players (%1$d/%2$d)]]"
 
+msgid "Players get this when you press Apply in Settings."
+msgstr "[[Players get this when you press Apply in Settings.]]"
+
 msgid "Players who don't have your skin see this one."
 msgstr "[[Players who don't have your skin see this one.]]"
 
@@ -2096,6 +2178,9 @@ msgstr "[[Remove]]"
 msgid "Remove with tool gun"
 msgstr "[[Remove with tool gun]]"
 
+msgid "Replace your own channels?"
+msgstr "[[Replace your own channels?]]"
+
 msgid "Report a bug"
 msgstr "[[Report a bug]]"
 
@@ -2123,6 +2208,9 @@ msgstr "[[Risk]]"
 msgid "Rocks are thrown at the base."
 msgstr "[[Rocks are thrown at the base.]]"
 
+msgid "Role play"
+msgstr "[[Role play]]"
+
 msgid "Rules of this world"
 msgstr "[[Rules of this world]]"
 
@@ -2134,6 +2222,9 @@ msgstr "[[Run it]]"
 
 msgid "Running the game"
 msgstr "[[Running the game]]"
+
+msgid "Russian and English"
+msgstr "[[Russian and English]]"
 
 msgid "Safe"
 msgstr "[[Safe]]"
@@ -2243,6 +2334,12 @@ msgstr "[[Session name]]"
 
 msgid "Set"
 msgstr "[[Set]]"
+
+msgid "Set by the host"
+msgstr "[[Set by the host]]"
+
+msgid "Set up..."
+msgstr "[[Set up...]]"
 
 msgid "Settings > Multiplayer: Connection > Custom server list"
 msgstr "[[Settings > Multiplayer: Connection > Custom server list]]"
@@ -2565,6 +2662,16 @@ msgstr "[[The ban file has entries this version cannot read, so bans made now la
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "[[The base power cuts out, then fluorescent tubes fall from above.]]"
 
+msgid "The chat's channels could not be saved."
+msgstr "[[The chat's channels could not be saved.]]"
+
+#, c-format
+msgid "The chat's file could not be read, so everyone hears everyone. The file is untouched: chat.json, row %d."
+msgstr "[[The chat's file could not be read, so everyone hears everyone. The file is untouched: chat.json, row %d.]]"
+
+msgid "The chat's file could not be read, so everyone hears everyone. The file is untouched: chat.json."
+msgstr "[[The chat's file could not be read, so everyone hears everyone. The file is untouched: chat.json.]]"
+
 msgid "The cheat menu works only for the host in co-op."
 msgstr "[[The cheat menu works only for the host in co-op.]]"
 
@@ -2646,6 +2753,12 @@ msgstr "[[The host can change these in Settings at any time.]]"
 
 msgid "The host cannot run that right now."
 msgstr "[[The host cannot run that right now.]]"
+
+msgid "The host changed the chat."
+msgstr "[[The host changed the chat.]]"
+
+msgid "The host changed the chat. Look who will hear this."
+msgstr "[[The host changed the chat. Look who will hear this.]]"
 
 msgid "The host changes these in Start game, before the world is loaded."
 msgstr "[[The host changes these in Start game, before the world is loaded.]]"
@@ -2935,6 +3048,22 @@ msgstr "[[The server list refused to list this game (%s).]]"
 
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "[[The sky goes pitch black, then comes back with a black hole in it.]]"
+
+#, c-format
+msgid "The tab \"%1$s\" is heard by everyone."
+msgstr "[[The tab \"%1$s\" is heard by everyone.]]"
+
+#, c-format
+msgid "The tab \"%1$s\" is heard by players within %2$d m."
+msgstr "[[The tab \"%1$s\" is heard by players within %2$d m.]]"
+
+#, c-format
+msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by everyone."
+msgstr "[[The tab \"%1$s\", and a line that starts with %2$s, is heard by everyone.]]"
+
+#, c-format
+msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by players within %3$d m."
+msgstr "[[The tab \"%1$s\", and a line that starts with %2$s, is heard by players within %3$d m.]]"
 
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
 msgstr "[[The treehouse in the far forest jumps to building stage 1 of 6.]]"
@@ -3300,6 +3429,9 @@ msgstr "[[What %s may do in your game]]"
 msgid "What happened"
 msgstr "[[What happened]]"
 
+msgid "What players see"
+msgstr "[[What players see]]"
+
 msgid "What they write in the chat, over the plate."
 msgstr "[[What they write in the chat, over the plate.]]"
 
@@ -3356,6 +3488,9 @@ msgstr "[[White to red, always red, or green to red.]]"
 
 msgid "White-red"
 msgstr "[[White-red]]"
+
+msgid "Who hears what players write in the chat."
+msgstr "[[Who hears what players write in the chat.]]"
 
 msgid "Who may join"
 msgstr "[[Who may join]]"
@@ -3535,6 +3670,14 @@ msgid "You may: %s."
 msgstr "[[You may: %s.]]"
 
 #, c-format
+msgid "You see nobody within %1$d m. To reach everyone, start with %2$s"
+msgstr "[[You see nobody within %1$d m. To reach everyone, start with %2$s]]"
+
+#, c-format
+msgid "You see nobody within %d m."
+msgstr "[[You see nobody within %d m.]]"
+
+#, c-format
 msgid "You unbanned %s."
 msgstr "[[You unbanned %s.]]"
 
@@ -3620,6 +3763,12 @@ msgstr "[[Your mod build differs from the host's.]]"
 msgid "Your name"
 msgstr "[[Your name]]"
 
+msgid "Your own"
+msgstr "[[Your own]]"
+
+msgid "Your own channels: names, who hears each, tabs."
+msgstr "[[Your own channels: names, who hears each, tabs.]]"
+
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "[[Your own pictures are not shared: pick one from the host's.]]"
 
@@ -3679,6 +3828,9 @@ msgstr "[[another program]]"
 msgid "any day"
 msgstr "[[any day]]"
 
+msgid "anywhere"
+msgstr "[[anywhere]]"
+
 msgid "ban players"
 msgstr "[[ban players]]"
 
@@ -3693,6 +3845,9 @@ msgstr "[[change things with the tool gun]]"
 
 msgid "chat"
 msgstr "[[chat]]"
+
+msgid "come here, look at this"
+msgstr "[[come here, look at this]]"
 
 msgid "could not be read"
 msgstr "[[could not be read]]"
@@ -3812,6 +3967,9 @@ msgstr "[[no microphone]]"
 msgid "not available yet"
 msgstr "[[not available yet]]"
 
+msgid "not needed"
+msgstr "[[not needed]]"
+
 msgid "not present"
 msgstr "[[not present]]"
 
@@ -3820,6 +3978,9 @@ msgstr "[[not refused]]"
 
 msgid "not set"
 msgstr "[[not set]]"
+
+msgid "on my way"
+msgstr "[[on my way]]"
 
 msgid "other version"
 msgstr "[[other version]]"
@@ -3870,6 +4031,9 @@ msgstr "[[teleport to players]]"
 
 msgid "the cheat menu"
 msgstr "[[the cheat menu]]"
+
+msgid "the drone is here"
+msgstr "[[the drone is here]]"
 
 msgid "the free camera"
 msgstr "[[the free camera]]"
@@ -3940,6 +4104,14 @@ msgid "yourself"
 msgstr "[[yourself]]"
 
 msgctxt "button"
+msgid "Cancel"
+msgstr "[[Cancel]]"
+
+msgctxt "button"
+msgid "Done"
+msgstr "[[Done]]"
+
+msgctxt "button"
 msgid "Game settings"
 msgstr "[[Game settings]]"
 
@@ -3964,8 +4136,72 @@ msgid "Mute"
 msgstr "[[Mute]]"
 
 msgctxt "button"
+msgid "Replace"
+msgstr "[[Replace]]"
+
+msgctxt "button"
 msgid "Turn on"
 msgstr "[[Turn on]]"
+
+msgctxt "chat channel"
+msgid "Everyone"
+msgstr "[[Everyone]]"
+
+msgctxt "chat channel"
+msgid "Nearby"
+msgstr "[[Nearby]]"
+
+msgctxt "chat channel"
+msgid "Out of character"
+msgstr "[[Out of character]]"
+
+msgctxt "chat editor"
+msgid "Up"
+msgstr "[[Up]]"
+
+msgctxt "chat editor"
+msgid "m"
+msgstr "[[m]]"
+
+msgctxt "chat editor column"
+msgid "First sign"
+msgstr "[[First sign]]"
+
+msgctxt "chat editor column"
+msgid "How far"
+msgstr "[[How far]]"
+
+msgctxt "chat editor column"
+msgid "Name"
+msgstr "[[Name]]"
+
+msgctxt "chat editor column"
+msgid "Over the head"
+msgstr "[[Over the head]]"
+
+msgctxt "chat editor column"
+msgid "Own tab"
+msgstr "[[Own tab]]"
+
+msgctxt "chat editor column"
+msgid "Who hears"
+msgstr "[[Who hears]]"
+
+msgctxt "chat hearers"
+msgid "Everyone"
+msgstr "[[Everyone]]"
+
+msgctxt "chat hearers"
+msgid "Nearby"
+msgstr "[[Nearby]]"
+
+msgctxt "chat sign"
+msgid "none"
+msgstr "[[none]]"
+
+msgctxt "chat tab"
+msgid "main"
+msgstr "[[main]]"
 
 msgctxt "downloaded files"
 msgid "Clear"
@@ -4103,6 +4339,10 @@ msgstr "[[off]]"
 msgctxt "setting_value"
 msgid "on"
 msgstr "[[on]]"
+
+msgctxt "settings row"
+msgid "Chat"
+msgstr "[[Chat]]"
 
 msgctxt "settings section"
 msgid "Co-op rules"

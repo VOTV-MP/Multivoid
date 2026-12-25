@@ -1,7 +1,8 @@
 // ui/mod_settings/mod_settings_staged.cpp -- the store of the staged values: what each settings row's widget changed to and the
-// config does not hold yet. It calls none of the folder, so the stage, the state pass and a section's own state all read it. Game
-// thread.
+// config does not hold yet. Of the folder it calls only the chat rows' own drop, so the stage, the state pass and a
+// section's own state all read it. Game thread.
 
+#include "mod_settings_chat.h"
 #include "mod_settings_detail.h"
 
 #include <string>
@@ -51,8 +52,12 @@ void DropStaged(size_t i) {
     g_pending[i].was.clear();
 }
 
-void DropStage() {
-    for (size_t i = 0; i < kEntryCount; ++i) DropStaged(i);
+void DropStageBut(size_t kept) {
+    for (size_t i = 0; i < kEntryCount; ++i)
+        if (i != kept) DropStaged(i);
+    if (kept >= kEntryCount) chat_setting::DropPending();   // the only row ever kept is the one that holds it
 }
+
+void DropStage() { DropStageBut(kEntryCount); }
 
 }  // namespace ui::mod_settings::detail

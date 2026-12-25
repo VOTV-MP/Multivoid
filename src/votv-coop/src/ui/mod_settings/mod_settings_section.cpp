@@ -116,15 +116,6 @@ bool CloneSectionHeader(void* owner, const wchar_t* donorMember, void* area, voi
 
 bool g_actsStage = false;   // the dev red arm: a press stages a value for the act
 
-// The place in the table of the act, fact or meter named `ident`, kEntryCount when there is none.
-size_t EntryNamed(const char* ident) {
-    size_t n = 0;
-    const Entry* entries = Entries(n);
-    size_t i = 0;
-    while (i < n && (HasValue(entries[i]) || std::strcmp(entries[i].ident, ident) != 0)) ++i;
-    return i;
-}
-
 // An act's button was pressed: the entry whose control it is runs its act.
 void OnActionClick(void* widget, void* /*params*/) {
     size_t n = 0;
@@ -363,6 +354,7 @@ void FillCombo(size_t i, const Entry& e, void* ctl, const std::string& token) {
         if (o.token == token) current = o.label;
     }
     if (known || !token.empty()) calls::SetString(ctl, L"ComboBoxString", L"SetSelectedOption", L"Option", current.c_str());
+    DescribeShown(i, token);
 }
 
 // One standing row's words written again: its name and description, an act's button, a combo's choices, a fact's value and the
@@ -388,10 +380,31 @@ void RelabelEntry(size_t i, const Entry& e) {
 
 }  // namespace
 
+size_t EntryNamed(const char* ident) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    size_t i = 0;
+    while (i < n && (!entries[i].ident || std::strcmp(entries[i].ident, ident) != 0)) ++i;
+    return i;
+}
+
+void DescribeShown(size_t i, const std::string& token) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    void* const row = i < n ? Sec().row[i].Get() : nullptr;
+    if (!row) return;
+    for (const Option& o : g_options[i]) {
+        if (o.token != token || o.about.empty()) continue;
+        if (!FIO::WriteTextProperty(row, L"description", (Wide(l10n::T(entries[i].desc)) + o.about).c_str()))
+            UE_LOGW("%s: the row %s's description could not be written", kTag, NameOf(entries[i]));
+        return;
+    }
+}
+
 std::wstring LabelOf(const Entry& e) {
     size_t n = 0;
     const size_t i = static_cast<size_t>(&e - Entries(n));
-    std::wstring label = Wide(l10n::T(e.label));
+    std::wstring label = Wide(e.labelCtx ? l10n::Tc(e.labelCtx, e.label) : l10n::T(e.label));
     if (i >= n) return label;
     const Section& sec = Sec();
     if (sec.everyone[i]) label += L" " + Wide(l10n::T(host_rows::ForEveryoneWords()));
@@ -700,7 +713,7 @@ std::vector<LiveRow> DevRows() {
     out.reserve(n);
     for (size_t i = 0; i < n; ++i) {
         void* const slot = detail::Sec().row[i].Get();
-        if (!slot || !detail::HasValue(entries[i])) continue;   // DevRows' judges are of values
+        if (!slot || !entries[i].row) continue;   // DevRows' judges are of the config rows' values
         const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(slot);
         const std::optional<bool> enabled = ue_wrap::umg::WidgetIsEnabled(detail::Sec().ctl[i].Get());
         out.push_back({entries[i].row, i, vis && *vis != 1 && *vis != 2, enabled && *enabled});   // ESlateVisibility Collapsed, Hidden

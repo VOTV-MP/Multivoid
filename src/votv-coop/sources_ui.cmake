@@ -37,6 +37,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/mod_settings/mod_settings_binds_keys.cpp
     src/ui/mod_settings/mod_settings_binds_rows.cpp
     src/ui/mod_settings/mod_settings_calls.cpp
+    src/ui/mod_settings/mod_settings_chat.cpp
     src/ui/mod_settings/mod_settings_cheats.cpp
     src/ui/mod_settings/mod_settings_combo_width.cpp
     src/ui/mod_settings/mod_settings_objects.cpp
@@ -91,6 +92,9 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/chat/chat_tab_strip.cpp
     src/ui/chat/chat_suggest.cpp
     src/ui/chat/chat_emoji_grid.cpp
+    src/ui/chat/chat_editor.cpp
+    src/ui/chat/chat_editor_rows.cpp
+    src/ui/chat/chat_editor_preview.cpp
     src/ui/game_icons.cpp
     src/ui/nameplate_compose.cpp
     src/ui/nameplate_heart.cpp

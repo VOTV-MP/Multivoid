@@ -6,7 +6,7 @@ reads into a throwaway tree, requires the gate to PASS it, and then breaks one t
 control line removed, a line for a row that is no server rule, a line written twice, a new labelled
 server rule with no line, an unlabelled server rule that must NOT be asked for a line, a Settings
 place with no line, a line for a row with no place, a product row that says no place, and a fact or meter
-line named as a row (an act or meter line with a name of its own must stay GREEN). Every
+line named as a row (an act, meter or outside-the-config rule line with a name of its own must stay GREEN). Every
 mutant must turn the gate RED for the reason it is about (the unlabelled rule must stay GREEN).
 
 Each tree has its own folder under the work directory and is written afresh on every run.
@@ -85,8 +85,14 @@ def extra_mutants():
     fact = "MS_INFO(nick_color, kProfile, \"x\", \"x\", drill_read)\n"
     meter = "MS_METER(drill_meter, kProfile, \"x\", \"x\", 0.0, 1.0, drill_read, drill_shown)\n"
     meter_as_row = "MS_METER(nick_color, kProfile, \"x\", \"x\", 0.0, 1.0, drill_read, drill_shown)\n"
-    named = "nick_color: an MS_ACTION, MS_INFO or MS_METER line named as a config row"
+    owned = "MS_SERVER_OWNED(drill_owned, kProfile, \"x\", \"x\", drill_options, drill_read, drill_write)\n"
+    owned_as_row = "MS_SERVER_OWNED(nick_color, kProfile, \"x\", \"x\", drill_options, drill_read, drill_write)\n"
+    server_act = "MS_SERVER_ACTION(drill_server_act, kProfile, \"x\", \"x\", \"x\", drill_press)\n"
+    named = "nick_color: a line of no config row"
     return [("an act line needs no place", gate.TABLE, act, 0, "PASS"),
+            ("a rule kept outside the config needs no place", gate.TABLE, owned, 0, "PASS"),
+            ("a rule kept outside the config named as a row", gate.TABLE, owned_as_row, 1, named),
+            ("an act of the host's needs no place", gate.TABLE, server_act, 0, "PASS"),
             ("a fact line named as a row", gate.TABLE, fact, 1, named),
             ("a meter line needs no place", gate.TABLE, meter, 0, "PASS"),
             ("a meter line named as a row", gate.TABLE, meter_as_row, 1, named),

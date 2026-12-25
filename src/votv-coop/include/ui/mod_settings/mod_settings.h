@@ -23,6 +23,8 @@
 #include <string>   // tokens
 #include <vector>
 
+namespace coop::chat_channels { struct Table; }
+
 namespace ui::mod_settings {
 
 // Once per pump frame tail: registers the observers until all are (once a second, at most 300 times), and reads the meter rows
@@ -84,8 +86,9 @@ bool CheatRowShown(const coop::config_registry::Row* row, bool cheatsOn);
 
 // ---- for the drill ----
 
-// Runs the settings screen's Back as its button does (the bound event), on the screen the sections stand in. False when no screen
-// is built or the call was refused.
+// Runs the settings screen's Apply or Back as its button does (the bound event), on the screen the sections stand in. False when
+// no screen is built or the call was refused.
+bool DevPressApply();
 bool DevPressBack();
 
 enum class WatchState { Pending, Live, Dead };
@@ -233,13 +236,21 @@ void  DevNameplateGateOff(bool off);
 // The staged values are dropped and every widget is set from the config again, as the screen opening does.
 void  DevDropStage();
 
-// ---- the acts, the facts and the meters, for the drill ----
+// ---- the acts, the facts, the meters and the rules kept outside the config, for the drill ----
 
-// The control and the slot widget of the act, fact or meter named `ident` (its identifier in the table), or null.
+// The control and the slot widget of the entry named `ident` (its identifier in the table), or null.
 void* NamedControl(const char* ident);
 void* NamedRow(const char* ident);
-// Whether something is staged for it, which none of them ever has.
+// Whether something is staged for it, which only a rule ever has, and the staged token, false when nothing is.
 bool  NamedStaged(const char* ident);
+bool  NamedStagedToken(const char* ident, std::string& token);
+// What a rule's widget holds as its token, and a player's pick of `token` on it; false when unread or absent.
+bool  NamedWidgetValue(const char* ident, std::string& token);
+bool  DevPickNamed(const char* ident, const std::string& token);
+// The chat's own channels are staged, as Your own, for the next Apply.
+void  StageOwnChannels(const coop::chat_channels::Table& table);
+// Dev: while on, Apply takes the chat's choice and writes nothing (the chat arm's red).
+void  DevChatWriteOff(bool off);
 // Dev: while on, an act's press stages a value for it, as a row with a value does (the headers arm's red).
 void  DevActsStage(bool on);
 // Dev: while on, a meter's row stands whatever its own rule says; applied at the next state pass (the headers arm's red).

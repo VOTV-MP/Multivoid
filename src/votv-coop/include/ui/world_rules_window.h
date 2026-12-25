@@ -1,8 +1,9 @@
 // ui/world_rules_window.h -- "Rules of this world": the window the pause menu's Players page opens for every player. On the
-// left the co-op rules (the host's replicated server settings, in the Settings section's order and words); on the right the
+// left the co-op rules (the host's replicated server settings, in the Settings section's order and words) and under them a
+// line for the chat's channels; on the right the
 // game's own world rules, shown by the game's own list with its controls disabled, the mode, and which rules differ from the
 // game's defaults. Hovering a line of either says what it does in the strip under the list. It reads and writes nothing.
-// The co-op values follow the host's changes while the window is open; the world rules are read once each time it opens,
+// The co-op values and the chat's line follow the host's changes while the window is open; the world rules are read once each time it opens,
 // since nothing changes them in a running world. Game thread.
 
 #pragma once
@@ -48,6 +49,8 @@ struct CoopLine {
     void* value = nullptr;
 };
 const std::vector<CoopLine>& DevCoopLines();
+// The chat's line, which is no setting (its `row` is null); null while the window is closed.
+const CoopLine* DevChatLine();
 
 // The drill's reds, each a switch on one production path (probes are exempt from RULE 2): the list is not loaded with
 // the running rules; the changed line compares the running rules with themselves.

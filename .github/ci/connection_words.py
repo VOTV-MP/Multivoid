@@ -28,7 +28,7 @@ table, never from a list here: a new section is covered the day it is added. The
   - an old header or path: "Settings > Multiplayer" without a colon, "Settings > Voice chat", "Settings > Profile",
     "under Voice chat", "under Profile", "under Multiplayer" without a colon, "Multiplayer interface", "Multiplayer voice";
   - a path "Settings > Multiplayer: X > Y" whose Y is no row that stands in section X. A section's rows are its MS_* lines:
-    a line's own label, or for a host's row (MS_SERVER_*) the CFG_LABEL of its registry row.
+    a line's own label, or for a host's row of a config row (MS_SERVER_CHECK and its sisters) the CFG_LABEL of that row.
 
 Those are scanned in every msgid, every player doc above, the docs that send a player to a section (SECTION_DOCS) and the
 string literals of every config_registry_rows*.inc (the help text a player reads). A text is read as one line with its
@@ -107,9 +107,10 @@ SECTION_HEADER = re.compile(r'^\s*MS_SECTION\(\s*\w+\s*,\s*L10N_MARK_C\(\s*"sett
 # registry's) and the registry's labels.
 SECTION_ID = re.compile(r'^\s*MS_SECTION\(\s*(\w+)\s*,\s*L10N_MARK_C\(\s*"settings section"\s*,\s*"((?:[^"\\]|\\.)*)"',
                         re.MULTILINE)
-OWN_ROW = re.compile(r'^MS_(?!SECTION\b|SERVER_)\w+\(\s*\w+\s*,\s*(\w+)\s*,\s*L10N_MARK\(\s*"((?:[^"\\]|\\.)*)"',
-                     re.MULTILINE)
-HOST_ROW = re.compile(r"^MS_SERVER_\w+\(\s*(\w+)\s*,\s*(\w+)\b", re.MULTILINE)
+# A label is marked plain, or, for an owned row, in the "settings row" context.
+OWN_ROW = re.compile(r'^MS_(?!SECTION\b|SERVER_(?!OWNED\b|ACTION\b))\w+\(\s*\w+\s*,\s*(\w+)\s*,\s*'
+                     r'(?:L10N_MARK\(|L10N_MARK_C\(\s*"settings row"\s*,)\s*"((?:[^"\\]|\\.)*)"', re.MULTILINE)
+HOST_ROW = re.compile(r"^MS_SERVER_(?!OWNED\b|ACTION\b)\w+\(\s*(\w+)\s*,\s*(\w+)\b", re.MULTILINE)
 CFG_LABEL = re.compile(r'CFG_LABEL\(\s*(\w+)\s*,\s*L10N_MARK\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*\)')
 BINDS_HEADER = re.compile(r'constexpr\s+const\s+char\s*\*\s*kHeader\s*=\s*L10N_MARK\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*;')
 
@@ -441,6 +442,11 @@ def selftest_sections():
     got = [w for w, _ in literal_hits("s", split, n)]
     if got != ["s:1"]:
         print("connection_words selftest: a name split over two literals read as %r, expected s:1" % got)
+        ok = False
+    owned = ('MS_SECTION(kA, L10N_MARK_C("settings section", "Multiplayer: Profile"))\n'
+             'MS_SERVER_OWNED(x, kA, L10N_MARK_C("settings row", "Your name"), L10N_MARK("d"), o, r, w)\n')
+    if section_rows(owned, ()) != {"Profile": ("Your name",)}:
+        print("connection_words selftest: an owned row's label in its context is not read: %r" % section_rows(owned, ()))
         ok = False
     macro = '#define MS_SECTION(id, header)\n//   MS_SECTION(id, header)   a section\n'
     good = macro + 'MS_SECTION(kA, L10N_MARK_C("settings section", "Profile"))\nMS_CHECK(x)\n'

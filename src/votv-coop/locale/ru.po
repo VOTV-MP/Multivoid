@@ -26,6 +26,11 @@ msgstr[0] "%1$d файл, %2$s. Когда сервер покажет это с
 msgstr[1] "%1$d файла, %2$s. Когда сервер покажет это снова, всё скачается заново."
 msgstr[2] "%1$d файлов, %2$s. Когда сервер покажет это снова, всё скачается заново."
 
+#: src/ui/chat/chat_editor_rows.cpp
+#, c-format
+msgid "%1$d of %2$d"
+msgstr "%1$d из %2$d"
+
 #: src/ui/server_browser_table.cpp
 #, c-format
 msgid "%1$d/%2$d"
@@ -388,6 +393,11 @@ msgstr "%1$s%2$s  -- вам нужно обновиться"
 msgid "%1$s, %2$d hidden by your filters"
 msgstr "%1$s, скрыто вашими фильтрами: %2$d"
 
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "%1$s, %2$d m:"
+msgstr "%1$s, %2$d м:"
+
 #: src/coop/permissions/rights_told.cpp
 #, c-format
 msgid "%1$s, %2$s"
@@ -402,6 +412,11 @@ msgstr "%1$s, %2$s и %3$s присоединились к игре"
 #, c-format
 msgid "%1$s, and %2$d more"
 msgstr "%1$s и ещё %2$d"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "%1$s, everyone:"
+msgstr "%1$s, всем:"
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
@@ -538,6 +553,11 @@ msgstr "%s (по рации)"
 #, c-format
 msgid "%s (without passwords)"
 msgstr "%s (без паролей)"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "%s The words do not show over the head."
+msgstr "%s Над головой текст не виден."
 
 # draft before the English changed: "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed." -> "HOME тоже включает и выключает. WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстрее, колесо меняет скорость."
 #: src/ui/host_tools/host_tools_myself.cpp
@@ -691,6 +711,10 @@ msgstr "На базе появляется коробка; при использ
 msgid "A box of cookies appears in the base."
 msgstr "На базе появляется коробка печенья."
 
+#: src/coop/comms/chat_words.cpp
+msgid "A channel's name cannot have [ ] < > : / in it."
+msgstr "В названии канала нельзя использовать [ ] < > : /"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A crate with a vaccine and a note urging you to use it appears in the base."
 msgstr "На базе появляется ящик с вакциной и запиской, настойчиво предлагающей её применить."
@@ -735,6 +759,16 @@ msgstr "В решётке на базе открывается дыра в ст�
 msgid "A huge alien ship passes over and the whole world shakes."
 msgstr "Над вами пролетает огромный инопланетный корабль, и весь мир трясётся."
 
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "A line that starts with %1$s is heard by everyone."
+msgstr "Сообщение с %1$s в начале слышат все."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "A line that starts with %1$s is heard by players within %2$d m."
+msgstr "Сообщение с %1$s в начале слышат игроки не дальше %2$d м."
+
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
@@ -751,6 +785,15 @@ msgstr "Далеко от базы появляются блокнот и неб
 #: src/coop/dev/event_trigger.cpp
 msgid "A picnic with empty shrimp packs and a heater appears far from the base."
 msgstr "Далеко от базы появляется пикник с пустыми упаковками креветок и обогревателем."
+
+#: src/coop/comms/chat_words.cpp
+msgid "A plain line is heard by everyone."
+msgstr "Обычное сообщение слышат все."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "A plain line is heard by players within %d m."
+msgstr "Обычное сообщение слышат игроки не дальше %d м."
 
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "A plant cannot be buried in a hole."
@@ -831,6 +874,10 @@ msgstr "Над именем или под ним, под сытостью и б�
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Add"
 msgstr "Добавить"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgid "Add a channel"
+msgstr "Добавить канал"
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Add or remove"
@@ -976,7 +1023,7 @@ msgstr "Автоматически"
 msgid "Away mark"
 msgstr "Значок «отвлёкся»"
 
-#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "Назад"
 
@@ -1134,6 +1181,36 @@ msgstr "Изменение правил коопа"
 msgid "Changed from the game's defaults: %s."
 msgstr "Изменено относительно значений игры по умолчанию: %s."
 
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d has the name of another channel."
+msgstr "Канал %d: это название занято другим каналом."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d has the sign of another channel."
+msgstr "Канал %d: этот символ занят другим каналом."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d is not right."
+msgstr "Канал %d настроен неправильно."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d needs a name."
+msgstr "Канал %d: введите название."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d needs a sign or a tab of its own, or nobody can write to it."
+msgstr "Канал %d: задайте символ или вкладку, иначе в него никто не напишет."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d: from 1 to 1000 m."
+msgstr "Канал %d: дальность от 1 до 1000 м."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Chat"
 msgstr "В чате"
@@ -1141,6 +1218,10 @@ msgstr "В чате"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Chat bubble"
 msgstr "Облачко чата"
+
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/chat/chat_editor.cpp
+msgid "Chat channels"
+msgstr "Каналы чата"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Chat text size"
@@ -1527,6 +1608,10 @@ msgid "Empty it before putting it in a shared container."
 msgstr "Опустошите его, прежде чем класть в общий контейнер."
 
 #: src/ui/chat/chat_bar.cpp
+msgid "Enter = send"
+msgstr "Enter = отправить"
+
+#: src/ui/chat/chat_bar.cpp
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "Enter = отправить, Esc = закрыть, Вверх/Вниз = история"
 
@@ -1545,6 +1630,10 @@ msgstr "Ваши фильтры скрывают все серверы"
 #: src/coop/config/setting_words.cpp
 msgid "Everyone asleep"
 msgstr "Спят все"
+
+#: src/coop/comms/chat_words.cpp
+msgid "Everyone:"
+msgstr "Всем:"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Fallen players look like the plush Kel"
@@ -2155,6 +2244,10 @@ msgstr "Имена по данным хоста"
 msgid "Names show when the host updates Multivoid"
 msgstr "Имена появятся, когда хост обновит Multivoid"
 
+#: src/coop/comms/chat_words.cpp
+msgid "Nearby, and everyone with !"
+msgstr "Рядом, с «!» всем"
+
 #: src/ui/server_browser_pane.cpp
 msgid "Needs a password"
 msgstr "Нужен пароль"
@@ -2337,6 +2430,10 @@ msgstr "Сейчас нельзя удалить"
 msgid "Not said"
 msgstr "Не указано"
 
+#: src/coop/comms/chat_words.cpp
+msgid "Not sent: the host changed the chat. Up arrow brings your line back."
+msgstr "Не отправлено: хост сменил каналы чата. Стрелка вверх вернёт ваш текст."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Nothing"
 msgstr "Ничего"
@@ -2410,6 +2507,10 @@ msgstr "Вкл.: упавший игрок превращается в плюш�
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "Вкл.: голос слышен оттуда, где стоит игрок, и игровая видеокамера его записывает. Выкл.: голоса можно вывести на отдельное устройство."
+
+#: src/coop/comms/chat_words.cpp
+msgid "One for everyone"
+msgstr "Один общий"
 
 #: src/coop/items/player_profile_notices.cpp
 msgid "One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again."
@@ -2607,6 +2708,10 @@ msgstr "Игроки"
 msgid "Players (%1$d/%2$d)"
 msgstr "Игроки (%1$d/%2$d)"
 
+#: src/ui/chat/chat_editor.cpp
+msgid "Players get this when you press Apply in Settings."
+msgstr "Игроки увидят это, когда вы нажмёте «Применить» в настройках."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Players who don't have your skin see this one."
 msgstr "Его видят игроки, у которых нет вашего скина."
@@ -2745,6 +2850,10 @@ msgstr "Удалить"
 msgid "Remove with tool gun"
 msgstr "Удалять тулганом"
 
+#: src/ui/chat/chat_editor.cpp
+msgid "Replace your own channels?"
+msgstr "Заменить ваши каналы?"
+
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
 msgid "Report a bug"
 msgstr "Сообщить об ошибке"
@@ -2781,6 +2890,10 @@ msgstr "Риск"
 msgid "Rocks are thrown at the base."
 msgstr "В базу кидают камни."
 
+#: src/coop/comms/chat_words.cpp
+msgid "Role play"
+msgstr "Ролевая игра"
+
 #: src/ui/world_rules_window.cpp
 msgid "Rules of this world"
 msgstr "Правила этого мира"
@@ -2796,6 +2909,10 @@ msgstr "Запустить"
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Running the game"
 msgstr "Ведение игры"
+
+#: src/coop/comms/chat_words.cpp
+msgid "Russian and English"
+msgstr "Русский и английский"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Safe"
@@ -2940,6 +3057,14 @@ msgstr "Название сессии"
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Set"
 msgstr "Задать"
+
+#: src/ui/world_rules_window.cpp
+msgid "Set by the host"
+msgstr "Задал хост"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Set up..."
+msgstr "Настроить..."
 
 #: include/coop/net/master_slots.h
 msgid "Settings > Multiplayer: Connection > Custom server list"
@@ -3367,6 +3492,19 @@ msgstr "В файле банов есть записи, которые эта в
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "На базе пропадает электричество, затем сверху падают люминесцентные лампы."
 
+#: src/coop/comms/chat_choice.cpp
+msgid "The chat's channels could not be saved."
+msgstr "Не удалось сохранить каналы чата."
+
+#: src/coop/comms/chat_channels_file.cpp
+#, c-format
+msgid "The chat's file could not be read, so everyone hears everyone. The file is untouched: chat.json, row %d."
+msgstr "Не удалось прочитать файл чата, поэтому все слышат всех. Ошибка в chat.json, строка %d. Сам файл цел."
+
+#: src/coop/comms/chat_channels_file.cpp
+msgid "The chat's file could not be read, so everyone hears everyone. The file is untouched: chat.json."
+msgstr "Не удалось прочитать файл чата, поэтому все слышат всех. Сам файл chat.json цел."
+
 #: src/coop/cheats/sandbox_gate.cpp
 msgid "The cheat menu works only for the host in co-op."
 msgstr "В кооперативе меню читов работает только у хоста."
@@ -3475,6 +3613,14 @@ msgstr "Хост может менять их в Настройках в люб�
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host cannot run that right now."
 msgstr "Хост сейчас не может это выполнить."
+
+#: src/coop/comms/chat_words.cpp
+msgid "The host changed the chat."
+msgstr "Хост сменил каналы чата."
+
+#: src/coop/comms/chat_words.cpp
+msgid "The host changed the chat. Look who will hear this."
+msgstr "Хост сменил каналы чата. Проверьте, кто вас услышит."
 
 #: src/ui/world_rules_window.cpp
 msgid "The host changes these in Start game, before the world is loaded."
@@ -3858,6 +4004,26 @@ msgstr "Список серверов отказался публиковать 
 #: src/coop/dev/event_trigger.cpp
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "Небо становится непроглядно чёрным, а потом возвращается уже с чёрной дырой."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "The tab \"%1$s\" is heard by everyone."
+msgstr "Вкладка «%1$s»: слышат все."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "The tab \"%1$s\" is heard by players within %2$d m."
+msgstr "Вкладка «%1$s»: слышат игроки не дальше %2$d м."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by everyone."
+msgstr "Вкладка «%1$s» и сообщения с %2$s в начале: слышат все."
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by players within %3$d m."
+msgstr "Вкладка «%1$s» и сообщения с %2$s в начале: слышат игроки не дальше %3$d м."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
@@ -4339,6 +4505,10 @@ msgstr "Что можно игроку %s в вашей игре"
 msgid "What happened"
 msgstr "Что произошло"
 
+#: src/ui/chat/chat_editor_preview.cpp
+msgid "What players see"
+msgstr "Что видят игроки"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "What they write in the chat, over the plate."
 msgstr "То, что игрок пишет в чат, над табличкой."
@@ -4414,6 +4584,10 @@ msgstr "От белого к красному, всегда красный ил�
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "White-red"
 msgstr "Бело-красный"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Who hears what players write in the chat."
+msgstr "Кто слышит сообщения игроков в чате."
 
 #: src/ui/host_session_settings_build.cpp
 msgid "Who may join"
@@ -4644,6 +4818,16 @@ msgstr "В этой игре вам можно пользоваться чита
 msgid "You may: %s."
 msgstr "Вам можно: %s."
 
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "You see nobody within %1$d m. To reach everyone, start with %2$s"
+msgstr "В радиусе %1$d м вы никого не видите. Чтобы услышали все, начните с %2$s"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "You see nobody within %d m."
+msgstr "В радиусе %d м вы никого не видите."
+
 #: src/ui/pause_players/pause_players_band.cpp
 #, c-format
 msgid "You unbanned %s."
@@ -4758,6 +4942,14 @@ msgstr "Ваша сборка мода отличается от сборки х
 msgid "Your name"
 msgstr "Ваше имя"
 
+#: src/coop/comms/chat_words.cpp
+msgid "Your own"
+msgstr "Свои"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Your own channels: names, who hears each, tabs."
+msgstr "Свои каналы: названия, кто слышит каждый, вкладки."
+
 #: src/coop/custom_picture/custom_picture_names.cpp
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "Ваши собственные картинки не передаются: выберите одну из картинок хоста."
@@ -4836,6 +5028,10 @@ msgstr "другая программа"
 msgid "any day"
 msgstr "любой день"
 
+#: src/ui/chat/chat_editor_rows.cpp
+msgid "anywhere"
+msgstr "везде"
+
 #: include/coop/permissions/rights_lines.h
 msgid "ban players"
 msgstr "банить игроков"
@@ -4855,6 +5051,10 @@ msgstr "менять предметы тулганом"
 #: src/ui/host_tools/event_words.cpp
 msgid "chat"
 msgstr "чат"
+
+#: src/ui/chat/chat_editor_preview.cpp
+msgid "come here, look at this"
+msgstr "иди сюда, глянь"
 
 #: src/coop/bug_report/report_files.cpp
 msgid "could not be read"
@@ -5010,6 +5210,10 @@ msgstr "нет микрофона"
 msgid "not available yet"
 msgstr "пока недоступно"
 
+#: src/ui/chat/chat_editor_rows.cpp
+msgid "not needed"
+msgstr "не нужен"
+
 #: src/coop/bug_report/report_files.cpp
 msgid "not present"
 msgstr "отсутствует"
@@ -5021,6 +5225,10 @@ msgstr "не заблокирован"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "not set"
 msgstr "не задано"
+
+#: src/ui/chat/chat_editor_preview.cpp
+msgid "on my way"
+msgstr "уже иду"
 
 #: src/ui/server_browser_table.cpp
 msgid "other version"
@@ -5087,6 +5295,10 @@ msgstr "перемещаться к игрокам"
 #: src/ui/host_tools/event_words.cpp
 msgid "the cheat menu"
 msgstr "меню читов"
+
+#: src/ui/chat/chat_editor_preview.cpp
+msgid "the drone is here"
+msgstr "дрон прилетел"
 
 #: src/ui/host_tools/event_words.cpp
 msgid "the free camera"
@@ -5178,6 +5390,16 @@ msgstr "записан сборкой с другим форматом журн�
 msgid "yourself"
 msgstr "вы сами"
 
+#: src/ui/chat/chat_editor.cpp
+msgctxt "button"
+msgid "Cancel"
+msgstr "Отмена"
+
+#: src/ui/chat/chat_editor.cpp
+msgctxt "button"
+msgid "Done"
+msgstr "Готово"
+
 #: src/coop/dev/mod_settings_drill_page.cpp src/ui/mod_settings/mod_settings_page.cpp
 msgctxt "button"
 msgid "Game settings"
@@ -5208,10 +5430,90 @@ msgctxt "button"
 msgid "Mute"
 msgstr "Заглушить"
 
+#: src/ui/chat/chat_editor.cpp
+msgctxt "button"
+msgid "Replace"
+msgstr "Заменить"
+
 #: src/ui/host_session_settings_build.cpp src/ui/server_browser_actions.cpp
 msgctxt "button"
 msgid "Turn on"
 msgstr "Включить"
+
+#: src/coop/comms/chat_words.cpp
+msgctxt "chat channel"
+msgid "Everyone"
+msgstr "Всем"
+
+#: src/coop/comms/chat_words.cpp
+msgctxt "chat channel"
+msgid "Nearby"
+msgstr "Рядом"
+
+#: src/coop/comms/chat_words.cpp
+msgctxt "chat channel"
+msgid "Out of character"
+msgstr "Вне роли"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor"
+msgid "Up"
+msgstr "Вверх"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor"
+msgid "m"
+msgstr "м"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "First sign"
+msgstr "Символ в начале"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "How far"
+msgstr "Дальность"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "Name"
+msgstr "Название"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "Over the head"
+msgstr "Над головой"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "Own tab"
+msgstr "Своя вкладка"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "Who hears"
+msgstr "Кто слышит"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat hearers"
+msgid "Everyone"
+msgstr "Все"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat hearers"
+msgid "Nearby"
+msgstr "Рядом"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat sign"
+msgid "none"
+msgstr "нет"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat tab"
+msgid "main"
+msgstr "основная"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "downloaded files"
@@ -5383,6 +5685,11 @@ msgstr "выкл"
 msgctxt "setting_value"
 msgid "on"
 msgstr "вкл"
+
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/world_rules_window.cpp
+msgctxt "settings row"
+msgid "Chat"
+msgstr "Чат"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"

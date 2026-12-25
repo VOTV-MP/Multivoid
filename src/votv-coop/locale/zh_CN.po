@@ -28,6 +28,11 @@ msgid "%1$d file, %2$s. It is downloaded again when a server shows it."
 msgid_plural "%1$d files, %2$s. They are downloaded again when a server shows them."
 msgstr[0] "%1$d 个文件，%2$s。服务器再次显示它们时会重新下载。"
 
+#: src/ui/chat/chat_editor_rows.cpp
+#, c-format
+msgid "%1$d of %2$d"
+msgstr "%1$d / %2$d"
+
 #: src/ui/server_browser_table.cpp
 #, c-format
 msgid "%1$d/%2$d"
@@ -382,6 +387,11 @@ msgstr "%1$s%2$s  —— 你需要更新"
 msgid "%1$s, %2$d hidden by your filters"
 msgstr "%1$s，%2$d 个被你的筛选条件隐藏"
 
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "%1$s, %2$d m:"
+msgstr "%1$s，%2$d 米："
+
 #: src/coop/permissions/rights_told.cpp
 #, c-format
 msgid "%1$s, %2$s"
@@ -396,6 +406,11 @@ msgstr "%1$s、%2$s 和 %3$s 加入了游戏"
 #, c-format
 msgid "%1$s, and %2$d more"
 msgstr "%1$s，另有 %2$d 项"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "%1$s, everyone:"
+msgstr "%1$s，所有人："
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
@@ -522,6 +537,11 @@ msgstr "%s（电台）"
 #, c-format
 msgid "%s (without passwords)"
 msgstr "%s（不含密码）"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "%s The words do not show over the head."
+msgstr "%s头顶不会显示文字。"
 
 # draft before the English changed: "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed." -> "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
 #: src/ui/host_tools/host_tools_myself.cpp
@@ -669,6 +689,10 @@ msgstr "基地里出现一个盒子；使用它时会爆炸。"
 msgid "A box of cookies appears in the base."
 msgstr "基地里出现一盒饼干。"
 
+#: src/coop/comms/chat_words.cpp
+msgid "A channel's name cannot have [ ] < > : / in it."
+msgstr "频道名称不能包含 [ ] < > : /"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A crate with a vaccine and a note urging you to use it appears in the base."
 msgstr "基地里出现一个装着疫苗的箱子和一张催你使用它的纸条。"
@@ -695,7 +719,7 @@ msgstr "无人机送来五个牛角面包和一张纸条。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "A few words about your game for people who pick it in the list. Up to 240 Latin letters, about 120 Russian or 80 Chinese; the rest is cut off. Changes show there within a minute."
-msgstr ""
+msgstr "用几句话介绍你的游戏，给在列表中挑选的人看。最多 240 个拉丁字母，约 120 个俄文字母或 80 个汉字，超出部分会被截掉。修改后一分钟内就会在列表中显示。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "A fight breaks out around the treehouse: gunmen, boar creatures and tanks."
@@ -713,6 +737,16 @@ msgstr "基地的格栅上打开一个洞，通向一个有巡逻队的怪房间
 msgid "A huge alien ship passes over and the whole world shakes."
 msgstr "一艘巨大的外星飞船飞过，整个世界都在震动。"
 
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "A line that starts with %1$s is heard by everyone."
+msgstr "以 %1$s 开头的消息，所有人都能看到。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "A line that starts with %1$s is heard by players within %2$d m."
+msgstr "以 %1$s 开头的消息，%2$d 米内的玩家能看到。"
+
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
@@ -729,6 +763,15 @@ msgstr "离基地很远的地方出现一本笔记，还有一个放着箱子和
 #: src/coop/dev/event_trigger.cpp
 msgid "A picnic with empty shrimp packs and a heater appears far from the base."
 msgstr "离基地很远的地方出现一处野餐点，有空虾盒和一台取暖器。"
+
+#: src/coop/comms/chat_words.cpp
+msgid "A plain line is heard by everyone."
+msgstr "普通消息所有人都能看到。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "A plain line is heard by players within %d m."
+msgstr "普通消息 %d 米内的玩家能看到。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "A plant cannot be buried in a hole."
@@ -809,6 +852,10 @@ msgstr "在名字上方或下方、在饱食度和精力下方，或与它们同
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Add"
 msgstr "添加"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgid "Add a channel"
+msgstr "添加频道"
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Add or remove"
@@ -954,7 +1001,7 @@ msgstr "自动"
 msgid "Away mark"
 msgstr "暂离图标"
 
-#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "返回"
 
@@ -1061,7 +1108,7 @@ msgid ""
 "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, the free camera, a teleport to the host and events that cannot break the save, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page."
-msgstr ""
+msgstr "按游戏模式：只有在沙盒模式的游戏里，玩家才有沙盒菜单。是：在任何模式下都有沙盒菜单、物品、点数、自由相机、传送到房主身边，以及不会弄坏存档的事件。否：以上全都没有。\n\n房主可以在“玩家”页面单独为某位玩家决定。"
 
 #: src/coop/config/setting_words.cpp
 msgid "By the date"
@@ -1109,6 +1156,36 @@ msgstr "合作规则变更"
 msgid "Changed from the game's defaults: %s."
 msgstr "与游戏默认值不同：%s。"
 
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d has the name of another channel."
+msgstr "频道 %d 的名称与其他频道重复。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d has the sign of another channel."
+msgstr "频道 %d 的开头符号与其他频道重复。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d is not right."
+msgstr "频道 %d 设置有误。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d needs a name."
+msgstr "频道 %d 需要一个名称。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d needs a sign or a tab of its own, or nobody can write to it."
+msgstr "频道 %d 需要开头符号或专属标签页，否则没人能在里面发言。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "Channel %d: from 1 to 1000 m."
+msgstr "频道 %d：范围须为 1 到 1000 米。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Chat"
 msgstr "聊天"
@@ -1116,6 +1193,10 @@ msgstr "聊天"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Chat bubble"
 msgstr "聊天气泡"
+
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/chat/chat_editor.cpp
+msgid "Chat channels"
+msgstr "聊天频道"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Chat text size"
@@ -1349,12 +1430,12 @@ msgstr "无法启动多人游戏：另一个房主操作仍在进行中。"
 
 #: src/coop/session/host_state.cpp
 msgid "Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection."
-msgstr ""
+msgstr "无法启动多人游戏：服务器列表没有回应，这局游戏只能在暴露你地址的情况下开始，而你选择了“始终使用中继”。请一分钟后再试，或在“设置 > 多人游戏：连接”中更改“你的地址”。"
 
 #: src/coop/session/host_state.cpp
 #, c-format
 msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
-msgstr ""
+msgstr "无法启动多人游戏：服务器列表拒绝了这局游戏（%s），因此只能在暴露你地址的情况下开始，而你选择了“始终使用中继”。如果仍要创建游戏，请在“设置 > 多人游戏：连接”中更改“你的地址”。"
 
 #: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
@@ -1374,7 +1455,7 @@ msgstr "无法开始报告。"
 
 #: src/ui/services_turn_on.cpp
 msgid "Could not turn on online services."
-msgstr ""
+msgstr "无法开启在线服务。"
 
 #: src/coop/bug_report/report_bundle.cpp
 msgid "Could not write the report file."
@@ -1502,6 +1583,10 @@ msgid "Empty it before putting it in a shared container."
 msgstr "放进共用容器之前，请先把它清空。"
 
 #: src/ui/chat/chat_bar.cpp
+msgid "Enter = send"
+msgstr "Enter = 发送"
+
+#: src/ui/chat/chat_bar.cpp
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "Enter = 发送，Esc = 关闭，上/下 = 历史记录"
 
@@ -1520,6 +1605,10 @@ msgstr "所有服务器都被你的筛选条件排除了"
 #: src/coop/config/setting_words.cpp
 msgid "Everyone asleep"
 msgstr "所有人睡觉"
+
+#: src/coop/comms/chat_words.cpp
+msgid "Everyone:"
+msgstr "所有人："
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Fallen players look like the plush Kel"
@@ -1771,7 +1860,7 @@ msgstr "声音能传多远。游戏中所有人使用同一数值。耳语始终
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."
-msgstr ""
+msgstr "你听到的所有人的音量。要调整单个玩家的音量或静音，请到“玩家”页面。1 为正常。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
@@ -1822,7 +1911,7 @@ msgid ""
 "Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
-msgstr ""
+msgstr "物品、金钱、生物、事件和自由相机，都在一个菜单里：游戏中按 F1 打开（除非你在“绑定”中改过按键）。任何模式、任何存档都能用，单人游玩时也可以。联机游戏中，所有玩家都会收到通知。\n\n这些只属于房主。其他玩家能用什么，由下面的“允许玩家使用作弊”决定。"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Its beam and blast run on the host."
@@ -1950,11 +2039,11 @@ msgstr "本地网络"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes the plates bigger or smaller, on your screen only. 1 is the usual size."
-msgstr ""
+msgstr "放大或缩小名牌，只影响你自己的屏幕。1 为常规大小。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes the text of the chat bigger or smaller, on your screen only. 1 is the usual size."
-msgstr ""
+msgstr "放大或缩小聊天文字，只影响你自己的屏幕。1 为常规大小。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes you louder or quieter for the others."
@@ -2046,7 +2135,7 @@ msgstr "Multivoid 无法挂接到此游戏版本运行脚本的位置，因此�
 
 #: src/coop/session/host_start.cpp
 msgid "Multivoid game"
-msgstr ""
+msgstr "Multivoid 游戏"
 
 #: src/ui/bug_report_window.cpp
 msgid "Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept."
@@ -2087,7 +2176,7 @@ msgstr "禁言这名玩家？"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "My microphone boost (dB)"
-msgstr ""
+msgstr "我的麦克风增益（dB）"
 
 #: src/ui/host_tools/host_tools_myself.cpp
 msgid "Myself"
@@ -2124,6 +2213,10 @@ msgstr "房主公布的名字"
 #: src/ui/server_browser_pane.cpp
 msgid "Names show when the host updates Multivoid"
 msgstr "房主更新 Multivoid 后才会显示名字"
+
+#: src/coop/comms/chat_words.cpp
+msgid "Nearby, and everyone with !"
+msgstr "默认附近，加 ! 发给所有人"
 
 #: src/ui/server_browser_pane.cpp
 msgid "Needs a password"
@@ -2307,6 +2400,10 @@ msgstr "目前无法移除"
 msgid "Not said"
 msgstr "未说明"
 
+#: src/coop/comms/chat_words.cpp
+msgid "Not sent: the host changed the chat. Up arrow brings your line back."
+msgstr "未发送：房主更改了聊天频道。按上方向键可找回刚才输入的内容。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Nothing"
 msgstr "不保留"
@@ -2368,7 +2465,7 @@ msgid ""
 "On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
-msgstr ""
+msgstr "开启：Multivoid 使用自己的服务器列表（用于公开游戏、加入码和检查更新）以及中继服务器，好友无需开放端口就能加入。你创建的游戏会列在其中；隐藏的游戏仍会登记你的地址、游戏名称和版本以及游玩人数，但不含玩家名。\n\n关闭：Multivoid 不连接任何服务器。可以在自己的网络中游玩、使用“通过 IP 加入”，或通过 Radmin 之类的 VPN 局域网联机。进行中的游戏会保持连接，直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -2377,6 +2474,10 @@ msgstr "开启：倒下的玩家会变成毛绒 Kel，和单人游戏一样。�
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "开启：声音从玩家所在位置传来，游戏内摄像机会录下它。关闭：语音可在单独的设备上播放。"
+
+#: src/coop/comms/chat_words.cpp
+msgid "One for everyone"
+msgstr "所有人一个频道"
 
 #: src/coop/items/player_profile_notices.cpp
 msgid "One of your bags could not be filled when you joined, so what you carry is not being saved this session. The host still has it all: rejoin to try again."
@@ -2392,11 +2493,11 @@ msgstr "在线服务"
 
 #: src/ui/server_browser_panels.cpp
 msgid "Online services are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without opening a port; the mod also checks for updates, and the games you host are listed unless you hide them. You can turn them off again in Settings > Multiplayer: Connection."
-msgstr ""
+msgstr "在线服务已关闭，因此 Multivoid 不会连接任何服务器。开启后，你可以使用游戏列表和加入码，不用开放端口也能加入游戏；模组还会检查更新，你创建的游戏会显示在列表中，除非你将其隐藏。之后可以在“设置 > 多人游戏：连接”中重新关闭。"
 
 #: src/ui/host_session_settings.cpp
 msgid "Online services are off, so you can host only an Open port game with Show in the server browser unticked. Turn them on here to host any other way."
-msgstr ""
+msgstr "在线服务已关闭，你只能创建“开放端口”游戏，并且要取消勾选“显示在服务器列表中”。想用其他方式创建游戏，请在此开启在线服务。"
 
 #: src/coop/net/end_reason.cpp
 msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
@@ -2404,7 +2505,7 @@ msgstr "在线服务已关闭。要使用中继，请在“设置 > 多人游戏
 
 #: src/ui/services_turn_on.cpp
 msgid "Online services are on until you close the game: the settings file could not be written."
-msgstr ""
+msgstr "在线服务会保持开启，直到你关闭游戏：设置文件无法写入。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Online services: server list, hosting list, relay"
@@ -2574,6 +2675,10 @@ msgstr "玩家"
 msgid "Players (%1$d/%2$d)"
 msgstr "玩家（%1$d/%2$d）"
 
+#: src/ui/chat/chat_editor.cpp
+msgid "Players get this when you press Apply in Settings."
+msgstr "在“设置”中点“应用”后，玩家才会收到这些更改。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Players who don't have your skin see this one."
 msgstr "未安装你当前皮肤的玩家会看到这个皮肤。"
@@ -2712,6 +2817,10 @@ msgstr "移除"
 msgid "Remove with tool gun"
 msgstr "用工具枪移除"
 
+#: src/ui/chat/chat_editor.cpp
+msgid "Replace your own channels?"
+msgstr "要替换你的自定义频道吗？"
+
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
 msgid "Report a bug"
 msgstr "报告错误"
@@ -2748,6 +2857,10 @@ msgstr "风险"
 msgid "Rocks are thrown at the base."
 msgstr "石头朝基地飞来。"
 
+#: src/coop/comms/chat_words.cpp
+msgid "Role play"
+msgstr "角色扮演"
+
 #: src/ui/world_rules_window.cpp
 msgid "Rules of this world"
 msgstr "本世界的规则"
@@ -2763,6 +2876,10 @@ msgstr "运行"
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Running the game"
 msgstr "管理游戏"
+
+#: src/coop/comms/chat_words.cpp
+msgid "Russian and English"
+msgstr "俄语和英语"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Safe"
@@ -2907,6 +3024,14 @@ msgstr "游戏名称"
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Set"
 msgstr "设置"
+
+#: src/ui/world_rules_window.cpp
+msgid "Set by the host"
+msgstr "由房主决定"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Set up..."
+msgstr "设置……"
 
 #: include/coop/net/master_slots.h
 msgid "Settings > Multiplayer: Connection > Custom server list"
@@ -3168,11 +3293,11 @@ msgstr "传送到对方身边"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone about emails and signals"
-msgstr ""
+msgstr "删除邮件或捕获信号时通知所有人"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone about skin changes"
-msgstr ""
+msgstr "更换皮肤时通知所有人"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when a player uses cheats"
@@ -3180,11 +3305,11 @@ msgstr "玩家使用作弊时通知所有人"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when someone joins or leaves"
-msgstr ""
+msgstr "有人加入或离开时通知所有人"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when the host sleeps or saves"
-msgstr ""
+msgstr "房主睡觉或保存时通知所有人"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Terminal"
@@ -3320,7 +3445,7 @@ msgstr "Victor 卫星天线的服务器发生故障。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The address of another server list with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
-msgstr ""
+msgstr "另一个服务器列表的地址和端口，例如 lists.example.org:8080。重启游戏，然后在“加入游戏”中选择“自定义”标签页。"
 
 #: src/coop/props/pack_handover.cpp
 msgid "The backpack will be in your inventory when you join again."
@@ -3333,6 +3458,19 @@ msgstr "封禁文件里有这个版本读不了的条目，所以现在添加的
 #: src/coop/dev/event_trigger.cpp
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "基地停电，随后有荧光灯管从上方掉落。"
+
+#: src/coop/comms/chat_choice.cpp
+msgid "The chat's channels could not be saved."
+msgstr "聊天频道保存失败。"
+
+#: src/coop/comms/chat_channels_file.cpp
+#, c-format
+msgid "The chat's file could not be read, so everyone hears everyone. The file is untouched: chat.json, row %d."
+msgstr "无法读取聊天文件，因此所有人都能看到所有消息。chat.json 第 %d 行有问题，文件未被改动。"
+
+#: src/coop/comms/chat_channels_file.cpp
+msgid "The chat's file could not be read, so everyone hears everyone. The file is untouched: chat.json."
+msgstr "无法读取聊天文件，因此所有人都能看到所有消息。文件 chat.json 未被改动。"
 
 #: src/coop/cheats/sandbox_gate.cpp
 msgid "The cheat menu works only for the host in co-op."
@@ -3442,6 +3580,14 @@ msgstr "房主可以随时在设置中更改这些。"
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host cannot run that right now."
 msgstr "房主现在无法执行这个操作。"
+
+#: src/coop/comms/chat_words.cpp
+msgid "The host changed the chat."
+msgstr "房主更改了聊天频道。"
+
+#: src/coop/comms/chat_words.cpp
+msgid "The host changed the chat. Look who will hear this."
+msgstr "房主更改了聊天频道。请看清楚这条消息谁能看到。"
 
 #: src/ui/world_rules_window.cpp
 msgid "The host changes these in Start game, before the world is loaded."
@@ -3671,7 +3817,7 @@ msgstr "玩家越多，每个人饿得越慢：两人时约为正常速度的四
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
-msgstr ""
+msgstr "其他玩家看到的名字。最多 20 个字符。下次加入或创建游戏时生效。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
@@ -3743,7 +3889,7 @@ msgstr "在名字后显示玩家的延迟。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621."
-msgstr ""
+msgstr "“开放端口”游戏监听的端口。只有在路由器中将它转发到这台电脑后，你网络之外的好友才能加入。请输入 1 到 65535 之间的数字，其他内容不会被接受。从你下次创建的游戏起生效。默认值为 47621。"
 
 #: src/coop/props/printer_job_client.cpp
 msgid "The printer is already printing."
@@ -3783,7 +3929,7 @@ msgstr "权限文件无法读取，因此没有授予任何权限。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other text is not saved."
-msgstr ""
+msgstr "同一颜色的代码写法，例如 #FF8900。留空表示不使用自选颜色。其他文字不会保存。"
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
@@ -3823,6 +3969,26 @@ msgstr "服务器列表拒绝收录这局游戏（%s）。"
 #: src/coop/dev/event_trigger.cpp
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "天空变得一片漆黑，恢复后天上多了一个黑洞。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "The tab \"%1$s\" is heard by everyone."
+msgstr "“%1$s”标签页的消息，所有人都能看到。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "The tab \"%1$s\" is heard by players within %2$d m."
+msgstr "“%1$s”标签页的消息，%2$d 米内的玩家能看到。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by everyone."
+msgstr "“%1$s”标签页的消息和以 %2$s 开头的消息，所有人都能看到。"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by players within %3$d m."
+msgstr "“%1$s”标签页的消息和以 %2$s 开头的消息，%3$d 米内的玩家能看到。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
@@ -4101,7 +4267,7 @@ msgstr "开启和关闭作弊"
 
 #: src/ui/browser_input_screens.cpp
 msgid "Turn on"
-msgstr ""
+msgstr "开启"
 
 #: include/coop/commands/command_dispatcher.h
 msgid "Type /help for the commands."
@@ -4180,7 +4346,7 @@ msgstr "使用3D打印机"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice activation level (dB)"
-msgstr ""
+msgstr "语音激活阈值（dB）"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice chat"
@@ -4304,6 +4470,10 @@ msgstr "%s 在你的游戏里可以做什么"
 msgid "What happened"
 msgstr "发生了什么"
 
+#: src/ui/chat/chat_editor_preview.cpp
+msgid "What players see"
+msgstr "玩家看到的效果"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "What they write in the chat, over the plate."
 msgstr "玩家在聊天中输入的内容，显示在名牌上方。"
@@ -4380,6 +4550,10 @@ msgstr "白到红、始终红色，或绿到红。"
 msgid "White-red"
 msgstr "白到红"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Who hears what players write in the chat."
+msgstr "玩家在聊天中发的消息，谁能看到。"
+
 #: src/ui/host_session_settings_build.cpp
 msgid "Who may join"
 msgstr "谁可以加入"
@@ -4395,7 +4569,7 @@ msgid ""
 "Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
 "\n"
 "If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host."
-msgstr ""
+msgstr "谁能看到你的互联网地址。游戏列表从不显示它，同一局游戏里的其他玩家也拿不到。\n\n尽可能直连：你加入的游戏的房主能看到它；你做房主时，任何尝试加入的人也能看到，即使没有密码。始终使用中继：当你加入游戏或创建“自动”游戏时，只有我们的中继和服务器能看到它；此时你无法加入“开放端口”游戏，而且“自动”游戏需要连上服务器列表才能开始。\n\n如果你创建“开放端口”游戏，无论这里怎么选，任何尝试加入的人都能得知你的地址。下次加入或创建游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
@@ -4604,6 +4778,16 @@ msgstr "你可以在此游戏中使用作弊。按 %s。"
 msgid "You may: %s."
 msgstr "你可以：%s。"
 
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "You see nobody within %1$d m. To reach everyone, start with %2$s"
+msgstr "%1$d 米内看不到任何人。要发给所有人，请以 %2$s 开头"
+
+#: src/coop/comms/chat_words.cpp
+#, c-format
+msgid "You see nobody within %d m."
+msgstr "%d 米内看不到任何人。"
+
 #: src/ui/pause_players/pause_players_band.cpp
 #, c-format
 msgid "You unbanned %s."
@@ -4718,6 +4902,14 @@ msgstr "你的模组版本和房主的不同。"
 msgid "Your name"
 msgstr "你的名字"
 
+#: src/coop/comms/chat_words.cpp
+msgid "Your own"
+msgstr "自定义"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Your own channels: names, who hears each, tabs."
+msgstr "自定义频道：名称、谁能看到、标签页。"
+
 #: src/coop/custom_picture/custom_picture_names.cpp
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "你自己的图片不会被共享：请从房主的图片中选一张。"
@@ -4794,6 +4986,10 @@ msgstr "另一个程序"
 msgid "any day"
 msgstr "任意一天"
 
+#: src/ui/chat/chat_editor_rows.cpp
+msgid "anywhere"
+msgstr "不限距离"
+
 #: include/coop/permissions/rights_lines.h
 msgid "ban players"
 msgstr "封禁玩家"
@@ -4813,6 +5009,10 @@ msgstr "用工具枪修改物品"
 #: src/ui/host_tools/event_words.cpp
 msgid "chat"
 msgstr "聊天"
+
+#: src/ui/chat/chat_editor_preview.cpp
+msgid "come here, look at this"
+msgstr "过来，看看这个"
 
 #: src/coop/bug_report/report_files.cpp
 msgid "could not be read"
@@ -4968,6 +5168,10 @@ msgstr "没有麦克风"
 msgid "not available yet"
 msgstr "暂不可用"
 
+#: src/ui/chat/chat_editor_rows.cpp
+msgid "not needed"
+msgstr "无需填写"
+
 #: src/coop/bug_report/report_files.cpp
 msgid "not present"
 msgstr "不存在"
@@ -4979,6 +5183,10 @@ msgstr "未拒绝"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "not set"
 msgstr "未设置"
+
+#: src/ui/chat/chat_editor_preview.cpp
+msgid "on my way"
+msgstr "我这就来"
 
 #: src/ui/server_browser_table.cpp
 msgid "other version"
@@ -5045,6 +5253,10 @@ msgstr "传送到玩家身边"
 #: src/ui/host_tools/event_words.cpp
 msgid "the cheat menu"
 msgstr "作弊菜单"
+
+#: src/ui/chat/chat_editor_preview.cpp
+msgid "the drone is here"
+msgstr "无人机到了"
 
 #: src/ui/host_tools/event_words.cpp
 msgid "the free camera"
@@ -5136,9 +5348,21 @@ msgstr "由使用另一种日志格式的构建写入"
 msgid "yourself"
 msgstr "你自己"
 
+#: src/ui/chat/chat_editor.cpp
+msgctxt "button"
+msgid "Cancel"
+msgstr "取消"
+
+#: src/ui/chat/chat_editor.cpp
+msgctxt "button"
+msgid "Done"
+msgstr "完成"
+
 #: src/coop/dev/mod_settings_drill_page.cpp src/ui/mod_settings/mod_settings_page.cpp
 msgctxt "button"
 msgid "Game settings"
+msgstr "游戏设置"
+
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp
@@ -5159,17 +5383,97 @@ msgstr "通过加入码加入"
 #: src/coop/dev/mod_settings_drill_page.cpp src/ui/mod_settings/mod_settings_page.cpp
 msgctxt "button"
 msgid "Multiplayer"
-msgstr ""
+msgstr "多人游戏"
 
 #: src/ui/moderation_window.cpp
 msgctxt "button"
 msgid "Mute"
 msgstr "禁言"
 
+#: src/ui/chat/chat_editor.cpp
+msgctxt "button"
+msgid "Replace"
+msgstr "替换"
+
 #: src/ui/host_session_settings_build.cpp src/ui/server_browser_actions.cpp
 msgctxt "button"
 msgid "Turn on"
-msgstr ""
+msgstr "开启"
+
+#: src/coop/comms/chat_words.cpp
+msgctxt "chat channel"
+msgid "Everyone"
+msgstr "所有人"
+
+#: src/coop/comms/chat_words.cpp
+msgctxt "chat channel"
+msgid "Nearby"
+msgstr "附近"
+
+#: src/coop/comms/chat_words.cpp
+msgctxt "chat channel"
+msgid "Out of character"
+msgstr "角色外"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor"
+msgid "Up"
+msgstr "上移"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor"
+msgid "m"
+msgstr "米"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "First sign"
+msgstr "开头符号"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "How far"
+msgstr "范围"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "Name"
+msgstr "名称"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "Over the head"
+msgstr "头顶显示"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "Own tab"
+msgstr "专属标签页"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat editor column"
+msgid "Who hears"
+msgstr "谁能看到"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat hearers"
+msgid "Everyone"
+msgstr "所有人"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat hearers"
+msgid "Nearby"
+msgstr "附近"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat sign"
+msgid "none"
+msgstr "无"
+
+#: src/ui/chat/chat_editor_rows.cpp
+msgctxt "chat tab"
+msgid "main"
+msgstr "主标签页"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "downloaded files"
@@ -5342,6 +5646,11 @@ msgctxt "setting_value"
 msgid "on"
 msgstr "开"
 
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/world_rules_window.cpp
+msgctxt "settings row"
+msgid "Chat"
+msgstr "聊天"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
 msgid "Co-op rules"
@@ -5395,132 +5704,132 @@ msgstr "语音聊天"
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "ARG plush"
-msgstr ""
+msgstr "ARG 玩偶"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Alien"
-msgstr ""
+msgstr "外星人"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Antibreather"
-msgstr ""
+msgstr "Antibreather"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Ariral"
-msgstr ""
+msgstr "Ariral"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Ariral (suit)"
-msgstr ""
+msgstr "Ariral（套装）"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Dr. Kel"
-msgstr ""
+msgstr "Dr. Kel"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Erie"
-msgstr ""
+msgstr "Erie"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Erie v4"
-msgstr ""
+msgstr "Erie v4"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Fleshly"
-msgstr ""
+msgstr "Fleshly"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Furfur"
-msgstr ""
+msgstr "Furfur"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Igetis"
-msgstr ""
+msgstr "Igetis"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Keljoy"
-msgstr ""
+msgstr "Keljoy"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Krampus"
-msgstr ""
+msgstr "Krampus"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Maid"
-msgstr ""
+msgstr "女仆"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Mannequin"
-msgstr ""
+msgstr "人体模型"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Maxwell"
-msgstr ""
+msgstr "Maxwell"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Monique"
-msgstr ""
+msgstr "Monique"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Mynet"
-msgstr ""
+msgstr "Mynet"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Omega (blue)"
-msgstr ""
+msgstr "Omega（蓝色）"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Omega (no color)"
-msgstr ""
+msgstr "Omega（无色）"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Omega (pink)"
-msgstr ""
+msgstr "Omega（粉色）"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Omega (red)"
-msgstr ""
+msgstr "Omega（红色）"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Scrappy Keith"
-msgstr ""
+msgstr "Scrappy Keith"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Skeleton"
-msgstr ""
+msgstr "骷髅"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Skerfuro"
-msgstr ""
+msgstr "Skerfuro"
 
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Varg skeleton"
-msgstr ""
+msgstr "Varg 骷髅"
 
 #: src/ui/thanks_msgids.inc
 msgctxt "thanks section"

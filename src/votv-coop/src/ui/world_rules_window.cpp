@@ -4,6 +4,8 @@
 
 #include "ui/world_rules_window.h"
 
+#include "coop/comms/chat_table.h"
+#include "coop/comms/chat_words.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/config/setting_words.h"
@@ -36,6 +38,8 @@ namespace {
 
 namespace CF = coop::config;
 namespace CR = coop::config_registry;
+namespace CT = coop::chat_table;
+namespace CW = coop::chat_words;
 namespace E  = ue_wrap::engine;
 namespace GR = ue_wrap::game_rules;
 namespace NS = ui::native_screen;
@@ -75,7 +79,10 @@ SF::Handle              g_surface;
 bool                    g_open = false;
 Parts                   g_parts;
 std::vector<CoopLine>   g_coop;
+// The chat's line, below the co-op rules: the channels are no config row, so it has none.
+CoopLine                g_chat;
 std::vector<void*>      g_ruleRows;       // the list's rows, for the hover
+void*                   g_hovered = nullptr;   // the line or rule row whose words the strip holds; null: the hint
 ue_wrap::CachedObjRef   g_root;
 bool                    g_skipLoad = false;
 bool                    g_compareSelf = false;
@@ -181,6 +188,27 @@ void FillCoop() {
     }
 }
 
+// The chat's line, from the table this machine holds: a preset's name while its rows are a preset's, else the host's own
+// work. A guest has it once a table has come from the host.
+void FillChat() {
+    if (!g_chat.box) return;
+    const bool shown = IsHost() || CT::FromHost();
+    E::SetWidgetVisibility(g_chat.box, shown ? kSelfHitTestInvisible : kCollapsed);
+    if (!shown) return;
+    const auto preset = coop::chat_channels::PresetOf(*CT::Current());
+    SetText(g_chat.value, preset == coop::chat_channels::Preset::Own ? l10n::T("Set by the host") : CW::PresetName(preset));
+}
+
+// The sentences of the channels as they stand, one a line, into the strip; a typed name in them is a person's own text.
+void DescribeChat() {
+    const auto table = CT::Current();
+    std::string text;
+    bool typed = false;
+    for (const std::string& sentence : CW::Sentences(*table)) text += (text.empty() ? "" : "\n") + sentence;
+    for (const coop::chat_channels::Channel& c : table->rows) typed = typed || !c.name.empty();
+    if (g_parts.description) E::SetWidgetText(g_parts.description, Wide(text).c_str(), typed);
+}
+
 // Always registered; acts only while the window is open.
 void OnServerRows() {
     if (g_open && g_root.Alive()) FillCoop();
@@ -188,21 +216,35 @@ void OnServerRows() {
 
 // ---- hover ----
 
-void OnLineHovered(void* button, void*) {
+// The strip's words for what the pointer was last on, the hint while it was on nothing.
+void Describe() {
+    if (g_hovered && g_hovered == g_chat.button) {
+        DescribeChat();
+        return;
+    }
     for (const CoopLine& c : g_coop) {
-        if (c.button != button) continue;
+        if (c.button != g_hovered) continue;
         SetText(g_parts.description, l10n::T(c.row->desc));
         return;
     }
+    for (void* row : g_ruleRows) {
+        if (row != g_hovered) continue;
+        if (g_parts.description) E::SetWidgetText(g_parts.description, RL::Description(row).c_str());
+        return;
+    }
+    SetText(g_parts.description, l10n::T("Point at a rule to read what it does."));
+}
+
+void OnLineHovered(void* button, void*) {
+    g_hovered = button;
+    Describe();
 }
 
 // The rows' hover event belongs to their class, so only a row of this window's list is answered.
 void OnRuleHovered(void* row) {
-    for (void* mine : g_ruleRows) {
-        if (mine != row) continue;
-        if (g_parts.description) E::SetWidgetText(g_parts.description, RL::Description(row).c_str());
-        return;
-    }
+    if (std::find(g_ruleRows.begin(), g_ruleRows.end(), row) == g_ruleRows.end()) return;
+    g_hovered = row;
+    Describe();
 }
 
 // ---- closing ----
@@ -211,9 +253,12 @@ void OnRuleHovered(void* row) {
 void Forget() {
     RL::UnwatchHover();
     for (const CoopLine& c : g_coop) WC::Unbind(c.button);
+    if (g_chat.button) WC::Unbind(g_chat.button);
+    g_chat = CoopLine{};
     if (g_parts.back) WC::Unbind(g_parts.back);
     g_coop.clear();
     g_ruleRows.clear();
+    g_hovered = nullptr;
     g_parts = Parts{};
     g_root.Reset();
     g_open = false;
@@ -284,12 +329,12 @@ void* Panel(void* body, const WF::Frame& frame, float width, const char* title) 
 
 // One co-op line: a bare button, so the pointer over it is an event, holding the name and the value. Nothing is bound to its
 // click.
-bool BuildCoopLine(void* rows, const CR::Row* row) {
+bool BuildCoopLine(void* rows, const CR::Row* row, const char* name, CoopLine& out) {
     void* const box = NS::Spawn(L"VerticalBox", rows);
     void* const button = box ? NS::Spawn(P::name::ButtonClass, box) : nullptr;
     void* const line = button ? NS::Spawn(L"HorizontalBox", button) : nullptr;
     if (!line) return false;
-    void* const label = NS::AddText(line, Wide(l10n::T(CR::RowLabel(row))).c_str(), WF::kBodyPx, NS::Accent(), NS::kJustLeft, 0.f);
+    void* const label = NS::AddText(line, Wide(name).c_str(), WF::kBodyPx, NS::Accent(), NS::kJustLeft, 0.f);
     void* const value = NS::AddText(line, L"", WF::kBodyPx, NS::Text(), NS::kJustRight, 0.f);
     if (!label || !value) return false;
     WF::Face(label);
@@ -306,7 +351,7 @@ bool BuildCoopLine(void* rows, const CR::Row* row) {
     Divider(box);
     if (!WC::BindDelegate(button, L"OnHovered", &OnLineHovered))
         UE_LOGW("%s: a line's hover could not be bound -- its description does not show", kTag);
-    g_coop.push_back(CoopLine{row, box, button, label, value});
+    out = CoopLine{row, box, button, label, value};
     return true;
 }
 
@@ -322,9 +367,13 @@ bool BuildLeft(void* body, const WF::Frame& frame) {
     if (!g_parts.note || !g_parts.waiting || !g_parts.coopBox) return false;
     Pad(g_parts.note, 0.f, 0.f, 0.f, 8.f);
     NS::AddVFill(column, g_parts.coopBox, 0.f, NS::kFill, NS::kTop);
-    for (const CR::Row* row : ui::mod_settings::ReplicatedRows())
-        if (CR::RowLabel(row) && !BuildCoopLine(g_parts.coopBox, row)) return false;
-    return true;
+    for (const CR::Row* row : ui::mod_settings::ReplicatedRows()) {
+        if (!CR::RowLabel(row)) continue;
+        CoopLine line;
+        if (!BuildCoopLine(g_parts.coopBox, row, l10n::T(CR::RowLabel(row)), line)) return false;
+        g_coop.push_back(line);
+    }
+    return BuildCoopLine(g_parts.coopBox, nullptr, l10n::Tc("settings row", "Chat"), g_chat);
 }
 
 // The list's height on this screen over a strip that high, in Slate units.
@@ -392,11 +441,13 @@ void SizeStrip() {
         SetText(g_parts.description, l10n::T(c.row->desc));
         measure();
     }
+    DescribeChat();
+    measure();
     for (void* row : g_ruleRows) {
         E::SetWidgetText(g_parts.description, RL::Description(row).c_str());
         measure();
     }
-    SetText(g_parts.description, l10n::T("Point at a rule to read what it does."));
+    Describe();
     const float strip = tallest + kStripSpareH + 2.f * kStripPadPx;
     U::SetSizeBoxHeight(g_parts.strip, strip);
     U::SetSizeBoxHeight(g_parts.listBox, ListHeight(strip));
@@ -416,6 +467,13 @@ void FillRules() {
     RL::WatchHover(g_ruleRows.front(), &OnRuleHovered);
 }
 
+// The chat's table changed while the window is open: its line is written again and the strip measured for the new words.
+void OnChatTable() {
+    if (!g_open || !g_root.Alive()) return;
+    FillChat();
+    SizeStrip();
+}
+
 }  // namespace
 
 void Install() {
@@ -423,6 +481,7 @@ void Install() {
     if (installed) return;
     installed = true;
     CF::SubscribeServerRows(&OnServerRows);
+    CT::Subscribe(&OnChatTable);
 }
 
 void Open() {
@@ -452,9 +511,10 @@ void Open() {
     }
     g_open = true;
     FillCoop();
+    FillChat();
     FillRules();
     SizeStrip();
-    UE_LOGI("%s: open (%zu co-op lines, %zu rules)", kTag, g_coop.size(), g_ruleRows.size());
+    UE_LOGI("%s: open (%zu co-op lines and the chat's, %zu rules)", kTag, g_coop.size(), g_ruleRows.size());
 }
 
 void Close(const char* why) {
@@ -468,6 +528,7 @@ void Close(const char* why) {
 
 const Parts* DevParts() { return g_open && g_root.Alive() ? &g_parts : nullptr; }
 const std::vector<CoopLine>& DevCoopLines() { return g_coop; }
+const CoopLine* DevChatLine() { return g_chat.box ? &g_chat : nullptr; }
 void DevSkipLoad(bool on) { g_skipLoad = on; }
 void DevCompareWithItself(bool on) { g_compareSelf = on; }
 void DevHoldBack(bool on) {

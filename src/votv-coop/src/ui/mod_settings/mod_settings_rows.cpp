@@ -1,6 +1,7 @@
 // ui/mod_settings/mod_settings_rows.cpp -- the table of the mod's settings rows (mod_settings_rows.inc) turned into entries: for each
 // row, its reader and writers, and the choices of its combo. See mod_settings_detail.h.
 
+#include "mod_settings_chat.h"
 #include "mod_settings_content.h"
 #include "mod_settings_help.h"
 #include "mod_settings_mic_level.h"
@@ -251,6 +252,8 @@ const SectionInfo* Sections(size_t& count) {
 #define MS_SERVER_PICK(...)
 #define MS_SERVER_TEXT(...)
 #define MS_SERVER_NUMBER(...)
+#define MS_SERVER_OWNED(...)
+#define MS_SERVER_ACTION(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
@@ -274,6 +277,8 @@ const SectionInfo* Sections(size_t& count) {
 #undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
 #undef MS_SERVER_NUMBER
+#undef MS_SERVER_OWNED
+#undef MS_SERVER_ACTION
     };
     // The sections that open with a line of words (a head), once.
     static const bool headed = [] {
@@ -346,6 +351,13 @@ const Entry* Entries(size_t& count) {
 #define MS_SERVER_TEXT(id, sec) MS_SERVER_ENTRY(Kind::Text, sec, id, nullptr, host_rows::Text<CR::rows::id>)
 #define MS_SERVER_NUMBER(id, sec) MS_SERVER_ENTRY(Kind::Text, sec, id, nullptr, host_rows::Number<CR::rows::id>)
 #define MS_SERVER_PICK(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &host_rows::opts, host_rows::Pick<CR::rows::id>)
+// A rule kept outside the config, and its act: no config row, the server's scope carried by the entry, no reset.
+#define MS_SERVER_OWNED(id, sec, label, desc, opts, readFn, writeFn)                                                    \
+    {Kind::Combo, sec, nullptr, label, desc, 0, 0, 0, &opts, &readFn, &writeFn, nullptr, Link::None, #id, nullptr,      \
+     nullptr, nullptr, nullptr, nullptr, true, kOwnedRowCtx},
+#define MS_SERVER_ACTION(id, sec, label, desc, button, onPress)                                                         \
+    {Kind::Action, sec, nullptr, label, desc, 0, 0, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, button,     \
+     &onPress, nullptr, nullptr, nullptr, true},
     static const Entry kEntries[] = {
 #include "ui/mod_settings/mod_settings_rows.inc"
     };
@@ -374,6 +386,8 @@ const Entry* Entries(size_t& count) {
 #undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
 #undef MS_SERVER_NUMBER
+#undef MS_SERVER_OWNED
+#undef MS_SERVER_ACTION
     static_assert(sizeof(kEntries) / sizeof(kEntries[0]) == kEntryCount, "the table and its count read the same .inc");
     count = kEntryCount;
     return kEntries;
@@ -388,7 +402,7 @@ std::vector<const coop::config_registry::Row*> ReplicatedRows() {
     const detail::Entry* const entries = detail::Entries(count);
     std::vector<const coop::config_registry::Row*> out;
     for (size_t i = 0; i < count; ++i) {
-        if (!detail::HasValue(entries[i]) || !coop::config_registry::IsReplicated(entries[i].row)) continue;
+        if (!entries[i].row || !coop::config_registry::IsReplicated(entries[i].row)) continue;
         if (std::find(out.begin(), out.end(), entries[i].row) == out.end()) out.push_back(entries[i].row);
     }
     return out;

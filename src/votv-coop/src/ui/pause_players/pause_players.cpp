@@ -18,6 +18,7 @@
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
 #include "l10n/l10n.h"
+#include "ui/chat/chat_editor.h"
 #include "ui/moderation_window.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
@@ -461,6 +462,7 @@ void OnResumePost(const sg::Call& c) {
     Validate();
     ++g_seen.resume;
     ui::world_rules_window::Close("the pause menu closed");
+    ui::chat_editor::Close("the pause menu closed");   // opened from the pause menu's Settings
     if (dev::Red("resume")) return;   // the drill's red: the close work is skipped
     ClosePage("resume");
 }

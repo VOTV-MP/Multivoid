@@ -20,6 +20,8 @@ inline constexpr const char* kTag = "mod-settings";
 
 // The catalogue context of a section header; a row's label and description are context-free msgids.
 inline constexpr const char* kSectionCtx = "settings section";
+// The catalogue context of a MS_SERVER_OWNED row's label: its one word may stand elsewhere in another sense.
+inline constexpr const char* kOwnedRowCtx = "settings row";
 
 // The slot's variableType: the page of its widget switcher. Picture is the button page: the button holds a picture and a label.
 // Action and Info are on the button page too and Meter on the float slider's; none of the three has a value (HasValue): an act
@@ -33,6 +35,7 @@ enum class Link : uint8_t { None, ColourPreset, ColourText };
 struct Option {
     std::string  token;
     std::wstring label;
+    std::wstring about;   // what this choice adds under the row's description while it is shown
 };
 using OptionsFn = void (*)(std::vector<Option>& out);
 
@@ -109,6 +112,8 @@ static_assert(StateFor(S::None, C::Server, true) == RowState{true, true} && Stat
 // rule other players live under. `reset` says whether it set anything (a row at its default is left).
 // An act, a fact and a meter stand on no config row: `row`, `read`, `write` and `reset` are null, and nothing is staged,
 // applied, reset, saved or searched by value for them. Every reader of those fields asks HasValue first.
+// A server rule kept outside the config has `read` and `write` and no `row`: it stages and applies like a row, and every
+// reader of `row` copes with its absence. It and its act carry their scope themselves (`server`).
 struct Entry {
     Kind        kind;
     int         section;
@@ -128,12 +133,22 @@ struct Entry {
     InfoFn      info = nullptr;     // a fact
     LevelFn     level = nullptr;    // a meter
     ShownFn     shown = nullptr;    // a meter
+    bool        server = false;     // no config row, and a server rule's scope
+    const char* labelCtx = nullptr; // the label's catalogue context, null for a context-free one
 };
 
-// Whether an entry has a value of its own: a config row behind it, a widget that stages, a part in Apply and Reset.
-constexpr bool HasValue(const Entry& e) { return e.kind != Kind::Action && e.kind != Kind::Info && e.kind != Kind::Meter; }
+// Whether an entry has a value of its own: a value to read, a widget that stages, a part in Apply and Reset.
+constexpr bool HasValue(const Entry& e) { return e.read != nullptr; }
 // What tells one entry from another: its row's key, else its identifier.
-inline const char* NameOf(const Entry& e) { return HasValue(e) ? e.row->key : e.ident; }
+inline const char* NameOf(const Entry& e) { return e.row ? e.row->key : e.ident; }
+// The scope that decides who sees the entry: its row's, or the one it carries; false for an entry with none.
+inline bool EntryScope(const Entry& e, coop::config_registry::RowScope& out) {
+    if (e.server) {
+        out = coop::config_registry::RowScope::Server;
+        return true;
+    }
+    return e.row && coop::config_registry::ScopeOf(e.row, out);
+}
 
 // The line of words at the head of a section's body: its msgid, null when none is shown now, and the name that fills its %1$s,
 // empty for a line with none.
@@ -177,6 +192,8 @@ enum SectionId : int {
 #define MS_SERVER_PICK(...)
 #define MS_SERVER_TEXT(...)
 #define MS_SERVER_NUMBER(...)
+#define MS_SERVER_OWNED(...)
+#define MS_SERVER_ACTION(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
@@ -200,6 +217,8 @@ enum SectionId : int {
 #undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
 #undef MS_SERVER_NUMBER
+#undef MS_SERVER_OWNED
+#undef MS_SERVER_ACTION
     kSectionCount
 };
 enum : size_t {
@@ -226,6 +245,8 @@ enum : size_t {
 #define MS_SERVER_PICK(...) + 1
 #define MS_SERVER_TEXT(...) + 1
 #define MS_SERVER_NUMBER(...) + 1
+#define MS_SERVER_OWNED(...) + 1
+#define MS_SERVER_ACTION(...) + 1
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
@@ -249,6 +270,8 @@ enum : size_t {
 #undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
 #undef MS_SERVER_NUMBER
+#undef MS_SERVER_OWNED
+#undef MS_SERVER_ACTION
 };
 
 // The specialCase every row carries: an FName that no branch of ui_settings_C's three special-case switches names, and a
@@ -345,6 +368,11 @@ bool WidgetToken(size_t index, std::string& out);
 void Relabel();
 // Which row owns this slot object, or -1.
 int RowOfSlot(void* slot);
+// The place in the table of the entry named `ident` (an act's, a fact's, a meter's or a rule's kept outside the config),
+// kEntryCount when there is none.
+size_t EntryNamed(const char* ident);
+// A combo whose choices say something of themselves: the row's description, then what the choice of `token` says.
+void DescribeShown(size_t index, const std::string& token);
 // The name a row shows: its msgid's translation, with what the state pass adds to it (Section::everyone, nowShown).
 std::wstring LabelOf(const Entry& e);
 // One standing row's words written again: its name and description, an act's button, a combo's choices.
@@ -364,6 +392,8 @@ const std::string& StagedOver(size_t index);
 void DropStaged(size_t index);
 // Drops every row's (also for a screen that is replaced).
 void DropStage();
+// Drops every row's but `kept`'s, whose refused value and held table stay for the next Apply; kEntryCount keeps none.
+void DropStageBut(size_t kept);
 
 // The stage (mod_settings_stage.cpp): what a change, Apply, Back and Reset do to the staged values.
 struct Events {

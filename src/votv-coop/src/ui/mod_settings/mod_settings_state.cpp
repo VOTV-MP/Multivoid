@@ -5,6 +5,7 @@
 
 #include "ui/mod_settings/mod_settings.h"
 
+#include "mod_settings_chat.h"
 #include "mod_settings_detail.h"
 #include "mod_settings_host_rows.h"
 #include "mod_settings_part.h"
@@ -107,6 +108,8 @@ std::string ChosenOf(const CR::Row* row) {
 bool Held(const Entry& e) {
     namespace LG = coop::session::local_grants;
     using coop::permissions::grants::Projected;
+    // No right opens a rule kept outside the config to a guest: only the host has the file it is written to.
+    if (!e.row) return false;
     if (!coop::config::SessionLayerHolds(e.row) || LG::AppliedSerial() != coop::net::session_serial::Current()) return false;
     const bool cheat = (CR::RowFlags(e.row) & CR::kRowGrantsCheats) != 0;
     return LG::Has(cheat ? Projected::CheatsSwitch : Projected::Rules);
@@ -115,7 +118,7 @@ bool Held(const Entry& e) {
 // What the row's name says of a value that moved under a staged one: the value now, in the screen's words; else nothing.
 std::string MovedTo(size_t i, const Entry& e) {
     CR::RowScope scope = CR::RowScope::Machine;
-    if (!HasValue(e) || !HasStaged(i) || !CR::ScopeOf(e.row, scope) || !IsHostingScope(scope)) return {};
+    if (!e.row || !HasStaged(i) || !CR::ScopeOf(e.row, scope) || !IsHostingScope(scope)) return {};
     const std::string live = e.read();
     if (live == StagedOver(i)) return {};
     // Nothing is said when the row already shows the words of the value now.
@@ -127,9 +130,8 @@ std::string MovedTo(size_t i, const Entry& e) {
 }  // namespace
 
 RowState ScopeState(const Entry& e, coop::config::SessionSide side) {
-    if (!HasValue(e)) return {true, true};   // no config row, so no scope: every side sees it
     CR::RowScope scope = CR::RowScope::Machine;
-    if (!CR::ScopeOf(e.row, scope)) return {true, true};
+    if (!EntryScope(e, scope)) return {true, true};   // no scope: every side sees it
     return StateFor(side, scope, side == coop::config::SessionSide::Client && Held(e));
 }
 
@@ -213,7 +215,7 @@ bool ApplyStates() {
         // The words beside the row's name, before the search reads it.
         CR::RowScope scope = CR::RowScope::Machine;
         const bool everyone = side == coop::config::SessionSide::Client && st.shown && HasValue(entries[i]) &&
-                              entries[i].section != kCoopRules && CR::ScopeOf(entries[i].row, scope) &&
+                              entries[i].section != kCoopRules && EntryScope(entries[i], scope) &&
                               scope == CR::RowScope::Server;
         const std::string now = MovedTo(i, entries[i]);
         if (everyone != sec.everyone[i] || now != sec.nowShown[i]) {
@@ -287,18 +289,19 @@ void OnServerRows() {
         g_sideSeen = side;
         for (size_t i = 0; i < n; ++i) {
             CR::RowScope scope = CR::RowScope::Machine;
-            if (!HasStaged(i) || !HasValue(entries[i]) || !CR::ScopeOf(entries[i].row, scope) || !IsHostingScope(scope))
+            if (!HasStaged(i) || !HasValue(entries[i]) || !EntryScope(entries[i], scope) || !IsHostingScope(scope))
                 continue;
             DropStaged(i);
-            UE_LOGI("%s: the staged value of %s dropped at the change of the session's side", kTag, entries[i].row->key);
+            UE_LOGI("%s: the staged value of %s dropped at the change of the session's side", kTag, NameOf(entries[i]));
         }
+        chat_setting::DropPending();
     }
     Section& sec = Sec();
     if (!sec.built) return;
     for (size_t i = 0; i < n; ++i) {
         if (!HasValue(entries[i])) continue;
         CR::RowScope scope = CR::RowScope::Machine;
-        if (!CR::ScopeOf(entries[i].row, scope) || !IsHostingScope(scope) || HasStaged(i)) continue;
+        if (!EntryScope(entries[i], scope) || !IsHostingScope(scope) || HasStaged(i)) continue;
         if (entries[i].kind == Kind::Text) {
             // The widget was filled with `textFilled` (FillToken): a value that is still that one leaves what is typed alone.
             if (sec.textSeen[i] && sec.textFilled[i] == entries[i].read()) continue;

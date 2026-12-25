@@ -75,6 +75,15 @@ MS_SERVER_CHECK(net_hunger_shared, kCoopRules)
 MS_SERVER_PICK(world_holidays, kCoopRules, OptionsHolidays)
 MS_SERVER_CHECK(world_backrooms, kCoopRules)
 MS_SERVER_CHECK(world_ragdoll_plush, kCoopRules)
+// MS_SERVER_OWNED(ident, section, label, desc, options, read, write): a server rule kept outside the config, a combo that
+// stages like a row through its own read and write, which Reset leaves. MS_SERVER_ACTION: an act a guest does not see.
+// An owned row's label is marked in the catalogue's "settings row" context.
+// The chat's channels are kept with the hosted server (its chat.json), so /set does not know them.
+MS_SERVER_OWNED(chat_preset, kCoopRules, L10N_MARK_C("settings row", "Chat"),
+                L10N_MARK("Who hears what players write in the chat."), chat_setting::Options, chat_setting::Read,
+                chat_setting::Write)
+MS_SERVER_ACTION(chat_setup, kCoopRules, L10N_MARK("Chat channels"),
+                 L10N_MARK("Your own channels: names, who hears each, tabs."), L10N_MARK("Set up..."), chat_setting::SetUp)
 
 MS_SECTION(kContent, L10N_MARK_C("settings section", "Custom content"))
 MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers"),

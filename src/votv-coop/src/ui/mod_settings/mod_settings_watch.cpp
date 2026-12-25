@@ -333,6 +333,11 @@ bool DevPressLucky() {
     return stub.matches == 1 && ue_wrap::engine::CallBoundEvent(screen, stub.name.c_str());
 }
 
+bool DevPressApply() {
+    void* const screen = Screen();
+    return screen && ue_wrap::engine::CallBoundEvent(screen, detail::kMsApply.Name());
+}
+
 bool DevPressBack() {
     void* const screen = Screen();
     return screen && ue_wrap::engine::CallBoundEvent(screen, detail::kMsExit.Name());
