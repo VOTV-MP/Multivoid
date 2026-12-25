@@ -4,6 +4,8 @@
 // resume 1066 reached), the host's own run of entry 1955 (its HostRun seam), the state engine's write onto the copy with the cue read at
 // that moment, the host's clear (a gate POST at entry 15), and, for a defect that makes no event, the convergence handshake of the chest
 // arm: the asker says kTook after its user leg and the host answers kSettled with its alarm once its ask is served or known absent.
+// The press's sparks are every player's: the host's crate sparks at the alarm it runs for the asker, and the witness (the second client)
+// says whether its copy sparked when it took the host's alarm live; the host judges that word by its clear.
 
 #include "prop_act_verb_drill_detail.h"
 
@@ -52,6 +54,7 @@ constexpr int32_t kClearEntry = 15;       // the host's clear
 constexpr uint8_t kPressAction = 4;       // the action the drill's press passes; the crate's graph does not read it
 constexpr float kAheadCm = 150.f;
 constexpr int kMaxDepth = 16;
+constexpr uint64_t kJoinBoundMs = 360000;   // the witness joins after the asker's join window, on a busy machine minutes later
 
 sg::EntryReader g_entry;
 int32_t g_depthEntry[kMaxDepth] = {};   // the entry of the graph call open at each nesting depth, for the POST
@@ -112,7 +115,7 @@ bool ComponentActive(void* crate, R::InstanceOffset& field, bool& on) {
     return ue_wrap::component_calls::IsActive(comp, on);
 }
 
-R::InstanceOffset s_cueField(L"arirCrateAlarm"), s_stopField(L"arirCrateAlarm_s");
+R::InstanceOffset s_cueField(L"arirCrateAlarm"), s_stopField(L"arirCrateAlarm_s"), s_sparksField(L"sparksH_cue");
 
 // The alarm's creature, decided at its BIRTH: the object index's listener reports each object born (at its drain, on the game thread),
 // and the first of the slapper's or the tank shooter's class marks the leg's birth half. The spawn finishes after the alarm leg's own
@@ -141,6 +144,8 @@ St g_st = St::WaitPeers;
 uint64_t g_at = 0;
 coop::net::Session* g_s = nullptr;
 bool g_ran = false, g_clearSent = false;
+int g_witnessSparked = -1;   // the witness's word of its copy's sparks: 1 or 0, -1 before it
+bool g_witnessWait = false;  // the crate is named to the witness and the asker waits for its copy
 uint32_t g_tookN = 0;   // the asker's kTook words not yet answered
 uint32_t g_depthBase = 0, g_answeredBase = 0;
 
@@ -162,7 +167,10 @@ void OnRan(uint8_t /*slot*/, const coop::net::PropActRequestPayload&, void* crat
     const uint8_t alarm = AlarmOf(crate);
     if (alarm == 0xFF) return Finish(RV::Outcome::Invalid, "the host's crate does not read");
     if (alarm != 1) return Finish(RV::Outcome::Fail, "the alarm ran on the host and its alarm reads %u", static_cast<unsigned>(alarm));
-    Fact("the alarm ran on the host's crate: alarm 1");
+    bool sparked = false;
+    if (!CrateSparks(crate, sparked)) return Finish(RV::Outcome::Invalid, "the host's crate sparks do not read");
+    if (!sparked) return Finish(RV::Outcome::Fail, "the alarm ran on the host for the asker and the host's crate did not spark");
+    Fact("the alarm ran on the host's crate: alarm 1, its sparks on");
     g_ran = true;
     SendWord(*g_s, Data(kCrateState, alarm, 0));
 }
@@ -178,8 +186,10 @@ void HostSetup(coop::net::Session& s) {
             return Finish(RV::Outcome::Invalid, "the object index took no listener: births are not seen");
     }
     g_birthArmed = true;
-    SendWord(s, EidOf(crate));
-    Fact("the crate's eid %u is named; births are watched", EidOf(crate));
+    // The witness is named the crate first, and the asker once the witness's copy stands: its copy then takes the alarm live.
+    SendWordTo(s, kWitnessSlot, EidOf(crate));
+    g_witnessWait = true;
+    Fact("the crate's eid %u is named to the witness; births are watched", EidOf(crate));
     Go(St::Run);
 }
 
@@ -208,6 +218,9 @@ void HostPolls(coop::net::Session& s) {
     if (g_cleared && !g_clearSent) {   // the host's clear: the state it sent is behind us on the stream
         g_clearSent = true;
         if (!g_birthSeen) return Finish(RV::Outcome::Fail, "the alarm ran on the host and cleared with no slapper or tank shooter born");
+        if (g_witnessSparked != 1)
+            return Finish(RV::Outcome::Fail, "the host's alarm cleared and the witness's copy %s",
+                          g_witnessSparked == 0 ? "took it live without its sparks" : "never said it took it");
         Fact("the host's alarm cleared: alarm %u", static_cast<unsigned>(AlarmOf(crate)));
         SendWord(s, Data(kCrateState, AlarmOf(crate), 0));
     }
@@ -218,12 +231,25 @@ void HostPolls(coop::net::Session& s) {
 void CrateHostTick(coop::net::Session& s) {
     g_s = &s;
     uint32_t w = 0;
-    while (NextWord(w))
+    while (NextWord(w)) {
         if (w == kTook) ++g_tookN;
+        if (w == kCopyUp && g_witnessWait) {
+            g_witnessWait = false;
+            SendWordTo(s, kAskerSlot, EidOf(g_crate.Get()));
+            Fact("the witness's copy stands: the crate is named to the asker");
+        }
+        if (IsData(w) && WhatOf(w) == kCrateSparks) {
+            g_witnessSparked = FlagsOf(w) ? 1 : 0;
+            Fact("the witness's copy took the host's alarm: its sparks %s", g_witnessSparked ? "on" : "off");
+            if (!g_witnessSparked) return Finish(RV::Outcome::Fail, "the witness's copy took the host's alarm live and did not spark");
+        }
+    }
     if (Ended()) return;
     switch (g_st) {
     case St::WaitPeers:
-        if (s.IsSlotWorldReady(kAskerSlot)) Go(St::Spawn);
+        if (s.IsSlotWorldReady(kAskerSlot) && s.IsSlotWorldReady(kWitnessSlot)) Go(St::Spawn);
+        else if (!g_at) g_at = Now();   // the bound runs from the first tick that waits
+        else if (Now() - g_at > kJoinBoundMs) Finish(RV::Outcome::Invalid, "the asker and the witness were never both world ready");
         return;
     case St::Spawn:
         g_crate.Set(Spawn(kCratePath, kAheadCm, 0.f));
@@ -236,6 +262,7 @@ void CrateHostTick(coop::net::Session& s) {
         else Late("the spawned crate never took an element id, or the graph watch never went live");
         return;
     case St::Run:
+        if (g_witnessWait) return void(Late("the witness's copy of the crate never stood"));
         HostPolls(s);
         return;
     }
@@ -255,6 +282,9 @@ bool g_apply1 = false, g_apply0 = false, g_took2 = false;
 uint32_t g_tooks = 0;        // the kTook words this asker sent
 uint32_t g_settled = 0;      // the host's kSettled words taken: one for each kTook
 int g_hostAlarm = -1;        // the host's latest word of its alarm, -1 before any
+int g_sparkWord = -1;        // WITNESS: its copy's sparks at the host's live alarm, to be said (1 or 0), -1 before it
+bool g_sparkSaid = false, g_copyUpSaid = false;
+uint32_t g_sparkEid = 0;     // WITNESS: the copy that took it: the write may land before the host's word naming the crate
 
 void CGo(Cs s) {
     g_cs = s;
@@ -270,7 +300,16 @@ bool CLate(const char* why) {
 // Every state the engine wrote onto the copy: the alarm, the cue and the stop sound as they read at that moment. A 1 is taken with the
 // cue on; a 0, after a 1 (a live clear), with the cue off and the stop sound active, which the clear plays.
 void OnWrite(void* prop, uint8_t kind, const uint8_t* bytes, uint8_t len, bool join) {
-    if (kind != kCrateState || len != 1 || !g_crate.Is(prop)) return;
+    if (kind != kCrateState || len != 1) return;
+    if (WhoAmI() == Who::Witness) {
+        if (bytes[0] != 1 || join || g_sparkWord >= 0 || (g_eidWord && EidOf(prop) != g_eidWord)) return;
+        g_sparkEid = EidOf(prop);
+        bool on = false;
+        g_sparkWord = CrateSparks(prop, on) && on ? 1 : 0;
+        Fact("the witness's copy took the host's alarm live: its sparks IsActive=%d", g_sparkWord);
+        return;
+    }
+    if (!g_crate.Is(prop)) return;
     bool cueOn = false, stopOn = false;
     const bool read = CrateAudio(prop, cueOn, stopOn);
     const uint8_t alarm = AlarmOf(prop);
@@ -363,7 +402,17 @@ void CrateAskerTick(coop::net::Session& s) {
             g_eidWord = w;
         }
     }
-    // The second client is the rig's observer, when it is there: it judges nothing.
+    // The second client is the witness: it says whether its copy sparked at the host's alarm, and the host judges that.
+    if (!Ended() && WhoAmI() == Who::Witness && g_eidWord && !g_copyUpSaid &&
+        coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_eidWord))) {
+        g_copyUpSaid = true;
+        SendWord(s, kCopyUp);
+    }
+    if (WhoAmI() == Who::Witness && g_eidWord && g_sparkWord >= 0 && g_sparkEid != g_eidWord) g_sparkWord = -1;   // another crate's
+    if (!Ended() && WhoAmI() == Who::Witness && g_eidWord && g_sparkWord >= 0 && !g_sparkSaid) {
+        g_sparkSaid = true;
+        SendWord(s, Data(kCrateSparks, static_cast<uint8_t>(g_sparkWord), 0));
+    }
     if (Ended() || WhoAmI() != Who::Asker || !g_eidWord) return;
     if (g_redFail) return Finish(RV::Outcome::Fail, "%s", g_redWhy);
     switch (g_cs) {
@@ -399,17 +448,26 @@ void CrateAskerTick(coop::net::Session& s) {
     }
 }
 
+bool CrateSparks(void* crate, bool& on) { return ComponentActive(crate, s_sparksField, on); }
+
 bool CrateAudio(void* copy, bool& cueOn, bool& stopOn) {
     return ComponentActive(copy, s_cueField, cueOn) && ComponentActive(copy, s_stopField, stopOn);
 }
 
 void CrateReset() {
     g_st = St::WaitPeers;
+    g_at = 0;
     g_cs = Cs::Bind;
     g_crate.Reset();
     g_seen2269 = g_seen2216 = g_userLeg = g_cleared = false;
     g_redFail = false;
     g_ran = g_clearSent = false;
+    g_witnessSparked = -1;
+    g_witnessWait = false;
+    g_copyUpSaid = false;
+    g_sparkWord = -1;
+    g_sparkSaid = false;
+    g_sparkEid = 0;
     g_birthArmed = g_birthSeen = g_birthSaid = false;
     g_birthClass.clear();
     g_hostileClass.clear();

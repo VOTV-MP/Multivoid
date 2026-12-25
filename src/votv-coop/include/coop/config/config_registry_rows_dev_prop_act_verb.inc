@@ -32,6 +32,13 @@ CFG_FLAG(prop_act_client_writers_on, "prop_act_client_writers_on", "dev", false,
     "a dodecahedron or an arir crate runs the bodies that write the host's state (the nest's hitted and enterWater, the "
     "dodecahedron's activate, the crate's entry 2269), so its own call wakes it or sets its alarm and the drill must say FAIL (the "
     "client's own call was not cancelled).")
+CFG_FLAG(prop_act_crate_host_sparks_off, "prop_act_crate_host_sparks_off", "dev", false, "VOTVCOOP_PROP_ACT_CRATE_HOST_SPARKS_OFF",
+    "Developer red arm of the verb drill's crate arm (the HOST): never set. The alarm the host runs for a client's press of an arir "
+    "crate plays no sparks on the host's crate, so only the presser hears them, and the drill must say FAIL (the host's crate did "
+    "not spark).")
+CFG_FLAG(prop_act_crate_copy_sparks_off, "prop_act_crate_copy_sparks_off", "dev", false, "VOTVCOOP_PROP_ACT_CRATE_COPY_SPARKS_OFF",
+    "Developer red arm of the verb drill's crate arm (the CLIENTS): never set. A crate's copy that takes the host's alarm live plays "
+    "no sparks, so a bystander never hears the press, and the drill must say FAIL (the witness's copy did not spark).")
 CFG_FLAG(prop_act_born_off, "prop_act_born_off", "dev", false, "VOTVCOOP_PROP_ACT_BORN_OFF",
     "Developer red arm of the picture drill's birth arm (the HOST): never set. A prop expressed with a state past its class's default "
     "is not told at its birth (the born queue's send is skipped), so a copy born by the host's own place keeps the class default "
@@ -52,13 +59,13 @@ CFG_ENUM(prop_act_verb_drill, "prop_act_verb_drill", "dev", "off", "off|chest|hi
     "state 1 with its cloud on, the host's enterWater puts it out and the copy takes 0, and the asker's own hitted is cancelled "
     "on its copy: actverb-nest. dodec: the host's activate wakes it and the copy takes state 1 with its glow on and its tick "
     "off, and the asker's own activate is cancelled: actverb-dodec. rune: the host seeds it active, the asker grabs it at the "
-    "director's stand, the host's rune reads inactive and the copy takes 0: actverb-rune. crate (the asker alone): the host "
+    "director's stand, the host's rune reads inactive and the copy takes 0: actverb-rune. crate (the asker and a witness): the host "
     "spawns an arir crate; the asker presses it at the director's stand, its own entry 2269 is cancelled and its user leg "
-    "(resume 1066) runs on its copy, the host runs the alarm (entry 1955: its alarm set, a slapper or tank shooter born), the "
-    "copy takes alarm 1 with its cue on and, at the host's clear, 0 with the cue off and the stop sound played: actverb-crate. Reds: "
+    "(resume 1066) runs on its copy, the host runs the alarm (entry 1955: its alarm set, a slapper or tank shooter born) and its crate sparks, "
+    "the witness's copy sparks as it takes the alarm live, the asker's copy takes alarm 1 with its cue on and, at the host's clear, 0 with the cue off and the stop sound played: actverb-crate. Reds: "
     "prop_act_hostrun_pre_off (chest, rune, crate), prop_act_commit_off (hive), prop_act_grant_twice (race), prop_act_reach_off "
     "(far), prop_act_state_off (census, nest, dodec, crate), prop_act_snapshot_off (join), prop_act_client_writers_on (nest, "
-    "dodec, crate).")
+    "dodec, crate), prop_act_crate_host_sparks_off and prop_act_crate_copy_sparks_off (crate).")
 CFG_ENUM(pd_measure, "pd_measure", "dev", "off", "off|nest|bottle|skull|bench", "VOTVCOOP_PD_MEASURE",
     "Measure (the host and the first client, the same value; no verdict): what the HOST's own copy of a prop yields when the host "
     "runs the damage on it, as a container's break does, and what reaches the client. The host spawns the prop 3 m before its "
