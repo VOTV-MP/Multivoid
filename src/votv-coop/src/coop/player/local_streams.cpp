@@ -17,6 +17,7 @@
 #include "coop/creatures/kerfur_entity.h"  // GetKerfurMirrorEidForActor, the held kerfur prop's eid
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/away_state.h"    // Away: the pose's away bit
 #include "coop/player/hand_item.h"     // the hotbar hand-item axis
 #include "coop/player/players_registry.h"
 #include "coop/player/pose_bases.h"     // the base a pose names
@@ -122,6 +123,8 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     // [dev red] crouch_bit_off: the bit is never set, so the puppet steps at the standing stride.
     static const bool crouchBitOff = coop::config::ResolveFlag(coop::config_registry::rows::crouch_bit_off);
     if (!crouchBitOff && ue_wrap::puppet::ReadCharacterIsCrouched(local)) out.stateBits |= coop::net::kStateBitCrouched;
+    // The away bit: this player's pause menu is up or another window is in front (coop/player/away_state).
+    if (coop::away_state::Away()) out.stateBits |= coop::net::kStateBitAway;
     // The ragdoll bit: isRagdoll is the AnimBP gate every ragdoll cause flips (the C key, an
     // exhaustion faint, a KO), synced as a display flag so the puppet flops on the other screens; a
     // death is excluded by `dead`. One wrapper read.
@@ -418,6 +421,7 @@ void* LastHeldActor() {
 }
 
 void OnSessionStart() {
+    coop::away_state::Reset();
     g_lastHeldProp.Reset();
     g_lastHeldKey = {};
     g_heldSwinger = false;

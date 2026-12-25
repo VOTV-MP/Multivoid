@@ -78,6 +78,11 @@ bool InterfaceOwnsInput();
 // false when not every such call is being heard, so `gameOnly` says nothing. Any thread.
 bool GameInputModeSeen(bool& gameOnly);
 
+// What Windows names in front: a window of this process, another's, or none (a locked desktop, a switch in progress). Any
+// thread.
+enum class Front { Ours, Other, None };
+Front ForegroundNow();
+
 // The foreground window belongs to this process (true when it cannot be told, so a hotkey is not
 // broken). The one answer every caller reads, the voice threads and the ui surfaces included: any thread.
 bool IsForeground();

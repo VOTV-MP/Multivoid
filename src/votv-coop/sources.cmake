@@ -380,6 +380,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/world_ready_answer.cpp
     src/coop/player/local_streams.cpp
     src/coop/player/local_streams_ragdoll.cpp
+    src/coop/player/away_state.cpp
     src/coop/interactables/device_occupancy.cpp
     src/coop/interactables/claim_table.cpp
     src/coop/interactables/desk_fsm_hold.cpp

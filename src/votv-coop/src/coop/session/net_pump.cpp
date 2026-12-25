@@ -28,6 +28,7 @@
 #include "coop/session/join_placement.h"
 #include "coop/session/join_progress.h"
 #include "coop/player/local_streams.h"
+#include "coop/player/away_state.h"
 #include "ue_wrap/engine/ui_menu.h"  // TickFn(): the death-flee bypass release condition
 #include "coop/net/fake_link_steps.h"  // Tick, and the joiner's `wr` origin
 #include "coop/net/session.h"
@@ -704,6 +705,7 @@ void Tick(coop::net::Session& session) {
         if (poseAuthoritative) {
             // Before the streams read the hand: the drive yields to the hand they cache, and parks a later grip again.
             coop::hand_give::TakeReady(g_netLocal.Raw());
+            coop::away_state::Tick(coop::away_state::NowMs());  // before the pose is read: it carries the answer
             coop::local_streams::Tick(session, g_netLocal.Raw(), ue_wrap::world_identity::LocalController());
         }
     }

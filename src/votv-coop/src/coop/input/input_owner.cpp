@@ -536,13 +536,15 @@ bool GameInputModeSeen(bool& gameOnly) {
     return g_seamComplete.load(std::memory_order_relaxed);
 }
 
-bool IsForeground() {
+Front ForegroundNow() {
     HWND fg = ::GetForegroundWindow();
-    if (!fg) return true;  // cannot tell -> do not break the hotkey
+    if (!fg) return Front::None;
     DWORD pid = 0;
     ::GetWindowThreadProcessId(fg, &pid);
-    return pid == ::GetCurrentProcessId();
+    return pid == ::GetCurrentProcessId() ? Front::Ours : Front::Other;
 }
+
+bool IsForeground() { return ForegroundNow() != Front::Other; }  // None cannot be told -> do not break the hotkey
 
 // Conservative in the game's favour: everything is text-consuming except the function keys and the bare modifiers. A text
 // field uses letters, digits, punctuation, space, Enter, Backspace, Delete, Tab and the navigation keys, and the only family

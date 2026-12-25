@@ -53,6 +53,7 @@ public:
     // placeholder, in front of the local player, which says nothing of where the peer is.
     bool HasPose() const { return hasPose_; }
     bool Crouched() const { return (curStateBits_ & coop::net::kStateBitCrouched) != 0; }  // by the last pose applied
+    bool Away() const { return (curStateBits_ & coop::net::kStateBitAway) != 0; }  // by the last pose applied
 
     // Receiver-side interpolation, two calls on the game thread. SetTargetPose on each new pose
     // from the wire: computes the error from the current applied pose and opens a kInterpWindowMs
@@ -255,9 +256,8 @@ private:
     // dereferences it at mainPlayer_C offsets. -1 means no puppet.
     int32_t internalIdx_ = -1;
 
-    // The puppet actor sits at the wire pose with no offset: both ends are mainPlayer_C, so their
-    // settled component chains are identical by class. Spawn logs the live chain as a drift
-    // diagnostic only.
+    // The puppet actor sits at the wire pose with no offset, both ends being mainPlayer_C with identical settled
+    // component chains; Spawn logs the live chain as a drift diagnostic only.
     // The head anchor for the nameplate and voice: the head bone of the rendered mesh. X and Y are
     // raw; only the height runs through the low-pass (head bob, crouch blends, the flop), and
     // teleports snap. Mutable, since the filter advances inside a const getter, keyed to real

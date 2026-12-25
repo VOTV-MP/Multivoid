@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 400;
+inline constexpr uint16_t kProtocolVersion = 401;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1956,7 +1956,8 @@ inline uint32_t NowStateTimeMs24() {
 //                   IK), bit 1 ragdolled and not dead (every ragdoll cause; the receiver toggles
 //                   ragdollMode and forceGetUp on the edges), bit 2 burning (the source's burningTime
 //                   runs; the receiver shows the flame and nothing else), bit 3 crouched (ACharacter::bIsCrouched; the
-//                   puppet's stride doubles), bits 4..7 reserved.
+//                   puppet's stride doubles), bit 4 away (the source's pause menu is up or its game window is not
+//                   in front, for 3 s; the receiver draws a mark by the name), bits 5..7 reserved.
 struct PoseSnapshot {
     float   x, y, z;
     float   yaw;
@@ -1993,6 +1994,7 @@ inline constexpr uint8_t kStateBitInAir   = 0x01;
 inline constexpr uint8_t kStateBitRagdoll = 0x02;  // the source is ragdolled (faint, manual, knock-out), not dead
 inline constexpr uint8_t kStateBitBurning = 0x04;  // the source's body is on fire (its burningTime runs), display only
 inline constexpr uint8_t kStateBitCrouched = 0x08; // the source is crouched (ACharacter::bIsCrouched): its steps come twice as often
+inline constexpr uint8_t kStateBitAway     = 0x10; // the source's screen is away from the game (coop/player/away_state), display only
 
 // The game's vital scalars (food, sleep, the default max health) top out at 100. health is
 // normalised by the peer's own max health before quantisation; food and sleep by this.
