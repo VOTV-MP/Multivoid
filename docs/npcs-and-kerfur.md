@@ -41,7 +41,15 @@ round: its BeginPlay, tick, timelines and sounds run on a mirror, with its actor
 target, and only the twelve entries that decide (the wander, the target, the leave, the fire verdict) are refused
 `[V]` (`octa_drill`). What the host decides crosses as `GeomOctaEvent` (`coop/creatures/geom_octa_sync` on the
 host, `geom_octa_relay` on a client) and runs in the mirror's own Blueprint; a joiner mid-attack is replayed it
-(`docs/coop-entity-expression-map.md`). The host
+(`docs/coop-entity-expression-map.md`). The Krampus,
+the Mushroom Duende, the gore slithers (their cheese kind too) and the antibreather are parked as
+the zombie is: a copy runs what shows the creature (the footstep, the squirm, the antibreather's gait and
+its check of what this camera sees) and nothing that decides `[?]`. The Duende's pose in the ground and
+its hidden flag, and the antibreather's mouth mushroom, cross as looks, and each guest whose copy of the
+Krampus is born is told it is there `[?]`. What any of them does to a guest is the host's hit, delivered
+(`coop/player/player_damage`); the stab and the slap sound for the player hit and not for the host, and
+the Krampus stabs the guest who walks into it, not the player it last hunted
+(`coop/creatures/krampus_stab`) `[?]`. The host
 streams a pose batch every tick, rotated fair-share when more characters are tracked than a batch
 holds, and the mirror interpolates it in the same window a remote player uses
 (`coop/creatures/npc_pose_drive`); a landing edge that depends on movement-component state is
