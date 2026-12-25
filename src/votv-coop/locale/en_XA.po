@@ -1258,8 +1258,8 @@ msgstr "[[Every server is left out by your filters]]"
 msgid "Everyone asleep"
 msgstr "[[Everyone asleep]]"
 
-msgid "Everyone sees this game in the server list. Only players who know the password can join."
-msgstr "[[Everyone sees this game in the server list. Only players who know the password can join.]]"
+msgid "Everyone sees this game in the server list, by its name. Only players who know the password can join."
+msgstr "[[Everyone sees this game in the server list, by its name. Only players who know the password can join.]]"
 
 msgid "Everyone:"
 msgstr "[[Everyone:]]"
@@ -2282,8 +2282,8 @@ msgid "Save the file as UTF-8 and start the game again."
 msgstr "[[Save the file as UTF-8 and start the game again.]]"
 
 #, c-format
-msgid "Save: %s"
-msgstr "[[Save: %s]]"
+msgid "Save: %1$s. Up to %2$d players, you included."
+msgstr "[[Save: %1$s. Up to %2$d players, you included.]]"
 
 #, c-format
 msgid "Saved keybind for %1$s removed: %2$s"

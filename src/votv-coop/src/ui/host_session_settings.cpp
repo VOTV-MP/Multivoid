@@ -87,6 +87,10 @@ bool g_listed = true;
 // Whether the window is writing a field itself: the password field's change event is then not the player's.
 bool g_writing = false;
 
+// What the last Turn on press had to say (a catalogue msgid, null for nothing), kept while the window stands: the line under
+// the answers carries it, since the switch's change repaints that line after the press.
+const char* g_turnOnSaid = nullptr;
+
 // ---- helpers ----
 
 std::wstring Widen(const std::string& s) { return coop::text::FromUtf8Lossy(s.data(), s.size()); }
@@ -112,10 +116,18 @@ void SetStatus(const std::wstring& t, const FLinearColor& col) {
 // Whether Online services hold the chosen server list back: only an unlisted Open port game can start then (host_start).
 bool HeldBack() { return coop::net::master_slots::ServicesOffFor(coop::net::master_slots::Selected().url); }
 
+// The password as the answers read it: what the box holds, or none when it holds only blanks. Blanks around a real one stay,
+// since a joiner types what the host typed.
+std::string Password() {
+    std::string pw = TF::Text(g_pwField);
+    if (pw.find_first_not_of(" \t") == std::string::npos) pw.clear();
+    return pw;
+}
+
 // Who can join the game these answers make, and how, in the words of the player who is about to host it.
 std::string WhoCanJoin() {
     const std::string list = coop::net::master_slots::Selected().url;
-    std::string line = WhoCanJoinText(g_listed, !TF::Text(g_pwField).empty(), HeldBack(), coop::net::lobby::CodesAllowedFor(list));
+    std::string line = WhoCanJoinText(g_listed, !Password().empty(), HeldBack(), coop::net::lobby::CodesAllowedFor(list));
     if (g_direct && line != ServicesOffLine()) {
         // The drill's red arm names the default port whatever net.port says.
         const uint16_t listen = coop::dev::hs_drill::PortRowFixed() ? coop::net::kDefaultPort : coop::host_start::PlayerListenPort();
@@ -126,6 +138,10 @@ std::string WhoCanJoin() {
                   static_cast<unsigned>(listen));
         line += "\n";
         line += port;
+    }
+    if (g_turnOnSaid && coop::net::online_services::On()) {
+        line += "\n";
+        line += l10n::T(g_turnOnSaid);
     }
     return line;
 }
@@ -146,9 +162,11 @@ void OnServicesChanged() {
     ShowWhoCanJoin();
 }
 
-// The Turn on press writes the switch on; the change itself arrives at OnServicesChanged.
+// The Turn on press writes the switch on; the change itself arrives at OnServicesChanged, and what the press said is kept
+// for the line that change repaints. A press that failed stays red: no change follows it.
 void TurnOn() {
-    if (const char* said = ui::services_turn_on::Press()) SetStatus(Wide(l10n::T(said)), kBad);
+    g_turnOnSaid = ui::services_turn_on::Press();
+    if (g_turnOnSaid) SetStatus(Wide(l10n::T(g_turnOnSaid)), kBad);
 }
 
 // The notice sink (host_notice::SetWindowSink): while the window is open an outcome of hosting reads on its status line.
@@ -170,8 +188,8 @@ void DoHost() {
         SetStatus(Wide(l10n::T("Already starting...")), kBad);
         return;
     }
-    // What the box says is the whole truth: a password in it is asked of everyone, an empty box asks nobody.
-    const std::string pw = TF::Text(g_pwField);
+    // A password in the box is asked of everyone; an empty box, or one holding only blanks, asks nobody.
+    const std::string pw = Password();
 
     // The name is sanitised and byte-capped at this boundary (it goes to the master and every browser); a blank falls back to the
     // derived name, and a name that is the derived one is stored as the empty row, so it keeps following the nickname.
@@ -254,6 +272,7 @@ void OnReleased() {
     ReleaseScreen();
     g_lastStatus.clear();
     g_haveStatus = false;
+    g_turnOnSaid = nullptr;
     UE_LOGI("host_session_settings: released by the surface");
 }
 
@@ -291,7 +310,7 @@ void Populate() {
     ShowWhoCanJoin();
     ShowTurnOn();
 
-    UE_LOGI("host_session_settings: shown with password=%d direct=%d listed=%d", TF::Text(g_pwField).empty() ? 0 : 1,
+    UE_LOGI("host_session_settings: shown with password=%d direct=%d listed=%d", Password().empty() ? 0 : 1,
             g_direct ? 1 : 0, g_listed ? 1 : 0);
 }
 
@@ -307,6 +326,7 @@ void Close(const char* why) {
     ReleaseScreen();
     g_lastStatus.clear();
     g_haveStatus = false;
+    g_turnOnSaid = nullptr;
     UE_LOGI("host_session_settings: hidden (%s)", why);
 }
 
@@ -370,7 +390,8 @@ std::string ServicesOffLine() {
 std::string WhoCanJoinText(bool listed, bool password, bool servicesOff, bool codes) {
     if (servicesOff && !(g_direct && !listed)) return ServicesOffLine();
     if (listed)
-        return password ? l10n::T("Everyone sees this game in the server list. Only players who know the password can join.")
+        return password ? l10n::T("Everyone sees this game in the server list, by its name. Only players who know the password can "
+                                  "join.")
                         : l10n::T("Anyone can find this game in the server list and join it. To let only friends in, set a password.");
     if (servicesOff)
         return password ? l10n::T("Online services are off, so there is no join code. Friends join with Join by IP, by your address, "

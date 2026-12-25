@@ -1614,7 +1614,7 @@ msgid "Everyone asleep"
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
-msgid "Everyone sees this game in the server list. Only players who know the password can join."
+msgid "Everyone sees this game in the server list, by its name. Only players who know the password can join."
 msgstr ""
 
 #: src/coop/comms/chat_words.cpp
@@ -2945,7 +2945,7 @@ msgstr ""
 
 #: src/ui/host_session_settings_build.cpp
 #, c-format
-msgid "Save: %s"
+msgid "Save: %1$s. Up to %2$d players, you included."
 msgstr ""
 
 #: src/ui/host_tools/event_words.cpp

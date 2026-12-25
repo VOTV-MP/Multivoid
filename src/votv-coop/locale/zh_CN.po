@@ -1611,8 +1611,8 @@ msgid "Everyone asleep"
 msgstr "所有人睡觉"
 
 #: src/ui/host_session_settings.cpp
-msgid "Everyone sees this game in the server list. Only players who know the password can join."
-msgstr "所有人都能在服务器列表中看到这局游戏，但只有知道密码的玩家才能加入。"
+msgid "Everyone sees this game in the server list, by its name. Only players who know the password can join."
+msgstr "所有人都能在服务器列表中按名称看到这局游戏，但只有知道密码的玩家才能加入。"
 
 #: src/coop/comms/chat_words.cpp
 msgid "Everyone:"
@@ -2959,8 +2959,8 @@ msgstr "请将文件另存为 UTF-8，然后重新启动游戏。"
 
 #: src/ui/host_session_settings_build.cpp
 #, c-format
-msgid "Save: %s"
-msgstr "存档：%s"
+msgid "Save: %1$s. Up to %2$d players, you included."
+msgstr "存档：%1$s。最多 %2$d 名玩家（包括你）。"
 
 #: src/ui/host_tools/event_words.cpp
 #, c-format

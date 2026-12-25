@@ -1,12 +1,15 @@
 // ui/host_session_settings_build.cpp -- the session window's widget tree: the dialogs' frame (ui/native_window_frame) with the save
-// named under its title, the three answers as settings rows, the status box and the hanging buttons. The window's logic (its
-// clicks, its host action and its showing) is host_session_settings.cpp; the handles the two share are host_session_settings_state.h.
+// and the player limit named under its title, the three answers as settings rows, the status box and the hanging buttons. The
+// window's logic (its clicks, its host action and its showing) is host_session_settings.cpp; the handles the two share are
+// host_session_settings_state.h.
 
 #include "host_session_settings_state.h"
 
 #include "ui/native_screen_rows.h"
 #include "ui/native_window_frame.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/turn_on_drill.h"   // the drill's red: the status box held at one height
 
 #include "ue_wrap/core/log.h"
@@ -14,6 +17,8 @@
 #include "ue_wrap/engine/save_slots_screen.h"
 #include "ue_wrap/engine/size_box_limits.h"
 #include "ue_wrap/engine/umg_build.h"
+
+#include <cstdlib>
 
 namespace ui::host_session_settings::detail {
 
@@ -66,9 +71,12 @@ void* BuildScreen() {
     if (!WF::Build(spec, frame)) return nullptr;
     void* col = frame.column;
 
-    // Which save this is about, quiet: the screen that named it is behind the window.
-    char save[300];
-    l10n::Fmt(save, sizeof(save), l10n::T("Save: %s"), coop::text::ToUtf8(SSS::SelectedSlot(SSS::MainMenuScreen())).c_str());
+    // Which save this is about, and how many it takes, quiet: the screen that named it is behind the window. The limit is
+    // changed in Settings, and only shown here.
+    char save[400];
+    const std::string limit = coop::config::ResolveEnum(::coop::config_registry::rows::net_max_players);
+    l10n::Fmt(save, sizeof(save), l10n::T("Save: %1$s. Up to %2$d players, you included."),
+              coop::text::ToUtf8(SSS::SelectedSlot(SSS::MainMenuScreen())).c_str(), std::atoi(limit.c_str()));
     const ue_wrap::FLinearColor quiet = NS::Srgb(0xA0, 0xA0, 0xA0);
     if (!WF::AddTextLine(col, save, quiet, WF::kBodyMarginPx, WF::kCheckGapPx))
         UE_LOGW("host_session_settings: the line naming the save did not spawn");

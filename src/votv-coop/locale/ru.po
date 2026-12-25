@@ -1633,8 +1633,8 @@ msgid "Everyone asleep"
 msgstr "Спят все"
 
 #: src/ui/host_session_settings.cpp
-msgid "Everyone sees this game in the server list. Only players who know the password can join."
-msgstr "Эту игру видят все в списке серверов, но войти могут только те, кто знает пароль."
+msgid "Everyone sees this game in the server list, by its name. Only players who know the password can join."
+msgstr "Эта игра видна всем в списке серверов по своему названию, но войти могут только те, кто знает пароль."
 
 #: src/coop/comms/chat_words.cpp
 msgid "Everyone:"
@@ -2983,8 +2983,8 @@ msgstr "Сохраните файл в кодировке UTF-8 и запуст�
 
 #: src/ui/host_session_settings_build.cpp
 #, c-format
-msgid "Save: %s"
-msgstr "Сохранение: %s"
+msgid "Save: %1$s. Up to %2$d players, you included."
+msgstr "Сохранение: %1$s. До %2$d игроков, считая вас."
 
 #: src/ui/host_tools/event_words.cpp
 #, c-format
