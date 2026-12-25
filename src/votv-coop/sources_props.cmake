@@ -35,6 +35,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_torch.cpp
     src/coop/props/prop_act_usedon.cpp
     src/coop/props/prop_act_hostact.cpp
+    src/coop/props/prop_act_opening.cpp
     src/coop/props/prop_act_gadget.cpp
     src/coop/props/prop_act_touch.cpp
     src/coop/props/prop_act_self.cpp

@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 405;
+inline constexpr uint16_t kProtocolVersion = 406;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -3974,7 +3974,12 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      PropTape = 37,
                                      // TrashPile (a take from a dispenser pile, coop/props/prop_act_trash) carries op 1 (by hand)
                                      // or 2 (by vacuum) in verb[0]; its state kind is 21, the pile's two counts.
-                                     TrashPile = 39 };
+                                     TrashPile = 39,
+                                     // Opening (a loose order box opened or a wrapped burger unwrapped, which the host runs on
+                                     // its own prop, coop/props/prop_act_opening) carries its kind in verb[0], 1 order box, 2
+                                     // burger; no state kind. Its answer's detail is 1 for the burger that completed the host's
+                                     // "burger" advancement, which stays.
+                                     Opening = 40 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
