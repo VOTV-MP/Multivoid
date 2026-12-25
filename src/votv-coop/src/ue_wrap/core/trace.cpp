@@ -105,8 +105,8 @@ struct KeyedLine {
     int32_t        outHit = 0;
 };
 
-// That trace from `start` to `end`, asked by `key`; `radius` and `halfCm` are a capsule trace's, 0 for a line. False as
-// LineHitForObjects.
+// That trace from `start` to `end`, asked by `key`; `radius` is a sphere's or a capsule's and `halfCm` a capsule's, 0 for
+// a shape without it. False as LineHitForObjects.
 template <class Key>
 bool Keyed(KeyedLine& line, const Key& key, void* worldCtx, const FVector& start, const FVector& end,
            void* const* ignore, int32_t nIgnore, Hit* out, float radius = 0.f, float halfCm = 0.f) {
@@ -123,7 +123,8 @@ bool Keyed(KeyedLine& line, const Key& key, void* worldCtx, const FVector& start
     f.Set<ue_wrap::FVector>(L"Start", start);
     f.Set<ue_wrap::FVector>(L"End", end);
     if (!f.Set<Key>(line.keyParam, key)) return false;  // unasked, the trace would answer for another key
-    if (radius > 0.f && (!f.Set<float>(L"Radius", radius) || !f.Set<float>(L"HalfHeight", halfCm))) return false;
+    if (radius > 0.f && !f.Set<float>(L"Radius", radius)) return false;
+    if (halfCm > 0.f && !f.Set<float>(L"HalfHeight", halfCm)) return false;
     f.Set<bool>(L"bTraceComplex", false);
     if (nIgnore > 0) {
         TArrayControl ignored{const_cast<void**>(ignore), nIgnore, nIgnore};
@@ -210,6 +211,12 @@ bool LineHitChannel(void* worldCtx, const FVector& start, const FVector& end, ui
                     int32_t nIgnore, Hit* out) {
     static KeyedLine s_line{L"LineTraceSingle", L"TraceChannel"};
     return Keyed(s_line, channel, worldCtx, start, end, ignore, nIgnore, out);
+}
+
+bool SphereHitChannel(void* worldCtx, const FVector& start, const FVector& end, float radius, uint8_t channel,
+                      void* const* ignore, int32_t nIgnore, Hit* out) {
+    static KeyedLine s_line{L"SphereTraceSingle", L"TraceChannel"};
+    return radius > 0.f && Keyed(s_line, channel, worldCtx, start, end, ignore, nIgnore, out, radius);
 }
 
 bool SphereHitForObjects(void* worldCtx, const FVector& start, const FVector& end, float radius, const uint8_t* objectTypes,

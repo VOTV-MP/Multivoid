@@ -69,8 +69,13 @@ bool CapsuleDrop(void* worldCtx, const FVector& centre, float radius, float half
 bool LineHitChannel(void* worldCtx, const FVector& start, const FVector& end, uint8_t channel, void* const* ignore,
                     int32_t nIgnore, Hit* out);
 
-// The same trace swept by a sphere of `radius` cm (KismetSystemLibrary::SphereTraceSingleForObjects), the shape the disintegrator's
-// own shoot uses. False for a radius that is not above 0, and as LineHitForObjects otherwise. Game thread only.
+// The same line swept by a sphere of `radius` cm (KismetSystemLibrary::SphereTraceSingle), as the player's own look is. False for
+// a radius that is not above 0, and as LineHitChannel otherwise. Game thread only.
+bool SphereHitChannel(void* worldCtx, const FVector& start, const FVector& end, float radius, uint8_t channel,
+                      void* const* ignore, int32_t nIgnore, Hit* out);
+
+// The object-type trace swept by a sphere of `radius` cm (KismetSystemLibrary::SphereTraceSingleForObjects), the shape the
+// disintegrator's own shoot uses. False for a radius that is not above 0, and as LineHitForObjects otherwise. Game thread only.
 bool SphereHitForObjects(void* worldCtx, const FVector& start, const FVector& end, float radius, const uint8_t* objectTypes,
                          int32_t nTypes, void* const* ignore, int32_t nIgnore, Hit* out);
 

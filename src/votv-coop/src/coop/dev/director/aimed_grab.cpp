@@ -2,11 +2,13 @@
 
 #include "coop/dev/director/aimed_grab.h"
 
-#include "coop/dev/director/director.h"  // LookAt
+#include "coop/dev/director/director.h"    // LookAt
+#include "coop/dev/director/input_stub.h"  // the use key's two events
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
@@ -27,6 +29,13 @@ constexpr int   kAimTicksPerPose = 6;   // the trace runs on the player's own ti
 constexpr int   kAimFanHalf      = 5;   // an 11 x 11 fan of 3 degrees round the prop
 constexpr float kAimFanStepDeg   = 3.f;
 constexpr int   kGrabVerifyTicks = 30;
+constexpr size_t  kSightPoses  = 5;     // by sight: the poses tried from one place
+constexpr float   kPastCm      = 50.f;  // a sight sweep goes this far past the prop's centre
+constexpr uint8_t kLookChannel = 0;     // TraceTypeQuery1, which mainPlayer_C::LookAtFunction traces,
+constexpr float   kLookCm      = 2.f;   // with a sphere of this radius
+
+InputStub g_usePress{L"InpActEvt_use_K2Node_InputActionEvent_41"};
+InputStub g_useRelease{L"InpActEvt_use_K2Node_InputActionEvent_42"};
 
 // The aim fan, nearest pose first: the prop's centre, then offsets of growing size.
 const std::vector<std::pair<int, int>>& AimFan() {
@@ -52,7 +61,33 @@ bool AimAtBody(void* prop, void* body, int pass, ue_wrap::FVector& out) {
     return true;
 }
 
+// The fan's poses, nearest first and `most` at most, at which the look's own sphere, swept from `eye`, strikes `prop` before
+// anything else. The game's look has a wider sphere for physics bodies behind this one and a reach of its own, so it can take
+// a prop where this says no, and miss one too far off.
+std::vector<int> PosesInSight(void* player, const ue_wrap::FVector& eye, void* prop, size_t most) {
+    std::vector<int> seen;
+    ue_wrap::FVector centre{}, extent{};
+    if (!E::GetActorBounds(prop, /*onlyColliding=*/true, centre, extent) && !E::TryGetActorLocation(prop, centre)) return seen;
+    const float dx = centre.X - eye.X, dy = centre.Y - eye.Y, dz = centre.Z - eye.Z;
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz) + kPastCm;
+    const ue_wrap::FRotator at = LookAt(eye, centre);
+    const auto& fan = AimFan();
+    for (size_t i = 0; i < fan.size() && seen.size() < most; ++i) {
+        const float p = (at.Pitch + kAimFanStepDeg * static_cast<float>(fan[i].first)) * 0.01745329f;
+        const float y = (at.Yaw + kAimFanStepDeg * static_cast<float>(fan[i].second)) * 0.01745329f;
+        const ue_wrap::FVector end{eye.X + len * std::cos(p) * std::cos(y), eye.Y + len * std::cos(p) * std::sin(y),
+                                   eye.Z + len * std::sin(p)};
+        ue_wrap::trace::Hit hit{};
+        if (ue_wrap::trace::SphereHitChannel(player, eye, end, kLookCm, kLookChannel, nullptr, 0, &hit) && hit.blocked &&
+            hit.actor == prop)
+            seen.push_back(static_cast<int>(i));
+    }
+    return seen;
+}
+
 }  // namespace
+
+bool InSight(void* player, const ue_wrap::FVector& eye, void* prop) { return !PosesInSight(player, eye, prop, 1).empty(); }
 
 void* Grabbing(void* player) {
     E::MainPlayerGrabState gs{};
@@ -71,6 +106,24 @@ bool CallOnPlayer(void* player, const wchar_t* fnName) {
     if (!fn) return false;
     ue_wrap::ParamFrame f(fn);
     return f.valid() && ue_wrap::Call(player, f);
+}
+
+GrabState AimedGrab::TickUseKey(void* player, void* prop) {
+    const int t = grabTicks_++;
+    if (t <= 1) {
+        if (PressInputEvent(player, t == 0 ? g_usePress : g_useRelease)) return GrabState::Working;
+        why_ = "the use key's event did not run";
+        return GrabState::Failed;
+    }
+    if (Grabbing(player) == prop) return GrabState::Grabbed;
+    if (t <= kGrabVerifyTicks) return GrabState::Working;
+    if (!pressedAgain_) {
+        pressedAgain_ = true;
+        grabTicks_ = 0;
+        return GrabState::Working;
+    }
+    why_ = "the use key did not put the prop in the hand";
+    return GrabState::Failed;
 }
 
 GrabState AimedGrab::Tick() {
@@ -94,7 +147,12 @@ GrabState AimedGrab::Tick() {
             firstComp_ = hitComp ? R::ClassNameOf(hitComp) : L"none";
         }
         const auto& fan = AimFan();
-        if (poses_ >= static_cast<int>(fan.size()) && body_.Get() && pass_ == 0) {
+        if (bySight_ && !looked_) {
+            looked_ = true;
+            seen_ = PosesInSight(player, E::GetCameraLocation(), prop, kSightPoses);
+        }
+        const int poses = static_cast<int>(bySight_ ? seen_.size() : fan.size());
+        if (poses_ >= poses && !bySight_ && body_.Get() && pass_ == 0) {
             pass_ = 1;   // the actor's location found no aim: the second fan aims at the body's bounds centre
             poses_ = 0;
             ticks_ = 0;
@@ -102,9 +160,15 @@ GrabState AimedGrab::Tick() {
             firstComp_.clear();
             return GrabState::Working;
         }
-        if (poses_ >= static_cast<int>(fan.size())) {
+        if (poses_ >= poses) {
             why_ = "no aim the player's trace would take";
             noAim_ = true;
+            if (poses == 0) {
+                const ue_wrap::FVector eye = E::GetCameraLocation();
+                UE_LOGI("aimed_grab: the prop is not in sight from the camera at (%.0f, %.0f, %.0f), the view stays", eye.X,
+                        eye.Y, eye.Z);
+                return GrabState::Failed;
+            }
             // Said once, so the cause is read and not guessed: where the camera is, where it aimed, and what the trace struck
             // (actor and component) at the first aim, straight at the prop, and last, out at the fan's edge.
             ue_wrap::FVector cam = E::GetCameraLocation(), centre{}, extent{};
@@ -136,13 +200,15 @@ GrabState AimedGrab::Tick() {
             return GrabState::Failed;
         }
         ue_wrap::FRotator r = LookAt(E::GetCameraLocation(), centre);
-        r.Pitch += kAimFanStepDeg * static_cast<float>(fan[poses_].first);
-        r.Yaw   += kAimFanStepDeg * static_cast<float>(fan[poses_].second);
+        const auto& pose = fan[bySight_ ? seen_[poses_] : poses_];
+        r.Pitch += kAimFanStepDeg * static_cast<float>(pose.first);
+        r.Yaw   += kAimFanStepDeg * static_cast<float>(pose.second);
         E::SetControlRotation(E::GetController(player), r);
         ++poses_;
         return GrabState::Working;
     }
     if (holdAtAim_) return GrabState::Working;
+    if (useKey_) return TickUseKey(player, prop);
     if (grabTicks_++ == 0) {
         // The use key's release on an aimed prop with an empty hand, in its order.
         chainPre_ = CallWithPlayer(prop, L"playerGrabbed_pre", player);

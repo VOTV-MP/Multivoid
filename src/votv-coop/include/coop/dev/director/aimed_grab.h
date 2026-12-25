@@ -2,13 +2,17 @@
 // turns through a fan round the prop until the player's own interaction trace strikes it (the trace runs on the
 // player's tick, so each pose is held a few ticks), then the use key's grab chain runs in its order -- the prop's
 // playerGrabbed_pre, the player's useAction, the prop's playerGrabbed -- and the grab is verified on the player's
-// grabbing actor. DEV-ONLY, like the rest of the director; game thread.
+// grabbing actor. ByUseKey presses the key's own events instead, for a grab that must fail where a player's would.
+// DEV-ONLY, like the rest of the director; game thread.
 
 #pragma once
 
 #include "ue_wrap/core/cached_obj_ref.h"
 
 #include <string>
+#include <vector>
+
+namespace ue_wrap { struct FVector; }
 
 namespace coop::director {
 
@@ -19,6 +23,10 @@ void* Grabbing(void* player);
 // does not resolve or the call did not run.
 bool CallWithPlayer(void* obj, const wchar_t* fnName, void* player);
 bool CallOnPlayer(void* player, const wchar_t* fnName);
+
+// Whether a player whose eye is at `eye` could look at `prop` in one of the fan's poses: a line on the channel of the
+// player's own look strikes it first. Nobody turns or walks for the answer.
+bool InSight(void* player, const ue_wrap::FVector& eye, void* prop);
 
 enum class GrabState { Working, Grabbed, Failed };
 
@@ -33,24 +41,32 @@ public:
     // fan finds none there (the origin sits on the floor) the centre of the body's bounds.
     AimedGrab(void* player, void* prop, void* body) { player_.Set(player); prop_.Set(prop); body_.Set(body); }
     GrabState Tick();
+    // Take the prop by the use key's press event and, a tick later, its release event, and never by the chain: the game's
+    // own look test then decides. A grab that left the prop out of the hand is pressed once more, since the game's
+    // justDropped eats the first press after a drop.
+    void ByUseKey() { useKey_ = true; }
+    // Turn the camera only to poses whose line strikes the prop, five at most, in place of the whole fan. A prop hidden from
+    // here fails with NoAim at once and the view stays where it was.
+    void BySight() { bySight_ = true; }
     // Hold at the aim: once the trace takes the prop, Tick keeps answering Working without running the chain
     // until Fire. A race aims both peers first and fires them at one instant.
     void HoldAtAim() { holdAtAim_ = true; }
     void Fire() { holdAtAim_ = false; }
     bool Aimed() const { return aimed_; }
     // The trace left the prop while held: aim again from the fan's first pose.
-    void Reaim() { aimed_ = false; poses_ = 0; ticks_ = 0; firstActor_.clear(); firstComp_.clear(); }
+    void Reaim() { aimed_ = false; looked_ = false; poses_ = 0; ticks_ = 0; firstActor_.clear(); firstComp_.clear(); }
     const char* Why() const { return why_; }  // the failure, once Failed
     // The failure was that no aim in the fan took the prop (a precondition of the grab, never reached): a drill says INVALID
     // for it. The chain that ran and left the prop out of the hand is a failure of the grab itself.
     bool NoAim() const { return noAim_; }
     int AimPoses() const { return poses_; }   // the fan poses tried before the trace took the prop
     // Whether each call of the grab chain ran: the prop's playerGrabbed_pre, the player's useAction, the prop's
-    // playerGrabbed. All false until the aim is taken.
+    // playerGrabbed. All false until the aim is taken, and for a grab ByUseKey.
     bool ChainPre() const { return chainPre_; }
     bool ChainUse() const { return chainUse_; }
     bool ChainPost() const { return chainPost_; }
 private:
+    GrabState TickUseKey(void* player, void* prop);
     ue_wrap::CachedObjRef player_;
     ue_wrap::CachedObjRef prop_;
     ue_wrap::CachedObjRef body_;   // the prop's own body, when the caller names it
@@ -61,7 +77,12 @@ private:
     int grabTicks_ = 0;
     bool chainPre_ = false, chainUse_ = false, chainPost_ = false;
     bool holdAtAim_ = false;
+    bool useKey_ = false;
+    bool pressedAgain_ = false;   // by the use key: the second press is under way
     bool noAim_ = false;
+    bool bySight_ = false;
+    bool looked_ = false;         // by sight: seen_ is filled
+    std::vector<int> seen_;       // by sight: the fan's poses to try, by index
     std::wstring firstActor_, firstComp_;  // the classes the trace struck at the first pose of the pass
     const char* why_ = "";
 };
