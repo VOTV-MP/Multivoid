@@ -25,14 +25,14 @@ Du brauchst Voices of the Void 0.9.0n ([kostenlos auf itch.io](https://mrdrnose.
 
 1. Installiere über **r2modman** (empfohlen: es richtet den Loader für dich ein) oder von Hand.
 2. **Sichere deine Spielstände.**
-3. Starte das Spiel. Im Hauptmenü erscheint eine Schaltfläche **Multiplayer**.
+3. Starte das Spiel. Im Hauptmenü erscheint eine Schaltfläche **Join a game**.
 
 Manuelle Installation, Updates, Linux (Proton), Fehlerbehebung und Deinstallation: [docs/install.md](../install.md).
 
 ## Spielen
 
-- **Hosten:** Klicke auf Multiplayer und hoste deinen Spielstand. Du legst das Spielerlimit fest, dich selbst eingeschlossen: 2 (Standard), 4, 8 oder 16.
-- **Beitreten:** Wähle ein Spiel im integrierten **Serverbrowser** oder nutze **Join by IP** mit der Adresse des Hosts.
+- **Hosten:** Klicke im Hauptmenü auf **Start game**, wähle einen Spielstand und dann **Host this game (multiplayer)**. Eine neue Welt legst du vorher mit New game an. Du legst das Spielerlimit fest, dich selbst eingeschlossen: 2 (Standard), 4, 8 oder 16.
+- **Beitreten:** **Join a game** im Hauptmenü öffnet den **Serverbrowser**. Wähle dort ein Spiel oder nutze **Join by code** oder **Join by IP** mit der Adresse des Hosts.
 - **Standardmäßig offline:** Multivoid kontaktiert keinen Server, weder unseren noch einen anderen, bis du **Online services** unter Settings > Multiplayer: Connection einschaltest. Für das Spielen im eigenen Netzwerk, mit Join by IP oder über ein VPN LAN wie Radmin brauchst du nichts weiter. Schaltest du Online services während eines Spiels aus, gilt das erst, wenn dieses Spiel endet. Join by code nutzt ebenfalls die Serverliste und braucht daher Online services. Schalte sie ein, wenn du Folgendes nutzen willst:
   - die öffentliche Serverliste;
   - die Anzeige deines gehosteten Spiels darin. Ein gehostetes Spiel meldet sich bei der Liste an, ob versteckt oder gelistet, die Liste kennt dann also seine Adresse; so funktioniert ein Beitrittscode;

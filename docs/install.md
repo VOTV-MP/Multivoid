@@ -42,7 +42,7 @@ uninstall.
 ## What you need
 
 - **Voices of the Void 0.9.0n** (each mod build targets one game version; the
-  release page and the in-game Multiplayer entry both show the pair).
+  release page and the main menu both show the pair).
 - A mod manager -- [r2modman](https://thunderstore.io/c/voices-of-the-void/) or
   the Thunderstore Mod Manager. Every route below except the last one uses it,
   and it installs the loader for you.
@@ -114,7 +114,7 @@ and no listing, and it is shorter than what follows.
    into `WindowsNoEditor\VotV\Content\Paks\LogicMods\multivoid`
    (create the folder if it does not exist). Without this step other players'
    scientist models fall back to the stock body on your screen.
-4. Start the game. The main menu now has a **Multiplayer** entry showing the
+4. Start the game. The main menu now has a **Join a game** entry and shows the
    Multivoid version -- that is how you know the mod loaded.
 
 ## Linux (Steam Proton)
@@ -267,7 +267,7 @@ running game.)
   restart the game.
 - **Version-mismatch popup when joining** — host and client run different
   builds. Whoever is older updates (see [Updating](#updating)).
-- **No Multiplayer entry in the main menu** — the mod did not load. Manager
+- **No Join a game entry in the main menu** — the mod did not load. Manager
   lane: make sure you launched through the manager. Manual lane: check that
   `...\Mods\Multivoid\dlls\main.dll` exists and that UE4SS is installed next to
   `VotV-Win64-Shipping.exe`.

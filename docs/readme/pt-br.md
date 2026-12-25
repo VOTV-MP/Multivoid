@@ -25,14 +25,14 @@ Você precisa do Voices of the Void 0.9.0n ([grátis no itch.io](https://mrdrnos
 
 1. Instale pelo **r2modman** (recomendado: ele configura o loader para você) ou manualmente.
 2. **Faça backup dos seus saves.**
-3. Inicie o jogo. Um botão **Multiplayer** aparece no menu principal.
+3. Inicie o jogo. Um botão **Join a game** aparece no menu principal.
 
 Instalação manual, atualização, Linux (Proton), solução de problemas e desinstalação: [docs/install.md](../install.md).
 
 ## Jogar
 
-- **Hospedar:** clique em Multiplayer e hospede o seu save. Você define o limite de jogadores, contando você mesmo: 2 (o padrão), 4, 8 ou 16.
-- **Entrar:** escolha uma partida no **navegador de servidores** integrado ou use **Join by IP** com o endereço do host.
+- **Hospedar:** no menu principal, abra **Start game**, escolha um save e clique em **Host this game (multiplayer)**. Para um mundo novo, crie-o antes com New game. Você define o limite de jogadores, contando você mesmo: 2 (o padrão), 4, 8 ou 16.
+- **Entrar:** **Join a game**, no menu principal, abre o **navegador de servidores**. Escolha uma partida ali ou use **Join by code** ou **Join by IP** com o endereço do host.
 - **Offline por padrão:** o Multivoid não contata nenhum servidor, nosso ou de qualquer outro, até você ativar **Online services** em Settings > Multiplayer: Connection. Para jogar na sua própria rede, usar Join by IP ou jogar por uma VPN LAN como o Radmin, não é preciso mais nada. Se você desativar Online services durante uma partida, a mudança só vale quando ela terminar. Join by code também usa a lista de servidores, então precisa de Online services. Ative se você quiser:
   - ver a lista pública de servidores;
   - mostrar nela a partida que você hospeda. Uma partida hospedada se registra na lista, oculta ou visível, e a lista passa a saber o endereço dela; é assim que funciona um código de entrada;

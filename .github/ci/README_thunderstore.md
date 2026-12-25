@@ -14,12 +14,12 @@ Voices of the Void (VOTV) is a single-player game about running a signal observa
 
 Install Multivoid through the mod manager (r2modman or the Thunderstore Mod Manager). It sets up the loader for you; there is nothing else to configure. Update the same way. **Back up your saves** first.
 
-Start the game: a **Multiplayer** button appears in the main menu. Manual install and troubleshooting: [install guide](https://github.com/VOTV-MP/Multivoid/blob/main/docs/install.md).
+Start the game: a **Join a game** button appears in the main menu. Manual install and troubleshooting: [install guide](https://github.com/VOTV-MP/Multivoid/blob/main/docs/install.md).
 
 ## How to play
 
-- **Host:** Multiplayer, then host your save. You set the player limit, yourself included: 2 (the default), 4, 8 or 16.
-- **Join:** pick a game in the built-in **server browser**, or use **Join by IP** with the host's address.
+- **Host:** **Start game** in the main menu, pick a save, then **Host this game (multiplayer)**. For a new world, make it with New game first. You set the player limit, yourself included: 2 (the default), 4, 8 or 16.
+- **Join:** **Join a game** in the main menu opens the **server browser**: pick a game there, or use **Join by code**, or **Join by IP** with the host's address.
 - **Offline by default:** Multivoid contacts no server, ours or anyone's, until you turn on **Online services** in Settings > Multiplayer: Connection. Playing on your own network, with Join by IP, or over a VPN LAN such as Radmin needs nothing else. Turn it on for the public server list, listing your hosted game (a hosted game registers with the list, hidden or listed, so the list then knows its address; that is how a join code works), joining through our relay without port forwarding, and update and credits checks. Turned off during a game, it takes effect when that game ends. Join by code also uses the server list, so it needs Online services.
 - **Ports:** an **Automatic** game needs Online services and no other setup: the server list introduces you, so nobody forwards a port. In an **Open port** game friends connect straight to the host's PC: the host forwards a UDP port to it, or you all play on your own network, where no forwarding is needed.
 - **Without the server list:** host an Open port game set to **Hidden**, and friends use Join by IP on your own network or over a VPN LAN such as Radmin. With Online services on, a hidden Open port game still registers its address, name, version and player count with the server list (no player names) so friends can join by code; with Online services off, nothing is sent to our servers.

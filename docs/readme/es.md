@@ -25,14 +25,14 @@ Necesitas Voices of the Void 0.9.0n ([gratis en itch.io](https://mrdrnose.itch.i
 
 1. Instala con **r2modman** (recomendado: configura el loader por ti) o a mano.
 2. **Haz una copia de seguridad de tus partidas guardadas.**
-3. Inicia el juego. En el menú principal aparece un botón **Multiplayer**.
+3. Inicia el juego. En el menú principal aparece un botón **Join a game**.
 
 Instalación manual, actualización, Linux (Proton), solución de problemas y desinstalación: [docs/install.md](../install.md).
 
 ## Jugar
 
-- **Alojar:** entra en Multiplayer y aloja tu partida guardada. Tú fijas el límite de jugadores, contándote a ti: 2 (el valor por defecto), 4, 8 o 16.
-- **Unirse:** elige una partida en el **navegador de servidores** integrado o usa **Join by IP** con la dirección del anfitrión.
+- **Alojar:** en el menú principal entra en **Start game**, elige una partida guardada y pulsa **Host this game (multiplayer)**. Si quieres un mundo nuevo, créalo antes con New game. Tú fijas el límite de jugadores, contándote a ti: 2 (el valor por defecto), 4, 8 o 16.
+- **Unirse:** **Join a game**, en el menú principal, abre el **navegador de servidores**. Elige ahí una partida o usa **Join by code** o **Join by IP** con la dirección del anfitrión.
 - **Sin conexión por defecto:** Multivoid no contacta con ningún servidor, ni nuestro ni de nadie, hasta que actives **Online services** en Settings > Multiplayer: Connection. Para jugar en tu propia red, usar Join by IP o jugar a través de una VPN LAN como Radmin, no hace falta nada más. Si desactivas Online services durante una partida, el cambio se aplica cuando esa partida termina. Join by code también usa la lista de servidores, así que necesita Online services. Actívalo si quieres:
   - ver la lista pública de servidores;
   - mostrar en ella tu partida. Una partida alojada se registra en la lista, oculta o visible, así que la lista conoce entonces su dirección; así funciona un código para unirse;

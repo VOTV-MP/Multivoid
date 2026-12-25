@@ -25,14 +25,14 @@ Il vous faut Voices of the Void 0.9.0n ([gratuit sur itch.io](https://mrdrnose.i
 
 1. Installez avec **r2modman** (recommandé : il met le loader en place pour vous), ou à la main.
 2. **Faites une copie de vos sauvegardes.**
-3. Lancez le jeu. Un bouton **Multiplayer** apparaît dans le menu principal.
+3. Lancez le jeu. Un bouton **Join a game** apparaît dans le menu principal.
 
 Installation manuelle, mise à jour, Linux (Proton), dépannage et désinstallation : [docs/install.md](../install.md).
 
 ## Jouer
 
-- **Héberger :** Multiplayer, puis hébergez votre sauvegarde. Vous fixez la limite de joueurs, vous compris : 2 (par défaut), 4, 8 ou 16.
-- **Rejoindre :** choisissez une partie dans le **navigateur de serveurs** intégré, ou utilisez **Join by IP** avec l'adresse de l'hôte.
+- **Héberger :** dans le menu principal, ouvrez **Start game**, choisissez une sauvegarde, puis **Host this game (multiplayer)**. Pour un nouveau monde, créez-le d'abord avec New game. Vous fixez la limite de joueurs, vous compris : 2 (par défaut), 4, 8 ou 16.
+- **Rejoindre :** **Join a game**, dans le menu principal, ouvre le **navigateur de serveurs**. Choisissez-y une partie, ou utilisez **Join by code** ou **Join by IP** avec l'adresse de l'hôte.
 - **Hors ligne par défaut :** Multivoid ne contacte aucun serveur, ni le nôtre ni celui de quiconque, tant que vous n'activez pas **Online services** dans Settings > Multiplayer: Connection. Jouer sur votre propre réseau, avec Join by IP ou via un VPN LAN comme Radmin ne demande rien de plus. Si vous désactivez Online services pendant une partie, cela prend effet quand cette partie se termine. Join by code utilise aussi la liste des serveurs ; il nécessite donc Online services. Activez Online services pour profiter de :
   - la liste publique des serveurs ;
   - l'affichage de votre partie hébergée dans cette liste. Une partie hébergée s'enregistre auprès de la liste, masquée ou affichée, donc la liste connaît alors son adresse ; c'est ainsi que fonctionne un code d'invitation ;
