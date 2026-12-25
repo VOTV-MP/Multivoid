@@ -288,20 +288,22 @@ std::string SkinRead() {
     return coop::local_body::LocalSkinNameCopy();
 }
 
-bool SkinWrite(const std::string& token) {
-    if (!coop::skins::IsValidSkinName(token)) return false;
-    if (g_skipSkinWrite) return true;
+coop::config::SetResult SkinWrite(const std::string& token) {
+    if (!coop::skins::IsValidSkinName(token)) return coop::config::SetResult::Refused;
+    if (g_skipSkinWrite) return coop::config::SetResult::Saved;
     ++g_skinWrites;
     coop::local_body::RequestSkin(token);
     g_wrote = token;
-    return true;
+    return coop::config::SetResult::Saved;
 }
 
 uint32_t SkinWrites() { return g_skinWrites; }
 
 std::string BackupRead() { return coop::local_body::LocalBackupSkinCopy(); }
 
-bool BackupWrite(const std::string& token) { return coop::local_body::RequestBackupSkin(token); }
+coop::config::SetResult BackupWrite(const std::string& token) {
+    return coop::local_body::RequestBackupSkin(token) ? coop::config::SetResult::Saved : coop::config::SetResult::Refused;
+}
 
 void OptionsSkin(std::vector<Option>& out) {
     for (const coop::skins::SkinEntry& e : coop::skins::Entries())
@@ -326,25 +328,25 @@ std::string ColourPresetRead() {
     return IsPreset(hex) ? hex : kCustomToken;
 }
 
-bool ColourPresetWrite(const std::string&) { return true; }
+coop::config::SetResult ColourPresetWrite(const std::string&) { return coop::config::SetResult::Saved; }
 
 std::string ColourTextRead() {
     std::string hex;
     return ColourHeld(hex) ? "#" + hex : std::string();
 }
 
-bool ColourTextWrite(const std::string& token) {
+coop::config::SetResult ColourTextWrite(const std::string& token) {
     const std::string t = Trimmed(token);
     std::string text;
     if (!t.empty()) {
         std::string hex;
-        if (!HexOf(t, hex)) return false;
+        if (!HexOf(t, hex)) return coop::config::SetResult::Refused;
         text = coop::nick_color::IniTextFor(coop::nick_color::Pack(
             static_cast<uint8_t>(std::strtoul(hex.substr(0, 2).c_str(), nullptr, 16)),
             static_cast<uint8_t>(std::strtoul(hex.substr(2, 2).c_str(), nullptr, 16)),
             static_cast<uint8_t>(std::strtoul(hex.substr(4, 2).c_str(), nullptr, 16))));
     }
-    return CF::SetValue(CR::rows::nick_color, text.c_str()) != CF::SetResult::Refused;
+    return CF::SetValue(CR::rows::nick_color, text.c_str());
 }
 
 void OptionsColour(std::vector<Option>& out) {

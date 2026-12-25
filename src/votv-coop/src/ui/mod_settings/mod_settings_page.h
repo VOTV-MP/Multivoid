@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace ui::mod_settings::detail::page {
 
 // Our scroll box, spawned beside the game's in its canvas, looking and placed as it, and hidden; it is the section's `scroll`.
@@ -19,5 +21,9 @@ void Remove();
 
 // The button's word for the page shown, in the language in use.
 void Relabel();
+
+// The description at the screen's foot, written through the screen's own function; an empty text leaves the game's sentence
+// about hovering a setting.
+void Describe(const std::string& text);
 
 }  // namespace ui::mod_settings::detail::page

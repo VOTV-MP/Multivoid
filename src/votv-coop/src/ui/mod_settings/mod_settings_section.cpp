@@ -226,15 +226,23 @@ bool WidenTextBox(void* box) {
            U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAutoSize", &autoSize, sizeof(autoSize));
 }
 
+// A text row's grey words while its box is empty, in the language in use.
+bool SetHint(const Entry& e, void* box) {
+    // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+    return !e.hint || calls::SetText(box, L"EditableTextBox", L"SetHintText", L"InText",
+                                     Wide(l10n::Tc(kHintCtx, e.hint)).c_str());
+}
+
 // A text row made readable. A part that cannot be done is warned once, and that part of the row stays as the game made it.
-void ShapeTextRow(void* settings, void* row, void* box) {
+void ShapeTextRow(const Entry& e, void* settings, void* row, void* box) {
     const bool font = StyleTextBox(settings, row, box);
     const bool wide = WidenTextBox(box);
+    const bool hinted = SetHint(e, box);
     static bool said = false;
-    if ((!font || !wide) && !said) {
+    if ((!font || !wide || !hinted) && !said) {
         said = true;
-        UE_LOGW("%s: a text row's box could not take %s%s%s", kTag, font ? "" : "the search field's font",
-                !font && !wide ? " or " : "", wide ? "" : "its width");
+        UE_LOGW("%s: the row %s's box could not take %s%s%s", kTag, NameOf(e), font ? "" : "the search field's font ",
+                wide ? "" : "its width ", hinted ? "" : "its hint");
     }
 }
 
@@ -273,7 +281,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
              calls::SetFloat(ctl, L"Slider", L"SetMaxValue", L"InValue", static_cast<float>(e.hi));
     if (e.kind == Kind::Action) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
     if (e.kind == Kind::Info && !StyleFactValue(row, why)) return false;
-    if (e.kind == Kind::Text) ShapeTextRow(settings, row, ctl);
+    if (e.kind == Kind::Text) ShapeTextRow(e, settings, row, ctl);
     // beginCalc is the row's own Construct step: the label, the switcher's page, the value box's visibility.
     if (!ok || !calls::Void(row, nullptr, L"beginCalc") ||
         !(e.kind == Kind::Picture ? profile::AttachPicture(body, row) : U::AddChild(body, row) != nullptr)) {
@@ -374,6 +382,7 @@ void RelabelEntry(size_t i, const Entry& e) {
     if (e.kind == Kind::Meter) E::SetWidgetVisibility(NS::DonorField(row, L"textbox_value"), kHitTestInvisible);
     if (combo) FillCombo(i, e, ctl, token);
     if (e.kind == Kind::Info) FillInfo(i, e, row);
+    if (e.kind == Kind::Text) SetHint(e, ctl);
     // beginCalc wrote over the skin's label.
     if (e.kind == Kind::Picture) profile::FillPicture(i, profile::PictureToken(i));
 }

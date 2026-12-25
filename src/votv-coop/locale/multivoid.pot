@@ -327,6 +327,11 @@ msgstr ""
 msgid "%1$s triggered the event %2$s %3$d times"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+#, c-format
+msgid "%1$s was not changed: %2$s"
+msgstr ""
+
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
 msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]"
@@ -4077,6 +4082,10 @@ msgstr ""
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "These settings hold until you close the game: the settings file could not be written."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "They are not tested in co-op."
 msgstr ""
@@ -5106,6 +5115,19 @@ msgstr ""
 msgid "host"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "it cannot be empty"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "it takes a colour such as #FFA500"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_stage.cpp
+#, c-format
+msgid "it takes a whole number from %1$d to %2$d"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "joining..."
 msgstr ""
@@ -5305,6 +5327,10 @@ msgstr ""
 msgid "this device"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "this value cannot be used"
+msgstr ""
+
 #: src/coop/printer_model/printer_model_host.cpp
 msgid "too large"
 msgstr ""
@@ -5501,14 +5527,24 @@ msgctxt "downloaded files"
 msgid "Clear"
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "(none)"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "field hint"
+msgid "address:port"
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "server name"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "field hint"
+msgid "your name"
 msgstr ""
 
 #: src/ui/join_cover.cpp

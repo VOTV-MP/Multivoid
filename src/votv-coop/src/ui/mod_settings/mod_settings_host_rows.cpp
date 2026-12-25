@@ -28,12 +28,12 @@ namespace {
 bool g_devWritesOwnFile = false;
 }  // namespace
 
-bool Put(const CR::Row* row, const std::string& token) {
+CF::SetResult Put(const CR::Row* row, const std::string& token) {
     if (CF::SessionLayerSide() == CF::SessionSide::Client && !g_devWritesOwnFile) {
         coop::command_sync::SubmitToHost("set " + std::string(row->key) + " " + token);
-        return true;
+        return CF::SetResult::Saved;
     }
-    return CF::SetServerRow(row, token.c_str()) != CF::SetResult::Refused;
+    return CF::SetServerRow(row, token.c_str());
 }
 
 void DevOwnWrite(bool on) { g_devWritesOwnFile = on; }

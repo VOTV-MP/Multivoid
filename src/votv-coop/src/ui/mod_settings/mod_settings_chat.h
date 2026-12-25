@@ -15,8 +15,9 @@
 namespace ui::mod_settings::detail::chat_setting {
 
 // The Chat row's value as its word in the file, the same written, and its choices, each with the sentences of its channels.
+// A write the file did not take is Refused.
 std::string Read();
-bool Write(const std::string& token);
+coop::config::SetResult Write(const std::string& token);
 void Options(std::vector<Option>& out);
 
 // The [Set up...] button: the channel editor (ui/chat/chat_editor) over the channels the page's choice shows.

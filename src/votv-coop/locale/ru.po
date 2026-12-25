@@ -333,6 +333,11 @@ msgstr "Игрок %1$s запустил событие %2$s"
 msgid "%1$s triggered the event %2$s %3$d times"
 msgstr "Игрок %1$s запустил событие %2$s (раз: %3$d)"
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+#, c-format
+msgid "%1$s was not changed: %2$s"
+msgstr "Настройка «%1$s» не изменена: %2$s"
+
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
 msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]"
@@ -4117,6 +4122,10 @@ msgstr "Здесь уже слишком много существ."
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
 msgstr "Это собственные файлы хоста. Принимается не более %1$llu картинок, каждая не больше %2$s. Добавленная позже скачается сама только с «Запомнить»."
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "These settings hold until you close the game: the settings file could not be written."
+msgstr "Эти настройки действуют, пока не закроете игру: не удалось записать файл настроек."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "They are not tested in co-op."
 msgstr "Они не проверялись в кооперативе."
@@ -5154,6 +5163,19 @@ msgstr "макс. пинг %d мс"
 msgid "host"
 msgstr "хост"
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "it cannot be empty"
+msgstr "поле не может быть пустым"
+
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "it takes a colour such as #FFA500"
+msgstr "нужен цвет вроде #FFA500"
+
+#: src/ui/mod_settings/mod_settings_stage.cpp
+#, c-format
+msgid "it takes a whole number from %1$d to %2$d"
+msgstr "нужно целое число от %1$d до %2$d"
+
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "joining..."
 msgstr "подключается..."
@@ -5353,6 +5375,10 @@ msgstr "список серверов"
 msgid "this device"
 msgstr "это устройство"
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "this value cannot be used"
+msgstr "такое значение не подходит"
+
 #: src/coop/printer_model/printer_model_host.cpp
 msgid "too large"
 msgstr "слишком большая"
@@ -5549,15 +5575,25 @@ msgctxt "downloaded files"
 msgid "Clear"
 msgstr "Очистить"
 
-#: src/ui/host_session_settings_build.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "(none)"
 msgstr "(нет)"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "field hint"
+msgid "address:port"
+msgstr "адрес:порт"
 
 #: src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "server name"
 msgstr "название сервера"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "field hint"
+msgid "your name"
+msgstr "ваше имя"
 
 #: src/ui/join_cover.cpp
 msgctxt "hud"

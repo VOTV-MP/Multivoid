@@ -4,6 +4,7 @@
 // ui/mod_settings/mod_settings.h.
 
 #include "ui/mod_settings/mod_settings.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 
 #include "mod_settings_detail.h"
 #include "mod_settings_page.h"
@@ -220,6 +221,14 @@ void Relabel() {
     E::SetWidgetText(label, coop::text::FromUtf8Lossy(word).c_str());
 }
 
+void Describe(const std::string& text) {
+    void* const settings = Sec().settings.Get();
+    if (!settings) return;
+    // No slot: the screen's function takes the text as it is given.
+    if (!calls::SetText(settings, nullptr, L"changeDescription", L"text", coop::text::FromUtf8Lossy(text.c_str()).c_str()))
+        UE_LOGW("%s: the foot's description could not be written", kTag);
+}
+
 }  // namespace detail::page
 
 bool ShowPage(Page page) {
@@ -233,6 +242,7 @@ bool ShowPage(Page page) {
     ue_wrap::engine::SetWidgetVisibility(ours, show ? sec.gameVis : detail::page::kCollapsed);
     sec.ours = show;
     detail::page::Relabel();
+    detail::page::Describe("");   // a text about the other page does not stand under this one
     if (show && detail::page::g_shown) detail::page::g_shown();
     return true;
 }

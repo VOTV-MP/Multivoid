@@ -1,12 +1,12 @@
 // ui/mod_settings/mod_settings_rows.inc -- the TABLE of the mod's settings in the game's Settings screen: a line per row, in the
 // order shown, by section. Included by mod_settings_rows.cpp (the table) and mod_settings_detail.h (the counts) under their macros.
 //   MS_SECTION(id, header)                  a section: its header text, a name of the SectionId enum
-//   MS_CHECK / MS_TEXT(row, section, label, desc)   a checkbox over a flag row, a text box over a string row (MS_NICK: net.nick)
+//   MS_CHECK(row, section, label, desc) / MS_TEXT(row, section, label, desc, hint)   a checkbox over a flag row, a text box over a
+//                                           string row (MS_NICK: net.nick); `hint` is the empty box's grey words
 //   MS_FLOAT(row, section, label, desc, lo, hi, decimals)   a float slider; lo..hi is the slider's range, the row's own clamps
-//   MS_ENUM(row, section, label, desc, options)   a combo over an enum row (MS_FAILCLOSED, MS_PICK: a fail-closed / a free-string
-//                                           row); `options` fills the (token, label) list
+//   MS_ENUM(row, section, label, desc, options)   a combo over an enum row (MS_FAILCLOSED, MS_PICK); `options` fills (token, label)
 //   MS_SKIN(row, section, label, desc, read, write, list)   a skin: picture and list button; `list` fills (skin, label)
-//   MS_COLOUR / MS_COLOUR_TEXT(row, section, label, desc)   the name colour: the preset combo and the #RRGGBB box, kept in step
+//   MS_COLOUR(row, section, label, desc) / MS_COLOUR_TEXT(..., hint)   the name colour: its preset combo and #RRGGBB box, in step
 //   MS_ACTION(ident, section, label, desc, button, onPress)   an act: no row and no value, a button that calls onPress at once
 //   MS_INFO(ident, section, label, desc, read) / MS_METER(ident, section, label, desc, lo, hi, read, shown)   no row: a short
 //                                           text read at the screen's opening / a live reading on a slider that takes no pointer
@@ -16,7 +16,8 @@
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
-        L10N_MARK("The name other players see. Up to 20 characters. Applies when you next join or host."))
+        L10N_MARK("The name other players see. Up to 20 characters. Applies when you next join or host."),
+        L10N_MARK_C("field hint", "your name"))
 MS_SKIN(player_skin, kProfile, L10N_MARK("Skin"),
         L10N_MARK("How you look. Players who don't have a skin mod see your backup skin."),
         profile::SkinRead, profile::SkinWrite, profile::OptionsSkin)
@@ -29,7 +30,7 @@ MS_COLOUR(nick_color, kProfile, L10N_MARK("Name colour"),
                     "nameplate style may show it white."))
 MS_COLOUR_TEXT(nick_color, kProfile, L10N_MARK("Name colour, exact (#RRGGBB)"),
                L10N_MARK("The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other "
-                         "text is not saved."))
+                         "text is not saved."), "#RRGGBB")
 MS_CHECK_KEPT(nameplate, kProfile, L10N_MARK("Show my name above my head"),
          L10N_MARK("Off: other players see no plate over you, neither name nor health."))
 MS_CHECK_KEPT(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists"),
@@ -59,17 +60,17 @@ MS_ENUM(net_lobby_hosting, kConnection, L10N_MARK("How friends reach your game")
         OptionsHosting)
 MS_TEXT(net_master_custom, kConnection, L10N_MARK("Custom server list"),
         L10N_MARK("The address of another server list with its port, such as lists.example.org:8080. Restart the game, then "
-                  "pick the Custom tab in Join a game."))
+                  "pick the Custom tab in Join a game."), L10N_MARK_C("field hint", "address:port"))
 
 // A host's rules of the game: MS_SERVER_CHECK / _ENUM / _METRES / _PICK / _TEXT / _NUMBER (row, section[, options]) are the labelled
 // server rows of the registry, each in the section of its own subject: label and description are the registry's own, and a
 // change is written as /set writes it. ENUM is a combo over an enum row (a fail-closed one too), METRES a combo of distances
 // over a float row (its token is centimetres), PICK a combo over a string row (it reads the value in force), TEXT a text box,
-// NUMBER a text box over an int row (what the row refuses is not taken).
+// NUMBER a text box over an int row (what the row refuses is not taken); TEXT and NUMBER take the box's hint as MS_TEXT does.
 MS_SECTION(kHosting, L10N_MARK_C("settings section", "Hosting"))
 MS_SERVER_ENUM(net_max_players, kHosting, OptionsPlayerLimit)
-MS_SERVER_TEXT(net_description, kHosting)
-MS_SERVER_NUMBER(net_port, kHosting)
+MS_SERVER_TEXT(net_description, kHosting, L10N_MARK_C("field hint", "(none)"))
+MS_SERVER_NUMBER(net_port, kHosting, PortHint())
 MS_SERVER_CHECK(net_list_names, kHosting)
 MS_SERVER_CHECK(net_allow_other_builds, kHosting)
 

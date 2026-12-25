@@ -22,6 +22,8 @@ inline constexpr const char* kTag = "mod-settings";
 inline constexpr const char* kSectionCtx = "settings section";
 // The catalogue context of a MS_SERVER_OWNED row's label: its one word may stand elsewhere in another sense.
 inline constexpr const char* kOwnedRowCtx = "settings row";
+// The catalogue context of a text row's hint, the one the mod's own text boxes use.
+inline constexpr const char* kHintCtx = "field hint";
 
 // The slot's variableType: the page of its widget switcher. Picture is the button page: the button holds a picture and a label.
 // Action and Info are on the button page too and Meter on the float slider's; none of the three has a value (HasValue): an act
@@ -107,7 +109,8 @@ static_assert(StateFor(S::None, C::Server, true) == RowState{true, true} && Stat
 }  // namespace state_check
 
 // One row of the table, as mod_settings_rows.inc gives it. `read` is the row's value as the stage compares it (a flag "1"/"0", a
-// number at the row's decimals, an enum or string token); `write` and `reset` are the row's writers. A row
+// number at the row's decimals, an enum or string token); `write` and `reset` are the row's writers, `write` answering what
+// became of the value (Apply says a refused one, and one held but not saved, at the page's foot). A row
 // with no `reset` (null) is one the game's Reset leaves: what the player typed or chose (a text row, a nameplate Custom row), or a
 // rule other players live under. `reset` says whether it set anything (a row at its default is left).
 // An act, a fact and a meter stand on no config row: `row`, `read`, `write` and `reset` are null, and nothing is staged,
@@ -124,7 +127,7 @@ struct Entry {
     int         decimals;    // a float slider's digits
     OptionsFn   options;     // a combo's choices
     std::string (*read)();
-    bool        (*write)(const std::string& token);
+    coop::config::SetResult (*write)(const std::string& token);
     bool        (*reset)();
     Link        link;        // one of the name colour's two rows, else None
     const char* ident = nullptr;    // an act's, a fact's or a meter's name; null for a row with a value
@@ -135,6 +138,7 @@ struct Entry {
     ShownFn     shown = nullptr;    // a meter
     bool        server = false;     // no config row, and a server rule's scope
     const char* labelCtx = nullptr; // the label's catalogue context, null for a context-free one
+    const char* hint = nullptr;     // a text row's grey words while it is empty: a msgid of kHintCtx, or words no pack holds
 };
 
 // Whether an entry has a value of its own: a value to read, a widget that stages, a part in Apply and Reset.

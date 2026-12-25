@@ -36,16 +36,17 @@ CC::Table Shown(CC::Preset preset, const CF::Stored& stored) {
 
 std::string Read() { return CF::WordOfPreset(CH::Read().preset); }
 
-bool Write(const std::string& token) {
+coop::config::SetResult Write(const std::string& token) {
+    using coop::config::SetResult;
     CC::Preset preset;
-    if (!CF::PresetOfWord(token, &preset)) return false;
+    if (!CF::PresetOfWord(token, &preset)) return SetResult::Refused;
     // Another preset keeps the stored own table, unless the editor has finished one that is not written yet.
     CF::Stored stored = CH::Read();
     stored.preset = preset;
     if (g_pending) stored.own = *g_pending;
     else if (preset == CC::Preset::Own) stored.own = Shown(preset, stored);
-    if (g_devWriteOff) return true;
-    return CH::Write(stored);
+    if (g_devWriteOff) return SetResult::Saved;
+    return CH::Write(stored) ? SetResult::Saved : SetResult::Refused;
 }
 
 void Options(std::vector<Option>& out) {

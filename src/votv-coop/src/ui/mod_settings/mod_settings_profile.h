@@ -16,15 +16,16 @@ namespace ui::mod_settings::detail::profile {
 
 // The skin row's value: the skin the local player wears, or the one just written until the local body has taken it.
 std::string SkinRead();
-// The skin row's writer: the local body's own request (resolved before it is persisted or announced). False for an invalid name.
-bool SkinWrite(const std::string& token);
+// The skin row's writer: the local body's own request (resolved before it is persisted or announced). Refused for an invalid
+// name.
+coop::config::SetResult SkinWrite(const std::string& token);
 
 // How many requests the skin row's writer has made of the local body (the dev red arm's skipped ones are not counted).
 uint32_t SkinWrites();
 
 // The backup skin row: the shipped skin others see where they lack the picked one. Its writer is the local body's own.
 std::string BackupRead();
-bool BackupWrite(const std::string& token);
+coop::config::SetResult BackupWrite(const std::string& token);
 
 // What a skin row's list offers: every skin that loads here, and for the backup the shipped ones among them.
 void OptionsSkin(std::vector<Option>& out);
@@ -38,11 +39,11 @@ bool Reads(const coop::config_registry::Row* row);
 // The name colour. The combo's token is "default", "custom" or the preset's RRGGBB; its writer sets nothing (the exact row is the
 // only writer of the config row) and its value is derived from the config. The text row's token is "" (the surfaces' own colours)
 // or "#RRGGBB".
-std::string ColourPresetRead();
-bool        ColourPresetWrite(const std::string& token);
-std::string ColourTextRead();
-bool        ColourTextWrite(const std::string& token);
-void        OptionsColour(std::vector<Option>& out);
+std::string             ColourPresetRead();
+coop::config::SetResult ColourPresetWrite(const std::string& token);
+std::string             ColourTextRead();
+coop::config::SetResult ColourTextWrite(const std::string& token);
+void                    OptionsColour(std::vector<Option>& out);
 
 // What the other row of the colour pair (the caller finds it by its Link) must do after a change of the row `changed` to `token`:
 // its widget set to `token` (touch), and the value staged for it (stage), or its stage dropped.

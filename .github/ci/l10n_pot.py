@@ -162,6 +162,7 @@ ALLOWLIST = [
     "src/ui/mod_settings/mod_settings_nameplates.cpp",
     "src/ui/mod_settings/mod_settings_profile.cpp",
     "src/ui/mod_settings/mod_settings_rows.cpp",
+    "src/ui/mod_settings/mod_settings_stage.cpp",
     "src/ui/multiplayer_menu.cpp",
     "src/ui/net_stats_panel.cpp",
     "src/ui/ping_marks.cpp",

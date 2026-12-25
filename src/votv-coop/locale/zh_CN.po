@@ -327,6 +327,11 @@ msgstr "%1$s 触发了事件 %2$s"
 msgid "%1$s triggered the event %2$s %3$d times"
 msgstr "%1$s 触发了事件 %2$s %3$d 次"
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+#, c-format
+msgid "%1$s was not changed: %2$s"
+msgstr "“%1$s”未更改：%2$s"
+
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
 msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]"
@@ -4091,6 +4096,10 @@ msgstr "这里的生物已经太多了。"
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
 msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张最大 %2$s。之后添加的图片只有勾选“记住”才会自动下载。"
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "These settings hold until you close the game: the settings file could not be written."
+msgstr "这些设置会一直有效，直到你关闭游戏：设置文件无法写入。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "They are not tested in co-op."
 msgstr "它们未在联机中测试过。"
@@ -5126,6 +5135,19 @@ msgstr "最高延迟 %d 毫秒"
 msgid "host"
 msgstr "房主"
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "it cannot be empty"
+msgstr "不能为空"
+
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "it takes a colour such as #FFA500"
+msgstr "需要填写颜色代码，例如 #FFA500"
+
+#: src/ui/mod_settings/mod_settings_stage.cpp
+#, c-format
+msgid "it takes a whole number from %1$d to %2$d"
+msgstr "需要填写 %1$d 到 %2$d 之间的整数"
+
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "joining..."
 msgstr "加入中……"
@@ -5325,6 +5347,10 @@ msgstr "服务器列表"
 msgid "this device"
 msgstr "这台设备"
 
+#: src/ui/mod_settings/mod_settings_stage.cpp
+msgid "this value cannot be used"
+msgstr "无法使用这个值"
+
 #: src/coop/printer_model/printer_model_host.cpp
 msgid "too large"
 msgstr "太大"
@@ -5521,15 +5547,25 @@ msgctxt "downloaded files"
 msgid "Clear"
 msgstr "清除"
 
-#: src/ui/host_session_settings_build.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "(none)"
 msgstr "（无）"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "field hint"
+msgid "address:port"
+msgstr "地址:端口"
 
 #: src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "server name"
 msgstr "服务器名称"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "field hint"
+msgid "your name"
+msgstr "你的名字"
 
 #: src/ui/join_cover.cpp
 msgctxt "hud"

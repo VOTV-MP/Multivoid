@@ -128,6 +128,8 @@ void Restore(const std::vector<SavedValue>& saved);
 
 // Dev red arm: a change is written through at once instead of staged.
 void DevWriteThrough(bool on);
+// Dev red arm: Apply says nothing about a refused value at the page's foot.
+void DevRefusedSilent(bool on);
 // Dev red arm: the skin row's writer takes the pick and asks the local body for nothing.
 void DevSkipSkinWrite(bool on);
 // Dev red arm: the backup skin row never stands.

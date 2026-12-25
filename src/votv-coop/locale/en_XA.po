@@ -267,6 +267,10 @@ msgid "%1$s triggered the event %2$s %3$d times"
 msgstr "[[%1$s triggered the event %2$s %3$d times]]"
 
 #, c-format
+msgid "%1$s was not changed: %2$s"
+msgstr "[[%1$s was not changed: %2$s]]"
+
+#, c-format
 msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]"
 msgstr "[[%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]]]"
 
@@ -3139,6 +3143,9 @@ msgstr "[[There are too many creatures here already.]]"
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
 msgstr "[[These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember.]]"
 
+msgid "These settings hold until you close the game: the settings file could not be written."
+msgstr "[[These settings hold until you close the game: the settings file could not be written.]]"
+
 msgid "They are not tested in co-op."
 msgstr "[[They are not tested in co-op.]]"
 
@@ -3929,6 +3936,16 @@ msgstr "[[highest ping %d ms]]"
 msgid "host"
 msgstr "[[host]]"
 
+msgid "it cannot be empty"
+msgstr "[[it cannot be empty]]"
+
+msgid "it takes a colour such as #FFA500"
+msgstr "[[it takes a colour such as #FFA500]]"
+
+#, c-format
+msgid "it takes a whole number from %1$d to %2$d"
+msgstr "[[it takes a whole number from %1$d to %2$d]]"
+
 msgid "joining..."
 msgstr "[[joining...]]"
 
@@ -4078,6 +4095,9 @@ msgstr "[[the server list]]"
 
 msgid "this device"
 msgstr "[[this device]]"
+
+msgid "this value cannot be used"
+msgstr "[[this value cannot be used]]"
 
 msgid "too large"
 msgstr "[[too large]]"
@@ -4238,8 +4258,16 @@ msgid "(none)"
 msgstr "[[(none)]]"
 
 msgctxt "field hint"
+msgid "address:port"
+msgstr "[[address:port]]"
+
+msgctxt "field hint"
 msgid "server name"
 msgstr "[[server name]]"
+
+msgctxt "field hint"
+msgid "your name"
+msgstr "[[your name]]"
 
 msgctxt "hud"
 msgid "Cancel"
