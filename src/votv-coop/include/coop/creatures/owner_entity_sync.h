@@ -43,11 +43,13 @@ void Install(coop::net::Session* session);
 void Tick();
 
 // Receivers (event_feed drain, game thread); senderPeerSlot keys the mirror. A spawn materializes
-// the class at the wire transform inside a ScopedMirrorSpawn and then PARKS it:
-// DisableCharacterTicks on the actor and its movement component, so no AI, no anger loop and no
-// dash, and SetActorEnableCollision(false), so the killsphere can never overlap-kill a viewing
-// peer. Pose messages drive SetActorLocation and SetActorRotation. All three kinds are
-// client-relayable, client to host to other clients, and the origin never receives its own send.
+// the class at the wire transform inside a ScopedMirrorSpawn. Before its BeginPlay the copy is marked
+// (coop/creatures/npc_mirror_brain), so its graph runs only what its family's row lists: it decides
+// nothing here, neither anger, dash nor its own end. SetActorEnableCollision(false) keeps the
+// killsphere off a viewing peer, DisableCharacterTicks stops the actor and its movement, and the
+// radiation component's tick is stopped: a copy whose component does not read is destroyed. Pose
+// messages drive SetActorLocation and SetActorRotation. All three kinds are client-relayable, client
+// to host to other clients, and the origin never receives its own send.
 void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot);
 void OnPoseMsg(const coop::net::OwnerEntityPosePayload& p, int senderPeerSlot);
 void OnDestroyMsg(const coop::net::OwnerEntityDestroyPayload& p, int senderPeerSlot);

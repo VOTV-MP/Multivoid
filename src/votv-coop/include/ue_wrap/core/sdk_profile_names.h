@@ -60,6 +60,9 @@ inline constexpr const wchar_t* NpcClass_GoreSlither  = L"npc_goreSlither_C";
 // trySpawnInsomniac rolls it from that player's sleep beside that player's camera, and it walks at that player's pawn,
 // so every peer spawns its own and it is NOT on kNpcAllowlist: never broadcast, never suppressed, never mirrored.
 inline constexpr const wchar_t* NpcClass_Fossilhound  = L"fossilhound_C";
+// eyer_C, the night eyes: each player's own, seen by the others as a copy (coop/creatures/owner_entity_sync), and NOT
+// on kNpcAllowlist.
+inline constexpr const wchar_t* NpcClass_Eyer         = L"eyer_C";
 inline constexpr const wchar_t* NpcClass_Antibreather = L"antibreather_C";
 inline constexpr const wchar_t* NpcClass_Orborb       = L"npc_orborb_C";
 inline constexpr const wchar_t* NpcClass_ArirFollower = L"npc_arirFollower_C";

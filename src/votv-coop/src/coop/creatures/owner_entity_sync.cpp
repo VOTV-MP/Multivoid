@@ -1,11 +1,12 @@
 // coop/creatures/owner_entity_sync.cpp -- see the header for the tier design.
 // Shapes reused: host_spawn_watcher (BeginDeferred POST + param-transform
-// read), roach_sync (lazy resolve + keepalive), npc_mirror (mirror park via
-// puppet::DisableCharacterTicks), prop_echo_suppress::ScopedMirrorSpawn (the
-// receiver's own spawn call must not re-trigger the owner observer).
+// read), roach_sync (lazy resolve + keepalive), npc_mirror (the copy's mark,
+// npc_mirror_brain, and its tick park), prop_echo_suppress::ScopedMirrorSpawn
+// (the receiver's own spawn call must not re-trigger the owner observer).
 
 #include "coop/creatures/owner_entity_sync.h"
 
+#include "coop/creatures/npc_mirror_brain.h"  // PrepareBirth / UnmarkMirror: a copy's graph decides nothing
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"    // kMaxPeers
@@ -15,6 +16,7 @@
 #include "coop/element/class_load_wait.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"          // SetComponentTickEnabled (a copy's radiation)
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -53,7 +55,7 @@ bool OwnerSide(const coop::net::Session* s) {
 // ---- the member-class table (classId = index). Extend here for the next
 // stalker-entity member; every row is per-peer-owned + cross-peer mirrored.
 constexpr const wchar_t* kOwnerEntityClasses[] = {
-    L"eyer_C",   // classId 0: the night "Eyes" stalker (ticker_eyers)
+    P::name::NpcClass_Eyer,   // classId 0: the night "Eyes" stalker (ticker_eyers)
 };
 constexpr size_t kOwnerEntityClassCount =
     sizeof(kOwnerEntityClasses) / sizeof(kOwnerEntityClasses[0]);
@@ -107,6 +109,7 @@ constexpr size_t kMaxOwned = 8;   // eyers are rare singletons; runaway backstop
 struct Mirror {
     void*   actor;
     int32_t idx;
+    int32_t serial;  // the slot's serial when the copy was marked, for the mark's removal
 };
 std::unordered_map<uint32_t, Mirror> g_mirrors;  // key = (slot << 16) | seq
 
@@ -122,10 +125,22 @@ float YawOfQuat(float qx, float qy, float qz, float qw) {
     return std::atan2(2.f * (qw * qz + qx * qy), 1.f - 2.f * (qy * qy + qz * qz)) * kRadToDeg;
 }
 
-void DestroyMirrorActor(void* actor, int32_t idx) {
-    if (!actor || !R::IsLiveByIndex(actor, idx)) return;
-    if (!g_k2DestroyFn) return;
-    R::CallFunction(actor, g_k2DestroyFn, nullptr);
+// The copy's end: destroyed while its mark stands, so its ReceiveDestroyed is refused, then unmarked. Game thread.
+void DestroyMirrorActor(void* actor, int32_t idx, int32_t serial) {
+    if (actor && g_k2DestroyFn && R::IsLiveByIndex(actor, idx)) R::CallFunction(actor, g_k2DestroyFn, nullptr);
+    coop::npc_mirror_brain::UnmarkMirror(idx, serial);
+}
+
+// A copy's radiation is a component with a tick of its own, which the actor's park leaves running: near it, it
+// irradiates this machine's player and lowers the saved max health. The eye is its owner's threat and is only seen
+// here. False when the component does not read or its tick was not stopped.
+R::InstanceOffset g_radiationOff{L"comp_radiation"};
+
+bool StopRadiation(void* actor) {
+    const int32_t off = g_radiationOff.Of(actor);
+    if (off < 0) return false;
+    void* const comp = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(actor) + off);
+    return comp && R::IsLive(comp) && E::SetComponentTickEnabled(comp, false);
 }
 
 // The OWNER observer: a member-class actor spawned LOCALLY (native ticker
@@ -300,8 +315,9 @@ void Tick() {
 
     // RECEIVER: prune mirrors whose actor the engine reclaimed (world change).
     for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
-        if (!R::IsLiveByIndex(it->second.actor, it->second.idx)) it = g_mirrors.erase(it);
-        else ++it;
+        if (R::IsLiveByIndex(it->second.actor, it->second.idx)) { ++it; continue; }
+        coop::npc_mirror_brain::UnmarkMirror(it->second.idx, it->second.serial);
+        it = g_mirrors.erase(it);
     }
 }
 
@@ -327,6 +343,7 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
             E::SetActorLocationAndRotation(it->second.actor, {p.x, p.y, p.z}, {0.f, p.yaw, 0.f});
             return;
         }
+        coop::npc_mirror_brain::UnmarkMirror(it->second.idx, it->second.serial);
         g_mirrors.erase(it);   // dead mirror (engine reclaim) -- respawn below
     }
     // SECURITY: kMaxOwned bounds the SEND side (g_owned above) --
@@ -375,6 +392,8 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
     xform.SX = xform.SY = xform.SZ = 1.f;
     constexpr uint8_t kAlwaysSpawn = 1;
     void* spawned = nullptr;
+    int32_t idx = -1;
+    int32_t serial = 0;
     {
         // The scope excludes this spawn from BOTH owner observers (ours and
         // the ambient broadcaster) -- the receiver's spawn is never re-announced.
@@ -397,19 +416,33 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
         // standing at the wire transform must not be overlap-killed by the
         // killsphere during that one frame.
         E::SetActorEnableCollision(spawned, false);
+        // Marked before the Finish too: BeginPlay runs inside it, and the graph watches refuse by the mark.
+        coop::npc_mirror_brain::PrepareBirth(spawned);
+        idx = R::InternalIndexOf(spawned);
+        serial = R::SlotSerial(idx);
         ue_wrap::ParamFrame finish(finishFn);
         if (!finish.valid()) return;
         finish.Set<void*>(L"Actor", spawned);
         finish.SetRaw(L"SpawnTransform", &xform, sizeof(xform));
         if (!ue_wrap::Call(gsCdo, finish)) {
-            DestroyMirrorActor(spawned, R::InternalIndexOf(spawned));
+            DestroyMirrorActor(spawned, idx, serial);
             return;
         }
     }
-    // PARK the mirror: no AI (actor + CMC ticks off -> no isLooking/anger/dash
-    // loop). Collision was already dropped pre-Finish (F-4).
+    // PARK the copy: the actor's and its movement's ticks off (collision went off before the Finish). Its timers are
+    // not ticks; the mark above is what keeps the bodies they enter from deciding anything.
     ue_wrap::puppet::DisableCharacterTicks(spawned);
-    g_mirrors[key] = Mirror{spawned, R::InternalIndexOf(spawned)};
+    if (!StopRadiation(spawned)) {
+        static bool said = false;
+        if (!said) {
+            said = true;
+            UE_LOGE("owner_entity: the radiation of a '%ls' copy could not be stopped -- it is destroyed, and so "
+                    "is each later copy whose radiation is not stopped", kOwnerEntityClasses[p.classId]);
+        }
+        DestroyMirrorActor(spawned, idx, serial);
+        return;
+    }
+    g_mirrors[key] = Mirror{spawned, idx, serial};
     UE_LOGI("owner_entity: mirror '%ls' materialized for slot=%d seq=%u at (%.0f,%.0f,%.0f) "
             "(brain-parked, collision-off)",
             kOwnerEntityClasses[p.classId], senderPeerSlot, p.seq, p.x, p.y, p.z);
@@ -420,7 +453,11 @@ void OnPoseMsg(const coop::net::OwnerEntityPosePayload& p, int senderPeerSlot) {
     if (!FiniteVec(p.x, p.y, p.z, p.yaw)) return;  // wire NaN/Inf guard
     auto it = g_mirrors.find(Key(senderPeerSlot, p.seq));
     if (it == g_mirrors.end()) return;  // unknown: the keepalive Spawn re-delivers
-    if (!R::IsLiveByIndex(it->second.actor, it->second.idx)) { g_mirrors.erase(it); return; }
+    if (!R::IsLiveByIndex(it->second.actor, it->second.idx)) {
+        coop::npc_mirror_brain::UnmarkMirror(it->second.idx, it->second.serial);
+        g_mirrors.erase(it);
+        return;
+    }
     E::SetActorLocationAndRotation(it->second.actor, {p.x, p.y, p.z}, {0.f, p.yaw, 0.f});
 }
 
@@ -444,7 +481,7 @@ void OnDestroyMsg(const coop::net::OwnerEntityDestroyPayload& p, int senderPeerS
     }
     auto it = g_mirrors.find(Key(slot, p.seq));
     if (it == g_mirrors.end()) return;
-    DestroyMirrorActor(it->second.actor, it->second.idx);
+    DestroyMirrorActor(it->second.actor, it->second.idx, it->second.serial);
     g_mirrors.erase(it);
     UE_LOGI("owner_entity: mirror slot=%d seq=%u destroyed (owner announced death)",
             slot, p.seq);
@@ -456,7 +493,7 @@ void OnPeerLeftSlot(int slot) {
     int destroyed = 0;
     for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
         if (static_cast<int>(it->first >> 16) == slot) {
-            DestroyMirrorActor(it->second.actor, it->second.idx);
+            DestroyMirrorActor(it->second.actor, it->second.idx, it->second.serial);
             it = g_mirrors.erase(it);
             ++destroyed;
         } else {
@@ -486,7 +523,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     // Mirrors are OUR spawned actors -- they must not linger into SP. The
     // fanout runs on the game thread (net_pump teardown).
     if (GT::IsGameThread()) {
-        for (auto& kv : g_mirrors) DestroyMirrorActor(kv.second.actor, kv.second.idx);
+        for (auto& kv : g_mirrors) DestroyMirrorActor(kv.second.actor, kv.second.idx, kv.second.serial);
     }
     g_mirrors.clear();
     if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;  // the host's own entities stay recorded

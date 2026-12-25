@@ -53,6 +53,7 @@ UE_FACT_FN(kRowWispG, "npc_mirror_brain", L"wisp_g_C", L"ExecuteUbergraph_wisp_g
 UE_FACT_FN(kRowWispBlu, "npc_mirror_brain", L"wisp_blu_C", L"ExecuteUbergraph_wisp_blu", Declared);
 UE_FACT_FN(kRowWispRed, "npc_mirror_brain", L"wisp_red_C", L"ExecuteUbergraph_wisp_red", Declared);
 UE_FACT_FN(kRowWispB, "npc_mirror_brain", L"wisp_b_C", L"ExecuteUbergraph_wisp_b", Declared);
+UE_FACT_FN(kRowEyer, "npc_mirror_brain", L"eyer_C", L"ExecuteUbergraph_eyer", Declared);
 
 // npc_zombie_C
 constexpr int32_t kZombie[] = {
@@ -161,6 +162,23 @@ constexpr int32_t kWispWReplayed[] = {5259};
 constexpr int32_t kWispBlReplayed[] = {2890};
 constexpr int32_t kWispOPReplayed[] = {3433};
 constexpr int32_t kWispGReplayed[] = {3021};
+
+// eyer_C, the night eyes. Its copy is coop/creatures/owner_entity_sync's, no Npc element: that lane marks it and
+// removes the mark. The eye is judged on its owner's machine, so a copy runs only what shows it. Refused with the rest:
+// the tick, the look and anger bodies (they turn it angry at this machine's player, start the event music and the
+// dash), `del` and `despawn` (they end it by day or near this player), the kill sphere and the landing.
+constexpr int32_t kEyer[] = {
+    // BeginPlay: it keeps the gamemode, starts the blink, the 300 s despawn and the 1 s look timers, takes the teeth's
+    // animation instance and binds the photo delegate. Of what those later enter, only the blink is listed.
+    4389,
+    // BeginPlay's 1 s resume: the eyes' particles start when they are not on screen, and the 0.5 s `del` timer, whose
+    // body is refused.
+    85,
+    // blink: the eyes' particles hidden, for 0.25-0.5 s.
+    5003,
+    // blink's resume: the eyes' particles shown again.
+    16,
+};
 
 bool SetUpZombie(void* actor, bool) { return ue_wrap::zombie::ApplyBeginPlayPresentation(actor); }
 
@@ -275,6 +293,7 @@ constexpr Family kFamilies[] = {
      true},
     {P::name::NpcClass_Wisp, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmWispLanding, true},
     {P::name::NpcClass_Deer, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmDeerFloor},
+    {P::name::NpcClass_Eyer, &kRowEyer, kEyer, std::size(kEyer), nullptr, 0, nullptr, false, nullptr},
 };
 static_assert(std::size(kFamilies) == kFamilyCount);
 

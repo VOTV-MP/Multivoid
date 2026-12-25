@@ -37,14 +37,14 @@ namespace EL = coop::element;
 // A fixed open-addressed table, linear probing, no tombstones (a removal shifts the chain back). A slot's `index` is
 // the actor's object index (-1 empty) and `serial` the slot's serial when it was marked. A mark of a dead world matches
 // nothing, its slot holding another serial, so no world change empties the table: a live mirror stays marked.
-constexpr size_t kMarkSlots = 256;  // a power of two: Home takes the hash's top eight bits
+constexpr size_t kMarkSlots = 512;  // a power of two: Home takes the hash's top nine bits
 struct Mark {
     int32_t index  = -1;
     int32_t serial = 0;
 };
 Mark g_marks[kMarkSlots];
 
-size_t Home(int32_t index) { return (static_cast<uint32_t>(index) * 2654435761u) >> 24; }
+size_t Home(int32_t index) { return (static_cast<uint32_t>(index) * 2654435761u) >> 23; }
 
 void ClearMarks() {
     for (Mark& m : g_marks) m = Mark{};
