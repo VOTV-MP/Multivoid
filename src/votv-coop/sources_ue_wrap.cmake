@@ -187,6 +187,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/engine_spawn.cpp
     src/ue_wrap/engine/engine_physics.cpp
     src/ue_wrap/engine/body_contacts.cpp
+    src/ue_wrap/engine/body_lock.cpp
     src/ue_wrap/engine/world_identity.cpp
     src/ue_wrap/engine/engine_nav.cpp
     src/ue_wrap/engine/engine_cvar.cpp

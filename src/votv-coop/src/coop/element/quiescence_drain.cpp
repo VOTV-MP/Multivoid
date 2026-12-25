@@ -9,6 +9,7 @@
 #include "coop/creatures/kerfur_reconcile.h"   // SweepReconcileSaveTimeKerfurs, HasPendingRetire
 #include "coop/element/bind_wait.h"            // GiveUp: a pile that never found its native
 #include "coop/element/registry.h"             // Registry
+#include "coop/props/copy_lock.h"              // HoldAtRest: a corrected part of the computer
 #include "coop/props/prop_element_tracker.h"   // IsBoundMirrorNative, InPurgeEpisode
 #include "coop/props/remote_prop.h"            // TryApplyDestroy, KeyToWString, IsActorUnderAnyDrive
 #include "coop/props/prop_drive_stream.h"      // IsParked: a prop the host's driven stream owns
@@ -483,6 +484,7 @@ void ApplyPendingPosCorrections() {
         coop::prop_stick_sync::ConvergeStuck(actor, c.physFlags);
         coop::prop_wire_parity::ConvergeStatic(actor, c.physFlags);
         coop::prop_wire_parity::ConvergeFrozenSleep(actor, c.physFlags);
+        coop::copy_lock::HoldAtRest(actor);   // the correction took a lock off: a client's part of the computer is held again
         ue_wrap::FVector got{};
         if (!ue_wrap::engine::TryGetActorLocation(actor, got)) {
             UE_LOGW("[PILE-B3] CLIENT pos-correction APPLIED eid=%u host=(%.1f,%.1f,%.1f) -- the location "

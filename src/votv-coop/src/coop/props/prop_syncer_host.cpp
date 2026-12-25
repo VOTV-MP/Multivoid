@@ -499,6 +499,7 @@ void OnClientEnd(coop::net::Session& s, const coop::net::PropDriveEndPayload& se
     RecordHandBack(p.eid, slot, nowMs);
     coop::prop_drive_host::EraseRow(*row);
     coop::prop_drive_host::NoteEndSent(p.eid, p.gen);
+    coop::prop_drive_host::CoastAfterClientEnd(coop::remote_prop::ResolveLiveActorByEid(p.eid));
     Tally(g_endsAdmitted, "End admitted (rest)", p.eid, slot);
     if (row->elected)
         UE_LOGI("[PROP-SYNC] HOST thrown eid=%u gen=%u slot %u rested: release-to-End %llu ms, rows admitted %u, jitter (sender dt - arrival dt) max %lld ms over %u rows, maxgap=%u ms",
@@ -618,6 +619,7 @@ void EndClientRow(Driven& d, Ending why) {
     d.claimSeq     = 0;
     d.elected      = false;
     d.bodyPush     = false;
+    d.endsStill    = false;
     d.throwSeq     = 0;
     d.failedRun    = 0;
     d.failedTotal  = 0;

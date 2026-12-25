@@ -137,6 +137,7 @@
 #include "coop/session/rig_verdict.h"  // Rearm: after DisconnectAll the connection says its own verdicts
 #include "coop/props/pile_look.h"
 #include "coop/player/puppet_carry_drive.h"
+#include "coop/props/copy_lock.h"  // the held copies, let go at session end
 #include "coop/props/prop_park.h"  // the parks' held Characters, given back at session end
 #include "coop/props/rider_hold.h"  // the holds on welded Characters' movement, released last
 #include "coop/props/trash_native_hold.h"  // the load catch on the join's save spawns
@@ -356,6 +357,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::broom_push::OnDisconnect();  // forget pushes not yet handed on
     coop::puppet_carry_drive::OnDisconnect();  // drop all puppet-held clump drives
     coop::element::bind_wait::Clear("disconnect");  // the messages waiting for a bind go with the session
+    coop::copy_lock::OnDisconnect();
     coop::prop_park::OnDisconnect();  // after both receivers gave their props back: the holds a park still has
     coop::rider_hold::OnDisconnect();  // last: any movement still held ticks again
     coop::balance_sync::OnDisconnect();  // reset the balance broadcast dedup

@@ -20,6 +20,7 @@
 #include "coop/net/protocol.h"
 #include "coop/player/hand_item.h"    // CollectHandAxisActors: the hand axis is not adoptable
 #include "coop/player/players_registry.h"  // kMaxPeers (the hand-axis buffer)
+#include "coop/props/copy_lock.h"  // HoldAtRest: a joiner's part of the base computer
 #include "coop/props/named_child.h"  // a row for a part of the base computer names this machine's five first
 #include "coop/props/pile_look.h"
 #include "coop/props/pile_spawn_bind.h"  // the pile's spawn-time twin destroy and adopt
@@ -516,6 +517,8 @@ void OnSpawn(const coop::net::PropSpawnPayload& payload, int senderSlot,
         // the mesh with no collision; the converge reuses the actor without a fresh Init, so the
         // default collision is restored, or a later host release drops the body through the floor.
         RestoreCollisionIfNeeded(L"exact-key", classW, existing);
+        // Aligned or converged, the copy stands at the host's pose: a joiner's part of the computer is held there.
+        if (!host) coop::copy_lock::HoldAtRest(existing);
         // No sleep write after a converge: a simulating body teleported into a divergent layout
         // penetrates and PhysX ejects it, and PutRigidBodyToSleep mid-depenetration dereferences
         // null inside PhysX. The mirror binding lets a later PropDestroy and every eid lookup

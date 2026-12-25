@@ -2,6 +2,7 @@
 
 #include "coop/props/prop_park.h"
 
+#include "coop/props/copy_lock.h"
 #include "coop/props/rider_hold.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -84,6 +85,7 @@ void RootSimulate(void* actor, void* mesh, bool on) {
 void Park(void* actor, void* mesh) {
     UE_ASSERT_GAME_THREAD("prop_park::Park");
     if (!actor) return;
+    coop::copy_lock::Unlock(actor, "a stream parks it");
     Record* known = Find(actor);
     Record& rec = known ? *known : Walk(actor);
     // The physics receiver's park, whole (docs/coop-sync-doctrine.md, step 4): stopping the body hands a welded
@@ -111,6 +113,7 @@ void Park(void* actor, void* mesh) {
 
 void Unpark(void* actor, void* mesh, bool rootSimulates) {
     UE_ASSERT_GAME_THREAD("prop_park::Unpark");
+    coop::copy_lock::Unlock(actor, "a give-back");
     if (!actor) return;
     if (rootSimulates) RootSimulate(actor, mesh, true);
     if (Record* rec = Find(actor)) {

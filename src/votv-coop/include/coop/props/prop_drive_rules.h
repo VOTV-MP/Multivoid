@@ -16,7 +16,7 @@
 namespace coop::prop_drive_rules {
 
 // A pose goes out when it moved past these since the last one that went out, so a creeping body
-// still steps and a resting one costs nothing. One threshold on every axis, where MTA's
+// still steps and a resting one costs one pose a second (kStillAgainMs). One threshold on every axis, where MTA's
 // unoccupied syncer (reference/mtasa-blue/Client/mods/deathmatch/logic/CUnoccupiedVehicleSync.cpp)
 // holds x/y to FLOAT_EPSILON in WriteVehicleInformation and z to 0.1 -- 1.2 for a boat riding
 // waves -- because z is where a parked vehicle is noisy; a prop on a floor has no such axis.

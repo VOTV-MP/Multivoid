@@ -8,6 +8,7 @@
 #include "coop/net/session.h"
 #include "coop/player/local_streams.h"  // CurrentHoldGen, the hold a stick ends
 #include "coop/props/bracket_position_wait.h"  // KeepIfWaiting: a stick for a spawn that waits for the bracket's end
+#include "coop/props/copy_lock.h"  // Unlock: a replay writes the copy
 #include "coop/props/prop_drive_host.h"  // OverrideClientSyncer: a replay that writes the copy ends a client's row on it
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"  // a key on the wire to a live actor
@@ -332,6 +333,7 @@ bool ReplayStick(void* prop, void* comp, uint8_t flags, const std::wstring& keyW
     ue_wrap::FVector loc{};
     ue_wrap::FRotator rot{};
     const bool poseRead = E::TryGetActorLocation(prop, loc) && E::TryGetActorRotation(prop, rot);
+    coop::copy_lock::Unlock(prop, "a stick replay");
     // Simulate on first: the Blueprint's canStick precondition, which a drive or a park took away.
     E::SetActorSimulatePhysics(prop, true);
     uint8_t frame[16] = {};
@@ -534,6 +536,7 @@ void OnStickState(const coop::net::PropStickStatePayload& payload, uint8_t sende
     //    was driving our copy). Cache clear only -- no physics re-enable (that is exactly the falling
     //    bug).
     coop::remote_prop::ClearAnyDriveFor(prop);
+    coop::copy_lock::Unlock(prop, "a peer's stick");
     // 2. Pre-pose at the sender's commit transform (where its stick trace
     //    succeeded) so the SP replay's re-trace scans the same surface; the
     //    replay's own glide settles the final pose.

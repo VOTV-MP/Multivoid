@@ -157,6 +157,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_syncer_host.cpp
     src/coop/props/prop_syncer_client.cpp
     src/coop/props/prop_child_release.cpp
+    src/coop/props/copy_lock.cpp
     src/coop/props/prop_park.cpp
     src/coop/props/rider_hold.cpp
     src/coop/props/registry_reaper.cpp

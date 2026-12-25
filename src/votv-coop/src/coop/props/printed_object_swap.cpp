@@ -13,6 +13,7 @@
 #include "coop/element/identity_create.h"
 #include "coop/player/players_registry.h"
 #include "coop/printer_model/printer_model.h"
+#include "coop/props/copy_lock.h"
 #include "coop/props/remote_prop.h"
 #include "coop/session/join_curtain_state.h"
 #include "printer_internal.h"
@@ -188,6 +189,7 @@ void* MakeAnew(uint32_t eid, Copy& c, void* old, const Pose& pose) {
 // Puts `w` on an actor whose load has not run and whose mesh is empty, and returns the actor that shows it: another
 // one when the game destroyed this one for a failed load.
 void* Raise(uint32_t eid, Copy& c, void* actor, const Want& w, const Pose& pose) {
+    coop::copy_lock::Unlock(actor, "a printed copy is built on it");   // its body and its pose are written here
     bool model = false;
     if (w.shown != Shown::Box) {
         const char* const why = LoadShown(c.state.hash, c.name, w, [&] {

@@ -14,6 +14,7 @@
 #include "coop/dev/pile_defer_drill.h"  // [dev] the pile deferral drill's counts
 #include "coop/dev/pile_late_load.h"    // [dev] the late-load seam's chosen clump
 #include "coop/element/registry.h"  // Element::SetSaveNative on the bound native
+#include "coop/props/copy_lock.h"  // Unlock: a converge writes the native
 #include "coop/props/join_membership_sweep.h"  // RecordClaimIfTracking (a bound native is expressed this bracket)
 #include "coop/props/prop_element_tracker.h"  // IsBoundMirrorNative / GetPropElementIdForActor
 #include "coop/props/prop_wire_parity.h"  // RestoreCollisionIfNeeded
@@ -261,6 +262,7 @@ void* BindOwnSavePile(const coop::net::PropSpawnPayload& payload,
                             angAligned(curRot.Yaw, payload.rotYaw) && angAligned(curRot.Roll, payload.rotRoll);
     const bool aligned = locAligned && rotAligned;
     if (!aligned) {
+        coop::copy_lock::Unlock(native, "a pile's converge");
         ue_wrap::engine::SetActorRootMovable(native);
         ue_wrap::engine::SetActorLocation(native, ue_wrap::FVector{payload.locX, payload.locY, payload.locZ});
         ue_wrap::engine::SetActorRotation(native,

@@ -16,11 +16,12 @@ namespace coop::prop_park {
 
 // A receiver takes `actor`'s physics: its body stops simulating (`mesh`, an Aprop_C's StaticMesh, or null for the
 // actor's root, a clump's), and each Character that wakes is held still. The first park walks the prop for the
-// Characters attached to it; a park of a parked prop, as a re-latch each tick, tests only those.
+// Characters attached to it; a park of a parked prop, as a re-latch each tick, tests only those. A lock that holds
+// the copy (coop/props/copy_lock) goes first.
 void Park(void* actor, void* mesh);
 
 // The receiver gives it back: its body simulates again when `rootSimulates` says so (false leaves it as it is, a
-// stuck or frozen prop), then each hold its park took is given back.
+// stuck or frozen prop), then each hold its park took is given back. A lock that holds the copy goes first.
 void Unpark(void* actor, void* mesh, bool rootSimulates);
 
 // The session ended: every hold a park still has is given back, and the parks are forgotten.

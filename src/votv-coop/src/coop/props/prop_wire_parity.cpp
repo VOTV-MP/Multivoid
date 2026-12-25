@@ -8,6 +8,7 @@
 #include "coop/element/registry.h"         // EidForActor: the id a correction line names
 #include "coop/net/protocol.h"
 #include "coop/props/body_push.h"          // Rebase: a write of this peer's own is no push
+#include "coop/props/copy_lock.h"          // Unlock: a held copy is freed ahead of a write
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/prop.h"
@@ -60,6 +61,7 @@ void ReconcileToHostPhysics(void* actor, uint8_t physFlags) {
     if (!actor || !R::IsLive(actor)) return;
     void* mesh = ue_wrap::prop::GetStaticMesh(actor);  // Aprop_C only; null for non-Aprop_C
     if (!mesh) return;
+    coop::copy_lock::Unlock(actor, "a reconcile to the host's physics");
     ue_wrap::engine::SetComponentSimulatePhysics(mesh, /*simulate=*/false);
 }
 
@@ -128,6 +130,7 @@ void RestoreSpParityPhysicsAfterConverge(void* actor, uint8_t physFlags) {
     if (!actor || !R::IsLive(actor)) return;
     void* mesh = ue_wrap::prop::GetStaticMesh(actor);
     if (!mesh) return;
+    coop::copy_lock::Unlock(actor, "the host's physics restored");
     ue_wrap::engine::SetComponentSimulatePhysics(mesh, SpParitySimulate(physFlags));
 }
 
@@ -169,6 +172,7 @@ PathTally* TallyFor(const char* path) {
 
 void NoteCorrection(void* actor, const ue_wrap::FVector& to, const char* path) {
     UE_ASSERT_GAME_THREAD("prop_wire_parity::NoteCorrection");
+    coop::copy_lock::Unlock(actor, "a correction");   // ahead of the distance test: every path here writes the copy
     // Every path here writes the prop's place next: the push poll must not read that write as a body's push.
     if (actor) coop::props::body_push::Rebase(actor);
     ue_wrap::FVector from{};

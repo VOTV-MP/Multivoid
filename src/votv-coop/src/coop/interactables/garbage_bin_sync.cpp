@@ -9,6 +9,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
+#include "coop/props/copy_lock.h"      // Unlock: a bin glues and lets go a copy
 #include "coop/props/prop_key_index.h"
 #include "coop/session/net_pump.h"
 
@@ -171,6 +172,7 @@ bool CallProp(void* prop, const wchar_t* fn, void (*fill)(ue_wrap::ParamFrame&))
 // The container's own glue (glueInside): the prop frozen by its setPropProps, then attached where it stands. The first few
 // are said with what each call answered and the parent the prop reads back, so the rig shows a glue that did not hold.
 void Glue(void* bin, void* item) {
+    coop::copy_lock::Unlock(item, "a bin glues it");
     const bool frozen = ue_wrap::prop::CallSetPropProps(item, false, true, false, false);
     const bool attached = ue_wrap::engine::AttachActorToActorKeepWorld(item, bin, true);
     static int s_said = 0;
@@ -185,6 +187,7 @@ void Glue(void* bin, void* item) {
 // The container's own release (propAwoken): the prop detached and woken by its awakeUnfreeze.
 void Release(void* item) {
     if (!item || !R::IsLive(item)) return;
+    coop::copy_lock::Unlock(item, "a bin lets it go");
     ue_wrap::engine::DetachActorFromParent(item);
     CallProp(item, L"awakeUnfreeze", nullptr);
 }

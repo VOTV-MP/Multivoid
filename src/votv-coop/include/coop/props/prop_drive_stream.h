@@ -3,13 +3,13 @@
 // The host publishes the pose of every prop under an external drive -- a hook's constraint, a
 // body still sliding after the hook let go -- on MsgType::PropDrivePose, and closes each prop's
 // stream with a reliable PropDriveEnd (a client that syncs a prop sends the host its End on the same
-// kind; the host's router sends that to prop_syncer_host, not here). This module parks the local
-// copy on the first pose, its mesh stops simulating so physics leaves it alone, and drives it through
-// the same delayed snapshot interpolation the held-prop and trash-carry receivers use
-// (coop/props/active_drive.h), keyed by eid. The end edge snaps the final pose, hands the prop its
-// physics and velocity back, and closes the generation so a pose still in flight cannot park it
-// again. The host's copy of a prop a client syncs is driven by the same code: the pose the host admitted from
-// the syncer parks it (FeedAdmitted), and the End closes it (ReleaseHost).
+// kind; the host's router sends that to prop_syncer_host, not here). On the first pose this module
+// takes the local copy: a client's by its body's axis lock where it can be held so (coop/props/copy_lock),
+// any other parked, its mesh no longer simulating. It drives it through the same delayed snapshot
+// interpolation the held-prop and trash-carry receivers use (coop/props/active_drive.h), keyed by eid. The
+// end edge snaps the final pose, hands the prop its physics and velocity back, and closes the generation so
+// a pose still in flight cannot take it again. The host's copy of a prop a client syncs is driven by the same
+// code: the pose the host admitted from the syncer parks it (FeedAdmitted), and the End closes it (ReleaseHost).
 //
 // Game thread only. Not folded into remote_prop, the per-slot held-prop receiver: a
 // prop here is in nobody's hand, and when a hand takes it that stream wins.
@@ -29,13 +29,14 @@ struct PropDriveRow;
 
 namespace coop::prop_drive_stream {
 
-// Per game tick, both roles: a client drains what arrived and parks and drives each prop; both roles
+// Per game tick, both roles: a client drains what arrived, takes each prop and drives it; both roles
 // advance every live drive (a gap freezes at the last pose), the host's being the copies FeedAdmitted
 // parked. Nothing to drain on the host.
 void TickApplyAndDrive(coop::net::Session& s);
 
 // Every live drive still short of its newest pose advanced, with nothing drained and nothing judged: a drive at rest, or
-// whose actor is dead or in a hand, or whose mesh simulates, is left untouched for TickApplyAndDrive. Game thread.
+// whose actor is dead or in a hand, or whose mesh simulates and is not locked, is left untouched for TickApplyAndDrive.
+// Game thread.
 void StepDrives();
 
 // HOST, game thread: a pose of `e.elementId` the host admitted from the prop's syncing client (the key is
@@ -52,6 +53,12 @@ void ReleaseHost(const coop::net::PropDriveEndPayload& end);
 
 // CLIENT, game thread: the host closed a prop's stream. Validated at the router.
 void OnEnd(const coop::net::PropDriveEndPayload& p);
+
+// CLIENT, game thread: this peer authors `eid` from here (a claim sent, a grant entered): the drive of it, if any, gives
+// the copy its physics back and goes. The generation stays open, since the host's End of it is still owed, and no new drive
+// starts while this peer authors the prop (prop_syncer::SkipsHostPose). Its callers are prop_syncer's claim and grant,
+// neither of which runs inside TickApplyAndDrive or StepDrives, which iterate the drives.
+void GiveUpToAuthor(uint32_t eid);
 
 // CLIENT, game thread: this peer ended generation `gen` of `eid` itself -- a syncing client's rest End, or the End
 // it sends for a grant it no longer holds. The generation is recorded the way a hand's yield records it (closed
@@ -73,8 +80,9 @@ void OnRemoteHandEnded(uint8_t slot, void* actor, uint16_t holdGen, bool release
 // Yields kept pending on a hand's release, and lifted at it, since the session began: for the drills. Game thread.
 void PendingYieldCounts(uint32_t& pending, uint32_t& unyielded);
 
-// True while this stream has `actor` parked: its pose is the host's stream's, so a converge that
-// would move it or re-run its init() leaves it alone, as it leaves a held prop. Game thread.
+// True while a stream moves `actor`, a copy locked or parked: its pose is the stream's, so a converge that would
+// move it or re-run its init() leaves it alone, as it leaves a held prop. A locked copy still simulates, so whoever
+// claims a prop that simulates asks this first. Game thread.
 bool IsParked(void* actor);
 
 // True when a join-window correction read under drive context (gen, open) is older than what this

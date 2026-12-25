@@ -13,9 +13,10 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/active_drive.h"        // NowMs
+#include "coop/props/copy_lock.h"           // Unlock: a prop this peer authors is free
 #include "coop/props/prop_drive_host.h"     // Claim (the host's), InAHand
 #include "coop/props/prop_drive_rules.h"    // the epsilons, the rest rule, the send pace
-#include "coop/props/prop_drive_stream.h"   // CloseGen
+#include "coop/props/prop_drive_stream.h"   // CloseGen, GiveUpToAuthor
 #include "coop/props/prop_damage_gate.h"   // ReplayAtGrant: the break a pending sequence held
 #include "coop/props/prop_throw.h"         // TakeForGrant: the record of the throw a grant answers
 #include "coop/props/remote_prop.h"         // ResolveLiveActorByEid
@@ -167,6 +168,7 @@ bool ClientClaim(void* actor, coop::net::PropSyncReason reason) {
         Tally(Count::SendFailed, "claim not sent: the reliable lane refused it", eid);
         return false;
     }
+    coop::copy_lock::Unlock(actor, "claimed here");   // a part held at rest has no drive
     Entry& e = g_table[eid];
     e.ref.Set(actor);
     e.state = State::Pending;
@@ -174,6 +176,7 @@ bool ClientClaim(void* actor, coop::net::PropSyncReason reason) {
     e.key = p.key;
     e.lastInteractMs = now;
     e.claimSentMs = now;
+    coop::prop_drive_stream::GiveUpToAuthor(eid);   // after the entry: no pose of the host's starts a drive from here
     const uint32_t n = ++CountRef(Count::ClaimsSent);
     if (n <= 3 || (n & (n - 1)) == 0)   // the first few and each doubling
         UE_LOGI("[PROP-SYNC] CLIENT claim sent for '%ls' (reason %u, %s) eid=%u seq=%u (#%u)", keyW.c_str(),
@@ -213,6 +216,7 @@ bool EnterThrownSync(const coop::net::PropSyncAnswerPayload& p) {
     void* actor = nullptr;
     uint64_t startMs = 0;
     if (!coop::prop_throw::TakeForGrant(p.seq, &actor, &startMs)) return false;
+    coop::copy_lock::Unlock(actor, "granted to this peer");   // a part held at rest has no drive
     const uint64_t now = coop::active_drive::NowMs();
     Entry& e = g_table[p.eid];   // a thrown prop replaces whatever entry the eid had: the newer throw owns it
     e = Entry{};
@@ -226,6 +230,7 @@ bool EnterThrownSync(const coop::net::PropSyncAnswerPayload& p) {
     e.epochMs = startMs;   // the rows count from the throw, on this clock
     e.lastInteractMs = 0;  // no feeder: the copy's own rest ends the episode
     e.thrown = true;
+    coop::prop_drive_stream::GiveUpToAuthor(p.eid);   // the copy a row still moved is free for the replay below
     ++CountRef(Count::Granted);
     UE_LOGI("[PROP-SYNC] CLIENT granted a throw eid=%u gen=%u seq=%u ms=%llu (#%u)", p.eid, static_cast<unsigned>(p.gen),
             static_cast<unsigned>(p.seq), static_cast<unsigned long long>(now - startMs), CountRef(Count::Granted));

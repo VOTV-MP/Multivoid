@@ -23,6 +23,10 @@ CFG_FLAG(body_push_drill, "body_push_drill", "dev", false, "VOTVCOOP_BODY_PUSH_D
     "climbs; the client's director walks it into the woodchipper five times. At each push's rest the client says its copy's "
     "pose and the host compares it with its own, within 1 cm and 1 degree. The host says rig: VERDICT body-push PASS, FAIL "
     "(a push rested apart: said at that push) or INVALID.")
+CFG_FLAG(body_push_lean, "body_push_lean", "dev", false, "VOTVCOOP_BODY_PUSH_LEAN",
+    "The body-push drill's lean arm (BOTH peers, with body_push_drill): the client's body walks into the prop, stays against it "
+    "for 1200 ticks and then pushes it on, five times. FAIL: the prop stands still, the client against it, and the "
+    "host's row on it stays open, so the client could not push it.")
 CFG_FLAG(body_push_off, "body_push_off", "dev", false, "VOTVCOOP_BODY_PUSH_OFF",
     "Developer red arm of the body-push drill: never set outside a drill's run (the constraint-join drill requires it, so a "
     "body's push never gives a member its row). The host sees a body's push and streams nothing for it, so in the "
@@ -42,6 +46,12 @@ CFG_FLAG(coast_letgo_off, "coast_letgo_off", "dev", false, "VOTVCOOP_COAST_LETGO
     "peer's own physics and no End reaches the client's copy, so the drill must say FAIL at the copies' gap. Run it with "
     "body_push_off set too, or the host's own body flies the crate in the let-go's place (the drill then says FAIL by "
     "the cause). The coast drill's join arm has no red: its snapshot carries the host's pose whatever flew the crate.")
+CFG_FLAG(client_end_coast_off, "client_end_coast_off", "dev", false, "VOTVCOOP_CLIENT_END_COAST_OFF",
+    "Developer red arm (host): never set. The host opens no row of its own on a prop a client brought to rest, so a move "
+    "of the host's copy reaches nobody, and the body-push drill must say FAIL at the push it shoves the copy after.")
+CFG_FLAG(client_end_still_off, "client_end_still_off", "dev", false, "VOTVCOOP_CLIENT_END_STILL_OFF",
+    "Developer red arm (host): never set. The host's row on an untied prop a client brought to rest waits for the body's sleep, "
+    "which the client's figure against it prevents, so with body_push_lean the body-push drill must say FAIL at the first lean.")
 CFG_INT(letgo_release_delay_ms, "letgo_release_delay_ms", "dev", 0, 0, 400, "VOTVCOOP_LETGO_RELEASE_DELAY_MS",
     "Developer knob of the coast drill's letgo arm (a client; 0 = off): the client holds each reliable prop release it "
     "receives for this many milliseconds before applying it, so the host's let-go row reaches the copy while the hand "
@@ -85,6 +95,10 @@ CFG_FLAG(collision_probe, "collision_probe", "dev", false, "VOTVCOOP_COLLISION_P
     "flag, object type and responses to PhysicsBody, Pawn, WorldDynamic, WorldStatic and Vehicle, when first seen and two "
     "seconds later; the body-push drill adds the woodchipper's root and, per push, each pawn component against it (the pair's "
     "mutual response, the engine's overlap flag, the distance). Lines start [COLLISION-PROBE]; no verdict reads them.")
+CFG_FLAG(copy_lock_off, "copy_lock_off", "dev", false, "VOTVCOOP_COPY_LOCK_OFF",
+    "Developer red arm (a client): never set. A copy a drive's row moves is parked, its simulation off, in place of the "
+    "body's axis lock, and no part of the base computer is kept locked after an End, so a drill in which the guest takes a "
+    "thing under an open row must say FAIL.")
 CFG_FLAG(end_trace, "end_trace", "dev", false, "VOTVCOOP_END_TRACE",
     "Measure (either peer, default off): on the receiver of a prop's drive End, for the two ticks after the End put the copy "
     "to sleep, logs whether the body reads awake, its linear and angular velocity and its penetration (the lowest point of "

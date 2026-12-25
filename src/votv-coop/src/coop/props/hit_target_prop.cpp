@@ -10,8 +10,10 @@
 #include "coop/player/hit_intent.h"
 #include "coop/props/active_drive.h"
 #include "coop/props/child_prop_break.h"
+#include "coop/props/copy_lock.h"
 #include "coop/props/prop_damage_gate.h"
 #include "coop/props/prop_drive_host.h"
+#include "coop/props/prop_drive_stream.h"   // IsParked: a row moves the copy
 #include "coop/props/prop_syncer_host.h"
 #include "coop/props/prop_throw.h"
 
@@ -79,6 +81,9 @@ uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing, bool swu
         }
         return coop::hit_intent::kClaimedUnsent;
     }
+    // The hit's own call runs next, on a free body. Under a row that moves the copy a hit moves nothing, as with a parked
+    // copy, and the row keeps its lock.
+    if (!coop::prop_drive_stream::IsParked(c.object)) coop::copy_lock::Unlock(c.object, "a hit of this player's");
     swing.seq = coop::prop_throw::MintFor(c.object, /*swing=*/true);
     return static_cast<uint32_t>(eid);
 }

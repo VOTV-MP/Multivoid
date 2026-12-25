@@ -71,7 +71,7 @@ uint64_t g_cut = 0;   // the refreshes that found more props in reach than the l
 // and each doubling, so a push that opened no claim or row names the test that stopped it.
 enum class Skip : uint8_t { NotPushable, Parked, ClaimNotSent, Driven, Capped, NotCoasted, kCount };
 constexpr const char* kSkipName[] = {"not a prop this lane pushes (unkeyed, held, a vehicle's or on one)",
-                                     "the copy is parked by a stream", "no claim was sent (held off, open or refused)",
+                                     "a stream moves the copy", "no claim was sent (held off, open or refused)",
                                      "a row already streams it", "the coast cap is reached", "the coast opened no row"};
 uint32_t g_skips[static_cast<size_t>(Skip::kCount)] = {};
 

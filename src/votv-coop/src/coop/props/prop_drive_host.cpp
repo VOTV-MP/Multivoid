@@ -12,6 +12,7 @@
 #include "coop/player/hand_item.h"            // IsHandAxisActor: the hotbar hand and its mirrors
 #include "coop/player/local_streams.h"        // LastHeldActor: this player's grab slot
 #include "coop/props/active_drive.h"          // NowMs
+#include "coop/props/constraint_ties.h"       // CoastAfterClientEnd: whether a cable can draw the prop on
 #include "coop/props/prop_drive_join.h"       // Owe, Tick: the props a constraint ties to a driven one
 #include "coop/props/prop_drive_rules.h"      // the epsilons and the rest rule both authors share
 #include "coop/props/prop_drive_stream.h"     // Pump: the apply tick that follows the publish
@@ -269,10 +270,28 @@ Driven* ElectClientRow(void* actor, uint8_t slot, const char* why) {
     d->admitVel     = ue_wrap::FVector{};
     d->claimSeq     = 0;
     d->bodyPush     = false;
+    d->endsStill    = false;
     d->streamBucket.Reset();
     UE_LOGI("[PROP-DRIVE] HOST GRANT eid=%u gen=%u (%s) -- the host row on it becomes slot %u's", d->eid,
             static_cast<unsigned>(d->gen), why ? why : "", static_cast<unsigned>(slot));
     return d;
+}
+
+constexpr size_t kTiesAsked = 32;   // past this many partners the index says so in the log
+
+void CoastAfterClientEnd(void* actor) {
+    UE_ASSERT_GAME_THREAD("prop_drive_host::CoastAfterClientEnd");
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::client_end_coast_off);   // the red arm
+    static const char kWhy[] = "a client's rest End";
+    if (s_off || !actor || CoastCapReached(actor, kWhy) || !Coast(actor, kWhy, CoastCause::Verb)) return;
+    Driven* const d = Find(actor);
+    if (!d) return;
+    static const bool s_sleepOnly = coop::config::ResolveFlag(coop::config_registry::rows::client_end_still_off);   // the red arm
+    void* tied[kTiesAsked];
+    const size_t ties = coop::constraint_ties::TiesOf(actor, tied, kTiesAsked);
+    d->endsStill = ties == 0 && !s_sleepOnly;
+    UE_LOGI("[PROP-DRIVE] HOST eid=%u gen=%u is tied to %zu: its row ends %s", d->eid, static_cast<unsigned>(d->gen), ties,
+            d->endsStill ? "once it stands still" : "when its body sleeps");
 }
 
 void EraseRow(Driven& row) {
@@ -298,6 +317,7 @@ void Claim(void* actor, const char* reason) {
         // A host verb on a prop a client syncs: the verb wins and the row becomes the host's (MTA's persistent
         // OverrideSyncer, CUnoccupiedVehicleSync.cpp:59-82, .h:37-38).
         if (d->syncer != 0) coop::prop_syncer_host::EndClientRow(*d, coop::prop_syncer_host::Ending::HostVerb);
+        d->endsStill = false;
         if (!d->claimed) {
             d->claimed     = true;   // a re-claim while coasting: the stream simply continues
             d->nextProbeMs = 0;
@@ -321,6 +341,7 @@ bool Coast(void* actor, const char* reason, CoastCause cause) {
             coop::prop_syncer_host::EndClientRow(*d, coop::prop_syncer_host::Ending::HostVerb);
             d->claimed = false;
         }
+        d->endsStill = false;   // the verb's row now, which ends by the common rule
         // A claimed prop stays its verb's; either way the push starts its rest clock again and it is
         // read every tick.
         d->nextProbeMs = 0;
@@ -488,8 +509,8 @@ void OnPeerWorldReady() {
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/CUnoccupiedVehicleSync.cpp) sends its
     // unoccupied vehicles, resting ones included, reliably and to that player alone, when it enters
     // a dimension; ours rides the unreliable broadcast stream once per join, so the others receive a
-    // pose they already hold, and a joiner that loses the datagram of a prop at rest does not park it
-    // until the prop moves again (docs/props.md, Known limits).
+    // pose they already hold, and a joiner that loses the datagram of a prop at rest takes it when the
+    // row says its pose again (kStillAgainMs).
     for (Driven& d : g_driven) {
         d.resend      = true;
         d.nextProbeMs = 0;
@@ -604,7 +625,8 @@ static void Tick(coop::net::Session& s) {
             }
             // A coast ends when the body has stood still AND is asleep, as a client author's does (prop_syncer_client
             // StepSyncing): a body that keeps creeping keeps streaming. An unread pose still ends at the last pose sent.
-            if (!d.claimed && poseRead && !BodyAsleepForEnd(actor)) {
+            // An untied prop a client brought to rest ends on the stillness alone (CoastAfterClientEnd).
+            if (!d.claimed && poseRead && !d.endsStill && !BodyAsleepForEnd(actor)) {
                 d.nextProbeMs = now + kRestProbeMs;
                 continue;
             }

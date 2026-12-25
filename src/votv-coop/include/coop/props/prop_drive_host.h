@@ -91,6 +91,14 @@ void SetEndListener(EndListener fn);
 // set, is called. Game thread.
 void NoteEndSent(uint32_t eid, uint32_t gen);
 
+// A client's rest End has put the host's copy of `actor` at its pose. The copy is a body of its own here, which a
+// stretched cable or a neighbour can move on, so the host coasts it. A prop a live constraint ties to another keeps the
+// row until its body sleeps: a cable draws it on slower than a still body is told by. Any other prop's row ends once it has
+// stood still: the client's figure standing against it keeps the host's body awake, and under an open row the client
+// could not push it on. Refused past the coast cap. [dev] client_end_coast_off: no row; client_end_still_off: every such row
+// waits for sleep. Game thread.
+void CoastAfterClientEnd(void* actor);
+
 // The cause of the HOST-authored coast row open on element `eid` right now; false when no such row is open (none, or a
 // client's). For a drill that asks who flew a prop. Game thread.
 bool OpenCoastCause(uint32_t eid, CoastCause& out);
@@ -127,7 +135,7 @@ uint8_t ClientSyncerOf(uint32_t eid);
 bool ClientRowElected(uint32_t eid);
 
 // A peer's world just came up: every driven prop's current pose is re-sent on the next tick, so
-// the joiner parks the resting ones too, which the delta gate would otherwise never send it.
+// the joiner takes the resting ones too without waiting for a still row's next word (kStillAgainMs).
 // Game thread.
 void OnPeerWorldReady();
 

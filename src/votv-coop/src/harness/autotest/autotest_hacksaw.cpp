@@ -4,7 +4,7 @@
 // INVALID. What ends each arm in FAIL:
 //   done     the saw cuts on the client's copy and asks nothing (red: the row hacksaw_request_off), the copy goes by its
 //            own act, a scrap is born of a client, the peers count different scraps, or the spill is not once.
-//   moving   as `done`, on a desk the host keeps hopping: the saw does not start (red: the row hacksaw_moving_off).
+//   moving   as `done`, on a desk the host keeps hopping: the saw does not start (red: the row copy_lock_off).
 //   refused  the host answers Done to a cut it was to refuse, the desk goes, or the saw does not end its cut.
 //   held     a saw's ask for a desk the host holds is not refused, the desk leaves the host's hand or goes, or scrap is
 //            born. The guest does not aim: its trace goes through its copy of a prop the host holds, so no guest can aim at
@@ -37,7 +37,7 @@
 // How to run each, as mp.py arguments (give every run its own VOTVCOOP_CAN_DIR):
 //   VOTVCOOP_RUN_HACKSAW=1 VOTVCOOP_CAN_DIR=<folder> mp.py smoke --done-marker "rig: VERDICT hacksaw PASS" --duration 600
 //   done      as above; its red adds  --client-config hacksaw_request_off=1
-//   moving    VOTVCOOP_HACKSAW_ARM=moving; its red adds  --client-config hacksaw_moving_off=1
+//   moving    VOTVCOOP_HACKSAW_ARM=moving; its red adds  --client-config copy_lock_off=1
 //   refused   VOTVCOOP_HACKSAW_ARM=refused  and  --host-config sawn_refuse_all=1
 //   held      VOTVCOOP_HACKSAW_ARM=held
 //   two       VOTVCOOP_HACKSAW_ARM=two  and  --clients 2

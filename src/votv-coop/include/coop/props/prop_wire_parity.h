@@ -81,8 +81,9 @@ void RestoreSpParityPhysicsAfterConverge(void* actor, uint8_t physFlags);
 // the move to `to` is 3 cm or more, tallies it under `path` (a string literal) and logs one `[PROP-CORRECT]` line
 // with the prop's eid and key, the distance, and whether the body is kinematic, asleep or awake. At most 6 lines per
 // 5 s; the rest are counted, and a summary line (per path: count, moves of 10 cm or more, mean, max) follows every
-// 30 s. Reads the prop and writes nothing to it; it also tells the body-push poll that this peer is about to move the prop
-// (body_push::Rebase), since every path here writes the place next. Game thread.
+// 30 s. Reads the prop and writes no pose; since every path here writes the place next, it also tells the body-push poll
+// that this peer is about to move the prop (body_push::Rebase) and takes a lock off the copy (coop/props/copy_lock),
+// whatever the distance. Game thread.
 void NoteCorrection(void* actor, const ue_wrap::FVector& to, const char* path);
 
 // The session ended: the tallies, the line window and the summary clock start over. Game thread.

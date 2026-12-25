@@ -5,6 +5,7 @@
 #include "coop/interactables/interactable_sync.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
+#include "coop/props/copy_lock.h"
 #include "coop/props/remote_prop.h"  // IsOwnedHere: a remote drive or this peer's own grab owns the lid
 
 #include "ue_wrap/actors/swinger.h"
@@ -69,6 +70,7 @@ Try TryApply(const std::wstring& key, const Rest& rest) {
     bool open = false;
     if (!lid || !ue_wrap::swinger::TryReadOpen(lid, open) || !open) return Try::Wait;
     if (coop::remote_prop::IsOwnedHere(lid)) return Try::Owned;
+    coop::copy_lock::Unlock(lid, "a lid's join pose");
     const bool moved = ue_wrap::engine::SetActorLocation(lid, rest.loc) &&
                        ue_wrap::engine::SetActorRotation(lid, rest.rot);
     const bool still = ue_wrap::engine::SetActorRootPhysicsVelocity(lid, ue_wrap::FVector{}, ue_wrap::FVector{});

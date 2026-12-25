@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"                // ResolveFlag: the coast drill's red
 #include "coop/config/config_registry.h"
+#include "coop/props/copy_lock.h"
 #include "coop/dev/end_trace.h"                 // OnEndApplied: the measure of what a slept copy does next
 #include "coop/dev/prop_syncer_drill.h"        // IsEnabled: the drill's view is kept only while it is on
 #include "coop/net/protocol.h"
@@ -50,7 +51,10 @@ namespace R  = ue_wrap::reflection;
 struct Drive {
     AD::ActiveDrive d;
     uint8_t gen = 0;
-    bool physicsParked = false;   // this module turned simulation off, so the end turns it on
+    bool physicsParked = false;   // this stream holds the copy's physics, so the end gives them back
+    bool locked = false;          // held by copy_lock with its simulation on, not parked
+    ue_wrap::FVector lockedLoc{};   // the written pose its lock was last made at
+    ue_wrap::FRotator lockedRot{};
     uint32_t relatches = 0;       // the game switched the parked copy's simulation back on, this park
 };
 
@@ -95,16 +99,34 @@ void* Resolve(uint32_t eid, const coop::net::WireKey& key) {
     return coop::prop_key_index::Find(coop::remote_prop::KeyToWString(key));
 }
 
+// A locked copy's lock stands where the row last wrote it: made anew after a write and only then, so what took the
+// lock off between writes (another lane's write to the copy) keeps it off until the row writes again.
+void LockAfterWrite(Drive& dr, void* actor) {
+    const ue_wrap::FVector& l = dr.d.renderedLoc;
+    const ue_wrap::FRotator& r = dr.d.renderedRot;
+    if (!dr.locked || (l.X == dr.lockedLoc.X && l.Y == dr.lockedLoc.Y && l.Z == dr.lockedLoc.Z &&
+                       r.Pitch == dr.lockedRot.Pitch && r.Yaw == dr.lockedRot.Yaw && r.Roll == dr.lockedRot.Roll))
+        return;
+    dr.lockedLoc = l;
+    dr.lockedRot = r;
+    coop::copy_lock::Lock(actor, dr.d.mesh);
+}
+
 void GiveBackPhysics(Drive& dr, void* actor) {
     if (!dr.physicsParked || !actor) return;
+    if (dr.locked) {   // its simulation was never switched off: the lock goes, nothing else
+        coop::copy_lock::Unlock(actor, "its stream gives it up");
+        dr.locked = dr.physicsParked = false;
+        return;
+    }
     const bool simulate = !PhysicsStaysOff(actor);
     coop::prop_park::Unpark(actor, dr.d.mesh, simulate);
     if (simulate) dr.physicsParked = false;
 }
 
 // The one way a stream gives a prop up to a hand, from the tick, the first pose and the end edge
-// alike: this player's own hand gets back the physics the park took, which no peer's release will
-// restore, and the generation is closed as superseded, so neither a pose nor the end of it can
+// alike: this player's own hand gets back what the stream held of its physics, which no peer's release
+// will restore, and the generation is closed as superseded, so neither a pose nor the end of it can
 // write its stale pose once the hand lets go -- except the client's first-pose yield to a remote
 // hand, which waits for that hand's release (PendYield).
 bool IsOwnHand(void* actor) {
@@ -218,9 +240,9 @@ size_t g_endCount = 0;   // ends recorded since the session began; the newest is
 
 // The end edge on a live prop: the final pose, then the host's physics flags through the same
 // parity restore the join's converge applies after its teleport, then the velocity -- only into
-// a body this module parked and the flags leave simulating, and only when it is not zero, since
+// a body this stream held and the flags leave simulating, and only when it is not zero, since
 // assigning a velocity wakes a body at rest. A body whose End carries no velocity is put to sleep at the pose.
-void ApplyEnd(void* actor, const coop::net::PropDriveEndPayload& p, bool parkedHere) {
+void ApplyEnd(void* actor, const coop::net::PropDriveEndPayload& p, bool parkedHere, bool client) {
     coop::prop_wire_parity::NoteCorrection(actor, ue_wrap::FVector{p.x, p.y, p.z},
                                            parkedHere ? "drive-end" : "drive-end-unparked");
     E::SetActorLocation(actor, ue_wrap::FVector{p.x, p.y, p.z});
@@ -258,6 +280,8 @@ void ApplyEnd(void* actor, const coop::net::PropDriveEndPayload& p, bool parkedH
         // sleep after its simulation is on and after the park is over, so nothing the End does later wakes it; touched by another
         // body it wakes, as the host's would.
         const bool ran = ue_wrap::engine::PutComponentToSleep(PR::GetStaticMesh(actor));
+        // After the sleep: a part of the computer keeps the lock. Not one this peer authors: its own body moves it.
+        if (client && !coop::prop_syncer::AuthorsActorHere(actor)) coop::copy_lock::HoldAtRest(actor);
         // Said for the first 32 and at each doubling: whether the call ran and the body reads at rest after it.
         static uint32_t s_slept = 0;
         const uint32_t n = ++s_slept;
@@ -269,7 +293,7 @@ void ApplyEnd(void* actor, const coop::net::PropDriveEndPayload& p, bool parkedH
     }
 }
 
-// One pose of a driven prop: parks the copy on a new generation's first, a lerp target after. The client's
+// One pose of a driven prop: locks or parks the copy on a new generation's first, a lerp target after. The client's
 // apply of the host's batch, and the host's of a pose it admitted from a prop's syncer (FeedAdmitted); `who`
 // names the role in the log; `client` is the client's apply, the only one whose hand-yield can wait on a release.
 void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who, bool client) {
@@ -337,11 +361,17 @@ void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who
     dr.d.lastEid  = eid;
     dr.gen        = e.ctx;
     dr.physicsParked = false;
+    dr.locked     = false;
     dr.relatches  = 0;
-    if (dr.d.mesh && !PhysicsStaysOff(actor)) {
-        coop::prop_park::Park(actor, dr.d.mesh);
-        dr.physicsParked = true;
+    // Judged once, before the first write: a client's copy the lock can hold is locked for the whole row, any other is
+    // parked. A lock kept at rest does not outlive a row that holds the copy no other way.
+    const bool moves = dr.d.mesh && !PhysicsStaysOff(actor);
+    const bool lockable = moves && client && coop::copy_lock::Holdable(actor, dr.d.mesh);
+    if (!lockable) {
+        if (moves) coop::prop_park::Park(actor, dr.d.mesh);   // the park takes a lock off itself
+        else coop::copy_lock::Unlock(actor, "a row moves it");
     }
+    dr.physicsParked = moves;
     if (ended != g_endedGen.end()) g_endedGen.erase(ended);
     g_yieldedGen.erase(eid);
     ErasePending(eid, Drop::Newer);
@@ -349,11 +379,17 @@ void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who
     g_endOnActor.erase(eid);
     // A pose of a closed generation never reaches here, so an end held for this prop (bind_wait) is of
     // an OLDER generation than the one parking now: its replay finds the drive parked and drops it as stale.
-    UE_LOGI("[PROP-DRIVE] %s park eid=%u gen=%u actor=%p (physics %s)",
-            who, eid, static_cast<unsigned>(e.ctx), actor,
-            dr.physicsParked ? "off" : "left as it was");
     AD::BeginLerpToPose(dr.d, ue_wrap::FVector{e.x, e.y, e.z},
                         ue_wrap::FRotator{e.pitch, e.yaw, e.roll}, nowMs);
+    if (lockable) {   // after the first write, so the lock is made where the row put the copy
+        dr.locked = coop::copy_lock::Lock(actor, dr.d.mesh);
+        dr.lockedLoc = dr.d.renderedLoc;
+        dr.lockedRot = dr.d.renderedRot;
+        if (!dr.locked) coop::prop_park::Park(actor, dr.d.mesh);
+    }
+    UE_LOGI("[PROP-DRIVE] %s park eid=%u gen=%u actor=%p (physics %s)",
+            who, eid, static_cast<unsigned>(e.ctx), actor,
+            dr.locked ? "on, its axes locked" : dr.physicsParked ? "off" : "left as it was");
 }
 
 }  // namespace
@@ -380,7 +416,7 @@ void ReleaseHost(const coop::net::PropDriveEndPayload& end) {
                 // The same yield as the client's: a hand owns the copy, and this player's own gets its physics back.
                 YieldToHand(end.eid, end.gen, &dr, actor);
             } else {
-                ApplyEnd(actor, end, dr.physicsParked);
+                ApplyEnd(actor, end, dr.physicsParked, /*client=*/false);
                 dr.physicsParked = false;
             }
         }
@@ -388,7 +424,7 @@ void ReleaseHost(const coop::net::PropDriveEndPayload& end) {
     } else if (void* actor = coop::remote_prop::ResolveLiveActorByEid(end.eid)) {
         // Nothing was admitted, so the copy was never parked: it takes the End as a receiver that never saw the gen.
         if (PR::IsDescendantOfProp(actor) && !coop::prop_drive_host::InAHand(actor))
-            ApplyEnd(actor, end, /*parkedHere=*/false);
+            ApplyEnd(actor, end, /*parkedHere=*/false, /*client=*/false);
     }
     UE_LOGI("[PROP-DRIVE] HOST release eid=%u gen=%u -> (%.1f,%.1f,%.1f) flags=0x%02x", end.eid,
             static_cast<unsigned>(end.gen), end.x, end.y, end.z, static_cast<unsigned>(end.physFlags));
@@ -432,7 +468,7 @@ void TickApplyAndDrive(coop::net::Session& s) {
         // kinematic when the game here switches its simulation back on. That includes a copy parked
         // frozen, which the park left as it was, and which an unstick or an unfreeze here has since
         // freed: it is parked kinematic from then on, and the end edge hands its physics back.
-        if (dr.d.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(dr.d.mesh)) {
+        if (!dr.locked && dr.d.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(dr.d.mesh)) {
             coop::prop_park::Park(actor, dr.d.mesh);
             dr.physicsParked = true;
             AD::WriteShown(dr.d);   // back from where the game's physics took it
@@ -444,11 +480,14 @@ void TickApplyAndDrive(coop::net::Session& s) {
                         "parked copy's simulation back on", it->first, static_cast<unsigned>(dr.relatches));
             }
         }
+        if (dr.locked) coop::copy_lock::MeasureSlip(actor);   // ahead of the write: what the physics did since the lock
         AD::AdvanceLerp(dr.d, nowMs);
+        LockAfterWrite(dr, actor);
         ++it;
     }
     for (auto it = g_pending.begin(); it != g_pending.end();)   // empty in the steady state
         it = it->second.actor.Alive() ? std::next(it) : DropPending(it, Drop::Stale);
+    coop::copy_lock::Tick(&coop::prop_drive_host::InAHand);
     coop::prop_child_release::Tick(nowMs);   // a waiting door's liveness and its failure bound
     coop::prop_wire_parity::FlushCorrectionSummary(nowMs);   // the 30 s tally of every path that moved a copy
 }
@@ -461,8 +500,10 @@ void StepDrives() {
         void* actor = dr.d.LiveActor();
         // Whatever the tick has to judge (a dead actor, a hand that took it, simulation switched back on) is left to it.
         if (!actor || coop::prop_drive_host::InAHand(actor)) continue;
-        if (dr.d.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(dr.d.mesh)) continue;
+        if (!dr.locked && dr.d.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(dr.d.mesh)) continue;
+        if (dr.locked) coop::copy_lock::MeasureSlip(actor);
         AD::AdvanceLerp(dr.d, nowMs);
+        LockAfterWrite(dr, actor);
     }
 }
 
@@ -508,7 +549,7 @@ void OnEnd(const coop::net::PropDriveEndPayload& p) {
         void* actor = coop::remote_prop::ResolveLiveActorByEid(p.eid);
         if (actor) {
             if (PR::IsDescendantOfProp(actor) && !coop::prop_drive_host::InAHand(actor)) {
-                ApplyEnd(actor, p, /*parkedHere=*/false);
+                ApplyEnd(actor, p, /*parkedHere=*/false, /*client=*/true);
                 UE_LOGI("[PROP-DRIVE] CLIENT END eid=%u gen=%u -> (%.1f,%.1f,%.1f) (never parked here)",
                         p.eid, static_cast<unsigned>(p.gen), p.x, p.y, p.z);
             }
@@ -530,7 +571,7 @@ void OnEnd(const coop::net::PropDriveEndPayload& p) {
             UE_LOGI("[PROP-DRIVE] CLIENT END eid=%u gen=%u -- a held-prop stream owns the actor; "
                     "row dropped, nothing touched", p.eid, static_cast<unsigned>(p.gen));
         } else {
-            ApplyEnd(actor, p, dr.physicsParked);
+            ApplyEnd(actor, p, dr.physicsParked, /*client=*/true);
             dr.physicsParked = false;
             UE_LOGI("[PROP-DRIVE] CLIENT END eid=%u gen=%u -> (%.1f,%.1f,%.1f) flags=0x%02x",
                     p.eid, static_cast<unsigned>(p.gen), p.x, p.y, p.z,
@@ -539,6 +580,14 @@ void OnEnd(const coop::net::PropDriveEndPayload& p) {
     }
     g_drives.erase(it);
     AdvanceGen(g_endedGen, p.eid, p.gen);
+}
+
+void GiveUpToAuthor(uint32_t eid) {
+    UE_ASSERT_GAME_THREAD("prop_drive_stream::GiveUpToAuthor");
+    const auto it = g_drives.find(eid);
+    if (it == g_drives.end()) return;
+    GiveBackPhysics(it->second, it->second.d.LiveActor());
+    g_drives.erase(eid);   // by key: the give-back calls into the engine
 }
 
 void CloseGen(uint32_t eid, uint8_t gen) {

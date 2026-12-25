@@ -6,6 +6,7 @@
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/copy_lock.h"   // Unlock: a row's copy is freed ahead of the write
 #include "printer_internal.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
@@ -103,6 +104,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
                        std::fabs(ue_wrap::NormalizeAxis(rot.Yaw - tr.Yaw)) +
                        std::fabs(ue_wrap::NormalizeAxis(rot.Roll - tr.Roll));
     if (dx * dx + dy * dy + dz * dz <= kMovedCm * kMovedCm && turn <= kTurnedDeg) return;
+    coop::copy_lock::Unlock(actor, "the host's place for a printed object");
     E::SetActorLocation(actor, to);
     E::SetActorRotation(actor, tr);
     E::SetActorRootPhysicsVelocity(actor, FVector{}, FVector{});
