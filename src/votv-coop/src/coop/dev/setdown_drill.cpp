@@ -27,6 +27,11 @@ bool g_over = false;
 char g_lastWait[2][160] = {};   // the last wait said, per peer role (host, client)
 }  // namespace
 
+bool HeldCase() {
+    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::setdown_held);
+    return on;
+}
+
 bool Over() { return g_over; }
 void Rearm() {
     g_over = false;

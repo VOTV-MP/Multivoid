@@ -4,7 +4,7 @@
 // in press walk straight into it until the capsule stands against it, take it by the use key, say the case's name once the
 // held prop lies still, let go, do the case's move (clear steps back; press walks into it until the host's stand line), say
 // how it ended, and step back. A heavy prop is dragged, not carried, so nothing lifts or lowers it. The director blocks, so
-// a walk runs on a worker.
+// a walk runs on a worker. With setdown_held it goes as clear up to the still held prop, says so and keeps holding it.
 
 #include "setdown_drill_detail.h"
 
@@ -239,6 +239,12 @@ void StepHold(void* player, void* prop) {
         return;
     }
     if (!DG::Stable(g_rest, at, /*bodyAtRest=*/true, kHandTicks)) return;
+    if (HeldCase()) {
+        UE_LOGI("[SETDOWN-DRILL] [C] the held prop lies still; keeping it in the hand");
+        DC::Say(HeldLine());
+        Next(Step::Done);
+        return;
+    }
     // Judged before the case is said, so that the host judges nothing of a let-go away from the figure.
     if (Now() == Case::Press) {
         float gap = 0.f;
@@ -322,6 +328,14 @@ void StepLeave(void* player, void* prop) {
     if (StartStraight(player, prop, /*into=*/false)) Next(Step::StepBack);
 }
 
+// The held case's end on this peer: the hand keeps the prop until the run ends, so one that opens spoils the host's measure.
+void KeepHolding() {
+    void* player = coop::players::Registry::Get().Local();
+    void* prop = g_prop.Get();
+    if (!player || !R::IsLive(player) || !prop || D::Grabbing(player) != prop)
+        Invalid('C', "the hand opened by itself before the host's verdict");
+}
+
 }  // namespace
 
 void Tick(coop::net::Session& /*s*/) {
@@ -330,7 +344,10 @@ void Tick(coop::net::Session& /*s*/) {
         DC::SeenHas(ReadyPrefix());   // the first read starts the feed's history
         UE_LOGI("[SETDOWN-DRILL] [C] started: the client's half is running and reading the chat history");
     }
-    if (g_step == Step::Done) return;
+    if (g_step == Step::Done) {
+        if (HeldCase()) KeepHolding();
+        return;
+    }
     void* player = coop::players::Registry::Get().Local();
     if (g_step == Step::WaitJoin) {
         if (!coop::net_pump::HasAnnouncedWorldReady() ||

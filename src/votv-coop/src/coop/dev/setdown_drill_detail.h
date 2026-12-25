@@ -33,12 +33,16 @@ constexpr uint64_t kFreeMs      = 1000;     // a case ends once the copy was par
 
 // The chat lines the two peers say. The host's ready carries the measured floor spot and the prop's class; the client's case
 // line goes before its set-down; the host's stand line tells the client of a press to stop walking and stand; the client's
-// done line carries `free` or `cap` and for how many ms its copy was parked.
+// done line carries `free` or `cap` and for how many ms its copy was parked. In the held case the client's held line stands for
+// all of those after the ready: it keeps the prop still in its hand.
 inline std::string ReadyPrefix() { return "setdown ready "; }
 inline std::string CaseLine(int c) { return std::string("setdown case ") + CaseName(c); }
 inline std::string StandLine() { return "setdown stand"; }
+inline std::string HeldLine() { return "setdown held"; }
 inline std::string DonePrefix(int c) { return std::string("setdown done ") + CaseName(c) + " "; }
 
+// True when the row setdown_held is set: the run is the held case and no other.
+bool HeldCase();
 // True once this peer said INVALID: nothing further runs.
 bool Over();
 // A new session runs the drill again.
@@ -61,5 +65,11 @@ namespace client {
 void Tick(coop::net::Session& s);
 void Reset();
 }  // namespace client
+
+// The host's half of the held case, on the bound prop and the client's slot. True once it said PASS or FAIL.
+namespace held {
+bool Tick(void* prop, int slot);
+void Reset();
+}  // namespace held
 
 }  // namespace coop::dev::setdown_drill::detail

@@ -82,7 +82,7 @@ constexpr float    kReachCm = 150.f;
 // time, one probe, and 100 ms.
 constexpr uint64_t kOpenBoundMs = coop::prop_drive_rules::kRestMs + coop::prop_drive_rules::kRestProbeMs + 100;
 
-enum class Step { WaitPeer, Spawn, Bind, WaitDrop, Sample, Measure, Done };
+enum class Step { WaitPeer, Spawn, Bind, WaitDrop, Sample, Measure, Held, Done };   // Held: setdown_drill_held.cpp
 
 // A candidate class, and the live instance of it that was measured.
 struct Pick {
@@ -388,7 +388,7 @@ void StepBind() {
     DC::Say(ReadyPrefix() + spot + cls);
     UE_LOGI("[SETDOWN-DRILL] [H] READY: the '%ls' (eid %u) rests at (%.1f, %.1f, %.1f), %.0f cm tall", name.c_str(), g_eid,
             at.X, at.Y, at.Z, x.height);
-    Next(Step::WaitDrop);
+    Next(HeldCase() ? Step::Held : Step::WaitDrop);
 }
 
 // A case begins at the tick the prop leaves a hand: the sums start there.
@@ -694,6 +694,12 @@ void Tick(coop::net::Session& s) {
     case Step::WaitDrop: StepWaitDrop(); return;
     case Step::Sample: StepSample(); return;
     case Step::Measure: StepMeasure(); return;
+    case Step::Held:
+        if (held::Tick(g_prop.Get(), g_slot)) {
+            PD::SetEndListener(nullptr);
+            Next(Step::Done);
+        }
+        return;
     case Step::Done: return;
     }
 }
@@ -714,6 +720,7 @@ void Reset() {
     g_held = false;
     g_sums = Sums{};
     g_clearOpenMs = 0;
+    held::Reset();
 }
 
 }  // namespace coop::dev::setdown_drill::detail::host

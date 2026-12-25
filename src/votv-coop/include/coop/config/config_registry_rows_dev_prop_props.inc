@@ -31,7 +31,13 @@ CFG_FLAG(setdown_drill, "setdown_drill", "dev", false, "VOTVCOOP_SETDOWN_DRILL",
     "Drill (BOTH peers, default off): a heavy prop a client lets go and walks into. The host spawns one taller than a step "
     "on measured open ground; the client takes it and lets it go twice (it steps back, measured only; it walks into it). "
     "PASS: the host's row on the second let-go ends with the body awake. FAIL: it stays open while the guest stands against "
-    "it. Red: still_end_off (host). The host says rig: VERDICT setdown PASS, FAIL or INVALID.")
+    "it. Red: still_end_off (host). The host says rig: VERDICT setdown PASS, FAIL or INVALID. With setdown_held the run is "
+    "instead the one held case, where the host moves its copy under the client's still hand and it must come back.")
+CFG_FLAG(setdown_held, "setdown_held", "dev", false, "VOTVCOOP_SETDOWN_HELD",
+    "The set-down drill's held case alone (BOTH peers, with setdown_drill): the client takes the heavy prop and keeps it "
+    "still in its hand; once the host's copy has lain still under it for 60 ticks, the host writes the copy 100 cm up, as "
+    "the game itself can. PASS: the copy is back within 1 cm and 1 degree. FAIL: it is still away after 60 ticks. INVALID: "
+    "a step could not run, the hand never held still, the copy did not take the write, or the hand let go.")
 CFG_FLAG(body_push_off, "body_push_off", "dev", false, "VOTVCOOP_BODY_PUSH_OFF",
     "Developer red arm of the body-push drill: never set outside a drill's run (the constraint-join drill requires it, so a "
     "body's push never gives a member its row). The host sees a body's push and streams nothing for it, so in the "

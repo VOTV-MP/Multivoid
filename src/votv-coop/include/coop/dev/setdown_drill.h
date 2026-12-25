@@ -10,7 +10,8 @@
 // how far the body went from the End's pose. FAIL: the row stays open 850 ms on its own rest clock with the body awake and
 // the guest within 150 cm. INVALID: a step could not run, no live prop fits, every class tried was refused at rest, the body
 // slept first, the row was taken over with no End, the client's done line came first, or the clear case opened no row. Its
-// red: still_end_off (host).
+// red: still_end_off (host). With setdown_held (env VOTVCOOP_SETDOWN_HELD, BOTH peers) the run is one case instead: the client
+// keeps the prop still in its hand, the host writes its copy 100 cm up, and the copy must come back to the hand.
 
 #pragma once
 
