@@ -12,7 +12,7 @@ the commit that ships the change.
 | Players | position and pose, the ragdoll and faint display state, health, food and sleep as fractions, the held item, skins, nameplate visibility, nickname colour; a zombie or fossil hound hit on a peer delivered to that peer `[RD]`; death runs natively and the level travel is refused so the world survives | each peer computes its own vitals and death; the host delivers those hits; every other creature's hit lands by the peer's own copy |
 | Chat and the event feed | text chat; join, leave and error lines | the host relays chat; each machine surfaces its own transport errors |
 | Voice | 3D positional voice | each peer |
-| Master server and browser | an opt-in listing of the host's game, the update check, signaling for NAT traversal | the host opts in per session; the master is external infrastructure |
+| Master server and browser | the listing of the host's game, the update check, signaling for NAT traversal | the host, for each session; the master is external infrastructure |
 | Physics props | pickup, drag, throw and drop; per-grab authority; an identity that survives saves and rejoins; world-to-inventory and inventory-to-world transitions | the holder while held; the host owns everything at rest |
 | Sleeping bags and mattresses | folded/deployed actor replacement; clients send the source id and interaction action, the host runs the Blueprint transition and authors the replacement | host ([props.md](props.md)) |
 | Piles and trash | the whole collection loop: piles, clumps, carrying, depositing | the host |
