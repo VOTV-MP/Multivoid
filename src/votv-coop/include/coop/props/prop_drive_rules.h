@@ -27,6 +27,9 @@ constexpr uint64_t kRestMs = 500;
 // A prop that has rested that long is read at 4 Hz, the hook lane's own resting cadence, instead
 // of two dispatches per tick: an anchored tie holds a resting prop for as long as the hook stands.
 constexpr uint64_t kRestProbeMs = 250;
+// The host's open row on a still body says its pose again this often. A pose is a datagram: one that was lost, or that
+// reached a client still authoring the prop, would leave that client's copy to its own physics until the body moves.
+constexpr uint64_t kStillAgainMs = 1000;
 // A velocity below this at the end goes out as zero: assigning a velocity wakes a body at rest.
 constexpr float kRestVelCmS = 1.0f;
 // A syncing client sends its prop's pose at most this often; the host sizes its late-syncer window by it. 25 ms

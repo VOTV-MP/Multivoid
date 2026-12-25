@@ -52,6 +52,12 @@ CFG_FLAG(client_end_coast_off, "client_end_coast_off", "dev", false, "VOTVCOOP_C
 CFG_FLAG(client_end_still_off, "client_end_still_off", "dev", false, "VOTVCOOP_CLIENT_END_STILL_OFF",
     "Developer red arm (host): never set. The host's row on an untied prop a client brought to rest waits for the body's sleep, "
     "which the client's figure against it prevents, so with body_push_lean the body-push drill must say FAIL at the first lean.")
+CFG_FLAG(still_again_off, "still_again_off", "dev", false, "VOTVCOOP_STILL_AGAIN_OFF",
+    "Developer red arm (host): never set. An open row on a still, awake body says its pose once and not again each second, so "
+    "a client that lost that one pose keeps a copy no row moves. With prop_drive_lose_first the parts' rest drill must FAIL.")
+CFG_FLAG(prop_drive_lose_first, "prop_drive_lose_first", "dev", false, "VOTVCOOP_PROP_DRIVE_LOSE_FIRST",
+    "Developer knob (a client): never set. The first pose of each driven prop's generation is thrown away on arrival, as the "
+    "network can lose it, so a drill shows that a prop which stands still is still taken over.")
 CFG_INT(letgo_release_delay_ms, "letgo_release_delay_ms", "dev", 0, 0, 400, "VOTVCOOP_LETGO_RELEASE_DELAY_MS",
     "Developer knob of the coast drill's letgo arm (a client; 0 = off): the client holds each reliable prop release it "
     "receives for this many milliseconds before applying it, so the host's let-go row reaches the copy while the hand "

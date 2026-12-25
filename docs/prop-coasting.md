@@ -75,7 +75,10 @@ cost is bounded: an awake prop in contact with a pawn costs its syncer one 1 Hz 
 leaning on a player is not at rest, its support moves with the player; the row ends when the body sleeps. The body-push
 drill has the pusher step back 150 cm after each End before it marks the rest, so a prop is
 not held awake by the pawn it was measured against; a dev row (`open_row_trace`, default off) says each open row's awake flag
-and pose delta once a second. A hand always wins: a claimed prop
+and pose delta once a second. While the host's row is open on a body that stands still, the host says its pose again
+once a second (`prop_drive_rules::kStillAgainMs`), since a pose is a datagram: one lost, or one that reached a client
+still authoring the prop, would leave that client's copy to its own physics `[?]` until the parts' rest drill reads
+it. A hand always wins: a claimed prop
 somebody grabs leaves the set and rides the held-prop stream, and a receiver yields at once to its own player's grab,
 which no stream from the host knows of yet, handing back what its park or lock took. A claim or a grant of this peer's does
 the same: from there this peer authors the prop, the host's poses for it are skipped, and its drive here goes, the

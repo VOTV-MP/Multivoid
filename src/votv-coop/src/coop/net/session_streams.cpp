@@ -467,7 +467,7 @@ void Session::SendStreamsTick(std::chrono::steady_clock::time_point now,
         const int tcMsgLen = SerializeLocalTrashCarryBatch(tcBuf);
         // The driven-prop batch, serialized ONCE and drained from this peer's pending queue (the
         // host's driven rows, or on a client the rows of a prop it syncs, which go to the host
-        // connection alone -- SerializeLocalPropDriveBatch returns 0 when no driven prop moved).
+        // connection alone -- SerializeLocalPropDriveBatch returns 0 when no pose waits).
         uint8_t pdBuf[kPropDrivePoseDatagramMax];
         const int pdMsgLen = SerializeLocalPropDriveBatch(pdBuf);
         if (have || haveProp || haveRagdoll || haveHand || haveDeskCursor || clockDue || deskSimDue ||

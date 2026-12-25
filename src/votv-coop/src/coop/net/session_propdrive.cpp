@@ -2,7 +2,7 @@
 // host), send and receive, for Session.
 //
 // The session_trashcarry.cpp shape. The LOCAL side is a QUEUE, not a snapshot: the publisher sends
-// a prop's pose only when it moved since the last one it counted as sent, so the newest pose of
+// a prop's pose when it moved since the last one it counted as sent (a still one's each second), so the newest pose of
 // EVERY prop has to go out on the next send -- a snapshot would drop the other props' poses
 // whenever one prop published later in the tick. The queues and their rules are
 // coop/net/eid_pose_lane.h; this file is the datagram's framing and the trust boundary.

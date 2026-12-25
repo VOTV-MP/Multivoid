@@ -77,6 +77,7 @@ std::unordered_map<uint32_t, uint8_t> g_yieldedGen;
 // miss is not. One line names a sustained miss.
 struct Miss { uint64_t nextTryMs = 0; uint32_t count = 0; };
 std::unordered_map<uint32_t, Miss> g_miss;
+std::unordered_map<uint32_t, uint8_t> g_lostFirst;   // [dev] prop_drive_lose_first: the generation last lost, per prop
 constexpr uint64_t kMissRetryMs = 250;
 constexpr uint32_t kMissSaidAt  = 40;     // about ten seconds of misses: one line
 
@@ -319,6 +320,15 @@ void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who
                 }
                 return;
             }
+        }
+    }
+    // [dev] prop_drive_lose_first: each generation's first pose is lost here, as a datagram can be.
+    static const bool s_loseFirst = coop::config::ResolveFlag(coop::config_registry::rows::prop_drive_lose_first);
+    if (s_loseFirst && client) {
+        const auto [lost, isNew] = g_lostFirst.try_emplace(eid, e.ctx);
+        if (isNew || lost->second != e.ctx) {
+            lost->second = e.ctx;
+            return;
         }
     }
     // A first pose, a new generation, or a row whose actor died: resolve, on a throttle.
@@ -688,6 +698,7 @@ void OnDisconnect() {
     g_pendingN = g_unyieldedN = 0;
     std::memset(g_dropped, 0, sizeof g_dropped);
     g_miss.clear();
+    g_lostFirst.clear();
     g_devView.clear();
     {
         std::lock_guard<std::mutex> lk(g_mergedMu);

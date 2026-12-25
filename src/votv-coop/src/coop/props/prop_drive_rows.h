@@ -40,6 +40,7 @@ struct Driven {
     ue_wrap::FRotator     sentRot{};
     uint64_t              openMs      = 0;   // when the row opened: the host's rows count their sendTimeMs from here
     uint64_t              lastMoveMs  = 0;
+    uint64_t              sentMs      = 0;       // when the last pose went out
     uint64_t              nextProbeMs = 0;   // 0 = every tick; set while resting
 
     // A client row (syncer != 0): the last pose the host admitted from the syncer, when, and whether

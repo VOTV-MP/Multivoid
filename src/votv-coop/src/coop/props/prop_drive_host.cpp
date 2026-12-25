@@ -372,6 +372,12 @@ bool JoinSlotFree() {
     return CoastingCount() < cap;
 }
 
+// The red arm: a still row says its pose once.
+static bool StillAgainOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::still_again_off);
+    return off;
+}
+
 bool BodyAsleepForEnd(void* actor) {
     UE_ASSERT_GAME_THREAD("prop_drive_host::BodyAsleepForEnd");
     const int awake = E::ReadActorRootBodyAwake(actor);
@@ -590,7 +596,8 @@ static void Tick(coop::net::Session& s) {
             UE_LOGW("[PROP-DRIVE] HOST eid=%u -- its location or rotation could not be read; it streams nothing and "
                     "rests", d.eid);
         }
-        if (poseRead && Moved(d, loc, rot)) {
+        const bool moved = poseRead && Moved(d, loc, rot);
+        if (moved || (poseRead && now - d.sentMs >= coop::prop_drive_rules::kStillAgainMs && !StillAgainOff())) {
             coop::net::PropDriveRow pp{};
             pp.key       = d.key;
             pp.elementId = d.eid;
@@ -605,6 +612,9 @@ static void Tick(coop::net::Session& s) {
             pp.sendTimeMs = static_cast<uint32_t>(now - d.openMs);
             s.PublishPropDrivePose(pp);   // queued: it goes out in its turn, refreshed until then
             if (turn == coop::net::PoseTurn::Join) ++joined;
+            d.sentMs      = now;
+        }
+        if (moved) {   // a pose said again moves neither the rest clock nor the pose a creep is measured from
             d.everSent    = true;
             d.resend      = false;
             d.sentLoc     = loc;
