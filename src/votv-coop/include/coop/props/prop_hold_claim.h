@@ -57,6 +57,9 @@ bool IsOwnHoldRefused(uint16_t holdGen);
 // Peer slot `slot` left: the wait line said for its holds is forgotten, so the next occupant's holds say theirs.
 void OnSlotLeft(int slot);
 
+// [dev] How many times this session took a prop out of this player's hand: its own grab let go, and its hold refused.
+uint32_t DrillLetGos();
+
 // Session end: the cached session, the refusal records, the notice cooldown and the counters. Game thread.
 void OnDisconnect();
 

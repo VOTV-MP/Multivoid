@@ -80,6 +80,8 @@ bool Live(void* actor);
 uint32_t EidOf(void* actor);
 void* SpawnOrderBox(const ue_wrap::FVector& at, bool standing);   // holds a cup (a prop_C) and a roll of tape
 void* SpawnBurger(const ue_wrap::FVector& at);                    // frozen, as the game makes it
+void* SpawnTape(const ue_wrap::FVector& at);                      // a loose light thing
+int PullsHeavy();                                                 // mainPlayer_C::grabsHeavy: 1 or 0, -1 when it did not read
 // The point `ahead` cm from `from` along the flat direction, at its height.
 ue_wrap::FVector Beside(const ue_wrap::FVector& from, const ue_wrap::FVector& dir, float ahead);
 float BoxHeight(void* box);                                       // cm, 0 when it did not read

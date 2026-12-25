@@ -103,6 +103,8 @@ void* SpawnOrderBox(const ue_wrap::FVector& at, bool standing) {
 
 void* SpawnBurger(const ue_wrap::FVector& at) { return Spawn(kBurgerClass, at, nullptr); }
 
+void* SpawnTape(const ue_wrap::FVector& at) { return Spawn(kOwnItem, at, nullptr); }
+
 ue_wrap::FVector Beside(const ue_wrap::FVector& from, const ue_wrap::FVector& dir, float ahead) {
     return ue_wrap::FVector{from.X + dir.X * ahead, from.Y + dir.Y * ahead, from.Z};
 }
@@ -239,7 +241,6 @@ float OffDeg(void* target) {
     return std::acos(std::clamp((f.X * to.X + f.Y * to.Y) / len, -1.f, 1.f)) * kRadToDeg;
 }
 
-// mainPlayer_C::grabsHeavy: 1 or 0, -1 when it did not read.
 int PullsHeavy() {
     void* const me = Me();
     int32_t off = -1;

@@ -179,6 +179,8 @@ void OnSlotLeft(int slot) {
     if (slot >= 0 && slot < static_cast<int>(coop::net::kMaxPeers)) g_waitSaidGen[slot] = 0;
 }
 
+uint32_t DrillLetGos() { return g_localLetGo + g_ownRefused; }
+
 void OnDisconnect() {
     UE_ASSERT_GAME_THREAD("prop_hold_claim::OnDisconnect");
     g_session.store(nullptr, std::memory_order_release);
