@@ -443,7 +443,7 @@ def selftest_sections():
     if got != ["s:1"]:
         print("connection_words selftest: a name split over two literals read as %r, expected s:1" % got)
         ok = False
-    owned = ('MS_SECTION(kA, L10N_MARK_C("settings section", "Multiplayer: Profile"))\n'
+    owned = ('MS_SECTION(kA, L10N_MARK_C("settings section", "Profile"))\n'
              'MS_SERVER_OWNED(x, kA, L10N_MARK_C("settings row", "Your name"), L10N_MARK("d"), o, r, w)\n')
     if section_rows(owned, ()) != {"Profile": ("Your name",)}:
         print("connection_words selftest: an owned row's label in its context is not read: %r" % section_rows(owned, ()))

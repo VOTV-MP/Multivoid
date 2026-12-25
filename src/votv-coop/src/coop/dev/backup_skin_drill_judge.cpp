@@ -9,8 +9,10 @@
 
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/player/skin_label.h"
 #include "coop/player/skin_registry.h"
 #include "coop/player/skin_shown.h"
+#include "coop/text/utf8_codec.h"
 #include "harness/screenshot.h"
 #include "ui/pause_menu_state.h"
 #include "ui/pause_players/pause_players_dev.h"
@@ -78,9 +80,10 @@ std::string CardSays(int slot, const Card& want, const wchar_t* shot) {
         notHere = Dev::NotHereShown();
         if (const M::Entry* e = M::At(rank)) shown = e->shown;
     });
-    if (line != Wide(want.worn) || notHere != want.notHere || shown != want.shown)
+    const std::wstring worn = coop::text::FromUtf8Lossy(coop::skin_label::Of(want.worn).c_str());   // the card names it for a player
+    if (line != worn || notHere != want.notHere || shown != want.shown)
         return TU::Text("FAIL the card of slot %d says skin '%ls', the line that it is not here %d, shown '%s' -- not "
-                        "'%s', %d, '%s'", slot, line.c_str(), notHere ? 1 : 0, shown.c_str(), want.worn.c_str(),
+                        "'%ls', %d, '%s'", slot, line.c_str(), notHere ? 1 : 0, shown.c_str(), worn.c_str(),
                         want.notHere ? 1 : 0, want.shown.c_str());
     // The pictures are baked while the page is shown.
     if (!TU::Poll("the shown skin's picture", 120, [&] { return ui::skin_thumbs::TextureFor(want.shown) != nullptr; }))

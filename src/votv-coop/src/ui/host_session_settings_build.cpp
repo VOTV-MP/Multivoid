@@ -104,10 +104,12 @@ void* BuildScreen() {
     g_status = BuildStatusBox(col);
     if (!g_status) { ReleaseScreen(); return nullptr; }
 
-    // The hanging buttons: Back at the left, Host the primary at the right, Turn on between them while it has a use.
-    g_backBtn = WF::AddButton(frame, l10n::T("Back"), WF::kButtonGapPx);
-    g_turnOnBtn = g_backBtn ? WF::AddButton(frame, l10n::Tc("button", "Turn on"), WF::kButtonGapPx) : nullptr;
-    g_hostBtn = g_turnOnBtn ? WF::AddButton(frame, l10n::Tc("button", "Host"), 0.f) : nullptr;
+    // The hanging buttons: Turn on while it has a use, Back, Host the primary at the right. Turn on
+    // stands first: when its press takes it away the row centres again, and the button that then slides under the pointer
+    // is Back, never Host.
+    g_turnOnBtn = WF::AddButton(frame, l10n::Tc("button", "Turn on"), WF::kButtonGapPx);
+    g_backBtn = g_turnOnBtn ? WF::AddButton(frame, l10n::T("Back"), WF::kButtonGapPx) : nullptr;
+    g_hostBtn = g_backBtn ? WF::AddButton(frame, l10n::Tc("button", "Host"), 0.f) : nullptr;
     if (!g_backBtn || !g_hostBtn || !BindEvents()) { ReleaseScreen(); return nullptr; }
 
     UE_LOGI("host_session_settings: screen built (root=%p)", frame.root);

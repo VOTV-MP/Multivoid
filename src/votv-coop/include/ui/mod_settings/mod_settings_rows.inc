@@ -34,14 +34,15 @@ MS_CHECK_KEPT(nameplate, kProfile, L10N_MARK("Show my name above my head"),
          L10N_MARK("Off: other players see no plate over you, neither name nor health."))
 MS_CHECK_KEPT(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists"),
          L10N_MARK("For you alone: people who look at the list see that you play there, and can find you by name. Hosts can "
-                   "turn names off for their game. Applies when you next join; at once when you host."))
+                   "turn names off for their game. Works in full from the next game "
+                   "you join or host."))
 
 MS_SECTION(kConnection, L10N_MARK_C("settings section", "Connection"))
 MS_CHECK_KEPT(net_online_services, kConnection, L10N_MARK("Online services"),
          L10N_MARK("On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so "
                    "friends can join without an open port. The games you host are listed; a hidden one still registers your "
                    "address, the game's name and version, and how many are playing, but not who.\n\nOff: Multivoid "
-                   "contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in "
+                   "contacts no server, unless you set a server list of your own. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in "
                    "progress keeps its connections until it ends."))
 MS_FAILCLOSED_KEPT(net_ice, kConnection, L10N_MARK("Your address"),
               L10N_MARK("Who sees your internet address. The game list never shows it, and the other guests in a game never "

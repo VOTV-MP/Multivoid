@@ -1673,7 +1673,7 @@ msgid "For the games you host. Name, password and visibility are asked when you 
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
+msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Works in full from the next game you join or host."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2469,7 +2469,7 @@ msgstr ""
 msgid ""
 "On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
 "\n"
-"Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
+"Off: Multivoid contacts no server, unless you set a server list of your own. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -4520,7 +4520,7 @@ msgid "When the host sleeps or saves the game. A save that failed always shows. 
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
+msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change works in full from the next game you join or host."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc

@@ -1302,8 +1302,8 @@ msgstr "[[For the games you host. A change applies at once unless its descriptio
 msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
 msgstr "[[For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these.]]"
 
-msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
-msgstr "[[For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host.]]"
+msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Works in full from the next game you join or host."
+msgstr "[[For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Works in full from the next game you join or host.]]"
 
 msgid "For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
 msgstr "[[For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a game with a password shows none. To hide only your own name: Profile.]]"
@@ -1907,11 +1907,11 @@ msgstr "[[Oil stains appear around the base.]]"
 msgid ""
 "On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
 "\n"
-"Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
+"Off: Multivoid contacts no server, unless you set a server list of your own. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
 msgstr ""
 "[[On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
 "\n"
-"Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends.]]"
+"Off: Multivoid contacts no server, unless you set a server list of your own. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends.]]"
 
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr "[[On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body.]]"
@@ -3465,8 +3465,8 @@ msgstr "[[When somebody deletes an email or catches a signal. The host can turn 
 msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
 msgstr "[[When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone.]]"
 
-msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
-msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host.]]"
+msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change works in full from the next game you join or host."
+msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change works in full from the next game you join or host.]]"
 
 msgid "Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; things already placed stay. Players who are already in see it when they join again."
 msgstr "[[Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; things already placed stay. Players who are already in see it when they join again.]]"

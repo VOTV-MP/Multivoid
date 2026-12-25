@@ -74,8 +74,10 @@ void SetAllAreas(bool open) {
         if (void* area = Sec().area[s].Get()) calls::SetBool(area, L"ExpandableArea", L"SetIsExpanded", L"IsExpanded", open);
 }
 
+// An area the page hides (no row of it stands) does not count: what nobody sees open is not folded.
 bool AnyAreaExpanded() {
     for (int s = 0; s < kSectionCount; ++s) {
+        if (Sec().areaVis[s] == kCollapsed + 1) continue;
         void* const area = Sec().area[s].Get();
         if (area && AreaExpanded(area)) return true;
     }

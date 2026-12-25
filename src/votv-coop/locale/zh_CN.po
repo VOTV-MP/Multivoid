@@ -1108,7 +1108,10 @@ msgid ""
 "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, the free camera, a teleport to the host and events that cannot break the save, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page."
-msgstr "按游戏模式：只有在沙盒模式的游戏里，玩家才有沙盒菜单。是：在任何模式下都有沙盒菜单、物品、点数、自由相机、传送到房主身边，以及不会弄坏存档的事件。否：以上全都没有。\n\n房主可以在“玩家”页面单独为某位玩家决定。"
+msgstr ""
+"按游戏模式：只有在沙盒模式的游戏里，玩家才有沙盒菜单。是：在任何模式下都有沙盒菜单、物品、点数、自由相机、传送到房主身边，以及不会弄坏存档的事件。否：以上全都没有。\n"
+"\n"
+"房主可以在“玩家”页面单独为某位玩家决定。"
 
 #: src/coop/config/setting_words.cpp
 msgid "By the date"
@@ -1667,8 +1670,8 @@ msgid "For the games you host. Name, password and visibility are asked when you 
 msgstr "用于你创建的游戏。创建时会询问名称、密码和可见性。“重置一切”不会更改这些设置。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
-msgstr "只涉及你自己：查看列表的人能看到你在那里玩，并能按名字找到你。房主可以为自己的游戏关闭名字显示。下次加入时生效；你做房主时立即生效。"
+msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Works in full from the next game you join or host."
+msgstr "只涉及你自己：查看列表的人能看到你在那里玩，并能按名字找到你。房主可以为自己的游戏关闭名字显示。从你下一次加入或创建的游戏起完全生效。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
@@ -1911,7 +1914,10 @@ msgid ""
 "Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
-msgstr "物品、金钱、生物、事件和自由相机，都在一个菜单里：游戏中按 F1 打开（除非你在“绑定”中改过按键）。任何模式、任何存档都能用，单人游玩时也可以。联机游戏中，所有玩家都会收到通知。\n\n这些只属于房主。其他玩家能用什么，由下面的“允许玩家使用作弊”决定。"
+msgstr ""
+"物品、金钱、生物、事件和自由相机，都在一个菜单里：游戏中按 F1 打开（除非你在“绑定”中改过按键）。任何模式、任何存档都能用，单人游玩时也可以。联机游戏中，所有玩家都会收到通知。\n"
+"\n"
+"这些只属于房主。其他玩家能用什么，由下面的“允许玩家使用作弊”决定。"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Its beam and blast run on the host."
@@ -2464,8 +2470,11 @@ msgstr "基地周围出现油渍。"
 msgid ""
 "On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
 "\n"
-"Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
-msgstr "开启：Multivoid 使用自己的服务器列表（用于公开游戏、加入码和检查更新）以及中继服务器，好友无需开放端口就能加入。你创建的游戏会列在其中；隐藏的游戏仍会登记你的地址、游戏名称和版本以及游玩人数，但不含玩家名。\n\n关闭：Multivoid 不连接任何服务器。可以在自己的网络中游玩、使用“通过 IP 加入”，或通过 Radmin 之类的 VPN 局域网联机。进行中的游戏会保持连接，直到结束。"
+"Off: Multivoid contacts no server, unless you set a server list of your own. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
+msgstr ""
+"开启：Multivoid 使用自己的服务器列表（用于公开游戏、加入码和检查更新）以及中继服务器，好友无需开放端口就能加入。你创建的游戏会列在其中；隐藏的游戏仍会登记你的地址、游戏名称和版本以及游玩人数，但不含玩家名。\n"
+"\n"
+"关闭：除非你设置了自己的服务器列表，否则 Multivoid 不连接任何服务器。可以在自己的网络中游玩、使用“通过 IP 加入”，或通过 Radmin 之类的 VPN 局域网联机。进行中的游戏会保持连接，直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -4519,8 +4528,8 @@ msgid "When the host sleeps or saves the game. A save that failed always shows. 
 msgstr "房主睡觉或保存游戏时的消息。保存失败一定会显示。房主可以为所有人关闭这些消息。"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
-msgstr "服务器列表是否在你所在的服务器旁显示你的名字，以及按名字搜索能否找到你。服务器自己的设置仍然有效：只有双方都允许时才会显示你的名字。此选择在你加入时发送，所以更改要到下次加入才生效，你是房主时则立即生效。"
+msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change works in full from the next game you join or host."
+msgstr "服务器列表是否在你所在的服务器旁显示你的名字，以及按名字搜索能否找到你。服务器自己的设置仍然有效：只有双方都允许时才会显示你的名字。此选择在你加入时发送，所以更改从你下一次加入或创建的游戏起完全生效。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; things already placed stay. Players who are already in see it when they join again."
@@ -4569,7 +4578,12 @@ msgid ""
 "Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
 "\n"
 "If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host."
-msgstr "谁能看到你的互联网地址。游戏列表从不显示它，同一局游戏里的其他玩家也拿不到。\n\n尽可能直连：你加入的游戏的房主能看到它；你做房主时，任何尝试加入的人也能看到，即使没有密码。始终使用中继：当你加入游戏或创建“自动”游戏时，只有我们的中继和服务器能看到它；此时你无法加入“开放端口”游戏，而且“自动”游戏需要连上服务器列表才能开始。\n\n如果你创建“开放端口”游戏，无论这里怎么选，任何尝试加入的人都能得知你的地址。下次加入或创建游戏时生效。"
+msgstr ""
+"谁能看到你的互联网地址。游戏列表从不显示它，同一局游戏里的其他玩家也拿不到。\n"
+"\n"
+"尽可能直连：你加入的游戏的房主能看到它；你做房主时，任何尝试加入的人也能看到，即使没有密码。始终使用中继：当你加入游戏或创建“自动”游戏时，只有我们的中继和服务器能看到它；此时你无法加入“开放端口”游戏，而且“自动”游戏需要连上服务器列表才能开始。\n"
+"\n"
+"如果你创建“开放端口”游戏，无论这里怎么选，任何尝试加入的人都能得知你的地址。下次加入或创建游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."

@@ -1692,8 +1692,8 @@ msgid "For the games you host. Name, password and visibility are asked when you 
 msgstr "Для игр, которые вы открываете. Название, пароль и видимость спрашиваются при запуске. Кнопка «Reset all» эти настройки не меняет."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
-msgstr "Только про вас: те, кто смотрит список, видят, что вы там играете, и могут найти вас по имени. Хост может отключить имена в своей игре. Действует при следующем подключении; если вы хост — сразу."
+msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Works in full from the next game you join or host."
+msgstr "Только про вас: те, кто смотрит список, видят, что вы там играете, и могут найти вас по имени. Хост может отключить имена в своей игре. Полностью действует со следующей игры, в которую вы зайдёте или которую запустите."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
@@ -2494,11 +2494,11 @@ msgstr "Вокруг базы появляются масляные пятна."
 msgid ""
 "On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
 "\n"
-"Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
+"Off: Multivoid contacts no server, unless you set a server list of your own. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
 msgstr ""
 "Включено: Multivoid использует свой список серверов для публичных игр, кодов и проверки обновлений, а также ретранслятор, чтобы друзья могли зайти без открытого порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно сообщает ваш адрес, название и версию игры и число игроков, но не кто именно играет.\n"
 "\n"
-"Выключено: Multivoid не обращается ни к одному серверу. Играйте в своей сети, по IP или через VPN вроде Radmin. Уже идущая игра сохраняет соединения до конца."
+"Выключено: Multivoid не обращается ни к одному серверу, если вы не указали свой список серверов. Играйте в своей сети, по IP или через VPN вроде Radmin. Уже идущая игра сохраняет соединения до конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -4554,8 +4554,8 @@ msgid "When the host sleeps or saves the game. A save that failed always shows. 
 msgstr "Когда хост спит или сохраняет игру. О неудачном сохранении сообщается всегда. Хост может отключить эти сообщения для всех."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
-msgstr "Видно ли в списке серверов ваше имя рядом с сервером, где вы играете, и можно ли найти вас по имени. Настройка самого сервера тоже действует: имя показывается, только если разрешают обе. Выбор отправляется при входе, поэтому изменение заработает со следующего входа, а если хост вы, то сразу."
+msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change works in full from the next game you join or host."
+msgstr "Видно ли в списке серверов ваше имя рядом с сервером, где вы играете, и можно ли найти вас по имени. Настройка самого сервера тоже действует: имя показывается, только если разрешают обе. Выбор отправляется при входе, поэтому полностью изменение действует со следующей игры, в которую вы зайдёте или которую запустите."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Which holiday the world celebrates. By the date is the game's own way. The host's world changes at once; things already placed stay. Players who are already in see it when they join again."

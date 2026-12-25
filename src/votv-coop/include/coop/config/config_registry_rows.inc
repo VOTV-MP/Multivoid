@@ -66,7 +66,7 @@ CFG_BOUND(net_nick, Validated, "nick arbiter")
 CFG_FLAG(net_show_my_name, "net.show_my_name", "net", true, "VOTVCOOP_NET_SHOW_MY_NAME",
     L10N_MARK("Whether the server list shows your name beside the server you are in, and whether a name search can "
     "find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you "
-    "join, so a change applies from your next join, and at once when you host."))
+    "join, so a change works in full from the next game you join or host."))
 CFG_SCOPE(net_show_my_name, Player)
 CFG_PLACE(net_show_my_name, Settings)
 CFG_BOUND(net_show_my_name, Key, "net.list_names")
