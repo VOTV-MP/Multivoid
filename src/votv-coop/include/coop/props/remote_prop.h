@@ -248,10 +248,10 @@ void EndAnyHoldOn(void* actor);
 // onto it (a local element through the tracker, a mirror through the in-place rebind), then
 // echo-destroys the old rendering: spawn, rebind, then destroy, so E never resolves to a dead
 // actor. Idempotent: a convert whose target rendering already matches (an echo, or a
-// grab-race loser's convert) is a no-op. Returns the new rendering, or null on a spawn
-// failure. Only the host sends a convert, so only a client applies one: a client's copy is refused at the
+// grab-race loser's convert) is a no-op. A convert it cannot apply says why in the
+// log. Only the host sends a convert, so only a client applies one: a client's copy is refused at the
 // host's receive edge (client_authorship.h). Game thread only.
-void* OnConvert(const coop::net::PropConvertPayload& payload, void* localPlayer, int senderSlot);
+void OnConvert(const coop::net::PropConvertPayload& payload, int senderSlot);
 
 // The echo-suppressed local destroy of an actor we own a copy of: the incoming-destroy mark
 // makes our destroy observer skip the re-broadcast. Used by ForceRelease to tear down a

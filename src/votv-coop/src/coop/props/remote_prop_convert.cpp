@@ -46,11 +46,11 @@ void ReplayConvert(const uint8_t* bytes, size_t n, int senderSlot) {
     coop::net::PropConvertPayload p{};
     if (n != sizeof p) return;
     std::memcpy(&p, bytes, sizeof p);
-    OnConvert(p, nullptr, senderSlot);
+    OnConvert(p, senderSlot);
 }
 }  // namespace
 
-void* OnConvert(const coop::net::PropConvertPayload& payload, void* /*localPlayer*/, int senderSlot) {
+void OnConvert(const coop::net::PropConvertPayload& payload, int senderSlot) {
     UE_ASSERT_GAME_THREAD("g_drives (remote_prop::OnConvert)");
     // The bind model: oldEid == newEid == E, no fresh eid, no second entity.
     const uint32_t E = payload.newEid;
@@ -58,7 +58,7 @@ void* OnConvert(const coop::net::PropConvertPayload& payload, void* /*localPlaye
     const char* edge = wantClump ? "GRAB(pile->clump)" : "LAND(clump->pile)";
     if (E == 0u || E == coop::element::kInvalidId) {
         UE_LOGW("[PILE] CLIENT recv convert %s -- INVALID eid E=%u, dropping (no entity to convert)", edge, E);
-        return nullptr;
+        return;
     }
     void* cur = ResolveLiveActorByEid(E);
     // Logged before the context gate, so a convert that arrived and was dropped is still visible
@@ -84,12 +84,12 @@ void* OnConvert(const coop::net::PropConvertPayload& payload, void* /*localPlaye
         if (held) {
             UE_LOGI("[PILE] CLIENT convert %s eid=%u ctx=%u -- the eid's twin is pending; held in bind_wait",
                     edge, E, static_cast<unsigned>(payload.ctx));
-            return nullptr;
+            return;
         }
     }
     // Adopt the host's context for E and drop a stale or out-of-order convert (a duplicate, or
     // one older than a transition already applied).
-    if (!coop::trash_channel::AdoptInboundConvertCtx(E, payload.ctx)) return nullptr;
+    if (!coop::trash_channel::AdoptInboundConvertCtx(E, payload.ctx)) return;
 
     const ue_wrap::FVector  loc{payload.locX, payload.locY, payload.locZ};
     const ue_wrap::FRotator rot{payload.rotPitch, payload.rotYaw, payload.rotRoll};  // the host actor's rotation
@@ -106,7 +106,7 @@ void* OnConvert(const coop::net::PropConvertPayload& payload, void* /*localPlaye
             UE_LOGI("[PILE] CLIENT convert %s eid=%u ctx=%u -- already a clump, idempotent no-op (echo/dup)",
                     edge, E, static_cast<unsigned>(payload.ctx));
             coop::trash_channel::NoteClientConvertObserved(E, true);
-            return cur;
+            return;
         }
         coop::trash_clump_pose_stream::ClearDriveForEid(E);  // stop the carry pose stream at the land
         ClearAnyDriveFor(cur);
@@ -125,7 +125,7 @@ void* OnConvert(const coop::net::PropConvertPayload& payload, void* /*localPlaye
         coop::prop_sound::PlayLandSound(cur);
         coop::trash_channel::NoteClientConvertObserved(E, false);
         coop::dev::bury_drill_throw::NotePileApplied(coop::dev::bury_drill_throw::PileRoute::Convert, E, cur);   // [dev]
-        return cur;
+        return;
     }
 
     // The form changes. The payload's class is the successor's own class on both edges, so it
@@ -146,7 +146,7 @@ void* OnConvert(const coop::net::PropConvertPayload& payload, void* /*localPlaye
     if (!next) {
         UE_LOGW("[PILE] CLIENT convert %s eid=%u -- materialize of '%ls' FAILED, E left as the old actor (DESYNC)",
                 edge, E, cls.c_str());
-        return nullptr;
+        return;
     }
     // Retire the predecessor. It no longer owns E (the rebind above moved the element), so its
     // destroy observer is already silent on identity; the echo suppression covers the rest, and
@@ -166,7 +166,6 @@ void* OnConvert(const coop::net::PropConvertPayload& payload, void* /*localPlaye
     if (!wantClump) coop::prop_sound::PlayLandSound(next);  // the host-authoritative LAND thud
     coop::trash_channel::NoteClientConvertObserved(E, wantClump);
     if (!wantClump) coop::dev::bury_drill_throw::NotePileApplied(coop::dev::bury_drill_throw::PileRoute::Convert, E, next);   // [dev]
-    return next;
 }
 
 }  // namespace coop::remote_prop
