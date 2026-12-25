@@ -119,7 +119,7 @@ void OnBreak(void* constraint) {
     // is doing at this instant: CoastLetGo would refuse a body at rest. Every copy parks on the row's first pose again.
     static const bool s_coastOff = coop::config::ResolveFlag(coop::config_registry::rows::pry_coast_off);  // the drill's red
     if (!s_coastOff && !coop::prop_drive_host::CoastCapReached(owner, "pry-break"))
-        coop::prop_drive_host::Coast(owner, "pry-break");
+        coop::prop_drive_host::Coast(owner, "pry-break", coop::prop_drive_host::CoastCause::Pried);
 }
 
 // False keeps the ask at its sender's queue head: the host has no body for the sender yet (its first pose has not

@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/types.h"
+
 namespace coop::net {
 class Session;
 }  // namespace coop::net
@@ -27,6 +29,10 @@ void Tick(coop::net::Session& s, bool isHost);
 // This peer's own write has just put `actor` in a new place (an End, a correction snap): the next read takes that pose as
 // the anchor and reads no push from it. A prop not in the list is ignored. Game thread.
 void Rebase(void* actor);
+
+// A player stands within a push's reach of `actor` at `at`, and it is a prop this lane takes as pushed: the local player's
+// body or a puppet's that has a pose, neither dead nor lying as a ragdoll. Both roles. Game thread.
+bool PlayerBeside(void* actor, const ue_wrap::FVector& at);
 
 // The session ended: the count is said and the list forgotten.
 void OnDisconnect();

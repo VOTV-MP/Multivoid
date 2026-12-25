@@ -208,7 +208,7 @@ void MarkPried(void* prop) {
     // snaps to its rest at the stream's end, so no peer simulates the fall (MTA: an element's motion is the server's).
     // The pried drill's coast red arm hands the body to no stream: each peer simulates the fall. Resolved once.
     static const bool s_coastOff = coop::config::ResolveFlag(coop::config_registry::rows::pry_coast_off);
-    if (!s_coastOff) coop::prop_drive_host::CoastLetGo(prop, "pry");
+    if (!s_coastOff) coop::prop_drive_host::CoastLetGo(prop, "pry", coop::prop_drive_host::CoastCause::Pried);
 }
 
 void NoteBroken(void* prop, int joint) {

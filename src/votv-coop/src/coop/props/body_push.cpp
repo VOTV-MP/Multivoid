@@ -8,6 +8,7 @@
 #include "coop/net/session.h"
 #include "coop/net/throw_bounds.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_drive_stream.h"
 #include "coop/props/prop_hold_claim.h"
@@ -23,6 +24,7 @@
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <algorithm>
@@ -288,6 +290,28 @@ void Tick(coop::net::Session& s, bool isHost) {
                         actor, g_pushes);
         }
     }
+}
+
+bool PlayerBeside(void* actor, const FVector& at) {
+    UE_ASSERT_GAME_THREAD("body_push::PlayerBeside");
+    namespace PL = coop::players;
+    PL::Registry& players = PL::Registry::Get();
+    Body body;
+    ReadBody(body);
+    bool beside = false;
+    if (BodyCm2(body, at) <= kTouchCm * kTouchCm) {
+        bool lying = false, dead = false;
+        beside = E::ReadMainPlayerRagdollState(players.Local(), lying, dead) && !lying && !dead;
+    }
+    for (uint8_t slot = 0; !beside && slot < PL::kMaxPeers; ++slot) {
+        coop::RemotePlayer* const peer = players.Puppet(slot);
+        if (!peer || !peer->valid() || !peer->HasPose()) continue;
+        if (players.LifeOf(slot) != PL::PuppetLife::Alive || peer->IsRagdollDisplayed()) continue;
+        Body puppet;
+        puppet.have = E::TryGetRootLocationRaw(peer->GetActor(), puppet.at);
+        beside = BodyCm2(puppet, at) <= kTouchCm * kTouchCm;
+    }
+    return beside && Pushable(actor, at);
 }
 
 void Rebase(void* actor) {

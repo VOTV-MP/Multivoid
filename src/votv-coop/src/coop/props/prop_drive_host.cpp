@@ -12,7 +12,7 @@
 #include "coop/player/hand_item.h"            // IsHandAxisActor: the hotbar hand and its mirrors
 #include "coop/player/local_streams.h"        // LastHeldActor: this player's grab slot
 #include "coop/props/active_drive.h"          // NowMs
-#include "coop/props/constraint_ties.h"       // CoastAfterClientEnd: whether a cable can draw the prop on
+#include "coop/props/constraint_ties.h"       // EndsBesidePlayer: whether a cable can draw a still prop on
 #include "coop/props/part_wake.h"             // Pump: a part of the computer that woke by itself
 #include "coop/props/prop_drive_join.h"       // Owe, Tick: the props a constraint ties to a driven one
 #include "coop/props/prop_drive_rules.h"      // the epsilons and the rest rule both authors share
@@ -59,6 +59,8 @@ uint64_t            g_coastRefused = 0;   // the coasts refused past the cap thi
 // compares in a signed 8-bit window, so a counter shared by every prop would read a re-claim as
 // older than the closed one after enough claims of other props in between. Outlives the row.
 std::unordered_map<uint32_t, uint8_t> g_genByEid;
+
+constexpr size_t kTiesAsked = 32;   // past this many partners the index says so in the log
 
 Driven* Find(void* actor) {
     for (Driven& d : g_driven)
@@ -142,12 +144,39 @@ bool LeaderInAHand(const Driven& d) {
     return leader && InAHand(leader);
 }
 
+// A pried body may start to move later, and a woken computer part would be opened again at its next read: both keep their
+// row until the body sleeps.
+bool KeptOnSleep(CoastCause cause) {
+    return cause == CoastCause::Pried || cause == CoastCause::Woken;
+}
+
+// Whether the row of a still, awake coast ends now, because the prop is a player's to push: its cause lets it, no tie draws
+// it on and a player stands beside it. The player is asked last: the push lane's judge walks the class list, and a tied prop
+// can stay awake for minutes. [dev] still_end_off: never.
+bool EndsBesidePlayer(const Driven& d, void* actor, const ue_wrap::FVector& at) {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::still_end_off);   // the red arm
+    if (s_off || KeptOnSleep(d.cause)) return false;
+    void* tied[kTiesAsked];
+    return coop::constraint_ties::TiesOf(actor, tied, kTiesAsked) == 0 && coop::props::body_push::PlayerBeside(actor, at);
+}
+
+// The End of a tied prop's coast says that a tie held its row to the sleep rule.
+void SayTied(const Driven& d, void* actor) {
+    void* tied[kTiesAsked];
+    const size_t ties = coop::constraint_ties::TiesOf(actor, tied, kTiesAsked);
+    if (ties)
+        UE_LOGI("[PROP-DRIVE] HOST eid=%u gen=%u is tied to %zu: its row ends on its sleep alone", d.eid,
+                static_cast<unsigned>(d.gen), ties);
+}
+
 // How a coast's cause reads in the open row's log line. A joined row's own reason already names it (`joined eid=<leader>`).
 const char* CauseSuffix(CoastCause cause) {
     switch (cause) {
     case CoastCause::LetGo:    return ", let-go";
     case CoastCause::BodyPush: return ", body push";
     case CoastCause::Joined:   return "";
+    case CoastCause::Pried:    return ", pried";
+    case CoastCause::Woken:    return ", woken";
     case CoastCause::Verb:     break;
     }
     return ", verb";
@@ -271,28 +300,18 @@ Driven* ElectClientRow(void* actor, uint8_t slot, const char* why) {
     d->admitVel     = ue_wrap::FVector{};
     d->claimSeq     = 0;
     d->bodyPush     = false;
-    d->endsStill    = false;
     d->streamBucket.Reset();
     UE_LOGI("[PROP-DRIVE] HOST GRANT eid=%u gen=%u (%s) -- the host row on it becomes slot %u's", d->eid,
             static_cast<unsigned>(d->gen), why ? why : "", static_cast<unsigned>(slot));
     return d;
 }
 
-constexpr size_t kTiesAsked = 32;   // past this many partners the index says so in the log
-
 void CoastAfterClientEnd(void* actor) {
     UE_ASSERT_GAME_THREAD("prop_drive_host::CoastAfterClientEnd");
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::client_end_coast_off);   // the red arm
     static const char kWhy[] = "a client's rest End";
-    if (s_off || !actor || CoastCapReached(actor, kWhy) || !Coast(actor, kWhy, CoastCause::Verb)) return;
-    Driven* const d = Find(actor);
-    if (!d) return;
-    static const bool s_sleepOnly = coop::config::ResolveFlag(coop::config_registry::rows::client_end_still_off);   // the red arm
-    void* tied[kTiesAsked];
-    const size_t ties = coop::constraint_ties::TiesOf(actor, tied, kTiesAsked);
-    d->endsStill = ties == 0 && !s_sleepOnly;
-    UE_LOGI("[PROP-DRIVE] HOST eid=%u gen=%u is tied to %zu: its row ends %s", d->eid, static_cast<unsigned>(d->gen), ties,
-            d->endsStill ? "once it stands still" : "when its body sleeps");
+    if (s_off || !actor || CoastCapReached(actor, kWhy)) return;
+    Coast(actor, kWhy);
 }
 
 void EraseRow(Driven& row) {
@@ -318,7 +337,6 @@ void Claim(void* actor, const char* reason) {
         // A host verb on a prop a client syncs: the verb wins and the row becomes the host's (MTA's persistent
         // OverrideSyncer, CUnoccupiedVehicleSync.cpp:59-82, .h:37-38).
         if (d->syncer != 0) coop::prop_syncer_host::EndClientRow(*d, coop::prop_syncer_host::Ending::HostVerb);
-        d->endsStill = false;
         if (!d->claimed) {
             d->claimed     = true;   // a re-claim while coasting: the stream simply continues
             d->nextProbeMs = 0;
@@ -342,7 +360,7 @@ bool Coast(void* actor, const char* reason, CoastCause cause) {
             coop::prop_syncer_host::EndClientRow(*d, coop::prop_syncer_host::Ending::HostVerb);
             d->claimed = false;
         }
-        d->endsStill = false;   // the verb's row now, which ends by the common rule
+        if (KeptOnSleep(cause)) d->cause = cause;   // a pry's break on a standing row keeps it on the sleep rule
         // A claimed prop stays its verb's; either way the push starts its rest clock again and it is
         // read every tick.
         d->nextProbeMs = 0;
@@ -419,6 +437,11 @@ bool OpenCoastCause(uint32_t eid, CoastCause& out) {
     return true;
 }
 
+uint64_t CoastRestSince(uint32_t eid) {
+    const Driven* d = FindByEid(eid);
+    return d && d->syncer == 0 && !d->claimed ? d->lastMoveMs : 0;
+}
+
 bool LastOpenCause(uint32_t eid, CoastCause& out) {
     if (eid == 0u) return false;
     for (const OpenedBy& o : g_openedBy) {
@@ -448,7 +471,7 @@ bool CoastCapReached(void* actor, const char* reason, bool birth) {
     return true;
 }
 
-void CoastLetGo(void* actor, const char* reason) {
+void CoastLetGo(void* actor, const char* reason, CoastCause cause) {
     UE_ASSERT_GAME_THREAD("prop_drive_host::CoastLetGo");
     namespace pf = coop::net::propspawn_flags;
     // The coast drill's red arm: no let-go is flown, so each peer's copy falls by its own physics. Resolved once.
@@ -461,7 +484,7 @@ void CoastLetGo(void* actor, const char* reason) {
     if (coop::prop_element_tracker::GetPropElementIdForActor(actor) == coop::element::kInvalidId) return;
     if (!(coop::prop_wire_parity::PhysFlagsOf(actor) & pf::kSimulatePhysics)) return;
     if (CoastCapReached(actor, reason ? reason : "release")) return;
-    Coast(actor, reason ? reason : "release", CoastCause::LetGo);
+    Coast(actor, reason ? reason : "release", cause);
 }
 
 void OverrideClientSyncer(void* actor, const char* reason) {
@@ -635,15 +658,22 @@ static void Tick(coop::net::Session& s) {
                 continue;
             }
             // A coast ends when the body has stood still AND is asleep, as a client author's does (prop_syncer_client
-            // StepSyncing): a body that keeps creeping keeps streaming. An unread pose still ends at the last pose sent.
-            // An untied prop a client brought to rest ends on the stillness alone (CoastAfterClientEnd).
-            if (!d.claimed && poseRead && !d.endsStill && !BodyAsleepForEnd(actor)) {
-                d.nextProbeMs = now + kRestProbeMs;
-                continue;
+            // StepSyncing): a body that keeps creeping keeps streaming. A still body a player stands beside may stay awake
+            // for as long as they stand there, and an open row keeps anyone from pushing it, so it ends there too
+            // (EndsBesidePlayer). An unread pose still ends at the last pose sent.
+            bool beside = false;
+            if (!d.claimed && poseRead && !BodyAsleepForEnd(actor)) {
+                beside = EndsBesidePlayer(d, actor, loc);
+                if (!beside) {
+                    d.nextProbeMs = now + kRestProbeMs;
+                    continue;
+                }
             }
             if (!d.claimed) {
-                if (poseRead)        SendEnd(s, d, actor, loc, rot, "rested");
-                else if (d.everSent) SendEnd(s, d, actor, d.sentLoc, d.sentRot, "rested");
+                const char* why = beside ? "still beside a player" : "rested";
+                if (poseRead && !beside) SayTied(d, actor);
+                if (poseRead)        SendEnd(s, d, actor, loc, rot, why);
+                else if (d.everSent) SendEnd(s, d, actor, d.sentLoc, d.sentRot, why);
                 d.dead = true;
                 continue;
             }
@@ -661,7 +691,7 @@ namespace {
 void FollowWoken(void* part) {
     if (IsDriven(part) || InAHand(part)) return;
     static const char kWhy[] = "a part woke";
-    if (!CoastCapReached(part, kWhy)) Coast(part, kWhy);
+    if (!CoastCapReached(part, kWhy)) Coast(part, kWhy, CoastCause::Woken);
 }
 }  // namespace
 

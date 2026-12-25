@@ -64,11 +64,14 @@ the final pose, the host's physics flags and the velocity once the prop has rest
 the stream's generation so a pose still in flight cannot take the prop again (`coop/props/prop_drive_stream`). An end
 that carries no velocity leaves the copy asleep at its pose, on the host after a client's row as on every receiver, so
 no second simulation settles it a centimetre away `[?]` until the body-push drill's rest compare reads it. The host ends
-its own coast once the body has stood still for half a second and is asleep. When a client's rest End is applied, the
-host opens its own coast row on the prop, since a cable or a neighbour can move the host's copy on
-(`prop_drive_host::CoastAfterClientEnd`) `[?]`. That row ends on sleep for a prop a constraint ties to another, which a
-cable can draw on slowly, and for any other prop once it has stood still: the client's figure leaning on it keeps the
-host's body awake, and while the row stood open the client could not push the prop on. The author sends its End only when its own body has stood still and is
+its own coast once the body has stood still for half a second and is asleep. A still body that is awake also ends once a
+player stands beside it: the local player's body or a puppet's within the push's 1.5 m of the prop, neither dead nor
+lying as a ragdoll, on a prop the body push would take (`body_push::PlayerBeside`), with no constraint tying it, since a
+cable can draw it on slowly. A figure against a prop may keep its body awake `[?]`, and under an open row nobody can push
+it. A pried body, which may start to move later, and a woken computer part, which would be opened again at its next read,
+wait for sleep (`CoastCause::Pried`, `Woken`) `[?]`. When a client's rest End is applied, the host opens its own coast row
+on the prop, since a cable or a neighbour can move the host's copy on (`prop_drive_host::CoastAfterClientEnd`) `[?]`; it
+ends by the same rule. A client that syncs a prop sends its End only when its own body has stood still and is
 asleep, read from the engine's awake flag for that one prop while its row is open (the engine's sleep notification is a
 multicast no seam of ours sees), so a body still creeping on a support keeps streaming and no timer forces an End. The
 cost is bounded: an awake prop in contact with a pawn costs its syncer one 1 Hz beat (the row stays open), since a prop

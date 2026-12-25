@@ -41,6 +41,18 @@ std::string Loc(void* actor) {
     return b;
 }
 
+const char* CauseName(PD::CoastCause cause) {
+    switch (cause) {
+    case PD::CoastCause::Verb:     return "Verb";
+    case PD::CoastCause::LetGo:    return "LetGo";
+    case PD::CoastCause::BodyPush: return "BodyPush";
+    case PD::CoastCause::Joined:   return "Joined";
+    case PD::CoastCause::Pried:    return "Pried";
+    case PD::CoastCause::Woken:    return "Woken";
+    }
+    return "unknown";
+}
+
 bool LocOf(void* actor, ue_wrap::FVector& v) { return actor && R::IsLive(actor) && E::TryGetActorLocation(actor, v); }
 
 std::string BodyOf(void* actor, uint32_t eid) {
@@ -51,8 +63,7 @@ std::string BodyOf(void* actor, uint32_t eid) {
     char b[220];
     std::snprintf(b, sizeof(b), "drive=%s gen=%u driven=%d cause=%s inHand=%d %s", ctx.open ? "open" : "closed",
                   static_cast<unsigned>(ctx.gen), PD::IsDriven(actor) ? 1 : 0,
-                  hasCause ? (cause == PD::CoastCause::Verb ? "Verb" : cause == PD::CoastCause::LetGo ? "LetGo" : "BodyPush")
-                           : "none",
+                  hasCause ? CauseName(cause) : "none",
                   PD::InAHand(actor) ? 1 : 0, MotionOf(actor).c_str());
     return b;
 }

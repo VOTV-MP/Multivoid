@@ -619,7 +619,6 @@ void EndClientRow(Driven& d, Ending why) {
     d.claimSeq     = 0;
     d.elected      = false;
     d.bodyPush     = false;
-    d.endsStill    = false;
     d.throwSeq     = 0;
     d.failedRun    = 0;
     d.failedTotal  = 0;

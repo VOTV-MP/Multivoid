@@ -38,10 +38,10 @@ size_t CoastingCount();
 struct DriveContext { uint8_t gen = 0; bool open = false; };
 DriveContext ContextOf(void* actor, uint32_t eid);
 
-// Whether a drive's author may end it for `actor`'s body: true when the engine reports the body asleep, false when it reads awake
-// (it keeps streaming), and true when the sleep cannot be read at all, so such a body rests by the still-time alone and holds
-// no row open for ever. The unreadable case is counted and said once per class: `<class> rest by still-time: the body's sleep
-// could not be read (#n)`. Game thread.
+// Whether `actor`'s body lets a drive's author end it: true when the engine reports the body asleep, false when it reads awake
+// (it keeps streaming, but for the host's coast beside a player, CoastCause), and true when the sleep cannot be read at all,
+// so such a body rests by the still-time alone and holds no row open for ever. The unreadable case is counted and said once
+// per class: `<class> rest by still-time: the body's sleep could not be read (#n)`. Game thread.
 bool BodyAsleepForEnd(void* actor);
 
 // A hand holds `actor`: this player's grab slot, a peer's held-prop stream, or the hotbar hand axis.
@@ -58,7 +58,12 @@ void Release(void* actor);
 // moves. A LetGo is a hand's plain release (CoastLetGo): it takes a client's row as a Verb does, and is its own cause so a
 // drill can tell it from a body's push. A Joined row is a prop a constraint ties to a driven one (coop/props/prop_drive_join),
 // opened by CoastJoined and by no caller of Coast.
-enum class CoastCause : uint8_t { Verb, LetGo, BodyPush, Joined };
+//
+// A coasting row rests when the prop has stood still for kRestMs and its body sleeps. A still body that is awake also rests
+// once a player stands beside it (body_push::PlayerBeside) and no constraint ties it: an open row would keep the prop from
+// being pushed. Not so a Pried body, which may start to move later, nor a Woken computer part, which would be opened again
+// at its next read: both wait for sleep, and either cause stays on a row it re-times. [dev] still_end_off: every row does.
+enum class CoastCause : uint8_t { Verb, LetGo, BodyPush, Joined, Pried, Woken };
 
 // An instant push moved `actor`: stream it, coasting, until it rests. A prop a verb has claimed
 // stays claimed, and one already coasting starts its rest clock again; the refusals are Claim's.
@@ -92,16 +97,17 @@ void SetEndListener(EndListener fn);
 void NoteEndSent(uint32_t eid, uint32_t gen);
 
 // A client's rest End has put the host's copy of `actor` at its pose. The copy is a body of its own here, which a
-// stretched cable or a neighbour can move on, so the host coasts it. A prop a live constraint ties to another keeps the
-// row until its body sleeps: a cable draws it on slower than a still body is told by. Any other prop's row ends once it has
-// stood still: the client's figure standing against it keeps the host's body awake, and under an open row the client
-// could not push it on. Refused past the coast cap. [dev] client_end_coast_off: no row; client_end_still_off: every such row
-// waits for sleep. Game thread.
+// stretched cable or a neighbour can move on, so the host coasts it. Refused past the coast cap. [dev] client_end_coast_off:
+// no row. Game thread.
 void CoastAfterClientEnd(void* actor);
 
 // The cause of the HOST-authored coast row open on element `eid` right now; false when no such row is open (none, or a
 // client's). For a drill that asks who flew a prop. Game thread.
 bool OpenCoastCause(uint32_t eid, CoastCause& out);
+
+// The rest clock of the HOST-authored coast row open on element `eid`: when its prop last moved past the epsilons, or the
+// row opened or was re-timed (active_drive::NowMs); 0 when no such row is open. For a drill. Game thread.
+uint64_t CoastRestSince(uint32_t eid);
 
 // The cause of the LAST row opened for element `eid` this session, whoever authored it and whether it stands or has closed;
 // false when none is held. The table holds the newest kMaxCoasting props' last cause (the oldest is overwritten) and clears
@@ -115,11 +121,11 @@ bool LastOpenCause(uint32_t eid, CoastCause& out);
 // thread.
 bool CoastCapReached(void* actor, const char* reason, bool birth = false);
 
-// A hand let go of `actor` and its body flies on this host (a client's release applied here, the host's own release):
-// Coast, when the prop is simulating and awake, has an element id and the cap is not reached. Past the cap, or for a
-// body at rest, a frozen, static or sleeping one, it does nothing and every peer's copy falls on its own. `reason`
-// names the release for the log. Game thread.
-void CoastLetGo(void* actor, const char* reason);
+// A hand let go of `actor`, or a pry freed it (cause Pried), and its body flies on this host (a client's release applied
+// here, the host's own release): Coast, when the prop is simulating and awake, has an element id and the cap is not reached.
+// Past the cap, or for a body at rest, a frozen, static or sleeping one, it does nothing and every peer's copy falls on its
+// own. `reason` names the release for the log. Game thread.
+void CoastLetGo(void* actor, const char* reason, CoastCause cause = CoastCause::LetGo);
 
 // A host-side write to `actor` (its pose or its physics, from a peer's message) takes the prop from the client that
 // syncs it, as a host verb does: the client's row ends, the host's copy coasts from the last admitted pose. A no-op

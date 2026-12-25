@@ -318,7 +318,7 @@ void TickHostWakes() {
     if (moved < kMovedCm)
         return Finish(RV::Outcome::Invalid, "step %s: the velocity moved the host's keyboard %.0f cm", NameOf(g_step), moved);
     PD::CoastCause cause{};
-    g_wokeRow = drive.gen != g_wokeGen && PD::LastOpenCause(p.eid, cause) && cause == PD::CoastCause::Verb;
+    g_wokeRow = drive.gen != g_wokeGen && PD::LastOpenCause(p.eid, cause) && cause == PD::CoastCause::Woken;
     UE_LOGI("pc-parts-drill: woken: the host's keyboard moved %.0f cm, a row %s for it", moved,
             g_wokeRow ? "was opened" : "was not opened");
     Judge();

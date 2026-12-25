@@ -49,9 +49,10 @@ CFG_FLAG(coast_letgo_off, "coast_letgo_off", "dev", false, "VOTVCOOP_COAST_LETGO
 CFG_FLAG(client_end_coast_off, "client_end_coast_off", "dev", false, "VOTVCOOP_CLIENT_END_COAST_OFF",
     "Developer red arm (host): never set. The host opens no row of its own on a prop a client brought to rest, so a move "
     "of the host's copy reaches nobody, and the body-push drill must say FAIL at the push it shoves the copy after.")
-CFG_FLAG(client_end_still_off, "client_end_still_off", "dev", false, "VOTVCOOP_CLIENT_END_STILL_OFF",
-    "Developer red arm (host): never set. The host's row on an untied prop a client brought to rest waits for the body's sleep, "
-    "which the client's figure against it prevents, so with body_push_lean the body-push drill must say FAIL at the first lean.")
+CFG_FLAG(still_end_off, "still_end_off", "dev", false, "VOTVCOOP_STILL_END_OFF",
+    "Developer red arm (host): never set. A still, awake prop's coast waits for the body's sleep even with a player beside it, "
+    "which a figure against it can prevent, so the body-push drill with body_push_lean must say "
+    "FAIL.")
 CFG_FLAG(still_again_off, "still_again_off", "dev", false, "VOTVCOOP_STILL_AGAIN_OFF",
     "Developer red arm (host): never set. An open row on a still, awake body says its pose once and not again each second, so "
     "a client that lost that one pose keeps a copy no row moves. With prop_drive_lose_first the parts' rest drill must FAIL.")
