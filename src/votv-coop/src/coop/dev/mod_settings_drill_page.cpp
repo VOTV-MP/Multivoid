@@ -239,7 +239,13 @@ bool ButtonsApart() {
 void Held() {
     PC::Forget(g_aim);
     switch (g_press) {
-    case Press::Open: BeginShot("settings-page-game"); return;
+    case Press::Open:
+        if (!ShowLucky()) {
+            Finish(RV::Outcome::Invalid, "the game's lucky button could not be shown, so its room cannot be judged");
+            return;
+        }
+        BeginShot("settings-page-game");
+        return;
     case Press::ToOurs: BeginShot("settings-page-ours"); return;
     case Press::Check:
         UE_LOGI("%s: page: our check box staged '%s'", kTag, g_staged.c_str());

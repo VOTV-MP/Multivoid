@@ -41,6 +41,9 @@ constexpr int kStill = 5;
 constexpr uint64_t kShotHoldMs = 2500;
 // A laid-out edge may stand this far past its box and still be inside it (whole-pixel rounding).
 constexpr float kEdgePx = 1.f;
+// A wrapped text asks for the blank its line broke at too, which is drawn past the last letter and seen by nobody. In the
+// text's own units; one blank of the line's font is narrower.
+constexpr float kBlankUnits = 16.f;
 
 enum class Phase { Choose, Language, Closing, Opening, Say, Painted, Settle, Picture };
 
@@ -116,10 +119,12 @@ Step Judge(std::string& what) {
     if (!Read(text, t) || !Read(frame, f) || !Read(window, w) || !U::WidgetLocalSize(text, local) ||
         !U::WidgetDesiredSize(text, desired) || t.size.Y <= 0.f || f.size.Y <= 0.f)
         return Why(Step::Invalid, what, "the text, its frame or the window could not be measured");
-    UE_LOGI("turn-on: fit %s %zu: text %.0fx%.0f, frame %.0fx%.0f, text bottom %.0f, frame bottom %.0f, window bottom %.0f",
-            kLanguages[g.language], g.text + 1, t.size.X, t.size.Y, f.size.X, f.size.Y, t.Bottom(), f.Bottom(), w.Bottom());
+    UE_LOGI("turn-on: fit %s %zu: text %.0fx%.0f, frame %.0fx%.0f, text bottom %.0f, frame bottom %.0f, window bottom %.0f, "
+            "wide %.0f of %.0f units",
+            kLanguages[g.language], g.text + 1, t.size.X, t.size.Y, f.size.X, f.size.Y, t.Bottom(), f.Bottom(), w.Bottom(),
+            desired.X, local.X);
     if (t.Bottom() > f.Bottom() + kEdgePx) return Why(Step::Fail, what, "the text runs out of its frame at the bottom");
-    if (desired.X > local.X + kEdgePx || t.Right() > f.Right() + kEdgePx)
+    if (desired.X > local.X + kBlankUnits || t.Right() > f.Right() + kEdgePx)
         return Why(Step::Fail, what, "the text runs out of its frame at the right");
     if (f.at.X < w.at.X - kEdgePx || f.at.Y < w.at.Y - kEdgePx || f.Right() > w.Right() + kEdgePx ||
         f.Bottom() > w.Bottom() + kEdgePx)

@@ -304,6 +304,10 @@ void Effect() {
         void* const button = MS::PageButton();   // the game's page stands: the button says where it leads, in the language in use
         if (button) calls::GetText(U::ChildAt(button, 0), L"TextBlock", L"GetText", g_pageWord);
         if (g_pictures) {   // the whole button row on the game's page, before ours is shown
+            if (!ShowLucky()) {
+                Finish(RV::Outcome::Invalid, "the game's lucky button could not be shown, so its room cannot be pictured");
+                return;
+            }
             UE_LOGI("rig: SHOT settings-top-row-%s", l10n::ActiveLocale()[0] ? l10n::ActiveLocale() : "en");
             ++g_shots;
             g_holdUntil = ::GetTickCount64() + kShotHoldMs;

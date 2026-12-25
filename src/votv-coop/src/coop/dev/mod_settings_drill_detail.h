@@ -6,8 +6,10 @@
 #include "coop/config/config_registry.h"
 #include "coop/session/rig_verdict.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ui/mod_settings/mod_settings.h"
+#include "ui/native_screen.h"
 
 #include <cstdint>
 #include <optional>
@@ -25,6 +27,15 @@ inline constexpr const char* kTag = "mod-settings-drill";
 // A widget's rect on screen, a real one (a pixel each way); false when it cannot be read.
 inline bool Rect(void* w, ue_wrap::FVector2D& tl, ue_wrap::FVector2D& sz) {
     return w && ue_wrap::umg::WidgetScreenRect(w, tl, sz) && sz.X >= 1.f && sz.Y >= 1.f;
+}
+
+// The screen's "I'm feeling lucky" button, shown: the game shows it only in its joke mode (Construct reads lib_C.isFunny), so an
+// arm that judges the button row's room for it shows it itself, before the frame it measures. The next opening of Settings
+// makes a new screen. Null when it cannot be found or shown.
+inline void* ShowLucky() {
+    void* const screen = ui::mod_settings::Screen();
+    void* const lucky = screen ? ui::native_screen::DonorField(screen, L"button_lucky") : nullptr;
+    return lucky && ue_wrap::engine::SetWidgetVisibility(lucky, 0) ? lucky : nullptr;
 }
 
 // Whether the widget lies inside the screen's scroll box: a row outside it is not painted, so its rect is a stale one.
