@@ -716,8 +716,8 @@ msgid "A drone delivers five croissants with a note."
 msgstr "Дрон привозит пять круассанов с запиской."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
-msgstr "Несколько слов о вашей игре для тех, кто выбирает её в списке. Изменения появляются там в течение минуты."
+msgid "A few words about your game for people who pick it in the list. Up to 240 Latin letters, about 120 Russian or 80 Chinese; the rest is cut off. Changes show there within a minute."
+msgstr "Несколько слов о вашей игре для тех, кто выбирает её в списке. До 240 латинских букв, около 120 русских или 80 китайских; остальное обрезается. Изменения появляются там в течение минуты."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "A fight breaks out around the treehouse: gunmen, boar creatures and tanks."
@@ -1080,13 +1080,10 @@ msgstr "По режиму игры"
 
 #: include/coop/config/config_registry_rows.inc
 msgid ""
-"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, the free camera, a teleport to the host and events that cannot break the save, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page."
-msgstr ""
-"По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, события, которые не могут испортить сохранение, и телепорт к хосту, в любом режиме. Нет: ничего из этого.\n"
-"\n"
-"Для отдельного игрока хост может решить это на странице «Игроки»."
+msgstr "По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, свободная камера, телепорт к хосту и события, которые не могут испортить сохранение. Всё это в любом режиме. Нет: ничего из этого.\n\nДля отдельного игрока хост может решить это на странице «Игроки»."
 
 #: src/coop/config/setting_words.cpp
 msgid "By the date"
@@ -1514,10 +1511,6 @@ msgstr "Сон"
 msgid "Easter"
 msgstr "Пасха"
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Email and signal messages"
-msgstr "Сообщения о письмах и сигналах"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr "Письма и сигналы"
@@ -1552,7 +1545,7 @@ msgstr "Спят все"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Fallen players look like the plush Kel"
-msgstr "Упавшие игроки выглядят как плюш Кела"
+msgstr "Упавшие игроки выглядят как плюшевый КЕЛ"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Files cannot be kept on this PC now. The log says why."
@@ -1592,7 +1585,7 @@ msgstr "Для друга, который застрял. Об этом сооб
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For everyone in the games you host. Reset all does not change these."
-msgstr "Для всех в играх, которые вы открываете. Кнопка «Сбросить» эти настройки не меняет."
+msgstr "Для всех в играх, которые вы открываете. Кнопка «Reset all» эти настройки не меняет."
 
 #: src/ui/moderation_window.cpp
 msgid "For how long"
@@ -1600,18 +1593,18 @@ msgstr "На сколько"
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
-msgstr "Для игр, которые вы открываете. Изменение действует сразу, если в описании не сказано иное. Кнопка «Сбросить» эти настройки не меняет."
+msgstr "Для игр, которые вы открываете. Изменение действует сразу, если в описании не сказано иное. Кнопка «Reset all» эти настройки не меняет."
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
-msgstr "Для игр, которые вы открываете. Название, пароль и видимость спрашиваются при запуске. Кнопка «Сбросить» эти настройки не меняет."
+msgstr "Для игр, которые вы открываете. Название, пароль и видимость спрашиваются при запуске. Кнопка «Reset all» эти настройки не меняет."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
 msgstr "Только про вас: те, кто смотрит список, видят, что вы там играете, и могут найти вас по имени. Хост может отключить имена в своей игре. Действует при следующем подключении; если вы хост — сразу."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
+msgid "For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
 msgstr "Действует на всю вашу игру: в списке видно, кто играет. Кто скрыл своё имя, того не видно; в игре с паролем не видно никого. Скрыть только своё имя: «Профиль»."
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
@@ -1801,12 +1794,12 @@ msgid "How far a voice carries. One value for everyone in the game. A whisper al
 msgstr "Как далеко слышен голос. Значение одно на всех в игре. Шёпот всегда слышен только рядом."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
-msgstr "Общая громкость всех игроков у вас. Громкость и заглушение отдельного игрока: на странице «Игроки»."
+msgid "How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."
+msgstr "Общая громкость всех игроков у вас. Громкость и заглушение отдельного игрока: на странице «Игроки». 1 — обычная громкость."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
-msgstr "Насколько громко вы сейчас говорите. Вас слышно, когда шкала выше «Уровня активации голоса» (строкой выше). Двигается только в кооперативе."
+msgstr "Насколько громко вы сейчас говорите. Вас слышно, когда шкала выше «Порога активации голоса» (строкой выше). Двигается только в кооперативе."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "How many can play at once, you included. A lower number removes nobody who is already in."
@@ -1850,13 +1843,10 @@ msgstr "Предметы"
 
 #: include/coop/config/config_registry_rows.inc
 msgid ""
-"Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
+"Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
-msgstr ""
-"Предметы, деньги, существа, события и свободная камера в одном меню. Работает в любом режиме и с любым сохранением, и в одиночной игре тоже. В кооперативе об этом сообщается всем игрокам.\n"
-"\n"
-"Читы есть только у хоста. Что получают остальные игроки, решает настройка «Разрешить игрокам читы» ниже."
+msgstr "Предметы, деньги, существа, события и свободная камера в одном меню. В игре оно открывается клавишей F1, если вы не назначили другую в «Binds». Работает в любом режиме и с любым сохранением, и в одиночной игре тоже. В кооперативе об этом сообщается всем игрокам.\n\nЧиты есть только у хоста. Что получают остальные игроки, решает настройка «Разрешить игрокам читы» ниже."
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Its beam and blast run on the host."
@@ -1892,13 +1882,9 @@ msgstr "Подключение к игре"
 msgid "Joining and leaving"
 msgstr "Вход и выход игроков"
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Joining and leaving messages"
-msgstr "Сообщения о входе и выходе"
-
 #: include/ui/browser_code_window.h
 msgid "Joining by code uses the server list, and Online services are off. Turn them on, or join by IP."
-msgstr "Для входа по коду нужен список серверов, а онлайн-сервисы выключены. Включите их или подключитесь по IP."
+msgstr "Подключение по коду работает только с онлайн-сервисами, а они выключены. Включите их или подключитесь по IP."
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Jumping the day forward runs every event scheduled in between at once."
@@ -1987,12 +1973,12 @@ msgid "Local network"
 msgstr "Локальная сеть"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Makes the plates bigger or smaller, on your screen only."
-msgstr "Делает таблички крупнее или мельче, только на вашем экране."
+msgid "Makes the plates bigger or smaller, on your screen only. 1 is the usual size."
+msgstr "Делает таблички крупнее или мельче, только на вашем экране. 1 — обычный размер."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Makes the text of the chat bigger or smaller, on your screen only."
-msgstr "Делает текст чата крупнее или мельче, только на вашем экране."
+msgid "Makes the text of the chat bigger or smaller, on your screen only. 1 is the usual size."
+msgstr "Делает текст чата крупнее или мельче, только на вашем экране. 1 — обычный размер."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes you louder or quieter for the others."
@@ -2029,12 +2015,12 @@ msgstr "Режим"
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "Mode: %s. The host changes these in Start game, before the world is loaded."
-msgstr "Режим: %s. Хост меняет эти правила в меню «Начать игру», до загрузки мира."
+msgstr "Режим: %s. Хост меняет эти правила на экране «Start game», до загрузки мира."
 
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
-msgstr "Режим: %s. Вы меняете эти правила в меню «Начать игру», до загрузки мира."
+msgstr "Режим: %s. Вы меняете эти правила на экране «Start game», до загрузки мира."
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Models the host prints on the 3D printer. Without them you see a grey box."
@@ -2120,8 +2106,8 @@ msgid "Mute this player?"
 msgstr "Заглушить этого игрока?"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "My microphone boost"
-msgstr "Усиление моего микрофона"
+msgid "My microphone boost (dB)"
+msgstr "Усиление моего микрофона (дБ)"
 
 #: src/ui/host_tools/host_tools_myself.cpp
 msgid "Myself"
@@ -2408,7 +2394,7 @@ msgstr ""
 "Выключено: Multivoid не обращается ни к одному серверу. Играйте в своей сети, по IP или через VPN вроде Radmin. Уже идущая игра сохраняет соединения до конца."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
+msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr "Вкл.: упавший игрок превращается в плюшевого КЕЛа, как в одиночной игре. Выкл.: падает в собственном теле."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2428,8 +2414,8 @@ msgid "Online services"
 msgstr "Онлайн-сервисы"
 
 #: src/ui/server_browser_panels.cpp
-msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
-msgstr "Онлайн-сервисы выключены, и Multivoid не обращается ни к одному серверу. Если их включить, появятся список игр, коды подключения и вход без открытого порта; ваши игры попадут в список, а мод будет проверять обновления. Выключить их можно в настройках: Мультиплеер, Подключение."
+msgid "Online services are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without opening a port; the mod also checks for updates, and the games you host are listed unless you hide them. You can turn them off again in Settings > Multiplayer: Connection."
+msgstr "Онлайн-сервисы выключены, и Multivoid не обращается ни к одному серверу. Если их включить, появятся список игр, коды для входа и подключение без проброса порта. Мод будет проверять обновления, а игры, которые вы запускаете, попадут в список, если вы их не скроете. Выключить онлайн-сервисы можно в настройках: Мультиплеер: Подключение."
 
 #: src/ui/host_session_settings.cpp
 msgid "Online services are off, so you can host only an Open port game with Show in the server browser unticked. Turn them on here to host any other way."
@@ -2673,7 +2659,7 @@ msgstr "Нажми и говори"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
-msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. Если хост отключил «Рация слышна всем», голос слышен как обычная речь. «Открытый микрофон»: вас слышно, когда вы говорите громче уровня активации. Клавиши назначаются в настройках, вкладка «Клавиши»."
+msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. Если хост отключил «Рация слышна всем», голос слышен как обычная речь. «Открытый микрофон»: вас слышно, когда вы говорите громче порога активации. Клавиши назначаются в настройках, кнопка «Binds»."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
@@ -3060,17 +3046,9 @@ msgstr "Скин «%s» здесь не установлен -- остаётся
 msgid "Skin (not installed)"
 msgstr "Скин (не установлен)"
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Skin change messages"
-msgstr "Сообщения о смене скина"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Skin changes"
 msgstr "Смена скина"
-
-#: include/coop/config/config_registry_rows.inc
-msgid "Sleeping and saving messages"
-msgstr "Сообщения о сне и сохранении"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Slower hunger in larger groups"
@@ -3189,7 +3167,7 @@ msgstr "Забирает то, что вы разрешили этому игр�
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays."
-msgstr "Убирает наш пункт из главного меню. Снимите галочку, чтобы присоединиться к игре. Создание игры из «Начать игру» остаётся."
+msgstr "Убирает наш пункт из главного меню. Снимите галочку, чтобы присоединиться к игре. Создание игры на экране «Start game» остаётся."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Takes the list of people behind Multivoid off the main menu."
@@ -3212,8 +3190,24 @@ msgid "Teleport to them"
 msgstr "Телепорт к игроку"
 
 #: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone about emails and signals"
+msgstr "Сообщать всем о новых письмах и сигналах"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone about skin changes"
+msgstr "Сообщать всем о смене скина"
+
+#: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when a player uses cheats"
 msgstr "Сообщать всем о читах игроков"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone when someone joins or leaves"
+msgstr "Сообщать всем, кто зашёл и кто вышел"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone when the host sleeps or saves"
+msgstr "Сообщать всем, когда хост спит или сохраняет игру"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Terminal"
@@ -3348,8 +3342,8 @@ msgid "The Victor satellite dish server breaks down."
 msgstr "Сервер тарелки Victor выходит из строя."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
-msgstr "Адрес другого списка серверов, например вашего клуба. Затем выберите вкладку «Свои» в «Присоединиться к игре». Применяется после перезапуска игры."
+msgid "The address of another server list with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
+msgstr "Адрес другого списка серверов вместе с портом, например lists.example.org:8080. Перезапустите игру, затем откройте вкладку «Свои» на экране «Присоединиться к игре»."
 
 #: src/coop/props/pack_handover.cpp
 msgid "The backpack will be in your inventory when you join again."
@@ -3388,8 +3382,8 @@ msgid "The connection was lost."
 msgstr "Соединение потеряно."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The device other players' voices play on, while they do not play through the game's sound."
-msgstr "Устройство, на котором звучат голоса других игроков, если они не идут через звук игры."
+msgid "The device other players' voices play on. Works only while Play voices through the game's sound is off."
+msgstr "Устройство, через которое вы слышите других игроков. Работает, только если «Воспроизводить голоса через звук игры» выключено."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The device your voice comes from."
@@ -3452,7 +3446,7 @@ msgid "The game's own key list could not be read."
 msgstr "Не удалось прочитать список клавиш самой игры."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off."
+msgid "The game's speaker beside the name while they talk, crossed out when they have muted their microphone or turned voice off."
 msgstr "Игровой значок динамика рядом с именем, пока игрок говорит, и перечёркнутый, когда он выключил микрофон или голосовой чат."
 
 #: src/coop/world/bury/bury_dig_client.cpp
@@ -3474,7 +3468,7 @@ msgstr "Хост сейчас не может это выполнить."
 
 #: src/ui/world_rules_window.cpp
 msgid "The host changes these in Start game, before the world is loaded."
-msgstr "Хост меняет эти правила в меню «Начать игру», до загрузки мира."
+msgstr "Хост меняет эти правила на экране «Start game», до загрузки мира."
 
 #: src/coop/net/end_reason.cpp
 msgid "The host closed the connection."
@@ -3701,8 +3695,8 @@ msgid "The more players, the slower everyone gets hungry: about three quarters o
 msgstr "Чем больше игроков, тем медленнее все голодают: вдвоём — примерно три четверти обычной скорости, вчетвером — чуть больше половины."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Applies when you next join or host."
-msgstr "Имя, которое видят другие игроки. Изменится, когда вы в следующий раз зайдёте в игру или создадите свою."
+msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
+msgstr "Имя, которое видят другие игроки. До 20 символов. Изменится, когда вы в следующий раз зайдёте в игру или создадите свою."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
@@ -3773,8 +3767,8 @@ msgid "The player's ping after the name."
 msgstr "Пинг игрока после имени."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host."
-msgstr "Порт, на котором работает игра в режиме «Открытый порт». Друзья из другой сети смогут войти, только если он проброшен на этот компьютер в вашем роутере. Число от 1 до 65535, другое не принимается. Действует со следующей игры, которую вы создадите."
+msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621."
+msgstr "Порт, на котором работает игра в режиме «Открытый порт». Друзья из другой сети смогут войти, только если он проброшен на этот компьютер в вашем роутере. Число от 1 до 65535, другое не принимается. Действует со следующей игры, которую вы создадите. По умолчанию — 47621."
 
 #: src/coop/props/printer_job_client.cpp
 msgid "The printer is already printing."
@@ -3813,8 +3807,8 @@ msgid "The rights file cannot be read, so nothing is given."
 msgstr "Файл прав не читается, поэтому никому ничего не выдано."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
-msgstr "Тот же цвет в виде кода, например #FF8900. Пустое поле — цвет по умолчанию."
+msgid "The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other text is not saved."
+msgstr "Тот же цвет в виде кода, например #FF8900. Оставьте поле пустым, если свой цвет не нужен. Другой текст не сохранится."
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
@@ -4210,8 +4204,8 @@ msgid "Use the 3D printer"
 msgstr "Пользоваться 3D-принтером"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Voice activation level"
-msgstr "Уровень активации голоса"
+msgid "Voice activation level (dB)"
+msgstr "Порог активации голоса (дБ)"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice chat"
@@ -4336,7 +4330,7 @@ msgid "What happened"
 msgstr "Что произошло"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "What he writes in the chat, over the plate."
+msgid "What they write in the chat, over the plate."
 msgstr "То, что игрок пишет в чат, над табличкой."
 
 #: src/ui/bug_report_window.cpp
@@ -4389,7 +4383,7 @@ msgstr "Какой праздник отмечает мир. «По дате» �
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
-msgstr "Пока микрофон выключен, вас никто не слышит. Клавишу для этого можно назначить в Настройках, в разделе «Клавиши»."
+msgstr "Пока микрофон выключен, вас никто не слышит. Клавишу для этого можно назначить в настройках, кнопка «Binds»."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "While you are connected to other players: your ping and how much data the game sends and receives, in the lower right corner."
@@ -4421,13 +4415,12 @@ msgstr "Кто должен спать, чтобы ночь прошла быс�
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+"Who sees your internet address. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
-msgstr ""
-"Кто видит ваш интернет-адрес, когда вы присоединяетесь к игре. «Подключаться напрямую, когда возможно»: его видит хост. «Всегда использовать ретранслятор»: хост не видит, видят только наш ретранслятор и список серверов; в игры с открытым портом тогда войти нельзя.\n"
+"Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
 "\n"
-"Если вы создаёте игру с открытым портом, все вошедшие видят ваш адрес в любом случае. Действует со следующего подключения."
+"If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host."
+msgstr "Кто видит ваш интернет-адрес. В списке игр его никогда нет, и другие гости игры его не получают.\n\n«Подключаться напрямую, когда возможно»: адрес видит хост игры, в которую вы входите, а если игру запускаете вы, его может узнать любой, кто пытается войти, даже без пароля. «Всегда использовать ретранслятор»: когда вы входите в игру или запускаете её в режиме «Автоматически», адрес видят только наш ретранслятор и наш сервер; войти в игру с открытым портом тогда нельзя. Игра в режиме «Автоматически» тогда запускается только при доступном списке серверов.\n\nЕсли вы запускаете игру с открытым портом, ваш адрес может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Действует со следующей игры, в которую вы войдёте или которую запустите."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
@@ -4583,7 +4576,7 @@ msgstr "Отсюда нельзя рисовать на этой доске."
 
 #: src/ui/world_rules_window.cpp
 msgid "You change these in Start game, before the world is loaded."
-msgstr "Вы меняете эти правила в меню «Начать игру», до загрузки мира."
+msgstr "Вы меняете эти правила на экране «Start game», до загрузки мира."
 
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "You could not be moved."

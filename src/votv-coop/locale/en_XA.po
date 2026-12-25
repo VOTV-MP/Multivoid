@@ -562,8 +562,8 @@ msgstr "[[A drone delivers a sushi order with a note.]]"
 msgid "A drone delivers five croissants with a note."
 msgstr "[[A drone delivers five croissants with a note.]]"
 
-msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
-msgstr "[[A few words about your game for people who pick it in the list. Changes show there within a minute.]]"
+msgid "A few words about your game for people who pick it in the list. Up to 240 Latin letters, about 120 Russian or 80 Chinese; the rest is cut off. Changes show there within a minute."
+msgstr "[[A few words about your game for people who pick it in the list. Up to 240 Latin letters, about 120 Russian or 80 Chinese; the rest is cut off. Changes show there within a minute.]]"
 
 msgid "A fight breaks out around the treehouse: gunmen, boar creatures and tanks."
 msgstr "[[A fight breaks out around the treehouse: gunmen, boar creatures and tanks.]]"
@@ -836,11 +836,11 @@ msgid "By game mode"
 msgstr "[[By game mode]]"
 
 msgid ""
-"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, the free camera, a teleport to the host and events that cannot break the save, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page."
 msgstr ""
-"[[By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
+"[[By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, the free camera, a teleport to the host and events that cannot break the save, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page.]]"
 
@@ -1166,9 +1166,6 @@ msgstr "[[Dream]]"
 msgid "Easter"
 msgstr "[[Easter]]"
 
-msgid "Email and signal messages"
-msgstr "[[Email and signal messages]]"
-
 msgid "Emails and signals"
 msgstr "[[Emails and signals]]"
 
@@ -1238,8 +1235,8 @@ msgstr "[[For the games you host. Name, password and visibility are asked when y
 msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
 msgstr "[[For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host.]]"
 
-msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
-msgstr "[[For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile.]]"
+msgid "For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
+msgstr "[[For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a game with a password shows none. To hide only your own name: Profile.]]"
 
 msgid "Forget"
 msgstr "[[Forget]]"
@@ -1380,8 +1377,8 @@ msgstr "[[Hostile tentacle balls appear and a base transformer breaks.]]"
 msgid "How far a voice carries. One value for everyone in the game. A whisper always stays near."
 msgstr "[[How far a voice carries. One value for everyone in the game. A whisper always stays near.]]"
 
-msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
-msgstr "[[How loud everyone is for you. Volume and mute for one player: the Players page.]]"
+msgid "How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."
+msgstr "[[How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal.]]"
 
 msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
 msgstr "[[How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game.]]"
@@ -1417,11 +1414,11 @@ msgid "Items"
 msgstr "[[Items]]"
 
 msgid ""
-"Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
+"Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
 msgstr ""
-"[[Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
+"[[Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below.]]"
 
@@ -1450,9 +1447,6 @@ msgstr "[[Joining a game]]"
 
 msgid "Joining and leaving"
 msgstr "[[Joining and leaving]]"
-
-msgid "Joining and leaving messages"
-msgstr "[[Joining and leaving messages]]"
 
 msgid "Joining by code uses the server list, and Online services are off. Turn them on, or join by IP."
 msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on, or join by IP.]]"
@@ -1521,11 +1515,11 @@ msgstr "[[Loading the world...]]"
 msgid "Local network"
 msgstr "[[Local network]]"
 
-msgid "Makes the plates bigger or smaller, on your screen only."
-msgstr "[[Makes the plates bigger or smaller, on your screen only.]]"
+msgid "Makes the plates bigger or smaller, on your screen only. 1 is the usual size."
+msgstr "[[Makes the plates bigger or smaller, on your screen only. 1 is the usual size.]]"
 
-msgid "Makes the text of the chat bigger or smaller, on your screen only."
-msgstr "[[Makes the text of the chat bigger or smaller, on your screen only.]]"
+msgid "Makes the text of the chat bigger or smaller, on your screen only. 1 is the usual size."
+msgstr "[[Makes the text of the chat bigger or smaller, on your screen only. 1 is the usual size.]]"
 
 msgid "Makes you louder or quieter for the others."
 msgstr "[[Makes you louder or quieter for the others.]]"
@@ -1622,8 +1616,8 @@ msgstr "[[Mute players]]"
 msgid "Mute this player?"
 msgstr "[[Mute this player?]]"
 
-msgid "My microphone boost"
-msgstr "[[My microphone boost]]"
+msgid "My microphone boost (dB)"
+msgstr "[[My microphone boost (dB)]]"
 
 msgid "Myself"
 msgstr "[[Myself]]"
@@ -1840,8 +1834,8 @@ msgstr ""
 "\n"
 "Off: Multivoid contacts no server. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends.]]"
 
-msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
-msgstr "[[On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body.]]"
+msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
+msgstr "[[On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body.]]"
 
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "[[On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device.]]"
@@ -1855,8 +1849,8 @@ msgstr "[[One random gift or prank by the arirals, picked by your standing with 
 msgid "Online services"
 msgstr "[[Online services]]"
 
-msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
-msgstr "[[Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection.]]"
+msgid "Online services are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without opening a port; the mod also checks for updates, and the games you host are listed unless you hide them. You can turn them off again in Settings > Multiplayer: Connection."
+msgstr "[[Online services are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without opening a port; the mod also checks for updates, and the games you host are listed unless you hide them. You can turn them off again in Settings > Multiplayer: Connection.]]"
 
 msgid "Online services are off, so you can host only an Open port game with Show in the server browser unticked. Turn them on here to host any other way."
 msgstr "[[Online services are off, so you can host only an Open port game with Show in the server browser unticked. Turn them on here to host any other way.]]"
@@ -2334,14 +2328,8 @@ msgstr "[[Skin '%s' is not installed here -- keeping your current one]]"
 msgid "Skin (not installed)"
 msgstr "[[Skin (not installed)]]"
 
-msgid "Skin change messages"
-msgstr "[[Skin change messages]]"
-
 msgid "Skin changes"
 msgstr "[[Skin changes]]"
-
-msgid "Sleeping and saving messages"
-msgstr "[[Sleeping and saving messages]]"
 
 msgid "Slower hunger in larger groups"
 msgstr "[[Slower hunger in larger groups]]"
@@ -2448,8 +2436,20 @@ msgstr "[[Teleport to the host]]"
 msgid "Teleport to them"
 msgstr "[[Teleport to them]]"
 
+msgid "Tell everyone about emails and signals"
+msgstr "[[Tell everyone about emails and signals]]"
+
+msgid "Tell everyone about skin changes"
+msgstr "[[Tell everyone about skin changes]]"
+
 msgid "Tell everyone when a player uses cheats"
 msgstr "[[Tell everyone when a player uses cheats]]"
+
+msgid "Tell everyone when someone joins or leaves"
+msgstr "[[Tell everyone when someone joins or leaves]]"
+
+msgid "Tell everyone when the host sleeps or saves"
+msgstr "[[Tell everyone when the host sleeps or saves]]"
 
 msgid "Terminal"
 msgstr "[[Terminal]]"
@@ -2550,8 +2550,8 @@ msgstr "[[The Tango dish server breaks; grey cut-outs wait for you at that dish.
 msgid "The Victor satellite dish server breaks down."
 msgstr "[[The Victor satellite dish server breaks down.]]"
 
-msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
-msgstr "[[The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game.]]"
+msgid "The address of another server list with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
+msgstr "[[The address of another server list with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game.]]"
 
 msgid "The backpack will be in your inventory when you join again."
 msgstr "[[The backpack will be in your inventory when you join again.]]"
@@ -2580,8 +2580,8 @@ msgstr "[[The connection to the host could not be set up.]]"
 msgid "The connection was lost."
 msgstr "[[The connection was lost.]]"
 
-msgid "The device other players' voices play on, while they do not play through the game's sound."
-msgstr "[[The device other players' voices play on, while they do not play through the game's sound.]]"
+msgid "The device other players' voices play on. Works only while Play voices through the game's sound is off."
+msgstr "[[The device other players' voices play on. Works only while Play voices through the game's sound is off.]]"
 
 msgid "The device your voice comes from."
 msgstr "[[The device your voice comes from.]]"
@@ -2628,8 +2628,8 @@ msgstr "[[The game's own creature: every player sees it.]]"
 msgid "The game's own key list could not be read."
 msgstr "[[The game's own key list could not be read.]]"
 
-msgid "The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off."
-msgstr "[[The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off.]]"
+msgid "The game's speaker beside the name while they talk, crossed out when they have muted their microphone or turned voice off."
+msgstr "[[The game's speaker beside the name while they talk, crossed out when they have muted their microphone or turned voice off.]]"
 
 msgid "The ground there cannot be dug."
 msgstr "[[The ground there cannot be dug.]]"
@@ -2816,8 +2816,8 @@ msgstr[1] "[[The mod was updated: %u of your bags came back empty. The host keep
 msgid "The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four."
 msgstr "[[The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four.]]"
 
-msgid "The name other players see. Applies when you next join or host."
-msgstr "[[The name other players see. Applies when you next join or host.]]"
+msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
+msgstr "[[The name other players see. Up to 20 characters. Applies when you next join or host.]]"
 
 msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
 msgstr "[[The next signal is a view behind you; it downloads itself, then an email arrives.]]"
@@ -2870,8 +2870,8 @@ msgstr "[[The player sent there is out of the game when it burns. They can come 
 msgid "The player's ping after the name."
 msgstr "[[The player's ping after the name.]]"
 
-msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host."
-msgstr "[[The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host.]]"
+msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621."
+msgstr "[[The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621.]]"
 
 msgid "The printer is already printing."
 msgstr "[[The printer is already printing.]]"
@@ -2900,8 +2900,8 @@ msgstr "[[The rights could not be marked as made on this PC, so nothing was chan
 msgid "The rights file cannot be read, so nothing is given."
 msgstr "[[The rights file cannot be read, so nothing is given.]]"
 
-msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
-msgstr "[[The same colour as a code, such as #FF8900. Empty is the default colour.]]"
+msgid "The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other text is not saved."
+msgstr "[[The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other text is not saved.]]"
 
 #, c-format
 msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
@@ -3202,8 +3202,8 @@ msgstr "[[Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s.
 msgid "Use the 3D printer"
 msgstr "[[Use the 3D printer]]"
 
-msgid "Voice activation level"
-msgstr "[[Voice activation level]]"
+msgid "Voice activation level (dB)"
+msgstr "[[Voice activation level (dB)]]"
 
 msgid "Voice chat"
 msgstr "[[Voice chat]]"
@@ -3297,8 +3297,8 @@ msgstr "[[What %s may do in your game]]"
 msgid "What happened"
 msgstr "[[What happened]]"
 
-msgid "What he writes in the chat, over the plate."
-msgstr "[[What he writes in the chat, over the plate.]]"
+msgid "What they write in the chat, over the plate."
+msgstr "[[What they write in the chat, over the plate.]]"
 
 msgid "What you expected"
 msgstr "[[What you expected]]"
@@ -3361,13 +3361,17 @@ msgid "Who must sleep for the night to pass quickly. Only the host sleeping: the
 msgstr "[[Who must sleep for the night to pass quickly. Only the host sleeping: the host alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual.]]"
 
 msgid ""
-"Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+"Who sees your internet address. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
+"Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
+"\n"
+"If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host."
 msgstr ""
-"[[Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+"[[Who sees your internet address. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"If you host with an open port, everyone who joins sees your address either way. Applies to your next connection.]]"
+"Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
+"\n"
+"If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host.]]"
 
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
 msgstr "[[Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it.]]"

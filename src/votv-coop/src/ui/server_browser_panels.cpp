@@ -195,9 +195,10 @@ void Sync(bool force) {
         NoteServicesOffNotice(why == slots::OffReason::OnlineServicesOff);
         std::string off;
         if (why == slots::OffReason::OnlineServicesOff)
-            off = l10n::T("Online services are off, and Multivoid contacts no server. Turned on, they give you the game "
-                          "list, join codes and joining without an open port; the games you host are then listed, and the "
-                          "mod checks for updates. You can turn them off in Settings > Multiplayer: Connection.");
+            off = l10n::T("Online services are off, so Multivoid contacts no server. If you turn them on, you get the game "
+                          "list, join codes and joining without opening a port; the mod also checks for updates, and the "
+                          "games you host are listed unless you hide them. You can turn them off again in Settings > "
+                          "Multiplayer: Connection.");
         else if (why == slots::OffReason::Rejected)
             l10n::Fmt(none, sizeof(none), l10n::T("%s server list address is not valid"),
                       l10n::Tc("master tab", slots::Selected().label.c_str()));

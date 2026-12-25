@@ -700,7 +700,7 @@ msgid "A drone delivers five croissants with a note."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
+msgid "A few words about your game for people who pick it in the list. Up to 240 Latin letters, about 120 Russian or 80 Chinese; the rest is cut off. Changes show there within a minute."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -1064,7 +1064,7 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid ""
-"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, the free camera, a teleport to the host and events that cannot break the save, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page."
 msgstr ""
@@ -1495,10 +1495,6 @@ msgstr ""
 msgid "Easter"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Email and signal messages"
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr ""
@@ -1592,7 +1588,7 @@ msgid "For you alone: people who look at the list see that you play there, and c
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
+msgid "For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
@@ -1780,7 +1776,7 @@ msgid "How far a voice carries. One value for everyone in the game. A whisper al
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
+msgid "How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1829,7 +1825,7 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid ""
-"Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
+"Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
 msgstr ""
@@ -1866,10 +1862,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Joining and leaving"
-msgstr ""
-
-#: include/coop/config/config_registry_rows.inc
-msgid "Joining and leaving messages"
 msgstr ""
 
 #: include/ui/browser_code_window.h
@@ -1962,11 +1954,11 @@ msgid "Local network"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Makes the plates bigger or smaller, on your screen only."
+msgid "Makes the plates bigger or smaller, on your screen only. 1 is the usual size."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Makes the text of the chat bigger or smaller, on your screen only."
+msgid "Makes the text of the chat bigger or smaller, on your screen only. 1 is the usual size."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2095,7 +2087,7 @@ msgid "Mute this player?"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "My microphone boost"
+msgid "My microphone boost (dB)"
 msgstr ""
 
 #: src/ui/host_tools/host_tools_myself.cpp
@@ -2380,7 +2372,7 @@ msgid ""
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
+msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2400,7 +2392,7 @@ msgid "Online services"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
-msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
+msgid "Online services are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without opening a port; the mod also checks for updates, and the games you host are listed unless you hide them. You can turn them off again in Settings > Multiplayer: Connection."
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
@@ -3029,16 +3021,8 @@ msgstr ""
 msgid "Skin (not installed)"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Skin change messages"
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Skin changes"
-msgstr ""
-
-#: include/coop/config/config_registry_rows.inc
-msgid "Sleeping and saving messages"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -3181,7 +3165,23 @@ msgid "Teleport to them"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone about emails and signals"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone about skin changes"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when a player uses cheats"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone when someone joins or leaves"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone when the host sleeps or saves"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -3317,7 +3317,7 @@ msgid "The Victor satellite dish server breaks down."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
+msgid "The address of another server list with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
 msgstr ""
 
 #: src/coop/props/pack_handover.cpp
@@ -3357,7 +3357,7 @@ msgid "The connection was lost."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The device other players' voices play on, while they do not play through the game's sound."
+msgid "The device other players' voices play on. Works only while Play voices through the game's sound is off."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3421,7 +3421,7 @@ msgid "The game's own key list could not be read."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off."
+msgid "The game's speaker beside the name while they talk, crossed out when they have muted their microphone or turned voice off."
 msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
@@ -3669,7 +3669,7 @@ msgid "The more players, the slower everyone gets hungry: about three quarters o
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Applies when you next join or host."
+msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -3741,7 +3741,7 @@ msgid "The player's ping after the name."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host."
+msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621."
 msgstr ""
 
 #: src/coop/props/printer_job_client.cpp
@@ -3781,7 +3781,7 @@ msgid "The rights file cannot be read, so nothing is given."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
+msgid "The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other text is not saved."
 msgstr ""
 
 #: src/coop/player/player_profile_store.cpp
@@ -4176,7 +4176,7 @@ msgid "Use the 3D printer"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Voice activation level"
+msgid "Voice activation level (dB)"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4302,7 +4302,7 @@ msgid "What happened"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "What he writes in the chat, over the plate."
+msgid "What they write in the chat, over the plate."
 msgstr ""
 
 #: src/ui/bug_report_window.cpp
@@ -4387,9 +4387,11 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+"Who sees your internet address. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
+"Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
+"\n"
+"If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

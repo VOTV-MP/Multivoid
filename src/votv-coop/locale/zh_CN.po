@@ -694,8 +694,8 @@ msgid "A drone delivers five croissants with a note."
 msgstr "无人机送来五个牛角面包和一张纸条。"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
-msgstr "给在列表中选中你游戏的人看的几句话。更改会在一分钟内显示在列表中。"
+msgid "A few words about your game for people who pick it in the list. Up to 240 Latin letters, about 120 Russian or 80 Chinese; the rest is cut off. Changes show there within a minute."
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "A fight breaks out around the treehouse: gunmen, boar creatures and tanks."
@@ -1058,13 +1058,10 @@ msgstr "按游戏模式"
 
 #: include/coop/config/config_registry_rows.inc
 msgid ""
-"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n"
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, the free camera, a teleport to the host and events that cannot break the save, in every mode. No: none of it.\n"
 "\n"
 "The host can decide for one player on the Players page."
 msgstr ""
-"按游戏模式：玩家只在沙盒游戏中获得沙盒菜单。是：在任何模式中都可使用沙盒菜单、物品、点数、不会损坏存档的事件，以及传送到房主身边。否：以上都没有。\n"
-"\n"
-"房主可以在“玩家”页面为每个玩家单独设置。"
 
 #: src/coop/config/setting_words.cpp
 msgid "By the date"
@@ -1492,10 +1489,6 @@ msgstr "梦境"
 msgid "Easter"
 msgstr "复活节"
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Email and signal messages"
-msgstr "邮件和信号消息"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr "邮件和信号"
@@ -1589,7 +1582,7 @@ msgid "For you alone: people who look at the list see that you play there, and c
 msgstr "只涉及你自己：查看列表的人能看到你在那里玩，并能按名字找到你。房主可以为自己的游戏关闭名字显示。下次加入时生效；你做房主时立即生效。"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
+msgid "For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
 msgstr "对你的整局游戏生效：人们能在列表中看到谁在玩。自己隐藏名字的玩家仍然隐藏；有密码的游戏不显示任何人。只想隐藏自己的名字：个人资料。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
@@ -1777,8 +1770,8 @@ msgid "How far a voice carries. One value for everyone in the game. A whisper al
 msgstr "声音能传多远。游戏中所有人使用同一数值。耳语始终只有附近的人能听到。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
-msgstr "你听到所有人的音量。单个玩家的音量和静音：在“玩家”页面。"
+msgid "How loud everyone is for you. Volume and mute for one player: the Players page. 1 is normal."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
@@ -1826,13 +1819,10 @@ msgstr "物品"
 
 #: include/coop/config/config_registry_rows.inc
 msgid ""
-"Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
+"Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
 msgstr ""
-"物品、金钱、生物、事件和自由相机，都在同一个菜单里。任何模式、任何存档都可用，单人游戏时也一样。联机游戏中会通知所有玩家。\n"
-"\n"
-"只有房主能使用它们。其他玩家能用什么，由下面的“允许玩家使用作弊”决定。"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Its beam and blast run on the host."
@@ -1867,10 +1857,6 @@ msgstr "正在加入游戏"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Joining and leaving"
 msgstr "加入与离开"
-
-#: include/coop/config/config_registry_rows.inc
-msgid "Joining and leaving messages"
-msgstr "加入和离开消息"
 
 #: include/ui/browser_code_window.h
 msgid "Joining by code uses the server list, and Online services are off. Turn them on, or join by IP."
@@ -1963,12 +1949,12 @@ msgid "Local network"
 msgstr "本地网络"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Makes the plates bigger or smaller, on your screen only."
-msgstr "放大或缩小名牌，只在你的屏幕上。"
+msgid "Makes the plates bigger or smaller, on your screen only. 1 is the usual size."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Makes the text of the chat bigger or smaller, on your screen only."
-msgstr "放大或缩小聊天文字，只影响你自己的屏幕。"
+msgid "Makes the text of the chat bigger or smaller, on your screen only. 1 is the usual size."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes you louder or quieter for the others."
@@ -2096,8 +2082,8 @@ msgid "Mute this player?"
 msgstr "禁言这名玩家？"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "My microphone boost"
-msgstr "我的麦克风增益"
+msgid "My microphone boost (dB)"
+msgstr ""
 
 #: src/ui/host_tools/host_tools_myself.cpp
 msgid "Myself"
@@ -2381,7 +2367,7 @@ msgid ""
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
+msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr "开启：倒下的玩家会变成毛绒 Kel，和单人游戏一样。关闭：以自己的身体倒下。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2401,7 +2387,7 @@ msgid "Online services"
 msgstr "在线服务"
 
 #: src/ui/server_browser_panels.cpp
-msgid "Online services are off, and Multivoid contacts no server. Turned on, they give you the game list, join codes and joining without an open port; the games you host are then listed, and the mod checks for updates. You can turn them off in Settings > Multiplayer: Connection."
+msgid "Online services are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without opening a port; the mod also checks for updates, and the games you host are listed unless you hide them. You can turn them off again in Settings > Multiplayer: Connection."
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
@@ -3033,17 +3019,9 @@ msgstr "这里没有安装皮肤“%s”——继续使用你当前的皮肤"
 msgid "Skin (not installed)"
 msgstr "皮肤（未安装）"
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Skin change messages"
-msgstr "皮肤更换消息"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Skin changes"
 msgstr "皮肤更换"
-
-#: include/coop/config/config_registry_rows.inc
-msgid "Sleeping and saving messages"
-msgstr "睡觉和保存消息"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Slower hunger in larger groups"
@@ -3185,8 +3163,24 @@ msgid "Teleport to them"
 msgstr "传送到对方身边"
 
 #: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone about emails and signals"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone about skin changes"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when a player uses cheats"
 msgstr "玩家使用作弊时通知所有人"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone when someone joins or leaves"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Tell everyone when the host sleeps or saves"
+msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Terminal"
@@ -3321,8 +3315,8 @@ msgid "The Victor satellite dish server breaks down."
 msgstr "Victor 卫星天线的服务器发生故障。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
-msgstr "另一个服务器列表的地址，例如你社团的列表。然后在“加入游戏”中选择“自定义”标签页。重启游戏后生效。"
+msgid "The address of another server list with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
+msgstr ""
 
 #: src/coop/props/pack_handover.cpp
 msgid "The backpack will be in your inventory when you join again."
@@ -3361,7 +3355,7 @@ msgid "The connection was lost."
 msgstr "连接已断开。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The device other players' voices play on, while they do not play through the game's sound."
+msgid "The device other players' voices play on. Works only while Play voices through the game's sound is off."
 msgstr "语音不经由游戏声音播放时，用来播放其他玩家语音的设备。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3425,7 +3419,7 @@ msgid "The game's own key list could not be read."
 msgstr "无法读取游戏自带的按键列表。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off."
+msgid "The game's speaker beside the name while they talk, crossed out when they have muted their microphone or turned voice off."
 msgstr "玩家说话时，名字旁显示游戏的扬声器图标；对方静音麦克风或关闭语音时，显示划掉的图标。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
@@ -3672,8 +3666,8 @@ msgid "The more players, the slower everyone gets hungry: about three quarters o
 msgstr "玩家越多，每个人饿得越慢：两人时约为正常速度的四分之三，四人时略高于一半。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Applies when you next join or host."
-msgstr "其他玩家看到的名字。下次加入或创建游戏时生效。"
+msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
@@ -3744,8 +3738,8 @@ msgid "The player's ping after the name."
 msgstr "在名字后显示玩家的延迟。"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host."
-msgstr "“开放端口”方式下游戏监听的端口。网络外的好友要加入，你的路由器须把该端口转发到这台电脑。只接受 1 到 65535 的数字。下次创建游戏时生效。"
+msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621."
+msgstr ""
 
 #: src/coop/props/printer_job_client.cpp
 msgid "The printer is already printing."
@@ -3784,8 +3778,8 @@ msgid "The rights file cannot be read, so nothing is given."
 msgstr "权限文件无法读取，因此没有授予任何权限。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
-msgstr "用代码表示的同一颜色，例如 #FF8900。留空为默认颜色。"
+msgid "The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other text is not saved."
+msgstr ""
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
@@ -4181,8 +4175,8 @@ msgid "Use the 3D printer"
 msgstr "使用3D打印机"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Voice activation level"
-msgstr "语音激活阈值"
+msgid "Voice activation level (dB)"
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice chat"
@@ -4307,7 +4301,7 @@ msgid "What happened"
 msgstr "发生了什么"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "What he writes in the chat, over the plate."
+msgid "What they write in the chat, over the plate."
 msgstr "玩家在聊天中输入的内容，显示在名牌上方。"
 
 #: src/ui/bug_report_window.cpp
@@ -4392,13 +4386,12 @@ msgstr "谁睡觉时黑夜才会快速过去。“仅房主睡觉”：只要房
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+"Who sees your internet address. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
+"Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
+"\n"
+"If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host."
 msgstr ""
-"你加入游戏时谁能看到你的互联网地址。“尽可能直连”：房主能看到。“始终使用中继”：房主看不到，只有我们的中继和服务器列表能看到；此时无法加入开放端口的游戏。\n"
-"\n"
-"如果你以开放端口创建游戏，所有加入者无论如何都能看到你的地址。下次连接时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."

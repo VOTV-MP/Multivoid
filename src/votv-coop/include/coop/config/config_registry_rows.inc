@@ -133,7 +133,8 @@ CFG_FILE_ONLY(net_server, "the mod writes it itself")
 CFG_ROWFLAGS(net_server, kRowPersonText)
 CFG_INT(net_port, "net.port", "net", ::coop::net::kDefaultPort, 1, 65535, "VOTVCOOP_NET_PORT",
     L10N_MARK("The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this "
-              "PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host."))
+              "PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. "
+              "The default is 47621."))
 CFG_SCOPE(net_port, Host)
 CFG_PLACE(net_port, Settings)
 CFG_ROWFLAGS(net_port, kRowServer)
@@ -562,25 +563,25 @@ CFG_FLAG(chat_joins, "chat.joins", "ui", true, nullptr,
 CFG_SCOPE(chat_joins, Server)
 CFG_PLACE(chat_joins, Settings)
 CFG_ROWFLAGS(chat_joins, kRowServer | kRowReplicated | kRowLive | kRowNotify)
-CFG_LABEL(chat_joins, L10N_MARK("Joining and leaving messages"))
+CFG_LABEL(chat_joins, L10N_MARK("Tell everyone when someone joins or leaves"))
 CFG_FLAG(chat_skin_changes, "chat.skin_changes", "ui", true, nullptr,
     L10N_MARK("Off: nobody in your game sees them, you included."))
 CFG_SCOPE(chat_skin_changes, Server)
 CFG_PLACE(chat_skin_changes, Settings)
 CFG_ROWFLAGS(chat_skin_changes, kRowServer | kRowReplicated | kRowLive | kRowNotify)
-CFG_LABEL(chat_skin_changes, L10N_MARK("Skin change messages"))
+CFG_LABEL(chat_skin_changes, L10N_MARK("Tell everyone about skin changes"))
 CFG_FLAG(chat_shared_work, "chat.shared_work", "ui", true, nullptr,
     L10N_MARK("Off: nobody in your game sees them, you included."))
 CFG_SCOPE(chat_shared_work, Server)
 CFG_PLACE(chat_shared_work, Settings)
 CFG_ROWFLAGS(chat_shared_work, kRowServer | kRowReplicated | kRowLive | kRowNotify)
-CFG_LABEL(chat_shared_work, L10N_MARK("Email and signal messages"))
+CFG_LABEL(chat_shared_work, L10N_MARK("Tell everyone about emails and signals"))
 CFG_FLAG(chat_host_rest, "chat.host_rest", "ui", true, nullptr,
     L10N_MARK("Off: nobody in your game sees them, you included. A save that failed is always told."))
 CFG_SCOPE(chat_host_rest, Server)
 CFG_PLACE(chat_host_rest, Settings)
 CFG_ROWFLAGS(chat_host_rest, kRowServer | kRowReplicated | kRowLive | kRowNotify)
-CFG_LABEL(chat_host_rest, L10N_MARK("Sleeping and saving messages"))
+CFG_LABEL(chat_host_rest, L10N_MARK("Tell everyone when the host sleeps or saves"))
 CFG_FLAG(chat_player_cheats, "chat.player_cheats", "ui", false, nullptr,
     L10N_MARK("Off: only the host is told. On: the other players are too. The host's own cheats are not announced."))
 CFG_SCOPE(chat_player_cheats, Server)
@@ -607,14 +608,15 @@ CFG_LABEL(net_max_players, L10N_MARK("Player limit"))
 // The two rows the host tells the master (coop/net/announce_facts): server-scope and live, not replicated, since
 // nothing in a session reads either on a client; the browser gets both from the master.
 CFG_FLAG(net_list_names, "net.list_names", "net", true, "VOTVCOOP_NET_LIST_NAMES",
-    L10N_MARK("For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a "
+    L10N_MARK("For your whole game: people see in the list who is playing. A player who hides their own name stays hidden; a "
               "game with a password shows none. To hide only your own name: Profile."))
 CFG_SCOPE(net_list_names, Host)
 CFG_PLACE(net_list_names, Settings)
 CFG_ROWFLAGS(net_list_names, kRowServer | kRowLive)
 CFG_LABEL(net_list_names, L10N_MARK("Show the players of my game in the list"))
 CFG_STRING(net_description, "net.description", "net", "", "VOTVCOOP_NET_DESCRIPTION", false,
-    L10N_MARK("A few words about your game for people who pick it in the list. Changes show there within a minute."))
+    L10N_MARK("A few words about your game for people who pick it in the list. Up to 240 Latin letters, about 120 Russian "
+              "or 80 Chinese; the rest is cut off. Changes show there within a minute."))
 CFG_SCOPE(net_description, Host)
 CFG_PLACE(net_description, Settings)
 CFG_ROWFLAGS(net_description, kRowServer | kRowLive | kRowPersonText)
@@ -661,7 +663,7 @@ CFG_ROWFLAGS(world_sleep_speedup, kRowServer | kRowReplicated | kRowLive | kRowN
 CFG_LABEL(world_sleep_speedup, L10N_MARK("Time speeds up while sleeping"))
 // Source's FCVAR_REPLICATED shape (ragdoll_shared.cpp:711-713): the host's value is every client's; read at each fall's start.
 CFG_FLAG(world_ragdoll_plush, "world.ragdoll_plush", "world", false, "VOTVCOOP_WORLD_RAGDOLL_PLUSH",
-    L10N_MARK("On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."))
+    L10N_MARK("On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."))
 CFG_SCOPE(world_ragdoll_plush, Server)
 CFG_PLACE(world_ragdoll_plush, Settings)
 CFG_ROWFLAGS(world_ragdoll_plush, kRowServer | kRowReplicated | kRowLive | kRowNotify)
@@ -669,7 +671,8 @@ CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players look like the plush Kel
 // The one switch of every cheat, for this install as for a session: the game's own sv_cheats (Source's FCVAR_CHEAT
 // gate). coop/cheats/world_cheats answers it.
 CFG_FLAG(net_cheats, "net.cheats", "net", false, "VOTVCOOP_NET_CHEATS",
-    L10N_MARK("Items, money, creatures, events and the free camera, in one menu. Works in every mode and with every "
+    L10N_MARK("Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in "
+              "Binds. Works in every mode and with every "
               "save, also when you play alone. In a co-op game every player is told.\n\nThey are the host's alone. What "
               "the other players get is set by \"Let players use cheats\" below."))
 CFG_SCOPE(net_cheats, Server)
@@ -679,7 +682,8 @@ CFG_LABEL(net_cheats, L10N_MARK("Cheats"))
 CFG_ENUM_FAILCLOSED(net_allow_player_cheats, "net.allow_player_cheats", "net", "by_mode", "by_mode|yes|no", "no",
     "VOTVCOOP_NET_ALLOW_PLAYER_CHEATS",
     L10N_MARK("By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, "
-              "events that cannot break the save, and a teleport to the host, in every mode. No: none of it.\n\nThe host "
+              "the free camera, a teleport to the host and events that cannot break the save, in every mode. No: none of "
+              "it.\n\nThe host "
               "can decide for one player on the Players page."))
 CFG_SCOPE(net_allow_player_cheats, Server)
 CFG_PLACE(net_allow_player_cheats, Settings)
