@@ -181,16 +181,15 @@ void Tick(coop::net::Session& s) {
             // instead made it a kinematic collider, which shoves any dynamic body with no force limit.
             // The camera and not the nameplate anchor, which floats above the skull and low-passes
             // its height: measured 19 cm higher than the camera the game holds from.
-            void* puppet = rp->GetActor();
             ue_wrap::FVector eye;
             // With neither the camera nor the head readable the handle keeps its last target.
-            if (E::ReadMainPlayerCameraLocation(puppet, eye) || rp->TryGetPlateAnchor(eye)) {
+            if (rp->TryGetEyePosition(eye)) {
                 const ue_wrap::FVector fwd = rp->GetSyncedAimDirection();
                 const ue_wrap::FVector hold{ eye.X + fwd.X * kGrabLenCm,
                                              eye.Y + fwd.Y * kGrabLenCm,
                                              eye.Z + fwd.Z * kGrabLenCm };
                 const Quat q = Mul(FromRotator(rp->GetSyncedAimRotation()), it->inView);
-                E::SetPhysicsHandleTarget(E::ReadMainPlayerGrabHandle(puppet), hold,
+                E::SetPhysicsHandleTarget(E::ReadMainPlayerGrabHandle(rp->GetActor()), hold,
                                           E::QuatToRotator(q.x, q.y, q.z, q.w));
                 if (locRead) {
                     const float lx = loc.X - hold.X, ly = loc.Y - hold.Y, lz = loc.Z - hold.Z;

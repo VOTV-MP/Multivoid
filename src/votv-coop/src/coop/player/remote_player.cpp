@@ -62,6 +62,10 @@ bool RagdollRestoreOff() {
     return off;
 }
 
+// How far the game lowers a crouched player's camera under its upright place over the capsule's centre (mainPlayer's
+// crouchRoot, 0 upright and -45 crouched). A player who gets up from a fall is crouched until they press the key.
+constexpr float kCrouchedEyeDropCm = 45.f;
+
 float Dist3(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -719,6 +723,8 @@ bool RemotePlayer::TryGetEyePosition(ue_wrap::FVector& out) const {
     if (E::ReadMainPlayerCameraLocation(actor_, cam) && !(cam.X == 0.f && cam.Y == 0.f && cam.Z == 0.f) &&
         std::isfinite(cam.X) && std::isfinite(cam.Y) && std::isfinite(cam.Z)) {
         out = cam;
+        // The puppet's own body never crouches, so its camera stands at the upright height over a centre that has sunk.
+        if (Crouched()) out.Z -= kCrouchedEyeDropCm;
         return true;
     }
     // Else the head bone as it is: no nameplate lift, no filter -- a point the sender's eye can be measured against.
