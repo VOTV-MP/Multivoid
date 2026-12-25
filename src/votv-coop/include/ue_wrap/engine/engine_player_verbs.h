@@ -1,7 +1,7 @@
-// ue_wrap/engine/engine_player_verbs.h -- the verbs that hurt, swing for or burn a player pawn, called as the game's own
-// Blueprints call them: `addDamage` (the int_objects interface's hit, which the pawn answers with its damage, and
-// with a punch when the hit is hard and has a source), `punch` (a knock-down: ragdoll, then the damage) and
-// `attack` (the melee swing), and the verbs of the player's fire, `ignite` and `extinguishFire`.
+// ue_wrap/engine/engine_player_verbs.h -- the verbs that hurt, swing for, burn or disarm a player pawn, called as the
+// game's own Blueprints call them: `addDamage` (the int_objects interface's hit, which the pawn answers with its
+// damage, and with a punch when the hit is hard and has a source), `punch` (a knock-down: ragdoll, then the damage),
+// `attack` (the melee swing), the verbs of the player's fire, `ignite` and `extinguishFire`, and `forceDrop`.
 // Engine-wrapper layer (principle 7): each call marshals one UFunction call, with no gameplay, network or coop
 // state. Game thread. Implementation: src/ue_wrap/engine/engine_player_verbs.cpp.
 
@@ -39,5 +39,9 @@ bool InvokeMainPlayerIgnite(void* player, float fuel);
 // mainPlayer_C::extinguishFire() on `player`: the game's own end of a fire (the timer, the burning list, isBurning).
 // False as for InvokeMainPlayerIgnite. Game thread.
 bool InvokeMainPlayerExtinguishFire(void* player);
+
+// mainPlayer_C::forceDrop() on `player`: the hand lets go of what it holds, an empty hand does nothing. False as for
+// InvokeMainPlayerIgnite. Game thread.
+bool InvokeMainPlayerForceDrop(void* player);
 
 }  // namespace ue_wrap::engine

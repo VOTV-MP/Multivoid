@@ -7,6 +7,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/hit_result.h"
+#include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
 #include <vector>
@@ -15,6 +16,8 @@ namespace ue_wrap::engine {
 namespace {
 
 namespace R = reflection;
+
+UE_FACT_FN(kRowForceDrop, "follower_host", L"mainPlayer_C", L"forceDrop", Declared);
 
 // The verb as `player`'s class dispatches it, memoised per class by the reflection layer.
 void* VerbOf(void* player, const wchar_t* name) {
@@ -82,6 +85,15 @@ bool InvokeMainPlayerExtinguishFire(void* player) {
     void* fn = VerbOf(player, L"extinguishFire");
     if (!fn) return false;
     ParamFrame f(fn);  // no params
+    if (!f.valid()) return false;
+    return Call(player, f);
+}
+
+bool InvokeMainPlayerForceDrop(void* player) {
+    if (!player || !R::IsLive(player)) return false;
+    const facts::Resolved fn = facts::ResolveOn(kRowForceDrop, R::ClassOf(player));
+    if (!fn) return false;
+    ParamFrame f(fn.Fn());  // no params
     if (!f.valid()) return false;
     return Call(player, f);
 }

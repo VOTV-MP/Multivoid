@@ -16,6 +16,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine_audio.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_player_verbs.h"
 #include "ue_wrap/engine/world_identity.h"
 
@@ -92,7 +93,8 @@ bool FiniteWithin(const float (&v)[3]) {
 
 // The format check of OnReceived: the host authors the hit, so nothing here weighs its size.
 bool WellFormed(const coop::net::PlayerHitPayload& p) {
-    return (p.verb == coop::net::kPlayerHitVerbAddDamage || p.verb == coop::net::kPlayerHitVerbPunch) &&
+    return (p.verb == coop::net::kPlayerHitVerbAddDamage || p.verb == coop::net::kPlayerHitVerbPunch ||
+            p.verb == coop::net::kPlayerHitVerbForceDrop) &&
            p.bone < coop::net::kPlayerHitBoneCount && p.cue < coop::net::kPlayerHitCueCount && std::isfinite(p.damage) &&
            p.damage >= 0.f &&
            FiniteWithin(p.v0) && FiniteWithin(p.v1) && FiniteWithin(p.v2);
@@ -117,6 +119,7 @@ Cue g_cues[] = {
     {coop::net::kPlayerHitCueWalker, L"break_flesh_3", L"SoundWave", 1.f, 1.f},
     {coop::net::kPlayerHitCueStab, L"stab_cue", L"SoundCue", 1.f, 1.f},
     {coop::net::kPlayerHitCueSlap, L"impact_bodyH_slap_Cue", L"SoundCue", 1.f, 0.8f},
+    {coop::net::kPlayerHitCueSlapPlain, L"impact_bodyH_slap_Cue", L"SoundCue", 1.f, 1.f},
 };
 
 Cue* CueById(uint8_t id) {
@@ -151,6 +154,23 @@ struct ApplyScope {
     ~ApplyScope() { --g_applyDepth; }
 };
 
+// A creature asks for what this machine's own player holds: the game's own forceDrop, which drops nothing from an empty
+// hand. A player lying down is not robbed, as the creature's own code passes them by. The drop reaches the host by the
+// same lane as every guest's drop.
+void LetGo(void* body) {
+    bool lying = false, dead = false;
+    if (EN::ReadMainPlayerRagdollState(body, lying, dead) && (lying || dead)) {
+        UE_LOGI("[HIT] asked to let go of what this player holds -- they lie down, nothing is dropped");
+        return;
+    }
+    bool ran = false;
+    {
+        const ApplyScope scope;
+        ran = EN::InvokeMainPlayerForceDrop(body);
+    }
+    UE_LOGI("[HIT] asked to let go of what this player holds (forceDrop ran=%d)", ran ? 1 : 0);
+}
+
 // The verb on this machine's own player. Game thread.
 void Apply(const coop::net::PlayerHitPayload& p) {
     auto& reg = coop::players::Registry::Get();
@@ -165,6 +185,10 @@ void Apply(const coop::net::PlayerHitPayload& p) {
     void* const body = reg.Local();
     if (!body || !R::IsLive(body)) {
         if (++g_droppedNoBody == 1) UE_LOGW("player_hit: a hit but no live local player to apply it to -- dropped");
+        return;
+    }
+    if (p.verb == coop::net::kPlayerHitVerbForceDrop) {
+        LetGo(body);
         return;
     }
     // addDamage's `actor` is the creature's mirror on this machine, so the Blueprint's null-vs-valid branch is kept.
@@ -220,6 +244,12 @@ bool Deliver(uint8_t slot, const coop::net::PlayerHitPayload& payload) {
     p.pad = 0;
     if (s->SendReliableToSlot(slot, coop::net::ReliableKind::PlayerHit, &p, sizeof(p), /*senderSlot=*/0)) return true;
     return Refused(RefusedWhy::SessionRefused, slot);
+}
+
+bool DeliverForceDrop(uint8_t slot) {
+    coop::net::PlayerHitPayload p{};
+    p.verb = coop::net::kPlayerHitVerbForceDrop;
+    return Deliver(slot, p);
 }
 
 void OnReceived(const uint8_t* data, size_t len) {
