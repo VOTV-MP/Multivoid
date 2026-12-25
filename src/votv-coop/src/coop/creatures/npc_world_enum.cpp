@@ -27,6 +27,7 @@
 #include "coop/world/world_actor_sync.h"  // HostEnroll: the drain's world actors
 #include "ue_wrap/engine/engine.h"   // TryGetActorLocation / TryGetActorRotation
 #include "ue_wrap/actors/kerfur.h"   // HasSaveKey -- the walk's savePersisted gate
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -34,6 +35,7 @@
 #include "ue_wrap/core/ufunction_hook.h"   // the spawn-catch thunk
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -166,6 +168,26 @@ std::mutex g_pendingMx;
 std::vector<PendingExSpawn> g_pendingExSpawns;        // queued actors awaiting the GT drain
 constexpr size_t kMaxPendingExSpawns = 256;           // sanity cap (a swarm is 32)
 
+// The creatures the host's game made for the host alone, under g_pendingMx: the catch leaves such a birth unqueued, and
+// without this note the walk at a join would find the actor standing and share it. One born before the session, or
+// loaded from a save, has no note and is shared.
+std::vector<ue_wrap::CachedObjRef> g_ownBirths;
+
+void NoteOwnBirth(void* born) {
+    ue_wrap::CachedObjRef ref;
+    ref.Set(born);
+    std::lock_guard<std::mutex> lk(g_pendingMx);
+    // The noted creatures that are gone go with each new one: their slot no longer holds them.
+    std::erase_if(g_ownBirths, [](const ue_wrap::CachedObjRef& r) { return !r.Is(r.Raw()); });
+    g_ownBirths.push_back(ref);
+}
+
+bool IsOwnBirth(void* actor) {
+    std::lock_guard<std::mutex> lk(g_pendingMx);
+    return std::any_of(g_ownBirths.begin(), g_ownBirths.end(),
+                       [actor](const ue_wrap::CachedObjRef& r) { return r.Is(actor); });
+}
+
 // Queues a caught spawn for the next pump's drain.
 void Queue(void* spawned) {
     const int32_t idx = R::InternalIndexOf(spawned);
@@ -208,9 +230,13 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
         coop::dev::rng_roll_census::NotePassThrough(cls, /*isHostRole=*/true);
         return;
     }
-    // Every shared birth, but the ones each player's game makes for itself.
+    // Every shared birth, but the ones each player's game makes for itself: those are noted for the walk.
     const auto own = coop::shared_births::OwnOf(srcObj, cls, ue_wrap::ufunction_hook::CurrentCallerFrame());
-    if (own == coop::shared_births::Own::EachPlayers || LeftOutByRed(cls)) return;
+    if (own == coop::shared_births::Own::EachPlayers) {
+        if (coop::creature_class::IsCreature(cls)) NoteOwnBirth(spawned);
+        return;
+    }
+    if (LeftOutByRed(cls)) return;
     Queue(spawned);
 }
 
@@ -287,8 +313,12 @@ void ClearPendingExSpawns() {
     // The disconnect edge: entries queued in the disconnecting tick must never survive into the
     // next session, since a stale address could recycle into an unrelated live actor and pass
     // the liveness gate. Called from the npc_sync disconnect.
+    auto* s = coop::npc_sync::GetSession();
     std::lock_guard<std::mutex> lk(g_pendingMx);
     g_pendingExSpawns.clear();
+    // A host whose last guest left runs on, and the next one to join must not be handed the host's own creatures, so
+    // the notes go with the session alone.
+    if (!s || !s->running()) g_ownBirths.clear();
 }
 
 int RegisterExistingWorldNpcs(int joiningSlot) {
@@ -316,8 +346,8 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
         // or a prior connect re-scan). The reverse map is the constant-time gate; without it every
         // NPC would be double-registered.
         if (coop::npc_sync::GetNpcIdForActor(obj) != coop::element::kInvalidId) { ++alreadyTracked; continue; }
-        // A visited map's creature is the visitor's alone.
-        if (coop::level_visit::InVisitedMap(obj)) continue;
+        // A visited map's creature is the visitor's alone, and a creature born for the host is the host's alone.
+        if (coop::level_visit::InVisitedMap(obj) || IsOwnBirth(obj)) continue;
         const std::wstring clsName = R::ClassNameOf(obj);
         if (s_redNoWisp && clsName == P::name::NpcClass_Wisp) continue;
         const coop::element::ElementId eid = EnrollUntrackedNpcActor(
