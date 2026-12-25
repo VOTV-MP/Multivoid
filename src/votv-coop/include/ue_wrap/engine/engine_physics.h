@@ -16,7 +16,8 @@ namespace ue_wrap::engine {
 bool IsPrimitiveComponent(void* component);
 
 // UPrimitiveComponent::SetSimulatePhysics. A no-op on anything but a live primitive component, as each call here is.
-// True when the call ran: a live primitive component, the UFunction resolved, the dispatch made.
+// True when the call ran: a live primitive component, the UFunction resolved, the dispatch made. A body that was off gets its
+// contact pairs anew (body_contacts.h); a call that finds it on already renews nothing.
 bool SetComponentSimulatePhysics(void* component, bool simulate);
 
 // UPrimitiveComponent::SetEnableGravity: whether the body falls. True when the call ran.
@@ -34,6 +35,9 @@ bool AddComponentAngularVelocity(void* component, float wx, float wy, float wz);
 // until something touches it. True when the call ran. Not for a body that is mid-depenetration: PhysX faults there.
 bool PutComponentToSleep(void* component);
 
+// UPrimitiveComponent::WakeAllRigidBodies: a simulating component's bodies are awake after it. True when the call ran.
+bool WakeComponentBodies(void* component);
+
 // UPrimitiveComponent::GetClosestPointOnCollision for the whole body: the distance in cm from the world point `point` to the
 // component's collision, 0 for a point inside it. -1 for anything but a live primitive component, a component with no
 // collision, or when the call did not resolve or run. Game thread.
@@ -49,7 +53,8 @@ bool GetComponentCenterOfMass(void* component, FVector& out);
 
 // The two actors a PhysicsConstraintComponent is configured to tie by name (ConstraintActor1 and 2, the way a level places one:
 // no SetConstrainedComponents call), each as the engine reads it: a blank actor field with a component name set is the
-// constraint's own owner. `a1` and `a2` are left null for an end that names nothing. False when the constraint is not a live
+// constraint's own owner, and a named child-actor component is the actor it spawned (the base
+// computer's cables). `a1` and `a2` are left null for an end that names nothing. False when the constraint is not a live
 // one or the fields cannot be read (said once). Plain field reads, no UFunction: safe inside a native patch. Game thread.
 bool ConstraintActorsOf(void* constraint, void*& a1, void*& a2);
 

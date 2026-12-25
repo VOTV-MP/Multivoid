@@ -2,6 +2,7 @@
 
 #include "ue_wrap/engine/engine_physics.h"
 
+#include "ue_wrap/engine/body_contacts.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -30,7 +31,7 @@ constexpr int32_t kFrameBytes = 64;
 // One UFunction and the offsets of the two parameters its call writes or reads.
 struct Thunk {
     const wchar_t* name;
-    const wchar_t* param0;
+    const wchar_t* param0;  // nullptr for a call with no parameter
     const wchar_t* param1;  // nullptr for a one-parameter call
     void*   fn = nullptr;
     ue_wrap::CachedObjRef cls;   // the class `fn` was found on, by slot and serial
@@ -45,6 +46,7 @@ Thunk g_setAngVel{P::name::SetPhysicsAngularVelocityInDegreesFn, L"NewAngVel", L
 Thunk g_isSimulating{P::name::IsSimulatingPhysicsFn, L"BoneName", L"ReturnValue"};
 Thunk g_getCenterOfMass{P::name::GetCenterOfMassFn, L"BoneName", L"ReturnValue"};
 Thunk g_putToSleep{P::name::PutRigidBodyToSleepFn, L"BoneName", nullptr};
+Thunk g_wakeAll{P::name::WakeAllRigidBodiesFn, nullptr, nullptr};
 Thunk g_closestPoint{P::name::GetClosestPointOnCollisionFn, L"Point", L"ReturnValue"};
 Thunk g_setGravity{P::name::SetEnableGravityFn, L"bGravityEnabled", nullptr};
 
@@ -63,16 +65,17 @@ bool Resolve(Thunk& t) {
     t.cls.Set(cls);
     t.fn = cls ? R::FindDispatchFunction(cls, t.name, nullptr) : nullptr;
     const int32_t frame = t.fn ? R::FunctionFrameSize(t.fn) : 0;
-    t.off0 = t.fn ? R::FindParamOffset(t.fn, t.param0) : -1;
+    t.off0 = (t.fn && t.param0) ? R::FindParamOffset(t.fn, t.param0) : -1;
     t.off1 = (t.fn && t.param1) ? R::FindParamOffset(t.fn, t.param1) : -1;
-    if (!t.fn || frame > kFrameBytes || t.off0 < 0 || (t.param1 && t.off1 < 0)) {
+    const wchar_t* const first = t.param0 ? t.param0 : L"no parameter";
+    if (!t.fn || frame > kFrameBytes || (t.param0 && t.off0 < 0) || (t.param1 && t.off1 < 0)) {
         UE_LOGW("engine_physics: %ls did not resolve (class=%p fn=%p frame=%d %ls@%d) -- its call is a "
-                "no-op", t.name, cls, t.fn, frame, t.param0, t.off0);
+                "no-op", t.name, cls, t.fn, frame, first, t.off0);
         t.fn = nullptr;
         t.missed = true;
         return false;
     }
-    UE_LOGI("engine_physics: resolved %ls (frame=%d %ls@%d)", t.name, frame, t.param0, t.off0);
+    UE_LOGI("engine_physics: resolved %ls (frame=%d %ls@%d)", t.name, frame, first, t.off0);
     return true;
 }
 
@@ -123,6 +126,8 @@ bool IsPrimitiveComponent(void* component) {
 
 bool SetComponentSimulatePhysics(void* component, bool simulate) {
     if (!IsPrimitiveComponent(component) || !Resolve(g_setSimulate)) return false;
+    // On a change from off to on only, and before it: what the caller gives the body next (a speed, sleep) stands.
+    if (simulate && !IsComponentSimulatingPhysics(component)) RenewContactPairs(component);
     unsigned char frame[kFrameBytes] = {};
     *reinterpret_cast<bool*>(frame + g_setSimulate.off0) = simulate;
     return R::CallFunction(component, g_setSimulate.fn, frame);
@@ -161,6 +166,12 @@ bool PutComponentToSleep(void* component) {
     return R::CallFunction(component, g_putToSleep.fn, frame);
 }
 
+bool WakeComponentBodies(void* component) {
+    if (!IsPrimitiveComponent(component) || !Resolve(g_wakeAll)) return false;
+    unsigned char frame[kFrameBytes] = {};
+    return R::CallFunction(component, g_wakeAll.fn, frame);
+}
+
 float GetComponentDistanceToCollision(void* component, const FVector& point) {
     if (!IsPrimitiveComponent(component) || !Resolve(g_closestPoint)) return -1.f;
     unsigned char frame[kFrameBytes] = {};   // OutPointOnBody and BoneName (None) stay zero
@@ -186,6 +197,25 @@ bool GetComponentCenterOfMass(void* component, FVector& out) {
     return true;
 }
 
+namespace {
+
+// The actor that owns the body one end of a constraint names: a blank actor with a component named is the constraint's own
+// owner, and a named child-actor component stands for the actor it spawned. A name that is no member of the owner's class
+// leaves the owner.
+void* NamedEnd(void* constraint, void* actor, const R::FName& component) {
+    if (component.ComparisonIndex == 0 && component.Number == 0) return actor;
+    if (!actor) actor = R::OuterOf(constraint);
+    if (!actor || !R::IsLive(actor)) return actor;
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(actor), R::ToString(component).c_str());
+    void* const comp = off >= 0 ? *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(actor) + off) : nullptr;
+    if (!comp || !R::IsLive(comp) || R::ClassNameOf(comp) != L"ChildActorComponent") return actor;
+    static int32_t sChild = -1;
+    if (sChild < 0) sChild = R::FindPropertyOffset(R::ClassOf(comp), L"ChildActor");
+    return sChild >= 0 ? *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(comp) + sChild) : nullptr;
+}
+
+}  // namespace
+
 bool ConstraintActorsOf(void* constraint, void*& a1, void*& a2) {
     a1 = a2 = nullptr;
     // The fields of a native class, resolved once: the actor and the component name of each end.
@@ -208,13 +238,11 @@ bool ConstraintActorsOf(void* constraint, void*& a1, void*& a2) {
     const auto* base = static_cast<const uint8_t*>(constraint);
     std::memcpy(&a1, base + sActor1, sizeof(a1));
     std::memcpy(&a2, base + sActor2, sizeof(a2));
-    // A blank actor field with a component name set means the constraint's own owner (UE4's documented convention for a
-    // level-placed constraint; the engine source is not in this tree, so this is unconfirmed here).
     R::FName n1{}, n2{};
     std::memcpy(&n1, base + sName1, sizeof(n1));
     std::memcpy(&n2, base + sName2, sizeof(n2));
-    if (!a1 && (n1.ComparisonIndex != 0 || n1.Number != 0)) a1 = R::OuterOf(constraint);
-    if (!a2 && (n2.ComparisonIndex != 0 || n2.Number != 0)) a2 = R::OuterOf(constraint);
+    a1 = NamedEnd(constraint, a1, n1);
+    a2 = NamedEnd(constraint, a2, n2);
     return true;
 }
 
