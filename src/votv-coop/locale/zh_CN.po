@@ -964,7 +964,7 @@ msgstr "回应与警告"
 
 #: src/ui/host_session_settings.cpp
 msgid "Anyone can find this game in the server list and join it. To let only friends in, set a password."
-msgstr "所有人都能在服务器列表中找到并加入这局游戏。只想和好友一起玩，请设置密码。"
+msgstr "所有人都能在服务器列表中找到并加入这局游戏。如果只想和好友一起玩，请设置密码。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
@@ -1720,11 +1720,11 @@ msgstr "冻结、设为静态、使其休眠。"
 
 #: src/ui/host_session_settings.cpp
 msgid "Friends join with the join code and the password. The code is in the pause menu, under Players."
-msgstr "好友用加入码和密码加入。加入码在暂停菜单的“玩家”页面中。"
+msgstr "好友需要加入码和密码才能加入。加入码在暂停菜单的“玩家”页面中。"
 
 #: src/ui/host_session_settings.cpp
 msgid "Friends join with the join code. You will find it in the pause menu, under Players."
-msgstr "好友用加入码加入。加入码在暂停菜单的“玩家”页面中。"
+msgstr "好友输入加入码即可加入。加入码在暂停菜单的“玩家”页面中。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."

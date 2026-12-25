@@ -986,7 +986,7 @@ msgstr "Ответы и предупреждения"
 
 #: src/ui/host_session_settings.cpp
 msgid "Anyone can find this game in the server list and join it. To let only friends in, set a password."
-msgstr "Эту игру видят все в списке серверов, и войти может любой. Чтобы играть только с друзьями, задайте пароль."
+msgstr "Эта игра есть в списке серверов: найти её и войти может любой. Чтобы играть только с друзьями, задайте пароль."
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
@@ -1700,7 +1700,7 @@ msgstr ""
 "\n"
 "Автоматически: друзей с вами соединяет наш сервер, настраивать роутер никому не нужно.\n"
 "\n"
-"Открытый порт: друзья подключаются прямо к вашему компьютеру. Чтобы могли войти друзья из других сетей, пробросьте на роутере UDP-порт (он указан в разделе «Мультиплеер: Создание игры»). Действует со следующей созданной игры."
+"Открытый порт: друзья подключаются прямо к вашему компьютеру. Чтобы могли войти друзья из других сетей, пробросьте на роутере UDP-порт (он указан в разделе «Мультиплеер: Создание игры»). Изменение подействует в следующей игре, которую вы создадите."
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
@@ -2531,7 +2531,7 @@ msgid ""
 msgstr ""
 "Вкл.: все видят вашу игру в окне «Присоединиться к игре».\n"
 "\n"
-"Выкл.: её найдут только друзья, у которых есть ваш код для входа. Чтобы код работал, список серверов всё равно узнаёт ваш адрес, название и версию игры и число играющих (но не кто именно). Если онлайн-сервисы выключены, он не узнаёт ничего, но и кода нет."
+"Выкл.: её найдут только друзья, у которых есть ваш код для входа. Но чтобы код работал, в список серверов всё равно передаются ваш адрес, название и версия игры и число играющих (но не кто именно). Если онлайн-сервисы выключены, не передаётся ничего, но и кода нет."
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -2555,11 +2555,11 @@ msgstr "Онлайн-сервисы выключены, и Multivoid не обр
 
 #: src/ui/host_session_settings.cpp
 msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address, and need the password."
-msgstr "Онлайн-сервисы выключены, поэтому кода для входа нет. Друзья подключаются по вашему адресу («Подключиться по IP») и вводят пароль."
+msgstr "Онлайн-сервисы выключены, поэтому кода для входа нет. Друзья подключаются по вашему IP-адресу кнопкой «По IP» и вводят пароль."
 
 #: src/ui/host_session_settings.cpp
 msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address."
-msgstr "Онлайн-сервисы выключены, поэтому кода для входа нет. Друзья подключаются по вашему адресу («Подключиться по IP»)."
+msgstr "Онлайн-сервисы выключены, поэтому кода для входа нет. Друзья подключаются по вашему IP-адресу кнопкой «По IP»."
 
 #: src/ui/host_session_settings.cpp
 msgid "Online services are off, so this game cannot be in the server browser. Turn them on here, or untick Show in the server browser."
@@ -4251,7 +4251,7 @@ msgstr "Соединение с этим списком серверов не з
 
 #: src/ui/host_session_settings.cpp
 msgid "This server list is not on a secure connection, so there is no join code. Friends join with Join by IP, by your address, and the password if you set one."
-msgstr "Соединение с этим списком серверов не защищено, поэтому кода для входа нет. Друзья подключаются по вашему адресу («Подключиться по IP») и вводят пароль, если он задан."
+msgstr "Соединение с этим списком серверов не защищено, поэтому кода для входа нет. Друзья подключаются по вашему IP-адресу кнопкой «По IP» и вводят пароль, если он задан."
 
 #: src/coop/net/end_reason.cpp
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
