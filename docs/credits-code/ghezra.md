@@ -511,3 +511,13 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   itself out, and a hit on it was silent. The request hid the copy until the host's hound showed, told a joiner of the ones already
   out, and sounded a hit for everyone. Kept: that order and the joiner's answer. On top: both travel with the shows and looks every
   creature shares, and a hit swung by a client's own hand is proven too.
+- **A Krampus that stabbed whoever stood by its copy** ([#429](https://github.com/VOTV-MP/Multivoid/pull/429)): a guest's copy of
+  the Krampus ran its whole Blueprint, and its stab sphere punched that machine's own player. The request refused the copy's graph
+  and redid what its start shows, the mesh's place and the arrival hint. Kept: the cause, the refusal and those two. On top: the
+  copy is one more row of the table every creature shares and keeps its own footsteps, and the host's Krampus stabs the player who
+  walked into it.
+- **The Duende is the host's** ([#461](https://github.com/VOTV-MP/Multivoid/pull/461)): a guest's copy of the Mushroom Duende ran
+  its own Blueprint, so it woke by its own rolls and radius and not when the host's did, and the host's punch never reached a
+  guest. The request refused the copy's graph whole, sent the host's landing, wake and voices to every player and to a joiner, and
+  delivered the punch. Kept: the cause, the refusal and the punch. On top: the landing, the pose and the voices travel with the
+  shows and looks every creature shares, and the copy keeps its own footsteps.
