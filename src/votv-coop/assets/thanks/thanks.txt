@@ -24,7 +24,7 @@
 ; are the people whose code is in the mod; testers are the reporters whose reports led to three
 ; or more landed fixes; supporters are everyone who ever supported the project, earliest first.
 
-revision = 15
+revision = 16
 title = The people behind Multivoid
 
 [Supporters] #FF827C
@@ -42,6 +42,7 @@ petmav
 Shinobu2
 Wigard
 Prys
+rqwq
 Tarangok
 gust138
 AwazonDotCom

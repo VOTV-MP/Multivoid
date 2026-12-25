@@ -100,7 +100,7 @@ Multivoid 是放在标准 UE4SS 模组文件夹中的一个 DLL。UE4SS 只负�
 
 所有以代码、报告或审阅改进过本模组的人，都列在 [docs/credits.md](../credits.md) 中，并注明了各自的贡献：
 
-**代码**：[Ghezra](https://github.com/Ghezra) · [arigalit](https://github.com/arigalit) · [petmav](https://github.com/petmav) · [Shinobu2](https://github.com/Shinobu2) · [Wigard](https://github.com/wigarddev) · [Prys](https://github.com/prysthedev) · Tarangok · Marlore · [gust138](https://github.com/gust138) · [AwazonDotCom](https://github.com/AwazonDotCom) · [huoyan1231](https://github.com/huoyan1231) · [Slintchen](https://github.com/Slintchen) · [archhn0madd](https://github.com/archhn0madd) · hediiiqq · [ElvardFIC](https://github.com/ElvardFIC) 和 [AquaFishhh](https://github.com/AquaFishhh)
+**代码**：[Ghezra](https://github.com/Ghezra) · [arigalit](https://github.com/arigalit) · [petmav](https://github.com/petmav) · [Shinobu2](https://github.com/Shinobu2) · [Wigard](https://github.com/wigarddev) · [Prys](https://github.com/prysthedev) · [rqwq](https://github.com/rqwq) · Tarangok · Marlore · [gust138](https://github.com/gust138) · [AwazonDotCom](https://github.com/AwazonDotCom) · [huoyan1231](https://github.com/huoyan1231) · [Slintchen](https://github.com/Slintchen) · [archhn0madd](https://github.com/archhn0madd) · hediiiqq · [ElvardFIC](https://github.com/ElvardFIC) 和 [AquaFishhh](https://github.com/AquaFishhh)
 
 **审阅与设计**：Moddy（[Relay](https://github.com/modestimpala/Relay)）· SentientYeet
 

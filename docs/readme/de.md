@@ -100,7 +100,7 @@ Ich entwerfe die Architektur, leite die Arbeit, teste sie und treffe jede Releas
 
 Alle, die mit Code, Fehlerberichten oder Reviews zum Mod beigetragen haben, stehen in [docs/credits.md](../credits.md), samt dem jeweiligen Beitrag:
 
-**Code:** [Ghezra](https://github.com/Ghezra) · [arigalit](https://github.com/arigalit) · [petmav](https://github.com/petmav) · [Shinobu2](https://github.com/Shinobu2) · [Wigard](https://github.com/wigarddev) · [Prys](https://github.com/prysthedev) · Tarangok · Marlore · [gust138](https://github.com/gust138) · [AwazonDotCom](https://github.com/AwazonDotCom) · [huoyan1231](https://github.com/huoyan1231) · [Slintchen](https://github.com/Slintchen) · [archhn0madd](https://github.com/archhn0madd) · hediiiqq · [ElvardFIC](https://github.com/ElvardFIC) und [AquaFishhh](https://github.com/AquaFishhh)
+**Code:** [Ghezra](https://github.com/Ghezra) · [arigalit](https://github.com/arigalit) · [petmav](https://github.com/petmav) · [Shinobu2](https://github.com/Shinobu2) · [Wigard](https://github.com/wigarddev) · [Prys](https://github.com/prysthedev) · [rqwq](https://github.com/rqwq) · Tarangok · Marlore · [gust138](https://github.com/gust138) · [AwazonDotCom](https://github.com/AwazonDotCom) · [huoyan1231](https://github.com/huoyan1231) · [Slintchen](https://github.com/Slintchen) · [archhn0madd](https://github.com/archhn0madd) · hediiiqq · [ElvardFIC](https://github.com/ElvardFIC) und [AquaFishhh](https://github.com/AquaFishhh)
 
 **Review und Design:** Moddy ([Relay](https://github.com/modestimpala/Relay)) · SentientYeet
 
