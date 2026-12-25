@@ -608,6 +608,7 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_spawner_roll_judge.cpp
     src/harness/autotest/spawner_roll_drill_common.cpp
     src/harness/autotest/autotest_cargo_lift.cpp
+    src/harness/autotest/autotest_radiation.cpp
     src/harness/autotest/autotest_cover.cpp
     src/harness/autotest/autotest_cover_measure.cpp
     src/harness/autotest/autotest_woodchipper.cpp

@@ -285,5 +285,8 @@ DWORD WINAPI SwitchDrillThread(LPVOID arg);
 // churn_drill, both peers -- harness/autotest/autotest_churn.cpp
 DWORD WINAPI ChurnDrillThread(LPVOID arg);
 
+// VOTVCOOP_RUN_RADIATION, both peers -- harness/autotest/autotest_radiation.cpp
+DWORD WINAPI RadiationThread(LPVOID arg);
+
 
 }  // namespace harness::autotest

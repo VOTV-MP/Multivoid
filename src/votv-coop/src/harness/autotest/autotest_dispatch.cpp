@@ -301,6 +301,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIf("VOTVCOOP_RUN_SLIP_DRILL", "slip / death re-entry drill", &SlipDrillThread, role);
     SpawnIf("VOTVCOOP_RUN_SPILL", "spill drill", &SpillThread, role);
     SpawnIf("VOTVCOOP_RUN_GROUND_HOSE", "garden hose drill", &GroundHoseThread, role);
+    // A friend's body near a radioactive crystal, and what it does to the host's saved maximum health.
+    SpawnIf("VOTVCOOP_RUN_RADIATION", "radiation drill", &RadiationThread, role);
 
     // The ambient creatures: deer and walking trees; dirt holes and beehive branches; what a spawner's own roll bears.
     SpawnIf("VOTVCOOP_RUN_AMBIENT_CREATURE", "ambient creature drill", &AmbientCreatureThread, role);
