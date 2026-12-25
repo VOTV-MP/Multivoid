@@ -2,6 +2,14 @@
 // Included by config_registry_rows_dev.inc after the coffee rows, before the ATV rows, as _dev_octa.inc is. The entry
 // forms are config_registry_rows.inc's.
 
+CFG_ENUM(pile_take_probe, "pile_take_probe", "dev", "off", "off|host|guest", "VOTVCOOP_PILE_TAKE_PROBE",
+    "Probe (host on the host, guest on the one client; run it on a fresh host world): prints what a take from a trash pile "
+    "does on a guest, every line beginning pile_take:. The guest takes from four piles of its world by the game's verbs: by hand, "
+    "by the vacuum, by hand until the pile ends, and by hand from a pile it wrote to 0 and 0; then it picks up a brick the host "
+    "spawned in front of it. It prints each pile's counters, what is born, what the hands hold, element ids and two times. The "
+    "host prints the pile states, pile ends, destroys and prop births that reach it. rig: VERDICT pile_take PASS when every leg "
+    "has printed its fact, INVALID naming the leg and what was missing.")
+
 CFG_ENUM(pile_defer_drill, "pile_defer_drill", "dev", "off", "off|check|giveup", "VOTVCOOP_PILE_DEFER_DRILL",
     "Drill (BOTH peers, the same value; run it on a fresh host world that rehosts, with one client): the joiner counts "
     "every pile whose bind was deferred to the quiescence sweep, reads bind_wait's tallies and, 20 s after its "

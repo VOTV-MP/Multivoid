@@ -7,6 +7,7 @@
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
+#include "coop/dev/pile_take_probe.h"  // NoteWirePileState (the pile take probe's lines)
 #include "coop/interactables/atv_passenger.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/player/sleep_sync.h"
@@ -409,6 +410,7 @@ bool HandleStateEvent(net::Session& session,
             (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
                 ? static_cast<uint8_t>(msg.senderPeerSlot)
                 : static_cast<uint8_t>(0xFF);
+        coop::dev::pile_take_probe::NoteWirePileState(tp, msg.senderPeerSlot);   // [dev] a latched read when off
         coop::trash_pile_sync::OnReliable(tp, tpSlot);
         break;
     }

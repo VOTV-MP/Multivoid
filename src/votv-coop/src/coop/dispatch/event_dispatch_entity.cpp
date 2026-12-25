@@ -15,6 +15,7 @@
 #include "coop/dev/clump_drill.h"  // OnConvert: the clump birth drill's judge
 #include "coop/dev/dronesack_drill.h"  // NoteWirePropDestroy (the drone sack drill's record)
 #include "coop/dev/letgo_release_delay.h"  // Release: remote_prop::OnRelease, held first on a client when the knob is set
+#include "coop/dev/pile_take_probe.h"  // NoteWireSpawn, NoteWireDestroy (the pile take probe's lines)
 #include "coop/creatures/npc_mirror.h"
 #include "coop/creatures/owner_entity_sync.h"
 #include "coop/items/hook_anchor.h"
@@ -226,6 +227,7 @@ bool HandleEntityEvent(net::Session& session,
         if (!coop::prop_element_tracker::SessionIsHost())
             coop::element::quiescence_drain::RetirePendingDestroyFor(p);
         remote_prop_spawn::OnSpawn(p, msg.senderPeerSlot, localPlayer);
+        coop::dev::pile_take_probe::NoteWireSpawn(p, msg.senderPeerSlot);   // [dev] a latched read when off
         // Advance the join loading bar; outside a join this is one relaxed atomic load.
         coop::join_progress::NotePropApplied();
         break;
@@ -267,6 +269,7 @@ bool HandleEntityEvent(net::Session& session,
             coop::trash_pile_sync::NotifyWireDestroy(dkey);
         }
         coop::dev::dronesack_drill::NoteWirePropDestroy(p.elementId, p.key.data, p.key.len, msg.senderPeerSlot);
+        coop::dev::pile_take_probe::NoteWireDestroy(p, msg.senderPeerSlot);   // [dev] a latched read when off
         // A spawn waiting for the snapshot bracket's end is dropped by its own eid, or by its key for a key-only destroy.
         coop::props::bracket_position_wait::OnDestroy(p.elementId, p.key);
         remote_prop::OnDestroy(p, localPlayer, msg.senderPeerSlot);

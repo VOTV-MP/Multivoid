@@ -520,6 +520,11 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/pile_defer_drill.cpp
     src/coop/dev/pile_defer_drill_host.cpp
     src/coop/dev/pile_orphan_drill.cpp
+    src/coop/dev/pile_take_probe.cpp
+    src/coop/dev/pile_take_probe_reads.cpp
+    src/coop/dev/pile_take_probe_guest.cpp
+    src/coop/dev/pile_take_probe_brick.cpp
+    src/coop/dev/pile_take_probe_host.cpp
     src/coop/dev/chipscrap_drill.cpp
     src/coop/dev/chipscrap_drill_client.cpp
     src/coop/dev/chipscrap_drill_host.cpp

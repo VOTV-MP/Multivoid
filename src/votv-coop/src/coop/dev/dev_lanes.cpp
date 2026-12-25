@@ -209,6 +209,7 @@
 #include "coop/dev/pile_late_load.h"   // [dev] the late-load seam: one save-loaded clump kept aside until its row defers
 #include "coop/dev/pile_defer_drill.h"  // [dev] a joiner's real pile deferrals counted and their outcome checked, the host comparing poses
 #include "coop/dev/pile_orphan_drill.h"  // [dev] a pile and a clump the host loses after the capture must be gone from the joiner after its sweep
+#include "coop/dev/pile_take_probe.h"  // [dev] what a take from a trash pile does on a guest
 #include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
 #include "coop/dev/content_measure.h"  // [dev] the whiteboard measure drill: the stroke facts a picture lane stands on
@@ -459,6 +460,7 @@ void EndSession() {
     coop::dev::prop_health_drill::OnDisconnect();  // [dev] the health drill's steps start over; a host that damaged a box for a joiner keeps it
     coop::dev::prop_tape_drill::OnDisconnect();  // [dev] the tape drill's steps start over
     coop::dev::prop_act_port_drill::OnDisconnect();  // [dev] the ported families' drill: its walks cancelled, its steps start over
+    coop::dev::pile_take_probe::OnDisconnect();  // [dev] both halves start over; a rejoin's guest takes from other piles
     coop::dev::pd_measure::OnDisconnect();  // [dev] the steps and the words start over
     coop::dev::meadow_selftest::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::lid_drill::OnDisconnect();  // [dev] the PC and the legs belong to one world
@@ -721,6 +723,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::prop_health_drill::Tick(&session);  // [dev] the prop health drill (a latched enum read when off)
     coop::dev::prop_tape_drill::Tick(&session);  // [dev] the tape drill (a latched enum read when off)
     coop::dev::prop_act_port_drill::Tick(&session);  // [dev] the ported families' drill (a latched string read when off)
+    coop::dev::pile_take_probe::Tick(&session);  // [dev] the pile take probe (a latched enum read when off)
     coop::dev::pd_measure::Tick(&session);  // [dev] the host-run hit measure (a latched enum read when off)
     coop::dev::add_component_probe::Tick(&session);  // [dev] the AddComponent seam probe (a latched flag read when off)
     coop::dev::death_seam_census::Tick();  // [dev] every element end the death seam announces (latched read when off)

@@ -53,7 +53,8 @@ enum class Tag : uint16_t {
     kEngineHoles = 36,   // the engine holes drill: the host's go and ack, the guest's leg results
     kPcParts = 37,       // the base computer's loose parts' drill: the step words, the answers and the host's copies
     kStrike = 38,       // the strike drill: the host's points, X then Y then Z as float bits, and both sides' step words
-    kCount = 39,
+    kPileTake = 39,      // the pile take probe: the wall clock of the host's brick spawn, then the brick's element id
+    kCount = 40,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
