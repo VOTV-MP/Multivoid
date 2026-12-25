@@ -25,6 +25,26 @@ namespace R = reflection;
 using Event = uobject_listeners::Event;
 using Found = std::pair<int32_t, void*>;  // slot, object: what was found, answered in slot order
 
+// The unapplied births that are class objects, oldest first: a name no listed class answers is looked for among
+// these, not among every unapplied birth (a level load leaves tens of thousands). Game thread.
+struct ClassBirth {
+    uint64_t number;  // the event's place in the order heard (detail::FirstUnappliedNumber)
+    Event    ev;
+};
+std::vector<ClassBirth> g_classBirths;
+uint64_t g_lookedAt = 0;  // the events numbered below this have been looked at
+
+// Looks once at each unapplied event not looked at yet and keeps the births of class objects. `first` is the
+// number of events[0].
+void KeepNewClassBirths(const Event* events, size_t count, uint64_t first) {
+    // Every class's class derives from the class of classes: a birth is asked that by pointers, with no name read.
+    void* const classOfClasses = detail::ClassOfClasses();
+    for (size_t i = g_lookedAt > first ? static_cast<size_t>(g_lookedAt - first) : 0; i < count; ++i)
+        if (detail::StillBorn(events[i]) && R::IsDescendantOfAny(events[i].cls, &classOfClasses, 1))
+            g_classBirths.push_back(ClassBirth{first + i, events[i]});
+    g_lookedAt = first + count;
+}
+
 void AppendListed(void* found, void* obj, int32_t index) {
     static_cast<std::vector<Found>*>(found)->emplace_back(index, obj);
 }
@@ -63,11 +83,15 @@ void* ListedClassByName(const wchar_t* name, void** loading) {
     if (it == g_classSlotsByName.end()) return nullptr;
     void* best = nullptr;
     size_t bestPos = 0;
-    for (int32_t i : it->second) {
-        void* const obj = ListedTenant(i);
+    for (const NamedSlot& listed : it->second) {
+        void* const obj = ListedTenant(listed.index);
         if (!obj) continue;
+        // The tenant test compares the meta-class, which every Blueprint class shares: a class unloaded, its slot and
+        // address taken by another before the death drains, passes it. The other's name does not.
+        const R::FName& now = R::NameOf(obj);
+        if (now.ComparisonIndex != listed.name.ComparisonIndex || now.Number != listed.name.Number) continue;
         // A class still being loaded is not found yet, as reflection::FindClass answers.
-        if (R::SlotFlags(i) & R::slot_flags::NotYetReadable) {
+        if (R::SlotFlags(listed.index) & R::slot_flags::NotYetReadable) {
             if (loading) *loading = obj;
             continue;
         }
@@ -83,6 +107,12 @@ void* ListedClassByName(const wchar_t* name, void** loading) {
 }
 
 bool StillBorn(const Event& ev) { return ev.created && !IsDeadTenant(ev.obj, ev.index, ev.cls); }
+
+void DropClassBirthsBelow(uint64_t number) {
+    size_t n = 0;
+    while (n < g_classBirths.size() && g_classBirths[n].number < number) ++n;
+    g_classBirths.erase(g_classBirths.begin(), g_classBirths.begin() + static_cast<ptrdiff_t>(n));
+}
 
 // The answers to reflection's finders (reflection::ClassIndex): the tables, plus the births the engine
 // announced and no drain has applied, so that "not there" is true at the instant it is asked. Nothing
@@ -100,15 +130,11 @@ static void* ClassByNameNow(const wchar_t* name, bool loadingToo, bool* sure) {
         *sure = false;
         return nullptr;
     }
-    // Every class's class derives from the class of classes (ClassOf of any of them): a birth is asked that first,
-    // by pointers, and only a class object's name is rendered.
-    void* const classOfClasses = ClassOfClasses();
+    KeepNewClassBirths(births, n, FirstUnappliedNumber());
     // Newest first, so of two unapplied classes of one name the later born answers, as the tables do.
-    for (size_t i = n; i-- > 0;) {
-        const Event& ev = births[i];
-        if (!StillBorn(ev) || !R::IsDescendantOfAny(ev.cls, &classOfClasses, 1) ||
-            !R::NameEquals(R::NameOf(ev.obj), name))
-            continue;
+    for (size_t i = g_classBirths.size(); i-- > 0;) {
+        const Event& ev = g_classBirths[i].ev;
+        if (!StillBorn(ev) || !R::NameEquals(R::NameOf(ev.obj), name)) continue;
         if (!(R::SlotFlags(ev.index) & R::slot_flags::NotYetReadable)) return ev.obj;
         if (!loading) loading = ev.obj;
     }

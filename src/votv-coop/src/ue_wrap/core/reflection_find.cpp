@@ -123,7 +123,10 @@ bool EachOfClass(const wchar_t* className, Visit visit, void* ctx) {
     // A class still being loaded counts: the walk hands out what it has of one.
     void* const cls = index->classByName(className, /*loadingToo=*/true, &sure);
     if (!cls) return sure;
-    return index->eachOf(cls, visit, ctx);
+    if (index->eachOf(cls, visit, ctx)) return true;
+    // Inside a drain the index names the class and does not list its instances: the walk starts with it cached.
+    PrimeClassWalk(className, Fnv1a(className), cls);
+    return false;
 }
 
 // The lowest slot visited: with `name`, of the objects of that name; else of all but the default object.

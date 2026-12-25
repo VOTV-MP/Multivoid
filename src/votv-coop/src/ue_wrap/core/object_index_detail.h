@@ -25,6 +25,12 @@ struct ListedClass {
     void*   obj;
 };
 
+// A class object listed under a name: its slot, and the FName the object had when it was listed.
+struct NamedSlot {
+    int32_t          index;
+    reflection::FName name;
+};
+
 // Whether a slot's tenant is the object an event or an entry names.
 enum class Tenant { Named, Gone, Recycled };
 
@@ -36,10 +42,10 @@ extern std::vector<ListedClass>                                               g_
 extern std::unordered_map<int32_t, size_t>                                    g_classLogPosBySlot;
 extern std::unordered_map<void*, size_t>                                      g_classLogPosByObj;
 extern std::vector<size_t>                                                    g_loadWaiting;
-extern std::unordered_map<std::wstring, std::vector<int32_t>, ClassNameHash, ClassNameEq> g_classSlotsByName;
+extern std::unordered_map<std::wstring, std::vector<NamedSlot>, ClassNameHash, ClassNameEq> g_classSlotsByName;
 extern std::unordered_map<int32_t, std::wstring>                              g_classNameBySlot;
 
-void ListClassNamed(int32_t index, void* classObj, std::wstring key);
+void ListClassNamed(int32_t index, void* classObj, std::wstring key, reflection::FName name);
 void UnlistClassName(int32_t index);
 bool GoneFromSlot(void* held, bool unreachable, void* obj);
 Tenant LiveTenant(void* liveCls, void* cls);
@@ -51,6 +57,10 @@ void NotifyClassUnlisted(void* cls, uint64_t listingId);
 void* ListedTenant(int32_t slot);
 // The class every class's class derives from; null before a meta-class is known.
 void* ClassOfClasses();
+// Events are numbered in the order heard, from boot: the number of the first UnappliedEvents hands out.
+uint64_t FirstUnappliedNumber();
+// A drain applied every event numbered below `number`: the finders forget the class births among them.
+void DropClassBirthsBelow(uint64_t number);
 
 // The class named `name` among the listed ones: the newest listed loaded one, else null with `*loading`
 // (when given) set to one of the name still being loaded, if any.

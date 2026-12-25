@@ -34,7 +34,7 @@ bool RunSelftest() {
 
     ok(ClassListingId(a) == 0 && ClassListingId(b) == 0 && ClassListingId(nullptr) == 0, "unlisted answers 0");
     ok(!ClassListedName(a), "an unlisted class has no name");
-    ListClassNamed(kSlotA, a, name);
+    ListClassNamed(kSlotA, a, name, {});
     const uint64_t first = ClassListingId(a);
     ok(first != 0, "a listed class answers a non-zero id");
     ok(ClassListedName(a) && name == ClassListedName(a) && !ClassListedName(b),
@@ -47,11 +47,11 @@ bool RunSelftest() {
     ok(ClassListingId(a) == 0, "an unlisted class answers 0");
     ok(ClassUnlistVersion() == unlistedAt + 1, "an unlisting moves the unlist number once");
 
-    ListClassNamed(kSlotA, a, name);
+    ListClassNamed(kSlotA, a, name, {});
     const uint64_t second = ClassListingId(a);
     ok(second != 0 && second != first, "listed again at the same address answers a new non-zero id");
 
-    ListClassNamed(kSlotB, b, name);
+    ListClassNamed(kSlotB, b, name, {});
     const uint64_t other = ClassListingId(b);
     ok(other != 0 && other != second, "a second class answers an id of its own");
     UnlistClassName(kSlotB);
@@ -59,7 +59,7 @@ bool RunSelftest() {
 
     // An address listed under a second slot before the first slot's unlisting (a lost death event): the first
     // slot's unlisting leaves the newer listing's by-address entry alone.
-    ListClassNamed(kSlotA2, a, name);
+    ListClassNamed(kSlotA2, a, name, {});
     const uint64_t newer = ClassListingId(a);
     ok(newer != 0 && newer != second, "the same address listed under a second slot answers its newer id");
     UnlistClassName(kSlotA);
@@ -165,9 +165,9 @@ bool RunSelftest() {
 
         base = g_classLog.size();
         ident[0] = a; ident[1] = b; ident[2] = c; ident[3] = d;
-        ListClassNamed(kSlotA, a, name);
-        ListClassNamed(kSlotB, b, name);
-        ListClassNamed(kSlotC, c, name);
+        ListClassNamed(kSlotA, a, name, {});
+        ListClassNamed(kSlotB, b, name, {});
+        ListClassNamed(kSlotC, c, name, {});
         ok(g_loadWaiting.size() == 3 && g_loadWaiting[0] == base && g_loadWaiting[2] == base + 2,
            "three listings wait, by their log positions");
         // a: loaded. b: still loading. c: unlisted before it loaded, which the lookup answers as null.
@@ -188,7 +188,7 @@ bool RunSelftest() {
            "the loading listing is announced when it reads loaded, and the set empties");
 
         // d reads loaded but waits for its drain; the late listener l2 meets a and b, not the unlisted c, not d.
-        ListClassNamed(kSlotD, d, name);
+        ListClassNamed(kSlotD, d, name, {});
         answer[3] = d;
         readsLoaded[3] = true;
         ok(AddListener(l2), "a second load listener is accepted");
@@ -229,7 +229,7 @@ bool RunSelftest() {
         const size_t listenersBefore = g_listeners.size();
 
         ok(AddListener(lu), "a listener with only the unlist callback is accepted");
-        ListClassNamed(kSlotA, a, name);
+        ListClassNamed(kSlotA, a, name, {});
         const uint64_t listed = ClassListingId(a);
         UnlistClassName(kSlotA);
         ok(heard == 1 && heardCls == a && heardId == listed && heardId != 0,
@@ -238,9 +238,9 @@ bool RunSelftest() {
         UnlistClassName(kSlotA);
         ok(heard == 1, "a slot that lists nothing announces nothing");
 
-        ListClassNamed(kSlotA, a, name);
+        ListClassNamed(kSlotA, a, name, {});
         const uint64_t olderId = ClassListingId(a);
-        ListClassNamed(kSlotA2, a, name);
+        ListClassNamed(kSlotA2, a, name, {});
         const uint64_t newerId = ClassListingId(a);
         UnlistClassName(kSlotA);
         ok(heard == 2 && heardId == olderId && heardNow == newerId && olderId != newerId,

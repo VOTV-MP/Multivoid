@@ -48,7 +48,7 @@ std::vector<size_t>                      g_loadWaiting;
 // never by name. Each class object is listed under its short name, hashed and compared without case
 // (as the engine compares names), when it links and dropped when it unlinks: a class loaded with no instance is
 // found as surely as one with many, and a class never loaded answers null in one lookup.
-std::unordered_map<std::wstring, std::vector<int32_t>, ClassNameHash, ClassNameEq> g_classSlotsByName; // name -> class-object slots
+std::unordered_map<std::wstring, std::vector<NamedSlot>, ClassNameHash, ClassNameEq> g_classSlotsByName; // name -> class objects
 std::unordered_map<int32_t, std::wstring>                             g_classNameBySlot;   // the key each listed slot is under
 }  // namespace detail
 
@@ -75,6 +75,8 @@ std::vector<Slot>                        g_slots;
 std::unordered_map<void*, ClassEntry>    g_classes;
 std::vector<Event>                       g_pending;  // events taken from the listeners, not yet applied
 size_t                                   g_pendingHead = 0;
+// The events compaction has removed from the front of g_pending: g_pending[k] is event number g_pendingBase + k.
+uint64_t                                 g_pendingBase = 0;
 // What a drain took and has not applied yet: Backlog(). The pending list itself also holds what a
 // finder moved there to look at (UnappliedEvents), which no drain has taken.
 size_t                                   g_leftByDrain = 0;
@@ -122,10 +124,10 @@ uint64_t g_classUnlistVersion = 0;
 namespace detail {
 
 // List the class object `classObj` in `index` under `key`: the engine-free half of ListClassName.
-void ListClassNamed(int32_t index, void* classObj, std::wstring key) {
+void ListClassNamed(int32_t index, void* classObj, std::wstring key, R::FName name) {
     if (g_classNameBySlot.count(index)) return;   // listed already
     if (key.empty()) return;
-    g_classSlotsByName[key].push_back(index);
+    g_classSlotsByName[key].push_back(NamedSlot{index, name});
     g_classNameBySlot.emplace(index, std::move(key));
     g_classLogPosBySlot[index] = g_classLog.size();
     g_classLogPosByObj[classObj] = g_classLog.size();
@@ -154,7 +156,7 @@ void UnlistClassName(int32_t index) {
     if (it != g_classSlotsByName.end()) {
         auto& v = it->second;
         for (size_t i = 0; i < v.size(); ++i)
-            if (v[i] == index) { v[i] = v.back(); v.pop_back(); break; }
+            if (v[i].index == index) { v[i] = v.back(); v.pop_back(); break; }
         if (v.empty()) g_classSlotsByName.erase(it);
     }
     g_classNameBySlot.erase(k);
@@ -168,7 +170,8 @@ namespace {
 
 void ListClassName(int32_t index, void* classObj) {
     if (g_classNameBySlot.count(index)) return;   // listed already
-    ListClassNamed(index, classObj, R::ToString(R::NameOf(classObj)));
+    const R::FName name = R::NameOf(classObj);
+    ListClassNamed(index, classObj, R::ToString(name), name);
 }
 
 // The meta-class of `cls`, the class of an object just linked. A meta first seen here lists the
@@ -445,12 +448,15 @@ size_t DrainWith(size_t budget) {
         ++applied;
     }
     if (g_pendingHead == g_pending.size()) {
+        g_pendingBase += g_pendingHead;
         g_pending.clear();
         g_pendingHead = 0;
     } else if (g_pendingHead > (g_pending.size() / 2)) {
+        g_pendingBase += g_pendingHead;
         g_pending.erase(g_pending.begin(), g_pending.begin() + static_cast<ptrdiff_t>(g_pendingHead));
         g_pendingHead = 0;
     }
+    DropClassBirthsBelow(FirstUnappliedNumber());
     game_thread::NoteIndexBacklog(-static_cast<int>(applied));
     AnnounceLoaded(&ClassLogAt);
     g_applied += applied;
@@ -612,6 +618,8 @@ void* ListedTenant(int32_t slot) {
 }
 
 void* ClassOfClasses() { return g_metas.empty() ? nullptr : R::ClassOf(g_metas.front()); }
+
+uint64_t FirstUnappliedNumber() { return g_pendingBase + g_pendingHead; }
 
 bool UnappliedEvents(const Event** first, size_t* count) {
     if (g_draining) return false;
