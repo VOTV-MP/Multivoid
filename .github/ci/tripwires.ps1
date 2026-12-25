@@ -40,9 +40,9 @@ $ErrorActionPreference = 'Stop'
 $WireATarget  = 'https://github.com/Re-UE4SS/UEPseudo'
 $WireAControl = 'https://github.com/UE4SS-RE/RE-UE4SS'   # positive transport control (404 vs network-down)
 # wire-b: the newest UE4SS STABLE that existed when the F1 decision was taken
-#         (releases/latest -> v3.0.1 / prerelease=false / 2024-02-14, measured 2026-07-26).
+#         (v3.0.1 then; v4.0.0 of 2026-11-12 since the decision of 2026-12-25, which changed nothing).
 $WireBRepo     = 'UE4SS-RE/RE-UE4SS'
-$WireBBaseline = [version]'3.0.1'
+$WireBBaseline = [version]'4.0.0'
 
 $isDrill = $DrillFired -or $DrillOffline -or $DrillOverdue -or $DrillStableFloor
 $today = Get-Date -Format 'yyyy-MM-dd'
