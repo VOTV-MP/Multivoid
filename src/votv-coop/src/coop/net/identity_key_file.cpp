@@ -7,6 +7,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/mod_data/legacy_note.h"
 #include "coop/net/machine_id.h"
+#include "coop/player_data/player_data_dir.h"  // OwnOnly
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -234,8 +235,8 @@ void Locked(const Places& p, const std::wstring& path, const KeyRead& read, uint
 }
 
 // A new key, sealed at the new place; plain at the old one when the seal cannot be made, which lasts
-// until the old folder is emptied, and the next load that can seal moves it. False: a create-only write
-// found a file there.
+// until the old folder is emptied, and the next load that can seal moves it. A second player has no old
+// place: unsealed, its key lasts the session. False: a create-only write found a file there.
 bool Mint(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyBytes], Resolved& r) {
     r.keyed = peer_identity::RandomBytes(priv, kPrivKeyBytes);
     if (!r.keyed) return true;
@@ -246,6 +247,14 @@ bool Mint(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
         if (WriteKeyFile(r.at, priv, machine, &err, coop::atomic_file::Mode::CreateOnly)) return true;
     }
     if (err == ERROR_ENCRYPTION_FAILED) {
+        if (p.ownOnly) {
+            if (!p.quiet)
+                UE_LOGW("peer_identity: no key can be sealed to this PC, and the second player's folder %ls takes "
+                        "no plain one -- a TEMPORARY identity for this session, nothing written",
+                        FolderOf(p.newFile).c_str());
+            SessionOnly(priv, r, KeyPlace::SavesFolder);
+            return true;
+        }
         r.at = p.oldFile;
         if (WriteKeyFile(r.at, priv, std::string(), &err, coop::atomic_file::Mode::CreateOnly)) return true;
     }
@@ -425,6 +434,13 @@ bool LookAgain(const Places& p, const std::string& machine, uint8_t priv[kPrivKe
 // One pass over the two places (identity_key_file.h Resolve has the order). False: a create-only write
 // lost, and the places are to be read again.
 bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyBytes], Resolved& r) {
+    if (p.newFile.empty() && p.ownOnly) {
+        if (!p.quiet)
+            UE_LOGW("peer_identity: the second player's folder cannot be used -- a TEMPORARY identity for this "
+                    "session, nothing written");
+        SessionOnly(priv, r, KeyPlace::SavesFolder);
+        return true;
+    }
     if (p.newFile.empty()) {
         const OldKey old = ReadOld(p, machine, priv);
         if (old.read.result == ReadResult::Loaded) {
@@ -454,7 +470,7 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
                 UE_LOGW("identity: could not seal the key in %ls to this machine (error %lu) -- it is used "
                         "as it is", p.newFile.c_str(), err);
         }
-        return !now.provisional || p.same || LookAgain(p, machine, priv, r);
+        return !now.provisional || p.same || p.ownOnly || LookAgain(p, machine, priv, r);
     case ReadResult::Denied:
     case ReadResult::OwnerUnread:
     case ReadResult::Others:
@@ -483,7 +499,7 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
     case ReadResult::Missing:
         break;
     }
-    if (p.same) return Mint(p, machine, priv, r);
+    if (p.same || p.ownOnly) return Mint(p, machine, priv, r);
     if (p.oldFile.empty()) {
         if (!p.quiet)
             UE_LOGW("peer_identity: the mod has no folder this session (see the paths line above), so a key "
@@ -709,7 +725,8 @@ Resolved ResolveAt(const Places& p, const std::string& machine, uint8_t priv[kPr
     // Re-applied at every load, so a file an older build wrote, or one copied here from another PC, is
     // tightened at the next boot.
     if (r.outcome == Outcome::Loaded || r.outcome == Outcome::Minted) ApplyKeyFileAcl(r.at);
-    if (!p.same && !p.newFile.empty() && r.outcome == Outcome::Loaded && r.at == p.newFile && !r.provisional)
+    if (!p.same && !p.ownOnly && !p.newFile.empty() && r.outcome == Outcome::Loaded && r.at == p.newFile &&
+        !r.provisional)
         ClearOldCopies(p, machine, priv);
     return r;
 }
@@ -722,8 +739,11 @@ Resolved Resolve(uint8_t priv[kPrivKeyBytes], const std::wstring& dataDir) {
                 "sealed one is left as it is until it reads");
     Places p;
     if (!dataDir.empty()) p.newFile = dataDir + L"\\" + KeyFileName();
-    p.oldFile = KeyFilePath();
-    p.account = AccountKeyFilePath();
+    p.ownOnly = coop::player_data::OwnOnly();
+    if (!p.ownOnly) {
+        p.oldFile = KeyFilePath();
+        p.account = AccountKeyFilePath();
+    }
     const std::wstring modDir = ue_wrap::paths::ModDataDir();
     std::error_code ec;
     p.same = !dataDir.empty() && !modDir.empty() && std::filesystem::equivalent(dataDir, modDir, ec);

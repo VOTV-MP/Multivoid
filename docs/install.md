@@ -238,9 +238,14 @@ running game.)
 - A key file that is not sealed (an earlier build's, or one made while the PC's id could not be read)
   is taken from the saves folder only when it names this PC; any other one there is set aside the same
   way.
-- One Windows account is one player: two installs on one account use the one key beside the saves,
+- One Windows account is one player unless the launch parameter below names a second: two installs on one
+  account use the one key beside the saves,
   which the first one started brought along; a different key in the other install's mod folder stays
-  there unused. A second account is a second player. Where two accounts share one mod folder and
+  there unused. A second account is a second player, and so is a game started with the launch parameter
+  `-multivoid-player=<name>` (1 to 16 Latin letters and digits; a mod manager has launch parameters in
+  its settings): its key, settings, bans, rights and stored inventories (`coop_players`) stand in
+  `multivoid\player-<name>`, start new (the nickname too) and take nothing from the first player's. The saves
+  are shared; what guests carried is kept per player who hosts. Where two accounts share one mod folder and
   Windows will not say whose an older key there is, the second account gets one key of its own and keeps
   it `[?]`. An older key that opens at a later start and is not known to be another account's comes back,
   and the key used meanwhile is kept beside it as `multivoid_identity.key.provisional-<time>` `[?]`.

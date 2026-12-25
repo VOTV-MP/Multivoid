@@ -3995,10 +3995,6 @@ msgstr ""
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr ""
 
-#: src/coop/net/end_reason.cpp
-msgid "This game has the same player identity as the host, so it cannot join as another player. One Windows account is one player: every game started on it has the same identity, whichever folder it is in. To join, play the second game on a second Windows account."
-msgstr ""
-
 #: src/ui/data_folder_dialog.cpp
 #, c-format
 msgid "This install had others, and they are not in use: %s."
@@ -4550,6 +4546,13 @@ msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "You are digging too fast."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid ""
+"You are joining as the same player as the host, so you cannot join. This happens when both games run on one PC: the mod takes them for one player. To join as a second player, add this to this game's launch parameters (a mod manager has them in its settings) and start the game again:\n"
+"-multivoid-player=2\n"
+"The name after = is up to 16 Latin letters and digits."
 msgstr ""
 
 #: src/coop/comms/mute_notice.cpp

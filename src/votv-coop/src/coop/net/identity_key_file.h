@@ -163,6 +163,8 @@ struct Places {
     std::wstring oldFile;  // "" = the mod has no folder
     std::wstring account;  // "" = cannot be named
     bool same = false;     // the player data folder is the mod's own
+    bool ownOnly = false;  // a second player's (coop/player_data/player_data_dir.h): no old place is read, written
+                           // or cleared
     // A selftest's: an answer here stands for a refused open of that file.
     std::function<std::optional<ReadResult>(const std::wstring&)> refused;
     // A selftest's: the owner of the old folder's key ("" = unreadable). Unset, the file is asked.

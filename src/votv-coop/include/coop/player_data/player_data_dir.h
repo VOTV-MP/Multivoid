@@ -18,9 +18,13 @@ enum class State {
     Unusable,  // none could be named, or it cannot be made: nothing of the player's is written there
 };
 
-// Publishes the folder, once: `dir`, created when absent, "" when none could be named. The first call
-// stands.
-void Publish(const std::wstring& dir);
+// Publishes the folder, once: `dir`, created when absent, "" when none could be named. `ownOnly` says that it is a
+// second player's on this PC, named by a launch parameter. The first call stands.
+void Publish(const std::wstring& dir, bool ownOnly = false);
+
+// Any thread. A second player starts with what stands in this folder and nothing else: the key, the settings and the
+// inventories an older build left in the mod's folder are the PC's usual player's, and are neither taken nor removed.
+bool OwnOnly();
 
 // Any thread. `out` is written only on Ready: the folder, without a trailing separator. Unusable before
 // Publish.

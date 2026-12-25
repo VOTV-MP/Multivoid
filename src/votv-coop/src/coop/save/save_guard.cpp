@@ -144,11 +144,14 @@ bool CopySaves(const fs::path& saves, const fs::path& data, const fs::path& into
     if (ec) copy.Lost(saves, ec);
     if (!data.empty()) {
         const fs::path kept = data / L"coop_players";
+        // Where the store stands under SaveGames, so a backup copied back lands on its own player's.
+        const fs::path folder = coop::player_data::kFolderName;
+        const fs::path under = data.parent_path().filename() == folder ? folder / data.filename() : folder;
         std::error_code cec;
         const fs::file_type type = fs::status(kept, cec).type();
         if (type != fs::file_type::not_found) {  // else no player's inventory is stored yet
             if (type == fs::file_type::directory)
-                CopyTree(kept, into / coop::player_data::kFolderName / L"coop_players", copy, cec);
+                CopyTree(kept, into / under / L"coop_players", copy, cec);
             if (cec) copy.Lost(kept, cec);
         }
     }
@@ -173,7 +176,15 @@ void BackupSaveOnSessionStart() {
         return;
     }
 
-    const fs::path backupRoot = src / L"coop_backup";
+    std::wstring data;
+    coop::player_data::Root(data);
+    // A second player's backups stand in its own folder and are pruned there, so they never rotate the first's away.
+    const bool second = coop::player_data::OwnOnly();
+    if (second && data.empty()) {
+        UE_LOGW("save_guard: the second player's folder cannot be used -- no save backup this start");
+        return;
+    }
+    const fs::path backupRoot = (second ? fs::path(data) : src) / L"coop_backup";
     const std::wstring stamp = TimestampNow();
     fs::path dst = backupRoot / (stamp + kPartialSuffix);
     fs::create_directories(dst, ec);
@@ -185,8 +196,6 @@ void BackupSaveOnSessionStart() {
 
     size_t files = 0;
     uintmax_t bytes = 0;
-    std::wstring data;
-    coop::player_data::Root(data);
     const bool whole = CopySaves(src, data, dst, files, bytes);
     if (whole) {
         fs::rename(dst, backupRoot / stamp, ec);

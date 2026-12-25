@@ -248,6 +248,25 @@ bool RunPlacesSelftestBody() {
         check(seeded && c.last.outcome == Outcome::Temporary && c.last.where == peer_identity::KeyPlace::SavesFolder,
               "a locked key beside the saves is not named as that one");
     }
+    {
+        Case c = Make(scratch, L"second-player");
+        const bool seeded = Seed(c.at.oldFile, theirs) && Seed(c.at.account, own);
+        const std::wstring folderKey = c.at.oldFile, accountKey = c.at.account;
+        c.at.ownOnly = true;
+        c.at.oldFile.clear();  // as Resolve leaves them for a second player
+        c.at.account.clear();
+        Key unsealed;
+        const Resolved bare = ResolveAt(c.at, std::string(), unsealed.bytes);  // no machine id
+        check(bare.keyed && bare.outcome == Outcome::Temporary && bare.where == peer_identity::KeyPlace::SavesFolder &&
+                  !There(c.at.newFile),
+              "a second player with no seal is not temporary under its own folder, or something was written");
+        const Key first = c.Load();
+        const bool minted = c.last.outcome == Outcome::Minted && !c.last.provisional;
+        const Key second = c.Load();
+        check(seeded && minted && c.last.outcome == Outcome::Loaded && first == second && !(first == theirs) &&
+                  !(first == own) && Holds(folderKey, theirs, false) && Holds(accountKey, own, false),
+              "a second player of this PC takes or removes a key of the mod's folder");
+    }
     std::error_code ec;
     fs::remove_all(scratch, ec);
     if (pass == total) UE_LOGI("identity places selftest: ALL PASS (%d checks)", total);

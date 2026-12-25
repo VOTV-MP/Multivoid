@@ -3066,9 +3066,6 @@ msgstr "[[This copy of the mod carries no signature of a Multivoid release. A bu
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "[[This event can wreck a save, so only a Ctrl combination can be bound to it.]]"
 
-msgid "This game has the same player identity as the host, so it cannot join as another player. One Windows account is one player: every game started on it has the same identity, whichever folder it is in. To join, play the second game on a second Windows account."
-msgstr "[[This game has the same player identity as the host, so it cannot join as another player. One Windows account is one player: every game started on it has the same identity, whichever folder it is in. To join, play the second game on a second Windows account.]]"
-
 #, c-format
 msgid "This install had others, and they are not in use: %s."
 msgstr "[[This install had others, and they are not in use: %s.]]"
@@ -3491,6 +3488,15 @@ msgstr "[[You are banned from this server.]]"
 
 msgid "You are digging too fast."
 msgstr "[[You are digging too fast.]]"
+
+msgid ""
+"You are joining as the same player as the host, so you cannot join. This happens when both games run on one PC: the mod takes them for one player. To join as a second player, add this to this game's launch parameters (a mod manager has them in its settings) and start the game again:\n"
+"-multivoid-player=2\n"
+"The name after = is up to 16 Latin letters and digits."
+msgstr ""
+"[[You are joining as the same player as the host, so you cannot join. This happens when both games run on one PC: the mod takes them for one player. To join as a second player, add this to this game's launch parameters (a mod manager has them in its settings) and start the game again:\n"
+"-multivoid-player=2\n"
+"The name after = is up to 16 Latin letters and digits.]]"
 
 #, c-format
 msgid "You are muted for %1$s: %2$s"

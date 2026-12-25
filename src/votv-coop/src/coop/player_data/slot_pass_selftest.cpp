@@ -1,9 +1,11 @@
 // coop/player_data/slot_pass_selftest.cpp -- the boot selftest of the pass (coop/player_data/slot_pass.h):
 // on scratch folders of made-up files, with a latch and lock names of its own. A second drive is stood in
-// for by a seam that refuses the first rename the way Windows does across drives.
+// for by a seam that refuses the first rename the way Windows does across drives. The launch parameter that
+// names a second player (coop/player_data/folder_settle.h) is judged here too, on made-up command lines.
 
 #include "coop/player_data/slot_pass.h"
 
+#include "coop/player_data/folder_settle.h"
 #include "coop/player_data/scratch_tree.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
@@ -182,6 +184,28 @@ bool RunPassSelftest() {
         const bool oldOnly = RootRule(old, there, &IsMadeUpProfile) == old;
         Put(there / L"a.json", "p");
         check(neither && oldOnly && RootRule(old, there, &IsMadeUpProfile) == there, "the root rule");
+    }
+    {
+        const auto named = [](const wchar_t* line, const wchar_t* want, bool wantRefused = false) {
+            bool refused = !wantRefused;
+            return PlayerNameIn(line, refused) == want && refused == wantRefused;
+        };
+        check(named(LR"("C:\g\VotV.exe" "--mod-dir" "C:/m" -multivoid-player=2)", L"2") &&
+                  named(LR"(VotV.exe "-Multivoid-Player=Two" -x)", L"two") &&
+                  named(LR"(VotV.exe -multivoid-player="b7")", L"b7"),
+              "a launch parameter names the player");
+        check(named(L"VotV.exe -windowed", L"") && named(L"VotV.exe -multivoid-players=2", L"") &&
+                  named(L"VotV.exe C:/a-multivoid-player=2", L""),
+              "another parameter names nobody");
+        check(named(L"VotV.exe -multivoid-player", L"", true) && named(L"VotV.exe -multivoid-player= -x", L"", true) &&
+                  named(LR"(VotV.exe -multivoid-player=..\a)", L"", true) &&
+                  named(L"VotV.exe -multivoid-player=a.b", L"", true) &&
+                  named(L"VotV.exe -multivoid-player=12345678901234567", L"", true),
+              "a name that is no plain word is refused");
+        check(named(LR"(VotV.exe -multivoid-player="my friend" -x)", L"", true) &&
+                  named(LR"(VotV.exe "-multivoid-player=player one")", L"", true) &&
+                  named(LR"(VotV.exe -multivoid-player="player two)", L"", true),
+              "a quoted name with a space is refused, not cut at the space");
     }
     fs::remove_all(scratch, ec);
     if (passed == total) UE_LOGI("player_data selftest: ALL PASS (%d checks)", total);

@@ -4027,10 +4027,6 @@ msgstr "У этой сборки нет подписи релиза Multivoid. �
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "Это событие может испортить сохранение, поэтому ему можно назначить только сочетание с Ctrl."
 
-#: src/coop/net/end_reason.cpp
-msgid "This game has the same player identity as the host, so it cannot join as another player. One Windows account is one player: every game started on it has the same identity, whichever folder it is in. To join, play the second game on a second Windows account."
-msgstr "У этой игры та же личность игрока, что и у хоста, поэтому она не может войти как другой игрок. Одна учётная запись Windows — это один игрок: у всех игр, запущенных в ней, одна личность, из какой бы папки они ни запускались. Чтобы войти, играйте во вторую игру под другой учётной записью Windows."
-
 #: src/ui/data_folder_dialog.cpp
 #, c-format
 msgid "This install had others, and they are not in use: %s."
@@ -4588,6 +4584,16 @@ msgstr "Вы забанены на этом сервере."
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "You are digging too fast."
 msgstr "Вы копаете слишком быстро."
+
+#: src/coop/net/end_reason.cpp
+msgid ""
+"You are joining as the same player as the host, so you cannot join. This happens when both games run on one PC: the mod takes them for one player. To join as a second player, add this to this game's launch parameters (a mod manager has them in its settings) and start the game again:\n"
+"-multivoid-player=2\n"
+"The name after = is up to 16 Latin letters and digits."
+msgstr ""
+"Вы входите под тем же игроком, что и хост, поэтому войти нельзя. Так бывает, когда обе игры запущены на одном ПК: мод считает их одним игроком. Чтобы войти вторым игроком, добавьте в параметры запуска этой игры (в менеджере модов они находятся в настройках) строку ниже и запустите игру снова:\n"
+"-multivoid-player=2\n"
+"Имя после знака =: до 16 латинских букв и цифр."
 
 #: src/coop/comms/mute_notice.cpp
 #, c-format

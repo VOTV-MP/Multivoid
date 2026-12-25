@@ -433,7 +433,7 @@ and tried again; across drives the source waits as `<save>.moved` for a later st
 A kept folder lies in `SaveGames\multivoid\coop_players` (one that could not be put there stays in `Mods\Multivoid\coop_players`, which the next mod update empties): to use it, close the game, rename the save's folder there to `<save>.old` and the kept one to `<save>`.
 Two games cannot start hosting the same save; a save written under another save's name while that one is hosted elsewhere replaces it, as in the game itself. The identity a set is filed under (`coop/player_data` for the sets) is a key in the game's `SaveGames\multivoid`, sealed to the
 Windows install: a sent folder is useless on another PC (a running program is not stopped), and one account is one player, two installs included, the first started
-bringing its key `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a drop is on the props lane.
+bringing its key, unless the launch parameter `-multivoid-player=<name>` names a second, whose key and stored inventories are its own `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a drop is on the props lane.
 
 With the host's rule `net.hunger_shared` (Slower hunger in larger groups; off by default) each player's hunger runs at
 players^-0.44 of the game's rate, 74% for two and 54% for four, written on each peer's own player through the game's own

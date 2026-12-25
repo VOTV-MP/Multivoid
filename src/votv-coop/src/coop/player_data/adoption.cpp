@@ -469,13 +469,13 @@ Table Adopt(const std::wstring& modDir, const std::wstring& dataDir, HashFn hash
     }
     table.data = dataDir;
     std::error_code ec;
-    if (modDir.empty()) return table;
-    table.oneFolder = fs::equivalent(modDir, dataDir, ec);
+    table.oneFolder = !modDir.empty() && fs::equivalent(modDir, dataDir, ec);
     if (table.oneFolder) return table;
     table.pending.readOnly = !Writable(dataDir);
     if (table.pending.readOnly && !quiet)
         UE_LOGW("data_home: %ls can be read and not written -- what is in it is used, and changes are not saved",
                 dataDir.c_str());
+    if (modDir.empty()) return table;
     SweepHalfCopies(dataDir);
     SweepHalfCopies(fs::path(dataDir) / kServersUnit);
     for (const wchar_t* unit : {kIniUnit, kContentServersUnit, kSeenPlayersUnit})

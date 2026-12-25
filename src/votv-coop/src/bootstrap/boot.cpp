@@ -220,7 +220,8 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
     {
         std::wstring data;  // stays "" when the folder cannot be used
         coop::player_data::Root(data);
-        coop::data_home::Settle(coop::dev::data_drill::SkipsTakingOver() ? std::wstring() : ue_wrap::paths::ModDataDir(),
+        const bool takesNothing = coop::player_data::OwnOnly() || coop::dev::data_drill::SkipsTakingOver();
+        coop::data_home::Settle(takesNothing ? std::wstring() : ue_wrap::paths::ModDataDir(),
                                 data, &coop::net::Sha256, coop::net::machine_id::Binding(),
                                 !coop::dev::data_drill::SkipsSealJudging());
     }

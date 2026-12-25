@@ -102,16 +102,17 @@ bool OneComponent(const std::wstring& slot) {
            slot.find_first_of(L"\\/:*?\"<>|") == std::wstring::npos;
 }
 
-// The folder of slots an older build wrote in the mod's folder, empty when there is no such folder.
-fs::path OldPlace() {
-    const std::wstring base = ue_wrap::paths::ModDataDir();
-    return base.empty() ? fs::path() : fs::path(base) / kFolder;
-}
-
-// The one in the player data folder, empty while that folder cannot be used.
+// The folder of slots in the player data folder, empty while that folder cannot be used.
 fs::path NewPlace() {
     std::wstring root;
     return coop::player_data::Root(root) == coop::player_data::State::Ready ? fs::path(root) / kFolder : fs::path();
+}
+
+// The one an older build wrote in the mod's folder, empty with no such folder. A second player of this PC has one place.
+fs::path OldPlace() {
+    if (coop::player_data::OwnOnly()) return NewPlace();
+    const std::wstring base = ue_wrap::paths::ModDataDir();
+    return base.empty() ? fs::path() : fs::path(base) / kFolder;
 }
 
 // The folder of one slot's set, by the root rule (coop/player_data/slot_move.h); empty if a piece is missing.

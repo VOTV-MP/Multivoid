@@ -105,7 +105,7 @@ constexpr Row kRows[] = {
     {EndReason::WorldNotSent,            {"MV-H38", L10N_MARK("The host could not send its world to this machine.")}},
     {EndReason::MalformedPicture,        {"MV-H39", L10N_MARK("This machine sent the host pictures an honest sender never makes.")}},
     {EndReason::MalformedJoin,           {"MV-H40", L10N_MARK("Your game sent join data this server could not read. Make sure you both run the same Multivoid build.")}},
-    {EndReason::HostsOwnIdentity,        {"MV-H41", L10N_MARK("This game has the same player identity as the host, so it cannot join as another player. One Windows account is one player: every game started on it has the same identity, whichever folder it is in. To join, play the second game on a second Windows account.")}},
+    {EndReason::HostsOwnIdentity,        {"MV-H41", L10N_MARK("You are joining as the same player as the host, so you cannot join. This happens when both games run on one PC: the mod takes them for one player. To join as a second player, add this to this game's launch parameters (a mod manager has them in its settings) and start the game again:\n-multivoid-player=2\nThe name after = is up to 16 Latin letters and digits.")}},
     {EndReason::WispThrewYouOut,         {"MV-H42", L10N_MARK("A wisp threw you out of the game. You can join again.")}},
     {EndReason::HostWispQuit,            {"MV-H43", L10N_MARK("A wisp closed the host's game.")}},
     // T -- the transport decided

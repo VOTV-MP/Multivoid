@@ -46,7 +46,49 @@ bool SameFolder(const fs::path& a, const fs::path& b) {
     return fs::equivalent(a, b, ec) && !ec;
 }
 
+// The folder a second game was given by its launch parameter, inside `base`; without one `base` itself, `second` false.
+std::wstring ForPlayer(const std::wstring& base, bool& second) {
+    bool refused = false;
+    const std::wstring name = PlayerNameIn(::GetCommandLineW(), refused);
+    if (refused)
+        UE_LOGW("player_data: -multivoid-player needs a name of 1 to 16 Latin letters and digits -- it is not used, and "
+                "this game is the PC's usual player");
+    second = !name.empty();
+    return name.empty() || base.empty() ? base : base + L"\\player-" + name;
+}
+
 }  // namespace
+
+std::wstring PlayerNameIn(std::wstring_view commandLine, bool& refused) {
+    constexpr std::wstring_view kSwitch = L"-multivoid-player";
+    constexpr size_t kMaxName = 16;
+    refused = false;
+    const auto isBreak = [](wchar_t c) { return c == L' ' || c == L'\t' || c == L'"'; };
+    for (size_t at = 0; at + kSwitch.size() <= commandLine.size(); ++at) {
+        if (at != 0 && !isBreak(commandLine[at - 1])) continue;
+        if (::_wcsnicmp(commandLine.data() + at, kSwitch.data(), kSwitch.size()) != 0) continue;
+        std::wstring_view rest = commandLine.substr(at + kSwitch.size());
+        if (!rest.empty() && rest.front() != L'=' && !isBreak(rest.front())) continue;   // a longer switch
+        // A quoted value, or one in a quoted argument, runs to the closing quote and is judged whole.
+        bool quoted = at != 0 && commandLine[at - 1] == L'"';
+        if (!rest.empty() && rest.front() == L'=') rest.remove_prefix(1);
+        if (!rest.empty() && rest.front() == L'"') {
+            quoted = true;
+            rest.remove_prefix(1);
+        }
+        size_t len = 0;
+        while (len < rest.size() && (quoted ? rest[len] != L'"' : !isBreak(rest[len]))) ++len;
+        std::wstring name(rest.substr(0, len));
+        bool good = !name.empty() && name.size() <= kMaxName;
+        for (wchar_t& c : name) {
+            if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c - L'A' + L'a');
+            good = good && ((c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9'));
+        }
+        refused = !good;
+        return good ? name : std::wstring();
+    }
+    return {};
+}
 
 std::wstring ComputedFolder() {
     std::wstring base = LocalAppData();
@@ -57,14 +99,15 @@ std::wstring ComputedFolder() {
 
 void SettleFolder() {
     std::wstring dir = Variable(L"VOTVCOOP_PLAYER_DATA_DIR");
+    bool second = false;
     // The data drill presses "take them" and gives rights: with no folder of its own named it gets none, and does not
     // run (coop/dev/data_drill.cpp).
     const std::wstring drill = Variable(L"VOTVCOOP_DATA_DRILL");
     const bool strayDrill = dir.empty() && !drill.empty() && drill != L"off" &&
                             Variable(L"VOTVCOOP_LOCALAPPDATA_DRILL").empty();
     if (strayDrill) UE_LOGW("player_data: the data drill names no folder -- none is opened");
-    else if (dir.empty()) dir = ComputedFolder();
-    Publish(dir);
+    else if (dir.empty()) dir = ForPlayer(ComputedFolder(), second);
+    Publish(dir, second);
 }
 
 void CompareWithEngine(const std::wstring& engineSaveGamesDir) {

@@ -4001,10 +4001,6 @@ msgstr "该玩家的模组没有 Multivoid 正式版的签名，自行编译的�
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
-#: src/coop/net/end_reason.cpp
-msgid "This game has the same player identity as the host, so it cannot join as another player. One Windows account is one player: every game started on it has the same identity, whichever folder it is in. To join, play the second game on a second Windows account."
-msgstr "本游戏的玩家身份与房主相同，因此无法作为另一名玩家加入。一个 Windows 账户就是一名玩家：在该账户上启动的每个游戏身份都相同，无论游戏放在哪个文件夹。要加入，请在第二个 Windows 账户上运行第二个游戏。"
-
 #: src/ui/data_folder_dialog.cpp
 #, c-format
 msgid "This install had others, and they are not in use: %s."
@@ -4562,6 +4558,13 @@ msgstr "你已被这个服务器封禁。"
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "You are digging too fast."
 msgstr "你挖得太快了。"
+
+#: src/coop/net/end_reason.cpp
+msgid ""
+"You are joining as the same player as the host, so you cannot join. This happens when both games run on one PC: the mod takes them for one player. To join as a second player, add this to this game's launch parameters (a mod manager has them in its settings) and start the game again:\n"
+"-multivoid-player=2\n"
+"The name after = is up to 16 Latin letters and digits."
+msgstr ""
 
 #: src/coop/comms/mute_notice.cpp
 #, c-format
