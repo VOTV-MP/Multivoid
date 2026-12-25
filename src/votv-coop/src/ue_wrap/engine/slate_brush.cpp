@@ -20,8 +20,9 @@ namespace {
 namespace R = reflection;
 namespace P = profile;
 
-// ESlateBrushDrawType::Box, ESlateBrushImageType::FullColor.
+// ESlateBrushDrawType::Box and ::Image, ESlateBrushImageType::FullColor.
 constexpr uint8_t kDrawBox = 1;
+constexpr uint8_t kDrawImage = 3;
 constexpr uint8_t kImageFullColor = 1;
 
 struct Asset {
@@ -62,6 +63,8 @@ struct Layout {
     int32_t imageBrush = -1, brushSize = 0;
     int32_t imageSize = -1, margin = -1, tint = -1, tintColor = -1, resource = -1, resourceName = -1, drawAs = -1,
             imageType = -1;
+    // FSlateBrush::UVRegion and the members of its FBox2D; -1 leaves only the cell brush unbuildable.
+    int32_t uvRegion = -1, uvMin = -1, uvMax = -1, uvValid = -1;
     // UButton::WidgetStyle and the members of FButtonStyle.
     int32_t buttonStyle = -1, styleSize = 0;
     int32_t brushAt[4] = {-1, -1, -1, -1};   // Normal, Hovered, Pressed, Disabled
@@ -99,6 +102,12 @@ bool Resolve() {
     l.resourceName = R::FindPropertyOffset(brush, L"ResourceName");
     l.drawAs = R::FindPropertyOffset(brush, L"DrawAs");
     l.imageType = R::FindPropertyOffset(brush, L"ImageType");
+    l.uvRegion = R::FindPropertyOffset(brush, L"UVRegion");
+    if (void* const box = R::PropertyInnerStruct(brush, L"UVRegion")) {
+        l.uvMin = R::FindPropertyOffset(box, L"Min");
+        l.uvMax = R::FindPropertyOffset(box, L"Max");
+        l.uvValid = R::FindPropertyOffset(box, L"bIsValid");
+    }
     l.buttonStyle = R::FindPropertyOffset(button, L"WidgetStyle");
     l.styleSize = R::StructSize(style);
     static const wchar_t* const kBrushNames[4] = {L"Normal", L"Hovered", L"Pressed", L"Disabled"};
@@ -185,6 +194,24 @@ bool SetImageBox(void* image, void* material, const FLinearColor& tint, float ma
     std::vector<uint8_t> blob;
     if (!CopyOut(image, l.imageBrush, l.brushSize, blob)) return false;
     WriteBox(blob, 0, material, tint, margin);
+    return Apply(image, l.setBrushFn, L"InBrush", blob, "UImage::SetBrush");
+}
+
+bool SetImageCell(void* image, void* texture, float u0, float v0, float u1, float v1, float px) {
+    if (!image || !texture || !Resolve()) return false;
+    const Layout& l = g_layout;
+    if (l.uvRegion < 0 || l.uvMin < 0 || l.uvMax < 0 || l.uvValid < 0) return false;
+    std::vector<uint8_t> blob;
+    if (!CopyOut(image, l.imageBrush, l.brushSize, blob)) return false;
+    // The box writer sets the resource, the tint and the margin; the cell takes its own draw type, size and region after it.
+    WriteBox(blob, 0, texture, FLinearColor{1.f, 1.f, 1.f, 1.f}, 0.f);
+    blob[l.drawAs] = kDrawImage;
+    const float size[2] = {px, px};
+    std::memcpy(blob.data() + l.imageSize, size, sizeof(size));
+    const float min[2] = {u0, v0}, max[2] = {u1, v1};
+    std::memcpy(blob.data() + l.uvRegion + l.uvMin, min, sizeof(min));
+    std::memcpy(blob.data() + l.uvRegion + l.uvMax, max, sizeof(max));
+    blob[l.uvRegion + l.uvValid] = 1;
     return Apply(image, l.setBrushFn, L"InBrush", blob, "UImage::SetBrush");
 }
 

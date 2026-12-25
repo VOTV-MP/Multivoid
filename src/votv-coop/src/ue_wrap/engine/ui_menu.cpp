@@ -93,6 +93,22 @@ void* PauseMenu() {
     return IsPauseInstance(menu) ? menu : nullptr;
 }
 
+bool PauseMenuUp() {
+    void* const menu = PauseMenu();
+    if (!menu) return false;
+    // One class, one layout: looked up once, a miss latched.
+    static int32_t s_off = -1;
+    static bool s_tried = false;
+    if (!s_tried) {
+        s_tried = true;
+        s_off = R::FindPropertyOffset(R::ClassOf(menu), L"Visibility");
+        if (s_off < 0) UE_LOGW("ui_menu: the menu widget has no Visibility field -- the pause menu reads as down");
+    }
+    if (s_off < 0) return false;
+    const uint8_t vis = *(reinterpret_cast<const uint8_t*>(menu) + s_off);
+    return vis != 1 && vis != 2;   // not Collapsed, not Hidden
+}
+
 const char* MainPageBlocker(void* menu) {
     if (!menu) return "there is no menu";
     // A key press's read, so the fields are looked up each time.

@@ -1,6 +1,6 @@
 // ue_wrap/engine/slate_brush.h -- an FSlateBrush and an FButtonStyle built from the game's own material and sound
 // assets, with no donor widget: the look of the game's ui_mess message box (a 9-slice frame, fill and button, the
-// click and rollover sounds) for a widget tree we build ourselves.
+// click and rollover sounds) for a widget tree we build ourselves; and a brush that shows one cell of a texture.
 //
 // Engine-wrapper layer (principle 7): no coop state. Every struct size and member offset is read from the live
 // reflection (UImage::Brush, UButton::WidgetStyle and the structs they hold), never from a hand-written table; the
@@ -32,6 +32,11 @@ bool LoadArt(Art& out);
 // False, said in the log, when the reflected layout is not what this was written against or the dispatch failed.
 bool SetImageBox(void* image, void* material, const FLinearColor& tint = FLinearColor{1.f, 1.f, 1.f, 1.f},
                  float margin = 0.5f);
+
+// UImage::SetBrush with an Image brush showing one cell of `texture`, `px` square: the UV rectangle (u0, v0) to (u1, v1)
+// of it, written in the brush's own UVRegion, which the engine draws when it is valid. A texture blends as it stands, unlike
+// a masked material. Same refusals as SetImageBox.
+bool SetImageCell(void* image, void* texture, float u0, float v0, float u1, float v1, float px);
 
 // How a button is dressed: one face material in the four states (Normal as authored, Hovered and Pressed tinted down,
 // Disabled as Pressed), no padding, the two sounds.

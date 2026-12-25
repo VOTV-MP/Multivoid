@@ -26,6 +26,7 @@ void* Texture(Icon icon) {
         {L"/Game/textures/ui/icon_stamina.icon_stamina"},
         {L"/Game/textures/ui/camSound.camSound"},
         {L"/Game/textures/ui/camSoundNo.camSoundNo"},
+        {L"/Game/textures/ui/emojiSheet.emojiSheet"},
     };
     IconSlot& s = sSlots[static_cast<int>(icon)];
     if (void* const live = s.ref.Get()) return live;

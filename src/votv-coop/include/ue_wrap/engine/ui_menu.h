@@ -47,6 +47,11 @@ bool IsPauseInstance(void* menu);
 // the field holds the main menu. Same null cases otherwise.
 void* PauseMenu();
 
+// Whether the pause menu is up: the widget's own Visibility field is neither Collapsed (1) nor Hidden (2), which is what
+// the game asks of it. A field read, for a caller on every tick; umg::WidgetVisibility is a call into the engine. False with
+// no pause menu (the main menu, no world).
+bool PauseMenuUp();
+
 // Whether `menu`, the main menu, shows its bare first page: `switcher_widgets` on index 0, the page the game's own
 // Escape and Back return to (every other index is one of its screens, or one of a mod's), with none of its dialogs over
 // it (umg_mess, umg_exitConfirm, umg_resetSave, collapsed until raised). Null when bare, else what stands in the way, in
