@@ -2,7 +2,6 @@
 
 #include "coop/save/save_guard.h"
 
-#include "coop/player_data/player_data_dir.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/save_browser.h"
 
@@ -116,12 +115,11 @@ std::vector<std::wstring> ToPrune(std::vector<std::wstring> names) {
     return gone;
 }
 
-bool CopySaves(const fs::path& saves, const fs::path& data, const fs::path& into, size_t& files, uintmax_t& bytes,
-               bool quiet) {
-    // Every top-level entry EXCEPT coop_backup itself (never recurse into our own
-    // backups) and the mod's data folder, which holds settings, bans and rights. Covers <slot>.sav,
-    // data.sav, b_*.sav, and the _bin\ asset dir. Best-effort per entry: a single failed copy warns
-    // but does not abort the rest -- a partial backup still beats none.
+bool CopySaves(const fs::path& saves, const fs::path& into, size_t& files, uintmax_t& bytes, bool quiet) {
+    // Every top-level entry EXCEPT coop_backup itself (never recurse into our own backups) and a
+    // `multivoid` folder, which build 397 left in SaveGames and which holds the password and the bans.
+    // Covers <slot>.sav, data.sav, b_*.sav, and the _bin\ asset dir. Best-effort per entry: a single
+    // failed copy warns but does not abort the rest -- a partial backup still beats none.
     Copy copy{quiet};
     std::error_code ec;
     for (auto it = fs::directory_iterator(saves, ec);
@@ -129,9 +127,7 @@ bool CopySaves(const fs::path& saves, const fs::path& data, const fs::path& into
         const fs::path p = it->path();
         if (p.filename() == L"coop_backup") continue;
         std::error_code cec;
-        if (::_wcsicmp(p.filename().c_str(), coop::player_data::kFolderName) == 0) continue;
-        if (!data.empty() && fs::equivalent(p, data, cec)) continue;
-        cec.clear();
+        if (::_wcsicmp(p.filename().c_str(), L"multivoid") == 0) continue;
         if (it->is_directory(cec)) {
             CopyTree(p, into / p.filename(), copy, cec);
         } else if (it->is_regular_file(cec) && !IsKeyFile(p)) {
@@ -142,19 +138,6 @@ bool CopySaves(const fs::path& saves, const fs::path& data, const fs::path& into
         if (cec) copy.Lost(p, cec);
     }
     if (ec) copy.Lost(saves, ec);
-    if (!data.empty()) {
-        const fs::path kept = data / L"coop_players";
-        // Where the store stands under SaveGames, so a backup copied back lands on its own player's.
-        const fs::path folder = coop::player_data::kFolderName;
-        const fs::path under = data.parent_path().filename() == folder ? folder / data.filename() : folder;
-        std::error_code cec;
-        const fs::file_type type = fs::status(kept, cec).type();
-        if (type != fs::file_type::not_found) {  // else no player's inventory is stored yet
-            if (type == fs::file_type::directory)
-                CopyTree(kept, into / under / L"coop_players", copy, cec);
-            if (cec) copy.Lost(kept, cec);
-        }
-    }
     return copy.whole;
 }
 
@@ -176,15 +159,7 @@ void BackupSaveOnSessionStart() {
         return;
     }
 
-    std::wstring data;
-    coop::player_data::Root(data);
-    // A second player's backups stand in its own folder and are pruned there, so they never rotate the first's away.
-    const bool second = coop::player_data::OwnOnly();
-    if (second && data.empty()) {
-        UE_LOGW("save_guard: the second player's folder cannot be used -- no save backup this start");
-        return;
-    }
-    const fs::path backupRoot = (second ? fs::path(data) : src) / L"coop_backup";
+    const fs::path backupRoot = src / L"coop_backup";
     const std::wstring stamp = TimestampNow();
     fs::path dst = backupRoot / (stamp + kPartialSuffix);
     fs::create_directories(dst, ec);
@@ -196,7 +171,7 @@ void BackupSaveOnSessionStart() {
 
     size_t files = 0;
     uintmax_t bytes = 0;
-    const bool whole = CopySaves(src, data, dst, files, bytes);
+    const bool whole = CopySaves(src, dst, files, bytes);
     if (whole) {
         fs::rename(dst, backupRoot / stamp, ec);
         if (!ec) dst = backupRoot / stamp;
