@@ -20,6 +20,7 @@
 #include "coop/element/world_actor.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/props/prop_echo_suppress.h"  // ScopedMirrorSpawn: the guest's birth rule lets it through
 #include "coop/world/ufo_sync.h"  // a UFO copy flies again; one the host ends gives back its event
 #include "coop/world/cookier_sync.h"
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers: the mothership's tick, its event given back
@@ -182,9 +183,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     // identity source instead of hunting for a row that does not exist yet.
     coop::world_actor_sync::MaterializeScope materializeScope(payload.elementId);
 
-    // Bypass our own client interceptor for this spawn, then deferred-begin and finish-spawn the
-    // mirror.
-    D::SetIncomingClass(actorClass);
+    // Deferred-begin and finish-spawn the mirror.
     constexpr uint8_t kAlwaysSpawn = 1;
     void* spawned = nullptr;
     {
@@ -192,7 +191,6 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
         if (!begin.valid()) {
             UE_LOGE("world-actor[client OnSpawn]: ParamFrame(BeginDeferred) invalid -- dropping eid=%u",
                     payload.elementId);
-            D::ClearIncomingClass();
             return;
         }
         begin.Set<void*>(L"WorldContextObject", worldCtx);
@@ -200,18 +198,19 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
         begin.SetRaw(L"SpawnTransform", &xform, sizeof(xform));
         begin.Set<uint8_t>(L"CollisionHandlingOverride", kAlwaysSpawn);
         begin.Set<void*>(L"Owner", nullptr);
+        // Our own mirror: the guest's birth rule (coop/world/shared_births) lets this spawn through. Around the begin
+        // alone, so what the mirror's begin play bears is still judged.
+        const coop::prop_echo_suppress::ScopedMirrorSpawn mirror;
         if (!Call(sp.gsCdo, begin)) {
             UE_LOGE("world-actor[client OnSpawn]: BeginDeferred call failed for '%ls' eid=%u",
                     classW.c_str(), payload.elementId);
-            D::ClearIncomingClass();
             return;
         }
         spawned = begin.Get<void*>(L"ReturnValue");
     }
     if (!spawned) {
-        UE_LOGE("world-actor[client OnSpawn]: BeginDeferred returned null for '%ls' eid=%u (suppressor "
-                "swallowed it?)", classW.c_str(), payload.elementId);
-        D::ClearIncomingClass();
+        UE_LOGE("world-actor[client OnSpawn]: BeginDeferred returned null for '%ls' eid=%u (the birth rule "
+                "refused it?)", classW.c_str(), payload.elementId);
         return;
     }
     // The actor exists and its mirror row does not: publish it into the open window so a consumer

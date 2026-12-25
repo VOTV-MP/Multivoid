@@ -1,13 +1,11 @@
 // coop/world/world_actor_sync.cpp -- see coop/world/world_actor_sync.h. The host-authoritative
-// mirror of the non-character event actors (the saucers, the mothership, the ariral ships, the
-// sky UFO, the jellyfish, the firetank): the host PRE and POST observers, the client suppress
-// interceptor and the lifecycle in one TU, with the client receiver in world_actor_mirror.cpp;
-// the host and client paths share the module-resolved UFunction pointers. Identity is the
-// class name, matched with NameEquals against the allowlist, not a resolved UClass set: event
-// classes load lazily when their event approaches, so gating the interceptor on resolution
-// would never arm it and a per-tick re-resolve would race the spawn, while a class's FName is
-// readable the instant it exists. Leaf names, exactly; a subclass that surfaces is curated
-// into the allowlist.
+// mirror of the non-character event actors (the saucers, the mothership, the jellyfish): the
+// class list, the host enrolment, the destroy observer, the pose stream and the lifecycle in one
+// TU, with the client receiver in world_actor_mirror.cpp; the host and client paths share the
+// module-resolved UFunction pointers. Identity is the class name, compared with the list as
+// FNames, not a resolved UClass set: event classes load lazily when their event approaches,
+// while a class's FName is readable the instant it exists. Leaf names, exactly; a subclass
+// that surfaces is curated into the allowlist.
 
 #include "coop/world/world_actor_sync.h"
 #include "coop/world/ufo_sync.h"
@@ -29,6 +27,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -37,9 +36,9 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <array>
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <cstdint>
 #include <cstring>   // memcpy
 #include <cwchar>    // wcscmp
@@ -78,23 +77,12 @@ std::atomic<bool> g_installed{false};
 // table full); the host broadcast gates on it, so a partial install never leaks Elements.
 std::atomic<bool> g_disabledThisProcess{false};
 
-// The spawn path, resolved once at Install and shared by the host interceptor and the client
-// materialise.
+// The spawn path, resolved once at Install, for the client materialise.
 void*   g_spawnFn = nullptr;
-int32_t g_spawnActorClassParamOff = -1;
 int32_t g_spawnReturnParamOff = -1;
-int32_t g_spawnXformParamOff = -1;
 void*   g_finishSpawnFn = nullptr;
 void*   g_gsCdo = nullptr;
 void*   g_k2DestroyFn = nullptr;
-
-// The bypass slot for wire-received spawns on the client: set right before BeginDeferred, read and
-// cleared in the interceptor. The same atomic shape as npc_sync's.
-std::atomic<void*> g_incomingWorldActorClass{nullptr};
-
-// The observer-install latches; idempotent re-Install.
-std::atomic<bool> g_postObserverInstalled{false};
-std::atomic<bool> g_destroyObserverInstalled{false};
 
 // The canonical owner of every WorldActor element; a process holds host elements or client
 // mirrors, never both, as with NPCs.
@@ -105,15 +93,6 @@ using coop::element::WaMirrors;   // canonical accessor (coop/element/mirror_man
 std::mutex g_actorToWaIdMutex;
 std::unordered_map<void*, coop::element::ElementId> g_actorToWaId;
 
-// The thread-local pending-spawn slot, correlated by the params pointer, the token npc_sync
-// uses too: the engine allocates a fresh frame per call, so nested non-WA calls cannot
-// collide.
-struct PendingWaSpawn {
-    coop::element::ElementId eid;
-    const void* paramsPtr;
-};
-thread_local PendingWaSpawn t_pendingWa{coop::element::kInvalidId, nullptr};
-
 // Developer red arm (config_registry_rows_dev_shots.inc): fireball_C is off the allowlist, so the host's fireball is never
 // enrolled and no mirror of it reaches a peer. The flag is read once and the test runs only after a class-name match.
 bool AllowlistEntryOff(const wchar_t* entry) {
@@ -121,14 +100,16 @@ bool AllowlistEntryOff(const wchar_t* entry) {
     return s && std::wcscmp(entry, L"fireball_C") == 0;
 }
 
-// The exact class-name allowlist match for the host interceptor: no allocation, no array walk,
-// no race. The class name is the leaf name, the FindClass key.
-bool IsAllowlistedClass(void* cls) {
-    if (!cls) return false;
-    const auto& nm = R::NameOf(cls);
-    for (size_t i = 0; i < P::name::kWorldActorAllowlistSize; ++i)
-        if (R::NameEquals(nm, P::name::kWorldActorAllowlist[i]) && !AllowlistEntryOff(P::name::kWorldActorAllowlist[i])) return true;
-    return false;
+// The allowlist's names as engine FNames, made on the first call: a compare is two integers, and every birth on a host and
+// on a guest asks.
+const std::array<R::FName, P::name::kWorldActorAllowlistSize>& ListedNames() {
+    static const auto s_names = [] {
+        std::array<R::FName, P::name::kWorldActorAllowlistSize> names{};
+        for (size_t i = 0; i < names.size(); ++i)
+            names[i] = ue_wrap::fname_utils::StringToFName(P::name::kWorldActorAllowlist[i]);
+        return names;
+    }();
+    return s_names;
 }
 
 // The wire class-name trust gate for the client receiver.
@@ -174,69 +155,6 @@ void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor)
     p.birthLen = static_cast<uint8_t>(sizeof(pts));
 }
 
-// The FTransform spawn param into the payload: the quaternion at 0, the translation at 0x10,
-// the scale at 0x20. The piramid spawner passes scale 2, and losing it half-sizes the mirror.
-void ReadSpawnXform(const void* params, coop::net::WorldActorSpawnPayload& p) {
-    if (g_spawnXformParamOff < 0) return;
-    const uint8_t* xf = reinterpret_cast<const uint8_t*>(params) + g_spawnXformParamOff;
-    const float qx = *reinterpret_cast<const float*>(xf + 0);
-    const float qy = *reinterpret_cast<const float*>(xf + 4);
-    const float qz = *reinterpret_cast<const float*>(xf + 8);
-    const float qw = *reinterpret_cast<const float*>(xf + 12);
-    p.locX = *reinterpret_cast<const float*>(xf + 0x10);
-    p.locY = *reinterpret_cast<const float*>(xf + 0x14);
-    p.locZ = *reinterpret_cast<const float*>(xf + 0x18);
-    p.scaleX = *reinterpret_cast<const float*>(xf + 0x20);
-    p.scaleY = *reinterpret_cast<const float*>(xf + 0x24);
-    p.scaleZ = *reinterpret_cast<const float*>(xf + 0x28);
-    const float sinp = 2.f * (qw * qy - qz * qx);
-    const float sinp_c = sinp > 1.f ? 1.f : (sinp < -1.f ? -1.f : sinp);
-    constexpr float kRadToDeg = 57.29577951308232f;
-    p.rotPitch = std::asin(sinp_c) * kRadToDeg;
-    p.rotYaw   = std::atan2(2.f * (qw * qz + qx * qy), 1.f - 2.f * (qy * qy + qz * qz)) * kRadToDeg;
-    p.rotRoll  = std::atan2(2.f * (qw * qx + qy * qz), 1.f - 2.f * (qx * qx + qy * qy)) * kRadToDeg;
-}
-
-// The POST observer on BeginDeferredSpawnFromClass: bind the returned actor into the
-// WorldActor the PRE interceptor allocated, correlated by the params pointer.
-void WorldActorSpawn_POST(void* /*self*/, void* /*function*/, void* params) {
-    if (!params || g_spawnReturnParamOff < 0) return;
-    if (t_pendingWa.paramsPtr != params) {
-        if (t_pendingWa.eid != coop::element::kInvalidId && t_pendingWa.paramsPtr != nullptr) {
-            UE_LOGW("world-actor[host POST]: params mismatch with pending eid=%u -- outer WA Element "
-                    "may be ORPHANED if its own POST never fires", t_pendingWa.eid);
-        }
-        return;
-    }
-    const coop::element::ElementId eid = t_pendingWa.eid;
-    t_pendingWa = {coop::element::kInvalidId, nullptr};  // consume
-    if (eid == coop::element::kInvalidId) return;
-    void* spawnedActor = *reinterpret_cast<void**>(
-        reinterpret_cast<uint8_t*>(params) + g_spawnReturnParamOff);
-    if (!spawnedActor) {
-        coop::element::RetireMirror(eid);
-        UE_LOGW("world-actor[host POST]: BeginDeferredSpawn returned null for eid=%u -- released", eid);
-        return;
-    }
-    auto* el = coop::element::Registry::Get().Get(eid);
-    if (!el) {
-        UE_LOGW("world-actor[host POST]: eid=%u not in Registry (disconnect-race?) -- actor %p ORPHANED",
-                eid, spawnedActor);
-        return;
-    }
-    if (el->IsBeingDeleted()) {
-        UE_LOGW("world-actor[host POST]: eid=%u being-deleted (destroy race) -- skipping bind", eid);
-        return;
-    }
-    el->SetActor(spawnedActor, R::InternalIndexOf(spawnedActor));
-    {
-        std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
-        g_actorToWaId[spawnedActor] = eid;
-    }
-    if (WaLineSaid()) UE_LOGI("world-actor[host POST]: bound actor=%p to WorldActor eid=%u typeName='%s'",
-            spawnedActor, eid, el->GetTypeName().c_str());
-}
-
 // Releases the tracked actor's Element and broadcasts the destroy, by an O(1) hash gate on the reverse map; `why` names the
 // caller in the log. False when the actor is not tracked.
 bool ReleaseActor(void* self, const char* why) {
@@ -263,94 +181,17 @@ bool ReleaseActor(void* self, const char* why) {
 // The K2_DestroyActor PRE observer.
 void WorldActorDestroy_PRE(void* self, void* /*function*/, void* /*params*/) { ReleaseActor(self, "destroy PRE"); }
 
-bool WorldActorSuppress_Interceptor(void* self, void* params) {
-    (void)self;  // self = the UGameplayStatics CDO
-    if (!params || g_spawnActorClassParamOff < 0) return false;
-    auto* s = LoadSession();
-    // Tracking is hosting-gated: the host branch runs with or without peers, since a WA spawned
-    // while the host is alone must be tracked for the join connect-snapshot to deliver it; only
-    // the broadcast inside is connected-gated. The client suppress branch still requires a live
-    // connection.
-    if (!s) return false;
+}  // namespace
 
-    if (s->role() == coop::net::Role::Host) {
-        if (g_disabledThisProcess.load(std::memory_order_acquire)) return false;
-        void* actorClass = *reinterpret_cast<void**>(
-            reinterpret_cast<uint8_t*>(params) + g_spawnActorClassParamOff);
-        if (!actorClass || !IsAllowlistedClass(actorClass)) return false;  // not a WA; let it run
-
-        coop::net::WorldActorSpawnPayload p{};
-        // This producer runs before BeginDeferred and holds the params and the class, never an
-        // actor, so it cannot carry a birth value, and the zero length is correct: even the
-        // matching POST fires before FinishSpawningActor, and the value is written in between. No
-        // birth-carrying class reaches this path (a sale's BeginDeferred is a math call the
-        // interceptor cannot see, and the coins arrive through HostEnrollExSpawn); the check makes
-        // the invariant say so itself, so a second birth-carrying class cannot regress in silence.
-        if (coop::coingun_sync::IsCoinClass(actorClass)) {
-            UE_LOGE("world-actor[host PRE]: a birth-value class reached the PE author, which cannot "
-                    "carry its birth value -- this mirror will be born at the CDO default and render "
-                    "wrong. A spawn path exists that the EX_CallMath census missed.");
-        }
-        ReadSpawnXform(params, p);
-        const std::wstring cls = R::ToString(R::NameOf(actorClass));
-        p.className.len = 0;
-        for (size_t i = 0; i < cls.size() && i < 63; ++i)
-            p.className.data[p.className.len++] = static_cast<char>(cls[i]);
-
-        auto wa = std::make_unique<coop::element::WorldActor>();
-        std::string typeName8;
-        for (size_t i = 0; i < cls.size() && i < 63; ++i) typeName8.push_back(static_cast<char>(cls[i]));
-        wa->SetTypeName(std::move(typeName8));
-        const coop::element::ElementId eid =
-            WaMirrors().AllocAndInstall(std::move(wa), /*isHost=*/true);
-        if (eid == coop::element::kInvalidId) {
-            UE_LOGW("world-actor[host]: AllocAndInstall kInvalidId for '%ls' -- skipping broadcast",
-                    cls.c_str());
-            return false;
-        }
-        p.elementId = static_cast<uint32_t>(eid);
-        t_pendingWa = {eid, params};  // for the matching POST (same thread, same call)
-        if (WaLineSaid()) UE_LOGI("world-actor[host]: tracked WorldActorSpawn class='%ls' eid=%u loc=(%.0f,%.0f,%.0f) "
-                "rot=(p=%.1f y=%.1f r=%.1f)", cls.c_str(), p.elementId, p.locX, p.locY, p.locZ,
-                p.rotPitch, p.rotYaw, p.rotRoll);
-        // Alone-host spawns are delivered by the join connect-snapshot instead.
-        if (s->connected() &&
-            !s->SendReliable(coop::net::ReliableKind::WorldActorSpawn, &p, sizeof(p))) {
-            UE_LOGW("world-actor[host]: SendReliable(WorldActorSpawn) failed -- eid=%u not broadcast",
-                    p.elementId);
-        }
-        return false;  // host spawns normally (pass-through)
-    }
-
-    if (s->role() != coop::net::Role::Client || !s->connected()) return false;
-    void* actorClass = *reinterpret_cast<void**>(
-        reinterpret_cast<uint8_t*>(params) + g_spawnActorClassParamOff);
-    if (!actorClass) return false;
-
-    // The bypass slot: a wire-received materialisation set the class right before its own
-    // BeginDeferred; consume it (an atomic read-and-clear) and let the spawn through.
-    void* expected = actorClass;
-    if (g_incomingWorldActorClass.compare_exchange_strong(
-            expected, nullptr, std::memory_order_acq_rel, std::memory_order_acquire)) {
-        UE_LOGI("world-actor-suppress[client]: allow-through wire spawn for class=%p (bypass consumed)",
-                actorClass);
-        return false;
-    }
-    // Defence in depth: a client should never fire an event locally (its scheduler is dormant),
-    // but an allowlisted WA that does spawn locally is suppressed; the host streams the
-    // authoritative one.
-    if (IsAllowlistedClass(actorClass)) {
-        UE_LOGI("world-actor-suppress[client]: skipping BeginDeferred for allowlisted WA class=%p",
-                actorClass);
-        if (g_spawnReturnParamOff >= 0)
-            *reinterpret_cast<void**>(
-                reinterpret_cast<uint8_t*>(params) + g_spawnReturnParamOff) = nullptr;
-        return true;  // SKIP the original
-    }
+bool IsListed(void* cls) {
+    if (!cls) return false;
+    const R::FName& nm = R::NameOf(cls);
+    const auto& names = ListedNames();
+    for (size_t i = 0; i < names.size(); ++i)
+        if (names[i].ComparisonIndex == nm.ComparisonIndex && names[i].Number == nm.Number)
+            return !AllowlistEntryOff(P::name::kWorldActorAllowlist[i]);
     return false;
 }
-
-}  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
@@ -372,15 +213,12 @@ void Install(coop::net::Session* session) {
         g_installed.store(true, std::memory_order_release);
         return;
     }
-    const int32_t classOff = R::FindParamOffset(fn, L"ActorClass");
-    const int32_t retOff   = R::FindParamOffset(fn, L"ReturnValue");
-    if (classOff < 0 || retOff < 0) {
-        UE_LOGW("world-actor: BeginDeferred params not found (ActorClass=%d ReturnValue=%d) -- disabled",
-                classOff, retOff);
+    const int32_t retOff = R::FindParamOffset(fn, L"ReturnValue");
+    if (retOff < 0) {
+        UE_LOGW("world-actor: BeginDeferred has no ReturnValue param -- disabled");
         g_installed.store(true, std::memory_order_release);
         return;
     }
-    const int32_t xformOff = R::FindParamOffset(fn, L"SpawnTransform");  // may be -1 (position-less spawns still work)
     void* finishFn = R::FindFunction(gsCls, P::name::FinishSpawningActorFn);
     void* gsCdo    = R::FindClassDefaultObject(P::name::GameplayStaticsClass);
     const ue_wrap::facts::Resolved destroy = ue_wrap::facts::Resolve(kRowK2DestroyActor);
@@ -396,46 +234,19 @@ void Install(coop::net::Session* session) {
         return;
     }
     g_spawnFn = fn;
-    g_spawnActorClassParamOff = classOff;
     g_spawnReturnParamOff = retOff;
-    g_spawnXformParamOff = xformOff;
     g_finishSpawnFn = finishFn;
     g_gsCdo = gsCdo;
     g_k2DestroyFn = destroyFn;
 
-    // Atomic two-observer registration (the POST binds the actor, the destroy PRE closes the
-    // lifecycle): if either fails the other is rolled back, so a half-installed state does not
-    // burn an observer slot.
-    if (!g_postObserverInstalled.load(std::memory_order_acquire) ||
-        !g_destroyObserverInstalled.load(std::memory_order_acquire)) {
-        const bool postOk = GT::RegisterPostObserver(spawn, &WorldActorSpawn_POST);
-        if (!postOk) {
-            g_disabledThisProcess.store(true, std::memory_order_release);
-            UE_LOGE("world-actor: RegisterPostObserver FAILED (table full) -- WA sync DISABLED");
-        } else if (!GT::RegisterPreObserver(destroy, &WorldActorDestroy_PRE)) {
-            GT::UnregisterObservers(fn, &WorldActorSpawn_POST);
-            g_disabledThisProcess.store(true, std::memory_order_release);
-            UE_LOGE("world-actor: RegisterPreObserver FAILED for K2_DestroyActor -- WA sync DISABLED "
-                    "+ rolled back POST");
-        } else {
-            g_postObserverInstalled.store(true, std::memory_order_release);
-            g_destroyObserverInstalled.store(true, std::memory_order_release);
-            UE_LOGI("world-actor: registered POST (actor bind) + K2_DestroyActor PRE (lifecycle close)");
-        }
+    if (!GT::RegisterPreObserver(destroy, &WorldActorDestroy_PRE)) {
+        g_disabledThisProcess.store(true, std::memory_order_release);
+        UE_LOGE("world-actor: RegisterPreObserver FAILED for K2_DestroyActor -- WA sync DISABLED");
+    } else {
+        UE_LOGI("world-actor: registered the K2_DestroyActor PRE observer (lifecycle close); %zu listed names; "
+                "NAME-matched, lazy-load-safe", P::name::kWorldActorAllowlistSize);
     }
-
     g_installed.store(true, std::memory_order_release);
-    if (g_disabledThisProcess.load(std::memory_order_acquire)) {
-        UE_LOGW("world-actor: lifecycle observer install FAILED -- skipping interceptor registration");
-        return;
-    }
-    // The interceptor on BeginDeferred: it acts on this lane's allowlist only, and returns false on
-    // the host so the spawn proceeds.
-    GT::RegisterInterceptor(spawn, &WorldActorSuppress_Interceptor);
-    UE_LOGI("world-actor: installed interceptor + observers on %ls.%ls (ActorClass@%d Return@%d Xform@%d; "
-            "%zu allowlisted names; NAME-matched, lazy-load-safe)",
-            P::name::GameplayStaticsClass, P::name::BeginDeferredSpawnFn,
-            classOff, retOff, xformOff, P::name::kWorldActorAllowlistSize);
 }
 
 bool IsInstalled() { return g_installed.load(std::memory_order_acquire); }
@@ -456,10 +267,9 @@ void TickPoseStream() {
     batch.clear();
 
     // The pose-walk dead-retire: a WA's event-end destroy is often a self K2_DestroyActor the PRE
-    // observer never sees (a native self-call; piramid2_C's end branch is one). A bound actor that
+    // observer never sees (a native self-call; piramid2_C's end branch is one). An actor that
     // reads dead here is terminal, so the lifecycle closes exactly as the PRE would: the
-    // reverse-map erase, the retire, the destroy broadcast. An unbound element (the pre-POST
-    // window) is not dead.
+    // reverse-map erase, the retire, the destroy broadcast.
     struct DeadWa { void* actor; coop::element::ElementId eid; };
     std::vector<DeadWa> dead;
 
@@ -467,8 +277,8 @@ void TickPoseStream() {
     for (coop::element::WorldActor* el : elems) {
         if (!el) continue;
         void* actor = el->GetActor();
-        if (!actor) continue;                                    // unbound (pre-POST) -- not dead
-        if (!R::IsLiveByIndex(actor, el->GetInternalIdx())) {    // bound + gone = self-destroyed
+        if (!actor) continue;
+        if (!R::IsLiveByIndex(actor, el->GetInternalIdx())) {    // gone: it destroyed itself
             dead.push_back({actor, el->GetId()});
             continue;
         }
@@ -606,7 +416,7 @@ MaterializeScope::~MaterializeScope() {
     t_materializeActor = prevActor_;
 }
 
-unsigned int HostEnrollExSpawn(void* actor) {
+unsigned int HostEnroll(void* actor) {
     // Hosting-gated, not connected-gated: a WA spawned while the host is alone must still be
     // tracked, since the join snapshot delivers it to a later joiner; only the broadcast is
     // peer-dependent.
@@ -616,9 +426,9 @@ unsigned int HostEnrollExSpawn(void* actor) {
         g_disabledThisProcess.load(std::memory_order_acquire)) return 0;
     if (!actor) return 0;
     void* cls = R::ClassOf(actor);
-    if (!cls || !IsAllowlistedClass(cls)) return 0;
+    if (!cls || !IsListed(cls)) return 0;
     {
-        // Dedup against the interceptor-and-POST path: a dispatched spawn was already bound there.
+        // An actor enrols once: an owner that enrolled its own spawn is met again by the catch's drain.
         std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
         auto it = g_actorToWaId.find(actor);
         if (it != g_actorToWaId.end()) return static_cast<unsigned int>(it->second);
@@ -628,7 +438,7 @@ unsigned int HostEnrollExSpawn(void* actor) {
     ue_wrap::FVector loc{};
     ue_wrap::FRotator rot{};
     if (!E::TryGetActorLocation(actor, loc) || !E::TryGetActorRotation(actor, rot)) {
-        UE_LOGW("world-actor[host ex-enroll]: actor %p not enrolled -- its location or rotation could not be read",
+        UE_LOGW("world-actor[host enroll]: actor %p not enrolled -- its location or rotation could not be read",
                 actor);
         return 0;
     }
@@ -639,13 +449,13 @@ unsigned int HostEnrollExSpawn(void* actor) {
     wa->SetTypeName(std::move(typeName8));
     const coop::element::ElementId eid = WaMirrors().AllocAndInstall(std::move(wa), /*isHost=*/true);
     if (eid == coop::element::kInvalidId) {
-        UE_LOGW("world-actor[host ex-enroll]: AllocAndInstall kInvalidId for '%ls' -- skipped",
+        UE_LOGW("world-actor[host enroll]: AllocAndInstall kInvalidId for '%ls' -- skipped",
                 clsW.c_str());
         return 0;
     }
     coop::element::WorldActor* el = WaMirrors().Get(eid);
     if (!el) {
-        UE_LOGW("world-actor[host ex-enroll]: eid=%u vanished post-alloc (disconnect race?)", eid);
+        UE_LOGW("world-actor[host enroll]: eid=%u vanished post-alloc (disconnect race?)", eid);
         return 0;
     }
     el->SetActor(actor, R::InternalIndexOf(actor));
@@ -672,14 +482,13 @@ unsigned int HostEnrollExSpawn(void* actor) {
         int32_t pts = -1;
         std::wstring mat;
         coop::coingun_sync::DescribeCoin(actor, pts, mat);
-        if (WaLineSaid()) UE_LOGI("world-actor[host ex-enroll]: '%ls' eid=%u at (%.0f,%.0f,%.0f) scale=(%.2f,%.2f,%.2f) "
-                "birthLen=%u points=%d mat='%ls' (EX_CallMath BeginDeferred, source-gated catch)",
+        if (WaLineSaid()) UE_LOGI("world-actor[host enroll]: '%ls' eid=%u at (%.0f,%.0f,%.0f) scale=(%.2f,%.2f,%.2f) "
+                "birthLen=%u points=%d mat='%ls'",
                 clsW.c_str(), eid, loc.X, loc.Y, loc.Z, scl.X, scl.Y, scl.Z, p.birthLen, pts,
                 mat.empty() ? L"<unresolved>" : mat.c_str());
     } else {
-        if (WaLineSaid()) UE_LOGI("world-actor[host ex-enroll]: '%ls' eid=%u at (%.0f,%.0f,%.0f) scale=(%.2f,%.2f,%.2f) "
-                "(EX_CallMath BeginDeferred, source-gated catch)", clsW.c_str(), eid, loc.X, loc.Y,
-                loc.Z, scl.X, scl.Y, scl.Z);
+        if (WaLineSaid()) UE_LOGI("world-actor[host enroll]: '%ls' eid=%u at (%.0f,%.0f,%.0f) scale=(%.2f,%.2f,%.2f)",
+                clsW.c_str(), eid, loc.X, loc.Y, loc.Z, scl.X, scl.Y, scl.Z);
     }
     // Broadcast only with peers present; an alone-host enroll is delivered by the join snapshot,
     // and a peer-less send would only warn.
@@ -687,7 +496,7 @@ unsigned int HostEnrollExSpawn(void* actor) {
         if (s->SendReliable(coop::net::ReliableKind::WorldActorSpawn, &p, sizeof(p)))
             coop::ufo_sync::OnHostSpawnSent(actor, eid);  // an ambient UFO's rolled path follows its spawn, in order
         else
-            UE_LOGW("world-actor[host ex-enroll]: SendReliable(WorldActorSpawn) failed for eid=%u "
+            UE_LOGW("world-actor[host enroll]: SendReliable(WorldActorSpawn) failed for eid=%u "
                     "(element kept; the connect snapshot can still deliver it)", eid);
     }
     return static_cast<unsigned int>(eid);
@@ -697,11 +506,11 @@ bool HostRelease(void* actor) { return ReleaseActor(actor, "release"); }
 
 // The client half (the spawn and destroy receivers and the client tick) lives in
 // world_actor_mirror.cpp; the shared internals are in world_actor_detail.h, implemented
-// below: this TU owns the session pointer, the resolved spawn path and the bypass slot.
+// below: this TU owns the session pointer and the resolved spawn path.
 
 const ue_wrap::class_resolve::Family& WorldActorFamily() {
     static const ue_wrap::class_resolve::Family family{L"world actor", P::name::kWorldActorAllowlist,
-                                                       P::name::kWorldActorAllowlistSize, &IsAllowlistedClass};
+                                                       P::name::kWorldActorAllowlistSize, &IsListed};
     return family;
 }
 
@@ -711,14 +520,6 @@ coop::net::Session* Session() { return LoadSession(); }
 
 SpawnPath GetSpawnPath() {
     return SpawnPath{g_spawnFn, g_finishSpawnFn, g_gsCdo, g_spawnReturnParamOff, g_k2DestroyFn};
-}
-
-void SetIncomingClass(void* cls) {
-    g_incomingWorldActorClass.store(cls, std::memory_order_release);
-}
-
-void ClearIncomingClass() {
-    g_incomingWorldActorClass.store(nullptr, std::memory_order_release);
 }
 
 bool IsAllowlistedClassNameW(const std::wstring& nm) {

@@ -230,7 +230,7 @@
 #include "coop/building/building_adopt.h"  // a joiner's copies of the host's pieces
 #include "coop/building/building_join.h"  // and the pieces the host lost since its save was cut
 #include "coop/building/building_lifecycle.h"  // the building lane's session
-#include "coop/world/shared_births.h"  // a guest's game bears no creature of its own
+#include "coop/world/shared_births.h"  // a guest's game bears no shared birth of its own
 #include "coop/creatures/creature_show_copy.h"  // what a host creature showed, on its mirror
 #include "coop/creatures/creature_show_host.h"  // what a host creature shows, sent
 #include "coop/creatures/npc_adoption.h"
@@ -285,7 +285,7 @@ namespace coop::subsystems {
 
 void InstallLoadWatchers(coop::net::Session& session) {
     coop::creature_class::MakeNames();  // a creature is told by its class's name from the load window on
-    coop::shared_births::Install();  // a guest's game bears no creature of its own, from the load window on
+    coop::shared_births::Install();  // a guest's game bears no shared birth of its own, from the load window on
     coop::comp_sync::Install(&session);  // the refiner's decode: the host's machine alone, a joiner's restore refused
     coop::bury_sync::Install(&session);  // a client's game mints no mound once its world is announced: the choke's watches, from the load window on
     coop::player_hit::Install(&session);  // the session the host's hit deliveries send through
@@ -308,7 +308,7 @@ void Install(coop::net::Session& session) {
     coop::grab_observer::Install();
     coop::prop_lifecycle::Install(&session);
     coop::npc_sync::Install(&session);
-    coop::world_actor_sync::Install(&session);  // non-Character event-actor mirror (2nd BeginDeferred interceptor, disjoint allowlist)
+    coop::world_actor_sync::Install(&session);  // non-Character event-actor mirror (its births are shared_births')
     coop::piramid_sync::Install(&session);  // piramid event choreography lane (the brain and reached-check watches by name at the script gate)
     coop::geom_octa_sync::Install(&session);  // the Geom Octa's lane: the [OCTA] watches (live once the class loads)
     coop::item_activate::Install(&session);  // flashlight

@@ -130,13 +130,8 @@ void Install(coop::net::Session* session) {
     }
 
     g_installed.store(true, std::memory_order_release);
-    if (g_npcSyncDisabledThisProcess.load(std::memory_order_acquire)) {
-        UE_LOGW("npc-sync: lifecycle observer install FAILED -- no spawn catch is installed (NPC sync disabled "
-                "for process lifetime; see prior [Error] lines)");
-        return;
-    }
-    // The spawn catch (the Func thunk), installed under the lifecycle gate: an Element it enrols
-    // gets the destroy observer's close.
+    // The spawn catch (the Func thunk) serves the world actors too, so it goes in even where the creatures' lifecycle
+    // is disabled: its drain then leaves the creatures out.
     coop::npc_world_enum::InstallExSpawnCatch();
 }
 

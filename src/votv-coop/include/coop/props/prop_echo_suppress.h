@@ -31,7 +31,7 @@ bool IsIncomingDestroy(void* actor);
 // Mirror-spawn re-entrancy scope. The receiver's BeginDeferred UFunction call dispatches through
 // ProcessEvent, so the spawn watchers on it run INSIDE it, before MarkMirrorSpawn can run, because the
 // actor only exists once Begin returns. The receiver wraps its spawn call in this scope, and a watcher
-// that must not take a mirror for a birth checks it: the creature births' refusal at the begin, and the
+// that must not take a mirror for a birth checks it: the shared births' refusal at the begin, and the
 // owner entities' catch at a finish made inside the scope. Game thread only: the watchers fire
 // synchronously inside the wrapped call.
 class ScopedMirrorSpawn {

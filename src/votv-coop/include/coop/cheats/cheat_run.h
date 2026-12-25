@@ -42,20 +42,20 @@ struct Outcome {
 
 // The farthest a guest's point may lie from his body, cm: the spawn tool's trace is 1000 m.
 inline constexpr float kPointReachCm = 102000.f;
-// The most creatures alive that guests asked for, all guests together: the pose datagram carries 31, and the world's own
-// need the rest (kMaxNpcBatchEntries).
-inline constexpr int kGuestCreaturesMax = 16;
+// The most creatures and world actors alive that guests asked for, all guests together: the creature pose datagram carries
+// 31, and the world's own need the rest (kMaxNpcBatchEntries).
+inline constexpr int kGuestSharedMax = 16;
 
 // What the host answers a guest's ask for spawns that nothing else refused: `visits` and `hostVisits` whether the asker or
 // the host stands in another map (NotReady), `finite` and `distanceCm` the asked point's numbers and how far it lies from
-// his body, true and 0 for an ask that names none (BadRequest), `count` the creatures the ask would add, 0 for anything
-// else, and `alive` the guests' creatures alive (TooMany, the ask served whole or not at all). Pure.
+// his body, true and 0 for an ask that names none (BadRequest), `count` the creatures and world actors the ask would add, 0
+// for anything else, and `alive` the guests' ones alive (TooMany, the ask served whole or not at all). Pure.
 coop::net::CheatReason DecidePointAsk(bool visits, bool hostVisits, bool finite, float distanceCm, int count, int alive);
 
-// HOST: the creatures guests asked for that are alive; the dead leave the list here. Game thread.
-int GuestCreaturesAlive();
+// HOST: the creatures and world actors guests asked for that are alive; the dead leave the list here. Game thread.
+int GuestSharedAlive();
 // The session ended: the count starts over, and the creatures stay. Game thread.
-void ForgetGuestCreatures();
+void ForgetGuestShared();
 
 // DecidePointAsk over its table, once per process; true when every row held.
 bool RunSpawnRulesSelftest();

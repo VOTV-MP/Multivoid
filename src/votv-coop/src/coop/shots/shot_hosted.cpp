@@ -209,9 +209,9 @@ const char* MakeActor(uint8_t slot, const Row& row, const float origin[3], const
         E::DestroyActor(actor);
         return "hosted spawn did not finish";
     }
-    // A world actor's mirror on every peer, and a joiner's: the enrol dedupes against the lane's own interceptor and is 0
-    // for a class the allowlist does not name (the kavotia and Igetis shots end in their begin play).
-    if (coop::world_actor_sync::HostEnrollExSpawn(actor)) ++detail::MutCounters().hostedEnrolled;
+    // A world actor's mirror on every peer, and a joiner's: the spawn catch's later drain meets it enrolled, and the
+    // call is 0 for a class the allowlist does not name (the kavotia and Igetis shots end in their begin play).
+    if (coop::world_actor_sync::HostEnroll(actor)) ++detail::MutCounters().hostedEnrolled;
     return nullptr;
 }
 

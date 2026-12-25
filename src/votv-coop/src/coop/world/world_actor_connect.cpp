@@ -70,7 +70,6 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
         UE_LOGI("world-actor: drained %zu WorldActor element(s) (%zu host release-only, %zu client "
                 "mirror(s); K2 on %zu live mirror actor(s))", total, nHost, nMirrors, nK2);
     detail::ClearHostReverseMap();
-    detail::ClearIncomingClass();
 }
 
 void QueueConnectBroadcastForSlot(int peerSlot) {

@@ -1,4 +1,4 @@
-// coop/creatures/npc_world_enum.h -- HOST-side enrolment of creatures (and sourced world actors).
+// coop/creatures/npc_world_enum.h -- HOST-side enrolment of creatures and world actors.
 //
 // ONE domain concept: enrolling the host's creatures (Npc Element alloc + bound live actor +
 // reverse-map entry, plus the EntitySpawn broadcast). Two members: the GUObjectArray WALK, for
@@ -30,9 +30,9 @@ int RegisterExistingWorldNpcs(int joiningSlot);
 
 // Patch the ufunction_hook Func-thunk onto the (already-resolved)
 // BeginDeferredActorSpawnFromClass UFunction so births are CAUGHT (queued; see
-// DrainPendingExSpawns). Every creature's birth is queued but the ones each player's game makes
-// for itself (coop/world/shared_births); a world actor is queued when its source is in the
-// table of npc_world_enum.cpp. The catch fires PRE-Finish, with the transform still unset, which
+// DrainPendingExSpawns). Every shared birth is queued, a creature's and a listed world actor's,
+// but the ones each player's game makes for itself (coop/world/shared_births). The catch fires
+// PRE-Finish, with the transform still unset, which
 // is why it only QUEUES; the drain enrolls next pump tick, when FinishSpawningActor has run and
 // the transform is real. Called by npc_sync::Install once the UFunction resolves and the destroy
 // observer is live, so an Element enrolled here gets its K2_DestroyActor close. Idempotent.

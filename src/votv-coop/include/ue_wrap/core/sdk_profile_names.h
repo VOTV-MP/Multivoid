@@ -143,40 +143,27 @@ inline constexpr size_t kNpcAllowlistSize = sizeof(kNpcAllowlist) / sizeof(kNpcA
 
 // The non-Character event actors the Character-only NPC mirror cannot replicate: npc_pose_drive
 // drives position, yaw and the CMC, so these AActor/APawn ships and saucers get a transform-only
-// full-rotation mirror (coop::element::WorldActor, coop/world_actor_sync). Its BeginDeferred
-// interceptor consumes this list, disjoint from kNpcAllowlist. Verified AActor/APawn in the CXX
-// header dump; matched by name and kept curated.
+// full-rotation mirror (coop::element::WorldActor, coop/world/world_actor_sync). Their births are
+// judged with the creatures' (coop/world/shared_births), and the list is disjoint from
+// kNpcAllowlist. Verified AActor/APawn in the CXX header dump; matched by name and kept curated.
 inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"ufoDropper_body_C",          // ufoDropper delivery saucer body (the gray "drop pod")
     L"ufoDropper_car_C",           // ufoDropper car variant
-    L"ufoDropper_tank_C",          // ufoDropper tank variant
     L"rozitBorg_C",                // Rozital mothership (borgRozital event)
-    L"arirShip_C",                 // ariral ship
-    L"skyUfo_C",                   // high-altitude sky UFO
     L"jellyfish_C",                // space jellyfish
     L"morningUfo_C",               // morningGay event UFO
     L"ufo_ballfo_C",               // the gamemode's ambient UFOs (coop/world/ufo_sync): the ball,
     L"ufo_boofo_spawn1_C",         // the boo,
     L"ufo_pillfo_C",               // the pill,
     L"ufo_joel_C",                 // and Joel over the radio tower
-    L"tentacleBallsFollower_C",    // tentacle-balls follower
-    L"soltomiaCleaning_C",         // soltomia cleaning craft
-    L"kocker_C",                   // kocker
-    L"skyFallingEvent_C",          // "Sky Falling" event body (AskyFallingEvent_C; distinct from skyFallingEvent's emitter cue)
     L"superEgger_C",               // super egger
-    L"igetis_C",                   // igetis
-    L"firetank_C",                 // firetank (APawn -- transform-only mirror is layout-agnostic)
     L"HoelUfo_C",                  // the super fog's "Thunder Wisp", minted by superFog_C
     L"ufo_trifo_C",                // the TriFO, minted by the signal screen (analogDScreenTest_C) at the trifo signal
     L"theBody_C",                  // The Body: the gamemode's tickerBody mints it at a random map point
-    L"piramidSubpawn_C",           // pyramid sub-pawn (APawn; the SANDBOX piramidTest_C child, not the event)
     L"piramid2_C",                 // walking pyramid event actor (a plain AActor; brain suppression and the
                                    // gather relay: coop/creatures/piramid_sync)
     L"baocoin_C",                  // the sell gun's coin: Abaocoin_C : AActor, not Aprop_C, so it rides no prop
-                                   // lane; host-minted and mirrored (coop/items/coingun_sync). The mint is
-                                   // EX_CallMath, so this entry alone does nothing: prop_coingun_C in
-                                   // kExSpawnSourceClasses lets the Func-thunk drain reach
-                                   // world_actor_sync::HostEnrollExSpawn, which allocates the eid.
+                                   // lane; host-minted and mirrored (coop/items/coingun_sync)
     L"waspSwarm_C",                // a wasp nest's swarm, minted by the nest's loop (prop_waspnest_C)
     L"doohickeyLazer_C",           // a woken dodecahedron's laser, minted by its shot timer (prop_dodec_C)
     L"wendigoDreamer_C",           // the wend skull's wendigo, minted by its ignite (prop_wendSkull_C)
@@ -185,14 +172,11 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"mushroomSpore_C",            // and the spores the burst throws
     L"fire_C",                     // a ground fire: a bomb bottle's break mints two (prop_bombBottle_C), a lit cigarette in a bed one
                                    // (cig_C); its box, size and rate ride the birth blob (coop/world/world_actor_fire)
-    L"plungerProjectile_C",        // a thrown plunger's flight (coop/shots/shot_hosted); a host thrower's caught as an
-                                   // ex-spawn of prop_plunger_C (npc_world_enum)
-    L"fireball_C",                 // the fireball gun's fireball: the host's (coop/shots/shot_hosted), a host shooter's caught as an
-                                   // ex-spawn of prop_funGun_fireballgun_C (npc_world_enum). The krampus's throwFireball, the
-                                   // asmodena's fireball and the dev pawn's fire spawn it too, from brains a mirror does not run
-                                   // (npc_mirror.cpp), so on the host alone: enrolled here as the gun's are
-    L"erieDrag_C",                 // the evil Erie hold's drag-off at its 100th hit: the host's (coop/shots/shot_hosted),
-                                   // a host holder's caught as an ex-spawn of prop_erieHold_evil_C (npc_world_enum)
+    L"plungerProjectile_C",        // a thrown plunger's flight; a guest's waits for the host's (coop/shots/shot_hosted)
+    L"fireball_C",                 // the fireball gun's fireball, held the same way. The krampus's throwFireball,
+                                   // the asmodena's fireball and the dev pawn's fire spawn it too, from brains a
+                                   // mirror does not run (npc_mirror.cpp), so on the host alone
+    L"erieDrag_C",                 // the Erie hold's drag-off: the evil one's at its 100th hit (coop/shots/shot_hosted)
     L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
 };
 inline constexpr size_t kWorldActorAllowlistSize =

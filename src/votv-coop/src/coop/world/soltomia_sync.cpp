@@ -9,8 +9,6 @@
 
 #include "coop/world/soltomia_sync.h"
 
-#include "world_actor_detail.h"  // the world-actor lane's one-spawn pass for a client
-
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
@@ -244,10 +242,7 @@ void Show(const N::EventCuePayload& p) {
     if (!cls) cls = ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/soltomiaCleaning.soltomiaCleaning_C");
     const ue_wrap::FVector at{p.x, p.y, p.z};
     const ue_wrap::FRotator rot{0.f, g_yaw, 0.f};
-    // Its class is on the world-actor lane's list, which refuses a client's own spawn of it: this one is let through.
-    if (cls) coop::world_actor_sync::detail::SetIncomingClass(cls);
     void* const copy = cls ? ue_wrap::engine::BeginDeferredSpawn(cls, at, rot) : nullptr;
-    coop::world_actor_sync::detail::ClearIncomingClass();
     if (!copy) {
         UE_LOGW("soltomia: the host's Soltomia shows, and this world could not make a copy (class %s)", cls ? "found" : "not found");
         return;

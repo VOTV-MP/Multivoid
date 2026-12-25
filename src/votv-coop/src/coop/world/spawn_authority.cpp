@@ -12,13 +12,14 @@
 // master's tick drives roach movement, the food-eat mutation and crush traces, which a client running
 // it would diverge, so it and its summoner are refused while the roach sync drives the client
 // population. The jellyfish path's spawn makes seven fish inside its graph, and the host's are
-// mirrored through the source-gated catch, so a client's own, its 18:00 roll's, is refused.
+// mirrored through the spawn catch, so a client's own, its 18:00 roll's, is refused.
 
 #include "coop/world/spawn_authority.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
+#include "coop/world/world_actor_sync.h"  // a mirrors-only row: whether the actor is a mirror
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
@@ -133,10 +134,12 @@ UE_FACT_FN(kRowTardisSphere, "spawn_authority", L"tardis_C",
            L"BndEvt__tardis_Sphere_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowSpawnGoreSlithersSpawner, "spawn_authority", L"goreSlithersSpawner_C", L"spawn", Declared);
 
-// One row: the facts row a client must not run, and the tag its refusal log carries.
+// One row: the facts row a client must not run, and the tag its refusal log carries. A mirrorsOnly row is refused only
+// for the host's copy, and a client's own actor runs it.
 struct Row {
     const ue_wrap::facts::Function* row;
     const char* tag;
+    bool mirrorsOnly = false;
 };
 constexpr Row kRows[] = {
     {&kRowSpawnMushroomMaster,            "mushroomMaster.Spawn"},
@@ -151,7 +154,7 @@ constexpr Row kRows[] = {
     // writing gamemode->eg (ticker_egSpawner_C UG:6-44). The host rolls, the catch mirrors the
     // egg; a client's own tick would mint a second, unsynced egg.
     {&kRowReceiveTickTickerEgSpawner,     "egSpawner.ReceiveTick"},
-    // The space jellyfish: the host's run is mirrored through the source-gated catch.
+    // The space jellyfish: the host's run is mirrored through the spawn catch.
     {&kRowSpawnJellyfishPath,             "jellyfishPath.spawn"},
     // The roach sim's entries: the ticker's cross-object call and the three looping timer
     // delegates. The roach sync drives the client population instead.
@@ -256,18 +259,20 @@ constexpr Row kRows[] = {
     {&kRowMicrowaveWendSkull,             "wendSkull.microwave"},
     {&kRowAttemptExplodePuffball,         "puffballMature.attemptExplode"},
     {&kRowBeginPlayPuffBurst,             "puffballExplosion.ReceiveBeginPlay"},
-    // The host's minted bodies are inert on a client's mirror where they act on the shared world. A dodecahedron's laser shoots at
-    // its begin play and every 0.05 s after: it damages whatever it hits, pushes physics bodies and bounces itself. A wendussy
-    // mints a totem every 30 s (spawnTotem) and, when it vanishes in view, a wendigoDreamer (disappear), all of which cross from
-    // the host. Its scare, its owner (player 0) and its camera reads stay the local player's own. A wasp swarm only chases and
-    // stings player 0, the local player, and the dreamer and spore bodies hold no other world effect, so they run.
+    // The host's minted bodies are inert on a client's mirror where they act on the shared world. A dodecahedron's laser
+    // shoots at its begin play and every 0.05 s after: it damages whatever it hits, pushes physics bodies and bounces
+    // itself. A wendussy mints a totem every 30 s (spawnTotem) and, when it vanishes in view, a wendigoDreamer (disappear),
+    // all of which cross from the host. Its scare, its owner (player 0) and its camera reads stay the local player's own. A
+    // wasp swarm only chases and stings player 0, the local player, and the dreamer and spore bodies hold no other world
+    // effect, so they run. The toilet's wendussy is a client's own and leaves by disappear, so only a mirror is refused
+    // that one.
     {&kRowBeginPlayLaser,                 "doohickeyLazer.ReceiveBeginPlay"},
     // A fireball flies from its begin play (its physics sphere takes the Velocity) and blasts at what its tick strikes: the host's
     // crosses on the world-actor lane and its blast with the explosion capture, so a client's copy, a mirror or the shooter's
     // own held one, flies and blasts none.
     {&kRowBeginPlayFireball,              "fireball.ReceiveBeginPlay"},
     {&kRowSpawnTotemWendussy,             "wendussy.spawnTotem"},
-    {&kRowDisappearWendussy,              "wendussy.disappear"},
+    {&kRowDisappearWendussy,              "wendussy.disappear", /*mirrorsOnly=*/true},
     // A save taken in the Cookier's walk runs it on at its load: a joiner's own Cookier would walk beside the host's copy
     // (coop/world/cookier_sync).
     {&kRowRunCookier,                     "cookier.run"},
@@ -321,6 +326,10 @@ SG::Verdict OnRowPre(const SG::Call& call) {
     if (!IsActiveClientSession()) return SG::Verdict::Run;
     const int row = call.tag - kTagBase;
     if (row < 0 || row >= kRowCount) return SG::Verdict::Run;
+    // The materialising test is for the mirror's begin play, which runs before the mirror is noted.
+    if (kRows[row].mirrorsOnly && !coop::world_actor_sync::IsMirroredActor(call.object) &&
+        coop::world_actor_sync::MaterializingActor() != call.object)
+        return SG::Verdict::Run;
     const std::uint64_t n = ++g_refused[row];
     if ((n & (n - 1)) == 0)
         UE_LOGI("spawn_authority[%s]: client-refuse %p (call #%llu)", kRows[row].tag, call.object,

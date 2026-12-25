@@ -36,10 +36,10 @@ Vehicle VehicleOf(const ue_wrap::script_gate::Call& call, const ue_wrap::reflect
 // The row's name, as a cheat request names a prop.
 std::string RowName(const ue_wrap::reflection::FName& row);
 
-// CLIENT, after the ATV ask and the menu's right (coop/props/prop_spawn_authoring): a click in a menu this mod opened, and a
-// creature's in a Sandbox game's own menu by a player who holds the cheats right, are the host's to make, one at the point
-// the menu chose. Cancel, with the request sent or the reason said; Run for any other click, and while this player is in
-// another map.
+// CLIENT, after the ATV ask and the menu's right (coop/props/prop_spawn_authoring): a click in a menu this mod opened,
+// and a creature's or a world actor's in a Sandbox game's own menu by a player who holds the cheats right, are the
+// host's to make, one at the point the menu chose. Cancel, with the request sent or the reason said; Run for any other
+// click, and while this player is in another map.
 ue_wrap::script_gate::Verdict OnGuestClick(const ue_wrap::script_gate::Call& call);
 
 }  // namespace coop::cheats::menu_click

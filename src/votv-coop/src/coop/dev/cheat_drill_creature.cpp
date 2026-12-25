@@ -274,7 +274,7 @@ void HostArm(coop::net::Session& s) {
         if (a.didAt == 0) a.didAt = Now();
         if (Now() - a.didAt < kSettleMs) return;
         // Sixteen stand: before one is removed, and again after the next was served.
-        if (NewKerfurs() != static_cast<size_t>(CH::kGuestCreaturesMax)) {
+        if (NewKerfurs() != static_cast<size_t>(CH::kGuestSharedMax)) {
             Verdict("host", false, std::string(name) + ": " + std::to_string(NewKerfurs()) + " guest creatures stand");
             return;
         }

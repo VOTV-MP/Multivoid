@@ -30,7 +30,7 @@ constexpr uint64_t kSayEveryMs = 5000;
 
 uint64_t g_saidAt = 0;  // when the hint was last said
 
-// The spawn tool (the class of the object whose code bears the creature, or a child of it).
+// The spawn tool (the class of the object whose code bears the thing, or a child of it).
 bool IsSpawnTool(void* source) {
     if (!source) return false;
     int hops = 0;
@@ -71,10 +71,10 @@ bool Pressed(void* source, const ue_wrap::ufunction_hook::CallerFrame& frame) {
     return IsSpawnVerb(frame.function) || IsSpawnTool(source);
 }
 
-void OnRefusedBirth(void* creatureClass, void* source, const ue_wrap::ufunction_hook::CallerFrame& frame,
+void OnRefusedBirth(void* cls, void* source, const ue_wrap::ufunction_hook::CallerFrame& frame,
                     const ue_wrap::FTransform* at) {
     if (!Pressed(source, frame)) return;
-    // In another map nothing is asked, and a menu's creature is born by the shared world's gamemode, so it is refused.
+    // In another map nothing is asked, and a menu's shared thing is born by the shared world's gamemode, so it is refused.
     if (coop::level_visit::Visiting()) {
         Status s;
         s.valid = true;
@@ -97,9 +97,9 @@ void OnRefusedBirth(void* creatureClass, void* source, const ue_wrap::ufunction_
                     ue_wrap::engine::QuatToRotator(at->RotX, at->RotY, at->RotZ, at->RotW).Yaw);
         return;
     }
-    Tell(std::string(l10n::T("Only the host's game can make creatures here.")));
+    Tell(std::string(l10n::T("Only the host's game can make this here.")));
     UE_LOGI("birth-press: told the player that '%ls' is the host's to make",
-            R::ToString(R::NameOf(creatureClass)).c_str());
+            R::ToString(R::NameOf(cls)).c_str());
 }
 
 }  // namespace coop::cheats::birth_press

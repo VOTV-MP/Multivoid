@@ -5,13 +5,13 @@
 #include "coop/cheats/cheat_request.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/creatures/creature_class.h"
 #include "coop/dev/dev_gate.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/player/level_visit.h"
 #include "coop/session/local_grants.h"
 #include "coop/text/utf8_codec.h"
+#include "coop/world/shared_births.h"  // IsShared
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -51,11 +51,12 @@ bool AskBroken() {
     return broken;
 }
 
-// Whether the row spawns a creature, told by the class the game's list names for it.
-bool RowIsCreature(const sg::Call& call, const R::FName& row) {
+// Whether the row spawns a shared thing, a creature or a listed world actor, told by the class the game's list names
+// for it.
+bool RowIsShared(const sg::Call& call, const R::FName& row) {
     ue_wrap::votv_lib::PropObject obj;
     return call.object && ue_wrap::votv_lib::PropToObject(row, call.object, obj) &&
-           coop::creature_class::IsCreature(obj.objectClass);
+           coop::shared_births::IsShared(obj.objectClass);
 }
 
 // The red arm (dev row cheat_creature_ask_off=menu): the click is asked as before the point, in front of this player, and
@@ -137,9 +138,9 @@ sg::Verdict OnGuestClick(const sg::Call& call) {
     // not ours to stop.
     if (!Row(call, row)) return ours ? sg::Verdict::Cancel : sg::Verdict::Run;
     if (VehicleOf(call, row) != Vehicle::None) return sg::Verdict::Run;   // the ATV ask's own
-    // In the game's own menu only a creature is the host's: an item stays the player's own birth there.
+    // In the game's own menu only a shared thing is the host's: an item stays the player's own birth there.
     if (!ours && !(!PointAskOff() && coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats) &&
-                   RowIsCreature(call, row)))
+                   RowIsShared(call, row)))
         return sg::Verdict::Run;
     if (!CanAsk()) {
         coop::hint_feed::Say(StatusLine(HeldBack()), coop::hint_feed::Kind::Refusal);

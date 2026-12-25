@@ -1904,8 +1904,8 @@ msgstr "[[Only the host gives this right.]]"
 msgid "Only the host sleeping"
 msgstr "[[Only the host sleeping]]"
 
-msgid "Only the host's game can make creatures here."
-msgstr "[[Only the host's game can make creatures here.]]"
+msgid "Only the host's game can make this here."
+msgstr "[[Only the host's game can make this here.]]"
 
 msgid "Only you can lift a ban."
 msgstr "[[Only you can lift a ban.]]"

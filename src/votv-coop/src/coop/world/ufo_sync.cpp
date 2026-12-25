@@ -192,7 +192,7 @@ void VisitUfo(void* ctx, void* obj, int32_t) {
     if (!obj || !R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
     const EL::ElementId eid = EL::Registry::Get().EidForActor(obj);
     if (eid == EL::kInvalidId) {
-        const unsigned enrolled = coop::world_actor_sync::HostEnrollExSpawn(obj);
+        const unsigned enrolled = coop::world_actor_sync::HostEnroll(obj);
         UE_LOGI("ufo_sync: HOST a %ls flying without an element is enrolled for the joiner (eid %u)", R::ClassNameOf(obj).c_str(),
                 enrolled);
         return;

@@ -12,6 +12,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/text/utf8_codec.h"
+#include "coop/world/shared_births.h"  // IsShared: what counts against the guests' limit
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"
@@ -111,7 +112,7 @@ bool OpenCheckOff() {
     return off;
 }
 
-// The red arms of the creature limit and of the point's check (dev rows cheat_creature_limit_off, cheat_point_check_off).
+// The red arms of the guests' limit and of the point's check (dev rows cheat_creature_limit_off, cheat_point_check_off).
 bool LimitOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::cheat_creature_limit_off);
     return off;
@@ -121,21 +122,21 @@ bool PointCheckOff() {
     return off;
 }
 
-// HOST: the creatures guests asked for, held weakly: the engine's own destroy is what ends one here.
-std::vector<ue_wrap::CachedObjRef> g_guestCreatures;
+// HOST: the creatures and world actors guests asked for, held weakly: the engine's own destroy is what ends one here.
+std::vector<ue_wrap::CachedObjRef> g_guestShared;
 
-void RememberCreatures(const std::vector<void*>& made) {
+void RememberShared(const std::vector<void*>& made) {
     for (void* const actor : made) {
-        if (!coop::creature_class::IsCreature(R::ClassOf(actor))) continue;
+        if (!coop::shared_births::IsShared(R::ClassOf(actor))) continue;
         ue_wrap::CachedObjRef ref;
         ref.Set(actor);
-        g_guestCreatures.push_back(ref);
+        g_guestShared.push_back(ref);
     }
 }
 
 // What the host knows of a guest's ask, put to DecidePointAsk. An ask at a point is for one, and is measured from his body.
 // Source traces the asker's aim on the server (ai_concommands.cpp:457-528); here his own game chose the point, bounded.
-CheatReason JudgeGuestAsk(const Request& r, int slot, bool creature) {
+CheatReason JudgeGuestAsk(const Request& r, int slot, bool shared) {
     bool finite = true;
     float distanceCm = 0.f;
     if (r.target == coop::net::kCheatAtPoint && !PointCheckOff()) {
@@ -148,7 +149,7 @@ CheatReason JudgeGuestAsk(const Request& r, int slot, bool creature) {
         distanceCm = std::sqrt(x * x + y * y + z * z);
     }
     return DecidePointAsk(coop::level_visit::SlotBelow(slot), coop::level_visit::Visiting(), finite, distanceCm,
-                          creature && !LimitOff() ? r.count : 0, GuestCreaturesAlive());
+                          shared && !LimitOff() ? r.count : 0, GuestSharedAlive());
 }
 
 Outcome RunSpawn(const Request& r, int senderSlot) {
@@ -163,7 +164,7 @@ Outcome RunSpawn(const Request& r, int senderSlot) {
         if (!OpenCheckOff() &&
             (!ItemOpenToPlayers(r.name) || (named && !(ClassOpenToPlayers(spawnClass) && KindOpenToPlayers(cls)))))
             return Done(CheatReason::Refused);
-        const CheatReason judged = JudgeGuestAsk(r, senderSlot, named && coop::creature_class::IsCreature(cls));
+        const CheatReason judged = JudgeGuestAsk(r, senderSlot, named && coop::shared_births::IsShared(cls));
         if (judged != CheatReason::Ok) return Done(judged);
     }
     // Where: at the asker's point, in front of the asker, or at a player who is in the session. The asker's own body is its
@@ -175,7 +176,7 @@ Outcome RunSpawn(const Request& r, int senderSlot) {
     const auto result = r.target == coop::net::kCheatAtPoint
                             ? coop::cheats::item_spawn::SpawnAt(r.name, r.at, r.yaw, made, &listed)
                             : coop::cheats::item_spawn::Spawn(r.name, r.count, slot, inFront, made, &listed);
-    if (senderSlot != 0) RememberCreatures(made);
+    if (senderSlot != 0) RememberShared(made);
     switch (result) {
         case coop::cheats::item_spawn::Result::Ok: {
             Outcome ok = Done(CheatReason::Ok, static_cast<int>(made.size()));
@@ -220,19 +221,19 @@ Outcome RunEvent(const Request& r, int senderSlot) {
 CheatReason DecidePointAsk(bool visits, bool hostVisits, bool finite, float distanceCm, int count, int alive) {
     if (visits || hostVisits) return CheatReason::NotReady;
     if (!finite || !(distanceCm <= kPointReachCm)) return CheatReason::BadRequest;
-    if (count > 0 && alive + count > kGuestCreaturesMax) return CheatReason::TooMany;
+    if (count > 0 && alive + count > kGuestSharedMax) return CheatReason::TooMany;
     return CheatReason::Ok;
 }
 
-int GuestCreaturesAlive() {
-    UE_ASSERT_GAME_THREAD("cheat_run::GuestCreaturesAlive");
-    g_guestCreatures.erase(std::remove_if(g_guestCreatures.begin(), g_guestCreatures.end(),
+int GuestSharedAlive() {
+    UE_ASSERT_GAME_THREAD("cheat_run::GuestSharedAlive");
+    g_guestShared.erase(std::remove_if(g_guestShared.begin(), g_guestShared.end(),
                                           [](const ue_wrap::CachedObjRef& c) { return !c.Alive(); }),
-                           g_guestCreatures.end());
-    return static_cast<int>(g_guestCreatures.size());
+                           g_guestShared.end());
+    return static_cast<int>(g_guestShared.size());
 }
 
-void ForgetGuestCreatures() { g_guestCreatures.clear(); }
+void ForgetGuestShared() { g_guestShared.clear(); }
 
 bool RunSpawnRulesSelftest() {
     static const bool s_passed = [] {
@@ -250,10 +251,10 @@ bool RunSpawnRulesSelftest() {
             {false, false, true, kPointReachCm, 1, 0, CheatReason::Ok, "a point at the reach"},
             {false, false, true, kPointReachCm + 1.f, 1, 0, CheatReason::BadRequest, "a point past the reach"},
             {false, false, false, 0.f, 1, 0, CheatReason::BadRequest, "a point that is no number"},
-            {false, false, true, 0.f, 1, kGuestCreaturesMax - 1, CheatReason::Ok, "the last creature of the limit"},
-            {false, false, true, 0.f, 10, kGuestCreaturesMax - 1, CheatReason::TooMany, "ten with room for one"},
-            {false, false, true, 0.f, 1, kGuestCreaturesMax, CheatReason::TooMany, "one past the limit"},
-            {false, false, true, 0.f, 0, kGuestCreaturesMax, CheatReason::Ok, "a prop at the creature limit"},
+            {false, false, true, 0.f, 1, kGuestSharedMax - 1, CheatReason::Ok, "the last one of the limit"},
+            {false, false, true, 0.f, 10, kGuestSharedMax - 1, CheatReason::TooMany, "ten with room for one"},
+            {false, false, true, 0.f, 1, kGuestSharedMax, CheatReason::TooMany, "one past the limit"},
+            {false, false, true, 0.f, 0, kGuestSharedMax, CheatReason::Ok, "a prop at the limit"},
         };
         int failed = 0;
         for (const Row& row : kRows) {

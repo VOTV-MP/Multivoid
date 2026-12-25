@@ -239,7 +239,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // a tick in which an event the host made went unseen.
     if (edge == DisconnectEdge::SessionEnd) ReleaseSessionGateHold();
     if (edge == DisconnectEdge::SessionEnd) coop::cheats::cheat_told::DropOpenRuns();  // else the leaver's run is told
-    if (edge == DisconnectEdge::SessionEnd) coop::cheats::ForgetGuestCreatures();  // they stay; only the count starts over
+    if (edge == DisconnectEdge::SessionEnd) coop::cheats::ForgetGuestShared();  // they stay; only the count starts over
     coop::kerfur_entity::OnDisconnect();  // clear the KerfurId table + free its reserved host ids
     coop::kerfur_command::OnDisconnect();  // drop pending menu commands
     coop::kerfur_command_seat::OnDisconnect();  // drop the cached session (the watch stays registered)

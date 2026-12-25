@@ -9,6 +9,7 @@
 #include "coop/player/level_visit.h"        // InVisitedMap
 #include "coop/props/prop_echo_suppress.h"  // InMirrorSpawnScope
 #include "coop/world/spawn_authority.h"     // IsActiveClientSession
+#include "coop/world/world_actor_sync.h"    // IsListed
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
@@ -35,10 +36,10 @@ UE_FACT_FN(kRowBeginDeferred, "shared_births", L"GameplayStatics", L"BeginDeferr
 
 // The births that are one player's own, each told by the class of the object whose code bears it, the class born and, where
 // that object bears it elsewhere too, the calling function. Each runs for one machine's own player: its camera, its sleep
-// roll, its punch.
+// roll, its punch, its hands, its bed, its seat.
 struct Each {
     const wchar_t* source;
-    const wchar_t* creature;
+    const wchar_t* born;
     const wchar_t* within;  // null: from any of the source's code
     Own            own;
 };
@@ -47,13 +48,26 @@ constexpr Each kEach[] = {
     {L"mainGamemode_C", L"arirSlapper_C", L"ExecuteUbergraph_mainGamemode", Own::EachPlayers},  // the wake
     {L"slapperSummoner_C", L"arirSlapper_C", nullptr, Own::EachPlayers},                       // a stolen thing's component
     {L"wolfgangEggs_C", L"antibreather_C", nullptr, Own::EachAndShared},                       // the punch in the main cave
+    // A guest's own shot or throw, held on its machine until the host's own is confirmed (coop/shots/shot_hosted).
+    {L"prop_funGun_fireballgun_C", L"fireball_C", nullptr, Own::EachAndShared},
+    {L"prop_plunger_C", L"plungerProjectile_C", nullptr, Own::EachAndShared},
+    {L"prop_erieHold_evil_C", L"erieDrag_C", nullptr, Own::EachAndShared},
+    {L"prop_erieHold_C", L"erieDrag_C", nullptr, Own::EachAndShared},  // the plain hold's throw branches on a null
+    // A guest's own cigarette burns its own bed. A bottle or a nest it breaks goes in its game alone, and the host only
+    // destroys its own copy, so what they bear would be nobody's. A swarm stings its own machine's player only.
+    {L"cig_C", L"fire_C", nullptr, Own::EachAndShared},
+    {L"prop_bombBottle_C", L"fire_C", nullptr, Own::EachAndShared},
+    {L"prop_beebox_C", L"waspSwarm_C", nullptr, Own::EachAndShared},  // the host's apply of a guest's honey bears none
+    {L"prop_waspnest_C", L"waspSwarm_C", nullptr, Own::EachAndShared},
+    {L"prop_waspnest_bee_C", L"waspSwarm_C", nullptr, Own::EachAndShared},
+    {L"toilet_C", L"wendussy_C", nullptr, Own::EachAndShared},  // the 03:33 scare of whoever sat there
 };
 
 int32_t g_classOff = -1;  // ActorClass in the call's parameters
 int32_t g_xformOff = -1;  // SpawnTransform: the point a guest's refused press chose
 bool    g_hooked = false;
 
-// The guest's refusals by the creature's class name, packed; each is said at its 1st, 2nd, 4th, 8th... Game thread.
+// The guest's refusals by the born class's name, packed; each is said at its 1st, 2nd, 4th, 8th... Game thread.
 std::unordered_map<uint64_t, uint32_t> g_refused;
 uint32_t g_refusedTotal = 0;  // every refusal, game thread
 
@@ -82,8 +96,8 @@ uint64_t KeyOf(const R::FName& name) {
            static_cast<uint32_t>(name.Number);
 }
 
-void CountRefusal(void* creatureClass, void* source) {
-    const R::FName& name = R::NameOf(creatureClass);
+void CountRefusal(void* cls, void* source) {
+    const R::FName& name = R::NameOf(cls);
     const uint32_t n = ++g_refused[KeyOf(name)];
     ++g_refusedTotal;
     if ((n & (n - 1)) != 0) return;
@@ -95,7 +109,7 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     if (!coop::spawn_authority::IsActiveClientSession() || coop::dev::births_red::GuestBears()) return SG::Verdict::Run;
     void* const cls = *reinterpret_cast<void* const*>(parms + g_classOff);
     const bool mirror = coop::prop_echo_suppress::InMirrorSpawnScope();
-    if (!cls || !coop::creature_class::IsCreature(cls)) {
+    if (!IsShared(cls)) {
         // Our own mirror spawns are left out of the census, or they would inflate what it counts.
         if (!mirror) coop::dev::rng_roll_census::NotePassThrough(cls, /*isHostRole=*/false);
         return SG::Verdict::Run;
@@ -123,7 +137,7 @@ void InstallHook() {
         UE_LOGI("shared-births: the guest's refusal is live on BeginDeferredActorSpawnFromClass");
     } else {
         UE_LOGE("shared-births: BeginDeferredActorSpawnFromClass is not hooked (the row, its ActorClass or the hook was "
-                "refused) -- a guest's game makes creatures of its own");
+                "refused) -- a guest's game bears creatures and world actors of its own");
     }
 }
 
@@ -135,11 +149,15 @@ bool OnStaticsReady(void* /*ctx*/, void* const* /*classes*/) {
 
 }  // namespace
 
-Own OwnOf(void* source, void* creatureClass, const UH::CallerFrame& frame) {
+bool IsShared(void* cls) {
+    return cls && (coop::creature_class::IsCreature(cls) || coop::world_actor_sync::IsListed(cls));
+}
+
+Own OwnOf(void* source, void* cls, const UH::CallerFrame& frame) {
     if (!source) return Own::Hosts;
-    const R::FName& creature = R::NameOf(creatureClass);
+    const R::FName& born = R::NameOf(cls);
     for (const Each& e : kEach) {
-        if (!R::NameEquals(creature, e.creature) || !R::NameEquals(R::NameOf(R::ClassOf(source)), e.source)) continue;
+        if (!R::NameEquals(born, e.born) || !R::NameEquals(R::NameOf(R::ClassOf(source)), e.source)) continue;
         if (!e.within || (frame.function && R::NameEquals(R::NameOf(frame.function), e.within))) return e.own;
     }
     return Own::Hosts;

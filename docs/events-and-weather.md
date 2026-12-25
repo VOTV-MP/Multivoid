@@ -188,17 +188,17 @@ change: slot 1 counted one event more from the knocker's spawn to the host's end
 
 ### The actors an event flies in
 
-The saucers, the mothership, the ariral ships, the sky objects, the jellyfish, the fire tank and
-their kin are not characters, so the character lane cannot drive them. They have their own
-mirror (`coop/world/world_actor_sync`): a second interceptor on the deferred-spawn call with a
-name-matched allowlist disjoint from the character one, a full-rotation pose batch, a spawn
-that carries scale and a class-interpreted birth blob (a coin is born with the points its
-material comes from), a destroy broadcast, and a dead-retire in the host's pose walk for the
-actors that destroy themselves at an event's end. A spawner that runs inside a Blueprint (the
-pyramid's, the jellyfish path's) is caught at the native function seam and gated by the spawning
-class. A mirror stops whatever its class simulates with (the coin's sphere, the jellyfish's
-capsule), so the pose drive alone moves it `[V]`. A heading
-that lives outside the actor's rotation streams as an auxiliary yaw.
+The saucers, the mothership, the jellyfish and their kin are not characters, so the character lane
+cannot drive them. They have their own mirror (`coop/world/world_actor_sync`): a name-matched class
+list disjoint from the character one, a full-rotation pose batch, a spawn that carries scale and a
+class-interpreted birth blob (a coin is born with the points its material comes from), a destroy
+broadcast, and a dead-retire in the host's pose walk for the actors that destroy themselves at an
+event's end. Their births follow the creatures' rule (`coop/world/shared_births`): the host's are
+enrolled whoever bore them, caught at the native function seam, and a guest's game is refused its
+own, but for the few that are one player's (its shot, cigarette, bee box, bottle, nest and toilet)
+`[?]`. A mirror stops whatever its class simulates with (the coin's sphere, the jellyfish's
+capsule), so the pose drive alone moves it `[V]`. A heading that lives outside the actor's rotation
+streams as an auxiliary yaw.
 
 The walking pyramid rides those rails for its spawn, pose and despawn, the creature lane for
 its four wisps, and the event lane for its identity; its own lane owns the one axis nothing
@@ -332,7 +332,7 @@ camera, every 40 to 75 minutes), the boo (somewhere over the map at night from d
 lake glow at night from day 7, every 90 to 112 minutes), Joel (over the radio tower by day from day 14 while a player
 stands at its top, checked every 5 to 10 minutes) and Midas (the level's own UFO, at night from day 14, every 100 to
 120 minutes); the last three come once a session. They are the host's, and every player sees the same ones. A client refuses all five timers (`coop/world/spawn_authority`). The host's four minted UFOs are
-outputs of the gamemode's source on the world-actor lane, so each client gets a copy, which runs the UFO's own
+on the world-actor lane, so each client gets a copy, which runs the UFO's own
 animation. The ball and the boo roll their path on each machine at birth: the ball the turn and the two ends its
 lights fly between, kept from its construction script because the engine refuses to move those parts afterwards,
 and the boo the wobble of each point of its flight spline. So the host sends what its copy rolled (`UfoEvent`),
@@ -549,7 +549,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | Another player's harvest sounds here: the plant's own `harvestSound` is called on a copy whose crop ends or whose bush empties in a `PlantState`, and on the host's copy of a bush a client emptied; no cue crosses, and a join's snapshot sounds nothing (it carries no end) | `[?]` `harness/autotest/autotest_farm_harvest.cpp` counts the calls (`GetHarvestCounts().sounds`: one for the host's take and one for the client's asked crop on the client, one for the client's bush on the host); red `plant_harvest_sound_off`; a ripe crop that ends otherwise sounds as a harvest too, since a `PlantState` end does not name its cause |
 | A joiner who arrives during a black fog gets a whole one, from its fade-in | `[?]` `coop/world/weather_fog` |
 | The eyes a black fog spawns on the host are not mirrored to clients | `[RD]` the fork's first log probe of `coop/dev/blackfog_probe` (host 4, client 0), which the verdict drill does not log |
-| The flesh rain is rolled by every peer's own hour pulse and is not mirrored (the sky eye and the jellyfish are not: `SkyState` carries the eye, the world-actor lane the host's fish, and a client's own `setEye` and path spawn are refused) | `[RD]` the clock's hour roll; the jellyfish is on the world-actor mirror's list, but its spawn happens inside a Blueprint where the mirror's catch does not see it |
+| The flesh rain is rolled by every peer's own hour pulse and is not mirrored (the sky eye and the jellyfish are not: `SkyState` carries the eye, the world-actor lane the host's fish, and a client's own `setEye` and path spawn are refused) | `[RD]` the clock's hour roll; the jellyfish is on the world-actor lane, whose spawn catch sees its Blueprint births |
 | A decorated Christmas tree spawns its gifts on each peer whose player sleeps through midnight, and a client's gifts are its own | `[RD]` the tree's own check of the local player's sleep at hour 0 |
 | Several rolls are still per peer: the rare gamemode rolls (the one-percent forced quit), the server break-minigame variant, the signal scramble and the radio-tower shuffle | `[V]` no lane under `coop/world` carries them |
 | The flora spawner is not refused on a client, so each peer rolls its own (the deer, walking trees, dirt holes and beehives are the host's, `coop/creatures/ambient_creature_sync` and `coop/world/ambient_fixture_sync`, and so are the walking mannequins, whose spawner is a row of `coop/world/spawn_authority`) | `[V]` no row of `coop/world/spawn_authority` names it; the table in `docs/npcs-and-kerfur.md`, "Which spawners a client refuses" |

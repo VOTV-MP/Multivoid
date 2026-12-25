@@ -1,9 +1,9 @@
 // coop/world/world_actor_detail.h -- INTERNAL (src-tree) shared header for the
 // world_actor_sync module's translation units:
-//   world_actor_sync.cpp   -- HOST half + Install/lifecycle owner (interceptor,
-//                             POST/destroy observers, pose stream, ex-enroll;
-//                             owns the session pointer, the
-//                             Install-resolved spawn path and the bypass slot)
+//   world_actor_sync.cpp   -- HOST half + Install/lifecycle owner (the class list,
+//                             the destroy observer, pose stream, enrolment;
+//                             owns the session pointer and the
+//                             Install-resolved spawn path)
 //   world_actor_mirror.cpp -- CLIENT half (wire materialize, wire destroy,
 //                             pose apply + drive) -- the npc_mirror shape.
 // world_actor_connect.cpp holds the teardown and the host connect snapshot, which read the state
@@ -37,13 +37,6 @@ struct SpawnPath {
     void*   k2DestroyFn;     // AActor::K2_DestroyActor (mirror teardown)
 };
 SpawnPath GetSpawnPath();
-
-// Bypass slot for wire-received WA spawns: the client materialize SETS the
-// class immediately before its own BeginDeferred; the suppress interceptor
-// (host TU) consumes it atomically and lets that one spawn through. Clear on
-// a failed materialize so a stale class can't leak an allow-through.
-void SetIncomingClass(void* cls);
-void ClearIncomingClass();
 
 // Wire-className trust gate (the kWorldActorAllowlist match on the wstring
 // built from the wire string).

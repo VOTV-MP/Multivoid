@@ -57,7 +57,7 @@ void OnWalkPost(const sg::Call& c) {
     static const bool s_off = coop::config::ResolveEnum(::coop::config_registry::rows::cookier_red) == "walk";
     if (s_off || c.tag != kTagWalk || !s || !s->running() || s->role() != N::Role::Host || !IsCookier(c.object)) return;
     if (Shown(c.object)) {
-        const unsigned eid = coop::world_actor_sync::HostEnrollExSpawn(c.object);
+        const unsigned eid = coop::world_actor_sync::HostEnroll(c.object);
         static unsigned s_said = 0;
         if (eid && eid != s_said) {
             s_said = eid;

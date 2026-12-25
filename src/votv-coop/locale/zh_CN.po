@@ -2467,7 +2467,9 @@ msgid "Only the host sleeping"
 msgstr "仅房主睡觉"
 
 #: src/coop/cheats/birth_press.cpp
-msgid "Only the host's game can make creatures here."
+#, fuzzy
+#| msgid "Only the host's game can make creatures here."
+msgid "Only the host's game can make this here."
 msgstr "这里只有房主的游戏能生成生物。"
 
 #: include/coop/permissions/rights_lines.h
