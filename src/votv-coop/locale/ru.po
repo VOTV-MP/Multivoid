@@ -972,6 +972,10 @@ msgstr "Приложите его к своему сообщению об оши
 msgid "Automatic"
 msgstr "Автоматически"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Away mark"
+msgstr "Значок «отвлёкся»"
+
 #: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "Назад"
@@ -3473,6 +3477,10 @@ msgstr "Игра не позволила."
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "The game runs it"
 msgstr "Запуск в игре"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The game's computer picture before the name of a player who has been in the pause menu or in another window for 3 seconds."
+msgstr "Значок компьютера перед именем игрока, который 3 секунды или дольше сидит в меню паузы или в другом окне."
 
 #: src/ui/host_tools/host_tools_item_list.cpp
 msgid "The game's item list is still loading..."

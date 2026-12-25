@@ -221,7 +221,10 @@ differs from what that entry gives. `[?]`
 
 The HUD is passive and always on: nameplates projected over remote players in the viewer's own style (name, and by preset the
 ping, health as a number, sticks or a bar, hunger and sleep, the voice icon and a dark box), greyed and half-transparent
-behind geometry (widgets of the game's own UI, `ui/nameplate_compose` and `ui/nameplate_widget`); the chat's lines with a
+behind geometry (widgets of the game's own UI, `ui/nameplate_compose` and `ui/nameplate_widget`). The away mark, the game's
+computer picture, stands before the name of a player whose pause menu has been up, or whose game window has not been in
+front, for 3 seconds without a break, and goes at once when they are back (`coop/player/away_state`); the viewer's
+`ui.plate.away` shows or hides it under Custom `[?]`. Then the chat's lines with a
 fading tail (`ui/chat/chat_lines`); and the voice lines (`ui/voice_lines`). T opens the chat bar, Enter sends, and one Escape
 closes it without sending; the next Escape opens the game's pause menu (`ui/chat/chat_bar`). The tilde
 key is the game's, always. The players in a session are listed on the pause menu's Players page (`ui/pause_players/`): a card per player, and for the viewer's own grants a row of actions on the picked one. The mod's native buttons carry the game's own menu
@@ -312,8 +315,8 @@ Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on 
 Multiplayer: Custom content (with a button that forgets the remembered servers, after a dialog asks), Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (the chat's
 text size, network stats, language, the two Hide rows), Multiplayer: Messages (where each kind of system line shows, and the host's five switches), and Multiplayer:
 Nameplates (a style: Off, Minimal, HUD stats,
-Terminal, Classic bar or Custom `[?]`; the eleven Custom rows (name font, name colour, ping, health, health position, health
-colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's
+Terminal, Classic bar or Custom `[?]`; the twelve Custom rows (name font, name colour, ping, health, health position, health
+colours, hunger, sleep, voice icon, away mark, chat bubble, backdrop) open only while the style is Custom and show the shown style's
 values while closed; a Size row for the plates in every style `[?]`; a Copy to Custom row starts Custom from the style shown; whether your own name shows above your head is the
 last row; an enlarged preview plate under the rows follows every change before Apply; while the server denies this player
 hiding their nameplate, the section opens with a line saying so `[?]`), and Multiplayer: Help (the other

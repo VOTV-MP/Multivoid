@@ -950,6 +950,10 @@ msgstr "请将它附到你在 GitHub 上的问题中。"
 msgid "Automatic"
 msgstr "自动"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Away mark"
+msgstr "暂离图标"
+
 #: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "返回"
@@ -3449,6 +3453,10 @@ msgstr "游戏拒绝了该操作。"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "The game runs it"
 msgstr "游戏何时触发"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The game's computer picture before the name of a player who has been in the pause menu or in another window for 3 seconds."
+msgstr "玩家停留在暂停菜单或其他窗口满 3 秒后，名字前会显示游戏里的电脑图标。"
 
 #: src/ui/host_tools/host_tools_item_list.cpp
 msgid "The game's item list is still loading..."

@@ -45,6 +45,7 @@ struct Plate {
     // two files.
     coop::net::LinkKind linkKind = coop::net::LinkKind::Unknown;
     uint8_t voiceIcon = 0;   // coop::voice_chat::VoiceIcon badge right of the plate (0 = none)
+    bool    away = false;    // the player's screen is away from the game, as their pose says (coop/player/away_state)
     uint32_t colorRGB = 0;   // packed custom nick color (coop::nick_color; 0 = white)
     int   slot = -1;         // peer slot index (0..kMaxPeers-1)
     float bubbleAlpha = 0.f; // overhead chat bubble fade (0 = none; rides the plate anchor)

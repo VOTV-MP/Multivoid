@@ -8,8 +8,10 @@
 #include "ui/nameplate_heart.h"
 #include "ui/native_screen.h"
 
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/slate_brush.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_values.h"
 
@@ -39,6 +41,7 @@ constexpr uint8_t kCollapsed = 1, kShown = 3;
 constexpr float kFontPx = 16.f;
 constexpr float kIconPx = 12.f;      // the hunger and sleep icons
 constexpr float kVoicePx = 16.f;     // the voice icon's own size
+constexpr float kAwayPx = 16.f;      // the away mark, as high as the text
 constexpr float kBarW = 80.f, kBarH = 8.f, kBarFramePx = 1.f;
 constexpr float kBoxPadX = 6.f, kBoxPadY = 2.f;
 constexpr float kShadowPx = 1.5f;    // the HUD's text shadow
@@ -85,6 +88,24 @@ void* AddIcon(void* tree, void* row, float px, const FLinearColor& tint, void** 
     NS::SetHSlot(slot, 0.f, NS::kFill, NS::kCenter);
     if (outBox) *outBox = box;
     return image;
+}
+
+// The away mark in `row`: the computer's cell of the game's emoji sheet, in its own colours. A sheet that does not load or
+// a brush the engine refuses leaves the image clear, never a white square.
+bool AddAwayMark(Composed& c, void* tree, void* row, float scale) {
+    c.away = AddIcon(tree, row, kAwayPx * scale, FLinearColor{1.f, 1.f, 1.f, 1.f}, &c.awayBox);
+    if (!c.away) return false;
+    NS::SetSlotPadding(NS::SlotOf(c.awayBox), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 3.f * scale, 0.f);
+    void* const sheet = GI::Texture(GI::Icon::EmojiSheet);
+    if (!sheet || !ue_wrap::slate_brush::SetImageCell(c.away, sheet, kAwayU0, kAwayV0, kAwayU1, kAwayV1, kAwayPx * scale)) {
+        static bool s_said = false;
+        if (!s_said) {
+            s_said = true;
+            UE_LOGW("nameplate: the away mark's picture could not be drawn -- it stays blank");
+        }
+        U::SetImageTintRaw(c.away, FLinearColor{1.f, 1.f, 1.f, 0.f});
+    }
+    return true;
 }
 
 // One item of the stats row: an icon (when `icon`; a null `texture` leaves it blank) and a number, in a row added to `stats`, with the HUD's shadow
@@ -215,6 +236,7 @@ bool Build(Composed& c, void* tree, void* parent, const PS::PlateSpec& spec, flo
     void* const nameRow = NS::Spawn(L"HorizontalBox", tree);
     if (!nameRow || !NS::AddVFill(vbox, nameRow, 0.f, NS::kCenter, NS::kFill)) return false;
     c.nameRow = nameRow;
+    if (spec.away && !AddAwayMark(c, tree, nameRow, scale)) return false;
     c.name = AddText(tree, nameRow, face, scale, true, NS::kJustCenter);
     if (spec.ping) c.ping = AddText(tree, nameRow, face, scale, true, NS::kJustCenter);
     if (spec.voice) {
@@ -334,6 +356,10 @@ void UpdateVoice(Composed& c, const PlateData& d, bool& resized) {
     Visible(c.voiceBox, c.voiceVis, d.voice == Voice::Idle ? kCollapsed : kShown, resized);
 }
 
+void UpdateAway(Composed& c, const PlateData& d, bool& resized) {
+    Visible(c.awayBox, c.awayVis, d.away ? kShown : kCollapsed, resized);
+}
+
 }  // namespace
 
 bool Update(Composed& c, const PlateData& d) {
@@ -378,6 +404,7 @@ bool Update(Composed& c, const PlateData& d) {
     PutNumber(c.sleepText, c.sleepW, sleep);
 
     UpdateVoice(c, d, resized);
+    UpdateAway(c, d, resized);
     return resized;
 }
 

@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 
 namespace ui::mod_settings {
@@ -61,12 +62,13 @@ const Places& Where() {
     static Places p = [] {
         Places w;
         for (size_t& e : w.element) e = kNone;
-        const CR::Row* rows[PS::kElementCount] = {
+        const CR::Row* const rows[] = {
             CR::rows::ui_plate_name_font.row, CR::rows::ui_plate_name_colour.row, CR::rows::ui_plate_ping.row,
             CR::rows::ui_plate_health.row,    CR::rows::ui_plate_health_place.row,   CR::rows::ui_plate_health_colours.row,
             CR::rows::ui_plate_hunger.row,
             CR::rows::ui_plate_sleep.row,     CR::rows::ui_plate_voice.row,       CR::rows::ui_plate_bubble.row,
-            CR::rows::ui_plate_backdrop.row};
+            CR::rows::ui_plate_backdrop.row,  CR::rows::ui_plate_away.row};
+        static_assert(std::size(rows) == PS::kElementCount, "a row per element");
         size_t n = 0;
         const Entry* entries = Entries(n);
         size_t seen = 0;
@@ -125,7 +127,7 @@ PS::PresetId ShownPreset() {
 
 // ESlateVisibility, as the state pass sets it on the rows.
 constexpr uint8_t kCollapsedVis = 1, kSelfHitTestInvisibleVis = 4;
-// The style a state pass read once: its eleven rows are judged against it, so the ini is read once and not eleven times.
+// The style a state pass read once: its Custom rows are judged against it, so the ini is read once and not once a row.
 bool          g_inPass = false;
 PS::PresetId  g_passId = PS::PresetId::Minimal;
 // The Copy to Custom row and the preview follow the search too: what each was last given (visibility + 1), and the game's answer
@@ -159,6 +161,7 @@ NC::PlateData Sample(const char* nick) {
     d.foodPct = 62;
     d.sleepPct = 80;
     d.voice = NC::Voice::Speaking;
+    d.away = true;
     return d;
 }
 
@@ -320,7 +323,7 @@ void OnStaged(size_t index) {
     if (!w.found || (index != w.preset && index != w.size && !IsElement(index))) return;
     EnableCopy();
     Preview();
-    if (index == w.preset) ApplyStates();   // the eleven rows open or close with the style
+    if (index == w.preset) ApplyStates();   // the Custom rows open or close with the style
 }
 
 void OnFilled() {

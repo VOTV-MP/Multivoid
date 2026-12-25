@@ -2,8 +2,8 @@
 //
 // The world plates (ui/nameplate_widget) and the settings preview (ui/mod_settings/mod_settings_nameplates) both call it, so
 // the preview is the plate. Build makes the widgets the spec names: an optional dark box, the chat bubble, the name with the
-// ping and the voice icon after it, the health (a number, ten sticks or a framed bar; above or below the name, under the stats, or
-// as a heart and the number first in the stats row), and a row of the hunger and sleep
+// away mark before it and the ping and the voice icon after it, the health (a number, ten sticks or a framed bar; above or
+// below the name, under the stats, or as a heart and the number first in the stats row), and a row of the hunger and sleep
 // stats, in the game's own fonts and icons. Update writes only what changed since its last call, so a steady plate costs
 // integer compares. The tree depends on the spec: a spec change is a rebuild, never an Update. GAME THREAD only.
 
@@ -20,6 +20,10 @@ namespace ui::nameplate_compose {
 // A plate over a player, at the size row's 1, is built at this scale. The settings preview has a scale of its own.
 inline constexpr float kPlayerPlateScale = 1.25f;
 
+// The cell of the game's emoji sheet drawn before the name of a player who is away: the computer. The sheet is 121 px
+// square, its cells 19 px on a pitch of 20 from 1; this is column 3, row 5, as UV corners.
+inline constexpr float kAwayU0 = 61.f / 121.f, kAwayV0 = 101.f / 121.f, kAwayU1 = 80.f / 121.f, kAwayV1 = 120.f / 121.f;
+
 // What one plate shows of a player. Plain values: the caller fills it from its own source (the snapshot, or the preview's
 // sample).
 enum class Voice : uint8_t { Idle, Speaking, Muted };   // Idle draws nothing; Muted is muted or voice off
@@ -33,7 +37,8 @@ struct PlateData {
     int         foodPct = 100;
     int         sleepPct = 100;
     Voice       voice = Voice::Idle;
-    bool        flash = false;       // the hurt flash: the name, the ping and the health go red
+    bool        away = false;        // the mark before the name
+    bool        flash = false;      // the hurt flash: the name, the ping and the health go red
     bool        occluded = false;    // behind geometry: the name, the ping and the health go grey
 };
 
@@ -41,7 +46,9 @@ struct PlateData {
 struct Composed {
     void* root = nullptr;           // the topmost widget: the backdrop's box, else the vertical box
     void* backdrop = nullptr;
-    void* nameRow = nullptr;        // the name, the ping and the voice icon
+    void* nameRow = nullptr;        // the away mark, the name, the ping and the voice icon
+    void* awayBox = nullptr;        // the away mark's size box (collapsed while not away) and its image
+    void* away = nullptr;
     void* name = nullptr;
     void* ping = nullptr;
     void* voiceBox = nullptr;       // the voice icon's size box (collapsed while idle) and its image
@@ -67,7 +74,7 @@ struct Composed {
     int32_t nameRgb = -1, pingRgb = -1, healthRgb = -1;
     int     pingMsW = -2, healthPctW = -1, sticksW = -1, foodW = -1, sleepW = -1, voiceDraw = -1;
     int     healthApplied = -1;      // the health the health element was last brought to, whatever its kind
-    uint8_t healthVis = 0xFF, voiceVis = 0xFF;
+    uint8_t healthVis = 0xFF, voiceVis = 0xFF, awayVis = 0xFF;
 };
 
 // Builds the plate of `spec` at `scale` (the 16-unit text and every size times it) in `tree`, the outer of the widgets. The
@@ -77,7 +84,7 @@ struct Composed {
 bool Build(Composed& c, void* tree, void* parent, const coop::plate_style::PlateSpec& spec, float scale);
 
 // Brings the plate to `d`; true when something that changes its size was written (a text, the stat row, the health element's
-// visibility, the voice icon), so the layout Slate arranged is stale. The spec must be the one Build was given.
+// visibility, the voice icon, the away mark), so the layout Slate arranged is stale. The spec must be the one Build was given.
 bool Update(Composed& c, const PlateData& d);
 
 }  // namespace ui::nameplate_compose

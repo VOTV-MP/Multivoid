@@ -169,6 +169,7 @@ void Update() {
         pl.ping = link.pingMs;
         pl.linkKind = link.kind;
         pl.voiceIcon = static_cast<uint8_t>(coop::voice_chat::IconForSlot(slot));  // badge
+        pl.away = p->Away();
         pl.colorRGB = coop::nick_color::PackedForSlot(slot);  // custom nick color
         pl.slot = slot;
         pl.bubbleAlpha = coop::chat_bubbles::BubbleForSlot(slot, pl.bubble, &pl.bubbleAgeSec);  // 12g overhead bubble

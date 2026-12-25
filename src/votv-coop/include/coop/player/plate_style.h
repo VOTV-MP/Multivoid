@@ -25,9 +25,10 @@ enum class Stat : uint8_t { Hunger, Sleep, Ping };
 // or inside that row (the number, or the number when hurt: a heart and the number first, like its neighbours).
 enum class Place : uint8_t { Above, Below, UnderStats, Stats };
 
-// The eleven elements Custom has a row for, in the order of the settings section.
-enum class Element : uint8_t { NameFont, NameColour, Ping, Health, HealthPlace, HealthColours, Hunger, Sleep, Voice, Bubble, Backdrop };
-inline constexpr int kElementCount = 11;
+// The twelve elements Custom has a row for, in the order of the settings section, except Away: last here, after the voice
+// icon there.
+enum class Element : uint8_t { NameFont, NameColour, Ping, Health, HealthPlace, HealthColours, Hunger, Sleep, Voice, Bubble, Backdrop, Away };
+inline constexpr int kElementCount = 12;
 
 struct PlateSpec {
     Face    nameFace = Face::Ui;
@@ -40,7 +41,9 @@ struct PlateSpec {
     bool    voice = true;
     bool    bubble = true;
     bool    backdrop = false;
-    Place   place = Place::Below;   // last: the preset tables name the other fields in order and take this default
+    // Last two: the preset tables name the fields above in order and take these defaults.
+    Place   place = Place::Below;
+    bool    away = true;            // the mark before the name of a player who is away (coop/player/away_state)
     bool operator==(const PlateSpec&) const = default;
 };
 

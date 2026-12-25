@@ -223,6 +223,7 @@ NC::PlateData DataOf(const coop::nameplate::Plate& pl) {
     d.foodPct = pl.foodPct;
     d.sleepPct = pl.sleepPct;
     d.voice = VoiceOf(pl.voiceIcon);
+    d.away = pl.away;
     d.flash = pl.flash;
     d.occluded = pl.occluded;
     return d;
@@ -311,6 +312,7 @@ void SubscribeStyleRows() {
     CF::Subscribe(CR::rows::ui_plate_hunger, &OnStyleChanged);
     CF::Subscribe(CR::rows::ui_plate_sleep, &OnStyleChanged);
     CF::Subscribe(CR::rows::ui_plate_voice, &OnStyleChanged);
+    CF::Subscribe(CR::rows::ui_plate_away, &OnStyleChanged);
     CF::Subscribe(CR::rows::ui_plate_bubble, &OnStyleChanged);
     CF::Subscribe(CR::rows::ui_plate_backdrop, &OnStyleChanged);
 }
@@ -429,6 +431,8 @@ bool PartsOf(int slot, Parts& out) {
     out.ping = c.ping;
     out.backdrop = c.backdrop;
     out.voice = c.voice;
+    out.awayBox = c.awayBox;
+    out.away = c.away;
     out.healthBox = c.healthBox;
     out.healthText = c.healthText;
     out.healthClose = c.healthClose;

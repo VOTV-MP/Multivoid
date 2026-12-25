@@ -341,6 +341,10 @@ CFG_FLAG(ui_plate_voice, "ui.plate.voice", "ui", true, nullptr,
     "Custom plate: show the game's speaker icon beside the name while the player talks, crossed out when they are muted.")
 CFG_SCOPE(ui_plate_voice, Machine)
 CFG_PLACE(ui_plate_voice, Settings)
+CFG_FLAG(ui_plate_away, "ui.plate.away", "ui", true, nullptr,
+    "Custom plate: show the game's computer picture before the name of a player who has been away from the game for 3 seconds.")
+CFG_SCOPE(ui_plate_away, Machine)
+CFG_PLACE(ui_plate_away, Settings)
 CFG_FLAG(ui_plate_bubble, "ui.plate.bubble", "ui", true, nullptr,
     "Custom plate: show the player's last chat message above the plate.")
 CFG_SCOPE(ui_plate_bubble, Machine)

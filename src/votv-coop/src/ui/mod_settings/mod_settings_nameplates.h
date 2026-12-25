@@ -25,7 +25,7 @@ void OnStaged(size_t index);
 void OnFilled();
 // The sections were dropped: the held widgets are given up.
 void OnUnmade();
-// A state pass begins (`shows` null): the shown style is read once for the pass's eleven rows. It ends: the Copy to Custom row and
+// A state pass begins (`shows` null): the shown style is read once for the pass's Custom rows. It ends: the Copy to Custom row and
 // the preview are shown or hidden, and a shown Copy row keeps the section's area (`shows`, by section).
 void OnPass(bool* shows);
 

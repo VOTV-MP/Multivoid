@@ -136,7 +136,10 @@ rows are not listed one by one here.
     joining, skins, emails and signals, sleeping and saving, and telling everyone about cheats. The two lines about
     players' cheats stand where the guests' cheat line of Co-op rules does `[?]`.
   - Nameplates: the style of the plate over another player (or none at all), its parts and size, and
-    whether your own name shows above your head. `[?]`
+    whether your own name shows above your head. `[?]` "Away" is the word for a player whose screen is
+    not at the game, and the away mark on a plate says it: their pause menu (or a screen opened from it)
+    has been up, or the game window has not been in front, for 3 seconds without a break. It does not
+    say that nobody sits there; the laptop, a desk, the chat bar, sleep and death are not away. `[?]`
   - Help: the other mods running beside Multivoid, and a button that opens the folder with the
     settings file. `[?]`
 - **The host's rows** (Hosting, Co-op rules, Voice range and Radio reaches everyone) are for the host: a change is Applied

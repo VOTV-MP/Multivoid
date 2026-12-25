@@ -34,11 +34,13 @@ struct Parts {
     void*    ping = nullptr;
     void*    backdrop = nullptr;
     void*    voice = nullptr;
-    void*    healthBox = nullptr;    // the health element's container: collapsed while "hurt" shows nothing
+    void*    awayBox = nullptr;      // the away mark's size box, collapsed while the player is not away
+    void*    away = nullptr;         // its image
+    void*    healthBox = nullptr;   // the health element's container: collapsed while "hurt" shows nothing
     void*    healthText = nullptr;   // the number, or the opening bracket and the lit sticks
     void*    healthClose = nullptr;  // the sticks' closing bracket
     void*    healthHeart = nullptr;  // the heart before the number, in the stats row
-    void*    nameRow = nullptr;      // the name line (the name, the ping, the voice icon)
+    void*    nameRow = nullptr;      // the name line (the away mark, the name, the ping, the voice icon)
     void*    stats = nullptr;        // the stats row
     void*    barFill = nullptr;      // the bar's fill, a size box whose width override is the health
     void*    foodText = nullptr;

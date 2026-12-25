@@ -755,6 +755,9 @@ msgstr "[[Attach it to your issue on GitHub.]]"
 msgid "Automatic"
 msgstr "[[Automatic]]"
 
+msgid "Away mark"
+msgstr "[[Away mark]]"
+
 msgid "Back"
 msgstr "[[Back]]"
 
@@ -2646,6 +2649,9 @@ msgstr "[[The game refused it.]]"
 
 msgid "The game runs it"
 msgstr "[[The game runs it]]"
+
+msgid "The game's computer picture before the name of a player who has been in the pause menu or in another window for 3 seconds."
+msgstr "[[The game's computer picture before the name of a player who has been in the pause menu or in another window for 3 seconds.]]"
 
 msgid "The game's item list is still loading..."
 msgstr "[[The game's item list is still loading...]]"

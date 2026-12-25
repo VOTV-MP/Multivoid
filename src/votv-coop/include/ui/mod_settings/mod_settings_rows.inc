@@ -200,6 +200,9 @@ MS_CHECK_KEPT(ui_plate_sleep, kNameplates, L10N_MARK("Show sleep"),
 MS_CHECK_KEPT(ui_plate_voice, kNameplates, L10N_MARK("Voice icon"),
               L10N_MARK("The game's speaker beside the name while he talks, crossed out when he has muted his "
                         "microphone or turned voice off."))
+MS_CHECK_KEPT(ui_plate_away, kNameplates, L10N_MARK("Away mark"),
+              L10N_MARK("The game's computer picture before the name of a player who has been in the pause menu or in "
+                        "another window for 3 seconds."))
 MS_CHECK_KEPT(ui_plate_bubble, kNameplates, L10N_MARK("Chat bubble"),
               L10N_MARK("What he writes in the chat, over the plate."))
 MS_FAILCLOSED_KEPT(ui_plate_backdrop, kNameplates, L10N_MARK("Backdrop"),
