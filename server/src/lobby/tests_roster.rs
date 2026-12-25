@@ -190,6 +190,43 @@ fn a_locked_lobbys_detail_is_hidden() {
 }
 
 #[test]
+fn a_beat_locks_and_unlocks_a_running_lobby() {
+    let (mut state, now) = (MasterState::new(), clock());
+    let ids = lobby(&mut state, IP);
+    let roster = || json!({"names": true, "players": names(&["Host", "Guest"])});
+    let found = |state: &mut MasterState| h_find(state, IP, &json!({"nick": "guest"})).1["ids"].clone();
+    let row_locked = |state: &MasterState| row_of(&build_rows(state), &ids)["locked"].clone();
+    let with = |key: &str, value: bool| {
+        let mut body = roster();
+        body[key] = json!(value);
+        body
+    };
+
+    beat(&mut state, now, &ids, roster());
+    assert_eq!((row_locked(&state), found(&mut state)), (json!(false), json!([ids.2])));
+
+    beat(&mut state, now, &ids, with("locked", true));
+    let (_, answer) = detail(&mut state, now, &ids);
+    let shown = (answer["names_hidden"].clone(), answer["players"].clone());
+    assert_eq!(shown, (json!(true), json!([])), "names not emptied");
+    assert_eq!((row_locked(&state), found(&mut state)), (json!(true), json!([])), "a locked lobby is found by name");
+
+    // A beat that says nothing keeps the lock, and one that says it in no JSON bool says nothing.
+    beat(&mut state, now, &ids, roster());
+    beat(&mut state, now, &ids, {
+        let mut body = roster();
+        body["locked"] = json!("false");
+        body
+    });
+    assert_eq!(row_locked(&state), json!(true));
+
+    beat(&mut state, now, &ids, with("locked", false));
+    let (_, answer) = detail(&mut state, now, &ids);
+    assert_eq!(answer["players"].as_array().map(Vec::len), Some(2), "an unlocked lobby's names are back");
+    assert_eq!((row_locked(&state), found(&mut state)), (json!(false), json!([ids.2])));
+}
+
+#[test]
 fn the_players_are_capped_at_the_limit_and_a_non_array_keeps_the_list() {
     let (mut state, now) = (MasterState::new(), clock());
     let ids = lobby(&mut state, IP);

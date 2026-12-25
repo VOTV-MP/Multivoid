@@ -2,11 +2,47 @@
 
 #include "announce_body.h"
 
+#include "coop/net/lobby_announcer.h"
+#include "ue_wrap/core/log.h"
+
 #include <algorithm>
 
 namespace coop::net::lobby {
 
 namespace J = coop::net::jsonu;
+
+void AddLocked(J::Json& body, std::optional<bool> locked) {
+    if (locked) body["locked"] = *locked;
+}
+
+bool RunAnnounceBodySelftest() {
+    int pass = 0, total = 0;
+    auto check = [&](bool ok, const char* what) {
+        ++total;
+        if (ok) { ++pass; return; }
+        UE_LOGE("announce_body selftest FAIL: %s", what);
+    };
+
+    const LobbyFacts facts;
+    BodyCuts cuts;
+    for (const bool listed : {true, false}) {
+        const auto built = [&](std::optional<bool> locked) {
+            J::Json body;
+            AddLocked(body, locked);
+            return DumpWithFacts(body, facts, listed, 0, cuts);
+        };
+        check(built(std::nullopt).find("\"locked\"") == std::string::npos, "a beat with no value carries `locked`");
+        check(built(true).find("\"locked\":true") != std::string::npos, "a locked host's beat does not say so");
+        check(built(false).find("\"locked\":false") != std::string::npos, "an open host's beat does not say so");
+    }
+
+    if (pass == total) {
+        UE_LOGI("announce_body selftest: ALL PASS (%d checks)", total);
+        return true;
+    }
+    UE_LOGE("announce_body selftest: %d/%d checks passed", pass, total);
+    return false;
+}
 
 std::string DumpWithFacts(J::Json& body, const LobbyFacts& facts, bool listed, int64_t nowMs, BodyCuts& cuts) {
     cuts = BodyCuts{};

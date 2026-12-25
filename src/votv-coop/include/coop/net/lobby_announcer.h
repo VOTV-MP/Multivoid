@@ -6,8 +6,8 @@
 // re-announce when the master answers that it forgot the session (the announcer owns the lifecycle).
 //
 //   POST /v1/host        (after /v1/host/challenge) sessionId, an opaque lobbyId, the host token, identities, ICE
-//   POST /v1/heartbeat   every 30 s: the lobby kept alive, its player count, their links and the host's facts
-//                        (day, mode, description, players), the TURN credential reported and renewed
+//   POST /v1/heartbeat   every 30 s: the lobby kept alive, its player count, their links, whether a password is asked
+//                        and the host's facts (day, mode, description, players), the TURN credential reported and renewed
 //   POST /v1/visibility  the "hide from the browser" toggle; POST /v1/leave on stop
 //
 // Threading: Host() blocks, so call it on a worker. On success it spawns the heartbeat worker thread, and
@@ -24,10 +24,15 @@
 #include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 
 namespace coop::net::lobby {
+
+// The selftest of the beat's `locked` (announce_body): said when the host knows it, on a hidden row as on a listed one,
+// and left out when it does not. Run once per session start.
+bool RunAnnounceBodySelftest();
 
 // What POST /v1/host returns: the host's session creds + identities + ICE block.
 // Everything needed to build a P2P host coop::net::Config and to keep the lobby
@@ -206,6 +211,10 @@ public:
     // the player count's is.
     void SetLinksFn(LobbyLinks (*fn)()) { linksFn_.store(fn, std::memory_order_release); }
 
+    // Whether the running host asks a password, read for every beat and every create made again: with no value the beat
+    // leaves `locked` out and a create says what its request was made with. Atomic as the player count's is.
+    void SetLockedFn(std::optional<bool> (*fn)()) { lockedFn_.store(fn, std::memory_order_release); }
+
     // The host's facts for the master (lobby_facts.h): `facts` returns a copy, called on the announcer's threads, so it
     // reads a snapshot under its own lock and never the engine; null sends none (the load peer). `prepare` is called by the
     // heartbeat thread just before each beat is built, and asks the game thread for the reads only it may make, so the
@@ -297,6 +306,7 @@ private:
     std::thread hbThread_;
     std::atomic<int (*)()> playerCountFn_{nullptr};
     std::atomic<LobbyLinks (*)()> linksFn_{nullptr};
+    std::atomic<std::optional<bool> (*)()> lockedFn_{nullptr};
     std::atomic<LobbyFacts (*)()> factsFn_{nullptr};
     std::atomic<void (*)()> prepareFn_{nullptr};
     std::atomic<bool> beatNow_{false};   // RequestBeat's flag: ends the heartbeat thread's wait, bounded by beat_gap.h
@@ -311,6 +321,7 @@ private:
     AnsweredBeat answered_;              // guarded by mu_
 
     LobbyFacts CurrentFacts() const;     // factsFn_'s copy, empty with none
+    std::optional<bool> LiveLocked() const;   // lockedFn_'s answer, no value with none
 };
 
 }  // namespace coop::net::lobby

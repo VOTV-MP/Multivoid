@@ -102,6 +102,8 @@ bool ArmDeferredAnnounceIfCurrent(const std::string& name, const std::string& wo
                                   uint64_t sessionGen, uint64_t hostGen);
 void DisarmDeferredAnnounce();
 bool PeekDeferredAnnounce(DeferredAnnounce& out);
+// The host changed its password with no lobby up: the announce made later says so. Nothing when nothing is armed.
+void SetArmedLocked(bool locked);
 
 // The kept announce, made now: blocking (call from a worker), one at a time. `showTick` is the Players page's Show with no lobby up, which
 // announces listed; otherwise the lobby is announced as the host chose. host_code is told each step. Does nothing when nothing is armed

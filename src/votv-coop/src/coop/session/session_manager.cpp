@@ -142,6 +142,8 @@ void SetPlayerCountSource(int (*fn)()) {
 
 void SetLinksSource(net::lobby::LobbyLinks (*fn)()) { Announcer().SetLinksFn(fn); }
 
+void SetLockedSource(std::optional<bool> (*fn)()) { Announcer().SetLockedFn(fn); }
+
 void SetFactsSource(net::lobby::LobbyFacts (*facts)(), void (*prepare)()) { Announcer().SetFactsFns(facts, prepare); }
 
 void RequestLobbyBeat() { Announcer().RequestBeat(); }

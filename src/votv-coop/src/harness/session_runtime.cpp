@@ -40,6 +40,7 @@
 #include "coop/save/save_guard.h"
 #include "coop/save/save_transfer.h"
 #include "coop/session/join_beacon.h"
+#include "coop/session/host_access.h"
 #include "coop/session/host_start.h"
 #include "coop/session/join_curtain_state.h"  // the cover kept over the way out
 #include "coop/session/host_state.h"
@@ -215,6 +216,7 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     // local_grants the host's grant of each local dev feature to this machine.
     coop::dev_gate::SetSession(&g_session);
     coop::session::local_grants::Install(&g_session);
+    coop::host_access::Install(&g_session);  // the live password: the beat reads it, the Players page changes it
     coop::moderation::SetSession(&g_session);
     // The per-player inventory subsystem installs pre-world, here, not through the world-gated
     // subsystems::Install: its receiver buffers the host's pushed blob during the menu-mode

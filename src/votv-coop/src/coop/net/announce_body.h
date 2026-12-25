@@ -13,9 +13,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace coop::net::lobby {
+
+// A beat's `locked`, only when the host knows it: with no value the beat says nothing and the master keeps what the
+// create said. It says the same of a hidden row as of a listed one.
+void AddLocked(jsonu::Json& body, std::optional<bool> locked);
 
 // The most bytes of a body the host sends.
 inline constexpr size_t kBodyBudget = 3800;

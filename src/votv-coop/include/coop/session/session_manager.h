@@ -13,6 +13,7 @@
 #include "coop/net/session.h"        // coop::net::Config (the produced start request)
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include <utility>
@@ -185,6 +186,11 @@ void SetPlayerCountSource(int (*fn)());
 // Install the source of the lobby's players counted by the link the host measures on each, published on
 // every heartbeat beside the count, under the same contract: the heartbeat worker thread calls it.
 void SetLinksSource(net::lobby::LobbyLinks (*fn)());
+
+// Install the source of whether the running host asks a password, for the beat and a create made again: no value
+// while nobody hosts. Under the same contract: the heartbeat worker thread calls it. coop/session/host_access
+// installs it.
+void SetLockedSource(std::optional<bool> (*fn)());
 
 // Install the source of the host's facts for the master (coop/net/announce_facts: the day, the mode, the description and the
 // players), and the request that readies the game-thread reads of the next beat. Under the same contract: both run on the

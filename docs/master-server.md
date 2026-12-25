@@ -31,7 +31,7 @@ signaling leg is still plaintext TCP.
 A small HTTP JSON service. A host announces itself with the world, the player count and its
 identity and gets back a session id, an opaque lobby id and a host token (it first asks for a nonce and signs it with the key its identity names, so a listed row names a host that holds the key it advertises; a build too old to sign is listed as unproved); it heartbeats every
 thirty seconds with its player count, how they reach it (counted by the link it measures on each:
-relayed, direct, on a LAN) and whether it is listed, can flip its listing, and leaves on stop. A
+relayed, direct, on a LAN), whether it is listed and whether it asks for a password, can flip its listing, and leaves on stop. A
 lobby that misses three heartbeats is reaped, so a killed host disappears from the browser within a
 minute and a half (`coop/net/lobby_announcer`). If the master forgets a lobby -- a restart, a
 lapse -- it answers the next heartbeat "unknown session", and the host announces the same game
@@ -177,7 +177,7 @@ own id and token, and nothing about the game or its players. A hidden game is st
 | The game's name | `name` | create | yes | yes |
 | The game and the Multivoid build it runs | `game`, `game_build`, `proto` | create | yes | yes |
 | The build's signature, when this install has one | `build_sha`, `build_key`, `build_sig` | create | yes | yes |
-| Whether it asks for a password (never the password) | `locked` | create | yes | yes |
+| Whether it asks for a password (never the password), which the host may change while the game runs | `locked` | both | yes | yes |
 | How friends connect, for an Open port game | `conn`, `direct_port` | create | yes | yes |
 | The host's key: this install's public key, the same for every game this install hosts | `identity` | create | yes | yes |
 | Proof that the host holds that key | `nonce`, `proof` | create | yes | yes |

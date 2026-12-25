@@ -114,6 +114,11 @@ bool PeekDeferredAnnounce(DeferredAnnounce& out) {
     return true;
 }
 
+void SetArmedLocked(bool locked) {
+    std::lock_guard<std::mutex> lk(g_deferredMu);
+    if (g_deferred.armed) g_deferred.locked = locked;
+}
+
 namespace {
 
 // What the toggle says about a lobby that is not up, kept with the announce so a Retry makes the announce the host's toggle shows.

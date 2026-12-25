@@ -518,6 +518,11 @@ pub fn h_heartbeat(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
     if let Some(links) = LobbyLinks::from_beat(body, MAX_PLAYERS) {
         lo.links = links;
     }
+    // Before the facts, so a beat that locks a running lobby empties its names in the same call and one that unlocks
+    // fills them. A JSON bool and nothing else; a beat without it keeps what the create said.
+    if let Some(Value::Bool(locked)) = body.get("locked") {
+        lo.locked = *locked;
+    }
     apply_facts(lo, body, now);
     lo.last_seen = now;
     reach::on_beat(lo, body, was_listed, now);

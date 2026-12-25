@@ -41,6 +41,7 @@
 #include "coop/net/intent_queue.h"
 #include "coop/net/latest_wins.h"
 #include "coop/net/lobby_access.h"
+#include "coop/net/lobby_announcer.h"
 #include "coop/net/lobby_code.h"
 #include "coop/net/lobby_password.h"
 #include "coop/net/lobby_proof.h"
@@ -209,6 +210,8 @@ void RunAll() {
     // And the live password a running host asks: a change that does not move its generation would let the old one in
     // for a join under way, and no honest run changes it.
     coop::net::LobbyAccess::RunSelftest();
+    // And what a beat says of that password: a beat that says "open" before it knows would unlock a locked row.
+    coop::net::lobby::RunAnnounceBodySelftest();
     // And the permission model: a resolution that answers wrong reads as working until a player is
     // refused or let in.
     coop::permissions::RunSelftest();
