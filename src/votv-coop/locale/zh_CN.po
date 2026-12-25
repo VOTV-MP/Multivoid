@@ -1612,7 +1612,7 @@ msgstr "所有人睡觉"
 
 #: src/ui/host_session_settings.cpp
 msgid "Everyone sees this game in the server list, by its name. Only players who know the password can join."
-msgstr "所有人都能在服务器列表中按名称看到这局游戏，但只有知道密码的玩家才能加入。"
+msgstr "所有人都能在服务器列表中看到这局游戏的名称，但只有知道密码的玩家才能加入。"
 
 #: src/coop/comms/chat_words.cpp
 msgid "Everyone:"
@@ -1720,7 +1720,7 @@ msgstr "冻结、设为静态、使其休眠。"
 
 #: src/ui/host_session_settings.cpp
 msgid "Friends join with the join code and the password. The code is in the pause menu, under Players."
-msgstr "好友需要加入码和密码才能加入。加入码在暂停菜单的“玩家”页面中。"
+msgstr "好友输入加入码和密码即可加入。加入码在暂停菜单的“玩家”页面中。"
 
 #: src/ui/host_session_settings.cpp
 msgid "Friends join with the join code. You will find it in the pause menu, under Players."
@@ -4098,7 +4098,7 @@ msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张�
 
 #: src/ui/mod_settings/mod_settings_stage.cpp
 msgid "These settings hold until you close the game: the settings file could not be written."
-msgstr "这些设置会一直有效，直到你关闭游戏：设置文件无法写入。"
+msgstr "设置文件无法写入，因此这些设置只保留到你关闭游戏为止。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "They are not tested in co-op."
