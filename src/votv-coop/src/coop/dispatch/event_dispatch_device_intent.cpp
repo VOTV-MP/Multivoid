@@ -14,6 +14,7 @@
 #include "coop/interactables/keypad_verbs.h"  // CLIENT->HOST digit, submit, cancel, keycard, reset
 #include "coop/interactables/laptop_tab.h"  // CLIENT->HOST the PC user's tab
 #include "coop/interactables/laptop_power_intent.h"  // CLIENT->HOST press of the base computer's power button
+#include "coop/interactables/laptop_parts_reset.h"   // CLIENT->HOST reset of the base computer's loose parts
 #include "coop/interactables/drone_call_intent.h"  // CLIENT->HOST press of the drone console
 #include "coop/interactables/eraser_press_intent.h"  // CLIENT->HOST press of the drive eraser; HOST->CLIENT its show
 #include "coop/interactables/desk_ping_sync.h"    // a ping's verdict on the main desk, and its answers
@@ -123,6 +124,10 @@ bool HandleDeviceIntentEvent(net::Session& session,
     case net::ReliableKind::LaptopPowerIntent:
         // CLIENT->HOST: the role, slot, length and value checks are the module's.
         coop::laptop_power_intent::OnReliable(session, msg.payload, msg.payloadLen, msg.senderPeerSlot);
+        break;
+    case net::ReliableKind::PcPartsResetIntent:
+        // CLIENT->HOST: the role, slot, length and value checks are the module's.
+        coop::laptop_parts_reset::OnReliable(session, msg.payload, msg.payloadLen, msg.senderPeerSlot);
         break;
     case net::ReliableKind::KeypadIntent: {
         // CLIENT->HOST: a client typed, submitted, cancelled, swiped a keycard or used a pass changer

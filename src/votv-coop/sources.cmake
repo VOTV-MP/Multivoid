@@ -423,6 +423,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/laptop_tab.cpp
     src/coop/interactables/laptop_power.cpp
     src/coop/interactables/laptop_power_intent.cpp
+    src/coop/interactables/laptop_parts_reset.cpp
     src/coop/interactables/portable_pc_lid.cpp
     src/coop/interactables/swinger_join_pose.cpp
     src/coop/interactables/laptop_buffer_sync.cpp

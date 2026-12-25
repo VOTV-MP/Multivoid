@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 396;
+inline constexpr uint16_t kProtocolVersion = 397;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -114,7 +114,7 @@ enum class MsgType : uint8_t {
 
     // Host to all: props in motion under something other than a hand -- a hook's constraint, a
     // body still sliding after the hook let go -- keyed by key and eid, ctx carrying the claim
-    // generation; an entry only for a prop that moved since its last one. EntityPoseBatchHeader
+    // generation; an entry for a prop that moved since its last one, or a still one's again each second. EntityPoseBatchHeader
     // plus N PropDriveRow; PropDriveEnd closes each eid's stream. A client that syncs a prop its
     // interaction moves (PropSyncClaim) sends the same batch to the host alone, which judges every
     // row by the sender, the eid's row and its generation before it relays one.
@@ -1880,6 +1880,10 @@ enum class ReliableKind : uint16_t {
     // (the host sends it on); not pre-world. Late join: every open lid at the joiner's world-ready.
     // PortablePcLidPayload.
     PortablePcLidState = 612,
+    // CLIENT->HOST: a client's player reset the base computer's loose parts in the settings; the client's own reset is
+    // refused. The host runs its own function and the parts it moves cross on the driven-prop stream. Queued per sender
+    // at a bounded rate. Never relayed; not pre-world. Late join: none, a request is an act. PcPartsResetIntentPayload.
+    PcPartsResetIntent = 630,
 };
 
 #pragma pack(push, 1)
@@ -3578,6 +3582,13 @@ struct LaptopPowerIntentPayload {
 };
 static_assert(sizeof(LaptopPowerIntentPayload) == 2, "LaptopPowerIntentPayload must be 2 bytes");
 static_assert(sizeof(LaptopPowerIntentPayload) <= 256 - 20 - 8, "LaptopPowerIntentPayload must fit one datagram");
+
+// A client's reset of the base computer's loose parts (PcPartsResetIntent).
+struct PcPartsResetIntentPayload {
+    uint8_t zero;  // 1 -- zero
+};
+static_assert(sizeof(PcPartsResetIntentPayload) == 1, "PcPartsResetIntentPayload must be 1 byte");
+static_assert(sizeof(PcPartsResetIntentPayload) <= 256 - 20 - 8, "PcPartsResetIntentPayload must fit one datagram");
 
 // A portable PC's lid (PortablePcLidState).
 struct PortablePcLidPayload {

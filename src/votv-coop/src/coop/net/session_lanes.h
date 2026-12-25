@@ -204,6 +204,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // PortablePcLidState is not relayable: the host applies a client's lid line and sends it on itself, the author included.
     // Nor is LaptopPowerIntent (a request to the host alone) or LaptopPowerState (the host's own). Both ride Default, and
     // the state is not pre-world: a joiner gets it at its world-ready.
+    // PcPartsResetIntent is a request to the host alone too: not relayed, on Default, not pre-world.
     case ReliableKind::DeskLogLine:     // producer-symmetric
     case ReliableKind::ReelSlot:          // presser-authored
     case ReliableKind::MeadowAppend:      // presser-symmetric

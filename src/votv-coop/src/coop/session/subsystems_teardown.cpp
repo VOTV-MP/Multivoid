@@ -24,6 +24,7 @@
 #include "coop/world/email_sync.h"
 #include "coop/interactables/laptop_power.h"  // the base computer's power level
 #include "coop/interactables/laptop_power_intent.h"  // a client's press of its power button
+#include "coop/interactables/laptop_parts_reset.h"   // a client's reset of the computer's loose parts
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
 #include "coop/interactables/laptop_buffer_sync.h"  // the PC buffer quad lane
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
@@ -326,6 +327,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::signal_catch_sync::OnDisconnect();
     coop::laptop_power::OnDisconnect(edge);  // the last level said and held; the chain tracker stays
     coop::laptop_power_intent::OnDisconnect(edge);
+    coop::laptop_parts_reset::OnDisconnect(edge);
     coop::laptop_tab::OnDisconnect();
     coop::portable_pc_lid::OnDisconnect();
     coop::laptop_buffer_sync::OnDisconnect();  // quad shadow + assembler

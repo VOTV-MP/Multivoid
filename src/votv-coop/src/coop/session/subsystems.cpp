@@ -29,6 +29,7 @@
 #include "coop/world/email_sync.h"
 #include "coop/interactables/laptop_power.h"  // the base computer's power: the host's level, followed
 #include "coop/interactables/laptop_power_intent.h"  // a client's press of its power button
+#include "coop/interactables/laptop_parts_reset.h"   // a client's reset of the computer's loose parts
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
 #include "coop/interactables/laptop_buffer_sync.h"  // the PC buffer quad lane
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
@@ -384,6 +385,7 @@ void Install(coop::net::Session& session) {
     coop::laptop_power::RunSelftest();  // the power chain's two nodes and level on pinned states (un-gated, pure)
     coop::laptop_power::Install(&session);  // the computer's power chain: the host says its level, a client follows it
     coop::laptop_power_intent::Install(&session);  // a client's press of its power button is asked of the host
+    coop::laptop_parts_reset::Install(&session);  // the reset of the computer's loose parts is the host's to perform
     coop::portable_pc_lid::Install(&session);  // the portable PC's lid, on its own verb
     coop::sleepingbag_sync::Install(&session);  // sleepingbag transitions use host-authored prop births
     coop::laptop_buffer_sync::Install(&session);  // the PC buffer quad

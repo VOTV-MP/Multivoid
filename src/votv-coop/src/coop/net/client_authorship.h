@@ -113,6 +113,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::DeskSndFx:
     case ReliableKind::PortablePcLidState:
     case ReliableKind::LaptopPowerIntent:
+    case ReliableKind::PcPartsResetIntent:  // a client's reset of the computer's parts, which the host performs
     case ReliableKind::PlayDeckEvent:
     case ReliableKind::PhysModsState:
     case ReliableKind::DriveSlotState:
