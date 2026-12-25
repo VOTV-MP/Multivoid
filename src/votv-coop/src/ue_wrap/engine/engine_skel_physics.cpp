@@ -90,6 +90,23 @@ bool ReadComponentWorldTransform(void* sceneComponent, FTransform& out) {
     return true;
 }
 
+bool AttachedSpawnPlace(void* sceneComponent, uint8_t locationType, FVector& place) {
+    if (!sceneComponent || !R::IsLive(sceneComponent)) return false;
+    if (locationType == 1) return true;  // KeepWorldPosition
+    FTransform t;
+    if (!ReadComponentWorldTransform(sceneComponent, t)) return false;
+    // KeepRelativeOffset (0) offsets from the component; the two snapping types start at it.
+    const FVector v = locationType == 0 ? FVector{place.X * t.SX, place.Y * t.SY, place.Z * t.SZ} : FVector{};
+    // v turned by the unit quaternion q, then moved: v + w * u + q x u + translation, with u = 2 q x v.
+    const float ux = 2.f * (t.RotY * v.Z - t.RotZ * v.Y);
+    const float uy = 2.f * (t.RotZ * v.X - t.RotX * v.Z);
+    const float uz = 2.f * (t.RotX * v.Y - t.RotY * v.X);
+    place = {t.TX + v.X + t.RotW * ux + (t.RotY * uz - t.RotZ * uy),
+             t.TY + v.Y + t.RotW * uy + (t.RotZ * ux - t.RotX * uz),
+             t.TZ + v.Z + t.RotW * uz + (t.RotX * uy - t.RotY * ux)};
+    return true;
+}
+
 bool ReadAnyBodyAwake(void* primitiveComponent, bool& awake) {
     awake = false;
     void* fn = FnOn(primitiveComponent, L"IsAnyRigidBodyAwake");

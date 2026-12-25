@@ -8,6 +8,8 @@
 
 #include "coop/creatures/creature_show_host.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/creatures/creature_show_table.h"
 #include "coop/creatures/creature_show_wire.h"
 #include "coop/creatures/npc_mirror_brain.h"
@@ -30,6 +32,7 @@
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/creature_presenter.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_skel_physics.h"  // AttachedSpawnPlace
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -57,20 +60,21 @@ UE_FACT_FN(kRowSpawnSoundAt, "creature_show_host", L"GameplayStatics", L"SpawnSo
 UE_FACT_FN(kRowEmitterAt, "creature_show_host", L"GameplayStatics", L"SpawnEmitterAtLocation", Declared);
 UE_FACT_FN(kRowMontage, "creature_show_host", L"PlayMontageCallbackProxy", L"CreateProxyObjectForPlayMontage",
            Declared);
+UE_FACT_FN(kRowSoundOn, "creature_show_host", L"GameplayStatics", L"SpawnSoundAttached", Declared);
 UE_FACT_FN(kRowAudioPlay, "creature_show_host", L"AudioComponent", L"Play", Declared);
 UE_FACT_FN(kRowAudioSetSound, "creature_show_host", L"AudioComponent", L"SetSound", Declared);
 UE_FACT_FN(kRowAudioStop, "creature_show_host", L"AudioComponent", L"Stop", Declared);
 UE_FACT_FN(kRowActivate, "creature_show_host", L"ActorComponent", L"Activate", Declared);
 UE_FACT_FN(kRowDeactivate, "creature_show_host", L"ActorComponent", L"Deactivate", Declared);
 
-// The verbs from kAudioPlay on run on a component; the others name their owner in a parameter.
+// The verbs from kAudioPlay on run on a component. The others name their owner in a parameter; kSoundOn's is its caller.
 enum Verb : int {
-    kPlayAt, kSpawnSoundAt, kEmitterAt, kMontage, kAudioPlay, kAudioSetSound, kAudioStop, kActivate, kDeactivate,
-    kVerbs
+    kPlayAt, kSpawnSoundAt, kEmitterAt, kMontage, kSoundOn, kAudioPlay, kAudioSetSound, kAudioStop, kActivate,
+    kDeactivate, kVerbs
 };
 
 enum Param : int {
-    kOwner, kAsset, kPlace, kTurn, kScale, kVolume, kPitch, kAtten, kPosition, kSection, kReset, kParams
+    kOwner, kAsset, kPlace, kTurn, kScale, kVolume, kPitch, kAtten, kPosition, kSection, kReset, kRule, kParams
 };
 
 struct Native {
@@ -85,6 +89,8 @@ const Native kNative[kVerbs] = {
     {&kRowEmitterAt, {L"WorldContextObject", L"EmitterTemplate", L"Location", L"Rotation", L"Scale"}},
     {&kRowMontage, {L"InSkeletalMeshComponent", L"MontageToPlay", nullptr, nullptr, nullptr, nullptr, L"PlayRate",
                     nullptr, L"StartingPosition", L"StartingSection"}},
+    {&kRowSoundOn, {L"AttachToComponent", L"Sound", L"Location", nullptr, nullptr, L"VolumeMultiplier",
+                    L"PitchMultiplier", L"AttenuationSettings", nullptr, nullptr, nullptr, L"LocationType"}},
     {&kRowAudioPlay, {}},
     {&kRowAudioSetSound, {}},
     {&kRowAudioStop, {}},
@@ -413,17 +419,32 @@ void OnComponentCall(int verb, void* component, const uint8_t* parms) {
     NoteAudio(verb, creature, component, depth, reset);
 }
 
-void OnCall(int verb, void* context, const uint8_t* parms) {
+// A sound spawned on a component, as the world place it starts at: a guest plays it there once. False: nothing is sent.
+// A looping one is not: a place cannot follow the thing and nothing would stop it. [dev] follower_red=meow: none is.
+bool PlaceAttached(Act& act, void* component, const uint8_t* parms, ue_wrap::FVector& place) {
+    static const bool s_red = coop::config::ResolveEnum(::coop::config_registry::rows::follower_red) == "meow";
+    float duration = 0.f;
+    CP::ReadSound(act.asset, duration, act.looping);
+    static uint32_t s_looping = 0;
+    if (act.looping && s_looping++ == 0) UE_LOGW("creature_show: HOST a looping attached sound is not sent (said once)");
+    const uint8_t type = H::ReadParam<uint8_t>(parms, g_hook[kSoundOn].at[kRule], 0);
+    return !s_red && !act.looping && ue_wrap::engine::AttachedSpawnPlace(component, type, place);
+}
+
+void OnCall(int verb, void* context, void* caller, const uint8_t* parms) {
     if (verb >= kAudioPlay) return OnComponentCall(verb, context, parms);
     const int32_t* const at = g_hook[verb].at;
     void* const owner = H::ReadParam<void*>(parms, at[kOwner], nullptr);
     int depth = 0;
-    void* const creature = ShownCreature(owner, depth);
+    // A sound spawned on a component is its caller's show: a stolen thing is no part of the creature. A library's own
+    // call (a footstep) has the library as its object and is not sent: the copy makes that step itself.
+    void* const creature = ShownCreature(verb == kSoundOn ? caller : owner, depth);
     if (!creature) return;
     Act act;
     act.asset = H::ReadParam<void*>(parms, at[kAsset], nullptr);
     if (!act.asset) return;  // the call plays nothing
-    const ue_wrap::FVector place = H::ReadParam<ue_wrap::FVector>(parms, at[kPlace], {});
+    ue_wrap::FVector place = H::ReadParam<ue_wrap::FVector>(parms, at[kPlace], {});
+    if (verb == kSoundOn && !PlaceAttached(act, owner, parms, place)) return;
     std::memcpy(act.place, &place, sizeof(act.place));
     if (verb == kEmitterAt) {
         act.op = N::kCreatureShowEffectAt;
@@ -448,12 +469,12 @@ void OnCall(int verb, void* context, const uint8_t* parms) {
 }
 
 template <int V>
-sg::Verdict Pre(void* context, void* /*sourceObject*/, const uint8_t* parms) {
-    if (sg::ChainBits() & g_shownBit) OnCall(V, context, parms);
+sg::Verdict Pre(void* context, void* sourceObject, const uint8_t* parms) {
+    if (sg::ChainBits() & g_shownBit) OnCall(V, context, sourceObject, parms);
     return sg::Verdict::Run;
 }
 constexpr H::PreNativeCallback kPre[kVerbs] = {&Pre<0>, &Pre<1>, &Pre<2>, &Pre<3>, &Pre<4>,
-                                               &Pre<5>, &Pre<6>, &Pre<7>, &Pre<8>};
+                                               &Pre<5>, &Pre<6>, &Pre<7>, &Pre<8>, &Pre<9>};
 
 // Install what is not in yet, disarmed; the number that are in.
 int InstallHooks() {

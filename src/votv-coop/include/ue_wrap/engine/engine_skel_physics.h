@@ -30,6 +30,13 @@ bool SetAllBodiesSimulate(void* skeletalComponent, bool simulate);
 // identity.
 bool ReadComponentWorldTransform(void* sceneComponent, FTransform& out);
 
+// Where an attached spawn (UGameplayStatics::Spawn*Attached) on `sceneComponent` starts, by its EAttachLocation: 0 takes
+// `place` as an offset in the component's frame, 1 as a world point already, the snapping ones start at the component
+// itself. `place` goes in as the call's Location and comes out a world point. The call's socket is not read: the one
+// creature graph that spawns a sound this way names none. False: the component is null or gone, when the engine spawns
+// nothing, or its transform did not read.
+bool AttachedSpawnPlace(void* sceneComponent, uint8_t locationType, FVector& place);
+
 // UPrimitiveComponent::IsAnyRigidBodyAwake; false when the call did not run, `awake` then false.
 bool ReadAnyBodyAwake(void* primitiveComponent, bool& awake);
 

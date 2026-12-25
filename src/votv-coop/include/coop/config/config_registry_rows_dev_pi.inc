@@ -19,11 +19,12 @@ CFG_ENUM(pi3_drill, "pi3_drill", "dev", "off",
     "machine's player, and the verbs it reaches are cancelled; [PI-3] PASS or FAIL then [PI-3] DONE, or "
     "[PI-3] ABANDONED. orbbirth: the host spawns a black orb and holds it; the client's mirror of it must not "
     "end that client's game at its birth ([PI-3] PASS or FAIL orbbirth, then DONE, printed by the client).")
-CFG_ENUM(follower_red, "follower_red", "dev", "off", "off|request|claim|slapper|own", "VOTVCOOP_FOLLOWER_RED",
+CFG_ENUM(follower_red, "follower_red", "dev", "off", "off|request|claim|slapper|own|meow", "VOTVCOOP_FOLLOWER_RED",
     "Developer red arm of the rows drill's follower steps (HOST): never set. request: no guest is asked to let go of "
     "what they hold, so the punch falls on a guest who holds. claim: what an ariral carries is not claimed for the "
     "stream, so it does not move on the guest. slapper: the note of a creature born for the host alone is ignored, so a "
-    "joining guest gets the host's own slapper. own: the host's own slapper spends its punch on a guest beside it.")
+    "joining guest gets the host's own slapper. own: the host's own slapper spends its punch on a guest beside it. "
+    "meow: no sound a creature spawns on a component is sent, so a guest hears no meow over a stolen kerfur.")
 CFG_STRING(mirror_brain_red, "mirror_brain_red", "dev", "", "VOTVCOOP_MIRROR_BRAIN_RED", false,
     "Developer red arm: never set. A creature class whose graph watch is left unregistered (on the CLIENT, or BOTH), so a "
     "client's copy of it keeps every decision and that creature's drill must see it act: geomOcta_C, the Octa's measure "
