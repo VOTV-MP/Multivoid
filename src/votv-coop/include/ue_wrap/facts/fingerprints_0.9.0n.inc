@@ -263,6 +263,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"event_trashpiles_c", L"bndevt__event_funnygascans_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"event_trashpiles_c.bndevt__event_funnygascans_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x8202f247b7e27515ull},
     {L"explosion_c", L"receivebeginplay", L"explosion_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xe96fb2ac56d27efeull},
     {L"explosion_c", L"runecheck", L"explosion_c.runecheck", 0x6a2d5d90ab51fa2dull, 0x8c7ca455c1c2c2f6ull},
+    {L"eyer_c", L"addanger", L"eyer_c.addanger", 0x6a2d5d90ab51fa2dull, 0x5c146e76bd39cc02ull},
+    {L"eyer_c", L"executeubergraph_eyer", L"eyer_c.executeubergraph_eyer", 0xd3c93c9d2749b427ull, 0xd56cdc9afdc5a4a1ull},
     {L"fireball_c", L"receivebeginplay", L"fireball_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xc2cb958f42f3a767ull},
     {L"fireball_c", L"receivetick", L"fireball_c.receivetick", 0x6082ffdfa2cda429ull, 0x557ac02b074f1c53ull},
     {L"fossilhound_c", L"executeubergraph_fossilhound", L"fossilhound_c.executeubergraph_fossilhound", 0xd3c93c9d2749b427ull, 0xc5a9f326eccf1f5dull},
