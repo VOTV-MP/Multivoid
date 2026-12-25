@@ -391,14 +391,9 @@ void InstallSound() {
     g_soundHooked = true;
 }
 
-void HushNextSound(void* creature) {
-    if (!g_soundHooked) return;
-    g_hushSource = creature;
-    ue_wrap::ufunction_hook::SetArmed(g_soundFn, &OnSound2DPre, true);
-}
-
-// The creatures whose punch is followed in the same run by a 2D sound of their own, and the cue the victim plays for it.
-// Matched up the class chain, as a child punches by its parent's graph.
+// The creatures whose punch comes with a 2D sound of their own, and the cue the victim plays for it. Matched up the
+// class chain, as a child punches by its parent's graph. The following Ariral's plays BEFORE the punch, not after it,
+// so its lane hushes it itself (HushNextSound) as it lets the pass run.
 struct CueClass {
     const wchar_t* name;
     uint8_t cue;
@@ -407,6 +402,7 @@ struct CueClass {
 CueClass g_cueClasses[] = {
     {ue_wrap::profile::name::NpcClass_Krampus, coop::net::kPlayerHitCueStab, {}},
     {ue_wrap::profile::name::NpcClass_Antibreather, coop::net::kPlayerHitCueSlap, {}},
+    {ue_wrap::profile::name::NpcClass_ArirFollower, coop::net::kPlayerHitCueSlapPlain, {}},
 };
 bool g_cueNamesResolved = false;
 
@@ -541,6 +537,12 @@ sg::Verdict OnAchievementPre(const sg::Call& c) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+}
+
+void HushNextSound(void* creature) {
+    if (!g_soundHooked) return;
+    g_hushSource = creature;
+    ue_wrap::ufunction_hook::SetArmed(g_soundFn, &OnSound2DPre, true);
 }
 
 uint32_t RefusedDamage() { return g_verbCanceled.load(std::memory_order_relaxed); }

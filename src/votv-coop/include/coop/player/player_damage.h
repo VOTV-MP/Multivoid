@@ -25,6 +25,10 @@ namespace coop::player_damage {
 // them. Game thread.
 void Install(coop::net::Session* session);
 
+// Refuse the next 2D sound `creature` plays, on this machine: a creature's hit sound is its victim's, and the victim
+// plays the cue the hit carries. It ends with that sound, or at the next tick. Game thread.
+void HushNextSound(void* creature);
+
 // Per tick, game thread: once mainPlayer_C is loaded, resolve its three impact entries and register
 // the non-local-body PRE cancel, settled on that first attempt; register the verb refusals by name
 // (settled on the first call); one latched read after. Called from subsystems::TickGameplay.

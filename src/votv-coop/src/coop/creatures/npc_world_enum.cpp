@@ -334,6 +334,9 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
 
     // [dev] join_walk_red=nowisp: the walk leaves an untracked plain wisp out, the drill's red.
     static const bool s_redNoWisp = coop::config::ResolveEnum(::coop::config_registry::rows::join_walk_red) == "nowisp";
+    // [dev] follower_red=slapper: the walk ignores the notes and shares a creature born for the host alone.
+    static const bool s_redSlapper =
+        coop::config::ResolveEnum(::coop::config_registry::rows::follower_red) == "slapper";
 
     int registered = 0, found = 0, alreadyTracked = 0;
     for (void* obj : ue_wrap::object_index::InstancesWhere(
@@ -347,7 +350,7 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
         // NPC would be double-registered.
         if (coop::npc_sync::GetNpcIdForActor(obj) != coop::element::kInvalidId) { ++alreadyTracked; continue; }
         // A visited map's creature is the visitor's alone, and a creature born for the host is the host's alone.
-        if (coop::level_visit::InVisitedMap(obj) || IsOwnBirth(obj)) continue;
+        if (coop::level_visit::InVisitedMap(obj) || (!s_redSlapper && IsOwnBirth(obj))) continue;
         const std::wstring clsName = R::ClassNameOf(obj);
         if (s_redNoWisp && clsName == P::name::NpcClass_Wisp) continue;
         const coop::element::ElementId eid = EnrollUntrackedNpcActor(
