@@ -90,13 +90,13 @@ public:
 
     uint64_t LastPoseMs() const { return lastPoseMs_; }  // the newest streamed pose, steady-clock ms; 0 = never
 
-    // The point above the head where the voice speaker stands, whatever skin is worn: the head bone of the mesh the peer
-    // is rendered by (the ragdoll body while ragdolled, the skin mesh otherwise), lifted above the skull, its height
-    // low-pass filtered (about 70 ms; teleports snap). False when the puppet or both bone and pivot cannot be read.
-    bool TryGetSpeakerAnchor(ue_wrap::FVector& out) const;
+    // The point above the head at the game body's lift, which the nameplate reads distance and occlusion from, whatever the
+    // skin: the rendered mesh's head bone (the ragdoll's while ragdolled), lifted above the skull, its height low-pass
+    // filtered (about 70 ms; teleports snap). False when the puppet or both bone and pivot cannot be read.
+    bool TryGetHeadAnchor(ue_wrap::FVector& out) const;
 
-    // The world point the nameplate anchors to: the speaker's point, raised by what the worn skin's head takes over Dr.
-    // Kel's (coop/player/plate_lift). `headPoint`, where asked, takes the speaker's point of the same bone read.
+    // The world point the nameplate anchors to: the head anchor, raised by what the worn skin's head takes over Dr.
+    // Kel's (coop/player/plate_lift). `headPoint`, where asked, takes the head anchor of the same bone read.
     bool TryGetPlateAnchor(ue_wrap::FVector& out, ue_wrap::FVector* headPoint = nullptr) const;
 
     // The voice's place: the head bone as it is, else the pivot raised to a standing head. False when neither reads.
@@ -260,9 +260,8 @@ private:
 
     // The puppet actor sits at the wire pose with no offset, both ends being mainPlayer_C with identical settled
     // component chains; Spawn logs the live chain as a drift diagnostic only.
-    // The head anchor for the nameplate and voice: the head bone of the rendered mesh. X and Y are
-    // raw; only the height runs through the low-pass (head bob, crouch blends, the flop), and
-    // teleports snap. Mutable, since the filter advances inside a const getter, keyed to real
+    // The head anchor for the nameplate: the rendered mesh's head bone, X and Y raw, the height low-passed (head bob, crouch
+    // blends, the flop) with teleports snapping. Mutable, since the filter advances inside a const getter, keyed to real
     // elapsed time so multiple callers per tick are idempotent.
     mutable float    headAnchorZ_ = 0.f;
     mutable uint64_t headAnchorAtMs_ = 0;

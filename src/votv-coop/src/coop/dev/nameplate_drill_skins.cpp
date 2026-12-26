@@ -121,7 +121,7 @@ bool Looks(coop::RemotePlayer& rp, bool down) {
     const FVector aim = rp.GetSyncedAimDirection();
     if (down) return aim.Z < kDownSin;
     FVector head{};
-    if (!rp.TryGetSpeakerAnchor(head) || std::fabs(aim.Z) > kLevelSin) return false;
+    if (!rp.TryGetHeadAnchor(head) || std::fabs(aim.Z) > kLevelSin) return false;
     const FVector eye = E::GetCameraLocation(), fwd = E::GetActorForwardVector(rp.GetActor());
     const float tx = eye.X - head.X, ty = eye.Y - head.Y;
     const float to = std::hypot(tx, ty), a = std::hypot(aim.X, aim.Y), f = std::hypot(fwd.X, fwd.Y);
@@ -132,7 +132,7 @@ bool Looks(coop::RemotePlayer& rp, bool down) {
 // The puppet looks away from the host.
 bool LooksAway(coop::RemotePlayer& rp) {
     FVector head{};
-    if (!rp.TryGetSpeakerAnchor(head)) return false;
+    if (!rp.TryGetHeadAnchor(head)) return false;
     const FVector aim = rp.GetSyncedAimDirection(), eye = E::GetCameraLocation();
     const float tx = eye.X - head.X, ty = eye.Y - head.Y;
     const float to = std::hypot(tx, ty), a = std::hypot(aim.X, aim.Y);
@@ -163,15 +163,15 @@ bool PutOn(coop::RemotePlayer& rp, const std::string& skin) {
 
 // Closes the host's view on the head and the plate over it: from 15 cm under the head bone to 15 cm over the plate's point.
 bool Frame(coop::RemotePlayer& rp) {
-    FVector speaker{}, plate{};
+    FVector anchor{}, plate{};
     FVector2D viewport{};
     void* const pc = Controller();
-    if (!pc || !rp.TryGetSpeakerAnchor(speaker) || !rp.TryGetPlateAnchor(plate) || !E::GetViewportSize(viewport) || viewport.Y <= 0.f)
+    if (!pc || !rp.TryGetHeadAnchor(anchor) || !rp.TryGetPlateAnchor(plate) || !E::GetViewportSize(viewport) || viewport.Y <= 0.f)
         return false;
-    const float headZ = speaker.Z - coop::plate_lift::kBaseCm;
+    const float headZ = anchor.Z - coop::plate_lift::kBaseCm;
     const float span = plate.Z - headZ + kViewUnderCm + kViewOverCm;
     const FVector eye = E::GetCameraLocation();
-    const FVector at{speaker.X, speaker.Y, headZ - kViewUnderCm + span * 0.5f};
+    const FVector at{anchor.X, anchor.Y, headZ - kViewUnderCm + span * 0.5f};
     const float away = std::hypot(at.X - eye.X, at.Y - eye.Y, at.Z - eye.Z);
     if (away < 1.f) return false;
     const float fov = 2.f * std::atan(span * viewport.X / viewport.Y / (2.f * away)) * 57.29577951f;
@@ -196,11 +196,11 @@ Run Judge(coop::RemotePlayer& rp, const W::Parts& parts, std::string& why) {
     const char* const skin = kSkins[g_skin];
     void* comp = nullptr;
     Numbers n;
-    FVector speaker{}, plate{}, at{};
+    FVector anchor{}, plate{}, at{};
     FVector2D topScreen{}, tl{}, size{};
-    if (!Read(rp, comp, n) || !rp.TryGetSpeakerAnchor(speaker) || !rp.TryGetPlateAnchor(plate) ||
+    if (!Read(rp, comp, n) || !rp.TryGetHeadAnchor(anchor) || !rp.TryGetPlateAnchor(plate) ||
         !E::TryGetComponentLocation(comp, at) || !U::PixelRect(parts.body, E::GetWorldContext(), tl, size) ||
-        !E::ProjectWorldToScreen(Controller(), FVector{speaker.X, speaker.Y, at.Z + n.top * n.scale}, topScreen))
+        !E::ProjectWorldToScreen(Controller(), FVector{anchor.X, anchor.Y, at.Z + n.top * n.scale}, topScreen))
         return Invalid(why, std::string("the mesh or the plate of ") + skin + " could not be read");
     if (g_skin == 0) {
         g_kelAbove = n.top - n.bone;
@@ -210,7 +210,7 @@ Run Judge(coop::RemotePlayer& rp, const W::Parts& parts, std::string& why) {
     const float base = coop::plate_lift::kBaseCm;
     float want = base + (n.top - n.bone - g_kelAbove) * n.scale;
     want = std::clamp(want, base, coop::plate_lift::kMaxCm);
-    const float got = plate.Z - speaker.Z + base, bottom = tl.Y + size.Y;
+    const float got = plate.Z - anchor.Z + base, bottom = tl.Y + size.Y;
     D::ShootNamed(std::string("nameplate_hold_") + skin);
     char line[256];
     std::snprintf(line, sizeof(line),
@@ -347,7 +347,7 @@ void TickClient(coop::net::Session& session) {
         coop::RemotePlayer* const host = coop::players::Registry::Get().Puppet(0);
         void* const pc = Controller();
         FVector head{};
-        if (!pc || !host || !host->valid() || !host->TryGetSpeakerAnchor(head)) return;   // the next poll asks again
+        if (!pc || !host || !host->valid() || !host->TryGetHeadAnchor(head)) return;   // the next poll asks again
         FRotator look = coop::director::LookAt(E::GetCameraLocation(), head);
         look.Pitch = kCues[i] == kDownCue ? kDownPitch : 0.f;
         if (kCues[i] == kAwayCue) look.Yaw += 180.f;

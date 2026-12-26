@@ -746,7 +746,7 @@ bool RemotePlayer::TryGetHeadPosition(ue_wrap::FVector& out) const {
     return true;
 }
 
-bool RemotePlayer::TryGetSpeakerAnchor(ue_wrap::FVector& out) const {
+bool RemotePlayer::TryGetHeadAnchor(ue_wrap::FVector& out) const {
     out = {};
     if (!valid()) return false;
     // The anchor is the head bone (TryReadHeadBone; a bone-less mesh anchors at the component transform), lifted above
@@ -783,7 +783,7 @@ bool RemotePlayer::TryGetSpeakerAnchor(ue_wrap::FVector& out) const {
 }
 
 bool RemotePlayer::TryGetPlateAnchor(ue_wrap::FVector& out, ue_wrap::FVector* headPoint) const {
-    if (!TryGetSpeakerAnchor(out)) return false;
+    if (!TryGetHeadAnchor(out)) return false;
     if (headPoint) *headPoint = out;
     out.Z += coop::plate_lift::LiftCm(plateWorn_) - coop::plate_lift::kBaseCm;
     return true;
