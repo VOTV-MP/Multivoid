@@ -38,7 +38,7 @@ constexpr double   kRangeCm = 1500.0;            // the voice range the arm sets
 constexpr double   kStepBoundMs = 300000.0;      // a phase that has not ended in this long says INVALID
 constexpr double   kStageFraction = 0.6;         // within this of the range the host is already inside
 constexpr int      kBaselineReads = 8;
-constexpr double   kBaselineSettleMs = 200.0;    // after a spurt's end the tail of its tone plays out
+constexpr double   kBaselineSettleMs = 300.0;    // after a spurt's end the tail of its tone plays out (235 ms at most in the runs)
 constexpr double   kThresholdFactor = 4.0;
 constexpr double   kThresholdFloor = 1e-6;
 constexpr uint64_t kRefFromFrame = 25, kRefToFrame = 75;
@@ -161,6 +161,10 @@ void HostTick(coop::net::Session& session) {
     coop::RemotePlayer* const rp = reg.Puppet(kSpeakerSlot);
     void* const emitter = rp ? rp->GetActor() : nullptr;
     const bool here = player && ue_wrap::reflection::IsLive(player) && emitter && ue_wrap::reflection::IsLive(emitter);
+    // From the first tick after the tones agree: a spurt that ended while the arm still waited has its tail in the baseline's first readings else.
+    const VE::SlotStatus st = VE::StatusOf(kSpeakerSlot);
+    if (g.prevOpen && !st.open) g.closedAtMs = now;
+    g.prevOpen = st.open;
 
     if (g.phase == Phase::Wait) {
         if (!here || !VC::Enabled()) return;
@@ -196,9 +200,6 @@ void HostTick(coop::net::Session& session) {
         return;
     }
 
-    const VE::SlotStatus st = VE::StatusOf(kSpeakerSlot);
-    if (g.prevOpen && !st.open) g.closedAtMs = now;
-    g.prevOpen = st.open;
     float magnitude = 0.f;
     const bool have = E::ReadMasterMagnitude(player, ToneHz(), magnitude);
     const double m = magnitude, readAt = NowMs();

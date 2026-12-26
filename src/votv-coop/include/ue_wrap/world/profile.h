@@ -73,6 +73,12 @@ bool SetSettingsEnablePopups(bool on);
 bool ReadSettingsMirrorMode(bool& on);
 bool SetSettingsMirrorMode(bool on);
 
+// save_main.settings' S_master, the game's Master volume as a share (1 at 100%). lib_C::setSettings multiplies it into the volume of each
+// category's sound class (lib.cpp:767..1455) and sets no class of the whole mix, so a sound outside those categories takes it from here.
+// A write is memory only, as autoGetup's is. False when there is no profile or the member does not resolve (said once). Game thread.
+bool ReadSettingsMasterVolume(float& share);
+bool SetSettingsMasterVolume(float share);
+
 // `player`'s `isMirror`, the mirrored controls the settings' mirrorMode turns on when the game applies them. False when
 // `player` is not live or declares no such member. Game thread.
 bool ReadPlayerIsMirror(void* player, bool& on);

@@ -72,6 +72,14 @@ bool SetStreamingWaveShape(void* wave, int32_t sampleRate, int32_t channels) {
     return rate && chans;
 }
 
+bool SetSoundWaveClass(void* wave, void* soundClass) {
+    static int32_t s_off = -1;
+    if (s_off < 0 && wave) s_off = R::FindPropertyOffset(R::ClassOf(wave), L"SoundClassObject");
+    if (!wave || s_off < 0) return false;
+    *reinterpret_cast<void**>(static_cast<uint8_t*>(wave) + s_off) = soundClass;
+    return true;
+}
+
 bool SetStreamingWaveStopOnPlaybackFinish(void* wave, bool stop) {
     void* fn = InstanceFn(wave, L"SetStopSoundOnPlaybackFinish");
     if (!fn) return false;

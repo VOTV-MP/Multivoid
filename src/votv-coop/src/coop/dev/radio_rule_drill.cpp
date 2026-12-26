@@ -279,6 +279,11 @@ void HostArm() {
         Invalid("voices do not play through the game's sound, so the near leg has no gain to read");
         return;
     }
+    std::string why;
+    if (!coop::dev::voice_engine_drill::detail::MasterFull(why)) {
+        Invalid(why);
+        return;
+    }
     coop::config::SetForSession(CR::rows::voice_distance_cm, "1500");
     Next(Step::Range);
 }

@@ -7,7 +7,7 @@
 // Every verdict is decided at an event (a reading, a spurt's end or open); a clock bound only says INVALID, except where the claim is
 // itself a time: heard within 300 ms of the moment it should be, and first decoded frame to mixed within 250 ms.
 // Verdicts: `rig: VERDICT voice-engine-<arm> PASS|FAIL|INVALID`. Reds, on the host: voice_engine_feed_off (near), voice_engine_gain_off
-// (far), voice_engine_floor_off (return), voice_class_off and voice_class_ui (radio_indoor), voice_reverb_on (echo).
+// (far, radio_indoor), voice_engine_floor_off (return), voice_class_off and voice_class_ui (radio_indoor), voice_reverb_on (echo).
 // radio_indoor alone teleports the host: a radio voice does not depend on where its speaker is. echo: the voice in range leaves nothing
 // behind it in the game's outdoor reverb.
 // The radio arms (radio, radio_far, radio_jam, jam_ends, jam_proximity, host_radio) are voice_engine_drill_radio.cpp's: the listener says

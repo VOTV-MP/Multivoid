@@ -43,6 +43,9 @@ void Invalid(const char* fmt, ...);
 bool Over();
 void Rearm();
 
+// The game's Master volume is a factor of every engine voice's gain: an arm that reads one says INVALID when it is not full. False with that said.
+bool MasterFull(std::string& why);
+
 // ---- the host's walk (voice_engine_drill_walk.cpp) ----
 
 // The bearing from the speaker's puppet along which the host walks: a point inside the range and one beyond it, each reached by a

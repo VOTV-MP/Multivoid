@@ -30,6 +30,7 @@ struct Stat {
 Stat g_daysTotal{L"days_total_", L"the days lived"};
 Stat g_signalsFound{L"signals_found_", L"the signals found"};
 Stat g_signalsProcessed{L"signals_processed_", L"the signals processed"};
+Stat g_masterVolume{L"S_master_", L"the game's Master volume steps"};   // in `settings`, 0..100
 int32_t g_keybindNamesOff = -1;  // save_main_C::keybindsNames, a TArray<FName>
 int32_t g_keybindKeysOff = -1;   // save_main_C::keybinds_keys, a TArray<FString> in the same order
 bool    g_keybindsMissing = false;
@@ -52,18 +53,18 @@ void* Profile() {
     return (p && R::IsLive(p)) ? p : nullptr;
 }
 
-// The address of `profile`'s `stat`, or null.
-int32_t* StatOf(void* profile, Stat& stat) {
+// The address of `profile`'s `stat`, or null. `in` is the struct member of the profile that holds it.
+int32_t* StatOf(void* profile, Stat& stat, const wchar_t* in = L"stats") {
     if (!profile || stat.missing) return nullptr;
     if (stat.off < 0) {
         void* cls = R::ClassOf(profile);
-        const int32_t statsOff = R::FindPropertyOffset(cls, L"stats");
-        void* stats = statsOff >= 0 ? R::PropertyInnerStruct(cls, L"stats") : nullptr;
+        const int32_t statsOff = R::FindPropertyOffset(cls, in);
+        void* stats = statsOff >= 0 ? R::PropertyInnerStruct(cls, in) : nullptr;
         const int32_t inner = stats ? R::FindPropertyOffsetByPrefix(stats, stat.prefix) : -1;
         if (inner < 0) {
             stat.missing = true;
-            UE_LOGW("profile: save_main_C has no stats.%ls (stats@%d) -- %ls are out of reach", stat.prefix,
-                    statsOff, stat.what);
+            UE_LOGW("profile: save_main_C has no %ls.%ls (%ls@%d) -- %ls are out of reach", in, stat.prefix,
+                    in, statsOff, stat.what);
             return nullptr;
         }
         stat.off = statsOff + inner;
@@ -201,6 +202,20 @@ bool ReadSettingsMirrorMode(bool& on) { return ReadSetting(g_mirrorMode, on); }
 bool SetSettingsMirrorMode(bool on) { return WriteSetting(g_mirrorMode, on); }
 bool ReadSettingsHidePlayermodel(bool& on) { return ReadSetting(g_hidePlayermodel, on); }
 bool SetSettingsHidePlayermodel(bool on) { return WriteSetting(g_hidePlayermodel, on); }
+
+bool ReadSettingsMasterVolume(float& share) {
+    const int32_t* v = StatOf(Profile(), g_masterVolume, L"settings");
+    if (!v) return false;
+    share = static_cast<float>(*v) / 100.f;
+    return true;
+}
+
+bool SetSettingsMasterVolume(float share) {
+    int32_t* v = StatOf(Profile(), g_masterVolume, L"settings");
+    if (!v) return false;
+    *v = static_cast<int32_t>(share * 100.f + 0.5f);
+    return true;
+}
 
 bool ReadPlayerIsMirror(void* player, bool& on) {
     if (!player || !R::IsLive(player)) return false;

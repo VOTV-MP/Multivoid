@@ -1,6 +1,6 @@
 // coop/dev/voice_engine_drill_echo.cpp -- the voice engine drill's echo arm; see coop/dev/voice_engine_drill.h.
 // The host stands in range and reads its master mix at the tone's frequency. A TAIL is the median reading from 80 to 250 ms after the voice
-// stopped (the first reading under half its level), as a share of that level: the game's outdoor reverb returns a sound after 0.3 s, so in
+// stopped (the first reading under half its level that no other half follows), as a share of that level: the game's outdoor reverb returns a sound after 0.3 s, so in
 // that window the reverb still gives the tone back. Two tails: with the game's `noreverb` effect on, which is the place's own sound, then
 // with its `Mountains2`. PASS when the second is at most 2%. A first tail over 2% says INVALID: the place is too loud to judge in. Both
 // effects go on under the drill's own tag, over the game's. Red, on the host: voice_reverb_on.
@@ -49,6 +49,11 @@ Echo EchoStep(void* player, bool have, double m, double ref, double nowMs) {
         return Echo::Running;
     }
     const double since = nowMs - g.stoppedMs;
+    if (since < kFromMs && m >= kStoppedShare * ref) {   // one low reading in the middle of the voice: it goes on
+        g.stoppedMs = 0;
+        g.reads.clear();
+        return Echo::Running;
+    }
     if (since < kFromMs) return Echo::Running;
     if (since <= kToMs) {
         g.reads.push_back(m);

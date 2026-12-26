@@ -26,6 +26,9 @@ void* CreateStreamingSoundWave();
 // UImportedSoundWave::SetInitialDesiredSampleRate and SetInitialDesiredNumOfChannels. True when both calls ran and both answered true.
 bool SetStreamingWaveShape(void* wave, int32_t sampleRate, int32_t channels);
 
+// USoundWave's own sound class (USoundBase::SoundClassObject), taken when the wave starts to play. False when the member does not resolve.
+bool SetSoundWaveClass(void* wave, void* soundClass);
+
 // UStreamingSoundWave::SetStopSoundOnPlaybackFinish (RuntimeAudioImporter.hpp:226): with it on, the engine stops the sound by itself
 // once the wave has played everything appended to it; off, a dry streaming wave waits for more. False when the call did not dispatch.
 bool SetStreamingWaveStopOnPlaybackFinish(void* wave, bool stop);

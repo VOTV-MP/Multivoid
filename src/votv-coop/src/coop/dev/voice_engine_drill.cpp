@@ -14,6 +14,7 @@
 #include "coop/voice/voice_chat.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/world/profile.h"
 
 #include <chrono>
 
@@ -67,6 +68,14 @@ const char* ArmName() {
 float ToneHz() {
     static const float hz = static_cast<float>(coop::config::ResolveInt(::coop::config_registry::rows::voice_engine_tone_hz));
     return hz;
+}
+
+bool MasterFull(std::string& why) {
+    float share = 1.f;
+    if (!ue_wrap::profile::ReadSettingsMasterVolume(share)) why = "the game's Master volume did not read";
+    else if (share < 1.f) why = "the game's Master volume is not full on this PC, so the gains cannot be judged";
+    else return true;
+    return false;
 }
 
 namespace {
@@ -145,6 +154,7 @@ namespace {
 
 bool g_bystanderMuted = false;
 bool g_speakerSaid = false;
+bool g_masterRead = false;
 
 }  // namespace
 
@@ -154,6 +164,12 @@ void Tick(coop::net::Session* session) {
     if (detail::IsRadioArm()) detail::RadioInit();
     else detail::ToneInit();
     if (!session || !session->connected() || detail::Over()) return;
+    if (!g_masterRead && coop::voice_chat::Enabled() && coop::voice_chat::ThroughGame() && coop::players::Registry::Get().Local()) {
+        g_masterRead = true;
+        std::string why;
+        const bool gain = !detail::IsRadioArm() || detail::ArmOf() == detail::Arm::Radio || detail::ArmOf() == detail::Arm::RadioFar;
+        if (gain && !detail::MasterFull(why)) return detail::Invalid("%s", why.c_str());
+    }
     if (coop::roster::LocalIsHost()) {
         if (detail::IsRadioArm()) detail::RadioHostTick(*session);
         else if (detail::ArmOf() == detail::Arm::RadioIndoor) detail::IndoorHostTick(*session);
@@ -177,6 +193,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
+    g_masterRead = false;
     detail::HostReset();
     detail::WalkReset();
     detail::PlanReset();
