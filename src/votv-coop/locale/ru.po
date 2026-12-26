@@ -119,8 +119,8 @@ msgstr "%1$s и %2$s присоединились к игре"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s caught signal '%2$s'"
-msgstr "%1$s: пойман сигнал '%2$s'"
+msgid "%1$s caught a signal"
+msgstr "Игрок %1$s поймал сигнал"
 
 #: src/coop/session/server_settings_sync.cpp
 #, c-format
@@ -214,8 +214,8 @@ msgstr "Игрок %1$s не смог это продать: у хоста эт�
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s deleted an email: %2$s"
-msgstr "Игрок %1$s удалил письмо: %2$s"
+msgid "%1$s deleted an email"
+msgstr "Игрок %1$s удалил письмо"
 
 #: src/ui/host_tools/event_words.cpp
 #, c-format

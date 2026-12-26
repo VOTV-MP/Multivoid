@@ -53,18 +53,9 @@ struct ShadowRow {
     UE::RowKey   key;       // per-process instance identity (raw bytes)
     uint64_t     hash = 0;  // cross-peer identity (serialized-blob FNV-1a 64)
     bool         sent = true;
-    std::wstring topic;     // truncated subject -- so a delete can name the email in
-                            // the peer-action feed ("<nick> deleted an email: X")
 };
 std::vector<ShadowRow> g_shadow;
 
-// Truncate a topic for the shadow and the announce without splitting a surrogate pair: a
-// dangling high surrogate would encode as invalid UTF-8 in the feed line.
-std::wstring TruncTopic(const std::wstring& topic) {
-    std::wstring t = topic.substr(0, 80);
-    if (!t.empty() && t.back() >= 0xD800 && t.back() <= 0xDBFF) t.pop_back();
-    return t;
-}
 bool g_primed = false;
 // Stabilise before prime: the save's emails load asynchronously, so the array climbs over the
 // first seconds, and priming at first sight would classify the rest as new local appends and
@@ -208,7 +199,7 @@ bool SendRow(coop::net::Session* s, const UE::Row& r) {
 // with the array (a player delete in the same poll window shifts indexes; on a mismatch the
 // next poll's diff resyncs and the tombstone retry lands it). True means applied, with the
 // shadow updated inline.
-bool ApplyDeleteByHash(uint64_t hash, std::wstring* outTopic = nullptr) {
+bool ApplyDeleteByHash(uint64_t hash) {
     if (!g_primed) return false;
     if (hash == 0) return false;  // 0 marks hash-unknown shadow rows (unreadable at scan)
     for (size_t i = 0; i < g_shadow.size(); ++i) {
@@ -216,7 +207,6 @@ bool ApplyDeleteByHash(uint64_t hash, std::wstring* outTopic = nullptr) {
         UE::RowKey live;
         if (!UE::ReadRowKey(static_cast<int32_t>(i), live) || !(live == g_shadow[i].key))
             return false;  // misaligned this instant; retry after the next diff
-        if (outTopic) *outTopic = g_shadow[i].topic;  // subject for the feed (before delete)
         if (!UE::DelEmail(static_cast<int32_t>(i))) return false;
         g_shadow.erase(g_shadow.begin() + static_cast<ptrdiff_t>(i));
         UE_LOGI("email_sync: applied remote delete (row %zu, hash %016llx)",
@@ -479,7 +469,6 @@ void Tick() {
             if (UE::ReadRow(i, r)) {
                 const std::vector<uint8_t> blob = SerializeRow(r);
                 srow.hash = Fnv64(blob.data(), blob.size());
-                srow.topic = TruncTopic(r.topic);
             }
             g_shadow.push_back(srow);
         }
@@ -507,17 +496,15 @@ void Tick() {
         // peer id: the announce resolves the local slot to the local nickname itself.
         const uint8_t localSlot = coop::players::Registry::Get().LocalPeerId();
         size_t j = 0;
-        std::vector<std::wstring> removedTopics;  // announces deferred past the bulk gate below
+        size_t deleted = 0;   // the lines to say, once past the bulk gate below
         for (ShadowRow& srow : g_shadow) {
             if (j < cur.size() && srow.key == cur[j]) {
-                // Moved, not copied: the topic copied per surviving row per poll was thousands of
-                // allocations a second on a big save, and the shadow is replaced wholesale below.
                 next.push_back(std::move(srow));
                 ++j;
             } else if (srow.hash != 0) {
                 // Hash 0 means unreadable at shadow time; the sentinel is not a wire key.
                 removed.push_back(srow.hash);
-                removedTopics.push_back(std::move(srow.topic));
+                ++deleted;
             }
         }
         // The bulk-removed gate, symmetric with the append threshold: the game's only remover from
@@ -529,14 +516,13 @@ void Tick() {
             UE_LOGW("email_sync: %zu rows removed in one poll -- shadow desync "
                     "re-baseline (adopted, NOT announced/broadcast)", removed.size());
             removed.clear();
-            removedTopics.clear();
+            deleted = 0;
         }
         // Each user delete goes to the shared feed, so the other peers learn who deleted what; only
         // in a session.
         if (s->connected())
-            for (const std::wstring& topic : removedTopics)
-                coop::peer_action_feed::Announce(localSlot, coop::peer_action_feed::Action::DeletedEmail,
-                                                 topic);
+            for (size_t i = 0; i < deleted; ++i)
+                coop::peer_action_feed::Announce(localSlot, coop::peer_action_feed::Action::DeletedEmail);
         // A bulk batch of new rows in one poll is a save load, adopted as baseline and never
         // broadcast. It catches a prime that ran before the real save loaded (the count sat stable
         // at a menu or partial value), which the stabilise guard alone can miss.
@@ -555,7 +541,6 @@ void Tick() {
             if (rowReadable) {
                 const std::vector<uint8_t> blob = SerializeRow(r);
                 rowHash = Fnv64(blob.data(), blob.size());
-                srow.topic = TruncTopic(r.topic);
             }
             srow.hash = rowHash;
             bool wireApplied = false;
@@ -643,10 +628,9 @@ void OnReliable(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
 
 void OnDelete(const coop::net::ContentHashPayload& p, uint8_t senderSlot) {
     if (senderSlot >= coop::net::kMaxPeers) return;
-    std::wstring topic;
-    if (ApplyDeleteByHash(p.contentHash, &topic)) {
+    if (ApplyDeleteByHash(p.contentHash)) {
         // A remote peer deleted this shared email: surface who, to the local feed.
-        coop::peer_action_feed::Announce(senderSlot, coop::peer_action_feed::Action::DeletedEmail, topic);
+        coop::peer_action_feed::Announce(senderSlot, coop::peer_action_feed::Action::DeletedEmail);
     } else {
         // Deferred (row not present yet, a transient misalignment): the tombstone retry in Tick
         // applies it later without an announce, since the sender slot is not carried on the retry

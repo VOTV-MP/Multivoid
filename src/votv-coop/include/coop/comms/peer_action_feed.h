@@ -25,8 +25,8 @@ namespace coop::peer_action_feed {
 // shape inside one peer. An action whose sentence takes a name takes it as `arg`; SoldFor takes a
 // count. The sentences are the table in peer_action_feed.cpp.
 enum class Action : uint8_t {
-    DeletedEmail,       // arg: the email's subject
-    CaughtSignal,       // arg: the signal's name
+    DeletedEmail,
+    CaughtSignal,
     UsingDevice,        // arg: the device's name
     SoldFor,            // a count: the price the host minted
     SellNoSuchProp,

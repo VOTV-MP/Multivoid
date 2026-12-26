@@ -18,7 +18,8 @@ namespace coop::peer_action_feed {
 namespace {
 
 // The sentences, one per Action and in its order: the actor is %1$s, a name %2$s, a count %2$lld.
-// What argument each takes is the row's kind.
+// What argument each takes is the row's kind. An email's subject and a signal's name are not told: the player who has not read
+// or heard it yet finds it in the game.
 enum class Kind : uint8_t { None, Name, Count };
 struct Row {
     Action      action;
@@ -27,8 +28,8 @@ struct Row {
     Kind        kind;
 };
 constexpr Row kRows[] = {
-    {Action::DeletedEmail, L10N_MARK("%1$s deleted an email: %2$s"), nullptr, Kind::Name},
-    {Action::CaughtSignal, L10N_MARK("%1$s caught signal '%2$s'"), nullptr, Kind::Name},
+    {Action::DeletedEmail, L10N_MARK("%1$s deleted an email"), nullptr, Kind::None},
+    {Action::CaughtSignal, L10N_MARK("%1$s caught a signal"), nullptr, Kind::None},
     {Action::UsingDevice, L10N_MARK("%1$s is using %2$s"), nullptr, Kind::Name},
     {Action::SoldFor, L10N_MARK_N("%1$s sold it for %2$lld point (the host's price)",
                                   "%1$s sold it for %2$lld points (the host's price)"), Kind::Count},
@@ -128,8 +129,8 @@ std::string NickOf(uint8_t slot) {
 }
 
 // The sentence in the player's language, formatted with the nick as argument 1, and the nick's span
-// coloured per `slot`; the rest is the predicate in the ACTION colour (yellow), so a world-state
-// action reads apart from typed chat.
+// coloured per `slot`; the rest is in the colour of the line's kind, so a world-state action reads
+// apart from typed chat.
 void Say(uint8_t slot, const Row& row, const std::wstring& arg, long long n) {
     const std::string nick = NickOf(slot);
     char line[256];

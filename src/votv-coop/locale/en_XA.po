@@ -95,8 +95,8 @@ msgid "%1$s and %2$s joined the game"
 msgstr "[[%1$s and %2$s joined the game]]"
 
 #, c-format
-msgid "%1$s caught signal '%2$s'"
-msgstr "[[%1$s caught signal '%2$s']]"
+msgid "%1$s caught a signal"
+msgstr "[[%1$s caught a signal]]"
 
 #, c-format
 msgid "%1$s changed a co-op rule: %2$s is now %3$s."
@@ -171,8 +171,8 @@ msgid "%1$s could not sell that: the host does not have it"
 msgstr "[[%1$s could not sell that: the host does not have it]]"
 
 #, c-format
-msgid "%1$s deleted an email: %2$s"
-msgstr "[[%1$s deleted an email: %2$s]]"
+msgid "%1$s deleted an email"
+msgstr "[[%1$s deleted an email]]"
 
 #, c-format
 msgid "%1$s is Multivoid's own key for %2$s."

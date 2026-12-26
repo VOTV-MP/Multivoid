@@ -153,12 +153,6 @@ void FillRowFromCoordSignal(const CD::CoordSignal& sig, coop::net::WireSkySignal
     w.nameLen = static_cast<uint8_t>(n);
 }
 
-// The wire row's ASCII name widened for feed and log lines.
-std::wstring WireName(const coop::net::WireSkySignal& w) {
-    const size_t n = w.nameLen <= sizeof(w.objectName) ? w.nameLen : sizeof(w.objectName);
-    return std::wstring(w.objectName, w.objectName + n);
-}
-
 CD::CoordSignal CoordSignalFromRow(const coop::net::WireSkySignal& w) {
     CD::CoordSignal sig;
     sig.x = w.x; sig.y = w.y; sig.z = w.z;
@@ -262,8 +256,7 @@ void RunDetectors(coop::net::Session* s, const CD::CoordSignal& sig, bool haveSi
                         UE_LOGI("signal_catch: the host's verdict for slot %u caught '%ls' -- relayed as slot %u's",
                                 static_cast<unsigned>(author), sig.objectName.c_str(),
                                 static_cast<unsigned>(author));
-                        coop::peer_action_feed::Announce(author, coop::peer_action_feed::Action::CaughtSignal,
-                                                         sig.objectName);
+                        coop::peer_action_feed::Announce(author, coop::peer_action_feed::Action::CaughtSignal);
                     } else {
                         SendAs(s, p, /*author*/ 0);  // the host's own catch, to every client
                         ++g_localCatches;
@@ -273,7 +266,7 @@ void RunDetectors(coop::net::Session* s, const CD::CoordSignal& sig, bool haveSi
                         // receivers announce at their receive sites.
                         coop::peer_action_feed::Announce(
                             coop::players::Registry::Get().LocalPeerId(),
-                            coop::peer_action_feed::Action::CaughtSignal, sig.objectName);
+                            coop::peer_action_feed::Action::CaughtSignal);
                     }
                 }
             }
@@ -336,8 +329,7 @@ void OnReliable(const coop::net::SkySignalCatchPayload& p, uint8_t senderSlot) {
     ApplyReplay(p);
     // kind 2, a connect seed or a catch whose pinger left, is announced by nobody: no feed line.
     if (p.kind == 0)
-        coop::peer_action_feed::Announce(senderSlot, coop::peer_action_feed::Action::CaughtSignal,
-                                         WireName(p.row));
+        coop::peer_action_feed::Announce(senderSlot, coop::peer_action_feed::Action::CaughtSignal);
 }
 
 void QueueConnectBroadcastForSlot(int peerSlot) {

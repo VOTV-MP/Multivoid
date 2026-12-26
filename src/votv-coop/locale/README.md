@@ -37,7 +37,7 @@ language, why it was chosen, and every file it read.
 | Item | Example | Why |
 |---|---|---|
 | the conversions | `%s`  `%d`  `%llu`  `%.1f` | the mod fills these in. Keep every one, with its type; their order may follow your language if you number them: `%2$s ... %1$s` |
-| `%1$s` in a player's action | `%1$s deleted an email: %2$s` | `%1$s` is the player's name, coloured in the chat; put it wherever your sentence needs it |
+| `%1$s` in a player's action | `%1$s deleted an email` | `%1$s` is the player's name, coloured in the chat; put it wherever your sentence needs it |
 | the context | `msgctxt "server_browser"` | the same English can need two translations; Poedit shows it, and it must not be edited |
 | a literal percent sign | `50%%` | in a line that has conversions, `%%` prints one `%`; a line with no conversions may not contain `%` at all |
 | positional words | "set a password below" | English's below/above describes English's layout -- **check the real screen** |

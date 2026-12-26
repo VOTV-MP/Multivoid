@@ -117,8 +117,8 @@ msgstr "%1$s 和 %2$s 加入了游戏"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s caught signal '%2$s'"
-msgstr "%1$s 收到了信号“%2$s”"
+msgid "%1$s caught a signal"
+msgstr "%1$s 捕捉到了一个信号"
 
 #: src/coop/session/server_settings_sync.cpp
 #, c-format
@@ -212,8 +212,8 @@ msgstr "%1$s 没能卖掉那件物品：房主那里没有它"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
-msgid "%1$s deleted an email: %2$s"
-msgstr "%1$s 删除了一封邮件：%2$s"
+msgid "%1$s deleted an email"
+msgstr "%1$s 删除了一封邮件"
 
 #: src/ui/host_tools/event_words.cpp
 #, c-format
