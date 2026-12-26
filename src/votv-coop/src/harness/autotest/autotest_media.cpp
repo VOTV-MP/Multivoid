@@ -1,7 +1,7 @@
 // harness/autotest/autotest_media.cpp -- TEST-ONLY: a placed radio, a TV and an ATV's radio are the host's state on both peers
 // (coop/world/media_device_sync). A verdict is decided by an event; a bound passing with none is INVALID. Armed by
 // media_device_drill on both peers (VOTVCOOP_CAN_DIR, rig_asset_folder): every peer's game holds the rig's asset folder (written at
-// begin play) and the drill refills the radio and TV lists, so each device has the same two tracks.
+// begin play) and the drill refills the radio and TV lists. The missing arm (media_drill_missing.cpp) gives each peer its own.
 //   radio, tv, atv  The host places the device (atv: the world's first ATV's radio). The client opens its interface and edits
 //         it as a player does (a pick, stop, play, mode; the TV: a channel, a pick, stop, play, the picture). Each edit ends
 //         at the client's lane: asked of the host, or kept back by media_device_edit_off (FAIL there). The host then judges
@@ -46,46 +46,28 @@ namespace MS  = coop::media_device_sync;
 namespace MDR = media_drill;
 namespace A   = ue_wrap::atv;
 using disc_drill::OnGameThread;
+using MDR::AnswerOf;
+using MDR::AwaitSignal;
+using MDR::Counters;
 using MDR::Expect;
+using MDR::kStepSec;
+using MDR::ReadDevice;
 
-constexpr int kStepSec = 120;
 constexpr int64_t kTimeSlackTicks = 50000000;   // 5 s between the two peers' reads of one playing track
 
-enum class Arm { Radio, Tv, Atv, Join };
+enum class Arm { Radio, Tv, Atv, Join, Missing };
 
 Arm ArmOf() {
     const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::media_device_drill);
-    return v == "tv" ? Arm::Tv : v == "atv" ? Arm::Atv : v == "join" ? Arm::Join : Arm::Radio;
+    return v == "tv" ? Arm::Tv : v == "atv" ? Arm::Atv : v == "join" ? Arm::Join : v == "missing" ? Arm::Missing : Arm::Radio;
 }
 
 const char* TagOf(Arm a) {
-    return a == Arm::Tv ? "media-tv" : a == Arm::Atv ? "media-atv" : a == Arm::Join ? "media-join" : "media-radio";
-}
-
-MS::Counters Counters() {
-    MS::Counters c;
-    OnGameThread([&] { c = MS::Read(); });
-    return c;
-}
-
-bool ReadDevice(const std::string& key, MDR::MD::State& s) {
-    bool read = false;
-    OnGameThread([&] {
-        void* device = MDR::Find(key);
-        read = device && MDR::MD::Read(device, s);
-    });
-    return read;
-}
-
-// The other peer's signal `name`, unless it said its verdict (`endName`) first. False then, and on a bound (INVALID said).
-bool AwaitSignal(const char* name, const char* endName, std::string& text) {
-    bool have = false;
-    std::string end;
-    PS::WaitFor(name, kStepSec, [&] {
-        have = PS::Peek(name, text);
-        return have || PS::Peek(endName, end);
-    });
-    return have;
+    return a == Arm::Tv      ? "media-tv"
+         : a == Arm::Atv     ? "media-atv"
+         : a == Arm::Join    ? "media-join"
+         : a == Arm::Missing ? "media-missing"
+                             : "media-radio";
 }
 
 std::string Numbered(const char* prefix, int n) { return prefix + std::to_string(n); }
@@ -149,12 +131,6 @@ bool ClientEdit(Arm arm, int n, const Step& step) {
     PS::Mark(Numbered("c", n).c_str());
     std::string said;
     return AwaitSignal(Numbered("h", n).c_str(), "host_done", said);
-}
-
-// The host's lane's decision, after decision number `after`, to send this device holding a state that is `expect`: its answer
-// to this edit, which neither a heartbeat of an older state nor another device's send can be. Game thread.
-bool AnswerOf(const std::string& key, uint32_t after, const Expect& expect, MS::SentRecord& rec) {
-    return MS::LastSent(std::wstring(key.begin(), key.end()), rec) && rec.number > after && MDR::Matches(rec.state, expect);
 }
 
 // HOST: the client's edit n arrived, was taken, read as it must, and answered by the host's lane.
@@ -490,7 +466,10 @@ DWORD WINAPI MediaDeviceDrillThread(LPVOID /*arg*/) {
     if (!PS::Begin(TagOf(arm))) return 0;
     if (!IsClientRole()) {
         if (arm == Arm::Join) RunJoinHost();
+        else if (arm == Arm::Missing) MDR::RunMissingHost();
         else RunHost(arm);
+    } else if (arm == Arm::Missing) {
+        MDR::RunMissingClient();
     } else if (arm != Arm::Join) {
         RunClient(arm);
     } else if (coop::config::ReadEnv("VOTVCOOP_MEDIA_DRILL_REJOIN") == "1") {

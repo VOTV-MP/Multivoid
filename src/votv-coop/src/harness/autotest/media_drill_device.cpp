@@ -3,9 +3,11 @@
 #include "media_drill.h"
 
 #include "disc_drills.h"  // co-located private header (src tree, not include/)
+#include "harness/autotest/peer_signal.h"
 
 #include "coop/dev/rig_asset_folder.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/media_device_sync.h"
 #include "ue_wrap/actors/prop.h"
@@ -137,19 +139,37 @@ void PowerOn(const std::string& key) {
     });
 }
 
-std::string Spawn(bool tv, float sideCm) {
+std::string Spawn(bool tv, float sideCm, int besideSlot) {
     std::string key;
     OnGameThread([&] {
         void* cls = ue_wrap::asset_load::LoadObjectByPath(tv ? L"/Game/objects/prop_tv2.prop_tv2_C"
                                                               : L"/Game/objects/prop_radio_internet.prop_radio_internet_C");
-        void* local = coop::players::Registry::Get().Local();
+        void* player = nullptr;
+        if (besideSlot == 0) {
+            player = coop::players::Registry::Get().Local();
+        } else if (coop::RemotePlayer* const puppet = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(besideSlot))) {
+            if (puppet->valid()) player = puppet->GetActor();
+        }
         ue_wrap::FVector me{};
-        if (!cls || !local || !E::TryGetActorLocation(local, me)) return;
+        if (!cls || !player || !E::TryGetActorLocation(player, me)) return;
         void* device = E::SpawnActor(cls, {me.X + 120.f, me.Y + sideCm, me.Z + 40.f});
         const std::wstring k = device ? ue_wrap::prop::GetInteractableKeyString(device) : L"";
         if (!k.empty() && k != L"None") key.assign(k.begin(), k.end());
     });
     return key;
+}
+
+float DistanceCm(const std::string& key) {
+    float cm = -1.f;
+    OnGameThread([&] {
+        void* const device = Find(key);
+        void* const local = coop::players::Registry::Get().Local();
+        ue_wrap::FVector me{}, at{};
+        if (!device || !local || !E::TryGetActorLocation(local, me) || !E::TryGetActorLocation(device, at)) return;
+        const float x = me.X - at.X, y = me.Y - at.Y, z = me.Z - at.Z;
+        cm = std::sqrt(x * x + y * y + z * z);
+    });
+    return cm;
 }
 
 bool Catalog(const std::string& key, uint64_t& first, uint64_t& second) {
@@ -159,6 +179,36 @@ bool Catalog(const std::string& key, uint64_t& first, uint64_t& second) {
         second = device ? MD::CatalogTrack(device, 1) : 0;
     });
     return first && second && first != second;
+}
+
+coop::media_device_sync::Counters Counters() {
+    coop::media_device_sync::Counters c;
+    OnGameThread([&] { c = coop::media_device_sync::Read(); });
+    return c;
+}
+
+bool ReadDevice(const std::string& key, MD::State& s) {
+    bool read = false;
+    OnGameThread([&] {
+        void* device = Find(key);
+        read = device && MD::Read(device, s);
+    });
+    return read;
+}
+
+bool AnswerOf(const std::string& key, uint32_t after, const Expect& expect, coop::media_device_sync::SentRecord& rec) {
+    return coop::media_device_sync::LastSent(std::wstring(key.begin(), key.end()), rec) && rec.number > after &&
+           Matches(rec.state, expect);
+}
+
+bool AwaitSignal(const char* name, const char* endName, std::string& text) {
+    bool have = false;
+    std::string end;
+    harness::autotest::peer_signal::WaitFor(name, kStepSec, [&] {
+        have = harness::autotest::peer_signal::Peek(name, text);
+        return have || harness::autotest::peer_signal::Peek(endName, end);
+    });
+    return have;
 }
 
 void OpenInterface(const std::string& key) {

@@ -1,6 +1,7 @@
 // coop/dev/rig_asset_folder.h -- the rig's one asset folder, for every drill that reads the game's asset folder (the media
-// device drill, the printer drill). The folder is the row rig_asset_folder (env VOTVCOOP_RIG_ASSET_FOLDER), the SAME path on
-// every peer; the player's own folder (%LOCALAPPDATA%\VotV\Assets) is never read or written by a drill.
+// device drill, the printer drill). The folder is the row rig_asset_folder (env VOTVCOOP_RIG_ASSET_FOLDER), the same path on
+// every peer (the media device drill's missing arm alone gives each its own); the player's own folder
+// (%LOCALAPPDATA%\VotV\Assets) is never read or written by a drill.
 //
 // The game copies its folder from the player's settings save into mainGamemode_C.assetFolder at two places: the gamemode's
 // begin play and lib_C::setSettings, which re-applies every setting after it (a joiner's world among others). A script-gate
