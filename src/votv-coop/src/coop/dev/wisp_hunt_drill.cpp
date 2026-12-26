@@ -63,6 +63,7 @@ constexpr uint32_t kComingScans = 15;    // the graph's own seconds after the pi
 constexpr float kNearerCm = 100.f;       // a wisp that comes is this much nearer by then
 constexpr float kBesideCm = 500.f;       // answer_off: the host this close to slot 1
 constexpr uint64_t kEdgeMs = 500;        // the lane reads a life a little before this drill does
+constexpr uint64_t kBesideStoodMs = 1000;  // the least a wisp must have stood by that slot inside its protection
 constexpr uint64_t kBesideTryMs = 400;   // between two looks for a place by the slot that came back
 
 enum class Arm : uint8_t { Off, Hunt, MoveOff, AnswerOff, HoldOff, Host, Alone, Two, ProtectOff };
@@ -105,7 +106,7 @@ struct Run {
     float hostHp = 0.f, distAtPick = 0.f;
     int aliveTicks = 0;
     uint32_t picksAtAlive = 0;          // the lane's picks when the hunted one came back
-    uint64_t nextBeside = 0;
+    uint64_t nextBeside = 0, besideMadeAt = 0;
     ue_wrap::FVector besideAt{};        // where slot 1 stood at the last look
     bool picked = false, comingJudged = false, died = false, killed = false;
 };
@@ -178,8 +179,8 @@ bool Ready(coop::net::Session& session, void* host) {
            std::hypot(a.X - b.X, a.Y - b.Y) <= kBesideCm;
 }
 
-// A wisp made on a ring about `hunted`, who stands at `at`, where it sees them by its own test from where it came to stand (it
-// settles lower than it is made): one that does not goes at once. The first ring with one wins.
+// A wisp made on a ring about `hunted`, who stands at `at`, where it sees them by its own test from where it stands once made,
+// not from the point asked for: one that does not goes at once. The first ring with one wins.
 bool MakeWispSeeing(void* host, void* hunted, const ue_wrap::FVector& at, std::initializer_list<float> rings, Wisp* out,
                     int wanted) {
     int made = 0;
@@ -197,8 +198,10 @@ bool MakeWispSeeing(void* host, void* hunted, const ue_wrap::FVector& at, std::i
                 continue;
             }
             w.idx = R::InternalIndexOf(w.actor);
-            UE_LOGI("[WHUNT] a killer wisp %.0f cm from the hunted one (health of the host %.1f)",
-                    std::hypot(born.X - at.X, born.Y - at.Y), g_run.hostHp);
+            ue_wrap::FVector stands{};
+            const bool read = E::TryGetActorLocation(w.actor, stands);
+            UE_LOGI("[WHUNT] a killer wisp %.0f cm from the hunted one, %.0f cm under the point asked for (health of the host %.1f)",
+                    std::hypot(born.X - at.X, born.Y - at.Y), read ? born.Z - stands.Z : -1.f, g_run.hostHp);
             if (++made == wanted) return true;
         }
     }
@@ -228,7 +231,7 @@ void StandOneBeside(void* host, void* prey, uint64_t now) {
     if (!E::TryGetActorLocation(prey, at)) return;
     const bool settled = std::hypot(at.X - g_run.besideAt.X, at.Y - g_run.besideAt.Y) < 100.f;
     g_run.besideAt = at;
-    if (settled) MakeWispSeeing(host, prey, at, {700.f, 500.f, 300.f}, &g_run.beside, 1);
+    if (settled && MakeWispSeeing(host, prey, at, {700.f, 500.f, 300.f}, &g_run.beside, 1)) g_run.besideMadeAt = NowMs();
 }
 
 const char* Aim(void* target, void* host) {
@@ -296,12 +299,15 @@ void Judge(const Seen& s, void* prey) {
         if (!g_run.relays) return Fail("two: slot 1 died and lived without the lane's grab");
         const uint64_t back = NowMs() - g_run.aliveAt;
         const bool over = back + kEdgeMs >= coop::revive_protection::kReviveWindowMs;
+        const bool stood = g_run.besideMadeAt && g_run.besideMadeAt - g_run.aliveAt + kEdgeMs + kBesideStoodMs <=
+                                                     coop::revive_protection::kReviveWindowMs;
         if (c.picks != g_run.picksAtAlive) {
             if (!over) Fail("two: slot 1 was picked inside its protection");
-            else if (!g_run.beside.Live()) Invalid("two: slot 1 was picked with no wisp made by it");
+            else if (!stood || !g_run.beside.Live())
+                Invalid("two: slot 1 was picked, and no wisp had stood by it inside its protection");
             else Pass("two: one relay until slot 1 lived again, no pick inside its protection, and one after it");
-        } else if (over && !g_run.beside.actor) {
-            Invalid("two: no wisp could be made by slot 1 inside its protection");
+        } else if (over && !stood) {
+            Invalid("two: no wisp stood by slot 1 inside its protection");
         }
         return;
     }
@@ -405,7 +411,7 @@ void HostTick(coop::net::Session& session) {
     }
     void* const hunted = HostIsPrey() ? host : coop::puppet_drive::Puppet(kPrey).GetActor();
     if (!Stage(host, hunted)) {
-        Invalid("no NavMesh point sees the hunted one, or no wisp was made there");
+        Invalid("no NavMesh point sees the hunted one, or no wisp made there does");
         return;
     }
     g_run.step = Step::Running;
