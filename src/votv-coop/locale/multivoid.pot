@@ -2385,6 +2385,10 @@ msgstr ""
 msgid "Nobody hears them or reads their chat."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Noise suppression"
+msgstr ""
+
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "None"
 msgstr ""
@@ -2883,6 +2887,10 @@ msgstr ""
 
 #: include/coop/permissions/rights_lines.h
 msgid "Remove with tool gun"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Removes fans, keyboard clicks and hum from your microphone. The others hear only your voice."
 msgstr ""
 
 #: src/ui/chat/chat_editor.cpp

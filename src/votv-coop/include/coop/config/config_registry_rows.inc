@@ -526,6 +526,11 @@ CFG_FLOAT(voice_mic_gain_db, "voice.mic_gain_db", "voice", 0.0f, -60, 60, nullpt
 CFG_SCOPE(voice_mic_gain_db, Player)
 CFG_PLACE(voice_mic_gain_db, Settings)
 CFG_BOUND(voice_mic_gain_db, Node, "multivoid.mute")
+CFG_FLAG(voice_noise_suppression, "voice.noise_suppression", "voice", true, "VOTVCOOP_VOICE_NOISE_SUPPRESSION",
+    "Take the noise of the room (fans, keys, hum) out of the microphone before sending (on, the default).")
+CFG_SCOPE(voice_noise_suppression, Player)
+CFG_PLACE(voice_noise_suppression, Settings)
+CFG_BOUND(voice_noise_suppression, Node, "multivoid.mute")
 CFG_STRING(voice_mic_device, "voice.mic_device", "voice", "", nullptr, false,
     "Capture device name; empty = system default. Pick it in Settings > Multiplayer: Voice chat.")
 CFG_SCOPE(voice_mic_device, Machine)

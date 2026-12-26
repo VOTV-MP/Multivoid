@@ -22,6 +22,8 @@ constexpr int kFrameSamples = 960;            // 20 ms
 constexpr int kPttReleaseFrames = 5;          // ~100 ms (SVC)
 constexpr int kVoiceDeactivationFrames = 25;  // ~500 ms (SVC)
 constexpr float kLowestDb = -127.0f;
+constexpr float kVoiceLikely = 0.5f;          // the suppressor's voice probability that may open the open mic
+static_assert(NoiseSuppressor::kSamples == kFrameSamples);
 
 float PeakDb(const int16_t* s, int n) {
     int peak = 0;
@@ -94,6 +96,13 @@ bool Capture::Start(const CaptureConfig& cfg) {
         return true;
     }
 
+    // Loaded whatever the setting says, so that it can be turned on while the microphone is open.
+    suppress_.store(cfg.noiseSuppression, std::memory_order_relaxed);
+    const void* weights = nullptr;
+    size_t weightBytes = 0;
+    if (!EmbeddedNoiseModel(weights, weightBytes) || !suppressor_.Start(weights, weightBytes))
+        UE_LOGW("voice_capture: the noise model did not load; the microphone is sent as it is");
+
     auto* ctx = new ma_context();
     if (ma_context_init(nullptr, 0, nullptr, ctx) != MA_SUCCESS) {
         UE_LOGW("voice_capture: ma_context_init failed");
@@ -159,7 +168,8 @@ bool Capture::Start(const CaptureConfig& cfg) {
     }
     device_ = dev;
     running_ = true;
-    UE_LOGI("voice_capture: capture running (48 kHz mono, %s mode)", cfg.activationMode ? "activation" : "PTT");
+    UE_LOGI("voice_capture: capture running (48 kHz mono, %s mode, noise suppression %s)", cfg.activationMode ? "activation" : "PTT",
+            !suppressor_.Running() ? "unavailable" : cfg.noiseSuppression ? "on" : "off");
     return true;
 }
 
@@ -182,6 +192,7 @@ void Capture::Stop() {
         opus_encoder_destroy(static_cast<OpusEncoder*>(encoder_));
         encoder_ = nullptr;
     }
+    suppressor_.Stop();
     transmitting_.store(false, std::memory_order_relaxed);
     whispering_.store(false, std::memory_order_relaxed);
     onRadio_.store(false, std::memory_order_relaxed);
@@ -230,7 +241,14 @@ bool Capture::TalkKeyHeld() const {
     return k.ptt || k.whisper || k.radio || burstLeft_.load(std::memory_order_acquire) > 0;
 }
 
-void Capture::ProcessFrame(const int16_t* samples) {
+void Capture::ProcessFrame(const int16_t* mic) {
+    // The room goes first: the gain, the activation level and the meter then see the voice alone. The drills' tone is no voice and
+    // would be taken for the room.
+    int16_t samples[kFrameSamples];
+    std::memcpy(samples, mic, sizeof(samples));
+    const bool suppressing = !toneMode_ && suppressor_.Running() && suppress_.load(std::memory_order_relaxed);
+    const float voiceLikely = suppressing ? suppressor_.Process(samples) : 1.0f;
+
     // Gain (manual dB) + the SVC 50-frame rolling-peak limiter: the applied
     // multiplier never pushes the window's peak past full scale.
     int16_t buf[kFrameSamples];
@@ -275,7 +293,9 @@ void Capture::ProcessFrame(const int16_t* samples) {
     bool wantActive = false;
     if (!muted_.load(std::memory_order_relaxed) && foreground) {
         if (cfg_.activationMode) {
-            wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld || radioOpens || burstLeft > 0;
+            // While it is open, the level alone holds it: a word's quiet end is not much of a voice to the network.
+            const bool voice = voiceLikely >= kVoiceLikely || releaseCountdown_ > 0;
+            wantActive = (voice && db >= thresholdDb_.load(std::memory_order_relaxed)) || whisperHeld || radioOpens || burstLeft > 0;
         } else {
             wantActive = keys.ptt || whisperHeld || radioOpens || burstLeft > 0;
         }

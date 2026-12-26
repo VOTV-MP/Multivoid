@@ -2391,6 +2391,10 @@ msgstr "被禁言的玩家没有人能听到。拥有此权限的玩家无法解
 msgid "Nobody hears them or reads their chat."
 msgstr "没有人能听到该玩家的语音，也看不到其聊天消息。"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Noise suppression"
+msgstr "降噪"
+
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "None"
 msgstr "无"
@@ -2898,6 +2902,10 @@ msgstr "移除"
 #: include/coop/permissions/rights_lines.h
 msgid "Remove with tool gun"
 msgstr "用工具枪移除"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Removes fans, keyboard clicks and hum from your microphone. The others hear only your voice."
+msgstr "去除麦克风里的风扇声、键盘声和嗡嗡声，其他人只听到你的声音。"
 
 #: src/ui/chat/chat_editor.cpp
 msgid "Replace your own channels?"
