@@ -16,6 +16,7 @@
 #include "harness/autotest.h"
 #include "disc_drills.h"   // co-located private header (src tree, not include/)
 #include "level_visit_dump.h"
+#include "level_visit_lamp.h"
 #include "harness/autotest/peer_signal.h"
 
 #include "coop/config/config.h"
@@ -44,7 +45,6 @@
 #include <windows.h>
 
 #include <atomic>
-#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -364,73 +364,6 @@ void TryCall(const std::string& map) {
     });
 }
 
-// ---- the map's lantern (level_visit_look = lamp) --------------------------------------------------------------------
-void* FindLamp() {
-    void* cls = OI::ClassByName(L"prop_lamp_C");
-    void* lamp = nullptr;
-    if (cls)
-        OI::ForEachInstance(cls, [](void* ctx, void* o, int32_t) {
-            ue_wrap::FVector at{};
-            if (!*static_cast<void**>(ctx) && R::IsLive(o) && E::TryGetActorLocation(o, at) && at.Z < kFloorZ)
-                *static_cast<void**>(ctx) = o;
-        }, &lamp);
-    return lamp;
-}
-
-bool LampLit() {
-    bool lit = false;
-    OnGameThread([&lit] {
-        void* lamp = FindLamp();
-        int32_t off = -1;
-        uint8_t mask = 0;
-        lit = lamp && R::FindBoolProperty(R::ClassOf(lamp), L"active", off, mask) && off >= 0 &&
-              (*(static_cast<uint8_t*>(lamp) + off) & mask) != 0;
-    });
-    return lit;
-}
-
-// A step: 0 face it, 1 take it in hand, 2 light it with its own RMB use, 3 put it down with the player's own forceDrop.
-void LampStep(int step) {
-    OnGameThread([step] {
-        void* lamp = FindLamp();
-        ue_wrap::FVector at{}, me{};
-        if (!lamp || !E::TryGetActorLocation(lamp, at) || !E::TryGetActorLocation(Me(), me)) {
-            UE_LOGI("level-visit: %hs LAMP none in the map", Who());
-            return;
-        }
-        const ue_wrap::FVector cam = E::GetCameraLocation();
-        const float dx = at.X - cam.X, dy = at.Y - cam.Y, dz = at.Z - cam.Z;
-        bool ok = false, collected = false;
-        if (step == 1) ok = E::CallMainPlayerHoldObject(Me(), lamp, collected);
-        else if (step == 2 || step == 3) {
-            void* who = step == 2 ? lamp : Me();
-            void* fn = step == 2 ? R::FindFunction(R::ClassOf(lamp), L"playerHandUse_RMB")
-                                 : R::FindDispatchFunctionCached(R::ClassOf(Me()), L"forceDrop");
-            ue_wrap::ParamFrame pf(fn);
-            ok = fn && pf.valid() && (step == 3 || pf.Set<void*>(L"player", Me())) && ue_wrap::Call(who, pf);
-        } else if (void* pc = E::GetController(Me())) {
-            E::SetControlRotation(pc, {static_cast<float>(std::atan2(dz, std::sqrt(dx * dx + dy * dy)) * 57.2958),
-                                       static_cast<float>(std::atan2(dy, dx) * 57.2958), 0.f});
-            ok = true;
-        }
-        UE_LOGI("level-visit: %hs LAMP at (%.0f,%.0f,%.0f) step %d %hs", Who(), at.X, at.Y, at.Z, step,
-                ok ? "ran" : "failed");
-    });
-}
-
-// Face the lantern, take it in hand, light it, put it down: each step on the state the one before left.
-void LampSequence() {
-    LampStep(0);
-    harness::screenshot::Capture(L"visit-lamp-faced");
-    LampStep(1);
-    PS::WaitFor("the lantern in hand", 15, [] { return Read().held != nullptr; }, false);
-    LampStep(2);
-    PS::WaitFor("the lantern lit", 15, [] { return LampLit(); }, false);
-    harness::screenshot::Capture(L"visit-lamp-lit");
-    LampStep(3);
-    PS::WaitFor("the lantern put down", 15, [] { return Read().held == nullptr; }, false);
-}
-
 // ---- the visitor ---------------------------------------------------------------------------------------------------
 // The control (level_visit_start = none): no visit, a lethal hit in the world, and what the player holds after the usual
 // revive.
@@ -583,7 +516,7 @@ bool Visit(const Plan& p) {
     if (!Arrive(p)) return false;
     if (!p.dump.empty()) DumpLevelClasses(p.dump);
     harness::screenshot::Capture(L"visit-in");
-    if (p.look == "lamp") LampSequence();
+    if (p.look == "lamp") LampSequence([] { return Read().held != nullptr; });
     if (!Heard("hid")) return false;
     EndVisit(p.end);
     if (!Return(p, before)) return false;
