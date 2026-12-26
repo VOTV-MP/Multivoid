@@ -67,7 +67,8 @@ a strike's damage and blast written (`ue_wrap/world/lightning_strike`), so it is
 sound and flash only; the client takes the blast once, from the host's explosion `[?]`. The outside
 church's roll that throws a storm's strikes is the host's too, and it is thrown around one player
 picked per roll, so the rate stays one world's (`coop/world/storm_target`); a client's own roll is
-refused `[?]`.
+refused `[?]`. A player in a visited map (the backrooms) is not picked, and with no player in the
+world the roll is refused, as the game's own trip leaves the church behind `[?]`.
 
 Fog is not a flag: the enable flags are config gates, and the active fog is an actor (the rolling
 fog controller, the super fog) that ramps the height-fog density over its own duration and

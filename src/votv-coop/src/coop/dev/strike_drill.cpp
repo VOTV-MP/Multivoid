@@ -44,6 +44,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace coop::dev::strike_drill {
@@ -367,7 +368,7 @@ void SendMark(coop::net::Session& s) {
 void HostRoll(coop::net::Session& s) {
     int mine = 0, theirs = 0;
     for (int i = 0; i < kPicks; ++i) {
-        const uint8_t slot = coop::storm_target::PickSlot(s);
+        const std::optional<uint8_t> slot = coop::storm_target::PickSlot(s);
         if (slot == coop::players::kPeerIdHost) ++mine;
         else if (slot == g_slot) ++theirs;
     }
