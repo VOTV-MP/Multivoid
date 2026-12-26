@@ -3,13 +3,14 @@
 // The host's walker crosses as a prop and a client's copy runs no brain (coop/creatures/walker_brain), so what the walker's own
 // Blueprint decides arrives as a WalkerState {key, looking, target} (coop/creatures/walker_state_host). This module keeps one
 // row per walker key, a fixed table of eight: the copy's `anim.stand` is written from `looking` (the game's own pose variable,
-// the one the walker's tick writes from `looking` on the host), and `target` is kept for the copy: the gaze lane
-// (coop/creatures/walker_gaze) hears it through SubscribeHunt.
+// the one the walker's tick writes from `looking` on the host), and `target` is kept for the copy. The gaze lane
+// (coop/creatures/walker_gaze) hears of each applied copy and of its end through SubscribeCopies.
 //
 // A state for a key whose copy is not here yet is held, and applied at the copy's birth: the prop lane binds every wire-born copy
 // and every adopted twin through RegisterPropMirror, which calls OnBound, so no poll looks for it. A row ends with its copy (the
-// death seam, by class) and with the session. When the table is full, the oldest row with no copy is replaced and the loss said
-// once; a walker's key is up to five at a time, so a full table is a defect. Coop layer; game thread.
+// death seam, by class) and with the session, but a copy that streamed out leaves its row without an actor, for the copy born
+// again to take at its bind. When the table is full, the oldest row with no copy is replaced and the loss said once; a walker's
+// key is up to five at a time, so a full table is a defect. Coop layer; game thread.
 
 #pragma once
 
@@ -31,12 +32,11 @@ void OnState(const coop::net::WalkerStatePayload& p);
 // held this is one comparison. Game thread.
 void OnBound(void* actor, const std::wstring& key);
 
-// Told whenever a copy's row is applied (a state arrived for a copy that is here, or the copy was bound under a held state) with
-// the slot the walker hunts (0xFF none), and once more with `ended` when the copy ends, whatever its target was. `copy` is the
-// copy's actor (live except at `ended`, when it is never to be read through). False for a null `fn` or one already
-// subscribed. Game thread.
-using HuntFn = void (*)(const coop::net::WireKey& key, void* copy, uint8_t target, bool ended);
-bool SubscribeHunt(HuntFn fn);
+// Told whenever a copy's row is applied (a state arrived for a copy that is here, or the copy was bound under a held state), and
+// once more with `ended` when the copy ends, streamed out or not. `copy` is the copy's actor (live except at `ended`, when it is
+// never to be read through). False for a null `fn` or one already subscribed. Game thread.
+using CopyFn = void (*)(const coop::net::WireKey& key, void* copy, bool ended);
+bool SubscribeCopies(CopyFn fn);
 
 // [dev], for the walker drill: the slot the host last said the walker of this copy hunts, 0xFF for none, for a copy with no
 // row and for a copy that ended. Game thread.

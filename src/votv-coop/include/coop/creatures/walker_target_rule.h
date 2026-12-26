@@ -38,7 +38,7 @@ struct PlayerView {
 // again only when lost (reference/mtasa-blue/Server/mods/deathmatch/logic/CPedSync.cpp:106-139). Source's enemy is kept less
 // firmly (reference/source-sdk-2013/src/game/server/ai_basenpc.cpp:10144-10204, ShouldChooseNewEnemy): it is chosen again on
 // sight of a hated or feared entity (10161), so a nearer one takes over, and when the enemy eluded it or was last seen over ten
-// seconds ago (10156, 10186). The walker keeps its target through both: it hunts one player, whose gaze alone freezes it, and its
+// seconds ago (10156, 10186). The walker keeps its target through both: it hunts one player, and its
 // Blueprint looks again only at the reads named above, so sight of another player re-chooses nothing and a target out of sight
 // is lost by range, death or leaving alone. ACQUIRE takes the nearest player where MTA elects the one syncing the fewest peds in
 // range (CPedSync.cpp:188-218): a hunt follows its prey, and shares no load. It and KEEP share one range, where MTA acquires

@@ -1436,13 +1436,13 @@ enum class ReliableKind : uint16_t {
     // lane. Late join: none, an act sent to its requester, not state. PROVISIONAL number, final at landing.
     // KerfurCommandAnswerPayload.
     KerfurCommandAnswer = 234,
-    // CLIENT->HOST: whether the player a walking mannequin hunts has it on screen, a LEVEL sent on each change of it, when that
-    // client becomes the walker's target (WalkerState); a copy's end sends nothing. The host answers the walker's own gaze reads
-    // with it while this client is the walker's target. Only the target's is taken; never relayed, not pre-world, nothing at
-    // late join (a joiner who is a target sends its level when it learns it). WalkerSeenPayload.
+    // CLIENT->HOST: whether this client's player has a walking mannequin's copy on screen, a LEVEL for every copy it has, sent for
+    // a new copy at once and then on each change; a copy's end takes back a "seen". The host answers the walker's own gaze reads
+    // true while a living client within reach says "seen". Never relayed, not pre-world, nothing at late join (a joiner judges
+    // its copies as it binds them). WalkerSeenPayload.
     WalkerSeen = 230,
-    // HOST->ALL: a walking mannequin of the host's: whether it stands still (`looking`) and the player it hunts, sent on each
-    // change of either and again to a joiner alone at its ready edge. A client holds one for a copy that is not here yet and
+    // HOST->ALL: a walking mannequin of the host's: whether it stands still (`looking`) and the player it hunts, sent at its
+    // claim, on each change of either and again to a joiner alone at its ready edge. A client holds one for a copy not here yet and
     // applies it at the copy's birth. Not relayed, not pre-world. WalkerStatePayload.
     WalkerState = 231,
     // HOST->ALL: the host's base computer shorted (a liquid on it, the host's own or a client's it judged): every client
@@ -3187,7 +3187,7 @@ struct PropPropsStatePayload {
 };
 static_assert(sizeof(PropPropsStatePayload) == 9, "PropPropsStatePayload must be 9 bytes");
 
-// Whether a client's player has the walking mannequin it is hunted by on screen (WalkerSeen).
+// Whether a client's player has a walking mannequin's copy on screen (WalkerSeen).
 struct WalkerSeenPayload {
     WireKey key;       // 32 -- the walker's prop key
     uint8_t seen;      // 1  -- 0 or 1

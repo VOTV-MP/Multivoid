@@ -61,6 +61,12 @@ uint8_t TargetOf(void* walker);
 using TargetChangedFn = void (*)(void* walker, uint8_t slot);
 bool SubscribeTargetChanged(TargetChangedFn fn);
 
+// Told true when a walker comes to be held and false when it is forgotten, whether it had a target or not; a walker born at a
+// dead one's address is told false, then true. At false the walker may be dying: compare its pointer, never read through it.
+// The session's end tells nobody. False for a null `fn` or one already subscribed. Game thread.
+using HeldChangedFn = void (*)(void* walker, bool held);
+bool SubscribeHeldChanged(HeldChangedFn fn);
+
 // Told with the walker's pinned event graph while at least one walker is held, and with null when that stops (no walker held,
 // the graph unpinned or the session ended): a consumer's own hook on a native the walker's graph calls is armed exactly then,
 // and pins its calls in `graph`. A graph that changes is told as the new graph. A subscriber added while a walker is held is told

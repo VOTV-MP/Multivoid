@@ -1,7 +1,7 @@
 // coop/creatures/walker_lanes.h -- the walking mannequin's lanes, wired in one place: a client's copy never thinks
 // (walker_brain), the host claims the walker into the drive stream and chooses the player it hunts (walker_target),
-// its pose and hunt cross as WalkerState (walker_state_host, walker_state_client), and it freezes on its target's gaze
-// only (walker_gaze_host answers the reads, walker_gaze judges on the target's machine). Each registers its watches
+// its pose and hunt cross as WalkerState (walker_state_host, walker_state_client), and it freezes on any player's gaze
+// (walker_gaze_host answers the reads, walker_gaze judges on each client's machine). Each registers its watches
 // (Install), settles them and runs its queue (Tick), drops what a leaver held (OnPeerLeft), what a joiner needs at its
 // world-ready edge (OnPeerWorldReady), and its session state (OnDisconnect). This calls them, in that order. Game thread.
 
