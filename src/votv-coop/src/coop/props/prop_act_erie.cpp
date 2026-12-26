@@ -8,6 +8,9 @@
 // erieDrag_C.playerTryToCollect (its two forms too) mints a plushHold in the player's hand and ends the drag.
 // One press of the fire key with a knife in the hand runs playerUsedOn, then the knife's playerHandUse_LMB, which slices
 // what the interaction trace is on, then the swing, whose addDamage a host's Erie, chopped by then, never gets.
+// A guest's feed is asked for a held thing its own copy would take, and the thing leaves the guest's hand at that press,
+// where the body's own destroy takes it. The guest keeps the hand's record until the host's word: an eaten feed ends the
+// record, and every other end gives the thing back.
 
 #include "coop/props/prop_act_erie.h"
 
@@ -32,6 +35,9 @@
 
 #include "prop_act_kit.h"  // co-located private header: ZeroFrom
 
+#include "ue_wrap/actors/creature_body.h"
+#include "ue_wrap/actors/food.h"
+#include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/miner.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
@@ -41,7 +47,9 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_audio.h"
+#include "ue_wrap/engine/engine_component.h"   // ReadComponentVisible
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -50,6 +58,7 @@
 #include <cstring>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace coop::prop_act_erie {
@@ -61,6 +70,7 @@ namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
 namespace HC = coop::hand_carry;
 namespace SR = ue_wrap::save_record;
+namespace Inv = ue_wrap::inventory;
 namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
@@ -78,7 +88,6 @@ constexpr int kTagAction = 0x45524931, kTagUsedOn = 0x45524932, kTagSlice = 0x45
 
 constexpr uint8_t kActionPickUp = 7;
 constexpr uint64_t kFeedLatchMs = 10000;   // as long as an ask waits for its reply (prop_act_replay.cpp kReplyWaitMs)
-constexpr size_t kMaxPledges = 8;
 constexpr size_t kFeedBytes = 13;          // op, the press number (4), the hash (8)
 constexpr uint8_t kFed = 1;                // the answer's detail byte: the host's Erie ate the feed's item
 constexpr const wchar_t* kLiving[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C", nullptr};
@@ -111,14 +120,17 @@ uint64_t HashIn(const PF::Verb& v) {
 
 // ---- the client's half ----
 
-struct Pledged {
-    uint32_t number = 0;   // the press it was taken at
-    HC::Pledge pledge;
+// The feed in flight, one at a time. `gone` says its item left the hand at the press, and `item` is the hand's record
+// then, which every end but an eating writes back.
+struct Kept {
+    uint32_t number = 0;   // the press it was asked at, 0 for none
+    uint64_t sentMs = 0;
+    bool gone = false;
+    Inv::EquipRecord item;
 };
-std::vector<Pledged> g_pledges;
+Kept g_kept;
+std::vector<Inv::EquipRecord> g_owed;   // items given back to a hand that held another: they wait for an empty one
 uint32_t g_number = 0;
-uint32_t g_latched = 0;       // the number of the feed in flight, 0 for none
-uint64_t g_latchedAtMs = 0;
 bool g_holdConsume = false;   // the drill's
 
 // The session, when `copy` is this client's mirror of a host element; null on the host, with no link, and for a copy the
@@ -145,22 +157,78 @@ bool Send(void* erie, EL::ElementId eid, Op op, uint32_t number, uint64_t hash) 
     return true;
 }
 
+// The held item's record as a give-back writes it: the hand slot's, its data the actor's own where that capture works
+// (a held item's later changes are not in the slot). False when the slot does not read or names no class.
+bool ReadHeld(void* held, Inv::EquipRecord& out) {
+    if (!Inv::ReadHold(out) || out.data.className.empty()) return false;
+    if (std::optional<HC::Capture> c = HC::CaptureHeld(held)) out.data = std::move(c->record);
+    return true;
+}
+
+// The item goes into the empty hand. Nothing is written over a hand slot that still holds a record.
+bool IntoHand(void* local, const Inv::EquipRecord& item) {
+    Inv::EquipRecord now;
+    if (!Inv::ReadHold(now) || !now.data.className.empty() || !Inv::WriteHold(item)) return false;
+    if (!E::CallMainPlayerUpdateHold(local) || !HC::LocalHeld())
+        UE_LOGW("prop_act_erie: CLIENT the unfed item is in the hand slot and did not come into the hand yet");
+    return true;
+}
+
+// The item of a feed the Erie did not eat goes back into the empty hand. While the hand holds another item it stays owed:
+// taking an item into the hand starts the arms' montage, and the game drops nothing until that ends.
+void GiveBack(Inv::EquipRecord item) {
+    if (ER::Is(Red::NoBack)) return;   // [dev] red noback
+    void* const local = coop::players::Registry::Get().Local();
+    const bool back = local && R::IsLive(local) && !HC::LocalHeld() && IntoHand(local, item);
+    if (!back) g_owed.push_back(std::move(item));
+    if (Say())
+        UE_LOGI("prop_act_erie: CLIENT the unfed item %s", back ? "is given back into the hand" : "waits for an empty hand");
+}
+
+// The newest owed item, once the hand is empty. The hand is read only while an item is owed.
+void PayOwed() {
+    void* const local = coop::players::Registry::Get().Local();
+    if (!local || !R::IsLive(local) || HC::LocalHeld() || !IntoHand(local, g_owed.back())) return;
+    g_owed.pop_back();
+    UE_LOGI("prop_act_erie: CLIENT the owed item is given back into the hand");
+}
+
+// The record is taken out before the item goes back, so nothing that runs under the give-back finds it.
+void EndKept(bool eaten) {
+    Kept kept = std::move(g_kept);
+    g_kept = Kept{};
+    if (!kept.number || !kept.gone) return;
+    if (eaten) ++g_counts.consumed;
+    else GiveBack(std::move(kept.item));
+}
+
+// A feed no answer reached within its bound gives its item back and lets the next press through.
+void ExpireKept(uint64_t now) {
+    if (!g_kept.number || now - g_kept.sentMs <= kFeedLatchMs) return;
+    UE_LOGW("prop_act_erie: CLIENT the feed %u had no answer in %llu ms", static_cast<unsigned>(g_kept.number),
+            static_cast<unsigned long long>(now - g_kept.sentMs));
+    EndKept(false);
+}
+
 // The feed of `held`, its ask carrying `hash` (the held item's own, or a drill's other one). The hold goes ahead of the
-// ask on the one ordered lane; the pledge names the actor an eating ends.
+// ask on the one ordered lane, and the item leaves the hand only once the ask is sent.
 bool AskFeed(N::Session& s, void* erie, EL::ElementId eid, void* local, void* held, uint64_t hash) {
-    const uint64_t now = N::NowMs();
-    if (g_latched && now - g_latchedAtMs <= kFeedLatchMs) {
+    if (g_kept.number) {   // a feed past its bound ends in Tick, never under a press that has read the hand
         if (void* const cue = coop::requester_feedback::DenyCue()) E::PlaySound2D(local, cue, 1.f, 1.f, 0.f, true);
         return false;
     }
     coop::hand_item::AnnounceHeldNow(s, local, held);
+    Inv::EquipRecord item;
+    if (!ReadHeld(held, item)) {
+        if (Say()) UE_LOGW("prop_act_erie: CLIENT a feed is not asked: the hand slot does not read");
+        return false;
+    }
     if (++g_number == 0) ++g_number;
     if (!Send(erie, eid, Op::Feed, g_number, hash)) return false;
-    g_latched = g_number;
-    g_latchedAtMs = now;
-    if (g_pledges.size() >= kMaxPledges) g_pledges.erase(g_pledges.begin());
-    g_pledges.push_back(Pledged{g_number, {{}, R::ClassNameOf(held), ue_wrap::prop::GetPropNameString(held)}});
-    g_pledges.back().pledge.actor.Set(held);
+    g_kept = Kept{g_number, N::NowMs(), false, std::move(item)};
+    if (g_holdConsume || ER::Is(Red::LetGo)) return true;
+    g_kept.gone = E::DestroyActor(held);
+    if (!g_kept.gone) UE_LOGW("prop_act_erie: CLIENT the fed item did not leave the hand");
     return true;
 }
 
@@ -170,6 +238,20 @@ void* HeldItemActor(void* local) {
     void* held = nullptr;
     if (!local || !ue_wrap::miner::ReadHold(local, hold, held) || !held) return nullptr;
     return coop::hand_item::IsLocalHandViewActor(held) ? held : nullptr;
+}
+
+// Whether this guest's own eyes say the Erie would take `held`, a prop (HeldItemActor's own test): the body takes a food,
+// or any prop when it is a super eater, and nothing while it eats. `state` is not written on a copy, so the food the copy
+// holds up says it eats.
+bool WouldTake(void* erie, void* held) {
+    void* const meal = ue_wrap::creature_body::ComponentOf(erie, L"cheesecube");
+    bool eating = false;
+    if (meal && E::ReadComponentVisible(meal, eating) && eating) return false;
+    static R::BoolOffset sSuperEater{L"superEater"};
+    int32_t off = 0;
+    uint8_t mask = 0;
+    if (sSuperEater.Of(erie, off, mask) && (static_cast<const uint8_t*>(erie)[off] & mask) != 0) return true;
+    return ue_wrap::food::HasFoodRow(held);
 }
 
 sg::Verdict PreUsedOn(const sg::Call& c) {
@@ -182,9 +264,9 @@ sg::Verdict PreUsedOn(const sg::Call& c) {
     void* const local = coop::players::Registry::Get().Local();
     if (!local || off < 0 || !c.locals || *reinterpret_cast<void* const*>(c.locals + off) != local)
         return sg::Verdict::Cancel;
-    // With an empty hand the game's body does nothing, so nothing is asked.
+    // Where the game's body would do nothing (an empty hand, no food, an Erie that eats), nothing is asked and the item stays.
     void* const held = HeldItemActor(local);
-    if (held)
+    if (held && WouldTake(c.object, held))
         AskFeed(*s, c.object, eid, local, held,
                 HashOf(R::ClassNameOf(held), ue_wrap::prop::GetPropNameString(held)));
     return sg::Verdict::Cancel;
@@ -246,24 +328,20 @@ sg::Verdict PreCollect(const sg::Call& c) { return RefuseCarry(c, EL::ElementTyp
 void OnReply(uint32_t, const PF::Verb& verb, bool granted) {
     const int op = static_cast<uint8_t>(verb[0]);
     if (op < 1 || op >= kOps) return;
-    if (op == static_cast<int>(Op::Feed) && g_latched == NumberOf(verb)) g_latched = 0;
     g_counts.lastGranted = granted;
     ++g_counts.replies[op];
 }
 
-// Every answer of the family's, told after OnReply: a feed's pledge ends here, and its item with it only when the host's
-// Erie ate it. A grant alone says the body ran, which takes nothing while the Erie eats or of an item that is no food.
+// Every answer of the family's, told after OnReply: a feed's record ends here, dropped when the host's Erie ate the item
+// and written back for any other answer. A grant alone says the body ran, which takes nothing while the Erie eats or of
+// an item that is no food.
 void OnReplyBytes(uint32_t, const PF::Verb& verb, bool granted, uint8_t detail, uint8_t) {
     g_counts.lastEaten = granted && detail == kFed;
     if (static_cast<uint8_t>(verb[0]) != static_cast<uint8_t>(Op::Feed)) return;
-    const uint32_t number = NumberOf(verb);
-    for (auto it = g_pledges.begin(); it != g_pledges.end(); ++it) {
-        if (it->number != number) continue;
-        const HC::Pledge pledge = it->pledge;
-        g_pledges.erase(it);
-        if (g_counts.lastEaten && !g_holdConsume && HC::OnConsumed(pledge)) ++g_counts.consumed;
-        break;
-    }
+    if (g_kept.number && g_kept.number == NumberOf(verb)) return EndKept(g_counts.lastEaten);
+    if (g_counts.lastEaten)
+        UE_LOGW("prop_act_erie: CLIENT the host ate the item of a feed %u that was given back: nothing is destroyed",
+                static_cast<unsigned>(NumberOf(verb)));
 }
 
 // ---- the host's half ----
@@ -271,10 +349,11 @@ void OnReplyBytes(uint32_t, const PF::Verb& verb, bool granted, uint8_t detail, 
 struct Judged {
     bool valid = false;
     Op op = Op::Feed;
-    std::wstring cls, name;   // a feed's held item, as the hand lane holds it
+    coop::hand_item::HoldSeen hold;   // a feed's held item, as the hand lane held it when the ask arrived
 };
 Judged g_judged[N::kMaxPeers];
 bool g_fed[N::kMaxPeers] = {};   // the run in hand ate the sender's item, for its answer
+bool g_eatsNothing = false;      // the drill's
 
 bool InRoster(uint8_t slot) { return slot >= 1 && slot < N::kMaxPeers; }
 
@@ -292,21 +371,20 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     const Op op = static_cast<Op>(byte);
     if (!coop::prop_act_kit::ZeroFrom(req.verb, op == Op::Feed ? kFeedBytes : 1)) return Tally::FitFamilyArg;
     ++g_counts.judged[byte];
-    Judged j{true, op, {}, {}};
-    // The hand evidence is the hold the sender announced ahead of this ask, the owed state applied first.
+    Judged j{true, op, {}};
+    // The hand evidence of a feed is the hold the sender announced ahead of this ask, noted as the ask arrived: the item
+    // leaves the sender's hand right behind it.
     if (op == Op::Feed) {
-        coop::hand_item::ApplyOwedNow(session, slot);
-        j.cls = coop::hand_item::HeldClass(slot);
-        j.name = coop::hand_item::HeldName(slot);
-        if (j.cls.empty()) {
+        j.hold = coop::prop_act_host::HandAtArrival();
+        if (j.hold.cls.empty()) {
             Note(g_counts.refusedHand, slot, "its hand is empty");
             return Tally::FitFamilyHand;
         }
-        if (!ER::Is(Red::NoHash) && HashOf(j.cls, j.name) != HashIn(req.verb)) {
+        if (!ER::Is(Red::NoHash) && HashOf(j.hold.cls, j.hold.name) != HashIn(req.verb)) {
             Note(g_counts.refusedHash, slot, "the held item is not the one the feed names");
             return Tally::FitFamilyHand;
         }
-        if (!ER::Is(Red::NoSpend) && coop::hand_spend::Left(slot, 1) == 0) {
+        if (!ER::Is(Red::NoSpend) && coop::hand_spend::LeftOf(slot, j.hold.gen, 1) == 0) {
             Note(g_counts.refusedSpent, slot, "that hold was spent already");
             return Tally::FitFamilyRule;
         }
@@ -348,15 +426,15 @@ private:
 // in the game: that spends nothing and is no refusal. False when the body could not run at all.
 bool RunFeed(uint8_t slot, void* erie, void* puppet, const Judged& j) {
     SR::SaveRecord record;
-    record.className = j.cls;
-    record.names = {{j.name}};
+    record.className = j.hold.cls;
+    record.names = {{j.hold.name}};
     HC::HandScope hand(slot, record);
     E::MainPlayerGrabState gs{};
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(erie), L"playerUsedOn"));
     const ServedFeeder served(erie, slot);
     if (!hand.ok() || !E::ReadMainPlayerGrabState(puppet, gs) || !f.valid() || !f.Set<void*>(L"player", puppet) ||
         !f.Set<void*>(L"holdObject", gs.holdingActor) ||
-        !f.Set<R::FName>(L"holdPropName", ue_wrap::fname_utils::StringToFName(j.name)) || !ue_wrap::Call(erie, f)) {
+        !f.Set<R::FName>(L"holdPropName", ue_wrap::fname_utils::StringToFName(j.hold.name)) || !ue_wrap::Call(erie, f)) {
         Note(g_counts.refusedCarried, slot, "its item could not be carried to the Erie");
         return false;
     }
@@ -366,7 +444,7 @@ bool RunFeed(uint8_t slot, void* erie, void* puppet, const Judged& j) {
         return true;
     }
     g_fed[slot] = true;
-    if (coop::hand_spend::Spend(slot, j.cls.c_str(), 1)) ++g_counts.spends;
+    if (coop::hand_spend::SpendOf(slot, j.hold.gen, 1)) ++g_counts.spends;
     else UE_LOGW("prop_act_erie: HOST slot %u's item was eaten and no use of its hold was left to spend",
                  static_cast<unsigned>(slot));
     return true;
@@ -382,7 +460,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload&, vo
     if (!puppet) return false;
     bool ran = false;
     if (j.op == Op::Feed) {
-        ran = RunFeed(slot, erie, puppet, j);
+        ran = g_eatsNothing || RunFeed(slot, erie, puppet, j);   // [dev] the feed-kept arms: granted, nothing eaten
     } else {
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(erie), L"slice"));
         ran = f.valid() && ue_wrap::Call(erie, f);
@@ -405,10 +483,12 @@ void OnRelease(uint8_t slot) {
 void OnPeerGone(uint8_t slot) { OnRelease(slot); }
 void OnDisconnect() {
     for (Judged& j : g_judged) j = Judged{};
-    g_pledges.clear();
-    g_number = g_latched = 0;
-    g_latchedAtMs = 0;
-    g_holdConsume = false;
+    EndKept(false);   // the link ends with a feed unanswered: its item goes back while the player's body stands
+    if (!g_owed.empty())
+        UE_LOGE("prop_act_erie: CLIENT the link ended with %zu unfed item(s) still owed: lost", g_owed.size());
+    g_owed.clear();   // the next session is another world's hand
+    g_number = 0;
+    g_holdConsume = g_eatsNothing = false;
     g_counts = dev::Counts{};
     g_said = 0;
 }
@@ -442,6 +522,7 @@ const PF::Family kFamily = {
     .targetClasses = kLiving,
     .ignoresHold = true,
     .onReply = &OnReply,
+    .notesHand = true,
     .replyBytes = &ReplyBytes,
     .onReplyBytes = &OnReplyBytes,
     .install = &InstallActOfSwing};
@@ -449,10 +530,17 @@ const PF::Registrar kRegister(kFamily);
 
 }  // namespace
 
+void Tick() {
+    if (g_kept.number) ExpireKept(N::NowMs());
+    if (!g_owed.empty()) PayOwed();
+}
+
 namespace dev {
 
 const Counts& Read() { return g_counts; }
+size_t Owed() { return g_owed.size(); }
 void HoldConsume(bool on) { g_holdConsume = on; }
+void HostEatsNothing(bool on) { g_eatsNothing = on; }
 
 bool ForgeFeed(void* erie, const wchar_t* cls, const wchar_t* name) {
     EL::ElementId eid = EL::kInvalidId;

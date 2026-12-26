@@ -29,6 +29,8 @@ Red Read() {
            : v == "nocarry"    ? Red::NoCarry
            : v == "noflat"     ? Red::NoFlat
            : v == "nomeshturn" ? Red::NoMeshTurn
+           : v == "letgo"      ? Red::LetGo
+           : v == "noback"     ? Red::NoBack
                                : Red::Off;
 }
 

@@ -3,12 +3,13 @@
 // The Erie is the host's creature, so a client's copy runs none of its player's verbs. A feed (playerUsedOn) and a cut
 // (slice) are cancelled and asked of the host, which runs the Erie's own body on its copy for the asker. The use-menu's
 // pick-up and a mirrored drag's collect are refused with a line. A hit is the hit lane's (coop/player/hit_intent).
-//   FEED: the ask names the press by a number and the held item by its hash; one feed is in flight. The host judges the
-//   hand lane's record of the sender, builds the item in the puppet's hand, and spends the hold only once the Erie ate it,
-//   and only then does the pledged item end. A feed it takes nothing of is granted and says nothing, as in the game. While
-//   the body runs, the Erie's reads of player 0 answer the asker's puppet, so it turns to whoever fed it.
+//   FEED: asked when the copy would take what the player holds; the ask names the press by a number and the held item by
+//   its hash, and one feed is in flight. The item leaves the hand at the press. The host judges the hand lane's record of
+//   the sender, builds the item in the puppet's hand, and spends the hold only once the Erie ate it. The client's record of
+//   the item ends on "eaten" and is written back on any other end. While the body runs, the Erie's reads of player 0 answer
+//   the asker's puppet, so it turns to whoever fed it.
 //   CUT: it needs a knife in the sender's hand. A knife's press swings too, and that swing's hit is not sent.
-// The entry registers itself; nothing names it but the wire's family byte. Game thread.
+// The entry registers itself; nothing names it but the wire's family byte and the tick. Game thread.
 
 #pragma once
 
@@ -20,6 +21,10 @@ namespace coop::prop_act_erie {
 enum class Op : uint8_t { Feed = 1, Cut = 2 };
 inline constexpr int kOps = 3;   // an array indexed by an op's value
 
+// CLIENT, per frame: a feed the host has not answered within its bound gives its item back. One compare when none is
+// under way. Game thread.
+void Tick();
+
 namespace dev {   // called only from src/coop/dev/ (the Erie drill); counted always, inert unless called
 
 struct Counts {
@@ -28,7 +33,7 @@ struct Counts {
     uint32_t replies[kOps] = {};   // the host's answers, per op
     bool     lastGranted = false;  // the newest answer's
     bool     lastEaten = false;    // the newest answer's: the host's Erie ate the item
-    uint32_t consumed = 0;         // eaten feeds that ended the pledged item here
+    uint32_t consumed = 0;         // eaten feeds whose item left the hand at the press
     uint32_t refusedCarry = 0;     // pick-ups and collects cancelled
     // HOST
     uint32_t judged[kOps] = {};    // asks that reached the family's judge, per op
@@ -41,8 +46,10 @@ struct Counts {
     uint32_t refusedCarried = 0;   // the item could not be built in the puppet's hand
 };
 const Counts& Read();
+size_t Owed();   // CLIENT: the uneaten items that wait for an empty hand
 
-void HoldConsume(bool on);   // CLIENT: while on, an eaten feed leaves the pledged item in the hand
+void HoldConsume(bool on);   // CLIENT: while on, a feed leaves its item in the hand at the press
+void HostEatsNothing(bool on);   // HOST: while on, a guest's feed is granted as "not eaten" and the Erie's body is not run
 
 // CLIENT: a feed of the held item whose ask carries the hash of (cls, name) and not the item's own. False when nothing was
 // sent: no session, no mirror, nothing held, or a feed already in flight.

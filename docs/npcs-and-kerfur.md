@@ -162,9 +162,10 @@ The living Erie (`eriePlushLive_C`, and its evil and good forms) is a creature, 
 (`prop_erieHold_C`, the evil and the good one) mints one at its begin play, an Erie plush (`prop_eriePlush_C`) turns into
 one, and the Erie mints its forms, its drag, its chop, white fire and the props it steals or throws. It crosses on the
 creature lane like every creature here: a client's copy has its graph parked (`coop/creatures/npc_mirror_families`), so it
-decides nothing, and is posed from the host `[?]`. What its graph would have shown is carried: whether it is solid, how
-far it lies splatted, the food it holds while it eats, the thing it stole and its carrying, and its mesh's own turn `[?]`.
-Its montages, sounds, particles and attached effects cross as creature shows `[?]`.
+decides nothing, and is posed from the host `[V]` (`erie_drill`). What its graph would have shown is carried: the food it
+holds while it eats, its carrying arms and its mesh's own turn `[V]`, whether it is solid and how far it lies splatted
+`[?]`. The thing it steals is seen by nobody, in a game alone too. Its montages, sounds and attached effects cross as
+creature shows `[V]`, its particles too `[?]`.
 
 The drag, the chop, a dug Erie's rise and the white fire stay world actors. The one birth rule holds for the whole family
 (`coop/world/shared_births`): the host's are mirrored, and a client's game bears none but the evil hold's drag at its last
@@ -173,25 +174,29 @@ too (`coop/world/spawn_authority`): the hold's mint a frame after its begin play
 prop; the plush's turn; the Erie zone's tick; and a dug Erie's rise `[?]`.
 
 A swing or a shot at a client's copy is a creature hit like any other: the hit lane sends it and the host runs the Erie's
-own `addDamage` `[?]`. A feed and a cut are asked of the host (`coop/props/prop_act_erie`, a family of the held and world
-prop acts, target the Erie) `[?]`. Each is cancelled on the copy and run by the host on its Erie, with the Erie's own
-body. A feed names the press by a number and the held item by the hash of its class and name, and one is in flight: the
-host compares the hash with what the hand lane holds for that guest, builds the item in the guest's puppet's hand
-(`coop/player/hand_carry`), and spends the hold only once the Erie has eaten it; a feed the Erie does not take (it still
-eats, or the item is no food) spends nothing and shows nothing, as in the game, and the guest's own item ends only when
-the Erie has eaten it `[?]`. While the host's Erie runs that feed it reads the guest as the player, so after eating it
-turns to whoever fed it `[?]`. A cut needs a knife in the guest's hand. One press with a knife both cuts and swings: the
-cut is asked and that hit is not sent `[?]`. Any other damage on a copy is dropped. The use menu's pick-up and a mirrored
-drag's collect are refused with a line, "You can't carry the Erie.": carrying it off is not built. A host's own acts run
-as in the game, with or without guests. The last guest's leave ends the asks and keeps the Erie.
+own `addDamage` (the swing `[V]`, the shot `[?]`). A feed and a cut are asked of the host (`coop/props/prop_act_erie`, a
+family of the held and world prop acts, target the Erie) `[V]`. Each is cancelled on the copy and run by the host on its
+Erie, with the Erie's own body. A feed is asked only where that body would take the item: the held thing is a food (any
+prop for a super eater) and the guest's copy holds no food up; otherwise the press does nothing and the item stays `[V]`.
+A feed names the press by a number and the held item by the hash of its class and name, and one is in flight: the host
+compares the hash with what the hand lane held for that guest as the ask arrived, since the hand empties right behind it,
+builds the item in the guest's puppet's hand (`coop/player/hand_carry`), and spends that hold only once the Erie has eaten
+it `[V]`. The guest's item leaves its hand at the press, as the game's own body destroys it there. The guest keeps the
+hand's record until the answer: "eaten" ends it, and any other end (a refusal, a run that took nothing, no answer in
+10 s, the link's end) gives it back, at once into an empty hand and otherwise once the hand is empty `[V]`. An item still owed
+when the link ends is lost. While the host's Erie runs that feed it reads the guest as the player, so after eating it
+turns to whoever fed it `[V]`. A cut needs a knife in the guest's hand. One press with a knife both cuts and swings: the
+cut is asked and that hit is not sent `[V]`. Any other damage on a copy is dropped. The use menu's pick-up and a mirrored
+drag's collect are refused with a line, "You can't carry the Erie.": carrying it off is not built `[V]`.
+A host's own acts run as in the game, with or without guests. The last guest's leave ends the asks and keeps the Erie.
 
-Two gaps stay `[?]`. A guest who puts the food away, or takes another item, while a feed is still on its way keeps that
-food although the host's Erie ate it. An Erie plush a guest holds is shown on the host by a copy, which can turn into an
-Erie on its own: everyone then sees that Erie, and the guest still holds the plush, whose own turn is refused.
+One gap stays `[?]`. An Erie plush a guest holds is shown on the host by a copy, which
+can turn into an Erie on its own: everyone then sees that Erie, and the guest still holds the plush, whose own turn is
+refused.
 
 A joiner gets the standing Eries with the host's other standing creatures, and the family's drags, chop and rises are
 enrolled once, when the session's world has settled, so the join snapshot carries them. A guest's own save load of the
-Eries, drags and rises is refused, so it holds the host's alone `[?]` (`coop/dev/erie_drill`). The rest of the Erie
+Eries, drags and rises is refused, so it holds the host's alone `[V]` (`coop/dev/erie_drill`). The rest of the Erie
 plush's own life, the Erie hook and the angry flesh are still each machine's.
 
 ### Roaches

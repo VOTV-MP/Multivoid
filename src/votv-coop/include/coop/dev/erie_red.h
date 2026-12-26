@@ -23,6 +23,8 @@ enum class Red : uint8_t {
     NoCarry,     // the client: the copy's carrying timeline is not started
     NoFlat,      // the host: a sound with no place is not sent
     NoMeshTurn,  // the host: the mesh's own yaw is not streamed
+    LetGo,       // the client: a fed item does not leave the hand at the press
+    NoBack,      // the client: an item the Erie did not eat is not given back
 };
 
 // Is `red` the row's value? The row is read once. Any thread.
