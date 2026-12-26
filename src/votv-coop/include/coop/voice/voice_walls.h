@@ -10,9 +10,13 @@
 
 namespace coop::voice::walls {
 
-// What stands between `ear` and `mouth` now (wall_paths.h: 0 open, 1 a wall, 2 several), traced at once. `ignore` are the actors that
-// are not in the way: the speaker's body, what either player drives or holds. `listener` is the local player's actor, which never is.
-// A trace that cannot run counts as clear.
+// The one trace a voice's walls are made of: whether something stands on the line from `from` to `to`, and where it is first met.
+// `ignore` are the actors that are not in the way: the speaker's body, what either player drives or holds. `listener` is the local
+// player's actor, which never is. A trace that cannot run counts as clear.
+bool Blocked(void* listener, const ue_wrap::FVector& from, const ue_wrap::FVector& to, void* const* ignore, int ignoreCount,
+             ue_wrap::FVector& at);
+
+// What stands between `ear` and `mouth` now (wall_paths.h: 0 open, 1 a wall, 2 several), traced at once.
 float Ask(void* listener, const ue_wrap::FVector& ear, const ue_wrap::FVector& mouth, void* const* ignore, int ignoreCount);
 
 // The obstruction of `slot`'s voice now, eased toward the last answer. With `mayAsk` it is asked anew first (Ask); without it nothing

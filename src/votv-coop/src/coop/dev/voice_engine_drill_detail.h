@@ -12,7 +12,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::voice_engine_drill::detail {
 
-enum class Arm : uint8_t { Off, Near, Latency, Far, Return, Mute, Switch, Camcorder, RadioIndoor, Echo,
+enum class Arm : uint8_t { Off, Near, Latency, Far, Return, Mute, Switch, Camcorder, RadioIndoor, Echo, Walls, WallsProbe,
                            Radio, RadioFar, RadioJam, JamEnds, JamProximity, HostRadio };
 Arm ArmOf();
 const char* ArmName();
@@ -57,8 +57,8 @@ enum class PlanState { Searching, Ready, None };
 PlanState PlanStep(void* player, void* emitter, double rangeCm, Plan& plan);
 void PlanReset();
 
-// The walk to `to`: 0 walking, 1 reached, 2 failed.
-void WalkStart(const ue_wrap::FVector& to);
+// The walk to `to`, reached within `reachCm`. WalkState: 0 walking, 1 reached, 2 failed.
+void WalkStart(const ue_wrap::FVector& to, float reachCm = 150.f);
 int WalkState();
 void WalkReset();
 
@@ -84,6 +84,14 @@ void RadioReset();
 void IndoorHostTick(coop::net::Session& session);
 void IndoorRestore();
 void IndoorReset();
+
+// ---- the walls arms (voice_engine_drill_walls.cpp) ----
+
+// WallsHostTick: the host of `walls`. WallsProbeTick: `walls_probe`, a host alone, from its first tick in a session.
+void WallsHostTick();
+void WallsProbeTick();
+void WallsRestore();
+void WallsReset();
 
 // ---- the echo arm (voice_engine_drill_echo.cpp) ----
 

@@ -107,4 +107,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/access_drill.cpp
     src/coop/dev/access_drill_guest.cpp
     src/coop/dev/noise_drill.cpp
+    src/coop/dev/voice_engine_drill_walls.cpp
 )

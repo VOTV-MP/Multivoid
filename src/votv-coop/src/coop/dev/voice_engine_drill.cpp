@@ -38,6 +38,7 @@ Arm ArmOf() {
         return v == "near" ? Arm::Near : v == "latency" ? Arm::Latency : v == "far" ? Arm::Far : v == "return" ? Arm::Return
              : v == "mute" ? Arm::Mute : v == "switch" ? Arm::Switch : v == "camcorder" ? Arm::Camcorder
              : v == "radio_indoor" ? Arm::RadioIndoor : v == "echo" ? Arm::Echo
+             : v == "walls" ? Arm::Walls : v == "walls_probe" ? Arm::WallsProbe
              : v == "radio" ? Arm::Radio : v == "radio_far" ? Arm::RadioFar : v == "radio_jam" ? Arm::RadioJam
              : v == "jam_ends" ? Arm::JamEnds : v == "jam_proximity" ? Arm::JamProximity : v == "host_radio" ? Arm::HostRadio : Arm::Off;
     }();
@@ -55,6 +56,8 @@ const char* ArmName() {
     case Arm::Camcorder: return "camcorder";
     case Arm::RadioIndoor:  return "radio_indoor";
     case Arm::Echo:         return "echo";
+    case Arm::Walls:        return "walls";
+    case Arm::WallsProbe:   return "walls_probe";
     case Arm::Radio:        return "radio";
     case Arm::RadioFar:     return "radio_far";
     case Arm::RadioJam:     return "radio_jam";
@@ -160,6 +163,11 @@ bool g_masterRead = false;
 
 void Tick(coop::net::Session* session) {
     if (detail::ArmOf() == detail::Arm::Off) return;
+    // walls_probe is a host alone: it asks for no connected peer and no speaker.
+    if (detail::ArmOf() == detail::Arm::WallsProbe) {
+        if (session && session->running() && coop::roster::LocalIsHost() && !detail::Over()) detail::WallsProbeTick();
+        return;
+    }
     // Before the session is up: a marker that arrives first is not lost.
     if (detail::IsRadioArm()) detail::RadioInit();
     else detail::ToneInit();
@@ -173,6 +181,7 @@ void Tick(coop::net::Session* session) {
     if (coop::roster::LocalIsHost()) {
         if (detail::IsRadioArm()) detail::RadioHostTick(*session);
         else if (detail::ArmOf() == detail::Arm::RadioIndoor) detail::IndoorHostTick(*session);
+        else if (detail::ArmOf() == detail::Arm::Walls) detail::WallsHostTick();
         else detail::HostTick(*session);
         return;
     }
@@ -201,6 +210,7 @@ void OnDisconnect() {
     detail::ToneReset();
     detail::RadioReset();
     detail::IndoorReset();
+    detail::WallsReset();
     detail::Rearm();
     g_bystanderMuted = false;
     g_speakerSaid = false;

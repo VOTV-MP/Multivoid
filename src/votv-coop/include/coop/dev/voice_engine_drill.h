@@ -9,7 +9,7 @@
 // Verdicts: `rig: VERDICT voice-engine-<arm> PASS|FAIL|INVALID`. Reds, on the host: voice_engine_feed_off (near), voice_engine_gain_off
 // (far, radio_indoor), voice_engine_floor_off (return), voice_class_off and voice_class_ui (radio_indoor), voice_reverb_on (echo).
 // radio_indoor alone teleports the host: a radio voice does not depend on where its speaker is. echo: the voice in range leaves nothing
-// behind it in the game's outdoor reverb.
+// behind it in the game's outdoor reverb. walls, walls_probe (a host alone): the walls rule, voice_engine_drill_walls.cpp.
 // The radio arms (radio, radio_far, radio_jam, jam_ends, jam_proximity, host_radio) are voice_engine_drill_radio.cpp's: the listener says
 // `voice-drill: go`, the speaker sends exactly 50 frames and the stop marker and says `voice-drill: burst sent`, the judge decides at the
 // stop marker or the first wrong frame.

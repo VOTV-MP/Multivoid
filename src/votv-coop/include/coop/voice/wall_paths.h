@@ -61,12 +61,12 @@ float WallObstruction(const ue_wrap::FVector& ear, const ue_wrap::FVector& mouth
             V unused{};
             if (trace(ear, via, unused) || trace(mouth, via, unused)) continue;
             const float extra = away(ear, via) + away(via, mouth) - direct;
-            detour = open == 0 ? extra : std::min(detour, extra);
+            detour = open == 0 ? extra : (std::min)(detour, extra);
             ++open;
         }
         if (open == 0) continue;
         const float bend = kEdge + kBend * std::sqrt(std::clamp(detour / kLongDetourCm, 0.f, 1.f));
-        return std::min(through, bend * (1.f - kOpenSides * static_cast<float>(open - 1) / 3.f));
+        return (std::min)(through, bend * (1.f - kOpenSides * static_cast<float>(open - 1) / 3.f));
     }
     return through;
 }

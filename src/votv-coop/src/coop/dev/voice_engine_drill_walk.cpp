@@ -72,8 +72,8 @@ PlanState PlanStep(void* player, void* emitter, double rangeCm, Plan& plan) {
 
 void PlanReset() { g_nextBearing = 0; }
 
-void WalkStart(const ue_wrap::FVector& to) {
-    g_walk = DR::StartBackgroundWalk(to, kReachCm, kWalkDeadlineS);
+void WalkStart(const ue_wrap::FVector& to, float reachCm) {
+    g_walk = DR::StartBackgroundWalk(to, reachCm, kWalkDeadlineS);
     Info("walking to (%.0f, %.0f, %.0f)", to.X, to.Y, to.Z);
 }
 

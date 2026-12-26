@@ -83,7 +83,7 @@ struct State {
     bool prevOpen = false, adopted = false, talkingSeen = false;
     double closedAtMs = 0, clockMs = 0;
     int talkingReads = 0, settleReads = 0;
-    bool rangeSet = false, throughSet = false;   // rows this arm set, to be reset
+    bool rangeSet = false, throughSet = false, wallsOff = false;   // rows this arm set, to be reset
 };
 State g;
 
@@ -137,9 +137,11 @@ void Restore() {
     VC::SetSlotVolume(kSpeakerSlot, 1.0f);
     if (g.rangeSet) coop::config::ResetValue(::coop::config_registry::rows::voice_distance_cm);
     if (g.throughSet) coop::config::ResetValue(::coop::config_registry::rows::voice_through_game);
-    g.rangeSet = g.throughSet = false;
+    if (g.wallsOff) coop::config::ResetServerRowForSession(::coop::config_registry::rows::voice_walls.row);
+    g.rangeSet = g.throughSet = g.wallsOff = false;
     RadioRestore();
     IndoorRestore();
+    WallsRestore();
     EchoRestore();
     if (g.analysing) {
         if (void* const player = coop::players::Registry::Get().Local()) E::StopMasterAnalysis(player);
@@ -180,6 +182,14 @@ void HostTick(coop::net::Session& session) {
             return;
         }
         if (std::fabs(static_cast<double>(VC::RangeCm()) - kRangeCm) > 0.5) return;
+        // These arms measure the distance alone: the walls are off for the session, and waited for as the range is.
+        if (!g.wallsOff) {
+            g.wallsOff = true;
+            if (coop::config::SetForSession(::coop::config_registry::rows::voice_walls, "0") == coop::config::SetResult::Refused)
+                Invalid("voice.walls could not be set off for the session");
+            return;
+        }
+        if (VC::Walls()) return;
         g.range = kRangeCm;
         g.analysing = E::StartMasterAnalysis(player);
         if (!g.analysing) {

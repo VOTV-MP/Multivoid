@@ -47,8 +47,11 @@ CFG_FLAG(voice_class_ui, "voice_class_ui", "dev", false, "VOTVCOOP_VOICE_CLASS_U
 CFG_FLAG(voice_reverb_on, "voice_reverb_on", "dev", false, "VOTVCOOP_VOICE_REVERB_ON",
     "Developer red arm of the voice engine drill (the listener's peer, the host): never set. A proximity voice is fed to the place's "
     "reverb, as the engine does by default; the drill's echo arm must say FAIL.")
+CFG_FLAG(voice_walls_ask_one, "voice_walls_ask_one", "dev", false, "VOTVCOOP_VOICE_WALLS_ASK_ONE",
+    "Developer red arm of the voice engine drill's walls_probe (the host): never set. Every question about the walls is answered one "
+    "wall, so an open door still muffles; the arm must say FAIL.")
 CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
-    "off|near|latency|far|return|mute|switch|camcorder|radio_indoor|echo|radio|radio_far|radio_jam|jam_ends|jam_proximity|host_radio", "VOTVCOOP_VOICE_ENGINE_DRILL",
+    "off|near|latency|far|return|mute|switch|camcorder|radio_indoor|echo|walls|walls_probe|radio|radio_far|radio_jam|jam_ends|jam_proximity|host_radio", "VOTVCOOP_VOICE_ENGINE_DRILL",
     "Drill (BOTH peers, default off; mp.py smoke --clients 2 on a fresh game): voices played by the engine's own audio. The first client "
     "speaks a test tone in spurts through the real capture and send path (its voice.test_tone, voice.mode=activation and the "
     "voice_engine_tone_* rows: 3000 Hz, 2000 ms on, 1000 ms off), the second client mutes its microphone, and the host listens: it reads "
@@ -63,7 +66,7 @@ CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
     "speaks: PASS when the camcorder's wav holds the tone. radio_indoor -- (the speaker's voice_radio_hold on) the host reads the radio at "
     "the KPP gate, then beside the base's bed with the game's interface volume at zero: PASS when the bed's level is at least half the gate's "
     "and, with the game's Master volume at zero, the voice is at most 5% of that by the bed (reds: voice_class_off, voice_class_ui, voice_engine_gain_off). echo -- in range, what the mix still holds just after the voice stops, first with the game's "
-    "no-reverb effect on, then with its outdoor one: PASS when the second is at most 2% of the voice (red: voice_reverb_on). The radio arms (the speaker's peer: voice.test_tone, voice.mode=ptt, the tone "
+    "no-reverb effect on, then with its outdoor one: PASS when the second is at most 2% of the voice (red: voice_reverb_on). near, latency, far, return, mute, switch, camcorder and echo run with voice.walls off (the host sets it for the session). walls -- (the args of near, voice.walls on) the host is walked to a place round the speaker with a clear line between the heads, then to one as far off (within 200 cm) with the line blocked, and reads the voice at each, divided by the distance gain there: PASS when the blocked one is at most 30% of the clear one and, with voice.walls then off for the session, at least 60% of it at the blocked place (red: VOTVCOOP_VOICE_WALLS=0 on the host). walls_probe -- a host alone, one process: the walls' geometry over made-up boxes, the ears over a speaker passing at 60 cm, a real door asked closed (0.8 or more) and opened by its own verb (0.5 or less), and one speaker's trace at most 0.3 ms (red: voice_walls_ask_one). The radio arms (the speaker's peer: voice.test_tone, voice.mode=ptt, the tone "
     "at voice_engine_tone_hz 3000; the listener the host, but in host_radio): each is a burst of exactly 50 frames after the listener's "
     "`voice-drill: go`, judged by the frames counted from it, by mode, at the stop marker or the first wrong frame. radio -- the burst "
     "plays as radio, 50 frames in one 2D spurt, none positional, and with the engine voice a second burst, the speaker muted for me, plays "

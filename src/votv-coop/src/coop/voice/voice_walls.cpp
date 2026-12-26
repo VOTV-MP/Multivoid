@@ -2,6 +2,8 @@
 
 #include "coop/voice/voice_walls.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/voice/wall_paths.h"
 
 #include "ue_wrap/core/reflection.h"
@@ -12,6 +14,8 @@
 
 namespace coop::voice::walls {
 namespace {
+
+namespace R = ue_wrap::reflection;
 
 constexpr double kAskEveryMs = 100.0;
 constexpr double kStaleMs = 1000.0;   // not heard for this long: the old answer is of another place
@@ -32,15 +36,23 @@ double NowMs() {
 
 }  // namespace
 
+bool Blocked(void* listener, const ue_wrap::FVector& from, const ue_wrap::FVector& to, void* const* ignore, int ignoreCount,
+             ue_wrap::FVector& at) {
+    ue_wrap::trace::Hit hit{};
+    if (!ue_wrap::trace::LineHitChannel(listener, from, to, kVisibility, ignore, ignoreCount, &hit) || !hit.blocked) return false;
+    // The map's invisible bounds stop no sound (coop/comms/ping skips them too).
+    if (hit.actor && R::NameEquals(R::NameOf(R::ClassOf(hit.actor)), L"borders_C")) return false;
+    at = hit.point;
+    return true;
+}
+
 float Ask(void* listener, const ue_wrap::FVector& ear, const ue_wrap::FVector& mouth, void* const* ignore, int ignoreCount) {
+    // [dev] the red of the drill's door step: every answer is a wall.
+    static const bool red = coop::config::ResolveFlag(::coop::config_registry::rows::voice_walls_ask_one);
+    if (red) return 1.f;
     if (!listener) return 0.f;
     return WallObstruction(ear, mouth, [&](const ue_wrap::FVector& from, const ue_wrap::FVector& to, ue_wrap::FVector& at) {
-        ue_wrap::trace::Hit hit{};
-        if (!ue_wrap::trace::LineHitChannel(listener, from, to, kVisibility, ignore, ignoreCount, &hit) || !hit.blocked) return false;
-        // The map's invisible bounds stop no sound (coop/comms/ping skips them too).
-        if (hit.actor && ue_wrap::reflection::ClassNameOf(hit.actor) == L"borders_C") return false;
-        at = hit.point;
-        return true;
+        return Blocked(listener, from, to, ignore, ignoreCount, at);
     });
 }
 
