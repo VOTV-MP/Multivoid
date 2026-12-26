@@ -36,6 +36,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 
 namespace coop::dev::wisp_hunt_drill {
@@ -62,8 +63,9 @@ constexpr uint32_t kComingScans = 15;    // the graph's own seconds after the pi
 constexpr float kNearerCm = 100.f;       // a wisp that comes is this much nearer by then
 constexpr float kBesideCm = 500.f;       // answer_off: the host this close to slot 1
 constexpr uint64_t kEdgeMs = 500;        // the lane reads a life a little before this drill does
+constexpr uint64_t kBesideTryMs = 400;   // between two looks for a place by the slot that came back
 
-enum class Arm : uint8_t { Off, Hunt, MoveOff, AnswerOff, HoldOff, Host, Alone, Two };
+enum class Arm : uint8_t { Off, Hunt, MoveOff, AnswerOff, HoldOff, Host, Alone, Two, ProtectOff };
 enum class Step : uint8_t { Await, Running, Over };
 
 Arm CurrentArm() {
@@ -76,6 +78,7 @@ Arm CurrentArm() {
                : v == "host"       ? Arm::Host
                : v == "alone"      ? Arm::Alone
                : v == "two"        ? Arm::Two
+               : v == "protect_off" ? Arm::ProtectOff
                                    : Arm::Off;
     }();
     return arm;
@@ -83,7 +86,9 @@ Arm CurrentArm() {
 
 // Whether the host is the one the graph hunts in this arm.
 bool HostIsPrey() { return CurrentArm() == Arm::Host || CurrentArm() == Arm::Alone; }
-bool TwoWisps() { return CurrentArm() == Arm::Two || CurrentArm() == Arm::HoldOff; }
+// Whether the arm goes on after slot 1's return: another wisp stands by it inside its protection.
+bool AsksProtection() { return CurrentArm() == Arm::Two || CurrentArm() == Arm::ProtectOff; }
+bool TwoWisps() { return AsksProtection() || CurrentArm() == Arm::HoldOff; }
 
 struct Wisp {
     void* actor = nullptr;
@@ -94,11 +99,14 @@ struct Wisp {
 struct Run {
     Step step = Step::Await;
     uint64_t since = 0, nextSay = 0, aliveAt = 0;  // the last awaited event; the hunted one's return from death
-    Wisp wisps[2];
+    Wisp wisps[2], beside;              // the arm's own; the one made by slot 1 after its return
     WA::Counters base{};                // the lane's counts when the wisps came
     uint32_t awardsBase = 0, relays = 0, scansAtPick = 0;
     float hostHp = 0.f, distAtPick = 0.f;
     int aliveTicks = 0;
+    uint32_t picksAtAlive = 0;          // the lane's picks when the hunted one came back
+    uint64_t nextBeside = 0;
+    ue_wrap::FVector besideAt{};        // where slot 1 stood at the last look
     bool picked = false, comingJudged = false, died = false, killed = false;
 };
 Run g_run;
@@ -170,6 +178,25 @@ bool Ready(coop::net::Session& session, void* host) {
            std::hypot(a.X - b.X, a.Y - b.Y) <= kBesideCm;
 }
 
+// A wisp made on a ring about `at` where it sees that place; the first ring with one wins.
+bool MakeWispSeeing(void* host, const ue_wrap::FVector& at, std::initializer_list<float> rings, Wisp* out, int wanted) {
+    int made = 0;
+    for (const float ring : rings) {
+        for (const ue_wrap::FVector& p : coop::director::ReachableStandpoints(host, at, ring, 12, 100.f, &at.Z)) {
+            const ue_wrap::FVector born{p.X, p.Y, p.Z + 60.f};
+            if (ue_wrap::trace::LineBlockedStatDyn(host, born, at) != 0) continue;
+            Wisp& w = out[made];
+            w.actor = coop::dev::spawn_npc::SpawnAt(L"killerwisp_C", born);
+            if (!w.actor) return false;
+            w.idx = R::InternalIndexOf(w.actor);
+            UE_LOGI("[WHUNT] a killer wisp %.0f cm from the hunted one (health of the host %.1f)",
+                    std::hypot(born.X - at.X, born.Y - at.Y), g_run.hostHp);
+            if (++made == wanted) return true;
+        }
+    }
+    return false;
+}
+
 // Whether the arm's wisps were made where they see the hunted one.
 bool Stage(void* host, void* hunted) {
     ue_wrap::FVector at{};
@@ -180,23 +207,20 @@ bool Stage(void* host, void* hunted) {
     if (TwoWisps()) WA::DevNeverPick(coop::players::kPeerIdHost);
     WA::DevSetReds(arm == Arm::AnswerOff, arm == Arm::MoveOff, arm == Arm::HoldOff);
     const int wanted = TwoWisps() ? 2 : 1;
-    int made = 0;
     g_run.base = WA::Read();
     g_run.awardsBase = g_awards;
-    for (const float ring : {900.f, 700.f}) {
-        for (const ue_wrap::FVector& p : coop::director::ReachableStandpoints(host, at, ring, 12, 100.f)) {
-            const ue_wrap::FVector born{p.X, p.Y, p.Z + 60.f};
-            if (ue_wrap::trace::LineBlockedStatDyn(host, born, at) != 0) continue;
-            Wisp& w = g_run.wisps[made];
-            w.actor = coop::dev::spawn_npc::SpawnAt(L"killerwisp_C", born);
-            if (!w.actor) return false;
-            w.idx = R::InternalIndexOf(w.actor);
-            UE_LOGI("[WHUNT] a killer wisp %.0f cm from the hunted one, %.0f from the host (health %.1f)",
-                    W::DistanceTo(w.actor, hunted), W::DistanceTo(w.actor, host), g_run.hostHp);
-            if (++made == wanted) return true;
-        }
-    }
-    return false;
+    return MakeWispSeeing(host, at, {900.f, 700.f}, g_run.wisps, wanted);
+}
+
+// Slot 1 is back, at its bed, far from the arm's wisps: one more is made by it, once its shown body has settled there.
+void StandOneBeside(void* host, void* prey, uint64_t now) {
+    if (g_run.beside.actor || !prey || now < g_run.nextBeside) return;
+    g_run.nextBeside = now + kBesideTryMs;
+    ue_wrap::FVector at{};
+    if (!E::TryGetActorLocation(prey, at)) return;
+    const bool settled = std::hypot(at.X - g_run.besideAt.X, at.Y - g_run.besideAt.Y) < 100.f;
+    g_run.besideAt = at;
+    if (settled) MakeWispSeeing(host, at, {700.f, 500.f, 300.f}, &g_run.beside, 1);
 }
 
 const char* Aim(void* target, void* host) {
@@ -255,14 +279,24 @@ void Judge(const Seen& s, void* prey) {
         else if (s.again && g_run.relays) Pass("answer_off: the host was spared without the answer");
         return;
     case Arm::Two:
-        if (s.grabbed) Fail("two: the graph grabbed the host");
-        else if (g_run.relays > 1 &&
-                 (!g_run.aliveAt || NowMs() - g_run.aliveAt + kEdgeMs < coop::revive_protection::kReviveWindowMs))
-            Fail("two: a second relay before slot 1 lived again and its protection was over");
-        else if (!g_run.aliveAt || NowMs() - g_run.aliveAt < coop::revive_protection::kReviveWindowMs) return;
-        else if (!g_run.relays) Fail("two: slot 1 died and lived without the lane's grab");
-        else Pass("two: one relay until slot 1 lived again and its protection was over");
+    case Arm::ProtectOff: {
+        if (s.grabbed) return Fail("two: the graph grabbed the host");
+        if (!g_run.aliveAt) {
+            if (g_run.relays > 1) Fail("two: a second relay before slot 1 lived again");
+            return;
+        }
+        if (!g_run.relays) return Fail("two: slot 1 died and lived without the lane's grab");
+        const uint64_t back = NowMs() - g_run.aliveAt;
+        const bool over = back + kEdgeMs >= coop::revive_protection::kReviveWindowMs;
+        if (c.picks != g_run.picksAtAlive) {
+            if (!over) Fail("two: slot 1 was picked inside its protection");
+            else if (!g_run.beside.Live()) Invalid("two: slot 1 was picked with no wisp made by it");
+            else Pass("two: one relay until slot 1 lived again, no pick inside its protection, and one after it");
+        } else if (over && !g_run.beside.actor) {
+            Invalid("two: no wisp could be made by slot 1 inside its protection");
+        }
         return;
+    }
     case Arm::HoldOff:
         if (g_run.relays > 1) Fail("hold_off: a second relay");
         return;
@@ -325,6 +359,8 @@ void Running(void* host) {
     s.again = g_run.died && alive;
     if (s.again && !g_run.aliveAt) {
         g_run.aliveAt = now;
+        g_run.picksAtAlive = WA::Read().picks;
+        if (CurrentArm() == Arm::ProtectOff) WA::DevSetReds(false, false, true);
         Event();
         UE_LOGI("[WHUNT] the hunted one lives again");
     }
@@ -337,6 +373,7 @@ void Running(void* host) {
                 s.st.tryGrab ? 1 : 0, s.st.grab ? 1 : 0, s.st.killed ? 1 : 0);
     }
 
+    if (AsksProtection() && g_run.aliveAt) StandOneBeside(host, prey, now);
     Judge(s, prey);
     if (g_run.step == Step::Running && now - g_run.since > kBoundMs) {
         Invalid(g_run.aliveAt ? "the hunted one lives again and nothing more came in 90 s"
@@ -386,6 +423,9 @@ void Tick(coop::net::Session* session) {
     HostTick(*session);
 }
 
-void OnDisconnect() { g_run = Run{}; }
+void OnDisconnect() {
+    if (g_run.step == Step::Running) Invalid("the session ended before the verdict");
+    g_run = Run{};
+}
 
 }  // namespace coop::dev::wisp_hunt_drill
