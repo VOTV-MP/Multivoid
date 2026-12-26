@@ -131,6 +131,13 @@ CFG_FLAG(rack_birth_drill, "rack_birth_drill", "dev", false, "VOTVCOOP_RACK_BIRT
 CFG_FLAG(burn_revive_drill, "burn_revive_drill", "dev", false, "VOTVCOOP_BURN_REVIVE_DRILL",
     "Drill (the CLIENT): the player is set on fire, dies, and must be revived not burning. Lines tagged "
     "[BURN-REVIVE]; the client's DONE line ends it.")
+CFG_FLAG(dead_body_drill, "dead_body_drill", "dev", false, "VOTVCOOP_DEAD_BODY_DRILL",
+    "Drill (every peer): slot 1 dies, and the other peers must see its body lie while it is dead and stand once it wakes. "
+    "Lines tagged [DEAD-BODY]; the host's 'rig: VERDICT deadbody' ends it.")
+CFG_INT(dead_body_viewers, "dead_body_viewers", "dev", 1, 1, 15, "VOTVCOOP_DEAD_BODY_VIEWERS",
+    "The dead body drill: how many other players must be in the world before slot 1 dies.")
+CFG_FLAG(dead_body_off, "dead_body_off", "dev", false, "VOTVCOOP_DEAD_BODY_OFF",
+    "Developer red (the dying peer): its fall is not told while it is dead, so the other peers see it stand where it died.")
 CFG_FLAG(desk_snd_selftest, "desk_snd_selftest", "dev", false, nullptr,
     "Autonomous selftest: desk sound mirror.")
 // The container rows (selftest, join drill and its red arms, opener probe, view drill): their own file, one concept,
