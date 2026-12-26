@@ -4,12 +4,13 @@
 // The facts come from coop::nameplate (its Update projects each puppet's head, the distance fade and scale, the
 // occlusion, the vitals, the ping, the voice icon, the nick colour); this module is the view of them. What a plate is made of
 // is the viewer's style (coop/player/plate_style, the plate style rows), composed by ui/nameplate_compose; this module owns
-// the lifecycle: a plate is built the first time its slot is on screen (a build that fails is tried again after two seconds, and
-// a slot stops after three in a row until the style or the world changes), built again, two a tick, when a style row or the plate
-// size row changes to another value (the old plate draws until then), written only where a value changed (the position when its whole
-// pixel changed, the distance scale in steps), collapsed when it has nothing to show, and dropped with the world it was built in,
-// which the world identity announces. The screen's edges hold the plate by its body; a chat bubble holds itself, moved sideways
-// or under the body, and never moves the plate. GAME THREAD only.
+// the lifecycle: a plate is built the first time its slot is on screen (a build that fails is tried again after two
+// seconds, and a slot stops after three in a row until the style or the world changes), built again, two a tick, when a
+// style row or the plate size row changes to another value (the old plate draws until then), written only where a value
+// changed (the position when its point is more than 0.6 px from the pixel it stands on, the distance scale in steps),
+// collapsed when it has nothing to show, and dropped with the world it was built in, which the world identity
+// announces. The screen's edges hold the plate by its body; a chat bubble holds itself, moved sideways or under the
+// body, and never moves the plate. GAME THREAD only.
 
 #pragma once
 

@@ -92,6 +92,8 @@ constexpr float kScaleHold = 0.6f;
 // it stands. A centred part of an odd width lies on half a pixel, where the float noise of the DPI division would turn the
 // rounding; the quarter keeps it off that.
 constexpr float kPixelOffset = 0.25f;
+// The pixel a plate stands on holds until the point asked is this far from it, so a head near half a pixel does not flip it.
+constexpr float kPixelHold = 0.6f;
 
 Plate g_plates[kMaxSlots];
 uint64_t g_buildRetryMs[kMaxSlots] = {};    // per slot: the steady-clock time before which no build is tried
@@ -135,9 +137,13 @@ float SteppedScale(float want, float held) {
     return std::round(want / kScaleStep) * kScaleStep;
 }
 
-// Where a plate is written for a point asked of it: the whole window pixel and a quarter past it. The nameplate drill's red
-// leaves the point at its fraction.
-float OnPixel(float v) { return coop::dev::nameplate_drill::RedPlaceFraction() ? v : std::round(v) + kPixelOffset; }
+// Where a plate that stands at `written` goes for a point asked of it: the whole window pixel and a quarter past it, the one it
+// stands on while the point is within kPixelHold of that. The nameplate drill's red leaves the point at its fraction.
+float OnPixel(float v, float written) {
+    if (coop::dev::nameplate_drill::RedPlaceFraction()) return v;
+    if (std::fabs(v - (written - kPixelOffset)) <= kPixelHold) return written;
+    return std::round(v) + kPixelOffset;
+}
 
 // [dev] The drill's head written into this module's copy of the snapshot.
 void UseDevHead(coop::nameplate::Snapshot& snap) {
@@ -379,8 +385,8 @@ void HoldOnScreen(const Plate& p, float& x, float& y, const FVector2D& viewport)
 void PutAt(Plate& p, const coop::nameplate::Plate& pl, const FVector2D& viewport, bool haveViewport) {
     float x = pl.x, y = pl.y;
     if (haveViewport && NearEdge(x, y, viewport)) HoldOnScreen(p, x, y, viewport);
-    x = OnPixel(x);
-    y = OnPixel(y);
+    x = OnPixel(x, p.posX);
+    y = OnPixel(y, p.posY);
     if (!coop::dev::nameplate_drill::RedSkipPlace() && (x != p.posX || y != p.posY)) {
         U::SetPositionInViewport(p.root, x, y);
         p.posX = x;
@@ -557,8 +563,8 @@ bool PlacementOf(int slot, float x, float y, Placement& out) {
     out.writtenX = p.posX;
     out.writtenY = p.posY;
     if (NearEdge(x, y, viewport)) HoldOnScreen(p, x, y, viewport);
-    out.heldX = OnPixel(x);
-    out.heldY = OnPixel(y);
+    out.heldX = OnPixel(x, p.posX);
+    out.heldY = OnPixel(y, p.posY);
     out.shown = p.inViewport && p.vis == kVisible;
     return true;
 }
