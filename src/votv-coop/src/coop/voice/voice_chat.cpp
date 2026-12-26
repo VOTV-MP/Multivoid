@@ -146,6 +146,7 @@ void StartDevices() {
     cc.thresholdDb = CFG::ResolveFloat(coop::config_registry::rows::voice_threshold_db);
     cc.gainDb = CFG::ResolveFloat(coop::config_registry::rows::voice_mic_gain_db);
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
+    cc.noiseSuppression = CFG::ResolveFlag(coop::config_registry::rows::voice_noise_suppression);
     cc.testTone = CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone);
     cc.toneHz = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_hz));
     cc.toneOnMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_on_ms));
@@ -241,6 +242,10 @@ void OnVoiceRangeRowChanged() {
                 coop::voice::DefaultRangeCm() * 0.5f);
 }
 
+void OnVoiceNoiseRowChanged() {
+    g_capture.SetNoiseSuppression(CFG::ResolveFlag(coop::config_registry::rows::voice_noise_suppression));
+}
+
 // The server rule voice.radio_reach_all, applied at both ends this process has: its capture stops marking, and a host's relay
 // (coop/net/radio_relay) clears the mark a frame still carries. The row's subscriber is the one writer: a host's session
 // layer tells every server row as it begins (config_session.cpp, SessionLayerBegin), which may run before the transport
@@ -282,6 +287,7 @@ void SubscribeRows(coop::net::Session& session) {
     CFG::Subscribe(::coop::config_registry::rows::voice_volume, &OnVoiceVolumeRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_distance_cm, &OnVoiceRangeRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_radio_reach_all, &OnVoiceRadioReachRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_noise_suppression, &OnVoiceNoiseRowChanged);
 }
 
 void Install(coop::net::Session* session) {

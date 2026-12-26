@@ -3,7 +3,7 @@
 // the mic thread, because miniaudio owns it and a 20 ms cadence loop of our own would only add
 // latency. The configuration is SVC's natives-unavailable one: push-to-talk or peak-dB threshold
 // activation (-50 dB default), plus manual gain with the 50-frame rolling-peak limiter.
-// RNNoise and AGC are not ported.
+// Before all of it the noise suppressor takes the room out (coop/voice/noise_suppressor); AGC is not ported.
 //
 // The audio constants are SVC's exactly: 48 kHz mono s16, 960-sample (20 ms) frames, opus VOIP
 // with inband FEC at 5% expected loss, and an encoder reset between talk bursts through the empty
@@ -17,6 +17,7 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "coop/voice/noise_suppressor.h"
 
 #include <atomic>
 #include <cstdint>
@@ -33,6 +34,7 @@ struct CaptureConfig {
     float       thresholdDb = -50.0f;    // activation-mode peak threshold
     float       gainDb = 0.0f;           // manual mic gain (-40..+24)
     std::string device;                  // capture device name substring ("" = system default)
+    bool        noiseSuppression = true;  // voice.noise_suppression (a test tone is never suppressed)
     bool        testTone = false;        // dev: a sine instead of a mic (no device opened)
     int         toneHz = 440;            // dev: the test tone's frequency
     int         toneOnMs = 0;            // dev: a burst of tone lasts this long (0 = the tone never stops)
@@ -87,6 +89,7 @@ public:
     // Live-tunable from the settings rows' subscribers (atomics; the callback reads per frame).
     void SetGainDb(float db) { gainDb_.store(db, std::memory_order_relaxed); }
     void SetThresholdDb(float db) { thresholdDb_.store(db, std::memory_order_relaxed); }
+    void SetNoiseSuppression(bool on) { suppress_.store(on, std::memory_order_relaxed); }
     // The server rule voice.radio_reach_all: off, the radio key opens the voice and no frame is marked radio.
     void SetRadioReaches(bool all) { radioReaches_.store(all, std::memory_order_relaxed); }
     bool RadioReaches() const { return radioReaches_.load(std::memory_order_relaxed); }
@@ -143,6 +146,9 @@ private:
     std::atomic<float> gainDb_{0.0f};
     std::atomic<float> thresholdDb_{-50.0f};
     std::atomic<bool>  radioReaches_{true};
+
+    std::atomic<bool>  suppress_{true};
+    NoiseSuppressor suppressor_;   // the device callback's, between Start and Stop
 
     CaptureConfig cfg_{};
     bool running_ = false;

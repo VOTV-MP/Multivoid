@@ -1,0 +1,4 @@
+// resources/noise_model.rc -- embed the noise suppressor's weights (third_party/rnnoise/weights.bin) into the DLL as RCDATA,
+// found by name in coop/voice/noise_model.cpp.
+
+NOISE_MODEL RCDATA "../third_party/rnnoise/weights.bin"

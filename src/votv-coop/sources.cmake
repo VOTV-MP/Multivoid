@@ -512,6 +512,8 @@ set(VOTVCOOP_SOURCES
     src/coop/voice/voice_keys.cpp
     src/coop/voice/voice_engine_play.cpp
     src/coop/voice/voice_gain.cpp
+    src/coop/voice/noise_suppressor.cpp
+    src/coop/voice/noise_model.cpp
     src/coop/voice/voice_playback.cpp
     src/coop/voice/radio_fx.cpp
     src/coop/voice/jam.cpp
@@ -527,6 +529,7 @@ set(VOTVCOOP_SOURCES
     src/coop/thanks/thanks_list.cpp
     src/ui/thanks_roll.cpp
     resources/thanks.rc
+    resources/noise_model.rc
     src/coop/player/roster.cpp
     src/coop/player/roster_ledger.cpp
     src/coop/net/announce_facts.cpp
