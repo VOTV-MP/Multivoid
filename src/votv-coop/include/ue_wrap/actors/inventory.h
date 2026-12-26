@@ -135,4 +135,11 @@ bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const flo
 // slot cannot be read. Game thread.
 std::wstring ReadHeldItemName();
 
+// The live save slot's first hold slot, the hand, whole: read into `out`, or written from `r` in place. A record read
+// here, written back and followed by the player's updateHold is the same hand. The buffers a write replaces are orphaned,
+// as ApplyToSaveObject's contract says, and a blank `r` is written as the game's own empty slot. False when the save slot
+// or its hold slot cannot be reached, and for a write when the save object has no `hold_def`. Game thread.
+bool ReadHold(EquipRecord& out);
+bool WriteHold(const EquipRecord& r);
+
 }  // namespace ue_wrap::inventory

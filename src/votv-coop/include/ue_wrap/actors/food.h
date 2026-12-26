@@ -28,6 +28,10 @@ struct Poison {
 bool IsFoodClass(void* cls);
 bool IsFood(void* actor);
 
+// Whether the game's list_food has a row under the prop's Name, the test a body that eats what a player holds makes of
+// it. False for a non-prop, an unset Name, or a table that does not read. A walk of the table, for a press. Game thread.
+bool HasFoodRow(void* prop);
+
 // False when the actor is not a live food or a field did not resolve.
 bool Read(void* actor, Condition& out);
 

@@ -3,17 +3,20 @@
 #include "ue_wrap/actors/food.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/data_table.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <cstdint>
 #include <cstring>
 #include <iterator>
 #include <unordered_map>
+#include <vector>
 
 namespace ue_wrap::food {
 namespace {
@@ -121,6 +124,18 @@ void PaintFrozen(const ClassInfo& info, void* actor, bool frozen) {
 bool IsFoodClass(void* cls) { return cls && InfoOf(cls).food; }
 
 bool IsFood(void* actor) { return actor && R::IsLive(actor) && IsFoodClass(R::ClassOf(actor)); }
+
+bool HasFoodRow(void* prop) {
+    const R::FName name = ue_wrap::prop::GetPropName(prop);
+    if (name.ComparisonIndex == 0) return false;
+    static CachedObjRef s_table;
+    if (!s_table.Alive()) s_table.Set(R::FindObject(L"list_food", L"DataTable"));
+    std::vector<data_table::RowRef> rows;
+    if (!s_table.Alive() || !data_table::Rows(s_table.Get(), rows, "food")) return false;
+    for (const data_table::RowRef& r : rows)
+        if (r.key.ComparisonIndex == name.ComparisonIndex && r.key.Number == name.Number) return true;
+    return false;
+}
 
 bool Read(void* actor, Condition& out) {
     if (!IsFood(actor)) return false;

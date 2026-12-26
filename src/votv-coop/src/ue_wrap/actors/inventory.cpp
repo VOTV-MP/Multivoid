@@ -270,6 +270,27 @@ bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const flo
     return true;
 }
 
+bool ReadHold(EquipRecord& out) {
+    void* save = ResolveSaveSlot();
+    if (!save) return false;
+    const SR::Arr hd = SR::ReadArr(save, kOff_hold);
+    if (!hd.data || hd.num < 1) return false;
+    ReadEquipRecord(hd.data, out);
+    return true;
+}
+
+bool WriteHold(const EquipRecord& r) {
+    void* save = ResolveSaveSlot();
+    if (!save) return false;
+    const SR::Arr hd = SR::ReadArr(save, kOff_hold);
+    EquipRecord blank;
+    if (!hd.data || hd.num < 1 || !ReadGameBlank(save, g_offHoldDef, L"hold_def", blank)) return false;
+    auto* slot = const_cast<uint8_t*>(hd.data);
+    std::memset(slot + kEquip_data, 0, SR::kSaveStride);
+    WriteEquipRecord(slot, r, blank);
+    return true;
+}
+
 namespace {
 
 // The index of the live personal store's record of `key`, or -1; `contents` is the store's array as read.
