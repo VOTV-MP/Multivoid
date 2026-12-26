@@ -504,7 +504,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
 | the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
 | the pyramid's brain | the host | its four bodies refused on a client at the script gate; the gather relayed |
-| the base alarm | whoever transitions | polled; the host canonicalises |
+| the base alarm | whoever transitions | the trigger's own run watched at the script gate; the host canonicalises |
 | the basement's pipes and flood | the host | a client's `addDamage`, `addWater` and `setLevel` refused outside the lane's apply; the bit and the level sent as they change; a client's repair asked |
 | emails, the daily task | the host | one reflected append; a change-hash poll |
 | a host-only event's count | the host | its first begin and last end sent; a client registers one stand-in event |

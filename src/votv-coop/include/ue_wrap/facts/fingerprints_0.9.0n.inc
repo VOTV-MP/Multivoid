@@ -918,6 +918,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"trashbitspile_c", L"gettrashprop", L"trashbitspile_c.gettrashprop", 0x9088d5fff0286eabull, 0x0b75c8372e8df69aull},
     {L"trashbitspile_c", L"playergrabbed", L"trashbitspile_c.playergrabbed", 0xed240d6c0d44084eull, 0x7e4086813cc74cfbull},
     {L"trashbitspile_c", L"vacuumed", L"trashbitspile_c.vacuumed", 0x4143048c8cc4f67bull, 0x3dfc0cfed9e03646ull},
+    {L"trigger_alarm_c", L"runtrigger", L"trigger_alarm_c.runtrigger", 0xce1a7ca786fd2555ull, 0xd4af471c6c87bd46ull},
     {L"trigger_box_c", L"bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"trigger_box_c.bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x457ed27f181f0545ull},
     {L"trigger_box_n_c", L"bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"trigger_box_n_c.bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x195164057268e502ull},
     {L"trigger_box_openmaptransition_c", L"bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"trigger_box_openmaptransition_c.bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xae315c2e47102b95ull},

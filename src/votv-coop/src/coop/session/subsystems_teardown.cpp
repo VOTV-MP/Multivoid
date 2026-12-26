@@ -302,7 +302,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::creature_shove::OnDisconnect();  // the noted props
     coop::creature_carry::OnDisconnect(edge);  // the carried records go with the session alone
     coop::walker_lanes::OnDisconnect();  // the walker lanes' records, queue and hooks
-    coop::alarm_sync::OnDisconnect();  // drop the cached trigger + poll baseline
+    coop::alarm_sync::OnDisconnect();  // drop the cached trigger and any owed change
     coop::serverbox_sync::OnDisconnect();  // the poll baseline and the session
     coop::server_upgrade_sync::OnDisconnect();  // verb snapshots + parked canonical + deny records
     coop::world_repair::OnDisconnect();  // the refusals counted and the session

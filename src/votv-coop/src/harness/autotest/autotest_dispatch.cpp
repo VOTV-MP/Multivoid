@@ -199,7 +199,7 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // shots go from 1 to 0 through the native overlap dispatch.
     SpawnIf("VOTVCOOP_RUN_EVENTFORCE_TEST", "event force-NOW smoke", &EventForceTestThread, role);
 
-    // The base radar alarm test: the host forces the trigger on, then off; the poll must broadcast
+    // The base radar alarm test: the host forces the trigger on, then off; the lane must broadcast
     // both edges and the client must log its replay applies.
     SpawnIf("VOTVCOOP_RUN_ALARMFORCE_TEST", "alarm lane e2e driver", &AlarmForceTestThread, role);
 

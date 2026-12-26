@@ -1,12 +1,12 @@
 // harness/autotest/autotest_alarmforce.cpp -- base radar alarm lane end-to-end driver. HOST-ONLY.
 // After a client-settle window, forces the native trigger_alarm_C ON through alarm_sync::DevForce
 // (a game-thread runTrigger(1) -- the exact call the radar makes), waits, then forces OFF. The
-// lane's own 1 Hz poll must detect both transitions and broadcast; the assert is per-axis
+// lane's own watch on runTrigger must detect both transitions and broadcast; the assert is per-axis
 // DISCRIMINATING -- the state bit and the applied line on the RECEIVING peer, not an arrival line,
 // which proves delivery and not application. Expect:
 //
 //   host log:   "alarm_sync: applied active=1 (native runTrigger replay)"
-//               "alarm_sync: host broadcast active=1"   (poll edge -> wire)
+//               "alarm_sync: host broadcast active=1"   (watched edge -> wire)
 //   client log: "alarm_sync: applied active=1 (native runTrigger replay)"
 //   ...then the same pair with active=0.
 //
