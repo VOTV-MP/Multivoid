@@ -341,9 +341,10 @@ void HoldBubble(Plate& p, float x, float y, const FVector2D& viewport) {
     if (coop::dev::nameplate_drill::RedHoldRoot()) return;   // the red's plate holds its bubble, as the root is held
     const float k = g_dpi * p.scale;   // window pixels per unit of the plate's parts
     const float w = p.bubbleUnits.X * k, h = p.bubbleUnits.Y * k;
-    const float body = (p.bodyUnits.Y + ui::nameplate_bubble::Gap(b)) * k;   // from the plate's bottom to a bubble over it
+    const float gap = ui::nameplate_bubble::Gap(b) * k;                      // between the body and a bubble
+    const float body = p.bodyUnits.Y * k + gap;                              // from the plate's bottom to a bubble over it
     const float over = y - body - h - kMarginPx;                             // room to spare; below 0 it does not fit
-    const float under = viewport.Y - kMarginPx - (y + h);
+    const float under = viewport.Y - kMarginPx - (y + gap + h);
     if (p.pickSide && !p.bubbleUnitsDirty) {
         p.pickSide = false;
         p.under = over < 0.f && under > over;
@@ -356,7 +357,7 @@ void HoldBubble(Plate& p, float x, float y, const FVector2D& viewport) {
     float dx = 0.f;
     if (left < kMarginPx) dx = kMarginPx - left;
     else if (right > viewport.X - kMarginPx) dx = viewport.X - kMarginPx - right;
-    const float dy = p.under ? h + body : 0.f;   // the bubble's height, the body's and the gap
+    const float dy = p.under ? h + body + gap : 0.f;   // from over the body to a gap under it
     ui::nameplate_bubble::Hold(b, FVector2D{std::round(dx) / k, std::round(dy) / k});
 }
 
