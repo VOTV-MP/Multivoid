@@ -57,9 +57,6 @@ constexpr int kLoadLevelTag = 0x52554E45;  // 'RUNE'
 // The level every run-ending travel names.
 constexpr const wchar_t* kMenuLevel = L"menu";
 
-// The map a session is played on. A travel to it from inside it is not a trip away.
-constexpr const wchar_t* kMainMap = L"untitled_1";
-
 // The class that owns the travel author, and the discriminator against its namesake.
 constexpr const wchar_t* kTravelAuthorClass = L"lib_C";
 
@@ -226,8 +223,7 @@ void RefuseSubLevelTravel(const R::FName& level, void* author) {
             UE_LOGI("run_end_travel: the slot name the refused travel blanked is back ok=%d", ok ? 1 : 0);
         }
         if (!tell) return;
-        const char* text = l10n::T("That way is closed while playing together.");
-        coop::hint_feed::Say(std::string(text), coop::hint_feed::Kind::Refusal);
+        coop::hint_feed::Say(std::string(ClosedWayLine()), coop::hint_feed::Kind::Refusal);
     });
 }
 
@@ -270,17 +266,18 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
     void* author = *reinterpret_cast<void* const*>(call.locals + sAuthorOff);
 
     if (!R::NameEquals(level, kMenuLevel)) {
-        // A sub-level travel (sl_*, the map transitions). From the main world in a live session a host
-        // alone takes it, and his session ends first, as MTA's own local server goes with the host's game
-        // (reference/mtasa-blue/Client/mods/deathmatch/logic/CClientGame.cpp:537, :592); with anyone seated or knocking, and on a client, it
-        // is refused. A load into the main world (a join's, a return with no session) runs. A world still
-        // unknown mid-travel is never a refusal.
+        // A travel to a map (sl_*, the map transitions, the Sandbox menu's maps). From a gameplay world in a live
+        // session a host alone takes it, and their session ends first, as MTA's own local server goes with the host's
+        // game (reference/mtasa-blue/Client/mods/deathmatch/logic/CClientGame.cpp:537, :592); with anyone seated or
+        // knocking, and on a client, it is refused. The main map is no exception, not even from itself: the Sandbox
+        // menu's "Go to main map" loads it again, and a guest would stay behind in the world before. A join's load starts in
+        // the menu's world and a way back from a trip has no session, so both run. A world still unknown mid-travel is
+        // never a refusal.
         coop::net::Session* s = g_session.load(std::memory_order_acquire);
         // Dev red arm of the a1 drill (travel), never set: the refusal is skipped, as before it existed.
         static const bool refuseOff = coop::config::ResolveFlag(coop::config_registry::rows::sub_level_refuse_off);
         // A clip's map is coop/player/level_visit's: it takes the trip and loads the map in place.
-        if (s && s->running() && !refuseOff && !R::NameEquals(level, kMainMap) &&
-            !coop::level_visit::IsVisitMap(R::ToString(level)) &&
+        if (s && s->running() && !refuseOff && !coop::level_visit::IsVisitMap(R::ToString(level)) &&
             ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay) {
             if (coop::net::HostAlone(*s)) {
                 UE_LOGI("run_end_travel: lib_C::loadLevel(\"%ls\") authored by %ls with the host alone -- the trip "
@@ -425,6 +422,8 @@ void SayOwedLine() {
 const char* ClosedServerLine() {
     return l10n::T("Your server closed when you left the world. Host again from the menu.");
 }
+
+const char* ClosedWayLine() { return l10n::T("That way is closed while playing together."); }
 
 void OnSessionStart() {
     g_lineOwed = false;  // he hosts again: nothing is owed about the server before

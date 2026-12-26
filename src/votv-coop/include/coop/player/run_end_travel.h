@@ -31,8 +31,8 @@ namespace coop::player::run_end_travel {
 // run-ending it cannot answer with a revive) ends the session at the decision: the leave is
 // posted as the watch's own task (net_pump::FleeAfterGameTravel), so the session stops
 // before the menu world's start-up runs. registry_reaper's scan is the fallback for a menu
-// arrival that did not pass here. A trip to another map follows the same order for a host
-// alone (coop/net/host_alone), and is refused with anyone else in the session.
+// arrival that did not pass here. A trip to a map, the one the session stands on included, follows
+// the same order for a host alone (coop/net/host_alone), and is refused with anyone else in the session.
 void Install(coop::net::Session* session);
 
 // Publish the seam's readiness to the revive's arm while a session runs; the gate's name mint is
@@ -79,5 +79,7 @@ unsigned long long TravelsCancelled();
 // thread.
 unsigned ClosedServerLinesSaid();
 const char* ClosedServerLine();
+// The line a player whose trip was refused is told, in their language. Game thread.
+const char* ClosedWayLine();
 
 }  // namespace coop::player::run_end_travel
