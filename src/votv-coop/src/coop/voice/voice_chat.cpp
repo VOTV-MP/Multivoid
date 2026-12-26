@@ -233,16 +233,23 @@ void PlaceVoices(const bool (&speaks)[coop::net::kMaxPeers], uint8_t localSlot) 
     if (g_loopback && localSlot != coop::players::kPeerIdUnknown) g_playback.SetSpeaker(localSlot, ear.X, ear.Y, ear.Z, true);
 
     const bool walls = g_playback.Walls();
+    void* bodies[coop::net::kMaxPeers] = {};
+    ue_wrap::FVector heads[coop::net::kMaxPeers] = {};
+    // Every heard speaker is placed; `heard` stays set only for those a wall can matter for.
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
         if (!heard[slot]) continue;
         coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(slot));
         if (!rp || !rp->GetActor()) {
             g_playback.SetSpeaker(slot, 0, 0, 0, false);
             coop::voice::walls::Reset(slot);
+            heard[slot] = false;
             continue;
         }
         ue_wrap::FVector head{};
-        if (!rp->TryGetHeadPosition(head)) continue;
+        if (!rp->TryGetHeadPosition(head)) {
+            heard[slot] = false;
+            continue;
+        }
         g_playback.SetSpeaker(slot, head.X, head.Y, head.Z, true);
         const float dx = head.X - ear.X, dy = head.Y - ear.Y, dz = head.Z - ear.Z;
         const bool whispering = g_playback.Whispering(slot);
@@ -252,17 +259,25 @@ void PlaceVoices(const bool (&speaks)[coop::net::kMaxPeers], uint8_t localSlot) 
             coop::voice::DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), dz, range, whispering, walls) <= 0.f) {
             g_playback.SetObstruction(slot, 0.f);
             coop::voice::walls::Reset(slot);
+            heard[slot] = false;
             continue;
         }
+        bodies[slot] = rp->GetActor();
+        heads[slot] = head;
+    }
+    // One speaker is traced a tick (coop/voice/voice_walls); the others ease toward their last answer.
+    const int due = coop::voice::walls::Due(heard);
+    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
+        if (!heard[slot]) continue;
         // What either player wears or drives is not between them.
         void* ignore[4];
         int n = 0;
-        ignore[n++] = rp->GetActor();
+        ignore[n++] = bodies[slot];
         if (void* held = coop::hand_carry::LocalHeld()) ignore[n++] = held;
         if (void* seat = coop::atv_sync::ActorSeatedBy(static_cast<uint8_t>(slot))) ignore[n++] = seat;
         if (localSlot != coop::players::kPeerIdUnknown)
             if (void* seat = coop::atv_sync::ActorSeatedBy(localSlot)) ignore[n++] = seat;
-        g_playback.SetObstruction(slot, coop::voice::walls::Update(slot, local, ear, head, ignore, n));
+        g_playback.SetObstruction(slot, coop::voice::walls::Update(slot, local, ear, heads[slot], ignore, n, slot == due));
     }
 }
 

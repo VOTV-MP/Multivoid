@@ -149,9 +149,9 @@ together (the hundred-millisecond prime). The engine never plays a sound again o
 it at exactly zero volume, so the volume is never below 0.001 `[?]`. A speaker with no puppet is
 heard in 2D at full gain, as before. The Players page's details set each other player's volume for you alone (`ui/pause_players/pause_players_details`), through the same setting as the rest.
 
-Walls, floors and closed doors muffle a voice (`coop/voice/voice_walls`), by the host's rule `voice.walls`, on by default. Ten times a
-second for each speaker heard, the straight line between the two heads is traced from both ends on the Visibility channel. A clear line is
-an open voice whichever way either player faces. A blocked one costs about 8 decibels and everything over some 900 Hz for one wall or floor,
+Walls, floors and closed doors muffle a voice (`coop/voice/voice_walls`), by the host's rule `voice.walls`, on by default. Up to ten
+times a second for each speaker heard, and for one speaker a tick at most, the straight line between the two heads is traced from both
+ends on the Visibility channel. A clear line is an open voice whichever way either player faces. A blocked one costs about 8 decibels and everything over some 900 Hz for one wall or floor,
 up to 20 decibels and 350 Hz for several, and less when there is a way around: points up to 2.5 metres beside, above and below the
 obstacle are tried, and the shorter the detour through an open one the less is lost, so a doorway or a stairwell lets a voice through and a
 small thing on the line hardly matters (`coop/voice/wall_paths`). The answer is eased over some 120 milliseconds. A radio voice, and every
