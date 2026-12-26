@@ -35,6 +35,7 @@
 #include "coop/dev/content_button_drill.h"
 #include "coop/dev/nameplate_probe.h"
 #include "coop/dev/skin_thumb_probe.h"
+#include "coop/dev/skin_list_drill.h"
 #include "coop/element/class_load_wait.h"
 #include "coop/session/world_load_episode.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -321,6 +322,8 @@ void TickFrameTail() {
     coop::dev::nameplate_probe::Tick();
     // [dev] The skin thumbnail probe's main-menu arm (the world arms run on the session tick); a latched enum read when off.
     coop::dev::skin_thumb_probe::TickMenu();
+    // [dev] The skin list drill, at the main menu; a latched read when its row is empty.
+    coop::dev::skin_list_drill::Tick();
     // [dev] Every keyed Init body the script gate sees; a latched read when off.
     coop::dev::init_seam_probe::Tick();
     // [dev] The rig's asset folder written after each of the game's two copies of it (a gamemode's begin play, lib_C::setSettings); a latched read when the row is unset.

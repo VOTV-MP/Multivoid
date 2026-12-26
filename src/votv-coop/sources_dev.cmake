@@ -69,6 +69,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/native_click_probe.cpp
     src/coop/dev/native_click_probe_aim.cpp
     src/coop/dev/skin_thumb_probe.cpp
+    src/coop/dev/skin_list_drill.cpp
     src/coop/dev/text_field_drill.cpp
     src/coop/dev/direct_password_drill.cpp
     src/coop/dev/connwords_drill.cpp
