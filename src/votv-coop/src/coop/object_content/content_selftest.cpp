@@ -19,6 +19,7 @@
 
 #include "miniz.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -144,6 +145,24 @@ Bytes Zlib(const Bytes& raw) {
     return out;
 }
 
+// `raw` as one zlib stream flushed after every `row` bytes; empty if the compressor fails.
+Bytes ZlibByRows(const Bytes& raw, size_t row) {
+    mz_stream z{};
+    if (mz_deflateInit(&z, 6) != MZ_OK) return {};
+    Bytes out(raw.size() * 2 + raw.size() / row * 32);  // a flush costs its block's header and an empty block
+    z.next_out = out.data();
+    z.avail_out = static_cast<unsigned>(out.size());
+    int status = MZ_OK;
+    for (size_t at = 0; at < raw.size() && status == MZ_OK; at += row) {
+        z.next_in = raw.data() + at;
+        z.avail_in = static_cast<unsigned>(std::min(row, raw.size() - at));
+        status = mz_deflate(&z, at + row < raw.size() ? MZ_SYNC_FLUSH : MZ_FINISH);
+    }
+    out.resize(status == MZ_STREAM_END ? z.total_out : 0);
+    mz_deflateEnd(&z);
+    return out;
+}
+
 // A PNG of `w` x `h` whose one IDAT is `stream`.
 Bytes PngOfStream(uint32_t w, uint32_t h, const Bytes& stream) {
     return Png(Ihdr(w, h), {Chunk("IDAT", stream), Chunk("IEND", {})});
@@ -265,6 +284,26 @@ void TestPngDecode(Checker& check) {
           "a chunk other than IDAT is refused");
     check(decode(Bytes(64, 0x41)) == R::Signature, "bytes that are not a PNG are refused");
     check(D::Decode(nullptr, 0, got) == R::Signature && got.rgba.empty(), "no bytes are refused and leave nothing");
+
+    // Blocks that write nothing, put after the zlib header where the stream stands on a byte: the stream still ends right.
+    Bytes empties(stream.begin(), stream.begin() + 2);
+    for (int i = 0; i < 8192; ++i) empties.insert(empties.end(), {0x00, 0x00, 0x00, 0xFF, 0xFF});
+    empties.insert(empties.end(), stream.begin() + 2, stream.end());
+    check(decode(PngOfStream(5, 5, empties)) == R::Zlib, "a stream of many empty blocks is refused");
+    // The honest stream with the most blocks for its bytes: one pixel wide, the compressor flushed after every row.
+    constexpr uint32_t kWide = 1, kTall = 1024;
+    Bytes tall(kWide * kTall * 4, 0xFF);
+    for (size_t i = 0; i < tall.size(); i += 4) tall[i] = static_cast<uint8_t>(i / 4 * 7);
+    const Bytes tallRows = FilterRows(tall, kWide, kTall, std::vector<uint8_t>(kTall, 0));
+    const Bytes byRows = PngOfStream(kWide, kTall, ZlibByRows(tallRows, 1 + kWide * 4));
+    check(D::Decode(byRows.data(), byRows.size(), got) == R::None && got.rgba == tall,
+          "a picture whose stream is flushed after every row opens");
+    // More blocks than a stream may begin before it has written anything: each has written what pays for it.
+    const Bytes wide(64 * 1024 * 4, 0xFF);
+    const Bytes wideRows = FilterRows(wide, 64, 1024, std::vector<uint8_t>(1024, 0));
+    const Bytes byPieces = PngOfStream(64, 1024, ZlibByRows(wideRows, 120));
+    check(D::Decode(byPieces.data(), byPieces.size(), got) == R::None && got.rgba == wide,
+          "a picture whose stream is flushed after every 120 bytes opens");
 }
 
 // The host's encode and the client's decode meet: what the worker makes passes the walk and decodes to the pixels it was given.

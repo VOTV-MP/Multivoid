@@ -956,6 +956,8 @@ struct tinfl_decompressor_tag
     mz_uint32 m_state, m_num_bits, m_zhdr0, m_zhdr1, m_z_adler32, m_final, m_type, m_check_adler32, m_dist, m_counter, m_num_extra, m_table_sizes[TINFL_MAX_HUFF_TABLES];
     tinfl_bit_buf_t m_bit_buf;
     size_t m_dist_from_out_buf_start;
+    /* Multivoid's change: the blocks begun and the bytes written by earlier calls, for the block limit in tinfl_decompress. */
+    size_t m_blocks, m_out_total;
     mz_int16 m_look_up[TINFL_MAX_HUFF_TABLES][TINFL_FAST_LOOKUP_SIZE];
     mz_int16 m_tree_0[TINFL_MAX_HUFF_SYMBOLS_0 * 2];
     mz_int16 m_tree_1[TINFL_MAX_HUFF_SYMBOLS_1 * 2];

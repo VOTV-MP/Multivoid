@@ -2424,6 +2424,9 @@ extern "C" {
     }                                                                                                                               \
     MZ_MACRO_END
 
+#define MULTIVOID_FREE_BLOCKS 4096
+#define MULTIVOID_BYTES_PER_BLOCK 128
+
 static void tinfl_clear_tree(tinfl_decompressor *r)
 {
     if (r->m_type == 0)
@@ -2476,6 +2479,7 @@ tinfl_status tinfl_decompress(tinfl_decompressor *r, const mz_uint8 *pIn_buf_nex
     TINFL_CR_BEGIN
 
     bit_buf = num_bits = dist = counter = num_extra = r->m_zhdr0 = r->m_zhdr1 = 0;
+    r->m_blocks = r->m_out_total = 0;
     r->m_z_adler32 = r->m_check_adler32 = 1;
     if (decomp_flags & TINFL_FLAG_PARSE_ZLIB_HEADER)
     {
@@ -2493,6 +2497,12 @@ tinfl_status tinfl_decompress(tinfl_decompressor *r, const mz_uint8 *pIn_buf_nex
     do
     {
         TINFL_GET_BITS(3, r->m_final, 3);
+        /* Multivoid's change (not in upstream): a stream may begin a fixed number of blocks and then one for every so many bytes it has written.
+           Each block costs the building of its tables, so this keeps the work in proportion to the output. Encoders write thousands of bytes a block. */
+        if (++r->m_blocks > MULTIVOID_FREE_BLOCKS + (r->m_out_total + (size_t)(pOut_buf_cur - pOut_buf_next)) / MULTIVOID_BYTES_PER_BLOCK)
+        {
+            TINFL_CR_RETURN_FOREVER(60, TINFL_STATUS_FAILED);
+        }
         r->m_type = r->m_final >> 1;
         if (r->m_type == 0)
         {
@@ -2888,6 +2898,7 @@ common_exit:
     r->m_dist_from_out_buf_start = dist_from_out_buf_start;
     *pIn_buf_size = pIn_buf_cur - pIn_buf_next;
     *pOut_buf_size = pOut_buf_cur - pOut_buf_next;
+    r->m_out_total += *pOut_buf_size;
     if ((decomp_flags & (TINFL_FLAG_PARSE_ZLIB_HEADER | TINFL_FLAG_COMPUTE_ADLER32)) && (status >= 0))
     {
         const mz_uint8 *ptr = pOut_buf_next;

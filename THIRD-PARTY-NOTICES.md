@@ -526,7 +526,9 @@ SOFTWARE.
 
 ## miniz
 
-Statically linked (deflate and the zip writer, for the bug-report bundle), pinned at 3.0.2. Upstream: https://github.com/richgel999/miniz. MIT; text verbatim from `src/votv-coop/third_party/miniz/LICENSE`.
+Statically linked (deflate, inflate and the zip writer), pinned at 3.0.2. Upstream: https://github.com/richgel999/miniz. MIT; text verbatim from `src/votv-coop/third_party/miniz/LICENSE`.
+
+Our copy carries one change, marked in `miniz.c` and `miniz.h`: a compressed stream may begin only so many blocks for the bytes it has written, so the work of unpacking stays in proportion to its output.
 
 ```text
 Copyright 2013-2014 RAD Game Tools and Valve Software

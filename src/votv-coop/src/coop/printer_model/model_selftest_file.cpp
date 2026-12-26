@@ -11,6 +11,8 @@
 
 #include "miniz.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <initializer_list>
 #include <string>
 #include <utility>
@@ -49,18 +51,35 @@ struct Layout {
     uint8_t depth, colour, interlace;
 };
 
-// A PNG of the filtered scanlines `raw`, with `between` as chunks already made standing after the IHDR.
-Data Png(const Layout& l, const Data& raw, const Data& between = {}) {
+// The zlib stream of `raw` as stored blocks of `piece` bytes.
+Data Stored(const Data& raw, size_t piece) {
+    Data out = {0x78, 0x01};
+    for (size_t at = 0; at < raw.size(); at += piece) {
+        const size_t n = std::min(piece, raw.size() - at);
+        const uint16_t len = static_cast<uint16_t>(n), inverse = static_cast<uint16_t>(~len);
+        out.insert(out.end(), {static_cast<uint8_t>(at + n == raw.size()), static_cast<uint8_t>(len), static_cast<uint8_t>(len >> 8),
+                               static_cast<uint8_t>(inverse), static_cast<uint8_t>(inverse >> 8)});
+        out.insert(out.end(), raw.begin() + static_cast<std::ptrdiff_t>(at), raw.begin() + static_cast<std::ptrdiff_t>(at + n));
+    }
+    PutBe32(out, static_cast<uint32_t>(mz_adler32(MZ_ADLER32_INIT, raw.data(), raw.size())));
+    return out;
+}
+
+// A PNG whose IDAT is `stream`, with `between` as chunks already made standing after the IHDR.
+Data PngOfStream(const Layout& l, const Data& stream, const Data& between = {}) {
     Data png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}, ihdr;
     PutBe32(ihdr, l.width);
     PutBe32(ihdr, l.height);
     ihdr.insert(ihdr.end(), {l.depth, l.colour, 0, 0, l.interlace});
     Chunk(png, "IHDR", ihdr);
     png.insert(png.end(), between.begin(), between.end());
-    Chunk(png, "IDAT", Deflate(raw));
+    Chunk(png, "IDAT", stream);
     Chunk(png, "IEND", {});
     return png;
 }
+
+// The same of the filtered scanlines `raw`.
+Data Png(const Layout& l, const Data& raw, const Data& between = {}) { return PngOfStream(l, Deflate(raw), between); }
 
 // A pinned-layout picture of `width` x `height` zeros.
 Data Zeros(uint32_t width, uint32_t height) {
@@ -137,6 +156,10 @@ void PictureRows(Checker& check) {
     check.Is(Decode({'G', 'I', 'F', '8', '9', 'a', 0, 0}, p), Refusal::NotPng, "not a PNG");
     check.Is(Decode(Png({1, 1, 8, 6, 0}, Data(1u << 20, 0)), p), Refusal::Bomb, "a deflate bomb in a picture");
     check.Is(Decode(Png({1, 2, 8, 6, 0}, {0, 1, 2, 3, 4}), p), Refusal::Short, "a row too few");
+    // The stream is read through a window, in several calls: the blocks it may begin grow with what all of them wrote.
+    const Data rows(1024 * (1 + 64 * 4), 0);
+    check.Is(Decode(PngOfStream({64, 1024, 8, 6, 0}, Stored(rows, 60)), p), Refusal::None, "a picture of 4387 small blocks");
+    check.Is(Decode(PngOfStream({64, 1024, 8, 6, 0}, Stored(rows, 30)), p), Refusal::BadStream, "a picture of 8773 tiny blocks");
     check.Is(Decode(Png({1, 1, 8, 6, 0}, {5, 1, 2, 3, 4}), p), Refusal::BadFilter, "a filter of 5");
     check.Is(Decode(Png({8193, 1, 8, 6, 0}, {0}), p), Refusal::ImageSize, "a side of 8193");
     check.Is(Decode(Png({1, 1, 4, 2, 0}, {0}), p), Refusal::BadHeader, "RGB of 4 bits");
