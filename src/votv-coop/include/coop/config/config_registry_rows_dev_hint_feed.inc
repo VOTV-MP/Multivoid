@@ -1,5 +1,6 @@
 // coop/config/config_registry_rows_dev_hint_feed.inc -- the [dev] rows of the hint feed drill (coop/dev/hint_feed_drill): its switch
-// and its three reds, the red of the lines' colours, the switches of the three-player message places drill (coop/dev/message_places_drill) and of the hint row probe
+// and its three reds, the switches of the three-player message places drill (coop/dev/message_places_drill), of the two-player
+// message colours drill (coop/dev/message_colours_drill) with its red, and of the hint row probe
 // (coop/dev/hint_row_probe), and the red of the feed drill's layout arm; the choice red is the a1 drill's skin red too.
 // Included by config_registry_rows_dev_siblings.inc, so each row keeps its place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
@@ -22,7 +23,12 @@ CFG_FLAG(hint_feed_ignore_popups, "hint_feed_ignore_popups", "dev", false, "VOTV
     "RED of the hint feed drill's popups arm: the game's own popups setting is not read, so the line goes to the hint feed that "
     "the game then drops, and the arm must end FAIL. Read once per process. Changes no setting.")
 CFG_FLAG(hint_feed_ignore_colours, "hint_feed_ignore_colours", "dev", false, "VOTVCOOP_HINT_FEED_IGNORE_COLOURS",
-    "RED of the colours of the chat's lines: a line in the chat takes no colour of its kind. Read once per process. Changes no setting.")
+    "RED of the message colours drill: a line in the chat takes no colour of its kind, so the drill must end FAIL at the first "
+    "line it reads in the chat. Read once per process. Changes no setting.")
+CFG_FLAG(message_colours_drill, "message_colours_drill", "dev", false, "VOTVCOOP_MESSAGE_COLOURS_DRILL",
+    "Drill, a host and one guest on default settings ('rig: VERDICT msgcolours PASS|FAIL|INVALID'): each line goes where its "
+    "kind goes by default, in its kind's colour, and an email's subject and a signal's name are in no line. Then the guest "
+    "sends every kind to its chat and takes two pictures. The guest's ui.messages rows are given back.")
 CFG_FLAG(message_places_drill, "message_places_drill", "dev", false, "VOTVCOOP_MESSAGE_PLACES_DRILL",
     "Drill, three players in one launch (every peer; 'rig: VERDICT msgplace PASS|FAIL|INVALID'): the host's rules and each "
     "player's choices place the message lines, and each peer judges its own tallies. The host sets chat.joins and "
