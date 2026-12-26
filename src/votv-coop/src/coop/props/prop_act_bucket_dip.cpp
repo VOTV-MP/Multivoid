@@ -37,7 +37,7 @@ void SetDipped(const sg::Call& c, bool v) {
 
 // ---- the client's half ----
 
-bool RunDip(void*, void* local, const PF::Verb& verb) {
+bool RunDip(void* bucket, void* local, const PF::Verb& verb) {
     uint8_t branch = 0;
     std::wstring name;
     void* sponge = nullptr;
@@ -46,7 +46,9 @@ bool RunDip(void*, void* local, const PF::Verb& verb) {
         !IsClass(sponge, L"prop_sponge_C"))
         return false;
     g_dipRan = false;
-    return B::CallHandUseLmb(sponge, local);
+    const bool ran = B::CallHandUseLmb(sponge, local);
+    if (g_dipRan && bucket && R::IsLive(bucket)) coop::bucket_sync::PinToHostRow(bucket);
+    return ran;
 }
 
 uint8_t DipCommit(void*, const PF::Verb&) { return g_dipRan ? 1 : 0; }

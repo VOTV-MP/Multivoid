@@ -714,6 +714,7 @@ Red RedOf() {
         if (v == "exact") return Red::Exact;
         if (v == "alc") return Red::Alc;
         if (v == "judge") return Red::Judge;
+        if (v == "dip") return Red::Dip;
         return Red::Off;
     }();
     return red;

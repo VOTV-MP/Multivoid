@@ -63,10 +63,14 @@ uint32_t MarkDirty(void* actor);
 // and goes at the mint of the id; an element no row was numbered for takes its first number here.
 bool SendRowTo(int slot, void* actor);
 
+// CLIENT (coop/props/prop_act_bucket_dip): this player's granted dip was replayed on `copy`, whose own code took the water or
+// the soap a second time. The host's last row is written back at once, so the copy changes once, when the dip's own row comes.
+void PinToHostRow(void* copy);
+
 // What the lane counts this session; the drills read them, nothing branches on them.
 enum class Count : uint8_t {
     RowsSent, JoinRows, RowsApplied, RowsRefused, PinWrites, PlainTicksRefused, ConcreteTicksRefused, ConcreteTicksRan,
-    DeleteAlcRefused, RecordsNotAwaited, RecordsOutOfRange, FamilyApplies, FamilyApplyFailures, WireRefused, kCount
+    DeleteAlcRefused, RecordsNotAwaited, RecordsOutOfRange, FamilyApplies, FamilyApplyFailures, WireRefused, DipOffRow, kCount
 };
 void Note(Count c);
 uint64_t CountOf(Count c);
@@ -82,7 +86,8 @@ namespace dev {   // called only from src/coop/dev/ and the red sites; compiled 
 //   Exact     the host sends rows for the plain bucket class alone (bucket_sync)
 //   Alc       a client copy's deleteAlc is not refused (bucket_pin)
 //   Judge     a family's own check on the host is skipped (prop_act_bucket*)
-enum class Red : uint8_t { Off, Apply, Pin, Tick, Ctick, Gate, Snapshot, Exact, Alc, Judge };
+//   Dip       a replayed dip's own drop stays on the client's copy until its next tick (bucket_pin)
+enum class Red : uint8_t { Off, Apply, Pin, Tick, Ctick, Gate, Snapshot, Exact, Alc, Judge, Dip };
 Red RedOf();
 
 // The seq the host's last MarkDirty of the element's row will carry (0 for none), the seq of the last row applied to the client's
