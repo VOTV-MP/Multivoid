@@ -22,7 +22,8 @@ bool WalkToHost(const char* logTag, float reachCm = 300.f);
 
 // Client only; true at once on the host. The same walk to a place in the world, `what` naming it in the log lines
 // (the cargo lift drill's lift). The place is the caller's read of the target's own position; the stage and the
-// route's budget are WalkToHost's.
-bool WalkToPoint(const char* logTag, const ue_wrap::FVector& at, float reachCm, const char* what);
+// route's budget are WalkToHost's. With `keepHand` the player walks with what their hand holds.
+bool WalkToPoint(const char* logTag, const ue_wrap::FVector& at, float reachCm, const char* what,
+                 bool keepHand = false);
 
 }  // namespace harness::autotest::meet

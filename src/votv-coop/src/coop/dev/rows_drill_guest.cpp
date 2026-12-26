@@ -74,29 +74,6 @@ std::string Watched(const char* missing, int seconds, Read read) {
     return std::string("INVALID ") + missing;
 }
 
-// This player crouched or upright by the game's own call, and the camera come to rest.
-std::string SetCrouch(bool on) {
-    if (!OnFeet()) return "INVALID this player never stood up";
-    void* me = nullptr;
-    bool called = false;
-    OnGT([&] {
-        me = coop::players::Registry::Get().Local();
-        if (!me) return;
-        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(me), on ? L"Crouch" : L"UnCrouch"));
-        called = f.valid() && f.Set<bool>(L"bClientSimulation", false) && ue_wrap::Call(me, f);
-    });
-    if (!called) return "INVALID the crouch call did not run";
-    float last = 0.f;
-    int still = 0;
-    const auto rested = [&] {
-        const float z = E::GetCameraLocation().Z;
-        still = std::fabs(z - last) < 0.5f ? still + 1 : 0;
-        last = z;
-        return ue_wrap::puppet::ReadCharacterIsCrouched(me) == on && still >= 5;
-    };
-    return TU::Poll("the pose to settle", 30, rested) ? "ok" : "INVALID the pose never settled";
-}
-
 // How high the host has this player's eye over their body's centre, against their own camera.
 std::string Eye(std::istringstream& args) {
     constexpr float kEyeSlackCm = 15.f;
@@ -353,6 +330,7 @@ std::string Run(int n, const std::string& text) {
     if (verb == "stab") return Hit(coop::net::kPlayerHitCueStab, "stab", "stabbed");
     if (verb == "bite") return Hit(coop::net::kPlayerHitCueNone, "bite", "bitten");
     if (verb == "punch") return Hit(coop::net::kPlayerHitCueSlap, "slap", "slapped");
+    if (verb == "smack") return Hit(coop::net::kPlayerHitCueSlapPlain, "slap", "slapped");
     if (verb == "air") return Air();
     if (verb == "landed") return Landed();
     if (verb == "knock") return Knock();
@@ -364,6 +342,8 @@ std::string Run(int n, const std::string& text) {
     if (verb == "rendered") return Rendered();
     const std::string followed = FollowGuest(n, verb, args);
     if (!followed.empty()) return followed;
+    const std::string thieving = ThiefGuest(n, verb, args);
+    if (!thieving.empty()) return thieving;
     return "INVALID no such command: " + text;
 }
 
@@ -387,6 +367,28 @@ std::string Missing() {
 }
 
 }  // namespace
+
+std::string SetCrouch(bool on) {
+    if (!OnFeet()) return "INVALID this player never stood up";
+    void* me = nullptr;
+    bool called = false;
+    OnGT([&] {
+        me = coop::players::Registry::Get().Local();
+        if (!me) return;
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(me), on ? L"Crouch" : L"UnCrouch"));
+        called = f.valid() && f.Set<bool>(L"bClientSimulation", false) && ue_wrap::Call(me, f);
+    });
+    if (!called) return "INVALID the crouch call did not run";
+    float last = 0.f;
+    int still = 0;
+    const auto rested = [&] {
+        const float z = E::GetCameraLocation().Z;
+        still = std::fabs(z - last) < 0.5f ? still + 1 : 0;
+        last = z;
+        return ue_wrap::puppet::ReadCharacterIsCrouched(me) == on && still >= 5;
+    };
+    return TU::Poll("the pose to settle", 30, rested) ? "ok" : "INVALID the pose never settled";
+}
 
 void RunGuest() {
     TU::RunGuest(&Joined, "rejoin", [] {}, &Run);

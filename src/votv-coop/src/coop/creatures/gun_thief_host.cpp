@@ -432,4 +432,14 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_thieves.clear();
 }
 
+bool GivesUp(void* thief) {
+    const Thief* const t = Find(thief);
+    return t && t->next == Next::Leave;
+}
+
+bool Waits(void* thief) {
+    const Thief* const t = Find(thief);
+    return t && t->waiting;
+}
+
 }  // namespace coop::gun_thief_host

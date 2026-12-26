@@ -63,6 +63,7 @@ struct DirectorGoal {
     // A drill whose verdict IS the walk or its route sets this: the stage (stage.h) leaves the walker where it
     // stands for this walk, however far the goal.
     bool              walkFromHere = false;
+    bool              keepHand    = false;    // the walk leaves what the hand holds: ClearHand stands by
     bool              staged      = false;    // the stage has run for this goal: Run's own call is then a no-op
     bool              failed      = false;    // set by any process on a hard failure
     const char*       failReason  = "";

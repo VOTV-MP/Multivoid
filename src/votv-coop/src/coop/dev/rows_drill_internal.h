@@ -72,6 +72,9 @@ bool Raise(const wchar_t* cls, const wchar_t* path, Body& out, void* (*of)(), fl
 bool BringTo(const Body& b, void* of, float dx);  // the creature `dx` cm aside of the actor `of`. Game thread
 bool Bring(const Body& b, float dx);              // the same onto the guest, on the host. Game thread
 void Remove(const Body& b);                       // the creature destroyed. Off the game thread
+// This player crouched or upright by the game's own call, and the camera come to rest: "ok", or what is wrong. Off the
+// game thread (rows_drill_guest.cpp).
+std::string SetCrouch(bool on);
 bool OnFeet();  // waits for this player to be alive and not lying down. Off the game thread
 // This player stands on something and has no landscape above them: empty, or what is wrong. A player under the map or
 // falling through it measures nothing. Waits 10 s for a landing. Off the game thread.
@@ -121,5 +124,25 @@ void* WatchCalls(const ue_wrap::facts::Function& row, ue_wrap::ufunction_hook::P
 // ---- the follower step: the host's parts (rows_drill_rob.cpp) ----
 
 bool FollowHost();  // the host's step, off the game thread
+
+// ---- the gun-thief step: the guest's half and what both halves use (rows_drill_gunthief_guest.cpp) ----
+
+inline constexpr wchar_t kThiefCls[] = L"npc_arirGunStealer_C";
+inline constexpr wchar_t kThiefEventCls[] = L"event_arirStealsGun_C";
+inline constexpr wchar_t kGunCls[] = L"prop_arirGun_C";
+inline constexpr wchar_t kGunItem[] = L"arirGun";  // its list_props row and its key
+inline constexpr char kThiefAtFirst[] = "rows_thief_first_";  // + the command's number: the guest saw the first place
+
+bool TickThiefEvent();  // this machine's event rolls once; false when it has none or the call did not run. Game thread
+bool TakeGunInHand();   // this player's hand takes the gun under its key. Off the game thread
+bool EmptyHand();       // and holds nothing. Off the game thread
+void* HandActor();      // the actor this player's hand holds, or null. Game thread
+// The guest's turn of the step, command `n`: its answer, or empty when `verb` is not one of the step's.
+std::string ThiefGuest(int n, const std::string& verb, std::istringstream& args);
+
+// ---- the gun-thief step: the host's parts (rows_drill_gunthief.cpp) ----
+
+bool GunThiefHost();   // the host's step, off the game thread
+bool GunThiefAlone();  // the config names its arm with no guest
 
 }  // namespace coop::dev::rows_drill::detail

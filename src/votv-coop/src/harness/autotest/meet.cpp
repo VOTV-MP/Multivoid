@@ -86,9 +86,10 @@ bool WalkGoal(DIR::DirectorGoal& goal, const ue_wrap::FVector& theirs, float rea
 
 }  // namespace
 
-bool WalkToPoint(const char* logTag, const ue_wrap::FVector& at, float reachCm, const char* what) {
+bool WalkToPoint(const char* logTag, const ue_wrap::FVector& at, float reachCm, const char* what, bool keepHand) {
     if (!IsClientRole()) return true;
     DIR::DirectorGoal goal;
+    goal.keepHand = keepHand;
     goal.targetPos = at;
     GT::RunAndWait([&](std::atomic<int>& done) {
         goal.epoch = DIR::WalkEpoch();

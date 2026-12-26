@@ -39,8 +39,9 @@ namespace FI = ue_wrap::field_io;
 namespace E  = ue_wrap::engine;
 using ue_wrap::FVector;
 
-// The last two are the ones `on` does not run.
-const char* const kSteps[] = {"krampus", "duende", "slither", "crouch", "antibreather", "follower", "join"};
+// The last three are the ones `on` does not run.
+const char* const kSteps[] = {"krampus",  "duende",    "slither", "crouch", "antibreather",
+                              "follower", "gunthief", "join"};
 
 std::string Num(int n) { return std::to_string(n); }
 
@@ -439,6 +440,7 @@ bool Run(const std::string& step) {
     if (step == "crouch") return Crouch();
     if (step == "antibreather") return Antibreather();
     if (step == "follower") return FollowHost();
+    if (step == "gunthief") return GunThiefHost();
     return Join();
 }
 
@@ -467,14 +469,17 @@ bool SendWatched(const std::string& command, int& n) {
 
 void RunHost(const std::string& list) {
     std::vector<std::string> steps = TU::Split(list);
-    if (steps.size() == 1 && steps[0] == "on") steps.assign(std::begin(kSteps), std::end(kSteps) - 2);
+    if (steps.size() == 1 && steps[0] == "on") steps.assign(std::begin(kSteps), std::end(kSteps) - 3);
     if (!Known(steps)) {
         coop::rig_verdict::Say(TU::Tag(), coop::rig_verdict::Outcome::Invalid,
                                "rows_drill '%hs' is not off, on or a list of the steps", list.c_str());
         return;
     }
     if (!PS::Begin(TU::Tag())) return;
-    bool all = ST::HostUp() && ST::GuestAlive() && Apart();
+    // The gun-thief step places both players itself, and has an arm with no guest.
+    const bool placing = steps.size() == 1 && steps[0] == "gunthief";
+    const bool alone = placing && GunThiefAlone();
+    bool all = ST::HostUp() && (alone || (ST::GuestAlive() && (placing || Apart())));
     if (!all) UE_LOGW("rows: stage %hs", TU::Said().c_str());
     for (const std::string& step : steps) {
         if (!all) break;

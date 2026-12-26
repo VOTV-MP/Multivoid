@@ -18,6 +18,11 @@
 
 #include <windows.h>
 
+// One step more, gunthief, not part of `on`, judges the Ariral that steals the gun. The row rows_drill_gunthief names
+// the last of its parts to run (own, take, hand, follow, slap, all; all ends with a rejoin and needs --rejoin
+// --rejoin-marker 'rows: the gun thief stands for the rejoin') or alone, a host with no guest. Its red is the
+// gun_thief_red row.
+
 namespace coop::dev::rows_drill {
 
 // At boot: asks for the presented frames the drill counts its short waits in, when the row is set.

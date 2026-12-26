@@ -123,7 +123,8 @@ public:
         // in range the held item is (or becomes) the GOAL grab -- clearing it there undid a
         // successful grab: the grabbed clump landed in grabbing_actor, and ClearHand woke and
         // dropped it.
-        return ctx.HandFull() && !goal_.grabbed && HorizDist(ctx.pos, goal_.targetPos) > goal_.reachCm;
+        return !goal_.keepHand && ctx.HandFull() && !goal_.grabbed &&
+               HorizDist(ctx.pos, goal_.targetPos) > goal_.reachCm;
     }
     ProcStatus OnTick(const PlayerContext& ctx) override {
         const ClearState st = clear_.Tick(ctx);

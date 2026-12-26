@@ -30,4 +30,10 @@ void Tick();
 // states go. Game thread.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
+// Whether `thief` has given the gun up: it walks off when its next walk to the gun fails. For a drill. Game thread.
+bool GivesUp(void* thief);
+
+// Whether `thief` stands waiting beside a gun a guest holds. For a drill. Game thread.
+bool Waits(void* thief);
+
 }  // namespace coop::gun_thief_host
