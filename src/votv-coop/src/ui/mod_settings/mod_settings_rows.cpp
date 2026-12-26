@@ -128,13 +128,13 @@ void OptionsContentKeep(std::vector<Option>& out) {
 }
 
 void OptionsRoute(std::vector<Option>& out) {
-    out.push_back({"all", Wide(l10n::T("Connect directly when possible"))});
-    out.push_back({"relay", Wide(l10n::T("Always use the relay"))});
+    out.push_back({"all", Wide(l10n::T("Direct first"))});
+    out.push_back({"relay", Wide(l10n::T("Relay only (hides your IP)"))});
 }
 
 void OptionsHosting(std::vector<Option>& out) {
-    out.push_back({"auto", Wide(l10n::T("Automatic"))});
-    out.push_back({"direct", Wide(l10n::T("Open port"))});
+    out.push_back({"auto", Wide(l10n::T("NAT traversal / relay"))});
+    out.push_back({"direct", Wide(l10n::T("Port forwarding (UDP)"))});
 }
 
 // Where a kind of message goes; the answers offer no way to hide them (coop/notice/hint_feed).
@@ -424,6 +424,17 @@ std::vector<const coop::config_registry::Row*> ReplicatedRows() {
     std::vector<const coop::config_registry::Row*> out;
     for (size_t i = 0; i < count; ++i) {
         if (!entries[i].row || !coop::config_registry::IsReplicated(entries[i].row)) continue;
+        if (std::find(out.begin(), out.end(), entries[i].row) == out.end()) out.push_back(entries[i].row);
+    }
+    return out;
+}
+
+std::vector<const coop::config_registry::Row*> CoopRuleRows() {
+    size_t count = 0;
+    const detail::Entry* const entries = detail::Entries(count);
+    std::vector<const coop::config_registry::Row*> out;
+    for (size_t i = 0; i < count; ++i) {
+        if (!entries[i].row || entries[i].section != detail::kCoopRules) continue;
         if (std::find(out.begin(), out.end(), entries[i].row) == out.end()) out.push_back(entries[i].row);
     }
     return out;

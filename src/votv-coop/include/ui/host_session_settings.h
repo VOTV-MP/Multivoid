@@ -1,13 +1,15 @@
 // ui/host_session_settings.h -- the "Host this game" window: what the host decides about the session before the game's own Play
-// runs. The host bar (ui/host_bar) opens it over the game's Start game screen, as a modal in the dialogs' frame. It asks three
-// things: the session's name, its password (an empty box asks none) and whether the server browser shows it. The line under them
-// says who can join the game they make, and how, and follows every change; while Online services hold the server list back it
-// says so, with a Turn on button (ui/services_turn_on) before Back and Host. How friends reach the game (Automatic or an open
-// port) and the port are settings of the PC (Settings, Multiplayer: Connection and Hosting), which the window only reads.
-// Escape or Enter in a text box leaves the box; with no box focused Escape is Back and Enter does nothing. Host checks what can
-// be refused, arms the host intent (coop/session/host_intent), closes the window and runs the game's own Play on the selected
-// save. Back keeps none of the answers. A level travel or the menu going releases the window.
-// The answers are fixed for the session's life. Each is a Host-scope config row (net.lobby_*), written when Host is pressed.
+// runs. The host bar (ui/host_bar) opens it over the game's Start game screen, as a modal in the dialogs' frame. It asks the
+// session's name, its password (an empty box asks none), whether the server browser shows it, the player limit and the
+// connection type. Under them a box says who can join the game they make and how, how the connection is set up, and in amber
+// whether cheats are on and which Co-op rules the host changed; it follows every change, and while Master server and relay hold the
+// server list back it says so, with a Turn on button (ui/services_turn_on) before Back and Host.
+// Escape or Enter in a text box leaves the box; with no box focused Escape is Back and Enter does nothing; with a drop-down's
+// list down they are the list's. Host checks what can be refused, arms the host intent (coop/session/host_intent), closes the
+// window and runs the game's own Play on the selected save. Back keeps none of the answers. A level travel or the menu going
+// releases the window.
+// The answers are fixed for the session's life and written when Host is pressed: the name, password and listing are Host-scope
+// rows (net.lobby_*), as is the connection type; the player limit is the row the Settings screen writes (net.max_players).
 
 #pragma once
 
@@ -29,8 +31,17 @@ bool IsOpen();
 void* HostButton();
 void* TurnOnButton();
 
-// The status line while Online services hold the server list back, in the mod's language.
+// The status line while Master server and relay hold the server list back, in the mod's language.
 std::string ServicesOffLine();
+
+// The line saying how a connection is set up, in the mod's language: NAT traversal / relay (`direct` false) by net.ice as read
+// at the opening, port forwarding (`direct` true) naming the port the host will listen on.
+std::string ConnectionHint(bool direct);
+
+// For a drill, game thread: the amber lines at their longest (every rule changed, each in its longest word), and a call that
+// shows `text` as the amber lines of the open window.
+std::string LongestRules();
+void ShowRulesText(const std::string& text);
 
 // For a drill, game thread: the session name's box (what a pointer aims at; null while the window is not open), whether it holds
 // the keyboard, and its text.
@@ -38,9 +49,9 @@ void* NameBox();
 bool NameFocused();
 std::string NameText();
 
-// The line under the answers for a game that is `listed`, has a `password`, is hosted with Online services on or off and with a
-// server list that gives join `codes` or none (one not on a secure connection), without the line an Open port game adds about its
-// port.
+// The first lines under the answers for a game that is `listed`, has a `password`, hosted with Master server and relay on or off
+// and with a server list that gives join `codes` or none (one not on a secure connection), without the connection line under
+// them.
 std::string WhoCanJoinText(bool listed, bool password, bool servicesOff, bool codes);
 
 // For a drill, game thread: the password's box, whether it holds the keyboard and its text, and the Show in the server browser
@@ -50,11 +61,21 @@ bool PasswordFocused();
 std::string PasswordText();
 void* ListedButton();
 
-// For a drill, game thread: whether the window's game is an Open port one, and the status line's text block (false or null while
-// the window is not open).
+// For a drill, game thread: the Player limit and Connection type drop-downs and the Back button (null while the window is not
+// open), and the player limit picked, as its token.
+void* LimitCombo();
+void* TypeCombo();
+void* BackButton();
+std::string PickedLimit();
+
+// For a drill, game thread: whether the connection picked is port forwarding, and the text blocks under the answers: the status
+// one and the amber one under it (false or null while the window is not open).
 bool OpenPortGame();
 void* StatusText();
-// The quiet line naming the save and the player limit: its text block, null while the window is not open.
+void* RulesText();
+// The quiet line naming the save and the one under the box about the profile: their text blocks, each null while the window is
+// not open, the second also while it is not due.
 void* SaveLineText();
+void* ProfileLineText();
 
 }  // namespace ui::host_session_settings

@@ -46,7 +46,7 @@ bool PortBusyArm() { return PortHeldByDrill(); }
 
 bool PortBusyHold(std::string& why) {
     if (coop::config::ResolveEnum(::coop::config_registry::rows::net_lobby_hosting) != "direct") {
-        why = "the busy-port arm needs net.lobby_hosting direct: an Automatic host does not listen on the port";
+        why = "the busy-port arm needs net.lobby_hosting direct: a NAT traversal host does not listen on the port";
         return false;
     }
     const uint16_t port = coop::host_start::PlayerListenPort();

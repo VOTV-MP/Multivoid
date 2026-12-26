@@ -109,6 +109,7 @@ void End(RV::Outcome outcome, const char* reason) {
     ui::native_pointer::Release();
     UE_LOGI("rig: VERDICT %s DONE -- %s", kTag, reason);
     // The menu-drill wait ends on PASS|FAIL|INVALID only: the same end, in the contract's words.
+    D::RowsPutBack();
     RV::Say(kTag, outcome, "%s", reason);
     g_hold.reset();
     Go(Step::Done);

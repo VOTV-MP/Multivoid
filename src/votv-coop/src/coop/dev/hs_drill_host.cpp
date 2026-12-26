@@ -100,8 +100,8 @@ HostVerdict PressVersionBack(HostWalk& w, const HI::Tally& t) {
     return {};
 }
 
-// The relay arm: the master does not answer an Automatic host whose player chose the relay. Decided at hosting (the FAIL) or when
-// the start's worker is through with its refusal: nothing can start after that.
+// The relay arm: the master does not answer a NAT traversal host whose player chose the relay. Decided at hosting (the FAIL) or
+// when the start's worker is through with its refusal: nothing can start after that.
 HostVerdict RelayTick(const HostWalk& w, const HI::Tally& t) {
     static const bool s_measures = coop::net::ResolveIcePolicy().relayOnly &&
                                    coop::config::ResolveEnum(::coop::config_registry::rows::net_lobby_hosting) == "auto";
@@ -212,9 +212,10 @@ HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t n
             const bool direct = coop::config::ResolveEnum(::coop::config_registry::rows::net_lobby_hosting) == "direct";
             const unsigned row = direct ? coop::host_start::PlayerListenPort() : 0u;
             if (open != row)
-                return Say(HostEnd::Fail, "the hosted session's open port is %u and the window's game has %u (0: Automatic)", open, row);
-            UE_LOGI("hs_drill: the hosted session's open port is %u, as the window said (0: Automatic)", open);
+                return Say(HostEnd::Fail, "the hosted session's open port is %u and the window's game has %u (0: NAT traversal)", open, row);
+            UE_LOGI("hs_drill: the hosted session's open port is %u, as the window said (0: NAT traversal)", open);
         }
+        if (std::string why; RowsArm() && !RowsHostHolds(why)) return Say(HostEnd::Fail, "%s", why.c_str());
         if (w.round < (Rehost() ? 2u : 1u)) return Say(HostEnd::Return, "round %u is hosted", w.round);
         return Say(HostEnd::Pass, "the intent was consumed and the session is hosting (round %u, bound %u, armed %u%s)", w.round, t.bound,
                    t.armed, ExpectFallback() ? ", by address after the dead master" : "");

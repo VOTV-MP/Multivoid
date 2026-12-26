@@ -20,15 +20,17 @@ CFG_FLAG(hs_drill_host, "hs_drill_host", "dev", false, "VOTVCOOP_HS_DRILL_HOST",
     "(ui/host_session_settings), whose values are the net.lobby_* rows. PASS when the intent is consumed and `rig: READY hosting` follows, FAIL the moment it is "
     "dropped. With net.lobby_hosting automatic, net.lobby_listed on and the master down, the same walk is the dead-master arm.")
 CFG_FLAG(hs_drill_port, "hs_drill_port", "dev", false, "VOTVCOOP_HS_DRILL_PORT",
-    "With hs_drill_host: after the window's key steps the drill reads the line naming the save and the player limit, then types "
+    "With hs_drill_host: after the window's key steps the drill reads the line naming the save, then types "
     "blanks in the password box (which ask no password), types a password, unticks Show in the server browser and erases the "
-    "password, and reads the line under the answers after each: it must say who can join the game they make, and for an Open port "
-    "game (net.lobby_hosting direct) name net.port. A picture of each in coop-screenshots. Then the hidden game is hosted and its "
-    "open port judged. An Open port run sets net.port off the default (mp.py --port); on the default the drill is INVALID. The "
+    "password, and reads the line under the answers after each: it must say who can join the game they make and how the picked "
+    "connection is set up, which for port forwarding (net.lobby_hosting direct) names net.port. A picture of each in "
+    "coop-screenshots. Then the hidden game is hosted and its open port judged. A port forwarding run sets net.port off the "
+    "default (mp.py --port); on the default the drill is INVALID. The "
     "run's settings must open the window listed, with no password.")
 CFG_FLAG(hs_drill_port_red, "hs_drill_port_red", "dev", false, "VOTVCOOP_HS_DRILL_PORT_RED",
     "RED of the window's port line (with hs_drill_port and net.lobby_hosting direct): the window names the default port whatever "
-    "net.port says, so with net.port off the default the walk must end FAIL (`the window says of the port`). Changes no setting.")
+    "net.port says, so with net.port off the default the walk must end FAIL (`the line for port forwarding does not name "
+    "net.port`). Changes no setting.")
 CFG_FLAG(hs_drill_port_busy, "hs_drill_port_busy", "dev", false, "VOTVCOOP_HS_DRILL_PORT_BUSY",
     "With hs_drill_host and net.lobby_hosting direct: the drill binds a plain IPv4 UDP socket on net.port and holds it, and the "
     "host's check of the port counts this process's own sockets. PASS when the window's Host is refused and the status line names "
@@ -94,3 +96,11 @@ CFG_FLAG(hs_drill_window_red, "hs_drill_window_red", "dev", false, "VOTVCOOP_HS_
     "RED of the host window's keys (with hs_drill_host): the window's handler for Escape and Enter does nothing, so the posted Enter "
     "in the name box leaves the box on the keyboard, and the walk must end FAIL (`Enter was handled and the name box still holds "
     "the keyboard`). Changes no setting.")
+CFG_ENUM(hs_drill_rows, "hs_drill_rows", "dev", "off", "off|on|combodeaf|keysdeaf", "VOTVCOOP_HS_DRILL_ROWS",
+    "With hs_drill_host: in place of the window's key steps, the drill answers the window's two drop-downs by posted clicks "
+    "through their lists (player limit 8 and the other connection type): the window must follow and write nothing, Back and "
+    "open again must show the stored answers, and after the Host the two settings must hold the picks and the session start "
+    "with them. The stored player limit must not be 8. combodeaf is the red arm: the window ignores the drop-downs' choice, "
+    "so the walk must end FAIL (`the choice did not reach the window`). keysdeaf is the red arm of the keys: the window takes "
+    "Escape though a list is down, so the walk must end FAIL (`Escape on an open list closed the window`). The two settings "
+    "are put back at the end.")

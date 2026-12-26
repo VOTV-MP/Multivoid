@@ -4,20 +4,26 @@
 
 #include "ui/host_session_settings.h"
 
+#include "coop/comms/chat_words.h"      // a chat preset's name
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/config/setting_words.h"  // a rule's value in words
 #include "coop/dev/hs_drill.h"          // the drill's red-arm seam
 #include "coop/dev/turn_on_drill.h"     // and the Turn on drill's
+#include "coop/net/ice_policy.h"        // whether the connection is the relay alone
 #include "coop/net/lobby_announcer.h"   // whether the chosen server list gives join codes
 #include "coop/net/lobby_password.h"    // what a password box asks
-#include "coop/net/master_slots.h"      // whether Online services hold the chosen server list back
+#include "coop/net/master_slots.h"      // whether Master server and relay hold the chosen server list back
 #include "coop/net/online_services.h"   // and the change of that switch
 #include "coop/net/protocol.h"          // kDefaultPort, for the drill's red
+#include "coop/permissions/grants_core.h"   // who the cheat row gives cheats to
+#include "coop/server_profile/chat_choice.h"
 #include "coop/session/host_intent.h"
 #include "coop/session/host_start.h"
 #include "coop/session/host_state.h"
 #include "coop/text/utf8_codec.h"
 #include "host_session_settings_state.h"  // the state the build half shares
+#include "ui/mod_settings/mod_settings.h"   // the Co-op rules section's rows
 #include "ui/native_dialog.h"
 #include "ui/native_screen_rows.h"
 #include "ui/native_surface.h"
@@ -29,9 +35,12 @@
 #include "ue_wrap/engine/save_slots_screen.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_focus.h"
 
 #include <cstdint>
+#include <cstring>
 #include <string>
+#include <vector>
 
 namespace ui::host_session_settings {
 
@@ -42,23 +51,33 @@ void* g_backBtn  = nullptr;
 void* g_hostBtn  = nullptr;
 void* g_turnOnBtn = nullptr;
 void* g_status   = nullptr;
+void* g_rules    = nullptr;
 void* g_saveLine = nullptr;
+void* g_profileLine = nullptr;
 void* g_listedBtn  = nullptr;
 void* g_listedImage = nullptr;
+void* g_limitCombo = nullptr;
+void* g_typeCombo  = nullptr;
 bool  g_direct = false;
+std::string g_limit;
+std::vector<std::string> g_limitTokens;
 TF::Field* g_pwField   = nullptr;
 TF::Field* g_nameField = nullptr;
 
 void ReleaseScreen() {
     TF::Release(g_nameField); g_nameField = nullptr;
     TF::Release(g_pwField);   g_pwField   = nullptr;
-    // The click rows of the buttons: a row left in the table would keep answering for a widget that is gone.
-    for (void* b : {g_backBtn, g_hostBtn, g_turnOnBtn, g_listedBtn}) ue_wrap::widget_click::Unbind(b);
+    // The click and choice rows: a row left in the table would keep answering for a widget that is gone.
+    for (void* b : {g_backBtn, g_hostBtn, g_turnOnBtn, g_listedBtn, g_limitCombo, g_typeCombo}) ue_wrap::widget_click::Unbind(b);
     g_backBtn = nullptr; g_hostBtn = nullptr; g_turnOnBtn = nullptr;
     g_listedBtn = nullptr;
     g_listedImage = nullptr;
+    g_limitCombo = nullptr;
+    g_typeCombo = nullptr;
     g_status = nullptr;
+    g_rules = nullptr;
     g_saveLine = nullptr;
+    g_profileLine = nullptr;
 }
 }  // namespace detail
 
@@ -73,6 +92,8 @@ namespace SF = ui::native_surface;
 namespace WF = ui::native_window_frame;
 namespace SSS = ue_wrap::save_slots_screen;
 namespace cfg = coop::config;
+namespace CR  = coop::config_registry;
+namespace G   = coop::permissions::grants;
 
 
 using ue_wrap::FLinearColor;
@@ -88,7 +109,13 @@ SF::Handle g_surface;
 // Show in the server browser, as the tick stands.
 bool g_listed = true;
 
-// Whether the window is writing a field itself: the password field's change event is then not the player's.
+// Whether net.ice asks for the relay alone, and the amber lines under the status text: both read at each opening, since nothing
+// changes them while the modal window stands.
+bool        g_relayOnly = false;
+std::string g_amber;
+
+// Whether the window is writing a field itself: the password field's change event is then not the player's. A drop-down is set
+// only while the window is built, before its choice is bound.
 bool g_writing = false;
 
 // What the last Turn on press had to say (a catalogue msgid, null for nothing), kept while the window stands: the line under
@@ -117,26 +144,106 @@ void SetStatus(const std::wstring& t, const FLinearColor& col) {
     E::SetTextBlockColorDispatch(g_status, col);
 }
 
-// Whether Online services hold the chosen server list back: only an unlisted Open port game can start then (host_start).
+// Whether Master server and relay hold the chosen server list back: only an unlisted port forwarding game starts then (host_start).
 bool HeldBack() { return coop::net::master_slots::ServicesOffFor(coop::net::master_slots::Selected().url); }
 
 // The password as the answers read it.
 std::string Password() { return coop::net::lobby_password::FromBox(TF::Text(g_pwField)); }
 
-// Who can join the game these answers make, and how, in the words of the player who is about to host it.
+// The row's default in the spelling ResolvedText gives a value.
+std::string DefaultRaw(const CR::Row& r) {
+    switch (r.kind) {
+        case CR::Kind::Flag:  return r.defB ? "1" : "0";
+        case CR::Kind::Int:   return std::to_string(r.defI);
+        case CR::Kind::Float: return std::to_string(r.defF);
+        default:              return r.defS ? r.defS : "";
+    }
+}
+
+// Adds one changed rule, its name and its word, to the list.
+void AddRule(std::string& list, const char* label, const std::string& value) {
+    char one[512];
+    l10n::Fmt(one, sizeof(one), l10n::T("%1$s: %2$s"), label, value.c_str());
+    if (!list.empty()) list += "; ";
+    list += one;
+}
+
+// The longest word a rule's row takes, for the amber lines at their longest.
+std::string LongestWords(const CR::Row* row) {
+    std::vector<cfg::setting_words::Choice> choices;
+    if (row->kind == CR::Kind::Flag)
+        choices = {{"1", cfg::setting_words::Words(row, "1")}, {"0", cfg::setting_words::Words(row, "0")}};
+    else
+        cfg::setting_words::Choices(row, cfg::EffectiveText(*row), choices);
+    std::string longest;
+    for (const cfg::setting_words::Choice& c : choices)
+        if (c.label.size() > longest.size()) longest = c.label;
+    return longest;
+}
+
+// The longest name a chat preset takes.
+const char* LongestPreset() {
+    using coop::chat_channels::Preset;
+    const char* longest = "";
+    for (int i = 0; i <= static_cast<int>(Preset::Own); ++i) {
+        const char* const name = coop::chat_words::PresetName(static_cast<Preset>(i));
+        if (std::strlen(name) > std::strlen(longest)) longest = name;
+    }
+    return longest;
+}
+
+// The amber lines under the status text: whether cheats are on and for whom, then the Co-op rules the host changed from their
+// defaults, by their Settings names and words. `longest` (a drill's): as if cheats were on and every rule changed, each line
+// and word the longest it takes.
+std::string AmberLines(bool longest) {
+    std::string out;
+    if (longest || cfg::ResolveFlag(::coop::config_registry::rows::net_cheats)) {
+        std::string token;
+        const bool read = cfg::ResolveFailClosed(::coop::config_registry::rows::net_allow_player_cheats, token) ==
+                          cfg::FailClosedRead::Value;
+        const G::CheatRow who = longest ? G::CheatRow::ByMode : read ? G::CheatRowOfToken(token) : G::CheatRow::No;
+        out = who == G::CheatRow::Yes ? l10n::T("Cheats are on: for you and the players.")
+              : who == G::CheatRow::ByMode
+                    ? l10n::T("Cheats are on: for you and for the players you allow them; the others get only the Sandbox menu, in "
+                              "Sandbox games.")
+                    : l10n::T("Cheats are on: for you and for the players you allow them.");
+    }
+
+    std::string changed;
+    for (const CR::Row* row : ui::mod_settings::CoopRuleRows()) {
+        // The line above speaks of the two cheat rows.
+        if (row == ::coop::config_registry::rows::net_cheats.row ||
+            row == ::coop::config_registry::rows::net_allow_player_cheats.row)
+            continue;
+        const char* const label = CR::RowLabel(row);
+        if (!label) continue;
+        const std::string value = cfg::ResolvedText(*row, cfg::EffectiveText(*row));
+        if (longest)
+            AddRule(changed, l10n::T(label), LongestWords(row));
+        else if (value != cfg::ResolvedText(*row, DefaultRaw(*row)))
+            AddRule(changed, l10n::T(label), cfg::setting_words::Words(row, value));
+    }
+    // The chat preset is kept with the hosted server, not in a row.
+    const coop::chat_channels::Preset preset = coop::chat_choice::Read().preset;
+    if (longest || preset != coop::chat_channels::Preset::OneForEveryone)
+        AddRule(changed, l10n::Tc("settings row", "Chat"), longest ? LongestPreset() : coop::chat_words::PresetName(preset));
+    if (!changed.empty()) {
+        char line[2048];
+        l10n::Fmt(line, sizeof(line), l10n::T("Changed rules: %s"), changed.c_str());
+        if (!out.empty()) out += "\n";
+        out += line;
+    }
+    return out;
+}
+
+// Who can join the game these answers make, and how, in the words of the player who is about to host it, and how the chosen
+// connection is set up.
 std::string WhoCanJoin() {
     const std::string list = coop::net::master_slots::Selected().url;
     std::string line = WhoCanJoinText(g_listed, !Password().empty(), HeldBack(), coop::net::lobby::CodesAllowedFor(list));
-    if (g_direct && line != ServicesOffLine()) {
-        // The drill's red arm names the default port whatever net.port says.
-        const uint16_t listen = coop::dev::hs_drill::PortRowFixed() ? coop::net::kDefaultPort : coop::host_start::PlayerListenPort();
-        char port[400];
-        l10n::Fmt(port, sizeof(port),
-                  l10n::T("Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your "
-                          "router."),
-                  static_cast<unsigned>(listen));
+    if (line != ServicesOffLine()) {
         line += "\n";
-        line += port;
+        line += ConnectionHint(g_direct);
     }
     if (g_turnOnSaid && coop::net::online_services::On()) {
         line += "\n";
@@ -153,7 +260,7 @@ void ShowTurnOn() {
         UE_LOGW("host_session_settings: the Turn on button could not be shown or hidden");
 }
 
-// The Online services switch changed while the window stands: who can join changes with it.
+// The Master server and relay switch changed while the window stands: who can join changes with it.
 void OnServicesChanged() {
     if (!g_surface.valid()) return;
     ShowTurnOn();
@@ -206,8 +313,8 @@ void DoHost() {
     const bool isDerived = name.empty() || name == derived;
     if (name.empty()) name = derived;
 
-    // Persisted before the attempt, so the next session opens with the answers as the host left them whether this start succeeds
-    // or not.
+    // This window's own answers, persisted before the attempt: the next session opens with them as the host left them whether this
+    // start succeeds or not. The connection type and the player limit are Settings rows too, so a refused start leaves them.
     cfg::SetValue(::coop::config_registry::rows::net_lobby_password, pw.c_str());
     cfg::SetValue(::coop::config_registry::rows::net_lobby_name, isDerived ? "" : name.c_str());
     cfg::SetValue(::coop::config_registry::rows::net_lobby_listed, g_listed ? "1" : "0");
@@ -215,11 +322,13 @@ void DoHost() {
     // Step 1: what is refused before anything is armed is said here, with Back still there.
     if (const coop::net::Refusal r = coop::host_start::PreArmRefusal(g_direct, g_listed); r.code != coop::net::EndReason::None) {
         UE_LOGW("host_session_settings: HOST refused before the arm -- %s", coop::host_notice::RefusalForLog(r).c_str());
-        // A host held back by Online services reads the window's own words, which name the button under them.
+        // A host held back by Master server and relay reads the window's own words, which name the button under them.
         const bool heldBack = r.code == coop::net::EndReason::OnlineServicesOff;
         SetStatus(Widen(heldBack ? ServicesOffLine() : coop::host_notice::CouldNotStartText(r)), kBad);
         return;
     }
+    cfg::SetValue(::coop::config_registry::rows::net_lobby_hosting, g_direct ? "direct" : "auto");
+    cfg::SetServerRow(::coop::config_registry::rows::net_max_players.row, g_limit.c_str());
 
     coop::host_intent::Values values;
     values.name     = name;
@@ -256,12 +365,28 @@ void OnPasswordChanged(void* /*ctx*/) {
     if (!g_writing && g_surface.valid()) ShowWhoCanJoin();
 }
 
-// The surface hands Escape and Enter here (the window is modal, so a focused box never sees them). A key that finds a box
-// holding the keyboard only ends the typing: the box is blurred and its text stays. With none focused, Escape is Back and
-// Enter does nothing: only the Host button hosts.
+// The drop-down whose list is down, null when none is.
+void* OpenCombo() {
+    for (void* c : {g_limitCombo, g_typeCombo})
+        if (NR::ComboOpen(c)) return c;
+    return nullptr;
+}
+
+// Asked of each Enter the window would take: with a list down, Slate has it and closes the list, the value
+// kept: an option is picked by a click.
+bool EnterStaysWithSlate() { return g_surface.valid() && OpenCombo() != nullptr; }
+
+// The surface hands Escape and Enter here (the window is modal, so a focused box never sees them). With a drop-down's list
+// down, a popup of Slate's own, Escape only takes the list down: Slate closes a menu that loses the keyboard, so the keyboard
+// goes back to the drop-down. A key that finds a box holding the keyboard only ends the typing: the box is blurred and its
+// text stays. With none focused, Escape is Back and Enter does nothing: only the Host button hosts.
 void OnKey(SF::Key key) {
     if (!g_surface.valid()) return;
     if (coop::dev::hs_drill::WindowKeysOff()) return;   // the drill's red arm: the keys reach nobody
+    if (void* const combo = coop::dev::hs_drill::ListKeysOff() ? nullptr : OpenCombo()) {
+        if (key == SF::Key::Back) ue_wrap::umg::SetUserFocus(combo);
+        return;
+    }
     const bool typing = TF::Focused(g_nameField) || TF::Focused(g_pwField);
     TF::Blur(g_nameField);
     TF::Blur(g_pwField);
@@ -297,7 +422,31 @@ void OnButtonClicked(void* button, void* /*params*/) {
     }
 }
 
+// A drop-down's choice, caught as Slate raises it: only the window changes, and the settings are written at Host.
+void OnChoice(void* combo, void* /*params*/) {
+    if (coop::dev::hs_drill::ComboDeaf()) return;   // the red arm of the drill's drop-down leg
+    if (!g_surface.valid()) return;
+    const int i = NR::ComboChoice(combo);
+    if (combo == g_limitCombo) {
+        if (i < 0 || static_cast<size_t>(i) >= g_limitTokens.size()) return;
+        g_limit = g_limitTokens[static_cast<size_t>(i)];
+    } else if (combo == g_typeCombo) {
+        if (i != 0 && i != 1) return;
+        g_direct = i == 1;
+    } else {
+        return;
+    }
+    ShowWhoCanJoin();
+    ShowTurnOn();
+}
+
 // ============================ lifecycle ================================================
+
+// The amber lines, standing only while they have something to say.
+void ShowRules() {
+    E::SetWidgetText(g_rules, Widen(g_amber).c_str());
+    E::SetWidgetVisibility(g_rules, g_amber.empty() ? 1 : 0);
+}
 
 // The answers come back the way the host left them, painted on the window just shown.
 void Populate() {
@@ -311,10 +460,11 @@ void Populate() {
     g_listed = cfg::ResolveFlag(::coop::config_registry::rows::net_lobby_listed);
     NR::SetCheck(g_listedImage, g_listed);
     ShowWhoCanJoin();
+    ShowRules();
     ShowTurnOn();
 
-    UE_LOGI("host_session_settings: shown with password=%d direct=%d listed=%d", Password().empty() ? 0 : 1,
-            g_direct ? 1 : 0, g_listed ? 1 : 0);
+    UE_LOGI("host_session_settings: shown with password=%d direct=%d listed=%d limit=%s", Password().empty() ? 0 : 1,
+            g_direct ? 1 : 0, g_listed ? 1 : 0, g_limit.c_str());
 }
 
 // Takes the window down: the boxes let go of the keyboard, the surface hides the tree, and the fields, click rows and handles
@@ -335,11 +485,13 @@ void Close(const char* why) {
 
 }  // namespace
 
-// The build's last step before it hands the tree over: every button's click.
+// The build's last step before it hands the tree over: every button's click and every drop-down's choice.
 bool detail::BindEvents() {
     namespace WC = ue_wrap::widget_click;
     for (void* b : {g_backBtn, g_hostBtn, g_turnOnBtn, g_listedBtn})
         if (!WC::BindClicked(b, &OnButtonClicked)) return false;
+    for (void* c : {g_limitCombo, g_typeCombo})
+        if (!WC::BindDelegate(c, L"OnSelectionChanged", &OnChoice)) return false;
     return true;
 }
 
@@ -356,12 +508,16 @@ void Open() {
     // refuses to start from. One that stands here is a path nobody read, so it is said.
     if (ui::native_dialog::IsOpen())
         UE_LOGE("host_session_settings: a dialog is up as the window opens -- they are not meant to stand together");
-    // How friends reach the game is the player's setting (Settings, Multiplayer: Connection); the window says what it means.
+    // The window opens on the stored settings; its drop-downs change its own copies, written at Host.
     g_direct = cfg::ResolveEnum(::coop::config_registry::rows::net_lobby_hosting) == "direct";
+    g_limit = cfg::ResolveEnum(::coop::config_registry::rows::net_max_players);
+    g_relayOnly = coop::net::ResolveIcePolicy().relayOnly;
+    g_amber = AmberLines(false);
     void* const root = BuildScreen();
     if (root) {
         SF::Callbacks cb;
         cb.onKey = &OnKey;
+        cb.enterPasses = &EnterStaysWithSlate;
         cb.onReleased = &OnReleased;
         g_surface = SF::Show(root, kZOrder, SF::Input::Modal, cb);
         if (!g_surface.valid()) ReleaseScreen();
@@ -382,12 +538,31 @@ void* HostButton() { return g_hostBtn; }
 
 void* TurnOnButton() { return g_turnOnBtn; }
 
+void* BackButton() { return g_backBtn; }
+
+std::string PickedLimit() { return g_limit; }
+
 std::string ServicesOffLine() {
     if (g_direct)
-        return l10n::T("Online services are off, so this game cannot be in the server browser. Turn them on here, or untick Show in "
-                       "the server browser.");
-    return l10n::T("Online services are off, so this game cannot start. Turn them on here, or host an Open port game: Settings > "
-                   "Multiplayer: Connection > How friends reach your game.");
+        return l10n::T("Master server and relay are off, so this game cannot be in the server browser. Turn them on here, or "
+                       "untick Show in the server browser; friends then join with Join by IP.");
+    return l10n::T("Master server and relay are off, so this game cannot start. Turn them on here, or choose Port forwarding "
+                   "(UDP) and untick Show in the server browser; friends then join with Join by IP.");
+}
+
+std::string ConnectionHint(bool direct) {
+    if (!direct)
+        return g_relayOnly ? l10n::T("No port to open. Friends connect through the relay, so they never see your IP.")
+                           : l10n::T("Want it to just work? Leave NAT traversal: no port to open. The mod connects you "
+                                     "directly, or through the relay when that fails.");
+    // The drill's red arm names the default port whatever net.port says.
+    const uint16_t listen = coop::dev::hs_drill::PortRowFixed() ? coop::net::kDefaultPort : coop::host_start::PlayerListenPort();
+    char text[400];
+    l10n::Fmt(text, sizeof(text),
+              l10n::T("Port forwarding is for those who set up their router themselves. Forward UDP port %u to this PC, and "
+                      "friends join by your IP."),
+              static_cast<unsigned>(listen));
+    return text;
 }
 
 std::string WhoCanJoinText(bool listed, bool password, bool servicesOff, bool codes) {
@@ -397,12 +572,13 @@ std::string WhoCanJoinText(bool listed, bool password, bool servicesOff, bool co
                                   "join.")
                         : l10n::T("Anyone can find this game in the server list and join it. To let only friends in, set a password.");
     if (servicesOff)
-        return password ? l10n::T("Online services are off, so there is no join code. Friends join with Join by IP, by your address, "
-                                  "and need the password.")
-                        : l10n::T("Online services are off, so there is no join code. Friends join with Join by IP, by your address.");
+        return password ? l10n::T("Master server and relay are off, so there is no join code. Friends join with Join by IP, by "
+                                  "your IP, and need the password.")
+                        : l10n::T("Master server and relay are off, so there is no join code. Friends join with Join by IP, by "
+                                  "your IP.");
     if (!codes)
         return g_direct ? l10n::T("This server list is not on a secure connection, so there is no join code. Friends join with Join "
-                                  "by IP, by your address, and the password if you set one.")
+                                  "by IP, by your IP, and the password if you set one.")
                         : l10n::T("This server list is not on a secure connection, so there is no join code and nobody could find this "
                                   "game. Tick Show in the server browser.");
     return password ? l10n::T("Friends join with the join code and the password. The code is in the pause menu, under Players.")
@@ -423,10 +599,25 @@ std::string PasswordText() { return TF::Text(g_pwField); }
 
 void* ListedButton() { return g_listedBtn; }
 
+void* LimitCombo() { return g_limitCombo; }
+
+void* TypeCombo() { return g_typeCombo; }
+
 bool OpenPortGame() { return g_surface.valid() && g_direct; }
+
+std::string LongestRules() { return AmberLines(true); }
+
+void ShowRulesText(const std::string& text) {
+    g_amber = text;
+    ShowRules();
+}
 
 void* StatusText() { return g_status; }
 
+void* RulesText() { return g_rules; }
+
 void* SaveLineText() { return g_saveLine; }
+
+void* ProfileLineText() { return g_profileLine; }
 
 }  // namespace ui::host_session_settings

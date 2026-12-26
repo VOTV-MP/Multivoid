@@ -1,6 +1,7 @@
 // coop/dev/hs_drill_window.cpp -- the key steps of the host walk's session window (see coop/dev/hs_drill.h and hs_drill_detail.h): what
 // a posted Enter and Escape do in the window's name box and with no box focused, and that a closing window gives the keyboard back
-// to the game's menu. With hs_drill_port, then, what the line under the window's answers says as they change.
+// to the game's menu. With hs_drill_port, then, what the line under the window's answers says as they change. With hs_drill_rows
+// the drop-downs' leg (hs_drill_rows.cpp) stands in place of all of these.
 //
 // The instrument is a count of the game's own ui_menu_C::OnKeyDown calls with the key Escape (a post observer, registered only
 // when the walk is on). The main menu's save page answers Escape with nothing, so what the count proves is whether the menu HEARS
@@ -46,7 +47,6 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <optional>
 #include <string>
 
@@ -451,46 +451,46 @@ constexpr Answers kAnswers[] = {{true, L"", L"host-window-listed.png"},
                                 {false, L"", L"host-window-hidden.png"}};
 constexpr int     kAnswerCount = sizeof(kAnswers) / sizeof(kAnswers[0]);
 
-// The line under the answers: who can join the game the drill's own clicks have made, and for an Open port game the port of
-// net.port. The words are the window's own table; that the screen follows the answers is what is judged.
+// The line under the answers: who can join the game the drill's own clicks have made and, under it, how the picked connection is
+// set up, which for port forwarding names the port of net.port. The words are the window's own table; that the screen follows the
+// answers is what is judged.
 WindowVerdict JudgeLine(const Answers& a) {
     std::wstring shown;
     if (!ui::mod_settings::calls::GetText(HSS::StatusText(), L"TextBlock", L"GetText", shown))
         return Say(WindowEnd::Invalid, "the window's line could not be read");
     const std::string line = coop::text::ToUtf8(shown);
-    const std::string who = HSS::WhoCanJoinText(a.listed, a.password(), false, true);
+    const std::string want = HSS::WhoCanJoinText(a.listed, a.password(), false, true) + "\n" +
+                             HSS::ConnectionHint(HSS::OpenPortGame());
     const char* const made = a.password() ? (a.listed ? "a listed game with a password" : "a hidden game with a password")
                              : *a.typed   ? "a listed game with only blanks for a password"
                              : a.listed   ? "a listed game"
                                           : "a hidden game";
-    if (line.compare(0, who.size(), who) != 0) return Say(WindowEnd::Fail, "under %s the window says '%s'", made, line.c_str());
-    const std::string rest = line.substr(who.size());
+    if (shown != coop::text::FromUtf8Lossy(want.data(), want.size()))   // wide: ToUtf8 drops the line break
+        return Say(WindowEnd::Fail, "under %s the window says '%s'", made, line.c_str());
     const std::string port = std::to_string(static_cast<unsigned>(coop::host_start::PlayerListenPort()));
-    if (HSS::OpenPortGame() ? rest.find(port) == std::string::npos : !rest.empty())
-        return Say(WindowEnd::Fail, "under %s the window says of the port: '%s' (Open port: %s, net.port %s)", made, rest.c_str(),
-                   HSS::OpenPortGame() ? "yes" : "no", port.c_str());
+    if (HSS::OpenPortGame() && line.find(port) == std::string::npos)
+        return Say(WindowEnd::Fail, "under %s the line for port forwarding does not name net.port %s: '%s'", made, port.c_str(),
+                   line.c_str());
     UE_LOGI("hs_drill: window: under %s it says '%s'", made, line.c_str());
     return {};
 }
 
-// The quiet line under the title: the save the run plays and the player limit the settings hold.
+// The quiet line under the title: the save the run plays.
 WindowVerdict JudgeSaveLine() {
     std::wstring shown;
     if (!ui::mod_settings::calls::GetText(HSS::SaveLineText(), L"TextBlock", L"GetText", shown))
         return Say(WindowEnd::Invalid, "the window's line naming the save could not be read");
     const std::string slot = coop::config::ResolveString(::coop::config_registry::rows::hs_drill_slot);
-    const std::string limit = coop::config::ResolveEnum(::coop::config_registry::rows::net_max_players);
     char want[400];
-    l10n::Fmt(want, sizeof(want), l10n::T("Save: %1$s. Up to %2$d players, you included."), slot.c_str(),
-              std::atoi(limit.c_str()));
+    l10n::Fmt(want, sizeof(want), l10n::T("Save: %s"), slot.c_str());
     const std::string line = coop::text::ToUtf8(shown);
     if (line != want) return Say(WindowEnd::Fail, "the line naming the save says '%s', not '%s'", line.c_str(), want);
     UE_LOGI("hs_drill: window: the line under the title says '%s'", line.c_str());
     return {};
 }
 
-// The answers' leg: the line is read and photographed under each of kAnswers, made by posted clicks and characters. A run of an
-// Open port game sets the port off the default, or a line with a fixed number would pass.
+// The answers' leg: the line is read and photographed under each of kAnswers, made by posted clicks and characters. A run of a
+// port forwarding game sets the port off the default, or a line with a fixed number would pass.
 WindowVerdict AnswersLeg() {
     if (!HSS::IsOpen()) return Say(WindowEnd::Fail, "the window closed while its answers were changed");
     const Answers& now = kAnswers[g.state];
@@ -584,7 +584,13 @@ WindowVerdict WindowTick(void* menu) {
         g.armedBefore = coop::host_intent::Tallies().armed;
         // The window is one of the modal surfaces held now; the others are not its to answer for.
         g.surfacesBefore = ui::native_surface::ModalCount() - (HSS::IsOpen() ? 1 : 0);
-        UE_LOGI("hs_drill: window: the name box reads '%s'; the key steps begin", g.firstName.c_str());
+        UE_LOGI("hs_drill: window: the name box reads '%s'; the %s begin", g.firstName.c_str(),
+                RowsArm() ? "drop-downs' steps" : "key steps");
+    }
+    if (RowsArm()) {
+        const WindowVerdict v = RowsTick();
+        if (v.end == WindowEnd::Done) g.phase = Phase::Done;
+        return v;
     }
     switch (g.phase) {
         case Phase::EnterInBox:

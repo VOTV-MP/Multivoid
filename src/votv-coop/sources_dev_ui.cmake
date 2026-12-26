@@ -49,6 +49,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/hs_drill_window.cpp
     src/coop/dev/hs_drill_newsave.cpp
     src/coop/dev/hs_drill_port_busy.cpp
+    src/coop/dev/hs_drill_rows.cpp
     src/coop/dev/menu_key_drill.cpp
     src/coop/dev/keys_drill.cpp
     src/coop/dev/keys_drill_menu.cpp

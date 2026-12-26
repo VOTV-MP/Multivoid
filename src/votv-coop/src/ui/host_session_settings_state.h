@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ui::host_session_settings::detail {
 
@@ -26,7 +27,6 @@ inline std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(ut
 inline constexpr int    kWindowW = 800;
 inline constexpr float  kFieldW  = 300.f;
 inline constexpr float  kStatusH = 64.f;   // the status box's least height: a longer text makes the box and the window taller
-inline constexpr float  kStatusOpenPortH = 104.f;  // and with the line about the port under it
 // The viewport layer: above the game's menu and its screens, as the picture list's (ui/native_screen_picture_list).
 inline constexpr int    kZOrder  = 1000;
 // The session name's bound in bytes (what the field counts and what travels): 24 codepoints at the 4-byte worst case, about 96
@@ -37,20 +37,27 @@ inline constexpr int32_t kNameMaxBytes = 96;
 // Set while the window is open, null otherwise. The tree is built when the window opens and goes with it.
 extern void* g_backBtn;
 extern void* g_hostBtn;
-extern void* g_turnOnBtn;    // Turn on, shown while Online services hold the server list back
+extern void* g_turnOnBtn;    // Turn on, shown while Master server and relay hold the server list back
 extern void* g_status;
-extern void* g_saveLine;     // the quiet line naming the save and the player limit
+extern void* g_rules;        // the amber lines under the status text: cheats and changed rules
+extern void* g_saveLine;     // the quiet line naming the save
+extern void* g_profileLine;  // the quiet line at the bottom about the player's profile, null when it is not due
 extern void* g_listedBtn;    // Show in the server browser
 extern void* g_listedImage;
-extern bool  g_direct;       // the game will be an Open port one (net.lobby_hosting), read before the build
+extern void* g_limitCombo;   // Player limit
+extern void* g_typeCombo;    // Connection type
+extern bool  g_direct;       // the game will be a port forwarding one, as the drop-down stands; read before the build
+extern std::string g_limit;  // the player limit's token, as the drop-down stands; read before the build
+extern std::vector<std::string> g_limitTokens;   // the tokens of the Player limit drop-down's options, in their order
 extern TF::Field* g_pwField;
 extern TF::Field* g_nameField;
 
 // Every early return from the build past the first TF::Create comes through here, so no path can forget a release: the fields,
-// the bind-table rows of the buttons, and the handles.
+// the bind-table rows of the buttons and drop-downs, and the handles.
 void ReleaseScreen();
 
-// Binds every button's click to the window's handler (host_session_settings.cpp), once all are built. False when one refused.
+// Binds every button's click and every drop-down's choice to the window's handlers (host_session_settings.cpp), once all are
+// built. False when one refused.
 bool BindEvents();
 
 // Builds the window's widget tree and returns its root (outer: the game instance), not yet shown; null on a failure, with the

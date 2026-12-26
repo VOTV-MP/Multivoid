@@ -77,6 +77,8 @@ void RefreshStates();
 
 // The host's rows whose values reach every player, once each, in the order of the screen, whichever section holds them.
 std::vector<const coop::config_registry::Row*> ReplicatedRows();
+// The rows of the Co-op rules section that are config rows, once each, in the order of the screen.
+std::vector<const coop::config_registry::Row*> CoopRuleRows();
 
 // Whether a surface shows this row while the cheats switch reads `cheatsOn`; true for a row that is not about cheats. With
 // cheats off nothing speaks of them: neither the switch's line nor the rows about the players' cheats (the guests' cheat
@@ -222,7 +224,7 @@ void DevBindsCheatRowsStay(bool on);
 
 // The health element of the preview plate as built: 0 none, 1 a number, 2 sticks, 3 a bar; -1 while no preview is built.
 int   NameplatePreviewHealth();
-// The Copy to Custom row and its button, or null.
+// The Customize row and its button, or null.
 void* NameplateCopyRow();
 void* NameplateCopyButton();
 // The preview's box, the last widget of the section, or null.

@@ -136,6 +136,15 @@ WindowVerdict WindowTick(void* menu);
 void InstallKeyWatch();
 bool SurfaceHeld(int& held, int& before);
 
+// The leg over the window's two drop-downs (hs_drill_rows.cpp, the row hs_drill_rows), in place of the key steps above when its row
+// is on: WindowTick hands each tick to RowsTick, with the same ends. RowsHostHolds: asked once the session is hosting, whether Host
+// wrote the picked limit and connection type and the session runs with them; `why` says what does not.
+bool RowsArm();
+WindowVerdict RowsTick();
+// RowsPutBack: at the walk's end, the stored limit and connection type the leg began with go back into the settings file.
+bool RowsHostHolds(std::string& why);
+void RowsPutBack();
+
 // The busy-port arm (hs_drill_port_busy.cpp). PortBusyArm: its row. PortBusyHold: at the walk's start, binds a plain IPv4 UDP
 // socket on net.port and keeps it for the process's life; false with `why` when the run cannot measure with it. PortBusyTick:
 // asked each tick from the walk's turn to the window's Host: Going until the status line says a refusal, then Pass when it names
