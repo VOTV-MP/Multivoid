@@ -72,7 +72,7 @@ A interface vem em inglês, russo e chinês e acompanha o idioma que você escol
 
 O Multivoid é uma DLL em uma pasta de mod UE4SS padrão. O UE4SS apenas a carrega: a DLL não importa nada dele e traz a sua própria reflexão, hooks, rede e interface. Ela controla as classes do próprio jogo por reflexão, então não há edição de assets nem arquivos do jogo reempacotados.
 
-O host tem a autoridade sobre o mundo, a aleatoriedade e as criaturas; o cliente diz o que quer fazer e o host executa. A rede transporta 14 fluxos de pose e estado sem garantia de entrega, um fluxo de voz e um canal com entrega garantida e em ordem, dividido em três faixas de prioridade, com 310 tipos de mensagem.
+O host tem a autoridade sobre o mundo, a aleatoriedade e as criaturas; o cliente diz o que quer fazer e o host executa. A rede transporta 14 fluxos de pose e estado sem garantia de entrega, um fluxo de voz e um canal com entrega garantida e em ordem, dividido em três faixas de prioridade, com 314 tipos de mensagem.
 
 Mais: [docs/architecture.md](../architecture.md) (a visão geral), [docs/rules.md](../rules.md) (quais configurações são do host e quais são suas) e [docs/code-map.md](../code-map.md) (onde fica cada coisa). A versão é o par *versão do jogo + número da build*, exibido no jogo como `Multivoid 0.9.0n b<N>`: [docs/release.md](../release.md).
 

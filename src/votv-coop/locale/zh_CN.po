@@ -2881,8 +2881,12 @@ msgid "Push to talk"
 msgstr "按键说话"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
-msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让所有人不论远近都听到你，但事件进行时电台会受到干扰。如果房主关闭了“电台能让所有人听到”，电台就和普通语音一样。开放麦克风：只要你的音量高于语音激活阈值，别人就能听到你。按键在“设置 > 绑定”中更改。"
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
+msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让所有人不论远近都听到你，但在事件进行期间或身处后室时，电台信号会被完全干扰。如果房主关闭了“电台能让所有人听到”，电台的传播距离就和普通语音一样。开放麦克风：只要你的音量高于语音激活阈值，别人就能听到你。按键在“设置 > 绑定”中更改。"
+
+#: src/ui/voice_lines.cpp
+msgid "Radio interference"
+msgstr "无线电干扰"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"

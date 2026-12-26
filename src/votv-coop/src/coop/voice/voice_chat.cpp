@@ -7,6 +7,7 @@
 #include "coop/net/session.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/hand_carry.h"
+#include "coop/player/level_visit.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/remote_prop.h"
@@ -29,6 +30,7 @@
 #include "l10n/l10n.h"
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -176,6 +178,51 @@ void StartDevices() {
     UE_LOGI("voice_chat: devices (capture=%s playback=%s loopback=%d tone=%d)",
             g_captureOk ? "ok" : "OFF", g_playbackOk ? "ok" : "OFF",
             g_loopback ? 1 : 0, cc.testTone ? 1 : 0);
+}
+
+uint64_t g_refusedApart[coop::net::kMaxPeers] = {};  // [dev] radio frames dropped as from another level, per sender
+
+// The radio does not cross between levels: whether `slot`'s player and this one are in different ones now, by this
+// machine's own visit and the speaker's last pose (coop/player/level_visit). The developer red voice_radio_away_off: never.
+bool RadioApart(int slot) {
+    static const bool off = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_away_off);
+    return !off && (coop::level_visit::CurrentLevel() != nullptr || coop::level_visit::SlotBelow(slot));
+}
+
+// The radio key held while nobody hears it: static on this player's own voice channel, which is free for it but under the
+// developer loopback. It passes the radio's sound like any radio voice. Samples are made only while it plays, as many as
+// the clock says are due, 100 ms ahead. What the capture sends is still sent; it is dropped where it arrives.
+constexpr int kStaticMaxSamples = 4800;   // 100 ms at 48 kHz
+constexpr std::chrono::milliseconds kStaticAhead{100};
+bool g_staticOn = false;
+std::chrono::steady_clock::time_point g_staticAt{};   // the clock time the samples made so far reach
+uint32_t g_noise = 0x9E3779B9u;
+
+void TickJamStatic(uint8_t localSlot) {
+    const bool on = localSlot < coop::net::kMaxPeers && !g_loopback && RadioJammed();
+    if (!on && !g_staticOn) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (on != g_staticOn) {
+        g_staticOn = on;
+        UE_LOGI("voice_chat: the radio key %s", on ? "is held in a jam: static here, nobody hears it" : "let go of the jam");
+        if (!on) g_playback.EndLocal(localSlot);
+        g_staticAt = now - kStaticAhead;
+    }
+    if (!on) return;
+    int64_t due = std::chrono::duration_cast<std::chrono::microseconds>(now - g_staticAt).count() * 48 / 1000;
+    if (due <= 0) return;
+    if (due > kStaticMaxSamples) {   // a long hitch: the backlog is not made up
+        due = kStaticMaxSamples;
+        g_staticAt = now;
+    } else {
+        g_staticAt += std::chrono::microseconds(due * 1000 / 48);
+    }
+    int16_t pcm[kStaticMaxSamples];
+    for (int64_t i = 0; i < due; ++i) {
+        g_noise ^= g_noise << 13, g_noise ^= g_noise >> 17, g_noise ^= g_noise << 5;   // xorshift, white
+        pcm[i] = static_cast<int16_t>(static_cast<int32_t>(g_noise) / 2147483648.0f * 0.05f * 32767.0f);
+    }
+    g_playback.PlayLocal(localSlot, pcm, static_cast<int>(due));
 }
 
 // Each said once the player stands in a world he can see: a joiner has a player long before the join's cover lifts, and a row
@@ -462,6 +509,17 @@ void Tick() {
         inbox[coop::net::kMaxPeers * coop::net::Session::kVoiceRingPerSlot];
     const int got = s->DrainVoiceFrames(inbox, static_cast<int>(coop::net::kMaxPeers) *
                                                    coop::net::Session::kVoiceRingPerSlot);
+    // A radio frame with audio from a player in another level is dropped ahead of everything: it loses its sender, and
+    // neither loop below takes it. A stop marker passes, so a burst heard before still ends.
+    for (int i = 0; i < got; ++i) {
+        auto& vm = inbox[i];
+        const bool radioAudio = (vm.frame.flags & coop::net::kVoiceFlagRadio) != 0 &&
+                                (vm.frame.flags & coop::net::kVoiceFlagStop) == 0 && vm.frame.opusLen != 0;
+        if (!radioAudio || vm.senderSlot < 0 || vm.senderSlot >= coop::net::kMaxPeers || !RadioApart(vm.senderSlot)) continue;
+        ++g_refusedApart[vm.senderSlot];
+        g_playback.DropHeld(vm.senderSlot);   // those before it would else play 100 ms on
+        vm.senderSlot = -1;
+    }
     bool speaks[coop::net::kMaxPeers] = {};
     for (int i = 0; i < got; ++i)
         if (inbox[i].senderSlot >= 0 && inbox[i].senderSlot < coop::net::kMaxPeers) speaks[inbox[i].senderSlot] = true;
@@ -475,6 +533,7 @@ void Tick() {
     }
     g_playback.TickDecode();
     coop::voice::engine_play::Tick(g_playback);
+    TickJamStatic(localSlot);
 
     // VoiceState edges (display-only; first connected tick sends the baseline).
     // voiceDisabled is part of the edge. It is constant inside this gate today, since Tick
@@ -523,6 +582,7 @@ void ReplayPeerStatesToSlot(int peerSlot) {
         s->SendReliableToSlot(peerSlot, coop::net::ReliableKind::VoiceState, &p, sizeof(p),
                               static_cast<uint8_t>(slot));
     }
+    coop::voice::jam::ReplayToSlot(peerSlot);   // whether or not the host's own voice is on
     // Our own current state too (the host is slot 0).
     if (g_started && g_enabled) {
         coop::net::VoiceStatePayload p{};
@@ -548,6 +608,7 @@ void OnDisconnect() {
     coop::voice_keys::SetKeys(0, 0, 0, 0);   // no key is judged with no session
     g_capture.Stop();
     g_playback.Stop();
+    g_staticOn = false;
     // A session's volumes end with it (Stop returns early when playback never ran, so it cannot be the place).
     for (int i = 0; i < coop::net::kMaxPeers; ++i) g_playback.SetSlotVolume(i, 1.0f);
     g_started = false;
@@ -600,6 +661,13 @@ bool Enabled() { return g_enabled && g_started; }
 bool HeardOnRadio(int slot) {
     return g_started && slot != coop::players::Registry::Get().LocalPeerId() && g_playback.IsOnRadio(slot);
 }
+bool RadioJammed() {
+    // With the reach rule off no frame is on the radio. With nobody connected the voice lines are hidden, and a static
+    // nothing explains is worse than silence.
+    auto* s = g_session.load(std::memory_order_acquire);
+    return g_started && s && s->connected() && g_capture.IsOnRadio() &&
+           (coop::voice::jam::Jammed() || coop::level_visit::CurrentLevel() != nullptr);
+}
 bool TalkKeyHeldWithoutMicrophone() {
     // With no device the capture has no thread to read the talk keys, so they are read here.
     return g_started && !g_captureOk && !g_capture.ActivationMode() && g_capture.TalkKeyHeld();
@@ -621,6 +689,7 @@ uint32_t Reopens() { return g_reopens.load(); }
 void SetSlotVolume(int slot, float v) { g_playback.SetSlotVolume(slot, v); }
 float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
 coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }
+uint64_t DrillRefusedApart(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers ? g_refusedApart[slot] : 0; }
 void DrillBurst(int frames, coop::voice::Burst kind) { g_capture.BurstFrames(frames, kind); }
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }
 void DrillCaptureReach(bool all) { g_capture.SetRadioReaches(all); }

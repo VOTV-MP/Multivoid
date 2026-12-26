@@ -2905,8 +2905,12 @@ msgid "Push to talk"
 msgstr "Нажми и говори"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
-msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. Если хост отключил настройку «Рация слышна всем», голос слышен как обычная речь. «Открытый микрофон»: вас слышно, когда вы говорите громче порога активации. Клавиши назначаются в настройках, кнопка «Binds»."
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
+msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. По рации вас слышат все на любом расстоянии, но во время события и в закулисье она заглушена. Если хост отключил настройку «Рация слышна всем», по рации вас слышно не дальше, чем обычный голос. «Открытый микрофон»: вас слышно, когда вы говорите громче порога активации. Клавиши назначаются в настройках, кнопка «Binds»."
+
+#: src/ui/voice_lines.cpp
+msgid "Radio interference"
+msgstr "Помехи в эфире"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"

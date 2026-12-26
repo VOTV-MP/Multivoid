@@ -11,6 +11,7 @@
 //   host_radio    the HOST speaks on the radio in a jam and the first client alone judges, one verdict: none of it played by the host's stop.
 // Reds: voice_radio_flag_off (radio, radio_far FAIL on the first frame), voice_radio_jam_off (radio_jam, host_radio), voice_jam_edge_off
 // (jam_ends, at the stop), voice_jam_drops_all (jam_proximity, at the stop).
+// The arms of a player's own jam, jam_notice and radio_away, are voice_engine_drill_jam.cpp's.
 
 #include "voice_engine_drill_detail.h"
 
@@ -90,6 +91,8 @@ void Go(Phase p, double now) {
     Info("radio phase %s", PhaseName(p));
 }
 
+}  // namespace
+
 int32_t GameCount() {
     int32_t n = 0;
     return AE::EnsureResolved() && AE::ReadCount(n) ? n : -1;
@@ -108,6 +111,8 @@ bool RunScrape() {
     void* const term = SC::LocalTerminal();
     return term && SC::RunCommand(term, L"debug scrape");   // the game's debug row; the lane accepts only this form (sat_console_table)
 }
+
+namespace {
 
 // What the judge reads at the go, to subtract from every later reading.
 Base Snapshot(coop::net::Session& session, int slot) {
@@ -400,16 +405,20 @@ void RadioInit() {
     g.inited = true;
     DM::Enable();
     g.base = DM::Count(kTag);
+    if (IsOwnJamArm()) JamInit();
 }
 
 // The host's tick of a radio arm.
 void RadioHostTick(coop::net::Session& session) {
-    if (HostArm()) HostSpeakTick(session);
+    if (IsOwnJamArm()) JamHostTick(session);
+    else if (HostArm()) HostSpeakTick(session);
     else ListenHostTick(session);
 }
 
-// The first client's tick of a radio arm: the speaker, or in host_radio the judge, which says the one verdict.
+// The first client's tick of a radio arm: the speaker, or in host_radio the judge, which says the one verdict. In
+// radio_away every client ticks it.
 void RadioClientTick(coop::net::Session& session) {
+    if (IsOwnJamArm()) return JamClientTick(session);
     const double now = NowMs();
     if (!HostArm()) {
         SpeakerStart(session, true);
@@ -453,6 +462,7 @@ void RadioReset() {
     RadioRestore();
     g = State{};
     sp = Speaker{};
+    JamReset();
 }
 
 }  // namespace coop::dev::voice_engine_drill::detail

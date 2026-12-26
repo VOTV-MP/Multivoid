@@ -124,8 +124,8 @@ MS_FLOAT(voice_volume, kVoice, L10N_MARK("Volume of other players"),
          0.0, 3.0, 2)
 MS_ENUM(voice_mode, kVoice, L10N_MARK("Talk mode"),
         L10N_MARK("Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any "
-                  "distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like "
-                  "a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."),
+                  "distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, "
+                  "it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."),
         OptionsTalkMode)
 MS_PICK(voice_mic_device, kVoice, L10N_MARK("Microphone"),
         L10N_MARK("The device your voice comes from."), OptionsMicrophones)

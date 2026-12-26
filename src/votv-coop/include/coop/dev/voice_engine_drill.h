@@ -12,7 +12,7 @@
 // behind it in the game's outdoor reverb. walls, walls_probe (a host alone): the walls rule, voice_engine_drill_walls.cpp.
 // The radio arms (radio, radio_far, radio_jam, jam_ends, jam_proximity, host_radio) are voice_engine_drill_radio.cpp's: the listener says
 // `voice-drill: go`, the speaker sends exactly 50 frames and the stop marker and says `voice-drill: burst sent`, the judge decides at the
-// stop marker or the first wrong frame.
+// stop marker or the first wrong frame. The arms of a player's own jam (jam_notice; radio_away, where nobody is muted) are _jam.cpp's.
 
 #pragma once
 

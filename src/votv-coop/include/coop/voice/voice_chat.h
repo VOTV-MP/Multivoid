@@ -61,7 +61,7 @@ void OnVoiceState(const coop::net::VoiceStatePayload& p, uint8_t senderSlot);
 // 250 ms clock with nothing written: a stated poll, 16 slots, only while an observer is set).
 void SetMicObserver(void (*fn)(int slot));
 
-// Host: replay known peer voice states to a late joiner.
+// Host: replay known peer voice states to a late joiner, and tell it whether the radios are jammed (coop/voice/jam).
 void ReplayPeerStatesToSlot(int peerSlot);
 
 void OnDisconnectSlot(int slot);
@@ -75,6 +75,9 @@ VoiceIcon LocalHudIcon();          // local priority chain
 bool  Enabled();
 // Another player is heard here over the radio now; false for the own slot and with voice not started.
 bool  HeardOnRadio(int slot);
+// The radio key is held and nobody hears it: the radios are jammed (coop/voice/jam), or this player is in another level.
+// This player then hears static. False with nobody connected.
+bool  RadioJammed();
 // Push-to-talk: a talk key is held and no microphone opened; false with voice not started.
 bool  TalkKeyHeldWithoutMicrophone();
 // The applied voice range (cm; 0 = unlimited): the session's, not a Resolve.
@@ -110,6 +113,8 @@ float SlotVolume(int slot);
 // DrillBurst: the capture sends exactly `frames` frames as if `kind`'s key were held, then the stop marker (the test tone's
 // capture); DrillBurstIdle is true once that stop marker is made.
 coop::voice::SlotCounts DrillCountsOf(int slot);
+// [dev] How many radio frames of `slot` were dropped here because its player and this one are in different levels.
+uint64_t DrillRefusedApart(int slot);
 void DrillBurst(int frames, coop::voice::Burst kind);
 bool DrillBurstIdle();
 // The devices reopen as on a machine with no microphone (true), or as they are (false).

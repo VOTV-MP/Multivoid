@@ -51,7 +51,7 @@ constexpr int kMaxRows = coop::players::kMaxPeers;         // every other player
 static_assert(kMaxRows <= 32, "Key::radio holds a bit per slot");
 
 // The player's own line, none while there is nothing to say about his voice.
-enum class Own : uint8_t { None, Muted, NoMic, ServerMuted, Whisper, Radio, Talk };
+enum class Own : uint8_t { None, Muted, NoMic, ServerMuted, Whisper, Jammed, Radio, Talk };
 
 // What a look reduces the voice to. The screen is written only when it changes.
 struct Key {
@@ -182,6 +182,7 @@ const char* OwnText(Own own) {
         case Own::NoMic:   return l10n::T("No microphone");
         case Own::ServerMuted: return l10n::T("You are muted: nobody hears you");
         case Own::Whisper: return l10n::T("You (whisper)");
+        case Own::Jammed:  return l10n::T("Radio interference");
         case Own::Radio:   return l10n::T("You (radio)");
         case Own::Talk:    return l10n::T("You");
         case Own::None:    break;
@@ -193,7 +194,8 @@ VI::Icon OwnIcon(Own own) {
     switch (own) {
         case Own::Muted:
         case Own::NoMic:
-        case Own::ServerMuted: return VI::Icon::Muted;
+        case Own::ServerMuted:
+        case Own::Jammed:      return VI::Icon::Muted;   // nobody hears the player
         case Own::Radio:       return VI::Icon::Radio;
         default:               return VI::Icon::Talking;
     }
@@ -242,7 +244,7 @@ Own OwnNow() {
     Own talking = Own::None;
     switch (VC::LocalHudIcon()) {
         case VC::VoiceIcon::Whispering: talking = Own::Whisper; break;
-        case VC::VoiceIcon::Radio:      talking = Own::Radio; break;
+        case VC::VoiceIcon::Radio:      talking = VC::RadioJammed() ? Own::Jammed : Own::Radio; break;
         case VC::VoiceIcon::Talking:    talking = Own::Talk; break;
         default:                        return Own::None;
     }
@@ -253,8 +255,8 @@ Own OwnNow() {
 // [dev] The red arm of coop/dev/voice_lines_drill: a line a voice raised stays after the voice stops. Read once.
 Own RedKept(Own now, Own before) {
     static const bool red = CF::ResolveEnum(::coop::config_registry::rows::voice_lines_drill) == "red";
-    const bool voice =
-        before == Own::Talk || before == Own::Whisper || before == Own::Radio || before == Own::ServerMuted;
+    const bool voice = before == Own::Talk || before == Own::Whisper || before == Own::Radio || before == Own::Jammed ||
+                       before == Own::ServerMuted;
     return red && now == Own::None && voice ? before : now;
 }
 

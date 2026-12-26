@@ -13,12 +13,12 @@ namespace coop::net { class Session; }
 namespace coop::dev::voice_engine_drill::detail {
 
 enum class Arm : uint8_t { Off, Near, Latency, Far, Return, Mute, Switch, Camcorder, RadioIndoor, Echo, Walls, WallsProbe,
-                           Radio, RadioFar, RadioJam, JamEnds, JamProximity, HostRadio };
+                           Radio, RadioFar, RadioJam, JamEnds, JamProximity, HostRadio, JamNotice, RadioAway };
 Arm ArmOf();
 const char* ArmName();
 inline bool IsRadioArm() { return ArmOf() >= Arm::Radio; }
 
-constexpr int kSpeakerSlot = 1;   // the first client speaks; later clients are bystanders
+constexpr int kSpeakerSlot = 1;   // the first client speaks; later clients are bystanders (but in radio_away all speak)
 constexpr int kRadioBurst = 50;   // the radio arms' burst: exactly this many frames, then the stop marker
 
 // The tone the speaker sends and the host reads (the voice_engine_tone_hz row, 3000 in every arm's args). The two peers each resolve the
@@ -78,6 +78,18 @@ void RadioHostTick(coop::net::Session& session);
 void RadioClientTick(coop::net::Session& session);
 void RadioRestore();
 void RadioReset();
+// The host's event of the jam arms: fired, the game's own count of it (-1 unread), and the console line that ends it.
+bool FireKnocker();
+int32_t GameCount();
+bool RunScrape();
+
+// ---- the arms of a player's own jam (voice_engine_drill_jam.cpp), entered from the radio arms' calls above ----
+
+inline bool IsOwnJamArm() { return ArmOf() == Arm::JamNotice || ArmOf() == Arm::RadioAway; }
+void JamInit();
+void JamHostTick(coop::net::Session& session);
+void JamClientTick(coop::net::Session& session);
+void JamReset();
 
 // ---- the radio_indoor arm (voice_engine_drill_indoor.cpp) ----
 

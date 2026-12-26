@@ -14,6 +14,7 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/world/email_sync.h"
 #include "coop/world/decal_inbox.h"
+#include "coop/voice/jam.h"  // HOST->CLIENT whether the radios are jammed
 #include "coop/voice/voice_chat.h"
 #include "coop/interactables/drone_sync.h"
 #include "coop/interactables/grime_decal_wire.h"  // the grime decal wire's receive boundary
@@ -592,6 +593,23 @@ bool HandleStateEvent(net::Session& session,
                 ? static_cast<uint8_t>(msg.senderPeerSlot)
                 : static_cast<uint8_t>(0xFF);
         coop::voice_chat::OnVoiceState(vp, slot);
+        break;
+    }
+    case net::ReliableKind::RadioJam: {
+        // HOST->CLIENT: whether the host's game runs an event, which jams the radios. Host authored: the host's receive
+        // edge refuses a client's copy (client_authorship.h) and the host relays none. coop::voice::jam.
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 || msg.payloadLen != sizeof(net::RadioJamPayload)) {
+            UE_LOGW("event_feed: RadioJam dropped (sender slot %d, %zu bytes)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::RadioJamPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.jammed > 1 || p._pad[0] != 0 || p._pad[1] != 0 || p._pad[2] != 0) {
+            UE_LOGW("event_feed: RadioJam jammed=%u or its padding out of range -- dropping", static_cast<unsigned>(p.jammed));
+            break;
+        }
+        coop::voice::jam::OnHostWord(p.jammed != 0);
         break;
     }
     // The client-to-host requests (the kerfur convert and command, the grab and

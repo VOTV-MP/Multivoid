@@ -1891,6 +1891,10 @@ enum class ReliableKind : uint16_t {
     // refused. The host runs its own function and the parts it moves cross on the driven-prop stream. Queued per sender
     // at a bounded rate. Never relayed; not pre-world. Late join: none, a request is an act. PcPartsResetIntentPayload.
     PcPartsResetIntent = 630,
+    // HOST->CLIENTS: whether the host's game runs an event, which jams the radios (coop/voice/jam). Sent where the host's
+    // count crosses zero, both ways, and to one client at its world-ready, jammed or not. Host authored: a client's copy is
+    // refused at the host's receive edge; never relayed; not pre-world. RadioJamPayload.
+    RadioJam = 640,
 };
 
 #pragma pack(push, 1)
@@ -2269,7 +2273,7 @@ static_assert(sizeof(DeskCursorPosePacket) == 28, "DeskCursorPosePacket must be 
 // One 20 ms Opus frame (MsgType::VoiceFrame). The datagram carries 8 + opusLen bytes. seq is the
 // per-sender voice sequence the jitter buffer orders by. A stop marker (flag bit 1, opusLen 0)
 // ends a burst: the receiver flushes and resets its decoder. Whisper (bit 0) halves the
-// attenuation radius. Radio (bit 2) is heard by every player at one level, with no distance or pan, and over static. The
+// attenuation radius. Radio (bit 2) is heard by every player in the speaker's level, all alike, with no distance or pan, over static. The
 // host clears it, sent or relayed, while the server rule voice.radio_reach_all is off, so the frame is a normal voice, and
 // drops a frame that carries it while its game runs an event (coop/net/radio_relay); a stop marker carries no radio bit and
 // always passes. The speaker is the header's senderSlot.
@@ -2301,6 +2305,13 @@ struct VoiceStatePayload {
     uint8_t _pad[2];
 };
 static_assert(sizeof(VoiceStatePayload) == 4, "VoiceStatePayload must be 4 bytes");
+
+// The radios' jam (ReliableKind::RadioJam).
+struct RadioJamPayload {
+    uint8_t jammed;         // 1 = the host's game runs an event, 0 = it does not
+    uint8_t _pad[3];
+};
+static_assert(sizeof(RadioJamPayload) == 4, "RadioJamPayload must be 4 bytes");
 
 // A wall-attach component's stick or unstick (PropStickState): the prop by key (eid as fallback)
 // and which field the Blueprint set (bit 0 frozen, bit 1 static), or 0 for an unstick. A stick

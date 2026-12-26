@@ -88,6 +88,14 @@ public:
     // [dev] The voice engine drill's counts of `slot`'s voice. Game thread.
     SlotCounts CountsOf(int slot) const;
 
+    // Game thread: the frames of `slot` that still wait for their order are not to be played.
+    void DropHeld(int slot);
+
+    // Game thread: sound of this machine's own making on `slot`'s channel, heard as radio (voice_chat's jam static, on the
+    // player's own channel). EndLocal ends the channel's engine voice; the device's rings run dry by themselves.
+    void PlayLocal(int slot, const int16_t* samples, int count);
+    void EndLocal(int slot);
+
     // Live-tunable.
     void SetMasterVolume(float v) { masterVolume_.store(v, std::memory_order_relaxed); }
     float MasterVolume() const { return masterVolume_.load(std::memory_order_relaxed); }
