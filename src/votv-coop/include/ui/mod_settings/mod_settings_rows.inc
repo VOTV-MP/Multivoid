@@ -16,7 +16,7 @@
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
-        L10N_MARK("The name other players see. Up to 20 characters. Applies when you next join or host."),
+        L10N_MARK("The name other players see. Up to 20 characters."),
         L10N_MARK_C("field hint", "your name"))
 MS_SKIN(player_skin, kProfile, L10N_MARK("Skin"),
         L10N_MARK("How you look. Players who don't have a skin mod see your backup skin."),

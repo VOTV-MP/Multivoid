@@ -103,4 +103,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/kerfur_colour_drill_strike.cpp
     src/coop/dev/kerfur_colour_drill_alone.cpp
     src/coop/dev/skin_muffle_drill.cpp
+    src/coop/dev/rename_drill.cpp
 )

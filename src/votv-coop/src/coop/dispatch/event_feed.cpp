@@ -441,6 +441,11 @@ void Update(net::Session& session, void* localPlayer) {
             coop::player_handshake::HandleNickColorChange(session, msg);
             break;
         }
+        case net::ReliableKind::NickChange: {
+            // A client's new name; the host gives it out and answers on the roster row, paced as the skin.
+            coop::player_handshake::HandleNickChange(session, msg);
+            break;
+        }
         case net::ReliableKind::HandItem: {
             // The hotbar hand-item display state; the host re-sends a change at the lane's pace
             // (PayOwed pays what is owed) and TickMirrors applies.

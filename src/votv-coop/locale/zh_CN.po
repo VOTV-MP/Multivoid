@@ -245,6 +245,11 @@ msgstr "%1$s 睡着了——所有人都睡着后，时间才会加速"
 msgid "%1$s is connecting to the game..."
 msgstr "%1$s 正在连接游戏……"
 
+#: src/coop/session/player_handshake_prefs.cpp
+#, c-format
+msgid "%1$s is now known as %2$s"
+msgstr "%1$s 现在叫 %2$s"
+
 #: src/ui/settings_check_dialog.cpp
 #, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
@@ -4500,8 +4505,8 @@ msgid "The name and this mark are written into the file."
 msgstr "名称和此标记会写入文件。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
-msgstr "其他玩家看到的名字。最多 20 个字符。下次加入或创建游戏时生效。"
+msgid "The name other players see. Up to 20 characters."
+msgstr "其他玩家看到的名字。最多 20 个字符。"
 
 #: src/ui/data_place_window.cpp
 msgid "The new folder is used from the next start of the game."

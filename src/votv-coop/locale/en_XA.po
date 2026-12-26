@@ -199,6 +199,10 @@ msgid "%1$s is connecting to the game..."
 msgstr "[[%1$s is connecting to the game...]]"
 
 #, c-format
+msgid "%1$s is now known as %2$s"
+msgstr "[[%1$s is now known as %2$s]]"
+
+#, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
 msgstr "[[%1$s is set to '%2$s', which it does not accept. The default is in use.]]"
 
@@ -3458,8 +3462,8 @@ msgstr "[[The more players, the slower everyone gets hungry: 0.74 of the usual s
 msgid "The name and this mark are written into the file."
 msgstr "[[The name and this mark are written into the file.]]"
 
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
-msgstr "[[The name other players see. Up to 20 characters. Applies when you next join or host.]]"
+msgid "The name other players see. Up to 20 characters."
+msgstr "[[The name other players see. Up to 20 characters.]]"
 
 msgid "The new folder is used from the next start of the game."
 msgstr "[[The new folder is used from the next start of the game.]]"

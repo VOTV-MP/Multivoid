@@ -100,6 +100,17 @@ void AnnounceLocalNickColor(coop::net::Session& session, uint32_t packed);
 bool HandleNickColorChange(coop::net::Session& session,
                            const coop::net::Session::ReliableMessage& msg);
 
+// The `net.nick` row changed while a session runs: the name is changed for everyone now. The host gives its own name out
+// itself; a client asks with a NickChange and shows its new name when its roster row brings it, so a row that was already on
+// the way cannot put the old one back. Install keeps the session and subscribes the row once. Game thread.
+void InstallNickRow(coop::net::Session* session);
+
+// Handle a delivered NickChange ([u8 slot][u8 len][name]). Host: checked, the sender must match the slot and have joined,
+// then the name is sanitized, given out by the arbiter, stored on the ledger row and sent at the skin's pace, the newest
+// kept past it (TickPrefs). A refused one is answered with the sender's row. A client takes none. True when recognised.
+bool HandleNickChange(coop::net::Session& session,
+                      const coop::net::Session::ReliableMessage& msg);
+
 // Reset the per-slot caches; called from event_feed's session start, so a stop and start in one
 // process sees clean state.
 void Reset();
@@ -121,18 +132,18 @@ void BuildJoinPayload(uint32_t selfEid, std::vector<uint8_t>& out);
 // occupant. The hostile drill's repeat_join arm reads it. Game thread.
 uint32_t JoinsAnswered(int slot);
 
-// Host: the SkinChange, NameplateChange or NickColorChange values applied for `slot`'s occupant (stored and
+// Host: the SkinChange, NameplateChange, NickColorChange or NickChange values applied for `slot`'s occupant (stored and
 // re-sent); cleared with the occupant. The hostile drill's keep_latest arm reads it. Game thread.
 uint32_t PrefApplies(int slot, net::ReliableKind kind);
 
-// Host: the SkinChange, NameplateChange or NickColorChange packets of `slot`'s occupant refused (a size, a slot, a flag,
+// Host: the SkinChange, NameplateChange, NickColorChange or NickChange packets of `slot`'s occupant refused (a size, a slot, a flag,
 // a name length, a name, a slot not its own), and the answers sent it with the host's value; cleared with the occupant.
 // The hostile drill's prefs_malformed arm reads them. Game thread.
 uint32_t PrefRefusals(int slot, net::ReliableKind kind);
 uint32_t PrefAnswers(int slot, net::ReliableKind kind);
 
 // Each tick after the roster reconcile and before the drain (event_feed::Update): the display prefs' refusal log
-// is flushed, and on the host a client's newest skin, nameplate or nick colour change that arrived past its budget
+// is flushed, and on the host a client's newest skin, nameplate, nick colour or name change that arrived past its budget
 // is applied once the budget allows it. Game thread.
 void TickPrefs(net::Session& session);
 

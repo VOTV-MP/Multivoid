@@ -99,6 +99,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::NameplateChange:
     case ReliableKind::AlarmState:
     case ReliableKind::NickColorChange:
+    case ReliableKind::NickChange:
     case ReliableKind::HandItem:
     case ReliableKind::PropDropIntent:
     case ReliableKind::RoachConsumed:

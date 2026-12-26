@@ -243,6 +243,11 @@ msgstr ""
 msgid "%1$s is connecting to the game..."
 msgstr ""
 
+#: src/coop/session/player_handshake_prefs.cpp
+#, c-format
+msgid "%1$s is now known as %2$s"
+msgstr ""
+
 #: src/ui/settings_check_dialog.cpp
 #, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
@@ -4493,7 +4498,7 @@ msgid "The name and this mark are written into the file."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
+msgid "The name other players see. Up to 20 characters."
 msgstr ""
 
 #: src/ui/data_place_window.cpp

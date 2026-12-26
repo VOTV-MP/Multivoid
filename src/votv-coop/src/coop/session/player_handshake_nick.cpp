@@ -11,13 +11,16 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/player/nickname_arbiter.h"
+#include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/drawn_set.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -37,6 +40,19 @@ std::wstring g_requestedNick = g_localNick;
 // this bit is the only evidence that our own rules edited what the person asked for.
 // AdoptCanonicalNickname needs it to decide whether a host-assigned suffix may persist.
 bool g_requestWasAltered = false;
+
+std::atomic<net::Session*> g_nickSession{nullptr};  // the session a changed `net.nick` row is told to
+
+// What the person asks to be called, with the bit above.
+void Request(const std::wstring& nick) {
+    g_requestedNick = SanitizeNickname(nick);
+    // Did our own rules alter the request? Recorded here, the only moment the raw string exists:
+    // the store is already sanitised, so every later reader is blind to whatever was removed, and
+    // the undrawn-letter scan in AdoptCanonicalNickname reads this same store. One bit is kept rather
+    // than a second raw store that would need its own sanitisation at every use. Composing is no
+    // alteration: it is the same name stored whole, so a number it earns is kept.
+    g_requestWasAltered = (g_requestedNick != coop::text::ComposeNfc(nick));
+}
 
 }  // namespace
 
@@ -151,14 +167,8 @@ void SetLocalNickname(const std::wstring& nick) {
     // Both stores: this is a fresh request, and until a host arbitrates it the requested name is
     // the displayed one. Splitting them here is what lets a host rename us without the next
     // session re-asking for the suffix.
-    g_requestedNick = SanitizeNickname(nick);
+    Request(nick);
     g_localNick = g_requestedNick;
-    // Did our own rules alter the request? Recorded here, the only moment the raw string exists:
-    // the store is already sanitised, so every later reader is blind to whatever was removed, and
-    // the undrawn-letter scan in AdoptCanonicalNickname reads this same store. One bit is kept rather
-    // than a second raw store that would need its own sanitisation at every use. Composing is no
-    // alteration: it is the same name stored whole, so a number it earns is kept.
-    g_requestWasAltered = (g_requestedNick != coop::text::ComposeNfc(nick));
 }
 
 void AdoptCanonicalNickname(const std::wstring& canonical) {
@@ -209,6 +219,42 @@ void AdoptCanonicalNickname(const std::wstring& canonical) {
     coop::config::SetValue(coop::config_registry::rows::net_nick, nickUtf8.c_str());
     UE_LOGI("nick: host renamed us '%s' -> '%s' (kept: written to multivoid.ini)",
             ue_wrap::log::Name(asked).c_str(), ue_wrap::log::Name(canonical).c_str());
+}
+
+namespace {
+
+// The host's own new name, given out as any other. A number it takes because a guest holds the name is shown and not kept
+// in the ini: the next time this player hosts there is no guest before it.
+void RenameHost(net::Session& session) {
+    const std::wstring was = g_localNick;
+    g_localNick = coop::nickname_arbiter::Assign(0, g_requestedNick);
+    if (g_localNick == was) return;
+    coop::roster_ledger::SetNick(0, g_localNick);
+    SayRenamed(was, g_localNick);
+    AssertRosterRow(session, 0);
+}
+
+// The `net.nick` row changed: the Settings field, or the host's assignment kept by AdoptCanonicalNickname, which is the name
+// already asked for and ends at the compare. With no session the next one starts under it.
+void OnNickRowChanged() {
+    UE_ASSERT_GAME_THREAD("OnNickRowChanged");
+    // [dev] The rename drill's red: the name waits for the next join, as it did before.
+    static const bool red = coop::config::ResolveFlag(coop::config_registry::rows::nick_live_off);
+    net::Session* const session = g_nickSession.load(std::memory_order_acquire);
+    if (red || !session || !session->running()) return;
+    const std::string text = coop::config::ResolveString(coop::config_registry::rows::net_nick);
+    const std::wstring typed = coop::text::FromUtf8Lossy(text.data(), text.size());
+    if (typed.empty() || SanitizeNickname(typed) == g_requestedNick) return;
+    Request(typed);
+    if (session->role() == net::Role::Host) RenameHost(*session);
+    else AskNickOfHost(*session, g_requestedNick);
+}
+
+}  // namespace
+
+void InstallNickRow(net::Session* session) {
+    g_nickSession.store(session, std::memory_order_release);
+    coop::config::Subscribe(coop::config_registry::rows::net_nick, &OnNickRowChanged);
 }
 
 const std::wstring& LocalNickname() { return g_localNick; }

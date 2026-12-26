@@ -160,6 +160,10 @@ bool RunBuilderRoundTripSelftest() {
                 const std::vector<uint8_t> p = BuildNameplateChangePayload(slot, visible);
                 t.Expect(pw::CheckNameplate(p.data(), p.size()) == nullptr, "NameplateChange builder passes CheckNameplate");
             }
+            for (const std::wstring& name : {std::wstring(L"Ann"), std::wstring(kNickMaxChars, L'\x65E5'), std::wstring(200, L'n')}) {
+                const std::vector<uint8_t> p = BuildNickChangePayload(slot, name);
+                t.Expect(pw::CheckNick(p.data(), p.size()) == nullptr, "NickChange builder passes CheckNick");
+            }
             for (const uint32_t packed : colors) {
                 const std::vector<uint8_t> p = BuildNickColorChangePayload(slot, packed);
                 t.Expect(pw::CheckNickColor(p.data(), p.size()) == nullptr, "NickColorChange builder passes CheckNickColor");
