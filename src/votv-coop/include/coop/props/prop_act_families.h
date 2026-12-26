@@ -117,6 +117,10 @@ struct Family {
     // something the answer settles (a coin in the hand, destroyed when granted and kept when refused). Not called for an ask whose
     // wait ran out or a wanted-state ask superseded: no answer reached it.
     void (*onReply)(uint32_t eid, const Verb& verb, bool granted) = nullptr;
+    // HOST: the asker's hand is noted as the request ARRIVES (its owed state applied first) and stays with it in the queue, for the
+    // judge to read by prop_act_host::HandAtArrival: a client that lets the item go behind its ask empties the hand before the
+    // queue is served.
+    bool notesHand = false;
     // HOST apply HostRun: the two bytes the family puts in its grant (PropActReplyPayload::detail and ::count), read right after
     // applyHostRun ran for `slot`; a refusal carries zeros. Null: zeros.
     void (*replyBytes)(uint8_t slot, uint8_t& detail, uint8_t& count) = nullptr;

@@ -222,6 +222,14 @@ std::wstring HeldClass(uint8_t slot);
 // the name is unset. A host judges a carried record's name against it. Game thread only.
 std::wstring HeldName(uint8_t slot);
 
+// What `slot`'s hand holds at one moment, for a judge that decides later: the class, the name and the hold's
+// number (HoldGeneration). An empty class is an empty hand. Game thread only.
+struct HoldSeen {
+    std::wstring cls, name;
+    uint32_t gen = 0;
+};
+HoldSeen SeeHold(uint8_t slot);
+
 // Host, each tick after the roster reconcile and before the drain (event_feed::Update): a client's newest hand state
 // that arrived past its budget is applied once the budget allows it. Game thread only.
 void PayOwed(coop::net::Session& session);

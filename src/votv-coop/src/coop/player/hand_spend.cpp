@@ -50,6 +50,20 @@ uint32_t Left(uint8_t slot, uint32_t uses) {
     return sp.uses >= uses ? 0u : uses - sp.uses;
 }
 
+uint32_t LeftOf(uint8_t slot, uint32_t gen, uint32_t uses) {
+    const Spent& sp = g_spent[slot];
+    if (gen != sp.gen) return static_cast<int32_t>(gen - sp.gen) > 0 ? uses : 0u;
+    return sp.uses >= uses ? 0u : uses - sp.uses;
+}
+
+bool SpendOf(uint8_t slot, uint32_t gen, uint32_t uses) {
+    if (!NoLatch() && LeftOf(slot, gen, uses) == 0) return false;
+    Spent& sp = g_spent[slot];
+    if (gen != sp.gen) sp = Spent{gen, 0};
+    ++sp.uses;
+    return true;
+}
+
 bool SpendA(uint8_t slot, const wchar_t* base, UsesOf usesOf, bool& unread) {
     unread = false;
     if (!Unchecked() && !coop::hand_item::LastHeldClassIsA(slot, base)) return false;

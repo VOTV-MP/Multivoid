@@ -8,6 +8,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_host.h"
@@ -18,6 +19,7 @@ namespace coop::prop_act_host::detail {
 
 struct Queued {
     coop::net::PropActRequestPayload req;
+    coop::hand_item::HoldSeen hand;   // the asker's hand as the request arrived, for a family with `notesHand`
 };
 
 constexpr int kWaitCauses = static_cast<int>(WaitCause::kCount);

@@ -31,6 +31,12 @@ bool Spend(uint8_t slot, const wchar_t* cls, uint32_t uses);
 // office tape's) reads it before and after its Spend. A hold announced after the last spend starts over at `uses`. Game thread, host.
 uint32_t Left(uint8_t slot, uint32_t uses);
 
+// Left and Spend for the hold numbered `gen` that a judge saw earlier (hand_item::SeeHold), whatever the hand holds since: a
+// client that lets its item go with its ask is judged and charged for that hold. A hold older than the last one spent has
+// none left. Game thread, host.
+uint32_t LeftOf(uint8_t slot, uint32_t gen, uint32_t uses);
+bool SpendOf(uint8_t slot, uint32_t gen, uint32_t uses);
+
 // The uses a held class gives its item, by the class's name; false when they do not read.
 using UsesOf = bool (*)(const std::wstring& cls, uint32_t& uses);
 

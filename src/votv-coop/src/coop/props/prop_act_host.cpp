@@ -8,6 +8,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/prop_act_destroyed.h"
@@ -347,10 +348,15 @@ bool HostRunSeamsStand(uint8_t slot) {
     return false;
 }
 
+// The hand noted with the request a family is judging now.
+const coop::hand_item::HoldSeen* g_handAtArrival = nullptr;
+
 // A registered family's own conditions, judged after the live, hold and reach steps; the term that refused it is tallied.
 bool RegisteredFits(const coop::prop_act_families::Family& fam, uint8_t slot, const Queued& q, void* actor) {
     if (fam.apply == coop::prop_act_families::Apply::HostRun && !HostRunSeamsStand(slot)) return false;
+    g_handAtArrival = &q.hand;
     const std::optional<Tally> why = fam.judge(*g_session, slot, q.req, actor);
+    g_handAtArrival = nullptr;
     g_fitWait = why && *why == Tally::FitFamilyWait;
     if (why && !g_fitWait) ++g_tally[static_cast<int>(*why)];
     g_fitBudget = why && *why == Tally::FitFamilyBudget;
@@ -542,8 +548,17 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
     }
     Queued q;
     q.req = p;
+    if (fam && fam->notesHand) {
+        coop::hand_item::ApplyOwedNow(*g_session, senderSlot);
+        q.hand = coop::hand_item::SeeHold(senderSlot);
+    }
     sl.queue.Push(std::move(q), cap);   // room was checked above
     sl.maxDepth = std::max<uint32_t>(sl.maxDepth, static_cast<uint32_t>(sl.queue.size()));
+}
+
+const coop::hand_item::HoldSeen& HandAtArrival() {
+    static const coop::hand_item::HoldSeen kEmpty;
+    return g_handAtArrival ? *g_handAtArrival : kEmpty;
 }
 
 // MTA releases a departed ped's vehicle in the element's destructor (CPed.cpp:92-127); the roster's departure is the

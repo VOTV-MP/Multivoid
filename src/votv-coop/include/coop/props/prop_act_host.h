@@ -12,6 +12,7 @@
 
 #include "coop/element/intent_authority.h"
 #include "coop/net/protocol.h"
+#include "coop/player/hand_item.h"
 
 #include <cstdint>
 #include <optional>
@@ -25,6 +26,8 @@ void Tick();                                      // serves every slot's queue; 
 void OnDisconnect();                              // the session ended: tallies, refusals and reservations cleared
 void OnPeerGone(uint8_t slot);                    // the DisconnectSlot fan-out; host only, self-gated
 void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot);
+// What the asker held when the request being judged arrived; inside the judge of a family with `notesHand`, else an empty hand.
+const coop::hand_item::HoldSeen& HandAtArrival();
 void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot);
 void NoteBadSender();                             // the dispatcher saw a sender outside 1..kMaxPeers-1
 void NoteShortPayload(uint8_t senderSlot);        // the dispatcher saw a payload of the wrong length

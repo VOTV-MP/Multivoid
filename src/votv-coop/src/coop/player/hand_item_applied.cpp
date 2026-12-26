@@ -250,4 +250,6 @@ std::wstring HeldName(uint8_t slot) {
     return h.has ? h.name : std::wstring();
 }
 
+HoldSeen SeeHold(uint8_t slot) { return HoldSeen{HeldClass(slot), HeldName(slot), HoldGeneration(slot)}; }
+
 }  // namespace coop::hand_item
