@@ -67,6 +67,7 @@
 #include "coop/save/save_guard.h"
 #include "coop/server_profile/server_profile.h"
 #include "coop/session/boot_selftests.h"
+#include "coop/skin_file/skin_file.h"
 #include "coop/world/explosion_recipe.h"
 
 namespace harness::session_selftests {
@@ -252,6 +253,9 @@ void RunAll() {
     // a file an older build wrote.
     coop::inventory_wire::RunSelftest();
     coop::player_profile_stream::RunSelftest();
+    // And the skin file: a rule of its check read wrong passes a stranger's bytes to the engine, and a writer one byte off
+    // gives the engine a package it cannot load; no honest run sends either.
+    coop::skin_file::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }

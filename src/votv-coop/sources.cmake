@@ -44,6 +44,10 @@ set(VOTVCOOP_SOURCES
     src/coop/player/skin_shown.cpp
     src/coop/player/skin_shown_selftest.cpp
     src/coop/player/local_body.cpp
+    src/coop/skin_file/skin_body.cpp
+    src/coop/skin_file/skin_file.cpp
+    src/coop/skin_file/skin_file_build.cpp
+    src/coop/skin_file/skin_file_selftest.cpp
     src/coop/requester_feedback/requester_feedback.cpp
     src/coop/save/save_block.cpp
     src/coop/save/save_button_disable.cpp
