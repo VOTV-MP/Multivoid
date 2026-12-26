@@ -128,6 +128,8 @@ HostVerdict RelayTick(const HostWalk& w, const HI::Tally& t) {
 // that reads the edge's count decides.
 HostVerdict AloneTick(const HI::Tally& t, uint64_t now, uint64_t waitedSinceMs) {
     if (t.worldReadyNoIntent == 0) {
+        if (std::string early; HostStartFailed(early))
+            return Say(HostEnd::Fail, "a failed notice came before the world was ready: %s", early.c_str());
         if (now - waitedSinceMs >= kWorldBoundMs)
             return Say(HostEnd::Invalid, "no world became ready after the drop within the bound");
         return {};
@@ -164,7 +166,7 @@ HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t n
     WatchWorld(frame, now, summary);   // the world kinds still logged
     if (ExpectAlone() && !coop::config::ResolveFlag(::coop::config_registry::rows::hs_bind_red))
         return Say(HostEnd::Invalid, "the alone arm needs hs_bind_red");
-    // A drop is judged first: an expected drop (the forced early return, the version panel's Back) tells the player why with a
+    // A drop is judged first: an expected drop (the forced early return, the version panel's Back) tells the player with a
     // "Could not start" notice of its own, which is that drop's line, not a failed start.
     if (t.dropped > 0) {
         const char* const why = HI::LastDropWhy();

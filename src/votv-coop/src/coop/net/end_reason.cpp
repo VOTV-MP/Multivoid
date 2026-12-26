@@ -298,7 +298,7 @@ bool RunSelftest() {
         check(ReadUdpPortDetail(UdpPortDetail(1, false, ""), port, copy, program) && port == 1 && !copy && program.empty(),
               "a nameless holder's port reads back", "MV-J39");
         check(!ReadUdpPortDetail("udp_port=", port, copy, program) && !ReadUdpPortDetail("udp_port=5x", port, copy, program) &&
-                  !ReadUdpPortDetail("UDP port 5 could not be opened", port, copy, program) && port == 1,
+                  !ReadUdpPortDetail(std::string(kUdpPortShutDetail) + "5", port, copy, program) && port == 1,
               "another cause's detail is not read as a held port", "MV-J39");
     }
     check(FromTransportEnd(k_ESteamNetConnectionEnd_App_Generic) == EndReason::HostClosed,

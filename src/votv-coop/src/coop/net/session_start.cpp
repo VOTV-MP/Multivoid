@@ -321,7 +321,7 @@ bool Session::StartLanDirect(Refusal* why) {
         if (hListen == k_HSteamListenSocket_Invalid) {
             UE_LOGE("net: CreateListenSocketIP(port=%u) failed", cfg_.port);
             // A port Windows will not open, a range it has reserved among them: the player is told which port.
-            if (why) why->detail = "UDP port " + std::to_string(cfg_.port) + " could not be opened";
+            if (why) why->detail = kUdpPortShutDetail + std::to_string(cfg_.port);
             return false;
         }
         hListen_.store(hListen);

@@ -1113,23 +1113,24 @@ msgstr "[[Could not send the identity proof to the host.]]"
 msgid "Could not spawn that item."
 msgstr "[[Could not spawn that item.]]"
 
+msgid "Could not start multiplayer because of an error in the mod. Please report it: Settings > Multiplayer: Help > Report a bug."
+msgstr "[[Could not start multiplayer because of an error in the mod. Please report it: Settings > Multiplayer: Help > Report a bug.]]"
+
 #, c-format
 msgid "Could not start multiplayer: %s"
 msgstr "[[Could not start multiplayer: %s]]"
-
-#, c-format
-msgid "Could not start multiplayer: [%1$s] %2$s"
-msgstr "[[Could not start multiplayer: [%1$s] %2$s]]"
-
-#, c-format
-msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
-msgstr "[[Could not start multiplayer: [%1$s] %2$s (%3$s)]]"
 
 msgid "Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save."
 msgstr "[[Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save.]]"
 
 msgid "Could not start multiplayer: another host action is still running."
 msgstr "[[Could not start multiplayer: another host action is still running.]]"
+
+msgid "Could not start multiplayer: the game did not start loading this save. Try again; if that does not help, restart the game."
+msgstr "[[Could not start multiplayer: the game did not start loading this save. Try again; if that does not help, restart the game.]]"
+
+msgid "Could not start multiplayer: the network part did not start. Try again; if that does not help, restart the game."
+msgstr "[[Could not start multiplayer: the network part did not start. Try again; if that does not help, restart the game.]]"
 
 msgid "Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection."
 msgstr "[[Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection.]]"
@@ -3607,6 +3608,14 @@ msgstr "[[Who spawned what, added points or started an event. The host gets thes
 
 msgid "Why something you did was refused, and what you need to know. These always show."
 msgstr "[[Why something you did was refused, and what you need to know. These always show.]]"
+
+#, c-format
+msgid ""
+"Windows did not let the game open UDP port %s.\n"
+"Change the port in Settings > Multiplayer: Hosting."
+msgstr ""
+"[[Windows did not let the game open UDP port %s.\n"
+"Change the port in Settings > Multiplayer: Hosting.]]"
 
 msgid "With stats"
 msgstr "[[With stats]]"

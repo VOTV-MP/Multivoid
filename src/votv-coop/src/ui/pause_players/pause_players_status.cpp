@@ -30,6 +30,7 @@
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/engine/widget_state.h"
+#include "ue_wrap/engine/widget_values.h"
 
 #include <cstdio>
 #include <optional>
@@ -53,6 +54,7 @@ constexpr float kPassMaxW = 170.f;   // a long password shown wraps here, so its
 // A password of more characters than this is cut on the line, so it keeps to three wrapped lines and the page's lines stay
 // in its frame; Copy gives it whole and the window's box holds it.
 constexpr size_t kPassShownMax = 48;
+constexpr float kMessageWrapPx = 450.f;   // the join code's sentence; the rest of the panel's width is Retry's
 
 JoinCodeView g_view;                // the stored code state; cleared at a session end
 bool         g_show = false;        // the code in plain text, for this session only
@@ -283,6 +285,9 @@ bool BuildStatus(void* column, void* donorBtn) {
     g_w.message = NS::AddText(g_w.msgRow, L"", 12, NS::Dim(), NS::kJustLeft, 0.f);
     g_w.retryBtn = SmallButton(g_w.msgRow, donorBtn, l10n::T("Retry"), &g_w.retryBox, &OnRetryClicked);
     g_w.until = NS::AddText(g_w.codeBox, L"", 12, NS::Dim(), NS::kJustLeft, 0.f);
+    // A long refusal wraps before Retry and the panel's edge; the slot stays as wide as its text, so Retry follows a short one.
+    if (!U::SetTextWrapAt(g_w.message, kMessageWrapPx))
+        UE_LOGW("pause_players: the join code's sentence keeps to one line -- its wrap width did not resolve");
     if (!g_w.showBtn || !g_w.copyBtn || !g_w.newBtn || !g_w.message || !g_w.retryBtn || !g_w.until) {
         UE_LOGE("pause_players: the join code line did not build or bind");
         ForgetStatus();

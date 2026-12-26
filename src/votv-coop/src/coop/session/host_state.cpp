@@ -319,12 +319,25 @@ std::string CouldNotStartText(const net::Refusal& r) {
                   phrase.c_str());
         return text;
     }
-    if (r.detail.empty())
-        l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: [%1$s] %2$s"), info.id, l10n::T(info.text));
-    else
-        l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: [%1$s] %2$s (%3$s)"), info.id, l10n::T(info.text),
-                  r.detail.c_str());
+    // A port Windows would not open is said with its number, in the shape of a held one.
+    if (r.code == net::EndReason::CouldNotStart && r.detail.rfind(net::kUdpPortShutDetail, 0) == 0) {
+        l10n::Fmt(text, sizeof(text),
+                  l10n::T("Windows did not let the game open UDP port %s.\nChange the port in Settings > Multiplayer: Hosting."),
+                  r.detail.c_str() + std::strlen(net::kUdpPortShutDetail));
+        return text;
+    }
+    // Every other refusal is said by its code's own sentence; the code's id and its detail are the log's (RefusalForLog).
+    if (r.code == net::EndReason::CouldNotStart)
+        return l10n::T("Could not start multiplayer: the network part did not start. Try again; if that does not help, restart the "
+                       "game.");
+    l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: %s"), l10n::T(info.text));
     return text;
+}
+
+std::string RefusalForLog(const net::Refusal& r) {
+    std::string out = std::string("[") + net::Describe(r.code).id + "] ";
+    // The detail of a held port names another program, a personal value.
+    return out + (r.code == net::EndReason::UdpPortInUse ? "another process holds the UDP port" : ue_wrap::log::Text(r.detail).c_str());
 }
 
 std::string WithHostAgain(std::string said) {

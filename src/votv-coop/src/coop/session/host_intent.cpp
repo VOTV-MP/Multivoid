@@ -166,7 +166,7 @@ void OnWorldChange() noexcept {
 // end the intent. The bind's own world settled earlier, so only a later one (a later generation) counts. Nothing is told here:
 // whoever stands in the menu is not playing alone in a world.
 void OnNonGameplay() noexcept {
-    if (g_intent.state == State::Bound && g_intent.boundGeneration < WI::Generation()) DropAndTell("no gameplay world");
+    if (g_intent.state == State::Bound && g_intent.boundGeneration < WI::Generation()) Drop("no gameplay world");
     g_tellAlone = false;
 }
 

@@ -556,6 +556,8 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                                 // stays, and the world stays single player. A port another program holds does NOT fail the
                                 // listen: the dual-stack bind succeeds beside an IPv4 socket, which then gets the IPv4
                                 // datagrams (measured with that bind order), so host_start asks Windows before the start.
+                                UE_LOGW("session_runtime: the host start failed -- %s",
+                                        coop::host_notice::RefusalForLog(why).c_str());
                                 coop::host_notice::SayCouldNotStart(why);
                                 const harness::pump::PhaseScope quiet(harness::pump::Phase::Off);
                                 coop::host_state::EndHostedLobby();

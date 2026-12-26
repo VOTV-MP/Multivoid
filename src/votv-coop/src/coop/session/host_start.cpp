@@ -46,10 +46,11 @@ std::string DerivedNameFor(const std::string& nick, bool showName) {
     return text;
 }
 
-std::string CouldNotStartBecause(const char* what) {
-    char text[512];
-    l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: %s"), what);
-    return host_notice::WithHostAgain(text);   // said once the world has loaded
+// What a throw is told as, once the world has loaded. Its own words are the log's; the player reads that the mod failed and where
+// to report it.
+std::string CouldNotStartOnError() {
+    return host_notice::WithHostAgain(l10n::T("Could not start multiplayer because of an error in the mod. Please report it: "
+                                              "Settings > Multiplayer: Help > Report a bug."));
 }
 
 // A UDP port another process holds. The listen would not say so (coop/net/udp_port_holder.h), so it is asked here, before
@@ -73,12 +74,7 @@ net::Refusal StartRefusal(const net::Config& cfg) {
     return {};
 }
 
-// The port refusal's detail names another program (PortRefusal has logged the holder without the name), so it is not printed
-// here.
-void LogRefusal(const net::Refusal& r) {
-    UE_LOGW("host_start: refused -- [%s] %s", net::Describe(r.code).id,
-            r.code == net::EndReason::UdpPortInUse ? "another process holds the UDP port" : ue_wrap::log::Text(r.detail).c_str());
-}
+void LogRefusal(const net::Refusal& r) { UE_LOGW("host_start: refused -- %s", host_notice::RefusalForLog(r).c_str()); }
 
 }  // namespace
 
@@ -213,7 +209,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         const auto failed = [&announced, generation](const char* what) {
             UE_LOGW("host_start: worker exception -- host NOT started: %s", ue_wrap::log::Text(what).c_str());
             if (hs::HostWorldGone(generation)) host_notice::SayCancelled();
-            else host_notice::Say(CouldNotStartBecause(what), hs::HostStatusKind::Failed);
+            else host_notice::Say(CouldNotStartOnError(), hs::HostStatusKind::Failed);
             if (announced) hs::EndHostedLobby();
         };
         try {
@@ -326,7 +322,7 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
     const auto failed = [](const char* what) {
         hs::g_actionBusy.store(false);
         UE_LOGW("host_start: the start threw -- host NOT started: %s", ue_wrap::log::Text(what).c_str());
-        host_notice::Say(CouldNotStartBecause(what), hs::HostStatusKind::Failed);
+        host_notice::Say(CouldNotStartOnError(), hs::HostStatusKind::Failed);
         return false;
     };
     try {

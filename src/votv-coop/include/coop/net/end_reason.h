@@ -202,6 +202,10 @@ inline constexpr const char* kSaveHostedElsewhereDetail = "save_hosted_elsewhere
 inline constexpr const char* kRelayListSilentDetail = "relay_list_silent";
 inline constexpr const char* kRelayListRefusedDetail = "relay_list_refused=";
 
+// The detail of CouldNotStart when Windows would not open the host's UDP port, a range it has reserved among the causes:
+// `udp_port_shut=<N>`, a token like those above.
+inline constexpr const char* kUdpPortShutDetail = "udp_port_shut=";
+
 namespace end_reason {
 // The table's own check, run once per session start beside the identity ones: every row has a
 // non-empty id and sentence, ids are unique, the family letter matches the value range, and a

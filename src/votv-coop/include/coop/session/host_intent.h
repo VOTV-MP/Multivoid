@@ -45,7 +45,7 @@ void SetSession(coop::net::Session* session);
 void Install();
 
 // Arm an intent on the MAIN MENU's slot screen `screen` with its selected slot, and take the script gate's hold. False, with `why`
-// for the player (nothing armed), when `screen` is not that screen or no slot is selected. An intent already armed is dropped
+// for the log (nothing armed), when `screen` is not that screen or no slot is selected. An intent already armed is dropped
 // first (superseded). Game thread.
 bool Arm(void* screen, const Values& values, std::string& why);
 

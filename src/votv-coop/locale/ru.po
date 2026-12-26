@@ -598,7 +598,7 @@ msgstr "Адрес списка серверов %s недействителен
 #: src/coop/session/host_start.cpp
 #, c-format
 msgid "%s's game"
-msgstr "Игра %s"
+msgstr "Игра игрока %s"
 
 #: src/ui/server_browser_pane.cpp
 #, c-format
@@ -1440,20 +1440,14 @@ msgstr "Не удалось отправить хосту подтвержден
 msgid "Could not spawn that item."
 msgstr "Не удалось заспавнить этот предмет."
 
-#: src/coop/session/host_start.cpp src/ui/host_session_settings.cpp
+#: src/coop/session/host_start.cpp
+msgid "Could not start multiplayer because of an error in the mod. Please report it: Settings > Multiplayer: Help > Report a bug."
+msgstr "Не удалось запустить мультиплеер из-за ошибки в моде. Пожалуйста, сообщите о ней: Настройки > Мультиплеер: Справка > Сообщить об ошибке."
+
+#: src/coop/session/host_state.cpp
 #, c-format
 msgid "Could not start multiplayer: %s"
 msgstr "Не удалось запустить мультиплеер: %s"
-
-#: src/coop/session/host_state.cpp
-#, c-format
-msgid "Could not start multiplayer: [%1$s] %2$s"
-msgstr "Не удалось запустить мультиплеер: [%1$s] %2$s"
-
-#: src/coop/session/host_state.cpp
-#, c-format
-msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
-msgstr "Не удалось запустить мультиплеер: [%1$s] %2$s (%3$s)"
 
 #: src/coop/session/host_state.cpp
 msgid "Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save."
@@ -1463,18 +1457,26 @@ msgstr "Не удалось запустить мультиплеер: это с
 msgid "Could not start multiplayer: another host action is still running."
 msgstr "Не удалось запустить мультиплеер: другое действие хоста ещё выполняется."
 
+#: src/ui/host_session_settings.cpp
+msgid "Could not start multiplayer: the game did not start loading this save. Try again; if that does not help, restart the game."
+msgstr "Не удалось запустить мультиплеер: игра не начала загружать это сохранение. Попробуйте ещё раз; если не поможет, перезапустите игру."
+
+#: src/coop/session/host_state.cpp
+msgid "Could not start multiplayer: the network part did not start. Try again; if that does not help, restart the game."
+msgstr "Не удалось запустить мультиплеер: не запустилась сетевая часть. Попробуйте ещё раз; если не поможет, перезапустите игру."
+
 #: src/coop/session/host_state.cpp
 msgid "Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection."
-msgstr "Не удалось запустить мультиплеер: список серверов не ответил, поэтому игру можно запустить, только показав ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Попробуйте через минуту или измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
+msgstr "Не удалось запустить мультиплеер: список серверов не ответил. Запустить игру можно, только открыв игрокам ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Попробуйте через минуту или измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
 
 #: src/coop/session/host_state.cpp
 #, c-format
 msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
-msgstr "Не удалось запустить мультиплеер: список серверов отклонил эту игру (%s), поэтому её можно запустить, только показав ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Чтобы всё же создать игру, измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
+msgstr "Не удалось запустить мультиплеер: список серверов не принял эту игру (%s). Запустить её можно, только открыв игрокам ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Чтобы всё же открыть игру, измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
 
 #: src/coop/session/host_state.cpp
 msgid "Could not start multiplayer: the server list refused this game, so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
-msgstr "Не удалось запустить мультиплеер: список серверов отклонил эту игру, поэтому её можно запустить, только показав ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Чтобы всё же создать игру, измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
+msgstr "Не удалось запустить мультиплеер: список серверов не принял эту игру. Запустить её можно, только открыв игрокам ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Чтобы всё же открыть игру, измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
 
 #: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
@@ -4074,11 +4076,11 @@ msgstr "Список серверов недоступен. Нажмите «О�
 #: src/coop/session/host_state.cpp src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "The server list refused to list this game (%s)."
-msgstr "Список серверов отказался публиковать эту игру (%s)."
+msgstr "Список серверов не принял эту игру (%s)."
 
 #: src/coop/session/host_state.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "The server list refused to list this game."
-msgstr "Список серверов отказался публиковать эту игру."
+msgstr "Список серверов не принял эту игру."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The sky goes pitch black, then comes back with a black hole in it."
@@ -4733,6 +4735,15 @@ msgstr "Кто что заспавнил, кто добавил очки или 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Why something you did was refused, and what you need to know. These always show."
 msgstr "Почему ваше действие отклонено и что вам нужно знать. Эти сообщения показываются всегда."
+
+#: src/coop/session/host_state.cpp
+#, c-format
+msgid ""
+"Windows did not let the game open UDP port %s.\n"
+"Change the port in Settings > Multiplayer: Hosting."
+msgstr ""
+"Windows не дала игре открыть UDP-порт %s.\n"
+"Смените порт: Настройки > Мультиплеер: Создание игры."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "With stats"
@@ -5446,7 +5457,7 @@ msgstr "список серверов"
 
 #: src/coop/session/host_state.cpp
 msgid "this Multivoid build is too old, update it"
-msgstr "эта сборка Multivoid устарела, обновите мод"
+msgstr "сборка Multivoid устарела, обновите мод"
 
 #: src/coop/interactables/claim_deny_gate.cpp
 msgid "this device"

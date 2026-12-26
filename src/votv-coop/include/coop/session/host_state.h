@@ -163,10 +163,13 @@ void Say(const std::string& text, host_state::HostStatusKind kind = host_state::
 using WindowSink = bool (*)(const std::string& text, bool failed);
 void SetWindowSink(WindowSink paint);
 
-// "Could not start multiplayer: [<code>] <sentence>" with the refusal's code for a report to quote, in the player's language: the
-// words a refusal is shown in, for the settings window that paints them itself. A held UDP port (UdpPortInUse) is its own
-// sentence alone, with no prefix and no code: the port, the holder and what to do. Any thread.
+// "Could not start multiplayer: <sentence>" in the player's language: the words a refusal is shown in, for the settings window that
+// paints them itself. No code and no internal detail stands in them: whoever shows it logs RefusalForLog. A UDP port that is held
+// (UdpPortInUse) or that Windows would not open is its own sentence alone, with no prefix: the port and what to do. Any thread.
 std::string CouldNotStartText(const net::Refusal& refusal);
+
+// The same refusal for a log line: its code and its detail, without the name of a program that holds the port. Any thread.
+std::string RefusalForLog(const net::Refusal& refusal);
 
 // `said` with a line of its own about the way back to hosting, for a start refused after the world has loaded: the host
 // window is gone by then. Any thread.
@@ -176,16 +179,16 @@ std::string WithHostAgain(std::string said);
 // Any thread.
 void SayCouldNotStart(const net::Refusal& refusal);
 
-// The announce was refused by the master (an HTTP 4xx), said as an unlisted host, with RefusalPhrase's words in brackets when it has
-// them. Any thread.
+// The announce was refused by the master (an HTTP 4xx), said as an unlisted host, with RefusalPhrase's words in brackets when it
+// has them. Any thread.
 void SayRefused(const net::lobby::HostInfo& info);
 
 // The master's word of that refusal, its status when it gave none: what a refusal's detail and the Players page's state keep, for
 // RefusalPhrase to word. Any thread.
 std::string RefusalWord(const net::lobby::HostInfo& info);
 
-// The master's word of a refusal in the player's language, to stand in brackets inside the sentence that says the refusal; empty for
-// a word with no phrase of its own, where the sentence stands without them and the word is in the log only. Any thread.
+// The master's word of a refusal in the player's language, to stand in brackets inside the sentence that says the refusal; empty
+// for a word with no phrase of its own, where the sentence stands without them and the word is in the log only. Any thread.
 std::string RefusalPhrase(const std::string& word);
 
 // The boot selftest of those phrases. Logs `host_notice refusal phrase selftest: 4/4 PASS` or FAIL.

@@ -1418,20 +1418,14 @@ msgstr "无法把身份证明发送给房主。"
 msgid "Could not spawn that item."
 msgstr "无法生成该物品。"
 
-#: src/coop/session/host_start.cpp src/ui/host_session_settings.cpp
+#: src/coop/session/host_start.cpp
+msgid "Could not start multiplayer because of an error in the mod. Please report it: Settings > Multiplayer: Help > Report a bug."
+msgstr "模组出错，无法启动多人游戏。请报告这个问题：设置 > 多人游戏：帮助 > 报告错误。"
+
+#: src/coop/session/host_state.cpp
 #, c-format
 msgid "Could not start multiplayer: %s"
 msgstr "无法启动多人游戏：%s"
-
-#: src/coop/session/host_state.cpp
-#, c-format
-msgid "Could not start multiplayer: [%1$s] %2$s"
-msgstr "无法启动多人游戏：[%1$s] %2$s"
-
-#: src/coop/session/host_state.cpp
-#, c-format
-msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
-msgstr "无法启动多人游戏：[%1$s] %2$s（%3$s）"
 
 #: src/coop/session/host_state.cpp
 msgid "Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save."
@@ -1441,18 +1435,26 @@ msgstr "无法启动多人游戏：另一个已打开的游戏正在用这个存
 msgid "Could not start multiplayer: another host action is still running."
 msgstr "无法启动多人游戏：另一个房主操作仍在进行中。"
 
+#: src/ui/host_session_settings.cpp
+msgid "Could not start multiplayer: the game did not start loading this save. Try again; if that does not help, restart the game."
+msgstr "无法启动多人游戏：游戏没有开始加载这个存档。请再试一次；如果仍然不行，请重启游戏。"
+
+#: src/coop/session/host_state.cpp
+msgid "Could not start multiplayer: the network part did not start. Try again; if that does not help, restart the game."
+msgstr "无法启动多人游戏：联网功能未能启动。请再试一次；如果仍然不行，请重启游戏。"
+
 #: src/coop/session/host_state.cpp
 msgid "Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection."
-msgstr "无法启动多人游戏：服务器列表没有回应，这局游戏只能在暴露你地址的情况下开始，而你选择了“始终使用中继”。请一分钟后再试，或在“设置 > 多人游戏：连接”中更改“你的地址”。"
+msgstr "无法启动多人游戏：服务器列表没有回应，要开始这局游戏就只能公开你的地址，但你选择了“始终使用中继”。请一分钟后再试，或在“设置 > 多人游戏：连接”中更改“你的地址”。"
 
 #: src/coop/session/host_state.cpp
 #, c-format
 msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
-msgstr "无法启动多人游戏：服务器列表拒绝了这局游戏（%s），因此只能在暴露你地址的情况下开始，而你选择了“始终使用中继”。如果仍要创建游戏，请在“设置 > 多人游戏：连接”中更改“你的地址”。"
+msgstr "无法启动多人游戏：服务器列表拒绝了这局游戏（%s），要开始就只能公开你的地址，但你选择了“始终使用中继”。如果仍要创建游戏，请在“设置 > 多人游戏：连接”中更改“你的地址”。"
 
 #: src/coop/session/host_state.cpp
 msgid "Could not start multiplayer: the server list refused this game, so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
-msgstr "无法启动多人游戏：服务器列表拒绝了这局游戏，因此只能在暴露你地址的情况下开始，而你选择了“始终使用中继”。如果仍要创建游戏，请在“设置 > 多人游戏：连接”中更改“你的地址”。"
+msgstr "无法启动多人游戏：服务器列表拒绝了这局游戏，要开始就只能公开你的地址，但你选择了“始终使用中继”。如果仍要创建游戏，请在“设置 > 多人游戏：连接”中更改“你的地址”。"
 
 #: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
@@ -4206,7 +4208,7 @@ msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
-msgstr "这局游戏没有对外开放：加载的世界不是 Multivoid 等待的那个。你现在是单人游玩。"
+msgstr "未能创建多人游戏：加载的世界与 Multivoid 预期的不一致。你现在处于单人模式。"
 
 #: src/coop/net/end_reason.cpp
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
@@ -4707,6 +4709,15 @@ msgstr "谁生成了什么、增加了点数或触发了事件。房主会收到
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Why something you did was refused, and what you need to know. These always show."
 msgstr "你的某项操作为何被拒绝，以及你需要知道的事。这些总会显示。"
+
+#: src/coop/session/host_state.cpp
+#, c-format
+msgid ""
+"Windows did not let the game open UDP port %s.\n"
+"Change the port in Settings > Multiplayer: Hosting."
+msgstr ""
+"Windows 不允许游戏打开 UDP 端口 %s。\n"
+"请在“设置 > 多人游戏：创建游戏”中更改端口。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "With stats"

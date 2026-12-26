@@ -179,6 +179,12 @@ bool PaintNotice(const std::string& text, bool failed) {
 
 void Close(const char* why);
 
+// What a press of Host says when the game did not start loading the save. The reason is the mod's own English, for the log.
+const char* DidNotLoadText() {
+    return l10n::T("Could not start multiplayer: the game did not start loading this save. Try again; if that does not help, "
+                   "restart the game.");
+}
+
 // The one host action in the tree: check what can be refused, arm the intent, close the window, and run the game's own Play. No
 // hosting rule is authored here (host_start and host_intent own them).
 void DoHost() {
@@ -208,7 +214,7 @@ void DoHost() {
 
     // Step 1: what is refused before anything is armed is said here, with Back still there.
     if (const coop::net::Refusal r = coop::host_start::PreArmRefusal(g_direct, g_listed); r.code != coop::net::EndReason::None) {
-        UE_LOGW("host_session_settings: HOST refused before the arm -- [%s]", coop::net::Describe(r.code).id);
+        UE_LOGW("host_session_settings: HOST refused before the arm -- %s", coop::host_notice::RefusalForLog(r).c_str());
         // A host held back by Online services reads the window's own words, which name the button under them.
         const bool heldBack = r.code == coop::net::EndReason::OnlineServicesOff;
         SetStatus(Widen(heldBack ? ServicesOffLine() : coop::host_notice::CouldNotStartText(r)), kBad);
@@ -231,16 +237,14 @@ void DoHost() {
     // Play) is asked for the window again at the next Host.
     std::string why;
     if (!coop::host_intent::Arm(SSS::MainMenuScreen(), values, why)) {
-        char text[300];
-        l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: %s"), why.c_str());
-        SetStatus(Widen(text), kBad);
+        UE_LOGW("host_session_settings: the arm was refused: %s", why.c_str());
+        SetStatus(Wide(DidNotLoadText()), kBad);
         return;
     }
     Close("HOST");
     if (!coop::host_intent::Play(why)) {
-        char text[300];
-        l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: %s"), why.c_str());
-        coop::host_notice::Say(text, coop::host_state::HostStatusKind::Failed);
+        UE_LOGW("host_session_settings: the Play did not stand: %s", why.c_str());
+        coop::host_notice::Say(DidNotLoadText(), coop::host_state::HostStatusKind::Failed);
     }
 }
 
