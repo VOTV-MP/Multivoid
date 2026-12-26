@@ -154,7 +154,7 @@ bool Playback::SlotGain(int slot, bool positional, float& gain) const {
         const float dz = ch.posZ.load(std::memory_order_relaxed) - listenerZ_.load(std::memory_order_relaxed);
         g = DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), dz, distanceCm_.load(std::memory_order_relaxed),
                          ch.whispering.load(std::memory_order_relaxed), Walls()) *
-            WallGain(ch.obstruction.load(std::memory_order_relaxed));
+            NearFieldMakeup(std::sqrt(dx * dx + dy * dy + dz * dz)) * WallGain(ch.obstruction.load(std::memory_order_relaxed));
     }
     gain = g * masterVolume_.load(std::memory_order_relaxed) * ch.volume.load(std::memory_order_relaxed);
     return positioned;
@@ -417,7 +417,11 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
 
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
         Channel& ch = channels_[slot];
-        if (!ch.primed.load(std::memory_order_acquire)) continue;
+        if (!ch.primed.load(std::memory_order_acquire)) {
+            ch.fxOn = false;   // whoever speaks here next starts anew, not from the last one's gains
+            ch.gainSet = false;
+            continue;
+        }
         const uint64_t write = ch.ringWrite.load(std::memory_order_acquire);
         const uint64_t read = ch.ringRead.load(std::memory_order_relaxed);
         const uint64_t avail = write - read;

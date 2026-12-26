@@ -9,6 +9,7 @@
 #include "coop/player/hand_carry.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/remote_prop.h"
 #include "coop/session/join_progress.h"  // Active: the join's cover is up
 #include "coop/voice/jam.h"
 #include "coop/voice/voice_capture.h"
@@ -21,6 +22,7 @@
 #include "coop/config/config.h"
 
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/core/log.h"
 
@@ -269,14 +271,20 @@ void PlaceVoices(const bool (&speaks)[coop::net::kMaxPeers], uint8_t localSlot) 
     const int due = coop::voice::walls::Due(heard);
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
         if (!heard[slot]) continue;
-        // What either player wears or drives is not between them.
-        void* ignore[4];
+        void* ignore[7];
         int n = 0;
-        ignore[n++] = bodies[slot];
-        if (void* held = coop::hand_carry::LocalHeld()) ignore[n++] = held;
-        if (void* seat = coop::atv_sync::ActorSeatedBy(static_cast<uint8_t>(slot))) ignore[n++] = seat;
-        if (localSlot != coop::players::kPeerIdUnknown)
-            if (void* seat = coop::atv_sync::ActorSeatedBy(localSlot)) ignore[n++] = seat;
+        if (slot == due) {   // what either player holds or drives is not between them
+            ignore[n++] = bodies[slot];
+            if (void* held = coop::remote_prop::DrivenActorOf(slot)) ignore[n++] = held;
+            ue_wrap::engine::MainPlayerGrabState theirs{};   // the host carries a client's clump in the hand of its puppet
+            if (ue_wrap::engine::ReadMainPlayerGrabState(bodies[slot], theirs) && theirs.grabbingActor) ignore[n++] = theirs.grabbingActor;
+            if (void* seat = coop::atv_sync::ActorSeatedBy(static_cast<uint8_t>(slot))) ignore[n++] = seat;
+            if (void* held = coop::hand_carry::LocalHeld()) ignore[n++] = held;
+            ue_wrap::engine::MainPlayerGrabState grab{};
+            if (ue_wrap::engine::ReadMainPlayerGrabState(local, grab) && grab.grabbingActor) ignore[n++] = grab.grabbingActor;
+            if (localSlot != coop::players::kPeerIdUnknown)
+                if (void* seat = coop::atv_sync::ActorSeatedBy(localSlot)) ignore[n++] = seat;
+        }
         g_playback.SetObstruction(slot, coop::voice::walls::Update(slot, local, ear, heads[slot], ignore, n, slot == due));
     }
 }

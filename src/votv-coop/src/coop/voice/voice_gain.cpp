@@ -37,6 +37,13 @@ float DistanceGain(float dist, float dz, float rangeCm, bool whispering, bool wa
     return att * vfade;
 }
 
+float NearFieldMakeup(float dist) {
+    if (dist >= kNearFieldCm) return 1.0f;
+    constexpr float kAhead = 0.70710678f, kNoSide = 0.5f;   // an ear's share: a source straight ahead, and one with no side at all
+    const float inside = 1.0f - (dist / kNearFieldCm) * (dist / kNearFieldCm);
+    return kAhead / (kAhead + (kNoSide - kAhead) * inside);
+}
+
 void PanGains(float dx, float dy, float dz, float yawRad, float& left, float& right) {
     const float side = -dx * std::sin(yawRad) + dy * std::cos(yawRad);
     // Over the whole distance, not the level part of it: a speaker overhead or underfoot is in the middle.

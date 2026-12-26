@@ -29,6 +29,10 @@ inline bool HasReach(float rangeCm, bool whispering) { return rangeCm > 0.0f || 
 // kVerticalFadeRatio of the range (the whole span for a whisper too); with the walls on a floor is a wall, so that fade is left out.
 float DistanceGain(float dist, float dz, float rangeCm, bool whispering, bool walls);
 
+// What the engine voice takes on top of the distance gain within kNearFieldCm. The engine takes the side off a near source by turning
+// it down in each ear, up to 3 dB straight ahead in stereo; the miniaudio path's PanGains loses nothing there. 1 outside.
+float NearFieldMakeup(float dist);
+
 // The stereo gains of a speaker at (dx, dy, dz) from the listener, whose view has the yaw `yawRad` (UE: yaw 0 = +X, right = +Y). The
 // side is the sine of the bearing, so straight ahead and straight behind are both the middle and nothing jumps between them.
 void PanGains(float dx, float dy, float dz, float yawRad, float& left, float& right);
