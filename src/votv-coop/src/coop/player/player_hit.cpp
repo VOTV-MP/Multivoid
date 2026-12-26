@@ -18,7 +18,6 @@
 #include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_player_verbs.h"
-#include "ue_wrap/engine/world_identity.h"
 
 #include <atomic>
 #include <cmath>
@@ -111,7 +110,6 @@ struct Cue {
     float          volume;
     float          pitch;
     ue_wrap::CachedObjRef sound{};   // found at its first use, held while it lives
-    uint32_t       missWorld = 0;    // the world a lookup found nothing in
     bool           lostSaid = false;
     uint32_t       played = 0;
 };
@@ -131,13 +129,8 @@ Cue* CueById(uint8_t id) {
 void PlayCue(void* body, uint8_t id) {
     Cue* const cue = CueById(id);
     if (!cue) return;
-    // The asset is read at its use, here, and held while it lives. A miss is remembered for the world it was made in:
-    // the next hit of that world does not look it up again, the next world does.
-    const uint32_t world = ue_wrap::world_identity::Generation();
-    if (!cue->sound.Alive() && cue->missWorld != world) {
-        cue->sound.Set(R::FindObject(cue->asset, cue->cls));
-        cue->missWorld = cue->sound.Alive() ? 0 : world;
-    }
+    // The asset is read at its use, here, and held while it lives; one that is missing is asked for again at the next hit.
+    if (!cue->sound.Alive()) cue->sound.Set(R::FindObject(cue->asset, cue->cls));
     void* const sound = cue->sound.Get();
     if (!sound) {
         if (!cue->lostSaid) {

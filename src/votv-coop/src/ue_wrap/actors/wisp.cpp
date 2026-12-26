@@ -335,9 +335,8 @@ bool Walk(void* wisp) { return EnsureResolved() && CallVerb(wisp, g_walkFn); }
 // ---- tear-mirror substrate -----------------------------------------------------------
 
 namespace {
-// The killerWispAnim1 montage asset (the `fatality` section lives in it). Resolved once via
-// FindObject by leaf name; cached. UAnimMontage objects are cooked assets, present once the
-// wisp class loads. null until resolvable.
+// The killerWispAnim1 montage asset (the `fatality` section lives in it): found by its
+// leaf name at a use, held while it lives, found again after it is gone.
 CachedObjRef g_fatalityMontage;
 void* g_montagePlayFn   = nullptr;  // UAnimInstance::Montage_Play
 void* g_montageJumpFn   = nullptr;  // UAnimInstance::Montage_JumpToSection

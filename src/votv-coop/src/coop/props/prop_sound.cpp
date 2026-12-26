@@ -50,12 +50,13 @@ void* Found(NamedAsset& a) {
     for (const wchar_t* cls : a.classes)
         if (!found && cls) found = R::FindObject(a.name, cls);
     a.ref.Set(found);
+    void* const live = a.ref.Get();
     const uint32_t world = ue_wrap::world_identity::Generation();
-    if (!found && a.saidWorld != world) {
+    if (!live && a.saidWorld != world) {
         a.saidWorld = world;
         UE_LOGW("prop_sound: the asset '%ls' is not loaded in this world -- its sound is not played as the game's", a.name);
     }
-    return found;
+    return live;
 }
 
 // The game's standard world-sound envelope -- the SAME asset the native

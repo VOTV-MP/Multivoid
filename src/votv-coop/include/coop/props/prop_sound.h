@@ -46,13 +46,13 @@ void PlayUseClick(void* propActor);
 bool PlayFaucetClick(void* faucet);
 
 // A light switch's click (lightswitch, vol 0.25 / pitch 1.0, att_default -- the lamps' and the spotlight's own action plays
-// it at the prop), at a prop another player's press switched (coop/props/prop_act_switch). The asset is found once a
-// world; a miss is said once and not asked again until the world changes. True when the play call was made.
+// it at the prop), at a prop another player's press switched (coop/props/prop_act_switch). A missing asset is
+// said once a world and asked for again at the next click. True when the play call was made.
 bool PlaySwitchClick(void* prop);
 
 // A camera's shutter (digcam, vol 1.0 / pitch 1.0 -- mainGamemode_C::photo plays it 2D on the taker), at the camera's place
 // `loc` for the other players (coop/props/photo_flash_sync), spatialized through att_default. `worldCtx` = any live actor in
-// the world. Found once a world as the click is. True when the play call was made.
+// the world. A missing asset is treated as the click's. True when the play call was made.
 bool PlayShutterAt(void* worldCtx, const ue_wrap::FVector& loc);
 
 // The grabbed prop's per-material pickup cue at the prop's location.
