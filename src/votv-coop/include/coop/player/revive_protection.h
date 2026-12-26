@@ -11,6 +11,10 @@
 
 namespace coop::revive_protection {
 
+// How long a revive protects, the game's own spawn window (mainPlayer BeginPlay's Delay(5)). The wisp's hunt holds a
+// returned client off for the same time.
+inline constexpr uint64_t kReviveWindowMs = 5000;
+
 enum class EndWhy : uint8_t { None, Timeout, Attack, Session, Revive };
 
 // Registers, then settles, the attack watch. Called every frame by the harness pump; cheap once
@@ -28,7 +32,7 @@ void Tick();
 // open. Game thread.
 void End(EndWhy why);
 
-// For the drill, any thread.
+// Any thread.
 bool Active();
 uint32_t EndedCount();
 EndWhy LastEndWhy();

@@ -19,7 +19,6 @@ namespace {
 namespace E  = ue_wrap::engine;
 namespace sg = ue_wrap::script_gate;
 
-constexpr uint64_t kWindowMs = 5000;  // the game's own spawn window: mainPlayer BeginPlay's Delay(5)
 constexpr int kTag = 0x52505230;      // 'RPR0'
 
 UE_FACT_FN(kRowAttack, "revive_protection", L"mainPlayer_C", L"attack", Declared);
@@ -75,9 +74,9 @@ void Begin(void* player) {
     }
     g_pawn.Set(player);
     g_beganMs = ::GetTickCount64();
-    g_deadlineMs = g_beganMs + kWindowMs;
+    g_deadlineMs = g_beganMs + kReviveWindowMs;
     g_active.store(true, std::memory_order_release);
-    UE_LOGI("revive_protection: began (%llu ms)", static_cast<unsigned long long>(kWindowMs));
+    UE_LOGI("revive_protection: began (%llu ms)", static_cast<unsigned long long>(kReviveWindowMs));
 }
 
 void Tick() {

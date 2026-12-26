@@ -357,7 +357,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::level_visit::OnDisconnect(edge);
     coop::puppet_hide::OnDisconnect();  // every copy hidden for a dream or a visit is shown
     coop::sleep_rest::OnDisconnect(edge);  // the session ended: a rest goes back; a host's last client left: its sleep is declared again
-    coop::wisp_attack_sync::OnDisconnect(edge);  // the picks and the victims taken; on LastPeerLeft the open grab windows stay
+    coop::wisp_attack_sync::OnDisconnect(edge);  // the picks and the holds; on LastPeerLeft the open grab windows stay
     coop::wisp_tear_mirror::OnDisconnect();  // clear any armed victim-death deadline
     coop::wisp_grab_hold::OnDisconnect();  // release a live self-grab (un-strand MOVE_None) and drop the holds
     coop::player_inventory_sync::OnDisconnect();  // client: clear the send-dedup and any pending apply; host: nothing

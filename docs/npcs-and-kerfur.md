@@ -135,9 +135,9 @@ delay (`coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_tear_mirror`). Th
 where the native choreography puts them on every screen: the victim replays the capture against
 its own player and its wisp mirror, and the host and the third peers hold the victim's puppet at
 the wisp (`coop/creatures/wisp_grab_hold`). The tear plays on every peer's wisp mirror. Then the
-wisp's hunt is over and it goes on every screen (`[V]`, `wisp_hunt_drill`: a client hunted beside the host), after a
-kill of the host too and when its victim leaves mid-grab; a victim counts for another wisp 35 s
-after its grab, about 20 s awake.
+wisp's hunt is over and it goes on every screen, when its victim leaves mid-grab too; after a kill of the host it goes
+once the host lives again, so the game's own achievement for that death is given. A grabbed victim is no candidate for any
+wisp until it has died, lives again and its revive protection has run out (`wisp_hunt_drill`) `[?]`.
 
 ### The black orb
 
