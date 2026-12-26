@@ -19,6 +19,7 @@
 #include "coop/dev/door_drill_dent.h"  // [dev] the door drill's dent arms
 #include "coop/dev/rack_birth_drill.h"  // [dev] a rack born holding rows reaches the client, which sends no op
 #include "coop/dev/burn_revive_drill.h"  // [dev] a client who dies burning is revived with no fire
+#include "coop/dev/gameover_drill.h"  // [dev] a revive after a Bad Sun's death leaves no game-over sequence
 #include "coop/dev/dead_body_drill.h"  // [dev] a dead player's body lies on the other screens
 #include "coop/dev/end_drill.h"  // [dev] the ends the engine tells four lanes
 #include "coop/dev/clump_probe.h"  // [dev] a garbage clump's birth and launch
@@ -281,6 +282,7 @@ void EndSession() {
     coop::dev::download_drill::OnDisconnect();  // [dev] the same for the download drill
     coop::dev::rack_birth_drill::OnDisconnect();  // [dev] a rejoin's peers run the drill again
     coop::dev::burn_revive_drill::OnDisconnect();  // [dev] a rejoin's client runs the drill again
+    coop::dev::gameover_drill::OnDisconnect();  // [dev] a rejoin's peers run the drill again
     coop::dev::dead_body_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::end_drill::OnDisconnect();  // [dev] back to the first leg, its reds disarmed
     coop::dev::cremator_probe::OnDisconnect();  // [dev] a rejoin's client runs the probe again

@@ -64,4 +64,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/end_drill_owned.cpp
     src/coop/dev/end_drill_trash.cpp
     src/coop/dev/end_red.cpp
+    src/coop/dev/gameover_drill.cpp
 )
