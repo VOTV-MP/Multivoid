@@ -11,6 +11,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <system_error>
 #include <thread>
 #include <utility>
 
@@ -19,11 +20,11 @@ namespace {
 
 std::atomic<bool> g_openingUrl{false};
 std::atomic<bool> g_openingFolder{false};
-bool         g_recordOnly = false;   // the dev stand-in: ShowInFolder records and opens nothing
+bool         g_recordOnly = false;   // the dev stand-in: a folder's show records and opens nothing
 std::wstring g_asked;                // what it was asked for
 
 // ShellExecute "open" on a worker of its own: it wants COM initialized on its thread, apartment-threaded. `what` is what the
-// log names: a page's address, or a file's name without its folders, which may hold the player's.
+// log names: a page's address, or a file's or folder's name without the folders above it, which may hold the player's.
 void Open(std::atomic<bool>& inFlight, std::wstring file, std::wstring args, std::string what) {
     if (inFlight.exchange(true, std::memory_order_acq_rel)) return;
     std::thread([&inFlight, file = std::move(file), args = std::move(args), what = std::move(what)] {
@@ -52,6 +53,25 @@ void ShowInFolder(const std::wstring& path) {
     }
     Open(g_openingFolder, L"explorer.exe", L"/select,\"" + path + L"\"",
          "the folder of " + coop::text::ToUtf8(std::filesystem::path(path).filename().wstring()));
+}
+
+bool ShowFolder(const std::wstring& path) {
+    std::filesystem::path folder(path);
+    folder.make_preferred();   // Explorer takes backslashes
+    const std::string name = coop::text::ToUtf8(folder.filename().wstring());
+    std::error_code made, seen;
+    std::filesystem::create_directories(folder, made);
+    // Asked of the disk, not of `made`: only a folder is handed to Explorer, never a file of that path.
+    if (!std::filesystem::is_directory(folder, seen)) {
+        UE_LOGW("open_in_windows: there is no folder %s and none could be made (error %d)", name.c_str(), made.value());
+        return false;
+    }
+    if (g_recordOnly) {
+        g_asked = path;
+        return true;
+    }
+    Open(g_openingFolder, L"explorer.exe", L"\"" + folder.wstring() + L"\"", "the folder " + name);
+    return true;
 }
 
 void DevRecordOnly(bool on) {
