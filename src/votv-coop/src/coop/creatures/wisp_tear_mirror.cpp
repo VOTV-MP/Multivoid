@@ -34,7 +34,7 @@ uint32_t g_killWispEid = 0;  // for logging only
 }  // namespace
 
 void OnWispGrab(const coop::net::WispGrabPayload& p) {
-    // Host-only origin (the host detected its wisp false-grabbing OUR puppet). Belt-and-
+    // Host-only origin (the host's wisp grabbed OUR puppet). Belt-and-
     // suspenders self-verify: the host directs this to our slot, but also confirm the
     // addressed Player Element id is OURS before we schedule our own death.
     const coop::element::ElementId localEid = coop::players::Registry::Get().LocalPlayerElementId();

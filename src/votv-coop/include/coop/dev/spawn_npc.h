@@ -50,11 +50,10 @@ void SpawnGeomOcta();
 // exercised by the native ticker roll.
 void SpawnEyer();
 
-// Killer Wisp cross-peer-kill TEST: spawn a killerwisp ON the first connected client puppet, so it
-// acquires that PUPPET as its Target and exercises the host-detect -> neutralize ->
-// WispGrab/WispTear -> client ragdoll-death + tear path (the wisp normally grabs whoever is
-// nearest, which is the host). Host-only (dev_gate); no-op if no client is connected. Safe off the
-// game thread (posted to it).
+// Killer Wisp cross-peer-kill TEST: spawn a killerwisp ON the first connected client puppet. The
+// wisp lane picks among the players in reach, and a pick of that PUPPET exercises the walk, close,
+// WispGrab/WispTear -> client ragdoll-death + tear path. Host-only (dev_gate); no-op if no client is
+// connected. Safe off the game thread (posted to it).
 void SpawnKillerWispOnClient();
 
 }  // namespace coop::dev::spawn_npc

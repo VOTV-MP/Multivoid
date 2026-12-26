@@ -1,8 +1,8 @@
 // coop/creatures/wisp_tear_mirror.h -- Killer Wisp coop, receiver side. The host's detect and route
 // live in coop/wisp_attack_sync; this module owns the two receiver paths.
 //
-// OnWispGrab reaches the VICTIM alone: the host's killerwisp grabbed this client's puppet and
-// neutralised its own false grab, so this client now dies for real. The kill is per-peer
+// OnWispGrab reaches the VICTIM alone: the host's killerwisp grabbed this client's puppet,
+// so this client now dies for real. The kill is per-peer
 // authoritative -- ragdollMode(true, false, true) on our own possessed player after the host's
 // delay, not a montage notify, since our wisp mirror is a kinematic puppet that fires none.
 // Native ragdoll death, then the menu, then rejoin.

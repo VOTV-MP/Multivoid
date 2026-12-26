@@ -40,7 +40,8 @@ int32_t g_killedOff     = -1;       // killed        (0x0618, bool)
 int32_t g_playerDmgOff  = -1;       // playerDamaged (0x0635, bool)
 int32_t g_harmlessOff   = -1;       // harmless      (0x0658, bool)
 int32_t g_targetOff     = -1;       // Target        (0x0610, APawn*)
-void*   g_releaseFn     = nullptr;  // releasePlayer() -- the grab-cancel verb
+void*   g_moveFn        = nullptr;  // moveToTarg() -- the walk to Target
+void*   g_walkFn        = nullptr;  // Walk() -- to Target, or to a random point with none
 
 // Documented Alpha 0.9.0-n fallbacks (CXXHeaderDump/killerwisp.hpp).
 constexpr int32_t kTryGrabFallback   = 0x05D8;
@@ -95,11 +96,10 @@ bool ResolveFromClass(void* cls) {
     const int32_t harmlessOff  = ResolveOff(cls, L"harmless",      kHarmlessFallback);
     const int32_t targetOff    = ResolveOff(cls, L"Target",        kTargetFallback);
 
-    // releasePlayer() -- the grab-cancel verb (RE: entry ubergraph @13289). Tolerated
-    // null here (the host neutralization can fall back to destroying the BP wisp), but
-    // logged so a rename surfaces.
-    void* releaseFn = R::FindFunction(cls, L"releasePlayer");
-    if (!releaseFn) UE_LOGW("wisp: releasePlayer UFunction not found -- grab-cancel verb unavailable");
+    void* moveFn = R::FindFunction(cls, L"moveToTarg");
+    void* walkFn = R::FindFunction(cls, L"Walk");
+    if (!moveFn || !walkFn)
+        UE_LOGW("wisp: moveToTarg=%p or Walk=%p not found -- a picked target is not walked to", moveFn, walkFn);
 
     g_wispCls      = cls;
     g_tryGrabOff   = tryGrabOff;
@@ -108,11 +108,12 @@ bool ResolveFromClass(void* cls) {
     g_playerDmgOff = playerDmgOff;
     g_harmlessOff  = harmlessOff;
     g_targetOff    = targetOff;
-    g_releaseFn    = releaseFn;
+    g_moveFn       = moveFn;
+    g_walkFn       = walkFn;
     g_resolved.store(true, std::memory_order_release);
     UE_LOGI("wisp: resolved killerwisp_C (grab@0x%X killed@0x%X playerDamaged@0x%X Target@0x%X "
-            "releasePlayer=%p)", static_cast<unsigned>(grabOff), static_cast<unsigned>(killedOff),
-            static_cast<unsigned>(playerDmgOff), static_cast<unsigned>(targetOff), releaseFn);
+            "moveToTarg=%p)", static_cast<unsigned>(grabOff), static_cast<unsigned>(killedOff),
+            static_cast<unsigned>(playerDmgOff), static_cast<unsigned>(targetOff), moveFn);
     return true;
 }
 }  // namespace
@@ -319,19 +320,16 @@ bool ReleaseGrabOnLocalPlayer(void* localPlayer) {
     return true;
 }
 
-bool CallReleasePlayer(void* wisp) {
-    if (!wisp || !EnsureResolved() || !IsKillerWisp(wisp)) return false;
-    if (!g_releaseFn) {
-        UE_LOGW("wisp: CallReleasePlayer -- releasePlayer UFunction unresolved");
-        return false;
-    }
-    ue_wrap::ParamFrame f(g_releaseFn);  // zero-arg verb
-    if (!f.valid()) {
-        UE_LOGE("wisp: CallReleasePlayer -- ParamFrame(releasePlayer) invalid");
-        return false;
-    }
-    return ue_wrap::Call(wisp, f);
+namespace {
+bool CallVerb(void* wisp, void* fn) {
+    if (!wisp || !fn || !IsKillerWisp(wisp)) return false;
+    ue_wrap::ParamFrame f(fn);  // zero-arg verbs
+    return f.valid() && ue_wrap::Call(wisp, f);
 }
+}  // namespace
+
+bool MoveToTarget(void* wisp) { return EnsureResolved() && CallVerb(wisp, g_moveFn); }
+bool Walk(void* wisp) { return EnsureResolved() && CallVerb(wisp, g_walkFn); }
 
 // ---- tear-mirror substrate -----------------------------------------------------------
 

@@ -18,8 +18,8 @@ namespace coop::event_feed {
 bool HandleWispEvent(net::Session& session, const net::Session::ReliableMessage& msg) {
     switch (msg.kind) {
     case net::ReliableKind::WispGrab: {
-        // The host's killer wisp grabbed this peer's puppet; the host neutralised its own death
-        // and tells the owner to ragdoll-die after a fixed delay. Host-only origin;
+        // The host's killer wisp grabbed this peer's puppet, and the host
+        // tells the owner to ragdoll-die after a fixed delay. Host-only origin;
         // wisp_tear_mirror verifies the addressed element id. Not relayed.
         if (msg.payloadLen < sizeof(net::WispGrabPayload)) {
             UE_LOGW("event_feed: WispGrab payload too short (%zu < %zu)",

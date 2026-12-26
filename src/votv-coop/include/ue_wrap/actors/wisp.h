@@ -58,9 +58,8 @@ bool InGrabRange(void* wisp, void* target);
 float DistanceTo(void* wisp, void* target);
 
 // A raw write of the wisp's Target. The graph has no setter; its scan writes the field inline,
-// so this write is the game's own mechanism. The aggro selector re-asserts its
-// host-authoritative pick through this every tick, dominating the graph's own nearest-pick
-// re-scan. False if unresolved or not a killerwisp. Game thread.
+// so this write is the game's own mechanism. It moves nothing by itself: MoveToTarget starts
+// the walk. False if unresolved or not a killerwisp. Game thread.
 bool WriteTarget(void* wisp, void* pawnOrNull);
 
 // A line-of-sight test with the graph's canReach shape: a line trace from the wisp to `target`
@@ -99,13 +98,11 @@ bool ApplyGrabToLocalPlayer(void* wispActor, void* localPlayer);
 // grabbed. Game thread.
 bool ReleaseGrabOnLocalPlayer(void* localPlayer);
 
-// Dispatch the wisp's own releasePlayer verb, its canonical grab cancel: detaches the grabbed
-// player, clears the held flag, restores the controller, ragdolls the player (non-lethally if
-// no limb has torn yet; the death flag is playerDamaged), then after a second resets grab and
-// tryGrab so the wisp can re-acquire. The clean, native way to abort a host false-grab when
-// the wisp's real Target is a client puppet. May run latent sub-chains; never assume
-// synchronous completion. False on null or unresolved. Game thread.
-bool CallReleasePlayer(void* wisp);
+// The wisp's own walks. MoveToTarget starts the move to its Target (moveToTarg: it wakes the eye
+// effect and lets the target go after 10 s); Walk goes to the Target, or to a random point with
+// none, and ends a try-grab. False on null or unresolved. Game thread.
+bool MoveToTarget(void* wisp);
+bool Walk(void* wisp);
 
 // The tear-mirror substrate. On a peer that is not the victim, the mirrored wisp is a
 // kinematic puppet (npc_sync parked its actor and movement tick), so it never plays the
