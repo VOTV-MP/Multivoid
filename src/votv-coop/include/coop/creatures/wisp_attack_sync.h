@@ -8,9 +8,7 @@
 // gate, so it never grabs the host instead; this module closes the wisp on the client itself and on
 // contact relays the grab to the victim's slot and the tear to everyone. A hunt ends with the wisp:
 // after a client's grab window, or once the host it killed lives again. A grabbed client is no
-// candidate until it has died and lives again, and its revive protection has run out. A wisp that
-// kills a kerfur or a hound is watched for that NPC's blueprint-internal self-destroy, which no
-// observer sees, so the mirrors despawn with it.
+// candidate until it has died and lives again, and its revive protection has run out.
 //
 // Each stage carries its reasoning beside the code in wisp_attack_sync.cpp. Game thread.
 
