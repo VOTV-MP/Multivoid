@@ -42,7 +42,7 @@ constexpr const char* kTag = "hint_feed";
 constexpr uint64_t kRowBoundMs = 20000;
 constexpr uint64_t kClearBoundMs = 40000;
 
-enum class Step { WaitWorld, Burst, WaitBurst, Switch, WaitChoice, WaitDefault, Popups, KindSet, KindWait, KindRow, WaitClear, Cap,
+enum class Step { WaitWorld, WaitRows, Burst, WaitBurst, Switch, WaitChoice, WaitPopup, Popups, KindSet, KindWait, KindRow, WaitClear, Cap,
                   WaitCap, LayClear, LayMeasured, LayShown, Done };
 
 // The layout arm: the line it raises, the drill's own ticks a step stands before it reads, and how far a row may stand
@@ -105,7 +105,13 @@ bool IsAnswer(HF::Kind k) {
 }
 
 void ResetKindRows() {
+    coop::config::ResetServerRowForSession(CR::rows::chat_skin_changes.row);
     for (size_t i = 0; i < kKindCount; ++i) coop::config::ResetValue(*kRowOfKind[i]);
+}
+
+// The drill's start: every kind a popup, whatever its row's default is.
+void PutKindRows() {
+    for (size_t i = 0; i < kKindCount; ++i) coop::config::SetValue(*kRowOfKind[i], "popup");
 }
 
 bool AllPopup() {
@@ -211,7 +217,7 @@ void SetKindLeg() {
            IsAnswer(static_cast<HF::Kind>(g_leg % kKindCount)))
         ++g_leg;
     if (g_leg >= kLegCount) {
-        ResetKindRows();
+        PutKindRows();
         UE_LOGI("[HINT-FEED-DRILL] kinds: each kind went where each choice of its row says");
         Go(Step::WaitClear);
         return;
@@ -405,13 +411,24 @@ void Tick() {
             Finish(RV::Outcome::Invalid, "the profile's enablePopups cannot be read here");
             return;
         }
-        if (!popups || !AllPopup()) {
-            Finish(RV::Outcome::Invalid, "a setting the drill needs is not at its default at the start (popups %d)", popups ? 1 : 0);
+        if (!popups) {
+            Finish(RV::Outcome::Invalid, "the game's own popups setting is off at the start");
             return;
         }
-        Go(Step::Burst);
+        // The host's rule over the skin lines is off by default.
+        if (coop::config::SetForSession(CR::rows::chat_skin_changes, "1") == coop::config::SetResult::Refused &&
+            !coop::config::ResolveFlag(CR::rows::chat_skin_changes)) {
+            Finish(RV::Outcome::Invalid, "chat.skin_changes is off, and this peer cannot turn it on for the session");
+            return;
+        }
+        PutKindRows();
+        Go(Step::WaitRows);
         return;
     }
+    case Step::WaitRows:
+        if (AllPopup()) Go(Step::Burst);
+        else if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the wiring did not learn that every kind is a popup within the bound");
+        return;
     case Step::Burst:     SayBurst(); return;
     case Step::WaitBurst: JudgeBurst(); return;
     // The wiring holds each kind's place and learns of a change on a later tick (the config layer's notification), so each change
@@ -426,11 +443,11 @@ void Tick() {
             return;
         }
         const bool ok = JudgeChatRoute("switch", "hint-feed-drill switch chat", HF::Kind::Join);
-        coop::config::ResetValue(CR::rows::ui_messages_joins);
-        if (ok) Go(Step::WaitDefault);
+        coop::config::SetValue(CR::rows::ui_messages_joins, "popup");
+        if (ok) Go(Step::WaitPopup);
         return;
     }
-    case Step::WaitDefault:
+    case Step::WaitPopup:
         if (HF::PlaceNow(HF::Kind::Join) != HF::Place::Popup) {
             if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the wiring did not learn the join lines are popups again within the bound");
             return;

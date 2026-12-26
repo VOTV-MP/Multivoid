@@ -27,8 +27,8 @@ player.
 | Voice range | `voice.distance_cm` | How far a voice carries, in centimetres (4800 is 48 m). 0 means no limit. |
 | Radio reaches everyone | `voice.radio_reach_all` | On, the default, the radio key is heard by every player at any distance, over static. Off, it carries only as far as Voice range, like a normal voice, with no static. `[?]` |
 | Tell everyone when someone joins or leaves | `chat.joins` | Whether players see the lines of others connecting, joining and leaving. Off, nobody sees them, the host included. |
-| Tell everyone about skin changes | `chat.skin_changes` | Whether the game announces when a player changes their skin. Off, nobody sees those lines. |
-| Tell everyone about emails and signals | `chat.shared_work` | Whether players see the lines of a deleted email or a caught signal. Off, nobody sees them, the host included. |
+| Tell everyone about skin changes | `chat.skin_changes` | Whether the game announces when a player changes their skin. Off, the default, nobody sees those lines. |
+| Tell everyone about emails and signals | `chat.shared_work` | Whether players see the lines of a deleted email or a caught signal; the lines name the player, never the email's subject or the signal. Off, nobody sees them, the host included. |
 | Tell everyone when the host sleeps or saves | `chat.host_rest` | Whether players see the lines of the host sleeping or saving. Off, nobody sees them, the host included; a save that failed is always told. |
 | Tell everyone when a player uses cheats | `chat.player_cheats` | Whether the other players are told who spawned what, added points or started an event. Off, the default, only the host is told. Nobody is told of their own cheats, and the host's are not announced. `[?]` |
 | Allow the backrooms | `world.backrooms` | Whether a clip through the world takes a player to the backrooms and the two secret maps. Off, the clip does nothing for anyone. |

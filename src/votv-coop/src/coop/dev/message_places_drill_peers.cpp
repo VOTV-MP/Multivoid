@@ -61,11 +61,18 @@ void RestLines() {
     Go(Step::ARuleOn);
 }
 
+// A client's join and cheat lines as popups, so a line that was shown is told from one that went to the chat. True when set.
+bool PutPopups() {
+    return Pinned(coop::config::SetValue(CR::rows::ui_messages_joins, "popup"), g_held.popups) &&
+           Pinned(coop::config::SetValue(CR::rows::ui_messages_cheats, "popup"), g_held.popups);
+}
+
 }  // namespace
 
 void ATick() {
     switch (Current()) {
     case Step::Start:
+        if (!PutPopups()) return;
         Go(Step::AJoin);
         return;
     case Step::AJoin: {   // B's boot is the host's to bound
@@ -137,7 +144,7 @@ void ATick() {
             return;
         }
         DC::Say(kA6);
-        Go(Step::Done);
+        HalfDone();
         return;
     }
     default:
@@ -157,7 +164,7 @@ void BJoinLine() {
             return;
         }
         DC::Say(kB1);
-        Go(Step::Done);   // the rig takes this life out
+        HalfDone();   // the rig takes this life out
         return;
     }
     if (!Is(j, HF::KindTally{}, 1, 0, 0, 0)) {
@@ -174,6 +181,7 @@ void BTick() {
     switch (Current()) {
     case Step::Start:
         g_secondLife = coop::config::ReadEnv("VOTVCOOP_MSGPLACE_REJOIN") == "1";
+        if (!PutPopups()) return;
         Go(Step::BJoin);
         return;
     case Step::BJoin:
@@ -188,7 +196,7 @@ void BTick() {
         if (!DC::SeenHas(kGoCheat2)) return;
         coop::cheats::AddPoints(kCheatOn);
         UE_LOGI("msgplace: B HALF DONE");
-        Go(Step::Done);
+        HalfDone();
         return;
     default:
         return;

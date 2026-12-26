@@ -9,8 +9,8 @@ CFG_ENUM(a1_drill, "a1_drill", "dev", "off", "off|deep|fog|fogjoin|skin|skinjoin
     "own QuitGame (the run ends). fog -- the host starts a rolling fog after the client is in; the client's fog actor must "
     "hold the host's noise time within a few units after its own roll over the first host state. fogjoin -- the same with the fog started before "
     "the client joins, so the join's snapshot carries it. skin -- the host's skin announces reach the client while the "
-    "host's chat.skin_changes is off at the join (held), switched on live (own ui.messages.skins off: held), then both on "
-    "(shown); skinjoin adds a second client life, a rejoin, with the host's switch off at that join. travel -- each peer's own loadLevel to a sub-level is refused with the session standing and the player told "
+    "host's chat.skin_changes is on at the join (shown), with the guest's own ui.messages.skins off (held), then with the "
+    "host's switch off live (held); skinjoin adds a second client life, a rejoin, with the host's switch on at that join. travel -- each peer's own loadLevel to a sub-level is refused with the session standing and the player told "
     "why. It MUTATES the world (a fog is started) and the skin-lines settings; run it on a fresh host world.")
 CFG_FLAG(a1_deep_red, "a1_deep_red", "dev", false, "VOTVCOOP_A1_DEEP_RED",
     "Developer red arm of the a1 drill (deep): never set; the host. The gate's nesting depth for naming a loop is raised past "

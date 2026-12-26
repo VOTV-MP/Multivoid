@@ -48,10 +48,12 @@ void Bound();
 void Unbound();
 // Puts back the rows this peer set, says the verdict and stops this peer.
 void End(coop::rig_verdict::Outcome o, const char* fmt, ...);
+// This peer's half is over with nothing to say: its rows go back and it stops.
+void HalfDone();
 
 // The rows this peer set, to put back at the end.
 struct Held {
-    bool joins = false, cheats = false, rest = false;
+    bool joins = false, cheats = false, rest = false, popups = false;
 };
 extern Held g_held;
 

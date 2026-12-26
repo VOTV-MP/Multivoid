@@ -37,7 +37,6 @@ coop::chat_feed::Keep KeepOf(const hf::Style& style, hf::Kind kind) {
     switch (kind) {
     case hf::Kind::Refusal:
     case hf::Kind::HostNotice:
-    case hf::Kind::PlayerCheat:
         return coop::chat_feed::Keep::Transient;
     default:
         return coop::chat_feed::Keep::History;

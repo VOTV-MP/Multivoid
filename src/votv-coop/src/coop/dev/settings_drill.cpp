@@ -120,8 +120,8 @@ void ProbeAfterReset() {
     if (g_token == Token::Flags) {
         const coop::hint_feed::Place work = coop::hint_feed::PlaceNow(coop::hint_feed::Kind::SharedWork);
         const bool netstats = ui::net_stats_panel::Enabled();
-        if (work == coop::hint_feed::Place::Popup && !netstats)
-            UE_LOGI("[SETTINGS-DRILL] host: flags followed back (shared_work=popup netstats=0)");
+        if (work == coop::hint_feed::Place::Chat && !netstats)
+            UE_LOGI("[SETTINGS-DRILL] host: flags followed back (shared_work=chat netstats=0)");
         else
             UE_LOGW("[SETTINGS-DRILL] FAIL: flags did not follow back (shared_work place=%d netstats=%d)",
                     static_cast<int>(work), netstats ? 1 : 0);

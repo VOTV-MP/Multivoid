@@ -359,24 +359,25 @@ CFG_FLOAT(ui_chat_size, "ui.chat.size", "ui", 1.0f, 0.75, 2.0, nullptr,
 CFG_SCOPE(ui_chat_size, Machine)
 CFG_PLACE(ui_chat_size, Settings)
 // Which system lines this player sees, and where: popup = the game's own popup (the chat while the game's popups setting is off),
-// chat = the chat feed, off = not shown. coop/notice/hint_feed's wiring reads them; a host's chat.* row can silence a kind.
-CFG_ENUM(ui_messages_connecting, "ui.messages.connecting", "ui", "popup", "popup|chat|off", nullptr,
+// chat = the chat feed, off = not shown. By default a popup is about this player (an answer to what they did, a thing they must
+// know) and the chat is about the others. coop/notice/hint_feed's wiring reads them; a host's chat.* row can silence a kind.
+CFG_ENUM(ui_messages_connecting, "ui.messages.connecting", "ui", "chat", "popup|chat|off", nullptr,
     "Where the line saying somebody is connecting goes; only the host gets it.")
 CFG_SCOPE(ui_messages_connecting, Machine)
 CFG_PLACE(ui_messages_connecting, Settings)
-CFG_ENUM(ui_messages_joins, "ui.messages.joins", "ui", "popup", "popup|chat|off", nullptr,
+CFG_ENUM(ui_messages_joins, "ui.messages.joins", "ui", "chat", "popup|chat|off", nullptr,
     "Where the lines of players joining and leaving go.")
 CFG_SCOPE(ui_messages_joins, Machine)
 CFG_PLACE(ui_messages_joins, Settings)
-CFG_ENUM(ui_messages_skins, "ui.messages.skins", "ui", "popup", "popup|chat|off", nullptr,
+CFG_ENUM(ui_messages_skins, "ui.messages.skins", "ui", "chat", "popup|chat|off", nullptr,
     "Where the line of a player changing their skin goes.")
 CFG_SCOPE(ui_messages_skins, Machine)
 CFG_PLACE(ui_messages_skins, Settings)
-CFG_ENUM(ui_messages_shared_work, "ui.messages.shared_work", "ui", "popup", "popup|chat|off", nullptr,
+CFG_ENUM(ui_messages_shared_work, "ui.messages.shared_work", "ui", "chat", "popup|chat|off", nullptr,
     "Where the lines of a deleted email or a caught signal go.")
 CFG_SCOPE(ui_messages_shared_work, Machine)
 CFG_PLACE(ui_messages_shared_work, Settings)
-CFG_ENUM(ui_messages_host_rest, "ui.messages.host_rest", "ui", "popup", "popup|chat|off", nullptr,
+CFG_ENUM(ui_messages_host_rest, "ui.messages.host_rest", "ui", "chat", "popup|chat|off", nullptr,
     "Where the lines of the host sleeping or saving go; a save that failed is not one.")
 CFG_SCOPE(ui_messages_host_rest, Machine)
 CFG_PLACE(ui_messages_host_rest, Settings)
@@ -384,7 +385,7 @@ CFG_ENUM(ui_messages_rules, "ui.messages.rules", "ui", "popup", "popup|chat|off"
     "Where the lines of a changed co-op rule go.")
 CFG_SCOPE(ui_messages_rules, Machine)
 CFG_PLACE(ui_messages_rules, Settings)
-CFG_ENUM(ui_messages_cheats, "ui.messages.cheats", "ui", "popup", "popup|chat|off", nullptr,
+CFG_ENUM(ui_messages_cheats, "ui.messages.cheats", "ui", "chat", "popup|chat|off", nullptr,
     "Where the lines of cheats players use go.")
 CFG_SCOPE(ui_messages_cheats, Machine)
 CFG_PLACE(ui_messages_cheats, Settings)
@@ -560,7 +561,7 @@ CFG_SCOPE(chat_joins, Server)
 CFG_PLACE(chat_joins, Settings)
 CFG_ROWFLAGS(chat_joins, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(chat_joins, L10N_MARK("Tell everyone when someone joins or leaves"))
-CFG_FLAG(chat_skin_changes, "chat.skin_changes", "ui", true, nullptr,
+CFG_FLAG(chat_skin_changes, "chat.skin_changes", "ui", false, nullptr,
     L10N_MARK("Off: nobody in your game sees them, you included."))
 CFG_SCOPE(chat_skin_changes, Server)
 CFG_PLACE(chat_skin_changes, Settings)

@@ -178,8 +178,13 @@ left to the game in those same places and where the game owns typed text; under 
 flies, only a text field takes it. `[?]`
 
 Each system line is of a kind, and each player chooses in Settings > Multiplayer: Messages (`ui.messages.*`) where each kind shows:
-as the game's own popup, in the chat, or not at all; the answers and warnings cannot be hidden. The host's server settings
-`chat.joins` (connecting, joining, leaving), `chat.skin_changes` (Ghezra/Multivoid issue 56), `chat.shared_work` (emails and
+as the game's own popup, in the chat, or not at all; the answers and warnings cannot be hidden. By default a popup is about
+this player (an answer to what they did, a changed rule, a thing they must know), and the chat is about the others: who
+connects, joins and leaves, skins, emails and signals, the host sleeping or saving, cheats. In the chat each kind has a fixed
+colour (`kKindColours` in `coop/notice/hint_queue.h`): orange refuses, green confirms, light blue is what the player has to
+know, yellow is who comes and goes, purple is a cheat, grey is the rest; a player's own words stay as they are. `[?]` The lines
+of a deleted email and a caught signal name only the player, so nobody reads a subject or a signal they have not met. The host's server settings
+`chat.joins` (connecting, joining, leaving), `chat.skin_changes` (off by default; Ghezra/Multivoid issue 56), `chat.shared_work` (emails and
 signals) and `chat.host_rest` (the host asleep or saving) silence their lines for everyone and win over a player's choice; a save
 that failed, a changed rule and the answers are not his to silence. `[?]`
 A player's cheats are told to the host a run at a time (a held button is one line); with `chat.player_cheats` on, off by default,

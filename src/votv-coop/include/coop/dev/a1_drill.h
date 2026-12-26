@@ -14,9 +14,9 @@ namespace coop::dev::a1_drill {
 // hold the host's noise time, within kFogTimeTol, after its own roll over the FIRST host state. Reds: weather_fog_time_off
 // (client; the only red of fogjoin), weather_fog_early_off (fog only, host: it announces before its time is rolled).
 // travel (#257): each peer dispatches lib_C::loadLevel to a sub-level in turn: cancelled, session standing, player told.
-// Red: sub_level_refuse_off. skin, skinjoin (#267): the host's skin announce meets the host's chat.skin_changes off at the
-// join (held back), switched on live with the player's own ui.messages.skins off (held back), both on (shown); skinjoin adds a
-// rejoin with the switch off again, and the client's LIFE n DONE line is the rig's rejoin marker. Red: hint_feed_ignore_choice
+// Red: sub_level_refuse_off. skin, skinjoin (#267): the host's skin announce meets the host's chat.skin_changes on at the
+// join (shown), then the player's own ui.messages.skins off (held back), then the switch off live (held back); skinjoin adds a
+// rejoin with the switch on again, and the client's LIFE n DONE line is the rig's rejoin marker. Red: hint_feed_ignore_choice
 // (client).
 
 // The drill's thread, spawned by the harness when the row is set; one per process, the role read from the config.

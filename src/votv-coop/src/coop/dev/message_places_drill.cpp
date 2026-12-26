@@ -67,6 +67,10 @@ void RestoreRows() {
     if (g_held.joins) coop::config::SetForSession(CR::rows::chat_joins, "1");
     if (g_held.cheats) coop::config::SetForSession(CR::rows::chat_player_cheats, "0");
     if (g_held.rest) coop::config::ResetValue(CR::rows::ui_messages_host_rest);
+    if (g_held.popups) {
+        coop::config::ResetValue(CR::rows::ui_messages_joins);
+        coop::config::ResetValue(CR::rows::ui_messages_cheats);
+    }
     g_held = Held{};
 }
 
@@ -103,6 +107,11 @@ void End(RV::Outcome o, const char* fmt, ...) {
     UE_LOGI("msgplace: ended at '%s': %s", NameOf(g_step), why);
     RV::Say(kTag, o, "%s", why);
     g_step = Step::Done;
+}
+
+void HalfDone() {
+    RestoreRows();
+    Go(Step::Done);
 }
 
 HF::KindTally Tally(HF::Kind k) { return HF::Read().byKind[static_cast<size_t>(k)]; }

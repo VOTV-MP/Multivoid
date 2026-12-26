@@ -8,16 +8,15 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_skin.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/run_end_travel.h"
-#include "coop/player/skin_registry.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
-#include "coop/session/player_handshake.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/weather_fog.h"
 
@@ -47,7 +46,6 @@ namespace R   = ue_wrap::reflection;
 namespace P   = ue_wrap::profile;
 namespace sg  = ue_wrap::script_gate;
 namespace WF  = coop::weather_fog;
-namespace PH  = coop::player_handshake;
 namespace RET = coop::player::run_end_travel;
 namespace CR  = coop::config_registry;
 
@@ -247,10 +245,7 @@ bool SetHostSwitch(const char* value) {
 }
 
 void AnnounceSkin() {
-    OnGT([] {
-        const coop::net::SkinRecord stock = coop::skins::RecordOf(coop::skins::kNativeSkinName, {});
-        PH::AnnounceLocalSkin(harness::session_runtime::Session(), stock);
-    });
+    OnGT([] { drill_skin::AnnounceAnother(harness::session_runtime::Session()); });
 }
 
 // HOST: one phase's announce, once the client has armed its read; the client's answer is its mark's first byte.
@@ -264,8 +259,9 @@ bool HostPhase(const char* armed, const char* answer, int life) {
 
 void RunSkinHost(const std::string& tag, int lives) {
     if (!WaitGT("the host's session running", 360, [] { return harness::session_runtime::Session().running(); })) return;
-    // Off before any client joins: what the client's first line meets is the host's switch as the join gave it.
-    if (!SetHostSwitch("0")) {
+    // On before any client joins, where the row's default is off: a client's first line is shown only if the join gave it the
+    // host's switch.
+    if (!SetHostSwitch("1")) {
         RV::Say(tag.c_str(), RV::Outcome::Invalid, "the host's chat.skin_changes could not be set for this session");
         return;
     }
@@ -279,14 +275,14 @@ void RunSkinHost(const std::string& tag, int lives) {
         // Named by the client life's own token: a rejoined client reads this run's marks since its first life, and the
         // life-1 go must not answer it.
         PS::Mark(("go_" + ready).c_str(), std::to_string(life));
-        if (!HostPhase("armed1", "p1", life)) return;            // the host's switch is off: the line is held back
+        if (!HostPhase("armed1", "p1", life)) return;            // the host's switch is on: the line is shown
         if (life == 1) {
-            if (!SetHostSwitch("1")) return;                           // switched on live, the client's own choice off
-            PS::Mark("host_on");
-            if (!HostPhase("armed2", "p2", life)) return;
-            if (!HostPhase("armed3", "p3", life)) return;         // both on: shown
+            if (!HostPhase("armed2", "p2", life)) return;         // the client's own choice off: held back
+            if (!SetHostSwitch("0")) return;                           // switched off live
+            PS::Mark("host_off");
+            if (!HostPhase("armed3", "p3", life)) return;         // held back by the host's switch alone
         }
-        if (life < lives && !SetHostSwitch("0")) return;               // the next join meets the switch off again
+        if (life < lives && !SetHostSwitch("1")) return;               // the next join meets the switch on again
     }
     RV::Say(tag.c_str(), RV::Outcome::Pass, "a client's skin line followed the host's switch at its join%s, the host's switch on live, and its own choice",
             lives > 1 ? " and again at a rejoin" : "");
@@ -342,12 +338,9 @@ void RunSkinClient(const std::string& tag) {
     SkinLines base{};
     OnGT([&] { base = ReadSkinLines(); });
     PS::Mark(Nm("armed1", life).c_str());
-    if (!ClientDecide(tag, base, false, "the host's switch off at the join", "p1", life)) return;
+    if (!ClientDecide(tag, base, true, "the host's switch on at the join", "p1", life)) return;
     if (life == 1) {
-        // The host's switch comes on live; this player's own goes off.
-        std::string ignored;
-        if (!PS::AwaitText("host_on", ignored, kStepSec)) return;
-        if (!WaitGT("the host's switch on, arrived", kStepSec, [] { return SkinPlaceIs(coop::hint_feed::Place::Popup); })) return;
+        // This player's own choice goes off; then the host's switch does, live.
         OnGT([] { coop::config::SetValue(CR::rows::ui_messages_skins, "off"); });
         if (!WaitGT("this player's choice off, learnt", kStepSec, [] { return SkinPlaceIs(coop::hint_feed::Place::Hidden); }))
             return;
@@ -355,12 +348,13 @@ void RunSkinClient(const std::string& tag) {
         PS::Mark(Nm("armed2", life).c_str());
         if (!ClientDecide(tag, base, false, "this player's own choice off", "p2", life)) return;
         OnGT([] { coop::config::ResetValue(CR::rows::ui_messages_skins); });
-        if (!WaitGT("this player's choice a popup again, learnt", kStepSec,
-                    [] { return SkinPlaceIs(coop::hint_feed::Place::Popup); }))
+        std::string ignored;
+        if (!PS::AwaitText("host_off", ignored, kStepSec)) return;
+        if (!WaitGT("the host's switch off, arrived", kStepSec, [] { return SkinPlaceIs(coop::hint_feed::Place::Silenced); }))
             return;
         OnGT([&] { base = ReadSkinLines(); });
         PS::Mark(Nm("armed3", life).c_str());
-        if (!ClientDecide(tag, base, true, "both showing", "p3", life)) return;
+        if (!ClientDecide(tag, base, false, "the host's switch off live", "p3", life)) return;
     }
     UE_LOGI("[A1-DRILL] c1 %s LIFE %d DONE", tag.c_str() + 3, life);
 }

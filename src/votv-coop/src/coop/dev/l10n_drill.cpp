@@ -2,6 +2,7 @@
 
 #include "coop/dev/l10n_drill.h"
 
+#include "coop/comms/chat_feed.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -17,6 +18,7 @@
 #include <cstring>
 #include <functional>
 #include <string>
+#include <string_view>
 
 namespace coop::dev::l10n_drill {
 namespace {
@@ -54,8 +56,8 @@ void CloseWindow() {
     g_windowOpened = false;
 }
 
-// Which form of the join line the hint feed raised: the line is a presence row of its own, so a row's text
-// is the whole line. Waiting for either exact form is the readiness (the "connecting" line names the
+// Which form of the join line this peer was told, as a row of the hint feed or a line of the chat: it is a line of its own, so
+// a row's text is the whole line. Waiting for either exact form is the readiness (the "connecting" line names the
 // same peer and must not count), and which one arrived is the verdict on the line's composition.
 enum class Line : uint8_t { None, English, Translated };
 Line JoinLineInFeed(const char* msgid, const std::string& nick) {
@@ -65,10 +67,12 @@ Line JoinLineInFeed(const char* msgid, const std::string& nick) {
     const bool differs = tr != msgid && l10n::Fmt(translated, sizeof(translated), tr, nick.c_str()) >= 0 &&
                          std::strcmp(translated, english) != 0;
     Line seen = Line::None;
-    coop::hint_feed::ForEachEmitted([&](const coop::hint_feed::EmittedRow& r) {
-        if (differs && r.text == translated) seen = Line::Translated;
-        else if (seen == Line::None && r.text == english) seen = Line::English;
-    });
+    const auto judge = [&](std::string_view text) {
+        if (differs && text == translated) seen = Line::Translated;
+        else if (seen == Line::None && text == english) seen = Line::English;
+    };
+    coop::hint_feed::ForEachEmitted([&](const coop::hint_feed::EmittedRow& r) { judge(r.text); });
+    coop::chat_feed::ForEachLine([&](const coop::chat_feed::LineView& v) { judge(v.text); });
     return seen;
 }
 
