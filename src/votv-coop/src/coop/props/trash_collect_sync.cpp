@@ -68,8 +68,8 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // eid end to end, never a position. The chipPile and clump spawns dispatch EX_CallMath,
 // invisible to the ProcessEvent hook, which is why the seam is a Func patch.
 
-// A consumed clump (no re-pile spawn) dies untracked, and the prop reaper broadcasts its
-// destroy.
+// A consumed clump (no re-pile spawn) dies untracked here, and its destroy is told at its end
+// (coop/props/prop_end).
 
 bool g_repileThunkInstalled = false;          // process-lifetime Func-patch latch
 

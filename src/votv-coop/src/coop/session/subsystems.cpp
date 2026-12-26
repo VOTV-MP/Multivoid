@@ -194,6 +194,7 @@
 #include "coop/session/world_load_episode.h"
 #include "coop/interactables/garbage_sync.h"
 #include "coop/props/pile_look.h"
+#include "coop/props/prop_end.h"
 #include "coop/props/trash_channel.h"
 #include "coop/player/local_streams.h"  // LastHeldActor
 #include "coop/player/puppet_carry_drive.h"
@@ -319,6 +320,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
 void Install(coop::net::Session& session) {
     coop::grab_observer::Install();
     coop::prop_lifecycle::Install(&session);
+    coop::prop_end::Install(&session);  // a local prop's end: retired and told as it happens
     coop::trash_channel::Install(&session);  // a carried clump's end
     coop::npc_sync::Install(&session);
     coop::world_actor_sync::Install(&session);  // non-Character event-actor mirror (its births are shared_births')

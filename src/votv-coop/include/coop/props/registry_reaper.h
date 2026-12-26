@@ -5,7 +5,8 @@
 // Owns the throttled dead-element reaper; purge-EPISODE detection (a mass GC purge is a
 // level/world transition) with the episode-end world-change re-seed, its post-purge tracked-key
 // drain and its save-identity re-bind; the small-travel re-seed companion; the host's
-// death-watch PropDestroy broadcast; and the gameplay->menu TRANSITION DETECTION. The steady
+// death-watch PropDestroy broadcast for the ends nobody announced (the announced ones are told at
+// their end, coop/props/prop_end); and the gameplay->menu TRANSITION DETECTION. The steady
 // re-seed is NOT here: prop_census.cpp runs it as a scan-hub consumer with a budgeted drain.
 //
 // Two axes deliberately keep an owner elsewhere. The RAM-balloon guard's world scan lives here,
@@ -19,10 +20,11 @@ namespace coop::net { class Session; }
 
 namespace coop::registry_reaper {
 
-// The ~4 s-throttled reaper and re-seed scan. Returns true iff the gameplay->menu guard fired
-// (the session torn down and fleeing), in which case the caller must abort its own Tick. Game
-// thread.
-bool Tick(coop::net::Session& session);
+// The ~4 s-throttled reaper and re-seed scan. A due scan first drains the death seam when the world
+// is up (`worldUp`: this peer has its player), so no announced end is in its count. Returns true iff
+// the gameplay->menu guard fired (the session torn down and fleeing), in which case the caller must
+// abort its own Tick. Game thread.
+bool Tick(coop::net::Session& session, bool worldUp);
 
 // Session-start reset for the module's cross-session state: the been-in-gameplay latch the menu
 // guard reads. Called from net_pump::OnSessionStart.

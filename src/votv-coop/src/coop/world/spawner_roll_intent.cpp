@@ -266,7 +266,7 @@ bool RedDayUnjudged() {
 
 // The host's drop or crystal, born as its spawner's graph bears it: at the named point with the class's own collision
 // handling, the cone under its row name, for 600 s. It is no mirror, so the host's finish hook expresses it keyed to
-// every peer, and its death watch ends it.
+// every peer, and its end is told as it happens (coop/props/prop_end).
 void MakeThing(const Product& row, const Payload& p, int slot, float distUU) {
     if (row.afterDay > 0 && !RedDayUnjudged()) {
         int hour = 0, minute = 0, day = 0;

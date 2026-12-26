@@ -159,8 +159,8 @@ enrolled or tracked, and only the join sweep and the save-transfer key diff coun
   birth slice after the host's echo binds it, and the host's copy is a transfer in progress until
   that slice lands. A container the host throws publishes its slice at its express. `[RD]`
 - **Destroy.** The engine's destroy call is caught before it runs on either role, on every
-  route, at the native seam; a Blueprint-internal vanish (the truck, culling, a lifespan) is
-  caught by the host's reaper death-watch and destroyed by id. `[V]` A floppy disc inserted into
+  route, at the native seam. `[V]` Any other end (a lifespan, a Blueprint-internal vanish) is
+  told at its end; the scan is for what is not announced. `[?]` A floppy disc inserted into
   a laptop or a signal server dies into that device's slot through that seam, and an ejected one is
   born through the birth channels with its content on the save-record lane above. The slot itself
   is state on the wire, so the destroy is not the only thing that crosses: the host owns
@@ -558,7 +558,7 @@ Every place two seams can express one actor, and what deduplicates it:
 | the initialisation post observer and the finish-spawning post (a menu spawn) | one processed-initialisation latch `[V]` |
 | the connect snapshot and a live spawn during a join | the receiver's exact key and id dedup; registering a mirror is idempotent `[V]` |
 | a re-seed and a second peer's connect snapshot | additive with no bracket; the receiver dedups; no sweep re-arm `[V]` |
-| the kerfur converge and a re-seed re-expressing the kerfur | the known-keyed mark, the kerfur skip in the incremental express and in the reaper `[V]` |
+| the kerfur converge and a re-seed re-expressing the kerfur | the known-keyed mark, the kerfur skip in the incremental express and in a dead element's retire `[V]` |
 | a client's save-loaded pile and the host's pile id | the position bind retires the client-local identity `[V]` |
 | a client grabbing or sweeping shared trash and the host's authoring | the client suppresses the native grab and sends an intent, and refuses its broom stroke whole and sends what the stroke read of its holder; the host performs both, so a client authors shared trash by neither `[V]` |
 | the creature and world actor lanes on one birth | disjoint allowlists; one spawn catch parts them at its drain `[?]` |

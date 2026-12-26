@@ -523,9 +523,40 @@ void CollectTrackedKerfurTransforms(
                 "kerfur off-prop(s) -> %zu kerfur save-time xform(s)", minted, out.size());
 }
 
-// ---- the dead-Element reaper ----
-// Reaps by eid, not by actor pointer, with an IsMirror gate, so a recycled actor address cannot
-// fool it.
+// ---- the dead-Element retire and reaper ----
+// Both go by eid, not by actor pointer, so a recycled actor address cannot fool them.
+
+Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, int32_t internalIdx) {
+    // Only the element that still names this actor: the destroy seam may have taken it first, and a rebind
+    // moves it onto a successor.
+    coop::element::Prop* const el = PropMirrors().Get(eid);
+    if (!el || el->GetActor() != actor || el->GetInternalIdx() != internalIdx) return {};
+    // The actor-keyed bookkeeping is cleared only where the Registry reverse still maps this actor to this
+    // eid: a recycled address now naming a newer eid must not be disturbed. The reverse entry itself clears
+    // in ~Element at the flush.
+    if (coop::element::Registry::Get().EidForActor(actor) == eid) {
+        {
+            std::lock_guard<std::mutex> lk(g_knownKeyedPropsMutex);
+            g_knownKeyedProps.erase(actor);
+        }
+        UnmarkProcessedInit(actor);
+        // Drop the tracked key too, under the same ownership gate; a rare stale entry under an unused key
+        // is harmless (a reader that resolves its actor validates it by index, the key diff only counts
+        // keys, and the dead-entry drain at the purge edge collects it).
+        EraseTrackedKeyForActor_(actor);
+    }
+    // Take the dead Element out of the manager by eid and defer its destruction to the game-thread flush,
+    // UnmarkKnownKeyedProp's drain.
+    auto taken = PropMirrors().Take(eid);
+    Retired out;
+    out.taken = static_cast<bool>(taken);
+    // A kerfur prop's lifecycle is KerfurConvert's: a PropDestroy racing the convert poll's ~200 ms drain
+    // would make the client drop and re-convert the kerfur, a dupe. The type name is the signal, since the
+    // dead actor cannot be read.
+    out.tellable = out.taken && taken->GetTypeName().find("kerfurOmega") == std::string::npos;
+    coop::element::ElementDeleter::Get().Enqueue(std::move(taken));
+    return out;
+}
 
 size_t ReapDeadLocalPropElements(size_t maxEvictions,
                                  std::vector<coop::element::ElementId>* outReapedEids) {
@@ -541,40 +572,13 @@ size_t ReapDeadLocalPropElements(size_t maxEvictions,
         if (evicted >= maxEvictions) break;
         if (pr.mirror) continue;                                   // wire mirror -> host's PropDestroy owns it
         if (R::IsLiveByIndex(pr.actor, pr.internalIdx)) continue;  // actor alive -> keep
-        // A dead local Element. The actor-keyed bookkeeping is cleared only where the Registry
-        // reverse still maps this actor to this eid: a recycled address now naming a newer eid must
-        // not be disturbed. The reverse entry itself clears in ~Element at the flush.
-        const bool ownActorEntry =
-            (coop::element::Registry::Get().EidForActor(pr.actor) == pr.id);
-        if (ownActorEntry) {
-            {
-                std::lock_guard<std::mutex> lk(g_knownKeyedPropsMutex);
-                g_knownKeyedProps.erase(pr.actor);
-            }
-            UnmarkProcessedInit(pr.actor);
-            // Drop the tracked key too, under the same ownership gate; a rare stale entry under an
-            // unused key is harmless (a reader that resolves its actor validates it by index, the key
-            // diff only counts keys, and the dead-entry drain at the purge edge collects it).
-            EraseTrackedKeyForActor_(pr.actor);
-        }
-        // Take the dead Element out of the manager by eid and defer its destruction to the
-        // game-thread flush, UnmarkKnownKeyedProp's drain minus the broadcast; Take returns null if
-        // a racing destroy PRE already took it.
-        auto taken = PropMirrors().Take(pr.id);
-        // The host broadcasts an explicit PropDestroy for this steady-state vanish, which the
-        // un-hookable BP path did not replicate. Kerfur props are skipped: their lifecycle is
-        // KerfurConvert, and a PropDestroy racing the convert poll's ~200 ms drain would make the
-        // client drop and re-convert the kerfur, a dupe. The type name is the signal, since the
-        // dead actor cannot be read.
-        if (outReapedEids && taken &&
-            taken->GetTypeName().find("kerfurOmega") == std::string::npos) {
-            outReapedEids->push_back(pr.id);
-        }
-        coop::element::ElementDeleter::Get().Enqueue(std::move(taken));
+        const Retired retired = RetireDeadLocal(pr.id, pr.actor, pr.internalIdx);
+        if (!retired.taken) continue;  // already taken, its end told by whoever took it
+        if (outReapedEids && retired.tellable) outReapedEids->push_back(pr.id);
         ++evicted;
     }
     if (evicted > 0) {
-        UE_LOGI("prop_element_tracker: reaped %zu dead local Prop Element(s) "
+        UE_LOGI("prop_element_tracker: reaped %zu dead local Prop Element(s), unannounced "
                 "(mass-purge / level-transition cleanup; scanned %zu Prop Element(s), cap %zu/call)",
                 evicted, pairs.size(), maxEvictions);
     }

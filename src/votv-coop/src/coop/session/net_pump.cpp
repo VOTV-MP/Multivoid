@@ -443,7 +443,7 @@ void Tick(coop::net::Session& session) {
     // The reaper (coop/props/registry_reaper): dead-Element reconciliation, the world-change
     // re-seed, the gameplay-to-menu guard. True when the menu guard fired (the session torn down),
     // which aborts this Tick.
-    if (coop::registry_reaper::Tick(session)) return;
+    if (coop::registry_reaper::Tick(session, worldUp)) return;
 
     // The per-slot connection edges. A departed peer's puppet is destroyed, not left frozen; a
     // reconnect spawns a fresh one on the first new pose.

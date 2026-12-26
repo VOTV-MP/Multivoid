@@ -210,17 +210,26 @@ uint64_t SeedGeneration();              // bumps at the tail of every seed walk
 void SetInPurgeEpisode(bool active);
 bool InPurgeEpisode();
 
+// The retire of one dead local Prop element, the scan's and the end handler's (coop/props/prop_end): the
+// element is taken only while the one under `eid` still names `actor` at `internalIdx`, so a destroy seam
+// or a rebind that had it first leaves nothing here. It is drained from the manager through the deleter,
+// with the actor-keyed bookkeeping, and nothing is sent. `tellable` says its end is a PropDestroy's to
+// tell: a kerfur's is KerfurConvert's. Game thread.
+struct Retired {
+    bool taken    = false;
+    bool tellable = false;
+};
+Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, int32_t internalIdx);
+
 // The dead-element reaper: every local Prop element whose actor the engine purged (dead by index)
-// is evicted as its K2_DestroyActor PRE would have, drained from the manager by eid through the
-// deleter, minus the wire PropDestroy (a mass purge is engine teardown, not a gameplay destroy).
-// A level transition flags about 2,000 props PendingKill at once without firing K2_DestroyActor,
+// is retired (RetireDeadLocal), minus the wire PropDestroy (a mass purge is engine teardown, not a
+// gameplay destroy). A level transition flags about 2,000 props PendingKill at once without firing K2_DestroyActor,
 // and the leaked shadows exhausted the 16384 caps after a handful of transitions, after which
 // new props were silently untracked. Reaps by eid with a mirror gate (a recycled address could
 // otherwise kill a live new element); capped per call so a backlog drains over a few scans.
-// Game thread. With `outReapedEids` it yields each evicted eid, and the steady-state reaper
-// broadcasts a PropDestroy per eid on the host, so a prop the host destroyed through an
-// unhookable BP-internal path (a truck collect, an ambient cull, a lifespan despawn) propagates
-// by identity.
+// Game thread. With `outReapedEids` it yields each tellable evicted eid, and the steady-state
+// reaper broadcasts a PropDestroy per eid on the host, so a prop that ended with no end of play
+// (an actor that never began play, one streamed out and later collected) propagates by identity.
 size_t ReapDeadLocalPropElements(size_t maxEvictions,
                                  std::vector<coop::element::ElementId>* outReapedEids = nullptr);
 

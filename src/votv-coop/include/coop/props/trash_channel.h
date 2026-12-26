@@ -154,8 +154,8 @@ bool IsCarrying(coop::element::ElementId E);
 bool HasPendingSettle(coop::element::ElementId E);
 
 // Cache the session and subscribe to Prop elements' ends of play: a carried clump destroyed mid-carry
-// closes its carry, with a destroy to the peers unless the destroy seam already told them. Idempotent.
-// Game thread.
+// closes its carry. The channel sends a destroy for a mirror only; a local element's end is told by
+// coop/props/prop_end. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
 // Host, per gameplay tick: expire birth certificates, count down the land settles and commit a

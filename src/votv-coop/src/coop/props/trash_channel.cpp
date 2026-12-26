@@ -216,7 +216,8 @@ dev::EndCloseFn g_endCloseObserver = nullptr;   // [dev] end_drill's: told of ea
 // A Prop element's end of play, handed out by the death seam's drain: a carried clump that ended with no
 // land -- consumed, or destroyed with no re-pile rebind -- closes its carry here. A settle in flight owns
 // its own closure (the commit in TickCarry). The drain comes after the frame's spawns, so a re-pile or a
-// re-grab has already moved the element onto its new actor.
+// re-grab has already moved the element onto its new actor. A local element's end is told by
+// coop/props/prop_end; a mirror's is told here.
 void OnPropEnd(const coop::element::death_seam::Death& death) {
     namespace ER = coop::dev::end_red;
     if (ER::Armed() && ER::Is(ER::Red::Prop, death.actor)) return;   // [dev] end_drill's control
@@ -229,8 +230,8 @@ void OnPropEnd(const coop::element::death_seam::Death& death) {
     coop::element::Element* e = coop::element::Registry::Get().Get(death.eid);
     void* const now = LiveActorOf(death.eid);
     if (now && (now != death.actor || e->GetInternalIdx() != death.actorIndex)) return;   // the entity lives on
-    // With the element gone, the destroy seam has already told every peer.
-    const bool tell = s->connected() && coop::element::PropMirrors().Get(death.eid) != nullptr;
+    // An element already gone was told by whoever took it.
+    const bool tell = death.mirror && s->connected() && coop::element::PropMirrors().Get(death.eid) != nullptr;
     const bool bornRow = it->second.bornRow;
     g_carry.erase(it);   // no settle to drop with it: this is ForgetEid's whole work here
     ClearHeldBy(eid);
@@ -508,6 +509,17 @@ void TickCarry(coop::net::Session& s, void* localHeldActor) {
         ++ls.sincePile;
         if (--ls.countdown <= 0) {
             const coop::element::ElementId E = static_cast<coop::element::ElementId>(it->first);
+            // Only a local element goes with its pile's end; a mirror's stays and takes the path below. A local
+            // pile that ended inside the window took its element with it, and that end is told: there is
+            // no land to report, and a to-pile sent now would arrive behind the destroy.
+            if (!coop::element::PropMirrors().Get(E)) {
+                UE_LOGI("[TRASH-CH] HOST LAND COMMIT eid=%u -- the pile ended inside the window; no convert, "
+                        "settle and carry closed", static_cast<unsigned>(it->first));
+                g_carry.erase(it->first);
+                ClearHeldBy(it->first);
+                it = g_settle.erase(it);
+                continue;
+            }
             // Re-read the pile's real transform now, after the finish, when the pile is positioned;
             // the thunk-captured values are the clump fallback, the pile having been unpositioned
             // at the POST. A committing settle is the real land, so its pile is alive and settled;

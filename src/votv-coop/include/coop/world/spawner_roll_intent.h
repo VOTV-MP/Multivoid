@@ -38,7 +38,7 @@ class Session;
 namespace coop::spawner_roll_intent {
 
 // A hole's end is not here: a hole ends by its own viewer's distance and view, which only each peer can judge for its
-// own player, so no hole end crosses. A drop ends by its 600 s lifespan and the host's death watch. The hook installs
+// own player, so no hole end crosses. A drop ends by its 600 s lifespan, told by the host at that end. The hook installs
 // on the session's first tick, ahead of the world load, acts only while this process holds an active client session,
 // and leaves a visited map's rolls to the visitor.
 //

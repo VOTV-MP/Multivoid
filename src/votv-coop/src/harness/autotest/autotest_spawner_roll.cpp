@@ -154,8 +154,8 @@ bool HostDropEndArm() {
         Invalid("the host's drop could not be given 1 s to live");
         return false;
     }
-    // The reaper drops the element and broadcasts its end in one game-thread call.
-    if (!WaitWorld("the host's death-watch ending the drop's element", 60,
+    // The end's handler drops the element and broadcasts its end in one game-thread call.
+    if (!WaitWorld("the host ending the drop's element", 60,
                    [] { return !g_drop.actor.Alive() && !EL::Registry::Get().Get(g_dropEid); }))
         return false;
     SR::Roll fence;
