@@ -81,6 +81,9 @@ void Release(const char* who);
 // Drop what was recorded and not handed out, and say how many. Game thread.
 size_t DropRecorded();
 
+// [dev] How many ends of elements of `type` wait for the next drain. Game thread.
+size_t Queued(ElementType type);
+
 // Hand the recorded ends to their handlers. The pump, game thread, outside any engine destroy. Both
 // queues are taken before any handler runs: an actor a handler ends is recorded for the next drain, and
 // a handler that faults costs its own batch, which is never handed out twice.

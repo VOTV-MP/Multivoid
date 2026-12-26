@@ -1,6 +1,7 @@
 // coop/dev/end_drill_alone.cpp -- see coop/dev/end_drill.h: the arm of a host with no guest. A creature, a rain clump, an
-// eye and a hook are ended by their lifespans, one after the other; no lane's table may still hold one, and the player
-// stays at the controls. With no peer the trash channel opens no carry for a clump and the hook lane takes no hook, so
+// eye, a hook, a prop and a burst of props are ended by their lifespans, one after the other; no lane's table may still
+// hold one, and the player stays at the controls. A thousand props ended at once say what their drain costs, with no
+// verdict. With no peer the trash channel opens no carry for a clump and the hook lane takes no hook, so
 // those two legs can only say that nothing is held; each says in the log what was held before the end.
 
 #include "end_drill_detail.h"  // co-located private header (src tree, not include/)
@@ -13,6 +14,8 @@
 #include "coop/element/npc.h"
 #include "coop/items/hook_sync.h"
 #include "coop/net/session.h"
+#include "coop/props/prop_element_tracker.h"
+#include "coop/props/registry_reaper.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/props/trash_channel.h"
 #include "ue_wrap/actors/prop.h"
@@ -33,14 +36,15 @@ namespace TC = coop::trash_channel;
 constexpr uint64_t kBoundMs = 90000;       // a step whose event never comes says INVALID after this
 constexpr uint64_t kWorldBoundMs = 180000;  // and so does a world that never comes up
 
-enum class Thing : uint8_t { Npc, Clump, Eye, Hook, World };
-constexpr const char* kNames[] = {"npc", "clump", "eyer", "hook"};
+enum class Thing : uint8_t { Npc, Clump, Eye, Hook, Prop, Burst, Cost, World };
+constexpr const char* kNames[] = {"npc", "clump", "eyer", "hook", "prop", "burst", "cost"};
 
 Thing    g_thing = Thing::Npc;
 Leg      g_leg;
 uint64_t g_first = 0;
 bool     g_started = false;
 ue_wrap::CachedObjRef g_rain;
+uint64_t g_scans = 0, g_episodes = 0;   // the scan's counts a prop and a burst are judged against
 
 void Next() {
     UE_LOGI("end-drill: alone, leg %s passed", kNames[static_cast<int>(g_thing)]);
@@ -140,6 +144,60 @@ void Hook(void* me) {
     Next();
 }
 
+void Prop(void* me) {
+    if (g_leg.step == 0) {
+        void* const prop = SpawnCup(Beside(me, 200.f, 0.f, 40.f));
+        if (!prop) return Invalid("alone: the prop did not spawn");
+        Take(g_leg, prop);
+        return Step(g_leg, 1, "the prop's element id");
+    }
+    if (g_leg.step == 1) {
+        if (!g_leg.actor.Get()) return Remake(g_leg, "the prop ended before its leg");
+        const coop::element::ElementId eid = coop::prop_element_tracker::GetPropElementIdForActor(g_leg.raw);
+        if (eid == coop::element::kInvalidId) return;
+        g_leg.eid = static_cast<uint32_t>(eid);
+        g_scans = coop::registry_reaper::dev::ScanCount();
+        return End(g_leg.raw, 2);
+    }
+    if (!EndSeen()) return;
+    coop::element::Prop* const el = coop::element::PropMirrors().Get(g_leg.eid);
+    if (el && el->GetActor() == g_leg.raw) return Fail("alone: the element table still holds the ended prop");
+    // Gone, but a scan ran since the end: it, not the end's handler, may have taken the element.
+    if (coop::registry_reaper::dev::ScanCount() != g_scans)
+        return Remake(g_leg, "a scan of dead elements may have taken the ended prop");
+    Next();
+}
+
+// The burst of the leg's size, ended in one tick. The cost burst only says its drain's time.
+void Burst(void* me, int count) {
+    namespace RD = coop::registry_reaper::dev;
+    if (g_leg.step == 0) {
+        if (!MakeBurst(me, count)) return Invalid("alone: a prop of the burst did not spawn");
+        return Step(g_leg, 1, "the burst's element ids");
+    }
+    if (g_leg.step == 1) {
+        if (!BurstStands()) {
+            DropBurst();
+            return Remake(g_leg, "a prop of the burst ended before its leg");
+        }
+        if (!BurstEnrolled()) return;
+        g_episodes = RD::PurgeEpisodesBegun();
+        if (!EndBurst()) return Invalid("alone: the burst could not be ended");
+        return Step(g_leg, 2, "the burst's ends of play");
+    }
+    if (g_leg.step == 2) {
+        if (!BurstEnded()) return;
+        UE_LOGI("end-drill: alone, the drain that handed out %d ends took %.2f ms", count, BurstMs());
+        if (count != kBurst) return Next();
+        g_scans = RD::ScanCount();
+        return Step(g_leg, 3, "a scan after the ends");
+    }
+    if (RD::ScanCount() == g_scans) return;
+    if (BurstHeld()) return Fail("alone: the element table still holds %d of the ended burst", BurstHeld());
+    if (RD::PurgeEpisodesBegun() != g_episodes) return Fail("alone: a burst of announced ends read as a purge");
+    Next();
+}
+
 }  // namespace
 
 void AloneTick() {
@@ -161,8 +219,8 @@ void AloneTick() {
     if (g_thing == Thing::World) {
         if (!me) return Fail("alone: the player is not at the controls after the ends");
         // With no peer the hook lane takes no hook, so that one had no row to lose.
-        return Pass("alone: the creature's row, the clump's carry and the eye's row went with their ends, a hook ended "
-                    "unheld, and the player stands at the controls");
+        return Pass("alone: the creature's row, the clump's carry, the eye's row and the props' elements went with "
+                    "their ends, a hook ended unheld, and the player stands at the controls");
     }
     if (!me) return Fail("alone: the player is not at the controls");
     switch (g_thing) {
@@ -170,6 +228,9 @@ void AloneTick() {
     case Thing::Clump: Clump(); break;
     case Thing::Eye:   Eye(me); break;
     case Thing::Hook:  Hook(me); break;
+    case Thing::Prop:  Prop(me); break;
+    case Thing::Burst: Burst(me, kBurst); break;
+    case Thing::Cost:  Burst(me, kCostBurst); break;
     case Thing::World: break;
     }
     if (!Ended() && g_thing != Thing::World && ::GetTickCount64() - g_leg.since > kBoundMs)

@@ -7,7 +7,7 @@
 
 #include "trash_channel_detail.h"  // co-located private header (src tree, not include/)
 
-#include "coop/dev/end_red.h"   // [dev] end_drill's mute of the end handler
+#include "coop/dev/end_red.h"   // [dev] end_drill's mute of the end handler, and its red of the land commit's test
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/element/death_seam.h"  // a carried clump's end of play
@@ -512,7 +512,7 @@ void TickCarry(coop::net::Session& s, void* localHeldActor) {
             // Only a local element goes with its pile's end; a mirror's stays and takes the path below. A local
             // pile that ended inside the window took its element with it, and that end is told: there is
             // no land to report, and a to-pile sent now would arrive behind the destroy.
-            if (!coop::element::PropMirrors().Get(E)) {
+            if (!coop::dev::end_red::Ghost() && !coop::element::PropMirrors().Get(E)) {   // [dev] ghost: test off
                 UE_LOGI("[TRASH-CH] HOST LAND COMMIT eid=%u -- the pile ended inside the window; no convert, "
                         "settle and carry closed", static_cast<unsigned>(it->first));
                 g_carry.erase(it->first);

@@ -23,7 +23,6 @@
 #include <cstdarg>
 #include <cstdio>
 #include <string>
-#include <vector>
 
 namespace coop::dev::end_drill {
 namespace {
@@ -58,20 +57,20 @@ int32_t g_watchIdx = -1;
 bool    g_endSeen = false;
 void  (*g_atEnd)() = nullptr;
 
-// The guest's record of the destroys off the wire.
-struct Wire { uint32_t eid; bool prop; };
-std::vector<Wire> g_wire;
-
 // The host's order.
-enum class Name : uint8_t { Npc, NpcSeen, Clump, Repile, EyerHost, EyerGuest, Hook, Mirror, Count };
-constexpr const char* kNames[] = {"npc", "npc-seen", "clump", "repile", "eyer-host", "eyer-guest", "hook", "mirror"};
-constexpr bool kHasControl[] = {true, true, true, false, true, false, true, false};
+enum class Name : uint8_t {
+    Npc, NpcSeen, Clump, Repile, EyerHost, EyerGuest, Hook, Mirror, Prop, Burst, ScanOrder, DestroyCall, Settle, Count
+};
+constexpr const char* kNames[] = {"npc",  "npc-seen", "clump", "repile", "eyer-host",  "eyer-guest", "hook",
+                                  "mirror", "prop",   "burst", "scan-order", "k2",     "settle"};
+constexpr bool kHasControl[] = {true, true, true, false, true, false, true, false, true, true, false, false, false};
 int      g_leg = -1;               // -1 before the first leg
 Leg      g_run;
 bool     g_ready = false;          // the guest's READY word
 uint64_t g_readySince = 0;         // from the guest's slot being world-ready
 
 void Heard(void* actor, int32_t index) {
+    detail::BurstHeard(actor, index);
     if (!g_watch || actor != g_watch || index != g_watchIdx) return;
     g_watch = nullptr;
     g_endSeen = true;
@@ -109,6 +108,11 @@ bool RunLeg() {
     case Name::EyerGuest: return detail::EyerGuestTick(g_run);
     case Name::Hook:      return detail::HookTick(g_run);
     case Name::Mirror:    return detail::MirrorTick(g_run);
+    case Name::Prop:      return detail::PropTick(g_run);
+    case Name::Burst:     return detail::BurstTick(g_run, /*scanOrder=*/false);
+    case Name::ScanOrder: return detail::BurstTick(g_run, /*scanOrder=*/true);
+    case Name::DestroyCall: return detail::DestroyCallTick(g_run);
+    case Name::Settle:    return detail::SettleTick(g_run);
     default:              return false;
     }
 }
@@ -203,6 +207,7 @@ void Invalid(const char* fmt, ...) {
 }
 
 bool Ended() { return g_ended; }
+bool RunArm() { return CurrentArm() == Arm::Run; }
 
 void Watch(void* actor, void (*atEnd)()) {
     g_watch = actor;
@@ -214,15 +219,6 @@ void Watch(void* actor, void (*atEnd)()) {
 bool EndSeen() { return g_endSeen; }
 
 bool HearClass(void* cls) { return cls && DS::SubscribeClass(R::ToString(R::NameOf(cls)).c_str(), &OnClassEnd); }
-
-size_t DestroyMark() { return g_wire.size(); }
-
-uint32_t DestroysSince(size_t mark, uint32_t eid, bool prop) {
-    uint32_t n = 0;
-    for (size_t i = mark; i < g_wire.size(); ++i)
-        if (g_wire[i].eid == eid && g_wire[i].prop == prop) ++n;
-    return n;
-}
 
 void Step(Leg& leg, int step, const char* what) {
     leg.step = step;
@@ -279,7 +275,9 @@ void OnDisconnect() {
     detail::ResetGuest();
     detail::ResetAlone();
     detail::ResetRepile();
-    g_wire.clear();
+    detail::ResetBurst();
+    detail::ResetSettle();
+    detail::ResetWire();
     g_run = Leg{};
     g_leg = -1;
     g_ended = g_isHost = g_ready = false;
@@ -287,14 +285,6 @@ void OnDisconnect() {
     g_markBase = DM::Count(DM::Tag::kEnds);
     g_read = 0;
     g_session = nullptr;
-}
-
-void NoteWireEntityDestroy(uint32_t eid) {
-    if (CurrentArm() == Arm::Run) g_wire.push_back(Wire{eid, false});
-}
-
-void NoteWirePropDestroy(uint32_t eid) {
-    if (CurrentArm() == Arm::Run && eid != 0) g_wire.push_back(Wire{eid, true});
 }
 
 }  // namespace coop::dev::end_drill

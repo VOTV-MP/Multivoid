@@ -314,6 +314,7 @@ bool HandleEntityEvent(net::Session& session,
             break;
         }
         coop::dev::clump_drill::OnConvert(p.oldEid, p.kind, p.locX, p.locY, p.locZ);   // [dev] the clump drill's judge, a latched read when off
+        coop::dev::end_drill::NoteWirePropConvert(p.oldEid, p.kind);   // [dev] the end drill's record, a latched read when off
         remote_prop::OnConvert(p, msg.senderPeerSlot);
         break;
     }

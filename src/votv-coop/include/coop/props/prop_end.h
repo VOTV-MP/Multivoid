@@ -7,11 +7,19 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::prop_end {
 
 // Cache the session and subscribe to the ends of prop elements. Idempotent. Game thread.
 void Install(coop::net::Session* session);
+
+// [dev] end_drill's read: how often this module told one id's end. Game thread.
+namespace dev {
+void WatchEnd(uint32_t eid);  // count this id's from nothing
+uint32_t WatchedTold();
+}  // namespace dev
 
 }  // namespace coop::prop_end

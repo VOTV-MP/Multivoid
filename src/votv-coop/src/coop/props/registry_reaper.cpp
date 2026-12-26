@@ -6,6 +6,7 @@
 #include "coop/props/registry_reaper.h"
 
 #include "coop/building/building_enrol.h"
+#include "coop/dev/end_red.h"  // [dev] end_drill's red of the drain a scan does first
 #include "coop/dev/perf_probe.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
@@ -34,6 +35,10 @@ namespace PP = coop::dev::perf_probe;
 // tell a quit to the menu (flee) from the not-yet-in-gameplay window at the start of a join (no
 // flee). Reset by OnSessionStart.
 bool g_everInGameplayThisSession = false;
+
+// [dev] end_drill's reads and ask.
+uint64_t g_scans = 0, g_episodesBegun = 0, g_episodesEnded = 0;
+size_t g_announcedAtScan = 0, g_reseedAdded = 0, g_scanAsk = 0;
 
 }  // namespace
 
@@ -70,6 +75,10 @@ bool Tick(coop::net::Session& session, bool worldUp) {
     // transition starts a fresh one. The flag lives in prop_element_tracker so the snapshot's
     // coherence gate can read it; this module owns every write.
     const auto reapNow = ReapClock::now();
+    if (g_scanAsk != 0 && coop::element::death_seam::Queued(coop::element::ElementType::Prop) >= g_scanAsk) {
+        g_scanAsk = 0;  // [dev] end_drill's ask: this tick's scan meets the ends still waiting
+        sNextReap = reapNow;
+    }
     // This reap and the periodic census are the safety net for a mass purge and any spawn path
     // outside BeginDeferred; every pickup, drop and place expresses at its own seam.
     if (reapNow >= sNextReap) {
@@ -161,7 +170,9 @@ bool Tick(coop::net::Session& session, bool worldUp) {
         // The ends the engine announced go to their lanes first, and the elements they retired are
         // destructed, so the count below is of the ends nobody announced: a burst of announced ones is
         // not a purge. Only with the world up, as the pump's own drain.
-        if (inGameplayWorld && worldUp) {
+        g_announcedAtScan = 0;
+        if (inGameplayWorld && worldUp && !coop::dev::end_red::Late()) {
+            g_announcedAtScan = coop::element::death_seam::Queued(coop::element::ElementType::Prop);
             coop::element::death_seam::Drain();
             coop::element::ElementDeleter::Get().Flush();
         }
@@ -232,6 +243,7 @@ bool Tick(coop::net::Session& session, bool worldUp) {
         if (reaped >= kReseedPurge) {
             if (!coop::prop_element_tracker::InPurgeEpisode()) {
                 coop::prop_element_tracker::SetInPurgeEpisode(true);
+                ++g_episodesBegun;
                 UE_LOGI("net_pump: mass-purge detected (reaped %zu >= %zu) -- world-change re-seed deferred to drain-complete",
                         reaped, kReseedPurge);
             }
@@ -242,6 +254,7 @@ bool Tick(coop::net::Session& session, bool worldUp) {
             // evicted and the new level loaded, so the re-seed runs clean and the connected peers
             // catch up.
             coop::prop_element_tracker::SetInPurgeEpisode(false);
+            ++g_episodesEnded;
             // The deleter flushes first: the reaper Takes each dead element and defers its
             // destructor to the next tick's flush, so the natives taken this tick still hold a
             // stale actor-to-eid reverse, and a re-seed against that half-gone state orphaned a
@@ -255,6 +268,7 @@ bool Tick(coop::net::Session& session, bool worldUp) {
                 UE_LOGI("net_pump: post-purge tracked-key drain evicted %zu dead element-less keyed entr(ies)", keyDrained);
             const size_t added = coop::prop_element_tracker::ReSeedKnownKeyedProps();
             UE_LOGI("net_pump: world-change re-seed added %zu live keyed prop(s) (snapshot-completeness)", added);
+            g_reseedAdded += added;
             coop::building_enrol::EnrolLivePieces();  // the new world's walls, nails, posters and rugs (the host's; a no-op elsewhere)
             // A GC-churned save native re-creates unbound at its save position (its family cursor
             // was already consumed), so it is re-bound by position right here, on the
@@ -290,8 +304,18 @@ bool Tick(coop::net::Session& session, bool worldUp) {
         // collection and a budgeted drain); the two transition branches above keep their
         // synchronous walks, since a rare transition needs a settled result before the re-trigger
         // and the re-announce.
+        if (inGameplayWorld) ++g_scans;
     }
     return false;
 }
+
+namespace dev {
+uint64_t ScanCount() { return g_scans; }
+size_t AnnouncedAtScan() { return g_announcedAtScan; }
+uint64_t PurgeEpisodesBegun() { return g_episodesBegun; }
+uint64_t PurgeEpisodesEnded() { return g_episodesEnded; }
+size_t ReseedAdded() { return g_reseedAdded; }
+void ScanWhenQueued(size_t ends) { g_scanAsk = ends; }
+}  // namespace dev
 
 }  // namespace coop::registry_reaper

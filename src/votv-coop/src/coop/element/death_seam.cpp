@@ -155,6 +155,12 @@ size_t DropRecorded() {
     return pending;
 }
 
+size_t Queued(ElementType type) {
+    size_t n = 0;
+    for (const ElementRec& r : g_queue) n += r.death.type == type ? 1 : 0;
+    return n;
+}
+
 void Release(const char* who) {
     if (g_holders == 0) return;
     if (--g_holders > 0) return;

@@ -151,8 +151,8 @@ bool ClumpTick(Leg& leg) {
             return false;
         }
         if (!EndSeen()) return false;
-        // The host's reaper of dead elements may have told this destroy first: the count would be its, not the lane's.
-        if (!coop::element::PropMirrors().Get(leg.eid)) {
+        // With the handlers muted the scan of dead elements may tell this destroy: the guest's copy would be gone by it.
+        if (leg.control && !coop::element::PropMirrors().Get(leg.eid)) {
             Remake(leg, "the reaper took the ended clump before its judge");
             return false;
         }

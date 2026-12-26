@@ -16,6 +16,9 @@
 
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::registry_reaper {
@@ -29,5 +32,15 @@ bool Tick(coop::net::Session& session, bool worldUp);
 // Session-start reset for the module's cross-session state: the been-in-gameplay latch the menu
 // guard reads. Called from net_pump::OnSessionStart.
 void OnSessionStart();
+
+// [dev] end_drill's reads of the scan, and its one ask. Game thread.
+namespace dev {
+uint64_t ScanCount();           // scans done in the gameplay world
+size_t AnnouncedAtScan();       // prop ends the last scan's own drain handed out before it counted
+uint64_t PurgeEpisodesBegun();
+uint64_t PurgeEpisodesEnded();
+size_t ReseedAdded();           // props the re-seeds at the episodes' ends have added, in all
+void ScanWhenQueued(size_t ends);  // the scan is due on the first tick with this many prop ends waiting; 0 takes it back
+}  // namespace dev
 
 }  // namespace coop::registry_reaper
