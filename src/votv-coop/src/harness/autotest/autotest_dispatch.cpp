@@ -29,6 +29,7 @@
 #include "coop/dev/show_drill.h"
 #include "coop/dev/backup_skin_drill.h"
 #include "coop/dev/own_skin_drill.h"
+#include "coop/dev/skin_import_drill.h"
 #include "coop/dev/server_skin_drill.h"
 #include "coop/dev/wisp_drill.h"
 #include "coop/dev/dish_server_drill.h"
@@ -429,6 +430,9 @@ void SpawnMenuDrills() {
                 coop::net::Role::Client);
     // The own skin drill's menu arm: the list and its pictures at the main menu.
     SpawnIfEnum(coop::config_registry::rows::own_skin_drill, "own skin drill", &coop::dev::own_skin_drill::Thread,
+                coop::net::Role::Client);
+    // A model file made into a skin of the player's folder, renamed and removed.
+    SpawnIfEnum(coop::config_registry::rows::skin_import_drill, "skin import drill", &coop::dev::skin_import_drill::Thread,
                 coop::net::Role::Client);
 }
 

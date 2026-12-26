@@ -5,6 +5,7 @@
 #include "file_stem.h"
 
 #include "coop/atomic_file/atomic_file.h"
+#include "coop/dev/skin_import_red.h"
 #include "coop/net/sha256.h"
 #include "coop/player/local_body.h"
 #include "coop/player/skin_registry.h"
@@ -33,6 +34,7 @@ namespace fs  = std::filesystem;
 namespace CV  = coop::skin_convert;
 namespace GT  = ue_wrap::game_thread;
 namespace LB  = coop::local_body;
+namespace RED = coop::dev::skin_import_red;
 namespace LIB = coop::skin_file::library;
 namespace SF  = coop::skin_file;
 namespace W   = coop::skin_file::worker;
@@ -97,7 +99,9 @@ End WriteNew(const std::vector<uint8_t>& bytes, const std::string& title, std::s
     fs::create_directories(dir, ec);
     if (ec) return End::CannotWrite;
 
+    const bool lookForSame = !RED::Is(RED::Arm::NoHeld);
     for (const LIB::Entry& e : LIB::Entries()) {
+        if (!lookForSame) break;
         if (e.state != LIB::State::Ready || e.id != id || !IsFileOf(dir / Wide(e.file), id)) continue;
         leaf = e.file;
         return End::Held;
@@ -118,7 +122,7 @@ End WriteNew(const std::vector<uint8_t>& bytes, const std::string& title, std::s
                 break;
             }
         }
-        if (IsFileOf(target, id)) return End::Held;
+        if (lookForSame && IsFileOf(target, id)) return End::Held;
     }
     leaf.clear();
     return End::CannotWrite;
@@ -176,6 +180,7 @@ Deleted DeleteSkinFile(const fs::path& path, const std::string& skin) {
         }
         if (got > SF::kMaxBytes) return Judged::Other;
         bytes.resize(got);
+        if (RED::Is(RED::Arm::BlindDelete)) return Judged::Same;
         const std::string name = NameOfBytes(bytes);
         if (name.empty()) return Judged::Unread;
         return name == skin ? Judged::Same : Judged::Other;
@@ -247,6 +252,10 @@ void OrderEnded() {
 
 // `start` runs once every order before it has been answered; what it is given answers this one. Game thread.
 void Take(std::function<void(DoneFn)> start, DoneFn done) {
+    if (RED::Is(RED::Arm::NoOrder)) {  // [dev] orders run beside each other
+        start(std::move(done));
+        return;
+    }
     g_orders.push_back([start = std::move(start), done = std::move(done)] {
         start([done](const Outcome& out) {
             GT::Post(&OrderEnded);  // runs when this task is over, so after `done`
@@ -364,14 +373,14 @@ void DropOld(const std::string& skin, Renaming r, DoneFn done) {
     W::Post(W::Queue::Make, [skin, r = std::move(r), done = std::move(done)] {
         Back back{r.out, done, true};
         back.out.end = End::OldStays;  // until every one of them has gone
-        if (!IsFileOf(SkinsDir() / Wide(r.out.file), r.id)) {
+        if (!RED::Is(RED::Arm::NoOrder) && !IsFileOf(SkinsDir() / Wide(r.out.file), r.id)) {
             back.out = {};  // no skin of the new title to name
             back.out.end = End::CannotWrite;
             return;
         }
         bool stays = false;
         for (const fs::path& p : r.old)
-            if (DeleteSkinFile(p, skin) == Deleted::Failed) stays = true;
+            if (!RED::Is(RED::Arm::KeepOld) && DeleteSkinFile(p, skin) == Deleted::Failed) stays = true;
         if (!stays) back.out.end = End::Made;
     });
 }

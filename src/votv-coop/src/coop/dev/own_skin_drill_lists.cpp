@@ -252,7 +252,10 @@ bool Files() {
     if (!Listed("a_normal", name) || !Library(name)) return false;
 
     TU::StepIs("worn");
-    TU::OnGT([&] { LB::RequestSkin(name); });
+    TU::OnGT([&] {
+        LB::RequestBackupSkin(kBackup);  // what the body moves to when the file is gone
+        LB::RequestSkin(name);
+    });
     if (!WaitWorn(name)) return false;
     TU::StepPassed();
 
@@ -295,10 +298,19 @@ bool Files() {
         TU::Fail("a list opened after the worn file was deleted still lists it");
         return false;
     }
-    bool wears = false;
-    TU::OnGT([&] { wears = WearsFile(MyBody(), name); });
-    if (!wears) {
-        TU::Fail("the body lost the skin whose file was deleted");
+    bool backup = false;
+    std::string on;
+    TU::OnGT([&] {
+        void* const me = MyBody();
+        backup = WearsShipped(me, kBackup);
+        on = MeshOn(me);
+    });
+    if (!backup) {
+        TU::Fail("the worn file was deleted and the folder read: the body wears %hs, not the backup", on.c_str());
+        return false;
+    }
+    if (CF::ReadPlayerSkin() != name) {
+        TU::Fail("the ini no longer holds the pick whose file was deleted");
         return false;
     }
     if (!CloseList() || !CloseSettings()) return false;

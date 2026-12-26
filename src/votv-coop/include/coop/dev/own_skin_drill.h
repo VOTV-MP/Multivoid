@@ -4,7 +4,8 @@
 //            name, then sees a fall and a hurt, and refuses a forged record naming the file.
 //   join     host and guest: the host wears it from the start and the guest joins.
 //   restart, restart2  the host alone, two launches (the second with VOTVCOOP_RIG_NO_SEED=1): it is worn with no pick.
-//   files    the host alone: what the list shows of good, doubled, empty, large and broken files and of more than 200.
+//   files    the host alone: what the list shows of good, doubled, empty, large and broken files and of more than 200,
+//            and a worn file deleted: the body wears the backup and the ini keeps the pick.
 //   menu     the main menu: the list and its pictures there, a pick and Apply.
 // The files come from own_skin_dir and are copied into the skins folder under the drill's own names, which it takes out
 // again. Verdict 'rig: VERDICT own-skin PASS|FAIL|INVALID'.

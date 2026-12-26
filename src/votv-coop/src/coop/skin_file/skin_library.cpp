@@ -2,6 +2,7 @@
 
 #include "coop/skin_file/skin_library.h"
 
+#include "coop/dev/skin_import_red.h"
 #include "coop/net/sha256.h"
 #include "coop/player/skin_registry.h"
 #include "coop/skin_file/skin_file.h"
@@ -77,6 +78,7 @@ void Tell(News news) {
 
 // What Entries or More answers has changed: one View is posted until it has run.
 void PostView(Store& s) {
+    if (coop::dev::skin_import_red::Is(coop::dev::skin_import_red::Arm::NoNews)) return;  // [dev]
     if (s.viewPosted.exchange(true)) return;
     ue_wrap::game_thread::Post([] {
         Shared().viewPosted.store(false);  // a change from here on posts the next
