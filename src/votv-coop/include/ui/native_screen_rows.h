@@ -2,18 +2,21 @@
 // framed section, and in it flat 32 px rows, each an orange label on the left and its control right-aligned, a 2 px divider
 // between rows. The controls are the ones the game's settings rows have, built from parts the kit already has: a text field
 // (ui/native_text_field, put into the row's `controls`), a value button that flips between its answers when clicked (the game's
-// combo's cell and light box, with no arrow, since it opens no list), and a check button wearing the game's own checkbox pictures, loaded by path and never drawn by us. Game thread
+// combo's cell and light box, with no arrow, since it opens no list), a drop-down that looks like the game's own on its Start
+// game screen, and a check button wearing the game's own checkbox pictures, loaded by path and never drawn by us. Game thread
 // only.
 
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace ui::native_screen_rows {
 
 inline constexpr float kRowPx = 32.f;          // a setting row's height
 inline constexpr float kDividerPx = 2.f;       // the line between two rows
-inline constexpr float kComboW = 150.f;        // a value button's width; holds "Open port" and "Automatic" whole (rig hsB5 cut "Open port" at 125)
+inline constexpr float kComboW = 150.f;        // a value button's width
 inline constexpr float kComboH = 24.f;         // a dropdown's height: a compact box inside the 32 px row
 inline constexpr float kCheckPx = 32.f;        // a check button, square
 
@@ -38,6 +41,13 @@ bool BuildRow(void* section, const wchar_t* label, Row& out);
 void* BuildValueButton(const Row& row, const wchar_t* text, float width = kComboW);
 void SetValueText(void* valueButton, const wchar_t* text);
 void* ValueTextBlock(void* valueButton);   // the text block holding the shown answer; null when there is none
+
+// A drop-down in `row`: a UMG ComboBoxString `width` wide holding `labels`, the one at `selected` picked, styled as the game's
+// cbox_sboxLevel. The caller binds its choice (ue_wrap/engine/widget_click, L"OnSelectionChanged"), which a SetSelected of
+// ours raises too, and reads it with ComboChoice. Null when it did not spawn or take its options.
+void* BuildCombo(const Row& row, const std::vector<std::wstring>& labels, int selected, float width);
+int ComboChoice(void* combo);   // the picked option's index; -1 when none or unread
+bool ComboOpen(void* combo);    // whether its list is down
 
 // A check button in `row`: a flat button around an image, kCheckPx square. `outImage` is what SetCheck paints. Null when a widget
 // did not spawn.
