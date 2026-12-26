@@ -61,13 +61,13 @@ the players live by.
 | Player limit | `net.max_players` | How many players the server seats, the host included. 4 by default. A lower number never removes anyone. |
 | Show the players of my game in the list | `net.list_names` | Whether the server list shows who is playing. A password-locked server never shows names. |
 | Server description | `net.description` | A few words shown in the server list, up to 240 bytes. |
-| Port (UDP) | `net.port` | The UDP port an Open port host listens on, and the one to open in the router. Applies to the next game you host. |
+| Port (UDP) | `net.port` | The UDP port a port forwarding host listens on, and the one to forward in the router. Applies to the next game you host. |
 | Password (Host this game window) | `net.lobby_password` | The password of the sessions you host. Empty, or nothing but spaces, means nobody is asked for one. While you host, **Change** on the pause menu's Players page changes it for the next player who joins; players already in the game stay, and the next game you host starts with it. |
 | Session name (Host this game window) | `net.lobby_name` | The name the server list shows for the sessions you host. Empty means your display name plus 's game, or Multivoid game with Show my name in server lists off. `[?]` |
-| Show in the server browser (Host this game window) | `net.lobby_listed` | Whether a game you host shows in the server browser. A game that is not shown is found by its join code only: it still registers your address, the game's name and version, and how many are playing (not who) with the server list. |
-| How friends reach your game (Multiplayer: Connection) | `net.lobby_hosting` | `auto` (Automatic), where the server list introduces friends to you with no setup, or `direct` (Open port), where they connect straight to a port you forward. Applies to the next game you host. |
+| Show in the server browser (Host this game window) | `net.lobby_listed` | Whether a game you host shows in the server browser. A game that is not shown is found by its join code only: it still registers your IP, the game's name and version, and how many are playing (not who) with the server list. |
+| Connection type (Multiplayer: Connection) | `net.lobby_hosting` | `auto` (NAT traversal / relay), with no port to open: friends reach you through NAT (ICE), or through the TURN relay when that fails; or `direct` (Port forwarding (UDP)), where they connect to your IP through a port you forward. Applies to the next game you host. |
 | (no label; set for you) | `net.server` | The name of the server this install hosts. It is made from your nickname the first time you host. |
-| (no label; test launches only) | `net.topology` | Read only by test launches. Hosting from the Host this game window follows How friends reach your game, so setting it in the file changes nothing. |
+| (no label; test launches only) | `net.topology` | Read only by test launches. Hosting from the Host this game window follows Connection type, so setting it in the file changes nothing. |
 | (no label; ini only) | `net.connect_cap` | How many connections one address may open per window before it is refused. 0 means no cap. |
 | (no label; ini only) | `net.connect_window_s` | The length of that window, in seconds. |
 | (no label; ini only) | `net.reliable_burst` | How many messages one player may send at once. |
@@ -89,12 +89,12 @@ These are yours, because they are about you. They reach other people, so some ar
 | Show my name in server lists | `net.show_my_name` | Whether the server list and name search may show your name. | Your name shows only when this and the host's Show the players of my game in the list both allow it. |
 | Voice chat | `voice.enabled` | Turns your voice chat on or off, from when you next join or host. | The host can mute one player: nobody then hears them or reads their chat. |
 | Talk mode | `voice.mode` | Push to talk or open mic. | The same mute. |
-| My microphone boost (dB) | `voice.mic_gain_db` | How loud your microphone is before it is sent. | The same mute. |
+| Microphone gain (dB) | `voice.mic_gain_db` | How loud your microphone is before it is sent. | The same mute. |
 
 ## Your own machine
 
 Only you see the effect. Examples: Chat text size, Mod language, Volume of other players,
-Microphone, Speakers, Voice activation level (dB), Custom content from servers, Your address, Tell me
+Microphone, Output device, Voice activation threshold (dB), Custom content from servers, Route (ICE), Tell me
 about skin changes, and the voice keys and the ping key in the game's own key bindings. The rest of this kind changes
 only your own screen, sound, input or connection; some of it lives only in `multivoid.ini`. These
 rows are not listed one by one here.
@@ -137,15 +137,15 @@ The row's description says who hears each channel of the choice shown. `[?]`
   on the page behind its Multiplayer button, each headed with its name `[?]`:
   - Profile: your name, skin, name colour, whether your own name shows above your head, and whether server
     lists show your name. `[?]`
-  - Connection: Online services, Your address, Custom server list.
+  - Connection: Master server and relay, Route (ICE), Connection type, Custom master server.
   - Hosting (the host's): Player limit, Server description, Port (UDP), Show the players of my game in the
     list, Allow other mod builds.
   - Co-op rules (the host's): Cheats, Let players use cheats (shown while Cheats is on, and in a loaded Sandbox
     game `[?]`), Time speeds up while sleeping, Slower hunger in larger groups, Holidays, Allow the backrooms, Fallen
     players look like the plush Kel.
   - Custom content: what you take of a host's pictures and printed models.
-  - Voice chat: voice chat on or off, the other players' volume, talk mode, activation level, the microphone and its
-    boost, the speakers, Voice range and Radio reaches everyone (the host's), and voices through the game's sound.
+  - Voice chat: voice chat on or off, the other players' volume, talk mode, activation threshold, the microphone and its
+    gain, the output device, Voice range and Radio reaches everyone (the host's), and 3D voice through the game's audio.
   - Interface: network stats, language, the two Hide rows and the chat's text size.
   - Messages: where each kind of system line shows (popup, chat or not at all), and the host's switches for
     joining, skins, emails and signals, sleeping and saving, and telling everyone about cheats. The two lines about
@@ -158,7 +158,7 @@ The row's description says who hears each channel of the choice shown. `[?]`
   - Help: the other mods running beside Multivoid, and a button that opens the folder with the
     settings file. `[?]`
 - **The game's Reset all keeps** what you chose for Show my name above my head, Show my name in server lists,
-  Online services, Your address and Voice chat. `[?]`
+  Master server and relay, Route (ICE) and Voice chat. `[?]`
 - **The host's rows** (Hosting, Co-op rules, Voice range and Radio reaches everyone) are for the host: a change is Applied
   with the game's Apply and the game's Reset all leaves them as they are. A joiner sees none of them, except the
   co-op rules when the host trusts him with them, headed with the host's name; a rule outside Multiplayer: Co-op
@@ -180,5 +180,5 @@ The row's description says who hears each channel of the choice shown. `[?]`
 The host sets Voice range to 30 m in Settings > Multiplayer: Voice chat. Every player now hears others by that range,
 each on their own machine, and a joiner reads it under Co-op rules in the World rules window. A joiner
 cannot change it, and the value they had in their own file comes back when they leave. What stays
-theirs: Talk mode and My microphone boost (dB) are their player choices, and Microphone, Voice activation
-level (dB) and Volume of other players stay on their own machine.
+theirs: Talk mode and Microphone gain (dB) are their player choices, and Microphone, Voice activation
+threshold (dB) and Volume of other players stay on their own machine.

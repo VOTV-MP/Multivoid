@@ -164,8 +164,8 @@ height of their content; a check about the dialog itself (Remember for this serv
 the bottom, as the game's is. A title too long for one line wraps inside the window and the title band grows
 with it, in every window of this shape `[?]`.
 Join by IP, Join by code and the password prompt are small windows (620 wide, one label and one field, a
-second pair for the password box) under the one Footer below. With Online services off the Join by code window drops its boxes for one
-sentence and two secondary buttons, Join by IP and Turn on (writes the Online services row on; the boxes come back in the same window) `[?]`. A window that takes text uses the Settings search box
+second pair for the password box) under the one Footer below. With Master server and relay off the Join by code window drops its boxes for one
+sentence and two secondary buttons, Join by IP and Turn on (writes the Master server and relay row on; the boxes come back in the same window) `[?]`. A window that takes text uses the Settings search box
 (40 high, font 16, left padding 7).
 
 **Footer** (the one footer of our windows; the server browser's is the standard):

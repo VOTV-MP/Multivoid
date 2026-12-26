@@ -8,7 +8,7 @@ use to traverse NAT, with a TURN server as the fallback path. What they know and
 how a host lists itself, how a client joins through them, and what a self-hoster runs. Nothing
 here ships inside the mod.
 
-Online services (`net.online_services`, Settings > Multiplayer: Connection) is on by default. A player's game asks the
+Master server and relay (`net.online_services`, Settings > Multiplayer: Connection) is on by default. A player's game asks the
 master when they open the server browser, host a game or join one through the list or a code, never at the start of the
 game (`ui/server_browser_surface`). With it off the Public master, its relay and its update and thanks checks are never asked; a Custom master or an address the player typed is their
 own choice and still works, and a session already running keeps its connections until it ends
@@ -36,7 +36,7 @@ lobby that misses three heartbeats is reaped, so a killed host disappears from t
 minute and a half (`coop/net/lobby_announcer`). If the master forgets a lobby -- a restart, a
 lapse -- it answers the next heartbeat "unknown session", and the host announces the same game
 again. A lobby is shown in the list only once the master has reached its host: a Direct host's
-address answers a challenge the master sends it, and an Automatic host's key is registered with
+address answers a challenge the master sends it, and a NAT traversal host's key is registered with
 the signaling relay, which the master asks (`server/src/lobby/reach.rs`); a lobby that
 is not reached is not shown and expires after a few minutes; a join by id to a lobby its host
 hides is answered as an unknown id. [?] A client fetches the list for its
@@ -74,7 +74,7 @@ the click and read back on the next launch (`coop/net/master_slots`, `ui/server_
 remembered Custom with no address opens on Public. A test run sets the dev row
 `dev.public_master_override` (`VOTVCOOP_DEV_PUBLIC_MASTER`, read only under `[dev] devkeys`) so the Public
 tab answers at a fixture and no lab run reaches the production master. The Custom address is read at launch. A player far from the official master uses
-a master of their own, or Join by IP with an Open port game, over a forwarded port or a VPN LAN such as Radmin. A lobby lives on the master it was
+a master of their own, or Join by IP with a port forwarding game, over a forwarded port or a VPN LAN such as Radmin. A lobby lives on the master it was
 announced to, and everything a session needs follows from that one fact: a host announces to the
 chosen master, which is then also its rendezvous and relay; the list on screen knows which master
 it came from, and a join goes through that master, the password prompt included; switching tabs
@@ -96,9 +96,9 @@ lists addresses the guard never limits, the pools' caps still applying).
 
 ### Direct and brokered
 
-A host is reachable one of two ways, chosen in Settings, Multiplayer: Connection (How friends reach your game) and read where the session starts
+A host is reachable one of two ways, chosen in Settings, Multiplayer: Connection (Connection type) and read where the session starts
 (`coop/session/host_start`, the topology of its `net::Config`). Direct is a listen on a port,
-reached over a LAN or a forwarded port. Either kind may be listed or not. With Online services on, an unlisted
+reached over a LAN or a forwarded port. Either kind may be listed or not. With Master server and relay on, an unlisted
 host still registers with the master, hidden, which is how it has a join code
 (`coop/session/host_start`); with them off it makes no master call `[?]`. Brokered is a peer-to-peer session through NAT traversal, where the
 master is the only rendezvous: the signaling relay carries the candidates and the TURN server
@@ -106,11 +106,11 @@ relays the media when no direct path opens. The two are not two transports, and 
 who may connect; the boundary a host wants comes from the password and the admission challenge,
 which apply to every lane.
 
-A player's `net.ice` says what peers see of their address (`coop/net/ice_policy.h`): `all`, the
+A player's `net.ice` says what peers see of their IP (`coop/net/ice_policy.h`): `all`, the
 default, offers every candidate, and `relay` only the TURN relay's, so a peer sees the relay's
-address instead. A relay-only player is refused a direct join, since a direct dial shows the host
-their address, and a brokered session with no TURN server; hosting direct still publishes the
-host's address, since a direct listen has no candidates to choose. An Automatic host the master does
+IP instead. A relay-only player is refused a direct join, since a direct dial shows the host
+their IP, and a brokered session with no TURN server; hosting direct still publishes the
+host's IP, since a direct listen has no candidates to choose. A NAT traversal host the master does
 not take falls back to a direct listen under `all` and is refused under `relay`, with the reason `[V]`. Any other value, and a
 `multivoid.ini` that cannot be read (unless the environment twin `VOTVCOOP_NET_ICE` sets a valid
 value, which answers first), refuse every brokered session and every direct join rather than fall
@@ -178,7 +178,7 @@ own id and token, and nothing about the game or its players. A hidden game is st
 | The game and the Multivoid build it runs | `game`, `game_build`, `proto` | create | yes | yes |
 | The build's signature, when this install has one | `build_sha`, `build_key`, `build_sig` | create | yes | yes |
 | Whether it asks for a password (never the password), which the host may change while the game runs | `locked` | both | yes | yes |
-| How friends connect, for an Open port game | `conn`, `direct_port` | create | yes | yes |
+| How friends connect, for a port forwarding game | `conn`, `direct_port` | create | yes | yes |
 | The host's key: this install's public key, the same for every game this install hosts | `identity` | create | yes | yes |
 | Proof that the host holds that key | `nonce`, `proof` | create | yes | yes |
 | The join code and its tag, once the game holds them, so the code survives a restart of the server list (never sent over plain http to another machine) | `code`, `codeTag` | create | yes | yes |
