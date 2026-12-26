@@ -1,9 +1,9 @@
-// coop/config/config_registry_rows_dev_nameplate_drill.inc -- the [dev] row of the nameplate drill (coop/dev/nameplate_drill.h).
-// Included by config_registry_rows_dev_siblings.inc at its end, as _dev_nameplate_probe.inc is, so the row keeps its place in
+// coop/config/config_registry_rows_dev_nameplate_drill.inc -- the [dev] rows of the nameplate drill (coop/dev/nameplate_drill.h).
+// Included by config_registry_rows_dev_siblings.inc at its end, as _dev_nameplate_probe.inc is, so the rows keep their place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble|styles|styles_off_ignored", "VOTVCOOP_NAMEPLATE_DRILL",
-    "Drill of the native nameplate (a host with one client in its world; the client plays no part, except in 'bubble' and 'styles'). 'green': once client 1's "
+CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble|styles|styles_off_ignored|hold", "VOTVCOOP_NAMEPLATE_DRILL",
+    "Drill of the native nameplate (a host with one client in its world; the client plays no part, except in 'bubble', 'styles' and 'hold'). 'green': once client 1's "
     "plate is on the host's screen, well inside the view, and its widget has been laid out after its first placement, the host "
     "reads what the engine holds: the plate is in the viewport and visible, its nick text is the peer's nickname, its health element "
     "holds what the viewer's style names at the snapshot's health, and its rect (in window pixels) has its centre within 40 px of the projected head's x and "
@@ -29,7 +29,15 @@ CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble
     "under Off, and expects FAIL at the Off step. A last step turns the parser's seam to answer off for unknown_health and "
     "the same check must refuse that plate. A failed style logs its line and the walk goes on; one verdict, 'rig: VERDICT "
     "nameplate-styles PASS' or FAIL naming every failed style; a style whose plate never stands is INVALID. The rows go back "
-    "to their defaults on every outcome.")
+    "to their defaults on every outcome. 'hold' (instead of the green one): the host hands client 1's HUD plate a head of its own "
+    "and slides it and then its distance scale, where the away picture and the food number must keep their place from the nick "
+    "between scale steps; then, with that head 40 px from the top and then from the left edge, client 1 says a long line and the "
+    "plate's lines must stand still before, under and after the bubble, which stays on the screen "
+    "(nameplate_hold_bubble.png); 'rig: VERDICT nameplate-hold PASS', FAIL at the first failed check.")
+CFG_ENUM(nameplate_hold_red, "nameplate_hold_red", "dev", "off", "off|fraction|bubble", "VOTVCOOP_NAMEPLATE_HOLD_RED",
+    "Developer red arm of nameplate_drill=hold, never set: fraction places the plate at the fraction of a pixel it is asked at "
+    "(expects FAIL in the slide), bubble holds the plate on the screen by its root, chat bubble included (expects FAIL under the "
+    "bubble).")
 CFG_FLAG(selftest_break_plate_style, "selftest_break_plate_style", "dev", false, "VOTVCOOP_SELFTEST_BREAK_PLATE_STYLE",
     "Red arm of the plate spec selftest: the Terminal preset's health token is changed before the round trip, so the check "
     "that compares the parse with the table must fail.")

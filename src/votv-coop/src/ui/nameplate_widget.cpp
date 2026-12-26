@@ -106,6 +106,7 @@ std::atomic<bool> g_rebuildPending{false};  // set by the rows' subscriber; the 
 std::atomic<bool> g_worldChanged{false};    // set when the world changes; the next Tick forgets every plate
 float g_dpi = 0.f;                          // the viewport's DPI scale, read when a bubble is up and the viewport's size moved
 FVector2D g_dpiViewport{};                  // the size it was read at
+const DevHead* g_devHead = nullptr;         // [dev] the drill's head for one slot (DevSetHead)
 
 // Game thread, through the config notifier: only the flag is stored.
 void OnStyleChanged() { g_rebuildPending.store(true, std::memory_order_release); }
@@ -136,8 +137,22 @@ float SteppedScale(float want, float held) {
     return std::round(want / kScaleStep) * kScaleStep;
 }
 
-// Where a plate is written for a point asked of it: the whole window pixel and a quarter past it.
-float OnPixel(float v) { return std::round(v) + kPixelOffset; }
+// Where a plate is written for a point asked of it: the whole window pixel and a quarter past it. The nameplate drill's red
+// leaves the point at its fraction.
+float OnPixel(float v) { return coop::dev::nameplate_drill::RedPlaceFraction() ? v : std::round(v) + kPixelOffset; }
+
+// [dev] The drill's head written into this module's copy of the snapshot.
+void UseDevHead(coop::nameplate::Snapshot& snap) {
+    for (int i = 0; i < snap.count; ++i) {
+        coop::nameplate::Plate& pl = snap.plates[i];
+        if (pl.slot != g_devHead->slot) continue;
+        pl.x = g_devHead->x;
+        pl.y = g_devHead->y;
+        pl.scale = g_devHead->scale;
+        pl.alpha = 1.f;
+        pl.onScreen = true;
+    }
+}
 
 // On the viewport, pivoted at its bottom centre, so the head's point is the middle of the plate's bottom edge. The nameplate
 // drill's red arm leaves the plate unplaced (no pivot here, no position in Tick): it stays drawn at the top-left corner,
@@ -282,6 +297,7 @@ bool Apply(Plate& p, const coop::nameplate::Plate& pl) {
         p.bubbleUnitsDirty = true;
         p.bubbleWait = 2;
         if (!ui::nameplate_bubble::Shown(b)) p.bubbleUnits = FVector2D{};   // the next line is never held by this one's size
+        if (coop::dev::nameplate_drill::RedHoldRoot()) changed = true;      // the red holds the root, bubble included
     } else if (p.bubbleWait > 0) {
         --p.bubbleWait;
     }
@@ -317,6 +333,7 @@ void ReadHoldSizes(Plate& p, const FVector2D& viewport) {
 void HoldBubble(Plate& p, float x, float y, const FVector2D& viewport) {
     auto& b = p.composed.bubble;
     if (!ui::nameplate_bubble::Shown(b) || g_dpi <= 0.f || p.bodyUnits.Y <= 0.f || p.bubbleUnits.Y <= 0.f) return;
+    if (coop::dev::nameplate_drill::RedHoldRoot()) return;   // the red's plate holds its bubble, as the root is held
     const float k = g_dpi * p.scale;   // window pixels per unit of the plate's parts
     const float w = p.bubbleUnits.X * k, h = p.bubbleUnits.Y * k;
     const float body = (p.bodyUnits.Y + ui::nameplate_bubble::Gap(b)) * k;   // from the plate's bottom to a bubble over it
@@ -361,7 +378,8 @@ void Clamp(Plate& p, float& x, float& y, const FVector2D& viewport) {
     if (!NearEdge(x, y, viewport)) return;
     if (p.sizeDirty && p.sizeWait <= 0) {
         FVector2D topLeft{}, size{};
-        if (U::WidgetScreenRect(p.composed.body, topLeft, size) && size.X > 0.f && size.Y > 0.f) {
+        void* const held = coop::dev::nameplate_drill::RedHoldRoot() ? p.root : p.composed.body;
+        if (U::WidgetScreenRect(held, topLeft, size) && size.X > 0.f && size.Y > 0.f) {
             p.size = size;
             p.sizeDirty = false;
         }
@@ -409,6 +427,7 @@ void SubscribeStyleRows() {
 
 void Tick() {
     coop::nameplate::GetSnapshot(g_snap);
+    if (g_devHead) UseDevHead(g_snap);
 
     // The size pref and the spec are read once, and again only when one of their rows changes: the text is baked into Slate at
     // build, so a plate is built again when the pair differs from what it was built from. A plate in view keeps drawing as it
@@ -499,6 +518,7 @@ void Tick() {
 void Place() {
     if (g_worldChanged.load(std::memory_order_acquire)) return;   // the next Tick forgets the plates
     coop::nameplate::GetSnapshot(g_snap);
+    if (g_devHead) UseDevHead(g_snap);
     FVector2D viewport{};
     bool haveViewport = false;
     for (int i = 0; i < g_snap.count; ++i) {
@@ -517,6 +537,8 @@ bool PartsOf(int slot, Parts& out) {
     if (!Alive(p)) return false;
     const NC::Composed& c = p.composed;
     out.root = p.root;
+    out.body = c.body;
+    out.bubble = c.bubble.holder;
     out.nick = c.name;
     out.ping = c.ping;
     out.backdrop = c.backdrop;
@@ -534,9 +556,12 @@ bool PartsOf(int slot, Parts& out) {
     out.sleepText = c.sleepText;
     out.spec = c.spec;
     out.healthApplied = c.healthApplied;
+    out.scale = p.scale;
     out.shownTicks = p.shown;
     return true;
 }
+
+void DevSetHead(const DevHead* head) { g_devHead = head; }
 
 bool PlacementOf(int slot, float x, float y, Placement& out) {
     if (slot < 0 || slot >= kMaxSlots) return false;

@@ -8,6 +8,7 @@
 #include "coop/dev/chat_drill_bubble.h"
 #include "coop/dev/command_drill.h"
 #include "nameplate_drill_detail.h"
+#include "coop/dev/nameplate_drill_hold.h"
 #include "coop/dev/nameplate_drill_style.h"
 #include "coop/dev/nameplate_stage.h"
 #include "coop/net/session.h"
@@ -181,6 +182,7 @@ namespace {
 
 namespace RV = coop::rig_verdict;
 namespace style = coop::dev::nameplate_drill_style;
+namespace hold = coop::dev::nameplate_drill_hold;
 namespace stage = coop::dev::nameplate_stage;
 using detail::kSlot;
 using detail::Reading;
@@ -192,12 +194,13 @@ constexpr uint64_t kLaidOutBoundMs = 60000;    // from the plate on screen to it
 constexpr uint64_t kLaterTicks = 120;          // game ticks from the check to the evidence-only second reading
 
 constexpr const char* kStylesTag = "nameplate-styles";
+constexpr const char* kHoldTag = "nameplate-hold";
 constexpr const char* kBubbleTag = "nameplate-bubble";
 constexpr uint64_t kBubbleReadyBoundMs = 180000;  // from the plate's verdict to the emoji table settled
 constexpr uint64_t kBubbleSeenBoundMs = 60000;    // from the cue to the bubble drawn past its pop-in
 constexpr uint64_t kClientPollMs = 100;
 
-enum class Arm { Off, Green, Red, Bubble, Styles };
+enum class Arm { Off, Green, Red, Bubble, Styles, Hold };
 
 Arm WhichArm() {
     static const Arm a = [] {
@@ -206,12 +209,13 @@ Arm WhichArm() {
         if (s == "red") return Arm::Red;
         if (s == "bubble") return Arm::Bubble;
         if (s == "styles" || s == "styles_off_ignored") return Arm::Styles;   // the red is the styles walk (RedIgnoresOff)
+        if (s == "hold") return Arm::Hold;
         return Arm::Off;
     }();
     return a;
 }
 
-enum class Step { Ready, Stage, OnScreen, LaidOut, Later, Styles, BubbleReady, BubbleSeen, Done };
+enum class Step { Ready, Stage, OnScreen, LaidOut, Later, Styles, Hold, BubbleReady, BubbleSeen, Done };
 
 Step g_step = Step::Ready;
 const char* g_tag = kTag;           // the verdict's tag: the plate's, then the bubble's
@@ -220,7 +224,7 @@ stage::Move g_stage;                // the host's move to its stand beside clien
 uint64_t g_clientPollMs = 0;
 uint64_t g_stepMs = 0;
 uint64_t g_laterAt = 0;             // the tick of the second reading
-std::string g_stylesWhy;            // the styles pass's reason, kept between its ticks
+std::string g_stylesWhy;            // the styles or the hold arm's reason, kept between its ticks
 
 void Go(Step s) {
     g_step = s;
@@ -238,6 +242,17 @@ void Say(RV::Outcome o, const char* fmt, ...) {
     ue_wrap::log::Flush();
     g_step = Step::Done;
     style::StylesEnd();
+    hold::HoldEnd();
+}
+
+// The verdict of an arm that runs on its own ticks, once it is known.
+void SayRun(style::Run run) {
+    switch (run) {
+        case style::Run::Going: return;
+        case style::Run::Pass: Say(RV::Outcome::Pass, "%s", g_stylesWhy.c_str()); return;
+        case style::Run::Fail: Say(RV::Outcome::Fail, "%s", g_stylesWhy.c_str()); return;
+        case style::Run::Invalid: Say(RV::Outcome::Invalid, "%s", g_stylesWhy.c_str()); return;
+    }
 }
 
 // A picture of the window with its marker; the marker names the tick it was taken on, which the reading's line carries too.
@@ -346,17 +361,31 @@ bool RedIgnoresOff() {
     return red;
 }
 
+bool RedPlaceFraction() {
+    static const bool red = WhichArm() == Arm::Hold &&
+                            coop::config::ResolveEnum(::coop::config_registry::rows::nameplate_hold_red) == "fraction";
+    return red;
+}
+
+bool RedHoldRoot() {
+    static const bool red = WhichArm() == Arm::Hold &&
+                            coop::config::ResolveEnum(::coop::config_registry::rows::nameplate_hold_red) == "bubble";
+    return red;
+}
+
 void Tick(coop::net::Session& session) {
     if (WhichArm() == Arm::Off || g_step == Step::Done) return;
-    if (session.role() != coop::net::Role::Host) {   // the client plays no part but the bubble arm's line and the styles' cue
+    if (session.role() != coop::net::Role::Host) {   // the client plays no part but its lines in bubble and hold and the styles' cue
         if (WhichArm() == Arm::Bubble) TickClient(session);
         else if (WhichArm() == Arm::Styles) style::TickClient(session);
+        else if (WhichArm() == Arm::Hold) hold::TickClient(session);
         else g_step = Step::Done;
         return;
     }
     if (g_stepMs == 0) {
         g_stepMs = ::GetTickCount64();
         if (WhichArm() == Arm::Styles) g_tag = kStylesTag;
+        if (WhichArm() == Arm::Hold) g_tag = kHoldTag;
     }
     const uint64_t now = ::GetTickCount64();
     detail::TrackHead();
@@ -369,7 +398,10 @@ void Tick(coop::net::Session& session) {
         StepStage(now);
         return;
     case Step::OnScreen:
-        if (detail::PlateInView()) { Go(WhichArm() == Arm::Styles ? Step::Styles : Step::LaidOut); return; }
+        if (detail::PlateInView()) {
+            Go(WhichArm() == Arm::Styles ? Step::Styles : WhichArm() == Arm::Hold ? Step::Hold : Step::LaidOut);
+            return;
+        }
         if (now - g_stepMs > kOnScreenBoundMs)
             Say(RV::Outcome::Invalid, "client 1's plate was not on screen inside the view within %llu s",
                 static_cast<unsigned long long>(kOnScreenBoundMs / 1000));
@@ -411,12 +443,10 @@ void Tick(coop::net::Session& session) {
         return;
     }
     case Step::Styles:
-        switch (style::StylesTick(now, g_stylesWhy)) {
-            case style::Run::Going: return;
-            case style::Run::Pass: Say(RV::Outcome::Pass, "%s", g_stylesWhy.c_str()); return;
-            case style::Run::Fail: Say(RV::Outcome::Fail, "%s", g_stylesWhy.c_str()); return;
-            case style::Run::Invalid: Say(RV::Outcome::Invalid, "%s", g_stylesWhy.c_str()); return;
-        }
+        SayRun(style::StylesTick(now, g_stylesWhy));
+        return;
+    case Step::Hold:
+        SayRun(hold::HoldTick(now, g_stylesWhy));
         return;
     case Step::BubbleReady:
         StepBubbleReady(now);

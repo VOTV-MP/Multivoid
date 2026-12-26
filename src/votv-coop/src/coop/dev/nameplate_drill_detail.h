@@ -1,4 +1,4 @@
-// coop/dev/nameplate_drill_detail.h -- what the nameplate drill's two files share: the reading of client 1's plate, the position checks
+// coop/dev/nameplate_drill_detail.h -- what the nameplate drill's files share: the reading of client 1's plate, the position checks
 // and the picture; defined in nameplate_drill.cpp. A private header of coop/dev/nameplate_drill*.cpp (src tree). Game thread only.
 
 #pragma once

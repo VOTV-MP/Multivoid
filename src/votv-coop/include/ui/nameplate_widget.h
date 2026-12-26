@@ -31,6 +31,8 @@ void Place();
 // `shownTicks` counts the ticks the plate has been placed and visible since it was built.
 struct Parts {
     void*    root = nullptr;
+    void*    body = nullptr;         // every line but the chat bubble
+    void*    bubble = nullptr;       // the chat bubble's holder, collapsed while there is none
     void*    nick = nullptr;
     void*    ping = nullptr;
     void*    backdrop = nullptr;
@@ -48,10 +50,20 @@ struct Parts {
     void*    sleepText = nullptr;
     coop::plate_style::PlateSpec spec;   // the spec the plate was built from
     int      healthApplied = -1;
+    float    scale = -1.f;           // the render scale last written
     uint32_t shownTicks = 0;
 };
 // False when the slot has no live plate. Game thread.
 bool PartsOf(int slot, Parts& out);
+
+// [dev] A head point and distance scale of the nameplate drill's own for one slot's plate, in place of what the snapshot
+// projected: the plate is drawn as if the head stood there, in view. The caller owns the value and may move it while it is set;
+// nullptr gives the plate back to the snapshot. Game thread.
+struct DevHead {
+    int   slot = -1;
+    float x = 0.f, y = 0.f, scale = 1.f;
+};
+void DevSetHead(const DevHead* head);
 
 // [dev] Where a slot's plate was last put, for the tick probe to set beside the head it projects now.
 struct Placement {
