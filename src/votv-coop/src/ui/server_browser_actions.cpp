@@ -48,7 +48,7 @@ void* g_code    = nullptr;
 void* g_turnOn  = nullptr;
 // What Join was last set to (1 enabled, 0 not), -1 for not yet: the screen is built enabled, and a rebuilt one starts over.
 int g_enabledFor = -1;
-// The same for Turn on, shown (1) while the list says Online services are off and gone (0) otherwise; a built footer has it
+// The same for Turn on, shown (1) while the list says Master server and relay is off and gone (0) otherwise; a built footer has it
 // shown, so the first sync writes it.
 int g_turnOnFor = -1;
 // A failed write of it is said once per built footer; the next tick asks again.
@@ -79,9 +79,9 @@ void DoCode() {
     g_lastOutcome = "code";
     ui::browser_input_screens::Open(ui::browser_input_screens::Kind::JoinCode);
 }
-// The off notice's own button: Online services are turned on where the player stands. The list is not asked here: the slot is on
-// only once the change has been told, and the browser's own listener for it asks then. Here the list is marked to sort what
-// arrives, as a Refresh marks it, and the status line answers the click.
+// The off notice's own button: Master server and relay is turned on where the player stands. The list is not asked here: the
+// slot is on only once the change has been told, and the browser's own listener for it asks then. Here the list is marked to
+// sort what arrives, as a Refresh marks it, and the status line answers the click.
 void DoTurnOn() {
     g_lastOutcome = "turn_on";
     const char* const said = ui::services_turn_on::Press();
@@ -201,8 +201,9 @@ bool BindEvents() {
 }
 
 void SyncTurnOn() {
-    // Turn on stands only where the list says Online services are off: the notice says what they are for, the button turns them on.
-    // A flag read and an int compare per call; the engine is asked on a change only, and the latch is set when the write landed.
+    // Turn on stands only where the list says Master server and relay is off: the notice says what it is for, the button turns
+    // it on. A flag read and an int compare per call; the engine is asked on a change only, and the latch is set when the write
+    // landed.
     const int offState = ui::server_browser_panels::ServicesOffNoticeShown() ? 1 : 0;
     if (!g_turnOn || g_turnOnFor == offState) return;
     if (NS::SetFooterButtonShown(g_turnOn, offState == 1)) {

@@ -12,7 +12,7 @@
 namespace ui::services_turn_on {
 
 const char* Press() {
-    UE_LOGI("services_turn_on: the player turns Online services on");
+    UE_LOGI("services_turn_on: the player turns Master server and relay on");
     if (coop::dev::turn_on_drill::PressWritesNothing()) {
         UE_LOGW("services_turn_on: the write is left out by turn_on_red");
         return nullptr;
@@ -29,7 +29,7 @@ const char* Press() {
     case coop::config::SetResult::Refused:
         break;
     }
-    UE_LOGW("services_turn_on: Online services could not be turned on");
+    UE_LOGW("services_turn_on: Master server and relay could not be turned on");
     return L10N_MARK("Could not turn on Master server and relay. Join by IP still works, and so does hosting with Port "
                      "forwarding (UDP) with Show in the server browser unticked.");
 }

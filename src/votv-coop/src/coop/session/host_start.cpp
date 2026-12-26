@@ -122,8 +122,8 @@ namespace {
 
 // A port forwarding host that is not listed: the start does not wait on the master. The announce is armed and made on a
 // worker through host_state::AnnounceFromArm. The lobby's end does not wait for it: the end cancels it, and an announce that
-// finishes after the session is over applies nothing and leaves no lobby behind. Its failure leaves the arm for a Retry, for Online
-// services coming on and for a Show tick, and the announcer retries by itself while the master may still answer.
+// finishes after the session is over applies nothing and leaves no lobby behind. Its failure leaves the arm for a Retry, for Master
+// server and relay coming on and for a Show tick, and the announcer retries by itself while the master may still answer.
 void AnnounceHiddenInBackground() {
     std::thread([] {
         try {
