@@ -1,12 +1,14 @@
 // coop/dev/erie_drill_acts.cpp -- the Erie drill's arms that judge a guest's acts on the host's Erie: feed, feed-again,
-// feed-wrong-hash, feed-full, hit, cut, cut-bare, pickup and collect. See coop/dev/erie_drill.h.
+// feed-wrong-hash, feed-full, feed-kept, feed-kept-full, hit, cut, cut-bare, pickup and collect. See coop/dev/erie_drill.h.
 //
 // The host lays an Erie hold (collect: an Erie's drag) and names what stands to the client. The client walks to its mirror
 // by the director (pickup and collect are refused where the guest stands, so they walk nowhere) and calls the mirror's own
 // verb, the call a player's act makes; hit and cut first turn its view until its trace is on the copy. A press that sends
 // nothing to the host is judged at the call. Else the client waits for the host's answer, checks what its own hand holds
 // and tells the host, which judges by the family's own counters: an arm passes on the refusal it names and on no other.
-// hit is the hit lane's: the host judges at the one intent it serves.
+// feed-kept and feed-kept-full are judged by the client alone: the host's Erie is set to eat nothing, and the food must
+// have left the hand at the press and be back once the answer is in. hit is the hit lane's: the host judges at the one
+// intent it serves.
 
 #include "erie_drill_detail.h"
 
@@ -21,14 +23,16 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_act_erie.h"
 #include "coop/props/prop_act_host.h"
-#include "coop/props/prop_act_request.h"   // the client's count of refusals
 
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"   // ReadComponentVisible
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/world/world_instances.h"
 
 #include <cmath>
 #include <memory>
@@ -48,10 +52,16 @@ constexpr float kActDistCm = 250.f;   // a press from no farther than this is we
 constexpr int kWalkDeadlineS = 120;
 constexpr int kWalks = 5;             // the Erie wanders: walked after again when it has moved off
 constexpr uint8_t kActionPickUp = 7;
+constexpr const wchar_t* kCheeseClass = L"prop_food_cheese_C";
+constexpr const wchar_t* kCheeseKey = L"erieDrillCheese1";     // the guest's cheese and crowbar are told apart by key
+constexpr const wchar_t* kCrowbarClass = L"prop_crowbar_C";
+constexpr const wchar_t* kCrowbarKey = L"erieDrillCrowbar1";
 
+// The arms whose host's Erie is set to eat nothing, so that the answer is "not eaten".
+bool Keeps() { return CurrentArm() == Arm::FeedKept || CurrentArm() == Arm::FeedKeptFull; }
 bool Feeds() {
     const Arm a = CurrentArm();
-    return a == Arm::Feed || a == Arm::FeedAgain || a == Arm::FeedWrongHash || a == Arm::FeedFull;
+    return a == Arm::Feed || a == Arm::FeedAgain || a == Arm::FeedWrongHash || a == Arm::FeedFull || Keeps();
 }
 bool Twice() { return CurrentArm() == Arm::FeedAgain || CurrentArm() == Arm::FeedFull; }
 bool Carries() { return CurrentArm() == Arm::Pickup || CurrentArm() == Arm::Collect; }
@@ -60,9 +70,15 @@ int OpIndex() { return static_cast<int>(OpOf()); }
 
 coop::element::ElementType Laid() { return CurrentArm() == Arm::Collect ? kDragType : kErieType; }
 
+float DistanceTo(void* me, void* copy) {
+    ue_wrap::FVector a{}, b{};
+    if (!E::TryGetActorLocation(me, a) || !E::TryGetActorLocation(copy, b)) return 1.e9f;
+    return std::hypot(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+}
+
 // ---- the host's half ----
 
-enum class HS { Start, WaitNamed, WaitReady, WaitActed, WaitIdle, WaitAgain };
+enum class HS { Start, WaitNamed, WaitReady, WaitActed, WaitIdle, WaitAgain, WaitVerdict };
 HS g_h = HS::Start;
 Wait g_hostWait;
 uint32_t g_hostEid = 0;
@@ -74,28 +90,32 @@ struct Hit {
     bool applied = false;         // the newest one ran the Erie's addDamage
     const char* refusal = nullptr;
     bool stands = false;          // the Erie, as the intent was served
-    int drags = 0;                // the drags, then
 };
 Hit g_hit;
 
-// Read inside the serve: a drag turns into a living Erie by its own tick once it meets the ground.
 void OnServed(uint32_t eid, bool served, const char* reason) {
     if (eid != g_hostEid) return;
     ++g_hit.served;
     g_hit.applied = served;
     g_hit.refusal = reason;
     g_hit.stands = MirrorOf(g_hostEid, kErieType) != nullptr;
-    g_hit.drags = CountDrags().all;
 }
 
 void JudgeHit() {
-    coop::hit_intent::dev::SetServedObserver(nullptr);
     if (!g_hit.applied)
         return Fail("the host refused the guest's hit: %s", g_hit.refusal ? g_hit.refusal : "no reason given");
-    if (g_hit.served == 1 && !g_hit.stands && g_hit.drags > 0)
-        return Pass("the guest's swing reached the host as one hit: its Erie ended and a drag stands");
-    Fail("the guest's hit did not end the host's Erie once (%u served, the Erie %s, %d drag(s))", g_hit.served,
-         g_hit.stands ? "stands" : "ended", g_hit.drags);
+    if (g_hit.served != 1 || g_hit.stands)
+        return Fail("the guest's hit did not end the host's Erie once (%u served, the Erie %s)", g_hit.served,
+                    g_hit.stands ? "stands" : "ended");
+    // The object index hears of a birth a tick or more later, and by then the drag may be the living Erie it turns into.
+    const int left = CountDrags().all + CountLiving().all;
+    if (!left) {
+        g_hostWait.Late("nothing the ended Erie left behind was ever indexed", kBoundMs * 3);
+        return;
+    }
+    if (left > 1) return Fail("one hit left %d of the Erie's kind in the host's world", left);
+    coop::hit_intent::dev::SetServedObserver(nullptr);
+    Pass("the guest's swing reached the host as one hit: its Erie ended and left its drag");
 }
 
 void HostGo(HS s) {
@@ -133,10 +153,8 @@ void JudgeFirst() {
             return Pass("the feed naming another item was refused by its hash; the guest's item and its use stand");
         return Fail("the feed naming another item was not refused by its hash alone (%s)", counts.c_str());
     case Arm::FeedFull:
-        if (c.ran[op] > 0) return Invalid("the Erie had finished eating before the guest's ask came");
-        if (c.untaken == 1 && c.spends == 0 && coop::hand_spend::Left(kSlot, 1) == 1)
-            return HostGo(HS::WaitIdle);
-        return Fail("the feed of an eating Erie was not run and left untaken with nothing spent (%s)", counts.c_str());
+        if (c.judged[op] == 0 && c.spends == 0 && coop::hand_spend::Left(kSlot, 1) == 1) return HostGo(HS::WaitIdle);
+        return Fail("a press on an eating Erie reached the host (%s)", counts.c_str());
     case Arm::Cut:
         if (c.ran[op] == 1 && !stands) return Pass("the guest's cut ran on the host's Erie, and it ended");
         return Fail("the guest's cut did not end the host's Erie (%s, the Erie %s)", counts.c_str(),
@@ -171,13 +189,14 @@ void JudgeSecond() {
             return Pass("the second feed of one hold was refused by its spend");
         return Fail("the second feed of one hold was not refused by its spend (%s)", counts.c_str());
     }
-    if (c.ran[op] == 1 && c.spends == 1) return Pass("the untaken item was eaten once the Erie was done");
-    Fail("the item the eating Erie did not take was not eaten afterwards (%s)", counts.c_str());
+    if (c.ran[op] == 1 && c.spends == 1) return Pass("the item not asked for while the Erie ate was eaten once it was done");
+    Fail("the item the guest kept while the Erie ate was not eaten afterwards (%s)", counts.c_str());
 }
 
 // ---- the client's half ----
 
-enum class CSt { WaitReady, WaitWord, WaitMirror, Walk, Hand, Aim, WaitGo, Press, WaitReply, WaitAgain, Done };
+enum class CSt { WaitReady, WaitWord, WaitMirror, Walk, Hand, Aim, WaitGo, Press, WaitReply, WaitOwed, WaitAgain, WaitDone,
+                 Done };
 CSt g_c = CSt::WaitReady;
 Wait g_clientWait;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
@@ -185,27 +204,12 @@ uint32_t g_eid = 0;
 int g_walks = 0;
 bool g_second = false;           // the second press (feed-again, feed-full)
 uint32_t g_repliesBase = 0;
-uint32_t g_refusalsBase = 0;     // refusals this client had counted at the press
 ue_wrap::CachedObjRef g_item;    // the item the client took into its hand
 coop::director::AimFan g_fan;    // hit, cut: the guest's view turned until its trace is on the copy
 
 void ClientGo(CSt s) {
     g_c = s;
     g_clientWait.Start();
-}
-
-// Every refusal this client has taken, of any reason.
-uint32_t Refusals() {
-    uint32_t n = 0;
-    for (size_t i = 1; i < coop::net::kPropActReasons; ++i)
-        n += coop::prop_act_request::dev::RefusedCount(static_cast<coop::net::PropActReason>(i));
-    return n;
-}
-
-float DistanceTo(void* me, void* copy) {
-    ue_wrap::FVector a{}, b{};
-    if (!E::TryGetActorLocation(me, a) || !E::TryGetActorLocation(copy, b)) return 1.e9f;
-    return std::hypot(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
 }
 
 void StartWalk(void* copy) {
@@ -218,13 +222,26 @@ void StartWalk(void* copy) {
     ClientGo(CSt::Walk);
 }
 
+// Whether the hand holds the item of that class and key: the one taken, or the one a give-back wrote.
+bool InHand(const wchar_t* cls, const wchar_t* key) {
+    void* const held = coop::hand_carry::LocalHeld();
+    return held && R::ClassNameOf(held) == cls && ue_wrap::prop::GetKeyString(held) == key;
+}
+
+// Whether the copy holds its food up: the look the host's meal puts on it.
+bool HoldsFoodUp(void* copy) {
+    void* const meal = ObjectOf(copy, L"cheesecube");
+    bool visible = false;
+    return meal && E::ReadComponentVisible(meal, visible) && visible;
+}
+
 // What the arm's act needs in the hand.
 void TakeItem() {
     if (Feeds()) {
-        if (!coop::dev::drill_hand::TakeIntoHandNow(L"cheese", L"prop_food_cheese_C"))
+        if (!coop::dev::drill_hand::TakeIntoHandNow(L"cheese", kCheeseClass, nullptr, kCheeseKey))
             return Invalid("a cheese did not come into the guest's hand");
     } else if (CurrentArm() == Arm::Hit) {
-        if (!coop::dev::drill_hand::TakeIntoHandNow(L"crowbar", L"prop_crowbar_C"))
+        if (!coop::dev::drill_hand::TakeIntoHandNow(L"crowbar", kCrowbarClass))
             return Invalid("a crowbar did not come into the guest's hand");
     } else if (CurrentArm() == Arm::Cut) {
         if (!coop::dev::drill_hand::TakeIntoHandNow(L"knife", L"prop_knife_C"))
@@ -296,7 +313,6 @@ void PressCut(void* copy, void* me) {
     const uint32_t asked = PE::dev::Read().asked[op];
     const uint32_t sent = coop::hit_intent::dev::SentCount();
     g_repliesBase = PE::dev::Read().replies[op];
-    g_refusalsBase = Refusals();
     if (!CallVerb(copy, Verb::Slice, me, nullptr) || !CallVerb(copy, Verb::Damage, me, nullptr))
         return Invalid("the cutting press on the mirror did not dispatch");
     if (PE::dev::Read().asked[op] == asked) return Fail("the cut of the mirrored Erie asked nothing of the host");
@@ -305,16 +321,62 @@ void PressCut(void* copy, void* me) {
     ClientGo(CSt::WaitReply);
 }
 
+// feed-full's first press meets an Erie whose copy holds its food up: nothing is asked, and the item stays.
+void PressEating(coop::net::Session& s, void* copy, void* me) {
+    const uint32_t asked = PE::dev::Read().asked[OpIndex()];
+    if (!CallVerb(copy, Verb::UsedOn, me, coop::hand_carry::LocalHeld()))
+        return Invalid("the act on the mirror did not dispatch");
+    if (PE::dev::Read().asked[OpIndex()] != asked)
+        return Fail("the guest asked the host to feed an Erie its own copy shows eating");
+    if (!InHand(kCheeseClass, kCheeseKey)) return Fail("the press on an eating Erie took the guest's item");
+    Say(s, kActed);
+    Fact("the press on the eating Erie asked nothing and the item stays; told the host");
+    ClientGo(CSt::WaitAgain);
+}
+
+// feed-kept: the item leaves the hand at the press. feed-kept-full takes another one in the same tick.
+void PressKept(void* copy, void* me) {
+    const int op = OpIndex();
+    const uint32_t asked = PE::dev::Read().asked[op];
+    g_repliesBase = PE::dev::Read().replies[op];
+    if (!CallVerb(copy, Verb::UsedOn, me, coop::hand_carry::LocalHeld()))
+        return Invalid("the act on the mirror did not dispatch");
+    if (PE::dev::Read().asked[op] == asked) return Fail("the act on the mirrored Erie asked nothing of the host");
+    if (coop::hand_carry::LocalHeld()) return Fail("the food stayed in the hand while the host was asked");
+    if (CurrentArm() == Arm::FeedKeptFull &&
+        !coop::dev::drill_hand::TakeIntoHandNow(L"crowbar", kCrowbarClass, nullptr, kCrowbarKey))
+        return Invalid("the other item did not come into the guest's hand");
+    Fact("the feed is asked of the host and the food has left the hand");
+    ClientGo(CSt::WaitReply);
+}
+
+// The answer is in, and with it the give-back: the answer the host's switch makes is a grant of nothing eaten.
+void JudgeKept() {
+    const PE::dev::Counts& c = PE::dev::Read();
+    if (!c.lastGranted) return Invalid("the host refused the feed: an answer of nothing eaten was not judged");
+    if (c.lastEaten) return Invalid("the host's Erie ate the cheese: the host's switch did not hold");
+    if (CurrentArm() == Arm::FeedKept) {
+        if (!InHand(kCheeseClass, kCheeseKey)) return Fail("the food did not come back to the guest's hand");
+        return Pass("the food the Erie did not eat came back to the guest's hand");
+    }
+    if (!InHand(kCrowbarClass, kCrowbarKey))
+        return Fail("the item taken meanwhile is not in the guest's hand after the answer");
+    if (!coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr)) return Invalid("the guest's hand did not empty");
+    Fact("the item taken meanwhile stayed in the hand, and the hand is emptied now");
+    ClientGo(CSt::WaitOwed);
+}
+
 void Press(coop::net::Session& s, void* copy, void* me) {
     if (Carries()) return PressCarry(s, copy, me);
     if (CurrentArm() == Arm::Hit) return PressHit(s, copy, me);
     if (CurrentArm() == Arm::Cut) return PressCut(copy, me);
+    if (Keeps()) return PressKept(copy, me);
+    if (CurrentArm() == Arm::FeedFull && !g_second) return PressEating(s, copy, me);
     void* const held = coop::hand_carry::LocalHeld();
     const PE::dev::Counts& c = PE::dev::Read();
     const int op = OpIndex();
     const uint32_t asked = c.asked[op];
     g_repliesBase = c.replies[op];
-    g_refusalsBase = Refusals();
     if (CurrentArm() == Arm::FeedWrongHash) {
         if (!PE::dev::ForgeFeed(copy, L"prop_food_C", L"cake")) return Invalid("the forged feed was not sent");
     } else {
@@ -329,14 +391,10 @@ void Press(coop::net::Session& s, void* copy, void* me) {
 // The host's answer is in: what this client's own hand holds is checked, then the host is told.
 void Answered(coop::net::Session& s) {
     const PE::dev::Counts& c = PE::dev::Read();
-    // Feed-full's first press meets an eating Erie: the host runs it, the Erie takes nothing, and that is no refusal.
-    if (CurrentArm() == Arm::FeedFull && !g_second) {
-        if (c.lastEaten) return Invalid("the Erie had finished eating before the guest's ask came");
-        if (!c.lastGranted || Refusals() != g_refusalsBase)
-            return Fail("the feed of an eating Erie was answered as a refusal (%u counted)", Refusals() - g_refusalsBase);
-    }
+    void* const me = coop::players::Registry::Get().Local();
+    if (Keeps()) return JudgeKept();
     // An eaten feed ends the item once; feed-again keeps it in the hand for its second ask. Under feed-wrong-hash an eating
-    // is the host's to judge.
+    // is the host's to judge. A feed the Erie did not eat leaves the guest its item, the one kept or one written back.
     if (Feeds() && CurrentArm() != Arm::FeedWrongHash && c.lastEaten) {
         if (CurrentArm() == Arm::FeedAgain) {
             if (!g_item.Alive()) return Fail("the item the drill held back ended");
@@ -344,7 +402,10 @@ void Answered(coop::net::Session& s) {
             return Fail("the eaten feed did not end the guest's item once (%u ended)", c.consumed);
         }
     }
-    if (Feeds() && !c.lastEaten && !g_item.Alive()) return Fail("a feed the Erie did not eat ended the guest's item");
+    if (Feeds() && !c.lastEaten && !InHand(kCheeseClass, kCheeseKey))
+        return Fail("a feed the Erie did not eat left the guest without its item");
+    // The host judges the guest's hand on the word below: a written-back item is announced ahead of it, on the one lane.
+    if (void* const held = Feeds() ? coop::hand_carry::LocalHeld() : nullptr) coop::hand_item::AnnounceHeldNow(s, me, held);
     Say(s, g_second ? kActedAgain : kActed);
     Fact("the host answered %s; told the host", c.lastEaten ? "eaten" : c.lastGranted ? "run, nothing eaten" : "refused");
     if (Twice() && !g_second) return ClientGo(CSt::WaitAgain);
@@ -358,6 +419,7 @@ void ActsHostTick(coop::net::Session& s) {
     case HS::Start:
         if (!HostMayStart(s)) return;
         if (CountLiving().all > 0 || CountDrags().all > 0) return Invalid("the host's world already holds an Erie");
+        if (Keeps()) PE::dev::HostEatsNothing(true);
         if (CurrentArm() == Arm::Collect) {
             if (!LayDrag()) return Invalid("the Erie drag could not be laid");
         } else if (!LayProp(L"prop_erieHold_C")) {
@@ -377,7 +439,7 @@ void ActsHostTick(coop::net::Session& s) {
         g_ruleBase = PH::TallyOf(PH::Tally::FitFamilyRule);
         Say(s, kData | g_hostEid);
         Fact("named eid %u to the client", g_hostEid);
-        HostGo(CurrentArm() == Arm::FeedFull ? HS::WaitReady : HS::WaitActed);
+        HostGo(CurrentArm() == Arm::FeedFull ? HS::WaitReady : Keeps() ? HS::WaitVerdict : HS::WaitActed);
         return;
     }
     case HS::WaitReady: {
@@ -422,6 +484,9 @@ void ActsHostTick(coop::net::Session& s) {
             return;
         }
         return JudgeSecond();
+    case HS::WaitVerdict:   // feed-kept, feed-kept-full: the client judges
+        g_hostWait.Late("the client never said its verdict", kBoundMs * 3);
+        return;
     }
 }
 
@@ -492,13 +557,15 @@ void ActsClientTick(coop::net::Session& s) {
         if (aim != coop::director::AimFan::State::Aimed) return;
         return Press(s, copy, me);   // in the same tick: the trace is on it now
     }
-    case CSt::WaitGo:
-        if (!Heard(kGo)) {
-            g_clientWait.Late("the host never fed its Erie");
+    case CSt::WaitGo: {
+        void* const copy = MirrorOf(g_eid, Laid());
+        if (!Heard(kGo) || !copy || !HoldsFoodUp(copy)) {
+            g_clientWait.Late(Heard(kGo) ? "the copy never held up the food its Erie eats" : "the host never fed its Erie");
             return;
         }
         ClientGo(CSt::Press);
-        [[fallthrough]];   // in the same tick: the Erie is eating now
+    }
+        [[fallthrough]];   // in the same tick: the copy holds its food up now
     case CSt::Press: {
         void* const copy = MirrorOf(g_eid, Laid());
         if (!copy) return Invalid("the mirrored Erie left this client's world before the act");
@@ -512,13 +579,26 @@ void ActsClientTick(coop::net::Session& s) {
             return;
         }
         return Answered(s);
-    case CSt::WaitAgain: {
+    case CSt::WaitOwed:   // feed-kept-full: the lane pays by its own tick
+        if (InHand(kCheeseClass, kCheeseKey))
+            return Pass("the item taken meanwhile stayed in the hand, and the uneaten food came back once it was empty");
+        if (!PE::dev::Owed()) return Fail("nothing is owed any more and the uneaten food is not in the guest's hand");
+        g_clientWait.Late("the owed food was never paid into the empty hand");
+        return;
+    case CSt::WaitAgain:
         if (!Heard(kAgain)) {
             g_clientWait.Late("the host never said to feed again");
             return;
         }
+        ClientGo(CSt::WaitDone);
+        [[fallthrough]];
+    case CSt::WaitDone: {
         void* const copy = MirrorOf(g_eid, kErieType);
         if (!copy) return Invalid("the mirrored Erie left this client's world before the second act");
+        if (HoldsFoodUp(copy)) {   // a press now would ask nothing
+            g_clientWait.Late("the copy still held food up after the host's Erie was done");
+            return;
+        }
         g_second = true;
         if (DistanceTo(me, copy) > kActDistCm) return StartWalk(copy);
         return ClientGo(CSt::Press);

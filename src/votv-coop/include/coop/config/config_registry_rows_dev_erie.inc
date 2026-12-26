@@ -14,7 +14,8 @@ CFG_FLAG(erie_walk_off, "erie_walk_off", "dev", false, "VOTVCOOP_ERIE_WALK_OFF",
     "Developer red arm of the Erie drill's saved arm (the HOST): never set. The walk that enrols the standing creatures "
     "leaves the living Eries out, so the joiner gets none and the drill must say FAIL.")
 CFG_ENUM(erie_red, "erie_red", "dev", "off",
-    "off|noask|noclaim|swingboth|nospend|nohash|notool|collect|latemark|noattached|noserve|nopropmesh|nocarry|noflat|nomeshturn",
+    "off|noask|noclaim|swingboth|nospend|nohash|notool|collect|latemark|noattached|noserve|nopropmesh|nocarry|noflat|nomeshturn|"
+    "letgo|noback",
     "VOTVCOOP_ERIE_RED",
     "Developer red arms of the Erie drill: never set; each removes one half, and its arm must say FAIL. "
     "'noask' (the CLIENT, feed, cut): a feed or a cut on the Erie mirror is cancelled and asks nothing. "
@@ -30,10 +31,14 @@ CFG_ENUM(erie_red, "erie_red", "dev", "off",
     "'nopropmesh' (the HOST, eat-seen): a mesh said by a row name is not sent; FAIL, no food in the hand. "
     "'nocarry' (the CLIENT, carry): the copy's carrying timeline is not started; FAIL, the arms hang. "
     "'noflat' (the HOST, evil): a sound with no place is not sent; FAIL, the laugh played 0 times. "
-    "'nomeshturn' (the HOST, walk): the mesh's yaw is not streamed; FAIL, the copy's mesh faces off the host's.")
+    "'nomeshturn' (the HOST, walk): the mesh's yaw is not streamed; FAIL, the copy's mesh faces off the host's. "
+    "'letgo' (the CLIENT, feed-kept, feed-kept-full): the fed item does not leave the hand at the press; FAIL, the food "
+    "stayed. 'noback' (the CLIENT, feed-kept, feed-kept-full): the uneaten item is dropped for good; FAIL, it did not come "
+    "back.")
 CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
     "off|mirror|join|join-drag|saved|guest-hold|plush-birth|leave|alone|measure|walk|feed|feed-again|feed-wrong-hash|feed-full|"
-    "hit|cut|cut-bare|pickup|collect|born-parked|eat-seen|feed-turn|carry|evil|join-eating|join-own-save|many",
+    "hit|cut|cut-bare|pickup|collect|born-parked|eat-seen|feed-turn|carry|evil|join-eating|join-own-save|many|feed-kept|"
+    "feed-kept-full",
     "VOTVCOOP_ERIE_DRILL",
     "Drill (the HOST and the client, the same value; alone: the host, no client): the living Erie is the host's. Each "
     "verdict is 'rig: VERDICT erie PASS|FAIL|INVALID'; a bound passing says INVALID. "
@@ -53,7 +58,10 @@ CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
     "played no montage and had no controller, and its mesh faces as the host's. "
     "feed: the client's cheese is eaten by the host's Erie with one use spent, and its own cheese ends. "
     "feed-again: a second ask for one hold is refused by the spend. feed-wrong-hash: an ask naming another item is refused. "
-    "feed-full: a feed while the Erie eats spends nothing, and the same cheese is taken after. "
+    "feed-full: a press while the Erie eats asks nothing and the cheese stays, and it is eaten after. "
+    "feed-kept (the host's Erie is set to eat nothing): the client's cheese leaves its hand at the press and is back in it "
+    "at the answer. feed-kept-full: the client takes a crowbar at once; it keeps the crowbar, and "
+    "the cheese is back once the hand is emptied. "
     "hit: the client's swing with a crowbar ends the host's Erie through one hit intent. cut: its knife's press ends it "
     "through one cut and no intent. cut-bare: an empty hand cuts nothing. "
     "pickup, collect: the pick-up of the Erie and the collect of its drag are refused on the client's mirror. "
@@ -64,6 +72,6 @@ CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
     "join-eating: the joiner sees the host's meal from its middle. join-own-save: the joiner's own save bears neither of "
     "its two Eries. many: fifty Eries, a MEASURE line a second on each side for thirty seconds, then PASS. "
     "Reds: mirror_brain_red=eriePlushLive_C (mirror: the client), erie_rows_off (guest-hold: with births_red guest), "
-    "erie_birth_unlisted (plush-birth: the host), births_red=brings (join, join-drag: the joiner), "
+    "erie_birth_unlisted (plush-birth: the host); join has none, since the reconcile after a join ends a twin before the look; "
     "erie_walk_off (saved: the host), show_drill_red=states (join-eating: the host), births_red=brings (join-own-save: the "
     "joiner), mirror_brain_red=eriePlushLive_C (walk: the client), and erie_red (see its row).")

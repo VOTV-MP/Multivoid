@@ -40,11 +40,13 @@ void ClientGo(CSt s) {
     g_clientWait.Start();
 }
 
-// The host's Erie eats the host's cheese.
+// The host's Erie eats the host's cheese. It is found as the one that stands, not by its element: the creature lane lets its
+// elements go with the last guest and names the standing creatures again at the next join.
 void Feed() {
-    void* const erie = MirrorOf(g_hostEid, kErieType);
-    if (!erie)
-        return Fail(CountLiving().all > 0 ? "the host's Erie lost its element" : "the host's Erie is gone");
+    const int all = CountLiving().all;
+    if (all == 0) return Fail("the host's Erie is gone");
+    void* const erie = all == 1 ? TheLiving() : nullptr;
+    if (!erie) return Invalid("%d living Eries stand here, not the one the hold became", all);
     bool eaten = false;
     if (const char* const why = HostFeeds(erie, eaten)) return Invalid("%s", why);
     if (!eaten) return Fail("the host's Erie did not eat the host's cheese");

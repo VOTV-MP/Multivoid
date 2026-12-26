@@ -65,6 +65,13 @@ Counted CountOf(const wchar_t* const* classes, size_t n) {
 }
 
 Counted CountLiving() { return CountOf(kLiving, sizeof(kLiving) / sizeof(kLiving[0])); }
+void* TheLiving() {
+    for (const wchar_t* cls : kLiving) {
+        void* found = nullptr;
+        if (ue_wrap::world_instances::Find(cls, &found, 1) > 0) return found;
+    }
+    return nullptr;
+}
 Counted CountDrags() { return CountOf(kDrags, sizeof(kDrags) / sizeof(kDrags[0])); }
 
 int CountClass(const wchar_t* cls) {

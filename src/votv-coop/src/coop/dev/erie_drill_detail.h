@@ -3,7 +3,7 @@
 // and lay into it; erie_drill_host.cpp and erie_drill_client.cpp the two halves of mirror, join, join-drag and saved;
 // both roles of the other arms stand in erie_drill_birth.cpp (guest-hold, plush-birth), erie_drill_stay.cpp (leave,
 // alone), erie_drill_measure.cpp (measure), erie_drill_walk.cpp (walk), erie_drill_acts.cpp (a guest's acts: feed to
-// collect), erie_drill_born.cpp (born-parked), erie_drill_meal.cpp (eat-seen, join-eating), erie_drill_turn.cpp
+// collect, feed-kept), erie_drill_born.cpp (born-parked), erie_drill_meal.cpp (eat-seen, join-eating), erie_drill_turn.cpp
 // (feed-turn), erie_drill_carry.cpp (carry), erie_drill_evil.cpp (evil), erie_drill_save.cpp (join-own-save) and
 // erie_drill_many.cpp (many). Game thread only.
 
@@ -23,7 +23,7 @@ inline constexpr const char* kTag = "erie";
 
 enum class Arm : uint8_t { Off, Mirror, Join, JoinDrag, Saved, GuestHold, PlushBirth, Leave, Alone, Measure, Walk,
                            Feed, FeedAgain, FeedWrongHash, FeedFull, Hit, Cut, CutBare, Pickup, Collect, BornParked, EatSeen,
-                           FeedTurn, Carry, Evil, JoinEating, JoinOwnSave, Many };
+                           FeedTurn, Carry, Evil, JoinEating, JoinOwnSave, Many, FeedKept, FeedKeptFull };
 // The words of the DevDrillMarker lane (tag kErie). The host's word to the client names an Erie by its element id
 // (kData set). Control words are below kData.
 inline constexpr uint32_t kEnded = 1;   // either peer: it said its verdict, the other stops
@@ -74,6 +74,7 @@ struct Wait {
 struct Counted { int all = 0; int unnamed = 0; uint32_t eid = 0; };
 Counted CountOf(const wchar_t* const* classes, size_t n);
 Counted CountLiving();
+void* TheLiving();   // a living Erie that stands here, null when none does
 Counted CountDrags();
 int CountClass(const wchar_t* cls);
 

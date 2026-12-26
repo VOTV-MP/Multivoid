@@ -66,7 +66,8 @@ Arm CurrentArm() {
              : v == "cut-bare" ? Arm::CutBare : v == "pickup" ? Arm::Pickup : v == "collect" ? Arm::Collect
              : v == "born-parked" ? Arm::BornParked : v == "eat-seen" ? Arm::EatSeen : v == "feed-turn" ? Arm::FeedTurn
              : v == "carry" ? Arm::Carry : v == "evil" ? Arm::Evil : v == "join-eating" ? Arm::JoinEating
-             : v == "join-own-save" ? Arm::JoinOwnSave : v == "many" ? Arm::Many : Arm::Off;
+             : v == "join-own-save" ? Arm::JoinOwnSave : v == "many" ? Arm::Many : v == "feed-kept" ? Arm::FeedKept
+             : v == "feed-kept-full" ? Arm::FeedKeptFull : Arm::Off;
     }();
     return arm;
 }
@@ -170,7 +171,9 @@ void Tick(coop::net::Session* session) {
     case Arm::Cut:
     case Arm::CutBare:
     case Arm::Pickup:
-    case Arm::Collect:    return g_isHost ? ActsHostTick(s) : ActsClientTick(s);
+    case Arm::Collect:
+    case Arm::FeedKept:
+    case Arm::FeedKeptFull: return g_isHost ? ActsHostTick(s) : ActsClientTick(s);
     case Arm::BornParked: return g_isHost ? BornHostTick(s) : BornClientTick(s);
     case Arm::EatSeen:
     case Arm::JoinEating: return g_isHost ? MealHostTick(s) : MealClientTick(s);
