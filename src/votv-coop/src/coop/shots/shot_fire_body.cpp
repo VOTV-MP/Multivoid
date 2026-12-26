@@ -528,7 +528,7 @@ bool RouteShotCall(const SG::Call& c, SG::Verdict& verdict) {
 
     coop::hit_intent::Swing swing;
     bool                    byProp = false;
-    uint32_t eid = coop::hit_target_creature::ClientClaim(c, swing);
+    uint32_t eid = coop::hit_target_creature::ClientClaim(c, swing, /*swung=*/false);
     if (eid == coop::element::kInvalidId) {
         eid    = coop::hit_target_prop::ClientClaim(c, swing, /*swung=*/false);
         byProp = true;

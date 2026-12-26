@@ -25,9 +25,10 @@ namespace coop::hit_target_creature {
 
 // CLIENT: the element id of the parked creature mirror this addDamage call strikes, when this machine's own player is
 // the damager; else kInvalidId. A claim fills `swing` (the one read of the call the sender then uses) and plays the
-// family's hit feedback before it returns. A swing that is part of another act (SetActOfSwing) is kClaimedUnsent: the
-// call is cancelled and nothing is sent.
-uint32_t ClientClaim(const ue_wrap::script_gate::Call& c, coop::hit_intent::Swing& swing);
+// family's hit feedback before it returns. When `swung` (a swing's call, not a shot's), a swing that is part of another
+// act (SetActOfSwing) is kClaimedUnsent: the call is cancelled and nothing is sent. A shot's hit is no press of the
+// hand, so it is never taken for one.
+uint32_t ClientClaim(const ue_wrap::script_gate::Call& c, coop::hit_intent::Swing& swing, bool swung);
 
 // CLIENT: whether this machine's swing at the creature mirror `creature` belongs to an act another lane asks of the
 // host, as a press that cuts does. One lane sets it, once, at its install.

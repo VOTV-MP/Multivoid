@@ -81,13 +81,13 @@ void* CreatureOf(uint32_t eid) {
 
 }  // namespace
 
-uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing) {
+uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing, bool swung) {
     if (!c.object || !coop::npc_mirror_brain::IsMarkedMirror(c.object) ||
         !coop::npc_mirror_brain::IsParkedClass(R::ClassOf(c.object)) || PassedByRed(c.object))
         return EL::kInvalidId;
 
     if (!coop::hit_intent::ReadLocalSwing(c, swing)) return EL::kInvalidId;
-    if (g_actOfSwing && g_actOfSwing(c.object)) return coop::hit_intent::kClaimedUnsent;
+    if (swung && g_actOfSwing && g_actOfSwing(c.object)) return coop::hit_intent::kClaimedUnsent;
 
     const EL::ElementId eid = EL::Registry::Get().EidForActor(c.object);
     if (eid == EL::kInvalidId) return EL::kInvalidId;

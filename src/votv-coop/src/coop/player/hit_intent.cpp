@@ -115,7 +115,7 @@ sg::Verdict OnAddDamagePre(const sg::Call& c) {
     // The targets are asked in turn; a claim has read the swing as this machine's own player's, and hands it back.
     Swing swing;
     TargetKind kind = TargetKind::Creature;
-    uint32_t eid = coop::hit_target_creature::ClientClaim(c, swing);
+    uint32_t eid = coop::hit_target_creature::ClientClaim(c, swing, /*swung=*/true);
     if (eid == coop::element::kInvalidId) {
         eid = coop::hit_target_prop::ClientClaim(c, swing, /*swung=*/true);
         kind = TargetKind::Prop;
