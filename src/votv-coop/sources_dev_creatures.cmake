@@ -22,6 +22,14 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/wisp_drill_host.cpp
     src/coop/dev/show_census.cpp
     src/coop/dev/show_census_drill.cpp
+    src/coop/dev/erie_drill.cpp
+    src/coop/dev/erie_drill_acts.cpp
+    src/coop/dev/erie_drill_birth.cpp
+    src/coop/dev/erie_drill_client.cpp
+    src/coop/dev/erie_drill_host.cpp
+    src/coop/dev/erie_drill_measure.cpp
+    src/coop/dev/erie_drill_stay.cpp
+    src/coop/dev/erie_drill_world.cpp
     src/coop/dev/drill_creature_stage.cpp
     src/coop/dev/show_drill_judge.cpp
     src/coop/dev/show_drill_host.cpp
