@@ -9,6 +9,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/obj_keyed_cache.h"
@@ -109,7 +110,7 @@ struct Cue {
     const wchar_t* cls;     // the asset's class
     float          volume;
     float          pitch;
-    void*          sound = nullptr;  // found at its first use, held while it lives
+    ue_wrap::CachedObjRef sound{};   // found at its first use, held while it lives
     uint32_t       missWorld = 0;    // the world a lookup found nothing in
     bool           lostSaid = false;
     uint32_t       played = 0;
@@ -133,18 +134,19 @@ void PlayCue(void* body, uint8_t id) {
     // The asset is read at its use, here, and held while it lives. A miss is remembered for the world it was made in:
     // the next hit of that world does not look it up again, the next world does.
     const uint32_t world = ue_wrap::world_identity::Generation();
-    if ((!cue->sound || !R::IsLive(cue->sound)) && cue->missWorld != world) {
-        cue->sound = R::FindObject(cue->asset, cue->cls);
-        cue->missWorld = cue->sound ? 0 : world;
+    if (!cue->sound.Alive() && cue->missWorld != world) {
+        cue->sound.Set(R::FindObject(cue->asset, cue->cls));
+        cue->missWorld = cue->sound.Alive() ? 0 : world;
     }
-    if (!cue->sound || !R::IsLive(cue->sound)) {
+    void* const sound = cue->sound.Get();
+    if (!sound) {
         if (!cue->lostSaid) {
             cue->lostSaid = true;
             UE_LOGW("player_hit: the hit sound %ls is not loaded here -- not played", cue->asset);
         }
         return;
     }
-    EN::PlaySound2D(body, cue->sound, cue->volume, cue->pitch, 0.f, true);
+    EN::PlaySound2D(body, sound, cue->volume, cue->pitch, 0.f, true);
     ++cue->played;
 }
 
