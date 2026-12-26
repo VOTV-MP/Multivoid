@@ -17,6 +17,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/data_table.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -428,6 +429,73 @@ bool IsHosePlacing(void* prop) {
 
 bool LiveProp(void* prop) { return prop && R::IsLive(prop); }
 
+// ---- list_props by the mesh a row shows --------------------------------------------------------
+
+// A row is told across machines by a hash of its name. Built from the rows in their stored order, so the first row
+// that shows a mesh is the same one on every machine; dropped at a world change.
+struct MeshMap {
+    bool built = false;
+    std::unordered_map<const void*, uint32_t> byMesh;
+    std::unordered_map<uint32_t, void*>       byHash;
+};
+MeshMap g_meshes;
+
+uint32_t HashName(const std::wstring& name) {  // FNV-1a over the name's units
+    uint32_t h = 2166136261u;
+    for (const wchar_t c : name) {
+        h ^= static_cast<uint32_t>(c);
+        h *= 16777619u;
+    }
+    return h;
+}
+
+void DropMeshes() noexcept {
+    g_meshes.byMesh.clear();
+    g_meshes.byHash.clear();
+    g_meshes.built = false;
+}
+
+bool BuildMeshes() {
+    if (g_meshes.built && g_propsTable.ref.Alive()) return true;
+    DropMeshes();
+    if (!Ready(g_propsTable, BuildProps)) return false;
+    void* const table = TableObject(g_propsTable);
+    void* const rowStruct = table ? DT::RowStruct(table) : nullptr;
+    const int32_t offMesh = rowStruct ? R::FindPropertyOffsetByPrefix(rowStruct, L"mesh_") : -1;
+    std::vector<DT::RowRef> refs;
+    if (offMesh < 0 || !DT::Rows(table, refs, "prop_gather")) return false;
+    static const bool s_listening = world_identity::AddWorldChangeListener(&DropMeshes);
+    (void)s_listening;
+    std::vector<uint32_t> hashes;
+    hashes.reserve(refs.size());
+    std::unordered_map<uint32_t, uint32_t> rowsOfHash;
+    for (const DT::RowRef& ref : refs) {
+        const uint32_t h = HashName(Lower(R::ToString(ref.key)));
+        hashes.push_back(h);
+        ++rowsOfHash[h];
+    }
+    uint32_t left = 0;
+    for (size_t i = 0; i < refs.size(); ++i) {
+        void* const mesh = *reinterpret_cast<void* const*>(refs[i].row + offMesh);
+        if (!mesh) continue;
+        const uint32_t h = hashes[i];
+        if (h == 0 || rowsOfHash[h] > 1) {
+            ++left;
+            continue;
+        }
+        g_meshes.byMesh.emplace(mesh, h);  // the first row of a mesh wins
+        g_meshes.byHash.emplace(h, mesh);
+    }
+    static bool s_said = false;
+    if (left && !s_said) {
+        s_said = true;
+        UE_LOGW("prop_gather: %u list_props rows have a name whose hash is 0 or another's -- left out of the mesh map "
+                "(said once)", left);
+    }
+    g_meshes.built = true;
+    return true;
+}
+
 }  // namespace
 
 bool ReadPropData(void* prop, PropDataFlags& out) {
@@ -506,6 +574,24 @@ bool ReadHoldFacts(void* prop, HoldFacts& out) {
     f.saveClass = !IsEmptySaveClass(prop) && !IsHosePlacing(prop);
     if (!HasEquipRow(name, &f.equipRow)) return false;
     out = f;
+    return true;
+}
+
+bool RowOfMesh(const void* mesh, uint32_t& nameHash) {
+    UE_ASSERT_GAME_THREAD("prop_gather::RowOfMesh");
+    nameHash = 0;
+    if (!BuildMeshes()) return false;
+    const auto it = g_meshes.byMesh.find(mesh);
+    if (it != g_meshes.byMesh.end()) nameHash = it->second;
+    return true;
+}
+
+bool MeshOfHash(uint32_t nameHash, void*& mesh) {
+    UE_ASSERT_GAME_THREAD("prop_gather::MeshOfHash");
+    mesh = nullptr;
+    if (!BuildMeshes()) return false;
+    const auto it = g_meshes.byHash.find(nameHash);
+    if (it != g_meshes.byHash.end()) mesh = it->second;
     return true;
 }
 

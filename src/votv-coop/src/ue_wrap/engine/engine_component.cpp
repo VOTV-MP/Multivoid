@@ -488,6 +488,18 @@ bool ClearStaticMesh(void* component) {
     return Call(component, f);
 }
 
+bool ReadStaticMesh(void* component, void*& mesh) {
+    mesh = nullptr;
+    if (!component || !R::IsLive(component) || !ResolveStaticMeshFn() ||
+        !R::IsDescendantOfAny(R::ClassOf(component), &g_staticMeshCompClass, 1))
+        return false;
+    static int32_t s_off = -1;  // the engine's, the same for every static mesh component
+    if (s_off < 0) s_off = R::FindPropertyOffset(g_staticMeshCompClass, L"StaticMesh");
+    if (s_off < 0) return false;
+    mesh = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(component) + s_off);
+    return true;
+}
+
 bool SetComponentMobility(void* component, uint8_t mobility) {
     // USceneComponent::SetMobility(NewMobility). Movable (2) re-registers the render state so a
     // runtime SetStaticMesh + SetActorLocation actually apply (a Static component no-ops both).

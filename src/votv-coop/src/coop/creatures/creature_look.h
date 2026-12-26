@@ -16,8 +16,9 @@ namespace coop::creature_look {
 bool Read(void* creature, const coop::npc_mirror_brain::Look& look, const coop::creature_show_table::Lists* lists,
           int32_t& out);
 
-// `value` on the copy `mirror` (the element `eid`) of `family`, then the row's repaint function; false when either did
-// not go. `asset` is what an Asset look's value names in the copy's lists; other kinds take null.
+// `value` on the copy `mirror` (the element `eid`) of `family`, then the row's repaint function, then its `shown` step
+// when the write changed what the copy held; false when the write or the repaint did not go. `asset` is what an Asset
+// look's value names in the copy's lists; other kinds take null.
 bool Write(void* mirror, uint32_t eid, const coop::npc_mirror_brain::Family& family,
            const coop::npc_mirror_brain::Look& look, int32_t value, void* asset);
 

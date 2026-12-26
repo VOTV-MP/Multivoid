@@ -27,7 +27,9 @@ struct Look {
     // ActorHidden and ActorSolid are the actor's own flags, its hidden one and whether its collision is on.
     // Timeline crosses as where the member timeline the property names stands while it runs, in ms, or -1 at rest;
     // it is told again when it starts or stops, as the copy's own timeline runs on by itself.
-    enum class Kind : uint8_t { Bool, Int, ActorHidden, Float, Asset, ActorSolid, Timeline };
+    // PropMesh is a static mesh component the property names: it crosses as a hash of the name of the list_props row
+    // whose mesh it shows (ue_wrap/actors/prop_gather), 0 for nothing shown.
+    enum class Kind : uint8_t { Bool, Int, ActorHidden, Float, Asset, ActorSolid, Timeline, PropMesh };
     Where where;
     const wchar_t* property;  // unused for ActorHidden and ActorSolid
     Kind kind;
@@ -35,6 +37,9 @@ struct Look {
     const wchar_t* after;     // a plain function of the class, called on the actor after the write; null for none
     // What an Asset look holds; a value of another kind is never read or written.
     coop::creature_show_table::AssetKind asset = coop::creature_show_table::AssetKind::None;
+    // Called on the copy after a write that changed what it holds, for a step the value alone does not make; null for
+    // none. An Asset look cannot be read back there, so it is called on each of its writes.
+    void (*shown)(void* actor, int32_t value) = nullptr;
 };
 
 // The longest place a Timeline look carries, ms.

@@ -149,6 +149,11 @@ bool SetStaticMesh(void* staticMeshComponent, void* staticMeshAsset);
 // saying so. Game thread.
 bool ClearStaticMesh(void* staticMeshComponent);
 
+// The StaticMesh a component holds, null for none. False, `mesh` null, when `component` is not a live static mesh
+// component or its layout does not resolve: a caller asks this before it sets a mesh on a component it was handed.
+// Game thread.
+bool ReadStaticMesh(void* component, void*& mesh);
+
 // USceneComponent::SetMobility (0 Static, 1 Stationary, 2 Movable). A runtime-spawned
 // AStaticMeshActor defaults to Static, on which SetStaticMesh and SetActorLocation are silent
 // no-ops, so a moving mirror must be Movable first. Game thread.

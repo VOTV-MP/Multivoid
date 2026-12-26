@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -58,5 +59,14 @@ bool VolumeOfName(const std::wstring& name, float& out, bool& valid);
 // Every name in the game's prop list (the gamemode's propRenderer Names), as spelled. False when the list cannot be read
 // or is not filled yet. Game thread.
 bool ListNames(std::vector<std::wstring>& out);
+
+// A list_props row told by the mesh it shows: `nameHash` is a hash of the name of the first row, in stored order, whose
+// mesh `mesh` is, the same on every machine of one game; 0 for a mesh no row shows. A row whose name hashes to 0 or to
+// the hash of another row's name is left out. False when the table cannot be read. One lookup by pointer in a map
+// built once a world; game thread.
+bool RowOfMesh(const void* mesh, uint32_t& nameHash);
+
+// The mesh of the row whose name has `nameHash`; null when no row kept has it. False when the table cannot be read.
+bool MeshOfHash(uint32_t nameHash, void*& mesh);
 
 }  // namespace ue_wrap::prop_gather

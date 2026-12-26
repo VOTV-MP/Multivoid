@@ -5,8 +5,10 @@
 #include "coop/dev/show_red.h"          // [dev] the drill's red arm
 #include "coop/element/mirror_defer.h"  // the host's words about a copy
 
+#include "ue_wrap/actors/prop_gather.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine_anim.h"
@@ -55,7 +57,7 @@ const LookAt* PlaceOf(void* target, const B::Look& look) {
         if (at.cls == cls && at.look == &look) return at.offset < 0 ? nullptr : &at;
     LookAt at{cls, &look, -1, 0};
     if (look.kind == B::Look::Kind::Int || look.kind == B::Look::Kind::Float || look.kind == B::Look::Kind::Asset ||
-        look.kind == B::Look::Kind::Timeline) {
+        look.kind == B::Look::Kind::Timeline || look.kind == B::Look::Kind::PropMesh) {
         at.offset = R::FindPropertyOffset(cls, look.property);
     } else {
         const wchar_t* const name = look.kind == B::Look::Kind::ActorHidden  ? L"bHidden"
@@ -82,6 +84,54 @@ bool WriteAsset(void* mirror, const B::Family& family, const B::Look& look, void
         return ue_wrap::field_io::WriteObjectProperty(target, look.property, asset);
     if (!ue_wrap::engine::SetSkeletalMesh(target, asset)) return false;
     return B::Present(family, mirror, /*adopted=*/true);
+}
+
+// The component a PropMesh look names on `creature`; null when the class has no such member.
+void* ComponentOf(void* creature, const B::Look& look) {
+    void* const target = HolderOf(creature, look);
+    const LookAt* const at = target ? PlaceOf(target, look) : nullptr;
+    return at ? ObjectAt(target, at->offset) : nullptr;
+}
+
+// Shown meshes no list_props row has: counted, each named once a world.
+uint32_t g_noRow = 0;
+std::vector<const void*> g_noRowSaid;
+
+void NoteNoRow(void* mesh) {
+    ++g_noRow;
+    for (const void* said : g_noRowSaid)
+        if (said == mesh) return;
+    g_noRowSaid.push_back(mesh);
+    UE_LOGW("creature_look: the shown mesh '%ls' is no list_props row's -- it is told as nothing (said once)",
+            R::ToString(R::NameOf(mesh)).c_str());
+}
+
+// What a component shows: the hash of its mesh's row, 0 when it shows nothing or a mesh no row has.
+bool ReadPropMesh(void* creature, const B::Look& look, int32_t& out) {
+    void* const component = ComponentOf(creature, look);
+    void* mesh = nullptr;
+    bool visible = false;
+    if (!ue_wrap::engine::ReadStaticMesh(component, mesh) || !ue_wrap::engine::ReadComponentVisible(component, visible))
+        return false;
+    uint32_t hash = 0;
+    if (mesh && visible) {
+        if (!ue_wrap::prop_gather::RowOfMesh(mesh, hash)) return false;
+        if (hash == 0) NoteNoRow(mesh);
+    }
+    out = static_cast<int32_t>(hash);
+    return true;
+}
+
+// The copy's component wears the mesh of the row the hash names; 0 shows nothing. A hash no row here has writes nothing.
+bool WritePropMesh(void* mirror, const B::Look& look, uint32_t hash) {
+    void* const component = ComponentOf(mirror, look);
+    void* worn = nullptr;
+    if (!ue_wrap::engine::ReadStaticMesh(component, worn)) return false;
+    if (hash == 0) return ue_wrap::engine::SetComponentVisible(component, false, false);
+    void* mesh = nullptr;
+    if (!ue_wrap::prop_gather::MeshOfHash(hash, mesh) || !mesh) return false;
+    if (worn != mesh && !ue_wrap::engine::SetStaticMesh(component, mesh)) return false;
+    return ue_wrap::engine::SetComponentVisible(component, true, false);
 }
 
 // The timeline a Timeline look names on `creature`; null when the class has no such member.
@@ -113,6 +163,7 @@ bool WriteTimeline(void* mirror, const B::Look& look, int32_t value) {
 }  // namespace
 
 bool Read(void* creature, const B::Look& look, const T::Lists* lists, int32_t& out) {
+    if (look.kind == B::Look::Kind::PropMesh) return ReadPropMesh(creature, look, out);
     void* const target = ActorFlag(look) ? creature : HolderOf(creature, look);
     const LookAt* const at = target ? PlaceOf(target, look) : nullptr;
     if (!at) return false;
@@ -143,7 +194,11 @@ bool Read(void* creature, const B::Look& look, const T::Lists* lists, int32_t& o
 }
 
 bool Write(void* mirror, uint32_t eid, const B::Family& family, const B::Look& look, int32_t value, void* asset) {
-    if (look.kind == B::Look::Kind::ActorHidden) {
+    int32_t was = 0;
+    const bool had = look.shown && Read(mirror, look, nullptr, was);
+    if (look.kind == B::Look::Kind::PropMesh) {
+        if (!WritePropMesh(mirror, look, static_cast<uint32_t>(value))) return false;
+    } else if (look.kind == B::Look::Kind::ActorHidden) {
         coop::mirror_defer::SetHostHidden(eid, mirror, value != 0);
     } else if (look.kind == B::Look::Kind::ActorSolid) {
         coop::mirror_defer::SetHostSolid(eid, mirror, value != 0);
@@ -161,7 +216,9 @@ bool Write(void* mirror, uint32_t eid, const B::Family& family, const B::Look& l
                                                            : F::WriteIntProperty(target, look.property, value));
         if (!written) return false;
     }
-    return !look.after || ue_wrap::component_calls::CallParamlessNamed(mirror, look.after);
+    if (look.after && !ue_wrap::component_calls::CallParamlessNamed(mirror, look.after)) return false;
+    if (look.shown && (!had || !Same(look.kind, was, value))) look.shown(mirror, value);
+    return true;
 }
 
 bool Same(B::Look::Kind kind, int32_t a, int32_t b) {
@@ -181,6 +238,11 @@ int32_t LengthMs(void* creature, const B::Look& look) {
     return static_cast<int32_t>(std::min(std::lround(seconds * 1000.f), static_cast<long>(B::kTimelineMaxMs)));
 }
 
-void Forget() { g_lookAt.clear(); }
+void Forget() {
+    g_lookAt.clear();
+    if (g_noRow) UE_LOGW("creature_look: %u reads showed a mesh no list_props row has", g_noRow);
+    g_noRow = 0;
+    g_noRowSaid.clear();
+}
 
 }  // namespace coop::creature_look

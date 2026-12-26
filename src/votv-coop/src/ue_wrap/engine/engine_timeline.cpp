@@ -67,6 +67,14 @@ bool Read(void* timeline, State& out) {
     return true;
 }
 
+bool Play(void* timeline) {
+    return timeline && R::IsLive(timeline) && component_calls::CallParamlessNamed(timeline, L"Play");
+}
+
+bool Reverse(void* timeline) {
+    return timeline && R::IsLive(timeline) && component_calls::CallParamlessNamed(timeline, L"Reverse");
+}
+
 bool PlayFromStart(void* timeline) {
     return timeline && R::IsLive(timeline) && component_calls::CallParamlessNamed(timeline, L"PlayFromStart");
 }

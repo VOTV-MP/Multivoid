@@ -20,6 +20,10 @@ struct State {
 // later).
 bool Read(void* timeline, State& out);
 
+// UTimelineComponent::Play and Reverse: from where it stands, forwards or back.
+bool Play(void* timeline);
+bool Reverse(void* timeline);
+
 // UTimelineComponent::PlayFromStart and ReverseFromEnd, as a device's graph calls them.
 bool PlayFromStart(void* timeline);
 bool ReverseFromEnd(void* timeline);
