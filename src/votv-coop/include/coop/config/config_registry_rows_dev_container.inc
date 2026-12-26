@@ -228,6 +228,10 @@ CFG_FLAG(drone_sack_hide_off, "drone_sack_hide_off", "dev", false, "VOTVCOOP_DRO
     "Developer red arm of the drone sack drill's arm 5: never set; on the client. The client's copy of the drone does not "
     "show or hide its sack mesh with the host's hasSack, as before the mirror followed it, so the sack stays drawn after "
     "the host's unhook and the drill must say 'rig: VERDICT dronesack-arm5 FAIL'.")
+CFG_FLAG(drone_sack_sway_off, "drone_sack_sway_off", "dev", false, "VOTVCOOP_DRONE_SACK_SWAY_OFF",
+    "Developer red arm of the drone call drill: never set; on the client. The client's copy of the drone does not hand the hanging "
+    "sack's sway to its animation, as before the mirror did, so the sack is drawn where the last tick left it and the drill must "
+    "FAIL at the sack.")
 CFG_ENUM(dronesack_prop, "dronesack_prop", "dev", "cup", "cup|drive", "VOTVCOOP_SACK_PROP",
     "The loose prop of the drone sack drill's arms 2 and 3 (BOTH peers, with dronesack_drill; the two must match): cup is a "
     "prop_C named cup, drive a zip disk (prop_drive_C), the item the drone sack put's fix was proven with.")
