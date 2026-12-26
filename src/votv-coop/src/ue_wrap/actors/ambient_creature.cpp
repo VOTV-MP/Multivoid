@@ -55,6 +55,7 @@ R::InstanceOffset g_rend{L"rend"};
 R::InstanceOffset g_skeletalMesh{L"skeletalMesh"};
 R::InstanceOffset g_hiveKey{L"hiveKey"};
 R::InstanceOffset g_hive{L"hive"};
+R::InstanceOffset g_graveStep{L"step"};
 
 void* ComponentAt(void* actor, R::InstanceOffset& field) {
     const int32_t off = field.Of(actor);
@@ -378,6 +379,22 @@ void DropBranchNest(void* branch) {
     const int32_t hiveOff = g_hive.Of(branch);
     if (hiveOff >= 0) engine::WriteObjectField(branch, static_cast<size_t>(hiveOff), nullptr);
 }
+
+bool ReadGraveStep(void* grave, int& step) {
+    const int32_t off = g_graveStep.Of(grave);
+    if (off < 0) return false;
+    step = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(grave) + off);
+    return true;
+}
+
+bool WriteGraveStep(void* grave, int step) {
+    const int32_t off = g_graveStep.Of(grave);
+    if (off < 0) return false;
+    *reinterpret_cast<int32_t*>(static_cast<uint8_t*>(grave) + off) = step;
+    return true;
+}
+
+bool DigGrave(void* grave) { return component_calls::CallParamlessNamed(grave, L"digOut"); }
 
 bool HoleSpot(const FVector& point, FVector& at, FRotator& rot) {
     void* ctx = engine::GetWorldContext();

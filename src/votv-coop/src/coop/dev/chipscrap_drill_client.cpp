@@ -11,7 +11,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/chip_scrap_sync.h"
+#include "coop/props/scoop.h"
 #include "coop/props/join_membership_sweep.h"
 #include "coop/requester_feedback/requester_feedback.h"
 #include "coop/session/join_progress.h"
@@ -39,7 +39,7 @@ namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
 namespace D  = coop::director;
 namespace PS = harness::autotest::peer_signal;
-namespace CS = coop::chip_scrap_sync;
+namespace CS = coop::scoop;
 namespace RF = coop::requester_feedback;
 
 enum class Step { WaitReady, Pick, Walk, Hand, Aim, Swing, Resolve, WaitHost, JoinWord, Gone, Forge, Heard, Done };
@@ -167,7 +167,7 @@ void Gone() {
     }
 }
 
-// The ask forged: a raw ChipScrapAsk through the session's own send, which the script gate never saw. forge_gone names the
+// The ask forged: a raw ScoopAsk through the session's own send, which the script gate never saw. forge_gone names the
 // destroyed pile's eid with the place of the live one, which stands in reach.
 void Forge(coop::net::Session& s) {
     const Arm arm = ArmOf();
@@ -187,17 +187,17 @@ void Forge(coop::net::Session& s) {
             return;
         }
     }
-    coop::net::ChipScrapAskPayload p{};
+    coop::net::ScoopAskPayload p{};
     p.elementId = arm == Arm::ForgeGone ? c.goneEid : c.eid;
     p.x = c.spot.X;
     p.y = c.spot.Y;
     p.z = c.spot.Z;
     c.sounds0 = RF::CountsNow().soundsMade;
-    if (!s.SendReliableToSlot(0, coop::net::ReliableKind::ChipScrapAsk, &p, sizeof(p))) {
+    if (!s.SendReliableToSlot(0, coop::net::ReliableKind::ScoopAsk, &p, sizeof(p))) {
         Invalid("the forged ask was not sent");
         return;
     }
-    UE_LOGI("[CHIPSCRAP] client: forged a ChipScrapAsk for eid=%u (arm %s)", p.elementId, Tag());
+    UE_LOGI("[CHIPSCRAP] client: forged a ScoopAsk for eid=%u (arm %s)", p.elementId, Tag());
     Go(Step::Heard);
 }
 

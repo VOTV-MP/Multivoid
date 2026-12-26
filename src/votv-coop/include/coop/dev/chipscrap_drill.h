@@ -9,7 +9,7 @@
 // its counts to equal the host's. `rig: VERDICT chipscrap PASS` is the host's; a wait that ends on no event says INVALID.
 // The second life (`--rejoin-env VOTVCOOP_CHIPSCRAP_DRILL=joiner`): the joiner counts the place the host names once its
 // load tail has quiesced and the host says `rig: VERDICT chipscrap-joiner PASS` when the counts match.
-// forge_tool, forge_gone, forge_far: the client sends the ChipScrapAsk itself, past the gate, with no tool in the hand, with
+// forge_tool, forge_gone, forge_far: the client sends the ScoopAsk itself, past the gate, with no tool in the hand, with
 // the eid of a pile the host destroyed (and the place of a live one), or for a pile far beyond reach; the host says
 // `rig: VERDICT chipscrap-tool|gone|far PASS` when it refuses for that check's own counted reason, the pile stands and the
 // asker heard use_deny. The reds: chip_scrap_host_refuse, _gate_off, _scope_off, and chip_scrap_judge_off=tool|gone|reach.

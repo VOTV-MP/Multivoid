@@ -4,7 +4,7 @@
 
 #include "coop/session/subsystems.h"
 #include "coop/session/world_event_subsystems.h"  // the world-event lanes' teardown
-#include "coop/props/chip_scrap_sync.h"  // a shovel's or rake's scoop of a trash pile is the host's
+#include "coop/props/scoop.h"  // a shovel's or rake's dig at a trash pile or a grave is the host's
 #include "coop/creatures/erie_sync.h"  // the Erie family's world actors
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "ue_wrap/core/gc_pin.h"
@@ -313,7 +313,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::orb_authority::OnDisconnect(edge);  // the encounters the host was judging; on LastPeerLeft it keeps them
     coop::ufo_sync::OnDisconnect();  // the paths sent and pending
     coop::puppet_identity::OnDisconnect();  // the resolved classes and stubs, the grunt window
-    coop::chip_scrap_sync::OnDisconnect();
+    coop::scoop::OnDisconnect();
     coop::erie_sync::OnDisconnect();
     coop::roach_sync::OnDisconnect();  // drop snapshot assembly + tracked set + baselines
     coop::hook_sync::OnDisconnect();  // same, for every hook mirror, anchored included

@@ -60,6 +60,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/alarm_sync.cpp
     src/coop/world/ambient_births.cpp
     src/coop/world/ambient_fixture_sync.cpp
+    src/coop/world/murderfur_grave.cpp
     src/coop/world/world_actor_sync.cpp
     src/coop/world/world_actor_mirror.cpp
     src/coop/world/world_actor_fire.cpp

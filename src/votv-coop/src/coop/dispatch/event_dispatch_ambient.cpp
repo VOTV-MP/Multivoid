@@ -1,5 +1,5 @@
 // coop/dispatch/event_dispatch_ambient.cpp -- the ambient creatures and fixtures a host runs for everyone: a walking
-// tree (AmbientTreeState) and a dirt hole's or beehive branch's place (AmbientFixtureState), the walker's pose and the
+// tree (AmbientTreeState) and a fixture's place and state (AmbientFixtureState), the walker's pose and the
 // player it hunts (WalkerState, host to all) and whether that player has it on screen (WalkerSeen, client to host).
 // These cases moved here from event_dispatch_prop_drive.cpp. Each case validates at the trust boundary and hands off to
 // its module. The switch below is the family's membership declaration; nothing re-lists it. Family contract per
@@ -55,7 +55,11 @@ bool HandleAmbientEvent(net::Session& session,
         }
         net::AmbientFixtureStatePayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.family > net::ambient_fixture::kShip || p.alive > 1 || p.hasNest > 1 || p.birthKey.len > sizeof(p.birthKey.data) ||
+        const uint8_t topState = p.family == net::ambient_fixture::kBranch  ? 1
+                                 : p.family == net::ambient_fixture::kGrave ? net::ambient_fixture::kGraveLastStep
+                                                                            : 0;
+        if (p.family > net::ambient_fixture::kGrave || p.alive > 1 || p.state > topState ||
+            p.birthKey.len > sizeof(p.birthKey.data) ||
             !std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) || !std::isfinite(p.pitch) || !std::isfinite(p.yaw) ||
             !std::isfinite(p.roll)) {
             UE_LOGW("event_feed: AmbientFixtureState malformed -- dropping");

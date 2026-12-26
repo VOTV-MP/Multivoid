@@ -67,8 +67,8 @@ Counts Read();
 //   prop_C's loadData (its init resets the health).
 // A change is sent when it moved by more than half a point against what this peer last sent or took, or reached its full figure or 0.
 // The funny gas can's ReceiveTick writes 5 and ignites on every frame its trace holds and has no narrower body; its damage afterwards
-// runs the component's own fireDamage, which is watched. murderKerfur's write is a Delay continuation with no body of its own: its
-// health is staged from its `stage`, the same code on every peer, and is not carried.
+// runs the component's own fireDamage, which is watched. murderKerfur's write is a Delay continuation with no body of its own: it
+// stages the health from `stage` on the host, whose brain alone runs, and is not carried.
 void Install(coop::net::Session* session);
 
 // HOST: a writer outside the game's own bodies RAISED `prop`'s health (the tape's repair, run on a client's ask): the same mark a

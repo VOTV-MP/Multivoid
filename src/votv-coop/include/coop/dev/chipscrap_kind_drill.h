@@ -2,7 +2,7 @@
 //
 // An arm of the `chipscrap_drill` dev row (`kind`, and its reds `kind_exact` and `kind_all`), run by the host alone. A
 // place-only scoop ask (no element) is given the nearest pile of the pile classes, and a subclass is one of them only when it
-// adds no behaviour of its own (coop/props/chip_scrap_sync.cpp, IsPileClass). The host spawns an actorChipPile_leaves_C (a
+// adds no behaviour of its own (coop/props/scoop.cpp, IsPileClass). The host spawns an actorChipPile_leaves_C (a
 // subclass that declares nothing but its fields), and asks the lane's own search for the pile at its spot: the answer must be
 // that pile. It then does the same with an actorChipPile_erie_C (its own BeginPlay and restore timeline): the answer must NOT
 // be that pile. Each spawn is read once the object index has announced its birth: the drill listens for the event, and

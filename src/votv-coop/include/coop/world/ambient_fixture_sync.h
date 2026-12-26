@@ -1,18 +1,15 @@
-// coop/world/ambient_fixture_sync.h -- one set of dirt holes, beehive branches and picnic warp arrows: the host's.
+// coop/world/ambient_fixture_sync.h -- one set of dirt holes, beehive branches, picnic warp arrows and murder kerfur
+// graves: the host's.
 //
-// A hexahive is a field of dirt holes (its spawner destroys itself in its begin play), and a lone sus hole is the same class.
-// A beehive's branch and the picnic's Ariral warp arrow (arirShipVanishing_C, spawned by its trigger_spawnProp_C on the host
-// alone) are saved actors that stand in the world; a branch's nest is a prop and crosses on the prop lane. None moves, so the
-// host sends each one's place once, and a branch's or an arrow's end, as the engine announces the birth and death
-// (coop/world/ambient_births). A client's hexahive and beehive spawners are refused (coop/world/spawn_authority); the hole its
-// own sus hole spawner rolls is sent to the host and made there (coop/world/spawner_roll_intent), and crosses here as
-// any other.
-// A branch is one branch by the key its nest was born with, read at its own edges (getBee, loadData) and kept after a player
-// takes the nest. A client binds the loaded branch of that key, or a loaded arrow at the host's place, spawns a copy only when
-// none is, and gives a branch its nest by the key (the game's own getBee, once the nest's mirror is in the prop key index).
-// A joiner is sent every fixture the host holds, then a census-end,
-// by which it ends each loaded branch and arrow nothing named. A branch's end on a client leaves the nest to the prop lane. A
-// hole's end does not cross, and an arrow fades: each by its own viewer's distance and view, on each peer for its own player.
+// None of them moves, so the host sends each one's place once, a branch's or an arrow's end as the engine announces it
+// (coop/world/ambient_births), and a grave's step again when it changes. A joiner is sent every fixture the host holds,
+// then a census-end, by which it ends each loaded branch, arrow and grave nothing named.
+//
+// A branch is one branch by the key its nest was born with, kept after a player takes the nest; the nest is a prop and
+// crosses on the prop lane. An arrow and a grave are one by their place. A client binds the loaded fixture that answers,
+// and spawns a copy only when none does. A hole's end does not cross and an arrow fades: each peer ends its own by its
+// own player's distance and view. A client's hexahive and beehive spawners are refused (coop/world/spawn_authority), and
+// the hole its sus hole spawner rolls is made on the host (coop/world/spawner_roll_intent).
 
 #pragma once
 
@@ -29,8 +26,17 @@ namespace coop::ambient_fixture_sync {
 
 void Install(coop::net::Session* session);
 
-// Drain the holes' and branches' births and deaths, then send (host) or apply (client), on either role.
+// Drain the fixtures' births and deaths, then send (host) or apply (client), on either role.
 void Tick();
+
+// HOST: a grave was dug: the next pass reads each grave's step again.
+void Wake();
+
+// HOST: the live grave the lane numbered `number`, or null.
+void* ActorOf(uint32_t number);
+
+// CLIENT: the host's number of a copy or a bound fixture, 0 for one the host has not named.
+uint32_t NumberOf(void* actor);
 
 // A client's receiver: the host's fixture, its end, or the census-end.
 void OnState(const coop::net::AmbientFixtureStatePayload& p);

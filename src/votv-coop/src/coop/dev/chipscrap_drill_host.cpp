@@ -6,7 +6,7 @@
 
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
-#include "coop/props/chip_scrap_sync.h"
+#include "coop/props/scoop.h"
 #include "coop/requester_feedback/requester_feedback.h"
 #include "harness/autotest/peer_signal.h"
 
@@ -29,7 +29,7 @@ namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace EL = coop::element;
 namespace PS = harness::autotest::peer_signal;
-namespace CS = coop::chip_scrap_sync;
+namespace CS = coop::scoop;
 
 enum class Step { WaitSwing, WaitResult, WaitEffects, WaitSettled, Greet, WaitJoined, WaitForge, WaitHeard, Done };
 

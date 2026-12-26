@@ -1,6 +1,6 @@
 // coop/dev/chipscrap_kind_drill.cpp -- see coop/dev/chipscrap_kind_drill.h.
 // WHAT IT MEASURES. A fresh game's piles are the base class, so the host spawns each subclass itself and asks the lane's own
-// place search (chip_scrap_sync::DebugResolvePlace, the function a client's ask without an element runs) for the pile at its
+// place search (scoop::DebugResolvePlace, the function a client's ask without an element runs) for the pile at its
 // spot. The spawn is read when the object index has announced the actor: a listener is added first, taken back on every path
 // out of the check, and the spawn is drained to the index in the same game-thread step.
 
@@ -9,7 +9,7 @@
 #include "coop/dev/dev_gate.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
-#include "coop/props/chip_scrap_sync.h"
+#include "coop/props/scoop.h"
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/core/asset_load.h"
@@ -76,7 +76,7 @@ bool Ask(const wchar_t* path, const ue_wrap::FVector& at, void*& pile, void*& an
     ue_wrap::FVector place{};
     const bool announced = OI::DrainAll() != SIZE_MAX && g_born;
     const bool placed = announced && E::TryGetActorLocation(pile, place);
-    if (placed) answer = coop::chip_scrap_sync::DebugResolvePlace(place.X, place.Y, place.Z);
+    if (placed) answer = coop::scoop::DebugResolvePlace(place.X, place.Y, place.Z);
     if (R::IsLive(pile)) E::DestroyActor(pile);
     if (!announced) { Invalid("the object index did not announce the spawned pile"); return false; }
     if (!placed) { Invalid("the spawned pile's place did not read"); return false; }

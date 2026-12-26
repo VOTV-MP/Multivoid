@@ -22,7 +22,7 @@ inline constexpr const char* kJoinTag = "chipscrap-joiner";
 // The verdict tag of the arm: the scoop's is kTag; each forged ask has its own, since a run is one arm.
 const char* TagOf(Arm a);
 inline const char* Tag() { return TagOf(ArmOf()); }
-// An arm in which the client forges its ChipScrapAsk itself (no gate, no swing).
+// An arm in which the client forges its ScoopAsk itself (no gate, no swing).
 inline bool Forges(Arm a) { return a == Arm::ForgeTool || a == Arm::ForgeGone || a == Arm::ForgeFar; }
 
 // The peer words (harness/autotest/peer_signal), each one line:

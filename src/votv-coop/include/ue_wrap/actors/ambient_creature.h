@@ -1,6 +1,6 @@
-// ue_wrap/actors/ambient_creature.h -- the deer, the walking tree and the walking mannequin, the dirt holes and the beehive
-// branches: a tree's size and landing, a deer's dissolve, a walker's view and stand, a hole's place and a branch's nest. Each
-// class is read by reflection on the game thread.
+// ue_wrap/actors/ambient_creature.h -- the deer, the walking tree and the walking mannequin, the dirt holes, the
+// beehive branches and the murder kerfur's grave: a tree's size and landing, a deer's dissolve, a walker's view and
+// stand, a hole's place, a branch's nest and a grave's step. Each class is read by reflection on the game thread.
 
 #pragma once
 
@@ -96,6 +96,13 @@ bool ReleaseBranchNest(void* branch);
 // Null `hive` and leave the nest and its binding alone: for a branch about to end, whose `ReceiveDestroyed` would otherwise
 // destroy the nest it holds. Game thread.
 void DropBranchNest(void* branch);
+
+// The murder kerfur's grave (murderKerfuroDig_C). `step` counts its digs, 0 as born, and DigGrave runs its own
+// `digOut`: the step raised by one, the climb's tick and the sound. False when the actor has no such field or function.
+// Game thread.
+bool ReadGraveStep(void* grave, int& step);
+bool WriteGraveStep(void* grave, int step);
+bool DigGrave(void* grave);
 
 // The sus hole spawner's own test of a spot: a trace 10 m above `point` to 10 m below it against static geometry, kept when it
 // hits grass. `at` is the hit and `rot` its normal as a rotator, as the spawner places the hole; the host runs it on the point

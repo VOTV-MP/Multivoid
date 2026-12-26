@@ -36,7 +36,7 @@
 #include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
 #include "coop/props/craft_sync.h"
-#include "coop/props/chip_scrap_sync.h"
+#include "coop/props/scoop.h"
 #include "coop/world/spawner_roll_intent.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/devices/atv.h"   // ClampCharge: a host state's battery
@@ -510,16 +510,20 @@ bool HandlePropDriveEvent(net::Session& session,
         ::coop::spawner_roll_intent::OnIntent(session, msg.senderPeerSlot, msg.payload, msg.payloadLen);
         break;
     }
-    case net::ReliableKind::ChipScrapAsk: {
-        // CLIENT->HOST. The pile, the place and the sender's reach are the lane's to judge (coop::chip_scrap_sync).
+    case net::ReliableKind::ScoopAsk: {
+        // CLIENT->HOST. The pile, the place and the sender's reach are the lane's to judge (coop::scoop).
         if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
-            msg.payloadLen != sizeof(net::ChipScrapAskPayload)) {
-            UE_LOGW("event_feed: a malformed or misdirected ChipScrapAsk from slot %d -- dropping", msg.senderPeerSlot);
+            msg.payloadLen != sizeof(net::ScoopAskPayload)) {
+            UE_LOGW("event_feed: a malformed or misdirected ScoopAsk from slot %d -- dropping", msg.senderPeerSlot);
             break;
         }
-        net::ChipScrapAskPayload p{};
+        net::ScoopAskPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        ::coop::chip_scrap_sync::OnAsk(static_cast<uint8_t>(msg.senderPeerSlot), p);
+        if (p.what > net::scoop_what::kGrave) {
+            UE_LOGW("event_feed: a ScoopAsk of an unknown kind from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        ::coop::scoop::OnAsk(static_cast<uint8_t>(msg.senderPeerSlot), p);
         break;
     }
     case net::ReliableKind::GarbageBinState: {

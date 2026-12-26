@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/host_keep_drill.h"  // [dev] the keep drill: a fixture sent to a joiner, its census-end, a client's copy
+#include "coop/dev/murderfur_red.h"    // [dev] the grave's red arms
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
@@ -14,6 +15,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/world/ambient_births.h"
+#include "coop/world/murderfur_grave.h"  // the grave's step, and what a copy of it does
 #include "coop/world/spawn_authority.h"
 #include "coop/world/spawner_roll_intent.h"
 
@@ -39,8 +41,10 @@ namespace {
 namespace AB = coop::ambient_births;
 namespace AC = ue_wrap::ambient_creature;
 namespace E = ue_wrap::engine;
+namespace MG = coop::murderfur_grave;
 namespace PKI = coop::prop_key_index;
 namespace R = ue_wrap::reflection;
+namespace RED = coop::dev::murderfur_red;
 namespace SG = ue_wrap::script_gate;
 using Payload = coop::net::AmbientFixtureStatePayload;
 namespace fam = coop::net::ambient_fixture;
@@ -79,7 +83,7 @@ struct Known {
     bool     keyKnown = false;     // a branch: wire.birthKey holds the key
     uint64_t holdUntil = 0;        // a branch whose key came from loadData waits one tick for the load's own getBee
     bool     sentAny = false;
-    uint8_t  sentHasNest = 0;
+    uint8_t  sentState = 0;        // the last wire state sent: a branch's nest, a grave's step
     bool     pendingAll = true;    // goes to every client
     coop::players::SlotMask pendingSlots;  // goes to these joiners alone
 };
@@ -187,28 +191,32 @@ bool ReadPlace(void* obj, Known& k) {
     return true;
 }
 
-// A fixture ended. Never sent means no client has it, and a join sends only the living. A branch's end and a warp arrow's
-// are the host's and cross; a hole ends by each viewer's own distance and view (susDirtHole's 600 s check), so the host's end of one is its
-// own and no end of a hole is sent. MTA decides a per-player element's presence on the server and removes it for that player
-// alone (reference/mtasa-blue/Server/mods/deathmatch/logic/CPerPlayerEntity.cpp:186-239); here the game's own camera test
+// A fixture ended. Never sent means no client has it, and a join sends only the living. The end of a branch, a warp
+// arrow and a grave is the host's and crosses; a hole ends by each viewer's own distance and view (susDirtHole's 600 s
+// check), so the host's end of one is its own and no end of a hole is sent. MTA decides a per-player element's presence
+// on the server and removes it for that player alone
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/CPerPlayerEntity.cpp:186-239); here the game's own camera test
 // decides, on each peer (principle 6).
 void Retire(const Known& k) {
-    const bool branch = k.wire.family == fam::kBranch || k.wire.family == fam::kShip;
-    if (k.sentAny && branch) {
+    const bool crosses = k.wire.family != fam::kHole;
+    if (k.sentAny && crosses) {
         Payload end = k.wire;
         end.alive = 0;
-        end.hasNest = 0;
+        end.state = 0;
         g_ends.push_back(end);
         g_work = true;
     }
     UE_LOGI("ambient_fixture_sync: fixture %u family=%u ended%s", k.wire.id, k.wire.family,
-            branch ? "" : " here alone (a hole's end is each viewer's)");
+            crosses ? "" : " here alone (a hole's end is each viewer's)");
 }
 
 void DrainHost() {
     for (const AB::Event& e : g_events) {
         if (e.cls == AB::Class::Nest || e.cls == AB::Class::Tree) continue;  // the prop lane's and the creature lane's
-        const uint8_t family = e.cls == AB::Class::Hole ? fam::kHole : e.cls == AB::Class::Ship ? fam::kShip : fam::kBranch;
+        const uint8_t family = e.cls == AB::Class::Hole    ? fam::kHole
+                               : e.cls == AB::Class::Ship  ? fam::kShip
+                               : e.cls == AB::Class::Grave ? fam::kGrave
+                                                           : fam::kBranch;
         if (e.kind == AB::Kind::Death) {
             if (family == fam::kHole) coop::spawner_roll_intent::OnHoleEnded(e.obj, e.index);  // it stops counting
             const auto it = g_known.find(e.obj);
@@ -218,7 +226,10 @@ void DrainHost() {
             continue;
         }
         if (!R::IsLiveByIndex(e.obj, e.index)) continue;
+        if (family == fam::kGrave && RED::Is(RED::Red::Grave)) continue;
+        const bool fresh = !g_known.count(e.obj);
         Known& k = Ensure(e.obj, e.index, family);
+        if (fresh && family == fam::kGrave) UE_LOGI("ambient_fixture_sync: grave %u numbered", k.wire.id);
         if (family == fam::kBranch && !k.keyKnown) TryReadKey(e.obj, k);
     }
 }
@@ -228,6 +239,14 @@ coop::players::SlotMask ConnectedSlots(const coop::net::Session& s) {
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot)
         if (s.IsSlotConnected(slot)) mask.Set(slot);
     return mask;
+}
+
+// A fixture left, to every client or (a slot above 0) to one joiner.
+void NoteSent(void* obj, const Known& k, int slot) {
+    ++g_counters.sent;
+    coop::dev::host_keep_drill::NoteFixtureSent(obj, k.wire.id, k.wire.family);
+    if (k.wire.family == fam::kGrave)
+        UE_LOGI("ambient_fixture_sync: grave %u sent at step %u (slot %d, 0 is all)", k.wire.id, k.wire.state, slot);
 }
 
 // The ends queued so far, sent; what the channel refused stays in g_ends for the next pass.
@@ -257,7 +276,8 @@ void HostPass(coop::net::Session& s) {
             again = true;
             continue;
         }
-        uint8_t hasNest = 0;
+        uint8_t state = 0;
+        if (k.wire.family == fam::kGrave) state = MG::WireStep(obj);
         if (k.wire.family == fam::kBranch) {
             // A keyless branch is not sent (the save would destroy it); an edge names its key when it has one.
             if (!k.keyKnown) TryReadKey(obj, k);
@@ -268,10 +288,10 @@ void HostPass(coop::net::Session& s) {
             }
             std::wstring key;
             void* hive = nullptr;
-            if (AC::ReadBranch(obj, key, hive) && hive) hasNest = 1;
-            if (k.sentAny && k.sentHasNest != hasNest) k.pendingAll = true;
+            if (AC::ReadBranch(obj, key, hive) && hive) state = 1;
         }
-        k.wire.hasNest = hasNest;
+        if (k.sentAny && k.sentState != state) k.pendingAll = true;
+        k.wire.state = state;
         if (k.pendingAll) {
             if (sends >= kSendsPerTick) {
                 again = true;
@@ -281,10 +301,9 @@ void HostPass(coop::net::Session& s) {
                 k.pendingAll = false;
                 k.pendingSlots.ClearAll();
                 k.sentAny = true;
-                k.sentHasNest = hasNest;
+                k.sentState = state;
                 ++sends;
-                ++g_counters.sent;
-                coop::dev::host_keep_drill::NoteFixtureSent(obj, k.wire.id, k.wire.family);
+                NoteSent(obj, k, 0);
             } else {
                 again = true;
             }
@@ -294,9 +313,8 @@ void HostPass(coop::net::Session& s) {
                 if (s.SendReliableToSlot(slot, coop::net::ReliableKind::AmbientFixtureState, &k.wire, sizeof(Payload))) {
                     k.pendingSlots.Clear(slot);
                     k.sentAny = true;  // a joiner holds it now, so its end must reach that joiner
-                    k.sentHasNest = hasNest;
-                    ++g_counters.sent;
-                    coop::dev::host_keep_drill::NoteFixtureSent(obj, k.wire.id, k.wire.family);
+                    k.sentState = state;
+                    NoteSent(obj, k, slot);
                 } else
                     again = true;
             }
@@ -353,6 +371,7 @@ struct Copy {
     Ref          actor;
     std::wstring nestKey;
     bool         wantNest = false;
+    bool         told = false;  // a grave: a step has reached it
 };
 
 std::vector<Payload> g_inbox;
@@ -362,6 +381,8 @@ std::vector<Ref> g_loadCandidates;               // the branches born before the
 std::unordered_map<std::wstring, Ref> g_loaded;  // the loaded branches by the key their save gave them, until bound
 std::vector<Ref> g_shipCandidates;               // the warp arrows born before the load edge
 std::vector<Ref> g_loadedShips;                  // the loaded warp arrows, until bound by place
+std::vector<Ref> g_graveCandidates;              // the graves born before the load edge
+std::vector<Ref> g_loadedGraves;                 // the loaded graves, until bound by place
 bool g_loadedRead = false;
 bool g_retryNest = false;                        // a nest was born: ask for the ones still wanted
 uint64_t g_keyVersionSeen = 0;
@@ -380,12 +401,20 @@ void ForgetEnded(void* obj, int32_t index) {
         if (it->second.obj == obj && it->second.index == index) it = g_loaded.erase(it);
         else ++it;
     }
-    for (std::vector<Ref>* list : {&g_loadedShips, &g_shipCandidates})
+    for (std::vector<Ref>* list : {&g_loadedShips, &g_shipCandidates, &g_loadedGraves, &g_graveCandidates})
         for (size_t i = 0; i < list->size(); ++i)
             if ((*list)[i].obj == obj && (*list)[i].index == index) {
                 list->erase(list->begin() + static_cast<std::ptrdiff_t>(i));
                 break;
             }
+}
+
+// A birth may be announced twice (coop/world/ambient_births); listed twice, one entry is bound to the host's and the
+// census-end ends the actor by the other.
+void AddOnce(std::vector<Ref>& list, const Ref& r) {
+    for (const Ref& have : list)
+        if (have.obj == r.obj && have.index == r.index) return;
+    list.push_back(r);
 }
 
 void DrainClient() {
@@ -394,7 +423,7 @@ void DrainClient() {
             if (e.kind == AB::Kind::Birth) g_retryNest = true;
             continue;
         }
-        if (e.cls != AB::Class::Hole && e.cls != AB::Class::Branch && e.cls != AB::Class::Ship) continue;
+        if (e.cls == AB::Class::Tree || e.cls == AB::Class::BlackFog) continue;  // other lanes'
         if (e.kind == AB::Kind::Death) {
             ForgetEnded(e.obj, e.index);
             for (size_t i = 0; i < g_loadCandidates.size(); ++i) {
@@ -406,7 +435,8 @@ void DrainClient() {
         }
         // The save's branches are met as births until the load edge reads them; a hole copy is spawned, never taken.
         if (e.cls == AB::Class::Branch && !g_loadedRead) g_loadCandidates.push_back(Ref{e.obj, e.index});
-        if (e.cls == AB::Class::Ship && !g_loadedRead) g_shipCandidates.push_back(Ref{e.obj, e.index});
+        if (e.cls == AB::Class::Ship && !g_loadedRead) AddOnce(g_shipCandidates, Ref{e.obj, e.index});
+        if (e.cls == AB::Class::Grave && !g_loadedRead) AddOnce(g_graveCandidates, Ref{e.obj, e.index});
     }
 }
 
@@ -423,10 +453,13 @@ void ReadLoaded() {
     for (const Ref& r : g_shipCandidates)
         if (Live(r)) g_loadedShips.push_back(r);
     g_counters.shipsLoaded = g_loadedShips.size();
-    UE_LOGI("ambient_fixture_sync: the load brought %zu keyed branches and %zu warp arrows", g_loaded.size(),
-            g_loadedShips.size());
+    for (const Ref& r : g_graveCandidates)
+        if (Live(r)) g_loadedGraves.push_back(r);
+    UE_LOGI("ambient_fixture_sync: the load brought %zu keyed branches, %zu warp arrows and %zu graves",
+            g_loaded.size(), g_loadedShips.size(), g_loadedGraves.size());
     g_loadCandidates.clear();
     g_shipCandidates.clear();
+    g_graveCandidates.clear();
 }
 
 bool BindNest(Copy& c) {
@@ -479,7 +512,13 @@ void TryNests() {
     g_anyWant = still;
 }
 
-void EndBranch(const Ref& r) {
+void ApplyGrave(Copy& c, const Payload& p) {
+    if (!Live(c.actor)) return;
+    MG::Apply(c.actor.obj, p.id, p.state, !c.told);
+    c.told = true;
+}
+
+void EndCopy(const Ref& r) {
     if (Live(r)) AC::Destroy(r.obj);  // its ReceiveDestroyed row leaves the nest to the prop lane
     g_spawned.erase(r.obj);
 }
@@ -504,21 +543,30 @@ void ApplyCensus() {
         ++ships;
     }
     g_counters.shipsEnded += ships;
-    UE_LOGI("ambient_fixture_sync: census end -- %zu loaded branches and %zu warp arrows the host lacks ended", ended, ships);
+    size_t graves = 0;
+    for (const Ref& r : g_loadedGraves) {
+        if (RED::Is(RED::Red::Census) || !Live(r)) continue;
+        AC::Destroy(r.obj);
+        ++graves;
+    }
+    UE_LOGI("ambient_fixture_sync: census end -- %zu loaded branches, %zu warp arrows and %zu graves "
+            "the host lacks ended",
+            ended, ships, graves);
     g_loaded.clear();
     g_loadedShips.clear();
+    g_loadedGraves.clear();
 }
 
-// A loaded warp arrow is the host's that stands where it does: the save put both there.
-Ref TakeLoadedShip(const Payload& p) {
+// A loaded warp arrow or grave is the host's that stands where it does: the save put both there.
+Ref TakeLoadedAt(std::vector<Ref>& loaded, const Payload& p) {
     constexpr float kSamePlaceCm = 100.f;
-    for (size_t i = 0; i < g_loadedShips.size(); ++i) {
-        const Ref r = g_loadedShips[i];
+    for (size_t i = 0; i < loaded.size(); ++i) {
+        const Ref r = loaded[i];
         ue_wrap::FVector at{};
         if (!Live(r) || !E::TryGetActorLocation(r.obj, at)) continue;
         const float dx = at.X - p.x, dy = at.Y - p.y, dz = at.Z - p.z;
         if (dx * dx + dy * dy + dz * dz > kSamePlaceCm * kSamePlaceCm) continue;
-        g_loadedShips.erase(g_loadedShips.begin() + static_cast<std::ptrdiff_t>(i));
+        loaded.erase(loaded.begin() + static_cast<std::ptrdiff_t>(i));
         return r;
     }
     return Ref{};
@@ -534,18 +582,20 @@ void ApplyInbox() {
         }
         const bool branch = p.family == fam::kBranch;
         const bool ship = p.family == fam::kShip;
+        const bool grave = p.family == fam::kGrave;
         if (ship && RedArm("no_ships")) continue;
         auto it = g_copies.find(p.id);
         if (!p.alive) {
             if (it == g_copies.end()) continue;
-            EndBranch(it->second.actor);
+            EndCopy(it->second.actor);
             g_copies.erase(it);
             if (ship) ++g_counters.shipEnds;
             UE_LOGI("ambient_fixture_sync: fixture %u ended here", p.id);
             continue;
         }
         if (it != g_copies.end()) {
-            if (branch) ApplyNest(it->second, p.hasNest);
+            if (branch) ApplyNest(it->second, p.state);
+            if (grave) ApplyGrave(it->second, p);
             continue;
         }
         Copy c;
@@ -560,21 +610,26 @@ void ApplyInbox() {
                 g_loaded.erase(lt);
             }
         }
-        if (ship && (c.actor = TakeLoadedShip(p)).obj) ++g_counters.shipsBound;
+        if (ship && (c.actor = TakeLoadedAt(g_loadedShips, p)).obj) ++g_counters.shipsBound;
+        if (grave && (c.actor = TakeLoadedAt(g_loadedGraves, p)).obj)
+            UE_LOGI("ambient_fixture_sync: grave %u bound to the loaded one", p.id);
         if (!c.actor.obj) {
-            void* copy = ship ? AC::SpawnFixtureOf(L"arirShipVanishing_C", {p.x, p.y, p.z}, {p.pitch, p.yaw, p.roll})
-                              : AC::SpawnFixture(branch, {p.x, p.y, p.z}, {p.pitch, p.yaw, p.roll});
+            const wchar_t* const placed = ship ? L"arirShipVanishing_C" : grave ? L"murderKerfuroDig_C" : nullptr;
+            void* copy = placed ? AC::SpawnFixtureOf(placed, {p.x, p.y, p.z}, {p.pitch, p.yaw, p.roll})
+                                : AC::SpawnFixture(branch, {p.x, p.y, p.z}, {p.pitch, p.yaw, p.roll});
             if (!copy) {
                 UE_LOGW("ambient_fixture_sync: fixture %u family=%u did not spawn", p.id, p.family);
                 continue;
             }
             c.actor = Ref{copy, R::InternalIndexOf(copy)};
             g_spawned[copy] = c.actor.index;
-            ++(ship ? g_counters.shipCopies : branch ? g_counters.branchCopies : g_counters.holeCopies);
+            if (grave) UE_LOGI("ambient_fixture_sync: grave %u copy spawned", p.id);
+            else ++(ship ? g_counters.shipCopies : branch ? g_counters.branchCopies : g_counters.holeCopies);
         }
         Copy& stored = g_copies.emplace(p.id, c).first->second;
         coop::dev::host_keep_drill::NoteFixtureHeld(p.id, p.family);  // [dev] the keep drill: a copy made, or a loaded fixture bound
-        if (branch) ApplyNest(stored, p.hasNest);
+        if (branch) ApplyNest(stored, p.state);
+        if (grave) ApplyGrave(stored, p);
     }
 }
 
@@ -618,8 +673,26 @@ void OnWorldChange() noexcept {
 
 }  // namespace
 
+void Wake() { g_work = true; }
+
+void* ActorOf(uint32_t number) {
+    const bool any = RED::Is(RED::Red::Kind);  // [dev] red: the number is not checked to name a grave
+    for (const auto& [obj, k] : g_known)
+        if (k.wire.id == number && (any || k.wire.family == fam::kGrave))
+            return R::IsLiveByIndex(obj, k.index) ? obj : nullptr;
+    return nullptr;
+}
+
+uint32_t NumberOf(void* actor) {
+    for (const auto& [number, c] : g_copies)
+        if (c.actor.obj == actor && Live(c.actor)) return number;
+    return 0;
+}
+
 void Install(coop::net::Session* session) {
     g_session.store(session);
+    MG::SetFixtureLane(&Wake, &NumberOf);
+    MG::Install(session);
     static bool s_listening = false;  // a latched one-time registration
     if (s_listening) return;
     s_listening = true;
@@ -632,7 +705,7 @@ void Tick() {
     ResolveWatches();
     g_events.clear();
     AB::Drain(static_cast<AB::Mask>(AB::Bit(AB::Class::Hole) | AB::Bit(AB::Class::Branch) | AB::Bit(AB::Class::Nest) |
-                                    AB::Bit(AB::Class::Ship)),
+                                    AB::Bit(AB::Class::Ship) | AB::Bit(AB::Class::Grave)),
               g_events);
     if (s->role() == coop::net::Role::Host) HostTick(*s);
     else if (s->role() == coop::net::Role::Client) ClientTick();
@@ -694,6 +767,9 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_loaded.clear();
     g_shipCandidates.clear();
     g_loadedShips.clear();
+    g_graveCandidates.clear();
+    g_loadedGraves.clear();
+    MG::OnDisconnect();
     g_loadedRead = false;
     g_retryNest = false;
     g_keyVersionSeen = 0;

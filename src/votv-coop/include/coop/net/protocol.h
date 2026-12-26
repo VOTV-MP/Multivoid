@@ -1389,11 +1389,11 @@ enum class ReliableKind : uint16_t {
     // again at its landing (its mirror's begin play rolls its own and its movement never lands). Not relayed, not
     // pre-world. Late join: every tree again at the ready edge, to the joiner alone. AmbientTreeStatePayload.
     AmbientTreeState = 221,
-    // HOST->ALL: a dirt hole's or a beehive branch's place, once, and a branch's end (a hole ends by each viewer alone, so none
-    // crosses); a branch carries the key its nest was born with and whether it holds the nest now, and goes again when
-    // that changes. Not relayed, not pre-world. Late join: every one again to the joiner alone, then a census-end
-    // (family 2), by which the joiner ends each loaded branch nothing named; a peer that has the number keeps what it has.
-    // AmbientFixtureStatePayload.
+    // HOST->ALL: the place of a dirt hole, a beehive branch, a picnic warp arrow or a murder kerfur's grave, once, and
+    // the end of all but a hole (a hole ends by each viewer alone). A branch carries the key its nest was born with and
+    // whether it holds the nest now, a grave its step, and each goes again when that changes. Not relayed, not
+    // pre-world. Late join: every one again to the joiner alone, then a census-end (family 2), by which the joiner ends
+    // each loaded one of these nothing named; a peer that has the number keeps what it has. AmbientFixtureStatePayload.
     AmbientFixtureState = 222,
     // CLIENT->HOST: a thing this client's own spawner rolled around its camera and did not bear: the product and the
     // place. Never relayed, not pre-world. The host judges it and makes the thing, which reaches every peer as any host
@@ -1692,11 +1692,11 @@ enum class ReliableKind : uint16_t {
     GeneratorState = 270,
     GeneratorIntent = 271,
 
-    // Client to host: this client's shovel or rake scooped a trash pile, asked instead of run (its own turnIntoScrap
-    // is cancelled). The host queues the ask per sender and judges it (a live asker holding a shovel or a rake, in
-    // reach of a live pile) and runs the pile's turnIntoScrap on its copy; the scrap and the pile's end cross as props.
-    // Never relayed; not pre-world. Late join: none, an ask is an act. ChipScrapAskPayload.
-    ChipScrapAsk = 303,
+    // Client to host: this client's shovel or rake scooped a trash pile or dug a murder kerfur's grave, asked instead
+    // of run (its own turnIntoScrap or digOut is cancelled). The host queues the ask per sender and judges it (a live
+    // asker holding a shovel or a rake, in reach of a live pile or grave) and runs the pile's turnIntoScrap or the
+    // grave's digOut on its own. Never relayed; not pre-world. Late join: none, an ask is an act. ScoopAskPayload.
+    ScoopAsk = 303,
     // HOST->ALL: a finished garden hose of the host's, as its own save record, when it is new or changed, or its key once
     // when it went. A client lays it on its copy, tied to its faucet and sprinkler. Not relayed, not pre-world. Late
     // join: every hose again at the ready edge. BlobChunkPayload: [u8 op 1 state | 2 gone | 3 answer][wstr key][record if
@@ -2362,14 +2362,22 @@ struct ChildPropHitAskPayload {
 };
 static_assert(sizeof(ChildPropHitAskPayload) == 80, "ChildPropHitAskPayload must be 80 bytes");
 
-// A client's scoop of a trash pile (ChipScrapAsk): the pile's element id (element::kInvalidId, 0xFFFFFFFF, for a pile with
-// none) and its place. An id the host cannot resolve to a live pile is refused; only an ask with no id is found by place.
-struct ChipScrapAskPayload {
+// A client's dig with a shovel or a rake (ScoopAsk), `what` naming what it dug. A trash pile: its element id
+// (element::kInvalidId, 0xFFFFFFFF, for a pile with none) and its place; an id the host cannot resolve to a live pile
+// is refused, and only an ask with no id is found by place. A murder kerfur's grave: elementId is the host's fixture
+// number (AmbientFixtureState), and the place is not used to find it.
+namespace scoop_what {
+inline constexpr uint8_t kPile = 0;
+inline constexpr uint8_t kGrave = 1;
+}  // namespace scoop_what
+struct ScoopAskPayload {
     uint32_t elementId;
     float    x, y, z;
+    uint8_t  what;     // scoop_what
+    uint8_t  _pad[3];  // zero
 };
-static_assert(sizeof(ChipScrapAskPayload) == 16, "ChipScrapAskPayload must be 16 bytes");
-static_assert(sizeof(ChipScrapAskPayload) <= 256 - 20 - 8, "ChipScrapAskPayload must fit in one reliable datagram");
+static_assert(sizeof(ScoopAskPayload) == 20, "ScoopAskPayload must be 20 bytes");
+static_assert(sizeof(ScoopAskPayload) <= 256 - 20 - 8, "ScoopAskPayload must fit in one reliable datagram");
 
 // What the host counts of one item a player owns (ItemContentState), sent to that player alone. `op` 0 sets the contents of the
 // item named by `key` to `value` (the held item and the record of that key in the inventory); 1 gives back `value` to the item
@@ -2797,19 +2805,23 @@ inline constexpr uint8_t kBranch = 1;
 inline constexpr uint8_t kCensusEnd = 2;
 // An Ariral warp arrow the picnic leaves (arirShipVanishing_C), a saved actor that stands where it was put.
 inline constexpr uint8_t kShip = 3;
+// The grave a murder kerfur climbs out of (murderKerfuroDig_C), a saved actor that stands where it was dug.
+inline constexpr uint8_t kGrave = 4;
+// The step its kerfur comes out at; a higher one is sent as this.
+inline constexpr uint8_t kGraveLastStep = 7;
 }  // namespace ambient_fixture
 
-// A dirt hole, a beehive branch or a picnic warp arrow (AmbientFixtureState), or the end of a joiner's census (family
-// kCensusEnd, the rest zero).
+// A dirt hole, a beehive branch, a picnic warp arrow or a murder kerfur's grave (AmbientFixtureState), or the end of a
+// joiner's census (family kCensusEnd, the rest zero).
 struct AmbientFixtureStatePayload {
     uint32_t id;                // 4 -- the host's number for it
     float    x, y, z;           // 12
     float    pitch, yaw, roll;  // 12
     uint8_t  family;            // 1 -- ambient_fixture
-    uint8_t  alive;             // 1 -- 0: the branch or the warp arrow ended (a hole's end never crosses)
+    uint8_t  alive;             // 1 -- 0: the branch, the warp arrow or the grave ended (a hole's end never crosses)
     uint8_t  _pad[2];           // 2 -- zero
     WireKey  birthKey;          // 32 -- a branch: the key its nest had when the host first read it; a hole: len 0
-    uint8_t  hasNest;           // 1 -- a branch: the host's branch holds its nest now (read at every send)
+    uint8_t  state;             // 1 -- a branch: 1 while the host's holds its nest; a grave: its step; else 0
     uint8_t  _pad2[3];          // 3 -- zero
 };
 static_assert(sizeof(AmbientFixtureStatePayload) == 68, "AmbientFixtureStatePayload must be 68 bytes");

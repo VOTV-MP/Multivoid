@@ -119,6 +119,15 @@ bool SetPitchMultiplier(void* comp, float mult) {
     return ue_wrap::Call(comp, f);
 }
 
+bool ReadPitchMultiplier(void* comp, float& out) {
+    if (!comp || !R::IsLive(comp)) return false;
+    static R::InstanceOffset sPitch(L"PitchMultiplier");
+    const int32_t at = sPitch.Of(comp);
+    if (at < 0) return false;
+    out = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(comp) + at);
+    return true;
+}
+
 bool SetWorldScale3D(void* comp, float uniformScale) {
     // Declared on USceneComponent, which no component class a caller holds is.
     void* fn = comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"SetWorldScale3D") : nullptr;

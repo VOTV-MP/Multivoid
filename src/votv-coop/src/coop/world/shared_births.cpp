@@ -5,6 +5,7 @@
 #include "coop/cheats/birth_press.h"
 #include "coop/creatures/creature_class.h"  // IsCreature
 #include "coop/dev/births_red.h"            // [dev] the drill's red arms
+#include "coop/dev/murderfur_red.h"         // [dev] red: a grave copy bears
 #include "coop/dev/rng_roll_census.h"       // channel (a): the guest's deferred spawns the rule leaves alone
 #include "coop/player/level_visit.h"        // InVisitedMap
 #include "coop/props/prop_echo_suppress.h"  // InMirrorSpawnScope
@@ -73,6 +74,16 @@ bool    g_hooked = false;
 std::unordered_map<uint64_t, uint32_t> g_refused;
 uint32_t g_refusedTotal = 0;  // every refusal, game thread
 
+// A client's copy of a murder kerfur's grave plays the host's climb to its end; the kerfur and the dirt hole it would
+// bear there are props the host's own grave bears, and they cross on the prop lane.
+bool BornByAGraveCopy(void* source) {
+    if (!source || coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Birth)) return false;
+    static R::FName s_grave{};
+    if (s_grave.ComparisonIndex == 0) s_grave = ue_wrap::fname_utils::StringToFName(L"murderKerfuroDig_C");
+    const R::FName& by = R::NameOf(R::ClassOf(source));
+    return s_grave.ComparisonIndex != 0 && by.ComparisonIndex == s_grave.ComparisonIndex && by.Number == s_grave.Number;
+}
+
 // What the host's snapshot brings to a joiner: a guest's save load of these is refused like any other birth, so its world
 // holds no twin beside the host's. The chop is not saved.
 constexpr const wchar_t* kHostBrings[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C",
@@ -124,6 +135,10 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     if (!coop::spawn_authority::IsActiveClientSession() || coop::dev::births_red::GuestBears()) return SG::Verdict::Run;
     void* const cls = *reinterpret_cast<void* const*>(parms + g_classOff);
     const bool mirror = coop::prop_echo_suppress::InMirrorSpawnScope();
+    if (BornByAGraveCopy(source)) {  // before the class filter, which lets every prop through
+        CountRefusal(cls, source);
+        return SG::Verdict::Cancel;
+    }
     if (!IsShared(cls)) {
         // Our own mirror spawns are left out of the census, or they would inflate what it counts.
         if (!mirror) coop::dev::rng_roll_census::NotePassThrough(cls, /*isHostRole=*/false);

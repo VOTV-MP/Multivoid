@@ -33,6 +33,9 @@ bool SetVolumeMultiplier(void* comp, float mult);
 
 // UAudioComponent::SetPitchMultiplier(float), resolved on the component's class through the dispatch cache.
 bool SetPitchMultiplier(void* comp, float mult);
+// UAudioComponent::PitchMultiplier, read where it lives (no dispatch). False on a null or dead component or a class
+// without the property.
+bool ReadPitchMultiplier(void* comp, float& out);
 
 // USceneComponent::SetWorldScale3D(FVector) with the same scale on all three axes.
 bool SetWorldScale3D(void* comp, float uniformScale);

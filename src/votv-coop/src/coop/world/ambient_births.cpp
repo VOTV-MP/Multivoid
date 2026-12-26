@@ -17,9 +17,9 @@ namespace DS = coop::element::death_seam;
 namespace OI = ue_wrap::object_index;
 namespace R = ue_wrap::reflection;
 
-constexpr size_t kClasses = 6;
+constexpr size_t kClasses = 7;
 constexpr const wchar_t* kNames[kClasses] = {L"walkingTree_C", L"susDirtHole_C", L"beehiveBranch_C", L"prop_waspnest_bee_C",
-                                             L"arirShipVanishing_C", L"blackFog_C"};
+                                             L"arirShipVanishing_C", L"blackFog_C", L"murderKerfuroDig_C"};
 
 // A level load brings the hexahive's field of holes in one go; a queue this size holds every ambient actor of a world.
 constexpr size_t kCap = 4096;
@@ -28,11 +28,11 @@ bool g_active = false;
 bool g_listening = false;
 bool g_fullSaid = false;
 
-// The six class objects, by name. A pointer is dropped when the index unlists its class (the listing id moves). A null
-// one is asked again when the index's class set has moved since the last ask, and once per pump tick besides: a class
-// answers null while it loads and its finishing moves no number (object_index.h:55-58). Never per birth. A birth heard
-// while its class still answers null is not recognised, so the tick a class first resolves it is seeded once: every
-// instance the index lists then is announced as a birth (the header allows a repeat).
+// The seven class objects, by name. A pointer is dropped when the index unlists its class (the listing id moves). A
+// null one is asked again when the index's class set has moved since the last ask, and once per pump tick besides: a
+// class answers null while it loads and its finishing moves no number (object_index.h:55-58). Never per birth. A birth
+// heard while its class still answers null is not recognised, so the tick a class first resolves it is seeded once:
+// every instance the index lists then is announced as a birth (the header allows a repeat).
 void*    g_cls[kClasses] = {};
 uint64_t g_listingId[kClasses] = {};
 bool     g_seeded[kClasses] = {};       // this class's standing instances have been announced since it last resolved
@@ -106,14 +106,15 @@ void OnEnd(const DS::ActorEnd& end) {
     if (g_active) Push(Event{end.actor, end.actorIndex, Kind::Death, C});
 }
 
-// The six class subscriptions, asked again each pump until the seam installs and every class name resolves; then
+// The class subscriptions, asked again each pump until the seam installs and every class name resolves; then
 // never again (the seam's table has no unsubscribe).
 void SubscribeEnds() {
     static bool s_all = false;
     static bool s_one[kClasses] = {};
     if (s_all || !DS::Install()) return;
     const DS::ClassHandler handlers[kClasses] = {&OnEnd<Class::Tree>, &OnEnd<Class::Hole>, &OnEnd<Class::Branch>,
-                                                 &OnEnd<Class::Nest>, &OnEnd<Class::Ship>, &OnEnd<Class::BlackFog>};
+                                                 &OnEnd<Class::Nest>, &OnEnd<Class::Ship>, &OnEnd<Class::BlackFog>,
+                                                 &OnEnd<Class::Grave>};
     bool all = true;
     for (size_t i = 0; i < kClasses; ++i) {
         if (!s_one[i]) s_one[i] = DS::SubscribeClass(kNames[i], handlers[i]);
@@ -187,7 +188,7 @@ void SeedLate() {
     }
 }
 
-// Every instance that stands, announced as a birth: the six classes are asked by name once. Births it repeats are the
+// Every instance that stands, announced as a birth: the classes are asked by name once. Births it repeats are the
 // header's allowed repeat.
 void SeedStanding() {
     g_setAsked = ~uint64_t{0};
