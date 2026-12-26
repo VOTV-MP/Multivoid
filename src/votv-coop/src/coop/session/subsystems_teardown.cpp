@@ -3,6 +3,7 @@
 // session-wide state is released here, in the order the calls stand.
 
 #include "coop/session/subsystems.h"
+#include "coop/photo/album_sync.h"
 #include "coop/session/world_event_subsystems.h"  // the world-event lanes' teardown
 #include "coop/props/scoop.h"  // a shovel's or rake's dig at a trash pile or a grave is the host's
 #include "coop/creatures/erie_sync.h"  // the Erie family's world actors
@@ -407,6 +408,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::skele_chair_sync::OnDisconnect();
     coop::woodchipper_chip_sync::OnDisconnect();
     coop::photo_flash_sync::OnDisconnect();
+    coop::album_sync::OnDisconnect();
     coop::door_dent_sync::OnDisconnect();
     coop::craft_sync::OnDisconnect();
     coop::detector_sync::OnDisconnect();

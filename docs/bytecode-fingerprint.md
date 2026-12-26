@@ -118,6 +118,10 @@ whether its registration was taken or refused. A function a constant the mod wri
 stamps into an actor before its BeginPlay reads it) is a row too, resolved by the site that writes the constant,
 though nothing hooks it, so a build that moved the function is named by the census.
 
+A function of ANOTHER mod's Blueprint is a row whose feature begins with `mod.` (`mod.photography_plus`). The game's reference
+says nothing of it, so the census leaves it out and the gate asks for no entry; its watch is judged where every watch is, when
+its class loads.
+
 ### The census
 
 The census starts once a process, in its first gameplay world, however the player got there -- a load or

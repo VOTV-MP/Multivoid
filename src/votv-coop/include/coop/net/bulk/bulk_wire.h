@@ -52,7 +52,8 @@ inline constexpr uint8_t kReasonMax = 12;
 // (coop/props/record_feeder.h). 4 is the file type: one file of custom content asked for by its SHA-256, host to client
 // only (file_type.h, coop/content_fetch). 5 is the player profile, both ways: meta byte 0 of the host's push is the number
 // of containers that came back empty from a conversion, and bytes 1-4 are a hand-over's serial
-// (coop/items/player_profile_stream). Type 0 is unused.
+// (coop/items/player_profile_stream). 8 is the album type: one photograph of the shared album, both ways, its number in
+// the meta (coop/photo/album_sync). Type 0 is unused.
 inline constexpr uint8_t kTypeSave = 1;
 inline constexpr uint8_t kTypePicture = 2;
 inline constexpr uint8_t kTypeRecord = 3;
@@ -60,6 +61,7 @@ inline constexpr uint8_t kTypeFile = 4;
 inline constexpr uint8_t kTypeProfile = 5;
 inline constexpr uint8_t kTypeDevHigh = 6;
 inline constexpr uint8_t kTypeDevLow = 7;
+inline constexpr uint8_t kTypeAlbum = 8;
 
 // Which of the three messages a send callback is handed (the session maps them to its reliable kinds).
 enum class WireKind : uint8_t { Begin, Chunk, End };
