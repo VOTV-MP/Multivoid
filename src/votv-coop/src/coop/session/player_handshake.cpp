@@ -416,7 +416,7 @@ bool HandleJoinMessage(net::Session& session,
         if (verdict == coop::player_prefs_wire::SkinVerdict::FalseContent)
             NoteFalseSkin(senderSlot);
         else if (skin != coop::net::SkinRecord{})
-            StoreSkinForSlot(senderSlot, std::move(skin));
+            StoreSkinForSlot(senderSlot, coop::player_prefs_wire::AsTaken(std::move(skin), senderSlot));
     }
     // The prefs flags follow the record; absent, the defaults (visible) stand.
     if (skinFieldLen > 0 && nickFieldLen + skinFieldLen < nickRemaining) {

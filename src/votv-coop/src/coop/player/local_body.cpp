@@ -55,9 +55,11 @@ bool        g_toldOnlyYou = false; // told this session that others see the back
 std::mutex  g_uiMutex;          // guards g_skinUi and g_backupUi
 std::string g_skinUi, g_backupUi;
 
+PickListener g_pickListener;    // set once at boot, before any pick
+
 void SetSkinInternal(const std::string& name) {
     g_skin = name;
-    g_record = coop::skins::RecordOf(g_skin, g_backup);
+    g_record = coop::skins::RecordOf(g_skin, g_backup, coop::file_skins::SharedId(g_skin));
     std::lock_guard<std::mutex> lk(g_uiMutex);
     g_skinUi = name;
     g_backupUi = g_backup;
@@ -72,7 +74,11 @@ void AnnounceIfChanged(const coop::net::SkinRecord& before) {
 
 uint32_t g_saidOnlyYou = 0;  // how often TellOnlyYou has spoken in this process, which a drill reads
 
-// A skin file is this player's alone: said once a session, when somebody else is there to see the backup.
+// Whether others see the backup of this player's file for no reason the server tells by itself.
+bool OnlyYouSeeIt() { return g_record.tag == coop::net::kSkinTagOwn && coop::file_skins::OnlyMine(g_skin); }
+
+// A skin file the server gives nobody is this player's alone: said once a session, when somebody else is there to see
+// the backup.
 void TellOnlyYou() {
     if (g_toldOnlyYou) return;
     g_toldOnlyYou = true;
@@ -90,8 +96,8 @@ void SetInitialSkin(const std::string& pick, const std::string& backup) {
     // named a PAK skin, so on an install not carrying it the "default" was one more name
     // that cannot load. `dr_kel` ships with the game and always resolves.
     g_backup = backup;
-    SetSkinInternal(coop::skins::IsValidSkinName(pick) ? pick
-                                                       : std::string(coop::skins::kNativeSkinName));
+    const bool pickable = coop::skins::IsValidSkinName(pick) && !coop::skins::IsHostSkin(pick);
+    SetSkinInternal(pickable ? pick : std::string(coop::skins::kNativeSkinName));
 }
 
 const coop::net::SkinRecord& LocalSkinRecord() { return g_record; }
@@ -135,7 +141,7 @@ void SayNotKept() {
 }  // namespace
 
 void RequestSkin(const std::string& name) {
-    if (!coop::skins::IsValidSkinName(name)) {
+    if (!coop::skins::IsValidSkinName(name) || coop::skins::IsHostSkin(name)) {  // another player's skin is no pick
         UE_LOGW("local_body: RequestSkin('%s') rejected (invalid name)", name.c_str());
         return;
     }
@@ -176,16 +182,18 @@ void RequestSkin(const std::string& name) {
             g_backup = name;
         }
         if (!kept) SayNotKept();
+        if (g_pickListener.picked) g_pickListener.picked(name);  // what the server gives out, before the record
         SetSkinInternal(name);
         g_applied = false;  // Tick re-applies to the local pawn (also un-latches a pak-missing skip)
         UE_LOGI("local_body: skin -> '%s' (%s; applying to local body + announcing)", name.c_str(),
                 kept ? "persisted" : "NOT persisted");
         AnnounceIfChanged(before);
+        if (g_pickListener.announced) g_pickListener.announced();
         g_lastUnwearable.clear();  // a new pick's failure is said anew
         if (file) {
             g_pickedHere = name;
             coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-            if (s && s->connected()) TellOnlyYou();
+            if (s && s->connected() && OnlyYouSeeIt()) TellOnlyYou();
         }
     });
 }
@@ -210,6 +218,16 @@ bool RequestBackupSkin(const std::string& name) {
         AnnounceIfChanged(before);
     });
     return true;
+}
+
+void SetPickListener(const PickListener& listener) { g_pickListener = listener; }
+
+void RemakeRecord() {
+    UE_ASSERT_GAME_THREAD("local_body::RemakeRecord");
+    const coop::net::SkinRecord before = g_record;
+    SetSkinInternal(g_skin);
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    if (s && s->connected()) AnnounceIfChanged(before);  // with nobody there, a join carries it
 }
 
 void Install(coop::net::Session* session) {
@@ -287,7 +305,7 @@ void Tick() {
         // The log line above is for us; the picker refusing the pick is for them.
     }
     if (!cannotWear) g_lastUnwearable.clear();
-    if (!g_toldOnlyYou && !cannotWear && coop::skins::IsFileSkin(g_skin)) {
+    if (!g_toldOnlyYou && !cannotWear && coop::skins::IsFileSkin(g_skin) && OnlyYouSeeIt()) {
         coop::net::Session* const s = g_session.load(std::memory_order_acquire);
         if (s && s->AnyWorldReadyPeer()) TellOnlyYou();
     }

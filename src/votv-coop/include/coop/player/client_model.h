@@ -9,8 +9,8 @@
 // and a slot-0 'tex' MID, swap, and the AnimClass never changes. "dr_kel", or empty, is the native
 // stock body with no pak.
 
-// A player's own skin file (coop/player/skin_registry's file name form) has neither: its mesh and picture are what
-// coop/player/file_skin_source answers, and it is Making while they are built.
+// A skin file (coop/player/skin_registry's two name forms: this player's own, and the one the server gives out) has
+// neither: its mesh and picture are what coop/player/file_skin_source answers, and it is Making while they are built.
 
 #pragma once
 

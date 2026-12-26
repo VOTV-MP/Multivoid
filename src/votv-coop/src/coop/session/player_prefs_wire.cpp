@@ -61,10 +61,11 @@ SkinVerdict JudgeSkinRecord(const uint8_t* p, size_t n, coop::net::SkinRecord* o
         g_refusedSkins.fetch_add(1, std::memory_order_relaxed);
         return SkinVerdict::FalseLayout;
     }
-    // A pak skin's name becomes a LoadObject package path component, a shipped skin is sent by its number, and a
-    // player's own skin file is never sent.
-    const bool pak = record.tag == 1;
+    // A pak skin's name becomes a LoadObject package path component, a shipped skin is sent by its number, and neither
+    // form of a skin file's name is ever sent.
+    const bool pak = record.tag == coop::net::kSkinTagPak;
     if (pak && (!coop::skins::IsValidSkinName(record.value) || coop::skins::ShippedNumber(record.value) != 0 ||
+                coop::skins::IsHostSkin(record.value) ||
                 (coop::skins::IsFileSkin(record.value) &&
                  !coop::dev::own_skin_red::Is(coop::dev::own_skin_red::Arm::Judge)))) {
         g_refusedSkins.fetch_add(1, std::memory_order_relaxed);
@@ -72,6 +73,13 @@ SkinVerdict JudgeSkinRecord(const uint8_t* p, size_t n, coop::net::SkinRecord* o
     }
     *out = std::move(record);
     return SkinVerdict::Good;
+}
+
+coop::net::SkinRecord AsTaken(coop::net::SkinRecord record, int describedSlot) {
+    if (record.tag != coop::net::kSkinTagServer || describedSlot == 0) return record;
+    record.tag = coop::net::kSkinTagOwn;
+    record.value.clear();
+    return record;
 }
 
 const char* CheckJoinPrefsByte(uint8_t b, Mode mode) {

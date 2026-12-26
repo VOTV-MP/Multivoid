@@ -22,6 +22,7 @@ struct Entry {
     unsigned short playerNo = 0;
     std::string    nick;        // UTF-8
     std::string    worn;        // the skin their record says they wear; empty = nothing said
+    std::string    wornTitle;   // the host's title of a server's skin, which may come after the record
     std::string    shown;       // the skin on their body and picture (one's own from local_body); "" = the native body
     bool           notHere = false;  // the pak they wear cannot be worn on this machine
     uint32_t       color = 0;   // nick_color's packed colour; 0 = the default

@@ -148,6 +148,17 @@ void TakeOut() {
     if (!mine.empty()) UE_LOGI("own_skin_drill: %zu file(s) of the drill's taken out of the skins folder", mine.size());
 }
 
+bool PutAdult(const std::string& from, const std::string& as) {
+    if (!Put(from, as)) return false;
+    std::fstream file(DataDir(L"skins") / Wide(Leaf(as)), std::ios::binary | std::ios::in | std::ios::out);
+    file.seekp(6);  // the .mvskin's flags byte; bit 0 says adult
+    file.put(1);
+    file.flush();
+    if (file.good()) return true;
+    UE_LOGW("own_skin_drill: %hs could not be marked adult", as.c_str());
+    return false;
+}
+
 std::string NameOf(const std::string& as) {
     std::ifstream in(DataDir(L"skins") / Wide(Leaf(as)), std::ios::binary);
     const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -280,7 +291,7 @@ void StageAtBoot() {
     if (arm == "restart2") return;  // the first life's files are this one's
     TakeOut();
     if (arm == "join" && !harness::autotest::IsClientRole()) {  // the host wears it from the start
-        if (!Put("real_sci.mvskin", "real_sci")) return;  // the thread says INVALID: the file is not listed
+        if (!PutAdult("real_sci.mvskin", "real_sci")) return;  // the thread says INVALID: the file is not listed
         CF::WriteIniValue(CR::rows::player_skin, NameOf("real_sci").c_str());
         CF::SetValue(CR::rows::player_backup_skin, kBackup);
     }

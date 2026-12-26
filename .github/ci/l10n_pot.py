@@ -126,6 +126,7 @@ ALLOWLIST = [
     "src/coop/props/prop_tool_flags.cpp",
     "src/coop/props/remover_request.cpp",
     "src/coop/save/save_transfer.cpp",
+    "src/coop/server_skins/server_skins_host.cpp",
     "src/coop/session/player_handshake.cpp",
     "src/coop/session/player_handshake_prefs.cpp",
     "src/coop/session/host_code.cpp",

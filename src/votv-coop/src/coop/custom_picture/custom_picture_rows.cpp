@@ -2,8 +2,8 @@
 // coop/custom_picture/custom_picture.h). Moved out of custom_picture_names.cpp, which keeps a piece's picture NAME.
 //
 // A row says that the host shows the picture of `id` under `name` in `list`. The table is the client's map from what a piece
-// names to what to ask for: it is filled by the host alone (a client's row is refused at the host's receive edge and at the
-// dispatcher), holds at most kMaxRows rows, and goes at a world change. A row of a (list, name) held already replaces it, so
+// names to what to ask for: it is filled by the host alone (a client's row is refused at the host's receive edge and by the
+// kind's own check), holds at most kMaxRows rows, and goes at a world change. A row of a (list, name) held already replaces it, so
 // a host that reloaded its files and re-sent the row moves the pieces to the new id. Two rows whose ids share their first 8
 // bytes are never both held: the stream's key and the `mv_` name are those 8 bytes (SHEET D2, K8).
 

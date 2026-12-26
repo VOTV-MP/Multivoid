@@ -7,6 +7,7 @@
 #include "coop/skin_file/skin_file.h"
 #include "coop/skin_file/skin_worker.h"
 #include "coop/text/utf8_codec.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -33,6 +34,8 @@ struct Record {
     std::string title;
     bool adult = false;
     State state = State::Checking;
+    std::array<uint8_t, 32> id{};  // Ready only
+    uint32_t bytes = 0;            // Ready only
     bool listed = false;
     bool unread = false;  // its refusal judges nothing (the read or the check failed): the next walk reads it again
 };
@@ -44,6 +47,7 @@ struct Store {
     size_t checking = 0;          // the running walk's check jobs not done
     bool walking = false, again = false;
     std::atomic<uint32_t> serial{1};
+    std::atomic<WalkEndFn> walkEnd{nullptr};
 };
 
 // Never destroyed: the worker's thread may still be in a job when the process's statics go.
@@ -57,7 +61,7 @@ std::vector<Entry> ViewOf(const std::vector<Record>& files) {
     std::set<std::string> seen;
     for (const Record& r : files) {
         if (!r.listed || (!r.name.empty() && !seen.insert(r.name).second)) continue;
-        out.push_back({r.name, coop::text::ToUtf8(r.leaf), r.title, r.adult, r.state});
+        out.push_back({r.name, coop::text::ToUtf8(r.leaf), r.title, r.adult, r.state, r.id, r.bytes});
     }
     return out;
 }
@@ -109,6 +113,7 @@ void Finish(Store& s) {
         worker::Post(worker::Queue::Library, &Walk);
     } else {
         s.walking = false;
+        if (const WalkEndFn fn = s.walkEnd.load()) ue_wrap::game_thread::Post([fn] { fn(); });
     }
 }
 
@@ -127,6 +132,8 @@ void CheckFile(const fs::path& path) {
     const Read read = ReadBytes(path, data);
     std::string name, title;
     bool adult = false;
+    std::array<uint8_t, 32> id{};
+    uint32_t bytes = 0;
     State state = State::Refused;
     bool judged = read != Read::Unreadable;
     if (read == Read::Ok) {
@@ -138,6 +145,8 @@ void CheckFile(const fs::path& path) {
             name = coop::skins::FileSkinName(skin.id);
             title = std::move(skin.title);
             adult = skin.adult;
+            id = skin.id;
+            bytes = static_cast<uint32_t>(data.size());
         } else {
             name = NameOf(data);
             UE_LOGW("skin_library: %s is refused: %s", ue_wrap::log::Text(path.filename().wstring()).c_str(),
@@ -156,6 +165,8 @@ void CheckFile(const fs::path& path) {
         r.title = std::move(title);
         r.adult = adult;
         r.state = state;
+        r.id = id;
+        r.bytes = bytes;
         r.unread = !judged;
         break;
     }
@@ -188,6 +199,8 @@ void Walk() {
             r.title = it->second->title;
             r.adult = it->second->adult;
             r.state = it->second->state;
+            r.id = it->second->id;
+            r.bytes = it->second->bytes;
         } else if (r.size == 0 || r.size > kMaxBytes) {
             r.state = State::Refused;  // unread: its size says it
         }
@@ -272,6 +285,27 @@ bool Find(const std::string& name, State& state, fs::path* path) {
         return true;
     }
     return false;
+}
+
+bool Find(const std::string& name, Entry& out, fs::path* path) {
+    Store& s = Shared();
+    std::lock_guard<std::mutex> lk(s.mu);
+    for (const Record& r : s.files) {
+        if (!r.listed || r.name != name) continue;
+        out = {r.name, coop::text::ToUtf8(r.leaf), r.title, r.adult, r.state, r.id, r.bytes};
+        if (path) *path = r.path;
+        return true;
+    }
+    return false;
+}
+
+void OnWalkEnd(WalkEndFn fn) { Shared().walkEnd.store(fn); }
+
+void Distrust(const std::string& name) {
+    Store& s = Shared();
+    std::lock_guard<std::mutex> lk(s.mu);
+    for (Record& r : s.files)
+        if (r.name == name) r.unread = true;
 }
 
 std::string TitleOf(const std::string& name) {

@@ -50,12 +50,17 @@ const char* CheckSkin(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 
 // The one judge of a received skin record, for the host's Join and SkinChange and for a client's roster row and
 // SkinChange. FalseLayout: the bytes are not a record. FalseContent: the value of a pak record is no skin name, a
-// shipped one's, or a skin file's. A number this build does not know is Good: it is another mod version's.
+// shipped one's, or a skin file's. A server skin's id is bytes and no name is judged in it. A number this build does not
+// know is Good: it is another mod version's.
 enum class SkinVerdict : uint8_t { Good, FalseLayout, FalseContent };
 
 // Reads a record at the front of `p` and judges it. `used` is the bytes it took, 0 with FalseLayout, so a reader goes
 // on behind a FalseContent record; `out` is then "nothing said".
 SkinVerdict JudgeSkinRecord(const uint8_t* p, size_t n, coop::net::SkinRecord* out, size_t* used);
+
+// A received record as it is taken: a server skin is the host's alone, to say of itself, so a record of tag 2 that
+// describes any slot but 0 counts as a skin of the player's own (tag 3). Pure.
+coop::net::SkinRecord AsTaken(coop::net::SkinRecord record, int describedSlot);
 
 // How many received records this process's judge has refused, for a drill; the selftest sets it back after its own
 // refused cases. Any thread.

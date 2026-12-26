@@ -1,6 +1,6 @@
 // coop/dev/own_skin_drill_peers.cpp -- the own skin drill's two-peer arms, wear and join (coop/dev/own_skin_drill.h): the
-// host wears a file skin, the guest sees its backup through a fall and a hurt, is never sent the name, and refuses a
-// record that names it.
+// host wears a file skin marked adult, so it is given out to nobody; the guest sees its backup through a fall and a hurt,
+// is never sent the name, and refuses a record that names it.
 
 #include "own_skin_drill_detail.h"
 #include "drill_creature_stage.h"  // the peers stood ready, frames waited (src-local)
@@ -16,6 +16,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/player/skin_registry.h"
 #include "coop/player/skin_shown.h"
+#include "coop/server_skins/server_skins.h"
 #include "coop/session/player_handshake.h"
 #include "coop/session/player_prefs_wire.h"
 #include "ue_wrap/actors/puppet.h"
@@ -216,7 +217,7 @@ bool Forged(const std::string& name) {
 bool HostSteps(bool join) {
     std::string name;
     TU::StepIs("stage");
-    if (!join && !Put("real_sci.mvskin", "real_sci")) {
+    if (!join && !PutAdult("real_sci.mvskin", "real_sci")) {
         TU::Invalid("own_skin_dir gave no real_sci.mvskin");
         return false;
     }
@@ -248,10 +249,14 @@ bool HostSteps(bool join) {
         TU::Invalid("no frames were presented");
         return false;
     }
-    uint32_t said = 0;
-    TU::OnGT([&] { said = LB::SaidOnlyYou(); });
-    if (said != 1) {
-        TU::Fail("'Only you see this skin' was said %u times, not once", said);
+    uint32_t said = 0, adult = 0;
+    TU::OnGT([&] {
+        said = LB::SaidOnlyYou();
+        adult = coop::server_skins::dev::SaidAdult();
+    });
+    if (adult != 1 || said != 0) {
+        TU::Fail("'adult skins are not shared yet' was said %u times, not once, and 'Only you see this skin' %u times", adult,
+                 said);
         return false;
     }
     TU::StepPassed();
@@ -289,7 +294,7 @@ std::string SeesBackup() {
 coop::net::SkinRecord HostRecord() { return coop::skin_shown::Of(0).record; }
 
 std::string Seen(uint8_t number) {
-    const coop::net::SkinRecord want{number, 0, {}};
+    const coop::net::SkinRecord want{number, coop::net::kSkinTagOwn, {}};
     bool refused = false;
     if (!TU::Poll("the host's record", 180, [&] {
             refused = PW::RefusedSkinRecords() > g_refused;
@@ -336,7 +341,8 @@ std::string Flash() {
 }
 
 std::string WearFile() {
-    if (!Put("real_sci.mvskin", "real_sci")) return "INVALID the guest's own_skin_dir gave no real_sci.mvskin";
+    // The host's very file, so the forged record names one the guest holds.
+    if (!PutAdult("real_sci.mvskin", "real_sci")) return "INVALID the guest's own_skin_dir gave no real_sci.mvskin";
     g_guestFile = NameOf("real_sci");
     TU::OnGT([] { coop::file_skins::Refresh(); });
     if (!TU::Poll("the guest's skin folder", 180, [] { return AllRead(); })) return "INVALID the folder was never read";
@@ -348,7 +354,7 @@ std::string WearFile() {
 }
 
 std::string Forgery(uint8_t number) {
-    const coop::net::SkinRecord honest{number, 0, {}};
+    const coop::net::SkinRecord honest{number, coop::net::kSkinTagOwn, {}};
     bool refused = false;
     if (!TU::Poll("the forged record", 120, [&] {
             refused = PW::RefusedSkinRecords() > g_refused;

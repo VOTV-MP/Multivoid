@@ -54,6 +54,7 @@ namespace FS = coop::file_skins;
 using clock = std::chrono::steady_clock;
 
 constexpr size_t kKept = 4;                // skins kept from collection
+constexpr auto kServerPace = std::chrono::seconds(1);  // between the starts of two builds of a server's skin
 constexpr double kStepWarnMs = 10.0;       // a game-thread step longer than this is a warning
 constexpr const wchar_t* kMountPoint = L"../../../";
 
@@ -72,6 +73,8 @@ struct Job {
     std::string name;
     fs::path file;
     std::shared_ptr<Work> work;            // null until the worker has it
+    std::shared_ptr<const Skin> given;     // the server's skin, which has no file here
+    bool orphaned = false;                 // the server's row went during the build: a failure of it is not kept
 };
 
 struct Made {
@@ -88,6 +91,10 @@ std::array<std::string, kKept> g_recent;   // the skins kept from collection, ne
 std::map<std::string, Failure> g_failed;
 std::deque<std::string> g_queue;
 std::optional<Job> g_job;
+std::shared_ptr<const Skin> g_want;        // the server's skin asked for and not started
+std::string g_wantName;                    // and its name
+std::optional<std::pair<std::string, Failure>> g_serverFailed;  // the server's skin that failed, by name
+clock::time_point g_serverStarted{};
 std::shared_ptr<const SK::SkeletonData> g_skeleton;
 bool g_noSkeleton = false;                 // the skeleton was not read in this world
 bool g_worldChanged = false;
@@ -103,6 +110,7 @@ void TakeWorldChange() {
     g_worldChanged = false;
     g_noSkeleton = false;
     for (auto it = g_failed.begin(); it != g_failed.end();) it = it->second.world ? g_failed.erase(it) : ++it;
+    if (g_serverFailed && g_serverFailed->second.world) g_serverFailed.reset();
 }
 
 std::wstring Hex(const std::array<uint8_t, 32>& id) {
@@ -128,30 +136,34 @@ void SweepDead(const fs::path& root) {
     for (const fs::path& d : dead) fs::remove_all(d, ec);
 }
 
-// The worker: one file read again, checked and built, its pak written to `dir`.
-void Build(Work& w, const fs::path& file, const std::string& name, const SK::SkeletonData& skeleton, const fs::path& dir) {
+// The worker: one skin built, its pak written to `dir`: the file read again and checked, or `given`, which is only read.
+void Build(Work& w, const fs::path& file, const std::string& name, const Skin* given, const SK::SkeletonData& skeleton,
+           const fs::path& dir) {
     static bool swept = false;  // the worker's thread alone
     if (!swept) {
         swept = true;
         SweepDead(dir.parent_path());
     }
-    const auto t0 = clock::now();
-    std::vector<uint8_t> data;
-    if (library::ReadBytes(file, data) != library::Read::Ok) {
-        w.why = "its file cannot be read";
-        return;
+    Skin read;
+    if (!given) {
+        const auto t0 = clock::now();
+        std::vector<uint8_t> data;
+        if (library::ReadBytes(file, data) != library::Read::Ok) {
+            w.why = "its file cannot be read";
+            return;
+        }
+        const Refusal refused = Check(data.data(), data.size(), read);
+        w.readMs = Ms(t0);
+        if (refused != Refusal::None) {
+            w.why = std::string("the check refuses it: ") + RefusalName(refused);
+            return;
+        }
+        if (coop::skins::FileSkinName(read.id) != name) {
+            w.why = "its file has changed";
+            return;
+        }
     }
-    Skin skin;
-    const Refusal refused = Check(data.data(), data.size(), skin);
-    w.readMs = Ms(t0);
-    if (refused != Refusal::None) {
-        w.why = std::string("the check refuses it: ") + RefusalName(refused);
-        return;
-    }
-    if (coop::skins::FileSkinName(skin.id) != name) {
-        w.why = "its file has changed";
-        return;
-    }
+    const Skin& skin = given ? *given : read;
     const auto t1 = clock::now();
     Built built;
     if (const char* const wrong = BuildPak(skin, skeleton, built)) {
@@ -175,7 +187,8 @@ void Build(Work& w, const fs::path& file, const std::string& name, const SK::Ske
     w.pak = pak;
     w.pakBytes = built.pak.size();
     w.meshPath = L"/Game/Mods/MVSkins/" + hex + L".kerfurOmega_KelSkin";
-    w.picture = std::move(skin.picture);
+    if (given) w.picture = skin.picture;
+    else w.picture = std::move(read.picture);
 }
 
 // `name` is the newest of the skins kept from collection; the fifth lets go of its pins.
@@ -209,10 +222,14 @@ void Queue(const std::string& name) {
     else g_queue.push_back(name);
 }
 
+// The failure is kept for the source that asked. The server's one is told, so that what waits for it hears.
 void Fail(const std::string& why, bool world) {
     UE_LOGW("skin_maker: %s could not be made: %s", g_job->name.c_str(), why.c_str());
-    g_failed[g_job->name] = Failure{world};
+    const bool server = g_job->given != nullptr;
+    if (!server) g_failed[g_job->name] = Failure{world};
+    else if (!g_job->orphaned) g_serverFailed = std::make_pair(g_job->name, Failure{world});
     g_job.reset();
+    if (server) FS::ServerSkinChanged(FS::ServerChange::Failed);
 }
 
 // The mount, the load, the unmount and the pak's removal in one step, then the picture's texture. Every way out unmounts
@@ -255,6 +272,7 @@ void Load() {
     Made& kept = g_made[name];
     kept = std::move(made);
     Keep(name, kept);
+    FS::ServerSkinChanged(FS::ServerChange::Made);  // the server's skin may be of the same bytes
 }
 
 void Post() {
@@ -265,7 +283,8 @@ void Post() {
     }
     const fs::path dir = fs::path(data) / L"skins" / L"built" / std::to_wstring(::GetCurrentProcessId());
     g_job->work = std::make_shared<Work>();
-    worker::Post(worker::Queue::Make, [w = g_job->work, file = g_job->file, name = g_job->name, skeleton = g_skeleton, dir] {
+    worker::Post(worker::Queue::Make, [w = g_job->work, file = g_job->file, name = g_job->name, given = g_job->given,
+                                       skeleton = g_skeleton, dir] {
         struct Done {  // told however the job ends
             Work& w;
             bool built = false;
@@ -274,7 +293,7 @@ void Post() {
                 w.done.store(true, std::memory_order_release);
             }
         } done{*w};
-        Build(*w, file, name, *skeleton, dir);
+        Build(*w, file, name, given.get(), *skeleton, dir);
         done.built = true;
     });
 }
@@ -321,14 +340,39 @@ void StepSkeleton() {
     Post();
 }
 
-// The next queued skin that the library still holds as ready.
+// The next queued skin that the library still holds as ready; with none, the server's, at its pace.
 void Start() {
+    if (g_queue.empty()) {
+        if (g_made.count(g_wantName)) {  // the same bytes were built for this player's own
+            g_want.reset();
+        } else if (clock::now() - g_serverStarted >= kServerPace) {
+            g_serverStarted = clock::now();
+            g_job = Job{g_wantName, {}, nullptr, std::move(g_want)};
+            g_want.reset();
+        }
+        return;
+    }
     std::string name = std::move(g_queue.front());
     g_queue.pop_front();
     library::State state{};
     fs::path file;
     if (g_failed.count(name) || !library::Find(name, state, &file) || state != library::State::Ready) return;
-    g_job = Job{std::move(name), std::move(file), nullptr};
+    g_job = Job{std::move(name), std::move(file), nullptr, nullptr};
+}
+
+// The made skin `name`, when it is still alive; a collected one is dropped, to be made again.
+bool Alive(const std::string& name, FS::Answer& out) {
+    const auto it = g_made.find(name);
+    if (it == g_made.end()) return false;
+    void* const mesh = it->second.mesh.Get();
+    void* const tex = it->second.texture.Get();
+    if (!mesh || !tex) {
+        g_made.erase(it);
+        return false;
+    }
+    Keep(name, it->second);
+    out = {FS::Wearable::Yes, mesh, tex};
+    return true;
 }
 
 }  // namespace
@@ -336,21 +380,16 @@ void Start() {
 FS::Answer Ask(const std::string& name) {
     UE_ASSERT_GAME_THREAD("skin_maker::Ask");
     TakeWorldChange();
-    if (const auto it = g_made.find(name); it != g_made.end()) {
-        void* const mesh = it->second.mesh.Get();
-        void* const tex = it->second.texture.Get();
-        if (mesh && tex) {
-            Keep(name, it->second);
-            return {FS::Wearable::Yes, mesh, tex};
-        }
-        g_made.erase(it);  // collected: made again
-    }
     if (g_failed.count(name)) return {FS::Wearable::No};
-    const bool walking = library::Walking();  // read first: a walk that ends before the find has published its files
     library::State state{};
-    if (!library::Find(name, state, nullptr))
-        return {walking ? FS::Wearable::Making : FS::Wearable::No};  // may yet be found
+    if (!library::Find(name, state, nullptr)) {
+        // May yet be found. A walk that is over by now has published its files, so one more find settles it.
+        if (library::Walking()) return {FS::Wearable::Making};
+        if (!library::Find(name, state, nullptr)) return {FS::Wearable::No};
+    }
     if (state == library::State::Refused) return {FS::Wearable::No};  // asked each tick while it is the stored pick
+    FS::Answer made;
+    if (state == library::State::Ready && Alive(name, made)) return made;
     fs::path file;
     if (library::Find(name, state, &file) && coop::dev::own_skin_red::Holds(file))
         return {FS::Wearable::Making};  // [dev] the drill's held skin
@@ -358,10 +397,32 @@ FS::Answer Ask(const std::string& name) {
     return {FS::Wearable::Making};
 }
 
+FS::Answer AskServer(const std::shared_ptr<const Skin>& skin) {
+    UE_ASSERT_GAME_THREAD("skin_maker::AskServer");
+    if (!skin) return {FS::Wearable::No};
+    TakeWorldChange();
+    const std::string name = coop::skins::FileSkinName(skin->id);
+    FS::Answer made;
+    if (Alive(name, made)) return made;
+    if (g_serverFailed && g_serverFailed->first == name) return {FS::Wearable::No};
+    if (!g_job || g_job->name != name) {
+        g_want = skin;
+        g_wantName = name;
+    }
+    return {FS::Wearable::Making};
+}
+
+void ForgetServer() {
+    UE_ASSERT_GAME_THREAD("skin_maker::ForgetServer");
+    g_want.reset();
+    g_serverFailed.reset();
+    if (g_job && g_job->given) g_job->orphaned = true;
+}
+
 void Tick() {
     UE_ASSERT_GAME_THREAD("skin_maker::Tick");
     if (!g_job) {
-        if (!g_queue.empty()) Start();
+        if (!g_queue.empty() || g_want) Start();
         return;
     }
     TakeWorldChange();
@@ -379,7 +440,7 @@ void Tick() {
 
 bool Busy() {
     UE_ASSERT_GAME_THREAD("skin_maker::Busy");
-    return g_job.has_value() || !g_queue.empty();
+    return g_job.has_value() || !g_queue.empty() || g_want != nullptr;
 }
 
 void ForgetFailures() {

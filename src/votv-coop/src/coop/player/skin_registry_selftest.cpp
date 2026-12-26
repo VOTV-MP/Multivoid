@@ -77,8 +77,13 @@ bool RunSelftest() {
                    !IsFileSkin("fild" + file.substr(4)) && !IsFileSkin(file.substr(0, file.size() - 1) + "g") &&
                    !IsFileSkin("hl_einstein_v1sc"),
                "what only looks like a skin file's name");
-        expect(RecordOf(file, "kerfur_omega") == record(2, 0, ""), "a skin file is sent as its backup alone");
-        expect(RecordOf(file, "") == record(1, 0, ""), "a skin file with no backup");
+        expect(RecordOf(file, "kerfur_omega") == record(2, 3, ""), "a skin file of one's own is sent as its backup alone");
+        expect(RecordOf(file, "") == record(1, 3, ""), "a skin file with no backup");
+        const std::string served(32, '\x07');
+        expect(RecordOf(file, "kerfur_omega", served) == coop::net::SkinRecord{2, 2, served},
+               "a file the server gives out is sent by its id");
+        expect(RecordOf("hl_einstein_v1sc", "kerfur_omega", served) == record(2, 1, "hl_einstein_v1sc"),
+               "an id says nothing of a pak pick");
         expect(OthersMayLack(file) && BackupFrom("", file) == kNativeSkinName, "a skin file is no shipped skin");
         verdict = firstFail.empty();
         if (verdict) UE_LOGI("skin_registry selftest: %d/%d PASS", pass, total);

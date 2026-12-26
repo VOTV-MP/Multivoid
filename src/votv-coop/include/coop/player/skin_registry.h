@@ -7,7 +7,8 @@
 // picture is not read from a file beside the pak: ui/skin_thumbs shoots it from the preview mannequin.
 //
 // A player's own skin file (coop/skin_file) has a name of the same namespace, IsFileSkin's form. It is not in the
-// catalog, it is worn by this player alone, and it never crosses the wire.
+// catalog, this player wears it by that name, and the name never crosses the wire. Another player wears the skin file
+// their server gives out by HostSkinName's form (coop/server_skins).
 //
 // Entries() and PakStamp() are game thread only (the list is read through the asset registry), which
 // is what makes the absence of a lock correct.
@@ -50,6 +51,14 @@ bool IsFileSkin(const std::string& name);
 // Any thread.
 std::string FileSkinName(std::span<const uint8_t> id);
 
+// The name a body wears for the skin file a server gives out, `host-` and the same 40 digits: it is made from the file
+// that was downloaded, never from this player's folder. Never a pick and never on the wire. Any thread.
+bool IsHostSkin(const std::string& name);
+std::string HostSkinName(std::span<const uint8_t> id);
+
+// Either form: a skin that is made of a skin file, so it is not there at once and has no pak. Any thread.
+bool IsBuiltSkin(const std::string& name);
+
 // Whether another install may not have the skin a player picked, so that the backup is what others see: a pak skin or a
 // skin file, a name the shipped table does not hold. Any thread.
 bool OthersMayLack(const std::string& pick);
@@ -59,9 +68,10 @@ bool OthersMayLack(const std::string& pick);
 const char* BackupName(uint8_t number);
 
 // The record a peer sends about its pick and its backup: a shipped pick as {its number, 0}; a pak pick as the backup's
-// number with the pak skin's name (a backup that is not shipped counts as dr_kel); a skin file's as {the backup's
-// number, 0}, so its name never leaves this PC. No pick = nothing said.
-coop::net::SkinRecord RecordOf(const std::string& pick, const std::string& backup);
+// number with the pak skin's name (a backup that is not shipped counts as dr_kel); a skin file's as the backup's number
+// and tag 3, so its name never leaves this PC, or, when `serverId` holds the 32 bytes of the id under which the server
+// gives the file out, tag 2 with them. No pick = nothing said.
+coop::net::SkinRecord RecordOf(const std::string& pick, const std::string& backup, const std::string& serverId = {});
 
 // The backup a player has: the stored one when it is shipped, else the pick when that is, else dr_kel.
 std::string BackupFrom(const std::string& stored, const std::string& pick);

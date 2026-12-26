@@ -1,7 +1,8 @@
 // coop/player/skin_label.h -- the name a player reads for a skin. A body of the game itself (a row of the shipped table with no
 // pak behind it, the stock body among them) has a name in the mod's language. A skin that comes from a pak is shown by its own
 // name, character for character. A player's own skin file is shown by its title, and "Own skin" while the title is not
-// known. The id stays what is stored, sent, logged and typed.
+// known; the skin file a server gives out by the title the host sent, and "their own skin" while no row names it. The id
+// stays what is stored, sent, logged and typed.
 
 #pragma once
 

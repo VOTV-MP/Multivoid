@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -27,6 +28,8 @@ struct Entry {
     std::string title;   // Ready only, UTF-8
     bool adult = false;  // Ready only: the file says its body is an adult one
     State state = State::Checking;
+    std::array<uint8_t, 32> id{};  // Ready only: the SHA-256 of the file's bytes
+    uint32_t bytes = 0;            // Ready only: their number
 };
 
 // Walks the folder again. `pick` is the player's pick: when it is a skin file's name, that file is listed past the cap
@@ -51,6 +54,16 @@ std::string TitleOf(const std::string& name);
 // What the library holds under `name`, and with `path` where its file lies. False when it holds no such skin. Any
 // thread; without `path` nothing is allocated, as a body asks each tick.
 bool Find(const std::string& name, State& state, std::filesystem::path* path = nullptr);
+
+// The listed entry of `name`, whole, and with `path` where its file lies. Any thread.
+bool Find(const std::string& name, Entry& out, std::filesystem::path* path = nullptr);
+
+// `fn` is called on the game thread after each walk has ended, however it ended. One function, set at boot.
+using WalkEndFn = void (*)();
+void OnWalkEnd(WalkEndFn fn);
+
+// The file under `name` is no longer trusted to be what was judged: the next walk reads it again. Any thread.
+void Distrust(const std::string& name);
 
 enum class Read : uint8_t { Ok, TooLarge, Unreadable };
 

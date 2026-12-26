@@ -2,6 +2,7 @@
 
 #include "coop/player/skin_label.h"
 
+#include "coop/net/skin_record.h"
 #include "coop/player/file_skin_source.h"
 #include "coop/player/skin_registry.h"
 #include "l10n/l10n.h"
@@ -67,9 +68,13 @@ bool ReadsAsId(const std::string& label) {
 }  // namespace
 
 std::string Of(const std::string& skin) {
-    if (coop::skins::IsFileSkin(skin)) {
-        std::string title = coop::file_skins::TitleOf(skin);
-        return title.empty() ? std::string(l10n::Tc("skin", "Own skin")) : title;
+    if (skin == coop::net::kSkinOwnWorn) return l10n::Tc("skin", "their own skin");
+    if (coop::skins::IsBuiltSkin(skin)) {
+        // A name of the file form is this player's own pick; a server's skin goes by its own form of name.
+        const bool file = coop::skins::IsFileSkin(skin);
+        const std::string title = file ? coop::file_skins::TitleOf(skin) : coop::file_skins::RowTitle(skin);
+        if (!title.empty()) return title;
+        return file ? std::string(l10n::Tc("skin", "Own skin")) : std::string(l10n::Tc("skin", "their own skin"));
     }
     const Label* const l = Find(skin);
     return l ? std::string(l10n::Tc("skin", l->msgid)) : skin;
@@ -102,6 +107,8 @@ bool RunSelftest() {
             expect(Of(pak) == pak, std::string(pak) + " comes back unchanged");
         const std::string file = "file-" + std::string(40, '0');  // no file's: no title to give
         expect(Of(file) != file && !Of(file).empty(), "a skin file of no known title is not read by its name");
+        const std::string host = "host-" + std::string(40, '0');  // no row names it
+        expect(Of(host) == l10n::Tc("skin", "their own skin"), "a server's skin of no row reads as their own");
 
         verdict = firstFail.empty();
         if (verdict) UE_LOGI("skin_label selftest: %d/%d PASS", pass, total);

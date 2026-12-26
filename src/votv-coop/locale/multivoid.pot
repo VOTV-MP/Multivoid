@@ -1865,6 +1865,10 @@ msgstr ""
 msgid "Grey"
 msgstr ""
 
+#: src/coop/server_skins/server_skins_host.cpp
+msgid "Guests can download the skin file you wear, to see you in it."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "HUD stats"
 msgstr ""
@@ -2688,6 +2692,10 @@ msgstr ""
 msgid "Other players see a box instead of your model \"%1$s\": %2$s."
 msgstr ""
 
+#: src/coop/server_skins/server_skins_host.cpp
+msgid "Others see your backup skin: adult skins are not shared yet."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Output device"
 msgstr ""
@@ -2749,11 +2757,11 @@ msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
+msgid "Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgid "Pictures, printed models and player skins of a host. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
@@ -2782,6 +2790,10 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Player names are hidden by this server"
+msgstr ""
+
+#: src/ui/content_offer_dialog.cpp
+msgid "Player skins"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_button.cpp
@@ -3746,11 +3758,20 @@ msgid "The host added %d custom pictures. Download them: pause menu > Players > 
 msgstr ""
 
 #: src/coop/content_policy/offer.cpp
+#, c-format
+msgid "The host added %d player skins. Download them: pause menu > Players > Custom content"
+msgstr ""
+
+#: src/coop/content_policy/offer.cpp
 msgid "The host added a 3D printer model. Download it: pause menu > Players > Custom content"
 msgstr ""
 
 #: src/coop/content_policy/offer.cpp
 msgid "The host added a custom picture. Download it: pause menu > Players > Custom content"
+msgstr ""
+
+#: src/coop/content_policy/offer.cpp
+msgid "The host added a player skin. Download it: pause menu > Players > Custom content"
 msgstr ""
 
 #: src/ui/end_reason_dialog.cpp
@@ -3874,8 +3895,8 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, c-format
-msgid "The host has %d file you have not downloaded. Without it, models are plain boxes and pictures are not shown."
-msgid_plural "The host has %d files you have not downloaded. Without them, models are plain boxes and pictures are not shown."
+msgid "The host has %d file you have not downloaded. Without it, models are plain boxes, pictures are not shown and you see the host's backup skin."
+msgid_plural "The host has %d files you have not downloaded. Without them, models are plain boxes, pictures are not shown and you see the host's backup skin."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -3983,6 +4004,10 @@ msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "The host's game has no such event."
+msgstr ""
+
+#: src/ui/content_offer_dialog.cpp
+msgid "The host's own skin. Without it you see the host's backup skin."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -4770,7 +4795,7 @@ msgid "When somebody deletes an email or catches a signal. The host can turn the
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "When the host adds a picture or a 3D printer model that you have not downloaded."
+msgid "When the host adds a picture, a 3D printer model or a player skin that you have not downloaded."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -6146,6 +6171,11 @@ msgstr ""
 #: src/coop/player/skin_label.cpp
 msgctxt "skin"
 msgid "Varg skeleton"
+msgstr ""
+
+#: src/coop/player/skin_label.cpp
+msgctxt "skin"
+msgid "their own skin"
 msgstr ""
 
 #: src/ui/thanks_msgids.inc

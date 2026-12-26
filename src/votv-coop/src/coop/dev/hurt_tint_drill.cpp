@@ -87,7 +87,9 @@ void Go(Step next) {
 }
 
 // The name a skin record says its player wears.
-std::string Worn(const coop::net::SkinRecord& record) { return coop::net::WornName(record, &coop::skins::BackupName); }
+std::string Worn(const coop::net::SkinRecord& record) {
+    return coop::net::WornName(record, &coop::skins::BackupName, &coop::skins::HostSkinName);
+}
 
 // The guest's skin in the roster row, which the converge re-applies every 2 s, and on the puppet now.
 bool PutOn(coop::RemotePlayer& puppet, const std::string& skin) {

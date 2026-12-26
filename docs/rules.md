@@ -145,7 +145,7 @@ The row's description says who hears each channel of the choice shown. `[?]`
   - Co-op rules (the host's): Cheats, Let players use cheats (shown while Cheats is on, and in a loaded Sandbox
     game `[?]`), Time speeds up while sleeping, Slower hunger in larger groups, Holidays, Allow the backrooms, Fallen
     players look like the plush Kel.
-  - Custom content: what you take of a host's pictures and printed models.
+  - Custom content: what you take of a host's pictures, printed models and player skin.
   - Voice chat: voice chat on or off, the other players' volume, talk mode, activation threshold, the microphone and its
     gain, the output device, Voice range and Radio reaches everyone (the host's), and 3D voice through the game's audio.
   - Interface: network stats, language, the two Hide rows and the chat's text size.

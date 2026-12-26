@@ -5,8 +5,9 @@
 // the stock scientist's torso under their own camera while everyone else sees their chosen
 // skin. This module is the single owner of the LOCAL skin choice: the pick, and the backup, the
 // shipped skin shown in the pick's place where it cannot be worn, by peers and by this body. A
-// pick of the player's own skin file is worn here alone: peers see the backup, and this body does
-// while the file is being made.
+// pick of the player's own skin file is worn here by its file, and this body shows the backup while
+// the file is being made. Guests see it only when this player is the host and gives the file out
+// (coop/server_skins); any other peer sees the backup.
 
 #pragma once
 
@@ -40,6 +41,18 @@ uint32_t SaidOnlyYou();
 
 // A session ended: what was said once a session may be said again. Game thread.
 void OnSessionEnd();
+
+// The one listener of this player's picks (coop/server_skins): `picked` before the pick's record is composed, `announced`
+// after it was sent. Game thread.
+struct PickListener {
+    void (*picked)(const std::string& name) = nullptr;
+    void (*announced)() = nullptr;
+};
+void SetPickListener(const PickListener& listener);
+
+// Composes the record again and announces it when it moved: what the server gives out of this player's file changed.
+// Game thread.
+void RemakeRecord();
 
 // What peers are told about this player's skin, made of the pick and the backup (game thread).
 // Composed when either changes, so a per-tick reader costs no allocation.

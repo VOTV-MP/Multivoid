@@ -54,6 +54,11 @@ std::string ModelsHelp() {
     return l10n::T("Models the host prints on the 3D printer. Without them you see a grey box.");
 }
 
+// A player skin's (?) line.
+std::string SkinsHelp() {
+    return l10n::T("The host's own skin. Without it you see the host's backup skin.");
+}
+
 // What each kind is called in the window and what its (?) says, in Kind order. A kind added to content_kind.h does not
 // build until it has both, so a remembered server's window names a new kind in its own words.
 struct KindText {
@@ -63,6 +68,7 @@ struct KindText {
 constexpr KindText kKindText[] = {
     {L10N_MARK("Pictures (posters, rugs, flags, paintings)"), &PicturesHelp},
     {L10N_MARK("3D printer models"), &ModelsHelp},
+    {L10N_MARK("Player skins"), &SkinsHelp},
 };
 static_assert(sizeof(kKindText) / sizeof(kKindText[0]) == kKindCount, "every content kind needs its label and its (?) text");
 

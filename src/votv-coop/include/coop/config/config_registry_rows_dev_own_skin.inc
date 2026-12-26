@@ -10,8 +10,9 @@ CFG_ENUM(own_skin_drill, "own_skin_drill", "dev", "off", "off|wear|join|restart|
     "files and of more than 200. menu (the main menu): the list and its pictures there, a pick and Apply. Verdict "
     "'rig: VERDICT own-skin PASS|FAIL|INVALID'.")
 CFG_STRING(own_skin_dir, "own_skin_dir", "dev", "", "VOTVCOOP_OWN_SKIN_DIR", false,
-    "[dev] The folder of the drill's `.mvskin` fixtures: real_sci, sci, load00..load14 and files/ (row own_skin_drill). The "
-    "drill copies them into the skins folder under its own names and takes those out again.")
+    "[dev] The folder of the drills' `.mvskin` fixtures: real_sci, sci, load00..load14 and files/ (row own_skin_drill; "
+    "server_skin_drill takes real_sci). A drill copies them into the skins folder under its own names and takes those out "
+    "again.")
 CFG_ENUM(own_skin_red, "own_skin_red", "dev", "none", "none|name|judge|pak|baker", "VOTVCOOP_OWN_SKIN_RED",
     "Developer red of the own skin drill, honoured only in a process the test rig started. name: the record names the skin "
     "file. judge: the receive check takes such a record. pak: the built pak is not deleted. baker: the picture baker waits on "

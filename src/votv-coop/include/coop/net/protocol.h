@@ -1861,6 +1861,10 @@ enum class ReliableKind : uint16_t {
     // so it is sent pre-world too: a loading guest may talk. Host authored: a client's copy is refused at the host's
     // receive edge; never relayed. Late join: none, it answers an act. ChatAnswerPayload.
     ChatAnswer = 459,
+    // HOST->CLIENTS: the skin file the host wears and gives out, or its row taken back (SkinRowPayload,
+    // coop/server_skins). To all when the file is picked, to a joiner at its world-ready. The file is asked for by
+    // FileWant. Never relayed; not pre-world.
+    SkinRow = 460,
     // HOST->CLIENTS: a level building's own prop (a bunkhouse door, built by its parent on every machine and so with no
     // element) broke on the host; a client destroys its copy (coop/props/child_prop_break). Named by class and portable key.
     // Late join: at its world-ready a joiner is sent every one broken in this world. Host authored: a client's copy is
@@ -3025,6 +3029,20 @@ struct PrinterModelRowPayload {
     uint32_t bytes;   // 4
 };
 static_assert(sizeof(PrinterModelRowPayload) == 44, "PrinterModelRowPayload must be 44 bytes");
+// SkinRow. The skin file the host wears and gives out: the file's SHA-256, its length and its title. A guest takes it from
+// the host alone, of exactly this size, with no flag but kSkinRowGone, a title of 1 to 48 bytes of UTF-8 with zeros behind
+// it and a length of 1 byte to the skin file's bound; with kSkinRowGone the row of that id is taken back, and the length
+// and the title are zero (coop/server_skins/skin_row).
+inline constexpr uint8_t kSkinRowGone = 1u << 0;
+inline constexpr size_t  kSkinTitleBytes = 48;
+struct SkinRowPayload {
+    uint8_t  id[32];                  // 32
+    uint32_t bytes;                   // 4
+    uint8_t  flags;                   // 1
+    uint8_t  titleLen;                // 1
+    char     title[kSkinTitleBytes];  // 48
+};
+static_assert(sizeof(SkinRowPayload) == 86, "SkinRowPayload must be 86 bytes");
 // PrintedState. op kPrintedBorn: a printed object as the host holds it, where it rests; op kPrintedGone: destroyed on
 // the host (eid alone). The hash is the host's model folder's, so a client tells its own copy from it.
 inline constexpr uint8_t kPrintedBorn = 0;

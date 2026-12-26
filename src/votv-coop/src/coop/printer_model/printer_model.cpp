@@ -5,6 +5,7 @@
 #include "printer_model_detail.h"
 
 #include "coop/content_fetch/content_fetch.h"
+#include "coop/content_policy/content_lanes.h"
 #include "coop/content_policy/host_list.h"
 #include "coop/content_policy/host_offer.h"
 #include "coop/content_policy/policy.h"
@@ -32,6 +33,36 @@ void OnPolicyChange(CP::Kind kind) {
     if (kind == CP::Kind::Models) detail::guest::OnPolicyChange();
 }
 
+// ---- the kind's lane (coop/content_policy/content_lanes) ----
+
+// Each tick of a running session: results from the worker, rows still to send.
+void LaneTick(coop::net::Session& session) {
+    detail::SetSess(&session);
+    if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldReplaced);
+    worker::Drain();
+    detail::host::Tick();
+    g_tally.Flush(coop::net::RefusalTally::Clock::now());
+}
+
+// The session ended: every row and the work area's files go.
+void LaneSessionEnd() {
+    detail::host::Clear();
+    detail::guest::Clear();
+    worker::Post([] { detail::WorkTree().Empty(); });
+}
+
+// PrinterModelRow as it arrived, judged here before any use.
+void LaneRow(coop::net::ReliableKind, int senderSlot, bool isClient, const void* payload, size_t len) {
+    coop::net::PrinterModelRowPayload row{};
+    if (!AcceptRow(isClient, senderSlot, payload, len, row)) {
+        g_tally.Note(static_cast<uint8_t>(senderSlot >= 0 && senderSlot <= UINT8_MAX ? senderSlot : 0),
+                     "a printer model row the wrong way, of the wrong length or out of bounds",
+                     coop::net::RefusalTally::Clock::now());
+        return;
+    }
+    detail::guest::OnRow(row);
+}
+
 }  // namespace
 
 void Install() {
@@ -49,24 +80,16 @@ void Install() {
     CP::host_offer::RegisterHostOffer(CP::Kind::Models, &detail::host::HasOffer);
     CP::host_list::Register(CP::Kind::Models, &detail::host::AllAnnounced);
     CP::OnChange(&OnPolicyChange);
+    CP::content_lanes::Lane lane;
+    lane.tick = &LaneTick;
+    lane.onListEnd = &detail::guest::OnListEnd;  // held while a guest's own model folders are checked, then the policy's
+    lane.onSessionEnd = &LaneSessionEnd;
+    lane.onLastPeerLeft = &detail::host::OnLastPeerLeft;  // bytes read for a guest go; rows and made files stay
+    lane.rowKind = coop::net::ReliableKind::PrinterModelRow;
+    lane.onRow = &LaneRow;
+    CP::content_lanes::Register(CP::Kind::Models, lane);
     if (const std::filesystem::path root = detail::WorkRoot(); !root.empty())
         worker::Post([root] { Tree::Sweep(root); });
-}
-
-void Tick(coop::net::Session& session) {
-    detail::SetSess(&session);
-    if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldReplaced);
-    worker::Drain();
-    detail::host::Tick();
-    g_tally.Flush(coop::net::RefusalTally::Clock::now());
-}
-
-void OnLastPeerLeft() { detail::host::OnLastPeerLeft(); }
-
-void OnSessionEnd() {
-    detail::host::Clear();
-    detail::guest::Clear();
-    worker::Post([] { detail::WorkTree().Empty(); });
 }
 
 void Want(uint64_t hash, const std::wstring& name, const std::filesystem::path& dir) {
@@ -83,17 +106,5 @@ void SendRows(int slot) { detail::host::SendRows(slot); }
 Standing StandingOf(uint64_t hash, const std::wstring& name) { return detail::guest::StandingOf(hash, name); }
 void OnStandingChange(StandingFn fn) { detail::guest::OnStandingChange(fn); }
 void SetOwnFolder(OwnFolderFn fn) { detail::guest::SetOwnFolder(fn); }
-void OnListEnd() { detail::guest::OnListEnd(); }
-
-void OnRow(int senderSlot, bool isClient, const void* payload, size_t len) {
-    coop::net::PrinterModelRowPayload row{};
-    if (!AcceptRow(isClient, senderSlot, payload, len, row)) {
-        g_tally.Note(static_cast<uint8_t>(senderSlot >= 0 && senderSlot <= UINT8_MAX ? senderSlot : 0),
-                     "a printer model row the wrong way, of the wrong length or out of bounds",
-                     coop::net::RefusalTally::Clock::now());
-        return;
-    }
-    detail::guest::OnRow(row);
-}
 
 }  // namespace coop::printer_model

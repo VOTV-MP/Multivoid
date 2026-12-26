@@ -97,7 +97,7 @@ MS_SERVER_ACTION(chat_setup, kCoopRules, L10N_MARK("Chat channels"),
 
 MS_SECTION(kContent, L10N_MARK_C("settings section", "Custom content"))
 MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers"),
-              L10N_MARK("Pictures and printed models a host made. Ask me when I join a server: you choose then, "
+              L10N_MARK("Pictures, printed models and player skins of a host. Ask me when I join a server: you choose then, "
                         "for the files listed. An answer the mod remembers for a server covers later files too and "
                         "is used without asking. Download and show: downloads "
                         "everything. Show only what I already have: shows what is already on this PC. Don't show custom "
@@ -106,8 +106,8 @@ MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers")
 MS_ACTION(content_forget, kContent, L10N_MARK("Remembered servers"),
           L10N_MARK("Forgets your answers, so every server asks you again."), L10N_MARK("Forget"), content::AskForget)
 MS_FAILCLOSED_KEPT(content_keep, kContent, L10N_MARK("Content cache"),
-              L10N_MARK("Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit "
-                        "the oldest go first. Nothing: deletes them all, and every join downloads again."),
+              L10N_MARK("Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. "
+                        "Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."),
               OptionsContentKeep)
 MS_ACTION(content_clear, kContent, L10N_MARK("Clear the content cache"),
           L10N_MARK("Deletes what servers sent. A server can tell whether this PC already has a file it names, also one "
@@ -183,7 +183,7 @@ MS_ENUM(ui_messages_host_rest, kMessages, L10N_MARK("Host sleeping or saving"),
         L10N_MARK("When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."),
         OptionsMessage)
 MS_ENUM(ui_messages_content, kMessages, L10N_MARK("New custom content"),
-        L10N_MARK("When the host adds a picture or a 3D printer model that you have not downloaded."),
+        L10N_MARK("When the host adds a picture, a 3D printer model or a player skin that you have not downloaded."),
         OptionsMessage)
 MS_ENUM(ui_messages_rules, kMessages, L10N_MARK("Changed co-op rules"),
         L10N_MARK("When a co-op rule is changed. The host always reads what a guest changed."),

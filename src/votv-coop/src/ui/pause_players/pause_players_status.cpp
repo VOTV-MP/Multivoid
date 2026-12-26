@@ -409,10 +409,10 @@ void ShowMissingFiles(uint32_t files) {
     if (files == 0) return;
     char line[256];
     if (l10n::Fmt(line, sizeof(line),
-                  l10n::Tn("The host has %d file you have not downloaded. Without it, models are plain boxes and pictures "
-                           "are not shown.",
-                           "The host has %d files you have not downloaded. Without them, models are plain boxes and pictures "
-                           "are not shown.",
+                  l10n::Tn("The host has %d file you have not downloaded. Without it, models are plain boxes, pictures are "
+                           "not shown and you see the host's backup skin.",
+                           "The host has %d files you have not downloaded. Without them, models are plain boxes, pictures "
+                           "are not shown and you see the host's backup skin.",
                            files),
                   static_cast<int>(files)) >= 0)
         E::SetWidgetText(g_w.missing, Wide(line).c_str());

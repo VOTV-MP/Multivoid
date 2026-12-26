@@ -67,6 +67,22 @@ Bytes Tail(size_t nick, const Bytes& record, uint8_t prefs, uint8_t has = 0) {
     return b;
 }
 
+// A server skin's id is taken from the host about itself alone.
+int AsTakenCases(const char*& first, int& total) {
+    const coop::net::SkinRecord server{2, coop::net::kSkinTagServer, std::string(32, 'i')};
+    const coop::net::SkinRecord own{2, coop::net::kSkinTagOwn, {}};
+    int pass = 0;
+    const auto take = [&](const char* what, const coop::net::SkinRecord& got, const coop::net::SkinRecord& want) {
+        ++total;
+        if (got == want) ++pass;
+        else if (!first) first = what;
+    };
+    take("a server skin of the host's stays", AsTaken(server, 0), server);
+    take("a server skin said of a guest is its own", AsTaken(server, 1), own);
+    take("a shipped skin of a guest stays", AsTaken({2, 0, {}}, 3), {2, 0, {}});
+    return pass;
+}
+
 // One case of the judge: the bytes, the verdict, the bytes consumed, and what the record read is.
 struct JudgeCase {
     const char* what;
@@ -123,7 +139,14 @@ bool RunSelftest() {
             {"skin: one byte short", CheckSkin, E, Shorter(Skin(1, Record(2, 1, 3, 3))), "record"},
             {"skin: length 49", CheckSkin, E, Skin(1, Record(1, 1, 49, 49)), "record"},
             {"skin: length 255 with no value", CheckSkin, E, Skin(1, Record(1, 1, 255, 0)), "record"},
-            {"skin: tag 2", CheckSkin, E, Skin(1, Record(1, 2, 3, 3)), "record"},
+            {"skin: a server skin", CheckSkin, E, Skin(0, Record(1, 2, 32, 32)), nullptr},
+            {"skin: an id of 31 bytes", CheckSkin, E, Skin(0, Record(1, 2, 31, 31)), "record"},
+            {"skin: an id of 3 bytes", CheckSkin, E, Skin(1, Record(1, 2, 3, 3)), "record"},
+            {"skin: backup 0 with a server skin", CheckSkin, E, Skin(0, Record(0, 2, 32, 32)), "record"},
+            {"skin: an own file", CheckSkin, E, Skin(1, Record(1, 3, 0, 0)), nullptr},
+            {"skin: an own file with a value", CheckSkin, E, Skin(1, Record(1, 3, 3, 3)), "record"},
+            {"skin: backup 0 with an own file", CheckSkin, E, Skin(1, Record(0, 3, 0, 0)), "record"},
+            {"skin: tag 4", CheckSkin, E, Skin(1, Record(1, 4, 0, 0)), "record"},
             {"skin: a value with tag 0", CheckSkin, E, Skin(1, Record(1, 0, 3, 3)), "record"},
             {"skin: tag 1 with no value", CheckSkin, E, Skin(1, Record(1, 1, 0, 0)), "record"},
             {"skin: backup 0 with a pak", CheckSkin, E, Skin(1, Record(0, 1, 3, 3)), "record"},
@@ -163,7 +186,8 @@ bool RunSelftest() {
             {"row tail: one byte short", RosterTailOf, E, Shorter(Tail(3, Record(2, 0, 0, 0), 1)), "size"},
             {"row tail: the nick length lies", RosterTailOf, E, {200, 'n'}, "size"},
             {"row tail: the record's length lies", RosterTailOf, E, {0, 1, 1, 48, 'a', 0, 0, 0, 0, 0}, "record"},
-            {"row tail: a record of tag 2", RosterTailOf, E, Tail(3, Record(2, 2, 0, 0), 1), "record"},
+            {"row tail: a server skin with no id", RosterTailOf, E, Tail(3, Record(2, 2, 0, 0), 1), "record"},
+            {"row tail: an own file", RosterTailOf, E, Tail(3, Record(2, 3, 0, 0), 1), nullptr},
             {"row tail: empty", RosterTailOf, E, {}, "size"},
             {"row tail: an unknown prefs bit", RosterTailOf, E, Tail(3, Record(2, 0, 0, 0), 0x08), "unknown bits"},
             {"row tail: the hide-name bit", RosterTailOf, E, Tail(3, Record(2, 0, 0, 0), 0x02), "unknown bits"},
@@ -183,6 +207,8 @@ bool RunSelftest() {
             {"judge: a shipped skin", Record(2, 0, 0, 0), SkinVerdict::Good, 3, {2, 0, ""}},
             {"judge: a pak", Named(2, "hl_einstein_v1sc"), SkinVerdict::Good, 19, {2, 1, "hl_einstein_v1sc"}},
             {"judge: a number this build does not know", Record(250, 0, 0, 0), SkinVerdict::Good, 3, {250, 0, ""}},
+            {"judge: a server skin", Record(2, 2, 32, 32), SkinVerdict::Good, 35, {2, 2, std::string(32, 'a')}},
+            {"judge: an own file", Record(2, 3, 0, 0), SkinVerdict::Good, 3, {2, 3, ""}},
             {"judge: no skin name", Named(2, "a b"), SkinVerdict::FalseContent, 6, {}},
             {"judge: a path", Named(2, "../x"), SkinVerdict::FalseContent, 7, {}},
             {"judge: a shipped name as a pak's", Named(2, "walter_v1sc"), SkinVerdict::FalseContent, 14, {}},
@@ -190,6 +216,8 @@ bool RunSelftest() {
             {"judge: a skin file's name as a pak's", Named(2, "file-0123456789abcdef0123456789abcdef01234567"),
              SkinVerdict::FalseContent, 48, {}},
             {"judge: a skin file's name in capitals", Named(2, "FILE-0123456789ABCDEF0123456789ABCDEF01234567"),
+             SkinVerdict::FalseContent, 48, {}},
+            {"judge: a server skin's body name as a pak's", Named(2, "host-0123456789abcdef0123456789abcdef01234567"),
              SkinVerdict::FalseContent, 48, {}},
             {"judge: a false layout", Record(0, 1, 3, 3), SkinVerdict::FalseLayout, 0, {}},
             {"judge: nothing", {}, SkinVerdict::FalseLayout, 0, {}},
@@ -206,7 +234,8 @@ bool RunSelftest() {
         // The writer and the reader, there and back: every shipped number, a pak with the longest value, and tag 0 with
         // a value of its own, which is not written.
         int there = 0;
-        std::vector<coop::net::SkinRecord> records = {{}, {1, 1, std::string(48, 'a')}, {200, 1, "a"}};
+        std::vector<coop::net::SkinRecord> records = {
+            {}, {1, 1, std::string(48, 'a')}, {200, 1, "a"}, {1, 2, std::string(32, '\x01')}, {1, 3, ""}};
         for (const coop::skins::ShippedSkin& s : coop::skins::ShippedSkins()) records.push_back({s.number, 0, ""});
         for (const coop::net::SkinRecord& r : records) {
             Bytes b;
@@ -220,8 +249,9 @@ bool RunSelftest() {
         coop::net::AppendSkinRecord(unwritten, {2, 0, "x"});
         if (unwritten == Bytes{2, 0, 0}) ++pass;
         else if (!firstFail) firstFail = "a value with tag 0 is not written";
-        const int total = static_cast<int>(cases.size() + judged.size() + records.size()) + 1;
+        int total = static_cast<int>(cases.size() + judged.size() + records.size()) + 1;
         pass += there;
+        pass += AsTakenCases(firstFail, total);
         verdict = firstFail == nullptr;
         if (verdict) UE_LOGI("player_prefs_wire selftest: %d/%d PASS", pass, total);
         else UE_LOGE("player_prefs_wire selftest FAIL: %s (%d of %d passed)", firstFail, pass, total);

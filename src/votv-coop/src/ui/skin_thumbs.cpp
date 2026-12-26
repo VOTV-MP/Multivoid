@@ -106,7 +106,7 @@ bool FileHasBytes(const std::wstring& path) {
 // A skin file still being made: its picture waits, and the others are taken meanwhile.
 bool Making(const std::string& name) {
     if (coop::dev::own_skin_red::Is(coop::dev::own_skin_red::Arm::Baker)) return false;  // [dev] nothing is passed over
-    return coop::skins::IsFileSkin(name) && coop::client_model::CanWear(name) == coop::client_model::Wearable::Making;
+    return coop::skins::IsBuiltSkin(name) && coop::client_model::CanWear(name) == coop::client_model::Wearable::Making;
 }
 
 // The first queued skin whose picture can be taken now, -1 for none. A file skin is asked of the maker only while the
@@ -115,7 +115,7 @@ int NextMade() {
     for (size_t i = 0; i < g_entries.size(); ++i) {
         const Entry& e = g_entries[i];
         if (e.state != State::Queued) continue;
-        if (coop::skins::IsFileSkin(e.name) && coop::skin_file::maker::Busy()) continue;
+        if (coop::skins::IsBuiltSkin(e.name) && coop::skin_file::maker::Busy()) continue;
         if (!Making(e.name)) return static_cast<int>(i);
     }
     return -1;
@@ -198,7 +198,7 @@ void Request(const std::vector<std::string>& names) {
         Entry* e = Find(name);
         // A skin already known under this stamp: no file is touched. A file skin's path never changes, so its failed
         // picture is asked again here, once its skin may have been made.
-        if (e && e->path == path && !(e->state == State::Failed && coop::skins::IsFileSkin(name))) continue;
+        if (e && e->path == path && !(e->state == State::Failed && coop::skins::IsBuiltSkin(name))) continue;
         if (!dirMade) {
             std::error_code ec;
             fs::create_directories(dir, ec);

@@ -12,6 +12,7 @@
 #include "ue_wrap/core/log.h"
 #include "coop/content_policy/offer_prompt.h"
 #include "l10n/l10n.h"
+#include "l10n/mark.h"
 
 #include <array>
 #include <chrono>
@@ -200,21 +201,34 @@ void SayRow(const char* text) {
     coop::hint_feed::Say(text, coop::hint_feed::Kind::Content, style);
 }
 
+// The line that tells of files of one kind alone, for one file and for more, in Kind order.
+struct AddedText {
+    const char* one;
+    const char* many;
+};
+constexpr AddedText kAddedText[] = {
+    {L10N_MARK("The host added a custom picture. Download it: pause menu > Players > Custom content"),
+     L10N_MARK("The host added %d custom pictures. Download them: pause menu > Players > Custom content")},
+    {L10N_MARK("The host added a 3D printer model. Download it: pause menu > Players > Custom content"),
+     L10N_MARK("The host added %d 3D printer models. Download them: pause menu > Players > Custom content")},
+    {L10N_MARK("The host added a player skin. Download it: pause menu > Players > Custom content"),
+     L10N_MARK("The host added %d player skins. Download them: pause menu > Players > Custom content")},
+};
+static_assert(sizeof(kAddedText) / sizeof(kAddedText[0]) == kKindCount, "every content kind needs its line");
+
 // The one line that tells what the host added, by the kinds and their number.
 void SayAdded(const PerKind& files) {
-    static_assert(kKindCount == 2, "a new content kind needs its line here");
-    const uint32_t pictures = files[static_cast<size_t>(Kind::Pictures)];
-    const uint32_t models = files[static_cast<size_t>(Kind::Models)];
-    const uint32_t count = pictures + models;
-    const char* text = nullptr;
-    if (pictures != 0 && models != 0)
-        text = l10n::T("The host added %d custom files. Download them: pause menu > Players > Custom content");
-    else if (models != 0)
-        text = count == 1 ? l10n::T("The host added a 3D printer model. Download it: pause menu > Players > Custom content")
-                          : l10n::T("The host added %d 3D printer models. Download them: pause menu > Players > Custom content");
-    else
-        text = count == 1 ? l10n::T("The host added a custom picture. Download it: pause menu > Players > Custom content")
-                          : l10n::T("The host added %d custom pictures. Download them: pause menu > Players > Custom content");
+    uint32_t count = 0;
+    size_t kinds = 0, only = 0;
+    for (size_t i = 0; i < kKindCount; ++i) {
+        if (files[i] == 0) continue;
+        count += files[i];
+        only = i;
+        ++kinds;
+    }
+    const char* const text =
+        kinds > 1 ? l10n::T("The host added %d custom files. Download them: pause menu > Players > Custom content")
+                  : l10n::T(count == 1 ? kAddedText[only].one : kAddedText[only].many);
     char line[256];
     if (count == 1) SayRow(text);
     else if (l10n::Fmt(line, sizeof(line), text, static_cast<int>(count)) >= 0) SayRow(line);
@@ -282,7 +296,8 @@ void RegisterBook(const Book& book) {
 }
 
 Counts ReadCounts() { return Counts{g_machine.chanceSpent, g_armed, g_lines, g_modelsTold, g_machine.gather.Count(),
-                  g_book.named ? g_book.named(Kind::Models) : 0, g_book.named ? g_book.named(Kind::Pictures) : 0}; }
+                  g_book.named ? g_book.named(Kind::Models) : 0, g_book.named ? g_book.named(Kind::Pictures) : 0,
+                  g_book.named ? g_book.named(Kind::Skins) : 0}; }
 Listing List(Kind kind) { return g_book.list ? g_book.list(kind) : Listing{}; }
 uint32_t Mark() { return g_book.mark ? g_book.mark() : 0; }
 void Answered(Kind kind, bool yes, uint32_t upTo) {

@@ -36,7 +36,7 @@ bool Before(const Entry& a, const Entry& b) {
 
 bool Same(const Entry& a, const Entry& b) {
     return a.slot == b.slot && a.playerNo == b.playerNo && a.nick == b.nick && a.worn == b.worn && a.shown == b.shown &&
-           a.notHere == b.notHere && a.color == b.color &&
+           a.wornTitle == b.wornTitle && a.notHere == b.notHere && a.color == b.color &&
            a.ping == b.ping && a.link == b.link && a.isHost == b.isHost && a.isLocal == b.isLocal &&
            a.worldReady == b.worldReady && a.talking == b.talking && a.whispering == b.whispering &&
            a.micMuted == b.micMuted && a.micMissing == b.micMissing && a.voiceDisabled == b.voiceDisabled &&
@@ -80,14 +80,17 @@ bool Moderator(int slot, unsigned short playerNo) {
 void TakeShown(Entry& e) {
     if (e.isLocal) {
         const coop::net::SkinRecord& record = coop::local_body::LocalSkinRecord();
-        const std::string& pick = coop::local_body::LocalSkinName();  // a skin file's record names its backup alone
-        e.worn = coop::skins::IsFileSkin(pick) ? pick : coop::net::WornName(record, &coop::skins::BackupName);
+        const std::string& pick = coop::local_body::LocalSkinName();  // a skin file's record does not name it
+        e.worn = coop::skins::IsFileSkin(pick)
+                     ? pick
+                     : coop::net::WornName(record, &coop::skins::BackupName, &coop::skins::HostSkinName);
         e.shown = coop::local_body::BodySkin();
         e.notHere = record.tag == 1 && e.shown != record.value;
         return;
     }
     const coop::skin_shown::State& s = coop::skin_shown::Of(e.slot);
     e.worn = s.worn;
+    e.wornTitle = s.title;
     e.shown = s.shown;
     e.notHere = s.notHere;
 }

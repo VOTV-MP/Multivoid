@@ -321,7 +321,7 @@ void SkinsEnd() {
     if (void* const pc = Controller()) E::SetLockedFov(pc, 0.f);
     coop::roster_ledger::SetRecord(kSlot, g_record);
     if (coop::RemotePlayer* const rp = Guest()) {
-        const std::string own = coop::net::WornName(g_record, &coop::skins::BackupName);
+        const std::string own = coop::net::WornName(g_record, &coop::skins::BackupName, &coop::skins::HostSkinName);
         rp->ApplySkin(own.empty() ? std::string(coop::skins::kNativeSkinName) : own);
     }
 }

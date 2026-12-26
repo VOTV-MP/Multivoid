@@ -47,9 +47,8 @@
 #include "coop/props/save_identity_bind.h"  // BindUnboundReCreates: re-bind on re-seed
 #include "coop/save/save_transfer.h"
 #include "coop/content_fetch/content_fetch.h"
+#include "coop/content_policy/content_lanes.h"
 #include "coop/content_policy/host_list.h"
-#include "coop/custom_picture/custom_picture.h"
-#include "coop/printer_model/printer_model.h"
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/session/subsystems.h"
 
@@ -416,8 +415,7 @@ void Tick(coop::net::Session& session) {
     if (session.role() == coop::net::Role::Host) coop::save_transfer::TickHost();
     session.TickBulk();  // the bulk transfer: closed connections, the receiver's streams, the sender's pump
     coop::object_content::Tick();  // the picture lane: strikes, armed writes, the host's fan-out and send sets, a client's held copies
-    coop::custom_picture::Tick();  // the custom pictures: the gate's repaints, the host's encodes
-    coop::printer_model::Tick(session);  // the printer's models: the worker's results, the rows still to send
+    coop::content_policy::content_lanes::Tick(session);  // the custom content kinds: repaints, worker results, rows to send
     coop::content_fetch::Tick();  // the files asked for by hash: the asks, the host's streams, one product landing
     coop::content_policy::host_list::Tick(session);  // host: a joiner owed the word that every file is announced
     coop::net::fake_link_steps::Tick();  // the fake-link steps that came due

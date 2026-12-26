@@ -110,7 +110,7 @@ void ArmHost(coop::net::Session* s, Arm a) {
     g_armAt = Clock::now();
     g_step = Step::WaitSentinel;
     UE_LOGI("[HOSTILE-DRILL] %s armed on slot %d (plate %s, skin '%s', colour %06x)", ArmName(a), g_slot,
-            g_plateAtArm ? "visible" : "hidden", coop::net::WornName(g_skinAtArm, &coop::skins::BackupName).c_str(),
+            g_plateAtArm ? "visible" : "hidden", coop::net::WornName(g_skinAtArm, &coop::skins::BackupName, &coop::skins::HostSkinName).c_str(),
             static_cast<unsigned>(g_colorAtArm));
 }
 

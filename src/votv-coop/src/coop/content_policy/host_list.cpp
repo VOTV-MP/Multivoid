@@ -31,6 +31,10 @@ void Owe(int slot) {
     if (slot > 0 && slot < static_cast<int>(coop::players::kMaxPeers)) g_owed |= 1u << slot;
 }
 
+bool Owes(int slot) {
+    return slot > 0 && slot < static_cast<int>(coop::players::kMaxPeers) && (g_owed & (1u << slot)) != 0;
+}
+
 void Tick(coop::net::Session& session) {
     if (g_owed == 0 || !AllKindsAnnounced()) return;
     for (int slot = 1; slot < static_cast<int>(coop::players::kMaxPeers); ++slot) {

@@ -1,6 +1,7 @@
 // coop/dev/own_skin_drill_detail.h -- [dev] what the own skin drill's files share: its fixtures and the checks every arm
-// takes. A private header of coop/dev/own_skin_drill*.cpp. The waits run on the drill thread and end on an event; their
-// bounds only say INVALID. A verdict is coop/dev/drill_turns'.
+// takes. A private header of coop/dev/own_skin_drill*.cpp; the server skin drill takes its files and body checks from it
+// too. The waits run on the drill thread and end on an event; their bounds only say INVALID. A verdict is
+// coop/dev/drill_turns'.
 
 #pragma once
 
@@ -16,6 +17,8 @@ inline constexpr int kLoads = 15;                      // the menu arm's fixture
 
 // own_skin_dir/<from> copied into the skins folder under the drill's name for `as`. False, and said, when it cannot be.
 bool Put(const std::string& from, const std::string& as);
+// Put, with the file marked as an adult one, which a host gives out to nobody.
+bool PutAdult(const std::string& from, const std::string& as);
 bool PutFolder(const std::string& from);   // every .mvskin of own_skin_dir/<from>, under its own name
 void Delete(const std::string& as);        // one of the drill's files taken out
 void TakeOut();                            // every file of the drill's, this run's and an earlier one's

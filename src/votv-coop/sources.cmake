@@ -9,8 +9,9 @@
 # own (sources_dev.cmake), as are the native UI screens (sources_ui.cmake), the cheat tools
 # (sources_cheats.cmake), the props lanes (sources_props.cmake), the world lanes (sources_world.cmake), the items
 # lanes (sources_items.cmake), the object-content lane (sources_object_content.cmake), the commands with their
-# rights and moderation (sources_commands.cmake), the shot mechanism (sources_shots.cmake) and the printer model
-# (sources_printer_model.cmake), appended at the end. The net library's units are a list of their own too
+# rights and moderation (sources_commands.cmake), the shot mechanism (sources_shots.cmake), the printer model
+# (sources_printer_model.cmake) and the server's skins (sources_server_skins.cmake), appended at the end. The net
+# library's units are a list of their own too
 # (sources_net.cmake), included last and appended to nothing.
 # The src/ue_wrap/ lines are two lists in sources_ue_wrap.cmake, expanded in place.
 
@@ -373,6 +374,7 @@ set(VOTVCOOP_SOURCES
     src/coop/custom_picture/custom_picture_rows.cpp
     src/coop/custom_picture/custom_picture_store.cpp
     src/coop/custom_picture/custom_picture_uses.cpp
+    src/coop/content_policy/content_lanes.cpp
     src/coop/content_policy/host_list.cpp
     src/coop/content_policy/host_offer.cpp
     src/coop/content_policy/offer.cpp
@@ -732,5 +734,7 @@ list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SHOTS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_saves.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_printer_model.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_PRINTER_MODEL_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_server_skins.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SERVER_SKINS_SOURCES})
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_net.cmake)

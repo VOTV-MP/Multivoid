@@ -68,6 +68,11 @@ void Prime();
 // string; `slot` is the sender (the host is slot 0). Game thread.
 void NoteRefusal(uint8_t slot, const char* why);
 
+// CLIENT: one row of the host's picture table (PictureId), its way and length checked (custom_picture_rows). The row's
+// own rules (list, name, size, the table's cap and the id's first 8 bytes) are judged there; a row that breaks one is
+// refused, tallied.
+void OnPictureId(const coop::net::PictureIdPayload& p);
+
 // ---- custom_picture_names (a piece's name) and custom_picture_rows read each other through these ----
 // A name held for a copy not bound yet (a state of the picture name family, held by prop_act_state) names a row of its id in any
 // list: those ids join `into`, read through prop_act_state::ForEachHeld.

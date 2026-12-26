@@ -133,7 +133,7 @@ void Tick() {
         want = g_pendingSkin;
     }
     // A skin file being made waits: nothing is put on and nothing latched, so it goes on once it is made.
-    if (!want.empty() && want != g_appliedSkin && coop::skins::IsFileSkin(want) &&
+    if (!want.empty() && want != g_appliedSkin && coop::skins::IsBuiltSkin(want) &&
         CM::CanWear(want) == CM::Wearable::Making) {
         g_why = "the skin is being made";
         want.clear();

@@ -75,7 +75,9 @@ std::vector<uint8_t> BuildNickColorChangePayload(uint8_t slot, uint32_t packed) 
 namespace {
 
 // The name a record says its player wears.
-std::string Worn(const net::SkinRecord& record) { return net::WornName(record, &coop::skins::BackupName); }
+std::string Worn(const net::SkinRecord& record) {
+    return net::WornName(record, &coop::skins::BackupName, &coop::skins::HostSkinName);
+}
 
 // The "<nick> changed skin to <skin>" line: something a PEER did. Said when the worn name changed; a new backup behind
 // the same worn name changes bodies alone. The skin is named as a player reads it (coop/player/skin_label). Whether the line
@@ -326,6 +328,7 @@ bool HandleSkinChange(net::Session& session,
                         verdict == pw::SkinVerdict::FalseLayout ? "record malformed" : "record names no skin");
         return true;
     }
+    record = pw::AsTaken(std::move(record), describedSlot);  // before it is stored or passed on
 
     if (session.role() == net::Role::Host) {
         // Forgery guard: a client may only change ITS OWN skin.

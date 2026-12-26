@@ -10,6 +10,7 @@
 #include "custom_picture_detail.h"
 
 #include "coop/content_fetch/content_fetch.h"
+#include "coop/content_policy/content_lanes.h"
 #include "coop/content_policy/host_list.h"
 #include "coop/content_policy/host_offer.h"
 #include "coop/content_policy/policy.h"
@@ -150,6 +151,36 @@ void OnPolicyChange(coop::content_policy::Kind kind) {
 
 void OnWorldReplaced() noexcept { OnWorldChange(); }
 
+// ---- the kind's lane (coop/content_policy/content_lanes) ----
+
+// Each tick: the gate's repaints, the host's picture work and the tally.
+void LaneTick(coop::net::Session&) {
+    if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldReplaced);
+    gate::Tick();
+    if (OC::detail::IsHost()) {
+        host::Tick();
+        forge::Tick();
+    }
+    g_tally.Flush(coop::net::RefusalTally::Clock::now());
+}
+
+// Host: the slot's world is ready: it is sent the picture table, a PictureId row for each picture announced.
+void LaneJoin(int slot) {
+    if (slot >= 1 && slot < coop::players::kMaxPeers) host::OnPeerWorldReady(slot);
+}
+
+// PictureId, the host's to its clients, exact length. The row's own rules are the table's.
+void LaneRow(coop::net::ReliableKind, int senderSlot, bool isClient, const void* payload, size_t len) {
+    coop::net::PictureIdPayload p{};
+    if (!isClient || len != sizeof(p)) {
+        NoteRefusal(static_cast<uint8_t>(senderSlot >= 0 && senderSlot <= UINT8_MAX ? senderSlot : 0),
+                    "a picture table row the wrong way or of the wrong length");
+        return;
+    }
+    std::memcpy(&p, payload, sizeof(p));
+    OnPictureId(p);
+}
+
 }  // namespace
 
 void Install() {
@@ -167,16 +198,12 @@ void Install() {
     coop::content_policy::host_offer::RegisterHostOffer(coop::content_policy::Kind::Pictures, &host::HasOffer);
     coop::content_policy::host_list::Register(coop::content_policy::Kind::Pictures, &host::AllAnnounced);
     coop::content_policy::OnChange(&OnPolicyChange);
-}
-
-void Tick() {
-    if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldReplaced);
-    gate::Tick();
-    if (OC::detail::IsHost()) {
-        host::Tick();
-        forge::Tick();
-    }
-    g_tally.Flush(coop::net::RefusalTally::Clock::now());
+    coop::content_policy::content_lanes::Lane lane;
+    lane.tick = &LaneTick;
+    lane.sendJoin = &LaneJoin;
+    lane.rowKind = coop::net::ReliableKind::PictureId;
+    lane.onRow = &LaneRow;
+    coop::content_policy::content_lanes::Register(coop::content_policy::Kind::Pictures, lane);
 }
 
 void NoteRefusal(uint8_t slot, const char* why) {
@@ -190,14 +217,6 @@ void OnWorldChange() {
     host::Clear();
     forge::Clear();
     gate::OnWorldChange();
-}
-
-void NoteWireRefusal(int senderSlot, const char* why) {
-    NoteRefusal(static_cast<uint8_t>(senderSlot >= 0 && senderSlot <= UINT8_MAX ? senderSlot : 0), why);
-}
-
-void OnPeerWorldReady(int slot) {
-    if (slot >= 1 && slot < coop::players::kMaxPeers) host::OnPeerWorldReady(slot);
 }
 
 // ---- the boot selftest: the check on a picture the host's own encoder made ----

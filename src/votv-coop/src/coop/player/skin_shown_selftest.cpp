@@ -41,6 +41,14 @@ bool RunSelftest() {
         shows(pak, Verdict::No, "kerfur_maid", true, "a pak not here shows the backup");
         shows(pak, Verdict::No, "dr_kel", true, "a backup that is not here either gives the stock body", false);
         shows(shipped, Verdict::None, "dr_kel", false, "a shipped skin that is not here gives the stock body", false);
+        const coop::net::SkinRecord served{6, 2, std::string(32, '\x07')}, own{6, 3, ""};
+        const char* const body = "host-0707070707070707070707070707070707070707";
+        shows(served, Verdict::None, "kerfur_maid", false, "a server's skin not there yet shows the backup");
+        shows(served, Verdict::Yes, body, false, "a server's skin that is made shows");
+        shows(served, Verdict::No, "kerfur_maid", true, "a server's skin that cannot be had shows the backup");
+        for (const Verdict v : {Verdict::None, Verdict::Yes, Verdict::No})
+            shows(own, v, "kerfur_maid", false, "a file of their own shows the backup, verdict " +
+                                                    std::to_string(static_cast<int>(v)));
 
         AskedNames first;
         bool room = true;

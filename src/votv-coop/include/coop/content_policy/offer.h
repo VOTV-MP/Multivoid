@@ -6,8 +6,8 @@
 // `ask`, when a kind this host has no answer for has a file named. It lists what the host names then, and a yes to it
 // covers those files alone unless it came with Remember. No window opens in play for a file named afterwards: a line of the
 // game's hint feed (Kind::Content) names the Players page's button, which shows the window again with what the host names
-// now. A file no window has listed and no line has told gets one, a picture or a model; those named close together share
-// it, with their number (Machine). A kind answered No, or yes with Remember, gets none. Minecraft's server resource pack
+// now. A file of any kind that no window has listed and no line has told gets one; those named close together share it,
+// with their number (Machine). A kind answered No, or yes with Remember, gets none. Minecraft's server resource pack
 // is the precedent for the prompt after joining.
 //
 // THREAD: the game thread (the dialog's click too: SubmitAnswer posts the answer as a game-thread task).
@@ -123,6 +123,7 @@ struct Counts {
     uint32_t gathered = 0;     // the files a line is about to tell
     uint32_t modelsNamed = 0;  // the models the host names now
     uint32_t picturesNamed = 0;  // and the pictures
+    uint32_t skinsNamed = 0;     // and the player skins
 };
 Counts ReadCounts();
 

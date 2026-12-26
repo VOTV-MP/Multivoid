@@ -40,9 +40,12 @@ constexpr const char* kStarterSkins[] = {
     "walter_v1sc", "sci_v1sc", "rvi_scientist_v1sc", "luther_v1sc",
 };
 
-// The form of a skin file's name: this, then this many hex digits of the file's id.
+// The form of a skin file's name: this, then this many hex digits of the file's id. A server's skin on another player
+// has the second prefix, of the same length.
 constexpr const char kFilePrefix[] = "file-";
+constexpr const char kHostPrefix[] = "host-";
 constexpr size_t kFilePrefixLen = sizeof(kFilePrefix) - 1;
+static_assert(sizeof(kHostPrefix) == sizeof(kFilePrefix), "the two prefixes share one length");
 constexpr size_t kFileHexLen = 40;
 
 // The shipped skins, by number. APPEND ONLY: a number never moves and is never reused.
@@ -196,8 +199,8 @@ bool ReadPakSkins(std::vector<SkinEntry>& out) {
             why = "its package name is not a skin name ([A-Za-z0-9_-], up to 48 characters)";
         else if (SameName(name, kNativeSkinName) || BuiltinSkinPath(name))
             why = "it carries the name of one of the game's own skins";
-        else if (IsFileSkin(name))
-            why = "its name is the form of a player's own skin file";
+        else if (IsBuiltSkin(name))
+            why = "its name is the form of a skin file's";
         else if (m.count > 1)
             why = "its package holds more than one skeletal mesh";
         else if (std::none_of(textures.begin(), textures.end(), [&](const std::wstring& t) {
@@ -244,8 +247,11 @@ const char* ShippedName(uint8_t number) {
     return nullptr;
 }
 
-bool IsFileSkin(const std::string& name) {
-    if (name.size() != kFilePrefixLen + kFileHexLen || ::_strnicmp(name.c_str(), kFilePrefix, kFilePrefixLen) != 0)
+namespace {
+
+// `prefix` and 40 hex digits, in any case.
+bool HasIdForm(const std::string& name, const char* prefix) {
+    if (name.size() != kFilePrefixLen + kFileHexLen || ::_strnicmp(name.c_str(), prefix, kFilePrefixLen) != 0)
         return false;
     for (size_t i = kFilePrefixLen; i < name.size(); ++i) {
         const char c = name[i];
@@ -254,15 +260,23 @@ bool IsFileSkin(const std::string& name) {
     return true;
 }
 
-std::string FileSkinName(std::span<const uint8_t> id) {
+std::string IdName(const char* prefix, std::span<const uint8_t> id) {
     static const char kDigits[] = "0123456789abcdef";
-    std::string out = kFilePrefix;
+    std::string out = prefix;
     for (size_t i = 0; i < kFileHexLen / 2 && i < id.size(); ++i) {
         out.push_back(kDigits[id[i] >> 4]);
         out.push_back(kDigits[id[i] & 0xF]);
     }
     return out;
 }
+
+}  // namespace
+
+bool IsFileSkin(const std::string& name) { return HasIdForm(name, kFilePrefix); }
+std::string FileSkinName(std::span<const uint8_t> id) { return IdName(kFilePrefix, id); }
+bool IsHostSkin(const std::string& name) { return HasIdForm(name, kHostPrefix); }
+std::string HostSkinName(std::span<const uint8_t> id) { return IdName(kHostPrefix, id); }
+bool IsBuiltSkin(const std::string& name) { return IsFileSkin(name) || IsHostSkin(name); }
 
 bool OthersMayLack(const std::string& pick) { return !pick.empty() && ShippedNumber(pick) == 0; }
 
@@ -271,13 +285,16 @@ const char* BackupName(uint8_t number) {
     return name ? name : kNativeSkinName;
 }
 
-coop::net::SkinRecord RecordOf(const std::string& pick, const std::string& backup) {
+coop::net::SkinRecord RecordOf(const std::string& pick, const std::string& backup, const std::string& serverId) {
     if (pick.empty()) return {};
     if (const uint8_t number = ShippedNumber(pick)) return {number, 0, {}};
     const uint8_t shipped = ShippedNumber(backup);
     const uint8_t number = shipped ? shipped : ShippedNumber(kNativeSkinName);
-    if (IsFileSkin(pick) && !coop::dev::own_skin_red::Is(coop::dev::own_skin_red::Arm::Name)) return {number, 0, {}};
-    return {number, 1, pick};
+    if (IsFileSkin(pick) && !coop::dev::own_skin_red::Is(coop::dev::own_skin_red::Arm::Name)) {
+        if (serverId.size() == coop::net::kSkinIdBytes) return {number, coop::net::kSkinTagServer, serverId};
+        return {number, coop::net::kSkinTagOwn, {}};
+    }
+    return {number, coop::net::kSkinTagPak, pick};
 }
 
 std::string BackupFrom(const std::string& stored, const std::string& pick) {

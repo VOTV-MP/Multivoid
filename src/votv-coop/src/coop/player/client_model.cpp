@@ -92,6 +92,11 @@ void* ResolveCached(std::map<std::string, CachedAsset>& cache, const std::string
     return c.ptr;
 }
 
+// A skin made of a skin file: this player's own, or the one the server gives out.
+coop::file_skins::Answer AskBuilt(const std::string& name) {
+    return coop::skins::IsHostSkin(name) ? coop::file_skins::AskServer(name) : coop::file_skins::Ask(name);
+}
+
 }  // namespace
 
 bool IsNativeSkin(const std::string& name) {
@@ -100,7 +105,7 @@ bool IsNativeSkin(const std::string& name) {
 }
 
 void* GetSkinMesh(const std::string& name) {
-    if (coop::skins::IsFileSkin(name)) return coop::file_skins::Ask(name).mesh;
+    if (coop::skins::IsBuiltSkin(name)) return AskBuilt(name).mesh;
     // A name the installed list does not hold is refused before any load: no cache row, no path built.
     if (IsNativeSkin(name) || !coop::skins::FindEntry(name)) return nullptr;
     // Builtin kerfur skins are the game's own kerfurOmegaV1_Skeleton bodies (no pak; materials ship with the mesh).
@@ -108,7 +113,7 @@ void* GetSkinMesh(const std::string& name) {
 }
 
 void* GetSkinTexture(const std::string& name) {
-    if (coop::skins::IsFileSkin(name)) return coop::file_skins::Ask(name).texture;
+    if (coop::skins::IsBuiltSkin(name)) return AskBuilt(name).texture;
     if (IsNativeSkin(name) || !coop::skins::FindEntry(name)) return nullptr;
     if (coop::skins::BuiltinSkinPath(name)) return nullptr;  // builtins carry their own materials
     return ResolveCached(g_texCache, name, &TexturePathOf, "texture");
@@ -117,7 +122,7 @@ void* GetSkinTexture(const std::string& name) {
 Wearable CanWear(const std::string& name) {
     // Ships with the game: no pak to be missing.
     if (IsNativeSkin(name) || coop::skins::BuiltinSkinPath(name)) return Wearable::Yes;
-    if (coop::skins::IsFileSkin(name)) return coop::file_skins::Ask(name).state;
+    if (coop::skins::IsBuiltSkin(name)) return AskBuilt(name).state;
     // THE ATOMIC PAIR the apply insists on -- see ApplySkinToBody: a pak skin's mesh without
     // its atlas renders in the kel material, so the apply defers, and a gate that stopped at
     // the mesh would promise something the apply refuses.
@@ -186,7 +191,7 @@ bool ApplySkinToBody(void* mainPlayerActor, const std::string& name, void* nativ
     // over the builtin's material.
     int bound = 0;
     void* tex = GetSkinTexture(name);
-    const bool file = coop::skins::IsFileSkin(name);
+    const bool file = coop::skins::IsBuiltSkin(name);
     for (void* comp : comps) {
         if (!comp) continue;
         if (tex) {

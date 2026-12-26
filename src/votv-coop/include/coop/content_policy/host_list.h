@@ -21,6 +21,8 @@ void Register(Kind kind, AllAnnouncedFn allAnnounced);   // boot
 
 // The join has sent this slot the rows of every kind.
 void Owe(int slot);
+// [dev] Whether the slot is owed the word still: a drill lets its hold go on it.
+bool Owes(int slot);
 // Each tick: the owed slots are told once every kind has announced all, and a message that cannot leave is tried again.
 void Tick(coop::net::Session& session);
 void OnPeerLeft(int slot);
