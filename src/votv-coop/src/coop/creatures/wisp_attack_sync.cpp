@@ -121,17 +121,6 @@ int UniformPick(int n) {
     return d(rng);
 }
 
-// The NPC-victim death-watch, game thread only. A wisp kills a kerfur or hound through the
-// NPC's own damage and death chain, which self-destroys through a virtual call invisible to
-// ProcessEvent, so the NPC destroy observer never fires and the mirror would survive as a
-// ghost on clients. When a wisp closes on a tracked NPC target its eid is enrolled here; the
-// discharge polls liveness and, on death, runs the idempotent NPC destroy body, so the mirror
-// despawns. Keyed by victim eid; the actor and index snapshot plus an identity re-check guard
-// against pointer recycling.
-struct NpcWatch { void* actor; int32_t idx; uint64_t deadlineMs; };
-std::unordered_map<uint32_t, NpcWatch> g_npcKillWatch;
-constexpr uint64_t kNpcWatchWindowMs = 6000;  // watch a closed-on NPC for death up to 6s, else drop
-
 uint64_t NowMs() {
     using namespace std::chrono;
     return static_cast<uint64_t>(
@@ -165,8 +154,7 @@ sg::Verdict OnAddPlayerDamagePre(const sg::Call& call) {
         static_cast<uint8_t*>(call.locals) + sSourceOff);
     if (!source || g_falseGrabWisps.count(source) == 0) return sg::Verdict::Run;
     // The set holds raw pointers rebuilt once a tick, so a freed wisp's address could be reused
-    // by an unrelated actor before the next rebuild. One class compare closes that window; the
-    // NPC death watch in this file carries the same guard for the same reason.
+    // by an unrelated actor before the next rebuild. One class compare closes that window.
     if (!ue_wrap::wisp::IsKillerWisp(source)) return sg::Verdict::Run;
     return sg::Verdict::Cancel;
 }
@@ -249,44 +237,6 @@ void DischargePendingDestroys() {
             UE_LOGI("wisp_attack: despawned host wisp eid=%u after tear (breaks the re-grab loop)", eid);
         }
         g_pendingDestroy.erase(g_pendingDestroy.begin() + i);
-    }
-}
-
-// Enrol (or refresh) a wisp-targeted NPC for the death-watch. Snapshot the actor and its
-// internal index, so a later death is detectable even after the pointer is collected.
-void EnrollNpcKillWatch(uint32_t npcEid, void* npcActor) {
-    const uint64_t deadline = NowMs() + kNpcWatchWindowMs;
-    auto it = g_npcKillWatch.find(npcEid);
-    if (it != g_npcKillWatch.end()) { it->second.deadlineMs = deadline; return; }  // refresh window
-    g_npcKillWatch[npcEid] = NpcWatch{npcActor, R::InternalIndexOf(npcActor), deadline};
-    UE_LOGI("wisp_attack: watching NPC eid=%u (a wisp closed on it) for a wisp-kill death", npcEid);
-}
-
-// Poll the watched NPCs; mirror the death of any that died (the self-destroy the observer
-// cannot see), and drop survivors at their deadline.
-void DischargeNpcKillWatch() {
-    if (g_npcKillWatch.empty()) return;
-    const uint64_t now = NowMs();
-    for (auto it = g_npcKillWatch.begin(); it != g_npcKillWatch.end();) {
-        const uint32_t eid = it->first;
-        NpcWatch& w = it->second;
-        // The identity re-check: the map must still bind this actor to this eid. If it does not,
-        // the element was already drained (a visible destroy beat us, or the eid recycled), so drop
-        // the watch. The lookup uses the actor as a key only.
-        if (static_cast<uint32_t>(coop::npc_sync::GetNpcIdForActor(w.actor)) != eid) {
-            it = g_npcKillWatch.erase(it);
-            continue;
-        }
-        if (R::IsLiveByIndex(w.actor, w.idx)) {
-            if (now >= w.deadlineMs) { it = g_npcKillWatch.erase(it); continue; }  // survived the window
-            ++it;
-            continue;  // still alive -- keep watching
-        }
-        // Dead and still mapped to our eid: the wisp killed it. Broadcast the destroy.
-        coop::npc_sync::SyncDestroyedNpcActor(w.actor);
-        UE_LOGI("wisp_attack: NPC victim eid=%u died (wisp kill, BP-internal self-destroy) -- "
-                "mirrored EntityDestroy so the kerfur/fossilhound mirror despawns", eid);
-        it = g_npcKillWatch.erase(it);
     }
 }
 
@@ -400,24 +350,15 @@ void Tick() {
         // hound, but only grabs and kills player 0, the host; the missing effect is synthesised
         // against the real victim.
         const bool isPuppet = victim && reg.IsPuppet(victim);
-        const uint32_t npcVictimEid =
-            (victim && !isPuppet && !reg.IsLocal(victim))
-                ? static_cast<uint32_t>(coop::npc_sync::GetNpcIdForActor(victim))
-                : static_cast<uint32_t>(coop::element::kInvalidId);
-        const bool isNpcVictim = npcVictimEid != static_cast<uint32_t>(coop::element::kInvalidId);
 
         // The wisp is in lethal range of its victim, the blueprint's grab radius, evaluated against
         // the actual victim rather than the host's pawn. The liveness check is required before the
         // dereference: the blueprint does not null its target the frame the target dies, so a
-        // dead-but-referenced pointer would fault in the range or enrol reads (the classification
-        // above is map-key-only). The liveness primitive is SEH-firewalled, safe on a freed
+        // dead-but-referenced pointer would fault in the range reads (the classification above is
+        // map-key-only). The liveness primitive is SEH-firewalled, safe on a freed
         // pointer.
         const bool inRange = victim && R::IsLive(victim) && !st.harmless &&
                              ue_wrap::wisp::InGrabRange(actor, victim);
-
-        // An NPC victim: a wisp closing on a kerfur or hound will kill it through its own
-        // blueprint. Watch the eid, so the blueprint-internal self-destroy is mirrored.
-        if (isNpcVictim && inRange) EnrollNpcKillWatch(npcVictimEid, victim);
 
         // A puppet victim: the two-stage close (arm at the radius with line of sight, swoop, fire
         // at contact).
@@ -519,7 +460,6 @@ void Tick() {
     }
 
     DischargePendingDestroys();
-    DischargeNpcKillWatch();  // mirror any wisp-killed NPC's BP-internal self-destroy
 
     // Drop state for wisps that despawned, no longer tracked, so a recycled eid starts clean.
     for (auto it = g_aggro.begin(); it != g_aggro.end();)
@@ -547,7 +487,6 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_relayed.clear();
     g_lastNativeGrab.clear();
     if (edge == coop::subsystems::DisconnectEdge::SessionEnd) g_pendingDestroy.clear();
-    g_npcKillWatch.clear();
 }
 
 bool HoldsSlot(uint8_t slot) {

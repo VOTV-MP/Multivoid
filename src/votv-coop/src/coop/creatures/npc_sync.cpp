@@ -168,16 +168,9 @@ coop::element::ElementId GetNpcIdForActor(void* actor) {
     return it == g_actorToNpcId.end() ? coop::element::kInvalidId : it->second;
 }
 
-void SyncDestroyedNpcActor(void* actor) {
-    // The K2_DestroyActor PRE body, for destroys the PRE cannot see (a BP-internal by-name destroy,
-    // kerfurOmega.dropKerfurProp). `actor` is a map key only, never dereferenced, so a PendingKill
-    // or purged pointer is safe, and a double call no-ops on the map miss.
-    NpcDestroy_PRE(actor, nullptr, nullptr);
-}
-
 void SyncDestroyedNpcByEid(coop::element::ElementId eid, void* actorKey) {
     // The retire of a creature whose element is named: its actor's end of play, or a conversion that
-    // made no successor. Keyed by eid, unlike the by-actor variant: a same-address rebind may have
+    // made no successor. Keyed by eid: a same-address rebind may have
     // overwritten the reverse map, and keying by eid can never retire a different NPC; the map entry
     // goes only if it still maps to this eid. `actorKey` is never dereferenced.
     if (eid == coop::element::kInvalidId) return;

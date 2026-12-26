@@ -55,13 +55,7 @@ coop::element::ElementId GetNpcIdForActor(void* actor);
 // lifecycle. Mutex-guarded; game thread. A no-op for a null actor.
 void MapActorToNpcId(void* actor, coop::element::ElementId eid);
 
-// The explicit destroy sync for an NPC actor whose K2_DestroyActor the PRE observer cannot see
-// (a blueprint-internal call by name, as the kerfur's turn-off is): the PRE body exactly, the
-// reverse-map erase, the deferred drain and the destroy broadcast. The actor is a map key
-// only, never dereferenced, so a purged pointer is fine; a no-op when untracked.
-void SyncDestroyedNpcActor(void* actor);
-
-// The eid-keyed variant, for a creature whose element the caller names: its actor's end of play (a
+// The retire of a creature whose element the caller names: its actor's end of play (a
 // self-destroy the PRE never sees), or a conversion that made no successor. Keying by eid rather than
 // through the actor map means a same-address slot rebind can never retire a different NPC: the map
 // entry is erased only if it still maps to this eid. The same teardown and broadcast as the PRE; the
