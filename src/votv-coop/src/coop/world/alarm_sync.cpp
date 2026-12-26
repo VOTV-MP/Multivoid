@@ -154,7 +154,7 @@ bool g_watchRefusedSaid = false;
 
 int g_openDepth = 0;    // the watched depth of the bound trigger's call whose pre read `active`; 0 = none
 bool g_before = false;  // what that pre read
-int g_edge = -1;        // the newest change not yet sent: -1 none, 0/1 the state
+bool g_owed = false;    // the trigger changed here and no send has carried it yet
 
 // This lane's replay of the host's state is nobody's change here: no edge is kept while it runs.
 bool g_laneApplying = false;
@@ -182,7 +182,7 @@ void OnRunTriggerPost(const sg::Call& c) {
     bool now = false;
     if (!ReadActive(c.object, now) || now == g_before || g_laneApplying) return;
     namespace Drill = coop::dev::state_events_drill;
-    if (!Drill::Withholds(Drill::Lane::Alarm)) g_edge = now ? 1 : 0;
+    if (!Drill::Withholds(Drill::Lane::Alarm)) g_owed = true;
 }
 
 void Watch() {
@@ -288,29 +288,32 @@ void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s) return;
     if (!s->connected()) {
-        g_edge = -1;  // a change with nobody to tell is dropped
+        g_owed = false;  // a change with nobody to tell is dropped
         return;
     }
     ResolvePass();
     // A queued wire state (it arrived before the trigger was ready), once the trigger is bound.
     if (g_pendingApply >= 0 && Resolved() && Trigger()) Apply(g_pendingApply != 0, g_pendingSuppress);
-    if (g_edge < 0) return;
+    // What is sent is the trigger as it stands now, not as it was at the change: a state of the host's replayed here while
+    // the send was refused is newer than this copy's own change, and the old one would turn the host's alarm back.
+    bool active = false;
+    if (!g_owed || !ReadCurrent(active)) return;
     // The host's edge (its own scan or press, or a client request it applied) is the canonical broadcast fanout. A
     // client's is its own change (its scan fired ON early, its player pressed Stop; a lane replay keeps none) and
     // goes to the host, which applies it natively and broadcasts from its own watch.
     const bool host = s->role() == coop::net::Role::Host;
     coop::net::AlarmStatePayload p{};
-    p.active = static_cast<uint8_t>(g_edge);
+    p.active = active ? 1 : 0;
     if (!s->SendReliable(coop::net::ReliableKind::AlarmState, &p, sizeof(p))) {
         if (!g_refusedSaid) {
             g_refusedSaid = true;
-            UE_LOGW("alarm_sync: active=%d not taken by the send -- tried again each tick", g_edge);
+            UE_LOGW("alarm_sync: active=%d not taken by the send -- tried again each tick", p.active);
         }
         return;
     }
-    if (host) UE_LOGI("alarm_sync: host broadcast active=%d", g_edge);
-    else UE_LOGI("alarm_sync: client local transition active=%d -> host", g_edge);
-    g_edge = -1;
+    if (host) UE_LOGI("alarm_sync: host broadcast active=%d", p.active);
+    else UE_LOGI("alarm_sync: client local transition active=%d -> host", p.active);
+    g_owed = false;
     g_refusedSaid = false;
 }
 
@@ -396,7 +399,7 @@ void OnDisconnect() {
     g_triggerIdx = -1;
     g_nextTriggerSearch = {};
     g_openDepth = 0;
-    g_edge = -1;
+    g_owed = false;
     g_pendingApply = -1;
     g_pendingSuppress = false;
     g_notTakenSaid = false;
