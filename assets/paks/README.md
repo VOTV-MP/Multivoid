@@ -20,8 +20,8 @@ repak unpack -o un_<name> <name>.pak      # each source pak
 repak pack -m "../../../" --version V11 -p 0 --compression Zlib <dir> scientists.pak
 ```
 
-**Compress it.** The uncompressed pak is 5.2x larger for nothing: 14 343 848 bytes uncompressed
-against 2 776 794 with Zlib, unpack-compare byte-identical, and both peers load skins from the
+**Compress it.** The uncompressed pak is 5.2x larger for nothing: 14 338 232 bytes uncompressed
+against 2 762 849 with Zlib, unpack-compare byte-identical, and both peers load skins from the
 compressed pak. UE mounts a Zlib pak natively; nothing in the mod's code
 sees the difference.
 
