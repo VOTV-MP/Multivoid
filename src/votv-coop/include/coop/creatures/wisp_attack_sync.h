@@ -54,11 +54,11 @@ void DevSetReds(bool noAnswer, bool noWalk, bool noHold);
 bool HoldsSlot(uint8_t slot);
 
 // [dev] What the lane has done on this host, for the drills: grabs relayed to a client, wisps despawned at their
-// window's deadline, walks started, reach questions answered no, scans cancelled, and wisps ended after the host they
+// window's deadline, picks made, walks started, reach questions answered no, scans cancelled, and wisps ended after the host they
 // killed lived again. Counted for the life of the process. Game thread.
 struct Counters {
     uint32_t grabsRelayed = 0, despawns = 0;
-    uint32_t walks = 0, reachAnswers = 0, scanCancels = 0, hostEnds = 0;
+    uint32_t picks = 0, walks = 0, reachAnswers = 0, scanCancels = 0, hostEnds = 0;
 };
 Counters Read();
 

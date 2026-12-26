@@ -175,14 +175,10 @@ bool HostNotItsPrey(void* wisp) {
 // nothing is answered, but for a wisp that still holds a guest who left.
 sg::Verdict OnCanReachPre(const sg::Call& call) {
     if (!call.object || !call.locals || !HostRole() || g_redAnswer || !HostNotItsPrey(call.object)) return sg::Verdict::Run;
-    static void* sFn = nullptr;
-    static int32_t sRetOff = -1;
-    if (call.function != sFn) {
-        sFn = call.function;
-        sRetOff = R::FindParamOffset(call.function, L"ReturnValue");
-    }
-    if (sRetOff < 0) return sg::Verdict::Run;
-    *(call.locals + sRetOff) = 0;
+    static R::ParamOffset s_return(L"ReturnValue");
+    const int32_t at = call.function ? s_return.Of(call.function) : -1;
+    if (at < 0) return sg::Verdict::Run;
+    *(call.locals + at) = 0;
     if (call.result) *static_cast<uint8_t*>(call.result) = 0;
     ++g_counts.reachAnswers;
     return sg::Verdict::Cancel;
@@ -398,6 +394,7 @@ void Tick() {
                         if (cands[i].slot == g_firstPick) { at = i; g_firstPick = -1; }
                     const Cand& c = cands[at];
                     g_aggro[eid] = Aggro{c.slot, c.a, R::InternalIndexOf(c.a), actor};
+                    ++g_counts.picks;
                     haveValid = true;
                     UE_LOGI("wisp_aggro: wisp eid=%u picked victim slot=%u (%d eligible; "
                             "uniform random + sticky)", eid, c.slot, n);
