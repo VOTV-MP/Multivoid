@@ -91,17 +91,17 @@ bool Capture::Start(const CaptureConfig& cfg) {
         toneLastMs_ = NowMs();
         toneCarryMs_ = 0.0;
         toneFrames_ = 0;
+        testRecord_.clear();
+        if (!cfg.testSamples.empty()) {   // [dev] a clip is taken as a microphone is, so it needs the model
+            testRecord_.reserve((cfg.testSamples.size() + kFrameSamples - 1) / kFrameSamples);
+            LoadSuppressor(cfg.noiseSuppression);
+        }
         running_ = true;
         UE_LOGI("voice_capture: TONE mode (%d Hz synth, %d ms on %d ms off; no device)", cfg.toneHz, cfg.toneOnMs, cfg.toneOffMs);
         return true;
     }
 
-    // Loaded whatever the setting says, so that it can be turned on while the microphone is open.
-    suppress_.store(cfg.noiseSuppression, std::memory_order_relaxed);
-    const void* weights = nullptr;
-    size_t weightBytes = 0;
-    if (!EmbeddedNoiseModel(weights, weightBytes) || !suppressor_.Start(weights, weightBytes))
-        UE_LOGW("voice_capture: the noise model did not load; the microphone is sent as it is");
+    LoadSuppressor(cfg.noiseSuppression);
 
     auto* ctx = new ma_context();
     if (ma_context_init(nullptr, 0, nullptr, ctx) != MA_SUCCESS) {
@@ -173,6 +173,15 @@ bool Capture::Start(const CaptureConfig& cfg) {
     return true;
 }
 
+// Loaded whatever the setting says, so that it can be turned on while the microphone is open.
+void Capture::LoadSuppressor(bool on) {
+    suppress_.store(on, std::memory_order_relaxed);
+    const void* weights = nullptr;
+    size_t weightBytes = 0;
+    if (!EmbeddedNoiseModel(weights, weightBytes) || !suppressor_.Start(weights, weightBytes))
+        UE_LOGW("voice_capture: the noise model did not load; the microphone is sent as it is");
+}
+
 void Capture::Stop() {
     if (!running_) return;
     running_ = false;
@@ -241,13 +250,19 @@ bool Capture::TalkKeyHeld() const {
     return k.ptt || k.whisper || k.radio || burstLeft_.load(std::memory_order_acquire) > 0;
 }
 
-void Capture::ProcessFrame(const int16_t* mic) {
-    // The room goes first: the gain, the activation level and the meter then see the voice alone. The drills' tone is no voice and
+void Capture::ProcessFrame(const int16_t* mic, TestFrame* record) {
+    // The room goes first: the gain, the activation level and the meter then see the voice alone. The drills' sine is no voice and
     // would be taken for the room.
     int16_t samples[kFrameSamples];
     std::memcpy(samples, mic, sizeof(samples));
-    const bool suppressing = !toneMode_ && suppressor_.Running() && suppress_.load(std::memory_order_relaxed);
+    const bool sine = toneMode_ && cfg_.testSamples.empty();
+    const bool suppressing = !sine && suppressor_.Running() && suppress_.load(std::memory_order_relaxed);
     const float voiceLikely = suppressing ? suppressor_.Process(samples) : 1.0f;
+    if (record) {
+        double energy = 0.0;
+        for (const int16_t s : samples) energy += static_cast<double>(s) * s;
+        record->outRms = static_cast<float>(std::sqrt(energy / kFrameSamples));
+    }
 
     // Gain (manual dB) + the SVC 50-frame rolling-peak limiter: the applied
     // multiplier never pushes the window's peak past full scale.
@@ -340,6 +355,7 @@ void Capture::ProcessFrame(const int16_t* mic) {
     }
     f.len = static_cast<uint16_t>(n);
     PushFrame(f);
+    if (record) record->sent = true;
     // A burst counts the frames it makes; the last one leaves no hangover, so the stop marker follows it.
     if (burstLeft > 0) {
         burstLeft_.store(burstLeft - 1, std::memory_order_release);
@@ -371,6 +387,13 @@ void Capture::TickTone() {
     while (elapsed >= 20.0) {
         elapsed -= 20.0;
         int16_t buf[kFrameSamples];
+        if (!cfg_.testSamples.empty()) {   // [dev] the clip in place of the sine, its last frame padded, then silence
+            const std::vector<int16_t>& clip = cfg_.testSamples;
+            const size_t at = static_cast<size_t>(toneFrames_++) * kFrameSamples;
+            for (size_t i = 0; i < kFrameSamples; ++i) buf[i] = at + i < clip.size() ? clip[at + i] : int16_t{0};
+            ProcessFrame(buf, at < clip.size() ? &testRecord_.emplace_back() : nullptr);
+            continue;
+        }
         // A burst of tone then silence when the dev rows ask for it: the silent frames go through the activation state machine as a
         // quiet microphone's do, so the hangover and the stop frame leave as they would for a talker who stopped.
         const int64_t cycleFrames = static_cast<int64_t>(cfg_.toneOnMs + cfg_.toneOffMs) / 20;

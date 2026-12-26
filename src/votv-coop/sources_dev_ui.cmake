@@ -1,6 +1,7 @@
 # votv-coop/sources_dev_ui.cmake -- the drills and probes of the mod's own screens (src/coop/dev/): the plates, the chat, the
-# Players page, the Settings sections, the server browser, hosting, the Tools window, F1, the dialogs and windows. One per
-# line. Split from sources_dev.cmake when that list passed the 800-line cap; it includes this one.
+# Players page, the Settings sections, the server browser, hosting, the Tools window, F1, the dialogs and windows, and the
+# newer drills of the voice. One per line. Split from sources_dev.cmake when that list passed the 800-line cap; it includes
+# this one.
 
 list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/nameplate_probe.cpp
@@ -105,4 +106,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/language_probe.cpp
     src/coop/dev/access_drill.cpp
     src/coop/dev/access_drill_guest.cpp
+    src/coop/dev/noise_drill.cpp
 )
