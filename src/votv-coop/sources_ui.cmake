@@ -106,6 +106,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/ping_marks.cpp
     src/ui/object_labels.cpp
     src/ui/ping_key.cpp
+    src/ui/profile_hint.cpp
     src/ui/server_browser_pane.cpp
     src/ui/server_browser_page.cpp
     src/ui/server_browser_selftest_esc.cpp

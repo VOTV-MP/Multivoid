@@ -33,6 +33,11 @@ std::vector<SkinEntry> g_list;  // the whole catalog, written once, when the reg
 bool g_listed = false;
 uint64_t g_pakStamp = 0;        // StampOfPaks as the list was read
 
+// The curated starter set a NEW peer rolls from: the four scientists.
+constexpr const char* kStarterSkins[] = {
+    "walter_v1sc", "sci_v1sc", "rvi_scientist_v1sc", "luther_v1sc",
+};
+
 // The shipped skins, by number. APPEND ONLY: a number never moves and is never reused.
 
 // The built-in ones are the game's own anthro-kerfur bodies, loaded by asset path. No pak, and materials
@@ -255,13 +260,17 @@ const wchar_t* BuiltinSkinPath(const std::string& name) {
     return s ? s->builtinPath : nullptr;
 }
 
+bool IsStarterSkin(const std::string& name) {
+    if (SameName(name, kNativeSkinName)) return true;
+    for (const char* s : kStarterSkins)
+        if (SameName(name, s)) return true;
+    return false;
+}
+
 std::string PickRandomStarterSkin() {
-    // The curated starter set a NEW peer rolls from: exactly these four scientists, picked at
-    // random, when the pak that carries them is installed. The other scientist skins are
-    // installable like any other pak; they are simply not in the roll.
-    static constexpr const char* kStarterSkins[] = {
-        "walter_v1sc", "sci_v1sc", "rvi_scientist_v1sc", "luther_v1sc",
-    };
+    // Exactly the four of kStarterSkins, picked at random, when the pak that carries them is
+    // installed. The other scientist skins are installable like any other pak; they are simply
+    // not in the roll.
     bool installed = false;
     std::error_code ec;
     for (const std::wstring& dirW : PakDirs())

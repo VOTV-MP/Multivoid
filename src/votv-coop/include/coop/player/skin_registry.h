@@ -64,6 +64,8 @@ bool RunSelftest();
 // rolls one of the four when scientists.pak lies under LogicMods or one of its folders, else
 // returns kNativeSkinName.
 std::string PickRandomStarterSkin();
+// Whether `name` is a skin the roll gives a new player: one of the four starters, or the stock body it falls back to. Any thread.
+bool IsStarterSkin(const std::string& name);
 
 struct SkinEntry {
     std::string name;         // the skin name: the package's own leaf, and the wire name
