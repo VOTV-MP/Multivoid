@@ -105,6 +105,9 @@ CFG_FLAG(content_allow_all, "content_allow_all", "dev", false, "VOTVCOOP_CONTENT
 CFG_FLAG(content_no_wait, "content_no_wait", "dev", false, "VOTVCOOP_CONTENT_NO_WAIT",
     "Developer red arm of the picture drill's several arm (the CLIENT): never set. The first file the host names counts as the "
     "end of its list, so the window opens on one of three, and the drill must say FAIL.")
+CFG_FLAG(content_late_row, "content_late_row", "dev", false, "VOTVCOOP_CONTENT_LATE_ROW",
+    "Developer red arm of the printer model drill's late arm (the CLIENT): never set. A model the host names after the join "
+    "opens no window, only the hint row a picture gets, and the drill must say FAIL.")
 CFG_FLAG(content_red_store_blind, "content_red_store_blind", "dev", false, "VOTVCOOP_CONTENT_RED_STORE_BLIND",
     "Developer red arm of the picture drill's arms that come back to a server (the CLIENT): never set. The store of kept files "
     "answers as holding nothing, so every file is asked for again, and the drill must say FAIL.")

@@ -1,12 +1,14 @@
 // coop/content_policy/offer.h -- what the host offers this client, and the one window that asks about it.
 //
 // What is offered is the book of what the host named (coop/content_fetch keeps it and registers it here); nothing is
-// counted by the kinds themselves. The window opens by itself at most once a connection: the first time the world is up,
+// counted by the kinds themselves. The window opens by itself once as the player joins: the first time the world is up,
 // the join cover has lifted, the host has said that every file it offers is announced and the kept files are known, under
 // `ask`, when a kind this host has no answer for has a file named. It lists what the host names then, and a yes to it
-// covers those files alone unless it came with Remember. Files named afterwards open no window: one row of the game's hint
-// feed names the Players page's button, which shows the window again with what the host names now. Minecraft's server
-// resource pack is the precedent for the prompt after joining.
+// covers those files alone unless it came with Remember. Afterwards the kind decides (AsksAgain). A printer model no window
+// has listed opens the window again, for the models alone: until a yes its print stands as a box. Any other file opens
+// none: one row of the game's hint feed names the Players page's button, which shows the window again with what the host
+// names now. A kind answered No, or yes with Remember, asks nothing more. Minecraft's server resource pack is the
+// precedent for the prompt after joining.
 //
 // THREAD: the game thread (the dialog's click too: SubmitAnswer posts the answer as a game-thread task).
 
@@ -37,6 +39,7 @@ struct Book {
     Listing (*list)(Kind kind) = nullptr;    // marks what it counts: an answer to this list covers those files alone
     uint32_t (*mark)() = nullptr;            // the newest naming; a window keeps it with its list
     uint32_t (*pending)(Kind kind) = nullptr;   // named, not allowed to be downloaded, not on this PC
+    uint32_t (*unlisted)(Kind kind) = nullptr;  // of the pending, those no window has listed since they were named
     // An answer given to the window of `upTo`: yes lets what it listed be downloaded, no lets nothing of the kind.
     void (*answered)(Kind kind, bool yes, uint32_t upTo) = nullptr;
 };

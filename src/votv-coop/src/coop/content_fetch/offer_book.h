@@ -49,6 +49,9 @@ public:
     bool MayDownload(uint8_t kind, const Id& id, uint32_t bytes) const;
     uint32_t Named(uint8_t kind, const StandingFn& standing) const;     // named and not refused
     uint32_t Pending(uint8_t kind, const StandingFn& standing) const;   // named, not allowed, not on this PC
+    // Of the pending ones, those no list has taken since they were named: a window has yet to show them. A world change
+    // names them again and leaves a listed one listed.
+    uint32_t Unlisted(uint8_t kind, const StandingFn& standing) const;
 
     void WorldChange();   // nothing is named; what was allowed stays
     void Clear();         // the connection ended
