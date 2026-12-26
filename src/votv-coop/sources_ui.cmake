@@ -17,6 +17,10 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/native_screen_page.cpp
     src/ui/native_row_list.cpp
     src/ui/native_row_heights.cpp
+    src/ui/skins_screen/skins_entry.cpp
+    src/ui/skins_screen/skins_pane.cpp
+    src/ui/skins_screen/skins_screen.cpp
+    src/ui/skins_screen/skins_tiles.cpp
     src/ui/skins_screen/skins_view.cpp
     src/ui/native_tabs.cpp
     src/ui/skin_thumbs.cpp

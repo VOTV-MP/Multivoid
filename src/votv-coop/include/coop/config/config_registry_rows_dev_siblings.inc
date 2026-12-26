@@ -274,6 +274,8 @@
 #include "coop/config/config_registry_rows_dev_own_skin.inc"
 // A model file made into a skin: the drill and its reds, their own file, one concept.
 #include "coop/config/config_registry_rows_dev_skin_import.inc"
+// The Skins screen: its drill and reds, their own file, one concept.
+#include "coop/config/config_registry_rows_dev_skins_screen.inc"
 // The skin file a server gives out: the drill and its reds, their own file, one concept.
 #include "coop/config/config_registry_rows_dev_server_skin.inc"
 // The dead player's body drill: its own file, one concept.

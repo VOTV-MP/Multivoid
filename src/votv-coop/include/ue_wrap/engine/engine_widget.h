@@ -41,6 +41,10 @@ bool SetTextBlockColor(void* textBlock, const FLinearColor& color);
 // foreground). Game thread.
 bool SetTextBlockColorDispatch(void* textBlock, const FLinearColor& color, uint8_t useRule = 0);
 
+// UTextLayoutWidget::SetJustification (ETextJustify: 0 left, 1 centre, 2 right), for a block already in a tree, where a
+// raw write does not reach the Slate text. False when the block is null or the function does not resolve. Game thread.
+bool SetTextBlockJustification(void* textBlock, uint8_t justify);
+
 // UUserWidget::AddToViewport / RemoveFromViewport: re-attach the HUD feed after a level load (the
 // object survives; its Slate tree does not). Game thread.
 bool AddWidgetToViewport(void* userWidget, int zOrder);

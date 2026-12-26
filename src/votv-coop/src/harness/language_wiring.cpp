@@ -11,6 +11,7 @@
 #include "ui/multiplayer_menu.h"
 #include "ui/pause_players/pause_players.h"
 #include "ui/server_browser_native.h"
+#include "ui/skins_screen/skins_screen.h"
 #include "ui/thanks_roll.h"
 #include "ui/voice_lines.h"
 
@@ -28,6 +29,7 @@ void Install() {
     LC::OnChange(&ui::host_tools::spawn_menu_strip::OnLanguageChanged);
     LC::OnChange(&ui::chat_lines::OnLanguageChanged);
     LC::OnChange(&ui::voice_lines::OnLanguageChanged);
+    LC::OnChange(&ui::skins_screen::OnLanguageChanged);
 }
 
 }  // namespace harness::language_wiring

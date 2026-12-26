@@ -29,7 +29,7 @@ struct Tile {
     coop::skin_file::Refusal why = coop::skin_file::Refusal::None;   // Refused by the check: the first rule it broke
     coop::skin_file::library::Unread unread = coop::skin_file::library::Unread::No;   // Refused without it
     bool adult = false;
-    bool worn = false;
+    bool worn = false;   // it is the pick and its file, if it has one, is Ready
 };
 
 struct Row {

@@ -59,12 +59,14 @@ bool IsButtonInputBlocked();
 std::optional<uint8_t> ButtonVisibility();
 
 // The pause menu's own tick: each subscriber is called with the ui_menu_C instance (compared, never owned) on every tick of
-// the pause menu, in the order added. Game thread. Add site: ui::pause_players::Install (harness boot, after Init), which steps
-// the Players page's picture bake; a tick before it is not replayed.
+// the pause menu, in the order added. Game thread. Add sites (harness boot, after Init): ui::pause_players::Install, which steps
+// the Players page's picture bake, and ui::skins_screen::Install, which steps an open Skins screen; a tick before them is not
+// replayed.
 extern subscription::SubscriberList<void*> pauseFrame;
 
 // The main menu's own tick, the same way: each subscriber is called with the ui_menu_C instance on every tick of the main
-// menu (the announcement that the menu is up). Game thread. Add site: ui::settings_check_dialog::Init (harness boot).
+// menu (the announcement that the menu is up). Game thread. Add sites (harness boot): ui::settings_check_dialog::Init, and
+// ui::skins_screen::Install, which puts its menu line in and steps an open Skins screen.
 extern subscription::SubscriberList<void*> mainFrame;
 
 }  // namespace coop::multiplayer_menu

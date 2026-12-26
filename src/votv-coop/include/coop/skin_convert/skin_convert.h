@@ -23,9 +23,12 @@ namespace coop::skin_convert {
 // The largest model, or `<name>T.mdl`, that is taken.
 inline constexpr size_t kModelBytesMax = 32u << 20;
 
-// What a skin file's title may be: the name filter's own answer, no space at either end, at most 48 bytes of UTF-8;
-// `model` when nothing is left.
+// What a skin file's title may be: the name filter's own answer, no space at either end, at most kTitleBytes bytes of
+// UTF-8; `model` when nothing is left.
+inline constexpr size_t kTitleBytes = 48;
 std::string CleanTitle(const std::string& raw);
+// Whether that cleaning leaves anything of `raw`: false for an empty title and for one of spaces alone.
+bool HasTitle(const std::string& raw);
 
 struct Options {
     std::string title;    // UTF-8, the file's name as the caller cleaned it; passed through the name filter here

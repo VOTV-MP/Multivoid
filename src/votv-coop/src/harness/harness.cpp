@@ -120,6 +120,7 @@
 #include "ui/mod_keys.h"
 #include "ui/screenshot_key.h"
 #include "ui/pause_players/pause_players.h"
+#include "ui/skins_screen/skins_screen.h"
 #include "ui/native_surface.h"
 #include "ui/content_offer_dialog.h"
 #include "ui/bug_report_window.h"
@@ -733,6 +734,7 @@ void Start() {
     // The Players page of the pause menu: its two pause-menu watches, its session-end surface and its observers. Once, before
     // any session can exist.
     ui::pause_players::Install();
+    ui::skins_screen::Install();   // after the Players page, whose watches its pause-menu edges come from
     ui::host_tools::window::Install();   // the Tools window: its watches, before any session
     coop::dev::host_tools_drill::Install();   // [dev] host_tools_drill: listens for the role lines
     coop::dev::object_labels_drill::Install();   // [dev] object_labels_drill: listens for the hosting line

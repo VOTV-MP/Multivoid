@@ -458,6 +458,7 @@ void OnEnterPausePost(const sg::Call& c) {
         detail::ShowButton(false);
     }
     Reconcile();
+    pauseEntered.Call(self);
 }
 
 // The game's own pause ticker has written Help & Info's label colour this frame: the Players label follows (ui/pause_players/pause_players_button.cpp).
@@ -475,6 +476,7 @@ void OnResumePost(const sg::Call& c) {
     ui::chat_editor::Close("the pause menu closed");   // opened from the pause menu's Settings
     if (dev::Red("resume")) return;   // the drill's red: the close work is skipped
     ClosePage("resume");
+    pauseResumed.Call(self);   // after the Players page has handed the switcher back, to a sibling under it too
 }
 
 // The session milestones: the watches are retried until the gate takes them, and one that is dead is said once. With the

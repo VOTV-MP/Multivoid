@@ -72,7 +72,7 @@ std::vector<Row> Make(const std::vector<Listed>& skins, const std::vector<LB::En
         if (e.state != LB::State::Ready) own.push_back(OfFile(e));
     if (!worn.empty())
         for (std::vector<Tile>* const group : {&own, &scientists, &game})
-            for (Tile& t : *group) t.worn = SameName(t.name, worn);
+            for (Tile& t : *group) t.worn = t.state == LB::State::Ready && SameName(t.name, worn);
 
     std::vector<Row> rows;
     AddRows(rows, Group::Yours, own);
@@ -190,6 +190,8 @@ bool RunSelftest() {
         expect(shape && KeyOf(states[0].tiles[1]) == "file-7" && KeyOf(states[0].tiles[2]) == "file:a.mvskin" &&
                    nameless && nameless->unread == LB::Unread::TooLarge && RankOf(states, "file:c.mvskin") == 0,
                "a tile with no name is found by its file's name");
+
+        expect(wornMarks(Make(shipped, mixed, "file-bad", false)) == 0, "a refused file that is the pick is not worn");
 
         const std::vector<Row> over = Make(shipped, readyFiles(201), "", true);
         int flagged = 0;

@@ -23,17 +23,15 @@ namespace coop::skin_convert {
 
 namespace {
 
-constexpr size_t kTitleBytes = 48;
 constexpr size_t kTitleRead = 1024;   // of the caller's title; the rest is cut before the cleaning
 constexpr const char* kNoTitle = "model";
 
-}  // namespace
-
-std::string CleanTitle(const std::string& raw) {
+// The name filter's own answer of `raw`, with no space at either end and at most kTitleBytes; empty when nothing is left.
+std::string Cleaned(const std::string& raw) {
     size_t read = std::min(raw.size(), kTitleRead);
     while (read > 0 && read < raw.size() && (static_cast<uint8_t>(raw[read]) & 0xC0) == 0x80) --read;   // a codepoint whole
     std::wstring wide;
-    if (!coop::text::FromUtf8Strict(raw.data(), read, &wide)) return kNoTitle;
+    if (!coop::text::FromUtf8Strict(raw.data(), read, &wide)) return {};
     for (;;) {
         std::wstring next = coop::text::FilterNameChars(wide);
         while (!next.empty() && coop::text::IsSpaceSeparator(next.front())) next.erase(next.begin());
@@ -47,10 +45,8 @@ std::string CleanTitle(const std::string& raw) {
         if (next == wide) break;
         wide = std::move(next);
     }
-    return wide.empty() ? std::string(kNoTitle) : coop::text::ToUtf8(wide);
+    return coop::text::ToUtf8(wide);
 }
-
-namespace {
 
 Refusal Run(const View& main, const View& side, const Options& options, Result& out) {
     Model model;
@@ -91,6 +87,13 @@ Refusal Run(const View& main, const View& side, const Options& options, Result& 
 }
 
 }  // namespace
+
+bool HasTitle(const std::string& raw) { return !Cleaned(raw).empty(); }
+
+std::string CleanTitle(const std::string& raw) {
+    std::string title = Cleaned(raw);
+    return title.empty() ? std::string(kNoTitle) : title;
+}
 
 Refusal Convert(const uint8_t* mdl, size_t mdlSize, const uint8_t* textures, size_t texturesSize,
                 const Options& options, Result& out) {

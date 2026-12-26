@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "coop/subscription/subscriber_list.h"
 #include "ui/pause_players/pause_players_code.h"
 #include "ue_wrap/engine/widget_click.h"
 
@@ -34,6 +35,12 @@ void Install();
 // compares the permission model's count and steps the picture bake while a picture is pending. Otherwise a pointer
 // compare and a return. Game thread.
 void OnPauseFrame(void* menu);
+
+// The pause menu has opened (enterPause) and closed (resume): each subscriber is called with the ui_menu_C instance
+// (compared, never owned) from the script gate's post of that function, after the Players page's own work there, in the
+// order added. Game thread. Add site: ui::skins_screen::Install (harness boot, after Install).
+inline coop::subscription::SubscriberList<void*> pauseEntered{"pause menu entered"};
+inline coop::subscription::SubscriberList<void*> pauseResumed{"pause menu resumed"};
 
 // The session ended: the button collapses, an open page closes and hands the switcher back, the model clears.
 void OnSessionEnd();

@@ -712,6 +712,9 @@ msgstr "[[Add or remove]]"
 msgid "Address"
 msgstr "[[Address]]"
 
+msgid "Adults only"
+msgstr "[[Adults only]]"
+
 msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
 msgstr "[[After you enter the radio tower, a ship shows on radar and sends a garbled email.]]"
 
@@ -1227,6 +1230,10 @@ msgstr "[[Day, hour, minute]]"
 msgid "Default"
 msgstr "[[Default]]"
 
+#, c-format
+msgid "Delete %s?"
+msgstr "[[Delete %s?]]"
+
 msgid "Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
 msgstr "[[Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away.]]"
 
@@ -1307,6 +1314,10 @@ msgstr "[[Everyone:]]"
 
 msgid "Fallen players look like the plush Kel"
 msgstr "[[Fallen players look like the plush Kel]]"
+
+#, c-format
+msgid "File: %s"
+msgstr "[[File: %s]]"
 
 msgid "Files cannot be kept on this PC now. The log says why."
 msgstr "[[Files cannot be kept on this PC now. The log says why.]]"
@@ -1457,6 +1468,13 @@ msgstr "[[Grey]]"
 
 msgid "Guests can download the skin file you wear, to see you in it."
 msgstr "[[Guests can download the skin file you wear, to see you in it.]]"
+
+msgid "Guests download it again."
+msgstr "[[Guests download it again.]]"
+
+#, c-format
+msgid "Guests who allow player skins see it. Others see your backup skin: %s."
+msgstr "[[Guests who allow player skins see it. Others see your backup skin: %s.]]"
 
 msgid "HUD stats"
 msgstr "[[HUD stats]]"
@@ -1655,6 +1673,9 @@ msgstr "[[Loading the world...]]"
 
 msgid "Local network"
 msgstr "[[Local network]]"
+
+msgid "Made by a newer version of the mod."
+msgstr "[[Made by a newer version of the mod.]]"
 
 msgid "Makes the plates bigger or smaller, on your screen only. 1 is the usual size."
 msgstr "[[Makes the plates bigger or smaller, on your screen only. 1 is the usual size.]]"
@@ -1939,6 +1960,9 @@ msgstr "[[Not changeable right now]]"
 msgid "Not connected to the host."
 msgstr "[[Not connected to the host.]]"
 
+msgid "Not enough memory. Try again."
+msgstr "[[Not enough memory. Try again.]]"
+
 msgid "Not enough space."
 msgstr "[[Not enough space.]]"
 
@@ -2059,6 +2083,10 @@ msgstr "[[Only the host's game can make this here.]]"
 msgid "Only you can lift a ban."
 msgstr "[[Only you can lift a ban.]]"
 
+#, c-format
+msgid "Only you see it. Others see your backup skin: %s."
+msgstr "[[Only you see it. Others see your backup skin: %s.]]"
+
 msgid "Only you see this skin. The others see your backup skin."
 msgstr "[[Only you see this skin. The others see your backup skin.]]"
 
@@ -2067,6 +2095,9 @@ msgstr "[[Open folder]]"
 
 msgid "Open mic"
 msgstr "[[Open mic]]"
+
+msgid "Open the folder"
+msgstr "[[Open the folder]]"
 
 msgid "Opens the list of what this game offers, so you can choose again."
 msgstr "[[Opens the list of what this game offers, so you can choose again.]]"
@@ -2186,6 +2217,10 @@ msgstr "[[Players get this when you press Apply in Settings.]]"
 msgid "Players who don't have your skin see this one."
 msgstr "[[Players who don't have your skin see this one.]]"
 
+#, c-format
+msgid "Players without this pack see your backup skin: %s."
+msgstr "[[Players without this pack see your backup skin: %s.]]"
+
 msgid "Playing"
 msgstr "[[Playing]]"
 
@@ -2234,6 +2269,9 @@ msgstr "[[Push to talk]]"
 
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
 msgstr "[[Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds.]]"
+
+msgid "Put .mvskin files into the folder."
+msgstr "[[Put .mvskin files into the folder.]]"
 
 msgid "Radio interference"
 msgstr "[[Radio interference]]"
@@ -2562,6 +2600,9 @@ msgstr "[[Skin (not installed)]]"
 msgid "Skin changes"
 msgstr "[[Skin changes]]"
 
+msgid "Skins"
+msgstr "[[Skins]]"
+
 msgid "Slower hunger in larger groups"
 msgstr "[[Slower hunger in larger groups]]"
 
@@ -2838,6 +2879,27 @@ msgstr "[[The device your voice comes from.]]"
 
 msgid "The download of the host's world stopped part way through."
 msgstr "[[The download of the host's world stopped part way through.]]"
+
+msgid "The file cannot be opened."
+msgstr "[[The file cannot be opened.]]"
+
+msgid "The file is damaged or not allowed."
+msgstr "[[The file is damaged or not allowed.]]"
+
+msgid "The file is deleted for good."
+msgstr "[[The file is deleted for good.]]"
+
+msgid "The file is empty or cut short."
+msgstr "[[The file is empty or cut short.]]"
+
+msgid "The file is gone or was changed."
+msgstr "[[The file is gone or was changed.]]"
+
+msgid "The file is in use. Try again."
+msgstr "[[The file is in use. Try again.]]"
+
+msgid "The file is larger than 4 MB."
+msgstr "[[The file is larger than 4 MB.]]"
 
 msgid "The files are still being counted. Try again in a moment."
 msgstr "[[The files are still being counted. Try again in a moment.]]"
@@ -3118,6 +3180,9 @@ msgstr "[[The more players, the slower everyone gets hungry: 0.74 of the usual s
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
 msgstr "[[The name other players see. Up to 20 characters. Applies when you next join or host.]]"
 
+msgid "The new name is saved, but the old file is in use."
+msgstr "[[The new name is saved, but the old file is in use.]]"
+
 msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
 msgstr "[[The next signal is a view behind you; it downloads itself, then an email arrives.]]"
 
@@ -3228,6 +3293,9 @@ msgstr "[[The server list refused to list this game (%s).]]"
 
 msgid "The server list refused to list this game."
 msgstr "[[The server list refused to list this game.]]"
+
+msgid "The skin cannot be saved in the folder."
+msgstr "[[The skin cannot be saved in the folder.]]"
 
 msgid "The skin file you chose is gone or damaged: you wear your backup skin."
 msgstr "[[The skin file you chose is gone or damaged: you wear your backup skin.]]"
@@ -3768,6 +3836,9 @@ msgstr "[[World]]"
 msgid "World rules"
 msgstr "[[World rules]]"
 
+msgid "Worn"
+msgstr "[[Worn]]"
+
 msgid "Write a report"
 msgstr "[[Write a report]]"
 
@@ -3837,6 +3908,9 @@ msgstr "[[You are too far from the printer.]]"
 #, c-format
 msgid "You banned %s."
 msgstr "[[You banned %s.]]"
+
+msgid "You can also pick a skin in Settings > Multiplayer: Profile."
+msgstr "[[You can also pick a skin in Settings > Multiplayer: Profile.]]"
 
 msgid "You can change these in Settings at any time."
 msgstr "[[You can change these in Settings at any time.]]"
@@ -3928,6 +4002,12 @@ msgstr "[[You were moved to the nearest safe floor.]]"
 
 msgid "You were sent to the crematorium."
 msgstr "[[You were sent to the crematorium.]]"
+
+msgid "You will wear it in the game."
+msgstr "[[You will wear it in the game.]]"
+
+msgid "You will wear your backup skin."
+msgstr "[[You will wear your backup skin.]]"
 
 msgid "Your ATV flashes back to the base and its fuel is reset."
 msgstr "[[Your ATV flashes back to the base and its fuel is reset.]]"
@@ -4082,6 +4162,9 @@ msgstr "[[change things with the tool gun]]"
 
 msgid "chat"
 msgstr "[[chat]]"
+
+msgid "checking..."
+msgstr "[[checking...]]"
 
 msgid "come here, look at this"
 msgstr "[[come here, look at this]]"
@@ -4361,6 +4444,10 @@ msgid "Cancel"
 msgstr "[[Cancel]]"
 
 msgctxt "button"
+msgid "Delete"
+msgstr "[[Delete]]"
+
+msgctxt "button"
 msgid "Done"
 msgstr "[[Done]]"
 
@@ -4389,6 +4476,10 @@ msgid "Mute"
 msgstr "[[Mute]]"
 
 msgctxt "button"
+msgid "Rename"
+msgstr "[[Rename]]"
+
+msgctxt "button"
 msgid "Replace"
 msgstr "[[Replace]]"
 
@@ -4399,6 +4490,10 @@ msgstr "[[Save]]"
 msgctxt "button"
 msgid "Turn on"
 msgstr "[[Turn on]]"
+
+msgctxt "button"
+msgid "Wear"
+msgstr "[[Wear]]"
 
 msgctxt "chat channel"
 msgid "Everyone"

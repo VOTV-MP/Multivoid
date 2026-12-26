@@ -889,6 +889,10 @@ msgstr "增加或扣除"
 msgid "Address"
 msgstr "地址"
 
+#: src/ui/skins_screen/skins_pane.cpp
+msgid "Adults only"
+msgstr "仅限成人"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
 msgstr "你进入无线电塔后，雷达上会出现一艘飞船并发来一封乱码邮件。"
@@ -1017,7 +1021,7 @@ msgstr "自动"
 msgid "Away mark"
 msgstr "暂离图标"
 
-#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/skins_screen/skins_screen.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "返回"
 
@@ -1568,6 +1572,11 @@ msgstr "天、时、分"
 msgid "Default"
 msgstr "默认"
 
+#: src/ui/skins_screen/skins_screen.cpp
+#, c-format
+msgid "Delete %s?"
+msgstr "删除 %s？"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
 msgstr "删除服务器发来的内容。服务器可以得知这台电脑是否已有它点名的文件，包括来自其他服务器的文件；清除后便无从得知。"
@@ -1675,6 +1684,11 @@ msgstr "所有人："
 #: include/coop/config/config_registry_rows.inc
 msgid "Fallen players look like the plush Kel"
 msgstr "倒下的玩家看起来像毛绒 Kel"
+
+#: src/ui/skins_screen/skins_pane.cpp
+#, c-format
+msgid "File: %s"
+msgstr "文件：%s"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Files cannot be kept on this PC now. The log says why."
@@ -1870,6 +1884,15 @@ msgstr "灰色"
 #: src/coop/server_skins/server_skins_host.cpp
 msgid "Guests can download the skin file you wear, to see you in it."
 msgstr "访客可以下载你正在使用的皮肤文件，从而看到你使用该皮肤的样子。"
+
+#: src/ui/skins_screen/skins_pane.cpp
+msgid "Guests download it again."
+msgstr "访客会重新下载它。"
+
+#: src/ui/skins_screen/skins_pane.cpp
+#, c-format
+msgid "Guests who allow player skins see it. Others see your backup skin: %s."
+msgstr "允许显示玩家皮肤的访客能看到它。其他人看到的是你的备用皮肤：%s。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "HUD stats"
@@ -2132,6 +2155,10 @@ msgstr "正在加载世界……"
 #: src/ui/link_format.cpp
 msgid "Local network"
 msgstr "本地网络"
+
+#: src/ui/skins_screen/skins_tiles.cpp
+msgid "Made by a newer version of the mod."
+msgstr "由更新版本的模组制作。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes the plates bigger or smaller, on your screen only. 1 is the usual size."
@@ -2508,6 +2535,10 @@ msgstr "目前无法更改"
 msgid "Not connected to the host."
 msgstr "未连接到房主。"
 
+#: src/ui/skins_screen/skins_screen.cpp
+msgid "Not enough memory. Try again."
+msgstr "内存不足，请重试。"
+
 #: src/coop/props/container_act_request.cpp
 msgid "Not enough space."
 msgstr "空间不足。"
@@ -2636,7 +2667,7 @@ msgstr "加入时，你的某个背包未能装入物品，因此这次游戏中
 msgid "One random gift or prank by the arirals, picked by your standing with them."
 msgstr "Ariral 随机给你一份礼物或对你搞一次恶作剧，具体是哪一种取决于你在他们那里的声望。"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "Only the first 200 skin files are shown."
 msgstr "只显示前 200 个皮肤文件。"
 
@@ -2664,6 +2695,11 @@ msgstr "这个只能由房主的游戏生成。"
 msgid "Only you can lift a ban."
 msgstr "只有你能解除封禁。"
 
+#: src/ui/skins_screen/skins_pane.cpp
+#, c-format
+msgid "Only you see it. Others see your backup skin: %s."
+msgstr "只有你能看到它。其他人看到的是你的备用皮肤：%s。"
+
 #: src/coop/player/local_body.cpp
 msgid "Only you see this skin. The others see your backup skin."
 msgstr "只有你能看到这个皮肤。其他人看到的是你的备用皮肤。"
@@ -2675,6 +2711,10 @@ msgstr "打开文件夹"
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Open mic"
 msgstr "开放麦克风"
+
+#: src/ui/skins_screen/skins_screen.cpp
+msgid "Open the folder"
+msgstr "打开文件夹"
 
 #: src/ui/pause_players/pause_players_page.cpp
 msgid "Opens the list of what this game offers, so you can choose again."
@@ -2706,7 +2746,7 @@ msgstr ""
 msgid "Other players see a box instead of your model \"%1$s\": %2$s."
 msgstr "其他玩家看到的是方块，而不是你的模型“%1$s”：%2$s。"
 
-#: src/coop/server_skins/server_skins_host.cpp
+#: src/coop/server_skins/server_skins_host.cpp src/ui/skins_screen/skins_pane.cpp
 msgid "Others see your backup skin: adult skins are not shared yet."
 msgstr "其他人看到的是你的备用皮肤：成人皮肤暂不共享。"
 
@@ -2831,6 +2871,11 @@ msgstr "在“设置”中点“应用”后，玩家才会收到这些更改。
 msgid "Players who don't have your skin see this one."
 msgstr "未安装你当前皮肤的玩家会看到这个皮肤。"
 
+#: src/ui/skins_screen/skins_pane.cpp
+#, c-format
+msgid "Players without this pack see your backup skin: %s."
+msgstr "没有安装这个模组的玩家看到的是你的备用皮肤：%s。"
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Playing"
 msgstr "游戏中"
@@ -2895,6 +2940,10 @@ msgstr "按键说话"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
 msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让所有人不论远近都听到你，但在事件进行期间或身处后室时，电台信号会被完全干扰。如果房主关闭了“电台能让所有人听到”，电台的传播距离就和普通语音一样。开放麦克风：只要你的音量高于语音激活阈值，别人就能听到你。按键在“设置 > 绑定”中更改。"
+
+#: src/ui/skins_screen/skins_tiles.cpp
+msgid "Put .mvskin files into the folder."
+msgstr "把 .mvskin 文件放进这个文件夹。"
 
 #: src/ui/voice_lines.cpp
 msgid "Radio interference"
@@ -3329,6 +3378,10 @@ msgstr "皮肤（未安装）"
 msgid "Skin changes"
 msgstr "皮肤更换"
 
+#: src/ui/skins_screen/skins_entry.cpp src/ui/skins_screen/skins_screen.cpp
+msgid "Skins"
+msgstr "皮肤"
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Slower hunger in larger groups"
 msgstr "人多时饥饿变慢"
@@ -3697,6 +3750,34 @@ msgstr "采集你声音的设备。"
 msgid "The download of the host's world stopped part way through."
 msgstr "房主世界的下载中途停止了。"
 
+#: src/ui/skins_screen/skins_tiles.cpp
+msgid "The file cannot be opened."
+msgstr "无法打开该文件。"
+
+#: src/ui/skins_screen/skins_screen.cpp src/ui/skins_screen/skins_tiles.cpp
+msgid "The file is damaged or not allowed."
+msgstr "文件已损坏或未通过检查。"
+
+#: src/ui/skins_screen/skins_screen.cpp
+msgid "The file is deleted for good."
+msgstr "文件将被永久删除。"
+
+#: src/ui/skins_screen/skins_tiles.cpp
+msgid "The file is empty or cut short."
+msgstr "文件为空或不完整。"
+
+#: src/ui/skins_screen/skins_screen.cpp
+msgid "The file is gone or was changed."
+msgstr "文件已不存在或已被修改。"
+
+#: src/ui/skins_screen/skins_screen.cpp
+msgid "The file is in use. Try again."
+msgstr "文件正在使用中，请重试。"
+
+#: src/ui/skins_screen/skins_tiles.cpp
+msgid "The file is larger than 4 MB."
+msgstr "文件超过 4 MB。"
+
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "The files are still being counted. Try again in a moment."
 msgstr "仍在统计文件，请稍后再试。"
@@ -4062,6 +4143,10 @@ msgstr "玩家越多，每个人饿得越慢：两人时为正常速度的 0.74 
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
 msgstr "其他玩家看到的名字。最多 20 个字符。下次加入或创建游戏时生效。"
 
+#: src/ui/skins_screen/skins_screen.cpp
+msgid "The new name is saved, but the old file is in use."
+msgstr "新名称已保存，但旧文件正在使用中。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
 msgstr "下一个信号是你身后的画面；它会自行下载，然后你会收到一封邮件。"
@@ -4208,6 +4293,10 @@ msgstr "服务器列表拒绝收录这局游戏（%s）。"
 #: src/coop/session/host_state.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "The server list refused to list this game."
 msgstr "服务器列表拒绝收录这局游戏。"
+
+#: src/ui/skins_screen/skins_screen.cpp
+msgid "The skin cannot be saved in the folder."
+msgstr "无法把皮肤保存到文件夹。"
 
 #: src/coop/player/local_body.cpp
 msgid "The skin file you chose is gone or damaged: you wear your backup skin."
@@ -4916,6 +5005,10 @@ msgstr "世界"
 msgid "World rules"
 msgstr "世界规则"
 
+#: src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_tiles.cpp
+msgid "Worn"
+msgstr "使用中"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Write a report"
 msgstr "撰写报告"
@@ -5007,6 +5100,10 @@ msgstr "你离打印机太远了。"
 #, c-format
 msgid "You banned %s."
 msgstr "你封禁了 %s。"
+
+#: src/ui/skins_screen/skins_screen.cpp
+msgid "You can also pick a skin in Settings > Multiplayer: Profile."
+msgstr "也可以在“设置 > 多人游戏：个人资料”中选择皮肤。"
 
 #: src/ui/world_rules_window.cpp
 msgid "You can change these in Settings at any time."
@@ -5125,6 +5222,14 @@ msgstr "已将你移到最近的安全地面。"
 #: src/coop/net/end_reason.cpp
 msgid "You were sent to the crematorium."
 msgstr "你被送进了焚化炉。"
+
+#: src/ui/skins_screen/skins_pane.cpp
+msgid "You will wear it in the game."
+msgstr "进入游戏后就会使用它。"
+
+#: src/ui/skins_screen/skins_screen.cpp
+msgid "You will wear your backup skin."
+msgstr "你将换上备用皮肤。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Your ATV flashes back to the base and its fuel is reset."
@@ -5327,6 +5432,10 @@ msgstr "用工具枪修改物品"
 #: src/ui/host_tools/event_words.cpp
 msgid "chat"
 msgstr "聊天"
+
+#: src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_tiles.cpp
+msgid "checking..."
+msgstr "正在检查..."
 
 #: src/ui/chat/chat_editor_preview.cpp
 msgid "come here, look at this"
@@ -5687,10 +5796,15 @@ msgstr "你已被该列表封禁"
 msgid "yourself"
 msgstr "你自己"
 
-#: src/ui/chat/chat_editor.cpp
+#: src/ui/chat/chat_editor.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
 msgctxt "button"
 msgid "Cancel"
 msgstr "取消"
+
+#: src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
+msgctxt "button"
+msgid "Delete"
+msgstr "删除"
 
 #: src/ui/chat/chat_editor.cpp
 msgctxt "button"
@@ -5727,12 +5841,17 @@ msgctxt "button"
 msgid "Mute"
 msgstr "禁言"
 
+#: src/ui/skins_screen/skins_pane.cpp
+msgctxt "button"
+msgid "Rename"
+msgstr "重命名"
+
 #: src/ui/chat/chat_editor.cpp
 msgctxt "button"
 msgid "Replace"
 msgstr "替换"
 
-#: src/ui/host_access_window.cpp
+#: src/ui/host_access_window.cpp src/ui/skins_screen/skins_pane.cpp
 msgctxt "button"
 msgid "Save"
 msgstr "保存"
@@ -5741,6 +5860,11 @@ msgstr "保存"
 msgctxt "button"
 msgid "Turn on"
 msgstr "开启"
+
+#: src/ui/skins_screen/skins_pane.cpp
+msgctxt "button"
+msgid "Wear"
+msgstr "使用"
 
 #: src/coop/comms/chat_words.cpp
 msgctxt "chat channel"

@@ -16,6 +16,7 @@
 #include "ui/native_screen.h"
 #include "ui/native_surface.h"
 #include "ui/native_window_frame.h"
+#include "ui/text_columns.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -113,13 +114,6 @@ std::string ModeLine() {
     return n >= 0 ? std::string(line) : std::string();
 }
 
-// The room `s` takes on a line: a character of the East Asian scripts is two columns, any other one.
-size_t Columns(const std::wstring& s) {
-    size_t n = 0;
-    for (wchar_t c : s) n += c >= 0x2E80 ? 2 : 1;
-    return n;
-}
-
 // One rule's name and value, as its row shows both.
 std::string Pair(const RL::Row& row) {
     const std::string value = row.kind != GR::Kind::Bool ? coop::text::ToUtf8(row.value)
@@ -149,7 +143,7 @@ std::string ChangedLine(const std::vector<RL::Row>& rows) {
         const GR::RuleField* const was = GR::NthOfKind(defaults, row.kind, row.index);
         if (!now || !was || GR::SerializeRuleValue(*now) == GR::SerializeRuleValue(*was)) continue;
         const std::string pair = Pair(row);
-        const size_t wide = Columns(Wide(pair)) + 2;
+        const size_t wide = ui::TextColumns(Wide(pair)) + 2;
         if (more || (!list.empty() && columns + wide > kChangedColumns)) {
             ++more;
             continue;

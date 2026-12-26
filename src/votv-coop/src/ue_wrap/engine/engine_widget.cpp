@@ -294,6 +294,20 @@ bool SetTextBlockColorDispatch(void* textBlock, const FLinearColor& color, uint8
     return Call(textBlock, f);
 }
 
+bool SetTextBlockJustification(void* textBlock, uint8_t justify) {
+    if (!textBlock) return false;
+    static void* const sFn = [] {
+        void* const c = R::FindClass(L"TextLayoutWidget");
+        void* const f = c ? R::FindFunction(c, L"SetJustification") : nullptr;
+        if (!f) UE_LOGE("engine_widget: SetJustification did not resolve -- a long text stays centred");
+        return f;
+    }();
+    if (!sFn) return false;
+    ParamFrame f(sFn);
+    f.Set<uint8_t>(L"InJustification", justify);
+    return Call(textBlock, f);
+}
+
 bool AddWidgetToViewport(void* userWidget, int zOrder) {
     if (!userWidget || !ResolveScreenWidgetFns() || !g_addToVpFn) return false;
     ParamFrame f(g_addToVpFn);

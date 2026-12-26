@@ -26,7 +26,7 @@ namespace ui::window_filter {
 void Init();
 
 // The game's window came to the front: its own activation message said so, and said it had not been there. Called on the
-// game thread, from a posted task. Add at install.
+// game thread, from a posted task. Add at install; add site: ui::skins_screen::Install (harness boot).
 extern coop::subscription::SubscriberList<> cameToFront;
 
 // What keeps the key `vk` of ours from acting this moment, in words, or null when nothing does: the chat

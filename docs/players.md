@@ -229,7 +229,7 @@ window at the join lists it as the host's own skin. Until the guest has it the h
 file is not given out, the host is told so once, and a guest refuses one, neither keeping nor showing it. A guest's
 skin file reaches nobody: the others see that guest's backup. [?]
 The Settings > Multiplayer: Profile section lists the skins with a picture of each, shot from a live mannequin
-(`coop/player/skin_preview`, `ui/skin_thumbs`, which can also make a whole-figure picture that no screen shows yet [?]), in three groups, the game's bodies, the scientists and the
+(`coop/player/skin_preview`, `ui/skin_thumbs`), in three groups, the game's bodies, the scientists and the
 player's own (pak skins and skin files; a file still being read, or refused, stands greyed). While the skin picked is one another install may not have, a
 second row under it, "Backup skin", picks the shipped skin seen by players who lack the picked one; a shipped pick
 becomes the backup, and a hidden row keeps its value (`ui/mod_settings/mod_settings_profile`). On the Players
@@ -239,12 +239,22 @@ unsigned ([versioning.md](versioning.md)). Your own card reads both skin lines f
 `coop/player/local_body` [V]. A skin file can be made from a GoldSrc player model without the editor
 (below); the starter bundle is `assets/paks/README.md`.
 
+A yellow "Skins" line right above Help & Info, in the main menu and in the pause menu, opens the Skins
+screen (`ui/skins_screen/`), for a host alone, a host with guests, a guest and a player in no session
+alike. It lists the same skins as whole figures in rows of five under the same three headings, and shows
+the chosen one large at the right with its name, its file, who would see it, and Wear; the worn one says
+"Worn". Wear sets the pick the Settings row holds (`coop/player/local_body`), and the mark moves when the
+body says the pick has. A file of the player's own can be renamed and, after a question, deleted
+(`coop/skin_import`). "Open the folder" shows the `skins/` folder, and coming back to the game window
+reads it again. The line stands there whether or not the "Join a game" line is hidden. [?]
+
 #### A GoldSrc model as a skin file
 
 `coop/skin_convert` makes a `.mvskin` from a `.mdl` of version 10, with the `<name>T.mdl` beside it
 when the model holds no pictures of its own. `coop/skin_import` writes the result into the player's
 `skins/` folder under a name made of its title, never over another file, and renames and removes such a
-skin; a worn one is moved to the new file, or to the backup, first. Nothing in the game offers it yet. [?] The model is the player's own file on their own PC and is read as a stranger's: every
+skin; a worn one is moved to the new file, or to the backup, first. The Skins screen offers the renaming and
+the removing; making a skin from a model is offered nowhere in the game yet. [?] The model is the player's own file on their own PC and is read as a stranger's: every
 read is bounded, and the same input gives the same bytes on every PC. [?]
 
 Each bone gets a part of the body by its name ("Bip01 L UpperArm", "Bip01 Pelvis"). Each part is
