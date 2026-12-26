@@ -3639,6 +3639,15 @@ msgstr ""
 msgid "The ground there cannot be dug."
 msgstr ""
 
+#: src/coop/content_policy/offer.cpp
+#, c-format
+msgid "The host added %d 3D printer models. Download them: pause menu > Players > Custom content"
+msgstr ""
+
+#: src/coop/content_policy/offer.cpp
+msgid "The host added a 3D printer model. Download it: pause menu > Players > Custom content"
+msgstr ""
+
 #: src/ui/end_reason_dialog.cpp
 #, c-format
 msgid "The host allows %d players."

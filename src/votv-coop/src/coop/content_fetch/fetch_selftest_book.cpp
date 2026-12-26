@@ -116,13 +116,20 @@ void TestLater(Checker& check) {
     for (uint16_t n = 1; n <= 3; ++n) b.Announced(kA, Mk(n), 10);
     b.List(kA, pc.Fn());
     b.Allow(kA, b.Mark());
-    check(b.Unlisted(kA, pc.Fn()) == 0, "listed and allowed: nothing a window has yet to show");
+    check(b.Untold(kA, pc.Fn()) == 0, "listed and allowed: nothing left to tell");
+    {
+        OfferBook left;   // a window listed it and got no yes
+        left.Announced(kA, Mk(1), 10);
+        left.List(kA, pc.Fn());
+        check(left.Untold(kA, pc.Fn()) == 0 && left.Pending(kA, pc.Fn()) == 1, "listed and left waiting: nothing left to tell");
+    }
     for (uint16_t n = 4; n <= 5; ++n) b.Announced(kA, Mk(n), 10);
-    check(b.Unlisted(kA, pc.Fn()) == 2, "two named since the list: a window has yet to show them");
-    b.List(kA, pc.Fn());
+    check(b.Untold(kA, pc.Fn()) == 2, "two named since the list: both are to be told");
+    b.Tell(kA, pc.Fn());
+    check(b.Untold(kA, pc.Fn()) == 0 && b.Pending(kA, pc.Fn()) == 2, "told: nothing left to tell, both still wait for a yes");
     b.WorldChange();
     for (uint16_t n = 1; n <= 5; ++n) b.Announced(kA, Mk(n), 10);
-    check(b.Unlisted(kA, pc.Fn()) == 0 && b.Pending(kA, pc.Fn()) == 2, "named again in a new world: shown before, still waiting");
+    check(b.Untold(kA, pc.Fn()) == 0 && b.Pending(kA, pc.Fn()) == 2, "named again in a new world: told before, still waiting");
     b.List(kA, pc.Fn());
     const AR::Applied notNow = AR::Apply({AR::Answer::Yes, false, AR::Answer::Unasked}, {AR::Answer::No, false},
                                          AR::Button::NotNow, false, false);

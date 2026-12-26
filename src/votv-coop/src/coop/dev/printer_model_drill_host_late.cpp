@@ -28,9 +28,9 @@ int g_stood = 0;                       // the objects stood, by the order of the
 uint32_t g_first = 0;                  // the first one's element
 ue_wrap::FVector g_at{}, g_face{};     // where the guest stood and faced as it said so
 
-constexpr const char* kKeys[] = {"a", "b", "c", "d"};
-constexpr const char* kWords[] = {"at ", "late-1", "late-2", "late-3"};   // the guest's word each is stood at
-constexpr float kAside[] = {0.f, 220.f, -220.f, 330.f};
+constexpr const char* kKeys[] = {"a", "b", "c", "d", "e"};
+constexpr const char* kWords[] = {"at ", "late-1", "late-1", "late-2", "late-3"};   // the guest's word each is stood at
+constexpr float kAside[] = {0.f, 220.f, -220.f, 330.f, -330.f};
 constexpr float kAheadCm = 200.f;      // room for both players round the first one
 
 void LGo(L l) {
@@ -70,7 +70,7 @@ bool GuestPlace() {
 }
 
 void Objects() {
-    if (g_stood == 4) {
+    if (g_stood == 5) {
         if (!Seen("late-ok")) {
             Late("the guest never finished with the windows");
             return;
@@ -112,7 +112,8 @@ void HostLateStep(coop::net::Session& s) {
         return;
     case L::Done:
         if (Seen("done late"))
-            Pass("the window opened for each model printed after the join, stayed shut for one left at Not now and after a No; "
+            Pass("each model printed after the join got one hint row and no window, two printed together one row, none after a No, "
+                 "and a yes in the window the guest opened showed them; "
                  "a printed object had one holder at a time, could be taken by either player after the other let go, and "
                  "came to rest at the host's place on both");
         else Late("the guest never said it was done");

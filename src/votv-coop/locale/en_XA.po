@@ -2807,6 +2807,13 @@ msgid "The ground there cannot be dug."
 msgstr "[[The ground there cannot be dug.]]"
 
 #, c-format
+msgid "The host added %d 3D printer models. Download them: pause menu > Players > Custom content"
+msgstr "[[The host added %d 3D printer models. Download them: pause menu > Players > Custom content]]"
+
+msgid "The host added a 3D printer model. Download it: pause menu > Players > Custom content"
+msgstr "[[The host added a 3D printer model. Download it: pause menu > Players > Custom content]]"
+
+#, c-format
 msgid "The host allows %d players."
 msgstr "[[The host allows %d players.]]"
 

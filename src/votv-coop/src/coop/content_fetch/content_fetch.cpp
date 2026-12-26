@@ -150,7 +150,8 @@ uint32_t MarkNow() { return g_book.Mark(); }
 
 uint32_t NamedOf(CP::Kind kind) { return g_book.Named(static_cast<uint8_t>(kind), &StandingOf); }
 uint32_t PendingOf(CP::Kind kind) { return g_book.Pending(static_cast<uint8_t>(kind), &StandingOf); }
-uint32_t UnlistedOf(CP::Kind kind) { return g_book.Unlisted(static_cast<uint8_t>(kind), &StandingOf); }
+uint32_t UntoldOf(CP::Kind kind) { return g_book.Untold(static_cast<uint8_t>(kind), &StandingOf); }
+void TellOf(CP::Kind kind) { g_book.Tell(static_cast<uint8_t>(kind), &StandingOf); }
 
 // Every part of it only grows, so their sum moves when any does.
 uint64_t BookRevision() {
@@ -339,7 +340,7 @@ void Init() {
     coop::config::Subscribe(coop::config_registry::rows::content_keep, &OnKeepChanged);
     Store::Start(ue_wrap::paths::ModDataDir(), KeepBound(), &coop::net::Sha256);
     CP::offer::RegisterBook(
-        CP::offer::Book{&BookRevision, &Store::Ready, &NamedOf, &ListNow, &MarkNow, &PendingOf, &UnlistedOf, &Answered});
+        CP::offer::Book{&BookRevision, &Store::Ready, &NamedOf, &ListNow, &MarkNow, &PendingOf, &UntoldOf, &TellOf, &Answered});
 }
 
 void Install(coop::net::Session* session) {

@@ -3654,6 +3654,15 @@ msgstr "玩家说话时，名字旁显示游戏的扬声器图标；对方静音
 msgid "The ground there cannot be dug."
 msgstr "那里的地面挖不动。"
 
+#: src/coop/content_policy/offer.cpp
+#, c-format
+msgid "The host added %d 3D printer models. Download them: pause menu > Players > Custom content"
+msgstr "房主添加了 %d 个 3D 打印机模型。下载：暂停菜单 > 玩家 > 自定义内容"
+
+#: src/coop/content_policy/offer.cpp
+msgid "The host added a 3D printer model. Download it: pause menu > Players > Custom content"
+msgstr "房主添加了一个 3D 打印机模型。下载：暂停菜单 > 玩家 > 自定义内容"
+
 #: src/ui/end_reason_dialog.cpp
 #, c-format
 msgid "The host allows %d players."

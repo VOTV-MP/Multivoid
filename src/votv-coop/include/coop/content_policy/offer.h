@@ -4,11 +4,11 @@
 // counted by the kinds themselves. The window opens by itself once as the player joins: the first time the world is up,
 // the join cover has lifted, the host has said that every file it offers is announced and the kept files are known, under
 // `ask`, when a kind this host has no answer for has a file named. It lists what the host names then, and a yes to it
-// covers those files alone unless it came with Remember. Afterwards the kind decides (AsksAgain). A printer model no window
-// has listed opens the window again, for the models alone: until a yes its print stands as a box. Any other file opens
-// none: one row of the game's hint feed names the Players page's button, which shows the window again with what the host
-// names now. A kind answered No, or yes with Remember, asks nothing more. Minecraft's server resource pack is the
-// precedent for the prompt after joining.
+// covers those files alone unless it came with Remember. No window opens in play for a file named afterwards: a row of the
+// game's hint feed names the Players page's button, which shows the window again with what the host names now. A picture's row
+// is said once until the next yes. A printer model stands as a box until a yes, so each one no window has listed and no
+// row has told gets a row; those named close together share one, with their number (Machine). A kind answered No, or yes
+// with Remember, gets none. Minecraft's server resource pack is the precedent for the prompt after joining.
 //
 // THREAD: the game thread (the dialog's click too: SubmitAnswer posts the answer as a game-thread task).
 
@@ -39,7 +39,8 @@ struct Book {
     Listing (*list)(Kind kind) = nullptr;    // marks what it counts: an answer to this list covers those files alone
     uint32_t (*mark)() = nullptr;            // the newest naming; a window keeps it with its list
     uint32_t (*pending)(Kind kind) = nullptr;   // named, not allowed to be downloaded, not on this PC
-    uint32_t (*unlisted)(Kind kind) = nullptr;  // of the pending, those no window has listed since they were named
+    uint32_t (*untold)(Kind kind) = nullptr;    // of the pending, those no window has listed and no row has told
+    void (*tell)(Kind kind) = nullptr;          // a row told them
     // An answer given to the window of `upTo`: yes lets what it listed be downloaded, no lets nothing of the kind.
     void (*answered)(Kind kind, bool yes, uint32_t upTo) = nullptr;
 };
@@ -114,6 +115,9 @@ struct Counts {
     bool     chanceSpent = false;
     uint32_t armed = 0;
     uint32_t lines = 0;
+    uint32_t modelsTold = 0;   // by the rows that tell of models
+    uint32_t gathered = 0;     // the models a row is about to tell
+    uint32_t modelsNamed = 0;  // the models the host names now
 };
 Counts ReadCounts();
 

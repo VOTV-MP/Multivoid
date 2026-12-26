@@ -13,6 +13,7 @@
 #include "coop/content_policy/offer_prompt.h"
 #include "l10n/l10n.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -23,39 +24,78 @@ namespace {
 
 using server_memory::Answer;
 
-// When the window opens by itself and when the hint row is said, as a pure machine, so the order the facts come in cannot
+// The printer models that wait for the one row that tells of them. The host names a model as its print starts, and may start
+// several: the row waits until none has been named for kQuietMs, at most kLongestMs after the first.
+class ModelGather {
+public:
+    static constexpr double kQuietMs = 3000.0, kLongestMs = 15000.0;
+
+    // `models` wait untold now. True when their row is due; none gathers then.
+    bool Feed(uint32_t models, double nowMs) {
+        if (m_count == 0) m_firstMs = nowMs;
+        if (m_count != models) m_lastMs = nowMs;
+        m_count = models;
+        if (!Due(nowMs)) return false;
+        m_count = 0;
+        return true;
+    }
+    void Drop() { m_count = 0; }
+    bool Due(double nowMs) const { return m_count != 0 && (nowMs - m_lastMs >= kQuietMs || nowMs - m_firstMs >= kLongestMs); }
+    uint32_t Count() const { return m_count; }
+
+private:
+    uint32_t m_count = 0;
+    double   m_firstMs = 0, m_lastMs = 0;   // when the first of them, and the last, was seen
+};
+
+// When the window opens by itself and when a hint row is said, as a pure machine, so the order the facts come in cannot
 // matter and a selftest can walk it. Kinds are bits of a mask.
 struct Machine {
-    enum class Act : uint8_t { None, Arm, Line };
+    enum class Act : uint8_t { None, Arm, Line, ModelsLine };
     struct Step {
         Act      act = Act::None;
         uint32_t kinds = 0;
+        uint32_t models = 0;     // ModelsLine: how many it tells
     };
+    static constexpr uint32_t kModels = 1u << static_cast<uint32_t>(Kind::Models);
 
     bool worldReady = false;
     bool joined = false;
     bool listEnd = false;       // the host has announced every file it offers, in this world
     bool chanceSpent = false;   // this connection's automatic window has had its moment
     bool answering = false;     // a click is posted and not applied yet
-    bool lineSaid = false;      // since the last yes
+    uint32_t said = 0;          // the kinds whose waiting files a row has named since the last yes
+    ModelGather gather;         // empty whenever no row may come
 
     // `asking`: the policy is `ask` for a client. `scanned`: the kept files are known. `open`: a window stands. `fresh`:
     // the kinds this host has no answer for that have a file named. `pending`: the kinds, unanswered or answered yes to the
-    // listed, with a file not downloaded for want of a yes. `late`: of those, the kinds that ask again (AsksAgain) with a
-    // file no window has listed.
-    Step Evaluate(bool asking, bool scanned, bool open, uint32_t fresh, uint32_t pending, uint32_t late = 0) {
-        if (!asking) return {};
+    // listed, with a file not downloaded for want of a yes. `models`: of those files, the models the player was not told of.
+    Step Evaluate(bool asking, bool scanned, bool open, uint32_t fresh, uint32_t pending, uint32_t models = 0, double nowMs = 0) {
+        const auto none = [this] {
+            gather.Drop();
+            return Step{};
+        };
+        if (!asking) return none();
         if (!chanceSpent) {
             // A click on its way is applied first: a window armed now would discard it as one of a replaced window.
-            if (!worldReady || !joined || !listEnd || !scanned || answering) return {};
+            if (!worldReady || !joined || !listEnd || !scanned || answering) return none();
             chanceSpent = true;
-            if (fresh && !open) return {Act::Arm, fresh};
+            if (fresh && !open) {
+                gather.Drop();
+                return {Act::Arm, fresh};
+            }
         }
-        if (open || answering) return {};
-        // Under a world change the host names its files again: the window waits for the list's end, so it opens once.
-        if (late) return worldReady && joined && listEnd ? Step{Act::Arm, late} : Step{};
-        if (lineSaid || !pending) return {};
-        lineSaid = true;
+        if (open || answering) return none();
+        if (models != 0) {
+            if (!worldReady || !joined || !listEnd) return none();   // a world change: the host is naming its files again
+            if (!gather.Feed(models, nowMs)) return {};
+            const bool others = (pending & ~said & ~kModels) != 0;
+            said |= pending;
+            return others ? Step{Act::Line, pending} : Step{Act::ModelsLine, kModels, models};
+        }
+        gather.Drop();
+        if ((pending & ~said) == 0) return {};
+        said |= pending;
         return {Act::Line, pending};
     }
 };
@@ -63,9 +103,6 @@ struct Machine {
 // Reopen()'s one condition and what counts as waiting for a yes, pure so that the selftest can walk them.
 constexpr bool Reopens(bool asking, uint32_t named) { return asking && named != 0; }
 constexpr bool Waits(bool unasked, Downloads downloads) { return unasked || downloads == Downloads::Listed; }
-// A kind whose file, named after the join's window, opens the window again. A model is one print the host makes, and its
-// copy is a box without the file; pictures come in numbers, and theirs is the hint row.
-constexpr bool AsksAgain(Kind kind) { return kind == Kind::Models; }
 
 Machine           g_machine;
 std::vector<ReopenableFn> g_listeners;
@@ -76,8 +113,9 @@ bool              g_moved = false;   // the policy or a window moved since the l
 uint64_t          g_token = 0;       // bumped at each Arm: a click carries the one of the window it was made in
 uint32_t          g_armed = 0;       // windows armed and hint rows said, for the drill's read
 uint32_t          g_lines = 0;
+uint32_t          g_modelsTold = 0;  // the models the rows told, for the same read
 bool              g_noWait = false;  // [dev] the drill's red: the first named file counts as the end of the host's list
-bool              g_lateRow = false; // [dev] the drill's red: a model named later gets the hint row, as a picture does
+bool              g_lateRow = false; // [dev] the drill's red: a model named later gets a picture's row, once until a yes
 
 uint32_t UnaskedMask() {
     uint32_t mask = 0;
@@ -107,14 +145,9 @@ uint32_t WaitingMask(uint32_t& files) {
     return mask;
 }
 
-// The kinds of `waiting` that open the window again: one that asks again, with a file no window has listed.
-uint32_t LateMask(uint32_t waiting) {
-    uint32_t mask = 0;
-    for (size_t i = 0; i < kKindCount; ++i) {
-        const Kind kind = static_cast<Kind>(i);
-        if ((waiting & (1u << i)) && AsksAgain(kind) && g_book.unlisted && g_book.unlisted(kind) != 0) mask |= 1u << i;
-    }
-    return g_lateRow ? 0 : mask;
+// The models waiting for a yes that no window has listed and no row has told.
+uint32_t UntoldModels(uint32_t waiting) {
+    return !g_lateRow && (waiting & Machine::kModels) && g_book.untold ? g_book.untold(Kind::Models) : 0;
 }
 
 std::vector<Entry> EntriesOf(uint32_t mask) {
@@ -139,12 +172,23 @@ void Arm(uint32_t mask, bool reopened) {
     ++g_armed;
 }
 
+void SayRow(const char* text) {
+    coop::hint_feed::Style style;
+    style.keep = coop::hint_feed::Keep::Transient;  // this peer's own notice
+    coop::hint_feed::Say(text, coop::hint_feed::Kind::Notice, style);
+}
+
+double NowMs() {
+    using namespace std::chrono;
+    return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
+}
+
 void Run() {
     if (g_noWait && NamedMask() != 0) g_machine.listEnd = true;
     uint32_t files = 0;
     const uint32_t waiting = WaitingMask(files);
     const Machine::Step step = g_machine.Evaluate(Asking(), g_book.scanned && g_book.scanned(), offer_prompt::IsOpen(),
-                                                  NamedMask() & UnaskedMask(), waiting, LateMask(waiting));
+                                                  NamedMask() & UnaskedMask(), waiting, UntoldModels(waiting), NowMs());
     switch (step.act) {
         case Machine::Act::Arm:
             Arm(step.kinds, /*reopened=*/false);
@@ -152,14 +196,24 @@ void Run() {
         case Machine::Act::Line: {
             ++g_lines;
             // No window: one hint row that names the way back.
-            coop::hint_feed::Style style;
-            style.keep = coop::hint_feed::Keep::Transient;  // this peer's own notice
-            coop::hint_feed::Say(l10n::T("More custom content is offered: pause menu > Players > Custom content"),
-                                 coop::hint_feed::Kind::Notice, style);
+            SayRow(l10n::T("More custom content is offered: pause menu > Players > Custom content"));
+            break;
+        }
+        case Machine::Act::ModelsLine: {
+            ++g_lines;
+            g_modelsTold += step.models;
+            char text[256];
+            if (step.models == 1)
+                SayRow(l10n::T("The host added a 3D printer model. Download it: pause menu > Players > Custom content"));
+            else if (l10n::Fmt(text, sizeof(text),
+                               l10n::T("The host added %d 3D printer models. Download them: pause menu > Players > Custom content"),
+                               static_cast<int>(step.models)) >= 0)
+                SayRow(text);
             break;
         }
         case Machine::Act::None: break;
     }
+    if ((step.act == Machine::Act::Line || step.act == Machine::Act::ModelsLine) && g_book.tell) g_book.tell(Kind::Models);
 }
 
 // Reads the button again and tells the listeners when it is not what they were told last.
@@ -193,12 +247,13 @@ void RegisterBook(const Book& book) {
     g_lateRow = coop::config::ResolveFlag(coop::config_registry::rows::content_late_row);
 }
 
-Counts ReadCounts() { return Counts{g_machine.chanceSpent, g_armed, g_lines}; }
+Counts ReadCounts() { return Counts{g_machine.chanceSpent, g_armed, g_lines, g_modelsTold, g_machine.gather.Count(),
+                  g_book.named ? g_book.named(Kind::Models) : 0}; }
 Listing List(Kind kind) { return g_book.list ? g_book.list(kind) : Listing{}; }
 uint32_t Mark() { return g_book.mark ? g_book.mark() : 0; }
 void Answered(Kind kind, bool yes, uint32_t upTo) {
     if (g_book.answered) g_book.answered(kind, yes, upTo);
-    if (yes) g_machine.lineSaid = false;
+    if (yes) g_machine.said = 0;
     g_moved = true;
 }
 
@@ -223,7 +278,7 @@ void OnWorldChange() { g_machine.listEnd = false; }
 void Tick() {
     if (!g_book.revision) return;
     const uint64_t revision = g_book.revision();
-    if (revision == g_seenRevision && !g_moved) return;
+    if (revision == g_seenRevision && !g_moved && !(g_machine.gather.Count() && g_machine.gather.Due(NowMs()))) return;
     g_seenRevision = revision;
     g_moved = false;
     Look();
@@ -328,7 +383,7 @@ bool RunSelftest() {
             const Machine::Step line = m.Evaluate(true, true, false, k0, k0);
             check(line.act == Act::Line && line.kinds == k0, "a file named later is one hint row, not a window");
             check(m.Evaluate(true, true, false, k0, k0).act == Act::None, "said once");
-            m.lineSaid = false;   // a yes
+            m.said = 0;   // a yes
             check(m.Evaluate(true, true, false, 0, k0).act == Act::Line, "and once more after a yes, when files wait again");
         }
         // No row while a window stands, or while its click is on the way; none with nothing waiting.
@@ -357,26 +412,47 @@ bool RunSelftest() {
             check(m.Evaluate(true, true, false, 0, k0).act == Act::Line && m.Evaluate(true, true, false, 0, k0).act == Act::None,
                   "files still waiting after Not now open no window and get one row");
         }
-        // A kind that asks again: a file no window has listed opens the window again, for that kind alone, after a window
-        // or none; a listed one does not. It waits for a standing window, a click on its way and the end of the list.
+        // Models named in play: no window, one row for those named close together, and one more for each later group.
         {
+            constexpr uint32_t kM = Machine::kModels, kP = 1u << static_cast<uint32_t>(Kind::Pictures);
+            constexpr double kQ = ModelGather::kQuietMs;
             Machine m = ready();
             check(m.Evaluate(true, true, false, 0, 0).act == Act::None && m.chanceSpent, "nothing named as the player joins");
-            const Machine::Step s = m.Evaluate(true, true, false, k0 | k1, k0 | k1, k1);
-            check(s.act == Act::Arm && s.kinds == k1, "a later file of a kind that asks again opens the window for it alone");
-            check(m.Evaluate(true, true, true, k1, k1, k1).act == Act::None, "one named under a standing window waits");
+            check(m.Evaluate(true, true, false, kM, kM, 1, 0).act == Act::None && !m.gather.Due(kQ - 1), "a model named: its row waits for more");
+            check(m.Evaluate(true, true, false, kM, kM, 2, kQ - 1).act == Act::None && !m.gather.Due(kQ), "another one: it waits again");
+            Machine::Step s = m.Evaluate(true, true, false, kM, kM, 2, 2 * kQ);
+            check(m.gather.Count() == 0 && s.act == Act::ModelsLine && s.models == 2, "then one row tells both");
+            check(m.Evaluate(true, true, false, kM, kM, 0, 2 * kQ).act == Act::None, "told: no second row for them");
+            m.Evaluate(true, true, false, kM, kM, 1, 3 * kQ);
+            check(m.gather.Due(4 * kQ) && m.Evaluate(true, true, false, kM, kM, 1, 4 * kQ).act == Act::ModelsLine, "a later model has a row of its own");
+            check(m.Evaluate(true, true, false, kP, kM | kP, 0, 4 * kQ).act == Act::Line, "and a picture still has its one");
+
+            m = ready();
+            m.chanceSpent = true;
+            for (double t = 0; t < ModelGather::kLongestMs; t += kQ / 2)
+                check(m.Evaluate(true, true, false, 0, kM, 1 + static_cast<uint32_t>(t), t).act == Act::None, "models keep coming");
+            check(m.Evaluate(true, true, false, 0, kM, 99, ModelGather::kLongestMs).act == Act::ModelsLine, "the row waits so long and no longer");
+
+            m = ready();
+            m.chanceSpent = true;
+            m.Evaluate(true, true, false, 0, kM | kP, 1, 0);
+            check(m.Evaluate(true, true, false, 0, kM | kP, 1, kQ).act == Act::Line && m.Evaluate(true, true, false, 0, kM | kP, 0, kQ).act == Act::None,
+                  "a picture waiting beside the model: one row for both");
+
+            m = ready();
+            m.chanceSpent = true;
+            m.Evaluate(true, true, false, 0, kM, 1, 0);
+            check(m.Evaluate(true, true, true, 0, kM, 1, kQ).act == Act::None && m.gather.Count() == 0, "no row under a window");
             m.answering = true;
-            check(m.Evaluate(true, true, false, 0, k1, k1).act == Act::None, "and for the click on its way");
+            check(m.Evaluate(true, true, false, 0, kM, 1, kQ).act == Act::None && m.gather.Count() == 0, "nor while its click is on the way");
             m.answering = false;
+            check(m.Evaluate(true, true, false, 0, 0, 0, 2 * kQ).act == Act::None, "answered No: nothing waits, nothing said");
             m.listEnd = false;
-            check(m.Evaluate(true, true, false, 0, k1, k1).act == Act::None && !m.lineSaid, "and for the list's end, unsaid");
+            check(m.Evaluate(true, true, false, 0, kM, 1, 3 * kQ).act == Act::None && m.gather.Count() == 0, "a world change: the list's end first");
             m.listEnd = true;
-            check(m.Evaluate(true, true, false, 0, k1, k1).act == Act::Arm, "then the window");
-            check(m.Evaluate(true, true, false, 0, k1, 0).act == Act::Line, "listed and left waiting: the row, no window");
-            check(m.Evaluate(true, true, false, 0, k1, k1).act == Act::Arm, "a row said before holds no window back");
-            check(m.Evaluate(false, true, false, 0, k1, k1).act == Act::None, "not asking, no window");
+            check(m.Evaluate(false, true, false, 0, kM, 1, 4 * kQ).act == Act::None && m.gather.Count() == 0, "not asking: no row");
+            check(m.Evaluate(true, true, false, 0, kM, 0, 4 * kQ).act == Act::Line, "listed and left at Not now: the plain row, once");
         }
-        check(AsksAgain(Kind::Models) && !AsksAgain(Kind::Pictures), "models ask again, pictures do not");
         // A policy that does not ask leaves the chance unused: switching to `ask` later shows the window.
         {
             Machine m = ready();

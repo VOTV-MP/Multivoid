@@ -126,8 +126,9 @@ ends on `rig: VERDICT printer-drill PASS|FAIL|INVALID`.
 | `join-mid` | five samples after a rejoin the mirror reads the host's reveal within 5 cm | `printer_job_join_off` on the host: the joiner's mirror is empty |
 
 `printer_model_drill` (`coop/dev/printer_model_drill`; its other arms are the row's help) has the arm `late`: a guest who
-joined a host with no model gets the download window for each model printed afterwards, not again for one left at Not now,
-and none after a No (red `content_late_row` on the guest: a hint row and a box); then the hold rules of the table above.
+joined a host with no model gets a hint row and no window for a model printed afterwards, one row for two printed together,
+the files at a yes in the window it opens itself, and no row after a No (red `content_late_row` on the guest: the second
+model is not told); then the hold rules of the table above.
 Run it with `net.fakelag_ms=100` on both, or the two grabs do not cross and it says INVALID.
 
 "Exactly one product" has no red: the parked printer leaves no route to a job of the client's own.

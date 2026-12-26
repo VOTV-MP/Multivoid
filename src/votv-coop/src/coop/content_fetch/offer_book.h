@@ -49,9 +49,10 @@ public:
     bool MayDownload(uint8_t kind, const Id& id, uint32_t bytes) const;
     uint32_t Named(uint8_t kind, const StandingFn& standing) const;     // named and not refused
     uint32_t Pending(uint8_t kind, const StandingFn& standing) const;   // named, not allowed, not on this PC
-    // Of the pending ones, those no list has taken since they were named: a window has yet to show them. A world change
-    // names them again and leaves a listed one listed.
-    uint32_t Unlisted(uint8_t kind, const StandingFn& standing) const;
+    // Of the pending ones, those no list has taken and no Tell has marked: the player has yet to hear of them. A world change
+    // names them again and leaves a listed or told one so.
+    uint32_t Untold(uint8_t kind, const StandingFn& standing) const;
+    void Tell(uint8_t kind, const StandingFn& standing);   // the untold are told
 
     void WorldChange();   // nothing is named; what was allowed stays
     void Clear();         // the connection ended
@@ -65,8 +66,10 @@ private:
         uint32_t listed = 0;   // `order` as the kind's last list took it; 0: not in that list
         bool     named = false;
         bool     allowed = false;
+        bool     told = false;     // a row said that it is offered
     };
 
+    static bool Untold_(const Record& r) { return r.named && !r.allowed && !r.told && r.listed == 0; }
     bool DropOne_();
 
     std::unordered_map<FileKey, Record, FileKeyHash> records_;

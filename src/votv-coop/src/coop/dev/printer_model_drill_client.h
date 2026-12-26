@@ -22,7 +22,7 @@ enum class C {
     Window, Applied, JoinMirror, Models, Reopened, Nothing, // join
     OffA, OffBox, OffBack, OffB,                            // off
     Six, Refused,                                           // bad
-    Quiet, First, Shown, Second, NotNow, Third, Denied, Hands   // late
+    Quiet, First, Pair, PairYes, Shown, Later, LaterNo, Denied, Hands   // late
 };
 
 constexpr size_t kPictures = static_cast<size_t>(coop::content_policy::Kind::Pictures);

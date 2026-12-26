@@ -3678,6 +3678,15 @@ msgstr "Игровой значок динамика рядом с именем,
 msgid "The ground there cannot be dug."
 msgstr "Там нельзя копать."
 
+#: src/coop/content_policy/offer.cpp
+#, c-format
+msgid "The host added %d 3D printer models. Download them: pause menu > Players > Custom content"
+msgstr "Хост добавил модели 3D-принтера: %d. Скачать: меню паузы > Игроки > Контент"
+
+#: src/coop/content_policy/offer.cpp
+msgid "The host added a 3D printer model. Download it: pause menu > Players > Custom content"
+msgstr "Хост добавил модель 3D-принтера. Скачать: меню паузы > Игроки > Контент"
+
 #: src/ui/end_reason_dialog.cpp
 #, c-format
 msgid "The host allows %d players."

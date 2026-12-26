@@ -178,13 +178,11 @@ void HeldFind() {
         Late("the second model's copies never stood as boxes with their file on offer");
         return;
     }
-    // The window opened for them by itself; it goes aside unanswered, for it holds the input the walk needs.
-    OP::Snapshot snap;
-    if (!ListsUp(snap, false)) {
-        if (Ticks() > kFollowTicks) Fail("the second model is on offer and no window opened for it");
+    // In play a hint row tells of them, never a window (the `late` arm counts the rows).
+    if (OP::IsOpen()) {
+        Fail("a window opened by itself for the second model");
         return;
     }
-    OP::Clear();
     g_eidB = b.eid;
     g_eidC = c.eid;
     ue_wrap::FVector at{};
