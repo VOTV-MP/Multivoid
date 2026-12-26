@@ -18,6 +18,7 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -32,6 +33,7 @@
 #include "ue_wrap/engine/save_to_slot_hook.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/world/game_mode.h"
 #include "ue_wrap/world/world_singleton.h"
 #include "ui/pause_menu_state.h"
 
@@ -75,8 +77,9 @@ constexpr auto kReadyAloneBound = std::chrono::seconds(120);
 constexpr auto kStepBound = std::chrono::seconds(120);  // under the rig's stall limit, so the bound names what lacks
 constexpr float kPuddleAside = 3000.f;  // far enough that the puddle's own reach is not on the player
 
-enum class Arm : uint8_t { Off, Caves, Puddle, Event, Visit, Guest };
-enum class Step : uint8_t { Ready, Stop, Arrive, Line, BackDoor, Back, EventOn, Menu, VisitIn, VisitHit, VisitBack, Done };
+enum class Arm : uint8_t { Off, Caves, Puddle, Event, Visit, Guest, Reload, ReloadGuest };
+enum class Step : uint8_t { Ready, Stop, Arrive, Line, BackDoor, Back, EventOn, Menu, VisitIn, VisitHit, VisitBack,
+                            Told, Done };
 
 Arm ArmNow() {
     static const Arm arm = [] {
@@ -86,6 +89,8 @@ Arm ArmNow() {
         if (v == "event") return Arm::Event;
         if (v == "visit") return Arm::Visit;
         if (v == "guest") return Arm::Guest;
+        if (v == "reload") return Arm::Reload;
+        if (v == "reloadguest") return Arm::ReloadGuest;
         return Arm::Off;
     }();
     return arm;
@@ -102,12 +107,14 @@ unsigned g_linesBefore = 0;
 uint64_t g_rowsAfter = 0;
 uint64_t g_chatBefore = 0;
 unsigned g_sleepsBefore = 0;
+uint32_t g_worldBefore = 0;   // the world's generation
 void* g_puddle = nullptr;
 int32_t g_puddleIndex = -1;
 
 // What stood when the session stopped.
 bool g_stopped = false;
 std::wstring g_stopWorld;
+uint32_t g_stopGeneration = 0;   // the world's, to tell a main map loaded again from the one before it
 bool g_puddleAtStop = false;
 
 // The host's slot and the engine's world-save writes while the trip runs.
@@ -131,6 +138,7 @@ const char* StepName(Step s) {
     case Step::VisitIn:   return "player in the visited map";
     case Step::VisitHit:  return "death the hits bring in the visited map";
     case Step::VisitBack: return "player back from the visit";
+    case Step::Told:      return "line about the closed way, or the world that changed";
     case Step::Done:      break;
     }
     return "?";
@@ -155,6 +163,7 @@ void Go(Step s) {
 
 void* Me() { return coop::players::Registry::Get().Local(); }
 std::wstring World() { return WI::CurrentWorldName(); }
+bool WithGuest(Arm a) { return a == Arm::Guest || a == Arm::ReloadGuest; }
 bool In(const wchar_t* map) { return _wcsicmp(World().c_str(), map) == 0; }
 
 // A live actor of the current world's `subAreaTransition_C` that leads to `target`; null while none is listed.
@@ -187,6 +196,19 @@ bool PressDoor(void* door) {
 // without it a side level's gamemode takes the world for a tampered one and spawns a hundred thousand props.
 bool CallLoadLevel(const wchar_t* level, void* author) {
     return ue_wrap::save_level::OpenLevelAsTheGameDoes(level, author);
+}
+
+// The Sandbox menu's own "Go to main map": the handler its button ends in, on the widget the player's interface holds.
+bool PressGoToMainMap() {
+    const auto member = [](void* o, const wchar_t* name) -> void* {
+        const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
+        return off >= 0 ? *reinterpret_cast<void**>(static_cast<uint8_t*>(o) + off) : nullptr;
+    };
+    void* const menu = member(member(ue_wrap::world_singleton::Gamemode(), L"playerInterface"), L"umg_cheatMenu");
+    void* const fn = menu ? R::FindFunction(R::ClassOf(menu), L"cheat") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && f.Set<int32_t>(L"type", 0) &&
+           f.Set<R::FName>(L"name", ue_wrap::fname_utils::StringToFName(L"Go to main map")) && ue_wrap::Call(menu, f);
 }
 
 bool StartEvent() {
@@ -266,6 +288,13 @@ bool GuestSeated(coop::net::Session& s) {
     return false;
 }
 
+// A client still in the session with its world up. No message in flight counts against it, so a verdict may ask this.
+bool GuestStands(coop::net::Session& s) {
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot)
+        if (s.IsSlotWorldReady(slot)) return true;
+    return false;
+}
+
 // The first thing a settled host's world still lacks; null when it stands.
 const char* HostWorldLacks(coop::net::Session& s) {
     if (!s.running()) return "a running session";
@@ -283,6 +312,41 @@ void MarkTripAsked() {
     g_rowsAfter = HF::NewestSeq();
     g_chatBefore = HF::Read().toChat;
     g_sleepsBefore = ue_wrap::game_thread::TransparentBypassesArmed();
+    g_worldBefore = WI::Generation();
+}
+
+// Every trigger of the world that loads a level by a name it was placed with, said for the log.
+void LogPlacedLevels() {
+    for (const wchar_t* const name : {L"trigger_openLevel_C", L"trigger_box_openMapTransition_C", L"subAreaTransition_C"}) {
+        void* const cls = OI::ClassByName(name);
+        int32_t off = cls ? R::FindPropertyOffset(cls, L"level") : -1;
+        if (cls && off < 0) off = R::FindPropertyOffset(cls, L"subArea");
+        if (off < 0) {
+            UE_LOGI("solo-trip: no %ls stands in the world", name);
+            continue;
+        }
+        OI::ForEachInstance(cls, [](void* ctx, void* o, int32_t) {
+            if (!R::IsLive(o) || WI::WorldOf(o) != WI::CurrentWorld()) return;
+            const auto at = static_cast<const uint8_t*>(o) + *static_cast<int32_t*>(ctx);
+            UE_LOGI("solo-trip: a %ls leads to '%ls'", R::ClassNameOf(o).c_str(),
+                    R::ToString(*reinterpret_cast<const R::FName*>(at)).c_str());
+        }, &off);
+    }
+}
+
+// The press asks for a level inside the call, so the seam has seen it when the call returns.
+void AskReload(Step next) {
+    bool cheats = false;
+    if (!ue_wrap::game_mode::CheatsAllowed(cheats)) return;  // not read yet: the next tick asks again
+    if (!cheats)
+        return Say(RV::Outcome::Invalid, "the game keeps the Sandbox menu's buttons for Sandbox (hasWeapon is off): start "
+                                         "a fresh world with new_game_mode=sandbox");
+    LogPlacedLevels();
+    const unsigned long long seen = RET::TravelsSeen();
+    MarkTripAsked();
+    if (!PressGoToMainMap()) return Say(RV::Outcome::Invalid, "the Sandbox menu's cheat handler could not be called");
+    if (RET::TravelsSeen() == seen) return Say(RV::Outcome::Invalid, "the press asked for no level");
+    Go(next);
 }
 
 void StartGuestEvent() {
@@ -300,7 +364,11 @@ void StartGuestEvent() {
 void Ready(coop::net::Session& s, Arm arm) {
     g_lacks = HostWorldLacks(s);
     if (g_lacks) return;
-    g_lacks = arm == Arm::Guest ? "a seated client or the door" : "the arm's door, class or event state";
+    g_lacks = WithGuest(arm) ? "a seated client or the door" : "the arm's door, class or event state";
+    if (arm == Arm::ReloadGuest) {
+        if (GuestSeated(s)) AskReload(Step::Told);
+        return;
+    }
     if (arm == Arm::Guest) {
         if (GuestSeated(s)) StartGuestEvent();
         return;
@@ -351,6 +419,7 @@ void Ready(coop::net::Session& s, Arm arm) {
         Go(Step::VisitIn);
         return;
     }
+    case Arm::Reload: return AskReload(Step::Stop);
     default: return;
     }
 }
@@ -362,24 +431,32 @@ void AwaitStop(coop::net::Session& s, Arm arm) {
     if (g_stopped) {
         if (_wcsicmp(g_stopWorld.c_str(), kMain) != 0)
             return Say(RV::Outcome::Fail, "the session stopped after the travel, in '%ls'", g_stopWorld.c_str());
+        if (arm == Arm::Reload && g_stopGeneration != g_worldBefore)
+            return Say(RV::Outcome::Fail, "the session stopped only after the main map was loaded again");
         if (arm == Arm::Puddle && !g_puddleAtStop)
             return Say(RV::Outcome::Fail, "the puddle was ended before the session stopped");
         Go(Step::Arrive);
         return;
     }
     const std::wstring w = World();
+    if (s.running() && arm == Arm::Reload && !w.empty() && WI::Generation() != g_worldBefore)
+        return Say(RV::Outcome::Fail, "the main map was loaded again with the session still running");
     if (s.running() && !w.empty() && !In(kMain))
         Say(RV::Outcome::Fail, "the world changed to '%ls' with the session still running", w.c_str());
 }
 
 void Arrive(Arm arm) {
-    const wchar_t* const want = arm == Arm::Puddle ? kGoop : kCaves;
+    const wchar_t* const want = arm == Arm::Puddle ? kGoop : arm == Arm::Reload ? kMain : kCaves;
     if (!In(want) || !Me()) return;
+    if (arm == Arm::Reload && (WI::Generation() == g_worldBefore || WI::CurrentWorldKind() != WI::WorldKind::Gameplay ||
+                               !E::GetController(Me())))
+        return;  // the world before still stands, or the new one has no player at the controls yet
     if (ue_wrap::game_thread::TransparentBypassesArmed() != g_sleepsBefore)
         return Say(RV::Outcome::Fail, "the mod was put to sleep over the trip, as for the menu");
     if (arm == Arm::Puddle)
         return Say(RV::Outcome::Pass, "alone: the session stopped in the main map with the puddle standing, and "
                                       "sl_goop stands");
+    if (arm == Arm::Reload) return Go(Step::Line);
     g_fileThere = SlotTime("in the destination");
     if (g_slotWrites == 0 || g_fileThere <= g_fileBefore)
         return Say(RV::Outcome::Fail, "the game's save before the trip did not write the host's slot (writes %u)",
@@ -387,15 +464,31 @@ void Arrive(Arm arm) {
     Go(Step::Line);
 }
 
-void AwaitLine() {
+void AwaitLine(coop::net::Session& s, Arm arm) {
     const unsigned said = RET::ClosedServerLinesSaid() - g_linesBefore;
     if (said == 0) return;
     if (said > 1) return Say(RV::Outcome::Fail, "the line about the closed server was said %u times", said);
     const bool row = HF::CountEmitted(RET::ClosedServerLine(), g_rowsAfter) >= 1;
     if (!row && HF::Read().toChat == g_chatBefore) return;  // still waiting for its row
-    UE_LOGI("solo-trip: the line was said once in sl_caves, %s",
+    UE_LOGI("solo-trip: the line was said once in '%ls', %s", World().c_str(),
             row ? "a row of the game's hint feed" : "and a line went to our chat feed");
+    if (arm == Arm::Reload)
+        return s.running() ? Say(RV::Outcome::Fail, "a session runs after the reload, which nobody started")
+                           : Say(RV::Outcome::Pass, "alone: the session stopped in the main map, which stands anew with "
+                                                    "a player at its controls, and the line was said once");
     Go(Step::BackDoor);
+}
+
+// With a guest seated: the refused press is told and leaves the world and the session; a press that ran shows itself by
+// the world it loads.
+void AwaitTold(coop::net::Session& s) {
+    if (WI::Generation() != g_worldBefore && !World().empty())
+        return Say(RV::Outcome::Fail, "the main map was loaded again under a seated guest, the session %s",
+                   s.running() ? "still running" : "ended");
+    if (RET::TravelsCancelled() == g_cancelledBefore) return;
+    if (HF::CountEmitted(RET::ClosedWayLine(), g_rowsAfter) < 1) return;
+    if (!s.running() || !GuestStands(s)) return Say(RV::Outcome::Fail, "the refused press cost the session or its guest");
+    Say(RV::Outcome::Pass, "with a guest seated: Go to main map was refused and told, the world and the session stand");
 }
 
 // Whether the door travels while the game counts an event: its own skipEvent.
@@ -492,7 +585,7 @@ void Tick(coop::net::Session* s) {
         if (!s->running() || s->role() != coop::net::Role::Host) return;
         if (g_since == Clock::time_point{}) g_since = Clock::now();
     }
-    const auto bound = g_step != Step::Ready ? kStepBound : arm == Arm::Guest ? kReadyBound : kReadyAloneBound;
+    const auto bound = g_step != Step::Ready ? kStepBound : WithGuest(arm) ? kReadyBound : kReadyAloneBound;
     if (Clock::now() - g_since > bound && (g_step == Step::Ready || g_step == Step::BackDoor))
         return Say(RV::Outcome::Invalid, "no %s within the bound; lacking: %s", StepName(g_step), g_lacks);
     if (Clock::now() - g_since > bound)
@@ -503,7 +596,7 @@ void Tick(coop::net::Session* s) {
     case Step::Ready:     return Ready(*s, arm);
     case Step::Stop:      return AwaitStop(*s, arm);
     case Step::Arrive:    return Arrive(arm);
-    case Step::Line:      return AwaitLine();
+    case Step::Line:      return AwaitLine(*s, arm);
     case Step::BackDoor:  return PressDoorBack();
     case Step::Back:      return AwaitBack(*s);
     case Step::EventOn:
@@ -518,6 +611,7 @@ void Tick(coop::net::Session* s) {
     case Step::VisitIn:   return AwaitVisit();
     case Step::VisitHit:  return HitVisitor();
     case Step::VisitBack: return AwaitVisitBack(*s);
+    case Step::Told:      return AwaitTold(*s);
     case Step::Done:      return;
     }
 }
@@ -526,6 +620,7 @@ void OnSessionStop() {
     if (g_step != Step::Stop || !g_session || g_session->running()) return;
     g_stopped = true;
     g_stopWorld = World();
+    g_stopGeneration = WI::Generation();
     g_puddleAtStop = g_puddle && R::IsLiveByIndex(g_puddle, g_puddleIndex);
     UE_LOGI("solo-trip: the session stopped with '%ls' standing", g_stopWorld.c_str());
 }

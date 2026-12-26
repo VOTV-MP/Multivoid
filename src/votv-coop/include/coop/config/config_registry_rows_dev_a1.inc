@@ -25,5 +25,6 @@ CFG_FLAG(weather_fog_early_off, "weather_fog_early_off", "dev", false, "VOTVCOOP
     "actor stands, with no throttle, before the actor's begin play has rolled its noise time, so the first state carries a time that does not "
     "stay and the client's fog runs from the wrong one: the drill must FAIL at the client's own mirror roll.")
 CFG_FLAG(sub_level_refuse_off, "sub_level_refuse_off", "dev", false, "VOTVCOOP_SUB_LEVEL_REFUSE_OFF",
-    "Developer red arm of the a1 drill (travel): never set; either peer. A session no longer refuses a trip to a sub-level, "
-    "so the drill must FAIL at the first loadLevel the refusal did not cancel (the trip then runs, as it did).")
+    "Developer red arm of the a1 drill (travel) and of solo_trip_drill (reload, reloadguest): never set; either peer. A "
+    "session neither refuses a trip to a map nor ends for it, so the drill must FAIL at the first loadLevel the refusal "
+    "did not cancel, or at the world that changed under a running session (the trip then runs, as it did).")
