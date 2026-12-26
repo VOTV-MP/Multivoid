@@ -51,6 +51,7 @@ bool FeedOff()  { static const bool v = coop::config::ResolveFlag(::coop::config
 bool FloorOff() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_floor_off); return v; }
 bool RadioIgnoresMute() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_radio_ignores_mute); return v; }
 bool ClassOff() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_class_off); return v; }
+bool ClassUi() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_class_ui); return v; }
 bool GainOff()  { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_gain_off);  return v; }
 
 struct Voice {
@@ -155,19 +156,20 @@ void EndSpurt(int slot, bool drain) {
     v.prime.clear();
 }
 
-// Voice goes in the game's own cl_ui sound class (under cl_master, so the game's volume applies). A streaming wave carries none, and the
-// engine's default is one the game all but silences indoors (a radio by the base's bed read 0.4% of one at the gate). Looked up at a
-// spurt's open until found, then kept.
+// Voice goes in the game's own cl_master sound class. A streaming wave carries none, and the engine's default is one the game all but
+// silences indoors (a radio by the base's bed read 0.4% of one at the gate). No slider of the game sets cl_master's volume: under cl_ui a
+// player who turns the game's interface sounds down would lose every voice with them. The voice settings are the volume here, as they are
+// with voice.through_game off. Looked up at a spurt's open until found, then kept.
 void SetVoiceClass(void* wave) {
     static const int32_t off = R::FindPropertyOffset(R::ClassOf(wave), L"SoundClassObject");
     static ue_wrap::CachedObjRef s_class;
     static bool s_said = false;
     if (off < 0 || ClassOff()) return;
     if (!s_class.Get()) {
-        if (void* const c = R::FindObject(L"cl_ui", L"SoundClass")) s_class.Set(c);
+        if (void* const c = R::FindObject(ClassUi() ? L"cl_ui" : L"cl_master", L"SoundClass")) s_class.Set(c);
         else if (!s_said) {
             s_said = true;
-            UE_LOGW("voice_engine: the game's cl_ui sound class is not loaded yet: this spurt keeps the engine's default");
+            UE_LOGW("voice_engine: the game's sound class for voices is not loaded yet: this spurt keeps the engine's default");
         }
     }
     if (void* const c = s_class.Get()) *reinterpret_cast<void**>(static_cast<uint8_t*>(wave) + off) = c;

@@ -1,9 +1,9 @@
 // coop/dev/voice_engine_drill_indoor.cpp -- the voice engine drill's radio_indoor arm; see coop/dev/voice_engine_drill.h.
 // The game turns most sounds down indoors, by their sound class. The speaker (the first client) talks on the radio in
-// spurts; the HOST reads its own master mix at the tone's frequency under the open sky of the KPP gate, then beside the base's bed. In
+// spurts; the HOST reads its own master mix at the tone's frequency under the open sky of the KPP gate, then beside the base's bed, there with the game's interface volume at zero (as a player's slider can set it). In
 // each place: the BASELINE is the largest of 8 readings with no voice open, the LEVEL the median reading in frames 25..75 of two spurts.
 // PASS when the level by the bed is at least half the one at the gate, and FAIL below that. A level at the gate under 4x its baseline, a
-// room as loud as the bar, a failed move or a clock bound say INVALID. Red, on the host: voice_class_off.
+// room as loud as the bar, a failed move or a clock bound say INVALID. Reds, on the host: voice_class_off, voice_class_ui.
 
 #include "voice_engine_drill_detail.h"
 
@@ -48,6 +48,8 @@ struct Place { double baseline = 0, level = 0; };
 struct State {
     Step step = Step::Wait;
     double stepMs = 0, closedMs = 0;
+    bool uiSilenced = false;     // cl_ui's volume is the arm's zero; uiVolume goes back
+    float uiVolume = 1.f;
     bool analysing = false, wasOpen = false, collecting = false;
     int place = 0;               // 0 the gate, 1 the bed
     int spurts = 0;
@@ -120,6 +122,11 @@ void IndoorHostTick(coop::net::Session& session) {
     switch (g.step) {
     case Step::Move:
         if (!MoveThere(player)) return Invalid("the host could not be put at %s", PlaceName());
+        if (g.place == 1) {
+            if (!E::GetSoundClassVolume(L"cl_ui", g.uiVolume)) return Invalid("the volume of the game's cl_ui did not read");
+            g.uiSilenced = E::SetSoundClassVolume(L"cl_ui", 0.f);
+            if (!g.uiSilenced) return Invalid("the volume of the game's cl_ui could not be set");
+        }
         Go(Step::Settle, now);
         return;
     case Step::Settle:
@@ -163,6 +170,8 @@ void IndoorHostTick(coop::net::Session& session) {
 }
 
 void IndoorRestore() {
+    if (g.uiSilenced) E::SetSoundClassVolume(L"cl_ui", g.uiVolume);
+    g.uiSilenced = false;
     if (!g.analysing) return;
     g.analysing = false;
     if (void* const player = coop::players::Registry::Get().Local()) E::StopMasterAnalysis(player);

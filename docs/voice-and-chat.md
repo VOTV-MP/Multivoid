@@ -162,9 +162,11 @@ thread before they are appended, one filter state per speaker (`coop/voice/voice
 mode ends the spurt and opens a new one. On the mixer path the audio callback runs the same filter. The filter
 costs about 40 to 80 microseconds a frame for each speaker on the radio `[?]`.
 
-On that path every voice's wave, radio and proximity, is in the game's `cl_ui` sound class. A wave with no class gets the
-engine's default, which the game all but silences indoors: a radio voice beside the base's bed read 0.4% of its level at the
-KPP gate, and reads all of it in `cl_ui` `[V]` (`voice_engine_drill=radio_indoor`, red `voice_class_off`).
+On that path every voice's wave, radio and proximity, is in the game's `cl_master` sound class. A wave with no class gets
+the engine's default, which the game all but silences indoors: a radio voice beside the base's bed read 0.4% of its level at
+the KPP gate, and reads all of it in this class. No slider of the game sets that class, so voices follow the voice settings
+alone, as they do with `voice.through_game` off; under `cl_ui` the interface slider would silence them
+`[V]` (`voice_engine_drill=radio_indoor`, reds `voice_class_off`, `voice_class_ui`).
 
 With the rule off the key still opens the voice, and what it sends is a normal voice: it carries as far as the voice range,
 with no radio sound, and `You` stands for `You (radio)`. The speaker stops marking its frames, and the host clears the mark

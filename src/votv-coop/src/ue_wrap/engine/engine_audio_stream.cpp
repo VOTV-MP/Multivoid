@@ -240,6 +240,24 @@ AudioPlayState AudioComponentPlayState(void* component) {
     return static_cast<AudioPlayState>(f.Get<uint8_t>(L"ReturnValue"));
 }
 
+bool SetSoundClassVolume(const wchar_t* soundClass, float volume) {
+    static StaticCall s;
+    void* const c = R::FindObject(soundClass, L"SoundClass");
+    if (!c || !s.Resolve(L"LowEntryExtendedStandardLibrary", L"SoundClass_SetVolume")) return false;
+    ParamFrame f(s.fn);
+    return f.valid() && f.Set<void*>(L"SoundClass", c) && f.Set<float>(L"Volume", volume) && Call(s.cdo, f);
+}
+
+bool GetSoundClassVolume(const wchar_t* soundClass, float& volume) {
+    static StaticCall s;
+    void* const c = R::FindObject(soundClass, L"SoundClass");
+    if (!c || !s.Resolve(L"LowEntryExtendedStandardLibrary", L"SoundClass_GetVolume")) return false;
+    ParamFrame f(s.fn);
+    if (!f.valid() || !f.Set<void*>(L"SoundClass", c) || !Call(s.cdo, f)) return false;
+    volume = f.Get<float>(L"ReturnValue");
+    return true;
+}
+
 bool StartMasterAnalysis(void* worldContext) {
     static StaticCall s;
     if (!worldContext || !s.Resolve(L"AudioMixerBlueprintLibrary", L"StartAnalyzingOutput")) return false;

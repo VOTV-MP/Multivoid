@@ -62,6 +62,11 @@ struct AttenuationOverride {
 // component takes the override at its next Play, which a freshly spawned component has not yet reached.
 bool SetAudioComponentAttenuationOverride(void* component, const AttenuationOverride& cfg, std::string* report);
 
+// The game's own volume call for one of its sound classes, by the class's name (ULowEntryExtendedStandardLibrary::SoundClass_SetVolume, which
+// its volume sliders use), and its reader. False when the class, the function or a parameter does not resolve.
+bool SetSoundClassVolume(const wchar_t* soundClass, float volume);
+bool GetSoundClassVolume(const wchar_t* soundClass, float& volume);
+
 // UAudioComponent::Play(StartTime) and ::Stop. A Play on a component that is Playing stops it: call it only on one that is not.
 // False when the call did not dispatch.
 bool AudioComponentPlay(void* component, float startTime);
