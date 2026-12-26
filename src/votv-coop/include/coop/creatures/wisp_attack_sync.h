@@ -7,8 +7,8 @@
 // client the blueprint's reach question, which asks about the host, is answered no at the script-body
 // gate, so it never grabs the host instead; this module closes the wisp on the client itself and on
 // contact relays the grab to the victim's slot and the tear to everyone. A hunt ends with the wisp:
-// after a client's grab window, or once the host it killed lives again. A grabbed client is no
-// candidate until it has died and lives again, and its revive protection has run out.
+// after a client's grab window, or, with a guest connected, once the host it killed lives again. A
+// grabbed client is no candidate until it has died and lives again, and its revive protection has run out.
 //
 // Each stage carries its reasoning beside the code in wisp_attack_sync.cpp. Game thread.
 

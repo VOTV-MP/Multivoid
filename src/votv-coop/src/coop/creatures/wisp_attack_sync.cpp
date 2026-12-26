@@ -375,29 +375,23 @@ void Tick() {
                 struct Cand { uint8_t slot; void* a; };
                 Cand cands[coop::players::kMaxPeers + 1];
                 int n = 0;
-                ue_wrap::trace::Hit wall{};
                 struct Passed { const char* why; void* by; } passed[coop::players::kMaxPeers] = {};
-                void* hostPawn = reg.Local();
-                if (hostPawn && R::IsLive(hostPawn) && Huntable(coop::players::kPeerIdHost) &&
-                    ue_wrap::wisp::DistanceTo(actor, hostPawn) <= kAcquireRadius &&
-                    ue_wrap::wisp::CanReach(actor, hostPawn, wall))
-                    cands[n++] = {coop::players::kPeerIdHost, hostPawn};
-                for (uint8_t s2 = 0; s2 < coop::players::kMaxPeers; ++s2) {
-                    coop::RemotePlayer* rp = reg.Puppet(s2);
-                    if (!rp || !rp->valid()) continue;
-                    if (!Huntable(s2)) {
-                        passed[s2] = {"dead, held, protected or not in its world", nullptr};
-                        continue;
-                    }
-                    void* pa = rp->GetActor();
-                    if (!pa || !R::IsLive(pa)) continue;
-                    if (ue_wrap::wisp::DistanceTo(actor, pa) > kAcquireRadius) continue;
-                    if (!ue_wrap::wisp::CanReach(actor, pa, wall)) {
-                        passed[s2] = {"out of the wisp's sight, behind", wall.actor};
-                        continue;
-                    }
-                    cands[n++] = {s2, pa};
-                }
+                const auto consider = [&](uint8_t slot, void* body) {
+                    if (!body || !R::IsLive(body)) return;
+                    ue_wrap::trace::Hit wall{};
+                    if (!Huntable(slot))
+                        passed[slot] = {"dead, held, protected or not in its world", nullptr};
+                    else if (ue_wrap::wisp::DistanceTo(actor, body) > kAcquireRadius)
+                        passed[slot] = {"out of range", nullptr};
+                    else if (!ue_wrap::wisp::CanReach(actor, body, wall))
+                        passed[slot] = {wall.actor ? "out of the wisp's sight, behind" : "its sight met nothing it can name",
+                                        wall.actor};
+                    else
+                        cands[n++] = {slot, body};
+                };
+                consider(coop::players::kPeerIdHost, reg.Local());
+                for (uint8_t s2 = 0; s2 < coop::players::kMaxPeers; ++s2)
+                    if (coop::RemotePlayer* rp = reg.Puppet(s2); rp && rp->valid()) consider(s2, rp->GetActor());
                 if (n > 0) {
                     int at = UniformPick(n);
                     for (int i = 0; g_firstPick >= 0 && i < n; ++i)
