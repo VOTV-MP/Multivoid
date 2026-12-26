@@ -77,8 +77,14 @@ constexpr uint64_t kBuildRetryMs = 2000;
 constexpr int kBuildsPerTick = 2;
 // A slot whose build failed this many times in a row stops trying until the style or the world changes.
 constexpr int kBuildFailLimit = 3;
-// A change to the position under this many pixels is not written.
-constexpr float kMovePx = 0.5f;
+// The distance scale moves in steps of this, so the parts of a plate stand still against each other between two steps.
+constexpr float kScaleStep = 1.f / 24.f;
+// The scale on a plate holds until the asked one is this many steps from it, so a peer at a step's border does not flicker.
+constexpr float kScaleHold = 0.6f;
+// Slate rounds each vertex by itself, so a plate is placed a quarter past a whole pixel: its parts round the same way wherever
+// it stands. A centred part of an odd width lies on half a pixel, where the float noise of the DPI division would turn the
+// rounding; the quarter keeps it off that.
+constexpr float kPixelOffset = 0.25f;
 
 Plate g_plates[kMaxSlots];
 uint64_t g_buildRetryMs[kMaxSlots] = {};    // per slot: the steady-clock time before which no build is tried
@@ -111,6 +117,16 @@ void ForgetAll() {
 }
 
 bool Alive(const Plate& p) { return p.root && R::IsLiveByIndex(p.root, p.idx); }
+
+// The scale a plate is drawn at: `want` snapped to a step, and `held` (the scale on the plate, below 0 for none) kept while
+// `want` is near it.
+float SteppedScale(float want, float held) {
+    if (held > 0.f && std::fabs(want - held) <= kScaleHold * kScaleStep) return held;
+    return std::round(want / kScaleStep) * kScaleStep;
+}
+
+// Where a plate is written for a point asked of it: the whole window pixel and a quarter past it.
+float OnPixel(float v) { return std::round(v) + kPixelOffset; }
 
 // On the viewport, pivoted at its bottom centre, so the head's point is the middle of the plate's bottom edge. The nameplate
 // drill's red arm leaves the plate unplaced (no pivot here, no position in Tick): it stays drawn at the top-left corner,
@@ -235,8 +251,8 @@ bool Apply(Plate& p, const coop::nameplate::Plate& pl) {
     bool changed = NC::Update(p.composed, DataOf(pl));
 
     // The distance fade and the occlusion halving ride the whole plate as one opacity.
-    const float scale = std::clamp(pl.scale, 0.2f, 1.f);
-    if (std::fabs(scale - p.scale) > 0.004f) {
+    const float scale = SteppedScale(std::clamp(pl.scale, 0.2f, 1.f), p.scale);
+    if (scale != p.scale) {
         p.scale = scale;
         U::SetRenderScale(p.root, scale);
         changed = true;
@@ -285,11 +301,13 @@ void Clamp(Plate& p, float& x, float& y, const FVector2D& viewport) {
     HoldOnScreen(p, x, y, viewport);
 }
 
-// Puts the plate at its head's point, held on the screen, written when it moved kMovePx.
+// Puts the plate at its head's point, held on the screen, on a whole pixel; written when that pixel changed.
 void PutAt(Plate& p, const coop::nameplate::Plate& pl, const FVector2D& viewport, bool haveViewport) {
     float x = pl.x, y = pl.y;
     if (haveViewport) Clamp(p, x, y, viewport);
-    if (!coop::dev::nameplate_drill::RedSkipPlace() && (std::fabs(x - p.posX) >= kMovePx || std::fabs(y - p.posY) >= kMovePx)) {
+    x = OnPixel(x);
+    y = OnPixel(y);
+    if (!coop::dev::nameplate_drill::RedSkipPlace() && (x != p.posX || y != p.posY)) {
         U::SetPositionInViewport(p.root, x, y);
         p.posX = x;
         p.posY = y;
@@ -456,8 +474,8 @@ bool PlacementOf(int slot, float x, float y, Placement& out) {
     out.writtenX = p.posX;
     out.writtenY = p.posY;
     if (NearEdge(x, y, viewport)) HoldOnScreen(p, x, y, viewport);
-    out.heldX = x;
-    out.heldY = y;
+    out.heldX = OnPixel(x);
+    out.heldY = OnPixel(y);
     out.shown = p.inViewport && p.vis == kVisible;
     return true;
 }

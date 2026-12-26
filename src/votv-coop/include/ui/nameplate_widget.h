@@ -6,9 +6,9 @@
 // is the viewer's style (coop/player/plate_style, the plate style rows), composed by ui/nameplate_compose; this module owns
 // the lifecycle: a plate is built the first time its slot is on screen (a build that fails is tried again after two seconds, and
 // a slot stops after three in a row until the style or the world changes), built again, two a tick, when a style row or the plate
-// size row changes to another value (the old plate draws until then), written only where a value changed (the position when it moved half
-// a pixel), collapsed when it has nothing to show, and dropped with the world it was built in, which the world identity
-// announces. GAME THREAD only.
+// size row changes to another value (the old plate draws until then), written only where a value changed (the position when its whole
+// pixel changed, the distance scale in steps), collapsed when it has nothing to show, and dropped with the world it was built in,
+// which the world identity announces. GAME THREAD only.
 
 #pragma once
 
@@ -55,7 +55,7 @@ bool PartsOf(int slot, Parts& out);
 // [dev] Where a slot's plate was last put, for the tick probe to set beside the head it projects now.
 struct Placement {
     float writtenX = 0.f, writtenY = 0.f;  // the position last written, in viewport pixels
-    float heldX = 0.f, heldY = 0.f;        // the asked point after the hold that keeps a plate on the screen
+    float heldX = 0.f, heldY = 0.f;        // the asked point after the hold that keeps a plate on the screen, rounded as written
     bool  shown = false;                   // on the viewport and visible
 };
 // `x`, `y` are a head's projection. False when the slot has no live plate, none was placed yet or the viewport's size is
