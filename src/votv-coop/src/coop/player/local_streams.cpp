@@ -131,8 +131,9 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     // exhaustion faint, a KO, a death), synced as a display flag so the puppet falls on the other
     // screens; a dead player's lies until it wakes. One wrapper read.
     // [dev red] dead_body_drill=red leaves a death's bit out, so the body stands.
+    bool dead = false;  // the game's own dead flag, false while the body cannot be read; the health below says it too
     {
-        bool isRagdoll = false, dead = false;
+        bool isRagdoll = false;
         if (ue_wrap::engine::ReadMainPlayerRagdollState(local, isRagdoll, dead) && isRagdoll &&
             !coop::dev::dead_body_drill::BitLeavesOutTheDead(dead)) {
             out.stateBits |= coop::net::kStateBitRagdoll;
@@ -149,8 +150,8 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     }
     // The vitals (health fraction, food, sleep) in three bytes: ue_wrap::vitals reads this
     // machine's UsaveSlot_C, so each peer packs its own. Full (255) until the save resolves, so a
-    // booting peer does not flash an empty bar; the receiver draws them, and the host's hit judge
-    // reads a health of 0 as dead. O(1) reads after the one-time resolve.
+    // booting peer does not flash an empty bar; the receiver draws them, and every judge of a player's
+    // life reads a health of 0 as dead. O(1) reads after the one-time resolve.
     out.healthFrac = out.foodFrac = out.sleepFrac = 255;
     {
         namespace V = ue_wrap::vitals;
@@ -178,6 +179,9 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     }
     // What the player stands on, when it is a registered mover: the offset a receiver rides its puppet by. Also zeroes the pad.
     coop::pose_bases::FillBase(local, out);
+    // A dead player's pose says health 0, whatever the save holds and before it resolves: a death that leaves the health (a
+    // killer wisp's kill, the game's own kill) is read from this byte alone. A fall that is not a death never does.
+    if (dead) out.healthFrac = 0;
     return true;
 }
 

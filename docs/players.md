@@ -288,7 +288,9 @@ and hurt flash follow. `[RD]`: read from the code, not yet run on the rig. The m
 source; a guest shown lying down is passed over `[RD]`.
 
 Death is per peer and runs natively to its end: the sound, the dead flag, the black screen. The
-cut is the last stage, the travel that would unload the world.
+cut is the last stage, the travel that would unload the world. A dead player's pose says health 0,
+whatever its health is: a death that leaves the health (a killer wisp's kill, the game's own `kill`)
+is read dead by every judge of a player's life all the same (`coop/player/local_streams`). `[?]`
 
 The game ends a run by travelling to the menu level, and dying is only one of the ways it gets
 there: a handful of blueprints -- the game-over actor the Evil and the bad sun spawn, the flesh
@@ -324,7 +326,7 @@ text cut where it is, since its own travel to the menu would ask for a second re
 1.5 s: the engine's own camera fade, started as the black screen is taken off (`ue_wrap/engine/camera_fade`).
 A host that dies is revived the same way, so a host death does not
 end the session; a revive that fails returns to the menu, and on a host that ends the lobby.
-Other peers see the death through the ragdoll bit.
+Other peers see the fall through the ragdoll bit and the death through that health of 0.
 
 ### Sleep
 
@@ -526,8 +528,8 @@ preferences are in the set of messages a host may send before the joiner's world
 choice made during the load is not lost. Hand items and item states are replayed to the joiner
 at its ready edge. A joiner is sent the host's sleeping flag and the rest state of every peer
 that is not awake. A joiner that rests before the host holds its world ready has that report refused, and repeats
-it each time the host's sleeping flag reaches it, which the host sends once it holds the joiner ready. The inventory is seeded before the world. A peer's death state is not seeded; a joiner sees a
-dead peer through the ragdoll bit of its next pose. A joiner who holds a counted item (a gas can, a cement bag, a concrete bucket) is counted from its first profile: the hold arrives in the profile's hand record, an entry stands over any later claim, and a pour before the count exists waits for it (see [fuel-machines.md](fuel-machines.md), What an item holds). A rejoiner finds its entries standing, its stored profile rewritten to them, and the keys the host overrode sent again at its ready edge.
+it each time the host's sleeping flag reaches it, which the host sends once it holds the joiner ready. The inventory is seeded before the world. A peer's death state is not seeded; a joiner reads a
+dead peer from its next pose, the fall from the ragdoll bit and the death from its health of 0. A joiner who holds a counted item (a gas can, a cement bag, a concrete bucket) is counted from its first profile: the hold arrives in the profile's hand record, an entry stands over any later claim, and a pour before the count exists waits for it (see [fuel-machines.md](fuel-machines.md), What an item holds). A rejoiner finds its entries standing, its stored profile rewritten to them, and the keys the host overrode sent again at its ready edge.
 
 ## Known limits
 

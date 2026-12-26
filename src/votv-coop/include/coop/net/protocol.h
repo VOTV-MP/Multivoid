@@ -1982,8 +1982,8 @@ struct PoseSnapshot {
     float   speed;
     uint8_t stateBits;
     // Vitals: each peer packs its own, the receiver draws the nameplate and never writes them
-    // back to a save. Continuous and lossy. One reader acts on one: the host's hit judge refuses a
-    // swinger whose healthFrac is 0 (only a health of zero or less encodes as 0).
+    // back to a save. Continuous and lossy. A healthFrac of 0 means dead: the sender encodes it for a
+    // health of zero or less and for its game's dead flag, and every judge of a player's life reads it.
     uint8_t healthFrac;  // health / maxHealth, quantized 0..255 (maxHealth is per-peer)
     uint8_t foodFrac;    // food  / kVitalScalarMax, quantized 0..255
     uint8_t sleepFrac;   // sleep / kVitalScalarMax, quantized 0..255

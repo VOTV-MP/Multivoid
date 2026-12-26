@@ -78,7 +78,7 @@ void Announce(uint8_t slot, const coop::net::PoseSnapshot& pose, bool worldReady
     if (step.raise)
         for (size_t i = 0; i < g_life.fn.size(); ++i) g_life.fn[i](slot, step.alive);
     if (!worldReady && !g_heldSaid[slot]) {
-        // The premise of the gate, measured once per slot: the sender sends full health (255) until its save resolves
+        // The premise of the gate, measured once per slot: a living sender sends full health (255) until its save resolves
         // (coop/player/local_streams.cpp), which reads alive; this line shows what a pre-ready pose really carried.
         g_heldSaid[slot] = true;
         UE_LOGI("puppet_events: slot %u's first pose before its world is ready carries healthFrac %u -- held as unknown",

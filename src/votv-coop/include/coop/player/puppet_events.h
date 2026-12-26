@@ -2,8 +2,8 @@
 // ragdoll, and each fresh pose. A listener only RECORDS (it runs inside the pose receive, in the puppet drive's loop); the module that wants a
 // reaction takes it on its own tick.
 //
-// There is no death packet: a player's health rides every pose (PoseSnapshot::healthFrac) and a health of zero or less
-// is the only value that quantises to 0, so the edge is read from the stream. MTA announces a death as a packet the
+// There is no death packet: a player's health rides every pose (PoseSnapshot::healthFrac), and the byte is 0 only for
+// a health of zero or less or a dead player, so the edge is read from the stream. MTA announces a death as a packet the
 // server receives (CGame.cpp:2141 Packet_PlayerWasted); ours is derived, because the health already travels with each
 // pose and a second message would carry the same fact. Divergence: that packet also names the killer, the weapon and
 // the body part (CGame.cpp:2141-2185); the pose carries none of them, so the cause of a death is lost here and a
