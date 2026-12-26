@@ -179,7 +179,7 @@ bool Startable() {
     if (!coop::language_choice::Watching()) return false;
     if (*l10n::ActiveLocale()) {
         D::Finish(RV::Outcome::Invalid, "the run starts in the catalogue %s: the live arm starts in English (take "
-                  "[Internationalization] out of the shared GameUserSettings.ini first)", l10n::ActiveLocale());
+                  "[Internationalization] out of the settings file first)", l10n::ActiveLocale());
         return false;
     }
     return true;

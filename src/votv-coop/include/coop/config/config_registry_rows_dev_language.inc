@@ -18,8 +18,8 @@ CFG_STRING(language_drill, "language_drill", "dev", "", "VOTVCOOP_LANGUAGE_DRILL
     "it again. live (starting in English, needs drill_cursor=1): picks ru, en, zh and ru, reading the Join button, the version line, the server "
     "browser and Settings off their widgets after each, with a drop-down moved and not applied through the last. live:pause "
     "(a hosted world) picks ru in the pause menu and reads the Players button and page. A pick is written "
-    "to the player's own GameUserSettings.ini and the drill does not put it back: save the file before the run and "
-    "restore it after.")
+    "to the settings file the GameUserSettingsINI= switch names, else to the player's own GameUserSettings.ini, and the "
+    "drill does not put it back: save the file before the run and restore it after.")
 CFG_FLAG(l10n_bare_zh_red, "l10n_bare_zh_red", "dev", false, "VOTVCOOP_L10N_BARE_ZH_RED",
     "The red arm of the language choice: a bare zh is not made zh_CN, so the game's Chinese reaches no catalogue and the "
     "language drill fails on it. Changes nothing else.")

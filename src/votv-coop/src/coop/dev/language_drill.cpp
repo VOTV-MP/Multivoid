@@ -28,6 +28,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cwchar>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -116,12 +117,27 @@ bool SlotInView(void* menu, void* slot) {
     return tl.Y >= ltl.Y - 1.f && tl.Y + sz.Y <= ltl.Y + lsz.Y + 1.f;
 }
 
-// The [Internationalization] section of the game's GameUserSettings.ini, its lines in one, or that there is none. False
-// when the file cannot be read.
-bool ReadIni(std::string& out) {
+// The settings file this process writes: the one the engine's GameUserSettingsINI= switch names (the rig gives each
+// install its own), else the one every install on the machine shares. Empty when the save folder is not known yet.
+std::wstring SettingsFile() {
+    constexpr const wchar_t* kSwitch = L"GameUserSettingsINI=";
+    if (const wchar_t* at = ::wcsstr(::GetCommandLineW(), kSwitch)) {
+        at += ::wcslen(kSwitch);
+        const wchar_t stop = *at == L'"' ? L'"' : L' ';
+        if (stop == L'"') ++at;
+        const wchar_t* end = at;
+        while (*end && *end != stop) ++end;
+        if (end != at) return std::wstring(at, end);
+    }
     const std::wstring saves = ue_wrap::save_browser::SaveGamesDir();   // <Saved>/SaveGames/
-    if (saves.empty()) return false;
-    const std::wstring path = saves + L"../Config/WindowsNoEditor/GameUserSettings.ini";
+    return saves.empty() ? saves : saves + L"../Config/WindowsNoEditor/GameUserSettings.ini";
+}
+
+// The [Internationalization] section of that file, its lines in one, or that there is none. False when the file cannot
+// be read.
+bool ReadIni(std::string& out) {
+    const std::wstring path = SettingsFile();
+    if (path.empty()) return false;
     std::ifstream in(path.c_str(), std::ios::binary);
     if (!in) return false;
     std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());

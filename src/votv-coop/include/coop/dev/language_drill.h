@@ -5,9 +5,9 @@
 // presses needs drill_cursor=1. The live arms compare the standing surfaces' words with the catalogue in use after each
 // pick; their red is l10n_live_red. PASS at the last read, FAIL at the first wrong word, INVALID when it could not measure.
 //
-// The drill does NOT restore GameUserSettings.ini. A pick is the game's own, written to
-// %LOCALAPPDATA%\VotV\Saved\Config\WindowsNoEditor\GameUserSettings.ini, which every install on the machine shares with
-// the player's own game: whoever runs it copies that file before the first pick and puts the copy back after the last.
+// The drill does NOT restore the settings file. A pick is the game's own, written to the file the engine's
+// GameUserSettingsINI= switch names; the rig gives each install one. Without the switch it is the GameUserSettings.ini
+// every install on the machine shares with the player's own game: copy it before the first pick, put it back after the last.
 #pragma once
 
 namespace coop::dev::language_drill {
