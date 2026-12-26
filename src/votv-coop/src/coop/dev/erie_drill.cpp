@@ -60,7 +60,7 @@ Arm CurrentArm() {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::erie_drill);
         return v == "mirror" ? Arm::Mirror : v == "join" ? Arm::Join : v == "join-drag" ? Arm::JoinDrag : v == "saved" ? Arm::Saved
              : v == "guest-hold" ? Arm::GuestHold : v == "plush-birth" ? Arm::PlushBirth : v == "leave" ? Arm::Leave
-             : v == "alone" ? Arm::Alone : v == "measure" ? Arm::Measure : v == "feed" ? Arm::Feed
+             : v == "alone" ? Arm::Alone : v == "measure" ? Arm::Measure : v == "walk" ? Arm::Walk : v == "feed" ? Arm::Feed
              : v == "feed-again" ? Arm::FeedAgain : v == "feed-wrong-hash" ? Arm::FeedWrongHash
              : v == "feed-full" ? Arm::FeedFull : v == "hit" ? Arm::Hit : v == "cut" ? Arm::Cut
              : v == "cut-bare" ? Arm::CutBare : v == "pickup" ? Arm::Pickup : v == "collect" ? Arm::Collect : Arm::Off;
@@ -147,6 +147,7 @@ void Tick(coop::net::Session* session) {
     case Arm::Leave:
     case Arm::Alone:      return g_isHost ? StayHostTick(s) : StayClientTick(s);
     case Arm::Measure:    return g_isHost ? MeasureHostTick(s) : MeasureClientTick(s);
+    case Arm::Walk:       return g_isHost ? WalkHostTick(s) : WalkClientTick(s);
     case Arm::Feed:
     case Arm::FeedAgain:
     case Arm::FeedWrongHash:

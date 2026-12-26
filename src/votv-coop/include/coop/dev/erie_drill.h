@@ -7,6 +7,7 @@
 //   plush-birth -- the client's turn of the host's plush is refused; the host's turns (erie_birth_unlisted).
 //   leave, alone -- with its guest gone, or none ever, the host's Erie eats the host's cheese.
 //   measure     -- two MEASURE lines: a hand copy from class and name alone, and a press on a mirrored drag.
+//   walk        -- the host's Erie walks by its own graph, and the client's copy covers the way with its animation walking.
 // A guest's acts on its mirror (coop/props/prop_act_erie): feed, hit, cut run on the host's Erie (noask); feed-again,
 // feed-wrong-hash, cut-bare are refused (nospend, nohash, notool); feed-full spends nothing while it eats, then the
 // cheese is taken; pickup, collect are refused (collect). The word in brackets there is the erie_red value.

@@ -2,7 +2,8 @@
 // erie_drill.cpp holds the arm, the verdict, the words and the tick; erie_drill_world.cpp what the arms read of the world
 // and lay into it; erie_drill_host.cpp and erie_drill_client.cpp the two halves of mirror, join, join-drag and saved;
 // both roles of the other arms stand in erie_drill_birth.cpp (guest-hold, plush-birth), erie_drill_stay.cpp (leave,
-// alone), erie_drill_measure.cpp (measure) and erie_drill_acts.cpp (a guest's acts: feed to collect). Game thread only.
+// alone), erie_drill_measure.cpp (measure), erie_drill_walk.cpp (walk) and erie_drill_acts.cpp (a guest's acts: feed to
+// collect). Game thread only.
 
 #pragma once
 
@@ -15,7 +16,7 @@ namespace coop::dev::erie_drill::detail {
 
 inline constexpr const char* kTag = "erie";
 
-enum class Arm : uint8_t { Off, Mirror, Join, JoinDrag, Saved, GuestHold, PlushBirth, Leave, Alone, Measure,
+enum class Arm : uint8_t { Off, Mirror, Join, JoinDrag, Saved, GuestHold, PlushBirth, Leave, Alone, Measure, Walk,
                            Feed, FeedAgain, FeedWrongHash, FeedFull, Hit, Cut, CutBare, Pickup, Collect };
 // The words of the DevDrillMarker lane (tag kErie). The host's word to the client names an Erie by its element id
 // (kData set). Control words are below kData.
@@ -77,6 +78,8 @@ void StayClientTick(coop::net::Session& s);
 void MeasureHostTick(coop::net::Session& s);
 void MeasureClientTick(coop::net::Session& s);
 void MeasureOnDisconnect();
+void WalkHostTick(coop::net::Session& s);
+void WalkClientTick(coop::net::Session& s);
 void ActsHostTick(coop::net::Session& s);
 void ActsClientTick(coop::net::Session& s);
 void ActsOnDisconnect();

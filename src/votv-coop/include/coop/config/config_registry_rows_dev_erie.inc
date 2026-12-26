@@ -23,7 +23,7 @@ CFG_ENUM(erie_red, "erie_red", "dev", "off", "off|noask|nospend|nohash|notool|co
     "'notool' (the HOST, cut-bare): a cut needs no knife. "
     "'collect' (the CLIENT, pickup, collect): the pick-up and the drag's collect run on the client's mirror.")
 CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
-    "off|mirror|join|join-drag|saved|guest-hold|plush-birth|leave|alone|measure|feed|feed-again|feed-wrong-hash|feed-full|"
+    "off|mirror|join|join-drag|saved|guest-hold|plush-birth|leave|alone|measure|walk|feed|feed-again|feed-wrong-hash|feed-full|"
     "hit|cut|cut-bare|pickup|collect", "VOTVCOOP_ERIE_DRILL",
     "Drill (the HOST and the client, the same value; alone: the host, no client): the living Erie is the host's. Each "
     "verdict is 'rig: VERDICT erie PASS|FAIL|INVALID'; a bound passing says INVALID. "
@@ -39,6 +39,7 @@ CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
     "alone: no client ever; the host's hold becomes an Erie that eats the host's cheese. "
     "measure: whether a copy built from a record of class and name alone stands in slot 1's hand, and whether a press "
     "reaches the mirrored drag; 'MEASURE' lines, then PASS. "
+    "walk: the host's Erie walks 5 m by its own graph; PASS when the client's copy covered the way and its animation walked. "
     "feed: the client's cheese is eaten by the host's Erie with one use spent, and its own cheese ends. "
     "feed-again: a second ask for one hold is refused by the spend. feed-wrong-hash: an ask naming another item is refused. "
     "feed-full: a feed while the Erie eats spends nothing, and the same cheese is taken after. "

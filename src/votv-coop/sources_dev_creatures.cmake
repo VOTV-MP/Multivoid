@@ -29,6 +29,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/erie_drill_host.cpp
     src/coop/dev/erie_drill_measure.cpp
     src/coop/dev/erie_drill_stay.cpp
+    src/coop/dev/erie_drill_walk.cpp
     src/coop/dev/erie_drill_world.cpp
     src/coop/dev/drill_creature_stage.cpp
     src/coop/dev/show_drill_judge.cpp
