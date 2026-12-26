@@ -419,8 +419,8 @@ void MigrateRetiredIniValues() {
 
     // `net.lobby_locked` said whether the password beside it was asked for. A password now is asked whenever there is one, so one
     // remembered with the lock off goes with the line, or the player's next game would be locked unasked. The password first:
-    // while the lock's line stands the step runs again. An Automatic game was shown whatever net.lobby_listed held, so an "off"
-    // kept from an Open port game goes too, or the player's next game would be hidden unasked.
+    // while the lock's line stands the step runs again. A NAT traversal game was shown whatever net.lobby_listed held, so an "off"
+    // kept from a port forwarding game goes too, or the player's next game would be hidden unasked.
     const std::string lock = internal::ReadLiveIniValue("net.lobby_locked", kAbsent, nullptr, nullptr);
     if (lock != kAbsent) {
         int removed = 0;

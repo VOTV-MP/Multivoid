@@ -152,7 +152,7 @@ void OnResetPost(void* self, void* /*function*/, void* /*params*/) {
 }
 // The game's search box changed, or its Hide all was pressed: the game's handler has run on its own areas and rows. Our rows are
 // NOT in the screen's `searchElements`, on purpose: the game walks that array for its "I'm feeling lucky" button and calls
-// triggerRandom on every element of it, so rows of ours in it would be given random values (online services, your address,
+// triggerRandom on every element of it, so rows of ours in it would be given random values (online services, Route (ICE),
 // cheats for players). Ours are filtered here with the game's own test instead, in the one state pass.
 void OnSearchPost(void* self, void* /*function*/, void* /*params*/) {
     if (Sec().settings.Is(self)) OnSearchChanged();

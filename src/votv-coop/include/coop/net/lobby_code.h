@@ -4,7 +4,7 @@
 //
 // The server list normalises a code itself and refuses anything off its alphabet, so the client only CLASSIFIES: it sends a
 // text the list could not call a code never, and says so on the spot. A code is a capability (anyone holding it finds the
-// game, and for an Open port game its address), so none of these functions logs one.
+// game, and for a port forwarding game its IP), so none of these functions logs one.
 
 #pragma once
 
@@ -21,7 +21,7 @@ namespace coop::net::lobby_code {
 // draws them.
 inline constexpr const char* kNotACode =
     L10N_MARK("That is not a game code: 8 letters and digits, like ABCD-2345");
-inline constexpr const char* kNoCustomList = L10N_MARK("No custom server list is set");
+inline constexpr const char* kNoCustomList = L10N_MARK("No custom master server is set");
 inline constexpr const char* kNoServerList = L10N_MARK("No server list address is set");
 inline constexpr const char* kInsecureList = L10N_MARK("Codes need a secure server list address");
 

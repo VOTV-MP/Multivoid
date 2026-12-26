@@ -12,7 +12,7 @@
 //                                           text read at the screen's opening / a live reading on a slider that takes no pointer
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc.
 // Reset asks no confirmation, so it keeps the text rows, the host's rules and every MS_CHECK_KEPT / MS_FAILCLOSED_KEPT row: skin,
-// colour, Online services, Your address, Voice chat, both name rows, the Custom plate rows and how much is kept on this PC.
+// colour, Master server and relay, Route (ICE), Voice chat, both name rows, the Custom plate rows and how much is kept on this PC.
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
@@ -28,9 +28,9 @@ MS_SKIN(player_backup_skin, kProfile, L10N_MARK("Backup skin"),
 MS_COLOUR(nick_color, kProfile, L10N_MARK("Name colour"),
           L10N_MARK("The colour of your name on nameplates, in the chat and in the player list. A player's own "
                     "nameplate style may show it white."))
-MS_COLOUR_TEXT(nick_color, kProfile, L10N_MARK("Name colour, exact (#RRGGBB)"),
-               L10N_MARK("The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other "
-                         "text is not saved."), "#RRGGBB")
+MS_COLOUR_TEXT(nick_color, kProfile, L10N_MARK("Name colour (HEX)"),
+               L10N_MARK("The same colour as #RRGGBB, such as #FF8900. Empty: no colour of your own. Any other text is not "
+                         "saved."), "#RRGGBB")
 MS_CHECK_KEPT(nameplate, kProfile, L10N_MARK("Show my name above my head"),
          L10N_MARK("Off: other players see no plate over you, neither name nor health."))
 MS_CHECK_KEPT(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists"),
@@ -39,27 +39,30 @@ MS_CHECK_KEPT(net_show_my_name, kProfile, L10N_MARK("Show my name in server list
                    "you join or host."))
 
 MS_SECTION(kConnection, L10N_MARK_C("settings section", "Connection"))
-MS_CHECK_KEPT(net_online_services, kConnection, L10N_MARK("Online services"),
-         L10N_MARK("On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so "
-                   "friends can join without an open port. The games you host are listed; a hidden one still registers your "
-                   "address, the game's name and version, and how many are playing, but not who.\n\nOff: Multivoid "
-                   "contacts no server, unless you set a server list of your own. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in "
-                   "progress keeps its connections until it ends."))
-MS_FAILCLOSED_KEPT(net_ice, kConnection, L10N_MARK("Your address"),
-              L10N_MARK("Who sees your internet address. The game list never shows it, and the other guests in a game never "
-                        "get it.\n\nConnect directly when possible: the host of a game you join sees it; when you host, so can "
-                        "anyone who tries to join, even without the password. Always use the relay: when you join a game or "
-                        "host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An "
-                        "Automatic game then needs the server list to start.\n\nIf you host an Open port game, anyone who tries "
-                        "to join can learn your address, whichever you choose here. Applies to the next game you join or host."),
+MS_CHECK_KEPT(net_online_services, kConnection, L10N_MARK("Master server and relay"),
+         L10N_MARK("On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its "
+                   "TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still "
+                   "registers your IP, the game's name and version, and how many are playing, but not who.\n\nOff: Multivoid "
+                   "contacts no server, unless you set a master server of your own. Join by IP still works, and so does hosting "
+                   "with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin "
+                   "too. A game in progress keeps its connections until it ends."))
+MS_FAILCLOSED_KEPT(net_ice, kConnection, L10N_MARK("Route (ICE)"),
+              L10N_MARK("Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n\n"
+                        "Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, "
+                        "even without the password. Relay only: when you join a game or host one with NAT traversal / relay, "
+                        "only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / "
+                        "relay game you host then needs the server list to start.\n\nIf you host with port forwarding, anyone "
+                        "who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or "
+                        "host."),
               OptionsRoute)
-MS_ENUM(net_lobby_hosting, kConnection, L10N_MARK("How friends reach your game"),
-        L10N_MARK("For the games you host.\n\nAutomatic: our server introduces your friends to you, and nobody sets up a "
-                  "router.\n\nOpen port: friends connect straight to your PC. For friends outside your network you forward the "
-                  "UDP port (Multiplayer: Hosting) in your router. Applies to the next game you host."),
+MS_ENUM(net_lobby_hosting, kConnection, L10N_MARK("Connection type"),
+        L10N_MARK("For the games you host.\n\nNAT traversal / relay: want it to just work? Leave this one. No port to open: "
+                  "the mod connects you directly through NAT (ICE), or through the relay (TURN) when that fails.\n\nPort "
+                  "forwarding (UDP): for those who set up their router themselves. Forward the UDP port (Multiplayer: Hosting) "
+                  "to this PC, and friends join by your IP. Applies to the next game you host."),
         OptionsHosting)
-MS_TEXT(net_master_custom, kConnection, L10N_MARK("Custom server list"),
-        L10N_MARK("The address of another server list with its port, such as lists.example.org:8080. Restart the game, then "
+MS_TEXT(net_master_custom, kConnection, L10N_MARK("Custom master server"),
+        L10N_MARK("The address of another master server with its port, such as lists.example.org:8080. Restart the game, then "
                   "pick the Custom tab in Join a game."), L10N_MARK_C("field hint", "address:port"))
 
 // A host's rules of the game: MS_SERVER_CHECK / _ENUM / _METRES / _PICK / _TEXT / _NUMBER (row, section[, options]) are the labelled
@@ -102,11 +105,11 @@ MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers")
               OptionsContent)
 MS_ACTION(content_forget, kContent, L10N_MARK("Remembered servers"),
           L10N_MARK("Forgets your answers, so every server asks you again."), L10N_MARK("Forget"), content::AskForget)
-MS_FAILCLOSED_KEPT(content_keep, kContent, L10N_MARK("Keep downloads on this PC"),
+MS_FAILCLOSED_KEPT(content_keep, kContent, L10N_MARK("Content cache"),
               L10N_MARK("Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit "
                         "the oldest go first. Nothing: deletes them all, and every join downloads again."),
               OptionsContentKeep)
-MS_ACTION(content_clear, kContent, L10N_MARK("Downloaded files"),
+MS_ACTION(content_clear, kContent, L10N_MARK("Clear the content cache"),
           L10N_MARK("Deletes what servers sent. A server can tell whether this PC already has a file it names, also one "
                     "from another server; clearing takes that away."),
           L10N_MARK("Clear..."), content::AskClear)
@@ -122,33 +125,32 @@ MS_FLOAT(voice_volume, kVoice, L10N_MARK("Volume of other players"),
 MS_ENUM(voice_mode, kVoice, L10N_MARK("Talk mode"),
         L10N_MARK("Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any "
                   "distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like "
-                  "a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."),
+                  "a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."),
         OptionsTalkMode)
 MS_PICK(voice_mic_device, kVoice, L10N_MARK("Microphone"),
         L10N_MARK("The device your voice comes from."), OptionsMicrophones)
-MS_FLOAT(voice_mic_gain_db, kVoice, L10N_MARK("My microphone boost (dB)"),
+MS_FLOAT(voice_mic_gain_db, kVoice, L10N_MARK("Microphone gain (dB)"),
          L10N_MARK("Makes you louder or quieter for the others."), -40.0, 24.0, 0)
-MS_FLOAT(voice_threshold_db, kVoice, L10N_MARK("Voice activation level (dB)"),
+MS_FLOAT(voice_threshold_db, kVoice, L10N_MARK("Voice activation threshold (dB)"),
          L10N_MARK("In Open mic, how loud you must be to be heard. Set it just above the noise in your room."),
          -100.0, 0.0, 0)
-MS_METER(voice_mic_level, kVoice, L10N_MARK("Your microphone now"),
-         L10N_MARK("How loud you are at this moment. You are heard when it passes the activation level above. It moves only "
-                   "in a co-op game."),
+MS_METER(voice_mic_level, kVoice, L10N_MARK("Input level"),
+         L10N_MARK("How loud you are at this moment. You are heard when it passes the Voice activation threshold above. It "
+                   "moves only in a co-op game."),
          -100.0, 0.0, mic_level::Read, mic_level::Shown)
-MS_CHECK(voice_through_game, kVoice, L10N_MARK("Play voices through the game's sound"),
-         L10N_MARK("On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can "
-                   "play on a separate device."))
-MS_PICK(voice_output_device, kVoice, L10N_MARK("Speakers"),
-        L10N_MARK("The device other players' voices play on. Works only while Play voices through the game's sound is "
-                  "off."),
+MS_CHECK(voice_through_game, kVoice, L10N_MARK("3D voice through the game's audio"),
+         L10N_MARK("On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices go "
+                   "straight to the output device below."))
+MS_PICK(voice_output_device, kVoice, L10N_MARK("Output device"),
+        L10N_MARK("The device other players' voices play on. Works only while 3D voice through the game's audio is off."),
         OptionsSpeakers)
 MS_SERVER_METRES(voice_distance_cm, kVoice, OptionsRange)
 MS_SERVER_CHECK(voice_radio_reach_all, kVoice)
 
 MS_SECTION(kInterface, L10N_MARK_C("settings section", "Interface"))
 MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),
-         L10N_MARK("While you are connected to other players: your ping and how much data the game sends and receives, in "
-                   "the lower right corner."))
+         L10N_MARK("While you are connected to other players: ping, packet loss, and traffic down and up, per second and "
+                   "in total, in the lower right corner."))
 MS_PICK(ui_language, kInterface, L10N_MARK("Mod language"),
         L10N_MARK("The language of the mod's texts. Automatic follows the game's language. A change applies at once."),
         OptionsLanguage)

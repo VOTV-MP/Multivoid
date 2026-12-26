@@ -153,8 +153,8 @@ struct Spec {
     int32_t     maxLen2 = 0;
     // Whether the first box masks what is typed: a password, and a game code (a capability on a stream).
     bool        maskFirst = false;
-    // Optional secondary buttons after Back: the code window's Join by IP and Turn on, shown only while Online services hold the
-    // code box away (ApplyCodeView).
+    // Optional secondary buttons after Back: the code window's Join by IP and Turn on, shown only while Master server and relay
+    // holds the code box away (ApplyCodeView).
     const char* altLabel = nullptr;
     const char* turnOnLabel = nullptr;
 };
@@ -162,7 +162,7 @@ const Spec kSpec[kScreens] = {
     // Two boxes: the address, and a password left empty when the server has none. The password cap
     // matches the LobbyPassword window's.
     {Door::Address, L10N_MARK("Join by IP"), L10N_MARK("Server address"),
-     L10N_MARK("For Open port games: the host's address, or address:port."), L10N_MARK_C("server_browser", "Connect"), 64,
+     L10N_MARK("For games with port forwarding: the host's IP, or IP:port."), L10N_MARK_C("server_browser", "Connect"), 64,
      L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64},
     // The cap is 64 codepoints, not the generated length: a host may replace the generated password
     // with anything they can say out loud.
@@ -368,7 +368,7 @@ void ConfirmLobbyPassword(Screen& s) {
     Hide("joining");
 }
 
-// The code window's view (ui/browser_code_window writes it): at every showing, and when Online services change under it.
+// The code window's view (ui/browser_code_window writes it): at every showing, and when Master server and relay changes under it.
 void ApplyCodeView(Screen& s) {
     CW::Widgets w;
     w.label = s.label;
@@ -547,7 +547,7 @@ void OnButtonClicked(void* button, void* /*params*/) {
     if (button == s.backBtn) BackToBrowser();
     else if (button == s.okBtn) Confirm(KindOf(open));
     else if (s.altBtn && button == s.altBtn) {
-        // The code window's way out while Online services are off: this window gives its place to the IP window (a sibling
+        // The code window's way out while Master server and relay is off: this window gives its place to the IP window (a sibling
         // replaces a sibling, as the password ask's reopen does). Nothing is sent and no setting is touched.
         UE_LOGI("browser_input_screens: the code window sends the player to Join by IP");
         ui::password_catcher::ForgetAsk();
@@ -783,7 +783,7 @@ bool RunSelftest() {
     check(kSpec[Idx(Kind::JoinCode)].label2 != nullptr && kSpec[Idx(Kind::DirectConnect)].label2 != nullptr &&
               kSpec[Idx(Kind::LobbyPassword)].label2 == nullptr,
           "the two join windows carry the host's password box");
-    // Only the code window offers a way to the IP window, for the moment Online services take its boxes away.
+    // Only the code window offers a way to the IP window, for the moment Master server and relay takes its boxes away.
     check(kSpec[Idx(Kind::JoinCode)].altLabel != nullptr && kSpec[Idx(Kind::DirectConnect)].altLabel == nullptr &&
               kSpec[Idx(Kind::LobbyPassword)].altLabel == nullptr && kSpec[Idx(Kind::JoinCode)].turnOnLabel != nullptr,
           "the code window alone carries a Join by IP button, and a Turn on beside it");

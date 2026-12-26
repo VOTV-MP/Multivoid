@@ -196,9 +196,9 @@ bool ReadUdpPortDetail(const std::string& detail, int& port, bool& sameProgram, 
 // shown.
 inline constexpr const char* kSaveHostedElsewhereDetail = "save_hosted_elsewhere";
 
-// The details of CouldNotStart for an Automatic host whose player chose the relay (net.ice) and whose game the server list did not
-// take: `relay_list_silent` when it did not answer, `relay_list_refused=<word>` when it said no. Tokens too, the sentences written
-// where they are shown.
+// The details of CouldNotStart for a NAT traversal host whose player chose relay only (net.ice) and whose game the server list
+// did not take: `relay_list_silent` when it did not answer, `relay_list_refused=<word>` when it said no. Tokens too, the
+// sentences written where they are shown.
 inline constexpr const char* kRelayListSilentDetail = "relay_list_silent";
 inline constexpr const char* kRelayListRefusedDetail = "relay_list_refused=";
 

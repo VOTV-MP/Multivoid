@@ -195,15 +195,16 @@ void Sync(bool force) {
         NoteServicesOffNotice(why == slots::OffReason::OnlineServicesOff);
         std::string off;
         if (why == slots::OffReason::OnlineServicesOff)
-            off = l10n::T("Online services are off, so Multivoid contacts no server. If you turn them on, you get the game "
-                          "list, join codes and joining without opening a port; the mod also checks for updates, and the "
-                          "games you host are listed unless you hide them. You can turn them off again in Settings > "
-                          "Multiplayer: Connection.");
+            off = l10n::T("Master server and relay are off, so Multivoid contacts no server. If you turn them on, you get the "
+                          "game list, join codes and joining without port forwarding; the mod also checks for updates, and the "
+                          "games you host are listed unless you hide them. While they are off, Join by IP works, and so does "
+                          "hosting with Port forwarding (UDP) with Show in the server browser unticked. You can turn them off "
+                          "again in Settings > Multiplayer: Connection.");
         else if (why == slots::OffReason::Rejected)
-            l10n::Fmt(none, sizeof(none), l10n::T("%s server list address is not valid"),
+            l10n::Fmt(none, sizeof(none), l10n::T("%s master server address is not valid"),
                       l10n::Tc("master tab", slots::Selected().label.c_str()));
         else if (why == slots::OffReason::Empty)
-            l10n::Fmt(none, sizeof(none), l10n::T("No custom server list set. Set its address in %s."),
+            l10n::Fmt(none, sizeof(none), l10n::T("No custom master server set. Set its address in %s."),
                       l10n::T(slots::kCustomMasterPlace));
         g_listNotice.Set(off.empty() ? std::string(none) : off);
         g_sCount.Set(std::string());

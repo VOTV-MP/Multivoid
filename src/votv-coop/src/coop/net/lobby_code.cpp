@@ -144,7 +144,7 @@ bool RunSelftest() {
     check(MasterProblem("master.example:10443", master_slots::kCustomIndex).empty() &&
               MasterProblem("http://127.0.0.1:5555", master_slots::kCustomIndex).empty(),
           "a TLS or loopback address is fine");
-    // What holds a join by code back: the Public list with Online services off, and nothing else.
+    // What holds a join by code back: the Public list with Master server and relay off, and nothing else.
     using OR = master_slots::OffReason;
     check(RefusalFor(OR::OnlineServicesOff) == EndReason::OnlineServicesOff,
           "an off Public list ends a join by code as OnlineServicesOff");

@@ -179,7 +179,7 @@ bool HostLine(std::wstring& out) { return ui::mod_settings::calls::GetText(HSS::
 // What the press says of a write held and not saved, as the Host window's line must end with it.
 std::wstring HeldNoteWide() {
     return coop::text::FromUtf8Lossy(
-        l10n::T("Online services are on until you close the game: the settings file could not be written."));
+        l10n::T("Master server and relay are on until you close the game: the settings file could not be written."));
 }
 
 std::wstring ServicesOffWide() {
@@ -396,7 +396,7 @@ void ToldTick() {
         }
         const coop::net::EndReason refused = coop::host_start::PreArmRefusal(false, true).code;
         if (refused == coop::net::EndReason::OnlineServicesOff) {
-            FinishLeg(RV::Outcome::Fail, "online services are on and an Automatic host is still refused for them");
+            FinishLeg(RV::Outcome::Fail, "online services are on and a NAT traversal host is still refused for them");
             return;
         }
         if (refused != coop::net::EndReason::None) {

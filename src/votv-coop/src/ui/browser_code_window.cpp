@@ -69,7 +69,7 @@ bool LooksLikeCode(const std::string& text) { return LC::NormaliseForSend(text).
 // (lobby_code), and a text that is no code is answered here and sent nowhere.
 Verdict Confirm(const std::string& typedCode, const std::string& typedPassword) {
     if (!CurrentView().boxes) {
-        UE_LOGI("browser_code_window: confirm declined -- Online services went off under the open window");
+        UE_LOGI("browser_code_window: confirm declined -- Master server and relay went off under the open window");
         return {false, std::string(), true};
     }
     const std::optional<std::string> sendable = LC::NormaliseForSend(typedCode);
@@ -113,7 +113,7 @@ bool RunSelftest() {
     check(cust.boxes && cust.label == kLabelCustom, "the custom list's label");
     check(pub.label != cust.label, "the two lists read differently");
     const View off = ViewFor(true, MS::kOfficialIndex);
-    check(!off.boxes && off.label == kLabelServicesOff, "Online services off replaces the label and takes the boxes away");
+    check(!off.boxes && off.label == kLabelServicesOff, "Master server and relay off replaces the label and takes the boxes away");
     check(off.label != pub.label && off.label != cust.label, "the services-off text is neither list's label");
     // The IP window refuses a text shaped like a code and takes every address.
     check(LooksLikeCode("ABCD-2345") && LooksLikeCode("abcd2345"), "a game code is taken for one");

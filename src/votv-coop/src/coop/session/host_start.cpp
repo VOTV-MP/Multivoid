@@ -96,7 +96,7 @@ bool RunDerivedNameSelftest() {
 
 void SayOpenPort(uint16_t port) {
     char text[256];
-    l10n::Fmt(text, sizeof(text), l10n::T("Open UDP port %u in your router for friends outside your network."),
+    l10n::Fmt(text, sizeof(text), l10n::T("Forward UDP port %u in your router for friends outside your network."),
               static_cast<unsigned>(port));
     host_notice::Say(text);
 }
@@ -104,9 +104,9 @@ void SayOpenPort(uint16_t port) {
 net::Refusal PreArmRefusal(bool direct, bool listed) {
     UE_ASSERT_GAME_THREAD("host_start::PreArmRefusal");
     if (const net::Refusal r = hs::SubstrateRefusal(); r.code != net::EndReason::None) return r;
-    // An Automatic host, or a listed Open port host, asks our master: refused here while online services are off and the chosen
-    // master is the Public one. An unlisted Open port host starts anyway: its hidden announce is made beside the start and, with
-    // services off, is kept for Online services coming on.
+    // A NAT traversal host, or a listed port forwarding host, asks our master: refused here while Master server and relay is off
+    // and the chosen master is the Public one. An unlisted port forwarding host starts anyway: its hidden announce is made beside
+    // the start and, with the switch off, is kept until it comes on.
     if ((!direct || listed) && slots::ServicesOffFor(slots::Selected().url)) return {net::EndReason::OnlineServicesOff, {}};
     net::Config cfg;
     cfg.role = net::Role::Host;
@@ -120,10 +120,10 @@ net::Refusal PreArmRefusal(bool direct, bool listed) {
 
 namespace {
 
-// An Open port host that is not listed: the start does not wait on the master. The announce is armed and made on a worker through
-// host_state::AnnounceFromArm. The lobby's end does not wait for it: the end cancels it, and an announce that finishes after the
-// session is over applies nothing and leaves no lobby behind. Its failure leaves the arm for a Retry, for Online services coming on
-// and for a Show tick, and the announcer retries by itself while the master may still answer.
+// A port forwarding host that is not listed: the start does not wait on the master. The announce is armed and made on a
+// worker through host_state::AnnounceFromArm. The lobby's end does not wait for it: the end cancels it, and an announce that
+// finishes after the session is over applies nothing and leaves no lobby behind. Its failure leaves the arm for a Retry, for Online
+// services coming on and for a Show tick, and the announcer retries by itself while the master may still answer.
 void AnnounceHiddenInBackground() {
     std::thread([] {
         try {
@@ -158,7 +158,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
     const uint16_t port = PlayerListenPort();
     const bool locked = !password.empty();
 
-    // An Open port host on a held port announces nothing and begins no session.
+    // A port forwarding host on a held port announces nothing and begins no session.
     if (direct) {
         if (const net::Refusal r = PortRefusal(port); r.code != net::EndReason::None) {
             LogRefusal(r);
@@ -171,9 +171,10 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
     // A DIRECT session that is not listed: its Config is built from the listen port alone and queued at once. The master still
     // holds a hidden record of it, which is how the host has a join code, and the Show tick lists that record. Hide = told to the
     // master but not shown: MTA's `ase 0` and Source's hide_server both leave the master untold
-    // (reference/mtasa-blue/Server/mods/deathmatch/logic/CMainConfig.h:71-73, reference/source-sdk-2013/src/public/steam/isteamgameserver.h:147),
-    // TF2's `hidden` tag registers and hides (reference/source-sdk-2013/src/game/server/tf/tf_gc_server.cpp:2647); a join code is a
-    // lookup in the master, so it must hold the row (host_state.h SetListed).
+    // (reference/mtasa-blue/Server/mods/deathmatch/logic/CMainConfig.h:71-73,
+    // reference/source-sdk-2013/src/public/steam/isteamgameserver.h:147), TF2's `hidden` tag registers and hides
+    // (reference/source-sdk-2013/src/game/server/tf/tf_gc_server.cpp:2647); a join code is a lookup in the master, so it must hold
+    // the row (host_state.h SetListed).
     if (direct && !listed) {
         net::Config cfg;
         cfg.role = net::Role::Host;
@@ -227,9 +228,9 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
 
             net::Config cfg = HostSessionConfig(info, direct, port, slots::OriginOf(masterUrl));
             cfg.lobbyPassword = password;
-            // Refused before anything is said of the listing or the address: an Automatic host falling back to a held port
-            // says that, not "hosting by address"; and one whose player chose the relay does not fall back at all, since an open
-            // port, and the announce kept for it, would give out the address.
+            // Refused before anything is said of the listing or the address: a NAT traversal host falling back to a held port
+            // says that, not "hosting by address"; and one whose player chose relay only does not fall back at all, since a direct
+            // listen, and the announce kept for it, would give out the IP.
             net::Refusal r;
             if (!direct && !info.ok && !coop::dev::hs_drill::RelayCheckOff())
                 r = net::OpenFallbackRefusal(net::ResolveIcePolicy(), info.servicesOff,
@@ -254,9 +255,9 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                         ue_wrap::log::Text(world).c_str());
             } else if (!info.ok) {
                 // The announce answered nothing: the fallback is a LanDirect listen, joinable by address, and the announce is kept
-                // for a Retry. A host that fell back from Automatic is armed as the Direct listener it now is. Armed only while the
-                // session it was made for is still the current one: an end that came meanwhile (Host() then asked nothing, or its
-                // create was cancelled) has run its disarm, and an arm after it would outlive the session.
+                // for a Retry. A host that fell back from NAT traversal is armed as the Direct listener it now is. Armed only while
+                // the session it was made for is still the current one: an end that came meanwhile (Host() then asked nothing, or
+                // its create was cancelled) has run its disarm, and an arm after it would outlive the session.
                 if (!hs::ArmDeferredAnnounceIfCurrent(name, world, locked, static_cast<int>(port), listed, /*direct=*/true, announcerGen,
                                                       info.gen)) {
                     UE_LOGI("host_start: the session ended while the announce was made -- nothing is kept");
@@ -281,7 +282,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                 hs::g_listedState.store(true, std::memory_order_relaxed);
                 UE_LOGI("host_start: listed -- lobby=%s world='%s' (%s)", lobby::LogId(info.lobbyId, true).c_str(), ue_wrap::log::Text(world).c_str(),
                         direct ? "DIRECT" : "P2P");
-                // An Open port game is told its port once the listen has succeeded (harness/session_runtime).
+                // A port forwarding game is told its port once the listen has succeeded (harness/session_runtime).
                 if (!direct) host_notice::Say(l10n::T("Listed: friends find you in Join a game."));
             }
             host_code::AnnounceStepFinished(/*skipped=*/false);

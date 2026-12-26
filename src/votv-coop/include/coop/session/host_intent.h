@@ -34,7 +34,7 @@ struct Values {
     std::string name;            // the session's name, UTF-8
     bool        listed = true;
     std::string password;        // empty: anyone may join
-    bool        direct = false;  // an open port; false = Automatic (brokered)
+    bool        direct = false;  // port forwarding; false = NAT traversal / relay (brokered)
 };
 
 // The session a bound intent must find stopped when its world is up. Handed over at boot, like every module that reads it.

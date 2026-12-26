@@ -6,7 +6,7 @@
 // the master's own handles: a caller keeps those that are rows of the list it shows and ignores the rest.
 //
 // MTA's master list carries no player names, and its browser's Players search (CServerBrowser.cpp:226) runs on the
-// client over the servers it queried itself (CServerInfo.cpp:507). An Automatic host has no address to query, so the
+// client over the servers it queried itself (CServerInfo.cpp:507). A NAT traversal host has no address to query, so the
 // master, which holds the names a host chooses to list and a player chooses to be listed with (net.show_my_name), is
 // asked instead: this search is ours, and the master's index holds only names offered to it.
 //

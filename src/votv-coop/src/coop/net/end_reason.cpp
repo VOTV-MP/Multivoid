@@ -51,13 +51,21 @@ constexpr Row kRows[] = {
     {EndReason::WorldUnusable,         {"MV-J25", L10N_MARK("The host's world arrived damaged and could not be used.")}},
     {EndReason::ProfileNotSent,        {"MV-J26", L10N_MARK("The host never sent your inventory.")}},
     {EndReason::WorldNeverSettled,     {"MV-J27", L10N_MARK("Your game loaded the world but never finished settling into it.")}},
-    {EndReason::IcePolicyUnreadable,   {"MV-J28", L10N_MARK("Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address.")}},
-    {EndReason::RelayWithoutServer,    {"MV-J29", L10N_MARK("Always use the relay is on, and this session has no relay server.")}},
-    {EndReason::RelayRefusesDirect,    {"MV-J30", L10N_MARK("This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it.")}},
+    {EndReason::IcePolicyUnreadable,   {"MV-J28",
+        L10N_MARK("Route (ICE) in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet "
+                  "sessions are refused until it is set in Settings > Multiplayer: Connection > Route (ICE).")}},
+    {EndReason::RelayWithoutServer,    {"MV-J29", L10N_MARK("Route (ICE) is set to Relay only, and this session has no relay "
+                                                  "server.")}},
+    {EndReason::RelayRefusesDirect,    {"MV-J30",
+        L10N_MARK("This is a port forwarding game: joining it shows the host your IP. Set Route (ICE) to Direct first "
+                  "to join it.")}},
     {EndReason::WorldNotLeft,          {"MV-J31", L10N_MARK("Your game could not leave this world for the main menu.")}},
     {EndReason::ScriptHooksUnavailable, {"MV-J32", L10N_MARK("Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.")}},
     {EndReason::HostJoinUnreadable,    {"MV-J33", L10N_MARK("The host sent join data this game could not read. Make sure you both run the same Multivoid build.")}},
-    {EndReason::OnlineServicesOff,     {"MV-J34", L10N_MARK("Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay.")}},
+    {EndReason::OnlineServicesOff,     {"MV-J34",
+        L10N_MARK("Master server and relay are off. Turn them on in Settings > Multiplayer: Connection > Master server and "
+                  "relay. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server "
+                  "browser unticked.")}},
     {EndReason::CodeUnknown,           {"MV-J35", L10N_MARK("No game with this code on the selected server list.")}},
     {EndReason::CodeBusy,              {"MV-J36", L10N_MARK("The server list is busy, try again shortly.")}},
     {EndReason::CodeTooMany,           {"MV-J37", L10N_MARK("Too many tries. Wait a minute, then try again.")}},

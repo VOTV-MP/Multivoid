@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """connection_words -- the gate that keeps the old connection words out of the player catalogue and the player docs.
 
-One word names one fact: a player reads Automatic, Open port, Join by IP, the server list, Your address. The words
-below named several facts at once or a machine a player never meets, so no msgid of the template may carry them:
+One word names one fact: a player reads NAT traversal / relay, Port forwarding (UDP), Join by IP, the server list,
+Route (ICE), Custom master server, Master server and relay. The words below named several facts at once or a part a player
+never meets, so no msgid of the template may carry them:
 
-  p2p, direct connect, connection route, signaling, master server, net.ice
+  p2p, direct connect, connection route, signaling, net.ice, join by address, online services
 
 The one allowed msgid is the J28 end reason, which must name the ini key so a player can find it in multivoid.ini
 (an exact match, not a substring: a second sentence naming net.ice is a hit).
@@ -13,8 +14,8 @@ Reads src/votv-coop/locale/multivoid.pot, the template l10n_pot.py generates fro
 this gate only through the catalogue (l10n_raw.py keeps strings out of it unmarked).
 
 The player docs (the READMEs in every language, the Thunderstore README, the install guide) carry the same words in
-seven languages, so they are scanned for DOC_FORBIDDEN, which adds what a translation calls the old master and a bare
-LAN, and for DOC_PATTERNS: the old host mode Direct by name, and LAN not said as a VPN LAN. "On your own network" is
+seven languages, so they are scanned for DOC_FORBIDDEN, which adds peer-to-peer and a bare LAN, and for DOC_PATTERNS:
+the old host mode Direct by name, and LAN not said as a VPN LAN. "On your own network" is
 how a doc says LAN. A doc line may say "connect directly" in prose (friends connect directly to the host's PC);
 "directly by IP" was the old name of Join by IP, and is gone with the mode name.
 
@@ -54,7 +55,7 @@ CONFIG_ROWS = ROOT / "src" / "votv-coop" / "include" / "coop" / "config"
 CONFIG_ROWS_GLOB = "config_registry_rows*.inc"
 
 # Lower-case; a msgid is lower-cased before the substring test.
-FORBIDDEN = ("p2p", "direct connect", "connection route", "signaling", "master server", "net.ice", "join by address")
+FORBIDDEN = ("p2p", "direct connect", "connection route", "signaling", "net.ice", "join by address", "online services")
 
 # The player docs, relative to the repository root, and the words they may not carry. The site has its own repository
 # and is not scanned here. Every translated README in docs/readme is read, so a new language is scanned from its first
@@ -67,12 +68,12 @@ SECTION_DOCS = ("docs/ui.md", "docs/join.md", "docs/master-server.md", "docs/mod
                 "docs/voice-and-chat.md")
 # The non-ASCII words are escaped, each named in its comment.
 DOC_FORBIDDEN = FORBIDDEN + (
-    "peer-to-peer", "master-server", "masterserver", "servidor maestro", "serveur ma\u00eetre", "servidor mestre",
-    "\u043c\u0430\u0441\u0442\u0435\u0440-\u0441\u0435\u0440\u0432\u0435\u0440",  # the master, Russian
-    "\u4e3b\u670d\u52a1\u5668",  # the master, Chinese
+    "peer-to-peer",
     "\u5c40\u57df\u7f51",  # LAN, Chinese
     "directly by ip", "direkt per ip", "directamente por ip", "directement par ip", "diretamente por ip",
     "\u043d\u0430\u043f\u0440\u044f\u043c\u0443\u044e \u043f\u043e ip",  # directly by IP, Russian
+    "\u043e\u043d\u043b\u0430\u0439\u043d-\u0441\u0435\u0440\u0432\u0438\u0441",  # online service(s), Russian
+    "\u5728\u7ebf\u670d\u52a1",  # online services, Chinese
 )
 # Case-sensitive: Direct and its Spanish and Portuguese forms as a mode name (DirectX does not match), LAN not preceded
 # by "VPN ". A wrapped "VPN" and "LAN" on two lines is a hit: the scan is per line, and the fix is one line.
@@ -81,21 +82,21 @@ DOC_PATTERNS = (re.compile(r"\bDirect(a|e|o)?\b"), re.compile(r"\bDiret(a|o)\b")
 # One line per old phrasing the docs carried; each must hit on its own, so a dropped entry fails the selftest.
 OLD_PHRASINGS = (
     "A Direct game.", "una partida Directa.", "un modo Directo.", "uma partida Direta.", "um modo Direto.",
-    "outside a LAN.", "through the master server.", "den Master-Server.", "der Masterserver.", "el servidor maestro.",
-    "au serveur ma\u00eetre.", "pelo servidor mestre.",
-    "\u043c\u0430\u0441\u0442\u0435\u0440-\u0441\u0435\u0440\u0432\u0435\u0440\u0430",  # of the master, Russian
-    "\u4e3b\u670d\u52a1\u5668",  # the master, Chinese
+    "outside a LAN.",
     "\u5c40\u57df\u7f51",  # LAN, Chinese
     "connect directly by IP", "direkt per IP", "directamente por IP", "directement par IP", "diretamente por IP",
     "\u043d\u0430\u043f\u0440\u044f\u043c\u0443\u044e \u043f\u043e IP",  # directly by IP, Russian
     "peer-to-peer", "P2P", "Direct connect", "the signaling relay", "connection route", "net.ice",
     "Friends can still use Join by address.",
+    "Turn Online services on.",
+    "\u041e\u043d\u043b\u0430\u0439\u043d-\u0441\u0435\u0440\u0432\u0438\u0441\u044b",  # Online services, Russian
+    "\u5728\u7ebf\u670d\u52a1",  # online services, Chinese
 )
 
 # The exact msgid that may name the ini key (the J28 end reason).
 ALLOWED_EXACT = (
-    "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are "
-    "refused until it is set in Settings > Multiplayer: Connection > Your address.",
+    "Route (ICE) in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are "
+    "refused until it is set in Settings > Multiplayer: Connection > Route (ICE).",
 )
 
 # The mod's sections of the game's Settings screen: a header names the section, and a text sends a player to it as
@@ -132,7 +133,7 @@ OLD_SECTION_NAMES = (
 
 # Fixtures of the selftest only: the table's own names and rows are read from mod_settings_rows.inc by the scan.
 FIXTURE_NAMES = {
-    "Profile": ("Your name",), "Connection": ("Online services", "Your address"), "Hosting": ("Player limit",),
+    "Profile": ("Your name",), "Connection": ("Master server and relay", "Your address"), "Hosting": ("Player limit",),
     "Co-op rules": ("Holidays",), "Custom content": (), "Voice chat": ("Talk mode",), "Interface": ("Mod language",),
     "Nameplates": ("Style",),
 }
@@ -149,29 +150,29 @@ OLD_SECTION_PHRASINGS = (
     "The rows are under Multiplayer.",
     "Multiplayer interface: size, network stats, fonts.",
     "The four voice keys have rows under Multiplayer voice.",
-    "Settings > Multiplayer: Genral > Online services.",
+    "Settings > Multiplayer: Genral > Master server and relay.",
     "Settings > Multiplayer: Voice",
     "Settings > Multiplayer:Connection",
-    "Settings > Multiplayer: General > Online services.",
+    "Settings > Multiplayer: General > Master server and relay.",
     "Settings > Multiplayer: Server",
     "Settings >\nVoice chat",
     "**Settings > Voice chat**",
     "Settings > **Multiplayer** > Your address.",
     # The right row under the wrong section, and a row no section has.
-    "Settings > Multiplayer: Profile > Online services.",
+    "Settings > Multiplayer: Profile > Master server and relay.",
     "**Settings > Multiplayer: Hosting** > Holidays",
-    "Settings > Multiplayer: Connection > Online servers.",
+    "Settings > Multiplayer: Connection > Master servers.",
 )
 # Phrasings that name a section as ours and must stay clean.
 NEW_SECTION_PHRASINGS = (
-    "Settings > Multiplayer: Connection > Online services.",
+    "Settings > Multiplayer: Connection > Master server and relay.",
     "Settings > Multiplayer: Voice chat",
     "Settings > Multiplayer: Voice chat > Talk mode",
     "Settings > Multiplayer: Profile",
     "Settings > Multiplayer: Interface",
     "Settings > Multiplayer: Co-op rules > Holidays, or /set.",
     "**Settings > Multiplayer: Connection**",
-    "Settings >\nMultiplayer: Connection > Online services.",
+    "Settings >\nMultiplayer: Connection > Master server and relay.",
     "The rows are under Multiplayer: Voice chat.",
     "Settings > Multiplayer: **Connection** > **Your address**",
     "Settings > Multiplayer: `Connection`",

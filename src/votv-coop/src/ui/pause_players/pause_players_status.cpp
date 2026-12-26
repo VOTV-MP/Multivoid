@@ -226,7 +226,8 @@ void SetTip(void* btn, const std::wstring& tip) {
 std::string Sentence(const JoinCodeView& v) {
     switch (v.state) {
     case CodeState::Getting:     return l10n::T("Getting a code...");
-    case CodeState::ServicesOff: return l10n::T("No code: Online services are off");
+    case CodeState::ServicesOff: return l10n::T("No code: Master server and relay are off. With Port forwarding (UDP), "
+                                                  "friends use Join by IP.");
     case CodeState::Unreachable: return l10n::T("No code yet: the server list is unreachable (retrying)");
     case CodeState::Unsupported: return l10n::T("No code: this server list does not support codes");
     case CodeState::Insecure:    return l10n::T("No code: this server list is not on a secure connection");
@@ -294,7 +295,7 @@ bool BuildStatus(void* column, void* donorBtn) {
         return false;
     }
     // The tip tells what a code lets a stranger do; it sits on the three buttons, the only part of the line that takes a pointer.
-    const std::wstring tip = Wide(l10n::T("Anyone with this code can find your game, and for an Open-port game, its address. "
+    const std::wstring tip = Wide(l10n::T("Anyone with this code can find your game, and for a port forwarding game, its IP. "
                                           "Give it only to friends."));
     for (void* b : {g_w.showBtn, g_w.copyBtn, g_w.newBtn}) SetTip(b, tip);
 
@@ -321,7 +322,7 @@ bool BuildStatus(void* column, void* donorBtn) {
     if (!g_w.portRow) return false;
     if (void* s = NS::AddVFill(column, g_w.portRow, 0.f, NS::kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, sizes::kLineInsetPx, 6.f, 0.f, 0.f);
-    NS::AddText(g_w.portRow, Wide(l10n::T("Port to open:")).c_str(), 12, NS::Text(), NS::kJustLeft, 0.f);
+    NS::AddText(g_w.portRow, Wide(l10n::T("Port to forward:")).c_str(), 12, NS::Text(), NS::kJustLeft, 0.f);
     g_w.portText = NS::AddText(g_w.portRow, L"", 12, NS::Value(), NS::kJustLeft, 0.f);
     if (!g_w.portText) return false;
     NS::SetSlotPadding(NS::SlotOf(g_w.portText), P::off::UHorizontalBoxSlot_Padding, 6.f, 0.f, 0.f, 0.f);
@@ -384,7 +385,7 @@ void StatusRefresh() {
         U::SetWidgetEnabled(g_w.newBtn, !g_view.renewBusy);   // one New code in flight at a time
         E::SetWidgetText(g_w.codeText, Shown().c_str());
         SetLabelOf(g_w.showBtn, g_show ? l10n::T("Hide") : l10n::T("Show"));
-        E::SetWidgetText(g_w.until, Wide(l10n::T("Code works until this game ends (Online services are off)")).c_str());
+        E::SetWidgetText(g_w.until, Wide(l10n::T("Code works until this game ends (Master server and relay are off)")).c_str());
     } else {
         E::SetWidgetText(g_w.message, Wide(Sentence(g_view).c_str()).c_str());
     }

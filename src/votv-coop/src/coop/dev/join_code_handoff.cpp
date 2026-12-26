@@ -195,8 +195,8 @@ Judgement JudgeEnd(const sm::CodeJoinEnd& end) {
     }
 }
 
-// What a session door's refusal BEFORE the join started means to the rig. Online services off is the feature's own refusal, so it
-// is a FAIL named by its row id; any other refusal measured nothing.
+// What a session door's refusal BEFORE the join started means to the rig. Master server and relay off is the feature's own refusal,
+// so it is a FAIL named by its row id; any other refusal measured nothing.
 Judgement JudgeRefusal(const coop::net::Refusal& refused) {
     if (refused.code == EndReason::OnlineServicesOff) return {V::Outcome::Fail, coop::net::Describe(refused.code).id};
     char text[160];
@@ -306,9 +306,11 @@ bool RunSelftest() {
         if (r.text) check(j.why == r.text, r.name);
         else check(r.outcome == Out::Pass || j.why.find(coop::net::Describe(r.why).id) != std::string::npos, r.name);
     }
-    // A refusal before the start: Online services off is the feature's FAIL by its id, a declined text or a busy door measured nothing.
+    // A refusal before the start: Master server and relay off is the feature's FAIL by its id, a declined text or a busy door
+    // measured nothing.
     const Judgement off = JudgeRefusal(coop::net::Refusal{EndReason::OnlineServicesOff, "x"});
-    check(off.outcome == Out::Fail && off.why == "MV-J34", "a code join refused for Online services is a FAIL named MV-J34");
+    check(off.outcome == Out::Fail && off.why == "MV-J34",
+          "a code join refused for Master server and relay is a FAIL named MV-J34");
     check(JudgeRefusal(coop::net::Refusal{EndReason::None, "not a game code"}).outcome == Out::Invalid &&
               JudgeRefusal(coop::net::Refusal{}).outcome == Out::Invalid,
           "a declined text or a busy door is INVALID");

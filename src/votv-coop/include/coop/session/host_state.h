@@ -81,9 +81,10 @@ constexpr bool SessionStillCurrent(uint64_t now, uint64_t sessionGen, uint64_t h
 
 // A host whose announce did not run (Online services are off) or failed is not known to the master, and what that announce needs is kept
 // here: so it can be made later, by the Retry on the Players page, by Online services coming on (host_code watches the switch) or by a
-// Show tick. Armed for every such host, hidden or listed, and cleared once the announce is made and when the lobby ends. An Automatic
-// host that fell back to a LanDirect listen is armed as the Direct listener it now is. The master is not kept: the announce asks
-// master_slots for the chosen slot at that moment (with services off at the start the Public address was hidden anyway).
+// Show tick. Armed for every such host, hidden or listed, and cleared once the announce is made and when the lobby ends. A
+// NAT traversal host that fell back to a LanDirect listen is armed as the Direct listener it now is. The master is not kept: the
+// announce asks master_slots for the chosen slot at that moment (with services off at the start the Public address was hidden
+// anyway).
 struct DeferredAnnounce {
     bool armed = false;       // a hosted session is live that the master has not been told of
     std::string name;

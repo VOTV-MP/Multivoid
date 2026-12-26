@@ -428,7 +428,7 @@ msgstr[0] "%1$s：%2$llu 个文件待下载，%3$s"
 msgid "%1$s: %2$llu to download, %3$s (%4$llu more on this PC)"
 msgstr "%1$s：待下载 %2$llu 个，%3$s（另有 %4$llu 个已在本机）"
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/host_session_settings.cpp src/ui/world_rules_window.cpp
 #, c-format
 msgid "%1$s: %2$s"
 msgstr "%1$s：%2$s"
@@ -569,15 +569,15 @@ msgstr "%s 仍在加载中。"
 msgid "%s m"
 msgstr "%s 米"
 
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%s master server address is not valid"
+msgstr "%s 主服务器的地址无效"
+
 #: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "%s now helps run the game."
 msgstr "%s 现在帮你管理游戏。"
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%s server list address is not valid"
-msgstr "%s 服务器列表的地址无效"
 
 #: src/coop/session/host_start.cpp
 #, c-format
@@ -670,6 +670,10 @@ msgstr "10 分钟"
 #: src/ui/content_offer_dialog.cpp
 msgid "3D printer models"
 msgstr "3D 打印机模型"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "3D voice through the game's audio"
+msgstr "通过游戏音频播放 3D 语音"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
@@ -919,14 +923,6 @@ msgstr "同时拒绝从同一地址连接的任何人——共用路由器或运
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr "Alt+F4 会关闭游戏窗口，所以不能用作事件按键。"
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
-msgid "Always use the relay"
-msgstr "始终使用中继"
-
-#: src/coop/net/end_reason.cpp
-msgid "Always use the relay is on, and this session has no relay server."
-msgstr "“始终使用中继”已开启，但这局游戏没有中继服务器。"
-
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Amber"
 msgstr "琥珀色"
@@ -972,8 +968,8 @@ msgid "Anyone can find this game in the server list and join it. To let only fri
 msgstr "所有人都能在服务器列表中找到并加入这局游戏。如果只想和好友一起玩，请设置密码。"
 
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
-msgstr "任何拿到此加入码的人都能找到你的游戏；如果游戏开放了端口，还能得到它的地址。请只发给好友。"
+msgid "Anyone with this code can find your game, and for a port forwarding game, its IP. Give it only to friends."
+msgstr "任何拿到此加入码的人都能找到你的游戏；如果游戏使用端口转发，还能得知你的 IP。请只发给好友。"
 
 #: src/coop/config/setting_words.cpp
 msgid "April Fools"
@@ -1003,7 +999,7 @@ msgstr "已向房主发出请求……"
 msgid "Attach it to your issue on GitHub."
 msgstr "请将它附到你在 GitHub 上的问题中。"
 
-#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Automatic"
 msgstr "自动"
 
@@ -1173,6 +1169,11 @@ msgstr "合作规则变更"
 msgid "Changed from the game's defaults: %s."
 msgstr "与游戏默认值不同：%s。"
 
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Changed rules: %s"
+msgstr "已更改的规则：%s"
+
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "Channel %d has the name of another channel."
@@ -1235,6 +1236,18 @@ msgstr "本局游戏已关闭作弊。"
 msgid "Cheats are on in this game: for the host, and for the players the host allows."
 msgstr "本局游戏已启用作弊：仅限房主和房主允许的玩家使用。"
 
+#: src/ui/host_session_settings.cpp
+msgid "Cheats are on: for you and for the players you allow them."
+msgstr "已启用作弊：仅限你和你允许的玩家使用。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Cheats are on: for you and for the players you allow them; the others get only the Sandbox menu, in Sandbox games."
+msgstr "已启用作弊：仅限你和你允许的玩家使用；其他玩家只能使用沙盒菜单，且仅限沙盒游戏。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Cheats are on: for you and the players."
+msgstr "已启用作弊：你和其他玩家都可以使用。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Cheats players use"
 msgstr "玩家使用作弊"
@@ -1258,6 +1271,10 @@ msgstr "经典条"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Clear"
 msgstr "清除"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Clear the content cache"
+msgstr "清除内容缓存"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Clear..."
@@ -1298,8 +1315,8 @@ msgid "Code %s. Include it in a bug report."
 msgstr "代码 %s。请在 bug 报告中附上。"
 
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "Code works until this game ends (Online services are off)"
-msgstr "加入码在本局游戏结束前有效（在线服务已关闭）"
+msgid "Code works until this game ends (Master server and relay are off)"
+msgstr "加入码在本局游戏结束前有效（主服务器和中继已关闭）"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Code:"
@@ -1321,10 +1338,6 @@ msgstr "立即完成"
 msgid "Confirm crematorium"
 msgstr "确认送去焚化炉"
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
-msgid "Connect directly when possible"
-msgstr "尽可能直连"
-
 #: src/coop/session/player_handshake.cpp
 #, c-format
 msgid "Connecting to %1$s's game..."
@@ -1338,9 +1351,17 @@ msgstr "正在连接……"
 msgid "Connection"
 msgstr "连接"
 
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings_build.cpp
+msgid "Connection type"
+msgstr "连接类型"
+
 #: src/ui/bug_report_window.cpp
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr "联系方式（可选，例如 Discord 名字）"
+
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Content cache"
+msgstr "内容缓存"
 
 #: src/ui/game_build_dialog.cpp
 msgid "Continue anyway"
@@ -1350,13 +1371,9 @@ msgstr "仍然继续"
 msgid "Copied"
 msgstr "已复制"
 
-#: src/ui/mod_settings/mod_settings_nameplates.cpp src/ui/pause_players/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Copy"
 msgstr "复制"
-
-#: src/ui/mod_settings/mod_settings_nameplates.cpp
-msgid "Copy to Custom"
-msgstr "复制到自定义"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Cosmetic"
@@ -1444,17 +1461,17 @@ msgid "Could not start multiplayer: the network part did not start. Try again; i
 msgstr "无法启动多人游戏：联网功能未能启动。请再试一次；如果仍然不行，请重启游戏。"
 
 #: src/coop/session/host_state.cpp
-msgid "Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection."
-msgstr "无法启动多人游戏：服务器列表没有回应，要开始这局游戏就只能公开你的地址，但你选择了“始终使用中继”。请一分钟后再试，或在“设置 > 多人游戏：连接”中更改“你的地址”。"
+msgid "Could not start multiplayer: the server list did not answer, so this game could only start with your IP visible, and you chose Relay only. Try again in a minute, or change Route (ICE) in Settings > Multiplayer: Connection."
+msgstr "无法启动多人游戏：服务器列表没有回应，要开始这局游戏就只能公开你的 IP，但你选择了“仅中继”。请一分钟后再试，或在“设置 > 多人游戏：连接”中更改“路由（ICE）”。"
 
 #: src/coop/session/host_state.cpp
 #, c-format
-msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
-msgstr "无法启动多人游戏：服务器列表拒绝了这局游戏（%s），要开始就只能公开你的地址，但你选择了“始终使用中继”。如果仍要创建游戏，请在“设置 > 多人游戏：连接”中更改“你的地址”。"
+msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your IP visible, and you chose Relay only. To host anyway, change Route (ICE) in Settings > Multiplayer: Connection."
+msgstr "无法启动多人游戏：服务器列表拒绝了这局游戏（%s），要开始就只能公开你的 IP，但你选择了“仅中继”。如果仍要创建游戏，请在“设置 > 多人游戏：连接”中更改“路由（ICE）”。"
 
 #: src/coop/session/host_state.cpp
-msgid "Could not start multiplayer: the server list refused this game, so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
-msgstr "无法启动多人游戏：服务器列表拒绝了这局游戏，要开始就只能公开你的地址，但你选择了“始终使用中继”。如果仍要创建游戏，请在“设置 > 多人游戏：连接”中更改“你的地址”。"
+msgid "Could not start multiplayer: the server list refused this game, so it could only start with your IP visible, and you chose Relay only. To host anyway, change Route (ICE) in Settings > Multiplayer: Connection."
+msgstr "无法启动多人游戏：服务器列表拒绝了这局游戏，要开始就只能公开你的 IP，但你选择了“仅中继”。如果仍要创建游戏，请在“设置 > 多人游戏：连接”中更改“路由（ICE）”。"
 
 #: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
@@ -1473,8 +1490,8 @@ msgid "Could not start the report."
 msgstr "无法开始报告。"
 
 #: src/ui/services_turn_on.cpp
-msgid "Could not turn on online services."
-msgstr "无法开启在线服务。"
+msgid "Could not turn on Master server and relay. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked."
+msgstr "无法开启主服务器和中继。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏。"
 
 #: src/coop/bug_report/report_bundle.cpp
 msgid "Could not write the report file."
@@ -1505,8 +1522,12 @@ msgid "Custom content from servers"
 msgstr "来自服务器的自定义内容"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Custom server list"
-msgstr "自定义服务器列表"
+msgid "Custom master server"
+msgstr "自定义主服务器"
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "Customize"
+msgstr "自定义样式"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Cyan"
@@ -1549,6 +1570,10 @@ msgstr "描述"
 msgid "Direct"
 msgstr "直连"
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Direct first"
+msgstr "优先直连"
+
 #: src/ui/end_reason_dialog.cpp
 msgid "Disconnected"
 msgstr "已断开连接"
@@ -1573,7 +1598,7 @@ msgstr "下载"
 msgid "Download and show"
 msgstr "下载并显示"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
+#: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Downloaded files"
 msgstr "已下载的文件"
 
@@ -1649,10 +1674,6 @@ msgstr "现在无法在这台电脑上保存文件。日志中写明了原因。
 msgid "Files that will be included"
 msgstr "将包含的文件"
 
-#: src/ui/mod_settings/mod_settings_nameplates.cpp
-msgid "Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you press Apply."
-msgstr "用上面显示的样式填写自定义的各行，并把样式切换为“自定义”。按下“应用”之前不会保存任何内容。"
-
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Finish saving your other board first."
 msgstr "请先保存完你的另一块白板。"
@@ -1669,10 +1690,6 @@ msgstr "雾气弥漫一阵子。"
 msgid "Food is thrown to you."
 msgstr "食物朝你飞来。"
 
-#: src/ui/browser_input_screens.cpp
-msgid "For Open port games: the host's address, or address:port."
-msgstr "适用于开放了端口的游戏：输入房主的地址，或 地址:端口。"
-
 #: include/coop/permissions/rights_lines.h
 msgid "For a friend who is stuck. Everyone is told."
 msgstr "给被困住的朋友用。所有人都会收到通知。"
@@ -1680,6 +1697,10 @@ msgstr "给被困住的朋友用。所有人都会收到通知。"
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For everyone in the games you host. Reset all does not change these."
 msgstr "对你创建的游戏中的所有人生效。“重置一切”不会更改这些设置。"
+
+#: src/ui/browser_input_screens.cpp
+msgid "For games with port forwarding: the host's IP, or IP:port."
+msgstr "适用于使用端口转发的游戏：输入房主的 IP，或 IP:端口。"
 
 #: src/ui/moderation_window.cpp
 msgid "For how long"
@@ -1689,15 +1710,15 @@ msgstr "时长"
 msgid ""
 "For the games you host.\n"
 "\n"
-"Automatic: our server introduces your friends to you, and nobody sets up a router.\n"
+"NAT traversal / relay: want it to just work? Leave this one. No port to open: the mod connects you directly through NAT (ICE), or through the relay (TURN) when that fails.\n"
 "\n"
-"Open port: friends connect straight to your PC. For friends outside your network you forward the UDP port (Multiplayer: Hosting) in your router. Applies to the next game you host."
+"Port forwarding (UDP): for those who set up their router themselves. Forward the UDP port (Multiplayer: Hosting) to this PC, and friends join by your IP. Applies to the next game you host."
 msgstr ""
 "用于你创建的游戏。\n"
 "\n"
-"自动：由我们的服务器帮好友与你建立连接，谁都不用设置路由器。\n"
+"NAT 穿透 / 中继：想开箱即用？保持此项即可。无需开放任何端口：模组通过 NAT 穿透（ICE）让你们直接相连，失败时走中继（TURN）。\n"
 "\n"
-"开放端口：好友直接连接到你的电脑。要让你网络之外的好友加入，请在路由器中转发 UDP 端口（见“多人游戏：创建游戏”）。从你下次创建游戏时起生效。"
+"端口转发（UDP）：适合自己设置路由器的人。把 UDP 端口（见“多人游戏：创建游戏”）转发到这台电脑，好友就能用你的 IP 加入。从你下次创建游戏时起生效。"
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
@@ -1729,6 +1750,11 @@ msgstr[0] "清除你为 %d 个服务器做过的选择？它们会再次询问�
 msgid "Forgets your answers, so every server asks you again."
 msgstr "清除已记住的选择，之后每个服务器都会重新询问你。"
 
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "Forward UDP port %u in your router for friends outside your network."
+msgstr "要让你网络之外的好友加入，请在路由器上转发 UDP 端口 %u。"
+
 #: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Free camera"
 msgstr "自由相机"
@@ -1752,8 +1778,8 @@ msgstr "只有在路由器中将此 UDP 端口转发到这台电脑后，你网�
 # draft before the English changed: "Friends outside your network cannot reach your game (check the port)" -> "你的网络之外的朋友无法连接到你的游戏（请检查端口）"
 #: src/coop/session/host_code.cpp
 #, c-format
-msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
-msgstr "你网络之外的好友无法连接你的游戏：请在路由器上开放 UDP 端口 %u"
+msgid "Friends outside your network cannot reach your game: forward UDP port %u in your router"
+msgstr "你网络之外的好友无法连接到你的游戏：请在路由器上转发 UDP 端口 %u"
 
 #: src/ui/server_browser_pane.cpp
 msgid "Game"
@@ -1900,16 +1926,12 @@ msgid "How far a voice carries. One value for everyone in the game. A whisper al
 msgstr "声音能传多远。游戏中所有人使用同一数值。耳语始终只有附近的人能听到。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How friends reach your game"
-msgstr "好友如何连接到你的游戏"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud everyone is for you. Volume and mute for one player: the Players button in the pause menu. 1 is normal."
 msgstr "你听到的所有玩家的音量。要单独调整某位玩家的音量或将其静音，请点击暂停菜单中的“玩家”按钮。1 为正常音量。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
-msgstr "你此刻的音量。超过上面的语音激活阈值时，别人才能听到你。只在联机游戏中变动。"
+msgid "How loud you are at this moment. You are heard when it passes the Voice activation threshold above. It moves only in a co-op game."
+msgstr "你此刻的音量。超过上面的语音激活阈值时，别人才能听到你。仅在联机游戏中变化。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "How many can play at once, you included. A lower number removes nobody who is already in."
@@ -1938,6 +1960,10 @@ msgstr "在我面前"
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "In the world"
 msgstr "世界中"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Input level"
+msgstr "输入电平"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "It stalks you; the other players see a harmless copy."
@@ -1996,16 +2022,12 @@ msgid "Joining and leaving"
 msgstr "加入与离开"
 
 #: include/ui/browser_code_window.h
-msgid "Joining by code uses the server list, and Online services are off. Turn them on, or join by IP."
-msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请开启，或通过 IP 加入。"
+msgid "Joining by code uses the server list, and Master server and relay are off. Turn them on, or join by IP."
+msgstr "通过加入码加入需要使用服务器列表，但主服务器和中继已关闭。请开启，或通过 IP 加入。"
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Jumping the day forward runs every event scheduled in between at once."
 msgstr "把日期往后跳，会立刻运行这期间安排的所有事件。"
-
-#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
-msgid "Keep downloads on this PC"
-msgstr "在这台电脑上保留下载内容"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Keep them"
@@ -2101,6 +2123,38 @@ msgstr "调节别人听到你的音量大小。"
 msgid "Many eggs rain down from high in the sky."
 msgstr "大量的蛋从高空落下。"
 
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Master server and relay"
+msgstr "主服务器和中继"
+
+#: src/ui/server_browser_panels.cpp
+msgid "Master server and relay are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without port forwarding; the mod also checks for updates, and the games you host are listed unless you hide them. While they are off, Join by IP works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked. You can turn them off again in Settings > Multiplayer: Connection."
+msgstr "主服务器和中继已关闭，因此 Multivoid 不会连接任何服务器。开启后，你可以使用服务器列表和加入码，无需端口转发也能加入游戏；模组还会检查更新，你创建的游戏会显示在列表中，除非你将其隐藏。关闭期间，“通过 IP 加入”可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏。之后可以在“设置 > 多人游戏：连接”中重新关闭。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Master server and relay are off, so there is no join code. Friends join with Join by IP, by your IP, and need the password."
+msgstr "主服务器和中继已关闭，因此没有加入码。好友用“通过 IP 加入”输入你的 IP 地址来加入，并且需要密码。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Master server and relay are off, so there is no join code. Friends join with Join by IP, by your IP."
+msgstr "主服务器和中继已关闭，因此没有加入码。好友用“通过 IP 加入”输入你的 IP 地址来加入。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Master server and relay are off, so this game cannot be in the server browser. Turn them on here, or untick Show in the server browser; friends then join with Join by IP."
+msgstr "主服务器和中继已关闭，因此这局游戏无法显示在服务器列表中。请在此开启，或取消勾选“显示在服务器列表中”，这样好友就可以使用“通过 IP 加入”进来。"
+
+#: src/ui/host_session_settings.cpp
+msgid "Master server and relay are off, so this game cannot start. Turn them on here, or choose Port forwarding (UDP) and untick Show in the server browser; friends then join with Join by IP."
+msgstr "主服务器和中继已关闭，因此这局游戏无法开始。请在此开启，或选择“端口转发（UDP）”并取消勾选“显示在服务器列表中”，这样好友就可以使用“通过 IP 加入”进来。"
+
+#: src/coop/net/end_reason.cpp
+msgid "Master server and relay are off. Turn them on in Settings > Multiplayer: Connection > Master server and relay. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked."
+msgstr "主服务器和中继已关闭。请在“设置 > 多人游戏：连接 > 主服务器和中继”中开启。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏。"
+
+#: src/coop/dev/turn_on_drill.cpp src/coop/dev/turn_on_drill_fit.cpp src/ui/services_turn_on.cpp
+msgid "Master server and relay are on until you close the game: the settings file could not be written."
+msgstr "设置文件无法写入，因此主服务器和中继只会开启到你关闭游戏为止。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Menu"
 msgstr "菜单"
@@ -2108,6 +2162,10 @@ msgstr "菜单"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Microphone"
 msgstr "麦克风"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Microphone gain (dB)"
+msgstr "麦克风增益（dB）"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Minimal"
@@ -2222,13 +2280,13 @@ msgstr "禁言玩家"
 msgid "Mute this player?"
 msgstr "禁言这名玩家？"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "My microphone boost (dB)"
-msgstr "我的麦克风增益（dB）"
-
 #: src/ui/host_tools/host_tools_myself.cpp
 msgid "Myself"
 msgstr "我自己"
+
+#: src/ui/host_session_settings_build.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+msgid "NAT traversal / relay"
+msgstr "NAT 穿透 / 中继"
 
 #: src/ui/server_browser_pane.cpp
 msgid "Name"
@@ -2239,8 +2297,8 @@ msgid "Name colour"
 msgstr "名字颜色"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/mod_settings_drill_refused.cpp
-msgid "Name colour, exact (#RRGGBB)"
-msgstr "名字颜色，精确值（#RRGGBB）"
+msgid "Name colour (HEX)"
+msgstr "名字颜色（HEX）"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Name font"
@@ -2303,8 +2361,8 @@ msgid "No code yet: the server list is unreachable (retrying)"
 msgstr "暂无加入码：无法连接服务器列表（正在重试）"
 
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "No code: Online services are off"
-msgstr "无加入码：在线服务已关闭"
+msgid "No code: Master server and relay are off. With Port forwarding (UDP), friends use Join by IP."
+msgstr "无加入码：主服务器和中继已关闭。使用“端口转发（UDP）”时，好友用“通过 IP 加入”进入。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: this server list does not support codes"
@@ -2315,13 +2373,13 @@ msgid "No code: this server list is not on a secure connection"
 msgstr "无加入码：与此服务器列表的连接不安全"
 
 #: include/coop/net/lobby_code.h
-msgid "No custom server list is set"
-msgstr "未设置自定义服务器列表"
+msgid "No custom master server is set"
+msgstr "未设置自定义主服务器"
 
 #: src/ui/server_browser_panels.cpp
 #, c-format
-msgid "No custom server list set. Set its address in %s."
-msgstr "尚未设置自定义服务器列表。请在 %s 中设置它的地址。"
+msgid "No custom master server set. Set its address in %s."
+msgstr "尚未设置自定义主服务器。请在 %s 中设置它的地址。"
 
 #: src/coop/net/end_reason.cpp
 msgid "No game with this code on the selected server list."
@@ -2350,6 +2408,10 @@ msgstr "无密码"
 #: src/ui/server_browser_pane.cpp
 msgid "No players listed"
 msgstr "没有列出玩家"
+
+#: src/ui/host_session_settings.cpp
+msgid "No port to open. Friends connect through the relay, so they never see your IP."
+msgstr "无需开放端口。好友通过中继连接，因此看不到你的 IP。"
 
 #: src/coop/net/end_reason.cpp
 msgid "No route to the host through its firewall or router."
@@ -2502,31 +2564,31 @@ msgstr "基地周围出现油渍。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
+"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
-"Off: Multivoid contacts no server, unless you set a server list of your own. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
+"Off: Multivoid contacts no server, unless you set a master server of your own. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
 msgstr ""
-"开启：Multivoid 使用自己的服务器列表（用于公开游戏、加入码和检查更新）以及中继服务器，好友无需开放端口就能加入。你创建的游戏会列在其中；隐藏的游戏仍会登记你的地址、游戏名称和版本以及游玩人数，但不含玩家名。\n"
+"开启：Multivoid 使用自己的主服务器（服务器列表、加入码、NAT 穿透、检查更新）和 TURN 中继，好友无需端口转发就能加入。你创建的游戏会显示在服务器列表中；隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数，但不含谁在玩。\n"
 "\n"
-"关闭：除非你设置了自己的服务器列表，否则 Multivoid 不连接任何服务器。可以在自己的网络中游玩、使用“通过 IP 加入”，或通过 Radmin 之类的 VPN 局域网联机。进行中的游戏会保持连接，直到结束。"
+"关闭：除非你设置了自己的主服务器，否则 Multivoid 不连接任何服务器。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr "开启：倒下的玩家会变成毛绒 Kel，和单人游戏一样。关闭：以自己的身体倒下。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
-msgstr "开启：声音从玩家所在位置传来，游戏内摄像机会录下它。关闭：语音可在单独的设备上播放。"
+msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices go straight to the output device below."
+msgstr "开启：声音从玩家所在位置传来，游戏内摄像机会录下它。关闭：语音直接输出到下面的输出设备。"
 
 #: src/ui/host_session_settings_build.cpp
 msgid ""
 "On: everyone sees your game in Join a game.\n"
 "\n"
-"Off: only friends with your join code can find it. For the code to work, your game still registers your address, the game's name and version, and how many are playing (not who) with the server list. With Online services off nothing registers, and there is no code."
+"Off: only friends with your join code can find it. For the code to work, your game still registers your IP, the game's name and version, and how many are playing (not who) with the server list. With Master server and relay off nothing registers, and there is no code."
 msgstr ""
 "开启：所有人都能在“加入游戏”中看到你的游戏。\n"
 "\n"
-"关闭：只有拿到你加入码的好友才能找到它。为了让加入码可用，你的游戏仍会向服务器列表登记你的地址、游戏名称、版本和当前人数（不含玩家名）。在线服务关闭时不登记任何内容，也就没有加入码。"
+"关闭：只有拿到你加入码的好友才能找到它。为了让加入码可用，你的游戏仍会向服务器列表登记你的 IP、游戏名称、版本和玩家人数（不含谁在玩）。主服务器和中继关闭时不登记任何内容，也就没有加入码。"
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -2539,42 +2601,6 @@ msgstr "加入时，你的某个背包未能装入物品，因此这次游戏中
 #: src/coop/dev/event_trigger.cpp
 msgid "One random gift or prank by the arirals, picked by your standing with them."
 msgstr "Ariral 随机给你一份礼物或对你搞一次恶作剧，具体是哪一种取决于你在他们那里的声望。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Online services"
-msgstr "在线服务"
-
-#: src/ui/server_browser_panels.cpp
-msgid "Online services are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without opening a port; the mod also checks for updates, and the games you host are listed unless you hide them. You can turn them off again in Settings > Multiplayer: Connection."
-msgstr "在线服务已关闭，因此 Multivoid 不会连接任何服务器。开启后，你可以使用游戏列表和加入码，不用开放端口也能加入游戏；模组还会检查更新，你创建的游戏会显示在列表中，除非你将其隐藏。之后可以在“设置 > 多人游戏：连接”中重新关闭。"
-
-#: src/ui/host_session_settings.cpp
-msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address, and need the password."
-msgstr "在线服务已关闭，因此没有加入码。好友用“通过 IP 加入”输入你的地址来加入，并且需要密码。"
-
-#: src/ui/host_session_settings.cpp
-msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address."
-msgstr "在线服务已关闭，因此没有加入码。好友用“通过 IP 加入”输入你的地址来加入。"
-
-#: src/ui/host_session_settings.cpp
-msgid "Online services are off, so this game cannot be in the server browser. Turn them on here, or untick Show in the server browser."
-msgstr "在线服务已关闭，因此这局游戏无法显示在服务器列表中。请在此开启在线服务，或取消勾选“显示在服务器列表中”。"
-
-#: src/ui/host_session_settings.cpp
-msgid "Online services are off, so this game cannot start. Turn them on here, or host an Open port game: Settings > Multiplayer: Connection > How friends reach your game."
-msgstr "在线服务已关闭，因此无法开始这局游戏。请在此开启在线服务，或创建“开放端口”游戏：设置 > 多人游戏：连接 > 好友如何连接到你的游戏。"
-
-#: src/coop/net/end_reason.cpp
-msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
-msgstr "在线服务已关闭。要使用中继，请在“设置 > 多人游戏：连接 > 在线服务”中开启。"
-
-#: src/coop/dev/turn_on_drill.cpp src/coop/dev/turn_on_drill_fit.cpp src/ui/services_turn_on.cpp
-msgid "Online services are on until you close the game: the settings file could not be written."
-msgstr "在线服务会保持开启，直到你关闭游戏：设置文件无法写入。"
-
-#: include/coop/config/config_registry_rows.inc
-msgid "Online services: server list, hosting list, relay"
-msgstr "在线服务：服务器列表、房间列表、中继"
 
 #: src/coop/interactables/world_repair.cpp
 msgid "Only the host can use this button."
@@ -2600,11 +2626,6 @@ msgstr "这个只能由房主的游戏生成。"
 msgid "Only you can lift a ban."
 msgstr "只有你能解除封禁。"
 
-#: src/coop/session/host_start.cpp
-#, c-format
-msgid "Open UDP port %u in your router for friends outside your network."
-msgstr "请在路由器上为你网络之外的好友开放 UDP 端口 %u。"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Open folder"
 msgstr "打开文件夹"
@@ -2612,15 +2633,6 @@ msgstr "打开文件夹"
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Open mic"
 msgstr "开放麦克风"
-
-#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
-msgid "Open port"
-msgstr "开放端口"
-
-#: src/coop/dev/turn_on_drill_fit.cpp src/ui/host_session_settings.cpp
-#, c-format
-msgid "Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your router."
-msgstr "开放端口：只有在路由器中将 UDP 端口 %u 转发到这台电脑后，你网络之外的好友才能加入。"
 
 #: src/ui/pause_players/pause_players_page.cpp
 msgid "Opens the list of what this game offers, so you can choose again."
@@ -2651,6 +2663,10 @@ msgstr ""
 #, c-format
 msgid "Other players see a box instead of your model \"%1$s\": %2$s."
 msgstr "其他玩家看到的是方块，而不是你的模型“%1$s”：%2$s。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Output device"
+msgstr "输出设备"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Own colour"
@@ -2724,10 +2740,6 @@ msgstr "延迟"
 msgid "Pink"
 msgstr "粉色"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Play voices through the game's sound"
-msgstr "通过游戏自身的声音系统播放语音"
-
 #: src/coop/comms/peer_action_feed.cpp src/ui/voice_lines.cpp
 msgid "Player"
 msgstr "玩家"
@@ -2740,7 +2752,7 @@ msgstr "玩家 ID"
 msgid "Player key"
 msgstr "玩家密钥"
 
-#: include/coop/config/config_registry_rows.inc
+#: include/coop/config/config_registry_rows.inc src/ui/host_session_settings_build.cpp
 msgid "Player limit"
 msgstr "玩家上限"
 
@@ -2793,9 +2805,18 @@ msgstr "弹出提示"
 msgid "Port (UDP)"
 msgstr "端口（UDP）"
 
+#: src/ui/host_session_settings_build.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+msgid "Port forwarding (UDP)"
+msgstr "端口转发（UDP）"
+
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Port forwarding is for those who set up their router themselves. Forward UDP port %u to this PC, and friends join by your IP."
+msgstr "端口转发适合自己设置路由器的玩家。将 UDP 端口 %u 转发到这台电脑，好友即可通过你的 IP 加入。"
+
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "Port to open:"
-msgstr "需开放的端口："
+msgid "Port to forward:"
+msgstr "需转发的端口："
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Press a key, Esc cancels"
@@ -2822,8 +2843,8 @@ msgid "Push to talk"
 msgstr "按键说话"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
-msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让任何距离的所有人听到你，但事件进行时电台会受到干扰。如果房主关闭了“电台能让所有人听到”，声音就和普通说话一样。开放麦克风：只要你的音量高于语音激活阈值，别人就能听到你。按键在“设置”的“绑定”中查看。"
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
+msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让所有人不论远近都听到你，但事件进行时电台会受到干扰。如果房主关闭了“电台能让所有人听到”，电台就和普通语音一样。开放麦克风：只要你的音量高于语音激活阈值，别人就能听到你。按键在“设置 > 绑定”中更改。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
@@ -2874,6 +2895,10 @@ msgstr "刷新"
 #: src/ui/server_browser_actions.cpp
 msgid "Refreshing the server list..."
 msgstr "正在刷新服务器列表……"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Relay only (hides your IP)"
+msgstr "仅中继（隐藏你的 IP）"
 
 #: src/ui/link_format.cpp
 msgid "Relayed"
@@ -2943,6 +2968,18 @@ msgstr "石头朝基地飞来。"
 msgid "Role play"
 msgstr "角色扮演"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Route (ICE)"
+msgstr "路由（ICE）"
+
+#: src/coop/net/end_reason.cpp
+msgid "Route (ICE) in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Route (ICE)."
+msgstr "multivoid.ini 中的“路由（ICE）”（net.ice）不是 all 或 relay，或者该文件无法读取，因此互联网联机会被拒绝，直到你在“设置 > 多人游戏：连接 > 路由（ICE）”中重新设置。"
+
+#: src/coop/net/end_reason.cpp
+msgid "Route (ICE) is set to Relay only, and this session has no relay server."
+msgstr "“路由（ICE）”设为“仅中继”，但这局游戏没有中继服务器。"
+
 #: src/ui/world_rules_window.cpp
 msgid "Rules of this world"
 msgstr "本世界的规则"
@@ -2994,8 +3031,8 @@ msgstr "请将文件另存为 UTF-8，然后重新启动游戏。"
 
 #: src/coop/dev/hs_drill_window.cpp src/ui/host_session_settings_build.cpp
 #, c-format
-msgid "Save: %1$s. Up to %2$d players, you included."
-msgstr "存档：%1$s。最多 %2$d 名玩家（包括你）。"
+msgid "Save: %s"
+msgstr "存档：%s"
 
 #: src/ui/host_tools/event_words.cpp
 #, c-format
@@ -3116,8 +3153,8 @@ msgid "Set up..."
 msgstr "设置……"
 
 #: include/coop/net/master_slots.h
-msgid "Settings > Multiplayer: Connection > Custom server list"
-msgstr "设置 > 多人游戏：连接 > 自定义服务器列表"
+msgid "Settings > Multiplayer: Connection > Custom master server"
+msgstr "设置 > 多人游戏：连接 > 自定义主服务器"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/settings_check_dialog.cpp
 msgid "Settings file"
@@ -3287,10 +3324,6 @@ msgstr "在我面前生成"
 msgid "Spawned %d."
 msgstr "已生成 %d 个。"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Speakers"
-msgstr "扬声器"
-
 #: src/coop/cheats/cheat_request.cpp
 msgid "Started."
 msgstr "已开始。"
@@ -3298,6 +3331,10 @@ msgstr "已开始。"
 #: src/coop/session/host_start.cpp
 msgid "Starting multiplayer..."
 msgstr "正在启动多人游戏……"
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "Starts your own style from the one chosen now. It replaces your earlier Custom once you press Apply."
+msgstr "以当前选择的样式为基础创建你自己的样式。按下“应用”后，它会替换你之前的“自定义”。"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "State"
@@ -3521,13 +3558,17 @@ msgstr "Romeo 和 Sierra 卫星天线的服务器发生故障。"
 msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
 msgstr "Tango 天线的服务器发生故障；灰人的立牌在那座天线处等着你。"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "The UDP port your game listens on with Port forwarding. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621."
+msgstr "使用端口转发时，你的游戏监听的 UDP 端口。只有在路由器中将它转发到这台电脑后，你网络之外的好友才能加入。请输入 1 到 65535 之间的数字，其他输入无效。从你下次创建的游戏起生效。默认值为 47621。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The Victor satellite dish server breaks down."
 msgstr "Victor 卫星天线的服务器发生故障。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The address of another server list with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
-msgstr "另一个服务器列表的地址和端口，例如 lists.example.org:8080。重启游戏，然后在“加入游戏”中选择“自定义”标签页。"
+msgid "The address of another master server with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
+msgstr "另一个主服务器的地址和端口，例如 lists.example.org:8080。重启游戏，然后在“加入游戏”中选择“自定义”标签页。"
 
 #: src/coop/props/pack_handover.cpp
 msgid "The backpack will be in your inventory when you join again."
@@ -3583,8 +3624,8 @@ msgid "The connection was lost."
 msgstr "连接已断开。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The device other players' voices play on. Works only while Play voices through the game's sound is off."
-msgstr "语音不经由游戏声音播放时，用来播放其他玩家语音的设备。"
+msgid "The device other players' voices play on. Works only while 3D voice through the game's audio is off."
+msgstr "用来播放其他玩家语音的设备。仅在“通过游戏音频播放 3D 语音”关闭时有效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The device your voice comes from."
@@ -3907,8 +3948,8 @@ msgid_plural "The mod was updated: %u of your bags came back empty. The host kee
 msgstr[0] "模组已更新：你有 %u 个背包恢复后是空的。房主保留着你的旧玩家数据。"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four."
-msgstr "玩家越多，每个人饿得越慢：两人时约为正常速度的四分之三，四人时略高于一半。"
+msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
+msgstr "玩家越多，每个人饿得越慢：两人时为正常速度的 0.74 倍，四人时 0.54 倍，八人时 0.40 倍。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
@@ -3982,10 +4023,6 @@ msgstr "被送进去的玩家烧起来后会离开游戏。之后可以重新加
 msgid "The player's ping after the name."
 msgstr "在名字后显示玩家的延迟。"
 
-#: include/coop/config/config_registry_rows.inc
-msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621."
-msgstr "“开放端口”游戏监听的端口。只有在路由器中将它转发到这台电脑后，你网络之外的好友才能加入。请输入 1 到 65535 之间的数字，其他内容不会被接受。从你下次创建的游戏起生效。默认值为 47621。"
-
 #: src/coop/props/printer_job_client.cpp
 msgid "The printer is already printing."
 msgstr "打印机已经在打印了。"
@@ -4023,8 +4060,8 @@ msgid "The rights file cannot be read, so nothing is given."
 msgstr "权限文件无法读取，因此没有授予任何权限。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other text is not saved."
-msgstr "同一颜色的代码写法，例如 #FF8900。留空表示不使用自选颜色。其他文字不会保存。"
+msgid "The same colour as #RRGGBB, such as #FF8900. Empty: no colour of your own. Any other text is not saved."
+msgstr "以 #RRGGBB 表示的同一颜色，例如 #FF8900。留空：不使用自选颜色。其他格式不会保存。"
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
@@ -4220,8 +4257,8 @@ msgid "This game is not hosted: the world that loaded is not the one Multivoid w
 msgstr "未能创建多人游戏：加载的世界与 Multivoid 预期的不一致。你现在处于单人模式。"
 
 #: src/coop/net/end_reason.cpp
-msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
-msgstr "这是开放端口的游戏：加入后房主会看到你的地址。要加入，请把“你的地址”设为“尽可能直连”。"
+msgid "This is a port forwarding game: joining it shows the host your IP. Set Route (ICE) to Direct first to join it."
+msgstr "这局游戏使用端口转发：加入后房主会看到你的 IP。要加入，请把“路由（ICE）”设为“优先直连”。"
 
 #: src/ui/server_browser_panels.cpp
 msgid "This list cannot search players"
@@ -4296,8 +4333,8 @@ msgid "This server list is not on a secure connection, so there is no join code 
 msgstr "与此服务器列表的连接不安全，因此没有加入码，谁都找不到这局游戏。请勾选“显示在服务器列表中”。"
 
 #: src/ui/host_session_settings.cpp
-msgid "This server list is not on a secure connection, so there is no join code. Friends join with Join by IP, by your address, and the password if you set one."
-msgstr "与此服务器列表的连接不安全，因此没有加入码。好友用“通过 IP 加入”输入你的地址来加入；如果设了密码，还需要密码。"
+msgid "This server list is not on a secure connection, so there is no join code. Friends join with Join by IP, by your IP, and the password if you set one."
+msgstr "与此服务器列表的连接不安全，因此没有加入码。好友用“通过 IP 加入”输入你的 IP 地址来加入；如果设了密码，还需要密码。"
 
 #: src/coop/net/end_reason.cpp
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
@@ -4341,12 +4378,12 @@ msgid "Time speeds up while sleeping"
 msgstr "睡觉时时间加速"
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp
-msgid "To change it, press Copy to Custom."
-msgstr "要修改这一项，请点击“复制到自定义”。"
+msgid "To change it, press Customize."
+msgstr "要修改这一项，请点击“自定义样式”。"
 
 #: src/ui/mod_settings/mod_settings_row_rules.cpp
-msgid "To choose a device here, turn off Play voices through the game's sound."
-msgstr "要在这里选择设备，请先关闭“通过游戏自身的声音系统播放语音”。"
+msgid "To choose a device here, turn off 3D voice through the game's audio."
+msgstr "要在这里选择设备，请先关闭“通过游戏音频播放 3D 语音”。"
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
@@ -4484,7 +4521,7 @@ msgid "Use the 3D printer"
 msgstr "使用3D打印机"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Voice activation level (dB)"
+msgid "Voice activation threshold (dB)"
 msgstr "语音激活阈值（dB）"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4596,6 +4633,10 @@ msgstr "走到某个地点：金属门上传来敲击声，随后出现一颗外
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "走到楼上某处：一个通风口盖子弹开并砸落。"
 
+#: src/ui/host_session_settings.cpp
+msgid "Want it to just work? Leave NAT traversal: no port to open. The mod connects you directly, or through the relay when that fails."
+msgstr "想开箱即用？保持“NAT 穿透 / 中继”：无需开放端口。模组会让你们直接相连，失败时改用中继。"
+
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Weather"
 msgstr "天气"
@@ -4634,8 +4675,8 @@ msgid "When hurt"
 msgstr "受伤时"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
-msgstr "开启时，Multivoid 会连接自己的服务器列表（用于获取公开游戏和鸣谢名单、检查更新），并借助它的中继服务器，让你无需端口转发即可通过互联网加入。你创建的游戏会列在其中；你隐藏的游戏仍会登记你的地址、游戏名称和版本以及正在游玩的人数（不含玩家名）。关闭时，不会建立任何新的连接：可以在自己的网络中游玩、通过 IP 加入，或使用 Radmin 之类的 VPN 组网。正在进行的游戏会保持连接直到结束。"
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
+msgstr "开启时，Multivoid 会连接自己的服务器列表（用于获取公开游戏和鸣谢名单、检查更新），并借助它的中继服务器，让你无需端口转发即可通过互联网加入。你创建的游戏会显示在服务器列表中；你隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数（不含谁在玩）。关闭时，不会再与它们建立新的联系：可以在自己的网络或 Radmin 之类的 VPN 组网中通过 IP 加入，或取消勾选“显示在服务器列表中”后创建“端口转发（UDP）”游戏。正在进行的游戏会保持连接直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
@@ -4670,8 +4711,8 @@ msgid "While it is muted, nobody hears you. A key for it can be set in Settings,
 msgstr "麦克风静音时，没有人能听到你。可以在“设置”的“绑定”中为此设置按键。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "While you are connected to other players: your ping and how much data the game sends and receives, in the lower right corner."
-msgstr "与其他玩家联机时：在右下角显示你的延迟以及游戏收发的数据量。"
+msgid "While you are connected to other players: ping, packet loss, and traffic down and up, per second and in total, in the lower right corner."
+msgstr "与其他玩家联机时：在右下角显示延迟、丢包率，以及每秒和累计的下行与上行流量。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Whisper"
@@ -4699,17 +4740,17 @@ msgstr "谁睡觉时黑夜才会快速过去。“仅房主睡觉”：只要房
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"Who sees your internet address. The game list never shows it, and the other guests in a game never get it.\n"
+"Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
+"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
-"If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host."
+"If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
 msgstr ""
-"谁能看到你的互联网地址。游戏列表从不显示它，同一局游戏里的其他玩家也拿不到。\n"
+"谁能看到你的 IP？服务器列表从不显示它，同一局游戏里的其他加入者也永远拿不到。\n"
 "\n"
-"尽可能直连：你加入的游戏的房主能看到它；你做房主时，任何尝试加入的人也能看到，即使没有密码。始终使用中继：当你加入游戏或创建“自动”游戏时，只有我们的中继和服务器能看到它；此时你无法加入“开放端口”游戏，而且“自动”游戏需要连上服务器列表才能开始。\n"
+"优先直连：你加入的游戏的房主能看到它；你做房主时，任何尝试加入的人也能看到，即使对方不知道密码。仅中继：当你加入游戏，或以“NAT 穿透 / 中继”方式创建游戏时，只有我们的中继和服务器能看到它；此时你无法加入使用端口转发的游戏。你以“NAT 穿透 / 中继”方式创建的游戏需要连上服务器列表才能开始。\n"
 "\n"
-"如果你创建“开放端口”游戏，无论这里怎么选，任何尝试加入的人都能得知你的地址。下次加入或创建游戏时生效。"
+"如果你用端口转发创建游戏，无论这里怎么选，任何尝试加入的人都能得知你的 IP。下次加入或创建游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
@@ -4970,14 +5011,6 @@ msgstr "你的 ATV 瞬间回到基地，油量被重置。"
 msgid "Your ATV is booby-trapped and blows up when you drive it."
 msgstr "你的 ATV 被装了陷阱，一开就会爆炸。"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Your address"
-msgstr "你的地址"
-
-#: src/coop/net/end_reason.cpp
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
-msgstr "multivoid.ini 中的地址设置（net.ice）不是 all 或 relay，或者该文件无法读取，因此互联网联机会被拒绝。请在“设置 > 多人游戏：连接 > 你的地址”中设置好。"
-
 #: src/coop/items/player_profile_notices.cpp
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "你背包里的东西太多，房主无法保存，因此你携带的东西不会被保存。请把一部分放进世界中的某个容器里。"
@@ -5043,10 +5076,6 @@ msgstr "消息未发送：你已被禁言。"
 msgid "Your microphone is muted"
 msgstr "你的麦克风已静音"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Your microphone now"
-msgstr "你的麦克风当前音量"
-
 #: src/coop/net/end_reason.cpp
 msgid "Your mod build differs from the host's."
 msgstr "你的模组版本和房主的不同。"
@@ -5054,6 +5083,10 @@ msgstr "你的模组版本和房主的不同。"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Your name"
 msgstr "你的名字"
+
+#: src/ui/profile_hint.cpp
+msgid "Your name, its colour and your skin: Settings > Multiplayer: Profile."
+msgstr "你的名字、名字颜色和皮肤：设置 > 多人游戏：个人资料。"
 
 #: src/coop/comms/chat_words.cpp
 msgid "Your own"
@@ -5838,7 +5871,7 @@ msgctxt "setting_value"
 msgid "on"
 msgstr "开"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/world_rules_window.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings.cpp src/ui/world_rules_window.cpp
 msgctxt "settings row"
 msgid "Chat"
 msgstr "聊天"

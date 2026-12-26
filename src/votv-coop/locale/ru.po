@@ -436,7 +436,7 @@ msgstr[2] "%1$s: скачать %2$llu файлов, %3$s"
 msgid "%1$s: %2$llu to download, %3$s (%4$llu more on this PC)"
 msgstr "%1$s: скачать %2$llu, %3$s (ещё %4$llu уже на этом ПК)"
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/host_session_settings.cpp src/ui/world_rules_window.cpp
 #, c-format
 msgid "%1$s: %2$s"
 msgstr "%1$s: %2$s"
@@ -585,15 +585,15 @@ msgstr "%s ещё загружается."
 msgid "%s m"
 msgstr "%s м"
 
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%s master server address is not valid"
+msgstr "Адрес мастер-сервера %s недействителен"
+
 #: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "%s now helps run the game."
 msgstr "%s теперь помогает вести игру."
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%s server list address is not valid"
-msgstr "Адрес списка серверов %s недействителен"
 
 #: src/coop/session/host_start.cpp
 #, c-format
@@ -692,6 +692,10 @@ msgstr "10 минут"
 #: src/ui/content_offer_dialog.cpp
 msgid "3D printer models"
 msgstr "Модели 3D-принтера"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "3D voice through the game's audio"
+msgstr "3D-голос через звук игры"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
@@ -941,14 +945,6 @@ msgstr "Также не пускает никого с того же адрес�
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr "Alt+F4 закрывает окно игры, поэтому не может быть клавишей события."
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
-msgid "Always use the relay"
-msgstr "Всегда использовать ретранслятор"
-
-#: src/coop/net/end_reason.cpp
-msgid "Always use the relay is on, and this session has no relay server."
-msgstr "Параметр «Всегда использовать ретранслятор» включён, а у этой сессии нет ретранслятора."
-
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Amber"
 msgstr "Янтарный"
@@ -994,8 +990,8 @@ msgid "Anyone can find this game in the server list and join it. To let only fri
 msgstr "Эта игра есть в списке серверов: найти её и войти может любой. Чтобы играть только с друзьями, задайте пароль."
 
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
-msgstr "Любой, у кого есть этот код, может найти вашу игру, а для игры с открытым портом — и её адрес. Давайте его только друзьям."
+msgid "Anyone with this code can find your game, and for a port forwarding game, its IP. Give it only to friends."
+msgstr "Любой, у кого есть этот код, может найти вашу игру, а если это игра с пробросом порта, то и узнать ваш IP. Давайте код только друзьям."
 
 #: src/coop/config/setting_words.cpp
 msgid "April Fools"
@@ -1025,7 +1021,7 @@ msgstr "Запрос отправлен хосту..."
 msgid "Attach it to your issue on GitHub."
 msgstr "Приложите его к своему сообщению об ошибке на GitHub."
 
-#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Automatic"
 msgstr "Автоматически"
 
@@ -1195,6 +1191,11 @@ msgstr "Изменение правил коопа"
 msgid "Changed from the game's defaults: %s."
 msgstr "Изменено относительно значений игры по умолчанию: %s."
 
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Changed rules: %s"
+msgstr "Изменены правила: %s"
+
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "Channel %d has the name of another channel."
@@ -1257,6 +1258,18 @@ msgstr "Читы в этой игре выключены."
 msgid "Cheats are on in this game: for the host, and for the players the host allows."
 msgstr "В этой игре включены читы: для хоста и для тех, кому он их разрешает."
 
+#: src/ui/host_session_settings.cpp
+msgid "Cheats are on: for you and for the players you allow them."
+msgstr "Читы включены: для вас и для тех, кому вы их разрешаете."
+
+#: src/ui/host_session_settings.cpp
+msgid "Cheats are on: for you and for the players you allow them; the others get only the Sandbox menu, in Sandbox games."
+msgstr "Читы включены: для вас и для тех, кому вы их разрешаете. Остальные получают только меню песочницы и только в играх режима «Песочница»."
+
+#: src/ui/host_session_settings.cpp
+msgid "Cheats are on: for you and the players."
+msgstr "Читы включены: для вас и остальных игроков."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Cheats players use"
 msgstr "Читы игроков"
@@ -1280,6 +1293,10 @@ msgstr "Классика"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Clear"
 msgstr "Сбросить"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Clear the content cache"
+msgstr "Очистить кэш контента"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Clear..."
@@ -1320,8 +1337,8 @@ msgid "Code %s. Include it in a bug report."
 msgstr "Код %s. Укажите его в отчёте об ошибке."
 
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "Code works until this game ends (Online services are off)"
-msgstr "Код действует до конца этой игры (онлайн-сервисы выключены)"
+msgid "Code works until this game ends (Master server and relay are off)"
+msgstr "Код действует до конца этой игры («Мастер-сервер и relay» выключены)"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Code:"
@@ -1343,10 +1360,6 @@ msgstr "Завершить сейчас"
 msgid "Confirm crematorium"
 msgstr "Да, в крематорий"
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
-msgid "Connect directly when possible"
-msgstr "Подключаться напрямую, когда возможно"
-
 #: src/coop/session/player_handshake.cpp
 #, c-format
 msgid "Connecting to %1$s's game..."
@@ -1360,9 +1373,17 @@ msgstr "Подключение..."
 msgid "Connection"
 msgstr "Подключение"
 
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings_build.cpp
+msgid "Connection type"
+msgstr "Тип соединения"
+
 #: src/ui/bug_report_window.cpp
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr "Контакт (необязательно, например, имя в Discord)"
+
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Content cache"
+msgstr "Кэш контента"
 
 #: src/ui/game_build_dialog.cpp
 msgid "Continue anyway"
@@ -1372,13 +1393,9 @@ msgstr "Всё равно продолжить"
 msgid "Copied"
 msgstr "Скопировано"
 
-#: src/ui/mod_settings/mod_settings_nameplates.cpp src/ui/pause_players/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Copy"
 msgstr "Копировать"
-
-#: src/ui/mod_settings/mod_settings_nameplates.cpp
-msgid "Copy to Custom"
-msgstr "Скопировать в «Свой»"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Cosmetic"
@@ -1466,17 +1483,17 @@ msgid "Could not start multiplayer: the network part did not start. Try again; i
 msgstr "Не удалось запустить мультиплеер: не запустилась сетевая часть. Попробуйте ещё раз; если не поможет, перезапустите игру."
 
 #: src/coop/session/host_state.cpp
-msgid "Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection."
-msgstr "Не удалось запустить мультиплеер: список серверов не ответил. Запустить игру можно, только открыв игрокам ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Попробуйте через минуту или измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
+msgid "Could not start multiplayer: the server list did not answer, so this game could only start with your IP visible, and you chose Relay only. Try again in a minute, or change Route (ICE) in Settings > Multiplayer: Connection."
+msgstr "Не удалось запустить мультиплеер: список серверов не ответил. Запустить игру можно, только с видимым IP, а у вас выбрано «Только relay». Попробуйте через минуту или измените «Маршрут (ICE)»: Настройки > Мультиплеер: Подключение."
 
 #: src/coop/session/host_state.cpp
 #, c-format
-msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
-msgstr "Не удалось запустить мультиплеер: список серверов не принял эту игру (%s). Запустить её можно, только открыв игрокам ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Чтобы всё же открыть игру, измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
+msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your IP visible, and you chose Relay only. To host anyway, change Route (ICE) in Settings > Multiplayer: Connection."
+msgstr "Не удалось запустить мультиплеер: список серверов не принял эту игру (%s). Запустить её можно, только с видимым IP, а у вас выбрано «Только relay». Чтобы всё же открыть игру, измените «Маршрут (ICE)»: Настройки > Мультиплеер: Подключение."
 
 #: src/coop/session/host_state.cpp
-msgid "Could not start multiplayer: the server list refused this game, so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
-msgstr "Не удалось запустить мультиплеер: список серверов не принял эту игру. Запустить её можно, только открыв игрокам ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Чтобы всё же открыть игру, измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
+msgid "Could not start multiplayer: the server list refused this game, so it could only start with your IP visible, and you chose Relay only. To host anyway, change Route (ICE) in Settings > Multiplayer: Connection."
+msgstr "Не удалось запустить мультиплеер: список серверов не принял эту игру. Запустить её можно, только с видимым IP, а у вас выбрано «Только relay». Чтобы всё же открыть игру, измените «Маршрут (ICE)»: Настройки > Мультиплеер: Подключение."
 
 #: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
@@ -1495,8 +1512,8 @@ msgid "Could not start the report."
 msgstr "Не удалось начать отчёт."
 
 #: src/ui/services_turn_on.cpp
-msgid "Could not turn on online services."
-msgstr "Не удалось включить онлайн-сервисы."
+msgid "Could not turn on Master server and relay. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked."
+msgstr "Не удалось включить «Мастер-сервер и relay». Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»."
 
 #: src/coop/bug_report/report_bundle.cpp
 msgid "Could not write the report file."
@@ -1527,8 +1544,12 @@ msgid "Custom content from servers"
 msgstr "Контент с серверов"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Custom server list"
-msgstr "Свой список серверов"
+msgid "Custom master server"
+msgstr "Свой мастер-сервер"
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "Customize"
+msgstr "Настроить под себя"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Cyan"
@@ -1571,6 +1592,10 @@ msgstr "Описание"
 msgid "Direct"
 msgstr "Напрямую"
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Direct first"
+msgstr "Сначала напрямую"
+
 #: src/ui/end_reason_dialog.cpp
 msgid "Disconnected"
 msgstr "Соединение разорвано"
@@ -1595,7 +1620,7 @@ msgstr "Скачать"
 msgid "Download and show"
 msgstr "Загружать и показывать"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
+#: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Downloaded files"
 msgstr "Скачанные файлы"
 
@@ -1671,10 +1696,6 @@ msgstr "Сейчас файлы нельзя хранить на этом ПК. 
 msgid "Files that will be included"
 msgstr "Что войдёт в отчёт"
 
-#: src/ui/mod_settings/mod_settings_nameplates.cpp
-msgid "Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you press Apply."
-msgstr "Заполняет строки стиля «Свой» значениями показанного выше стиля и переключает на «Свой». Ничего не сохраняется, пока вы не нажмёте «Применить»."
-
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Finish saving your other board first."
 msgstr "Сначала дождитесь, пока сохранится другая ваша доска."
@@ -1691,10 +1712,6 @@ msgstr "На какое-то время опускается туман."
 msgid "Food is thrown to you."
 msgstr "Вам подбрасывают еду."
 
-#: src/ui/browser_input_screens.cpp
-msgid "For Open port games: the host's address, or address:port."
-msgstr "Для игр в режиме «Открытый порт»: адрес хоста или адрес:порт."
-
 #: include/coop/permissions/rights_lines.h
 msgid "For a friend who is stuck. Everyone is told."
 msgstr "Для друга, который застрял. Об этом сообщат всем."
@@ -1702,6 +1719,10 @@ msgstr "Для друга, который застрял. Об этом сооб
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For everyone in the games you host. Reset all does not change these."
 msgstr "Для всех в играх, которые вы открываете. Кнопка «Reset all» эти настройки не меняет."
+
+#: src/ui/browser_input_screens.cpp
+msgid "For games with port forwarding: the host's IP, or IP:port."
+msgstr "Для игр с пробросом порта: IP хоста или IP:порт."
 
 #: src/ui/moderation_window.cpp
 msgid "For how long"
@@ -1711,15 +1732,15 @@ msgstr "На сколько"
 msgid ""
 "For the games you host.\n"
 "\n"
-"Automatic: our server introduces your friends to you, and nobody sets up a router.\n"
+"NAT traversal / relay: want it to just work? Leave this one. No port to open: the mod connects you directly through NAT (ICE), or through the relay (TURN) when that fails.\n"
 "\n"
-"Open port: friends connect straight to your PC. For friends outside your network you forward the UDP port (Multiplayer: Hosting) in your router. Applies to the next game you host."
+"Port forwarding (UDP): for those who set up their router themselves. Forward the UDP port (Multiplayer: Hosting) to this PC, and friends join by your IP. Applies to the next game you host."
 msgstr ""
 "Для игр, которые вы создаёте.\n"
 "\n"
-"Автоматически: наш сервер сам соединяет друзей с вами, и никому не нужно настраивать роутер.\n"
+"«NAT traversal / relay»: хотите, чтобы всё работало само? Оставьте этот вариант. Порт открывать не нужно: мод соединит вас напрямую через NAT (ICE), а если не выйдет, через relay (TURN).\n"
 "\n"
-"Открытый порт: друзья подключаются прямо к вашему компьютеру. Чтобы друзья из других сетей могли войти, пробросьте на роутере UDP-порт (он указан в разделе «Мультиплеер: Создание игры»). Изменение подействует в следующей игре, которую вы создадите."
+"«Проброс порта (UDP)»: для тех, кто сам настраивает роутер. Пробросьте UDP-порт (он указан в разделе «Мультиплеер: Создание игры») на этот ПК, и друзья зайдут по вашему IP. Действует со следующей игры, которую вы создадите."
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
@@ -1753,6 +1774,11 @@ msgstr[2] "Забыть ваши ответы для %d серверов? Каж
 msgid "Forgets your answers, so every server asks you again."
 msgstr "Забывает ваши ответы, и каждый сервер спросит вас снова."
 
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "Forward UDP port %u in your router for friends outside your network."
+msgstr "Пробросьте на роутере UDP-порт %u для друзей вне вашей сети."
+
 #: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Free camera"
 msgstr "Свободная камера"
@@ -1776,8 +1802,8 @@ msgstr "Друзья из других сетей смогут подключи�
 # draft before the English changed: "Friends outside your network cannot reach your game (check the port)" -> "Друзья вне вашей сети не могут подключиться к вашей игре (проверьте порт)"
 #: src/coop/session/host_code.cpp
 #, c-format
-msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
-msgstr "Друзья из других сетей не могут подключиться к вашей игре: откройте UDP-порт %u на роутере"
+msgid "Friends outside your network cannot reach your game: forward UDP port %u in your router"
+msgstr "Друзья из других сетей не могут подключиться к вашей игре: пробросьте UDP-порт %u на роутере"
 
 #: src/ui/server_browser_pane.cpp
 msgid "Game"
@@ -1924,16 +1950,12 @@ msgid "How far a voice carries. One value for everyone in the game. A whisper al
 msgstr "Как далеко слышен голос. Значение одно на всех в игре. Шёпот всегда слышен только рядом."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How friends reach your game"
-msgstr "Как друзья подключаются к вашей игре"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud everyone is for you. Volume and mute for one player: the Players button in the pause menu. 1 is normal."
 msgstr "Общая громкость всех игроков, только для вас. Настроить громкость одного игрока или заглушить его можно в меню паузы, кнопка «Игроки». 1 — обычная громкость."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
-msgstr "Насколько громко вы сейчас говорите. Вас слышно, когда шкала выше «Порога активации голоса» (строкой выше). Двигается только в кооперативе."
+msgid "How loud you are at this moment. You are heard when it passes the Voice activation threshold above. It moves only in a co-op game."
+msgstr "Насколько громко вы сейчас говорите. Вас слышно, когда полоска выше «Порога активации голоса» (строка выше). Она движется только в кооперативе."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "How many can play at once, you included. A lower number removes nobody who is already in."
@@ -1962,6 +1984,10 @@ msgstr "Передо мной"
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "In the world"
 msgstr "В мире"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Input level"
+msgstr "Уровень сигнала микрофона"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "It stalks you; the other players see a harmless copy."
@@ -2020,16 +2046,12 @@ msgid "Joining and leaving"
 msgstr "Вход и выход игроков"
 
 #: include/ui/browser_code_window.h
-msgid "Joining by code uses the server list, and Online services are off. Turn them on, or join by IP."
-msgstr "Подключение по коду работает только с онлайн-сервисами, а они выключены. Включите их или подключитесь по IP."
+msgid "Joining by code uses the server list, and Master server and relay are off. Turn them on, or join by IP."
+msgstr "Подключение по коду идёт через список серверов, а «Мастер-сервер и relay» выключены. Включите их или подключитесь по IP."
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Jumping the day forward runs every event scheduled in between at once."
 msgstr "Если перевести день вперёд, все события за пропущенное время запустятся сразу."
-
-#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
-msgid "Keep downloads on this PC"
-msgstr "Хранить скачанное на этом ПК"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Keep them"
@@ -2125,6 +2147,38 @@ msgstr "Делает вас громче или тише для остальны
 msgid "Many eggs rain down from high in the sky."
 msgstr "С большой высоты сыплется множество яиц."
 
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Master server and relay"
+msgstr "Мастер-сервер и relay"
+
+#: src/ui/server_browser_panels.cpp
+msgid "Master server and relay are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without port forwarding; the mod also checks for updates, and the games you host are listed unless you hide them. While they are off, Join by IP works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked. You can turn them off again in Settings > Multiplayer: Connection."
+msgstr "«Мастер-сервер и relay» выключены, и Multivoid не обращается ни к одному серверу. Если их включить, появятся список серверов, коды для входа и подключение без проброса порта. Мод будет проверять обновления, а игры, которые вы запускаете, попадут в список, если вы их не скроете. Пока они выключены, работает вход «По IP», и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов». Выключить их снова можно здесь: Настройки > Мультиплеер: Подключение."
+
+#: src/ui/host_session_settings.cpp
+msgid "Master server and relay are off, so there is no join code. Friends join with Join by IP, by your IP, and need the password."
+msgstr "Мастер-сервер и relay выключены, поэтому кода для входа нет. Чтобы подключиться, друзьям нужно нажать кнопку «По IP», указать ваш IP-адрес и ввести пароль."
+
+#: src/ui/host_session_settings.cpp
+msgid "Master server and relay are off, so there is no join code. Friends join with Join by IP, by your IP."
+msgstr "Мастер-сервер и relay выключены, поэтому кода для входа нет. Чтобы подключиться, друзьям нужно нажать кнопку «По IP» и указать ваш IP-адрес."
+
+#: src/ui/host_session_settings.cpp
+msgid "Master server and relay are off, so this game cannot be in the server browser. Turn them on here, or untick Show in the server browser; friends then join with Join by IP."
+msgstr "Мастер-сервер и relay выключены, поэтому показать эту игру в списке серверов нельзя. Включите их кнопкой ниже или снимите галочку «Показывать в списке серверов», тогда друзья зайдут по кнопке «По IP»."
+
+#: src/ui/host_session_settings.cpp
+msgid "Master server and relay are off, so this game cannot start. Turn them on here, or choose Port forwarding (UDP) and untick Show in the server browser; friends then join with Join by IP."
+msgstr "Мастер-сервер и relay выключены, поэтому эта игра не запустится. Включите их кнопкой ниже или выберите «Проброс порта (UDP)» и снимите галочку «Показывать в списке серверов», тогда друзья зайдут по кнопке «По IP»."
+
+#: src/coop/net/end_reason.cpp
+msgid "Master server and relay are off. Turn them on in Settings > Multiplayer: Connection > Master server and relay. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked."
+msgstr "«Мастер-сервер и relay» выключены. Включите их: Настройки > Мультиплеер: Подключение > Мастер-сервер и relay. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»."
+
+#: src/coop/dev/turn_on_drill.cpp src/coop/dev/turn_on_drill_fit.cpp src/ui/services_turn_on.cpp
+msgid "Master server and relay are on until you close the game: the settings file could not be written."
+msgstr "Не удалось записать файл настроек, поэтому «Мастер-сервер и relay» останутся включёнными только до выхода из игры."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Menu"
 msgstr "Меню"
@@ -2132,6 +2186,10 @@ msgstr "Меню"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Microphone"
 msgstr "Микрофон"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Microphone gain (dB)"
+msgstr "Усиление микрофона (дБ)"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Minimal"
@@ -2246,13 +2304,13 @@ msgstr "Заглушать игроков"
 msgid "Mute this player?"
 msgstr "Заглушить этого игрока?"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "My microphone boost (dB)"
-msgstr "Усиление моего микрофона (дБ)"
-
 #: src/ui/host_tools/host_tools_myself.cpp
 msgid "Myself"
 msgstr "Мой персонаж"
+
+#: src/ui/host_session_settings_build.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+msgid "NAT traversal / relay"
+msgstr "NAT traversal / relay"
 
 #: src/ui/server_browser_pane.cpp
 msgid "Name"
@@ -2263,8 +2321,8 @@ msgid "Name colour"
 msgstr "Цвет имени"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/mod_settings_drill_refused.cpp
-msgid "Name colour, exact (#RRGGBB)"
-msgstr "Точный цвет имени (#RRGGBB)"
+msgid "Name colour (HEX)"
+msgstr "Цвет имени (HEX)"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Name font"
@@ -2327,8 +2385,8 @@ msgid "No code yet: the server list is unreachable (retrying)"
 msgstr "Кода нет: список серверов недоступен (повторяем)"
 
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "No code: Online services are off"
-msgstr "Кода нет: онлайн-сервисы выключены"
+msgid "No code: Master server and relay are off. With Port forwarding (UDP), friends use Join by IP."
+msgstr "Кода нет: «Мастер-сервер и relay» выключены. В режиме «Проброс порта (UDP)» друзья заходят «По IP»."
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: this server list does not support codes"
@@ -2339,13 +2397,13 @@ msgid "No code: this server list is not on a secure connection"
 msgstr "Кода нет: соединение с этим списком серверов не защищено"
 
 #: include/coop/net/lobby_code.h
-msgid "No custom server list is set"
-msgstr "Свой список серверов не задан"
+msgid "No custom master server is set"
+msgstr "Свой мастер-сервер не задан"
 
 #: src/ui/server_browser_panels.cpp
 #, c-format
-msgid "No custom server list set. Set its address in %s."
-msgstr "Свой список серверов не задан. Укажите его адрес: %s."
+msgid "No custom master server set. Set its address in %s."
+msgstr "Свой мастер-сервер не задан. Укажите его адрес: %s."
 
 #: src/coop/net/end_reason.cpp
 msgid "No game with this code on the selected server list."
@@ -2374,6 +2432,10 @@ msgstr "Без пароля"
 #: src/ui/server_browser_pane.cpp
 msgid "No players listed"
 msgstr "Игроков в списке нет"
+
+#: src/ui/host_session_settings.cpp
+msgid "No port to open. Friends connect through the relay, so they never see your IP."
+msgstr "Порт открывать не нужно. Друзья подключаются через relay, поэтому никогда не видят ваш IP."
 
 #: src/coop/net/end_reason.cpp
 msgid "No route to the host through its firewall or router."
@@ -2526,31 +2588,31 @@ msgstr "Вокруг базы появляются масляные пятна."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"On: Multivoid uses its server list for public games, join codes and update checks, and its relay, so friends can join without an open port. The games you host are listed; a hidden one still registers your address, the game's name and version, and how many are playing, but not who.\n"
+"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
-"Off: Multivoid contacts no server, unless you set a server list of your own. Play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game in progress keeps its connections until it ends."
+"Off: Multivoid contacts no server, unless you set a master server of your own. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
 msgstr ""
-"Включено: Multivoid использует свой список серверов для публичных игр, кодов и проверки обновлений, а также ретранслятор, чтобы друзья могли зайти без открытого порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно сообщает ваш адрес, название и версию игры и число игроков, но не кто именно играет.\n"
+"Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наш TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно регистрирует ваш IP, название и версию игры и число игроков, но не то, кто играет.\n"
 "\n"
-"Выключено: Multivoid не обращается ни к одному серверу, если вы не указали свой список серверов. Играйте в своей сети, по IP или через VPN вроде Radmin. Уже идущая игра сохраняет соединения до конца."
+"Выключено: Multivoid не обращается ни к одному серверу, если вы не указали свой мастер-сервер. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; это работает и по LAN, и через VPN вроде Radmin. В уже идущей игре соединения сохранятся до её конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr "Вкл.: упавший игрок превращается в плюшевого КЕЛа, как в одиночной игре. Выкл.: падает в собственном теле."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
-msgstr "Вкл.: голос слышен оттуда, где стоит игрок, и игровая видеокамера его записывает. Выкл.: голоса можно вывести на отдельное устройство."
+msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices go straight to the output device below."
+msgstr "Вкл.: голос слышен оттуда, где стоит игрок, и игровая видеокамера его записывает. Выкл.: голоса идут прямо на устройство вывода, выбранное ниже."
 
 #: src/ui/host_session_settings_build.cpp
 msgid ""
 "On: everyone sees your game in Join a game.\n"
 "\n"
-"Off: only friends with your join code can find it. For the code to work, your game still registers your address, the game's name and version, and how many are playing (not who) with the server list. With Online services off nothing registers, and there is no code."
+"Off: only friends with your join code can find it. For the code to work, your game still registers your IP, the game's name and version, and how many are playing (not who) with the server list. With Master server and relay off nothing registers, and there is no code."
 msgstr ""
 "Вкл.: все видят вашу игру в окне «Присоединиться к игре».\n"
 "\n"
-"Выкл.: найти её смогут только друзья, у которых есть ваш код для входа. Но чтобы код работал, в список серверов всё равно передаются ваш адрес, название и версия игры и число играющих (но не то, кто именно играет). Если онлайн-сервисы выключены, в список серверов не передаётся ничего, но и кода нет."
+"Выкл.: найти её смогут только друзья, у которых есть ваш код для входа. Но чтобы код работал, в список серверов всё равно передаются ваш IP-адрес, название и версия игры и число играющих (но не то, кто играет). Если «Мастер-сервер и relay» выключены, в список серверов не передаётся ничего, но тогда нет и кода."
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -2563,42 +2625,6 @@ msgstr "Одну из ваших сумок не удалось заполнит
 #: src/coop/dev/event_trigger.cpp
 msgid "One random gift or prank by the arirals, picked by your standing with them."
 msgstr "Один случайный подарок или розыгрыш от ариралов — в зависимости от вашей репутации у них."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Online services"
-msgstr "Онлайн-сервисы"
-
-#: src/ui/server_browser_panels.cpp
-msgid "Online services are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without opening a port; the mod also checks for updates, and the games you host are listed unless you hide them. You can turn them off again in Settings > Multiplayer: Connection."
-msgstr "Онлайн-сервисы выключены, и Multivoid не обращается ни к одному серверу. Если их включить, появятся список игр, коды для входа и подключение без проброса порта. Мод будет проверять обновления, а игры, которые вы запускаете, попадут в список, если вы их не скроете. Выключить онлайн-сервисы можно в настройках: Мультиплеер: Подключение."
-
-#: src/ui/host_session_settings.cpp
-msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address, and need the password."
-msgstr "Онлайн-сервисы выключены, поэтому кода для входа нет. Чтобы подключиться, друзьям нужно нажать кнопку «По IP», указать ваш IP-адрес и ввести пароль."
-
-#: src/ui/host_session_settings.cpp
-msgid "Online services are off, so there is no join code. Friends join with Join by IP, by your address."
-msgstr "Онлайн-сервисы выключены, поэтому кода для входа нет. Чтобы подключиться, друзьям нужно нажать кнопку «По IP» и указать ваш IP-адрес."
-
-#: src/ui/host_session_settings.cpp
-msgid "Online services are off, so this game cannot be in the server browser. Turn them on here, or untick Show in the server browser."
-msgstr "Онлайн-сервисы выключены, поэтому показать эту игру в списке серверов нельзя. Включите их кнопкой ниже или снимите галочку «Показывать в списке серверов»."
-
-#: src/ui/host_session_settings.cpp
-msgid "Online services are off, so this game cannot start. Turn them on here, or host an Open port game: Settings > Multiplayer: Connection > How friends reach your game."
-msgstr "Онлайн-сервисы выключены, поэтому запустить эту игру нельзя. Включите их кнопкой ниже или создайте игру с открытым портом: Настройки > Мультиплеер: Подключение > Как друзья подключаются к вашей игре."
-
-#: src/coop/net/end_reason.cpp
-msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
-msgstr "Онлайн-сервисы выключены. Чтобы пользоваться ретранслятором, включите их: Настройки > Мультиплеер: Подключение > Онлайн-сервисы."
-
-#: src/coop/dev/turn_on_drill.cpp src/coop/dev/turn_on_drill_fit.cpp src/ui/services_turn_on.cpp
-msgid "Online services are on until you close the game: the settings file could not be written."
-msgstr "Не удалось записать файл настроек, поэтому онлайн-сервисы останутся включёнными только до выхода из игры."
-
-#: include/coop/config/config_registry_rows.inc
-msgid "Online services: server list, hosting list, relay"
-msgstr "Онлайн-сервисы: список серверов, публикация игры, ретранслятор"
 
 #: src/coop/interactables/world_repair.cpp
 msgid "Only the host can use this button."
@@ -2624,11 +2650,6 @@ msgstr "Это может создать только игра хоста."
 msgid "Only you can lift a ban."
 msgstr "Снять бан можете только вы."
 
-#: src/coop/session/host_start.cpp
-#, c-format
-msgid "Open UDP port %u in your router for friends outside your network."
-msgstr "Откройте на роутере UDP-порт %u для друзей вне вашей сети."
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Open folder"
 msgstr "Открыть папку"
@@ -2636,15 +2657,6 @@ msgstr "Открыть папку"
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Open mic"
 msgstr "Открытый микрофон"
-
-#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
-msgid "Open port"
-msgstr "Открытый порт"
-
-#: src/coop/dev/turn_on_drill_fit.cpp src/ui/host_session_settings.cpp
-#, c-format
-msgid "Open port: friends outside your network can join only when UDP port %u is forwarded to this PC in your router."
-msgstr "Открытый порт: друзья из других сетей смогут войти, только если UDP-порт %u на роутере проброшен на этот компьютер."
 
 #: src/ui/pause_players/pause_players_page.cpp
 msgid "Opens the list of what this game offers, so you can choose again."
@@ -2675,6 +2687,10 @@ msgstr ""
 #, c-format
 msgid "Other players see a box instead of your model \"%1$s\": %2$s."
 msgstr "Другие игроки видят ящик вместо вашей модели «%1$s»: %2$s."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Output device"
+msgstr "Устройство вывода"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Own colour"
@@ -2748,10 +2764,6 @@ msgstr "Пинг"
 msgid "Pink"
 msgstr "Розовый"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Play voices through the game's sound"
-msgstr "Воспроизводить голоса через звук игры"
-
 #: src/coop/comms/peer_action_feed.cpp src/ui/voice_lines.cpp
 msgid "Player"
 msgstr "Игрок"
@@ -2764,7 +2776,7 @@ msgstr "ID игрока"
 msgid "Player key"
 msgstr "Ключ игрока"
 
-#: include/coop/config/config_registry_rows.inc
+#: include/coop/config/config_registry_rows.inc src/ui/host_session_settings_build.cpp
 msgid "Player limit"
 msgstr "Лимит игроков"
 
@@ -2817,9 +2829,18 @@ msgstr "Всплывающее"
 msgid "Port (UDP)"
 msgstr "Порт (UDP)"
 
+#: src/ui/host_session_settings_build.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+msgid "Port forwarding (UDP)"
+msgstr "Проброс порта (UDP)"
+
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Port forwarding is for those who set up their router themselves. Forward UDP port %u to this PC, and friends join by your IP."
+msgstr "Проброс порта подходит тем, кто сам настраивает роутер. Пробросьте UDP-порт %u на этот ПК, и друзья смогут зайти по вашему IP-адресу."
+
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "Port to open:"
-msgstr "Откройте порт:"
+msgid "Port to forward:"
+msgstr "Пробросьте порт:"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Press a key, Esc cancels"
@@ -2846,8 +2867,8 @@ msgid "Push to talk"
 msgstr "Нажми и говори"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
-msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. Если хост отключил «Рация слышна всем», голос слышен как обычная речь. «Открытый микрофон»: вас слышно, когда вы говорите громче порога активации. Клавиши назначаются в настройках, кнопка «Binds»."
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
+msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. Если хост отключил настройку «Рация слышна всем», голос слышен как обычная речь. «Открытый микрофон»: вас слышно, когда вы говорите громче порога активации. Клавиши назначаются в настройках, кнопка «Binds»."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
@@ -2898,6 +2919,10 @@ msgstr "Обновить"
 #: src/ui/server_browser_actions.cpp
 msgid "Refreshing the server list..."
 msgstr "Обновление списка серверов..."
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Relay only (hides your IP)"
+msgstr "Только relay (скрывает IP)"
 
 #: src/ui/link_format.cpp
 msgid "Relayed"
@@ -2967,6 +2992,18 @@ msgstr "В базу кидают камни."
 msgid "Role play"
 msgstr "Ролевая игра"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Route (ICE)"
+msgstr "Маршрут (ICE)"
+
+#: src/coop/net/end_reason.cpp
+msgid "Route (ICE) in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Route (ICE)."
+msgstr "Значение «Маршрута (ICE)» в multivoid.ini (net.ice) не all и не relay, или файл не читается. Интернет-сессии будут отклоняться, пока вы не выберете его: Настройки > Мультиплеер: Подключение > Маршрут (ICE)."
+
+#: src/coop/net/end_reason.cpp
+msgid "Route (ICE) is set to Relay only, and this session has no relay server."
+msgstr "В настройке «Маршрут (ICE)» выбрано «Только relay», а у этой сессии нет relay-сервера."
+
 #: src/ui/world_rules_window.cpp
 msgid "Rules of this world"
 msgstr "Правила этого мира"
@@ -3018,8 +3055,8 @@ msgstr "Сохраните файл в кодировке UTF-8 и запуст�
 
 #: src/coop/dev/hs_drill_window.cpp src/ui/host_session_settings_build.cpp
 #, c-format
-msgid "Save: %1$s. Up to %2$d players, you included."
-msgstr "Сохранение: %1$s. До %2$d игроков, считая вас."
+msgid "Save: %s"
+msgstr "Сохранение: %s"
 
 #: src/ui/host_tools/event_words.cpp
 #, c-format
@@ -3140,8 +3177,8 @@ msgid "Set up..."
 msgstr "Настроить..."
 
 #: include/coop/net/master_slots.h
-msgid "Settings > Multiplayer: Connection > Custom server list"
-msgstr "Настройки > Мультиплеер: Подключение > Свой список серверов"
+msgid "Settings > Multiplayer: Connection > Custom master server"
+msgstr "Настройки > Мультиплеер: Подключение > Свой мастер-сервер"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/settings_check_dialog.cpp
 msgid "Settings file"
@@ -3311,10 +3348,6 @@ msgstr "Заспавнить передо мной"
 msgid "Spawned %d."
 msgstr "Заспавнено: %d."
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Speakers"
-msgstr "Динамики"
-
 #: src/coop/cheats/cheat_request.cpp
 msgid "Started."
 msgstr "Запущено."
@@ -3322,6 +3355,10 @@ msgstr "Запущено."
 #: src/coop/session/host_start.cpp
 msgid "Starting multiplayer..."
 msgstr "Запуск мультиплеера..."
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "Starts your own style from the one chosen now. It replaces your earlier Custom once you press Apply."
+msgstr "Берёт выбранный сейчас стиль за основу вашего собственного. Прежний стиль «Свой» будет заменён, когда вы нажмёте «Применить»."
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "State"
@@ -3545,13 +3582,17 @@ msgstr "Серверы тарелок Romeo и Sierra выходят из стр
 msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
 msgstr "Сервер тарелки Tango ломается; у этой тарелки вас поджидают картонные фигуры серых."
 
+#: include/coop/config/config_registry_rows.inc
+msgid "The UDP port your game listens on with Port forwarding. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621."
+msgstr "UDP-порт, на котором ваша игра принимает подключения в режиме «Проброс порта (UDP)». Друзья из другой сети смогут войти, только если он проброшен на этот ПК на вашем роутере. Число от 1 до 65535, другие значения не принимаются. Действует со следующей игры, которую вы создадите. По умолчанию 47621."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The Victor satellite dish server breaks down."
 msgstr "Сервер тарелки Victor выходит из строя."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The address of another server list with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
-msgstr "Адрес другого списка серверов вместе с портом, например lists.example.org:8080. Перезапустите игру, затем откройте вкладку «Свои» на экране «Присоединиться к игре»."
+msgid "The address of another master server with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
+msgstr "Адрес другого мастер-сервера вместе с портом, например lists.example.org:8080. Перезапустите игру, затем откройте вкладку «Свои» на экране «Присоединиться к игре»."
 
 #: src/coop/props/pack_handover.cpp
 msgid "The backpack will be in your inventory when you join again."
@@ -3607,8 +3648,8 @@ msgid "The connection was lost."
 msgstr "Соединение потеряно."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The device other players' voices play on. Works only while Play voices through the game's sound is off."
-msgstr "Устройство, через которое вы слышите других игроков. Работает, только если «Воспроизводить голоса через звук игры» выключено."
+msgid "The device other players' voices play on. Works only while 3D voice through the game's audio is off."
+msgstr "Устройство, через которое вы слышите других игроков. Работает, только если настройка «3D-голос через звук игры» выключена."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The device your voice comes from."
@@ -3933,8 +3974,8 @@ msgstr[1] "Мод обновился: %u ваши сумки вернулись 
 msgstr[2] "Мод обновился: %u ваших сумок вернулись пустыми. Хост хранит ваш прежний профиль."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four."
-msgstr "Чем больше игроков, тем медленнее все голодают: вдвоём — примерно три четверти обычной скорости, вчетвером — чуть больше половины."
+msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
+msgstr "Чем больше игроков, тем медленнее все голодают: вдвоём 0,74 от обычной скорости, вчетвером 0,54, ввосьмером 0,40."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
@@ -4008,10 +4049,6 @@ msgstr "Отправленный туда игрок выходит из игр�
 msgid "The player's ping after the name."
 msgstr "Пинг игрока после имени."
 
-#: include/coop/config/config_registry_rows.inc
-msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host. The default is 47621."
-msgstr "Порт, на котором работает игра в режиме «Открытый порт». Друзья из другой сети смогут войти, только если он проброшен на этот компьютер в вашем роутере. Число от 1 до 65535, другое не принимается. Действует со следующей игры, которую вы создадите. По умолчанию — 47621."
-
 #: src/coop/props/printer_job_client.cpp
 msgid "The printer is already printing."
 msgstr "Принтер уже печатает."
@@ -4049,8 +4086,8 @@ msgid "The rights file cannot be read, so nothing is given."
 msgstr "Файл прав не читается, поэтому никому ничего не выдано."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The same colour as a code, such as #FF8900. Leave it empty for no colour of your own. Any other text is not saved."
-msgstr "Тот же цвет в виде кода, например #FF8900. Оставьте поле пустым, если свой цвет не нужен. Другой текст не сохранится."
+msgid "The same colour as #RRGGBB, such as #FF8900. Empty: no colour of your own. Any other text is not saved."
+msgstr "Тот же цвет в виде #RRGGBB, например #FF8900. Пустое поле: своего цвета нет. Текст в другом виде не сохранится."
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
@@ -4246,8 +4283,8 @@ msgid "This game is not hosted: the world that loaded is not the one Multivoid w
 msgstr "Эта игра не открыта для других: загрузился не тот мир, которого ждал Multivoid. Вы играете в одиночку."
 
 #: src/coop/net/end_reason.cpp
-msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
-msgstr "Это игра с открытым портом: при подключении хост увидит ваш адрес. Чтобы войти, в настройке «Ваш адрес» выберите «Подключаться напрямую, когда возможно»."
+msgid "This is a port forwarding game: joining it shows the host your IP. Set Route (ICE) to Direct first to join it."
+msgstr "Это игра с пробросом порта: при подключении хост увидит ваш IP. Чтобы войти, в настройке «Маршрут (ICE)» выберите «Сначала напрямую»."
 
 #: src/ui/server_browser_panels.cpp
 msgid "This list cannot search players"
@@ -4322,7 +4359,7 @@ msgid "This server list is not on a secure connection, so there is no join code 
 msgstr "Соединение с этим списком серверов не защищено, поэтому кода для входа нет и найти эту игру никто не сможет. Поставьте галочку «Показывать в списке серверов»."
 
 #: src/ui/host_session_settings.cpp
-msgid "This server list is not on a secure connection, so there is no join code. Friends join with Join by IP, by your address, and the password if you set one."
+msgid "This server list is not on a secure connection, so there is no join code. Friends join with Join by IP, by your IP, and the password if you set one."
 msgstr "Соединение с этим списком серверов не защищено, поэтому кода для входа нет. Чтобы подключиться, друзьям нужно нажать кнопку «По IP», указать ваш IP-адрес и ввести пароль, если он задан."
 
 #: src/coop/net/end_reason.cpp
@@ -4367,12 +4404,12 @@ msgid "Time speeds up while sleeping"
 msgstr "Время ускоряется во сне"
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp
-msgid "To change it, press Copy to Custom."
-msgstr "Чтобы изменить этот параметр, нажмите кнопку «Скопировать в «Свой»»."
+msgid "To change it, press Customize."
+msgstr "Чтобы изменить этот параметр, нажмите «Настроить под себя»."
 
 #: src/ui/mod_settings/mod_settings_row_rules.cpp
-msgid "To choose a device here, turn off Play voices through the game's sound."
-msgstr "Чтобы выбрать устройство здесь, отключите настройку «Воспроизводить голоса через звук игры»."
+msgid "To choose a device here, turn off 3D voice through the game's audio."
+msgstr "Чтобы выбрать устройство здесь, отключите настройку «3D-голос через звук игры»."
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
@@ -4510,7 +4547,7 @@ msgid "Use the 3D printer"
 msgstr "Пользоваться 3D-принтером"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Voice activation level (dB)"
+msgid "Voice activation threshold (dB)"
 msgstr "Порог активации голоса (дБ)"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4622,6 +4659,10 @@ msgstr "Дойдите до определённого места: стук в �
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "Подойдите к определённому месту наверху: крышка вентиляции срывается и с грохотом падает."
 
+#: src/ui/host_session_settings.cpp
+msgid "Want it to just work? Leave NAT traversal: no port to open. The mod connects you directly, or through the relay when that fails."
+msgstr "Хотите, чтобы всё просто работало? Оставьте «NAT traversal / relay»: порт открывать не нужно. Мод соединит вас напрямую, а если не выйдет, то через relay."
+
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Weather"
 msgstr "Погода"
@@ -4660,8 +4701,8 @@ msgid "When hurt"
 msgstr "При ранении"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
-msgstr "Когда включено, Multivoid связывается со своим списком серверов (открытые игры, проверка обновлений, список благодарностей) и со своим ретранслятором (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш адрес, название и версию игры и число играющих (но не кто именно). Когда выключено, новые соединения не открываются: играйте в своей сети, через «По IP» или через VPN-сеть вроде Radmin. Уже идущая игра сохраняет соединения до конца."
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
+msgstr "Когда включено, Multivoid связывается с нашим списком серверов (открытые игры, проверка обновлений, список благодарностей) и с нашим relay (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш IP, название и версию игры и число играющих (но не то, кто играет). Когда выключено, новых обращений к ним нет: играйте в своей сети или через VPN вроде Radmin, подключаясь «По IP», или создайте игру в режиме «Проброс порта (UDP)», сняв галочку «Показывать в списке серверов». В уже идущей игре соединения сохранятся до её конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
@@ -4696,8 +4737,8 @@ msgid "While it is muted, nobody hears you. A key for it can be set in Settings,
 msgstr "Пока микрофон выключен, вас никто не слышит. Клавишу для этого можно назначить в настройках, кнопка «Binds»."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "While you are connected to other players: your ping and how much data the game sends and receives, in the lower right corner."
-msgstr "Пока вы подключены к другим игрокам: ваш пинг и сколько данных игра отправляет и получает, в правом нижнем углу."
+msgid "While you are connected to other players: ping, packet loss, and traffic down and up, per second and in total, in the lower right corner."
+msgstr "Пока вы подключены к другим игрокам, в правом нижнем углу видны пинг, потери пакетов и трафик на приём и отдачу, в секунду и всего."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Whisper"
@@ -4725,17 +4766,17 @@ msgstr "Кто должен спать, чтобы ночь прошла быс�
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"Who sees your internet address. The game list never shows it, and the other guests in a game never get it.\n"
+"Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"Connect directly when possible: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Always use the relay: when you join a game or host an Automatic one, only our relay and our server see it; you cannot join Open port games then. An Automatic game then needs the server list to start.\n"
+"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
-"If you host an Open port game, anyone who tries to join can learn your address, whichever you choose here. Applies to the next game you join or host."
+"If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
 msgstr ""
-"Кто видит ваш интернет-адрес. В списке игр его никогда нет, и другие гости игры его не получают.\n"
+"Кто видит ваш IP. В списке серверов его никогда нет, и другие гости игры никогда его не получают.\n"
 "\n"
-"«Подключаться напрямую, когда возможно»: адрес видит хост игры, в которую вы входите, а если игру запускаете вы, его может узнать любой, кто пытается войти, даже без пароля. «Всегда использовать ретранслятор»: когда вы входите в игру или запускаете её в режиме «Автоматически», адрес видят только наш ретранслятор и наш сервер; войти в игру с открытым портом тогда нельзя. Игра в режиме «Автоматически» тогда запускается только при доступном списке серверов.\n"
+"«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру запускаете вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или запускаете её в режиме «NAT traversal / relay», ваш IP видят только наш relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Свою игру в режиме «NAT traversal / relay» тогда можно запустить, только если доступен список серверов.\n"
 "\n"
-"Если вы запускаете игру с открытым портом, ваш адрес может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Действует со следующей игры, в которую вы войдёте или которую запустите."
+"Если вы запускаете игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Действует со следующей игры, в которую вы войдёте или которую запустите."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
@@ -4996,14 +5037,6 @@ msgstr "Ваш квадроцикл переносится на базу, а у�
 msgid "Your ATV is booby-trapped and blows up when you drive it."
 msgstr "Ваш квадроцикл заминирован и взорвётся, когда вы на нём поедете."
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Your address"
-msgstr "Ваш адрес"
-
-#: src/coop/net/end_reason.cpp
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
-msgstr "Ваш адрес в multivoid.ini (net.ice) -- не all и не relay, или файл не читается. Интернет-сессии будут отклоняться, пока вы не зададите его: Настройки > Мультиплеер: Подключение > Ваш адрес."
-
 #: src/coop/items/player_profile_notices.cpp
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "В ваших сумках больше, чем хост может сохранить, поэтому то, что вы несёте, не сохраняется. Переложите часть в контейнер в мире."
@@ -5069,10 +5102,6 @@ msgstr "Сообщение не отправлено: вы заглушены."
 msgid "Your microphone is muted"
 msgstr "Ваш микрофон выключен"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Your microphone now"
-msgstr "Ваш микрофон сейчас"
-
 #: src/coop/net/end_reason.cpp
 msgid "Your mod build differs from the host's."
 msgstr "Ваша сборка мода отличается от сборки хоста."
@@ -5080,6 +5109,10 @@ msgstr "Ваша сборка мода отличается от сборки х
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Your name"
 msgstr "Ваше имя"
+
+#: src/ui/profile_hint.cpp
+msgid "Your name, its colour and your skin: Settings > Multiplayer: Profile."
+msgstr "Имя, его цвет и скин: Настройки > Мультиплеер: Профиль."
 
 #: src/coop/comms/chat_words.cpp
 msgid "Your own"
@@ -5866,7 +5899,7 @@ msgctxt "setting_value"
 msgid "on"
 msgstr "вкл"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/world_rules_window.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/host_session_settings.cpp src/ui/world_rules_window.cpp
 msgctxt "settings row"
 msgid "Chat"
 msgstr "Чат"

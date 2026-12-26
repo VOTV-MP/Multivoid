@@ -304,8 +304,8 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
 
 bool JoinByCode(const std::string& code, const std::string& password, net::Refusal* refused) {
     if (refused) *refused = net::Refusal{};
-    // The Public list with Online services off, first of all since no code helps then: refused as a join from a listed row is
-    // (JoinLobby), so the notice and the caller's `refused` say MV-J34, no request is made, and the code-join gate is never
+    // The Public list with Master server and relay off, first of all since no code helps then: refused as a join from a listed row
+    // is (JoinLobby), so the notice and the caller's `refused` say MV-J34, no request is made, and the code-join gate is never
     // armed (its end observers are not told).
     const net::EndReason held = lobby_code::CodeJoinRefusalReason();
     if (held != net::EndReason::None) {

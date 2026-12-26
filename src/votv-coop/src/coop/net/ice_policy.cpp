@@ -161,7 +161,7 @@ bool RunIcePolicySelftest() {
         UE_LOGW("ice-policy selftest: %s printed as '%s', expected '%s'", d.what,
                 got.detail.c_str(), d.want.c_str());
     }
-    // An Automatic host the master did not take: only `all` may go on to an open port.
+    // A NAT traversal host the master did not take: only `all` may go on to a direct listen.
     struct Fallback { const char* what; Pol pol; bool servicesOff; const char* word; EndReason want; const char* detail; };
     static const Fallback kFallback[] = {
         {"unreadable fallback",         Unreadable, false, "",        kJ28,                         nullptr},

@@ -13,7 +13,7 @@
 
 namespace coop::dev::host_code_drill {
 
-// `all`: one hosted session, an Open port host that is hidden, started with Online services OFF (the Public master set to the local
+// `all`: one hosted session, a port forwarding host that is hidden, started with Online services OFF (the Public master set to the local
 // one by `public_master_override`). The steps, in order, each at its own event:
 //   services-off    the start's announce step ended: the state is ServicesOff, no lobby and no create were made, no contact was refused.
 //   services-on     the drill turns the switch on and the announce that follows ends: Getting was seen, then the state is Code.

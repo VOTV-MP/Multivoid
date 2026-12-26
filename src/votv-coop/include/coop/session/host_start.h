@@ -42,20 +42,21 @@ net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uin
 
 // What a host action is refused for before anything is armed, so the host window can say so with Back still there, or None: this
 // build's substrate (host_state::SubstrateRefusal), an ICE policy that cannot be read, which refuses whatever the policy
-// governs, and for an open-port host a UDP port another process holds (coop/net/udp_port_holder). What needs the master's answer (a relay-only policy with no TURN server) is not knowable yet and is refused by
-// StartHostingWorld on the Config the start takes. `direct` is an open-port host and `listed` whether it is shown; online
-// services off refuses an Automatic or a listed host here, since both ask our master. Game thread.
+// governs, and for a port forwarding host a UDP port another process holds (coop/net/udp_port_holder). What needs the master's
+// answer (a relay-only policy with no TURN server) is not knowable yet and is refused by
+// StartHostingWorld on the Config the start takes. `direct` is a port forwarding host and `listed` whether it is shown; online
+// services off refuses a NAT traversal or a listed host here, since both ask our master. Game thread.
 net::Refusal PreArmRefusal(bool direct, bool listed);
 
 // Start hosting in the world that is up now. Game thread, once per world: it names `slot` the world this process serves
 // (save_transfer::SetHostSlot; empty for a New Game that has no file yet), then:
 //   - `direct` and not `listed`: the start is queued at once on a LanDirect listen, and the lobby is announced HIDDEN on a worker
-//     beside it, so the master holds a record and gives the host a join code (host_code). The announce never gates the start: an
-//     Open port host whose announce is not made (online services off, the master unreachable or refusing) plays on, joinable by
-//     address, and the announce is kept for a Retry, for Online services coming on, or for a Show tick;
+//     beside it, so the master holds a record and gives the host a join code (host_code). The announce never gates the start: a
+//     port forwarding host whose announce is not made (online services off, the master unreachable or refusing) plays on,
+//     joinable by address, and the announce is kept for a Retry, for Online services coming on, or for a Show tick;
 //   - otherwise the announce runs on a worker, the master's answer chooses the Config (HostSessionConfig, with the dead-master
-//     LanDirect fallback) and the start is queued, hidden after the announce when not `listed`. An Automatic host whose player
-//     chose the relay (net.ice) has no such fallback: it is refused, since an open port shows the address.
+//     LanDirect fallback) and the start is queued, hidden after the announce when not `listed`. A NAT traversal host whose player
+//     chose relay only (net.ice) has no such fallback: it is refused, since a direct listen shows the IP.
 // A `password` that is not empty is asked of everyone who joins, and the server list shows the lock. The start is queued with the world's generation (QueueStart), so a
 // player who left the world meanwhile starts nothing. A refusal (this build's substrate, a lobby action in flight, the ICE policy on
 // the chosen Config, a held UDP port for a direct listen) is said through host_notice and ends any lobby it announced; the world stays single player. With online

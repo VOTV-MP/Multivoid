@@ -203,7 +203,7 @@ jobs:
       - name: Raw player strings (no English literal reaches a native screen, the chat feed or an Fmt format outside the catalogue; the gate stands at 0)
         run: python3 .github/ci/l10n_raw.py
 
-      - name: Connection words (no p2p, Direct connect, Connection route, signaling, master server or net.ice in a player string or a player doc)
+      - name: Connection words (no p2p, Direct connect, Connection route, signaling, net.ice or Online services in a player string or a player doc)
         run: python3 .github/ci/connection_words.py
 
       - name: Server tests (the master and the relay)

@@ -76,9 +76,9 @@ struct Kind {
     const wchar_t* playersIn; // More info's Already in line
 };
 constexpr Kind kKinds[] = {
-    {"A (Automatic, nobody in)",  L"Automatic",  L""},
-    {"B (Open port)",             L"Open port",  L""},
-    {"C (Automatic, links counted)", L"Automatic",
+    {"A (NAT traversal, nobody in)", L"NAT traversal / relay", L""},
+    {"B (port forwarding)",          L"Port forwarding (UDP)", L""},
+    {"C (NAT traversal, links counted)", L"NAT traversal / relay",
      L"2 direct, 1 relayed, 1 on the host's network"},
 };
 constexpr int kKindCount = static_cast<int>(std::size(kKinds));
@@ -386,7 +386,7 @@ void Tick(void* menu, bool shown) {
         UE_LOGI("connwords: row %s -- More info reads '%s' and '%s'", kKinds[g_kind].name, Narrow(hosted).c_str(),
                 Narrow(in).c_str());
         if (++g_kind >= kKindCount) {
-            Finish(RV::Outcome::Pass, "the Connection lines of an Automatic game, an open-port game and a counted one");
+            Finish(RV::Outcome::Pass, "the Connection lines of a NAT traversal game, a port forwarding game and a counted one");
             return;
         }
         Go(Step::ReadCell);

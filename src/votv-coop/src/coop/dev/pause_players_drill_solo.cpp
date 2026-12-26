@@ -596,7 +596,7 @@ unsigned LivePort() { return coop::host_code::Now().openPort; }
 Res PortJudge() {
     const unsigned live = LivePort();
     if (live == 0 || live == coop::net::kDefaultPort) {
-        Invalid("the session has no open port off the default, so the line proves nothing (host on an Open port with --port)");
+        Invalid("the session has no open port off the default, so the line proves nothing (host with port forwarding and --port)");
         return Res::Wait;
     }
     const std::wstring line = Dev::PortLine();

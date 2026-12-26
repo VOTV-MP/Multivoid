@@ -36,7 +36,7 @@ bool Voice(const Entry& e, CF::SessionSide side, ChosenFn chosen, RowState& out)
     if (e.row == CR::rows::voice_output_device.row) {
         out = ScopeState(e, side);
         if (chosen(CR::rows::voice_through_game.row) == "1")
-            Close(out, L10N_MARK("To choose a device here, turn off Play voices through the game's sound."));
+            Close(out, L10N_MARK("To choose a device here, turn off 3D voice through the game's audio."));
         return true;
     }
     if (e.row != CR::rows::voice_threshold_db.row || mic_level::Shown(chosen)) return false;

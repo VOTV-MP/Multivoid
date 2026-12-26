@@ -305,17 +305,22 @@ std::string CouldNotStartText(const net::Refusal& r) {
     // A save another game hosts is said by its own sentence, in place of a connection code.
     if (r.code == net::EndReason::CouldNotStart && r.detail == net::kSaveHostedElsewhereDetail)
         return l10n::T("Could not start multiplayer: another copy of the game is hosting this save. Two games cannot host one save.");
-    // An Automatic host whose player chose the relay and whose game the server list did not take: why, and what the player can do.
+    // A NAT traversal host whose player chose relay only and whose game the server list did not take: why, and what the player
+    // can do.
     if (r.code == net::EndReason::CouldNotStart && r.detail == net::kRelayListSilentDetail)
-        return l10n::T("Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection.");
+        return l10n::T("Could not start multiplayer: the server list did not answer, so this game could only start with your IP "
+                       "visible, and you chose Relay only. Try again in a minute, or change Route (ICE) in Settings > "
+                       "Multiplayer: Connection.");
     if (r.code == net::EndReason::CouldNotStart && r.detail.rfind(net::kRelayListRefusedDetail, 0) == 0) {
         const std::string phrase = RefusalPhrase(r.detail.substr(std::strlen(net::kRelayListRefusedDetail)));
         if (phrase.empty())
             return l10n::T("Could not start multiplayer: the server list refused this game, so it could only start with your "
-                           "address visible, and you chose Always use the relay. To host anyway, change Your address in "
+                           "IP visible, and you chose Relay only. To host anyway, change Route (ICE) in "
                            "Settings > Multiplayer: Connection.");
         l10n::Fmt(text, sizeof(text),
-                  l10n::T("Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."),
+                  l10n::T("Could not start multiplayer: the server list refused this game (%s), so it could only start with "
+                          "your IP visible, and you chose Relay only. To host anyway, change Route (ICE) in Settings > "
+                          "Multiplayer: Connection."),
                   phrase.c_str());
         return text;
     }

@@ -252,7 +252,8 @@ void SayHints(unsigned hints, uint16_t openPort) {
     if (hints & kHintChanged) HF::Say(l10n::T("Your join code changed"), HF::Kind::HostNotice);
     if (hints & kHintReach) {
         char text[256];
-        l10n::Fmt(text, sizeof(text), l10n::T("Friends outside your network cannot reach your game: open UDP port %u in your router"),
+        l10n::Fmt(text, sizeof(text),
+                  l10n::T("Friends outside your network cannot reach your game: forward UDP port %u in your router"),
                   static_cast<unsigned>(openPort));
         HF::Say(text, HF::Kind::HostNotice);
     }
@@ -588,7 +589,7 @@ bool RunSelftest() {
     OnEvent(c, code(kA, lobby::Reach::Reached));
     check(OnEvent(c, code(kA, lobby::Reach::Unreachable)).hints == kHintReach, "a closed port after an open one is told again");
     Begin(c, "m", 0, false, false);
-    check(OnEvent(c, code(kA, lobby::Reach::Unreachable)).hints == kHintWhere, "an Automatic host is not told here");
+    check(OnEvent(c, code(kA, lobby::Reach::Unreachable)).hints == kHintWhere, "a NAT traversal host is not told here");
     check(Direct(c, kPort).changed && ViewOf(c, false, false).openPort == kPort,
           "a host that fell back to a Direct listen carries its port, and is told of it");
     check(OnEvent(c, code(kA, lobby::Reach::Unreachable)).hints == kHintReach,
@@ -617,7 +618,7 @@ bool RunSelftest() {
     static_assert(!hs::SessionStillCurrent(9, 7, 8), "an end came after that Host()");
     static_assert(!hs::SessionStillCurrent(8, 7, 0), "an end came before Host(), which was refused");
 
-    // The port: a Direct begin carries it and is published whatever the state, an Automatic one has none, an announce step keeps
+    // The port: a Direct begin carries it and is published whatever the state, a NAT traversal one has none, an announce step keeps
     // it, a fallback sets it and the end drops it.
     Core p;
     check(Begin(p, "m", kPort, false, false).changed && p.state == State::Empty && ViewOf(p, false, false).openPort == kPort,
@@ -628,7 +629,7 @@ bool RunSelftest() {
     check(ViewOf(p, false, false).openPort == 0, "the end clears the port");
     check(!Direct(p, kPort).changed && p.openPort == 0, "a fallback after the end sets no port");
     Begin(p, "m", 0, true, false);
-    check(ViewOf(p, false, false).openPort == 0, "an Automatic begin has no port");
+    check(ViewOf(p, false, false).openPort == 0, "a NAT traversal begin has no port");
     AnnounceBegin(p, "m", true, false);
     check(ViewOf(p, false, false).openPort == 0, "an announce step invents no port");
     check(Direct(p, kPort).changed && p.state == State::ServicesOff && ViewOf(p, false, false).openPort == kPort,

@@ -89,7 +89,7 @@ std::string OneLine(const std::wstring& foot) {
 // The two lines the foot must read, in the table's order: the name colour stands before the port.
 std::wstring Expected() {
     char colour[384], range[192], port[384];
-    l10n::Fmt(colour, sizeof(colour), l10n::T("%1$s was not changed: %2$s"), l10n::T("Name colour, exact (#RRGGBB)"),
+    l10n::Fmt(colour, sizeof(colour), l10n::T("%1$s was not changed: %2$s"), l10n::T("Name colour (HEX)"),
               l10n::T("it takes a colour such as #FFA500"));
     l10n::Fmt(range, sizeof(range), l10n::T("it takes a whole number from %1$d to %2$d"), 1, 65535);
     l10n::Fmt(port, sizeof(port), l10n::T("%1$s was not changed: %2$s"), l10n::T("Port (UDP)"), range);

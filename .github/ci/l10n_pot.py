@@ -194,6 +194,7 @@ ALLOWLIST = [
     "src/ui/host_tools/host_tools_rows.cpp",
     "src/ui/host_tools/host_tools_window.cpp",
     "src/ui/host_tools/host_tools_world.cpp",
+    "src/ui/profile_hint.cpp",
     "src/ui/screenshot_key.cpp",
     "src/ui/server_browser_actions.cpp",
     "src/ui/server_browser_filter.cpp",

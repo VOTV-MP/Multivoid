@@ -484,7 +484,8 @@ void OnStepEnded() {
         break;
     case Step::InsStart:
         if (v.state != HC::State::ServicesOff || !coop::net::lobby::SentFieldNames("host").empty())
-            Conclude(s, RV::Outcome::Invalid, "the insecure launch must start with Online services off and nothing announced");
+            Conclude(s, RV::Outcome::Invalid,
+                     "the insecure launch must start with Master server and relay off and nothing announced");
         else
             Conclude(s, RV::Outcome::Pass, "");
         break;

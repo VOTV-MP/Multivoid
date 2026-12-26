@@ -2,7 +2,7 @@
 // and who is playing. The browser asks when a row is opened and draws what is held.
 //
 // MTA's server list asks the picked server itself for its players when the row is selected (CServerInfo.cpp:507), and
-// shows them in the row's detail; an Automatic host has no address to ask, and the master already holds the players
+// shows them in the row's detail; a NAT traversal host has no address to ask, and the master already holds the players
 // (the host sends them on its heartbeat), so one master round trip answers.
 //
 // Threading: RequestDetail starts a detached worker (the round trip must not stall a frame) and returns at once; the

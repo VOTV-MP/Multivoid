@@ -56,7 +56,7 @@ const char* Waits(At at) {
     case At::Menu:     return "the pause menu to open";
     case At::Settings: return "the press of the pause menu's Settings button";
     case At::Sections: return "the settings screen to stand with the mod's sections";
-    case At::Scroll:   return "the Downloaded files row to settle in view";
+    case At::Scroll:   return "the Clear the content cache row to settle in view";
     case At::Clear:    return "the press of the row's Clear";
     case At::Dialog:   return "the Clear dialog to be up and to take a click";
     case At::Confirm:  return "the press of the dialog's Clear";
@@ -180,7 +180,7 @@ void ClearTick() {
         void* const row = MS::NamedRow(kDialog);
         if (!row) return;
         const char* why = "";
-        const Pace pace = SC::ToTop(MS::Scroll(), row, g_scrolled, "Downloaded files", why);
+        const Pace pace = SC::ToTop(MS::Scroll(), row, g_scrolled, "Clear the content cache", why);
         if (pace == Pace::Invalid) return Invalid("%s", why);
         if (pace == Pace::Done) {
             g_kept = CS::Current().files;

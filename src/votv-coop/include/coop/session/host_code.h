@@ -35,7 +35,7 @@ struct View {
     bool        renewBusy = false;      // a renew is in flight: the New code button is disabled
     bool        canRenew = false;       // New code is offered: a Code, services on, a master that is not cleartext
     bool        canRetry = false;       // Retry is offered: Unreachable or Refused, with something to run again, services on
-    uint16_t    openPort = 0;           // our Direct listener's UDP port; 0 without one (Automatic, until it falls back to by address)
+    uint16_t    openPort = 0;           // our Direct listener's UDP port; 0 without one (NAT traversal, before any fallback)
 };
 
 const char* StateName(State s);
@@ -50,9 +50,9 @@ extern subscription::SubscriberList<> announceStepEnded;
 void Install();
 
 // The host session began (StartHostingWorld, game thread): clears the last session's state. `masterUrl` is the master this host will
-// announce to; ServicesOff and Insecure are decided from it here, before any request. `openPort` is the port an Open port host
-// listens on, 0 for an Automatic game: the view carries it, and the closed-port notice is for a row that has one. A session with a
-// port is published at once, whatever its state.
+// announce to; ServicesOff and Insecure are decided from it here, before any request. `openPort` is the port a port forwarding host
+// listens on, 0 for a NAT traversal game: the view carries it, and the closed-port notice is for a row that has one. A session
+// with a port is published at once, whatever its state.
 void BeginSession(const std::string& masterUrl, uint16_t openPort);
 
 // An announce worker is about to ask `masterUrl` (the one chosen now): Getting, or ServicesOff / Insecure when that is what the
@@ -63,7 +63,7 @@ void AnnounceBegin(const std::string& masterUrl);
 // (everything else, which the announcer retries). Any thread.
 void AnnounceFailed(const net::lobby::HostInfo& info);
 
-// A host whose announce failed hosts as a Direct listener on `port` from now on (an Automatic host that fell back to a LanDirect
+// A host whose announce failed hosts as a Direct listener on `port` from now on (a NAT traversal host that fell back to a LanDirect
 // listen): the view carries the port and the closed-port notice is for its row too. Any thread.
 void BecameDirect(uint16_t port);
 

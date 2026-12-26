@@ -563,14 +563,15 @@ void LobbyAnnouncer::HeartbeatLoop() {
             const ReannounceResult r = Reannounce();
             if (r.stopped) break;
             if (r.servicesOff) {
-                // Online services went off for a lobby that was never made: no new contact starts. The failure stays kept, so
-                // the host's Retry, or the switch coming on again, starts this thread again.
-                UE_LOGI("lobby: announcing stopped -- Online services are off");
+                // Master server and relay went off for a lobby that was never made: no new contact starts. The failure stays kept,
+                // so the host's Retry, or the switch coming on again, starts this thread again.
+                UE_LOGI("lobby: announcing stopped -- Master server and relay is off");
                 break;
             }
-            // A failure that may clear is told only while no code is held (a first create, or a lost renew's re-create): with a code
-            // held the lobby is still the host's and the code is what it carries back, so nothing is said until it is made. A master
-            // that gives no code (an old one) has none to lose: its lobby's state stays Unsupported. A refusal is told always, below.
+            // A failure that may clear is told only while no code is held (a first create, or a lost renew's re-create): with a
+            // code held the lobby is still the host's and the code is what it carries back, so nothing is said until it is made. A
+            // master that gives no code (an old one) has none to lose: its lobby's state stays Unsupported. A refusal is told
+            // always, below.
             const auto heldNothing = [this] {
                 std::lock_guard<std::mutex> lk(mu_);
                 return request_.heldCode.empty() && !codeless_;
@@ -580,7 +581,8 @@ void LobbyAnnouncer::HeartbeatLoop() {
                 // again, or hosts again.
                 UE_LOGW("lobby: the master refused announcing again (%s) and waiting cannot change "
                         "that -- no more tries until the host asks", r.refused.c_str());
-                // The master no longer holds this lobby, so a code held for it is dead: dropped, and the refusal is told whatever it was.
+                // The master no longer holds this lobby, so a code held for it is dead: dropped, and the refusal is told whatever
+                // it was.
                 {
                     std::lock_guard<std::mutex> lk(mu_);
                     request_.heldCode.clear(); request_.heldCodeTag.clear();

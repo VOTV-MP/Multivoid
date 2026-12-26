@@ -88,7 +88,7 @@ RenewOutcome LobbyAnnouncer::RenewCode() {
 // out every ten minutes, so no operator presses anything (reference/mtasa-blue/Server/mods/deathmatch/utils/CMasterServerAnnouncer.h:48-49,
 // :154-181, :96-109). Ours rides the heartbeat thread's own schedule for a lobby the master forgot (30/60/120/240/300 s, HeartbeatLoop),
 // since a host without a lobby has no code and is not in the browser. Nothing announces the master coming back, so a timed retry is the
-// only shape; Online services going off ends it, because a first create is a new contact.
+// only shape; Master server and relay going off ends it, because a first create is a new contact.
 bool LobbyAnnouncer::KeepTrying(const std::string& masterUrl, const std::string& name, const std::string& world, bool locked,
                                 bool listed, int timeoutMs, int directPort, uint64_t sinceGen) {
     if (master_slots::ServicesOffFor(masterUrl)) return false;
@@ -118,7 +118,7 @@ bool LobbyAnnouncer::RetryNow() {
     recreate_.store(true);   // resets the schedule: the thread re-creates on its next pass, and the wait starts over from 30 s
     beatNow_.store(true);    // ends the wait now
     if (!loopRunning_.load(std::memory_order_acquire)) {
-        // The thread ended on a refusal (or on Online services going off): it starts again.
+        // The thread ended on a refusal (or on Master server and relay going off): it starts again.
         if (hbThread_.joinable()) hbThread_.join();
         StartHeartbeatLocked();
     }

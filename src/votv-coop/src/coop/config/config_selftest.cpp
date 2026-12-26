@@ -318,7 +318,7 @@ SelftestTally SelftestFailClosedSession() {
     expect("a remembered password goes with a lock that was off, and stays with one that was on",
            internal::UnlockedLine("0") && internal::UnlockedLine("no") && internal::UnlockedLine("") &&
                !internal::UnlockedLine("1") && !internal::UnlockedLine("yes"));
-    expect("a stored Open port is one in any case",
+    expect("a stored port forwarding value is one in any case",
            internal::StoredOpenPort(true, "Direct") && internal::StoredOpenPort(true, "direct") &&
                !internal::StoredOpenPort(true, "auto") && !internal::StoredOpenPort(false, ""));
     auto below = [&](const char* bytes, size_t n) {
