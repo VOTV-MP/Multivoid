@@ -232,6 +232,7 @@
 #include "coop/dev/disc_take_drill.h"  // [dev] a gripped disc's files reach the pocket
 #include "coop/dev/deck_row_drill.h"  // [dev] a deck play waits for its saved row
 #include "coop/dev/placed_end_drill.h"  // [dev] a prop placed again within one round trip keeps its contents
+#include "coop/dev/bucket_fill_drill.h"  // [dev] water a client's carried bucket takes is the host's
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
 #include "coop/dev/content_measure.h"  // [dev] the whiteboard measure drill: the stroke facts a picture lane stands on
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
@@ -476,6 +477,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::pile_late_load::Tick();  // [dev] the late-load seam (a cached bool read when off)
     coop::dev::pile_defer_drill::Tick(&session);  // [dev] the pile deferral drill (a latched enum read when off)
     coop::dev::chipscrap_drill::Tick(&session);  // [dev] the chip pile scoop drill (a latched enum read when off)
+    coop::dev::bucket_fill_drill::Tick(&session);  // [dev] the bucket fill drill (a latched read when off)
     coop::dev::craft_drill::Tick(&session);  // [dev] the workbench craft drill (a latched enum read when off)
     coop::dev::child_release_drill::Tick(&session);  // [dev] the child release drill (a latched read when off)
     coop::dev::disc_take_drill::Tick(&session);  // [dev] the disc take drill (a latched read when off)
