@@ -73,6 +73,7 @@
 #include "coop/skin_file/skin_file.h"
 #include "coop/skin_import/skin_import.h"
 #include "coop/world/explosion_recipe.h"
+#include "coop/voice/radio_signal.h"
 #include "ui/native_row_heights.h"
 #include "ui/skins_screen/catalog_filter.h"
 #include "ui/skins_screen/convert_list.h"
@@ -246,6 +247,8 @@ void RunAll() {
     coop::mute_notice::RunSelftest();
     // And what the host does to a radio frame it relays: the server rule's cleared flag and the jam's drop, with their counts.
     coop::net::RunRadioRelaySelftest();
+    // And what the way to the radio tower costs a walkie-talkie: silent at the fence, clear by the tower.
+    coop::voice::RunRadioSignalSelftest();
     // And the one file writer: a write that is not whole is a lost ini, ban or key.
     coop::atomic_file::RunSelftest();
     // And the save backup: a wrong prune deletes the only good copy of a world, a wrong copy gives a player's key away.

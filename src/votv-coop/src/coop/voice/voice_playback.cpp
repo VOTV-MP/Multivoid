@@ -19,6 +19,7 @@ namespace coop::voice {
 namespace {
 
 constexpr float kBesideCm = 1000.0f, kBesideLeaveCm = 1300.0f;   // a speaker this near is heard by the ear; apart, so it does not flicker
+constexpr float kLostLoss = 0.9f, kLostReach = 3.0f;             // where the radio is all but gone the ear is asked this much further out
 constexpr int kSampleRate = 48000;
 constexpr int kFrameSamples = 960;       // 20 ms
 constexpr int kMaxPlcFrames = 5;         // SVC output_buffer_size: gap compensation cap
@@ -256,6 +257,10 @@ bool Playback::IsOnRadio(int slot) const {
     return ch.radio.load(std::memory_order_relaxed) && last != 0 && NowMs() - last < kTalkTimeoutMs;
 }
 
+float Playback::RadioLoss(int slot) const {
+    return slot < 0 || slot >= coop::players::kMaxPeers ? 0.0f : channels_[slot].loss.load(std::memory_order_relaxed);
+}
+
 SlotCounts Playback::CountsOf(int slot) const {
     if (slot < 0 || slot >= coop::players::kMaxPeers) return SlotCounts{};
     return channels_[slot].counts;
@@ -326,13 +331,22 @@ void Playback::TickDecode() {
 
 uint8_t Playback::HeardFlags(Channel& ch, uint8_t flags) const {
     if ((flags & coop::net::kVoiceFlagRadio) == 0) return flags;
+    // Both ends must reach the tower: the worse of the two is the way's.
+    const bool placed = ch.posValid.load(std::memory_order_relaxed);
+    float loss = RadioLossAt(radioField_, listenerX_.load(std::memory_order_relaxed), listenerY_.load(std::memory_order_relaxed),
+                             listenerZ_.load(std::memory_order_relaxed));
+    if (placed)
+        loss = std::max(loss, RadioLossAt(radioField_, ch.posX.load(std::memory_order_relaxed), ch.posY.load(std::memory_order_relaxed),
+                                          ch.posZ.load(std::memory_order_relaxed)));
+    loss = std::min(loss, 1.0f);
+    ch.loss.store(loss, std::memory_order_relaxed);
     bool beside = false;
-    if (nearAsVoice_ && ch.posValid.load(std::memory_order_relaxed)) {
+    if (nearAsVoice_ && placed) {
         const float dx = ch.posX.load(std::memory_order_relaxed) - listenerX_.load(std::memory_order_relaxed);
         const float dy = ch.posY.load(std::memory_order_relaxed) - listenerY_.load(std::memory_order_relaxed);
         const float dz = ch.posZ.load(std::memory_order_relaxed) - listenerZ_.load(std::memory_order_relaxed);
         const float range = distanceCm_.load(std::memory_order_relaxed);
-        float reach = ch.beside ? kBesideLeaveCm : kBesideCm;
+        float reach = (ch.beside ? kBesideLeaveCm : kBesideCm) * (loss >= kLostLoss ? kLostReach : 1.0f);
         if (range > 0.0f && reach > range * 0.5f) reach = range * 0.5f;
         beside = dx * dx + dy * dy + dz * dz < reach * reach;
     }
@@ -494,8 +508,10 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
         if (!radio) {
             ch.fxOn = false;
         } else if (!ch.fxOn) {
-            ch.fx.Start(static_cast<uint32_t>(read) * 2654435761u + static_cast<uint32_t>(slot));
+            ch.fx.Start(static_cast<uint32_t>(read) * 2654435761u + static_cast<uint32_t>(slot), ch.loss.load(std::memory_order_relaxed));
             ch.fxOn = true;
+        } else {
+            ch.fx.SetLoss(ch.loss.load(std::memory_order_relaxed));
         }
         const float hiss = radio ? kRadioStatic * vol : 0.0f;
         // The gains glide over the block from where the last one left them: a step at each block's edge is heard as a crackle when a

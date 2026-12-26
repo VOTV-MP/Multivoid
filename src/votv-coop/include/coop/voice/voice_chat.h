@@ -115,6 +115,8 @@ float SlotVolume(int slot);
 coop::voice::SlotCounts DrillCountsOf(int slot);
 // [dev] How many radio frames of `slot` were dropped here because its player and this one are in different levels.
 uint64_t DrillRefusedApart(int slot);
+// What `slot`'s radio voice lost on its way (voice_playback, RadioLoss).
+float DrillRadioLoss(int slot);
 void DrillBurst(int frames, coop::voice::Burst kind);
 bool DrillBurstIdle();
 // The devices reopen as on a machine with no microphone (true), or as they are (false).

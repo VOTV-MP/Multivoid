@@ -5125,6 +5125,10 @@ msgstr "Чтобы создать игру снова, выйдите в гла�
 msgid "Too far away to place this."
 msgstr "Слишком далеко, чтобы это разместить."
 
+#: src/coop/voice/walkie.cpp
+msgid "Too far from the radio tower: your walkie-talkie only hisses here."
+msgstr "Слишком далеко от радиовышки: здесь рация только шипит."
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "Too fast -- wait a moment."
 msgstr "Слишком быстро -- подождите немного."

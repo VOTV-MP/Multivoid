@@ -5074,6 +5074,10 @@ msgstr ""
 msgid "Too far away to place this."
 msgstr ""
 
+#: src/coop/voice/walkie.cpp
+msgid "Too far from the radio tower: your walkie-talkie only hisses here."
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "Too fast -- wait a moment."
 msgstr ""

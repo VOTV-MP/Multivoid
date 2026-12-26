@@ -468,6 +468,7 @@ void Install(coop::net::Session* session) {
     coop::voice::jam::Install(session);
     // So is the tower's state on a host, for the same reason.
     if (coop::voice::walkie::Tick()) ApplyRadioReach();
+    g_playback.SetRadioField(coop::voice::walkie::Field());
     // Everything below is session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
     g_installed = true;
@@ -714,6 +715,7 @@ void SetSlotVolume(int slot, float v) { g_playback.SetSlotVolume(slot, v); }
 float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
 coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }
 uint64_t DrillRefusedApart(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers ? g_refusedApart[slot] : 0; }
+float DrillRadioLoss(int slot) { return g_playback.RadioLoss(slot); }
 void DrillBurst(int frames, coop::voice::Burst kind) { g_capture.BurstFrames(frames, kind); }
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }
 void DrillCaptureReach(bool all) { g_capture.SetRadioReaches(all); }

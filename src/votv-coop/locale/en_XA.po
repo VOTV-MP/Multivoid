@@ -3907,6 +3907,9 @@ msgstr "[[To host again, leave to the main menu, open Start game and press Host 
 msgid "Too far away to place this."
 msgstr "[[Too far away to place this.]]"
 
+msgid "Too far from the radio tower: your walkie-talkie only hisses here."
+msgstr "[[Too far from the radio tower: your walkie-talkie only hisses here.]]"
+
 msgid "Too fast -- wait a moment."
 msgstr "[[Too fast -- wait a moment.]]"
 

@@ -44,7 +44,15 @@ constexpr float kGateOpen = 0.012f;        // about -38 dBFS of band-passed voic
 constexpr float kWarbleHz = 4.f;
 constexpr float kWarbleBase = 96.f;        // samples of delay, 2 ms
 constexpr float kWarbleDepth = 10.f;       // samples either side: a slight wobble of pitch
-constexpr uint32_t kDropOdds = 6u * 48000u; // a drop starts about once in six seconds of voice
+constexpr float kDropEveryS = 6.f;         // a drop starts about once in six seconds of voice by the tower
+constexpr float kDropEveryFarS = 0.5f;     // and about twice a second at the fence
+constexpr int kWeatherSamples = 64;
+constexpr float kLossGlideS = 0.25f;
+constexpr float kFadeFrom = 0.45f;         // the loss up to which the voice keeps its level
+constexpr float kStaticNear = 1.8f;        // the static by the tower and at the fence, times kRadioStatic
+constexpr float kStaticFar = 7.f;
+constexpr float kSwayHz = 0.37f, kSway2Hz = 0.93f;
+constexpr float kSway = 0.12f;             // the slow fade's depth halfway out, in loss
 constexpr int kKeyUpBurst = 3360;          // 70 ms
 
 }  // namespace
@@ -56,9 +64,30 @@ float RadioFx::White() {
     return static_cast<float>(static_cast<int32_t>(rng_)) / 2147483648.f;
 }
 
-void RadioFx::Start(uint32_t seed) {
+void RadioFx::SetLoss(float loss) { lossTo_ = std::fmin(std::fmax(loss, 0.f), 1.f); }
+
+void RadioFx::Weather() {
+    const float step = static_cast<float>(kWeatherSamples) / kRate;
+    loss_ += (1.f - std::exp(-step / kLossGlideS)) * (lossTo_ - loss_);
+    sway_ = std::fmod(sway_ + kSwayHz * step, 1.f);
+    sway2_ = std::fmod(sway2_ + kSway2Hz * step, 1.f);
+    // Nothing sways by the tower or past the fence.
+    const float wave = 0.6f * std::sin(2.f * kPi * sway_) + 0.4f * std::sin(2.f * kPi * sway2_);
+    const float loss = std::fmin(std::fmax(loss_ + kSway * 4.f * loss_ * (1.f - loss_) * wave, 0.f), 1.f);
+    const float t = std::fmin(std::fmax((loss - kFadeFrom) / (1.f - kFadeFrom), 0.f), 1.f);
+    voiceGain_ = 1.f - t * t * t;
+    static_ = kStaticNear + (kStaticFar - kStaticNear) * loss * loss;
+    floor_ = 0.1f + 0.6f * loss;
+    dropOdds_ = static_cast<uint32_t>((kDropEveryS + (kDropEveryFarS - kDropEveryS) * loss) * kRate);
+}
+
+void RadioFx::Start(uint32_t seed, float loss) {
     *this = RadioFx{};
     rng_ = seed | 1u;
+    SetLoss(loss);
+    loss_ = lossTo_;
+    sway_ = static_cast<float>(seed & 0xFFu) / 256.f;
+    sway2_ = static_cast<float>((seed >> 8) & 0xFFu) / 256.f;
     Pass(350.f, true, hp1_.b0, hp1_.b1, hp1_.b2, hp1_.a1, hp1_.a2);
     hp2_ = hp1_;
     Pass(3200.f, false, lp1_.b0, lp1_.b1, lp1_.b2, lp1_.a1, lp1_.a2);
@@ -72,6 +101,10 @@ float RadioFx::Process(float voice, float& noise) {
     // The band: two poles of each, so the cut is steep.
     float x = lp2_.Run(lp1_.Run(hp2_.Run(hp1_.Run(voice))));
     const float level = std::fabs(x);
+    if (weatherIn_-- <= 0) {
+        Weather();
+        weatherIn_ = kWeatherSamples - 1;
+    }
 
     // Compression: a fast attack, a slower release, everything over the threshold pressed 6 to 1, made back up.
     const Steps& k = K();
@@ -109,7 +142,8 @@ float RadioFx::Process(float voice, float& noise) {
     if ((rng_ & 0xFFFu) == 0u) n += (rng_ & 0x1000u) ? 0.7f : -0.7f;
 
     // A drop: now and then, while the voice is on, the signal cuts out under a burst.
-    if (drop_ == 0 && gate_ > 0.5f && (rng_ % kDropOdds) == 0u) drop_ = 1920 + static_cast<int>(rng_ % 3840u);
+    if (drop_ == 0 && gate_ > 0.5f && (rng_ % dropOdds_) == 0u)
+        drop_ = static_cast<int>(static_cast<float>(1920u + rng_ % 3840u) * (1.f + 1.5f * loss_));
     float burst = 0.f;
     if (drop_ > 0) {
         --drop_;
@@ -122,9 +156,10 @@ float RadioFx::Process(float voice, float& noise) {
         --burst_;
         burst = 1.f;
     }
-    y *= dropGain_;
+    y *= dropGain_ * voiceGain_;
 
-    noise = n * (burst > 0.f ? 3.f : 0.1f + 0.9f * gate_);
+    // A burst stands over the static of its place.
+    noise = n * (burst > 0.f ? std::fmax(3.f, 1.3f * static_) : static_ * (floor_ + (1.f - floor_) * gate_));
     return y;
 }
 

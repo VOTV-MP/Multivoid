@@ -4,12 +4,18 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/items/walkie_item.h"
 #include "coop/notice/hint_feed.h"
+#include "coop/player/level_visit.h"
+#include "coop/player/players_registry.h"
 #include "coop/voice/voice_keys.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/devices/radio_tower.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/world/border_fence.h"
 
 #include <windows.h>
 
@@ -28,6 +34,9 @@ bool g_tower = true;
 WI::Carried g_carried = WI::Carried::None;
 bool g_keyWas = false;
 ULONGLONG g_next = 0;
+RadioField g_field;
+void* g_fieldTower = nullptr;  // whose place g_field holds: another world has another
+bool g_outOfReach = false;     // this player was told so
 bool g_toldTower = true, g_toldWorks = true;   // the answers as Tick last gave them
 
 bool ReadTower() {
@@ -36,6 +45,35 @@ bool ReadTower() {
     if (!tower || !RT::Read(tower, st)) return true;
     bool stolen = false;
     return !st.isBroken && !(RT::ReadStolen(tower, stolen) && stolen);
+}
+
+constexpr float kReachBack = 0.95f;   // the loss at which a player told so counts as back
+
+void ReadField() {
+    void* const tower = RT::Instance();
+    if (tower == g_fieldTower && (g_field.known || !tower)) return;
+    g_field = RadioField{};
+    g_fieldTower = tower;
+    ue_wrap::FVector at{};
+    ue_wrap::border_fence::Rect fence;
+    if (!tower || !ue_wrap::engine::TryGetActorLocation(tower, at) || !ue_wrap::border_fence::Read(fence)) return;
+    g_field = {true, at.X, at.Y, fence.minX, fence.maxX, fence.minY, fence.maxY, coop::level_visit::kVisitFloorZ};
+    UE_LOGI("voice_walkie: the radio tower stands at (%.0f, %.0f) in a fence of (%.0f, %.0f) to (%.0f, %.0f)", at.X, at.Y, fence.minX,
+            fence.minY, fence.maxX, fence.maxY);
+}
+
+// Whoever talks into a dead walkie-talkie hears nothing wrong, so the edge is said.
+void TellReach() {
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FVector at{};
+    if (!OnAir() || !me || !ue_wrap::engine::TryGetActorLocation(me, at)) return;
+    const float loss = RadioLossAt(Field(), at.X, at.Y, at.Z);
+    if (!g_outOfReach && loss >= 1.f) {
+        g_outOfReach = true;
+        coop::hint_feed::Say(l10n::T("Too far from the radio tower: your walkie-talkie only hisses here."), Kind::Notice);
+    } else if (loss < kReachBack) {
+        g_outOfReach = false;
+    }
 }
 
 void SayWhyNot() {
@@ -61,6 +99,11 @@ bool Works() { return !Needed() || (g_tower && g_carried == WI::Carried::On); }
 
 bool OnAir() { return Needed() && Works(); }
 
+RadioField Field() {
+    static const bool sNoField = coop::config::ResolveEnum(::coop::config_registry::rows::walkie_pair_drill) == "red_range";
+    return Needed() && !sNoField ? g_field : RadioField{};
+}
+
 bool Tick() {
     const ULONGLONG now = ::GetTickCount64();
     const bool key = coop::voice_keys::Held(coop::voice_keys::Key::Radio);
@@ -71,6 +114,8 @@ bool Tick() {
         const bool towerWas = g_tower;
         g_tower = ReadTower();
         g_carried = WI::LocalCarries();
+        ReadField();
+        TellReach();
         if (g_read && g_tower != towerWas) {
             UE_LOGI("voice_walkie: the radio tower %s", g_tower ? "works again" : "is down; no radio carries");
             if (Needed() && g_carried == WI::Carried::On)
@@ -93,6 +138,9 @@ void OnDisconnect() {
     g_carried = WI::Carried::None;
     g_keyWas = false;
     g_next = 0;
+    g_field = RadioField{};
+    g_fieldTower = nullptr;
+    g_outOfReach = false;
 }
 
 }  // namespace coop::voice::walkie

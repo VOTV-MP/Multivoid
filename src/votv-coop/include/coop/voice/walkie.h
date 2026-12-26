@@ -4,9 +4,12 @@
 // Without either, the radio key carries as a normal voice, and another's radio is heard only as the voice it also is, near by.
 // Each player's own game judges its own walkie-talkie; the tower is the host's, whose relay takes the mark off every frame while
 // it is down (coop/net/radio_relay), and every peer's copy of it (coop/world/fuse_tower_ops) keeps its own radio quiet the
-// same way. A world with no tower in it is no broken one. Read four times a second. Game thread.
+// same way. The further a player is from the tower, the more static and the less voice, down to none at the map's fence
+// (Field; coop/voice/radio_signal), at either end: the listener's game works it out from the places of both. A world with no tower in it is no broken one. Read four times a second. Game thread.
 
 #pragma once
+
+#include "coop/voice/radio_signal.h"
 
 namespace coop::voice::walkie {
 
@@ -25,6 +28,9 @@ bool Works();
 bool OnAir();
 // The rule is on and can be met.
 bool Needed();
+// The tower and the fence as this world has them, while the rule is on; not known without either. [dev] `walkie_pair_drill=red_range`
+// never knows it.
+RadioField Field();
 
 // A session ended: the next one starts from its first read.
 void OnDisconnect();

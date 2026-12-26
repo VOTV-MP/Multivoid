@@ -170,7 +170,7 @@ marked as radio while the server rule `voice.radio_reach_all` is on, as it is by
 or `/set voice.radio_reach_all 0`). Every other player hears it at any distance (but not to or from the backrooms) and from no side, at the volume of the master and
 per-player settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): a band-pass of 350 Hz to 3.2 kHz,
 heavy compression (6:1 over -24 dB) and a light saturation, a slight pitch warble, pink noise and a rare crackle under
-it (about -30 dB) whose gate closes in a silence, a short burst of static as a transmission starts and, about once in
+it (about -34 dB, some 15 dB under a voice) whose gate closes in a silence, a short burst of static as a transmission starts and, about once in
 six seconds of voice, a signal drop of 40 to 120 ms under a louder burst. A speaker is heard either by radio or by
 proximity, never both at once: the newest frame's flag decides. Each other player heard over the radio right now has
 a line `name (radio)` in the lower left corner of the screen, above the vitals (`ui/voice_lines`), and the radio
@@ -223,6 +223,15 @@ a frame and drops none, so an event silences the air and not the people beside y
 Each game judges its own player's walkie-talkie, so a changed client can talk without one `[RD]`; the tower is the host's, and its
 relay clears the radio mark of every frame while it is down. `coop/dev/walkie_drill` (`walkie_drill=1`, a host alone) judges the item, the switch and the tower;
 `coop/dev/walkie_pair_drill` how a client hears a host who speaks through one.
+
+While that rule is on, the way to the tower costs signal (`coop/voice/radio_signal`): nothing at the tower, all of it at the map's
+fence whichever way it is walked to, by the part of the way to the fence on that side a player has covered. A listener's game takes the
+worse of its own player's loss and the speaker's, from the places it has for both, so no message carries it. With the loss the static
+grows, the signal drops come oftener and last longer, and from about halfway out the voice sinks and sways; at the fence and past it
+only the static is left, and so it is in the backrooms (`coop/voice/radio_fx`; the selftest reads a tone against the static at four places). Where nine tenths are
+lost a speaker within 30 m, not 10, is heard by the ear. A player on the air is told once when they get past the reach. The tower and
+the fence are read from the world (`ue_wrap/devices/radio_tower`, `ue_wrap/world/border_fence`); a world without either has only
+the static of a player at the tower.
 
 The walkie-talkie is an item of ours (`coop/items/walkie_item`): two rows of the game's `list_props`, `walkie` switched on and
 `walkie_off` switched off, and the shop's row in `list_store`, written into the live tables at boot on every peer
@@ -286,6 +295,7 @@ tool against that is a ban.
 | the radio's reach | the host | a server rule, `voice.radio_reach_all`, sent to all |
 | the radios' jam | the host | its game's own event count, read at each edge; the clients are told which side of zero it stands on |
 | the radio between levels | each listener | dropped from its own visit and the speaker's pose; no message carries it |
+| a radio voice's loss on its way | each listener | from the places it has for itself and the speaker, the tower and the fence; no message carries it |
 | voice presence | each peer | state edges, relayed and replayed to a joiner |
 
 ## Wire messages
@@ -342,7 +352,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_channels`, `coop/comms/chat_channels_file`, `coop/server_profile/chat_choice`, `coop/comms/chat_table`, `coop/comms/chat_circle`, `coop/comms/chat_resolve`, `coop/comms/chat_words`, `coop/comms/chat_tabs`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/mod_settings/mod_settings_chat`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_bar_label`, `ui/chat/chat_tab_strip`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat/chat_editor`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/radio_signal`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |
