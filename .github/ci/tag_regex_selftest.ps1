@@ -78,7 +78,7 @@ Assert-Case ([regex]::Matches($fixtureBody, $script:SourceLineRegex).Count -eq 1
 Assert-Case ([regex]::Matches($fixtureBody, $script:Sha256LineRegex).Count -eq 1) 'body: sha256-grammar line count == asset count (one zip)'
 Assert-Case ((Get-NormalizedProse (Get-ReleaseBodyWhatsNew $fixtureBody)) -ceq '- a change') 'body: What''s-new section round-trips ordinal-exact'
 Assert-Case ($fixtureBody.Contains($script:InstallModFolderAnchor)) 'body: install block carries the manual-lane mod-folder anchor'
-Assert-Case ($fixtureBody.Contains($script:InstallDeleteOldAnchor)) 'body: install block carries the upgrade-from-standalone anchor'
+Assert-Case (-not ($fixtureBody -cmatch 'pre-b\d|xinput1_3')) 'body: a zip-era body names no build long out of use'
 Assert-Case ($null -eq (Get-ReleaseBodyWhatsNew "Development build`nsource: $fixtureSha")) 'body: legacy no-section body -> labeled ABSENT (null), not empty'
 # O1: the attestation line from the first attested build on, and never on a body regenerated for an older one.
 $preBody  = New-ReleaseBody -SourceSha $fixtureSha -Sha256ByFile $fixtureMap -NotesContent '- a change' -Dev -N ($script:FirstAttestedBuild - 1)

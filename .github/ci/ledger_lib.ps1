@@ -195,16 +195,15 @@ function Get-ProtoAtCommit {
 $script:SourceLineRegex = '(?m)^source:\s*[0-9a-f]{40}\s*$'
 $script:Sha256LineRegex = '(?m)^sha256:\s*[0-9a-f]{64}\s\s\S+\s*$'
 
-# Anchor phrases shared VERBATIM between the release-body Install block and
-# docs/install.md (ledger_lint INSTALL_CONSISTENT asserts they appear in the
+# Anchor phrase shared VERBATIM between the release-body Install block and
+# docs/install.md (ledger_lint INSTALL_CONSISTENT asserts it appears in the
 # doc). Reword only both together. Re-SHAPED at WP-2 commit 3 (UE4SS_ARC 8.4):
 # a single "install folder" had no true value once there were two lanes, so the
 # folder anchor is now explicitly the MANUAL lane's mod-folder destination (the
-# managed lane's path belongs to r2modman's VFS and is never typed anywhere),
-# and the delete-old anchor is the upgrade-from-standalone rule (pre-b144
-# installs left two DLLs beside the exe; the mod REFUSES to start beside them).
+# managed lane's path belongs to r2modman's VFS and is never typed anywhere).
+# The body says nothing about builds long out of use: a two-DLL install beside
+# the exe is named by the mod's own refusal window and by docs/install.md.
 $script:InstallModFolderAnchor = 'WindowsNoEditor\VotV\Binaries\Win64\Mods\Multivoid'
-$script:InstallDeleteOldAnchor = 'delete the old `multivoid-*.dll` and `xinput1_3.dll`'
 $script:InstallGuideUrl        = 'https://github.com/VOTV-MP/Multivoid/blob/main/docs/install.md'
 
 # --- Game target (the identity's game half) --------------------------------
@@ -304,7 +303,6 @@ function New-ReleaseBody {
         $lines += "One file: ``$($zips[0])`` -- the same zip serves both install lanes."
         $lines += 'Mod manager (recommended): install from Thunderstore, or r2modman -> Settings -> Profile -> "Import local mod" with this file.'
         $lines += "Manual: unzip, then copy the CONTENTS of ``mod\`` into ``$($script:InstallModFolderAnchor)`` inside your game install (requires UE4SS -- see the full guide)."
-        $lines += "Upgrading from a pre-b144 standalone install? First $($script:InstallDeleteOldAnchor) beside the game executable."
         $lines += "Full guide: $($script:InstallGuideUrl)"
     } elseif ($legacy.Count -eq 1 -and $Sha256ByFile.Count -eq 2 -and
               (@($Sha256ByFile.Keys) -ccontains 'xinput1_3.dll')) {
@@ -330,8 +328,6 @@ function New-ReleaseBody {
         $lines += "The zip, ``main.dll`` and ``main.dll.sig`` carry a GitHub attestation made by this repository's release workflow. Check a file with:"
         $lines += ''
         $lines += "    $($script:AttestVerifyCommand)"
-        $lines += ''
-        $lines += "Releases before b$($script:FirstAttestedBuild) carry none and fail this check like any other file."
     }
     $lines -join "`n"
 }

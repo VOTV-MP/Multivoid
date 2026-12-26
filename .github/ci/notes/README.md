@@ -27,5 +27,7 @@ Rules (enforced where noted):
   Write what the build DOES, anchored to the protocol.h consume comment and the
   git range; never credit a fix that landed after the tag. The notes text is
   shown to the maintainer at release.md's changelog step before the tag is pushed.
+- **Only upgrades people still make.** Notes speak of coming from the last public
+  release or the one before it, never of a build long out of use.
 - Missing notes file for the tagged N = the judge refuses (NOTES_OK), stateless:
   add the file on main, re-dispatch the same tag.
