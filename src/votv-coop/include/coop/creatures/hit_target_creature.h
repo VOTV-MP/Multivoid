@@ -35,7 +35,7 @@ uint32_t ClientClaim(const ue_wrap::script_gate::Call& c, coop::hit_intent::Swin
 using ActOfSwing = bool (*)(void* creature);
 void SetActOfSwing(ActOfSwing act);
 
-// HOST: the live parked-family creature the element id names, else null.
+// HOST: the live parked-family creature the element id names (an Npc's, or a family's own prop's), else null.
 void* HostTarget(uint32_t eid);
 
 // HOST: run the creature's own addDamage with a null damager, with the damage the judge allowed. `swinger` is the guest

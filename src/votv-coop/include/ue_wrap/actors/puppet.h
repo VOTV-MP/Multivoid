@@ -201,7 +201,8 @@ void DisableCharacterTicks(void* actor);
 // The CMC-only park: the movement tick off, the actor tick left on, for a mirror whose
 // ReceiveTick is per-viewer cosmetic (wisp_C fade, bob, shy despawn) while the pose lane owns
 // position. The CMC-computed landing gate (CurrentFloor) then stays stale, so the pose lane
-// drives that edge itself (ue_wrap::wisp::DriveWispLanding). No-op on a null or dead actor.
+// drives that edge itself (ue_wrap::wisp::DriveWispLanding). No-op on a null or dead actor, and on one
+// that is no Character.
 void DisableMovementTick(void* actor);
 
 // The body's own flame (mainPlayer_C.burningEffect) switched on or off -- the component alone, never

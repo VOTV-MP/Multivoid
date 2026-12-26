@@ -11,6 +11,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/creatures/creature_show_table.h"
 #include "coop/creatures/creature_show_wire.h"
+#include "coop/creatures/family_prop.h"  // SetSpawnSentListener
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/creatures/npc_sync.h"  // OnHostNpcSpawnSent
 #include "coop/creatures/npc_world_enum.h"  // BirthWaits
@@ -55,9 +56,9 @@ namespace NV = coop::creature_show_natives;
 namespace CP = ue_wrap::creature_presenter;
 
 using NV::kEmitterAt, NV::kMontage, NV::kSoundOn, NV::kEmitterOn, NV::kPlayFlat, NV::kAudioPlay, NV::kAudioStop,
-    NV::kActivate, NV::kDeactivate;
+    NV::kActivate, NV::kDeactivate, NV::kSetActive;
 using NV::kOwner, NV::kAsset, NV::kPlace, NV::kTurn, NV::kScale, NV::kVolume, NV::kPitch, NV::kAtten, NV::kPosition,
-    NV::kSection, NV::kReset, NV::kRule, NV::kSocket;
+    NV::kSection, NV::kReset, NV::kRule, NV::kSocket, NV::kNewActive;
 
 // ---- What is kept ----
 
@@ -106,7 +107,9 @@ struct BirthAct {
     bool lost = false;  // [dev] red birth: it is not put on the wire
 };
 
-constexpr N::IntentBudget kCreatureBudget{12.f, 8.f};  // a creature's acts, and again its states
+// A creature's acts, and again its states. The busiest measured, the murder kerfur's climb out of its grave, makes two acts
+// at least 0.15 s apart, some 13 a second at its end.
+constexpr N::IntentBudget kCreatureBudget{24.f, 16.f};
 constexpr N::IntentBudget kAllBudget{64.f, 64.f};      // all creatures' acts
 constexpr int kMaxCalls = 32;
 constexpr int kBirthActs = 8;  // of one birth
@@ -370,6 +373,8 @@ void OnComponentCall(int verb, void* component, const uint8_t* parms) {
     void* const creature = ShownCreature(component, depth);
     if (!creature) return;
     const bool reset = H::ReadParam<uint8_t>(parms, NV::ParamsOf(verb)[kReset], 0) != 0;
+    if (verb == kSetActive)  // an activation or a deactivation, by its first parameter
+        verb = H::ReadParam<uint8_t>(parms, NV::ParamsOf(kSetActive)[kNewActive], 0) != 0 ? kActivate : kDeactivate;
     if (verb == kActivate || verb == kDeactivate) {
         // Activation of any other class of component (movement, light, shape) is no show.
         if (CP::IsAudioComponent(component)) return NoteAudio(verb, creature, component, depth, reset);
@@ -681,6 +686,7 @@ void Install(N::Session* session) {
     g_unlisted.reserve(kMaxUnlisted);
     if (!coop::npc_sync::OnHostNpcSpawnSent(&OnSpawnSent))
         UE_LOGE("creature_show: HOST no spawn-sent subscription -- a birth's shows and a joiner's states are not sent");
+    coop::family_prop::SetSpawnSentListener(&OnSpawnSent);  // a family prop's spawn goes by the prop lanes
     B::SetShowRunListeners(&OnRunBegin, &OnRunEnd);
     B::SetBirthWaits(&coop::npc_world_enum::BirthWaits);
     ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);

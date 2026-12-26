@@ -283,7 +283,9 @@ Creature hits are the one relay: the host runs the creatures. A creature of a pa
 fossil hound) hits through those verbs, and its copy on a client makes no hit of its own, so when the host's
 creature hits a peer's puppet the host sends that peer a reliable `PlayerHit`, which runs the same verb on the
 peer's own player (`coop/player/player_hit`), armour and inventory mitigation included, so its health stream
-and hurt flash follow. `[RD]`: read from the code, not yet run on the rig.
+and hurt flash follow. `[RD]`: read from the code, not yet run on the rig. The murder kerfur's spike calls
+`Add Player Damage` itself, which adds no bleeding, and its hit crosses as that verb, the guest's copy as its
+source; a guest shown lying down is passed over `[RD]`.
 
 Death is per peer and runs natively to its end: the sound, the dead flag, the black screen. The
 cut is the last stage, the travel that would unload the world.
@@ -512,7 +514,7 @@ The roster, kick and ban, the host's commands, the rights a friend is given and 
 | `HandRecord` | each peer to the host; the host to all | a held item's own save record, chunked, for its hand mirrors |
 | `HandItem`, `ItemActivate` | each peer, relayed | the held item's class, its actor's name and its hold slot's item name (the key of the game's item tables); the flashlight state |
 | `FireExtState`, `FireExtIntent` | the host to all; a client to the host | a world extinguisher's thrust and charge, a player's spray; a client's spray on or off, and its damage to a copy asked of the host |
-| `PlayerHit` | host to the hit peer | a parked creature's hit on the peer's puppet: the verb (addDamage or punch) to run on its own player |
+| `PlayerHit` | host to the hit peer | a parked creature's hit on the peer's puppet: the verb (addDamage, punch or `Add Player Damage`) to run on its own player |
 | `SleepState` | a client to the host; the host to all | a rest state with its bed (awake, resting, dreaming); the host's sleeping flag; one peer's rest state relayed |
 | `BulkBegin`, `BulkChunk`, `BulkEnd` (the Profile type) | both | the per-player profile (items, what its containers hold, vitals, standing spot), pre-world |
 | `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare, which the host judges and runs on its copy ([vehicles.md](vehicles.md)) |

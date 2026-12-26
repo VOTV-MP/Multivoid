@@ -106,4 +106,14 @@ void* ComponentOf(void* creature, const wchar_t* property) {
     return off >= 0 ? LiveAt(creature, static_cast<size_t>(off)) : nullptr;
 }
 
+bool RunParentBeginPlay(void* creature) {
+    if (!creature || !R::IsLive(creature)) return false;
+    void* fn = nullptr;
+    for (void* cls = R::SuperStructOf(R::ClassOf(creature)); cls && !fn; cls = R::SuperStructOf(cls))
+        fn = R::FindFunction(cls, L"ReceiveBeginPlay");
+    ParamFrame f(fn);
+    if (!fn || !f.valid()) return Failed(creature, "parent begin play");
+    return Call(creature, f) || Failed(creature, "parent begin play");
+}
+
 }  // namespace ue_wrap::creature_body

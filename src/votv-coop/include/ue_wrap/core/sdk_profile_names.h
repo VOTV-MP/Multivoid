@@ -111,6 +111,8 @@ inline constexpr const wchar_t* NpcClass_GeomOcta     = L"geomOcta_C";
 inline constexpr const wchar_t* NpcClass_Deer         = L"deer_C";
 inline constexpr const wchar_t* NpcClass_WalkingTree  = L"walkingTree_C";
 inline constexpr const wchar_t* NpcClass_ErieLive     = L"eriePlushLive_C";  // its evil and good forms are its subclasses
+// A prop that walks and hunts (the murder kerfur): a creature family on the prop lanes, its copy's brain off.
+inline constexpr const wchar_t* PropClass_MurderKerfur = L"murderKerfur_C";
 
 // The allowlist array: a class is a creature when it or an ancestor carries one of these names,
 // compared as engine FNames (coop/creatures/creature_class), so no class has to be loaded. sizeof-derived,

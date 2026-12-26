@@ -29,7 +29,11 @@ struct Look {
     // it is told again when it starts or stops, as the copy's own timeline runs on by itself.
     // PropMesh is a static mesh component the property names: it crosses as a hash of the name of the list_props row
     // whose mesh it shows (ue_wrap/actors/prop_gather), 0 for nothing shown.
-    enum class Kind : uint8_t { Bool, Int, ActorHidden, Float, Asset, ActorSolid, Timeline, PropMesh };
+    // Aim is the relative turn of the component the property names, as the yaw step 0..89 plus 90 times the pitch step
+    // 0..45, four degrees each. Fade is the timeline the property names: 1 while it heads to its end or stands there, 0
+    // when it is reversed or never started; the copy plays or reverses its own. Pitch is the pitch multiplier of the
+    // audio component the property names, in tenths, held inside min and max.
+    enum class Kind : uint8_t { Bool, Int, ActorHidden, Float, Asset, ActorSolid, Timeline, PropMesh, Aim, Fade, Pitch };
     Where where;
     const wchar_t* property;  // unused for ActorHidden and ActorSolid
     Kind kind;
@@ -44,6 +48,9 @@ struct Look {
 
 // The longest place a Timeline look carries, ms.
 inline constexpr int32_t kTimelineMaxMs = 600000;
+
+// The largest number an Aim look carries: 90 yaw steps by 46 pitch steps, less one.
+inline constexpr int32_t kAimMax = 4139;
 
 // Where a class's BeginPlay hangs its mesh: on the component its property `component` holds, by these rules.
 struct MeshParent {
@@ -99,7 +106,7 @@ inline bool HasPresentation(const Family& family) {
     return family.meshParent.component || family.animClass || family.setUp;
 }
 
-inline constexpr size_t kFamilyCount = 26;
+inline constexpr size_t kFamilyCount = 27;
 extern const Family kFamilies[];  // kFamilyCount rows
 
 // Resolve every row's class name to an FName; true once they all are. Install asks for it, and the lookups below ask

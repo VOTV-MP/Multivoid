@@ -11,6 +11,7 @@
 #include "coop/element/prop.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/creatures/family_prop.h"    // Announced
 #include "coop/creatures/kerfur_entity.h"   // IsKerfurPropClass
 #include "coop/creatures/kerfur_form_assembler.h"  // IsCapturedForm, the conversion-successor peek
 #include "coop/props/prop_echo_suppress.h"
@@ -231,7 +232,9 @@ void GrabObserver_Aprop_Init_POST_Body(void* self) {
                 cls.c_str(), keyStr.c_str(), p.locX, p.locY, p.locZ,
                 (p.physFlags & coop::net::propspawn_flags::kIsHeavy)  ? 1 : 0,
                 (p.physFlags & coop::net::propspawn_flags::kFrozen)   ? 1 : 0);
-        s->SendPropSpawn(p);
+        const bool sent = s->SendPropSpawn(p);
+        // A creature on the prop lanes (the murder kerfur): its event count and looks go behind its spawn.
+        coop::family_prop::Announced(p.elementId, self, sent, -1);
         // NO save record here. This seam is the prop's own init(), which runs BEFORE the leaf
         // class's loadData has filled anything on a save load, and on a fresh spawn there is
         // nothing to carry yet -- the record would be the class default, and broadcasting a

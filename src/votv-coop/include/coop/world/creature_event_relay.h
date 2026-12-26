@@ -35,13 +35,15 @@ void Install(coop::net::Session* session);
 void SendJoinSnapshotForSlot(int slot);
 
 // HOST, game thread: an Npc element was enrolled after its BeginPlay ran (the spawn catch, the connect-edge walk,
-// the silent register). Counts the actor's `true` copies in the game's registry and sends them.
+// the silent register), or a family prop's spawn was announced (coop/creatures/family_prop). Counts the actor's `true`
+// copies in the game's registry and sends them.
 void OnNpcEnrolled(coop::element::ElementId eid, void* actor);
 
 // CLIENT, game thread: a mirror was installed for `eid` and its BeginPlay has run. Retracts its own
 // registrations, then applies the host's count; refused with a WARN, and no entry made, when setEvent, the event
-// registry or the library's default object is not resolved yet.
-void OnMirrorBound(coop::element::ElementId eid, void* actor);
+// registry or the library's default object is not resolved yet. True when
+// the relay holds the mirror's count from here on, or did already.
+bool OnMirrorBound(coop::element::ElementId eid, void* actor);
 
 // CLIENT, game thread (event_feed drain): a creature's count from the host.
 void OnReliable(const coop::net::CreatureEventActivePayload& payload);

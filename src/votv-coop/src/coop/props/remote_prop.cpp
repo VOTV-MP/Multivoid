@@ -27,6 +27,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/container_act_host.h"  // overlap::OnBound: an overlap put waits for a prop's bind
 #include "coop/props/pile_look.h"
+#include "coop/creatures/family_prop.h"  // Bound: a creature on the prop lanes gets its copy's set-up at its bind
 #include "coop/creatures/walker_state_client.h"  // OnBound: a walker copy bound after the host sent its state takes the state here
 #include "coop/props/prop_act_state.h"  // Retry: a state family copy bound after the host sent its state
 #include "coop/props/roomba_sync.h"  // OnBound: a cleaner copy bound after the host sent its state takes the state here
@@ -558,6 +559,7 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::pile_look::OnBound(static_cast<uint32_t>(eid), actor);
         coop::roll_bound::OnBound(static_cast<uint32_t>(eid), actor);  // a guest's lay under way learns its dropped roll's id
         coop::drive_payload_sync::OnBound(static_cast<uint32_t>(eid), actor, senderSlot);  // a data drive's row, by its author
+        coop::family_prop::Bound(eid, actor);  // the brain-off copy's set-up; no-op for every other prop
         coop::walker_state_client::OnBound(actor, key);  // a walker copy takes the host's held pose and hunt
         coop::prop_act_state::Retry(actor, static_cast<uint32_t>(eid));  // a state family copy takes the state held for it
         coop::roomba_sync::OnBound(static_cast<uint32_t>(eid), actor, cls.c_str());  // a cleaner copy joins the brush list and takes its held state

@@ -4,7 +4,8 @@
 //
 // setEvent(isEventActive, deactivateAmbientTrack, __WorldContext) adds 1 to mainGamemode.activeEvents and appends
 // the context to activeEvents_senders (true), or subtracts 1 and removes the context (false); a creature registers
-// itself. The allowlisted creature classes that call it all pass deactivateAmbientTrack = false, the frame's zero.
+// itself. deactivateAmbientTrack also counts disableEventTrack, which silences the event's own ambient track: of the
+// creatures only the murder kerfur, which has a theme, passes it.
 
 #include "coop/world/creature_event_relay.h"
 #include "creature_event_relay_internal.h"  // co-located private header (src tree, not include/)
@@ -20,6 +21,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/active_events.h"
 
@@ -148,9 +150,13 @@ bool IsPerViewer(void* actor) {
     return false;
 }
 
+bool SilencesEventTrack(void* actor) {
+    return actor && R::ClassNameOf(actor) == ue_wrap::profile::name::PropClass_MurderKerfur;
+}
+
 bool Ready() { return ResolveSetEvent() && AE::EnsureResolved() && g_libCdo.Get() != nullptr; }
 
-bool Call(bool active, void* ctx) {
+bool Call(bool active, void* ctx, bool silencesTrack) {
     if (!ctx || !Ready()) return false;
     // The default object was resolved by Install (Ready holds it); this never walks the object array.
     void* const cdo = g_libCdo.Get();
@@ -168,6 +174,7 @@ bool Call(bool active, void* ctx) {
         return false;
     }
     f.Set<bool>(L"isEventActive", active);
+    f.Set<bool>(L"deactivateAmbientTrack", silencesTrack);
     f.Set<void*>(L"__WorldContext", ctx);
     void* const prev = g_applyingCtx;
     g_applyingCtx = ctx;
@@ -215,6 +222,7 @@ void Install(coop::net::Session* session) {
     if (!g_subscribed && coop::net::NowMs() >= g_installRetryAtMs) {
         if (EL::death_seam::Install()) {
             EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
+            EL::death_seam::Subscribe(EL::ElementType::Prop, &OnNpcEnd);  // a creature on the prop lanes
             g_subscribed = true;
             UE_LOGI("creature_event_relay: every creature's end is heard (the death seam)");
         } else {
@@ -236,9 +244,9 @@ void OnNpcEnrolled(EL::ElementId eid, void* actor) {
     detail::HostOnNpcEnrolled(eid, actor);
 }
 
-void OnMirrorBound(EL::ElementId eid, void* actor) {
+bool OnMirrorBound(EL::ElementId eid, void* actor) {
     UE_ASSERT_GAME_THREAD("creature_event_relay::OnMirrorBound");
-    detail::ClientOnMirrorBound(eid, actor);
+    return detail::ClientOnMirrorBound(eid, actor);
 }
 
 void OnReliable(const coop::net::CreatureEventActivePayload& payload) {
@@ -257,7 +265,7 @@ bool RetractEntryOf(void* actor) {
     AE::Senders senders{};
     if (!actor || !detail::Ready() || !AE::ReadSenders(senders)) return false;
     for (int32_t i = 0; i < senders.num; ++i)
-        if (senders.data[i] == actor) return detail::Call(false, actor);
+        if (senders.data[i] == actor) return detail::Call(false, actor, detail::SilencesEventTrack(actor));
     return false;
 }
 

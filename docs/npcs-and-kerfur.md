@@ -238,7 +238,16 @@ brain runs on the host alone, a client shows the host's state and drive, its ver
 host, and one a client turns on follows that client (`coop/creatures/kerfus_lanes`). The Kerfus haunting is the
 host's too: a client's `kerfusPossessor_C` runs neither `possssss` (its timer's roll, which possesses every Kerfus and
 may dig a murderfur) nor `manualSpawnMurderfur` (`coop/world/spawn_authority`; drill `coop/dev/possessor_drill`, red
-`possessor_rows_off`). No lane carries the host's murderfur, buried or walking, so a client does not see it. The upgraded
+`possessor_rows_off`). The host's walking murderfur crosses as a prop whose copy has its brain off
+(`coop/creatures/family_prop`) and wears the host's shape, spike and its aim, light, theme and roll, each a look of its
+row in `coop/creatures/npc_mirror_families` `[V]`. The grave it is buried in (`murderKerfuroDig_C`) is the host's: it
+crosses with its step, a client's copy digs nothing by itself, and the kerfur and the dirt hole come out of the host's
+alone (`coop/world/ambient_fixture_sync`, `coop/world/murderfur_grave`); a guest's shovel or rake asks the host to dig
+it (`coop/props/scoop`) `[V]`. The host claims the kerfur into the drive
+stream after each of its ticks (`coop/creatures/murderfur_host`), its hit on a guest is delivered to the guest
+(`coop/player/player_damage`), and a guest's swing or shot at the copy damages the host's own `[V]`. It hunts any
+player, not the host alone: whom is chosen on the host by sight, lost after ten looks without it below its third
+shape, and taken over by a touch (`coop/creatures/murderfur_hunt`) `[V]`. The upgraded
 one, the kerfur Omega, is a character with ten actions and is what follows.
 
 It has two forms of two classes: the active robot, `kerfurOmega_C`, a character; and the

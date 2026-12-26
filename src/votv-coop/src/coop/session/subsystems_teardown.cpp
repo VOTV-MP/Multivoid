@@ -125,6 +125,8 @@
 #include "coop/creatures/kerfur_dress_sync.h"   // an Omega's outfit and its pat
 #include "coop/creatures/creature_show_copy.h"  // the states held for unbound mirrors
 #include "coop/creatures/creature_show_host.h"  // the hooks and the marks of the shows
+#include "coop/creatures/family_prop.h"  // the prop copies of creature families
+#include "coop/creatures/murderfur_hunt.h"  // whom the host's murder kerfur hunts
 #include "coop/creatures/follower_host.h"  // the following Ariral's shove mark
 #include "coop/creatures/creature_carry.h"  // what a host's creature carries
 #include "coop/creatures/creature_shove.h"  // the props a creature's shove moved
@@ -296,6 +298,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::npc_mirror_brain::OnDisconnect();  // what the graph watches refused, and every mark
     coop::creature_show_copy::OnDisconnect();  // the states held for unbound mirrors, the host's words about them
     coop::creature_show_host::OnDisconnect();  // the last guest left or the session ended: hooks and marks off
+    coop::family_prop::OnDisconnect();  // the prop copies forgotten
     coop::wisp_field::OnDisconnect();  // the gravity a blue wisp's copy still holds goes back
     coop::follower_host::OnDisconnect();  // the shove run's mark
     coop::let_go_request::OnDisconnect();  // the open requests end, the holds let pass are forgotten
@@ -369,6 +372,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::verb_lanes::OnDisconnect();  // and each verb lane's counters and summary line (a sender's queue goes with its slot)
     coop::kerfus_lanes::OnDisconnect();  // and the Kerfus lanes' records and waiting states
     coop::served_player::OnDisconnect();  // and every served robot's record: its seams disarm
+    coop::murderfur_hunt::OnDisconnect();  // the murder kerfurs' hunts forgotten
     coop::storm_target::OnDisconnect();
     coop::broom_push::OnDisconnect();  // forget pushes not yet handed on
     coop::puppet_carry_drive::OnDisconnect();  // drop all puppet-held clump drives

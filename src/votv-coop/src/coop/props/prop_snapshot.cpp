@@ -8,6 +8,7 @@
 #include "coop/config/config.h"  // ReadEnv, the dedupe-bypass drill
 #include "coop/element/prop.h"
 #include "coop/element/registry.h"
+#include "coop/creatures/family_prop.h"  // AnnounceToSlot
 #include "coop/creatures/kerfur_entity.h"  // IsKerfurActor; a kerfur's only signal is KerfurConvert
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -292,6 +293,8 @@ void CompleteDrainForCurrentSlot(coop::net::Session* s) {
                                                 buf.data(), static_cast<int>(buf.size()));
         if (!QueuedBehind_(g_currentTargetSlot)) s->CloseJoinGate(g_currentTargetSlot);
         if (sent) CloseBracket_(g_currentTargetSlot);
+        // The creatures on the prop lanes have their rows out: their event counts and looks follow them.
+        coop::family_prop::AnnounceToSlot(g_currentTargetSlot);
     }
     // Every candidate is accounted for: sent, skipped for a named reason, or dropped as gone.
     uint32_t skippedTotal = 0;
@@ -634,7 +637,8 @@ static bool BroadcastIncrementalPropSpawn_(coop::net::Session* s, void* actor, c
                     kindTag, actor, static_cast<unsigned>(eid));
         return false;
     }
-    s->SendPropSpawn(p);
+    const bool sent = s->SendPropSpawn(p);
+    coop::family_prop::Announced(eid, actor, sent, -1);  // a creature on the prop lanes; no-op for every other prop
     if (ue_wrap::prop::IsGarbageClump(actor))
         coop::trash_channel::ExpressClumpGeneration(*s, eid, actor, /*slot=*/-1);  // every ready peer
     coop::prop_save_data::PublishWithSpawn(s, actor, p.key);

@@ -6,7 +6,8 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/show_red.h"  // [dev] the drill's red arm
+#include "coop/dev/murderfur_red.h"  // [dev] the murder kerfur drill's red arm
+#include "coop/dev/show_red.h"       // [dev] the drill's red arm
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -18,6 +19,7 @@
 #include "ue_wrap/core/obj_keyed_cache.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstddef>
@@ -184,12 +186,12 @@ HostRunListener    g_showBegin = nullptr;
 HostRunEndListener g_showEnd = nullptr;
 BirthWaitsFn       g_birthWaits = nullptr;
 
-// A host's own creature that has an Npc element, or will once the drain enrols its birth: the ones whose copies
-// stand on the guests.
+// A host's own creature that has its element, or will once the drain enrols its birth: the ones whose copies stand on
+// the guests.
 bool IsHostCreature(void* actor) {
     EL::Registry& registry = EL::Registry::Get();
     EL::Element* const el = registry.Get(registry.EidForActor(actor));
-    if (el) return el->GetType() == EL::ElementType::Npc && !el->IsMirror();
+    if (el) return !el->IsMirror() && CarriesFamily(*el);
     return g_birthWaits && g_birthWaits(actor);
 }
 
@@ -255,6 +257,10 @@ sg::Verdict OnGraphPre(const sg::Call& call) {
     const int32_t entry = EntryOf(g_watches[row], call);
     if (t_pass.open && PassTakes(call.object, entry, call.locals)) return sg::Verdict::Run;
     if (Allowed(kFamilies[row], entry)) return sg::Verdict::Run;
+    // [dev] murderfur_red=brain: the murder kerfur's copy keeps its brain.
+    if (coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Brain) &&
+        std::wcscmp(kFamilies[row].cls, ue_wrap::profile::name::PropClass_MurderKerfur) == 0)
+        return sg::Verdict::Run;
     NoteRefused(row, entry);
     if (g_refusedListener) g_refusedListener(call.object, entry);
     return sg::Verdict::Cancel;
@@ -396,6 +402,13 @@ bool MarkStands(int32_t index, int32_t serial) {
 }
 
 bool IsParkedClass(void* cls) { return ParkedFamilyOf(cls) != nullptr; }
+
+bool CarriesFamily(const EL::Element& el) {
+    if (el.GetType() == EL::ElementType::Npc) return true;
+    if (el.GetType() != EL::ElementType::Prop) return false;
+    void* const actor = el.GetActor();
+    return actor && R::ObjectAt(el.GetInternalIdx()) == actor && IsParkedClass(R::ClassOf(actor));
+}
 
 void PrepareBirth(void* actor) {
     UE_ASSERT_GAME_THREAD("npc_mirror_brain::PrepareBirth");

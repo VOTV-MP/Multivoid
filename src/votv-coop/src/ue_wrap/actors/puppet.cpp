@@ -572,8 +572,9 @@ void DisableCharacterTicks(void* actor) {
 
 void DisableMovementTick(void* actor) {
     // CMC tick off, to stop gravity and velocity integration so the networked SetActorLocation
-    // drive is authoritative; we own CMC velocity and movement mode.
-    if (void* cmc = LiveCmc(actor)) E::SetComponentTickEnabled(cmc, false);
+    // drive is authoritative; we own CMC velocity and movement mode. A mirror can be an actor that is no
+    // Character (a creature on the prop lanes), which has no CMC at that offset.
+    if (void* cmc = E::GetCharacterMovementComponent(actor)) E::SetComponentTickEnabled(cmc, false);
 }
 
 bool SetBurningFlame(void* mainPlayerActor, bool on) {

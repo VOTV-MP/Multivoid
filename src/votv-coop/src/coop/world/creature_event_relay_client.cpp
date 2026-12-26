@@ -36,6 +36,7 @@ struct Entry {
     void*    actor = nullptr;
     int32_t  actorIndex = -1;
     int32_t  actorSerial = 0;
+    bool     silencesTrack = false;  // its class passes deactivateAmbientTrack, so each registration of it does
     uint32_t generation = 0;     // WI::Generation() when the entry was made
     void*    world = nullptr;    // WI::WorldOf(actor) at the bind: an address to compare, never dereferenced
 };
@@ -78,14 +79,14 @@ void SweepOtherWorlds() {
 }
 
 // `n` registrations taken off the gamemode's count, with `ctx` as the context.
-void Retract(void* ctx, int n) {
+void Retract(void* ctx, int n, bool silencesTrack) {
     for (int i = 0; i < n; ++i)
-        if (!Call(false, ctx)) break;
+        if (!Call(false, ctx, silencesTrack)) break;
 }
 
 // One registration more or fewer for the entry's mirror; false when the call could not be made.
 bool Step(Entry& e, bool active) {
-    if (!Call(active, e.actor)) return false;
+    if (!Call(active, e.actor, e.silencesTrack)) return false;
     e.applied += active ? 1 : -1;
     return true;
 }
@@ -106,7 +107,7 @@ void EndEntry(EL::ElementId eid) {
     if (e.generation == WI::Generation() && WI::CurrentWorldKind() == WI::WorldKind::Gameplay)
         gm = ue_wrap::world_singleton::Gamemode();
     if (gm && WI::WorldOf(gm) == e.world) {
-        Retract(gm, e.applied);
+        Retract(gm, e.applied, e.silencesTrack);
         UE_LOGI("creature_event_relay: eid=%u ended, %d retracted", eid, e.applied);
     } else {
         UE_LOGI("creature_event_relay: eid=%u ended in another world, %d dropped", eid, e.applied);
@@ -183,15 +184,15 @@ void ClientOnReliable(const coop::net::CreatureEventActivePayload& payload) {
     Reconcile(eid);
 }
 
-void ClientOnMirrorBound(EL::ElementId eid, void* actor) {
-    if (!actor || !ActiveSession(coop::net::Role::Client) || IsPerViewer(actor)) return;
+bool ClientOnMirrorBound(EL::ElementId eid, void* actor) {
+    if (!actor || !ActiveSession(coop::net::Role::Client) || IsPerViewer(actor)) return false;
     SweepOtherWorlds();
     const int32_t index = R::InternalIndexOf(actor);
     const int32_t serial = R::AllocateSlotSerial(index);
     auto it = g_entries.find(eid);
     if (it != g_entries.end() && it->second.actor == actor && it->second.actorIndex == index &&
         it->second.actorSerial == serial)
-        return;
+        return true;
     // No entry is made when the bind cannot apply (each WARN says so): the PRE then leaves this mirror native, so its
     // own true keeps its own false, the mirror's count stays paired by its Blueprint, and the host's count for it is
     // not applied. MTA has no such fallback, its server always authors element data
@@ -199,19 +200,19 @@ void ClientOnMirrorBound(EL::ElementId eid, void* actor) {
     if (!Ready()) {
         UE_LOGW("creature_event_relay: eid=%u bind before setEvent, the event registry and lib_C's default object "
                 "resolved -- nothing applied, the mirror counts its own", eid);
-        return;
+        return false;
     }
     if (it == g_entries.end() && g_entries.size() >= kMaxEntries) {
         UE_LOGW("creature_event_relay: eid=%u bind refused -- %zu creatures already hold an entry, the mirror counts "
                 "its own", eid, kMaxEntries);
-        return;
+        return false;
     }
     // The registrations the actor made as its own creature before it was installed: a born mirror's BeginPlay
     // `true`, an adopted twin's. The game's own array is the only record of them.
     int copies = 0;
     if (!CopiesInRegistry(actor, copies)) {
         UE_LOGW("creature_event_relay: eid=%u bind without a readable event registry -- nothing applied", eid);
-        return;
+        return false;
     }
     // An entry bound to another actor of this eid ended unheard: its count is retracted first, and the host's
     // target stays.
@@ -223,16 +224,19 @@ void ClientOnMirrorBound(EL::ElementId eid, void* actor) {
     }
     // An adopted twin registered before it was ours, so its registrations are undone after the fact, which MTA's
     // client never needs: it runs no server element's logic before receiving it.
-    Retract(actor, copies);
+    const bool silencesTrack = SilencesEventTrack(actor);
+    Retract(actor, copies, silencesTrack);
     Entry& e = g_entries[eid];
     e.target = target;
     e.applied = 0;
     e.actor = actor;
+    e.silencesTrack = silencesTrack;
     e.actorIndex = index;
     e.actorSerial = serial;
     e.generation = WI::Generation();
     e.world = WI::WorldOf(actor);
     Reconcile(eid);
+    return true;
 }
 
 void ClientOnNpcEnd(const EL::death_seam::Death& death) {

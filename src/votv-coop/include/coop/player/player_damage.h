@@ -8,7 +8,8 @@
 // four verbs a hit runs on a puppet -- `Add Player Damage`, `addDamage`, `punch` and `ragdollMode` --
 // on every machine, whoever the caller is. On the host, a cancelled `addDamage` or `punch` whose caller
 // is a creature of a parked family (coop/creatures/creature_hit.h) is delivered to the puppet's peer
-// (coop/player/player_hit.h), which runs the same verb on its own player; so is a cancelled `addDamage` or `ignite`
+// (coop/player/player_hit.h), which runs the same verb on its own player; so is a cancelled `Add Player Damage` whose
+// caller is a walker or a creature family's own prop (the murder kerfur), and a cancelled `addDamage` or `ignite`
 // whose caller is a cremator, or an `ignite` whose caller is a fire's flammable component or a parked creature (the host's
 // fire reaching the body), as a CrematorHit (coop/player/cremator_hit.h), and the host does not earn the cremator
 // achievement for a puppet's burn.
@@ -55,7 +56,7 @@ uint32_t FireHitsDelivered();
 // thread.
 uint32_t HushedSounds();
 
-// [dev], for the drill alone. On a client, the calls of addDamage or punch on this machine's own player
+// [dev], for the drill alone. On a client, the calls of addDamage, punch or the damage verb on this machine's own player
 // whose caller was a creature of a parked family and that player_hit's apply did not make: a mirror
 // that still hits. A tripwire; the call runs. Any thread.
 uint32_t MirrorHitCount();

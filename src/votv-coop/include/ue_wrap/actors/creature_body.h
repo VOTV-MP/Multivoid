@@ -40,4 +40,8 @@ bool TurnMeshWithActor(void* creature);
 // What the creature's object property `property` holds; null when it has none or what it holds is not live. Game thread.
 void* ComponentOf(void* creature, const wchar_t* property);
 
+// BeginPlay's parent half: the ReceiveBeginPlay the nearest class above the creature's own declares, run on the
+// creature, for a copy whose own BeginPlay is refused. True when it ran. Game thread.
+bool RunParentBeginPlay(void* creature);
+
 }  // namespace ue_wrap::creature_body

@@ -3,12 +3,11 @@
 #include "coop/creatures/creature_show_copy.h"
 
 #include "coop/creatures/creature_show_table.h"
+#include "coop/creatures/family_prop.h"  // CopyOf, and the prop copies' bind and end
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/dev/show_red.h"  // [dev] the drill: its counter and a red arm
+#include "coop/element/element.h"  // ElementId
 #include "coop/element/mirror_defer.h"
-#include "coop/element/mirror_manager.h"
-#include "coop/element/mirror_managers.h"  // NpcMirrors
-#include "coop/element/npc.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "creature_look.h"
@@ -22,6 +21,7 @@
 #include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/engine/world_identity.h"
 
+#include <cmath>
 #include <cstring>
 #include <unordered_map>
 #include <unordered_set>
@@ -92,11 +92,8 @@ void Refuse(Miss why, const N::CreatureShowPayload& p) {
             kMissName[static_cast<int>(why)], n);
 }
 
-// The live marked mirror of the host's creature `eid`, or null.
-void* MirrorActor(uint32_t eid) {
-    coop::element::Npc* const el = coop::element::NpcMirrors().Get(static_cast<coop::element::ElementId>(eid));
-    return el && el->IsMirror() ? el->LiveActor() : nullptr;
-}
+// The live mirror of the host's creature `eid`, an Npc's or a marked prop's, or null.
+void* MirrorActor(uint32_t eid) { return coop::family_prop::CopyOf(static_cast<coop::element::ElementId>(eid)); }
 
 bool IsState(const N::CreatureShowPayload& p) {
     return p.op == N::kCreatureShowMontage || p.op == N::kCreatureShowAudioStop || p.op == N::kCreatureShowLook ||
@@ -382,6 +379,14 @@ bool RunSelftest() {
           !L::Same(Kind::Timeline, -1, 0) && !L::Same(Kind::Timeline, 4000, -1));
     holds("two resting timelines are the same news", L::Same(Kind::Timeline, -1, -1));
     holds("another look is compared by its value", L::Same(Kind::Int, 3, 3) && !L::Same(Kind::Int, 3, 4));
+    holds("a fade and an aim are compared by their value",
+          L::Same(Kind::Fade, 1, 1) && !L::Same(Kind::Fade, 0, 1) && !L::Same(Kind::Aim, 0, 1));
+    holds("a pitch is news from two tenths on", L::Same(Kind::Pitch, 9, 10) && !L::Same(Kind::Pitch, 8, 10));
+    holds("an aim spans its numbers",
+          L::AimValue(-90.f, 0.f) == 0 && L::AimValue(90.f, -4.f) == coop::npc_mirror_brain::kAimMax);
+    float pitch = 0.f, yaw = 0.f;
+    L::AimTurn(L::AimValue(-31.f, -171.f), pitch, yaw);  // a turn comes back within two degrees, yaw by its 360
+    holds("an aim comes back within two degrees", std::abs(pitch + 31.f) <= 2.f && std::abs(yaw - 189.f) <= 2.f);
     if (failed == 0) UE_LOGI("creature_show_copy selftest: ALL PASS (%d checks)", checks);
     return failed == 0;
 }
@@ -390,6 +395,7 @@ void Install(N::Session* session) {
     g_session = session;
     static bool s_listening = false;
     if (!s_listening) s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+    coop::family_prop::SetCopyListeners(&OnMirrorBound, &OnMirrorEnded);
 }
 
 void OnShow(const N::CreatureShowPayload& p) {

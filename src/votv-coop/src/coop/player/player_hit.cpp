@@ -2,9 +2,8 @@
 
 #include "coop/player/player_hit.h"
 
+#include "coop/creatures/family_prop.h"  // CopyOf: the hit's source on this machine
 #include "coop/element/element.h"
-#include "coop/element/mirror_managers.h"
-#include "coop/element/npc.h"
 #include "coop/element/player.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -94,7 +93,7 @@ bool FiniteWithin(const float (&v)[3]) {
 // The format check of OnReceived: the host authors the hit, so nothing here weighs its size.
 bool WellFormed(const coop::net::PlayerHitPayload& p) {
     return (p.verb == coop::net::kPlayerHitVerbAddDamage || p.verb == coop::net::kPlayerHitVerbPunch ||
-            p.verb == coop::net::kPlayerHitVerbForceDrop) &&
+            p.verb == coop::net::kPlayerHitVerbForceDrop || p.verb == coop::net::kPlayerHitVerbPlain) &&
            p.bone < coop::net::kPlayerHitBoneCount && p.cue < coop::net::kPlayerHitCueCount && std::isfinite(p.damage) &&
            p.damage >= 0.f &&
            FiniteWithin(p.v0) && FiniteWithin(p.v1) && FiniteWithin(p.v2);
@@ -191,13 +190,12 @@ void Apply(const coop::net::PlayerHitPayload& p) {
         LetGo(body);
         return;
     }
-    // addDamage's `actor` is the creature's mirror on this machine, so the Blueprint's null-vs-valid branch is kept.
-    // A source whose mirror is not resolved (the joiner's adoption window, a hidden mirror, a creature gone before
-    // the hit arrived) drops the hit rather than run the other branch.
+    // addDamage's `actor` and the damage verb's `source` are the creature's copy on this machine, so the Blueprint's
+    // null-vs-valid branch is kept. A source whose copy is not resolved (the joiner's adoption window, a hidden mirror,
+    // a creature gone before the hit arrived) drops the hit rather than run the other branch.
     void* source = nullptr;
     if (p.sourceEid != 0) {
-        EL::Npc* mirror = EL::NpcMirrors().Get(p.sourceEid);
-        source = mirror ? mirror->LiveActor() : nullptr;
+        source = coop::family_prop::CopyOf(p.sourceEid);
         if (!source) {
             if (++g_droppedSource == 1)
                 UE_LOGW("player_hit: a hit from creature eid=%u whose mirror is not resolved -- dropped", p.sourceEid);
@@ -209,6 +207,8 @@ void Apply(const coop::net::PlayerHitPayload& p) {
         const ApplyScope scope;
         if (p.verb == coop::net::kPlayerHitVerbAddDamage)
             ok = EN::InvokeAddDamage(body, source, p.damage, Vec(p.v0));
+        else if (p.verb == coop::net::kPlayerHitVerbPlain)
+            ok = EN::InvokeAddPlayerDamage(body, p.damage, /*blood=*/false, Vec(p.v0), source);
         else
             ok = EN::InvokePunch(body, Vec(p.v0), Vec(p.v1), kBones[p.bone], p.damage, Vec(p.v2));
     }
@@ -225,7 +225,10 @@ void Apply(const coop::net::PlayerHitPayload& p) {
     if (!first) return;
     if (source) g_appliedSaid.Insert(sourceClass, true); else g_noneSaid = true;
     UE_LOGI("[HIT] applied verb=%s damage=%.2f source=%ls ok=%d (first of its source class; the rest are counted)",
-            p.verb == coop::net::kPlayerHitVerbAddDamage ? "addDamage" : "punch", p.damage,
+            p.verb == coop::net::kPlayerHitVerbAddDamage ? "addDamage"
+            : p.verb == coop::net::kPlayerHitVerbPlain   ? "damage"
+                                                         : "punch",
+            p.damage,
             source ? R::ClassNameOf(source).c_str() : L"none", ok ? 1 : 0);
 }
 

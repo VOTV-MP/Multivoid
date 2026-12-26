@@ -2,6 +2,7 @@
 
 #include "coop/creatures/served_player.h"
 
+#include "coop/creatures/family_prop.h"  // HostEidOf: the murder kerfur, a creature on the prop lanes
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -31,6 +32,7 @@ namespace UH = ue_wrap::ufunction_hook;
 UE_FACT_FN(kRowGetMainPlayer, "served_player", L"lib_C", L"getMainPlayer", Declared);
 UE_FACT_FN(kRowGetPlayerCharacter, "served_player", L"GameplayStatics", L"GetPlayerCharacter", Declared);
 UE_FACT_FN(kRowGetPlayerPawn, "served_player", L"GameplayStatics", L"GetPlayerPawn", Declared);
+UE_FACT_FN(kRowGetPlayerCamera, "served_player", L"GameplayStatics", L"GetPlayerCameraManager", Declared);
 constexpr int kTagMainPlayer = 0x53505001;  // 'SPP' 1
 
 std::atomic<coop::net::Session*> g_session{nullptr};
@@ -100,17 +102,22 @@ void AnswerNative(void* source, uint8_t seam) {
 
 void OnCharacterPost(void* /*context*/, void* source, void* /*result*/) { AnswerNative(source, kPlayerCharacter); }
 void OnPawnPost(void* /*context*/, void* source, void* /*result*/) { AnswerNative(source, kPlayerPawn); }
+// The puppet stands for the camera manager: what is served only asks it for its location. The walking mannequin hooks
+// this native too (coop/creatures/walker_target); each hook answers its own callers and passes the other's.
+void OnCameraPost(void* /*context*/, void* source, void* /*result*/) { AnswerNative(source, kPlayerCamera); }
 
 NativeSeam g_gpc{&kRowGetPlayerCharacter, kPlayerCharacter, &OnCharacterPost};
 NativeSeam g_gpp{&kRowGetPlayerPawn, kPlayerPawn, &OnPawnPost};
+NativeSeam g_gpcm{&kRowGetPlayerCamera, kPlayerCamera, &OnCameraPost};
 
 // lib.getMainPlayer(__WorldContext, out AsMain Player): the library's default object runs the body, so the
-// calling robot is the caller frame's object. Of a served robot's calls only the Omega's disc insert reads
-// the one it serves (ue_wrap::kerfur::IsInsertPlayerRead, by the variable its out argument writes); murder
-// mode's, the petting's and loadHoldItem's (a function nothing calls) read player 0 as written. An insert
-// read is answered in full, as the body would: the out parameter is the only thing it writes -- null while
-// the client's body is absent, which takes the insert's own refusal rather than the host's hand. A walking
-// mannequin reads it for one flag with no test of its own, so it keeps the host's while that body is absent.
+// calling robot is the caller frame's object. Of a served Omega's calls only the disc insert reads the one it
+// serves (ue_wrap::kerfur::IsInsertPlayerRead, by the variable its out argument writes); murder mode's, the
+// petting's and loadHoldItem's (a function nothing calls) read player 0 as written. An insert read is answered in
+// full, as the body would: the out parameter is the only thing it writes -- null while the client's body is
+// absent, which takes the insert's own refusal rather than the host's hand. A walking mannequin and the murder
+// kerfur read it for one flag with no test of their own, so every read of theirs is answered and keeps the host's
+// while that body is absent.
 sg::Verdict OnMainPlayerPre(const sg::Call& c) {
     if (g_records.empty() || !c.callerObject) return sg::Verdict::Run;
     void* pawn = nullptr;
@@ -123,7 +130,8 @@ sg::Verdict OnMainPlayerPre(const sg::Call& c) {
     }
     uint8_t* out = sOutOff >= 0 ? sg::OutParamPtr(c, sOutOff) : nullptr;
     if (!out) return sg::Verdict::Run;
-    if (ue_wrap::ambient_creature::IsWalker(c.callerObject)) {
+    if (ue_wrap::ambient_creature::IsWalker(c.callerObject) ||
+        coop::family_prop::HostEidOf(c.callerObject) != coop::element::kInvalidId) {
         if (!pawn) return sg::Verdict::Run;
     } else if (!K::IsInsertPlayerRead(c.callerFunction, c.callerLocals, out)) {
         return sg::Verdict::Run;
@@ -141,7 +149,7 @@ bool MainDead() { return g_mainRefused || (g_mainWatched && !MainLive()); }
 
 uint8_t RefusedSeams() {
     return static_cast<uint8_t>((g_gpc.refused ? kPlayerCharacter : 0) | (g_gpp.refused ? kPlayerPawn : 0) |
-                                (MainDead() ? kMainPlayer : 0));
+                                (g_gpcm.refused ? kPlayerCamera : 0) | (MainDead() ? kMainPlayer : 0));
 }
 
 // A robot one of whose seams will not answer serves no one: answered through some reads and not others, it
@@ -155,8 +163,8 @@ void DropRecordsNeeding(uint8_t seams) {
 
 void RefuseMain(const char* why) {
     g_mainRefused = true;
-    UE_LOGE("served_player: the getMainPlayer seam is refused (%s) -- an Omega serves no client for the rest of "
-            "this process", why);
+    UE_LOGE("served_player: the getMainPlayer seam is refused (%s) -- a robot reading through it serves no client "
+            "for the rest of this process", why);
     DropRecordsNeeding(kMainPlayer);
 }
 
@@ -170,7 +178,7 @@ void PrimeMain() {
         return;
     }
     g_mainPrimed = true;
-    UE_LOGI("served_player: the disc insert's getMainPlayer watch is registered -- enabled while an Omega serves a client");
+    UE_LOGI("served_player: the getMainPlayer watch is registered -- enabled while a served robot reads through it");
 }
 
 void InstallSeam(NativeSeam& seam) {
@@ -216,6 +224,7 @@ void UpdateArm() {
     const uint8_t want = WantedSeams();
     ArmSeam(g_gpc, (want & kPlayerCharacter) != 0);
     ArmSeam(g_gpp, (want & kPlayerPawn) != 0);
+    ArmSeam(g_gpcm, (want & kPlayerCamera) != 0);
 }
 
 }  // namespace
@@ -224,16 +233,20 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (!OnHost()) return;  // a client never records a served robot
     PrimeMain();
-    if ((g_gpc.installed || g_gpc.refused) && (g_gpp.installed || g_gpp.refused)) return;
+    if ((g_gpc.installed || g_gpc.refused) && (g_gpp.installed || g_gpp.refused) &&
+        (g_gpcm.installed || g_gpcm.refused))
+        return;
     void* statics = R::FindClass(P::name::GameplayStaticsClass);
     if (!statics) return;  // the engine class resolves at boot; asked again next call
     InstallSeam(g_gpc);
     InstallSeam(g_gpp);
+    InstallSeam(g_gpcm);
 }
 
 bool SeamsReady(uint8_t seams) {
     if ((seams & kPlayerCharacter) && !g_gpc.installed) return false;
     if ((seams & kPlayerPawn) && !g_gpp.installed) return false;
+    if ((seams & kPlayerCamera) && !g_gpcm.installed) return false;
     if ((seams & kMainPlayer) && (!g_mainPrimed || MainDead())) return false;
     return true;
 }
@@ -264,7 +277,7 @@ uint8_t ServedSlot(void* robot) {
 }
 
 void Tick() {
-    if (g_records.empty() && !g_mainWatched && !g_gpc.armed && !g_gpp.armed) return;
+    if (g_records.empty() && !g_mainWatched && !g_gpc.armed && !g_gpp.armed && !g_gpcm.armed) return;
     for (auto it = g_records.begin(); it != g_records.end();) {
         if (!R::IsLiveByIndex(it->first, it->second.idx)) it = g_records.erase(it);
         else ++it;

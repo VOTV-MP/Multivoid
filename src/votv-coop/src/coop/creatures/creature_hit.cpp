@@ -20,7 +20,7 @@ bool IsCreature(void* actor) {
     const EL::ElementId eid = reg.EidForActor(actor);
     if (eid == EL::kInvalidId) return false;
     const EL::Element* el = reg.Get(eid);
-    return el && el->GetType() == EL::ElementType::Npc;
+    return el && coop::npc_mirror_brain::CarriesFamily(*el);  // an Npc, or a family's own prop
 }
 
 bool IsDelivered(void* actor) {

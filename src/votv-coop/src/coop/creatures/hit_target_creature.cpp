@@ -3,8 +3,10 @@
 #include "coop/creatures/hit_target_creature.h"
 
 #include "coop/creatures/creature_show_host.h"  // ScopedSwing
+#include "coop/creatures/family_prop.h"         // HostActorOf
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/dev/erie_red.h"
+#include "coop/dev/murderfur_red.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -71,10 +73,15 @@ bool PassedByRed(void* creature) {
     return erie && R::IsDescendantOfAny(R::ClassOf(creature), &erie, 1);
 }
 
-// The creature the intent names: a live host Npc element of a parked family, else null.
+// The creature the intent names: a live host Npc element of a parked family or a parked family's own prop, else null.
 void* CreatureOf(uint32_t eid) {
-    void* actor = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Npc);
-    return actor && coop::npc_mirror_brain::IsParkedClass(R::ClassOf(actor)) ? actor : nullptr;
+    const auto id = static_cast<EL::ElementId>(eid);
+    void* actor = EL::LiveActorOfType(id, EL::ElementType::Npc);
+    if (!actor) {
+        if (coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Claim)) return nullptr;  // [dev] red claim
+        return coop::family_prop::HostActorOf(id);
+    }
+    return coop::npc_mirror_brain::IsParkedClass(R::ClassOf(actor)) ? actor : nullptr;
 }
 
 }  // namespace

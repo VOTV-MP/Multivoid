@@ -1,10 +1,13 @@
 // coop/world/creature_event_relay_host.cpp -- the host's half of coop/world/creature_event_relay.h: each enrolled
-// creature's net count of setEvent(true) calls, sent whole to every client on every change, at the creature's
-// enrolment after its own `true`, and at a joiner's world-ready; a creature that ends still holding a count sends 0.
+// creature's (an Npc's, or a family prop's) net count of setEvent(true) calls, sent whole to every client on every
+// change, at the creature's enrolment after its own `true`, and at a joiner's world-ready; a creature that ends still
+// holding a count sends 0.
 
 #include "coop/world/creature_event_relay.h"
 #include "creature_event_relay_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/creatures/npc_mirror_brain.h"  // CarriesFamily
+#include "coop/dev/murderfur_red.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -46,9 +49,17 @@ HostEntry* Find(EL::ElementId eid) {
     return &it->second;
 }
 
+// [dev] murderfur_red=event: a creature on the prop lanes (the murder kerfur) holds no count.
+bool HeldByRed(EL::ElementId eid) {
+    if (!coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Event)) return false;
+    const EL::Element* const el = EL::Registry::Get().Get(eid);
+    return el && el->GetType() == EL::ElementType::Prop;
+}
+
 // Record `count` for `eid` (clamped to the cap, a creature already at it held there); false when the table is
 // full for a new creature.
 bool Record(EL::ElementId eid, int count) {
+    if (HeldByRed(eid)) return false;
     HostEntry* e = Find(eid);
     if (!e) {
         if (g_host.size() >= kMaxEntries) {
@@ -101,7 +112,7 @@ EL::ElementId NpcEidOf(void* actor, bool mirror) {
     EL::Registry& reg = EL::Registry::Get();
     const EL::ElementId eid = reg.EidForActor(actor);
     const EL::Element* e = eid == EL::kInvalidId ? nullptr : reg.Get(eid);
-    return (e && e->GetType() == EL::ElementType::Npc && e->IsMirror() == mirror) ? eid : EL::kInvalidId;
+    return (e && e->IsMirror() == mirror && coop::npc_mirror_brain::CarriesFamily(*e)) ? eid : EL::kInvalidId;
 }
 
 bool CopiesInRegistry(void* actor, int& copies) {
@@ -190,7 +201,7 @@ void HostSendJoinSnapshot(coop::net::Session* session, int slot) {
     for (auto it = g_host.begin(); it != g_host.end();) {
         const auto kv = *it;  // a copy, so the erase and the advance leave it valid
         const EL::Element* el = reg.Get(kv.first);
-        if (!el || el->GetType() != EL::ElementType::Npc) {  // its creature is gone from the registry
+        if (!el || !coop::npc_mirror_brain::CarriesFamily(*el)) {  // its creature is gone from the registry
             // The seam's end may not have drained yet and then finds no entry, so the zero is sent here: a client
             // entry that never bound keeps its target otherwise.
             it = g_host.erase(it);

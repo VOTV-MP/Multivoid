@@ -29,6 +29,7 @@ UE_FACT_FN(kRowAudioSetSound, "creature_show_host", L"AudioComponent", L"SetSoun
 UE_FACT_FN(kRowAudioStop, "creature_show_host", L"AudioComponent", L"Stop", Declared);
 UE_FACT_FN(kRowActivate, "creature_show_host", L"ActorComponent", L"Activate", Declared);
 UE_FACT_FN(kRowDeactivate, "creature_show_host", L"ActorComponent", L"Deactivate", Declared);
+UE_FACT_FN(kRowSetActive, "creature_show_host", L"ActorComponent", L"SetActive", Declared);
 
 struct Native {
     const ue_wrap::facts::Function* row;
@@ -54,6 +55,8 @@ const Native kNative[kVerbs] = {
     {&kRowActivate, {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                      L"bReset"}},
     {&kRowDeactivate, {}},
+    {&kRowSetActive, {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                      L"bReset", nullptr, nullptr, L"bNewActive"}},
 };
 
 struct Installed {
@@ -71,9 +74,9 @@ sg::Verdict Pre(void* context, void* sourceObject, const uint8_t* parms) {
     if (sg::ChainBits() & g_shownBit) g_on(V, context, sourceObject, parms);
     return sg::Verdict::Run;
 }
-constexpr H::PreNativeCallback kPre[kVerbs] = {&Pre<0>, &Pre<1>, &Pre<2>, &Pre<3>, &Pre<4>,
-                                               &Pre<5>, &Pre<6>, &Pre<7>, &Pre<8>, &Pre<9>, &Pre<10>, &Pre<11>};
-static_assert(kVerbs == 12, "kPre holds a callback for every verb");
+constexpr H::PreNativeCallback kPre[kVerbs] = {&Pre<0>, &Pre<1>, &Pre<2>, &Pre<3>, &Pre<4>, &Pre<5>,  &Pre<6>,
+                                               &Pre<7>, &Pre<8>, &Pre<9>, &Pre<10>, &Pre<11>, &Pre<12>};
+static_assert(kVerbs == 13, "kPre holds a callback for every verb");
 
 }  // namespace
 

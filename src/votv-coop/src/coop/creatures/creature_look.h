@@ -22,8 +22,14 @@ bool Read(void* creature, const coop::npc_mirror_brain::Look& look, const coop::
 bool Write(void* mirror, uint32_t eid, const coop::npc_mirror_brain::Family& family,
            const coop::npc_mirror_brain::Look& look, int32_t value, void* asset);
 
-// Whether two values of a look of `kind` tell a guest the same: a timeline's, by running or not; another's, by value.
+// Whether two values of a look of `kind` tell a guest the same: a timeline's, by running or not; a pitch's,
+// within a tenth; another's, by value.
 bool Same(coop::npc_mirror_brain::Look::Kind kind, int32_t a, int32_t b);
+
+// The number an Aim look carries for a relative turn, in degrees, and back: two degrees off at most, pitch held inside
+// -90..90.
+int32_t AimValue(float pitch, float yaw);
+void AimTurn(int32_t value, float& pitch, float& yaw);
 
 // A timeline look that waited `waitedMs` for its copy: where the host's has come to, or -1 (at rest, at the end) from
 // `lengthMs` on; a resting one stays. A length of 0 is not known and ends nothing.

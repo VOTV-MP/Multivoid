@@ -26,6 +26,7 @@
 #include "coop/creatures/creature_show_copy.h"
 #include "coop/creatures/creature_show_wire.h"
 #include "coop/creatures/kerfur_command_wire.h"
+#include "coop/creatures/murderfur_target.h"
 #include "coop/creatures/walker_target_rule.h"
 #include "coop/element/intent_authority.h"
 #include "coop/element/portable_identity.h"
@@ -141,6 +142,8 @@ void RunAll() {
     coop::chat_rate::RunChatRateSelftest();
     // And the walker's target rule (keep, lose, acquire, fall back): no honest run reads the players with another one nearer.
     coop::walker_target::RunSelftest();
+    // And the murder kerfur's (keep by its own count of unseen looks, acquire, nobody): a run gives it no chosen looks.
+    coop::murderfur_target::RunSelftest();
     // And the commands' line splitter, target resolver, registry and dispatcher: a resolver that
     // picks the wrong player kicks the wrong player, and a wrong pick reads as working until then.
     coop::commands::RunSelftest();

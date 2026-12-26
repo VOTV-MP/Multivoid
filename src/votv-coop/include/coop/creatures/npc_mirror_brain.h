@@ -6,19 +6,23 @@
 //   - FAMILIES (by class name, IsParkedClass; rows in npc_mirror_families.cpp): the zombie, the fossilhound, the eight
 //     coloured wisps (only what a viewer sees runs), the Geom Octa (only its twelve decisions refused, relayed by
 //     coop/creatures/geom_octa_sync), the Krampus, the Duende, the goreSlither, the antibreather, the following Ariral,
-//     each with every class below it, and the night eyes' copies (coop/creatures/owner_entity_sync); others keep hits.
+//     each with every class below it, the night eyes' copies (coop/creatures/owner_entity_sync) and the murder kerfur,
+//     a prop that keeps its Prop element (coop/creatures/family_prop); others keep hits.
 //   - THE MARK: set when a mirror is born, or when a client's own save-loaded twin is bound; a client's own creature
-//     is never marked and runs whole. It is the actor's slot and the slot's serial, true only while the slot holds
-//     that serial, so a recycled address is never a mirror and a mark nothing removed matches nothing.
+//     is never marked and runs whole. It is the actor's slot and serial, so a recycled address is never a mirror.
 //   - THE WATCHES: a script-gate name watch per class that owns an event graph, before the body and after it.
-//   - THE END: the death seam's end of an Npc mirror removes its mark after the engine's own end, so the mirror's
-//     ReceiveDestroyed is still refused. An eye's copy is no Npc element: its lane removes the mark. Game thread.
+//   - THE END: the death seam's end of an Npc mirror removes its mark after the engine's own, so ReceiveDestroyed is
+//     still refused; an eye's copy's lane and family_prop remove theirs (no Npc element). Game thread.
 
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+
+namespace coop::element {
+class Element;
+}  // namespace coop::element
 
 namespace coop::npc_mirror_brain {
 
@@ -51,6 +55,10 @@ bool MarkStands(int32_t index, int32_t serial);
 // Is `cls`, or a class above it, one of the parked families? Walks the class chain against the families' class
 // names, by FName index. Game thread.
 bool IsParkedClass(void* cls);
+
+// Is `el` an element of a creature: an Npc, or a Prop whose class has a parked row (a family on the prop lanes)? A
+// prop's actor is read while its slot still names it, so a dying one still answers. Game thread.
+bool CarriesFamily(const coop::element::Element& el);
 
 // A mirror of any family has been begun and not finished (or a twin is being bound): mark it when its class is
 // parked, and say, once per class, when a watch its BeginPlay passes through is not live. The families' class names

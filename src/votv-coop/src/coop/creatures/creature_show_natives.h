@@ -12,12 +12,12 @@ namespace coop::creature_show_natives {
 // kEmitterOn's is its caller, and the parameter is the component it hangs on.
 enum Verb : int {
     kPlayAt, kSpawnSoundAt, kEmitterAt, kMontage, kSoundOn, kEmitterOn, kPlayFlat, kAudioPlay, kAudioSetSound,
-    kAudioStop, kActivate, kDeactivate, kVerbs
+    kAudioStop, kActivate, kDeactivate, kSetActive, kVerbs
 };
 
 enum Param : int {
     kOwner, kAsset, kPlace, kTurn, kScale, kVolume, kPitch, kAtten, kPosition, kSection, kReset, kRule, kSocket,
-    kParams
+    kNewActive, kParams
 };
 
 // A call of `verb`: `context` is the object it runs on, `caller` the object whose code made it.

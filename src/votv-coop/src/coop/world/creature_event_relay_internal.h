@@ -32,16 +32,20 @@ extern void* g_applyingCtx;
 // Does `actor`'s class chain name one of the four per-viewer classes? Game thread.
 bool IsPerViewer(void* actor);
 
-// lib_C::setEvent(active, false, ctx) by reflection on the library's default object, with g_applyingCtx = ctx
+// Does `actor`'s own setEvent silence the event's ambient track (deactivateAmbientTrack)? Game thread.
+bool SilencesEventTrack(void* actor);
+
+// lib_C::setEvent(active, silencesTrack, ctx) by reflection on the library's default object, with g_applyingCtx = ctx
 // around it. A `false` at a read count of 0 is skipped with a WARN. True when the call ran or was skipped, false
 // when it could not be made. Game thread.
-bool Call(bool active, void* ctx);
+bool Call(bool active, void* ctx, bool silencesTrack);
 
 // True once setEvent, the event registry and the library's default object resolve: everything Call needs.
 bool Ready();
 
 // ---- creature_event_relay_host.cpp -----------------------------------------------------------
-// The eid when the registry names `actor` an Npc element, a mirror or not as asked; kInvalidId otherwise.
+// The eid when the registry names `actor` a creature's element (an Npc's, or a family prop's), a mirror or not as
+// asked; kInvalidId otherwise.
 coop::element::ElementId NpcEidOf(void* actor, bool mirror);
 
 // How many copies of `actor` the game's own event registry holds; false when it cannot be read.
@@ -57,7 +61,8 @@ void HostOnDisconnect();
 // True when the call is the mirror's own and must not run.
 bool ClientPre(void* ctx, bool active);
 void ClientOnReliable(const coop::net::CreatureEventActivePayload& payload);
-void ClientOnMirrorBound(coop::element::ElementId eid, void* actor);
+// True when the relay holds the mirror's count from here on, or did already.
+bool ClientOnMirrorBound(coop::element::ElementId eid, void* actor);
 void ClientOnNpcEnd(const coop::element::death_seam::Death& death);
 void ClientOnDisconnect();
 int  ClientTargetFor(coop::element::ElementId eid);

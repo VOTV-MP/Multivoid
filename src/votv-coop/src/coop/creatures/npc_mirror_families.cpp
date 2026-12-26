@@ -23,6 +23,9 @@
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/actors/wisp.h"
 #include "ue_wrap/actors/zombie.h"
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -31,6 +34,7 @@
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_timeline.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/world_singleton.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -76,6 +80,17 @@ UE_FACT_FN(kRowPigBeater, "npc_mirror_brain", L"npc_ariral_pigBeater_C", L"Execu
 UE_FACT_FN(kRowSlapper, "npc_mirror_brain", L"arirSlapper_C", L"ExecuteUbergraph_arirSlapper", Declared);
 UE_FACT_FN(kRowGunStealer, "npc_mirror_brain", L"npc_arirGunStealer_C", L"ExecuteUbergraph_npc_arirGunStealer",
            Declared);
+UE_FACT_FN(kRowMurderfur, "npc_mirror_brain", L"murderKerfur_C", L"ExecuteUbergraph_murderKerfur", Declared);
+
+// murderKerfur_C, the murder kerfur, a prop. Refused with the rest: BeginPlay (its pawn, timers and pathfinding), the
+// tick, the climb out, the attack, the stun, the overlaps and every timer's body.
+constexpr int32_t kMurderfur[] = {
+    // The updates of the spike's three timelines, and of the theme's and the light's: each only writes what its
+    // timeline plays.
+    26112, 30512, 30527, 10965, 6707,
+    // ReceiveDestroyed: it gives back the event a twin's own BeginPlay counted, unless the relay took it back.
+    24264,
+};
 
 // npc_zombie_C
 constexpr int32_t kZombie[] = {
@@ -352,6 +367,41 @@ constexpr Look kErieLooks[] = {
 };
 constexpr const wchar_t* kErieAnimClass = L"erieLive_Skeleton_AnimBlueprint_C";
 
+// The murder kerfur's three shapes, by `stage`, worn by the component `murderfur_st1`; the game's updStage sets them.
+constexpr const wchar_t* kMurderfurShapes[] = {
+    L"/Game/meshes/murderfur/murderfur_st1.murderfur_st1",
+    L"/Game/meshes/murderfur/murderfur_st2.murderfur_st2",
+    L"/Game/meshes/murderfur/murderfur_st3.murderfur_st3",
+};
+
+void ShownStage(void* actor, int32_t stage) {
+    if (stage < 0 || stage >= static_cast<int32_t>(std::size(kMurderfurShapes))) return;
+    void* const mesh = ue_wrap::asset_load::LoadObjectByPath(kMurderfurShapes[stage]);
+    if (!mesh || !ue_wrap::engine::SetStaticMesh(ue_wrap::creature_body::ComponentOf(actor, L"murderfur_st1"), mesh))
+        UE_LOGW("npc_mirror_brain: the murder kerfur copy did not take the shape of stage %d", stage);
+}
+
+// The light of its last shape, lit once and kept.
+void ShownLight(void* actor, int32_t lit) {
+    if (lit)
+        ue_wrap::engine::SetComponentVisible(ue_wrap::creature_body::ComponentOf(actor, L"PointLight"), true, false);
+}
+
+// What a viewer of the murder kerfur sees that its graph would have written: its shape, where its spike points and how
+// far each shape's spike has run, the light, the theme's fade and the wheel's roll.
+constexpr Look kMurderfurLooks[] = {
+    {Look::Where::Actor, L"stage", Look::Kind::Int, 0, 2, nullptr, coop::creature_show_table::AssetKind::None,
+     &ShownStage},
+    {Look::Where::Actor, L"Arrow", Look::Kind::Aim, 0, kAimMax, nullptr},
+    {Look::Where::Actor, L"a", Look::Kind::Timeline, -1, kTimelineMaxMs, nullptr},
+    {Look::Where::Actor, L"Timeline_0", Look::Kind::Timeline, -1, kTimelineMaxMs, nullptr},
+    {Look::Where::Actor, L"Timeline_1", Look::Kind::Timeline, -1, kTimelineMaxMs, nullptr},
+    {Look::Where::Actor, L"light", Look::Kind::Fade, 0, 1, nullptr, coop::creature_show_table::AssetKind::None,
+     &ShownLight},
+    {Look::Where::Actor, L"mus", Look::Kind::Fade, 0, 1, nullptr},
+    {Look::Where::Actor, L"roll", Look::Kind::Pitch, 5, 15, nullptr},
+};
+
 // Where each BeginPlay hangs its mesh; the rules are KeepRelative but for the antibreather's location and scale,
 // which are KeepWorld.
 constexpr MeshParent kHoundMesh{L"SpringArm"};
@@ -389,6 +439,31 @@ bool SetUpErie(void* actor, bool) {
     const bool turned = ue_wrap::creature_body::TurnMeshWithActor(actor);
     void* const food = ue_wrap::creature_body::ComponentOf(actor, L"cheesecube");
     return food && ue_wrap::engine::SetComponentVisible(food, false, false) && turned;
+}
+
+// The gamemode's list of every prop, which a prop's BeginPlay joins; -1 when it does not read.
+int32_t AllPropsCount() {
+    void* const gamemode = ue_wrap::world_singleton::Gamemode();
+    return gamemode ? ue_wrap::field_io::ArrayPropertyNum(gamemode, L"allProps") : -1;
+}
+
+// The murder kerfur is a prop. A spawned copy's own BeginPlay is refused whole, so its parent's, the prop's, is run for
+// it. A twin the client's save loaded ran its own: its theme, voice and roll are stopped, and `spikeMoved` is written
+// true.
+bool SetUpMurderfur(void* actor, bool adopted) {
+    if (!adopted) {
+        const int32_t before = AllPropsCount();
+        const bool ran = ue_wrap::creature_body::RunParentBeginPlay(actor);
+        UE_LOGI("npc_mirror_brain: murder kerfur copy, prop BeginPlay ran=%d, allProps %d -> %d", ran ? 1 : 0, before,
+                AllPropsCount());
+        return ran;
+    }
+    bool ran = true;
+    for (const wchar_t* sound : {L"murderfurThemePlaceholder", L"murderfurVoice_cue", L"roll"}) {
+        void* const audio = ue_wrap::creature_body::ComponentOf(actor, sound);
+        ran = audio && ue_wrap::component_calls::SetActive(audio, false, false) && ran;
+    }
+    return ue_wrap::field_io::WriteBoolProperty(actor, L"spikeMoved", true) && ran;
 }
 
 // wisp_b's BeginPlay, refused on a mirror, leaves the body dark until it lands. An adopted twin ran its own, and
@@ -499,6 +574,8 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_ArirSlapper, &kRowSlapper, nullptr, 0, nullptr, 0, &SetUpArirFollower, true, nullptr},
     {P::name::NpcClass_ArirGunStealer, &kRowGunStealer, kArirGunStealer, std::size(kArirGunStealer), nullptr, 0,
      &SetUpGunStealer, true, nullptr},
+    {P::name::PropClass_MurderKerfur, &kRowMurderfur, kMurderfur, std::size(kMurderfur), nullptr, 0, &SetUpMurderfur,
+     false, nullptr, false, kMurderfurLooks, std::size(kMurderfurLooks)},
 };
 static_assert(std::size(kFamilies) == kFamilyCount);
 

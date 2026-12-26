@@ -301,10 +301,12 @@ bool SetMainPlayerCanRagdoll(void* mainPlayer, bool allowed);
 bool ReadMainPlayerCanRagdoll(void* mainPlayer, bool& allowed);
 
 // AmainPlayer_C::"Add Player Damage" on a possessed pawn: it runs through that pawn's armour BP and
-// drops saveSlot.health; early-outs on a puppet. Its callers are the death test and the burn drill; the
-// delivery of a creature's hit is coop/player/player_hit. `blood` is not cosmetic: it gates the bloodLoss effect
-// (@2784), so a hit without it produces a death the game never produces. Game thread.
-bool InvokeAddPlayerDamage(void* mainPlayer, float damage, bool blood = false);
+// drops saveSlot.health; early-outs on a puppet. Its callers are drills, the death test and the delivery of a
+// creature's hit made by this verb (coop/player/player_hit), which passes the hit's place and its maker. `blood` is not
+// cosmetic: it gates the bloodLoss effect (@2784), so a hit without it produces a death the game never produces. Game
+// thread.
+bool InvokeAddPlayerDamage(void* mainPlayer, float damage, bool blood = false,
+                           const FVector& damageLocation = FVector{}, void* source = nullptr);
 
 
 // Fire the player's `input_mouseXY` dispatcher with (x, y): the multicast the player's own tick broadcasts
