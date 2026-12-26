@@ -105,8 +105,8 @@ public:
     void SetNoiseSuppression(bool on) { suppress_.store(on, std::memory_order_relaxed); }
     // The server rule voice.radio_reach_all: off, the radio key opens the voice and no frame is marked radio.
     void SetRadioReaches(bool all) { radioReaches_.store(all, std::memory_order_relaxed); }
-    // A walkie-talkie is on the air (coop/voice/walkie): the microphone opens by its level with no key, in push-to-talk too, and
-    // all it sends is marked radio.
+    // A walkie-talkie is on the air (coop/voice/walkie): all the microphone sends is marked radio. What opens it stays the talk
+    // mode's: any talk key in push-to-talk, the level in activation.
     void SetOnAir(bool on) { onAir_.store(on, std::memory_order_relaxed); }
     bool RadioReaches() const { return radioReaches_.load(std::memory_order_relaxed); }
     bool  ActivationMode() const { return cfg_.activationMode; }

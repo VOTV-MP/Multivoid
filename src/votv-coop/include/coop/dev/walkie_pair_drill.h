@@ -1,9 +1,9 @@
 // coop/dev/walkie_pair_drill.h -- [dev] a walkie-talkie between two players (walkie_pair_drill=on|red|red_range on both peers;
-// voice.test_tone=1 and voice.mode=ptt, no key held).
+// voice.test_tone=1 and voice.mode=ptt).
 //
 //   HOST   -- takes a walkie-talkie, switched on, and speaks: the test tone. It closes world.backrooms,
-//             and leaves it so. Nothing holds a key, so a frame of it that arrives at all says the walkie-talkie opened the
-//             microphone.
+//             and leaves it so. For two seconds on the air it holds no key and must send nothing, or it says FAIL; then it
+//             holds the talk key.
 //   CLIENT -- judges how it hears the host, by the mode of each frame: from afar, where the client starts, a plain voice
 //             with no walkie-talkie, the radio with one, a plain voice with it switched off; then put halfway to the fence and past it,
 //             the radio with half and with all of its signal lost; put beside the host, a plain voice. It says PASS.

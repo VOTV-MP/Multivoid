@@ -303,16 +303,15 @@ void Capture::ProcessFrame(const int16_t* mic, TestFrame* record) {
     // voice_radio_hold: in push-to-talk the key counts as held; in activation it only marks the frames activation already opened as
     // radio, and never opens the voice itself.
     const bool onAir = onAir_.load(std::memory_order_relaxed);
-    const bool byLevel = cfg_.activationMode || onAir;
     const bool radioOpens = radioKey || (cfg_.radioHold && !cfg_.activationMode);
     // With the rule off the key still opens the voice, and what it sends is a normal voice (a whisper with the whisper key held).
     const bool radioMarks = (RadioReaches() || cfg_.radioRuleIgnored) && (radioKey || cfg_.radioHold || onAir);
     bool wantActive = false;
     if (!muted_.load(std::memory_order_relaxed) && foreground) {
-        if (byLevel) {
+        if (cfg_.activationMode) {
             // While it is open, the level alone holds it: a word's quiet end is not much of a voice to the network.
             const bool voice = voiceLikely >= kVoiceLikely || releaseCountdown_ > 0;
-            wantActive = (voice && db >= thresholdDb_.load(std::memory_order_relaxed)) || keys.ptt || whisperHeld || radioOpens || burstLeft > 0;
+            wantActive = (voice && db >= thresholdDb_.load(std::memory_order_relaxed)) || whisperHeld || radioOpens || burstLeft > 0;
         } else {
             wantActive = keys.ptt || whisperHeld || radioOpens || burstLeft > 0;
         }
@@ -321,7 +320,7 @@ void Capture::ProcessFrame(const int16_t* mic, TestFrame* record) {
     // microphone taking the voice back from it ends the radio's burst.
     if (wantActive) radioBurst_ = radioMarks;
     if (wantActive) {
-        releaseCountdown_ = byLevel ? kVoiceDeactivationFrames : kPttReleaseFrames;
+        releaseCountdown_ = cfg_.activationMode ? kVoiceDeactivationFrames : kPttReleaseFrames;
     } else if (releaseCountdown_ > 0) {
         --releaseCountdown_;
     }

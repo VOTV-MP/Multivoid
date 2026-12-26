@@ -65,6 +65,7 @@ private:
     int   weatherIn_ = 0;                    // samples until Weather looks again
     float voiceGain_ = 1.f, static_ = 1.f, floor_ = 0.1f;
     uint32_t dropOdds_ = 1u;
+    uint32_t crackleMask_ = 0xFFFu;          // a crackle about once in so many samples and one
 };
 
 }  // namespace coop::voice

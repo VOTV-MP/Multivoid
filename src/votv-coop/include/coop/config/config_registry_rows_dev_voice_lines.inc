@@ -21,7 +21,7 @@ CFG_ENUM(walkie_battery_drill, "walkie_battery_drill", "dev", "off", "off|on|red
 CFG_ENUM(walkie_away_drill, "walkie_away_drill", "dev", "off", "off|on|red|pair|pair_red|red_profile", "VOTVCOOP_WALKIE_AWAY_DRILL",
     "Drill (`rig: VERDICT walkie-away PASS|FAIL|INVALID`, coop/dev/walkie_away_drill). on (a host alone): walkie-talkies stay out of a "
     "nightmare and come back as they were. red: they are not taken out, so the dream's step must FAIL. pair (BOTH peers; voice.test_tone=1 "
-    "and voice.mode=ptt): the client goes to another map, dies there, and has a nightmare; both judge what the radio carries. pair_red: "
+    "and voice.mode=activation): the client goes to another map, dies there, and has a nightmare; both judge what the radio carries. pair_red: "
     "another map costs nothing, so its steps must FAIL. red_profile (BOTH peers): the client's profile leaves out what stayed behind, so "
     "the host must FAIL (`walkie-away-host`).")
 CFG_ENUM(signal_module_drill, "signal_module_drill", "dev", "off", "off|on|red|pair|pair_red|join", "VOTVCOOP_SIGNAL_MODULE_DRILL",
@@ -31,6 +31,6 @@ CFG_ENUM(signal_module_drill, "signal_module_drill", "dev", "off", "off|on|red|p
     "pair_red: the host never hangs it, so the client must FAIL.")
 CFG_ENUM(walkie_pair_drill, "walkie_pair_drill", "dev", "off", "off|on|red|red_range", "VOTVCOOP_WALKIE_PAIR_DRILL",
     "Drill (BOTH peers, coop/dev/walkie_pair_drill.h; voice.test_tone=1 and voice.mode=ptt): the host speaks through a walkie-talkie "
-    "with no key held, and the client judges how it hears that from afar with no walkie-talkie, with one, with it off and on again, "
+    "and sends nothing until it holds the talk key, then the client judges how it hears that from afar with no walkie-talkie, with one, with it off and on again, "
     "then halfway to the map's fence, past it, and beside the host; `rig: VERDICT walkie-pair PASS|FAIL|INVALID` from the client. "
     "red: the client hears every radio whatever it carries, so the first leg must FAIL. red_range: distance costs nothing, so the halfway leg must FAIL.")

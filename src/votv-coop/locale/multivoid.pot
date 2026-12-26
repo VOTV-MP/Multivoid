@@ -2908,7 +2908,7 @@ msgid ""
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. Your voice then goes on the air with no key to hold. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
 msgstr ""
 
 #: src/coop/comms/chat_words.cpp
@@ -3778,7 +3778,7 @@ msgstr ""
 
 #: src/coop/items/walkie_rows.cpp
 msgid ""
-"Switched on: everyone who has one switched on hears you, with no key to hold.\n"
+"Switched on: everyone who has one switched on hears you: in Push to talk while you hold the key, in Open mic whenever you speak.\n"
 "It works while the radio tower does, on one battery or accumulator, which lasts for days.\n"
 "\n"
 "RMB in the hand to switch it off, LMB to take the battery out."

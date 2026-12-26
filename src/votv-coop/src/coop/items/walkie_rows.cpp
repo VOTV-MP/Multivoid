@@ -32,7 +32,7 @@ struct Row {
 };
 constexpr const char* kOnTitle = L10N_MARK("Walkie-talkie");
 constexpr const char* kOnAbout =
-    L10N_MARK("Switched on: everyone who has one switched on hears you, with no key to hold.\n"
+    L10N_MARK("Switched on: everyone who has one switched on hears you: in Push to talk while you hold the key, in Open mic whenever you speak.\n"
               "It works while the radio tower does, on one battery or accumulator, which lasts for days.\n\n"
               "RMB in the hand to switch it off, LMB to take the battery out.");
 constexpr const char* kOffTitle = L10N_MARK("Walkie-talkie (off)");

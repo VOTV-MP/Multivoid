@@ -170,8 +170,8 @@ marked as radio while the server rule `voice.radio_reach_all` is on, as it is by
 or `/set voice.radio_reach_all 0`). Every other player hears it at any distance (but not to or from the backrooms) and from no side, at the volume of the master and
 per-player settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): a band-pass of 350 Hz to 3.2 kHz,
 heavy compression (6:1 over -24 dB) and a light saturation, a slight pitch warble, pink noise and a rare crackle under
-it (about -34 dB, some 15 dB under a voice) whose gate closes in a silence, a short burst of static as a transmission starts and, about once in
-six seconds of voice, a signal drop of 40 to 120 ms under a louder burst. A speaker is heard either by radio or by
+it (about -30 dB, some 11 dB under a voice) whose gate closes in a silence, a short burst of static as a transmission starts and, about once in
+three seconds of voice, a signal drop of 40 to 120 ms under a louder burst. A speaker is heard either by radio or by
 proximity, never both at once: the newest frame's flag decides. Each other player heard over the radio right now has
 a line `name (radio)` in the lower left corner of the screen, above the vitals (`ui/voice_lines`), and the radio
 speaker's own last line reads `You (radio)`. Push-to-talk and whisper are untouched by it. On the engine path (`voice.through_game` on) a radio voice is a talk spurt of its own mode, fixed by its first
@@ -215,8 +215,8 @@ another level (`radio_away`); for the host `[?]`.
 
 While the server rule `voice.radio_walkie` is on, as it is by default, the radio needs two things in the world
 (`coop/voice/walkie`): a walkie-talkie switched on, in the hand or the inventory, with a charge in its battery, and a radio tower that is neither broken nor
-stolen. With both the player is on the air: the microphone opens by its level with no key, whatever `voice.mode` says, and all of it
-goes over the radio until the walkie-talkie is switched off or the microphone muted. Without either, the radio key carries as a
+stolen. With both the player is on the air: the microphone opens as `voice.mode` says, by any held talk key in push-to-talk and by its
+level in activation, and all of it goes over the radio until the walkie-talkie is switched off or the microphone muted. Without either, the radio key carries as a
 normal voice, and another's radio is heard only as the voice it also is, near by. A speaker within 10 m is heard as that voice even
 with both, so two who stand together do not talk through static (`voice_playback`, `HeardFlags`); and a jam takes the radio mark off
 a frame and drops none, so an event silences the air and not the people beside you. A press of the key says which is missing, and a tower that breaks or is repaired is told to whoever has a walkie-talkie on.
@@ -227,7 +227,7 @@ relay clears the radio mark of every frame while it is down. `coop/dev/walkie_dr
 While that rule is on, the way to the tower costs signal (`coop/voice/radio_signal`): nothing at the tower, all of it at the map's
 fence whichever way it is walked to, by the part of the way to the fence on that side a player has covered. A listener's game takes the
 worse of its own player's loss and the speaker's, from the places it has for both, so no message carries it. With the loss the static
-grows, the signal drops come oftener and last longer, and from about halfway out the voice sinks and sways; at the fence and past it
+grows, the crackle and the signal drops come oftener, and from about a third of the way out the voice sinks and sways, level with the static past halfway; at the fence and past it
 only the static is left, and so it is in the backrooms (`coop/voice/radio_fx`; the selftest reads a tone against the static at four places). Where nine tenths are
 lost a speaker within 30 m, not 10, is heard by the ear. A player on the air is told once when they get past the reach. The tower and
 the fence are read from the world (`ue_wrap/devices/radio_tower`, `ue_wrap/world/border_fence`); a world without either has only

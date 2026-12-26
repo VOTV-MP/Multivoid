@@ -2956,8 +2956,8 @@ msgstr ""
 "Выкл.: найти её смогут только друзья, у которых есть ваш код для входа. Но чтобы код работал, в список серверов всё равно передаются ваш IP-адрес, название и версия игры и число играющих (но не то, кто играет). Если «Мастер-сервер и relay» выключены, в список серверов не передаётся ничего, но тогда нет и кода."
 
 #: include/coop/config/config_registry_rows.inc
-msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. Your voice then goes on the air with no key to hold. The shop sells walkie-talkies. Off: the radio key works for everyone."
-msgstr "Включено: радио работает только с включённой рацией и только пока работает радиовышка. Ваш голос тогда идёт в эфир сам, без клавиши. Рации продаются в магазине. Выключено: клавиша радио работает у всех."
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr "Включено: радио работает только с включённой рацией и только пока работает радиовышка. Всё, что вы говорите, по клавише или с открытым микрофоном, тогда идёт в эфир. Рации продаются в магазине. Выключено: клавиша радио работает у всех."
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -3832,12 +3832,12 @@ msgstr ""
 
 #: src/coop/items/walkie_rows.cpp
 msgid ""
-"Switched on: everyone who has one switched on hears you, with no key to hold.\n"
+"Switched on: everyone who has one switched on hears you: in Push to talk while you hold the key, in Open mic whenever you speak.\n"
 "It works while the radio tower does, on one battery or accumulator, which lasts for days.\n"
 "\n"
 "RMB in the hand to switch it off, LMB to take the battery out."
 msgstr ""
-"Включена: вас слышат все, у кого рация включена, никакую клавишу держать не нужно.\n"
+"Включена: вас слышат все, у кого рация включена. В режиме «Нажми и говори» держите клавишу, в режиме «Открытый микрофон» просто говорите.\n"
 "Работает, пока работает радиовышка, от одной батарейки или аккумулятора, которых хватает на несколько дней.\n"
 "\n"
 "ПКМ в руке, чтобы выключить, ЛКМ, чтобы вынуть батарейку."

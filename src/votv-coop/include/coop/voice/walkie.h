@@ -1,6 +1,7 @@
 // coop/voice/walkie.h -- what the radio needs in the world while the server rule voice.radio_walkie is on: a walkie-talkie
 // switched on, in the hand or the inventory, with a charge in its battery (coop/items/walkie_item), and a radio tower that stands and is not broken. With both,
-// this player is on the air: what the microphone hears goes over the radio with no key, until the walkie-talkie is switched off.
+// this player is on the air: all the microphone sends goes over the radio until the walkie-talkie is switched off. The talk mode
+// (voice.mode) opens the microphone as ever: a held key in push-to-talk, the level in activation.
 // Without either, the radio key carries as a normal voice, and another's radio is heard only as the voice it also is, near by.
 // Each player's own game judges its own walkie-talkie; the tower is the host's, whose relay takes the mark off every frame while
 // it is down (coop/net/radio_relay), and every peer's copy of it (coop/world/fuse_tower_ops) keeps its own radio quiet the

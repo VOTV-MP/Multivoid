@@ -35,9 +35,11 @@ constexpr const char*  kTag = "walkie-pair";
 constexpr double       kApartCm = 1500.0;       // past where a speaker counts as beside the listener
 constexpr float        kOverGroundCm = 25000.0f;
 constexpr unsigned     kFrames = 50;            // a second of the host's voice judges a leg
+constexpr int          kHeldFrames = 50 * 600;  // the key the host then holds: ten minutes
+constexpr ULONGLONG    kSilentMs = 2000;        // on the air with no key held, the host must send nothing for this long
 constexpr ULONGLONG    kBoundMs = 120000;       // INVALID past it
 
-enum class Step { Wait, Bare, Take, Far, Off, On, Halfway, Past, Beside, Done };
+enum class Step { Wait, HostSilent, Bare, Take, Far, Off, On, Halfway, Past, Beside, Done };
 Step                    g_step = Step::Wait;
 ULONGLONG               g_start = 0;
 bool                    g_based = false;
@@ -119,6 +121,21 @@ bool Lost(double least, double most, const char* leg) {
     return true;
 }
 
+// On the air in push-to-talk the microphone stays shut until a talk key is held; then the host holds one for the client's legs.
+void HostTick() {
+    if (!WK::OnAir()) return;
+    if (VC::LocalHudIcon() != VC::VoiceIcon::None) {
+        End(RV::Outcome::Fail, "the host's walkie-talkie sends with no key held");
+        return;
+    }
+    const ULONGLONG now = ::GetTickCount64();
+    if (!g_start) g_start = now;
+    if (now - g_start < kSilentMs) return;
+    UE_LOGI("walkie-pair-drill: ok on the air with no key held the host sends nothing; it holds the talk key now");
+    VC::DrillBurst(kHeldFrames, coop::voice::Burst::Talk);
+    g_step = Step::Done;
+}
+
 void ClientTick() {
     switch (g_step) {
     case Step::Bare:
@@ -151,7 +168,7 @@ void ClientTick() {
     case Step::Beside:
         if (HostCm() > kApartCm) return;
         if (Heard(true, false, "beside the host, a plain voice"))
-            End(RV::Outcome::Pass, "the host was heard with no key held, by radio only from afar and with a walkie-talkie on, fainter with the way");
+            End(RV::Outcome::Pass, "the host was heard while it held the talk key, by radio only from afar and with a walkie-talkie on, fainter with the way");
         return;
     default:
         return;
@@ -172,12 +189,15 @@ void Tick(coop::net::Session* session) {
             // The client is put from place to place, and the game takes a view that jumps through a wall for a clip.
             coop::config::SetValue(::coop::config_registry::rows::world_backrooms, "0");
             if (!Take()) return;
-            UE_LOGI("walkie-pair-drill: the host speaks through a walkie-talkie");
-            g_step = Step::Done;
+            g_step = Step::HostSilent;
             return;
         }
         g_start = ::GetTickCount64();
         g_step = Step::Bare;
+    }
+    if (host) {
+        HostTick();
+        return;
     }
     if (::GetTickCount64() - g_start > kBoundMs) {
         End(RV::Outcome::Invalid, "a step never came");
@@ -189,6 +209,7 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     if (Mode() == "off") return;
     g_step = Step::Wait;
+    g_start = 0;
     g_based = false;
 }
 

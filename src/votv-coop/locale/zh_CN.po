@@ -2926,8 +2926,8 @@ msgstr ""
 "关闭：只有拿到你加入码的好友才能找到它。为了让加入码可用，你的游戏仍会向服务器列表登记你的 IP、游戏名称、版本和玩家人数（不含谁在玩）。主服务器和中继关闭时不登记任何内容，也就没有加入码。"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. Your voice then goes on the air with no key to hold. The shop sells walkie-talkies. Off: the radio key works for everyone."
-msgstr "开启：只有带着已打开的对讲机，并且无线电塔正常工作时，无线电才能使用。此时你的声音会直接发送，无需按键。商店里出售对讲机。关闭：所有人都能使用无线电键。"
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr "开启：只有带着已打开的对讲机，并且无线电塔正常工作时，无线电才能使用。此时你说的话（按键说话或开放麦克风）都会通过无线电发送。商店里出售对讲机。关闭：所有人都能使用无线电键。"
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -3802,12 +3802,12 @@ msgstr ""
 
 #: src/coop/items/walkie_rows.cpp
 msgid ""
-"Switched on: everyone who has one switched on hears you, with no key to hold.\n"
+"Switched on: everyone who has one switched on hears you: in Push to talk while you hold the key, in Open mic whenever you speak.\n"
 "It works while the radio tower does, on one battery or accumulator, which lasts for days.\n"
 "\n"
 "RMB in the hand to switch it off, LMB to take the battery out."
 msgstr ""
-"已打开：所有打开了对讲机的人都能听到你，无需按住按键。\n"
+"已打开：所有打开了对讲机的人都能听到你：“按键说话”模式下按住按键说话，“开放麦克风”模式下直接说话。\n"
 "无线电塔工作时它才工作，使用一节电池或充电电池，可用数天。\n"
 "\n"
 "拿在手中按右键关闭，按左键取出电池。"

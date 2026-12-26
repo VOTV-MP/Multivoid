@@ -44,15 +44,15 @@ constexpr float kGateOpen = 0.012f;        // about -38 dBFS of band-passed voic
 constexpr float kWarbleHz = 4.f;
 constexpr float kWarbleBase = 96.f;        // samples of delay, 2 ms
 constexpr float kWarbleDepth = 10.f;       // samples either side: a slight wobble of pitch
-constexpr float kDropEveryS = 6.f;         // a drop starts about once in six seconds of voice by the tower
-constexpr float kDropEveryFarS = 0.5f;     // and about twice a second at the fence
+constexpr float kDropEveryS = 3.f;         // a drop starts about once in three seconds of voice by the tower
+constexpr float kDropEveryFarS = 0.3f;     // and about three times a second at the fence
 constexpr int kWeatherSamples = 64;
 constexpr float kLossGlideS = 0.25f;
-constexpr float kFadeFrom = 0.45f;         // the loss up to which the voice keeps its level
-constexpr float kStaticNear = 1.8f;        // the static by the tower and at the fence, times kRadioStatic
-constexpr float kStaticFar = 7.f;
+constexpr float kFadeFrom = 0.3f;          // the loss up to which the voice keeps its level
+constexpr float kStaticNear = 3.f;         // the static by the tower and at the fence, times kRadioStatic
+constexpr float kStaticFar = 8.5f;
 constexpr float kSwayHz = 0.37f, kSway2Hz = 0.93f;
-constexpr float kSway = 0.12f;             // the slow fade's depth halfway out, in loss
+constexpr float kSway = 0.18f;             // the slow fade's depth halfway out, in loss
 constexpr int kKeyUpBurst = 3360;          // 70 ms
 
 }  // namespace
@@ -75,9 +75,10 @@ void RadioFx::Weather() {
     const float wave = 0.6f * std::sin(2.f * kPi * sway_) + 0.4f * std::sin(2.f * kPi * sway2_);
     const float loss = std::fmin(std::fmax(loss_ + kSway * 4.f * loss_ * (1.f - loss_) * wave, 0.f), 1.f);
     const float t = std::fmin(std::fmax((loss - kFadeFrom) / (1.f - kFadeFrom), 0.f), 1.f);
-    voiceGain_ = 1.f - t * t * t;
-    static_ = kStaticNear + (kStaticFar - kStaticNear) * loss * loss;
-    floor_ = 0.1f + 0.6f * loss;
+    voiceGain_ = 1.f - t * t;
+    static_ = kStaticNear + (kStaticFar - kStaticNear) * loss;
+    floor_ = 0.15f + 0.55f * loss;
+    crackleMask_ = loss > 0.7f ? 0x3FFu : loss > 0.35f ? 0x7FFu : 0xFFFu;
     dropOdds_ = static_cast<uint32_t>((kDropEveryS + (kDropEveryFarS - kDropEveryS) * loss) * kRate);
 }
 
@@ -139,7 +140,7 @@ float RadioFx::Process(float voice, float& noise) {
     pink_[1] = 0.96300f * pink_[1] + w * 0.2965f;
     pink_[2] = 0.57000f * pink_[2] + w * 1.0526f;
     float n = noiseLp_.Run((pink_[0] + pink_[1] + pink_[2] + w * 0.1848f) * 0.25f);
-    if ((rng_ & 0xFFFu) == 0u) n += (rng_ & 0x1000u) ? 0.7f : -0.7f;
+    if ((rng_ & crackleMask_) == 0u) n += (rng_ & 0x1000u) ? 0.7f : -0.7f;
 
     // A drop: now and then, while the voice is on, the signal cuts out under a burst.
     if (drop_ == 0 && gate_ > 0.5f && (rng_ % dropOdds_) == 0u)
