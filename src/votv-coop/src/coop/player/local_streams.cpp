@@ -181,7 +181,7 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     coop::pose_bases::FillBase(local, out);
     // A dead player's pose says health 0, whatever the save holds and before it resolves: a death that leaves the health (a
     // killer wisp's kill, the game's own kill) is read from this byte alone. A fall that is not a death never does.
-    if (dead) out.healthFrac = 0;
+    if (dead && !coop::dev::dead_body_drill::PoseKeepsTheHealth()) out.healthFrac = 0;
     return true;
 }
 

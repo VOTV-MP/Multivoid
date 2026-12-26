@@ -2,7 +2,7 @@
 // game's own Blueprints call them: `addDamage` (the int_objects interface's hit, which the pawn answers with its
 // damage, and with a punch when the hit is hard and has a source), `punch` (a knock-down: ragdoll, then the damage),
 // `attack` (the melee swing), the verbs of the player's fire, `ignite` and `extinguishFire`, `forceDrop` and
-// `simulateDrop`.
+// `simulateDrop`, and `kill`.
 // Engine-wrapper layer (principle 7): each call marshals one UFunction call, with no gameplay, network or coop
 // state. Game thread. Implementation: src/ue_wrap/engine/engine_player_verbs.cpp.
 
@@ -48,5 +48,10 @@ bool InvokeMainPlayerForceDrop(void* player);
 // mainPlayer_C::simulateDrop(dontWakeup, place, dontCollect) on `player`: the drop the drop key and the inventory run,
 // of whatever the hand holds; `place` puts it where the player points. False as for InvokeMainPlayerIgnite. Game thread.
 bool InvokeMainPlayerSimulateDrop(void* player, bool dontWakeup, bool place, bool dontCollect);
+
+// mainPlayer_C::kill() on `player`: the game's own death, a ragdoll with the dead flag set and the health left as it is.
+// The body does nothing on a player already dead or still protected from its spawn. False as for InvokeMainPlayerIgnite;
+// true says the call ran, not that the player died. Game thread.
+bool InvokeMainPlayerKill(void* player);
 
 }  // namespace ue_wrap::engine

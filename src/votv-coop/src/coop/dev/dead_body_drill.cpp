@@ -1,7 +1,8 @@
 // coop/dev/dead_body_drill.cpp -- see coop/dev/dead_body_drill.h.
 //
 // The words ride the drill marker, one token each: the word in the low byte, the sender's slot above it. A client's marker
-// reaches the host only, so the host passes STANDING on to every client. A verdict is said once, with no step after it.
+// reaches the host only, so the host passes on to every client what a viewer needs: that slot 1 lies, is upright, is dead or
+// stands. A verdict is said once, with no step after it.
 
 #include "coop/dev/dead_body_drill.h"
 
@@ -32,6 +33,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -45,13 +47,17 @@ namespace E  = ue_wrap::engine;
 namespace PL = coop::players;
 namespace RV = coop::rig_verdict;
 
-enum class Arm : uint8_t { Off, Green, Red };
-enum class Victim : uint8_t { Arm, AwaitDie, Down, Done };
+enum class Arm : uint8_t { Off, Green, Red, LifeRed, Late };
+// Slot 1's steps: ready to be told, then (green) down and up again, then dead until its revive.
+enum class Victim : uint8_t { Arm, Await, GoingDown, Lies, GettingUp, Dead, Done };
+// The host's steps: gathering the players, then (green) the down leg and the get-up, (late) the rejoin, then the death.
+enum class Stage : uint8_t { Gather, Down, Up, Rejoin, Dead };
 enum class View : uint8_t { AwaitDeath, Lying, Rising, Passed };
 
 constexpr const char* kTag = "dead-body";
 constexpr int      kVictim = 1;            // the slot that dies
-constexpr int      kStandTicks = 60;       // from the first pose of the living body to its judgement: the stand settles
+constexpr int      kLate = 2;              // the late arm's guest, who leaves and joins again while slot 1 dies
+constexpr int      kStandTicks = 60;       // from the first pose of the standing body to its judgement: the stand settles
 constexpr uint64_t kBoundMs = 90000;       // a wait that ends on no event says INVALID after this
 constexpr float    kStandHeadCm = 30.f;    // a standing head over the body's middle, at the least
 
@@ -63,11 +69,26 @@ constexpr uint32_t kStoodDead = 5;   // a viewing client to host: FAIL, the body
 constexpr uint32_t kNotUp = 6;       // a viewing client to host: FAIL, the body did not stand once awake
 constexpr uint32_t kUnmeasured = 7;  // a client to host: INVALID, its own line says why
 constexpr uint32_t kEnded = 8;       // host to every client: the verdict is said, stop
+constexpr uint32_t kDown = 9;        // host to slot 1: lie down, alive
+constexpr uint32_t kLies = 10;       // slot 1 to host, host to every client: it lies, alive
+constexpr uint32_t kSawDown = 11;    // a viewing client to host: the fall is shown, slot 1 reads alive
+constexpr uint32_t kUp = 12;         // host to slot 1: get up
+constexpr uint32_t kUpright = 13;    // slot 1 to host, host to every client: it is up
+constexpr uint32_t kSawUp = 14;      // a viewing client to host: the body stands again
+constexpr uint32_t kDead = 15;       // slot 1 to host, host to every client: killed
+constexpr uint32_t kBack = 16;       // host to the late guest: it is in the world again, slot 1 is dead
+constexpr uint32_t kSawDead = 17;    // the late guest to host: it reads slot 1 dead and lying
+constexpr uint32_t kRelease = 18;    // host to slot 1: the revive may run
+constexpr uint32_t kFailed = 19;     // a viewing client to host: FAIL, its own line says why
 
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::dead_body_drill);
-        return v == "green" ? Arm::Green : v == "red" ? Arm::Red : Arm::Off;
+        return v == "green"      ? Arm::Green
+               : v == "red"      ? Arm::Red
+               : v == "life_red" ? Arm::LifeRed
+               : v == "late"     ? Arm::Late
+                                 : Arm::Off;
     }();
     return arm;
 }
@@ -79,11 +100,16 @@ uint64_t g_since = 0;                  // the start of the current wait; 0 = non
 
 // SLOT 1
 Victim   g_victim = Victim::Arm;
-bool     g_die = false;
+bool     g_downAsked = false, g_upAsked = false, g_die = false;
+std::atomic<bool> g_holdsRevive{false};  // the late arm; read off the game thread by the revive's watchdog
 
 // HOST
-bool     g_ready = false, g_dieSaid = false, g_selfPassed = false;
-uint32_t g_viewers = 0, g_answered = 0;  // the viewing clients at DIE, and those that passed; a bit per slot
+Stage    g_stage = Stage::Gather;
+uint64_t g_hostSince = 0;                // the start of the host's current stage
+bool     g_ready = false, g_selfPassed = false, g_backSaid = false, g_released = false;
+uint32_t g_viewers = 0, g_answered = 0;  // the viewing clients, and those that passed; a bit per slot
+uint32_t g_seen = 0;                     // who reported the current leg; a bit per slot, the host's is bit 0
+uint32_t g_leftGen = 0;                  // the late guest's occupancy before it left
 
 // A VIEWER
 View     g_view = View::AwaitDeath;
@@ -91,6 +117,10 @@ bool     g_stood = false;              // the body's middle was read while slot 
 float    g_stoodZ = 0.f;
 bool     g_standing = false;           // STANDING arrived
 int      g_standTicks = -1;            // -1 until this viewer reads slot 1 alive after STANDING, then down to 0
+bool     g_lies = false, g_upright = false, g_sawDown = false, g_sawUp = false;
+int      g_upTicks = -1;               // -1 until the fall is over after UPRIGHT, then down to 0
+bool     g_deadSaid = false, g_judged = false;  // slot 1 said DEAD; this viewer judged the life it reads then
+bool     g_firstRead = false, g_firstDead = false, g_back = false;  // the late guest's first read of slot 1
 
 uint32_t Token(uint32_t word) { return word | (static_cast<uint32_t>(PL::Registry::Get().LocalPeerId()) << 8); }
 
@@ -98,6 +128,12 @@ uint32_t Token(uint32_t word) { return word | (static_cast<uint32_t>(PL::Registr
 void Send(uint32_t word) {
     if (g_session && !DM::Send(*g_session, DM::Tag::kDeadBody, Token(word)))
         UE_LOGW("[DEAD-BODY] word %u refused by the send", word);
+}
+
+// Nothing runs after this, and the revive is free.
+void Stop() {
+    g_ended = true;
+    g_holdsRevive.store(false, std::memory_order_release);
 }
 
 // The verdict said, the other peers told, nothing after it. A client's word goes to the host; the host's is kEnded.
@@ -109,10 +145,17 @@ void End(RV::Outcome outcome, uint32_t clientWord, const char* fmt, ...) {
     va_end(ap);
     RV::Say(kTag, outcome, "%s", buf);
     Send(g_isHost ? kEnded : clientWord);
-    g_ended = true;
+    Stop();
 }
 
 void Invalid(const char* why) { End(RV::Outcome::Invalid, kUnmeasured, "%s", why); }
+
+// The host's word to one slot; a refused send measures nothing.
+bool Tell(int slot, uint32_t word) {
+    if (DM::SendToSlot(*g_session, slot, DM::Tag::kDeadBody, Token(word))) return true;
+    Invalid("a word to one player was refused by the send");
+    return false;
+}
 
 bool PastJoin(int slot) {
     return g_session->IsSlotWorldReady(slot) && coop::prop_snapshot::IsBracketClosed(slot) &&
@@ -128,23 +171,72 @@ void HostMayPass() {
     if (!g_selfPassed || (g_answered & g_viewers) != g_viewers) return;
     int clients = 0;
     for (uint32_t m = g_viewers; m; m &= m - 1) ++clients;
-    End(RV::Outcome::Pass, kEnded, "the body lay while dead and stood once awake, on the host and %d viewing client(s)",
-        clients);
+    End(RV::Outcome::Pass, kEnded, "the body lay while dead and stood once awake, on the host and %d viewing client(s)%s",
+        clients, CurrentArm() == Arm::Late ? ", slot 2 joined while it lay" : "");
+}
+
+void HostNext(Stage stage) {
+    g_stage = stage;
+    g_seen = 0;
+    g_hostSince = g_since = ::GetTickCount64();
+}
+
+void SayDie() {
+    HostNext(Stage::Dead);
+    if (Tell(kVictim, kDie)) UE_LOGI("[DEAD-BODY] the host tells slot %d to die", kVictim);
+}
+
+// One viewer reported the current leg; the next step once every viewer has.
+void HostSaw(Stage leg, int slot) {
+    if (g_stage != leg) return;
+    g_seen |= 1u << (slot & 31);
+    const uint32_t all = g_viewers | 1u;
+    if ((g_seen & all) != all) return;
+    if (leg == Stage::Down) {
+        HostNext(Stage::Up);
+        Tell(kVictim, kUp);
+    } else {
+        SayDie();
+    }
+}
+
+// The late guest reads the body: slot 1 may wake.
+void HostRelease() {
+    if (g_released) return;
+    g_released = true;
+    g_since = g_hostSince = ::GetTickCount64();
+    Tell(kVictim, kRelease);
 }
 
 void OnWord(uint32_t word, int slot) {
+    // What a viewer is told, the host from slot 1 and a client from the host.
+    switch (word) {
+    case kLies: g_lies = true; g_since = ::GetTickCount64(); break;
+    case kUpright: g_upright = true; g_since = ::GetTickCount64(); break;
+    case kDead: g_deadSaid = true; break;
+    case kStanding: g_standing = true; break;
+    default: break;
+    }
     if (!g_isHost) {
-        if (word == kDie) g_die = true;
-        else if (word == kStanding) g_standing = true;
-        else if (word == kEnded) g_ended = true;
+        if (word == kDown) g_downAsked = true;
+        else if (word == kUp) g_upAsked = true;
+        else if (word == kDie) g_die = true;
+        else if (word == kBack) g_back = true;
+        else if (word == kRelease) {
+            g_holdsRevive.store(false, std::memory_order_release);
+            g_since = ::GetTickCount64();
+        } else if (word == kEnded) Stop();
         return;
     }
     switch (word) {
     case kReady: g_ready = true; return;
-    case kStanding:
-        g_standing = true;
-        Send(kStanding);
-        return;
+    case kLies:
+    case kUpright:
+    case kDead:
+    case kStanding: Send(word); return;
+    case kSawDown: HostSaw(Stage::Down, slot); return;
+    case kSawUp: HostSaw(Stage::Up, slot); return;
+    case kSawDead: HostRelease(); return;
     case kPassed:
         g_answered |= 1u << (slot & 31);
         HostMayPass();
@@ -154,6 +246,9 @@ void OnWord(uint32_t word, int slot) {
         return;
     case kNotUp:
         End(RV::Outcome::Fail, kEnded, "the viewer in slot %d: the body did NOT stand once awake", slot);
+        return;
+    case kFailed:
+        End(RV::Outcome::Fail, kEnded, "the viewer in slot %d failed; its own line says why", slot);
         return;
     case kUnmeasured:
         End(RV::Outcome::Invalid, kEnded, "slot %d could not measure; its own line says why", slot);
@@ -172,21 +267,31 @@ void ReadWords() {
 
 // ---- SLOT 1 ------------------------------------------------------------------------------------
 
-void TakeTheHit(void* local) {
-    float maxHealth = 0.f;
+void VictimNext(Victim step) {
+    g_victim = step;
+    g_since = ::GetTickCount64();
+}
+
+// The game's own death, the one a killer wisp deals too: dead, with the health left where it was.
+void Die(void* local) {
+    // Held before the death: the run-ending travel, whose cancel starts the revive, comes after it.
+    if (CurrentArm() == Arm::Late) g_holdsRevive.store(true, std::memory_order_release);
+    float health = 0.f;
     bool ragdoll = false, dead = false;
-    const bool hit = ue_wrap::vitals::Read(ue_wrap::vitals::Field::MaxHealth, &maxHealth) && maxHealth > 0.f &&
-                     E::InvokeAddPlayerDamage(local, 2.f * maxHealth, /*blood=*/true);
-    if (!hit || !E::ReadMainPlayerRagdollState(local, ragdoll, dead) || !dead) {
-        Invalid("the lethal hit killed nobody");
+    if (!E::InvokeMainPlayerKill(local) || !E::ReadMainPlayerRagdollState(local, ragdoll, dead) || !dead ||
+        !ue_wrap::vitals::Read(ue_wrap::vitals::Field::Health, &health) || health <= 0.f) {
+        Invalid("the game's own kill did not leave a dead player with health above 0");
         return;
     }
-    UE_LOGI("[DEAD-BODY] slot %d is dead, fallen=%d", kVictim, ragdoll ? 1 : 0);
+    VictimNext(Victim::Dead);
+    UE_LOGI("[DEAD-BODY] slot %d is dead, fallen=%d, health %.0f", kVictim, ragdoll ? 1 : 0, static_cast<double>(health));
+    Send(kDead);
 }
 
 void VictimTick() {
     void* const local = PL::Registry::Get().Local();
     if (!local) return;
+    bool ragdoll = false, dead = false;
     switch (g_victim) {
     case Victim::Arm: {
         bool invinc = true;
@@ -194,34 +299,67 @@ void VictimTick() {
             !E::ReadMainPlayerStartInvinc(local, invinc) || invinc)
             return;
         Send(kReady);
-        g_victim = Victim::AwaitDie;
-        g_since = ::GetTickCount64();
+        VictimNext(Victim::Await);
         UE_LOGI("[DEAD-BODY] slot %d: its revive can answer a death", kVictim);
         return;
     }
-    case Victim::AwaitDie:
-        if (!g_die) return;
-        g_victim = Victim::Down;
-        g_since = ::GetTickCount64();
-        TakeTheHit(local);
+    case Victim::Await:
+        if (g_downAsked) {
+            g_downAsked = false;
+            if (!E::SetMainPlayerRagdollMode(local, true, false, false)) {
+                Invalid("slot 1 could not be laid down");
+                return;
+            }
+            VictimNext(Victim::GoingDown);
+        } else if (g_die) {
+            g_die = false;
+            Die(local);
+        }
         return;
-    case Victim::Down: {
-        bool ragdoll = false, dead = false;
+    case Victim::GoingDown:
+        if (!E::ReadMainPlayerRagdollState(local, ragdoll, dead)) return;
+        if (dead) {
+            Invalid("slot 1 died when it was only to lie down");
+        } else if (ragdoll) {
+            VictimNext(Victim::Lies);
+            UE_LOGI("[DEAD-BODY] slot %d lies, alive", kVictim);
+            Send(kLies);
+        }
+        return;
+    case Victim::Lies:
+        if (!g_upAsked) return;
+        if (!E::ForceMainPlayerGetUp(local)) {
+            Invalid("slot 1 could not be told to get up");
+            return;
+        }
+        VictimNext(Victim::GettingUp);
+        return;
+    case Victim::GettingUp:
+        if (!E::ReadMainPlayerRagdollState(local, ragdoll, dead) || ragdoll || dead) return;
+        VictimNext(Victim::Await);
+        UE_LOGI("[DEAD-BODY] slot %d is up again", kVictim);
+        Send(kUpright);
+        return;
+    case Victim::Dead:
         if (!E::ReadMainPlayerRagdollState(local, ragdoll, dead) || ragdoll || dead) return;
         Send(kStanding);
-        g_victim = Victim::Done;
+        VictimNext(Victim::Done);
         UE_LOGI("[DEAD-BODY] slot %d is revived and stands", kVictim);
         return;
-    }
     case Victim::Done: return;
     }
 }
 
 void VictimBound() {
     if (g_victim == Victim::Done || ::GetTickCount64() - g_since <= kBoundMs) return;
-    Invalid(g_victim == Victim::Arm      ? "slot 1's revive was never able to answer a death"
-            : g_victim == Victim::AwaitDie ? "slot 1 was never told to die"
-                                           : "slot 1 never woke");
+    // The late arm waits here for a guest's relaunch, which only the host sees; its bounds cover it.
+    if (g_victim == Victim::Await && CurrentArm() == Arm::Late) return;
+    Invalid(g_victim == Victim::Arm         ? "slot 1's revive was never able to answer a death"
+            : g_victim == Victim::Await     ? "slot 1 was never told to die"
+            : g_victim == Victim::GoingDown ? "slot 1 did not go down"
+            : g_victim == Victim::Lies      ? "slot 1 was never told to get up"
+            : g_victim == Victim::GettingUp ? "slot 1 never got up"
+                                            : "slot 1 never woke");
 }
 
 // ---- A VIEWER ----------------------------------------------------------------------------------
@@ -231,6 +369,17 @@ bool HeadOf(const coop::RemotePlayer& puppet, ue_wrap::FVector& out) {
     void* mesh = puppet.FlopComponent();
     if (!mesh) mesh = ue_wrap::puppet::GetSkeletalMeshComponent(puppet.GetActor());
     return mesh && ue_wrap::reflection::IsLive(mesh) && E::GetBoneWorldLocationByName(mesh, L"head", out);
+}
+
+// The body stands: no fall shown, the head over its middle.
+bool StandsHere(const coop::RemotePlayer& puppet, bool read, const ue_wrap::FVector& body) {
+    ue_wrap::FVector head{};
+    const bool gotHead = read && HeadOf(puppet, head);
+    const bool shown = puppet.IsRagdollDisplayed();
+    const float over = gotHead ? head.Z - body.Z : 0.f;
+    UE_LOGI("[DEAD-BODY] slot %d: head read=%d, %.0f cm over the middle, fall shown=%d", kVictim, gotHead ? 1 : 0,
+            static_cast<double>(over), shown ? 1 : 0);
+    return gotHead && !shown && over >= kStandHeadCm;
 }
 
 // This viewer's own leg is done well: the host notes it, a client tells the host.
@@ -243,7 +392,38 @@ void ViewerPassed() {
         return;
     }
     Send(kPassed);
-    g_ended = true;
+    Stop();
+}
+
+// Green's first leg: slot 1 only down, alive, and up again.
+void DownLeg(const coop::RemotePlayer& puppet, PL::PuppetLife life, bool read, const ue_wrap::FVector& body) {
+    ue_wrap::FVector head{};
+    if (g_lies && !g_upright && life == PL::PuppetLife::Dead) {
+        End(RV::Outcome::Fail, kFailed, "read dead while only down");
+        return;
+    }
+    if (g_lies && !g_sawDown && read && g_stood && life == PL::PuppetLife::Alive && puppet.IsRagdollDisplayed() &&
+        HeadOf(puppet, head) && head.Z < g_stoodZ) {
+        g_sawDown = true;
+        UE_LOGI("[DEAD-BODY] slot %d is shown down here, and alive", kVictim);
+        if (g_isHost) HostSaw(Stage::Down, 0);
+        else Send(kSawDown);
+        return;
+    }
+    if (!g_upright || g_sawUp || !read) return;
+    // The word is reliable and the poses are not: the settle begins once the fall is over here.
+    if (g_upTicks < 0) {
+        if (!puppet.IsRagdollDisplayed()) g_upTicks = kStandTicks;
+        return;
+    }
+    if (--g_upTicks > 0) return;
+    if (!StandsHere(puppet, read, body)) {
+        End(RV::Outcome::Fail, kFailed, "the body did NOT stand after getting up");
+        return;
+    }
+    g_sawUp = true;
+    if (g_isHost) HostSaw(Stage::Up, 0);
+    else Send(kSawUp);
 }
 
 void ViewerTick() {
@@ -252,33 +432,55 @@ void ViewerTick() {
     ue_wrap::FVector body{}, head{};
     const bool read = life != PL::PuppetLife::None && puppet.HasPose() &&
                       E::TryGetActorLocation(puppet.GetActor(), body);
+    const bool lateGuest = !g_isHost && CurrentArm() == Arm::Late;
+    if (read && !g_firstRead) {
+        g_firstRead = true;
+        g_firstDead = life == PL::PuppetLife::Dead;
+    }
+    if (lateGuest && g_back && g_firstRead && !g_firstDead) {
+        End(RV::Outcome::Fail, kFailed, "the guest that joined while slot 1 was dead first read it alive");
+        return;
+    }
+    // Slot 1 said it is dead and its fall is shown: the life read here is judged once.
+    if (g_deadSaid && !g_judged && read && puppet.IsRagdollDisplayed()) {
+        g_judged = true;
+        if (life != PL::PuppetLife::Dead) {
+            End(RV::Outcome::Fail, kFailed, "read alive while dead");
+            return;
+        }
+    }
     switch (g_view) {
     case View::AwaitDeath:
         if (read && life == PL::PuppetLife::Alive && !puppet.IsRagdollDisplayed()) {
             g_stoodZ = body.Z;
             g_stood = true;
         }
-        if (!read || life != PL::PuppetLife::Dead) return;
-        if (!g_stood) {
+        if (!g_deadSaid) DownLeg(puppet, life, read, body);
+        if (g_ended || !read || life != PL::PuppetLife::Dead) return;
+        if (!g_stood && !lateGuest) {
             Invalid("this viewer never read slot 1 alive before its death");
             return;
         }
         g_view = View::Lying;
         g_since = ::GetTickCount64();
-        UE_LOGI("[DEAD-BODY] slot %d died here; its middle stood at z=%.0f", kVictim, static_cast<double>(g_stoodZ));
+        UE_LOGI("[DEAD-BODY] slot %d is dead here; it was %s", kVictim,
+                g_stood ? "read standing before" : "dead at this viewer's first read");
         return;
     case View::Lying:
         if (life == PL::PuppetLife::Alive) {
             End(RV::Outcome::Fail, kStoodDead, "the body STOOD while dead");
             return;
         }
-        if (!read || !puppet.IsRagdollDisplayed() || !HeadOf(puppet, head) || head.Z >= g_stoodZ) return;
-        UE_LOGI("[DEAD-BODY] slot %d lies here: the head is %.0f cm from where the middle stood", kVictim,
-                static_cast<double>(head.Z - g_stoodZ));
+        // A viewer that never saw it stand measures against the body's middle as it is now.
+        if (!read || !puppet.IsRagdollDisplayed() || !HeadOf(puppet, head) || head.Z >= (g_stood ? g_stoodZ : body.Z))
+            return;
+        UE_LOGI("[DEAD-BODY] slot %d lies here: the head is %.0f cm from the middle", kVictim,
+                static_cast<double>(head.Z - (g_stood ? g_stoodZ : body.Z)));
         g_view = View::Rising;
         g_since = ::GetTickCount64();
+        if (lateGuest) Send(kSawDead);
         return;
-    case View::Rising: {
+    case View::Rising:
         // The word is reliable and the poses are not, so the settle begins at the first pose that carries the living body: its
         // health and its ragdoll bit come in one packet.
         if (g_standTicks < 0) {
@@ -286,19 +488,9 @@ void ViewerTick() {
             return;
         }
         if (--g_standTicks > 0) return;
-        const bool gotHead = read && HeadOf(puppet, head);
-        const bool shown = puppet.IsRagdollDisplayed();
-        const float over = gotHead ? head.Z - body.Z : 0.f;
-        UE_LOGI("[DEAD-BODY] slot %d awake: head read=%d, %.0f cm over the middle, fall shown=%d", kVictim,
-                gotHead ? 1 : 0, static_cast<double>(over), shown ? 1 : 0);
-        if (gotHead && !shown && over >= kStandHeadCm) {
-            ViewerPassed();
-        } else {
-            End(RV::Outcome::Fail, kNotUp, "the body did NOT stand once awake (head read=%d, %.0f cm over, fall shown=%d)",
-                gotHead ? 1 : 0, static_cast<double>(over), shown ? 1 : 0);
-        }
+        if (StandsHere(puppet, read, body)) ViewerPassed();
+        else End(RV::Outcome::Fail, kNotUp, "the body did NOT stand once awake");
         return;
-    }
     case View::Passed: return;
     }
 }
@@ -312,41 +504,81 @@ void ViewerBound() {
 
 // ---- HOST --------------------------------------------------------------------------------------
 
-// DIE once slot 1 is ready, the run's other players are in the world past their join, and this host has read slot 1 standing.
-void HostArm() {
+// Once slot 1 is ready, the run's other players are in the world past their join, and this host has read slot 1 standing:
+// green lays slot 1 down first, late says slot 2 may go, the others say DIE.
+void HostGather() {
     static const int wanted = static_cast<int>(coop::config::ResolveInt(::coop::config_registry::rows::dead_body_viewers));
-    if (g_ready && g_stood && coop::host_world_settle::Settled() && PastJoin(kVictim)) {
-        uint32_t clients = 0;
-        int count = 1;  // the host
-        for (int slot = 1; slot < PL::kMaxPeers; ++slot) {
-            if (slot == kVictim || !PastJoin(slot)) continue;
-            clients |= 1u << slot;
-            ++count;
-        }
-        if (count >= wanted) {
-            g_viewers = clients;
-            g_dieSaid = true;
-            g_since = ::GetTickCount64();
-            if (!DM::SendToSlot(*g_session, kVictim, DM::Tag::kDeadBody, Token(kDie))) {
-                Invalid("the word to die was refused by the send");
-                return;
-            }
-            UE_LOGI("[DEAD-BODY] the host tells slot %d to die, %d viewer(s)", kVictim, count);
-            return;
-        }
+    if (!g_ready || !g_stood || !coop::host_world_settle::Settled() || !PastJoin(kVictim)) return;
+    if (CurrentArm() == Arm::Late) {
+        if (!PastJoin(kLate)) return;
+        g_leftGen = g_session->peerGenerationForSlot(kLate);
+        HostNext(Stage::Rejoin);
+        UE_LOGI("[DEAD-BODY] slot 2 may go");  // the rig's rejoin marker
+        return;
     }
-    if (::GetTickCount64() - g_since > kBoundMs) Invalid("slot 1 and the viewers were not all ready");
+    uint32_t clients = 0;
+    int count = 1;  // the host
+    for (int slot = 1; slot < PL::kMaxPeers; ++slot) {
+        if (slot == kVictim || !PastJoin(slot)) continue;
+        clients |= 1u << slot;
+        ++count;
+    }
+    if (count < wanted) return;
+    g_viewers = clients;
+    UE_LOGI("[DEAD-BODY] slot %d and its %d viewer(s) are in the world", kVictim, count);
+    if (CurrentArm() != Arm::Green) {
+        SayDie();
+        return;
+    }
+    HostNext(Stage::Down);
+    Tell(kVictim, kDown);
+}
+
+// DIE goes out while slot 2 is between its connection and its world.
+void HostAwaitRejoin() {
+    const uint32_t gen = g_session->peerGenerationForSlot(kLate);
+    if (!gen || gen == g_leftGen) return;
+    if (g_session->IsSlotWorldReady(kLate)) {
+        Invalid("slot 2 was in the world before the word to die");
+        return;
+    }
+    g_viewers = 1u << kLate;
+    SayDie();
 }
 
 void HostTick() {
     ViewerTick();
     if (g_ended) return;
-    if (!g_dieSaid) {
-        HostArm();
-    } else if (!g_selfPassed) {
-        ViewerBound();
-    } else if (::GetTickCount64() - g_since > kBoundMs) {
-        Invalid("a viewing client never answered");
+    const bool stale = ::GetTickCount64() - g_hostSince > kBoundMs;
+    switch (g_stage) {
+    case Stage::Gather:
+        HostGather();
+        if (!g_ended && g_stage == Stage::Gather && stale) Invalid("slot 1 and the viewers were not all ready");
+        return;
+    case Stage::Down:
+        if (stale) Invalid("not every viewer saw slot 1 down");
+        return;
+    case Stage::Up:
+        if (stale) Invalid("not every viewer saw slot 1 stand after getting up");
+        return;
+    case Stage::Rejoin:
+        HostAwaitRejoin();
+        if (!g_ended && g_stage == Stage::Rejoin && stale) Invalid("slot 2 never left and came back");
+        return;
+    case Stage::Dead:
+        if (CurrentArm() == Arm::Late) {
+            if (!g_backSaid && g_session->IsSlotWorldReady(kLate)) {
+                g_backSaid = true;
+                if (!Tell(kLate, kBack)) return;
+            }
+            if (!g_released) {
+                if (stale) Invalid("slot 2 never saw the body");
+                return;
+            }
+        }
+        if (!g_selfPassed) ViewerBound();
+        else if (::GetTickCount64() - g_since > kBoundMs) Invalid("a viewing client never answered");
+        return;
     }
 }
 
@@ -363,7 +595,7 @@ void Tick(coop::net::Session* session) {
     }
     // No wait runs before there is a peer, or before a client's world is up.
     if (!session->connected() || (!g_isHost && !ClientMayStart())) return;
-    if (g_since == 0) g_since = ::GetTickCount64();
+    if (g_since == 0) g_since = g_hostSince = ::GetTickCount64();
     ReadWords();
     if (g_ended) return;
     if (g_isHost) {
@@ -378,17 +610,20 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
-    if (g_dieSaid && !g_ended) RV::Say(kTag, RV::Outcome::Invalid, "the last peer left before the verdict");
+    if (g_stage == Stage::Dead && !g_ended) RV::Say(kTag, RV::Outcome::Invalid, "the last peer left before the verdict");
+    g_holdsRevive.store(false, std::memory_order_release);
     g_started = g_ended = false;
     g_read = 0;
-    g_since = 0;
+    g_since = g_hostSince = 0;
     g_victim = Victim::Arm;
-    g_die = g_ready = g_dieSaid = g_selfPassed = g_stood = false;
-    g_viewers = g_answered = 0;
+    g_stage = Stage::Gather;
+    g_downAsked = g_upAsked = g_die = g_ready = g_selfPassed = g_backSaid = g_released = g_stood = false;
+    g_viewers = g_answered = g_seen = g_leftGen = 0;
     g_view = View::AwaitDeath;
     g_stoodZ = 0.f;
-    g_standing = false;
-    g_standTicks = -1;
+    g_standing = g_lies = g_upright = g_sawDown = g_sawUp = g_deadSaid = g_judged = false;
+    g_firstRead = g_firstDead = g_back = false;
+    g_standTicks = g_upTicks = -1;
 }
 
 bool BitLeavesOutTheDead(bool dead) {
@@ -400,5 +635,17 @@ bool BitLeavesOutTheDead(bool dead) {
     }
     return true;
 }
+
+bool PoseKeepsTheHealth() {
+    if (CurrentArm() != Arm::LifeRed) return false;
+    static bool said = false;
+    if (!said) {
+        said = true;
+        UE_LOGW("[DEAD-BODY] red: a dead player's pose keeps its health");
+    }
+    return true;
+}
+
+bool HoldsRevive() { return g_holdsRevive.load(std::memory_order_acquire); }
 
 }  // namespace coop::dev::dead_body_drill

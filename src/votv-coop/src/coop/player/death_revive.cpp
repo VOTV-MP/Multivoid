@@ -6,6 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/dead_body_drill.h"  // [dev] the late arm holds the revive
 #include "coop/net/session.h"
 #include "coop/player/death_screen.h"
 #include "coop/player/local_death_edge.h"
@@ -445,8 +446,8 @@ void Tick(coop::net::Session& session, void* localPawn) {
         }
     }
 
-    // The deferred revive.
-    if (g_revivePending.load(std::memory_order_acquire)) {
+    // The deferred revive. [dev] The dead body drill's late arm holds it back, before anything is stamped.
+    if (g_revivePending.load(std::memory_order_acquire) && !coop::dev::dead_body_drill::HoldsRevive()) {
         if (g_cancelAtMs == 0) {
             g_cancelAtMs = ::GetTickCount64();
             UE_LOGI("death_revive: the run-ending travel was cancelled -- the world is kept; "
@@ -493,6 +494,10 @@ void Watchdog() {
     // with no pause menu. A failure of Tick cannot be covered inside Tick, nor inside the same
     // frame's body, so this runs on the timeline thread.
     if (!g_revivePending.load(std::memory_order_acquire)) return;
+    if (coop::dev::dead_body_drill::HoldsRevive()) {  // [dev] a held revive is not a stranded one
+        g_cancelAtMsAtomic.store(::GetTickCount64(), std::memory_order_release);
+        return;
+    }
     const uint64_t at = g_cancelAtMsAtomic.load(std::memory_order_acquire);
     if (at == 0) return;
     if (::GetTickCount64() - at <= kWatchdogDeadlineMs) return;

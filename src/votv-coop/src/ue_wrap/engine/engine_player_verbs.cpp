@@ -108,4 +108,12 @@ bool InvokeMainPlayerSimulateDrop(void* player, bool dontWakeup, bool place, boo
            f.Set<bool>(L"dontCollect", dontCollect) && Call(player, f);
 }
 
+bool InvokeMainPlayerKill(void* player) {
+    void* fn = VerbOf(player, L"kill");
+    if (!fn) return false;
+    ParamFrame f(fn);  // no params
+    if (!f.valid()) return false;
+    return Call(player, f);
+}
+
 }  // namespace ue_wrap::engine
