@@ -1138,6 +1138,9 @@ msgstr "[[Could not start multiplayer: the server list did not answer, so this g
 msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
 msgstr "[[Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection.]]"
 
+msgid "Could not start multiplayer: the server list refused this game, so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
+msgstr "[[Could not start multiplayer: the server list refused this game, so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection.]]"
+
 msgid "Could not start that connection -- another action is already in flight."
 msgstr "[[Could not start that connection -- another action is already in flight.]]"
 
@@ -3104,6 +3107,9 @@ msgstr "[[The server list is out of reach. Refresh to try again]]"
 msgid "The server list refused to list this game (%s)."
 msgstr "[[The server list refused to list this game (%s).]]"
 
+msgid "The server list refused to list this game."
+msgstr "[[The server list refused to list this game.]]"
+
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "[[The sky goes pitch black, then comes back with a black hole in it.]]"
 
@@ -4142,6 +4148,9 @@ msgstr "[[the radio]]"
 msgid "the server list"
 msgstr "[[the server list]]"
 
+msgid "this Multivoid build is too old, update it"
+msgstr "[[this Multivoid build is too old, update it]]"
+
 msgid "this device"
 msgstr "[[this device]]"
 
@@ -4194,6 +4203,9 @@ msgstr "[[whispering]]"
 
 msgid "written by a build with another log format"
 msgstr "[[written by a build with another log format]]"
+
+msgid "you are blocked there"
+msgstr "[[you are blocked there]]"
 
 msgid "yourself"
 msgstr "[[yourself]]"

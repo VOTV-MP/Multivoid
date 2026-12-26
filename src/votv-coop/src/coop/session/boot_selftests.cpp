@@ -18,6 +18,7 @@
 #include "coop/session/code_join_end.h"
 #include "coop/session/host_code.h"
 #include "coop/session/host_start.h"
+#include "coop/session/host_state.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/player_handshake.h"
 #include "coop/session/player_handshake_signature.h"
@@ -72,6 +73,9 @@ void RunOnce() {
     // And the name a hosted game is listed by when its host typed none, with Show my name in server lists on and off.
     static const bool kGameNameOk = coop::host_start::RunDerivedNameSelftest();
     (void)kGameNameOk;
+    // And the words a server list's refusal is said in: each answer with a phrase of its own has it, any other none.
+    static const bool kRefusalPhraseOk = coop::host_notice::RunRefusalPhraseSelftest();
+    (void)kRefusalPhraseOk;
     (void)kSkinLabelOk;
     (void)kShippedSkinsOk;
     // And the signature ahead of a client's Join: it rides the Join's lane, and the hold the host keeps it in refuses a

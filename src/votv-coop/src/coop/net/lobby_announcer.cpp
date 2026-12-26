@@ -371,7 +371,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     // caller's to name (master_slots::LogName).
     if (!resp.ok) { UE_LOGW("lobby: host announce -- master unreachable"); return info; }
     if (resp.status != 200) {
-        UE_LOGW("lobby: host announce -- master returned %d", resp.status);
+        UE_LOGW("lobby: host announce -- master returned %d (error word '%s')", resp.status, ErrorWord(resp).c_str());
         // Told as a refusal only when the master's answer is one waiting cannot clear (PermanentRefusal). A 408, 409, 410 or 429 (the
         // master's rate, or a NAT-shared lobby cap) and a 5xx may clear: they read as unreachable and are retried.
         if (const std::string word = PermanentRefusal(resp); !word.empty()) {

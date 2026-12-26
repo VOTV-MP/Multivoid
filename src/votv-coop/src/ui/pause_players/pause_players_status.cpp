@@ -219,8 +219,8 @@ void SetTip(void* btn, const std::wstring& tip) {
     ui::mod_settings::calls::SetText(btn, L"Widget", L"SetToolTipText", L"InToolTipText", tip.c_str());  // deslop: allow raw-string -- a reflected name of the game's own function, never shown
 }
 
-// Unreachable is retried by the announcer on its own schedule; the sentence says so. A refusal is the master's own word, said as the
-// refusal notice says it.
+// Unreachable is retried by the announcer on its own schedule; the sentence says so. A refusal is said as the refusal notice says
+// it, the master's word worded by host_notice::RefusalPhrase.
 std::string Sentence(const JoinCodeView& v) {
     switch (v.state) {
     case CodeState::Getting:     return l10n::T("Getting a code...");
@@ -229,8 +229,10 @@ std::string Sentence(const JoinCodeView& v) {
     case CodeState::Unsupported: return l10n::T("No code: this server list does not support codes");
     case CodeState::Insecure:    return l10n::T("No code: this server list is not on a secure connection");
     case CodeState::Refused: {
+        const std::string phrase = coop::host_notice::RefusalPhrase(v.refusedWord);
+        if (phrase.empty()) return l10n::T("The server list refused to list this game.");
         char text[256];
-        l10n::Fmt(text, sizeof(text), l10n::T("The server list refused to list this game (%s)."), v.refusedWord.c_str());
+        l10n::Fmt(text, sizeof(text), l10n::T("The server list refused to list this game (%s)."), phrase.c_str());
         return text;
     }
     default:                     return "";

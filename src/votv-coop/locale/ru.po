@@ -1472,6 +1472,10 @@ msgstr "Не удалось запустить мультиплеер: спис�
 msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
 msgstr "Не удалось запустить мультиплеер: список серверов отклонил эту игру (%s), поэтому её можно запустить, только показав ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Чтобы всё же создать игру, измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
 
+#: src/coop/session/host_state.cpp
+msgid "Could not start multiplayer: the server list refused this game, so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
+msgstr "Не удалось запустить мультиплеер: список серверов отклонил эту игру, поэтому её можно запустить, только показав ваш адрес, а у вас выбрано «Всегда использовать ретранслятор». Чтобы всё же создать игру, измените «Ваш адрес»: Настройки > Мультиплеер: Подключение."
+
 #: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
 msgstr "Не удалось начать это подключение -- уже выполняется другое действие."
@@ -4072,6 +4076,10 @@ msgstr "Список серверов недоступен. Нажмите «О�
 msgid "The server list refused to list this game (%s)."
 msgstr "Список серверов отказался публиковать эту игру (%s)."
 
+#: src/coop/session/host_state.cpp src/ui/pause_players/pause_players_status.cpp
+msgid "The server list refused to list this game."
+msgstr "Список серверов отказался публиковать эту игру."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "Небо становится непроглядно чёрным, а потом возвращается уже с чёрной дырой."
@@ -5436,6 +5444,10 @@ msgstr "радио"
 msgid "the server list"
 msgstr "список серверов"
 
+#: src/coop/session/host_state.cpp
+msgid "this Multivoid build is too old, update it"
+msgstr "эта сборка Multivoid устарела, обновите мод"
+
 #: src/coop/interactables/claim_deny_gate.cpp
 msgid "this device"
 msgstr "это устройство"
@@ -5505,6 +5517,10 @@ msgstr "шёпот"
 #: src/coop/bug_report/report_files.cpp
 msgid "written by a build with another log format"
 msgstr "записан сборкой с другим форматом журнала"
+
+#: src/coop/session/host_state.cpp
+msgid "you are blocked there"
+msgstr "вы там заблокированы"
 
 #: src/coop/commands/command_complete.cpp
 msgid "yourself"

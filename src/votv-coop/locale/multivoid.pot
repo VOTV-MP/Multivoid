@@ -1453,6 +1453,10 @@ msgstr ""
 msgid "Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
 msgstr ""
 
+#: src/coop/session/host_state.cpp
+msgid "Could not start multiplayer: the server list refused this game, so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."
+msgstr ""
+
 #: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
 msgstr ""
@@ -4032,6 +4036,10 @@ msgstr ""
 msgid "The server list refused to list this game (%s)."
 msgstr ""
 
+#: src/coop/session/host_state.cpp src/ui/pause_players/pause_players_status.cpp
+msgid "The server list refused to list this game."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr ""
@@ -5388,6 +5396,10 @@ msgstr ""
 msgid "the server list"
 msgstr ""
 
+#: src/coop/session/host_state.cpp
+msgid "this Multivoid build is too old, update it"
+msgstr ""
+
 #: src/coop/interactables/claim_deny_gate.cpp
 msgid "this device"
 msgstr ""
@@ -5456,6 +5468,10 @@ msgstr ""
 
 #: src/coop/bug_report/report_files.cpp
 msgid "written by a build with another log format"
+msgstr ""
+
+#: src/coop/session/host_state.cpp
+msgid "you are blocked there"
 msgstr ""
 
 #: src/coop/commands/command_complete.cpp

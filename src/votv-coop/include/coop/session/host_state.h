@@ -176,12 +176,20 @@ std::string WithHostAgain(std::string said);
 // Any thread.
 void SayCouldNotStart(const net::Refusal& refusal);
 
-// The announce was refused by the master (an HTTP 4xx), said with the master's own word (its status when it gave none), as an
-// unlisted host. Any thread.
+// The announce was refused by the master (an HTTP 4xx), said as an unlisted host, with RefusalPhrase's words in brackets when it has
+// them. Any thread.
 void SayRefused(const net::lobby::HostInfo& info);
 
-// The master's word of that refusal, its status when it gave none: what SayRefused names and the Players page shows. Any thread.
+// The master's word of that refusal, its status when it gave none: what a refusal's detail and the Players page's state keep, for
+// RefusalPhrase to word. Any thread.
 std::string RefusalWord(const net::lobby::HostInfo& info);
+
+// The master's word of a refusal in the player's language, to stand in brackets inside the sentence that says the refusal; empty for
+// a word with no phrase of its own, where the sentence stands without them and the word is in the log only. Any thread.
+std::string RefusalPhrase(const std::string& word);
+
+// The boot selftest of those phrases. Logs `host_notice refusal phrase selftest: 4/4 PASS` or FAIL.
+bool RunRefusalPhraseSelftest();
 
 // A host start discarded because its world is gone: "Multiplayer cancelled: you left the world." as a failure. Any thread.
 void SayCancelled();

@@ -309,9 +309,14 @@ std::string CouldNotStartText(const net::Refusal& r) {
     if (r.code == net::EndReason::CouldNotStart && r.detail == net::kRelayListSilentDetail)
         return l10n::T("Could not start multiplayer: the server list did not answer, so this game could only start with your address visible, and you chose Always use the relay. Try again in a minute, or change Your address in Settings > Multiplayer: Connection.");
     if (r.code == net::EndReason::CouldNotStart && r.detail.rfind(net::kRelayListRefusedDetail, 0) == 0) {
+        const std::string phrase = RefusalPhrase(r.detail.substr(std::strlen(net::kRelayListRefusedDetail)));
+        if (phrase.empty())
+            return l10n::T("Could not start multiplayer: the server list refused this game, so it could only start with your "
+                           "address visible, and you chose Always use the relay. To host anyway, change Your address in "
+                           "Settings > Multiplayer: Connection.");
         l10n::Fmt(text, sizeof(text),
                   l10n::T("Could not start multiplayer: the server list refused this game (%s), so it could only start with your address visible, and you chose Always use the relay. To host anyway, change Your address in Settings > Multiplayer: Connection."),
-                  r.detail.c_str() + std::strlen(net::kRelayListRefusedDetail));
+                  phrase.c_str());
         return text;
     }
     if (r.detail.empty())
@@ -336,11 +341,31 @@ std::string RefusalWord(const net::lobby::HostInfo& info) {
     return info.refusedWord.empty() ? std::to_string(info.refusedStatus) : info.refusedWord;
 }
 
+std::string RefusalPhrase(const std::string& word) {
+    if (word == "blocked") return l10n::T("you are blocked there");
+    if (word == "build-too-old") return l10n::T("this Multivoid build is too old, update it");
+    return {};
+}
+
+bool RunRefusalPhraseSelftest() {
+    // The last two are an answer with no phrase of its own, as the announcer hands it over (cut to its length), and another.
+    const bool pass = RefusalPhrase("blocked") == l10n::T("you are blocked there") &&
+                      RefusalPhrase("build-too-old") == l10n::T("this Multivoid build is too old, update it") &&
+                      RefusalPhrase("this build is too old to host --").empty() && RefusalPhrase("bad-proof").empty();
+    if (pass) UE_LOGI("host_notice refusal phrase selftest: 4/4 PASS");
+    else UE_LOGE("host_notice refusal phrase selftest FAIL: a server list's answer is worded wrong");
+    return pass;
+}
+
 void SayRefused(const net::lobby::HostInfo& info) {
+    const std::string phrase = RefusalPhrase(RefusalWord(info));
     char text[256];
-    const std::string word = RefusalWord(info);
-    l10n::Fmt(text, sizeof(text), l10n::T("The server list refused to list this game (%s)."), word.c_str());
-    Say(text, host_state::HostStatusKind::Unlisted);
+    const char* said = l10n::T("The server list refused to list this game.");
+    if (!phrase.empty()) {
+        l10n::Fmt(text, sizeof(text), l10n::T("The server list refused to list this game (%s)."), phrase.c_str());
+        said = text;
+    }
+    Say(said, host_state::HostStatusKind::Unlisted);
 }
 
 void SayCancelled() {
