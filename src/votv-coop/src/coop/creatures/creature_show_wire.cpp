@@ -34,6 +34,9 @@ constexpr Spec kSpecs[N::kCreatureShowOps] = {
     {U, U, R, U, false, false, false, false, false, false, false, 0},  // AudioStop
     {U, U, R, U, true, false, false, false, false, false, false, N::kCreatureShowRestart},  // Burst
     {U, U, U, R, false, false, false, false, false, false, true, 0},   // Look
+    {R, U, R, U, true, true, true, false, false, false, false, 0},     // EffectOn
+    {R, U, U, U, false, false, false, true, true, false, false, 0},    // SoundFlat
+    {U, U, R, U, false, false, false, false, false, false, false, 0},  // ParticleStop
 };
 
 constexpr const char* kName[static_cast<int>(Reject::Count)] = {
@@ -137,6 +140,31 @@ N::CreatureShowPayload Look(uint32_t eid, uint16_t tag, uint16_t place, int32_t 
     return p;
 }
 
+N::CreatureShowPayload EffectOn(uint32_t eid, uint16_t tag, uint16_t asset, uint8_t component, const float (&relative)[3],
+                                const float (&turn)[3], const float (&scale)[3]) {
+    N::CreatureShowPayload p = Base(eid, N::kCreatureShowEffectOn, tag);
+    p.asset = asset;
+    p.component = component;
+    std::memcpy(p.place, relative, sizeof(p.place));
+    std::memcpy(p.turn, turn, sizeof(p.turn));
+    std::memcpy(p.scale, scale, sizeof(p.scale));
+    return p;
+}
+
+N::CreatureShowPayload SoundFlat(uint32_t eid, uint16_t tag, uint16_t asset, float volume, float pitch) {
+    N::CreatureShowPayload p = Base(eid, N::kCreatureShowSoundFlat, tag);
+    p.asset = asset;
+    p.volume = volume;
+    p.pitch = pitch;
+    return p;
+}
+
+N::CreatureShowPayload ParticleStop(uint32_t eid, uint16_t tag, uint8_t component) {
+    N::CreatureShowPayload p = Base(eid, N::kCreatureShowParticleStop, tag);
+    p.component = component;
+    return p;
+}
+
 Reject Check(const N::CreatureShowPayload& p) {
     if (p.op >= N::kCreatureShowOps) return Reject::Op;
     const Spec& spec = kSpecs[p.op];
@@ -218,6 +246,12 @@ bool RunSelftest() {
     want("a look", Check(look), Reject::None);
     want("a look at the last place", Check(Look(kEid, kTag, N::kCreatureShowLooks - 1, 1)), Reject::None);
     want("a look holding the last asset place", Check(Look(kEid, kTag, 0, 32767)), Reject::None);
+    const N::CreatureShowPayload on = EffectOn(kEid, kTag, 2, 3, place, turn, scale);
+    const N::CreatureShowPayload flat = SoundFlat(kEid, kTag, 3, 1.f, 1.f);
+    const N::CreatureShowPayload particleStop = ParticleStop(kEid, kTag, 5);
+    want("an effect on a component", Check(on), Reject::None);
+    want("a sound with no place", Check(flat), Reject::None);
+    want("a particle's stop", Check(particleStop), Reject::None);
 
     const auto holds = [&](const char* what, bool held) {
         ++checks;
@@ -287,6 +321,16 @@ bool RunSelftest() {
     bad("a scale under zero", effect, [](P& p) { p.scale[2] = -1.f; }, Reject::Scale);
     bad("position 601", montage, [](P& p) { p.position = 601.f; }, Reject::Position);
     bad("a position under zero", montage, [](P& p) { p.position = -1.f; }, Reject::Position);
+    bad("an attached effect of no component", on, [](P& p) { p.component = N::kCreatureShowNoComponent; },
+        Reject::Component);
+    bad("an attached effect of no asset", on, [](P& p) { p.asset = N::kCreatureShowNone; }, Reject::Asset);
+    bad("an attached effect with a volume", on, [](P& p) { p.volume = 1.f; }, Reject::Unnamed);
+    bad("a sound with no place naming one", flat, [](P& p) { p.place[0] = 1.f; }, Reject::Unnamed);
+    bad("a sound with no place naming a component", flat, [](P& p) { p.component = 0; }, Reject::Component);
+    bad("a sound with no place of volume 17", flat, [](P& p) { p.volume = 17.f; }, Reject::Volume);
+    bad("a particle's stop of no component", particleStop, [](P& p) { p.component = N::kCreatureShowNoComponent; },
+        Reject::Component);
+    bad("a particle's stop naming an asset", particleStop, [](P& p) { p.asset = 3; }, Reject::Asset);
 
     N::CreatureShowPayload out{};
     uint8_t bytes[sizeof(sound) + 1] = {};

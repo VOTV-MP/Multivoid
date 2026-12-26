@@ -30,7 +30,8 @@ and the eight coloured wisps go further: a mirror's event graph is refused but f
 zombie's climb, the hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brain`; the wisps' effects on a guest, `wisp_field` and `wisp_touch` `[V]`). What a parked
 creature shows on the host from inside a run its mirror refuses (a sound, an effect, a montage, an audio
 component's play or stop, a particle burst) crosses as `CreatureShow` and is played on the mirror `[V]` (`show_drill`)
-(`creature_show_host`, `creature_show_copy`). A blow's own sound and effect, placed at the struck point, go to every
+(`creature_show_host`, `creature_show_copy`). So do an effect hung on one of its components, a sound heard everywhere
+and a particle's stop `[?]`; a looping sound with no place is not sent. A blow's own sound and effect, placed at the struck point, go to every
 guest but the one who struck, whose machine has played them `[?]`. The zombie family's skin and the gait it walks with
 cross as looks, each a place in the class's own asset list, so every guest sees the host's `[?]`, and a helmeted zombie's
 armour crosses as one, so its helmet falls on every guest `[V]`. Whether a zombie or a fossilhound is hidden and solid is
@@ -342,7 +343,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `DingusFound` | the host to all and to a joiner | a dingus's save key: it is found, so each peer marks its copies under it |
 | `KerfurDressState`, `KerfurDressIntent` | the host to all; a client to the host | an Omega's whole outfit (up to eight rows), with a flag for a pat to show; a client's pat (the put-on and take-off ride `PropActRequest`) |
 | `KerfurCommandAnswer` | the host to the requester | the host's refusal of a command (busy, gone, murderous, out of reach, queue full, not an Omega, unavailable) or its wait for a body of the sender, as an enum the client words itself |
-| `CreatureShow` | the host to all and to a joiner | a parked creature's id and one show of it: a sound or an effect at a place, a montage, an audio component's play or stop, a particle burst, a look `[V]` |
+| `CreatureShow` | the host to all and to a joiner | a parked creature's id and one show of it: a sound or an effect at a place, a montage, an audio component's play or stop, a particle burst, a look `[V]`; an effect on a component, a sound heard everywhere, a particle's stop `[?]` |
 
 ## Late join
 

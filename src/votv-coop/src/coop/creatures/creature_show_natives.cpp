@@ -22,6 +22,8 @@ UE_FACT_FN(kRowEmitterAt, "creature_show_host", L"GameplayStatics", L"SpawnEmitt
 UE_FACT_FN(kRowMontage, "creature_show_host", L"PlayMontageCallbackProxy", L"CreateProxyObjectForPlayMontage",
            Declared);
 UE_FACT_FN(kRowSoundOn, "creature_show_host", L"GameplayStatics", L"SpawnSoundAttached", Declared);
+UE_FACT_FN(kRowEmitterOn, "creature_show_host", L"GameplayStatics", L"SpawnEmitterAttached", Declared);
+UE_FACT_FN(kRowPlayFlat, "creature_show_host", L"GameplayStatics", L"PlaySound2D", Declared);
 UE_FACT_FN(kRowAudioPlay, "creature_show_host", L"AudioComponent", L"Play", Declared);
 UE_FACT_FN(kRowAudioSetSound, "creature_show_host", L"AudioComponent", L"SetSound", Declared);
 UE_FACT_FN(kRowAudioStop, "creature_show_host", L"AudioComponent", L"Stop", Declared);
@@ -42,6 +44,10 @@ const Native kNative[kVerbs] = {
                     nullptr, L"StartingPosition", L"StartingSection"}},
     {&kRowSoundOn, {L"AttachToComponent", L"Sound", L"Location", nullptr, nullptr, L"VolumeMultiplier",
                     L"PitchMultiplier", L"AttenuationSettings", nullptr, nullptr, nullptr, L"LocationType"}},
+    {&kRowEmitterOn, {L"AttachToComponent", L"EmitterTemplate", L"Location", L"Rotation", L"Scale", nullptr, nullptr,
+                      nullptr, nullptr, nullptr, nullptr, L"LocationType", L"AttachPointName"}},
+    {&kRowPlayFlat, {L"WorldContextObject", L"Sound", nullptr, nullptr, nullptr, L"VolumeMultiplier",
+                     L"PitchMultiplier"}},
     {&kRowAudioPlay, {}},
     {&kRowAudioSetSound, {}},
     {&kRowAudioStop, {}},
@@ -66,7 +72,8 @@ sg::Verdict Pre(void* context, void* sourceObject, const uint8_t* parms) {
     return sg::Verdict::Run;
 }
 constexpr H::PreNativeCallback kPre[kVerbs] = {&Pre<0>, &Pre<1>, &Pre<2>, &Pre<3>, &Pre<4>,
-                                               &Pre<5>, &Pre<6>, &Pre<7>, &Pre<8>, &Pre<9>};
+                                               &Pre<5>, &Pre<6>, &Pre<7>, &Pre<8>, &Pre<9>, &Pre<10>, &Pre<11>};
+static_assert(kVerbs == 12, "kPre holds a callback for every verb");
 
 }  // namespace
 

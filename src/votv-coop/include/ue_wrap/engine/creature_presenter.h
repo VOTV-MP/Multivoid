@@ -14,6 +14,7 @@ namespace ue_wrap::creature_presenter {
 bool IsAudioComponent(void* component);
 bool IsParticleComponent(void* component);
 bool IsMeshComponent(void* component);  // a skeletal mesh component
+bool IsSceneComponent(void* component);
 
 // What a component holds: an audio component's sound and multipliers, a particle component's template. Null, or -1
 // for a multiplier, where the component's class has no such member. A class's offsets are looked up once.

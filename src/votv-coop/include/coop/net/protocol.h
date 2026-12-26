@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 409;
+inline constexpr uint16_t kProtocolVersion = 410;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1844,9 +1844,10 @@ enum class ReliableKind : uint16_t {
     // a joiner before its printed objects. The file is asked for by FileWant. Never relayed; not pre-world.
     PrinterModelRow = 455,
     // HOST->CLIENTS: one thing a creature of the host's showed, for its mirror to show (CreatureShowPayload,
-    // coop/creatures/creature_show_wire): a sound or an effect at a place, a montage, a component's sound or burst,
-    // or a look. On the Default lane, behind the creature's EntitySpawn, to every world-ready client or to one
-    // joiner. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
+    // coop/creatures/creature_show_wire): a sound or an effect at a place, an effect on a component, a sound heard
+    // everywhere, a montage, a component's sound, burst or particle stop, or a look. On the Default lane, behind the
+    // creature's EntitySpawn, to every world-ready client or to one joiner. Host authored: a client's copy is refused
+    // at the host's receive edge; never relayed; not pre-world.
     // Mid-join: a joiner is sent the states read from the creature behind its spawn; past acts are not sent again.
     CreatureShow = 456,
     // HOST->ONE CLIENT: a prop the host made is for this player's hand (HandGivePayload, coop/props/hand_give). On the
@@ -5280,7 +5281,10 @@ inline constexpr uint8_t kCreatureShowAudioPlay = 3;  // an audio component play
 inline constexpr uint8_t kCreatureShowAudioStop = 4;  // an audio component stops
 inline constexpr uint8_t kCreatureShowBurst = 5;      // a particle component bursts
 inline constexpr uint8_t kCreatureShowLook = 6;       // one value of the creature's look, at place `section`
-inline constexpr uint8_t kCreatureShowOps = 7;
+inline constexpr uint8_t kCreatureShowEffectOn = 7;   // an effect attached to a scene component, at a relative place
+inline constexpr uint8_t kCreatureShowSoundFlat = 8;  // a sound heard everywhere, with no place; never a looping one
+inline constexpr uint8_t kCreatureShowParticleStop = 9;  // a particle component is deactivated
+inline constexpr uint8_t kCreatureShowOps = 10;
 inline constexpr uint16_t kCreatureShowLooks = 8;     // how many values a creature's look holds at most
 inline constexpr uint8_t kCreatureShowRestart = 0x01;  // the component starts over
 inline constexpr uint8_t kCreatureShowLooping = 0x02;  // the sound loops, or the montage section follows itself
@@ -5296,7 +5300,7 @@ struct CreatureShowPayload {
     uint16_t atten;
     uint16_t section;   // a montage's starting section; a look's place in its row
     uint16_t tag;
-    float    place[3];  // world; a burst's is relative to the component
+    float    place[3];  // world; a burst's and an attached effect's are relative to the component
     float    turn[3];   // pitch, yaw, roll
     float    scale[3];
     float    volume;

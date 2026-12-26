@@ -17,6 +17,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/creature_presenter.h"
+#include "ue_wrap/engine/emitter_attach.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -42,7 +43,7 @@ constexpr float kFrameSeconds = 1.f / 60.f;
 
 // Why a show that passed the receive check was not played.
 enum class Miss : uint8_t {
-    NoCopy, NotAMirror, NoLists, Tag, Index, Component, Section, Far, Look, HeldFull, Failed, Count
+    NoCopy, NotAMirror, NoLists, Tag, Index, Component, Section, Far, Look, HeldFull, Looping, Failed, Count
 };
 constexpr const char* kMissName[static_cast<int>(Miss::Count)] = {
     "no copy is bound for an act",      "the actor is no marked mirror of a parked family",
@@ -50,7 +51,7 @@ constexpr const char* kMissName[static_cast<int>(Miss::Count)] = {
     "an index is outside the list or of another kind", "the component is missing or another",
     "the montage has no such section",  "the place is far from the copy",
     "no such look or a value outside its range", "too many states are held",
-    "the engine's call did not run"};
+    "a sound with no place that loops", "the engine's call did not run"};
 
 N::Session* g_session = nullptr;  // taken at Install; game thread
 uint32_t g_missed[static_cast<int>(Miss::Count)] = {};
@@ -281,6 +282,34 @@ void Apply(void* mirror, const N::CreatureShowPayload& p) {
         void* const particle = ComponentAt(*lists, mirror, p.component);
         if (!particle || !CP::IsParticleComponent(particle)) return Refuse(Miss::Component, p);
         ran = CP::Burst(particle, place, (p.flags & N::kCreatureShowRestart) != 0);
+        break;
+    }
+    case N::kCreatureShowEffectOn: {
+        if (DistanceSquared(place, ue_wrap::FVector{}) > kNear * kNear) return Refuse(Miss::Far, p);
+        void* const on = ComponentAt(*lists, mirror, p.component);
+        if (!on || !CP::IsSceneComponent(on)) return Refuse(Miss::Component, p);
+        void* const effect = AssetAt(*lists, p.asset, T::AssetKind::Effect);
+        if (!effect) return Refuse(Miss::Index, p);
+        const ue_wrap::FRotator turn{p.turn[0], p.turn[1], p.turn[2]};
+        const ue_wrap::FVector scale{p.scale[0], p.scale[1], p.scale[2]};
+        ran = ue_wrap::emitter::SpawnAttached(on, effect, place, turn, scale) != nullptr;
+        break;
+    }
+    case N::kCreatureShowSoundFlat: {
+        void* const sound = AssetAt(*lists, p.asset, T::AssetKind::Sound);
+        if (!sound) return Refuse(Miss::Index, p);
+        float duration = 0.f;
+        bool looping = false;
+        CP::ReadSound(sound, duration, looping);
+        if (looping) return Refuse(Miss::Looping, p);
+        ue_wrap::engine::PlaySound2D(mirror, sound, p.volume, p.pitch, 0.f, true);
+        ran = true;
+        break;
+    }
+    case N::kCreatureShowParticleStop: {
+        void* const particle = ComponentAt(*lists, mirror, p.component);
+        if (!particle || !CP::IsParticleComponent(particle)) return Refuse(Miss::Component, p);
+        ran = ue_wrap::emitter::Deactivate(particle);
         break;
     }
     default:

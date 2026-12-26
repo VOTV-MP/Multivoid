@@ -31,6 +31,7 @@ struct Class {
 Class g_audio{L"AudioComponent"};
 Class g_particle{L"ParticleSystemComponent"};
 Class g_mesh{L"SkeletalMeshComponent"};
+Class g_scene{L"SceneComponent"};
 
 bool IsA(void* object, Class& kind) {
     void* base = kind.Get();
@@ -174,6 +175,7 @@ bool SectionMember(void* montage, int section, int32_t SectionLayout::*off, V& o
 bool IsAudioComponent(void* component) { return IsA(component, g_audio); }
 bool IsParticleComponent(void* component) { return IsA(component, g_particle); }
 bool IsMeshComponent(void* component) { return IsA(component, g_mesh); }
+bool IsSceneComponent(void* component) { return IsA(component, g_scene); }
 
 void* AudioSound(void* component) { return Member<void*>(component, MembersOf(component).sound, nullptr); }
 float AudioVolume(void* component) { return Member<float>(component, MembersOf(component).volume, -1.f); }

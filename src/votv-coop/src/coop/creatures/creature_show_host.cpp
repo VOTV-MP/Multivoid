@@ -53,9 +53,10 @@ namespace H  = ue_wrap::ufunction_hook;
 namespace NV = coop::creature_show_natives;
 namespace CP = ue_wrap::creature_presenter;
 
-using NV::kEmitterAt, NV::kMontage, NV::kSoundOn, NV::kAudioPlay, NV::kAudioStop, NV::kActivate, NV::kDeactivate;
+using NV::kEmitterAt, NV::kMontage, NV::kSoundOn, NV::kEmitterOn, NV::kPlayFlat, NV::kAudioPlay, NV::kAudioStop,
+    NV::kActivate, NV::kDeactivate;
 using NV::kOwner, NV::kAsset, NV::kPlace, NV::kTurn, NV::kScale, NV::kVolume, NV::kPitch, NV::kAtten, NV::kPosition,
-    NV::kSection, NV::kReset, NV::kRule;
+    NV::kSection, NV::kReset, NV::kRule, NV::kSocket;
 
 // ---- What is kept ----
 
@@ -238,6 +239,19 @@ bool Encode(const T::Lists& lists, void* creature, uint32_t eid, const Act& act,
     case N::kCreatureShowBurst:
         out = W::Burst(eid, tag, at, act.place, act.restart);
         return true;
+    case N::kCreatureShowEffectOn:
+        asset = ListedAt(lists, act.asset, T::AssetKind::Effect);
+        if (asset < 0) break;
+        out = W::EffectOn(eid, tag, static_cast<uint16_t>(asset), at, act.place, act.turn, act.scale);
+        return true;
+    case N::kCreatureShowSoundFlat:
+        asset = ListedAt(lists, act.asset, T::AssetKind::Sound);
+        if (asset < 0) break;
+        out = W::SoundFlat(eid, tag, static_cast<uint16_t>(asset), act.volume, act.pitch);
+        return true;
+    case N::kCreatureShowParticleStop:
+        out = W::ParticleStop(eid, tag, at);
+        return true;
     default:
         break;
     }
@@ -358,10 +372,14 @@ void OnComponentCall(int verb, void* component, const uint8_t* parms) {
     if (verb == kActivate || verb == kDeactivate) {
         // Activation of any other class of component (movement, light, shape) is no show.
         if (CP::IsAudioComponent(component)) return NoteAudio(verb, creature, component, depth, reset);
-        if (verb != kActivate || !CP::IsParticleComponent(component)) return;
+        if (!CP::IsParticleComponent(component)) return;
         Act act;
-        act.op = N::kCreatureShowBurst;
         act.component = component;
+        if (verb == kDeactivate) {
+            act.op = N::kCreatureShowParticleStop;
+            return Emit(creature, act);
+        }
+        act.op = N::kCreatureShowBurst;
         act.restart = reset;
         const ue_wrap::FVector relative = ue_wrap::engine::GetComponentRelativeLocation(component);
         std::memcpy(act.place, &relative, sizeof(act.place));
@@ -382,14 +400,41 @@ bool PlaceAttached(Act& act, void* component, const uint8_t* parms, ue_wrap::FVe
     return !s_red && !act.looping && ue_wrap::engine::AttachedSpawnPlace(component, type, place);
 }
 
+// An effect hung on a component goes as its place relative to it: one kept at a world place, or hung on a socket, is
+// not sent.
+bool RelativeOnComponent(const uint8_t* parms) {
+    const uint8_t type = H::ReadParam<uint8_t>(parms, NV::ParamsOf(kEmitterOn)[kRule], 0);
+    const R::FName socket = H::ReadParam<R::FName>(parms, NV::ParamsOf(kEmitterOn)[kSocket], R::FName{});
+    if (type == 0 && socket.ComparisonIndex == 0 && socket.Number == 0) return true;  // 0: KeepRelativeOffset
+    static bool s_said = false;
+    if (!s_said) {
+        s_said = true;
+        UE_LOGW("creature_show: HOST an attached effect with a world place or a socket is not sent (said once)");
+    }
+    return false;
+}
+
+// A sound with no place has nothing to stop it on a guest, so a looping one is not sent.
+bool PlaysOnce(void* sound) {
+    float duration = 0.f;
+    bool looping = false;
+    CP::ReadSound(sound, duration, looping);
+    static bool s_said = false;
+    if (looping && !s_said) {
+        s_said = true;
+        UE_LOGW("creature_show: HOST a looping sound with no place is not sent (said once)");
+    }
+    return !looping;
+}
+
 void OnCall(int verb, void* context, void* caller, const uint8_t* parms) {
     if (verb >= kAudioPlay) return OnComponentCall(verb, context, parms);
     const int32_t* const at = NV::ParamsOf(verb);
     void* const owner = H::ReadParam<void*>(parms, at[kOwner], nullptr);
     int depth = 0;
-    // A sound spawned on a component is its caller's show: a stolen thing is no part of the creature. A library's own
-    // call (a footstep) has the library as its object and is not sent: the copy makes that step itself.
-    void* const creature = ShownCreature(verb == kSoundOn ? caller : owner, depth);
+    // A sound or an effect spawned on a component is its caller's show: a stolen thing is no part of the creature. A
+    // library's own call (a footstep) has the library as its object and is not sent: the copy makes that step itself.
+    void* const creature = ShownCreature(verb == kSoundOn || verb == kEmitterOn ? caller : owner, depth);
     if (!creature) return;
     Act act;
     act.asset = H::ReadParam<void*>(parms, at[kAsset], nullptr);
@@ -397,12 +442,22 @@ void OnCall(int verb, void* context, void* caller, const uint8_t* parms) {
     ue_wrap::FVector place = H::ReadParam<ue_wrap::FVector>(parms, at[kPlace], {});
     if (verb == kSoundOn && !PlaceAttached(act, owner, parms, place)) return;
     std::memcpy(act.place, &place, sizeof(act.place));
-    if (verb == kEmitterAt) {
+    if (verb == kEmitterAt || verb == kEmitterOn) {
         act.op = N::kCreatureShowEffectAt;
+        if (verb == kEmitterOn) {
+            if (!RelativeOnComponent(parms)) return;
+            act.op = N::kCreatureShowEffectOn;
+            act.component = owner;
+        }
         const ue_wrap::FRotator turn = H::ReadParam<ue_wrap::FRotator>(parms, at[kTurn], {});
         const ue_wrap::FVector scale = H::ReadParam<ue_wrap::FVector>(parms, at[kScale], {});
         std::memcpy(act.turn, &turn, sizeof(act.turn));
         std::memcpy(act.scale, &scale, sizeof(act.scale));
+    } else if (verb == kPlayFlat) {
+        if (!PlaysOnce(act.asset)) return;
+        act.op = N::kCreatureShowSoundFlat;
+        act.volume = H::ReadParam<float>(parms, at[kVolume], 1.f);
+        act.pitch = H::ReadParam<float>(parms, at[kPitch], 1.f);
     } else if (verb == kMontage) {
         act.op = N::kCreatureShowMontage;
         act.component = owner;

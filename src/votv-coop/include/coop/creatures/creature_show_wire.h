@@ -31,6 +31,10 @@ coop::net::CreatureShowPayload AudioStop(uint32_t eid, uint16_t tag, uint8_t com
 coop::net::CreatureShowPayload Burst(uint32_t eid, uint16_t tag, uint8_t component, const float (&relative)[3],
                                      bool restart);
 coop::net::CreatureShowPayload Look(uint32_t eid, uint16_t tag, uint16_t place, int32_t value);
+coop::net::CreatureShowPayload EffectOn(uint32_t eid, uint16_t tag, uint16_t asset, uint8_t component,
+                                        const float (&relative)[3], const float (&turn)[3], const float (&scale)[3]);
+coop::net::CreatureShowPayload SoundFlat(uint32_t eid, uint16_t tag, uint16_t asset, float volume, float pitch);
+coop::net::CreatureShowPayload ParticleStop(uint32_t eid, uint16_t tag, uint8_t component);
 
 // The first reason an honest host never produces, else None. The ranges: volume 0 to 16, pitch 0 to 4, each scale 0 to
 // 20, position 0 to 600.

@@ -37,25 +37,29 @@ bool BoundsCentreLocal(void* component, FVector& out) {
 
 }  // namespace
 
-void* SpawnAttachedAtBoundsCentre(void* actor, void* emitterTemplate) {
-    void* const root = actor ? engine::RootComponentOf(actor) : nullptr;
+void* SpawnAttached(void* component, void* emitterTemplate, const FVector& place, const FRotator& turn,
+                    const FVector& scale) {
     void* const statics = R::FindClassDefaultObject(profile::name::GameplayStaticsClass);
-    FVector at{};
-    if (!root || !emitterTemplate || !statics || !BoundsCentreLocal(root, at)) return nullptr;
+    if (!component || !emitterTemplate || !statics) return nullptr;
     ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(statics), L"SpawnEmitterAttached"));
     if (!f.valid()) return nullptr;
-    const FRotator none{};
-    const FVector one{1.f, 1.f, 1.f};
     f.Set<void*>(L"EmitterTemplate", emitterTemplate);
-    f.Set<void*>(L"AttachToComponent", root);
-    f.SetRaw(L"Location", &at, sizeof(at));
-    f.SetRaw(L"Rotation", &none, sizeof(none));
-    f.SetRaw(L"Scale", &one, sizeof(one));
+    f.Set<void*>(L"AttachToComponent", component);
+    f.SetRaw(L"Location", &place, sizeof(place));
+    f.SetRaw(L"Rotation", &turn, sizeof(turn));
+    f.SetRaw(L"Scale", &scale, sizeof(scale));
     f.Set<uint8_t>(L"LocationType", 0);   // EAttachLocation::KeepRelativeOffset
     f.Set<bool>(L"bAutoDestroy", true);
     f.Set<uint8_t>(L"PoolingMethod", 0);  // EPSCPoolMethod::None
     f.Set<bool>(L"bAutoActivate", true);
     return Call(statics, f) ? f.Get<void*>(L"ReturnValue") : nullptr;
+}
+
+void* SpawnAttachedAtBoundsCentre(void* actor, void* emitterTemplate) {
+    void* const root = actor ? engine::RootComponentOf(actor) : nullptr;
+    FVector at{};
+    if (!root || !emitterTemplate || !BoundsCentreLocal(root, at)) return nullptr;
+    return SpawnAttached(root, emitterTemplate, at, FRotator{}, FVector{1.f, 1.f, 1.f});
 }
 
 bool Deactivate(void* emitterComponent) {

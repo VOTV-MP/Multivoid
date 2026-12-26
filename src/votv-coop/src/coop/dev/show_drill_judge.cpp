@@ -73,10 +73,12 @@ bool g_full = false;       // a count did not fit
 uint32_t g_noLists = 0;    // plays of a mirror whose class had no lists yet
 
 constexpr const char* kOpName[N::kCreatureShowOps] = {"SoundAt", "EffectAt", "Montage", "AudioPlay",
-                                                     "AudioStop", "Burst", "Look"};
+                                                     "AudioStop", "Burst", "Look", "EffectOn",
+                                                     "SoundFlat", "ParticleStop"};
 
 bool ByAsset(uint8_t op) {
-    return op == N::kCreatureShowSoundAt || op == N::kCreatureShowEffectAt || op == N::kCreatureShowMontage;
+    return op == N::kCreatureShowSoundAt || op == N::kCreatureShowEffectAt || op == N::kCreatureShowMontage ||
+           op == N::kCreatureShowEffectOn || op == N::kCreatureShowSoundFlat;
 }
 
 uint32_t VariantOf(float volume, float pitch) {
@@ -217,6 +219,8 @@ UE_FACT_FN(kRowPlayAt, "show_drill", L"GameplayStatics", L"PlaySoundAtLocation",
 UE_FACT_FN(kRowSpawnSoundAt, "show_drill", L"GameplayStatics", L"SpawnSoundAtLocation", Declared);
 UE_FACT_FN(kRowEmitterAt, "show_drill", L"GameplayStatics", L"SpawnEmitterAtLocation", Declared);
 UE_FACT_FN(kRowMontage, "show_drill", L"PlayMontageCallbackProxy", L"CreateProxyObjectForPlayMontage", Declared);
+UE_FACT_FN(kRowEmitterOn, "show_drill", L"GameplayStatics", L"SpawnEmitterAttached", Declared);
+UE_FACT_FN(kRowPlayFlat, "show_drill", L"GameplayStatics", L"PlaySound2D", Declared);
 UE_FACT_FN(kRowAudioPlay, "show_drill", L"AudioComponent", L"Play", Declared);
 UE_FACT_FN(kRowAudioStop, "show_drill", L"AudioComponent", L"Stop", Declared);
 UE_FACT_FN(kRowActivate, "show_drill", L"ActorComponent", L"Activate", Declared);
@@ -224,7 +228,8 @@ UE_FACT_FN(kRowDeactivate, "show_drill", L"ActorComponent", L"Deactivate", Decla
 
 // SetSound is no play and has no hook. The verbs from kAudioPlay on run on a component.
 enum Verb : int {
-    kPlayAt, kSpawnSoundAt, kEmitterAt, kMontage, kAudioPlay, kAudioStop, kActivate, kDeactivate, kVerbs
+    kPlayAt, kSpawnSoundAt, kEmitterAt, kMontage, kEmitterOn, kPlayFlat, kAudioPlay, kAudioStop, kActivate,
+    kDeactivate, kVerbs
 };
 
 struct Native {
@@ -237,6 +242,8 @@ const Native kNative[kVerbs] = {
     {&kRowSpawnSoundAt, L"WorldContextObject", L"Sound"},
     {&kRowEmitterAt, L"WorldContextObject", L"EmitterTemplate"},
     {&kRowMontage, L"InSkeletalMeshComponent", L"MontageToPlay"},
+    {&kRowEmitterOn, L"AttachToComponent", L"EmitterTemplate"},
+    {&kRowPlayFlat, L"WorldContextObject", L"Sound"},
     {&kRowAudioPlay, nullptr, nullptr},
     {&kRowAudioStop, nullptr, nullptr},
     {&kRowActivate, nullptr, nullptr},
@@ -263,13 +270,17 @@ void OnPlay(int verb, void* context, const uint8_t* parms) {
         op = N::kCreatureShowEffectAt;
     } else if (verb == kMontage) {
         op = N::kCreatureShowMontage;
+    } else if (verb == kEmitterOn) {
+        op = N::kCreatureShowEffectOn;
+    } else if (verb == kPlayFlat) {
+        op = N::kCreatureShowSoundFlat;
     } else {
         const bool audio = CP::IsAudioComponent(context);
         const bool starts = verb == kAudioPlay || verb == kActivate;
         if (audio)
             op = starts ? N::kCreatureShowAudioPlay : N::kCreatureShowAudioStop;
-        else if (verb == kActivate && CP::IsParticleComponent(context))
-            op = N::kCreatureShowBurst;
+        else if (CP::IsParticleComponent(context))
+            op = verb == kActivate ? N::kCreatureShowBurst : N::kCreatureShowParticleStop;
         else
             return;
     }
@@ -304,7 +315,8 @@ sg::Verdict Pre(void* context, void* /*sourceObject*/, const uint8_t* parms) {
     OnPlay(V, context, parms);
     return sg::Verdict::Run;
 }
-constexpr H::PreNativeCallback kPre[kVerbs] = {&Pre<0>, &Pre<1>, &Pre<2>, &Pre<3>, &Pre<4>, &Pre<5>, &Pre<6>, &Pre<7>};
+constexpr H::PreNativeCallback kPre[kVerbs] = {&Pre<0>, &Pre<1>, &Pre<2>, &Pre<3>, &Pre<4>,
+                                               &Pre<5>, &Pre<6>, &Pre<7>, &Pre<8>, &Pre<9>};
 
 // ---- alone ----
 
