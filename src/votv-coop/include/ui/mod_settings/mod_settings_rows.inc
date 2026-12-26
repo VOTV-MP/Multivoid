@@ -147,6 +147,7 @@ MS_PICK(voice_output_device, kVoice, L10N_MARK("Output device"),
         L10N_MARK("The device other players' voices play on. Works only while 3D voice through the game's audio is off."),
         OptionsSpeakers)
 MS_SERVER_METRES(voice_distance_cm, kVoice, OptionsRange)
+MS_SERVER_CHECK(voice_walls, kVoice)
 MS_SERVER_CHECK(voice_radio_reach_all, kVoice)
 
 MS_SECTION(kInterface, L10N_MARK_C("settings section", "Interface"))

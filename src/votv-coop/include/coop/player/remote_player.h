@@ -99,6 +99,9 @@ public:
     // Kel's (coop/player/plate_lift). `headPoint`, where asked, takes the speaker's point of the same bone read.
     bool TryGetPlateAnchor(ue_wrap::FVector& out, ue_wrap::FVector* headPoint = nullptr) const;
 
+    // The voice's place: the head bone as it is, else the pivot raised to a standing head. False when neither reads.
+    bool TryGetHeadPosition(ue_wrap::FVector& out) const;
+
     // The point this peer looks from, for a judge of a claim and the mirror of what they hold: the puppet's camera,
     // lowered while they crouch, else its head bone as it is (no lift, no filter). False when the puppet is not valid
     // or neither reads finite. Game thread.

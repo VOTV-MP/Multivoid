@@ -431,7 +431,7 @@ void BudgetCases(Checker& check, const Registry& reg) {
     bool whole = true;
     for (size_t i = 0; i < rules; ++i)
         whole = budget.Take(reg, spellings[i % (sizeof(spellings) / sizeof(spellings[0]))], kNow) && whole;
-    check(rules == 14 && whole, "budget: one /set or /reset for every co-op rule passes at once");
+    check(rules == 15 && whole, "budget: one /set or /reset for every co-op rule passes at once");
     bool waits = true;
     for (const char* line : spellings) waits = !budget.Take(reg, line, kNow) && waits;
     check(waits, "budget: the next /set or /reset waits, in any spelling");

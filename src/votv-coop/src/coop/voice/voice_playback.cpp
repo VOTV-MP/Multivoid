@@ -6,6 +6,7 @@
 
 #include "ue_wrap/core/log.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -151,11 +152,26 @@ bool Playback::SlotGain(int slot, bool positional, float& gain) const {
         const float dx = ch.posX.load(std::memory_order_relaxed) - listenerX_.load(std::memory_order_relaxed);
         const float dy = ch.posY.load(std::memory_order_relaxed) - listenerY_.load(std::memory_order_relaxed);
         const float dz = ch.posZ.load(std::memory_order_relaxed) - listenerZ_.load(std::memory_order_relaxed);
-        g = DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), dz, distanceCm_.load(std::memory_order_relaxed),
-                         ch.whispering.load(std::memory_order_relaxed));
+        g = DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), distanceCm_.load(std::memory_order_relaxed),
+                         ch.whispering.load(std::memory_order_relaxed)) *
+            WallGain(ch.obstruction.load(std::memory_order_relaxed));
     }
     gain = g * masterVolume_.load(std::memory_order_relaxed) * ch.volume.load(std::memory_order_relaxed);
     return positioned;
+}
+
+void Playback::SetObstruction(int slot, float obstruction) {
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    channels_[slot].obstruction.store(obstruction, std::memory_order_relaxed);
+}
+
+float Playback::SlotCutoffHz(int slot) const {
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return WallCutoffHz(0.0f);
+    return WallCutoffHz(channels_[slot].obstruction.load(std::memory_order_relaxed));
+}
+
+bool Playback::Whispering(int slot) const {
+    return slot >= 0 && slot < coop::players::kMaxPeers && channels_[slot].whispering.load(std::memory_order_relaxed);
 }
 
 void Playback::CloseDevice() {
@@ -191,6 +207,7 @@ void Playback::ResetSlot(int slot) {
     ch.whispering.store(false);
     ch.radio.store(false);
     ch.posValid.store(false);
+    ch.obstruction.store(0.0f);
 }
 
 void Playback::SetListener(float x, float y, float z, float yawDeg) {
@@ -407,6 +424,7 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
             // Underrun: re-prebuffer before this channel speaks again.
             ch.primed.store(false, std::memory_order_release);
             ch.fxOn = false;   // a radio voice that comes back is a new transmission
+            ch.gainSet = false;
             continue;
         }
 
@@ -414,32 +432,18 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
         // and per-player volumes), from no side: the speaker's position is not read.
         float gainL = 1.0f, gainR = 1.0f;
         const bool radio = ch.radio.load(std::memory_order_relaxed);
+        float cutoffHz = 0.0f;   // 0 = no wall is asked about
         if (!radio && ch.posValid.load(std::memory_order_relaxed)) {
             const float dx = ch.posX.load(std::memory_order_relaxed) - lx;
             const float dy = ch.posY.load(std::memory_order_relaxed) - ly;
             const float dz = ch.posZ.load(std::memory_order_relaxed) - lz;
             const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-            // The distance gain is voice_gain's, shared with the engine voice; the pan below is this mixer's own.
-            const bool whispering = ch.whispering.load(std::memory_order_relaxed);
-            const float g = DistanceGain(dist, dz, range, whispering);
-            // SVC REDUCED-mode pan: lateral/forward in listener space (UE:
-            // yaw 0 = +X, right = (-sin yaw, cos yaw)).
-            const float fwd = dx * std::cos(yawRad) + dy * std::sin(yawRad);
-            const float lat = -dx * std::sin(yawRad) + dy * std::cos(yawRad);
-            float pan = 0.0f;
-            if (dist > 1.0f) {
-                pan = std::atan2(lat, fwd) / kPi;  // [-1, 1]
-                if (pan > 0.5f) pan = 0.5f;        // SVC clamps to +-0.5
-                if (pan < -0.5f) pan = -0.5f;
-            }
-            float volL = 1.0f - pan * 1.4f;
-            float volR = 1.0f + pan * 1.4f;
-            if (volL > 1) volL = 1;
-            if (volL < 0.3f) volL = 0.3f;
-            if (volR > 1) volR = 1;
-            if (volR < 0.3f) volR = 0.3f;
-            gainL = g * volL;
-            gainR = g * volR;
+            const float obstruction = ch.obstruction.load(std::memory_order_relaxed);
+            const float g = DistanceGain(dist, range, ch.whispering.load(std::memory_order_relaxed)) * WallGain(obstruction);
+            PanGains(dx, dy, dz, yawRad, gainL, gainR);
+            gainL *= g;
+            gainR *= g;
+            cutoffHz = WallCutoffHz(obstruction);
         }
         const float vol = master * ch.volume.load(std::memory_order_relaxed);
         gainL *= vol;
@@ -455,17 +459,35 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
             ch.fxOn = true;
         }
         const float hiss = radio ? kRadioStatic * vol : 0.0f;
-        for (uint32_t i = 0; i < take; ++i) {
-            float s = static_cast<float>(ch.ring[(read + i) % Channel::kRingSamples]) / 32768.0f;
-            float n = 0.0f;
-            if (radio) {
-                float noise = 0.0f;
-                s = ch.fx.Process(s, noise);
-                n = noise * hiss;
-            }
-            out[2 * i + 0] += s * gainL + n;
-            out[2 * i + 1] += s * gainR + n;
+        // The gains glide over the block from where the last one left them: a step at each block's edge is heard as a crackle when a
+        // player turns. A voice that starts takes its gains at once.
+        if (!ch.gainSet) {
+            ch.gainL = gainL;
+            ch.gainR = gainR;
+            ch.wall.Reset();
+            ch.gainSet = true;
         }
+        const float stepL = (gainL - ch.gainL) / static_cast<float>(take);
+        const float stepR = (gainR - ch.gainR) / static_cast<float>(take);
+        constexpr uint32_t kChunk = 256;
+        float voice[kChunk], noise[kChunk];
+        for (uint32_t at = 0; at < take; at += kChunk) {
+            const uint32_t n = std::min(kChunk, take - at);
+            for (uint32_t i = 0; i < n; ++i) {
+                voice[i] = static_cast<float>(ch.ring[(read + at + i) % Channel::kRingSamples]) / 32768.0f;
+                noise[i] = 0.0f;
+                if (radio) voice[i] = ch.fx.Process(voice[i], noise[i]);
+            }
+            if (cutoffHz > 0.0f) ch.wall.Process(voice, static_cast<int>(n), cutoffHz);
+            for (uint32_t i = 0; i < n; ++i) {
+                ch.gainL += stepL;
+                ch.gainR += stepR;
+                out[2 * (at + i) + 0] += voice[i] * ch.gainL + noise[i] * hiss;
+                out[2 * (at + i) + 1] += voice[i] * ch.gainR + noise[i] * hiss;
+            }
+        }
+        ch.gainL = gainL;
+        ch.gainR = gainR;
         ch.ringRead.store(read + take, std::memory_order_release);
         // (take < frameCount leaves silence for the tail -- the underrun
         // re-prime triggers on the next callback when avail hits 0.)
