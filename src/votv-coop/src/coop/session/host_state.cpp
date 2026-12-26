@@ -326,12 +326,13 @@ std::string CouldNotStartText(const net::Refusal& r) {
                   r.detail.c_str() + std::strlen(net::kUdpPortShutDetail));
         return text;
     }
-    // Every other refusal is said by its code's own sentence; the code's id and its detail are the log's (RefusalForLog).
+    // Every other refusal is said by its code's own sentence; its detail is the log's (RefusalForLog).
     if (r.code == net::EndReason::CouldNotStart)
         return l10n::T("Could not start multiplayer: the network part did not start. Try again; if that does not help, restart the "
                        "game.");
     l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: %s"), l10n::T(info.text));
-    return text;
+    // The code's id follows the sentence, untranslated, so what a player reads off the screen names the refusal.
+    return std::string(text) + " (" + info.id + ")";
 }
 
 std::string RefusalForLog(const net::Refusal& r) {

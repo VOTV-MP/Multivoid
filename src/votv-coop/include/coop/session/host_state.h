@@ -164,8 +164,9 @@ using WindowSink = bool (*)(const std::string& text, bool failed);
 void SetWindowSink(WindowSink paint);
 
 // "Could not start multiplayer: <sentence>" in the player's language: the words a refusal is shown in, for the settings window that
-// paints them itself. No code and no internal detail stands in them: whoever shows it logs RefusalForLog. A UDP port that is held
-// (UdpPortInUse) or that Windows would not open is its own sentence alone, with no prefix: the port and what to do. Any thread.
+// paints them itself. A refusal said by its code's own sentence ends in the code's id in brackets; no internal detail stands in
+// any of them: whoever shows it logs RefusalForLog. A UDP port that is held (UdpPortInUse) or that Windows would not open is its
+// own sentence alone, with no prefix: the port and what to do. Any thread.
 std::string CouldNotStartText(const net::Refusal& refusal);
 
 // The same refusal for a log line: its code and its detail, without the name of a program that holds the port. Any thread.
