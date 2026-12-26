@@ -57,6 +57,7 @@ struct AttenuationOverride {
     float   falloffCm = 0.f;         // FalloffDistance: the distance from the inner radius to silence
     bool    attenuate = true;        // bAttenuate: the engine's own distance term
     bool    spatialize = true;       // bSpatialize: the engine's panning
+    float   omniRadiusCm = 0.f;      // OmniRadius (:5565's struct): nearer than this the panning fades out to all sides
 };
 // False when the struct or one of its fields does not resolve; `report` (when given) names each field written with its offset. The
 // component takes the override at its next Play, which a freshly spawned component has not yet reached.

@@ -498,6 +498,7 @@ set(VOTVCOOP_SOURCES
     src/coop/voice/voice_keys.cpp
     src/coop/voice/voice_engine_play.cpp
     src/coop/voice/voice_gain.cpp
+    src/coop/voice/voice_walls.cpp
     src/coop/voice/voice_playback.cpp
     src/coop/voice/radio_fx.cpp
     src/coop/voice/jam.cpp

@@ -547,6 +547,13 @@ CFG_PLACE(voice_distance_cm, Settings)
 CFG_ROWFLAGS(voice_distance_cm, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(voice_distance_cm, L10N_MARK("Voice range"))
 CFG_FILE_NOTE(voice_distance_cm, "In centimetres; 0 is unlimited.")
+CFG_FLAG(voice_walls, "voice.walls", "voice", true, "VOTVCOOP_VOICE_WALLS",
+    L10N_MARK("On: a voice behind a wall, a floor or a closed door is quieter and duller. An open doorway lets it through. "
+              "The radio is not affected."))
+CFG_SCOPE(voice_walls, Server)
+CFG_PLACE(voice_walls, Settings)
+CFG_ROWFLAGS(voice_walls, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(voice_walls, L10N_MARK("Walls muffle voices"))
 CFG_FLAG(voice_radio_reach_all, "voice.radio_reach_all", "voice", true, "VOTVCOOP_VOICE_RADIO_REACH_ALL",
     L10N_MARK("Off: the radio key carries only as far as the voice range, like a normal voice."))
 CFG_SCOPE(voice_radio_reach_all, Server)

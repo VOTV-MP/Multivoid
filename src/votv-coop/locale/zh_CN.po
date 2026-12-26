@@ -2514,6 +2514,10 @@ msgstr ""
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr "开启：倒下的玩家会变成毛绒 Kel，和单人游戏一样。关闭：以自己的身体倒下。"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "On: a voice behind a wall, a floor or a closed door is quieter and duller. An open doorway lets it through. The radio is not affected."
+msgstr "开启：隔着墙壁、楼板或关着的门，声音会更小、更闷；敞开的门口能让声音通过。对讲机不受影响。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "开启：声音从玩家所在位置传来，游戏内摄像机会录下它。关闭：语音可在单独的设备上播放。"
@@ -4586,6 +4590,10 @@ msgstr "走到某个地点：金属门上传来敲击声，随后出现一颗外
 #: src/coop/dev/event_trigger.cpp
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "走到楼上某处：一个通风口盖子弹开并砸落。"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Walls muffle voices"
+msgstr "墙壁阻隔语音"
 
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Weather"

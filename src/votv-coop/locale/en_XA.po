@@ -1944,6 +1944,9 @@ msgstr ""
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr "[[On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body.]]"
 
+msgid "On: a voice behind a wall, a floor or a closed door is quieter and duller. An open doorway lets it through. The radio is not affected."
+msgstr "[[On: a voice behind a wall, a floor or a closed door is quieter and duller. An open doorway lets it through. The radio is not affected.]]"
+
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr "[[On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device.]]"
 
@@ -3513,6 +3516,9 @@ msgstr "[[Walk to a certain spot: knocks on a metal door, then an alien egg appe
 
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "[[Walk to a spot upstairs: a vent cover bursts off and crashes down.]]"
+
+msgid "Walls muffle voices"
+msgstr "[[Walls muffle voices]]"
 
 msgid "Weather"
 msgstr "[[Weather]]"

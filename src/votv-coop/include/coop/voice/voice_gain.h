@@ -1,9 +1,6 @@
-// coop/voice/voice_gain.h -- how loud a speaker is at a distance: the one gain function both voice paths call (the miniaudio mix of
-// voice_playback and the engine voice of voice_engine_play), so the two cannot drift. Pure math, any thread, no state. The pan is the
-// miniaudio path's own (the engine pans for itself).
-//
-// SVC's AL_LINEAR_DISTANCE falloff 1 - dist / maxDist over the session's voice.distance_cm (a whisper halves the radius), and the vertical
-// fade 1 - |dz| / (range * kVerticalFadeRatio).
+// coop/voice/voice_gain.h -- how a speaker's place sounds: the loudness at a distance, the side it comes from and what a wall takes
+// away. Both voice paths call these (the miniaudio mix of voice_playback and the engine voice of voice_engine_play), so the two cannot
+// drift; the pan is the miniaudio path's own, since the engine pans for itself. Pure math, any thread, no state but WallFilter's.
 
 #pragma once
 
@@ -11,19 +8,42 @@
 
 namespace coop::voice {
 
-// The vertical fade scales with the range: 3200 cm of fade at the 4800 cm default (SVC's 32-block
-// fade over its 48-block range).
-constexpr float kVerticalFadeRatio = 3200.0f / 4800.0f;
+// Inside this a voice is at full loudness, and it leaves the middle of the head only on the way out of it: a speaker half a
+// metre away must not jump between the ears as either player turns.
+constexpr float kNearFieldCm = 150.0f;
 
 // The row's default range, read where it lives.
 inline float DefaultRangeCm() {
     return ::coop::config_registry::rows::voice_distance_cm.row->defF;
 }
 
-// The distance gain in 0..1 for a speaker `dist` cm from the listener and `dz` cm above or below. The range, four cases. range > 0,
-// speaking: maxDist = range, the vertical fade spans range * kVerticalFadeRatio. range > 0, whispering: maxDist = range / 2 and the
-// same fade (a whisper halves the reach, not the fade). range == 0 (unlimited), speaking: no attenuation and no fade. range == 0,
-// whispering: as under the row's default range, so a whisper stays local on a server with global voice.
-float DistanceGain(float dist, float dz, float rangeCm, bool whispering);
+// Whether a voice has a distance at all: at an unlimited range (0) only a whisper does, as under the row's default range, so a
+// whisper stays local on a server with global voice.
+inline bool HasReach(float rangeCm, bool whispering) { return rangeCm > 0.0f || whispering; }
+
+// The distance gain in 0..1 for a speaker `dist` cm from the listener, up, down or level: full in the near field, then falling as a
+// voice does in the open (steeply near, slowly far), and brought to exactly 0 at the range. A whisper halves the range. 1 without a reach.
+float DistanceGain(float dist, float rangeCm, bool whispering);
+
+// The stereo gains of a speaker at (dx, dy, dz) from the listener, whose view has the yaw `yawRad` (UE: yaw 0 = +X, right = +Y). The
+// side is the sine of the bearing, so straight ahead and straight behind are both the middle and nothing jumps between them.
+void PanGains(float dx, float dy, float dz, float yawRad, float& left, float& right);
+
+// What an obstruction does (coop/voice/voice_walls: 0 = open, 1 = one wall, 2 = several or a thick one): the loudness left, and the
+// frequency above which the voice is taken away.
+float WallGain(float obstruction);
+float WallCutoffHz(float obstruction);
+
+// The low-pass of a voice behind a wall: 12 dB per octave at 48 kHz, its cutoff gliding to each block's target, so a speaker who
+// steps out of a doorway opens up without a click. One per speaker, on the thread that plays it.
+class WallFilter {
+public:
+    void Reset();
+    void Process(float* samples, int count, float cutoffHz);
+
+private:
+    float cutoff_ = 0.0f;  // 0 = not started: the first block takes its target at once
+    float ic1_ = 0.0f, ic2_ = 0.0f;
+};
 
 }  // namespace coop::voice
