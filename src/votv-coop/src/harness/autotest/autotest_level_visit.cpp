@@ -1,6 +1,6 @@
 // harness/autotest/autotest_level_visit.cpp -- TEST-ONLY: a clip's trip to another map is the clipping player's alone,
 // and comes back as a death does (coop/player/level_visit). The level_visit_drill row names the arm and its sibling rows
-// shape the visit; the red arms are level_visit_hide_off, backrooms_close_off and visit_sky_all.
+// shape the visit; the red arms are level_visit_hide_off, backrooms_close_off, visit_sky_all and strike_red=visited.
 // client / host: the visitor takes the trip, stays until the watcher has judged its copy of the visitor hidden by the
 // poses it applies, ends the visit and comes back; the watcher judges the copy hidden at the first pose below the visit
 // floor and shown at the first pose back above it. The visitor reads each held sky component back once it is home,
@@ -17,6 +17,7 @@
 #include "disc_drills.h"   // co-located private header (src tree, not include/)
 #include "level_visit_dump.h"
 #include "level_visit_lamp.h"
+#include "level_visit_storm.h"
 #include "harness/autotest/peer_signal.h"
 
 #include "coop/config/config.h"
@@ -106,7 +107,8 @@ bool Heard(const char* name, int seconds = kStepSec) {
 
 // Whether the other peer has left a check that did not pass: a wait on a pose or a state ends at it.
 bool OtherStopped() {
-    static const char* const kNames[] = {"arrived", "back", "hid", "shown", "held", "reopened_clip", "joined_hid"};
+    static const char* const kNames[] = {"arrived", "back", "hid", "shown", "held", "reopened_clip", "joined_hid", "storm",
+                                         "storm_nobody", "storm_back"};
     std::string t;
     for (const char* n : kNames)
         if (PS::Peek(n, t) && ResultOf(t) != Res::Pass) return true;
@@ -507,6 +509,14 @@ bool SkyBack() {
     return Emit("sky", Res::Pass, std::string("the sky is put back as the world meant it: ") + why);
 }
 
+// HOST, in client, host and alone (`ARM storm...`): the storm's pick names `want` alone, never a player in the map; alone also
+// has the church's roll bear nothing while nobody is in the world.
+bool StormNames(const char* name, StormPick want) {
+    std::string why;
+    const int named = JudgeStormPick(want, why);
+    return Emit(name, named == 1 ? Res::Pass : Res::Fail, why);
+}
+
 // The visitor's half of a pair: the trip, the stay until the watcher has judged its copy hidden, the end, the return, the sky.
 bool Visit(const Plan& p) {
     if (p.camera && !TakeCamera()) return false;
@@ -517,6 +527,12 @@ bool Visit(const Plan& p) {
     if (!p.dump.empty()) DumpLevelClasses(p.dump);
     harness::screenshot::Capture(L"visit-in");
     if (p.look == "lamp") LampSequence([] { return Read().held != nullptr; });
+    if (!IsClientRole() && !StormNames("storm", StormPick::Guest)) return false;
+    // A watching host that fails its storm check never says "hid".
+    std::string said;
+    if (PS::WaitFor("the watcher's check", kStepSec, [&said] { return PS::Peek("hid", said) || OtherStopped(); }, false) &&
+        !PS::Peek("hid", said))
+        return false;
     if (!Heard("hid")) return false;
     EndVisit(p.end);
     if (!Return(p, before)) return false;
@@ -524,8 +540,17 @@ bool Visit(const Plan& p) {
 }
 
 // ---- the watcher ---------------------------------------------------------------------------------------------------
-// The watcher's half: its copy of the visitor hidden at the pose below the floor, shown at the pose back above it.
+// The watcher's half: its copy of the visitor hidden at the pose below the floor, shown at the pose back above it. A
+// watching host asks its storm first, while the visitor is held in the map by the "hid" it waits for.
 bool Watch(int slot, const Plan& p) {
+    if (!IsClientRole()) {
+        PoseRec& r = g_rec[slot];
+        const bool below = PS::WaitFor("the visitor's pose below the floor", kStepSec,
+                                       [&r] { return OtherStopped() || r.below.load(); }, false);
+        if (OtherStopped()) return false;
+        if (!below) return Emit("storm", Res::Invalid, "no pose below the visit floor reached the host");
+        if (!StormNames("storm", StormPick::Host)) return false;
+    }
     if (!JudgeCopy("hid", slot, true, kStepSec)) return false;
     return JudgeCopy("shown", slot, false, p.end == "wait" ? 780 : kStepSec);
 }
@@ -693,10 +718,27 @@ void RunAloneHost() {
     if (!Emit("alone", stayed ? Res::Pass : Res::Fail, stayed ? "the host is in the map after the last client left"
                                                               : "the last client left and the host was taken out of the map"))
         return;
+    // Nobody is in the world: the church's roll is refused and the pick names no one. The roll comes first, so the red is
+    // measured on it. Back in the world the church must bear an analyzer again.
+    const StormRoll below = RollStorm();
+    const bool refused = below.cancelled && !below.bore;
+    if (!Emit("storm_nobody", !below.called ? Res::Invalid : refused ? Res::Pass : Res::Fail,
+              !below.called ? "the church's roll could not be called"
+              : refused     ? "with nobody in the world the church's roll was refused"
+                            : "with nobody in the world the church's roll ran"))
+        return;
+    if (!StormNames("storm", StormPick::Nobody)) return;
     EndVisit(p.end);
     if (!Return(p, before)) return;
+    if (!StormNames("storm_back", StormPick::Host)) return;
+    // One roll may bear nothing: its point lies up to 1 km off, and the trace down to the ground is 150 m long.
+    StormRoll back;
+    for (int i = 0; i < 20 && !back.cancelled && !back.bore; ++i) back = RollStorm();
+    if (back.cancelled) { Emit("storm_ran", Res::Fail, "back in the world the church's roll is still refused"); return; }
+    if (!back.bore) { Emit("storm_ran", Res::Invalid, "back in the world none of 20 church rolls bore an analyzer"); return; }
     UE_LOGI("level-visit: DONE host");
-    RV::Say(kTag, RV::Outcome::Pass, "the host stayed in its visit after the last client left, and its end brought it back");
+    RV::Say(kTag, RV::Outcome::Pass, "the host stayed in its visit after the last client left, no lightning was "
+                                     "rolled with nobody in the world, and its end brought it back");
 }
 
 void RunAloneClient() {

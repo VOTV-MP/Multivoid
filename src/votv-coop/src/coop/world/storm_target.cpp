@@ -36,6 +36,7 @@ void*   g_served = nullptr;  // the church recorded for the running roll
 void*   g_rollFn = nullptr;  // the roll's function, as its PRE last saw it
 uint8_t g_rolledFor = coop::players::kPeerIdHost;
 int     g_forced = -1;  // a drill's slot for the next roll
+uint32_t g_cancelled = 0;  // rolls with nobody in the world
 
 // The strike drill's red arm: the roll is picked but no guest is served.
 bool RollHostOnly() {
@@ -43,8 +44,14 @@ bool RollHostOnly() {
     return on;
 }
 
+// The level-visit drill's red arm: a player in a visited map is picked too.
+bool PickVisitors() {
+    static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::strike_red) == "visited";
+    return on;
+}
+
 // Whether the host's player stands in the world, and not in a visited map.
-bool HostInWorld() { return !coop::level_visit::CurrentLevel(); }
+bool HostInWorld() { return PickVisitors() || !coop::level_visit::CurrentLevel(); }
 
 void EndServe() {
     if (!g_served) return;
@@ -59,7 +66,10 @@ sg::Verdict OnRollPre(const sg::Call& call) {
     g_rollFn = call.function;
     const std::optional<uint8_t> picked = g_forced >= 0 ? static_cast<uint8_t>(g_forced) : PickSlot(*s);
     g_forced = -1;
-    if (!picked) return sg::Verdict::Cancel;  // no player is in the world
+    if (!picked) {  // no player is in the world
+        ++g_cancelled;
+        return sg::Verdict::Cancel;
+    }
     g_rolledFor = *picked;
     if (g_rolledFor != coop::players::kPeerIdHost && !RollHostOnly()) {
         if (coop::served_player::Serve(call.object, g_rolledFor, coop::served_player::kPlayerPawn))
@@ -92,7 +102,7 @@ std::optional<uint8_t> PickSlot(const coop::net::Session& s) {
     int count = 0;
     if (HostInWorld()) slots[count++] = coop::players::kPeerIdHost;
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
-        if (!s.IsSlotWorldReady(slot) || coop::level_visit::SlotBelow(slot)) continue;
+        if (!s.IsSlotWorldReady(slot) || (coop::level_visit::SlotBelow(slot) && !PickVisitors())) continue;
         coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
         if (rp && rp->valid() && rp->HasPose()) slots[count++] = static_cast<uint8_t>(slot);
     }
@@ -101,6 +111,7 @@ std::optional<uint8_t> PickSlot(const coop::net::Session& s) {
 }
 
 void DevForceNextPick(uint8_t slot) { g_forced = slot; }
+uint32_t DevRollsCancelled() { return g_cancelled; }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);

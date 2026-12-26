@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/served_player.h"
+#include "coop/dev/church_roll.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -23,7 +24,6 @@
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -34,7 +34,6 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/lightning_strike.h"
-#include "ue_wrap/world/world_singleton.h"
 
 #include <atomic>
 #include <chrono>
@@ -50,6 +49,7 @@
 namespace coop::dev::strike_drill {
 namespace {
 
+namespace CR = coop::dev::church_roll;
 namespace DM = coop::dev::drill_marker;
 namespace E  = ue_wrap::engine;
 namespace GT = ue_wrap::game_thread;
@@ -155,36 +155,6 @@ void Enter(Step step) {
 
 FVector Plus(const FVector& a, float x, float y, float z) { return {a.X + x, a.Y + y, a.Z + z}; }
 float Flat(const FVector& a, const FVector& b) { return std::hypot(a.X - b.X, a.Y - b.Y); }
-
-bool ReadFlag(void* obj, const wchar_t* name, bool& out) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(R::ClassOf(obj), name, off, mask)) return false;
-    out = (*(static_cast<uint8_t*>(obj) + off) & mask) != 0;
-    return true;
-}
-
-bool WriteFlag(void* obj, const wchar_t* name, bool value) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(R::ClassOf(obj), name, off, mask)) return false;
-    uint8_t& byte = *(static_cast<uint8_t*>(obj) + off);
-    byte = value ? static_cast<uint8_t>(byte | mask) : static_cast<uint8_t>(byte & ~mask);
-    return true;
-}
-
-void* Church() { return ue_wrap::world_singleton::Find(L"outsideChurch_C"); }
-
-// The church's own roll, as truckLightning calls it, with its storm flag up for this one call.
-bool RollInStorm(void* church) {
-    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(church), L"fireLightningAtPlayer");
-    bool was = false;
-    if (!fn || !ReadFlag(church, L"superstorm", was) || !WriteFlag(church, L"superstorm", true)) return false;
-    ue_wrap::ParamFrame f(fn);
-    const bool called = ue_wrap::Call(church, f);
-    WriteFlag(church, L"superstorm", was);
-    return called;
-}
 
 // The crystals a strike bears on sand, all of them, one born this instant included.
 int CountCrystals() {
@@ -376,11 +346,11 @@ void HostRoll(coop::net::Session& s) {
     if (mine < kPicksEach || theirs < kPicksEach)
         return Finish(s, kFail, true, "of %d picks the host got %d and the client %d, each wants %d", kPicks, mine,
                       theirs, kPicksEach);
-    void* const church = Church();
+    void* const church = CR::Church();
     if (!church) return Finish(s, kInvalid, true, "no church for the host's roll");
     coop::storm_target::DevForceNextPick(static_cast<uint8_t>(g_slot));
     const unsigned long long before = coop::served_player::Answered();
-    if (!RollInStorm(church)) return Finish(s, kInvalid, true, "the host's roll did not run");
+    if (!CR::RollInStorm(church)) return Finish(s, kInvalid, true, "the host's roll did not run");
     const unsigned long long answered = coop::served_player::Answered() - before;
     if (answered < 1)
         return Finish(s, kFail, true, "the roll picked for slot %d answered no player read with its puppet", g_slot);
@@ -409,10 +379,10 @@ void HostStart(coop::net::Session& s) {
     for (int slot = 1; slot < static_cast<int>(coop::players::kMaxPeers) && g_slot < 0; ++slot)
         if (s.IsSlotWorldReady(slot) && coop::prop_snapshot::IsBracketClosed(slot)) g_slot = slot;
     if (g_slot < 0 || !GuestBody() || !coop::sound_catalog::Ready()) return;
-    void* const church = Church();
+    void* const church = CR::Church();
     if (!church) return;
     bool storm = false, angry = false;
-    if (!ReadFlag(church, L"superstorm", storm) || !ReadFlag(church, L"angry", angry))
+    if (!CR::ReadStorm(church, storm, angry))
         return Finish(s, kInvalid, true, "the church's storm flags did not read");
     if (storm || angry) return Finish(s, kInvalid, true, "the church is in a superstorm or angry: it throws its own");
     if (!coop::weather_rain::DebugForceRain(true, 1.f)) return Finish(s, kInvalid, true, "the rain did not force");
@@ -487,10 +457,10 @@ void JudgeStrike(coop::net::Session& s) {
 
 // Step 3: this copy's own church rolls in a storm, and must be refused.
 void GuestRoll(coop::net::Session& s) {
-    void* const church = Church();
+    void* const church = CR::Church();
     if (!church) return Finish(s, kInvalid, true, "no church for the client's roll");
     const uint64_t before = coop::spawn_authority::RefusalCount("outsideChurch.fireLightningAtPlayer");
-    if (!RollInStorm(church)) return Finish(s, kInvalid, true, "the client's roll did not run");
+    if (!CR::RollInStorm(church)) return Finish(s, kInvalid, true, "the client's roll did not run");
     const uint64_t refused = coop::spawn_authority::RefusalCount("outsideChurch.fireLightningAtPlayer") - before;
     if (refused != 1) return Finish(s, kFail, true, "the client's own roll was refused %llu time(s), not once",
                                     static_cast<unsigned long long>(refused));

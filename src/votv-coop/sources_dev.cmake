@@ -156,6 +156,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hostile_drill_walk.cpp
     src/coop/dev/world_roll_drill.cpp
     src/coop/dev/strike_drill.cpp
+    src/coop/dev/church_roll.cpp
     src/coop/dev/wa_keep_drill.cpp
     src/coop/dev/host_keep_drill.cpp
     src/coop/dev/host_keep_things.cpp

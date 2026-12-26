@@ -26,6 +26,9 @@ std::optional<uint8_t> PickSlot(const coop::net::Session& session);
 // HOST, a drill's: the next roll is thrown around `slot` instead of a picked one. Game thread.
 void DevForceNextPick(uint8_t slot);
 
+// HOST, a drill's: how many rolls were cancelled because no player was in the world, since boot. Game thread.
+uint32_t DevRollsCancelled();
+
 // Session end. The record a roll made is served_player's to drop. Game thread.
 void OnDisconnect();
 

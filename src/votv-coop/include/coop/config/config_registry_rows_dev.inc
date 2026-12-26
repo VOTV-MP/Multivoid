@@ -428,12 +428,13 @@ CFG_ENUM(strike_drill, "strike_drill", "dev", "off", "off|on", "VOTVCOOP_STRIKE_
     "to its world and be heard sparking first, and the near one must hurt it once. Then the client's own "
     "church roll must be refused, and the host's must reach the client's puppet. It ends on 'rig: VERDICT "
     "strike'.")
-CFG_ENUM(strike_red, "strike_red", "dev", "none", "none|no_send|own_damage|own_roll|host_only|no_sparks",
+CFG_ENUM(strike_red, "strike_red", "dev", "none", "none|no_send|own_damage|own_roll|host_only|no_sparks|visited",
     "VOTVCOOP_STRIKE_RED",
     "Drill red arms (BOTH peers) of strike_drill, each of which must make it FAIL: no_send, the host does not "
     "send its strikes; own_damage, a client's strikes are not muted; own_roll, a client's church roll is not "
     "refused; host_only, a roll picked for a client serves no one; no_sparks, the analyzer's sparks are not "
-    "sent.")
+    "sent. visited is level_visit_drill's: the storm picks a player in a visited map too, and its client, host and "
+    "alone arms must FAIL.")
 CFG_ENUM(pry_drill, "pry_drill", "dev", "off", "off|host|client|join",
     "VOTVCOOP_PRY_DRILL",
     "Drill (BOTH peers): a stuck pryable (a sign, a torch holder) pried off its wall by its own "
