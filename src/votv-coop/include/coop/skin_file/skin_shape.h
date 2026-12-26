@@ -27,7 +27,8 @@ static_assert(kBoneCount == 43);
 enum class Refusal : uint8_t {
     None,
     Size,      // not 1..4194304 bytes
-    Head,      // not the magic, the version or the flags
+    Head,      // not the magic, a version of 0 or the flags
+    Newer,     // the magic, and a version above this build's
     Title,     // its length, or text a name may not be
     Counts,    // a count out of range, or the counts do not make the file's size
     Index,     // a triangle names no point, or a point is in no triangle

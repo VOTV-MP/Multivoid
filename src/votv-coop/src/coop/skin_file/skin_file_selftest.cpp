@@ -283,6 +283,9 @@ bool RunSelftest() {
         std::vector<uint8_t> bytes = file;
         bytes[3] = 'X';
         judged(bytes, Refusal::Head);
+        bytes = file;
+        bytes[4] = 2;
+        judged(bytes, Refusal::Newer);
         spoiled(Refusal::Title, [](Draft& d) { d.title = " elftest"; });
         bytes = file;
         bytes.push_back(0);
