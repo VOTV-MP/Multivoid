@@ -8,6 +8,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/sdk_profile_names.h"
+#include "ue_wrap/engine/engine_pawn.h"  // DestroyActor
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cstdint>
@@ -26,30 +27,39 @@ struct Counts {
     int unreadable = 0;  // of those, the ones it could not be asked about
 };
 
-// The live instances of the class named `name`, counted from the object index (the caller has drained it). A slot
-// that is dying or not yet readable and a class default are left out; the list is taken before any call, since a
-// call runs engine code the index's callback must not. An instance is UNREADABLE when the question could not be asked
-// (the function did not resolve, its frame is not valid, the call did not run, its answer could not be read); a call
-// that ran and answered false is off the viewport and counts nowhere. Every instance is of the one class, so the
-// function is resolved once.
-Counts CountOnScreen(const wchar_t* name) {
-    Counts out;
+// The live instances of the class named `name`, listed from the object index (the caller has drained it). A slot that is
+// dying or not yet readable and a class default are left out; the list is taken before any call, since a call runs
+// engine code the index's callback must not.
+std::vector<void*> LiveOf(const wchar_t* name) {
+    std::vector<void*> out;
     void* cls = OI::ClassByName(name);
     if (!cls) return out;
-    std::vector<void*> widgets;
     OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t index) {
         if (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) return;
         if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
         static_cast<std::vector<void*>*>(ctx)->push_back(obj);
-    }, &widgets);
-    void* inViewportFn = R::FindDispatchFunctionCached(cls, L"IsInViewport");
-    for (void* w : widgets) {
+    }, &out);
+    return out;
+}
+
+// The widget's own IsInViewport. False when the question could not be asked: the function did not resolve, its frame is
+// not valid, the call did not run, or its answer could not be read.
+bool ReadInViewport(void* widget, bool& out) {
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(widget), L"IsInViewport");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.valid() && Call(widget, f) && f.GetRaw(L"ReturnValue", &out, static_cast<int32_t>(sizeof(out)));
+}
+
+// The live widgets of the class named `name`: a question that ran and answered false is off the viewport and counts
+// nowhere, one that could not be asked is UNREADABLE.
+Counts CountOnScreen(const wchar_t* name) {
+    Counts out;
+    for (void* w : LiveOf(name)) {
         if (!R::IsLive(w)) continue;
         ++out.live;
-        ParamFrame f(inViewportFn);
         bool onScreen = false;
-        if (!inViewportFn || !f.valid() || !Call(w, f) ||
-            !f.GetRaw(L"ReturnValue", &onScreen, static_cast<int32_t>(sizeof(onScreen)))) {
+        if (!ReadInViewport(w, onScreen)) {
             ++out.unreadable;
             continue;
         }
@@ -60,6 +70,30 @@ Counts CountOnScreen(const wchar_t* name) {
 
 }  // namespace
 
+bool TakeDownGameOver() {
+    if (!OI::IsSeeded() || OI::DrainAll() == SIZE_MAX) return false;
+    bool clear = true;
+    // The actor first: its tick writes its widget.
+    for (void* a : LiveOf(P::name::GameOverClass))
+        if (R::IsLive(a) && !DestroyActor(a)) clear = false;
+    for (void* w : LiveOf(P::name::GameOverScreenWidgetClass)) {
+        if (!R::IsLive(w)) continue;
+        bool on = false;
+        if (!ReadInViewport(w, on)) {
+            clear = false;
+            continue;
+        }
+        if (!on) continue;
+        void* fn = R::FindDispatchFunctionCached(R::ClassOf(w), L"RemoveFromParent");
+        if (fn) {
+            ParamFrame f(fn);
+            if (f.valid()) Call(w, f);
+        }
+        if (!ReadInViewport(w, on) || on) clear = false;
+    }
+    return clear;
+}
+
 ScreenState ReadScreenState() {
     ScreenState s;
     s.listed = OI::IsSeeded() && OI::DrainAll() != SIZE_MAX;
@@ -68,6 +102,10 @@ ScreenState ReadScreenState() {
         s.blackLive = black.live;
         s.blackOnScreen = black.onScreen;
         s.blackUnreadable = black.unreadable;
+        for (void* a : LiveOf(P::name::GameOverClass)) s.gameOverLive += R::IsLive(a) ? 1 : 0;
+        const Counts gameOver = CountOnScreen(P::name::GameOverScreenWidgetClass);
+        s.gameOverOnScreen = gameOver.onScreen;
+        s.gameOverUnreadable = gameOver.unreadable;
         const Counts blur = CountOnScreen(P::name::BloodLossBlurWidgetClass);
         s.blurOnScreen = blur.onScreen;
         s.blurUnreadable = blur.unreadable;

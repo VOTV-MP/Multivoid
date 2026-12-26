@@ -312,7 +312,9 @@ pause-quit`; its red `leave_in_event_red` switches the answer off and must FAIL)
 
 A refused run-ending is answered with a revive in its place: a floor point beside the base's bed (the base gate when no bed or NavMesh point is found, which is open sky `[?]`),
 health, the dead flag, the ragdoll, the pause an ending set, and the screen artifacts the travel
-used to dispose of -- the damage quadrants, the red overlay and the blood-loss effect
+used to dispose of -- the damage quadrants, the red overlay and the blood-loss effect, and the game-over
+text a Bad Sun's or the Evil's death types over a black screen: its sequence is ended at the revive, the
+text cut where it is, since its own travel to the menu would ask for a second revive (`[V]` for the Bad Sun, a guest and a host alone; the Evil's `[?]`)
 (`coop/player/death_revive`, `coop/player/death_screen`). The picture then comes up out of black over
 1.5 s: the engine's own camera fade, started as the black screen is taken off (`ue_wrap/engine/camera_fade`).
 A host that dies is revived the same way, so a host death does not

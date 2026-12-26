@@ -389,6 +389,9 @@ inline constexpr const wchar_t* WidgetTreeClass = L"WidgetTree";
 // The game's full-screen widgets a revive leaves to be read: the death chain's black screen and the blood-loss blur.
 inline constexpr const wchar_t* BlackScreenWidgetClass = L"blackScreen_C";
 inline constexpr const wchar_t* BloodLossBlurWidgetClass = L"ui_bloodLossBlur_C";
+// The game-over sequence (a black screen that types a text, then travels to the menu) and the widget it shows.
+inline constexpr const wchar_t* GameOverClass = L"gameover_C";
+inline constexpr const wchar_t* GameOverScreenWidgetClass = L"ui_gameoverScreen_C";
 // The nameplate (the nick, and the health, stats and bubble the viewer's style names): a UVerticalBox root
 // stacks its rows, each text block carrying its own ColorAndOpacity; AddChildToVerticalBox returns
 // the slot, and the default Fill slot plus centre justification needs no slot writes.

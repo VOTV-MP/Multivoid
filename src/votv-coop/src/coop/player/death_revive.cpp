@@ -163,7 +163,9 @@ bool RunRevive(coop::net::Session& session, void* pawn) {
     if (!pawn || !R::IsLive(pawn)) return false;
 
     // 1. The black screen, first because it is what the player is staring at; removing it does not
-    //    perturb the chain.
+    //    perturb the chain. A Bad Sun's or the Evil's death also runs a game-over sequence over it, whose own travel
+    //    would come later and ask for a second revive.
+    const bool gameOverCleared = coop::death_screen::ClearGameOver();
     const bool blackCleared = coop::death_screen::ClearBlackScreen();
 
     // 1b. The damage indicator: an artifact the travel used to dispose of. Best-effort.
@@ -236,14 +238,14 @@ bool RunRevive(coop::net::Session& session, void* pawn) {
 
     UE_LOGI("death_revive: REVIVE %s after a run-ending authored by %ls -- vitals=%d wake=%d "
             "tele=%d deadClr=%d fireClr=%d burn=%.1f burning=%d "
-            "| screen (retried, NOT a gate): black=%d dmgRed=%.2f bloodLoss=%.0f actor(s) @%.1fs "
+            "| screen (retried, NOT a gate): black=%d gameOver=%d dmgRed=%.2f bloodLoss=%.0f actor(s) @%.1fs "
             "| readback: ragdoll=%d dead=%d hp=%.1f target=%s distTarget=%.0f cm (tol %.0f)",
             ok ? "OK" : "FAILED",
             g_pendingAuthorClass.empty() ? L"(unrecorded)" : g_pendingAuthorClass.c_str(),
             vitalsOk ? 1 : 0, wokeUp ? 1 : 0,
             teleReported ? 1 : 0, deadCleared ? 1 : 0, fireCleared ? 1 : 0,
             haveBurnTime ? burnTime : -1.f, haveBurning ? static_cast<int>(burning) : -1,
-            blackCleared ? 1 : 0, redBefore, bloodActors, bloodTimeBefore,
+            blackCleared ? 1 : 0, gameOverCleared ? 1 : 0, redBefore, bloodActors, bloodTimeBefore,
             haveState ? (isRagdoll ? 1 : 0) : -1, haveState ? (deadNow ? 1 : 0) : -1,
             haveHp ? hp : -1.f, coop::shelter_spot::KindName(target.kind), dist, kAtTargetToleranceCm);
     (void)session;
