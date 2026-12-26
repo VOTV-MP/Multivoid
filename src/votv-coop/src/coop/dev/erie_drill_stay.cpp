@@ -42,7 +42,7 @@ void ClientGo(CSt s) {
 
 // The host's Erie eats the host's cheese.
 void Feed() {
-    void* const erie = MirrorOf(g_hostEid);
+    void* const erie = MirrorOf(g_hostEid, kErieType);
     if (!erie)
         return Fail(CountLiving().all > 0 ? "the host's Erie lost its element" : "the host's Erie is gone");
     bool eaten = false;
@@ -108,7 +108,7 @@ void StayClientTick(coop::net::Session&) {
         ClientGo(CSt::WaitMirror);
         return;
     case CSt::WaitMirror:
-        if (!MirrorOf(NamedEid())) {
+        if (!MirrorOf(NamedEid(), kErieType)) {
             g_clientWait.Late("the host's Erie never stood here as a mirror");
             return;
         }

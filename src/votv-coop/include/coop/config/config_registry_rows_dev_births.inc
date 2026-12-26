@@ -9,9 +9,11 @@ CFG_STRING(births_drill, "births_drill", "dev", "", "VOTVCOOP_BIRTHS_DRILL", fal
     "guest. Read by coop/dev/births_drill.h. The host says `rig: VERDICT births PASS|FAIL|INVALID`; kept needs the "
     "rig's --client-after at `births: the kept creatures stand`, rejoin its --rejoin at `births: the guest is ready to rejoin`.")
 CFG_ENUM(births_red, "births_red", "dev", "off",
-    "off|guest|host|load|table",
+    "off|guest|host|load|table|brings",
     "VOTVCOOP_BIRTHS_RED",
     "Developer red arm of births_drill: never set, and ignored outside a process the test rig started. guest: a "
     "guest's game bears every creature of its own. host: a creature born while a drill step's body runs is not "
     "enrolled. load: the save load is not told apart, so a guest's own save load is refused its creatures. table: of the "
-    "births that are one player's own only the creatures' are told apart, so a guest's own fire is refused.")
+    "births that are one player's own only the creatures' are told apart, so a guest's own fire is refused. brings: a "
+    "guest's save load bears the classes the host's snapshot brings (the Eries), so a joiner holds its own beside the "
+    "host's.")

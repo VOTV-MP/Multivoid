@@ -3,11 +3,8 @@
 #include "ue_wrap/actors/fossilhound.h"
 
 #include "ue_wrap/core/call.h"
-#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/engine/engine.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +13,6 @@
 namespace ue_wrap::fossilhound {
 namespace {
 
-namespace P = profile;
 namespace R = reflection;
 
 R::InstanceOffset g_springArm{L"SpringArm"};
@@ -69,33 +65,7 @@ bool EnterPerViewerLoop(void* hound) {
     return f.valid() && f.Set<int32_t>(L"EntryPoint", kPerViewerEntry) && Call(hound, f);
 }
 
-// The hound's mesh when `actor` is a fossilhound_C or a descendant, else null. The class chain is compared by name (the
-// name resolved once), so no class is looked up per call and an unloaded class is
-// never held: the host asks this for every NPC on every pose send.
-void* HoundMesh(void* actor) {
-    if (!actor || !R::IsLive(actor)) return nullptr;
-    static const R::FName sName = fname_utils::StringToFName(P::name::NpcClass_Fossilhound);   // NAME_None never matches a class
-    int hops = 0;
-    for (void* cls = R::ClassOf(actor); cls && hops < 16; cls = R::SuperStructOf(cls), ++hops) {
-        const R::FName& n = R::NameOf(cls);
-        if (n.ComparisonIndex == sName.ComparisonIndex && n.Number == sName.Number)
-            return LiveAt(actor, P::off::ACharacter_Mesh);
-    }
-    return nullptr;
-}
-
 }  // namespace
-
-bool ReadBodyYaw(void* actor, float& outYaw) {
-    void* mesh = HoundMesh(actor);
-    if (!mesh) return false;
-    outYaw = engine::GetComponentWorldRotation(mesh).Yaw;
-    return true;
-}
-
-void DriveBodyYaw(void* actor, float yaw) {
-    if (void* mesh = HoundMesh(actor)) engine::SetComponentWorldRotation(mesh, FRotator{0.f, yaw, 0.f});
-}
 
 void* SpringArm(void* hound) {
     if (!hound || !R::IsLive(hound)) return nullptr;

@@ -110,6 +110,7 @@ inline constexpr const wchar_t* NpcClass_GeomOcta     = L"geomOcta_C";
 // the spawn_authority rows refuse a client's tickers (coop/world/spawn_authority).
 inline constexpr const wchar_t* NpcClass_Deer         = L"deer_C";
 inline constexpr const wchar_t* NpcClass_WalkingTree  = L"walkingTree_C";
+inline constexpr const wchar_t* NpcClass_ErieLive     = L"eriePlushLive_C";  // its evil and good forms are its subclasses
 
 // The allowlist array: a class is a creature when it or an ancestor carries one of these names,
 // compared as engine FNames (coop/creatures/creature_class), so no class has to be loaded. sizeof-derived,
@@ -144,6 +145,7 @@ inline constexpr const wchar_t* kNpcAllowlist[] = {
     NpcClass_GeomOcta,          // the Geom Octahedron; host-authored ACharacter, pose rides EntityPose
     NpcClass_Deer,
     NpcClass_WalkingTree,
+    NpcClass_ErieLive,          // the living Erie, born of an Erie hold or a plush; the host's
 };
 inline constexpr size_t kNpcAllowlistSize = sizeof(kNpcAllowlist) / sizeof(kNpcAllowlist[0]);
 
@@ -183,10 +185,9 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // the asmodena's fireball and the dev pawn's fire spawn it too, from brains a
                                    // mirror does not run (npc_mirror.cpp), so on the host alone
     L"erieDrag_C",                 // the Erie hold's drag-off: the evil one's at its 100th hit (coop/shots/shot_hosted)
-    L"eriePlushLive_C",            // the living Erie, born of an Erie hold (coop/creatures/erie_sync); its evil and good
-    L"eriePlushLive_evil_C",       // forms, the dragged Erie's, the chop, a dug Erie's rise and the white fire of its
-    L"eriePlushLive_good_C",       // descent: each loads only with its family, so each is matched here by its name
-    L"erieDrag_evil_C",
+    L"erieDrag_evil_C",            // the dragged Erie's forms, the chop, a dug Erie's rise and the white fire of its
+                                   // descent (coop/creatures/erie_sync): each loads only with its family, so each is
+                                   // matched here by its name. The living Erie is a creature (kNpcAllowlist)
     L"erieDrag_good_C",
     L"erieChop_C",
     L"erieRise_C",

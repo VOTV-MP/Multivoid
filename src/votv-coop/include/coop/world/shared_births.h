@@ -5,10 +5,10 @@
 // The refusal is a pre hook on GameplayStatics.BeginDeferredActorSpawnFromClass, which every Blueprint birth and every spawn
 // of our own passes. While a client session runs it cancels a shared birth, so the caller reads null, except: our own
 // mirror spawn (a mirror scope is open), the save load (mainGamemode_C::loadObjects and loadTriggers, whose twins the
-// join adopts), a visited map's (the source actor, or a component's owner, is in one), and the births of the module's
-// table, which are each player's own (the Arir Slappers, Wolfgang's egg, a guest's own shot, cigarette, bee box,
-// bottle, nest and toilet). Single player and a host pay the hook's step over the parameters and one session flag. The
-// host's enrolment reads the same table (OwnOf).
+// join adopts, but for the classes the host's snapshot brings, the Eries), a visited map's (the source actor, or a
+// component's owner, is in one), and the births of the module's table, which are each player's own (the Arir Slappers,
+// Wolfgang's egg, a guest's own shot, cigarette, bee box, bottle, nest and toilet). Single player and a host pay the hook's
+// step over the parameters and one session flag. The host's enrolment reads the same table (OwnOf).
 
 #pragma once
 

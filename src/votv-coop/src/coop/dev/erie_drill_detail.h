@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "coop/element/element.h"  // ElementType
+
 #include <cstddef>
 #include <cstdint>
 
@@ -35,6 +37,10 @@ inline constexpr uint64_t kBoundMs = 90000;   // every wait that ends on no even
 inline constexpr const wchar_t* kLiving[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C"};
 inline constexpr const wchar_t* kDrags[] = {L"erieDrag_C", L"erieDrag_evil_C", L"erieDrag_good_C"};
 
+// The element a living Erie stands under, and an Erie's drag.
+inline constexpr coop::element::ElementType kErieType = coop::element::ElementType::Npc;
+inline constexpr coop::element::ElementType kDragType = coop::element::ElementType::WorldActor;
+
 Arm CurrentArm();
 bool On();
 void Fact(const char* fmt, ...);
@@ -59,7 +65,7 @@ Counted CountLiving();
 Counted CountDrags();
 int CountClass(const wchar_t* cls);
 
-void* MirrorOf(uint32_t eid);   // the world actor the element id names here, or null
+void* MirrorOf(uint32_t eid, coop::element::ElementType type);   // the actor the element id names here, or null
 bool HostMayStart(coop::net::Session& s);   // the host's world settled and the client's whole and past its join
 bool ClientMayStart();                      // this client's world announced and no join in progress
 void* PropClass(const wchar_t* cls);   // a prop class, loaded from its asset when it is not yet

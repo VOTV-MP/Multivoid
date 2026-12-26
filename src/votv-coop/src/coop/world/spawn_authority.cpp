@@ -138,11 +138,6 @@ UE_FACT_FN(kRowSpawnGoreSlithersSpawner, "spawn_authority", L"goreSlithersSpawne
 // a whole prop, and is refused the second alone: the wait is spent by then, so nothing is left pending.
 UE_FACT_FN(kRowErieHoldGraph, "spawn_authority", L"prop_erieHold_C", L"ExecuteUbergraph_prop_erieHold", Declared);
 constexpr int32_t kEntryErieHoldMint = 15;   // the wait's end
-UE_FACT_FN(kRowErieReduceRep, "spawn_authority", L"eriePlushLive_C", L"reduceRep", Declared);
-UE_FACT_FN(kRowErieCheckClip, "spawn_authority", L"eriePlushLive_C", L"checkClip", Declared);
-UE_FACT_FN(kRowErieStealing, "spawn_authority", L"eriePlushLive_C", L"stealing", Declared);
-UE_FACT_FN(kRowErieFireDamage, "spawn_authority", L"eriePlushLive_C", L"fireDamage", Declared);
-UE_FACT_FN(kRowErieBonked, "spawn_authority", L"eriePlushLive_C", L"bonked", Declared);
 UE_FACT_FN(kRowErieZoneTick, "spawn_authority", L"erieZone_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowErieRiseDone, "spawn_authority", L"erieRise_C", L"OnCompleted_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
 UE_FACT_FN(kRowErieRiseNotify, "spawn_authority", L"erieRise_C", L"OnNotifyBegin_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
@@ -330,16 +325,11 @@ constexpr Row kRows[] = {
     // The church's lightning roll, which puts an analyzer around player 0 that then strikes: the host rolls it, around
     // one player it picks (coop/world/storm_target), so a client's own roll would be a second storm.
     {&kRowFireLightningOutsideChurch,     "outsideChurch.fireLightningAtPlayer"},
-    // The living Erie's family, the host's (coop/creatures/erie_sync). The births of its own classes are refused by the one
-    // birth rule (coop/world/shared_births); these bodies do more. On a client's copy each would end the copy, bear or take a
-    // prop, or show a hint of its own: an Erie hold's mint a frame after its begin play; the Erie's reputation turn, clip
-    // check, theft, burn and bonk; the Erie zone's tick; a dug Erie's rise; an Erie plush's turn, which earns an achievement.
+    // The Erie's family, the host's. The births of its own classes are refused by the one birth rule (coop/world/shared_births);
+    // these bodies do more. On a client's copy each would end the copy, bear or take a prop, or show a hint of its own: an Erie
+    // hold's mint a frame after its begin play; the Erie zone's tick; a dug Erie's rise; an Erie plush's turn, which earns an
+    // achievement. The living Erie itself is a creature: its copy's graph is parked (coop/creatures/npc_mirror_families).
     {&kRowErieHoldGraph,                  "erieHold.mint", false, kEntryErieHoldMint},
-    {&kRowErieReduceRep,                  "erie.reduceRep"},
-    {&kRowErieCheckClip,                  "erie.checkClip"},
-    {&kRowErieStealing,                   "erie.stealing"},
-    {&kRowErieFireDamage,                 "erie.fireDamage"},
-    {&kRowErieBonked,                     "erie.bonked"},
     {&kRowErieZoneTick,                   "erieZone.ReceiveTick"},
     {&kRowErieRiseDone,                   "erieRise.OnCompleted"},
     {&kRowErieRiseNotify,                 "erieRise.OnNotifyBegin"},

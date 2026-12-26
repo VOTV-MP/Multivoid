@@ -410,6 +410,18 @@ bool SetComponentRelativeLocation(void* sceneComponent, const FVector& location)
     return Call(sceneComponent, f);
 }
 
+bool SetComponentRelativeRotation(void* sceneComponent, const FRotator& rotation) {
+    static void* fn = nullptr;
+    if (!sceneComponent) return false;
+    if (!fn && SceneCompClass()) fn = R::FindFunction(g_sceneCompClass, P::name::SetRelativeRotationFn);
+    ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<FRotator>(L"NewRotation", rotation);
+    f.Set<bool>(L"bSweep", false);
+    f.Set<bool>(L"bTeleport", true);
+    return Call(sceneComponent, f);
+}
+
 bool DestroyComponent(void* component, void* contextObject) {
     if (!component || !ResolveDestroy()) {
         UE_LOGE("engine: DestroyComponent unresolved (cls=%p fn=%p)",

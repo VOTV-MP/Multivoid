@@ -6,6 +6,7 @@
 
 #include "coop/creatures/npc_sync.h"
 #include "npc_sync_internal.h"  // the callback the install registers (impl-private, src-local)
+#include "npc_mirror_families.h"  // MeshTurns: the word an element keeps from its bind
 
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
@@ -241,6 +242,7 @@ coop::element::ElementId RegisterHostNpcSilent(void* actor, const std::wstring& 
         return coop::element::kInvalidId;
     }
     el->SetActor(actor, R::InternalIndexOf(actor));
+    if (coop::npc_mirror_brain::MeshTurns(R::ClassOf(actor))) el->MarkMeshTurns();
     MapActorToNpcId(actor, eid);
     UE_LOGI("npc-sync[silent register]: host NPC %p class '%ls' -> eid=%u (no EntitySpawn broadcast)",
             actor, className.c_str(), static_cast<uint32_t>(eid));

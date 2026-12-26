@@ -73,6 +73,19 @@ bool    g_hooked = false;
 std::unordered_map<uint64_t, uint32_t> g_refused;
 uint32_t g_refusedTotal = 0;  // every refusal, game thread
 
+// What the host's snapshot brings to a joiner: a guest's save load of these is refused like any other birth, so its world
+// holds no twin beside the host's. The chop is not saved.
+constexpr const wchar_t* kHostBrings[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C",
+                                          L"erieDrag_C",      L"erieDrag_evil_C",      L"erieDrag_good_C",
+                                          L"erieRise_C"};
+
+bool HostBrings(void* cls) {
+    const R::FName& born = R::NameOf(cls);
+    for (const wchar_t* name : kHostBrings)
+        if (R::NameEquals(born, name)) return true;
+    return false;
+}
+
 // The save load bears the saved followers from these two functions of the gamemode, and the join adopts them.
 bool IsSaveLoad(void* function) {
     if (!function) return false;
@@ -118,7 +131,8 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     }
     if (mirror) return SG::Verdict::Run;
     const UH::CallerFrame frame = UH::CurrentCallerFrame();
-    const bool saveLoad = !coop::dev::births_red::LoadStruck() && IsSaveLoad(frame.function);
+    const bool saveLoad = !coop::dev::births_red::LoadStruck() && IsSaveLoad(frame.function) &&
+                          (coop::dev::births_red::BringsStruck() || !HostBrings(cls));
     if (saveLoad || SourceIsVisited(source) || OwnOf(source, cls, frame) != Own::Hosts)
         return SG::Verdict::Run;
     CountRefusal(cls, source);

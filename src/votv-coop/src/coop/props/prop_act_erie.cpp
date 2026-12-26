@@ -2,8 +2,9 @@
 //
 // 0.9.0n eriePlushLive_C (its evil and good forms override none of these). playerUsedOn returns while the Erie eats
 // (state 2); else it takes the player's holding_actor when that is a food prop, sets state 2, destroys the actor and plays
-// the eat montage. addDamage runs bonked whatever its arguments: an erieDrag_C is born and the Erie ends. slice mints an
-// erieChop_C below the Erie and ends it. actionOptionIndex 7 mints the drag, has the player pick it up and ends the Erie.
+// the eat montage, after which the Erie turns to player 0. addDamage runs bonked whatever its arguments: an erieDrag_C is
+// born and the Erie ends. slice mints an erieChop_C below the Erie and ends it. actionOptionIndex 7 mints the drag, has
+// the player pick it up and ends the Erie.
 // erieDrag_C.playerTryToCollect (its two forms too) mints a plushHold in the player's hand and ends the drag.
 // One press of the fire key with a knife in the hand runs playerUsedOn, then the knife's playerHandUse_LMB, which slices
 // what the interaction trace is on, then the swing, whose addDamage a host's Erie, chopped by then, never gets.
@@ -12,6 +13,8 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"   // the Erie drill's reds
+#include "coop/creatures/hit_target_creature.h"   // the act of a swing: a press that cuts sends no hit
+#include "coop/creatures/served_player.h"
 #include "coop/element/element.h"
 #include "coop/net/blob_chunks.h"          // Fnv64
 #include "coop/net/net_clock.h"
@@ -62,20 +65,19 @@ namespace SR = ue_wrap::save_record;
 namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
+namespace SV = coop::served_player;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowAction, "prop_act_erie", L"eriePlushLive_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowUsedOn, "prop_act_erie", L"eriePlushLive_C", L"playerUsedOn", Declared);
-UE_FACT_FN(kRowDamage, "prop_act_erie", L"eriePlushLive_C", L"addDamage", Declared);
 UE_FACT_FN(kRowSlice, "prop_act_erie", L"eriePlushLive_C", L"slice", Declared);
 UE_FACT_FN(kRowCollect, "prop_act_erie", L"erieDrag_C", L"playerTryToCollect", Declared);
-constexpr int kTagAction = 0x45524931, kTagUsedOn = 0x45524932, kTagDamage = 0x45524933, kTagSlice = 0x45524934,
-              kTagCollect = 0x45524935;   // 'ERI1'..'ERI5'
+constexpr int kTagAction = 0x45524931, kTagUsedOn = 0x45524932, kTagSlice = 0x45524933,
+              kTagCollect = 0x45524934;   // 'ERI1'..'ERI4'
 
 constexpr uint8_t kActionPickUp = 7;
 constexpr uint64_t kFeedLatchMs = 10000;   // as long as an ask waits for its reply (prop_act_replay.cpp kReplyWaitMs)
 constexpr size_t kMaxPledges = 8;
-constexpr float kHitDamage = 1.0f;         // the body reads no argument
 constexpr size_t kFeedBytes = 13;          // op, the press number (4), the hash (8)
 constexpr uint8_t kFed = 1;                // the answer's detail byte: the host's Erie ate the feed's item
 constexpr const wchar_t* kLiving[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C", nullptr};
@@ -83,12 +85,13 @@ constexpr const wchar_t* kKnife = L"prop_knife_C";
 constexpr const wchar_t* kRitualKnife = L"prop_ritualKnife_C";
 
 // The drill's reds (config row erie_red), each read on the machine whose half it removes. Never set in play.
-enum class Red : uint8_t { Off, NoAsk, NoSpend, NoHash, NoTool, Collect };
+enum class Red : uint8_t { Off, NoAsk, NoSpend, NoHash, NoTool, Collect, SwingBoth };
 Red RedOf() {
     static const Red red = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::erie_red);
         return v == "noask" ? Red::NoAsk : v == "nospend" ? Red::NoSpend : v == "nohash" ? Red::NoHash
-             : v == "notool" ? Red::NoTool : v == "collect" ? Red::Collect : Red::Off;
+             : v == "notool" ? Red::NoTool : v == "collect" ? Red::Collect
+             : v == "swingboth" ? Red::SwingBoth : Red::Off;
     }();
     return red;
 }
@@ -131,10 +134,10 @@ bool g_holdConsume = false;   // the drill's
 
 // The session, when `copy` is this client's mirror of a host element; null on the host, with no link, and for a copy the
 // host does not own, whose verbs are the game's.
-N::Session* ClientFor(void* copy, EL::ElementId& eid) {
+N::Session* ClientFor(void* copy, EL::ElementType type, EL::ElementId& eid) {
     N::Session* const s = RQ::internal::LinkedSession();
     if (!s || s->role() != N::Role::Client || !copy) return nullptr;
-    return PF::SharedTarget(copy, EL::ElementType::WorldActor, eid) ? s : nullptr;
+    return PF::SharedTarget(copy, type, eid) ? s : nullptr;
 }
 
 bool Send(void* erie, EL::ElementId eid, Op op, uint32_t number, uint64_t hash) {
@@ -149,7 +152,7 @@ bool Send(void* erie, EL::ElementId eid, Op op, uint32_t number, uint64_t hash) 
     ++g_counts.asked[static_cast<int>(op)];
     if (Say())
         UE_LOGI("prop_act_erie: CLIENT a %s of the Erie eid %u is asked of the host",
-                op == Op::Feed ? "feed" : op == Op::Hit ? "hit" : "cut", static_cast<unsigned>(p.eid));
+                op == Op::Feed ? "feed" : "cut", static_cast<unsigned>(p.eid));
     return true;
 }
 
@@ -182,7 +185,7 @@ void* HeldItemActor(void* local) {
 
 sg::Verdict PreUsedOn(const sg::Call& c) {
     EL::ElementId eid = EL::kInvalidId;
-    N::Session* const s = ClientFor(c.object, eid);
+    N::Session* const s = ClientFor(c.object, EL::ElementType::Npc, eid);
     if (!s) return sg::Verdict::Run;
     if (RedOf() == Red::NoAsk) return sg::Verdict::Cancel;
     static R::ParamOffset sPlayer{L"player"};
@@ -207,27 +210,19 @@ bool KnifeCuts(void* local, void* erie) {
     return coop::hand_item::ClassNameIsA(cls, kKnife) || coop::hand_item::ClassNameIsA(cls, kRitualKnife);
 }
 
-// Asked only for this client's own player as the damager: any other damage on a copy is this machine's own world acting
-// on a mirror, and is dropped. The swing of a press that cuts is not asked: the cut is that press's act.
-sg::Verdict PreDamage(const sg::Call& c) {
-    EL::ElementId eid = EL::kInvalidId;
-    if (!ClientFor(c.object, eid)) return sg::Verdict::Run;
-    static R::ParamOffset sActor{L"actor"};
-    const int32_t off = sActor.Of(c.function);
+// A press that cuts is the cut's act: the hit lane sends nothing of its swing.
+bool SwingIsACut(void* creature) {
+    if (RedOf() == Red::SwingBoth) return false;
     void* const local = coop::players::Registry::Get().Local();
-    if (!local || off < 0 || !c.locals || *reinterpret_cast<void* const*>(c.locals + off) != local) {
-        if (Say())
-            UE_LOGI("prop_act_erie: CLIENT a damage on the Erie eid %u that is not this player's hit is dropped",
-                    static_cast<unsigned>(eid));
-        return sg::Verdict::Cancel;
-    }
-    if (RedOf() != Red::NoAsk && !KnifeCuts(local, c.object)) Send(c.object, eid, Op::Hit, 0, 0);
-    return sg::Verdict::Cancel;
+    return local && KnifeCuts(local, creature) &&
+           coop::hand_item::ClassNameIsA(R::ClassNameOf(creature), kLiving[0]);
 }
+
+void InstallActOfSwing() { coop::hit_target_creature::SetActOfSwing(&SwingIsACut); }
 
 sg::Verdict PreSlice(const sg::Call& c) {
     EL::ElementId eid = EL::kInvalidId;
-    N::Session* const s = ClientFor(c.object, eid);
+    N::Session* const s = ClientFor(c.object, EL::ElementType::Npc, eid);
     if (!s) return sg::Verdict::Run;
     if (RedOf() == Red::NoAsk) return sg::Verdict::Cancel;
     void* const local = coop::players::Registry::Get().Local();
@@ -237,9 +232,9 @@ sg::Verdict PreSlice(const sg::Call& c) {
 }
 
 // The pick-up and the collect are the client's alone to refuse: nothing is asked.
-sg::Verdict RefuseCarry(const sg::Call& c) {
+sg::Verdict RefuseCarry(const sg::Call& c, EL::ElementType type) {
     EL::ElementId eid = EL::kInvalidId;
-    if (!ClientFor(c.object, eid) || RedOf() == Red::Collect) return sg::Verdict::Run;
+    if (!ClientFor(c.object, type, eid) || RedOf() == Red::Collect) return sg::Verdict::Run;
     ++g_counts.refusedCarry;
     coop::hint_feed::Say(std::string(l10n::T("You can't carry the Erie.")), coop::hint_feed::Kind::Refusal);
     if (Say())
@@ -253,8 +248,11 @@ sg::Verdict PreAction(const sg::Call& c) {
     const int32_t off = sAction.Of(c.function);
     // The body acts on the pick-up alone; every other action is its own no-op.
     if (off < 0 || !c.locals || c.locals[off] != kActionPickUp) return sg::Verdict::Run;
-    return RefuseCarry(c);
+    return RefuseCarry(c, EL::ElementType::Npc);
 }
+
+// The drag is a world actor, not the Erie's element type.
+sg::Verdict PreCollect(const sg::Call& c) { return RefuseCarry(c, EL::ElementType::WorldActor); }
 
 void OnReply(uint32_t, const PF::Verb& verb, bool granted) {
     const int op = static_cast<uint8_t>(verb[0]);
@@ -335,6 +333,26 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     return std::nullopt;
 }
 
+// While the host's Erie runs a guest's feed, its reads of player 0 answer that guest's puppet: the turn to the feeder
+// after eating is made inside the same call. Every way out ends the record.
+struct ServedFeeder {
+    ServedFeeder(void* erie, uint8_t slot) : erie_(erie) {
+        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
+        if (rp && rp->valid() && rp->HasPose() && SV::Serve(erie, slot, SV::kPlayerPawn)) return;
+        static bool said = false;
+        if (said) return;
+        said = true;
+        UE_LOGW("prop_act_erie: HOST the Erie's player reads cannot answer slot %u: it turns to the host after its meal",
+                static_cast<unsigned>(slot));
+    }
+    ~ServedFeeder() { SV::Unserve(erie_); }
+    ServedFeeder(const ServedFeeder&) = delete;
+    ServedFeeder& operator=(const ServedFeeder&) = delete;
+
+private:
+    void* erie_;
+};
+
 // The Erie's own playerUsedOn with a copy of the asker's item in the puppet's hand. The hold is spent only once the copy
 // is eaten, in this same call. A body that takes nothing (the Erie still eating, no food) ran and returned in silence, as
 // in the game: that spends nothing and is no refusal. False when the body could not run at all.
@@ -345,6 +363,7 @@ bool RunFeed(uint8_t slot, void* erie, void* puppet, const Judged& j) {
     HC::HandScope hand(slot, record);
     E::MainPlayerGrabState gs{};
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(erie), L"playerUsedOn"));
+    const ServedFeeder served(erie, slot);
     if (!hand.ok() || !E::ReadMainPlayerGrabState(puppet, gs) || !f.valid() || !f.Set<void*>(L"player", puppet) ||
         !f.Set<void*>(L"holdObject", gs.holdingActor) ||
         !f.Set<R::FName>(L"holdPropName", ue_wrap::fname_utils::StringToFName(j.name)) || !ue_wrap::Call(erie, f)) {
@@ -375,15 +394,13 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload&, vo
     if (j.op == Op::Feed) {
         ran = RunFeed(slot, erie, puppet, j);
     } else {
-        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(erie), j.op == Op::Hit ? L"addDamage" : L"slice"));
-        const bool set = j.op != Op::Hit ||
-                         (f.Set<void*>(L"actor", puppet) && f.Set<float>(L"damage", kHitDamage));
-        ran = f.valid() && set && ue_wrap::Call(erie, f);
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(erie), L"slice"));
+        ran = f.valid() && ue_wrap::Call(erie, f);
     }
     if (ran && (j.op != Op::Feed || g_fed[slot])) {
         ++g_counts.ran[static_cast<int>(j.op)];
         UE_LOGI("prop_act_erie: HOST ran slot %u's %s on the Erie", static_cast<unsigned>(slot),
-                j.op == Op::Feed ? "feed" : j.op == Op::Hit ? "hit" : "cut");
+                j.op == Op::Feed ? "feed" : "cut");
     }
     return ran;
 }
@@ -413,15 +430,14 @@ const PF::WatchDef kWatches[] = {
      "a client's pick-up of the Erie runs on its own copy: a dead item for it, and the host keeps its Erie"},
     {kRowUsedOn, kTagUsedOn, &PreUsedOn, "feed of the Erie",
      "a client's feed of the Erie is eaten by its own copy alone"},
-    {kRowDamage, kTagDamage, &PreDamage, "hit on the Erie", "a client's hit ends its own copy of the Erie alone"},
     {kRowSlice, kTagSlice, &PreSlice, "cut of the Erie", "a client's cut ends its own copy of the Erie alone"},
-    {kRowCollect, kTagCollect, &RefuseCarry, "collect of the Erie's drag",
+    {kRowCollect, kTagCollect, &PreCollect, "collect of the Erie's drag",
      "a client's collect of a drag runs on its own copy: a dead item for it, and the host keeps its drag"}};
 
 const PF::Family kFamily = {
     .id = static_cast<uint8_t>(N::PropActFamily::Erie),
     .name = "erie",
-    .target = EL::ElementType::WorldActor,
+    .target = EL::ElementType::Npc,
     .apply = PF::Apply::HostRun,
     .watches = kWatches,
     .watchCount = sizeof(kWatches) / sizeof(kWatches[0]),
@@ -437,7 +453,8 @@ const PF::Family kFamily = {
     .ignoresHold = true,
     .onReply = &OnReply,
     .replyBytes = &ReplyBytes,
-    .onReplyBytes = &OnReplyBytes};
+    .onReplyBytes = &OnReplyBytes,
+    .install = &InstallActOfSwing};
 const PF::Registrar kRegister(kFamily);
 
 }  // namespace
@@ -449,7 +466,7 @@ void HoldConsume(bool on) { g_holdConsume = on; }
 
 bool ForgeFeed(void* erie, const wchar_t* cls, const wchar_t* name) {
     EL::ElementId eid = EL::kInvalidId;
-    N::Session* const s = ClientFor(erie, eid);
+    N::Session* const s = ClientFor(erie, EL::ElementType::Npc, eid);
     void* const local = coop::players::Registry::Get().Local();
     void* const held = HeldItemActor(local);
     return s && held && AskFeed(*s, erie, eid, local, held, HashOf(cls, name));

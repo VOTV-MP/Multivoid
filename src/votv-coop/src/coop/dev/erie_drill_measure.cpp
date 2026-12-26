@@ -80,7 +80,7 @@ bool PuppetStands() {
 
 // The facts of one moment: what the look takes, and what the drag and the hand are.
 void Report(const char* when, void* me) {
-    void* const drag = MirrorOf(g_eid);
+    void* const drag = MirrorOf(g_eid, kDragType);
     void* const held = coop::hand_carry::LocalHeld();
     Fact("MEASURE c: %s: the drag %s; the trace is %s the drag, lookAtActor is %s it, a selected action %s; the hand holds %ls",
          when, drag ? "stands" : "ended", drag && E::ReadMainPlayerHitActor(me) == drag ? "on" : "off",
@@ -95,7 +95,7 @@ bool PressDrop(void* me, const wchar_t* event) {
 }
 
 void Aim(void* me) {
-    void* const drag = MirrorOf(g_eid);
+    void* const drag = MirrorOf(g_eid, kDragType);
     if (!drag) return Invalid("the drag left this client's world before the press");
     if (E::ReadMainPlayerHitActor(me) == drag) {
         g_ticks = 0;
@@ -163,7 +163,7 @@ void MeasureClientTick(coop::net::Session&) {
         ClientGo(CSt::WaitMirror);
         return;
     case CSt::WaitMirror: {
-        void* const drag = MirrorOf(g_eid);
+        void* const drag = MirrorOf(g_eid, kDragType);
         ue_wrap::FVector at{};
         if (!drag || !E::TryGetActorLocation(drag, at)) {
             g_clientWait.Late("the host's drag never stood here as a mirror");
@@ -194,10 +194,10 @@ void MeasureClientTick(coop::net::Session&) {
         ClientGo(CSt::Held);
         return;
     case CSt::Held:
-        if (MirrorOf(g_eid) && ::GetTickCount64() - g_pressedAt < kPressWindowMs) return;
+        if (MirrorOf(g_eid, kDragType) && ::GetTickCount64() - g_pressedAt < kPressWindowMs) return;
         if (!PressDrop(me, L"InpActEvt_drop_K2Node_InputActionEvent_1")) return Invalid("the drop key's release did not dispatch");
         Report("after the held drop key", me);
-        if (MirrorOf(g_eid)) {
+        if (MirrorOf(g_eid, kDragType)) {
             if (!E::CallMainPlayerUseSelectedAction(me)) return Invalid("the use press did not dispatch");
             Report("after the use press", me);
         }

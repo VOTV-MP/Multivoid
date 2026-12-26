@@ -2124,8 +2124,8 @@ struct EntityPoseSnapshot {
     float    lookAtX, lookAtY, lookAtZ;  // 12 -- the kerfur's head look target in world space, valid iff
                                          // stateBits has kEntityPoseBitHasLookAt. Only kerfur-family
                                          // NPCs carry it; the rest leave it zero with the bit clear.
-    float    bodyYaw;     // 4  -- a kerfur's or a fossil hound's visible body yaw, apart from the actor
-                          //       root; valid iff kEntityPoseBitHasBodyYaw
+    float    bodyYaw;     // 4  -- the visible body yaw of a kerfur, or of a mesh that turns apart from the actor
+                          //       root (the fossil hound, the living Erie); valid iff kEntityPoseBitHasBodyYaw
     uint8_t  stateBits;   // 1  -- bit0=inAir, bit1=hasLookAt, bit2=hasBodyYaw, bit3=hasKerfurState, bit4=kerfurSpooky
     uint8_t  kerfState;   // 1  -- the kerfur's command state; valid iff bit 3. Drives the parked mirror's state machine.
     uint8_t  kerfFace;    // 1  -- the kerfur's face material index; valid iff bit 3.
@@ -3981,7 +3981,7 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // burger; no state kind. Its answer's detail is 1 for the burger that completed the host's
                                      // "burger" advancement, which stays.
                                      Opening = 40,
-                                     // Erie (a client's feed, hit or cut of the living Erie, coop/props/prop_act_erie) names the
+                                     // Erie (a client's feed or cut of the living Erie, coop/props/prop_act_erie) names the
                                      // Erie by `eid` and carries its op in verb[0]; a feed also a press number (4 bytes) and the
                                      // hash of the held item's class and name (8). No state kind.
                                      Erie = 41 };

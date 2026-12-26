@@ -124,7 +124,7 @@ void WalkHostTick(coop::net::Session& s) {
         return;
     }
     case St::Walks: {
-        void* const erie = MirrorOf(g_eid);
+        void* const erie = MirrorOf(g_eid, kErieType);
         if (!erie) return Invalid("the host's Erie is gone before it walked");
         g_track.Sample(erie);
         if (g_track.way < kWayCm) {
@@ -151,14 +151,14 @@ void WalkClientTick(coop::net::Session&) {
         return;
     case St::WaitNamed:
         g_eid = NamedEid();
-        if (!g_eid || !MirrorOf(g_eid)) {
+        if (!g_eid || !MirrorOf(g_eid, kErieType)) {
             g_wait.Late("the host's Erie never stood here as a mirror", kBoundMs * 2);
             return;
         }
         Go(St::Walks);
         return;
     case St::Walks: {
-        void* const erie = MirrorOf(g_eid);
+        void* const erie = MirrorOf(g_eid, kErieType);
         if (!erie) return Invalid("the mirror is gone before the host's Erie walked");
         g_track.Sample(erie);
         if (!Heard(kActed)) {

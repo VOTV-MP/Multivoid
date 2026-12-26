@@ -5,7 +5,7 @@
 #include "coop/session/subsystems.h"
 #include "coop/session/world_event_subsystems.h"  // the world-event lanes' teardown
 #include "coop/props/chip_scrap_sync.h"  // a shovel's or rake's scoop of a trash pile is the host's
-#include "coop/creatures/erie_sync.h"  // the living Erie is the host's
+#include "coop/creatures/erie_sync.h"  // the Erie family's world actors
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "ue_wrap/core/gc_pin.h"
 #include "coop/element/death_seam.h"  // Drain and DropRecorded around a host's last-peer teardown

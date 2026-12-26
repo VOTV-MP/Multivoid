@@ -2,6 +2,8 @@
 
 #include "coop/creatures/hit_target_creature.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"   // the Erie drill's red
 #include "coop/creatures/creature_show_host.h"  // ScopedSwing
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/element/element.h"
@@ -61,6 +63,16 @@ void Predict(void* mirror, const FVector& hitLoc) {
     if (const wchar_t* played = ue_wrap::zombie::PlayHitFeedback(mirror, hitLoc)) SayPredicted(played);
 }
 
+ActOfSwing g_actOfSwing = nullptr;
+
+// [dev] The Erie drill's red: the claim passes a living Erie by.
+bool PassedByRed(void* creature) {
+    static const bool red = coop::config::ResolveEnum(::coop::config_registry::rows::erie_red) == "noclaim";
+    if (!red) return false;
+    void* erie = ue_wrap::object_index::ClassByName(P::name::NpcClass_ErieLive);
+    return erie && R::IsDescendantOfAny(R::ClassOf(creature), &erie, 1);
+}
+
 // The creature the intent names: a live host Npc element of a parked family, else null.
 void* CreatureOf(uint32_t eid) {
     void* actor = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Npc);
@@ -71,10 +83,11 @@ void* CreatureOf(uint32_t eid) {
 
 uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing) {
     if (!c.object || !coop::npc_mirror_brain::IsMarkedMirror(c.object) ||
-        !coop::npc_mirror_brain::IsParkedClass(R::ClassOf(c.object)))
+        !coop::npc_mirror_brain::IsParkedClass(R::ClassOf(c.object)) || PassedByRed(c.object))
         return EL::kInvalidId;
 
     if (!coop::hit_intent::ReadLocalSwing(c, swing)) return EL::kInvalidId;
+    if (g_actOfSwing && g_actOfSwing(c.object)) return coop::hit_intent::kClaimedUnsent;
 
     const EL::ElementId eid = EL::Registry::Get().EidForActor(c.object);
     if (eid == EL::kInvalidId) return EL::kInvalidId;
@@ -82,6 +95,8 @@ uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing) {
     Predict(c.object, swing.hitLoc);
     return static_cast<uint32_t>(eid);
 }
+
+void SetActOfSwing(ActOfSwing act) { g_actOfSwing = act; }
 
 void* HostTarget(uint32_t eid) { return CreatureOf(eid); }
 

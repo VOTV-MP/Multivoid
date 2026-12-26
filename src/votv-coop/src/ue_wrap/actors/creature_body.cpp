@@ -7,6 +7,8 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
 
 #include <cstddef>
 #include <cstring>
@@ -78,6 +80,30 @@ bool KeepAnim(void* creature, const wchar_t* animClass) {
     if (off < 0) return Failed(creature, "anim");
     *reinterpret_cast<void**>(static_cast<uint8_t*>(creature) + off) = anim;
     return true;
+}
+
+bool ReadMeshYaw(void* creature, float& yaw) {
+    void* const mesh = creature && R::IsLive(creature) ? LiveAt(creature, P::off::ACharacter_Mesh) : nullptr;
+    FRotator turn{};
+    if (!mesh || !engine::TryGetComponentWorldRotation(mesh, turn)) return false;
+    yaw = turn.Yaw;
+    return true;
+}
+
+void DriveMeshYaw(void* creature, float yaw) {
+    void* const mesh = creature && R::IsLive(creature) ? LiveAt(creature, P::off::ACharacter_Mesh) : nullptr;
+    if (mesh) engine::SetComponentWorldRotation(mesh, FRotator{0.f, yaw, 0.f});
+}
+
+bool TurnMeshWithActor(void* creature) {
+    void* const mesh = creature && R::IsLive(creature) ? LiveAt(creature, P::off::ACharacter_Mesh) : nullptr;
+    return mesh && engine::SetComponentRelativeRotation(mesh, FRotator{});
+}
+
+void* ComponentOf(void* creature, const wchar_t* property) {
+    if (!creature || !R::IsLive(creature)) return nullptr;
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(creature), property);
+    return off >= 0 ? LiveAt(creature, static_cast<size_t>(off)) : nullptr;
 }
 
 }  // namespace ue_wrap::creature_body

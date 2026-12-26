@@ -55,6 +55,9 @@ FVector GetComponentRelativeLocation(void* component);
 // is null or the call does not dispatch. Game thread.
 bool SetComponentRelativeLocation(void* sceneComponent, const FVector& location);
 
+// USceneComponent::K2_SetRelativeRotation, the same way. Game thread.
+bool SetComponentRelativeRotation(void* sceneComponent, const FRotator& rotation);
+
 // USceneComponent::RelativeRotation, read raw at the sdk_profile.h offset. False on a null component, `out` then zero.
 bool TryGetComponentRelativeRotation(void* component, FRotator& out);
 

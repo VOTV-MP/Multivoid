@@ -49,6 +49,7 @@ coop::net::Session* LoadSession() { return g_session.load(std::memory_order_acqu
 
 // Set once at the shots' install, before the watch can fire a client's call.
 ShotRouter g_shotRouter = nullptr;
+uint32_t   g_sent = 0;   // [dev] the intents this client sent
 
 float Dist(const FVector& a, const FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
@@ -144,6 +145,7 @@ sg::Verdict OnAddDamagePre(const sg::Call& c) {
         if (kind == TargetKind::Prop) coop::hit_target_prop::NoteUnsent(c.object);
         return sg::Verdict::Cancel;
     }
+    ++g_sent;
     if (kind != TargetKind::Prop) return sg::Verdict::Cancel;
     // A swing at a prop runs on the copy, as a throw does: the host's election of the swinger decides whose it is.
     coop::hit_target_prop::NoteSent(eid, swing.damage, swing.seq);
@@ -377,6 +379,7 @@ uint32_t AppliedCount() { return g_applied; }
 
 namespace dev {
 void SetServedObserver(ServedObserver fn) { g_observer = fn; }
+uint32_t SentCount() { return g_sent; }
 }  // namespace dev
 
 uint32_t RefusedCount(int slot, const char* reason) {

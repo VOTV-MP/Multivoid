@@ -1,17 +1,13 @@
-// coop/props/prop_act_erie.h -- a client's acts on the living Erie: an entry of prop_act's family registry
-// (coop/props/prop_act_families).
+// coop/props/prop_act_erie.h -- a client's feed and cut of the living Erie: an entry of prop_act's family registry.
 //
-// The living Erie is the host's (coop/creatures/erie_sync), so a client's mirror runs none of its player's verbs. A feed
-// (playerUsedOn), a hit by this client's own player (addDamage) and a cut (slice) are cancelled and asked of the host,
-// which runs the Erie's own body on its copy for the asker (apply HostRun). The use-menu's pick-up (actionOptionIndex 7)
-// and a mirrored drag's playerTryToCollect are only cancelled, with a line: carrying the Erie off is not built.
-//   FEED: the ask names the press by a number and the held item by the hash of its class and name; one feed is in flight.
-//   The host judges the hand lane's own record of the sender against that hash and its one use, builds the item in the
-//   puppet's hand (coop/player/hand_carry), and spends the hold only once the Erie has eaten it. The answer's byte says
-//   whether it ate, and only then does the item the press pledged end. A feed it takes nothing of (it still eats, or the
-//   item is no food) is granted and says nothing, as the game's own body.
-//   HIT and CUT: the host runs addDamage or slice; a cut needs a knife in the sender's hand. A knife's press that cuts
-//   swings too: its cut is asked and its hit is not.
+// The Erie is the host's creature, so a client's copy runs none of its player's verbs. A feed (playerUsedOn) and a cut
+// (slice) are cancelled and asked of the host, which runs the Erie's own body on its copy for the asker. The use-menu's
+// pick-up and a mirrored drag's collect are refused with a line. A hit is the hit lane's (coop/player/hit_intent).
+//   FEED: the ask names the press by a number and the held item by its hash; one feed is in flight. The host judges the
+//   hand lane's record of the sender, builds the item in the puppet's hand, and spends the hold only once the Erie ate it,
+//   and only then does the pledged item end. A feed it takes nothing of is granted and says nothing, as in the game. While
+//   the body runs, the Erie's reads of player 0 answer the asker's puppet, so it turns to whoever fed it.
+//   CUT: it needs a knife in the sender's hand. A knife's press swings too, and that swing's hit is not sent.
 // The entry registers itself; nothing names it but the wire's family byte. Game thread.
 
 #pragma once
@@ -21,8 +17,8 @@
 namespace coop::prop_act_erie {
 
 // The op byte of the verb (verb[0]).
-enum class Op : uint8_t { Feed = 1, Hit = 2, Cut = 3 };
-inline constexpr int kOps = 4;   // an array indexed by an op's value
+enum class Op : uint8_t { Feed = 1, Cut = 2 };
+inline constexpr int kOps = 3;   // an array indexed by an op's value
 
 namespace dev {   // called only from src/coop/dev/ (the Erie drill); counted always, inert unless called
 

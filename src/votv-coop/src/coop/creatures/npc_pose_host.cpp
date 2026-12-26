@@ -23,7 +23,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/actors/fossilhound.h"  // ReadBodyYaw -- the hound's body hangs on its SpringArm's end
+#include "ue_wrap/actors/creature_body.h"  // ReadMeshYaw -- a mesh that turns apart from the actor
 #include "ue_wrap/actors/kerfur.h"  // HasSaveKey (savePersisted flag) + ReadKerfurState (mirror fidelity)
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/puppet.h"
@@ -192,10 +192,11 @@ void TickPoseStream() {
         // the LOCAL player, decoupled from the actor root above. Read the resolved mesh world yaw
         // so the mirror reproduces the host's body facing (its actor tick is off -> it cannot
         // compute it).
-        // The fossil hound's body turns apart from its root too: its mesh hangs on the SpringArm's end, which the
-        // host's copy turns (the graph's tick, toward the velocity) and a mirror never does.
+        // A class whose graph turns its mesh apart from the root too (the fossil hound, the living Erie): the host's
+        // copy turns it and a mirror never does.
         float bodyYaw = 0.f;
-        if (ue_wrap::puppet::ReadKerfurBodyYaw(actor, bodyYaw) || ue_wrap::fossilhound::ReadBodyYaw(actor, bodyYaw)) {
+        if (ue_wrap::puppet::ReadKerfurBodyYaw(actor, bodyYaw) ||
+            (el->MeshTurns() && ue_wrap::creature_body::ReadMeshYaw(actor, bodyYaw))) {
             snap.bodyYaw = ue_wrap::NormalizeAxis(bodyYaw);
             snap.stateBits |= coop::net::kEntityPoseBitHasBodyYaw;
             static bool s_loggedBody = false;

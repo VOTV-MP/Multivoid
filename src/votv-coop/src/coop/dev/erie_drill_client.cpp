@@ -23,6 +23,7 @@ uint32_t g_eid = 0;
 Wait g_wait;
 
 bool Drag() { return CurrentArm() == Arm::JoinDrag; }
+void* Copy() { return MirrorOf(g_eid, Drag() ? kDragType : kErieType); }
 
 void Go(CSt s) {
     g_c = s;
@@ -36,7 +37,7 @@ void Burn(void* copy) {
     if (!pf.valid()) return Invalid("the copy has no fireDamage");
     pf.Set<float>(L"damage", 100000.f);
     if (!ue_wrap::Call(copy, pf)) return Invalid("the copy's fireDamage did not run");
-    const bool stands = MirrorOf(g_eid) != nullptr;
+    const bool stands = Copy() != nullptr;
     Fact("the copy's fireDamage past its life ran; the copy %s", stands ? "stands" : "ended");
     if (!stands) return Fail("this client's copy of the host's Erie burned out on its own");
     Pass("the client holds the host's Erie as its one living Erie, and its copy stands through the burn");
@@ -78,7 +79,7 @@ void LookClientTick(coop::net::Session&) {
         Go(CSt::WaitMirror);
         return;
     case CSt::WaitMirror: {
-        void* const copy = MirrorOf(g_eid);
+        void* const copy = Copy();
         // A hold copy still standing is one the host's destroy of its hold has not reached yet.
         if (!copy || CountClass(L"prop_erieHold_C") > 0) {
             g_wait.Late("the host's Erie never stood here as a mirror");

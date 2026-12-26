@@ -174,7 +174,7 @@ void BirthClientTick(coop::net::Session& s) {
     }
     case CSt::WaitWord: {
         const uint32_t eid = NamedEid();
-        if (!eid || !MirrorOf(eid)) {
+        if (!eid || !MirrorOf(eid, kErieType)) {
             g_clientWait.Late("the host's Erie never stood here as a mirror", Plush() ? kTurnBoundMs : kBoundMs);
             return;
         }

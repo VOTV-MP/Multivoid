@@ -80,6 +80,9 @@ struct Family {
     // no component and null for a class whose BeginPlay sets neither.
     MeshParent     meshParent{};
     const wchar_t* animClass = nullptr;
+    // The class's graph turns its mesh apart from the actor, so the host streams the mesh's world yaw and the copy's
+    // mesh takes it (kEntityPoseBitHasBodyYaw); an element of the class keeps this word from its bind.
+    bool           meshTurns = false;
 };
 
 // What the refused BeginPlay would have shown, set up on the mirror `actor` by its family's row, in its order: the
@@ -92,7 +95,7 @@ inline bool HasPresentation(const Family& family) {
     return family.meshParent.component || family.animClass || family.setUp;
 }
 
-inline constexpr size_t kFamilyCount = 25;
+inline constexpr size_t kFamilyCount = 26;
 extern const Family kFamilies[];  // kFamilyCount rows
 
 // Resolve every row's class name to an FName; true once they all are. Install asks for it, and the lookups below ask
@@ -109,6 +112,10 @@ bool ChainHasFamily(void* cls, const Family& family);
 // The nearest row up `cls`'s chain, `cls` first, whose brain is parked (a row with a graph); null when none. The chain
 // stops after 16 hops. Game thread.
 const Family* ParkedFamilyOf(void* cls);
+
+// Whether `cls`, by its row or else by the nearest parked row up its chain, turns its mesh apart from the actor. Asked
+// once, at an element's bind. Game thread.
+bool MeshTurns(void* cls);
 
 // The row of exactly `cls`, parked or not (a subclass is no row's); null when none. When the names could not be made
 // the class is told by its rendered name instead (said once), so a class that has a row gets it either way. Game

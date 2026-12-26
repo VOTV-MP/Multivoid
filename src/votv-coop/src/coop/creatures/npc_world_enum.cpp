@@ -23,6 +23,7 @@
 #include "coop/net/session.h"
 #include "coop/creatures/kerfur_entity.h"  // reserve the stable kerfur id when a kerfur NPC is registered
 #include "coop/creatures/npc_sync.h"
+#include "npc_mirror_families.h"  // MeshTurns: the word an element keeps from its bind
 #include "creature_show_looks.h"  // HiddenOnHost
 #include "coop/world/world_actor_sync.h"  // HostEnroll: the drain's world actors
 #include "ue_wrap/engine/engine.h"   // TryGetActorLocation / TryGetActorRotation
@@ -101,6 +102,7 @@ coop::element::ElementId EnrollUntrackedNpcActor(void* obj, const std::wstring& 
         return coop::element::kInvalidId;
     }
     el->SetActor(obj, R::InternalIndexOf(obj));
+    if (coop::npc_mirror_brain::MeshTurns(R::ClassOf(obj))) el->MarkMeshTurns();
     coop::npc_sync::MapActorToNpcId(obj, eid);
     // A kerfur NPC also gets a stable host-range kerfur id reserved in the kerfur entity table;
     // host authority, idempotent per actor.
@@ -339,6 +341,8 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
     // [dev] follower_red=slapper: the walk ignores the notes and shares a creature born for the host alone.
     static const bool s_redSlapper =
         coop::config::ResolveEnum(::coop::config_registry::rows::follower_red) == "slapper";
+    // [dev] erie_walk_off: the Erie drill's saved red, the walk leaves the living Eries out.
+    static const bool s_redNoErie = coop::config::ResolveFlag(::coop::config_registry::rows::erie_walk_off);
 
     int registered = 0, found = 0, alreadyTracked = 0;
     for (void* obj : ue_wrap::object_index::InstancesWhere(
@@ -355,6 +359,7 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
         if (coop::level_visit::InVisitedMap(obj) || (!s_redSlapper && IsOwnBirth(obj))) continue;
         const std::wstring clsName = R::ClassNameOf(obj);
         if (s_redNoWisp && clsName == P::name::NpcClass_Wisp) continue;
+        if (s_redNoErie && clsName.rfind(L"eriePlushLive", 0) == 0) continue;
         const coop::element::ElementId eid = EnrollUntrackedNpcActor(
             obj, clsName,
             // A save-keyed creature is one the joiner may have loaded itself, so its spawn (the

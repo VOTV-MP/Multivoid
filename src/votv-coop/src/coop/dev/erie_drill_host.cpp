@@ -3,14 +3,13 @@
 //
 // It lays an Erie hold (join-drag: an Erie's drag) ahead of its player and names what stands to the client once its element
 // id stands. The join arms lay before any client is in, so that the Erie stands at the join. saved: the birth catch is
-// left without the hold's row, the Erie stands with no element, and the walk of the standing ones is run over it again; the
-// client is told its element id, or with none left to judge what it holds.
+// left without the Erie's birth, it stands with no element, and the walk of the standing creatures at the client's join
+// names it; the client is told its element id, or with none left to judge what it holds.
 
 #include "erie_drill_detail.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/creatures/erie_sync.h"   // the walk of the standing Eries, run again by the saved arm
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/host_world_settle.h"
@@ -19,7 +18,7 @@ namespace coop::dev::erie_drill::detail {
 
 namespace {
 
-enum class HS { Start, WaitStanding, WaitWalked, WaitNamed, WaitSlot, WaitVerdict };
+enum class HS { Start, WaitStanding, WaitNamed, WaitSlot, WaitVerdict };
 HS g_h = HS::Start;
 uint32_t g_eid = 0;
 Wait g_wait;
@@ -57,20 +56,7 @@ void LookHostTick(coop::net::Session& s) {
             return;
         }
         if (n.unnamed != n.all) return Invalid("the host's Erie was named at its birth: it does not stand as a save load's does");
-        coop::erie_sync::dev::WalkAgain();
-        Fact("it stands with no element; the walk of the standing ones is owed again");
-        Go(HS::WaitWalked);
-        return;
-    }
-    case HS::WaitWalked: {
-        if (!coop::erie_sync::dev::Walked()) {
-            g_wait.Late("the host's walk of the standing Eries never ran");
-            return;
-        }
-        const Counted n = CountLiving();
-        if (!n.all) return Invalid("the host's Erie is gone before the walk could be judged");
-        g_eid = n.eid;   // 0 when the walk named nothing
-        Fact("after the walk it stands as eid %u", g_eid);
+        Fact("it stands with no element; the walk of the standing creatures at the client's join is to name it");
         Go(HS::WaitSlot);
         return;
     }
@@ -90,6 +76,12 @@ void LookHostTick(coop::net::Session& s) {
             // A join arm's client is launched only once the host is up, and boots and joins before this.
             g_wait.Late("the client's world never became whole", Joins() ? kBoundMs * 4 : kBoundMs);
             return;
+        }
+        if (Saved()) {
+            const Counted n = CountLiving();
+            if (!n.all) return Invalid("the host's Erie is gone before the walk could be judged");
+            g_eid = n.eid;   // 0 when the walk named nothing
+            Fact("at the client's join it stands as eid %u", g_eid);
         }
         Say(s, g_eid ? kData | g_eid : kGo);
         Fact("told the client of the host's one, eid %u", g_eid);

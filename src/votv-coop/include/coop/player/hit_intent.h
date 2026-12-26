@@ -92,6 +92,9 @@ namespace dev {
 // was applied, `reason` the refusal's static text (null when served). Game thread. One observer; null removes it.
 using ServedObserver = void (*)(uint32_t eid, bool served, const char* reason);
 void SetServedObserver(ServedObserver fn);
+
+// [dev] CLIENT: the intents this machine has sent since the process began.
+uint32_t SentCount();
 }  // namespace dev
 
 }  // namespace coop::hit_intent

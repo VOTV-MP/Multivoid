@@ -27,6 +27,8 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_timeline.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstddef>
@@ -51,6 +53,7 @@ UE_FACT_FN(kRowCorpse, "npc_mirror_brain", L"npc_zombie_corpse_C", L"ExecuteUber
 UE_FACT_FN(kRowSkerfuro, "npc_mirror_brain", L"npc_zombie_skerfuro_C", L"ExecuteUbergraph_npc_zombie_skerfuro",
            Declared);
 UE_FACT_FN(kRowHound, "npc_mirror_brain", L"fossilhound_C", L"ExecuteUbergraph_fossilhound", Declared);
+UE_FACT_FN(kRowErie, "npc_mirror_brain", L"eriePlushLive_C", L"ExecuteUbergraph_eriePlushLive", Declared);
 UE_FACT_FN(kRowGeomOcta, "npc_mirror_brain", L"geomOcta_C", L"ExecuteUbergraph_geomOcta", Declared);
 UE_FACT_FN(kRowWispW, "npc_mirror_brain", L"wisp_w_C", L"ExecuteUbergraph_wisp_w", Declared);
 UE_FACT_FN(kRowWispBl, "npc_mirror_brain", L"wisp_bl_C", L"ExecuteUbergraph_wisp_bl", Declared);
@@ -256,6 +259,11 @@ constexpr int32_t kArirGunStealer[] = {
     1262, 1290, 1318, 1346, 1374,
 };
 
+// The living Erie (its evil and good forms have no graph of their own). stealTimeline's update alone: it sets the
+// animation's `carrying` and moves the stolen thing to the hand, on the copy's own timeline that `isCarrying` starts.
+// Everything else it does is the host's: the walking, the emotes, the splat, the stealing, its death.
+constexpr int32_t kErie[] = {23212};
+
 // The entries a lane replays on a mirror with a ScopedEntryPass, each in the graph of its row. geomOcta_C
 // (coop/creatures/geom_octa_relay): `aggro` for a relayed aggro, "fire"'s finish notify for a relayed verdict.
 constexpr int32_t kGeomOctaReplayed[] = {3592, 1092};
@@ -319,6 +327,28 @@ constexpr Look kAntibreatherLooks[] = {
     {Look::Where::Actor, L"mouthshroomType", Look::Kind::Int, -1, 7, L"updShroom"},
 };
 
+// The Erie's stolen thing is carried on the copy's own timeline, which `isCarrying` starts forwards or back.
+void ShownCarrying(void* actor, int32_t carrying) {
+    void* const timeline = ue_wrap::creature_body::ComponentOf(actor, L"stealTimeline");
+    if (carrying)
+        ue_wrap::engine_timeline::Play(timeline);
+    else
+        ue_wrap::engine_timeline::Reverse(timeline);
+}
+
+// What a viewer of the living Erie sees that its graph would have written, in the order of writing: whether it is solid;
+// how far it lies splatted (the animation's `splatFall`); the food it holds up while it eats and the thing it stole,
+// each as the list_props row whose mesh the component shows; and whether it carries, which its own timeline follows.
+constexpr Look kErieLooks[] = {
+    {Look::Where::Actor, nullptr, Look::Kind::ActorSolid, 0, 1, nullptr},
+    {Look::Where::Anim, L"splatFall", Look::Kind::Float, 0, 1, nullptr},
+    {Look::Where::Actor, L"cheesecube", Look::Kind::PropMesh, INT32_MIN, INT32_MAX, nullptr},
+    {Look::Where::Actor, L"stealMesh", Look::Kind::PropMesh, INT32_MIN, INT32_MAX, nullptr},
+    {Look::Where::Actor, L"isCarrying", Look::Kind::Bool, 0, 1, nullptr,
+     coop::creature_show_table::AssetKind::None, &ShownCarrying},
+};
+constexpr const wchar_t* kErieAnimClass = L"erieLive_Skeleton_AnimBlueprint_C";
+
 // Where each BeginPlay hangs its mesh; the rules are KeepRelative but for the antibreather's location and scale,
 // which are KeepWorld.
 constexpr MeshParent kHoundMesh{L"SpringArm"};
@@ -349,6 +379,13 @@ bool SetUpGoreSlither(void* actor, bool adopted) { return adopted || ue_wrap::go
 
 bool SetUpAntibreather(void* actor, bool adopted) {
     return adopted || ue_wrap::antibreather::ApplyBeginPlayPresentation(actor);
+}
+
+// The Erie's BeginPlay turns its mesh with the actor and its graph hides the food once: a copy starts as that.
+bool SetUpErie(void* actor, bool) {
+    const bool turned = ue_wrap::creature_body::TurnMeshWithActor(actor);
+    void* const food = ue_wrap::creature_body::ComponentOf(actor, L"cheesecube");
+    return food && ue_wrap::engine::SetComponentVisible(food, false, false) && turned;
 }
 
 // wisp_b's BeginPlay, refused on a mirror, leaves the body dark until it lands. An adopted twin ran its own, and
@@ -420,7 +457,9 @@ constexpr Family kFamilies[] = {
     {L"npc_zombie_skerfuro_C", &kRowSkerfuro, nullptr, 0, nullptr, 0, nullptr, false, nullptr, false, kZombieLooks,
      std::size(kZombieLooks), {}, ue_wrap::zombie::kAnimClass},
     {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), nullptr, 0, &SetUpFossilhound,
-     false, nullptr, false, kHoundLooks, std::size(kHoundLooks), kHoundMesh, ue_wrap::fossilhound::kAnimClass},
+     false, nullptr, false, kHoundLooks, std::size(kHoundLooks), kHoundMesh, ue_wrap::fossilhound::kAnimClass, true},
+    {P::name::NpcClass_ErieLive, &kRowErie, kErie, std::size(kErie), nullptr, 0, &SetUpErie, false, nullptr, false,
+     kErieLooks, std::size(kErieLooks), {}, kErieAnimClass, true},
     {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), kGeomOctaReplayed,
      std::size(kGeomOctaReplayed), nullptr, true, nullptr, true},
     {P::name::NpcClass_WispW, &kRowWispW, kWispW, std::size(kWispW), kWispWReplayed, std::size(kWispWReplayed), nullptr,
@@ -530,6 +569,12 @@ const Family* ParkedFamilyOf(void* cls) {
     return nullptr;
 }
 
+bool MeshTurns(void* cls) {
+    const Family* family = FamilyOfClass(cls);
+    if (!family) family = ParkedFamilyOf(cls);
+    return family && family->meshTurns;
+}
+
 const Family* FamilyOfClass(void* cls) {
     const R::FName& name = R::NameOf(cls);
     if (!ResolveClassNames()) {
@@ -567,6 +612,8 @@ void ParkMirror(void* actor, coop::element::ElementId eid) {
     else
         ue_wrap::puppet::DisableCharacterTicks(actor);
     if (family && family->onMirror) family->onMirror(eid);
+    if (family && family->meshTurns)
+        if (coop::element::Npc* const el = NpcMirrors().Get(eid)) el->MarkMeshTurns();
     // Disabling the ticks does not stop timers: a kerfur arms three looping ones that keep running local AI on a parked
     // mirror. A no-op on other classes.
     ue_wrap::kerfur::NeutralizeAiTimers(actor);

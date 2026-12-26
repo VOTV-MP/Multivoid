@@ -68,8 +68,8 @@ int CountClass(const wchar_t* cls) {
     return ue_wrap::world_instances::Find(cls, found, 64);
 }
 
-void* MirrorOf(uint32_t eid) {
-    return EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::WorldActor);
+void* MirrorOf(uint32_t eid, EL::ElementType type) {
+    return EL::LiveActorOfType(static_cast<EL::ElementId>(eid), type);
 }
 
 bool HostMayStart(coop::net::Session& s) {

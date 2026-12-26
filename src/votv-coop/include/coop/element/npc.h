@@ -60,6 +60,11 @@ public:
     // materialization for the classes whose row says so.
     void MarkFloorMirror() { refreshesFloor_ = true; }
 
+    // A class whose graph turns its mesh apart from the actor (the meshTurns column of npc_mirror_families): the host
+    // streams the mesh's world yaw of such an element, and the copy's drive writes it to the mesh. Said once, at the bind.
+    void MarkMeshTurns() { meshTurns_ = true; }
+    bool MeshTurns() const { return meshTurns_; }
+
 private:
     void AdvanceInterp();   // advance the open window to now (mirrors RemotePlayer::AdvanceInterp)
     bool ApplyToEngine();   // the place and turn + DriveCharacterMovement; false if a transform write failed
@@ -80,7 +85,8 @@ private:
     coop::LerpWindow window_;                // shared interp timing (same one RemotePlayer owns)
     ue_wrap::FVector curLookAt_{};           // streamed kerfur head-look WORLD target (NOT interpolated --
     bool             hasLookAt_      = false; //   the native FAnimNode_LookAt smooths it via its own InterpSpeed)
-    bool             hasBodyYaw_     = false; // bodyYaw valid (kerfur family, fossil hound) -> drive the mesh world yaw
+    bool             hasBodyYaw_     = false; // bodyYaw valid (a kerfur, or a mesh that turns) -> drive the mesh world yaw
+    bool             meshTurns_      = false; // the class's graph turns its mesh apart from the actor
     uint8_t          kerfState_      = 0;     // streamed kerfur command (enum_kerfurCommand) -- snapped, drives the
     bool             kerfSpooky_     = false; //   AnimBP state machine on the parked mirror; spooky = the kill/spooky flag
     bool             hasKerfState_   = false; //   valid iff the host sent it (kerfur-family only)

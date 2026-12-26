@@ -5,6 +5,7 @@
 //   host   a creature born while a drill step's body runs is not enrolled.
 //   load   the save load is not told apart, so a guest's own save load is refused its creatures.
 //   table  of the table of one player's own births only the creatures' rows are read.
+//   brings a guest's save load bears the classes the host's snapshot brings (the Eries).
 
 #pragma once
 
@@ -13,6 +14,7 @@ namespace coop::dev::births_red {
 bool GuestBears();  // red `guest`
 bool LoadStruck();  // red `load`
 bool TableStruck();  // red `table`
+bool BringsStruck();  // red `brings`
 
 // Red `host`, and a step's body runs: the birth is left out. Game thread.
 bool HostLeavesOut();

@@ -1,8 +1,9 @@
 // coop/creatures/hit_target_creature.h -- a parked creature as the target of a client's hit (coop/player/hit_intent).
 //
 // The client half claims a swing at a parked family's mirror and plays the family's hit feedback at once, a cosmetic
-// prediction. The host half names the creature an intent's element id stands for and runs the creature's own
-// addDamage with a null damager. Game thread.
+// prediction. A lane whose own act a swing belongs to has the claim cancel it and send nothing (SetActOfSwing). The host
+// half names the creature an intent's element id stands for and runs the creature's own addDamage with a null damager.
+// Game thread.
 
 #pragma once
 
@@ -24,8 +25,14 @@ namespace coop::hit_target_creature {
 
 // CLIENT: the element id of the parked creature mirror this addDamage call strikes, when this machine's own player is
 // the damager; else kInvalidId. A claim fills `swing` (the one read of the call the sender then uses) and plays the
-// family's hit feedback before it returns.
+// family's hit feedback before it returns. A swing that is part of another act (SetActOfSwing) is kClaimedUnsent: the
+// call is cancelled and nothing is sent.
 uint32_t ClientClaim(const ue_wrap::script_gate::Call& c, coop::hit_intent::Swing& swing);
+
+// CLIENT: whether this machine's swing at the creature mirror `creature` belongs to an act another lane asks of the
+// host, as a press that cuts does. One lane sets it, once, at its install.
+using ActOfSwing = bool (*)(void* creature);
+void SetActOfSwing(ActOfSwing act);
 
 // HOST: the live parked-family creature the element id names, else null.
 void* HostTarget(uint32_t eid);

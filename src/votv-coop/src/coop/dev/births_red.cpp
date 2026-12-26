@@ -31,6 +31,7 @@ const std::string& Arm() {
 bool GuestBears() { return Arm() == "guest"; }
 bool LoadStruck() { return Arm() == "load"; }
 bool TableStruck() { return Arm() == "table"; }
+bool BringsStruck() { return Arm() == "brings"; }
 bool HostLeavesOut() { return g_inStep > 0 && Arm() == "host"; }
 
 InStep::InStep() { ++g_inStep; }
