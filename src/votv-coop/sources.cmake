@@ -46,6 +46,15 @@ set(VOTVCOOP_SOURCES
     src/coop/player/skin_shown.cpp
     src/coop/player/skin_shown_selftest.cpp
     src/coop/player/local_body.cpp
+    src/coop/skin_convert/convert.cpp
+    src/coop/skin_convert/mdl_read.cpp
+    src/coop/skin_convert/mdl_roles.cpp
+    src/coop/skin_convert/skin_atlas.cpp
+    src/coop/skin_convert/skin_fit.cpp
+    src/coop/skin_convert/skin_resample.cpp
+    src/coop/skin_convert/skin_segments.cpp
+    src/coop/skin_convert/skin_texture.cpp
+    src/coop/skin_convert/skin_write.cpp
     src/coop/skin_file/skin_body.cpp
     src/coop/skin_file/skin_file.cpp
     src/coop/skin_file/skin_file_build.cpp

@@ -227,8 +227,34 @@ becomes the backup, and a hidden row keeps its value (`ui/mod_settings/mod_setti
 page a card's picture is the skin on that player's body here and "Skin" names what they wear; while that is a
 pak, or the host's skin file, that this machine cannot wear, its label reads "Skin (not installed)". A row "Multivoid" stands there only for a player whose build is
 unsigned ([versioning.md](versioning.md)). Your own card reads both skin lines from
-`coop/player/local_body` [V]. Making a skin from a GoldSrc model, without the editor, is
-a converter that needs no editor; the starter bundle is `assets/paks/README.md`.
+`coop/player/local_body` [V]. A skin file can be made from a GoldSrc player model without the editor
+(below); the starter bundle is `assets/paks/README.md`.
+
+#### A GoldSrc model as a skin file
+
+`coop/skin_convert` makes a `.mvskin` from a `.mdl` of version 10, with the `<name>T.mdl` beside it
+when the model holds no pictures of its own. Nothing in the game offers it yet; only its boot selftest
+runs it. [?] The model is the player's own file on their own PC and is read as a stranger's: every
+read is bounded, and the same input gives the same bytes on every PC. [?]
+
+Each bone gets a part of the body by its name ("Bip01 L UpperArm", "Bip01 Pelvis"). Each part is
+turned and stretched so that the model's joints lie on the player's, the model taken to face -y with z
+up; the trunk runs from the middle of the hips to the neck, and a palm is not turned. A foot is made
+lower or higher, within 0.6 to 1.2 times, to bring its sole to the floor, and a leg with no foot bone
+ends on the floor with its lowest point. A point follows one bone. Of every bodypart and skin family
+the first is taken. See-through (additive) and wholly transparent triangles are left out, holes in a
+masked picture take the colour round them, and the pictures are packed on one and made smaller
+together when they do not fit. [?]
+
+It refuses, by a word: a file under 244 bytes or over 32 MB; anything but version 10; a count or an
+offset outside the file, or over its bound (100000 points, normals or triangles); a bone tree, a number
+or a part's stretch (along its length, under 0.25 or over 8 times the model's height ratio, or joints
+closer than a hundredth of its height) that makes no body; no pictures; no triangle to show; no bone
+named for the pelvis, spine, head, a thigh, a calf, an upper arm or a forearm; triangles that cover
+more than 16 million rows of masked pictures (`Work`); and whatever the skin file's own check refuses,
+by that check's word, such as a model with too many points, one reaching past the body's box, or one
+with nothing where the player stands. [?] What it changed or left out is returned as counts for the
+screen that will use it. [?]
 
 ### Vitals, damage and death
 
