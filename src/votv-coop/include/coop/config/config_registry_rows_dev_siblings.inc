@@ -282,3 +282,5 @@
 #include "coop/config/config_registry_rows_dev_ends.inc"
 // The drill of the game-over sequence a revive ends: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_gameover_drill.inc"
+// The drill of the box before a SAT console, and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_sat_box.inc"
