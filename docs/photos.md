@@ -63,4 +63,7 @@ alone. A value the table does not name is the host's on every peer.
 
 ## Proof
 
-`photo_progress selftest` runs at every session start.
+`photo_progress selftest` runs at every session start. `photo_drill=on` on both peers (`coop/dev/photo_drill`) adds a
+picture and a list entry on both at once, writes a value the client may not, buys a page and deletes a picture, and the
+host judges what its world holds. `photo_drill=red` takes the numbers away: both pictures take one number, and it must
+fail.

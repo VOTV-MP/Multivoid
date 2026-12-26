@@ -35,6 +35,7 @@
 #include "coop/dev/clump_drill.h"  // [dev] the clump birth drill
 #include "coop/dev/cremator_probe.h"  // [dev] the cremator's own burn on the local player
 #include "coop/dev/sound_device_drill.h"  // [dev] the sound device ids kept for the game
+#include "coop/dev/photo_drill.h"  // [dev] the shared album and the Photography Plus progress
 #include "coop/dev/drone_call_drill.h"  // [dev] a client's console press flies the host's drone
 #include "coop/dev/dronesack_drill.h"  // [dev] a crate dropped onto the drone sack, both peers told
 #include "coop/dev/atv_health_drill.h"  // [dev] the ATV lane's table judged on the ATV the host spawns (trap: the world's)
@@ -435,6 +436,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::hook_retrieve_drill::Tick(&session);  // [dev] the hook retrieve drill (a latched bool read when off)
     coop::dev::nametag_drill::Tick(&session);  // [dev] the nametag drill (a latched read when off)
     coop::dev::drone_call_drill::Tick(&session);  // [dev] the drone console drill (a single bool read when off)
+    coop::dev::photo_drill::Tick(&session);  // [dev] the photo drill (a latched enum read when off)
     coop::dev::dronesack_drill::Tick(&session);  // [dev] the drone sack drill (a single bool read when off)
     coop::dev::server_upgrade_drill::Tick(&session);  // [dev] the server upgrade drill (a single bool read when off)
     coop::dev::server_drill::Tick(&session);  // [dev] the server break drill (two short string compares when off)

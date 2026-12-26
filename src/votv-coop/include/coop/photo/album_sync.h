@@ -37,10 +37,18 @@ void OnAsk(const coop::net::BlobChunkPayload& p, int senderSlot);
 void OnDisconnectSlot(int slot);
 void OnDisconnect();
 
-// What the lane did this session, for a drill: pictures sent and put, deletions applied, pictures refused.
+// What the lane did this session, for a drill: pictures sent and put, deletions applied, pictures refused, and the step the
+// numbers go by (0 until it is known).
 struct Counts {
     unsigned sent = 0, put = 0, cleared = 0, refused = 0;
+    int      step = 0;
 };
 Counts Read();
+
+// [dev] A drill's own append: what the camera's watch does just before the game appends. And the drill's red: no padding, so
+// two peers give one number to two pictures. Held, an arrived picture waits, so each peer can append before it sees the other's.
+void DevCameraIsAsked();
+void DevSetNoOwnNumbers(bool on);
+void DevHoldArrivals(bool on);
 
 }  // namespace coop::album_sync
