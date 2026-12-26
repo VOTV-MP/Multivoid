@@ -100,6 +100,8 @@ void HostCleanup();
 void ResetHost();
 // The late arm's host half, printer_model_drill_host_late.cpp.
 void HostLateStep(coop::net::Session& s);
+// The guest left, put out by the arm or not; true: the drill runs on.
+bool HostLateGuestLeft();
 void ResetHostLate();
 
 // ---- printer_model_drill_hands.cpp ----------------------------------------------------------------------------------------------

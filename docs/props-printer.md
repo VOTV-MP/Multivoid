@@ -107,6 +107,7 @@ The host enrols a printed object as a keyless prop element at the printer's own 
 | the connect snapshot | skipped while the object's key reads empty (no identity); expressed when it reads one | `prop_snapshot.cpp` keyless branch `[?]` whether a printed object's `key` reads non-empty there, which would send it twice |
 | one holder at a time | yes | `prop_hold_claim`: of two grabs that cross on the way, the host refuses the second `[V]` (`late` at 100 ms each way; `prn_hold_share`: neither hand keeps it). A copy another hand moves does not simulate, and the game's own grab then takes nothing `[V]` |
 | a let-go, on every other peer | it falls there with the holder's velocity and keeps its collision, so any hand can take it next; the host's rest read then places every copy `[V]` (`late`; `prn_letgo_noquery`: no hand can) | `remote_prop.cpp` `OnRelease` |
+| its holder leaves the game | it stays, and falls where the hand had it `[V]` (`late`; `prn_leave_consumes`: it is gone) | `remote_prop.cpp` `EndLeaversDrive` |
 | a throw of it | not measured `[?]` | |
 
 ## The drill

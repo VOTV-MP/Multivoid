@@ -10,6 +10,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fstring_utils.h"
 #include "ue_wrap/core/object_index.h"
+#include "ue_wrap/devices/printed_model.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <atomic>
@@ -28,7 +29,6 @@ namespace PM = coop::printer_models;
 
 std::atomic<N::Session*> g_session{nullptr};
 
-void* g_printedClass = nullptr;
 void* g_printerClass = nullptr;
 
 }  // namespace
@@ -48,10 +48,6 @@ N::Session* Live() {
 bool IsHost() { N::Session* s = Running(); return s && s->role() == N::Role::Host; }
 bool IsClient() { N::Session* s = Running(); return s && s->role() == N::Role::Client; }
 
-void* PrintedClass() {
-    if (!g_printedClass || !R::IsLive(g_printedClass)) g_printedClass = OI::ClassByName(L"printedObject_C");
-    return g_printedClass;
-}
 bool IsPrinter(void* actor) {
     if (!g_printerClass || !R::IsLive(g_printerClass)) g_printerClass = OI::ClassByName(L"3dPrinterAnim_C");
     // 3dPrinter_desktop_C has no function of its own: it is a printer, and its job is the lane's like the base's.
@@ -60,7 +56,7 @@ bool IsPrinter(void* actor) {
 
 std::vector<void*> AllPrinted() {
     std::vector<void*> out;
-    if (void* const c = PrintedClass())
+    if (void* const c = ue_wrap::printed_model::LoadedClass())
         OI::ForEachInstance(c, [](void* ctx, void* obj, int32_t) {
             if (obj && R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__"))
                 static_cast<std::vector<void*>*>(ctx)->push_back(obj);

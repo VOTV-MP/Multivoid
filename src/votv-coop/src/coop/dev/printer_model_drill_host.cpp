@@ -505,6 +505,7 @@ void HostStep(coop::net::Session& s) {
 }
 
 bool HostGuestLeft() {
+    if (ArmOf() == Arm::Late) return HostLateGuestLeft();   // its steps are its own
     // A guest that leaves before it stood in the world is the runner's boot relaunch: what stands is kept for the next.
     if (g_h == H::Start || g_h == H::Lone || g_h == H::Guest) return true;
     if (ArmOf() != Arm::Print) return false;

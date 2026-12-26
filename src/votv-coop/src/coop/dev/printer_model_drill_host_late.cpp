@@ -1,6 +1,7 @@
 // coop/dev/printer_model_drill_host_late.cpp -- the host's half of the printer model drill's late arm: it names no model until
 // the guest is in, then stands an object of a new model at each word of the guest, and shares the first of them with the
-// guest's hand (printer_model_drill_hands). See coop/dev/printer_model_drill.h.
+// guest's hand (printer_model_drill_hands). Last it puts the guest out of the game with that object in its hand: the object must
+// stay. See coop/dev/printer_model_drill.h.
 
 #include "printer_model_drill_detail.h"
 
@@ -9,6 +10,7 @@
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/remote_prop.h"
 #include "coop/session/host_world_settle.h"
 
 #include <cstdlib>
@@ -21,11 +23,12 @@ namespace PDD = coop::dev::printer_drill::detail;
 
 namespace {
 
-enum class L { Start, Guest, Objects, Hands, Done };
+enum class L { Start, Guest, Objects, Hands, Kick, Left };
 L g_l = L::Start;
 std::wstring g_folder;
 int g_stood = 0;                       // the objects stood, by the order of their tags
 uint32_t g_first = 0;                  // the first one's element
+bool g_guestLeft = false;               // put out by this arm, and gone
 ue_wrap::FVector g_at{}, g_face{};     // where the guest stood and faced as it said so
 
 constexpr const char* kKeys[] = {"a", "b", "c", "d", "e"};
@@ -108,20 +111,46 @@ void HostLateStep(coop::net::Session& s) {
         return;
     case L::Objects: Objects(); return;
     case L::Hands:
-        if (HandsStep(g_first)) LGo(L::Done);
+        if (HandsStep(g_first)) LGo(L::Kick);
         return;
-    case L::Done:
-        if (Seen("done late"))
-            Pass("each model printed after the join got one hint row and no window, two printed together one row, none after a No, "
-                 "and a yes in the window the guest opened showed them; "
-                 "a printed object had one holder at a time, could be taken by either player after the other let go, and "
-                 "came to rest at the host's place on both");
-        else Late("the guest never said it was done");
+    case L::Kick: {
+        void* const obj = ActorOfEid(g_first);
+        if (!Seen("hand-held4") || !obj || coop::remote_prop::DrivingSlotOf(obj) != 1) {
+            Late("the guest never held the object again");
+            return;
+        }
+        if (!s.Kick(1, coop::net::EndReason::KickedByHost, "the printer model drill ends")) {
+            Invalid("the guest could not be put out of the game");
+            return;
+        }
+        LGo(L::Left);
+        return;
+    }
+    case L::Left:
+        if (!g_guestLeft) {
+            Late("the guest was put out and never left");
+            return;
+        }
+        if (!ActorOfEid(g_first)) {
+            Fail("the printed object in the guest's hand went with the guest");
+            return;
+        }
+        Pass("each model printed after the join got one hint row and no window, two printed together one row, none after a No, "
+             "and a yes in the window the guest opened showed them; a printed object had one holder at a time, could be taken by "
+             "either player after the other let go, came to rest at the host's place on both, and stayed when its holder left");
         return;
     }
 }
 
+bool HostLateGuestLeft() {
+    // Before it stood in the world it is the runner's boot relaunch: what stands is kept for the next.
+    if (g_l == L::Left) g_guestLeft = true;
+    else if (g_l != L::Start && g_l != L::Guest) Invalid("the guest left before its steps were done");
+    return true;
+}
+
 void ResetHostLate() {
+    g_guestLeft = false;
     g_l = L::Start;
     g_folder.clear();
     g_stood = 0;

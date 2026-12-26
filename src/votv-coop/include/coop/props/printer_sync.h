@@ -32,9 +32,6 @@ struct PrintedIntentPayload;
 
 namespace coop::printer_sync {
 
-// A printed object. It is no prop_C and its key is no name for it across peers: the element names it.
-bool IsPrintedObject(void* actor);
-
 // The session and the gate's rows, from the load window's install (a joiner's world load is watched from its start).
 void Install(coop::net::Session* session);
 

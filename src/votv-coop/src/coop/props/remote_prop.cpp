@@ -37,7 +37,6 @@
 #include "coop/props/prop_drive_stream.h"  // IsParked: the host's channel owns a parked copy
 #include "coop/props/prop_syncer_host.h"   // ElectSyncer: a thrown prop is its thrower's to sync
 #include "coop/props/prop_child_release.h"  // Defer: a jointed door waits for its parent
-#include "coop/props/printer_sync.h"  // IsPrintedObject: its let-go keeps the collision
 #include "coop/props/prop_park.h"  // Park / Unpark: a held prop, and a Character welded on it
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/props/prop_element_tracker.h"
@@ -49,6 +48,7 @@
 #include "coop/props/trash_channel.h"  // the per-eid sync-time context; stale carry and release drops
 #include "coop/interactables/drive_payload_sync.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/devices/printed_model.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/hot_path_guard.h"
@@ -124,6 +124,14 @@ void GiveBackAtEnd(ActiveDrive& drive, void* actor, int slot, bool simulate) {
     if (DrivenElsewhere(actor, slot)) return;
     if (simulate && !GrabbedBy(coop::players::Registry::Get().Local(), actor)) SettleAtNewest(drive);
     coop::prop_park::Unpark(actor, drive.mesh, simulate);
+}
+
+// The held body of a live drive outlives its holder's session: a prop (its mesh is known), or a printed object, which is no
+// prop_C and has none. A clump mirror does not.
+bool StaysWhenHolderLeaves(const ActiveDrive& drive) {
+    if (drive.mesh) return true;
+    static const bool s_consume = coop::config::ResolveFlag(coop::config_registry::rows::prn_leave_consumes);
+    return !s_consume && ue_wrap::printed_model::IsObject(drive.actor);
 }
 
 }  // namespace
@@ -470,7 +478,7 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
         // A printed object, no prop_C, comes through here too: it keeps its collision, so the next hand can take it,
         // and the host's rest read places every copy (printer_sync).
         static const bool s_noQuery = coop::config::ResolveFlag(coop::config_registry::rows::prn_letgo_noquery);
-        const bool printed = coop::printer_sync::IsPrintedObject(propActor) && !s_noQuery;
+        const bool printed = ue_wrap::printed_model::IsObject(propActor) && !s_noQuery;
         // The clump mirror flies through the generic root physics with PhysicsOnly collision: it
         // falls, lands and rests, but the query facet is off so the host's grab trace cannot pick
         // up the resting mirror in the seconds before the owner's authoritative pile arrives (that
@@ -679,11 +687,11 @@ void ForceRelease() {
             ++released;
             continue;
         }
-        // A prop goes back to physics and persists; a clump mirror is destroyed (transient, and its
+        // A prop or a printed object goes back to physics and persists; a clump mirror is destroyed (transient, and its
         // holder's death-watch is gone). IsLiveByIndex: on the quit-to-menu path the world is dying
         // and a recycled slot passes plain IsLive, landing the physics call on a foreign occupant.
         if (R::IsLiveByIndex(d.actor, d.actorIdx)) {
-            if (d.mesh) {
+            if (StaysWhenHolderLeaves(d)) {
                 GiveBackAtEnd(d, d.actor, s, /*simulate=*/true);
             } else {
                 ConsumeLocalActor(d.actor);
@@ -716,13 +724,14 @@ void EndLeaversDrive(int peerSlot) {
         UE_LOGI("remote_prop: peer slot %d disconnected -- retired the held trash mirror eid=%u", peerSlot, d.lastEid);
         return;
     }
-    if (d.mesh && R::IsLiveByIndex(d.actor, d.actorIdx)) {
+    const bool live = R::IsLiveByIndex(d.actor, d.actorIdx);
+    if (live && StaysWhenHolderLeaves(d)) {
         // A world prop goes back to physics and persists; by-index, for the recycled-slot hazard
         // above.
         GiveBackAtEnd(d, d.actor, peerSlot, /*simulate=*/true);
         UE_LOGI("remote_prop: peer slot %d disconnected -- releasing held prop (key='%s')",
                 peerSlot, d.lastKey.c_str());
-    } else if (d.mesh) {
+    } else if (d.mesh || !live) {
         UE_LOGI("remote_prop: peer slot %d disconnected -- held prop already dead (skip release)",
                 peerSlot);
     } else {

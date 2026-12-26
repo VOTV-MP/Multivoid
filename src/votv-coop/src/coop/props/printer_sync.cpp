@@ -76,11 +76,6 @@ void EnsureEndSubscribed() {
 
 }  // namespace
 
-bool IsPrintedObject(void* actor) {
-    void* const cls = actor ? D::PrintedClass() : nullptr;
-    return cls && ue_wrap::reflection::ClassOf(actor) == cls;
-}
-
 // The session, and the gate's rows: called from the load window's install (coop/session/subsystems), so a joiner's save
 // load and begin play are watched.
 void Install(coop::net::Session* session) {

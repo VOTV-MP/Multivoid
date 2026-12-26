@@ -69,8 +69,7 @@ struct TakenHash {
     }
 };
 
-// The classes of the lane, and whether an actor is a printer.
-void* PrintedClass();
+// Whether an actor is a printer, and every printed object here.
 bool IsPrinter(void* actor);
 std::vector<void*> AllPrinted();
 

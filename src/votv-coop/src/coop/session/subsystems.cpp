@@ -475,7 +475,7 @@ void Install(coop::net::Session& session) {
     coop::props::pack_handover::Install(&session);  // CLIENT: takes the news of a hand-over
     coop::prop_act_request::Install(&session);  // the six take-or-use watches (CLIENT asks the host, HOST honours a reservation); CLIENT: the host's answer, and the replay of a grant
     coop::kerfur_form_assembler::Install(&session);  // script-body gate consumer: watch the two conversion verbs
-    coop::prop_hold_claim::Install(&session);  // one hold per keyed prop: the host keeps the first and refuses a second
+    coop::prop_hold_claim::Install(&session);  // one hold per keyed prop or printed object: the host keeps the first and refuses a second
     coop::prop_tool_flags::Install(&session);  // the toolgun's prop-properties tool: tool_propProps_C's init watched
     coop::prop_stick_sync::Install(&session);  // wall-attachable stick mirror (camera-on-wall -- commit observer -> PropStickState; receiver replays forceStick)
     coop::nightmare_roll::Install(&session);  // a client's nightmare roll at the host's pace

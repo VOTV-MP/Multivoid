@@ -9,6 +9,7 @@
 #include "coop/props/copy_lock.h"   // Unlock: a row's copy is freed ahead of the write
 #include "printer_internal.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/devices/printed_model.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -55,7 +56,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
     const std::wstring key = TextOf(p.key, p.keyLen, N::kPrintKeyMax);
     const std::wstring name = TextOf(p.name, p.nameLen, N::kPrintNameMax);
     void* actor = ActorOf(p.eid);
-    if (actor && R::ClassOf(actor) != PrintedClass()) {
+    if (actor && R::ClassOf(actor) != ue_wrap::printed_model::LoadedClass()) {
         // The element this id names is not a printed object here: the state is not applied to it.
         UE_LOGW("printer_sync: printed eid=%u names an element that is not a printed object here -- ignored", p.eid);
         NoteProductSettled(p.eid, false);
@@ -180,7 +181,7 @@ void OnState(const coop::net::PrintedStatePayload& p) {
     if (!IsClient()) return;
     if (p.op == N::kPrintedGone) {
         void* const a = ActorOf(p.eid);
-        if (a && R::ClassOf(a) == PrintedClass()) E::DestroyActor(a);
+        if (a && R::ClassOf(a) == ue_wrap::printed_model::LoadedClass()) E::DestroyActor(a);
         ForgetCopy(p.eid);
         return;
     }

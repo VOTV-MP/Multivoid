@@ -329,7 +329,7 @@ void ArmFinishHook(bool on) {
 }
 
 void OnFinishSpawn(void* /*context*/, void* /*sourceObject*/, void* spawnedResult) {
-    if (g_jobs.empty() || !spawnedResult || !IsHost() || R::ClassOf(spawnedResult) != PrintedClass()) return;
+    if (g_jobs.empty() || !spawnedResult || !IsHost() || R::ClassOf(spawnedResult) != ue_wrap::printed_model::LoadedClass()) return;
     // Only the object a running printer's own tick spawns: the finish runs inside that tick's body.
     const sg::Active a = sg::CurrentThreadCall();
     if (!a.active || !a.name || ::_wcsicmp(a.name, L"ReceiveTick") != 0 || !g_jobs.count(a.object)) return;

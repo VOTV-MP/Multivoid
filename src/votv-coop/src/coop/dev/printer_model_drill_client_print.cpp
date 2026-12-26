@@ -162,6 +162,13 @@ void Product() {
 
 // ---- the held and the flying one --------------------------------------------------------------------------------------------
 
+// In play a hint row tells of the second model, never a window (the `late` arm counts the rows). True when one opened.
+bool WindowOpened() {
+    if (!OP::IsOpen()) return false;
+    Fail("a window opened by itself for the second model");
+    return true;
+}
+
 // The second model's two objects stand here as boxes, its files on offer.
 void HeldFind() {
     Object b, c;
@@ -178,11 +185,7 @@ void HeldFind() {
         Late("the second model's copies never stood as boxes with their file on offer");
         return;
     }
-    // In play a hint row tells of them, never a window (the `late` arm counts the rows).
-    if (OP::IsOpen()) {
-        Fail("a window opened by itself for the second model");
-        return;
-    }
+    if (WindowOpened()) return;
     g_eidB = b.eid;
     g_eidC = c.eid;
     ue_wrap::FVector at{};
@@ -193,6 +196,7 @@ void HeldFind() {
 }
 
 void Walk() {
+    if (WindowOpened()) return;
     const int state = g_walk ? g_walk->state.load() : 2;
     if (state == 2) {
         Invalid("the walk to the held box did not reach it");
@@ -209,6 +213,7 @@ void Walk() {
 
 // The box in the hand, then the other one thrown up with no gravity, then the yes: the files land while both are boxes.
 void Grab() {
+    if (WindowOpened()) return;
     const D::GrabState g = g_grab->Tick();
     if (g == D::GrabState::Failed) {
         if (g_grab->NoAim()) Invalid("no aim of the guest's took the box: %s", g_grab->Why());

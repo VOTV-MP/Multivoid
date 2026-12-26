@@ -7,6 +7,7 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/devices/printed_model.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_procmesh.h"
@@ -30,7 +31,7 @@ using ue_wrap::FVector;
 namespace detail {
 
 void* SpawnCopy(const N::PrintedStatePayload& p, const std::wstring& key, const std::wstring& name) {
-    void* const cls = PrintedClass();
+    void* const cls = ue_wrap::printed_model::LoadedClass();
     if (!cls) return nullptr;
     const FVector at{p.loc[0], p.loc[1], p.loc[2]};
     const FRotator rot{p.rot[0], p.rot[1], p.rot[2]};

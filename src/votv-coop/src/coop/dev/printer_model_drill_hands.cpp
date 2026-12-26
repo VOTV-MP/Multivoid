@@ -4,7 +4,8 @@
 //   the host holds, the guest's grab is let go, the host lets go, the guest takes it and lets go;
 //   it rests, and the guest's copy lies where the host's does;
 //   both, aimed, grab at one instant: both hands take it, the host's word leaves it in one, and the other's copy follows
-//   the holder's slot. Run with net.fakelag_ms: without it one hold arrives before the other's grab, which the game then
+//   the holder's slot;
+//   the guest takes it once more and keeps it, for the host to put the guest out of the game (host_late). Run with net.fakelag_ms: without it one hold arrives before the other's grab, which the game then
 //   refuses by itself (a copy another hand moves does not simulate), and the race says INVALID.
 // Who holds is the player's own grab (director Grabbing) and the drive on the copy (remote_prop DrivingSlotOf).
 
@@ -40,13 +41,15 @@ constexpr float kReachCm = 150.f;
 constexpr float kRestCm = 5.f;
 constexpr float kStillCmS = 2.f;
 constexpr uint64_t kGoLeadMs = 9000;   // the go line may wait for the chat budget; both have heard the instant by then
-constexpr uint64_t kRaceMs = 3000;     // from the instant to the reading of who holds
+constexpr uint64_t kRaceMs = 3000;     // from the instant to this player's hand on it
 
 // A turn's steps. `Take` must end in the hand, `Try` must not; each walks up first.
-enum class T { Near, Take, Hold, Wait, Try, Rest, Place, Aim, Go, Race, Judge, Done };
+enum class T { Near, Take, Hold, Wait, Try, Rest, Place, Aim, Go, Race, Done };
 T g_t = T::Near;
 int g_turn = 0;
 bool g_said = false;
+bool g_lost = false;                   // the race: this player's hand had it and lost it
+bool g_tookSaid = false, g_bothSaid = false;
 bool g_took = false;                   // this player's hand held the object at some tick of the try or the race
 int g_ticks = 0;
 uint64_t g_goMs = 0;
@@ -68,7 +71,7 @@ void TGo(T t) {
     g_t = t;
     g_ticks = 0;
     g_said = false;
-    g_took = false;
+    g_took = g_lost = g_tookSaid = g_bothSaid = false;
     g_grab.reset();
     Go();
 }
@@ -102,7 +105,7 @@ void LetGo(void* obj) {
     if (void* const me = Me()) E::ReleaseMainPlayerGrabIfHolding(me, obj);
 }
 
-// Turns 1 and 3 are the guest's to take, 2 the host's; the other peer tries in turns 1 and 2.
+// Turns 1, 3 and 4 are the guest's to take, 2 the host's; the other peer tries in turns 1 and 2.
 bool Mine(int turn) { return Host() == (turn == 2); }
 
 void NextTurn() {
@@ -155,6 +158,7 @@ void Hold(void* obj) {
         Say(Word("held", g_turn));
         return;
     }
+    if (g_turn == 4) return;   // the guest's last hold, which only its leaving ends
     if (g_turn < 3 && !Seen(Word("refused", g_turn))) {
         Late("the other player never tried");
         return;
@@ -280,55 +284,72 @@ void AtGo(void* obj) {
     }
     g_grab->Fire();
     g_t = T::Race;
+    g_said = g_lost = g_tookSaid = g_bothSaid = false;
+    g_ticks = 0;
+    Go();
 }
 
+// Read by what happens, never by when: a hand that lost it says so, and that its copy follows the other's hand once it does;
+// the hand that still has it then has it alone. Both lost it: FAIL. Neither did: the guest, once the host's word that both had it is here,
+// and the host's refusal before it, still holds it some ticks later: FAIL. No copy follows: INVALID at the bound.
 void Race(void* obj) {
     const D::GrabState g = g_grab->Tick();
-    g_took = g_took || D::Grabbing(Me()) == obj;
+    const bool holds = D::Grabbing(Me()) == obj;
+    g_took = g_took || holds;
     if (g == D::GrabState::Failed && !g_grab->ChainUse()) {
         Invalid("the race: this player's grab never pressed");
         return;
     }
-    if (WallMs() < g_goMs + kRaceMs) return;
-    const int holds = D::Grabbing(Me()) == obj ? 1 : 0;
-    const int slot = coop::remote_prop::DrivingSlotOf(obj);
-    Fact("the race: this player's hand took it %d, holds it now %d, the copy is driven by slot %d", g_took ? 1 : 0, holds, slot);
     if (!g_took) {
-        Invalid("the race: this player's hand never took the object, so the grabs did not cross (net.fakelag_ms?)");
+        if (WallMs() >= g_goMs + kRaceMs)
+            Invalid("the race: this player's hand never took the object, so the grabs did not cross (net.fakelag_ms?)");
         return;
     }
-    if (Host()) {
-        g_goMs = static_cast<uint64_t>(holds * 10 + slot + 1);   // kept for the judging
-    } else {
-        Say("race-end " + std::to_string(holds) + " " + std::to_string(slot));
+    const std::string me = Host() ? "h" : "c", other = Host() ? "c" : "h";
+    if (!g_tookSaid) {
+        g_tookSaid = true;
+        Say(Host() ? "race-took-h" : "race-took-c");
     }
-    TGo(Host() ? T::Judge : T::Wait);
-    if (!Host()) g_turn = 5;
-}
-
-void Judge(void* obj) {
-    std::string rest;
-    if (!Rest("race-end ", &rest)) {
-        Late("the guest never said who holds after the race");
+    if (Host() && holds && !g_bothSaid && Seen("race-took-c")) {   // the guest's hold came before its word, and was refused by now
+        g_bothSaid = true;
+        Say("race-both");
+    }
+    if (!Host() && holds && Seen("race-both") && !Seen("race-lost-h") && ++g_ticks > 3 * kSettleTicks) {
+        Fail("after two grabs at one instant both players hold the object");
         return;
     }
-    char* end = nullptr;
-    const int theirs = static_cast<int>(std::strtol(rest.c_str(), &end, 10));
-    const int theirSlot = static_cast<int>(std::strtol(end, &end, 10));
-    const int mine = static_cast<int>(g_goMs / 10), mySlot = static_cast<int>(g_goMs % 10) - 1;
+    const int slot = coop::remote_prop::DrivingSlotOf(obj);
+    if (!holds && !g_lost) {
+        g_lost = true;
+        Fact("the race: this player's hand took it and lost it, the copy is driven by slot %d", slot);
+        Say("race-lost-" + me);
+    }
+    if (g_lost && Host() && Seen("race-lost-c")) {
+        Fail("after two grabs at one instant no player holds the object");
+        return;
+    }
+    if (g_lost && !g_said && slot == OtherSlot()) {
+        g_said = true;
+        Say("race-follows-" + me);
+    }
+    const bool won = holds && slot == -1 && Seen("race-follows-" + other);
+    if (!Host() && won && !g_said) {
+        g_said = true;
+        Say("race-won-c");
+    }
+    if (!(Host() ? won || (g_said && Seen("race-won-c")) : Seen("race-ok"))) {
+        Late("the race never left the object in one hand with the other's copy following");
+        return;
+    }
     LetGo(obj);
-    if (mine + theirs != 1) {
-        Fail("after two grabs at one instant %s", mine ? "both players hold the object" : "no player holds the object");
-        return;
+    if (Host()) {
+        Fact("the race: the %s holds alone, and the other's copy follows", won ? "host" : "guest");
+        Say("race-ok");
+        TGo(T::Done);
+    } else {
+        g_turn = 4;
+        TGo(T::Take);
     }
-    if (mine ? (mySlot != -1 || theirSlot != 0) : (mySlot != 1 || theirSlot != -1)) {
-        Fail("after the race the %s holds, and the copies are driven by slot %d on the host and %d on the guest",
-             mine ? "host" : "guest", mySlot, theirSlot);
-        return;
-    }
-    Fact("the race: the %s holds alone, and the other's copy follows", mine ? "host" : "guest");
-    Say("race-ok");
-    TGo(T::Done);
 }
 
 }  // namespace
@@ -353,12 +374,7 @@ bool HandsStep(uint32_t eid) {
     case T::Hold: Hold(obj); return false;
     case T::Try: Try(obj); return false;
     case T::Wait:
-        if (g_turn == 5) {   // the guest, after the race
-            if (Seen("race-ok")) {
-                LetGo(obj);
-                TGo(T::Done);
-            } else Late("the host never judged the race");
-        } else if (Seen(Word("free", g_turn))) NextTurn();
+        if (Seen(Word("free", g_turn))) NextTurn();
         else Late("the holder never let go");
         return false;
     case T::Rest: Settle(obj); return false;
@@ -366,7 +382,6 @@ bool HandsStep(uint32_t eid) {
     case T::Aim: Aim(obj); return false;
     case T::Go: AtGo(obj); return false;
     case T::Race: Race(obj); return false;
-    case T::Judge: Judge(obj); return false;
     case T::Done: return true;
     }
     return false;
@@ -385,7 +400,7 @@ void ResetHands() {
     g_said = false;
     g_ticks = 0;
     g_goMs = 0;
-    g_took = false;
+    g_took = g_lost = g_tookSaid = g_bothSaid = false;
     g_walk.reset();
     g_grab.reset();
     g_object = 0;

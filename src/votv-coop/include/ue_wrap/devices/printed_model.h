@@ -15,6 +15,11 @@ namespace ue_wrap::printed_model {
 // The class, loaded from its asset path when the world has not loaded it. Null when it does not load.
 void* Class();
 
+// The class when the world has loaded it, else null; loads nothing. And whether `actor` is a printed object. It is no prop_C,
+// and its key is no name for it across peers.
+void* LoadedClass();
+bool IsObject(void* actor);
+
 // A printed object of the model `name`, spawned deferred with the name written before it finishes. Not loaded. Null when
 // the spawn failed.
 void* Spawn(const std::wstring& name, const FVector& location, const FRotator& rotation);

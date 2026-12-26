@@ -6,6 +6,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/ftext_utils.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
@@ -67,6 +68,17 @@ std::wstring BlockText(void* block) {
 }
 
 }  // namespace
+
+void* LoadedClass() {
+    static void* s_class = nullptr;
+    if (!s_class || !R::IsLive(s_class)) s_class = ue_wrap::object_index::ClassByName(L"printedObject_C");
+    return s_class;
+}
+
+bool IsObject(void* actor) {
+    void* const cls = actor ? LoadedClass() : nullptr;
+    return cls && R::ClassOf(actor) == cls;
+}
 
 void* Class() {
     if (void* const cls = R::FindClass(L"printedObject_C")) return cls;

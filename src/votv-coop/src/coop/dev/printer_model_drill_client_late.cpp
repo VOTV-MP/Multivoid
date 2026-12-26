@@ -132,7 +132,13 @@ void Shown() {
     for (const char tag : {'a', 'b', 'c'}) {
         Object obj;
         Shape shape;
-        if (!Here(tag, obj, shape) || !shape.s.loaded) {   // all three first: Same says its line each time
+        std::string diff;
+        const bool here = Here(tag, obj, shape) && shape.s.loaded;
+        if (here && DiffShape(tag, shape, &diff) && !diff.empty()) {
+            Same(tag, shape);   // its FAIL, whatever the others do
+            return;
+        }
+        if (!here) {   // all three first: Same says its line each time
             if (!Ended()) Late("a model never showed after the yes");
             return;
         }
