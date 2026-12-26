@@ -525,3 +525,8 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   Ariral found nothing in a guest's hand and punched them, and a guest's own copy of it took their food and hit them besides. The
   request found both causes and had the owner of the hand drop the food. Kept: the causes and that drop. On top: it holds for
   anything a guest holds, not food alone, the host asks and waits for the drop, and what the Ariral carries moves on every screen.
+- **One living Erie for everybody** ([#386](https://github.com/VOTV-MP/Multivoid/pull/386)): an Erie that was laid down or a plush
+  that turned grew a living Erie in every player's game, each with its own rolls, thefts and drags. The request found every body
+  that bears one, refused them on a guest, and asked the host for a guest's feed, hit and cut. Kept: all of that. On top: the
+  births follow the one rule for every creature, an Erie that already stands reaches a joiner, a feed costs the guest its item
+  only once the Erie has eaten it, and each act has a drill.
