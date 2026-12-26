@@ -29,7 +29,8 @@ bool Works();
 bool OnAir();
 // The rule is on and can be met.
 bool Needed();
-// The tower and the fence as this world has them, while the rule is on; not known without either. [dev] `walkie_pair_drill=red_range`
+// The tower, the fence and the working signal modules (coop/items/signal_module) as this world has them, while the rule is on; not
+// known without the tower or the fence. [dev] `walkie_pair_drill=red_range`
 // never knows it.
 RadioField Field();
 

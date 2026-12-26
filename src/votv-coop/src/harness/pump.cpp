@@ -24,6 +24,7 @@
 #include "coop/dev/solo_trip_drill.h"
 #include "coop/dev/picture_drill_line.h"
 #include "coop/dev/voice_lines_drill.h"
+#include "coop/dev/signal_module_drill.h"
 #include "coop/dev/walkie_battery_drill.h"
 #include "coop/dev/walkie_drill.h"
 #include "coop/dev/walkie_pair_drill.h"
@@ -68,6 +69,7 @@
 #include "coop/dev/world_singleton_parity.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
+#include "coop/items/signal_module.h"
 #include "coop/items/walkie_item.h"
 #include "coop/player/death_revive.h"
 #include "coop/player/nameplate.h"
@@ -293,6 +295,7 @@ void TickFrameTail() {
     coop::dev::voice_lines_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the voice lines own tick (a no-op when off)
     coop::dev::hurt_tint_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the puppets' own drive (a no-op when off)
     coop::dev::ping_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the marks' own tick (a no-op when off)
+    coop::dev::signal_module_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::walkie_pair_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::walkie_battery_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::walkie_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
@@ -304,6 +307,7 @@ void TickFrameTail() {
     // game-thread task); a latched read after that.
     coop::prop_key_index::Install();
     coop::walkie_item::Install();   // our item's rows and its switch; a latched read once both are in
+    coop::signal_module::Install();   // the towers' signal module; the same
     // The host intent's watches (lib_C::loadLevel, the slot screen's version panel) and its world edges, once the script gate is
     // installed: before any Play, since a hosted Play is armed at the menu with no session; a latched read after that.
     coop::host_intent::Install();

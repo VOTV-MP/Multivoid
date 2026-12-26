@@ -18,6 +18,13 @@ float Covered(float at, float from, float lo, float hi) {
     return way > 0.f ? std::fabs(at - from) / way : 0.f;
 }
 
+// What the way to the module at `m` costs.
+float ModuleLoss(const RadioField& f, RadioField::Place m, float x, float y) {
+    const float outX = std::max({f.minX - x, x - f.maxX, 0.f}), outY = std::max({f.minY - y, y - f.maxY, 0.f});
+    const float way = std::hypot(x - m.x, y - m.y) + (kModuleOutside - 1.f) * std::hypot(outX, outY);
+    return kModuleLeast + (1.f - kModuleLeast) * way / kModuleReachCm;
+}
+
 // How a steady 1 kHz tone comes through at `loss`: the tone's level over the static's, in dB.
 float ToneOverStaticDb(float loss) {
     RadioFx fx;
@@ -38,7 +45,9 @@ float ToneOverStaticDb(float loss) {
 float RadioLossAt(const RadioField& f, float x, float y, float z) {
     if (!f.known) return 0.f;
     if (z < f.floorZ) return 1.f;
-    return std::max(Covered(x, f.towerX, f.minX, f.maxX), Covered(y, f.towerY, f.minY, f.maxY));
+    float loss = std::max(Covered(x, f.towerX, f.minX, f.maxX), Covered(y, f.towerY, f.minY, f.maxY));
+    for (int i = 0; i < f.modules && i < RadioField::kMaxModules; ++i) loss = std::min(loss, ModuleLoss(f, f.module[i], x, y));
+    return loss;
 }
 
 bool RunRadioSignalSelftest() {
@@ -63,13 +72,38 @@ bool RunRadioSignalSelftest() {
     check(near(RadioLossAt(f, 100.f, -200.f, -600.f), 1.f), "under the world everything is lost, right under the tower too");
     check(near(RadioLossAt(RadioField{}, 5e5f, 5e5f, -5e5f), 0.f), "with no fence read distance costs nothing");
 
+    // The game's own map: the radio tower, the fence and the three coordinate towers.
+    RadioField g{true, 1975.f, -3150.f, -70000.f, 70000.f, -70000.f, 70000.f, -500.f};
+    const RadioField::Place towers[] = {{54000.f, -32655.f}, {-62450.f, -36980.f}, {10390.f, 44595.f}};
+    auto covered = [&](float upTo) {
+        int in = 0, all = 0;
+        for (float x = -69000.f; x < 70000.f; x += 3000.f)
+            for (float y = -69000.f; y < 70000.f; y += 3000.f, ++all) in += RadioLossAt(g, x, y, 0.f) < upTo;
+        return static_cast<float>(in) / static_cast<float>(all);
+    };
+    const float bare = covered(0.7f);
+    g.modules = 1;
+    g.module[0] = towers[0];
+    check(near(RadioLossAt(g, 54000.f, -32655.f, 0.f), kModuleLeast), "beside a module little is lost, and never nothing");
+    check(RadioLossAt(g, 70000.f + 8000.f, -32655.f, 0.f) < 0.9f && RadioLossAt(g, 70000.f + 20000.f, -32655.f, 0.f) >= 1.f,
+          "a module carries a little past the fence, not far past it");
+    check(RadioLossAt(g, -70000.f, -30000.f, 0.f) >= 1.f, "the far side of the fence stays silent with one module");
+    check(near(RadioLossAt(g, 1975.f, -3150.f, 0.f), 0.f), "a module takes nothing from the radio tower");
+    check(near(RadioLossAt(g, 54000.f, -32655.f, -600.f), 1.f), "nor does it reach under the world");
+    const float one = covered(0.7f);
+    g.modules = 3;
+    g.module[1] = towers[1];
+    g.module[2] = towers[2];
+    const float three = covered(0.7f);
+    check(bare < one && one < three && three > 0.8f, "each module covers more of the map, all three nearly all of it");
+
     const float at[] = {ToneOverStaticDb(0.f), ToneOverStaticDb(0.5f), ToneOverStaticDb(0.9f), ToneOverStaticDb(1.f)};
     check(at[0] > at[1] && at[1] > at[2] && at[2] > at[3], "the static gains on the voice all the way out");
     check(at[0] > 10.f, "by the tower the voice stands well over the static");
     check(at[3] < -60.f, "at the fence no voice is left");
     if (pass == total)
-        UE_LOGI("radio_signal selftest: ALL PASS (%d checks; a tone over the static at 0, 0.5, 0.9 and 1: %.1f, %.1f, %.1f, %.1f dB)", total,
-                at[0], at[1], at[2], at[3]);
+        UE_LOGI("radio_signal selftest: ALL PASS (%d checks; a tone over the static at 0, 0.5, 0.9 and 1: %.1f, %.1f, %.1f, %.1f dB; the "
+                "map under a loss of 0.7 with no module, one and three: %.2f, %.2f, %.2f)", total, at[0], at[1], at[2], at[3], bare, one, three);
     else
         UE_LOGE("radio_signal selftest: %d/%d checks passed", pass, total);
     return pass == total;

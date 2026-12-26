@@ -896,6 +896,16 @@ msgstr "По небу проносится звездопад."
 msgid "A signal from a locker camera; looking into that locker saves and quits the game."
 msgstr "Сигнал с камеры в шкафчике: если заглянуть в этот шкафчик, игра сохранится и закроется."
 
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module has stopped working (%1$d of %2$d work)."
+msgstr "Модуль связи перестал работать (работают %1$d из %2$d)."
+
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d)."
+msgstr "Модуль связи на вышке работает: рации ловят дальше (%1$d из %2$d)."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr "Солнечная вспышка обесточивает базу: выключатели, свет и розетки отключаются."
@@ -1271,6 +1281,16 @@ msgstr "Нельзя сесть"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr "Осторожно"
+
+#: src/coop/items/signal_module.cpp
+msgid ""
+"Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower."
+msgstr ""
+"Усиливает рации с вышки триангуляции: вокруг неё хорошая связь, и ещё немного за забором.\n"
+"\n"
+"Поднимитесь на вышку и держите модуль прижатым к чему-нибудь на верхней площадке, пока не закрепится. Пока он работает, лампа зелёная. Если вышка сломана, модуль молчит. На каждую вышку нужен один."
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Change"
@@ -2749,6 +2769,10 @@ msgstr "Нет подходящих серверов"
 msgid "No servers right now"
 msgstr "Сейчас серверов нет"
 
+#: src/coop/voice/walkie.cpp
+msgid "No signal here: your walkie-talkie only hisses."
+msgstr "Здесь нет связи: рация только шипит."
+
 #: src/coop/voice/voice_chat.cpp
 msgid "No sound output found: you can't hear other players' voices."
 msgstr "Звуковое устройство не найдено: вы не слышите голоса других игроков."
@@ -3681,6 +3705,10 @@ msgstr "Показывает серверы, на которых никого н
 #: src/coop/dev/event_trigger.cpp
 msgid "Signal"
 msgstr "Сигнал"
+
+#: src/coop/items/signal_module.cpp
+msgid "Signal module"
+msgstr "Модуль связи"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Size"
@@ -5170,10 +5198,6 @@ msgstr "Чтобы создать игру снова, выйдите в гла�
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "Слишком далеко, чтобы это разместить."
-
-#: src/coop/voice/walkie.cpp
-msgid "Too far from the radio tower: your walkie-talkie only hisses here."
-msgstr "Слишком далеко от радиовышки: здесь рация только шипит."
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "Too fast -- wait a moment."

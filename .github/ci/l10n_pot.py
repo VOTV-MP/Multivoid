@@ -102,6 +102,7 @@ ALLOWLIST = [
     "src/coop/interactables/claim_deny_gate.cpp",
     "src/coop/interactables/world_repair.cpp",
     "src/coop/items/player_profile_notices.cpp",
+    "src/coop/items/signal_module.cpp",
     "src/coop/items/walkie_item.cpp",
     "src/coop/items/walkie_rows.cpp",
     "src/coop/mod_environment/mods_notice.cpp",

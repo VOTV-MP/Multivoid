@@ -877,6 +877,16 @@ msgstr ""
 msgid "A signal from a locker camera; looking into that locker saves and quits the game."
 msgstr ""
 
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module has stopped working (%1$d of %2$d work)."
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d)."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr ""
@@ -1248,6 +1258,13 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
+msgstr ""
+
+#: src/coop/items/signal_module.cpp
+msgid ""
+"Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -2710,6 +2727,10 @@ msgstr ""
 msgid "No servers right now"
 msgstr ""
 
+#: src/coop/voice/walkie.cpp
+msgid "No signal here: your walkie-talkie only hisses."
+msgstr ""
+
 #: src/coop/voice/voice_chat.cpp
 msgid "No sound output found: you can't hear other players' voices."
 msgstr ""
@@ -3632,6 +3653,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Signal"
+msgstr ""
+
+#: src/coop/items/signal_module.cpp
+msgid "Signal module"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -5112,10 +5137,6 @@ msgstr ""
 
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
-msgstr ""
-
-#: src/coop/voice/walkie.cpp
-msgid "Too far from the radio tower: your walkie-talkie only hisses here."
 msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp

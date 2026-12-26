@@ -6,6 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/items/signal_module.h"
 #include "coop/items/walkie_item.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/level_visit.h"
@@ -26,7 +27,7 @@ namespace WI = coop::walkie_item;
 namespace RT = ue_wrap::radio_tower;
 using coop::hint_feed::Kind;
 
-constexpr ULONGLONG kPollMs = 250;
+constexpr ULONGLONG kPollMs = 250, kModulesMs = 1000;
 
 bool g_rule = false;
 bool g_read = false;          // this session has read the world once: the first read is state, no news
@@ -34,7 +35,7 @@ bool g_tower = true;
 WI::Carried g_carried = WI::Carried::None;
 bool g_keyWas = false;
 bool g_heard = false;          // this player was on the air since the last read
-ULONGLONG g_next = 0;
+ULONGLONG g_next = 0, g_nextModules = 0;
 RadioField g_field;
 void* g_fieldTower = nullptr;  // whose place g_field holds: another world has another
 bool g_outOfReach = false;     // this player was told so
@@ -54,6 +55,7 @@ void ReadField() {
     void* const tower = RT::Instance();
     if (tower == g_fieldTower && (g_field.known || !tower)) return;
     g_field = RadioField{};
+    g_nextModules = 0;
     g_fieldTower = tower;
     ue_wrap::FVector at{};
     ue_wrap::border_fence::Rect fence;
@@ -61,6 +63,27 @@ void ReadField() {
     g_field = {true, at.X, at.Y, fence.minX, fence.maxX, fence.minY, fence.maxY, coop::level_visit::kVisitFloorZ};
     UE_LOGI("voice_walkie: the radio tower stands at (%.0f, %.0f) in a fence of (%.0f, %.0f) to (%.0f, %.0f)", at.X, at.Y, fence.minX,
             fence.minY, fence.maxX, fence.maxY);
+}
+
+// The coordinate towers whose signal module works. Read about once a second; the first read of a world is state, no news.
+void ReadModules(ULONGLONG now) {
+    if (!g_field.known || now < g_nextModules) return;
+    const bool first = g_nextModules == 0;
+    g_nextModules = now + kModulesMs;
+    coop::signal_module::Place at[coop::signal_module::kTowers];
+    static_assert(coop::signal_module::kTowers == RadioField::kMaxModules);
+    const int n = coop::signal_module::Working(at), was = g_field.modules;
+    for (int i = 0; i < n; ++i) g_field.module[i] = {at[i].x, at[i].y};
+    g_field.modules = n;
+    if (n == was) return;
+    UE_LOGI("voice_walkie: %d signal module(s) work, %d before", n, was);
+    if (first || !Needed() || g_carried == WI::Carried::None) return;
+    char line[256];
+    l10n::Fmt(line, sizeof(line),
+              n > was ? l10n::T("A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d).")
+                      : l10n::T("A signal module has stopped working (%1$d of %2$d work)."),
+              n, coop::signal_module::kTowers);
+    coop::hint_feed::Say(line, Kind::Notice);
 }
 
 // Whoever talks into a dead walkie-talkie hears nothing wrong, so the edge is said.
@@ -71,7 +94,7 @@ void TellReach() {
     const float loss = RadioLossAt(Field(), at.X, at.Y, at.Z);
     if (!g_outOfReach && loss >= 1.f) {
         g_outOfReach = true;
-        coop::hint_feed::Say(l10n::T("Too far from the radio tower: your walkie-talkie only hisses here."), Kind::Notice);
+        coop::hint_feed::Say(l10n::T("No signal here: your walkie-talkie only hisses."), Kind::Notice);
     } else if (loss < kReachBack) {
         g_outOfReach = false;
     }
@@ -121,6 +144,7 @@ bool Tick(bool speaking) {
         g_heard = false;
         g_carried = WI::LocalCarries();
         ReadField();
+        ReadModules(now);
         TellReach();
         if (g_read && g_tower != towerWas) {
             UE_LOGI("voice_walkie: the radio tower %s", g_tower ? "works again" : "is down; no radio carries");
@@ -147,6 +171,7 @@ void OnDisconnect() {
     WI::OnDisconnect();
     g_next = 0;
     g_field = RadioField{};
+    g_nextModules = 0;
     g_fieldTower = nullptr;
     g_outOfReach = false;
 }

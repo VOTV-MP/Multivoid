@@ -233,6 +233,17 @@ lost a speaker within 30 m, not 10, is heard by the ear. A player on the air is 
 the fence are read from the world (`ue_wrap/devices/radio_tower`, `ue_wrap/world/border_fence`); a world without either has only
 the static of a player at the tower.
 
+A signal module on one of the three coordinate towers is a second way for the radio (`coop/items/signal_module`). It is an item of
+ours from the shop, written into the item tables as the walkie-talkie is (`coop/items/item_tables`), and one of the game's wall signs,
+`prop_wallsign_C`: a player holds it against a surface of the tower's top platform until the game's component sticks it there, a grab
+takes it off, and the save, a joiner's snapshot and the stick lane carry it as any sign, so it has no message of its own. Each peer
+reads about once a second which towers have one hung and are not broken. Beside such a tower 15 hundredths of the signal are lost, and
+all of it 750 m away, each step outside the fence counted four times; a player takes the cheaper of that way and the radio tower's. With all
+three the loss stays under 0.7 over 84 hundredths of the map, against 49 with none (the selftest counts them). The module adds nothing
+while the radio tower is down. Its lamp is green while it works, and whoever carries a walkie-talkie is told when one starts or stops. `[V]`
+`coop/dev/signal_module_drill`: hung, the tower broken and mended, below the platform, taken off; `pair` and `join` for a client's
+reading, with a red arm for each.
+
 The walkie-talkie is an item of ours (`coop/items/walkie_item`): seven rows of the game's `list_props`, one for each state it can be
 in (`coop/items/walkie_rows`): on, off or open with a battery, the same with an accumulator, and empty. The shop's row in `list_store`
 sells the first. They are written into the live tables at boot on every peer (`ue_wrap/engine/data_table::AddRow`, which proves the

@@ -23,7 +23,7 @@ MIT text):
   and remain the property of their respective owners. They were untracked until
   2026-09-01 and are now committed, so this clause covers the REPOSITORY and not
   only the release archive.
-- `assets/paks/walkie.pak` is an exception to the clause above: its models and
+- `assets/paks/walkie.pak` and `assets/paks/signal_module.pak` are an exception to the clause above: their models and
   textures were made for this project. The battery in the open one wears the
   game's own material by reference; nothing of the game's is in the pak.
 

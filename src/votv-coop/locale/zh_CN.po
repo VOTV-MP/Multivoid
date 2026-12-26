@@ -868,6 +868,16 @@ msgstr "一阵流星雨划过天空。"
 msgid "A signal from a locker camera; looking into that locker saves and quits the game."
 msgstr "来自储物柜摄像头的信号；往那个储物柜里看，游戏会存档并退出。"
 
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module has stopped working (%1$d of %2$d work)."
+msgstr "一个信号模块停止工作（%1$d/%2$d 正常）。"
+
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d)."
+msgstr "塔上的信号模块已工作：对讲机传得更远（%1$d/%2$d）。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr "一次太阳爆发切断基地电力：开关、灯和插座全部失效。"
@@ -1243,6 +1253,16 @@ msgstr "无法坐下"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr "小心"
+
+#: src/coop/items/signal_module.cpp
+msgid ""
+"Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower."
+msgstr ""
+"从三角定位塔增强对讲机：塔周围信号良好，并能略微越过围栏。\n"
+"\n"
+"爬上塔，把模块按在顶层平台的任意表面上，直到它固定住。工作时指示灯为绿色。塔损坏时模块停止工作。每座塔一个。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Change"
@@ -2719,6 +2739,10 @@ msgstr "没有匹配的服务器"
 msgid "No servers right now"
 msgstr "目前没有服务器"
 
+#: src/coop/voice/walkie.cpp
+msgid "No signal here: your walkie-talkie only hisses."
+msgstr "这里没有信号：你的对讲机只有嘶嘶声。"
+
 #: src/coop/voice/voice_chat.cpp
 msgid "No sound output found: you can't hear other players' voices."
 msgstr "未找到音频输出设备：你听不到其他玩家的声音。"
@@ -3651,6 +3675,10 @@ msgstr "显示除房主外没有其他人的服务器。"
 #: src/coop/dev/event_trigger.cpp
 msgid "Signal"
 msgstr "信号"
+
+#: src/coop/items/signal_module.cpp
+msgid "Signal module"
+msgstr "信号模块"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Size"
@@ -5136,10 +5164,6 @@ msgstr "要再次创建游戏，请返回主菜单，打开“开始游戏”，
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "离得太远，无法放置。"
-
-#: src/coop/voice/walkie.cpp
-msgid "Too far from the radio tower: your walkie-talkie only hisses here."
-msgstr "离无线电塔太远：对讲机在这里只有杂音。"
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "Too fast -- wait a moment."

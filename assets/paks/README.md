@@ -13,6 +13,8 @@ Beside it `walkie.pak` holds the meshes of the walkie-talkie, switched on, switc
 their textures and material instances, a display for each level of the gauge among them (`coop/items/walkie_rows`); they are static
 meshes, which the skin list passes over. Where the model comes from is in `THIRD-PARTY-NOTICES.md`.
 
+`signal_module.pak` holds the mesh of the signal module and the two materials of its lamp, all of our own making.
+
 The mod lists the skins the game's asset list holds under `/Game/Mods/VOTVCoop` and never keys on a pak's
 file name, since assets resolve by their internal paths; the one place the name `scientists.pak` is read is the
 starter roll of a new identity (`skin_registry.cpp`). Rebuild the bundle from the four single-skin paks with repak

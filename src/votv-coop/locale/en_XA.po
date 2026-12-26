@@ -701,6 +701,14 @@ msgstr "[[A shower of shooting stars crosses the sky.]]"
 msgid "A signal from a locker camera; looking into that locker saves and quits the game."
 msgstr "[[A signal from a locker camera; looking into that locker saves and quits the game.]]"
 
+#, c-format
+msgid "A signal module has stopped working (%1$d of %2$d work)."
+msgstr "[[A signal module has stopped working (%1$d of %2$d work).]]"
+
+#, c-format
+msgid "A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d)."
+msgstr "[[A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d).]]"
+
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr "[[A solar blast cuts the base power: switches, lights and sockets go off.]]"
 
@@ -985,6 +993,15 @@ msgstr "[[Cannot sit]]"
 
 msgid "Careful"
 msgstr "[[Careful]]"
+
+msgid ""
+"Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower."
+msgstr ""
+"[[Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower.]]"
 
 msgid "Change"
 msgstr "[[Change]]"
@@ -2108,6 +2125,9 @@ msgstr "[[No server matches]]"
 msgid "No servers right now"
 msgstr "[[No servers right now]]"
 
+msgid "No signal here: your walkie-talkie only hisses."
+msgstr "[[No signal here: your walkie-talkie only hisses.]]"
+
 msgid "No sound output found: you can't hear other players' voices."
 msgstr "[[No sound output found: you can't hear other players' voices.]]"
 
@@ -2815,6 +2835,9 @@ msgstr "[[Shows servers with nobody in them but the host.]]"
 
 msgid "Signal"
 msgstr "[[Signal]]"
+
+msgid "Signal module"
+msgstr "[[Signal module]]"
 
 msgid "Size"
 msgstr "[[Size]]"
@@ -3944,9 +3967,6 @@ msgstr "[[To host again, leave to the main menu, open Start game and press Host 
 
 msgid "Too far away to place this."
 msgstr "[[Too far away to place this.]]"
-
-msgid "Too far from the radio tower: your walkie-talkie only hisses here."
-msgstr "[[Too far from the radio tower: your walkie-talkie only hisses here.]]"
 
 msgid "Too fast -- wait a moment."
 msgstr "[[Too fast -- wait a moment.]]"

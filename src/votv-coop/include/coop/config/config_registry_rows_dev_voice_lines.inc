@@ -18,6 +18,11 @@ CFG_ENUM(walkie_battery_drill, "walkie_battery_drill", "dev", "off", "off|on|red
     "red: a battery put in stays in the inventory too, so that step must FAIL. red_spend: the charge never runs, so its step must FAIL. "
     "pair (BOTH peers): the client puts an accumulator of 37 percent in, switches the walkie-talkie on and throws it down, and the host "
     "reads the charge in the client's hand and in the one on the ground. pair_red: the client's hand always has 100, so the host must FAIL.")
+CFG_ENUM(signal_module_drill, "signal_module_drill", "dev", "off", "off|on|red|pair|pair_red|join", "VOTVCOOP_SIGNAL_MODULE_DRILL",
+    "Drill (`rig: VERDICT signal-module PASS|FAIL`, coop/dev/signal_module_drill). on (a host alone): a signal module hung on a tower's "
+    "platform works, and does not with the tower broken, under the platform or taken off. red: a broken tower does not stop it, so that step "
+    "must FAIL. pair and join (BOTH peers): the host hangs one once the client is in, or before, and the client judges what it reads. "
+    "pair_red: the host never hangs it, so the client must FAIL.")
 CFG_ENUM(walkie_pair_drill, "walkie_pair_drill", "dev", "off", "off|on|red|red_range", "VOTVCOOP_WALKIE_PAIR_DRILL",
     "Drill (BOTH peers, coop/dev/walkie_pair_drill.h; voice.test_tone=1 and voice.mode=ptt): the host speaks through a walkie-talkie "
     "with no key held, and the client judges how it hears that from afar with no walkie-talkie, with one, with it off and on again, "
