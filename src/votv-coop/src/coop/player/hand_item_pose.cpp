@@ -3,10 +3,9 @@
 #include "coop/player/hand_item_pose.h"
 
 #include "coop/player/remote_player.h"
-#include "ue_wrap/actors/puppet.h"  // GetSkeletalMeshComponent (owner head-bone anchor for the hold measure)
-#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"  // ReadMainPlayerCameraLocation (the owner's eye)
 #include "ue_wrap/engine/world_identity.h"
 
 #include <cmath>
@@ -14,10 +13,7 @@
 namespace coop::hand_item_pose {
 namespace {
 
-namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
-
-constexpr float kHeadAnchorLiftCm = 33.f;  // the same lift as the puppet's head position
 
 // View-space rotation math, in the engine's rotation-matrix conventions.
 constexpr float kDeg2Rad  = 0.01745329252f;
@@ -50,15 +46,11 @@ ue_wrap::FRotator RotatorFromRows(const float M[3][3]) {
 }  // namespace
 
 // Measure the owner's natively welded held actor in its own view space. False means do not
-// ship (the mesh or bone not readable yet, or a wild pre-weld transform); the periodic
+// ship (the camera not readable yet, or a wild pre-weld transform); the periodic
 // re-check retries.
 bool MeasureLocalHoldRelative(void* local, void* held, float outPos[3], float outRot[3]) {
-    void* mesh = ue_wrap::puppet::GetSkeletalMeshComponent(local);
-    ue_wrap::FVector head{};
-    if (!mesh || !R::IsLive(mesh) ||
-        !E::GetBoneWorldLocationByName(mesh, L"head", head))
-        return false;
-    head.Z += kHeadAnchorLiftCm;
+    ue_wrap::FVector eye{};
+    if (!E::ReadMainPlayerCameraLocation(local, eye)) return false;
     void* ctl = ue_wrap::world_identity::LocalController();   // a seated body has none of its own
     ue_wrap::FRotator view{};
     if (ctl) view = E::GetControlRotation(ctl);
@@ -67,10 +59,10 @@ bool MeasureLocalHoldRelative(void* local, void* held, float outPos[3], float ou
     RotMatrixRows(ue_wrap::NormalizeAxis(view.Pitch), ue_wrap::NormalizeAxis(view.Yaw), 0.f, V);
     ue_wrap::FVector iloc{};
     if (!E::TryGetActorLocation(held, iloc)) return false;
-    const float d[3] = {iloc.X - head.X, iloc.Y - head.Y, iloc.Z - head.Z};
+    const float d[3] = {iloc.X - eye.X, iloc.Y - eye.Y, iloc.Z - eye.Z};
     for (int i = 0; i < 3; ++i) {
         outPos[i] = d[0] * V[i][0] + d[1] * V[i][1] + d[2] * V[i][2];
-        // A held item sits within arm's reach of the head; a wild read (the pre-weld spawn frame, a
+        // A held item sits within arm's reach of the eye; a wild read (the pre-weld spawn frame, a
         // dying component) must never ship.
         if (!(outPos[i] > -300.f && outPos[i] < 300.f)) return false;
     }
@@ -91,7 +83,7 @@ bool MeasureLocalHoldRelative(void* local, void* held, float outPos[3], float ou
 // the fallback this degrades to the camera-front placement, facing along the look.
 void DriveMirror(void* mirrorActor, coop::RemotePlayer* pup, const float relPos[3], const float relRot[3]) {
     ue_wrap::FVector eye{};
-    if (!pup->TryGetPlateAnchor(eye)) return;   // no anchor: the last placement stays
+    if (!pup->TryGetEyePosition(eye)) return;   // no eye: the last placement stays
     const ue_wrap::FVector fwd = pup->GetSyncedAimDirection();
     // A degenerate near-vertical aim keeps the last placement.
     const float rl = std::sqrt(fwd.X * fwd.X + fwd.Y * fwd.Y);

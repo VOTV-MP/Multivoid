@@ -94,14 +94,14 @@ public:
 
     uint64_t LastPoseMs() const { return lastPoseMs_; }  // the newest streamed pose, steady-clock ms; 0 = never
 
-    // The world point the nameplate, the voice speaker and a held item's mirror anchor to: the head bone of the mesh
-    // the peer is rendered by (the ragdoll body while ragdolled, the skin mesh otherwise), lifted above the skull, its
-    // height low-pass filtered (about 70 ms; teleports snap). False when the puppet or both bone and pivot cannot be read.
+    // The world point the nameplate and the voice speaker anchor to: the head bone of the mesh the peer is rendered by
+    // (the ragdoll body while ragdolled, the skin mesh otherwise), lifted above the skull, its height low-pass
+    // filtered (about 70 ms; teleports snap). False when the puppet or both bone and pivot cannot be read.
     bool TryGetPlateAnchor(ue_wrap::FVector& out) const;
 
-    // The point this peer looks from, for a judge that measures a claim against it: the puppet's camera component
-    // location, else its head bone as it is (no nameplate lift, no filter). False when the puppet is not valid or
-    // neither reads, or the point is not finite. Game thread.
+    // The point this peer looks from, for a judge of a claim and the mirror of what they hold: the puppet's camera,
+    // lowered while they crouch, else its head bone as it is (no lift, no filter). False when the puppet is not valid
+    // or neither reads finite. Game thread.
     bool TryGetEyePosition(ue_wrap::FVector& out) const;
 
     // The unit forward vector of the puppet's synced aim (curYaw_ plus curHeadYawDelta_,

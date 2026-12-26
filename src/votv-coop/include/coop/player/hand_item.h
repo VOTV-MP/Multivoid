@@ -50,7 +50,7 @@ void AnnounceHeldNow(coop::net::Session& session, void* local, void* holdingProp
 // Receiver side, per tick (same site): lazily spawn/replace/destroy the display mirrors and take
 // the newest hand pose off the wire, so a state arriving before the puppet exists (join) or a puppet
 // respawn are absorbed without event ordering. A mirror has its spawn echo suppressed, is held
-// (HoldCopy), is placed at its birth and then by PlaceMirrors onto the puppet's head anchor and
+// (HoldCopy), is placed at its birth and then by PlaceMirrors onto the puppet's eye and
 // synced view basis with the owner-measured view-relative transform: the native arms chain (socket weapon_R, camera-anchored through the arms_lag spring
 // arm) is hidden and does not tick on a puppet, so the look has to be reproduced rather than
 // inherited from the attach. A mirror that destroyed itself is not built again until the item or

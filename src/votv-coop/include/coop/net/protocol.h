@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 407;
+inline constexpr uint16_t kProtocolVersion = 408;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -2240,7 +2240,7 @@ struct RagdollPosePacket {
 static_assert(sizeof(RagdollPosePacket) == 68, "RagdollPosePacket must be 68 bytes");
 
 // The held hand item's view-relative transform (MsgType::HandPose): relPos in cm along the owner's
-// roll-free view basis from the head anchor, relRot the item's rotator in that frame. Streamed
+// roll-free view basis from the owner's camera, relRot the item's rotator in that frame. Streamed
 // while holding; the receiver overwrites its hand mirror's relative fields.
 struct HandPoseSnapshot {
     float relPos[3];  // cm in the owner's view basis (fwd/right/up)
