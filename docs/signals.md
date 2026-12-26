@@ -338,8 +338,9 @@ state. The host reads a console's lines and busy state only when its terminal's 
 moved -- a print, or the end of a body, which every latent continuation resumes -- and a console
 busy for ten minutes is taken as stuck: its terminal is discarded, which stops its command and frees
 its lock, and the console's next terminal starts from its lines. Each console's printed lines and
-busy state go to every peer, and a machine's terminal shows the console its player last used: that
-console's lines, then whatever this machine prints itself after them; moving to another console
+busy state go to every peer, and a machine's terminal shows the console its player last walked up to
+or used (`coop/interactables/sat_console_box`; another player's step before a console is refused on this
+machine, where the game would name that console on this terminal): that console's lines, then whatever this machine prints itself after them; moving to another console
 shows that console's lines and state. The world's broken-device alerts are the ROOT console's alone.
 A line runs only once its console's terminal is idle and set to the dish, name and panel the line
 carried; a busy console answers it busy, and a dish or a named panel the host cannot resolve, or an

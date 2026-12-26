@@ -66,6 +66,7 @@
 #include "coop/dev/sleepingbag_drill.h"  // [dev] a sleeping bag unrolls and folds on both peers, one for one
 #include "coop/dev/notebook_drill.h"  // [dev] a notebook's page is written at one peer's editor and read on the others
 #include "coop/dev/camera_state_drill.h"  // [dev] a security camera's two bits are the host's: the camera drill's acceptance arms
+#include "coop/dev/sat_box_drill.h"  // [dev] another player at a SAT console leaves this terminal alone
 #include "coop/dev/sat_console_drill.h"  // [dev] a client's SAT console commands run on the host
 #include "coop/dev/calib_drill.h"  // [dev] a dish's precision is the host's; a player's verb reaches it
 #include "coop/dev/desk_crossing_drill.h"  // [dev] the desk's detection needle crosses on the host alone
@@ -482,6 +483,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::sleepingbag_drill::Tick(&session);  // [dev] the sleeping-bag drill (a latched string compare when off)
     coop::dev::notebook_drill::Tick(&session);  // [dev] the notebook drill (a latched string compare when off)
     coop::dev::camera_state_drill::Tick(&session);  // [dev] the camera state arms (a latched string compare when off)
+    coop::dev::sat_box_drill::Tick(&session);  // [dev] the SAT box drill (a latched read when off)
     coop::dev::sat_console_drill::Tick(&session);  // [dev] the SAT console drill (two short string compares when off)
     coop::dev::calib_drill::Tick(&session);  // [dev] the precision drill (two short string compares when off)
     coop::dev::drive_drill::Tick(&session);  // [dev] the drive drill (two short string compares when off)

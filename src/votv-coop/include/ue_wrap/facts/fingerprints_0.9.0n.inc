@@ -541,6 +541,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"p_kerfus_c", L"task", L"p_kerfus_c.task", 0x6a2d5d90ab51fa2dull, 0x9e139a36ff609fa8ull},
     {L"p_kerfus_c", L"updatepath", L"p_kerfus_c.updatepath", 0x6a2d5d90ab51fa2dull, 0x2cd29b6d4a8b96a7ull},
     {L"p_kerfus_col_c", L"intcoms_applycolor", L"p_kerfus_col_c.intcoms_applycolor", 0xad83a6c162564892ull, 0x0e1e9b206418602bull},
+    {L"panel_satconsole_c", L"bndevt__panel_satconsole_updname_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", L"panel_satconsole_c.bndevt__panel_satconsole_updname_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", 0x164c4786b720ded5ull, 0x486ebb72ad694ddfull},
+    {L"panel_satconsole_c", L"bndevt__updname_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"panel_satconsole_c.bndevt__updname_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xa0a4342e52c41aa5ull},
     {L"panel_satconsole_c", L"server alert", L"panel_satconsole_c.server alert", 0xa53496c8659a35aaull, 0x41eaa8148aa357f6ull},
     {L"passwordlock_c", L"falseenterevent", L"passwordlock_c.falseenterevent", 0x6a2d5d90ab51fa2dull, 0x1c11b2481eee4d35ull},
     {L"passwordlock_c", L"inputnumber", L"passwordlock_c.inputnumber", 0x4299c739df98e071ull, 0xd5fe8e484487f2a8ull},
