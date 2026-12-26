@@ -53,7 +53,7 @@ constexpr uint8_t kCollapsed = 1, kVisible = 3;
 // The margin is in window pixels, like the positions it clamps. The sizes of the plate's own parts are the composer's, in Slate
 // units times 1.25 (`kPlayerPlateScale`) times the row (ui.plate.size): the viewport's DPI scale turns them into pixels once.
 constexpr float kMarginPx = 6.f;
-// A head this close to a viewport edge may push the plate past it, so its size is asked of Slate; elsewhere it is not.
+// A head this close to a viewport edge may push the plate past it, so the plate is held there; elsewhere it is not.
 constexpr float kEdgeBandPx = 300.f;
 // A bubble changes side (over or under the body) when the other side has this much room more.
 constexpr float kSideSparePx = 8.f;
@@ -67,10 +67,9 @@ struct Plate {
     float scale = -1.f, opacity = -1.f;     // the render scale and opacity last written
     uint32_t shown = 0;                     // ticks it was placed and visible since it was built
     float posX = -1e9f, posY = -1e9f;       // the position last written; far off until the first placement
-    FVector2D size{};                       // the body's last arranged size, read when its content changed; 0 = not read yet
-    bool sizeDirty = true;                  // the body's content changed since `size` was read
     int sizeWait = 0;                       // ticks left before Slate has arranged the changed content
-    // What the bubble's hold stands on: the body's and the bubble's sizes in the plate's own units, read while a bubble is up.
+    // What the holds stand on: the body's and the bubble's arranged sizes in the plate's own units, read while a bubble is up
+    // or (the body's) the head is near an edge.
     FVector2D bodyUnits{}, bubbleUnits{};   // 0 = not read yet
     bool bodyUnitsDirty = true, bubbleUnitsDirty = true;
     int bubbleWait = 0;                     // ticks left before Slate has arranged the changed bubble
@@ -104,7 +103,7 @@ coop::plate_style::PlateSpec g_spec;        // the style rows as last resolved, 
 bool g_off = false;                          // the style is Off: no plate is drawn; read with g_spec
 std::atomic<bool> g_rebuildPending{false};  // set by the rows' subscriber; the next Tick takes it
 std::atomic<bool> g_worldChanged{false};    // set when the world changes; the next Tick forgets every plate
-float g_dpi = 0.f;                          // the viewport's DPI scale, read when a bubble is up and the viewport's size moved
+float g_dpi = 0.f;                          // the viewport's DPI scale, read when a hold needs it and the viewport's size moved
 FVector2D g_dpiViewport{};                  // the size it was read at
 const DevHead* g_devHead = nullptr;         // [dev] the drill's head for one slot (DevSetHead)
 
@@ -272,8 +271,8 @@ NC::PlateData DataOf(const coop::nameplate::Plate& pl) {
 }
 
 // Writes what changed since the last tick: text and colour writes cost a dispatch each. True when the body's content
-// changed (a text, the stats, the voice icon or the scale), so the size Slate arranged for it is stale. A bubble alone marks
-// only its own size.
+// changed (a text, the stats or the voice icon), so the size Slate arranged for it is stale; the render scale leaves that size
+// as it is. A bubble alone marks only its own size.
 bool Apply(Plate& p, const coop::nameplate::Plate& pl) {
     bool changed = NC::Update(p.composed, DataOf(pl));
 
@@ -282,7 +281,6 @@ bool Apply(Plate& p, const coop::nameplate::Plate& pl) {
     if (scale != p.scale) {
         p.scale = scale;
         U::SetRenderScale(p.root, scale);
-        changed = true;
     }
     const float opacity = std::clamp(pl.alpha, 0.f, 1.f) * (pl.occluded ? 0.5f : 1.f);
     if (std::fabs(opacity - p.opacity) > 0.01f) {
@@ -316,15 +314,22 @@ bool ReadUnits(void* widget, FVector2D& out) {
     return true;
 }
 
-// What the bubble's hold needs, read once after a change, when Slate has arranged it, and only while a bubble is up. A tick
-// reads it; a frame's Place never does.
-void ReadHoldSizes(Plate& p, const FVector2D& viewport) {
-    if (!ui::nameplate_bubble::Shown(p.composed.bubble)) return;
+bool NearEdge(float x, float y, const FVector2D& viewport) {
+    return x < kEdgeBandPx || x > viewport.X - kEdgeBandPx || y < kEdgeBandPx || y > viewport.Y - kEdgeBandPx;
+}
+
+// What the holds need, read once after a change, when Slate has arranged it: the body's size while a bubble is up or the head
+// is near an edge, the bubble's while one is up. A tick reads it; a frame's Place never does.
+void ReadHoldSizes(Plate& p, float x, float y, const FVector2D& viewport) {
+    const bool bubbleUp = ui::nameplate_bubble::Shown(p.composed.bubble);
+    if (!bubbleUp && !NearEdge(x, y, viewport)) return;
     if (viewport.X != g_dpiViewport.X || viewport.Y != g_dpiViewport.Y) {
         if (U::ViewportScale(E::GetWorldContext(), g_dpi)) g_dpiViewport = viewport;
     }
-    if (p.bodyUnitsDirty && p.sizeWait <= 0 && ReadUnits(p.composed.body, p.bodyUnits)) p.bodyUnitsDirty = false;
-    if (p.bubbleUnitsDirty && p.bubbleWait <= 0 && ReadUnits(p.composed.bubble.holder, p.bubbleUnits)) p.bubbleUnitsDirty = false;
+    void* const held = coop::dev::nameplate_drill::RedHoldRoot() ? p.root : p.composed.body;
+    if (p.bodyUnitsDirty && p.sizeWait <= 0 && ReadUnits(held, p.bodyUnits)) p.bodyUnitsDirty = false;
+    if (bubbleUp && p.bubbleUnitsDirty && p.bubbleWait <= 0 && ReadUnits(p.composed.bubble.holder, p.bubbleUnits))
+        p.bubbleUnitsDirty = false;
 }
 
 // Keeps the bubble of a plate written at `x`, `y` (the bottom centre of its body) on the screen: moved sideways by its
@@ -355,43 +360,25 @@ void HoldBubble(Plate& p, float x, float y, const FVector2D& viewport) {
     ui::nameplate_bubble::Hold(b, FVector2D{std::round(dx) / k, std::round(dy) / k});
 }
 
-bool NearEdge(float x, float y, const FVector2D& viewport) {
-    return x < kEdgeBandPx || x > viewport.X - kEdgeBandPx || y < kEdgeBandPx || y > viewport.Y - kEdgeBandPx;
-}
-
-// Holds the point so that a body of the size last read stays on the screen; a size not read yet holds nothing. The bubble over
-// it is no part of that size: it holds itself (HoldBubble).
+// Holds the point so that a body of the size last read stays on the screen: a peer whose head sits past an edge still shows
+// its label at the edge. A size not read yet holds nothing. The bubble over it is no part of that size: it holds itself
+// (HoldBubble).
 void HoldOnScreen(const Plate& p, float& x, float& y, const FVector2D& viewport) {
     const float m = kMarginPx;
-    if (p.size.X <= 0.f || p.size.Y <= 0.f) return;
-    const float w = p.size.X * std::max(p.scale, 0.2f), h = p.size.Y * std::max(p.scale, 0.2f);
+    if (g_dpi <= 0.f || p.bodyUnits.X <= 0.f || p.bodyUnits.Y <= 0.f) return;
+    const float k = g_dpi * p.scale;   // window pixels per unit of the plate's parts
+    const float w = p.bodyUnits.X * k, h = p.bodyUnits.Y * k;
     const float lo = m + w * 0.5f, hi = viewport.X - m - w * 0.5f;
     if (lo <= hi) x = std::clamp(x, lo, hi);
     const float top = m + h, bottom = viewport.Y - m;
     if (top <= bottom) y = std::clamp(y, top, bottom);
 }
 
-// Keeps the plate's body on the screen: a peer whose head sits past an edge still shows its label at
-// the edge. The body's size is Slate's last arranged one, asked only when the head is near an edge and the content changed
-// since it was last read (after a couple of ticks, for Slate to arrange the change); between, the size read is kept.
-void Clamp(Plate& p, float& x, float& y, const FVector2D& viewport) {
-    if (!NearEdge(x, y, viewport)) return;
-    if (p.sizeDirty && p.sizeWait <= 0) {
-        FVector2D topLeft{}, size{};
-        void* const held = coop::dev::nameplate_drill::RedHoldRoot() ? p.root : p.composed.body;
-        if (U::WidgetScreenRect(held, topLeft, size) && size.X > 0.f && size.Y > 0.f) {
-            p.size = size;
-            p.sizeDirty = false;
-        }
-    }
-    HoldOnScreen(p, x, y, viewport);
-}
-
 // Puts the plate at its head's point, held on the screen, on a whole pixel; written when that pixel changed. Its bubble is
 // then held from there.
 void PutAt(Plate& p, const coop::nameplate::Plate& pl, const FVector2D& viewport, bool haveViewport) {
     float x = pl.x, y = pl.y;
-    if (haveViewport) Clamp(p, x, y, viewport);
+    if (haveViewport && NearEdge(x, y, viewport)) HoldOnScreen(p, x, y, viewport);
     x = OnPixel(x);
     y = OnPixel(y);
     if (!coop::dev::nameplate_drill::RedSkipPlace() && (x != p.posX || y != p.posY)) {
@@ -499,13 +486,12 @@ void Tick() {
         if (!haveViewport) haveViewport = E::GetViewportSize(viewport);
 
         if (Apply(p, *pl)) {
-            p.sizeDirty = true;
             p.bodyUnitsDirty = true;
             p.sizeWait = 2;
         } else if (p.sizeWait > 0) {
             --p.sizeWait;
         }
-        if (haveViewport) ReadHoldSizes(p, viewport);
+        if (haveViewport) ReadHoldSizes(p, pl->x, pl->y, viewport);
         PutAt(p, *pl, viewport, haveViewport);
         if (p.vis != kVisible) {
             E::SetWidgetVisibility(p.root, kVisible);
