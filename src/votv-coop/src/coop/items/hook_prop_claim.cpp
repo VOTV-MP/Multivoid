@@ -35,8 +35,7 @@ namespace PR = ue_wrap::prop;
 namespace R  = ue_wrap::reflection;
 
 // The props seen tied on the last pass, held through slot-validated references: a pointer seen
-// before is answered by its own reference and never probed bare, the owner poll's rule for a
-// field the game can leave dangling. Only a pointer seen for the first time reaches the bare
+// before is answered by its own reference; only a pointer seen for the first time reaches the bare
 // liveness probe, once. Both vectors are kept so the 20 Hz pass allocates nothing.
 std::vector<ue_wrap::CachedObjRef> g_tied;
 std::vector<ue_wrap::CachedObjRef> g_next;

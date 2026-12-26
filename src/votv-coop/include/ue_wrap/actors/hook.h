@@ -61,9 +61,9 @@ const wchar_t* ClassNameOf(Kind k);
 //
 // It goes null for TWO different reasons and a caller must tell them apart by the actor's liveness:
 // the hook was destroyed (a cancel, an interrupt, one of attach_a/attach_b's reject cases), or it
-// anchored its second end and the game let go of a hook that is still standing there. The field is
-// also left DANGLING -- prop_hook_C returns without clearing it when the hook is already invalid --
-// so the liveness check is not optional.
+// anchored its second end and the game let go of a hook that is still standing there. The field can
+// also still name a hook marked for death -- prop_hook_C returns without clearing it when the hook is
+// already invalid -- until a garbage collection clears it, so the liveness check is not optional.
 void* ActiveHookOf(void* mainPlayer);
 
 // Everything a lane needs off a live hook, in one read.

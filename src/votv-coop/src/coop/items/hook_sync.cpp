@@ -279,15 +279,11 @@ void TickOwner(uint64_t now) {
     void* local = coop::players::Registry::Get().Local();
     if (!local) return;
 
-    // The field is left DANGLING by two real paths: prop_hook_C returns without clearing it when
+    // The field outlives its hook by two real paths: prop_hook_C returns without clearing it when
     // the hook is already invalid, and attach_a/attach_b destroy the hook on their reject set
-    // without telling the player.
-    //
-    // The liveness question is asked in the order that keeps it both cheap and safe. A pointer we
-    // already track is answered by its own reference, which never dereferences. Only a pointer we
-    // have never seen reaches the bare liveness probe, and that probe DOES dereference -- which is
-    // why it must not run on every driver tick against a field that stays dangling until the
-    // player next fires.
+    // without telling the player. It names a hook marked for death until the next garbage collection,
+    // which clears a player's reference to one, so what the field names is never freed memory and the
+    // liveness probe below may read it.
     void* ah = H::ActiveHookOf(local);
     const bool known = ah && AlreadyOwned(ah);
     if (ah && !known && !R::IsLive(ah)) ah = nullptr;
