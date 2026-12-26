@@ -1717,6 +1717,10 @@ msgid "For how long"
 msgstr "时长"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
+msgstr "适用于说话：去除麦克风中的风扇声、键盘声和嗡嗡声。音乐也会被去除。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
 "For the games you host.\n"
 "\n"
@@ -2957,10 +2961,6 @@ msgstr "移除"
 #: include/coop/permissions/rights_lines.h
 msgid "Remove with tool gun"
 msgstr "用工具枪移除"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Removes fans, keyboard clicks and hum from your microphone. The others hear only your voice."
-msgstr "去除麦克风里的风扇声、键盘声和嗡嗡声，其他人只听到你的声音。"
 
 #: src/ui/chat/chat_editor.cpp
 msgid "Replace your own channels?"

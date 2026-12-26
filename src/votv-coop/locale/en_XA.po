@@ -1338,6 +1338,9 @@ msgstr "[[For games with port forwarding: the host's IP, or IP:port.]]"
 msgid "For how long"
 msgstr "[[For how long]]"
 
+msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
+msgstr "[[For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too.]]"
+
 msgid ""
 "For the games you host.\n"
 "\n"
@@ -2281,9 +2284,6 @@ msgstr "[[Remove]]"
 
 msgid "Remove with tool gun"
 msgstr "[[Remove with tool gun]]"
-
-msgid "Removes fans, keyboard clicks and hum from your microphone. The others hear only your voice."
-msgstr "[[Removes fans, keyboard clicks and hum from your microphone. The others hear only your voice.]]"
 
 msgid "Replace your own channels?"
 msgstr "[[Replace your own channels?]]"

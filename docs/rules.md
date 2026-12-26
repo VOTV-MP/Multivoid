@@ -91,6 +91,7 @@ These are yours, because they are about you. They reach other people, so some ar
 | Voice chat | `voice.enabled` | Turns your voice chat on or off, from when you next join or host. | The host can mute one player: nobody then hears them or reads their chat. |
 | Talk mode | `voice.mode` | Push to talk or open mic. | The same mute. |
 | Microphone gain (dB) | `voice.mic_gain_db` | How loud your microphone is before it is sent. | The same mute. |
+| Noise suppression | `voice.noise_suppression` | On, the default, it takes fans, keyboard clicks and hum out of your microphone. It is made for speech: music is removed too. `[?]` | The same mute. |
 
 ## Your own machine
 

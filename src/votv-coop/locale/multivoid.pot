@@ -1720,6 +1720,10 @@ msgid "For how long"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
 "For the games you host.\n"
 "\n"
@@ -2942,10 +2946,6 @@ msgstr ""
 
 #: include/coop/permissions/rights_lines.h
 msgid "Remove with tool gun"
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Removes fans, keyboard clicks and hum from your microphone. The others hear only your voice."
 msgstr ""
 
 #: src/ui/chat/chat_editor.cpp

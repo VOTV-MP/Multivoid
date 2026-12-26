@@ -1739,6 +1739,10 @@ msgid "For how long"
 msgstr "На сколько"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
+msgstr "Оставляет речь: убирает из микрофона шум вентиляторов, стук клавиш и гул, а с ними и музыку."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
 "For the games you host.\n"
 "\n"
@@ -2981,10 +2985,6 @@ msgstr "Удалить"
 #: include/coop/permissions/rights_lines.h
 msgid "Remove with tool gun"
 msgstr "Удалять тулганом"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Removes fans, keyboard clicks and hum from your microphone. The others hear only your voice."
-msgstr "Убирает из микрофона шум вентиляторов, стук клавиатуры и гул. Остальные слышат только ваш голос."
 
 #: src/ui/chat/chat_editor.cpp
 msgid "Replace your own channels?"
