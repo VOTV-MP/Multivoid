@@ -53,6 +53,7 @@ size_t g_next = 0;
 struct Pending {
     Ev why;
     int frames;
+    int waited = 0;   // frames spent waiting for the board to stand here
 };
 std::vector<Pending> g_reads;
 
@@ -318,6 +319,15 @@ void ReadsTick(coop::net::Session& s) {
             continue;
         }
         Ev ev = g_reads[i].why;
+        if (!SurfaceOfBoard(ev.k)) {   // its picture came before its board: the read waits for the birth
+            if (g_reads[i].waited < kBirthWaitFrames) {
+                g_reads[i].frames = kSettleFrames;
+                g_reads[i].waited += kSettleFrames;
+                ++i;
+                continue;
+            }
+            return Invalid("board %d did not stand here %d frames after its picture landed", ev.k, kBirthWaitFrames);
+        }
         g_reads.erase(g_reads.begin() + static_cast<std::ptrdiff_t>(i));
         std::vector<uint8_t> png;
         if (!Readback(ev.k, png)) return Invalid("board %d did not read back", ev.k);
