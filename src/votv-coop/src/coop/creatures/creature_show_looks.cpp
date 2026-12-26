@@ -3,6 +3,7 @@
 #include "creature_show_looks.h"
 
 #include "coop/creatures/creature_show_wire.h"
+#include "coop/dev/erie_red.h"  // [dev] the Erie drill's red arms
 #include "coop/dev/show_red.h"  // [dev] the drill's red arms
 #include "coop/net/net_clock.h"
 #include "creature_look.h"
@@ -48,6 +49,8 @@ bool Send(void* creature, uint32_t eid, const B::Family& family, int slot, bool 
         if (coop::dev::show_red::LeavesOutShow() && look.kind == B::Look::Kind::ActorHidden &&
             std::wcscmp(family.cls, ue_wrap::profile::name::NpcClass_Fossilhound) == 0)
             continue;  // [dev] red nohound
+        if (look.kind == B::Look::Kind::PropMesh && coop::dev::erie_red::Is(coop::dev::erie_red::Red::NoPropMesh))
+            continue;  // [dev] red nopropmesh
         int32_t value = 0;
         ++g_cost.reads;
         if (!coop::creature_look::Read(creature, look, way.lists, value)) continue;

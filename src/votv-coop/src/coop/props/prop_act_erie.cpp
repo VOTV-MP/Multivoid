@@ -11,10 +11,9 @@
 
 #include "coop/props/prop_act_erie.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"   // the Erie drill's reds
 #include "coop/creatures/hit_target_creature.h"   // the act of a swing: a press that cuts sends no hit
 #include "coop/creatures/served_player.h"
+#include "coop/dev/erie_red.h"
 #include "coop/element/element.h"
 #include "coop/net/blob_chunks.h"          // Fnv64
 #include "coop/net/net_clock.h"
@@ -66,7 +65,9 @@ namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
 namespace SV = coop::served_player;
+namespace ER = coop::dev::erie_red;
 using coop::prop_act_host::Tally;
+using Red = coop::dev::erie_red::Red;
 
 UE_FACT_FN(kRowAction, "prop_act_erie", L"eriePlushLive_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowUsedOn, "prop_act_erie", L"eriePlushLive_C", L"playerUsedOn", Declared);
@@ -83,18 +84,6 @@ constexpr uint8_t kFed = 1;                // the answer's detail byte: the host
 constexpr const wchar_t* kLiving[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C", nullptr};
 constexpr const wchar_t* kKnife = L"prop_knife_C";
 constexpr const wchar_t* kRitualKnife = L"prop_ritualKnife_C";
-
-// The drill's reds (config row erie_red), each read on the machine whose half it removes. Never set in play.
-enum class Red : uint8_t { Off, NoAsk, NoSpend, NoHash, NoTool, Collect, SwingBoth };
-Red RedOf() {
-    static const Red red = [] {
-        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::erie_red);
-        return v == "noask" ? Red::NoAsk : v == "nospend" ? Red::NoSpend : v == "nohash" ? Red::NoHash
-             : v == "notool" ? Red::NoTool : v == "collect" ? Red::Collect
-             : v == "swingboth" ? Red::SwingBoth : Red::Off;
-    }();
-    return red;
-}
 
 dev::Counts g_counts;
 int g_said = 0;   // the asks' and refusals' lines, bounded per session
@@ -187,7 +176,7 @@ sg::Verdict PreUsedOn(const sg::Call& c) {
     EL::ElementId eid = EL::kInvalidId;
     N::Session* const s = ClientFor(c.object, EL::ElementType::Npc, eid);
     if (!s) return sg::Verdict::Run;
-    if (RedOf() == Red::NoAsk) return sg::Verdict::Cancel;
+    if (ER::Is(Red::NoAsk)) return sg::Verdict::Cancel;
     static R::ParamOffset sPlayer{L"player"};
     const int32_t off = sPlayer.Of(c.function);
     void* const local = coop::players::Registry::Get().Local();
@@ -212,7 +201,7 @@ bool KnifeCuts(void* local, void* erie) {
 
 // A press that cuts is the cut's act: the hit lane sends nothing of its swing.
 bool SwingIsACut(void* creature) {
-    if (RedOf() == Red::SwingBoth) return false;
+    if (ER::Is(Red::SwingBoth)) return false;
     void* const local = coop::players::Registry::Get().Local();
     return local && KnifeCuts(local, creature) &&
            coop::hand_item::ClassNameIsA(R::ClassNameOf(creature), kLiving[0]);
@@ -224,7 +213,7 @@ sg::Verdict PreSlice(const sg::Call& c) {
     EL::ElementId eid = EL::kInvalidId;
     N::Session* const s = ClientFor(c.object, EL::ElementType::Npc, eid);
     if (!s) return sg::Verdict::Run;
-    if (RedOf() == Red::NoAsk) return sg::Verdict::Cancel;
+    if (ER::Is(Red::NoAsk)) return sg::Verdict::Cancel;
     void* const local = coop::players::Registry::Get().Local();
     if (void* const held = HeldItemActor(local)) coop::hand_item::AnnounceHeldNow(*s, local, held);
     Send(c.object, eid, Op::Cut, 0, 0);
@@ -234,7 +223,7 @@ sg::Verdict PreSlice(const sg::Call& c) {
 // The pick-up and the collect are the client's alone to refuse: nothing is asked.
 sg::Verdict RefuseCarry(const sg::Call& c, EL::ElementType type) {
     EL::ElementId eid = EL::kInvalidId;
-    if (!ClientFor(c.object, type, eid) || RedOf() == Red::Collect) return sg::Verdict::Run;
+    if (!ClientFor(c.object, type, eid) || ER::Is(Red::Collect)) return sg::Verdict::Run;
     ++g_counts.refusedCarry;
     coop::hint_feed::Say(std::string(l10n::T("You can't carry the Erie.")), coop::hint_feed::Kind::Refusal);
     if (Say())
@@ -313,15 +302,15 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
             Note(g_counts.refusedHand, slot, "its hand is empty");
             return Tally::FitFamilyHand;
         }
-        if (RedOf() != Red::NoHash && HashOf(j.cls, j.name) != HashIn(req.verb)) {
+        if (!ER::Is(Red::NoHash) && HashOf(j.cls, j.name) != HashIn(req.verb)) {
             Note(g_counts.refusedHash, slot, "the held item is not the one the feed names");
             return Tally::FitFamilyHand;
         }
-        if (RedOf() != Red::NoSpend && coop::hand_spend::Left(slot, 1) == 0) {
+        if (!ER::Is(Red::NoSpend) && coop::hand_spend::Left(slot, 1) == 0) {
             Note(g_counts.refusedSpent, slot, "that hold was spent already");
             return Tally::FitFamilyRule;
         }
-    } else if (op == Op::Cut && RedOf() != Red::NoTool) {
+    } else if (op == Op::Cut && !ER::Is(Red::NoTool)) {
         coop::hand_item::ApplyOwedNow(session, slot);
         if (!coop::hand_item::HeldClassIsA(slot, kKnife) && !coop::hand_item::HeldClassIsA(slot, kRitualKnife)) {
             Note(g_counts.refusedHand, slot, "no knife is in its hand");
@@ -337,6 +326,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
 // after eating is made inside the same call. Every way out ends the record.
 struct ServedFeeder {
     ServedFeeder(void* erie, uint8_t slot) : erie_(erie) {
+        if (ER::Is(Red::NoServe)) return;  // [dev] red noserve
         coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
         if (rp && rp->valid() && rp->HasPose() && SV::Serve(erie, slot, SV::kPlayerPawn)) return;
         static bool said = false;

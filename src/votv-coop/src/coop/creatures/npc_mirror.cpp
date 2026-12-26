@@ -17,6 +17,7 @@
 #include "coop/creatures/creature_class.h"
 #include "coop/creatures/creature_show_copy.h"  // OnMirrorBound / OnMirrorEnded
 #include "coop/creatures/creature_show_wire.h"  // SpawnHiddenByteOk
+#include "coop/dev/erie_red.h"                  // [dev] the Erie drill's red arm
 #include "coop/dev/show_red.h"                  // [dev] the drill's red arm
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_dress_sync.h"  // OnMirrorBound / OnMirrorEnded: an Omega's outfit the host said before the bind
@@ -305,7 +306,9 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
         }
     }
     // A mirror of a parked family is marked before the finish runs its BeginPlay, which the graph watches refuse.
-    coop::npc_mirror_brain::PrepareBirth(spawned);
+    const bool lateMark =  // [dev] red latemark
+        coop::dev::erie_red::Is(coop::dev::erie_red::Red::LateMark) && classW == L"eriePlushLive_C";
+    if (!lateMark) coop::npc_mirror_brain::PrepareBirth(spawned);
     {
         ParamFrame finish(g_finishSpawnFn);
         if (!finish.valid()) {
@@ -338,6 +341,7 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
         }
     }
 
+    if (lateMark) coop::npc_mirror_brain::PrepareBirth(spawned);
     // The mirror Element, installed through the create funnel; a false return (a duplicate-eid
     // race, a Registry collision) leaves us owning the orphan actor, which is destroyed.
     const coop::element::ElementId eid =

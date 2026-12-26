@@ -420,6 +420,14 @@ uint32_t RefusedRuns(const wchar_t* className) {
     return n;
 }
 
+uint32_t RefusedEntry(const wchar_t* className, int32_t entry) {
+    uint32_t n = 0;
+    for (size_t i = 0; i < g_refusalCount; ++i)
+        if (g_refusals[i].entry == entry && std::wcscmp(kFamilies[g_refusals[i].row].cls, className) == 0)
+            n += g_refusals[i].count;
+    return n;
+}
+
 uint32_t SetUps(const wchar_t* className) {
     uint32_t n = 0;
     for (size_t i = 0; i < kFamilyCount; ++i)

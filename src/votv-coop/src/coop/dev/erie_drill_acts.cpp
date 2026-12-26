@@ -48,7 +48,6 @@ constexpr float kActDistCm = 250.f;   // a press from no farther than this is we
 constexpr int kWalkDeadlineS = 120;
 constexpr int kWalks = 5;             // the Erie wanders: walked after again when it has moved off
 constexpr uint8_t kActionPickUp = 7;
-constexpr uint8_t kStateEating = 2;   // eriePlushLive_C's `state` while it eats
 
 bool Feeds() {
     const Arm a = CurrentArm();
@@ -58,11 +57,6 @@ bool Twice() { return CurrentArm() == Arm::FeedAgain || CurrentArm() == Arm::Fee
 bool Carries() { return CurrentArm() == Arm::Pickup || CurrentArm() == Arm::Collect; }
 PE::Op OpOf() { return Feeds() ? PE::Op::Feed : PE::Op::Cut; }
 int OpIndex() { return static_cast<int>(OpOf()); }
-
-bool Eating(void* erie) {
-    const int32_t off = R::FindPropertyOffset(R::ClassOf(erie), L"state");
-    return off >= 0 && static_cast<uint8_t*>(erie)[off] == kStateEating;
-}
 
 coop::element::ElementType Laid() { return CurrentArm() == Arm::Collect ? kDragType : kErieType; }
 

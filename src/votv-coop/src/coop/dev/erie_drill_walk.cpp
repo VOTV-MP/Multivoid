@@ -1,17 +1,21 @@
 // coop/dev/erie_drill_walk.cpp -- the Erie drill's walk arm: does a guest see the host's Erie walk as it does. See
 // coop/dev/erie_drill.h.
 //
-// The host lays a hold, whose begin play mints a living Erie, and leaves it to its own graph: it gets up, then walks to
-// places of its choice. Both peers sample their actor each tick and say one WALK line a second: the way it covered, its
-// largest step in one tick, its movement component's velocity, the walk blend its animation stands at, its controller and
-// the montage it plays. The verdict falls when the host's has covered its way: the client's copy covered most of it too,
-// and its animation walked meanwhile.
+// The host lays a hold, whose begin play mints a living Erie, and leaves it to its own graph: it gets up, then walks
+// to places of its choice. Both peers sample their actor each tick and say one WALK line a second: the way it
+// covered, its largest step in one tick, its movement component's velocity, the walk blend its animation stands at,
+// its controller and the montage it plays. A copy with a controller of its own fails at once. Once the host's has
+// covered its way the host halts it, turns its body and then its mesh apart from the body (as its own tick does on a
+// turn) and sends the pose and how many montages it played; the client judges when its copy has taken that pose: it
+// played no more than the host's (which may dance on its way), covered most of the way, its animation walked, and its
+// mesh faces as the host's does.
 
 #include "erie_drill_detail.h"
 
 #include "coop/net/session.h"
 
-#include "ue_wrap/actors/puppet.h"   // ReadCharacterMovement
+#include "ue_wrap/actors/creature_body.h"
+#include "ue_wrap/actors/puppet.h"   // ReadCharacterMovement, DisableMovementTick
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/creature_presenter.h"
 #include "ue_wrap/engine/engine.h"
@@ -34,20 +38,14 @@ namespace {
 constexpr float kWayCm = 500.f;        // the host's Erie walks this far before the client is asked
 constexpr float kCopyWayCm = 250.f;    // the copy trails by the pose stream's delay, never by half the way
 constexpr float kWalkBlend = 30.f;     // the blend is the smoothed speed in cm/s; the game's Erie walks at 100
-
-void* ObjectOf(void* o, const wchar_t* name) {
-    const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
-    return off < 0 ? nullptr : *reinterpret_cast<void**>(static_cast<uint8_t*>(o) + off);
-}
-
-float FloatOf(void* o, const wchar_t* name) {
-    const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
-    return off < 0 ? -1.f : *reinterpret_cast<float*>(static_cast<uint8_t*>(o) + off);
-}
+constexpr float kTurnDeg = 90.f;       // the host turns the body this far from its walk, and the mesh this far from the body
+constexpr float kTakenCm = 20.f;       // the copy has taken the host's last pose: this near its place
+constexpr float kTakenDeg = 3.f;       //   and its body this near the body's turn
+constexpr float kMeshDeg = 15.f;       // the copy's mesh faces as the host's does
 
 // What one peer saw of its actor since the first sample.
 struct Track {
-    bool seen = false;
+    bool seen = false, controlled = false;
     ue_wrap::FVector at{};
     float way = 0.f, step = 0.f, speed = 0.f, blend = 0.f;
     void* montage = nullptr;
@@ -82,6 +80,7 @@ struct Track {
         }
         montage = playing ? m.montage : nullptr;
         place = playing ? m.position : 0.f;
+        controlled = controlled || E::GetController(erie) != nullptr;
         const uint64_t t = ::GetTickCount64();
         if (t - saidAt < 1000) return;
         saidAt = t;
@@ -100,6 +99,58 @@ uint32_t g_eid = 0;
 void Go(St s) {
     g_s = s;
     g_wait.Start();
+}
+
+// HOST: its Erie stopped where it stands, turned, its mesh turned apart from its body, and that pose said.
+bool HaltAndSay(coop::net::Session& s, void* erie) {
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator turn{};
+    if (!E::TryGetActorLocation(erie, at) || !E::TryGetActorRotation(erie, turn)) return false;
+    E::SetActorTickEnabled(erie, false);
+    if (void* const controller = E::GetController(erie)) E::SetActorTickEnabled(controller, false);
+    ue_wrap::puppet::DisableMovementTick(erie);
+    const float body = std::remainder(turn.Yaw + kTurnDeg, 360.f);
+    if (!E::SetActorLocationAndRotation(erie, at, ue_wrap::FRotator{0.f, body, 0.f})) return false;
+    ue_wrap::creature_body::DriveMeshYaw(erie, body + kTurnDeg);
+    float mesh = 0.f;
+    if (!ue_wrap::creature_body::ReadMeshYaw(erie, mesh)) return false;
+    Fact("WALK halted at (%.0f,%.0f): body yaw %.0f, mesh yaw %.0f", at.X, at.Y, body, mesh);
+    Say(s, kData | Signed(static_cast<int>(std::lround(at.X))));
+    Say(s, kData | Signed(static_cast<int>(std::lround(at.Y))));
+    Say(s, kData | Signed(static_cast<int>(std::lround(body))));
+    Say(s, kData | Signed(static_cast<int>(std::lround(mesh))));
+    Say(s, kData | static_cast<uint32_t>(g_track.plays));
+    Say(s, kActed);
+    return true;
+}
+
+// CLIENT: has this copy taken the pose the host halted in? Then the verdict.
+void Judge(void* erie) {
+    uint32_t x = 0, y = 0, body = 0, mesh = 0, plays = 0;
+    if (!DataWord(1, x) || !DataWord(2, y) || !DataWord(3, body) || !DataWord(4, mesh) || !DataWord(5, plays)) return;
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator turn{};
+    float meshYaw = 0.f;
+    if (!E::TryGetActorLocation(erie, at) || !E::TryGetActorRotation(erie, turn) ||
+        !ue_wrap::creature_body::ReadMeshYaw(erie, meshYaw))
+        return;
+    const float hostBody = static_cast<float>(Unsigned(body)), hostMesh = static_cast<float>(Unsigned(mesh));
+    if (std::hypot(at.X - static_cast<float>(Unsigned(x)), at.Y - static_cast<float>(Unsigned(y))) > kTakenCm ||
+        YawOff(turn.Yaw, hostBody) > kTakenDeg) {
+        g_wait.Late("the copy never took the pose the host halted in", kBoundMs * 3);
+        return;
+    }
+    Fact("WALK client: way %.0f cm, largest step %.1f, velocity %.0f, blend %.0f, mesh yaw %.0f of the host's %.0f",
+         g_track.way, g_track.step, g_track.speed, g_track.blend, meshYaw, hostMesh);
+    g_s = St::Done;
+    if (g_track.plays > static_cast<int>(plays))
+        return Fail("the copy played a montage of its own: %d play(s), the host's %u", g_track.plays, plays);
+    if (g_track.way < kCopyWayCm) return Fail("the copy covered %.0f cm of the host's %.0f", g_track.way, kWayCm);
+    if (g_track.blend < kWalkBlend)
+        return Fail("the copy covered %.0f cm and its animation never walked (blend %.0f)", g_track.way, g_track.blend);
+    if (YawOff(meshYaw, hostMesh) > kMeshDeg)
+        return Fail("the copy's mesh faces %.0f degrees off the host's", YawOff(meshYaw, hostMesh));
+    Pass("the copy covered the way, its animation walked, and its mesh faces as the host's");
 }
 
 }  // namespace
@@ -133,12 +184,12 @@ void WalkHostTick(coop::net::Session& s) {
         }
         Fact("WALK host: way %.0f cm, largest step %.1f, velocity %.0f, blend %.0f, %d play(s)", g_track.way, g_track.step,
              g_track.speed, g_track.blend, g_track.plays);
-        Say(s, kActed);
+        if (!HaltAndSay(s, erie)) return Invalid("the host's Erie could not be halted and read");
         Go(St::Done);
         return;
     }
     case St::Done:
-        g_wait.Late("the client never said its verdict");
+        g_wait.Late("the client never said its verdict", kBoundMs * 4);
         return;
     }
 }
@@ -161,17 +212,12 @@ void WalkClientTick(coop::net::Session&) {
         void* const erie = MirrorOf(g_eid, kErieType);
         if (!erie) return Invalid("the mirror is gone before the host's Erie walked");
         g_track.Sample(erie);
+        if (g_track.controlled) return Fail("the copy had a controller");
         if (!Heard(kActed)) {
             g_wait.Late("the host never said that its Erie walked", kBoundMs * 3);
             return;
         }
-        Fact("WALK client: way %.0f cm, largest step %.1f, velocity %.0f, blend %.0f, %d play(s)", g_track.way, g_track.step,
-             g_track.speed, g_track.blend, g_track.plays);
-        g_s = St::Done;
-        if (g_track.way < kCopyWayCm) return Fail("the copy covered %.0f cm of the host's %.0f", g_track.way, kWayCm);
-        if (g_track.blend < kWalkBlend)
-            return Fail("the copy covered %.0f cm and its animation never walked (blend %.0f)", g_track.way, g_track.blend);
-        return Pass("the copy covered the way and its animation walked");
+        return Judge(erie);
     }
     case St::Done:
         return;

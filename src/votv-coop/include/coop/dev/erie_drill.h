@@ -8,20 +8,30 @@
 //   plush-birth -- the client's turn of the host's plush is refused; the host's turns (erie_birth_unlisted).
 //   leave, alone -- with its guest gone, or none ever, the host's Erie eats the host's cheese.
 //   measure     -- two MEASURE lines: a hand copy from class and name alone, and a press on a mirrored drag.
-//   walk        -- the host's Erie walks by its own graph, and the client's copy covers the way with its animation walking.
-// A guest's acts on its mirror: feed and cut run on the host's Erie (noask); hit is one hit intent (noclaim); cut's press
-// is one cut and no intent (swingboth); feed-again, feed-wrong-hash, cut-bare are refused (nospend, nohash, notool);
-// feed-full spends nothing while it eats, then the cheese is taken; pickup, collect are refused (collect). A word in
-// brackets there with no row of its own is the erie_red value.
+//   walk        -- the host's Erie walks by its own graph; the copy covers the way with its animation walking, no montage
+//                  and no controller, its mesh facing as the host's (mirror_brain_red; nomeshturn).
+// The arms of a guest's acts, and of what a guest sees, stand above the namespace below.
 
 #pragma once
 
 namespace coop::net { class Session; }
 
+// A guest's acts on its mirror: feed and cut run on the host's Erie (noask); hit is one hit intent (noclaim); cut's press is
+// one cut and no intent (swingboth); feed-again, feed-wrong-hash, cut-bare are refused (nospend, nohash, notool); feed-full
+// spends nothing while it eats, then the cheese is taken; pickup, collect are refused (collect).
+// What a guest sees: born-parked, five mirrors born parked (latemark); eat-seen, the host's meal with the food in its hand
+// and the happy effect (noattached); feed-turn, the Erie facing the guest who fed it, on both (noserve); carry, the stolen
+// thing's mesh in the hand and none after the throw (nopropmesh); evil, the laugh once as the evil one stands (noflat);
+// join-eating, a joiner sees a meal from its middle (show_drill_red=states); join-own-save, a joiner's own save bears none
+// of its two Eries (births_red=brings); many, fifty Eries with MEASURE lines of frame time, pose bytes and copies bound.
+// A word in brackets with no row of its own is the erie_red value.
 namespace coop::dev::erie_drill {
 
 // Per frame. A latched read when the drill is off. Game thread.
 void Tick(coop::net::Session* session);
+
+// The host cut the save it sends to the joiner of `peerSlot`. A latched read when the drill is off. Game thread.
+void NoteCaptured(int peerSlot);
 
 // A session's end: a walk in flight is cancelled. The arm itself is one life.
 void OnDisconnect();

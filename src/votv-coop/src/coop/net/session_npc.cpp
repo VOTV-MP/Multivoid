@@ -10,14 +10,24 @@
 
 #include "coop/net/session.h"
 
+#include "coop/net/npc_pose_bytes.h"
 #include "coop/net/protocol.h"  // PacketHeader / EntityPose{Snapshot,BatchHeader} / kMaxNpcBatchEntries
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
 #include <vector>
 
 namespace coop::net {
+namespace {
+std::atomic<uint64_t> g_bytesBuilt{0}, g_bytesTaken{0};  // [dev] npc_pose_bytes
+}  // namespace
+
+namespace npc_pose_bytes {
+uint64_t Built() { return g_bytesBuilt.load(std::memory_order_relaxed); }
+uint64_t Taken() { return g_bytesTaken.load(std::memory_order_relaxed); }
+}  // namespace npc_pose_bytes
 
 void Session::SetLocalNpcPoseBatch(const std::vector<EntityPoseSnapshot>& batch) {
     std::lock_guard<std::mutex> lk(localMutex_);
@@ -42,7 +52,9 @@ int Session::SerializeLocalNpcBatch(uint8_t* buf) {
     std::memcpy(buf + sizeof(PacketHeader), &bh, sizeof(bh));
     std::memcpy(buf + sizeof(PacketHeader) + sizeof(bh), outbound_.npcBatch.data(),
                 n * sizeof(EntityPoseSnapshot));
-    return static_cast<int>(sizeof(PacketHeader) + sizeof(bh) + n * sizeof(EntityPoseSnapshot));
+    const int bytes = static_cast<int>(sizeof(PacketHeader) + sizeof(bh) + n * sizeof(EntityPoseSnapshot));
+    g_bytesBuilt.fetch_add(static_cast<uint64_t>(bytes), std::memory_order_relaxed);
+    return bytes;
 }
 
 void Session::StoreRemoteNpcBatch(const void* data, int len, uint32_t seq) {
@@ -63,6 +75,7 @@ void Session::StoreRemoteNpcBatch(const void* data, int len, uint32_t seq) {
     const int need = static_cast<int>(sizeof(PacketHeader) + sizeof(EntityPoseBatchHeader)) +
                      count * static_cast<int>(sizeof(EntityPoseSnapshot));
     if (len < need) return;  // truncated datagram
+    g_bytesTaken.fetch_add(static_cast<uint64_t>(need), std::memory_order_relaxed);
     std::lock_guard<std::mutex> lk(remoteMutex_);
     std::vector<EntityPoseSnapshot>* batch = host_.npcBatch.Claim(seq);
     if (!batch) return;  // stale, or a duplicate

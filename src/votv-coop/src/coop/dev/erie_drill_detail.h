@@ -2,13 +2,16 @@
 // erie_drill.cpp holds the arm, the verdict, the words and the tick; erie_drill_world.cpp what the arms read of the world
 // and lay into it; erie_drill_host.cpp and erie_drill_client.cpp the two halves of mirror, join, join-drag and saved;
 // both roles of the other arms stand in erie_drill_birth.cpp (guest-hold, plush-birth), erie_drill_stay.cpp (leave,
-// alone), erie_drill_measure.cpp (measure), erie_drill_walk.cpp (walk) and erie_drill_acts.cpp (a guest's acts: feed to
-// collect). Game thread only.
+// alone), erie_drill_measure.cpp (measure), erie_drill_walk.cpp (walk), erie_drill_acts.cpp (a guest's acts: feed to
+// collect), erie_drill_born.cpp (born-parked), erie_drill_meal.cpp (eat-seen, join-eating), erie_drill_turn.cpp
+// (feed-turn), erie_drill_carry.cpp (carry), erie_drill_evil.cpp (evil), erie_drill_save.cpp (join-own-save) and
+// erie_drill_many.cpp (many). Game thread only.
 
 #pragma once
 
 #include "coop/element/element.h"  // ElementType
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -19,7 +22,8 @@ namespace coop::dev::erie_drill::detail {
 inline constexpr const char* kTag = "erie";
 
 enum class Arm : uint8_t { Off, Mirror, Join, JoinDrag, Saved, GuestHold, PlushBirth, Leave, Alone, Measure, Walk,
-                           Feed, FeedAgain, FeedWrongHash, FeedFull, Hit, Cut, CutBare, Pickup, Collect };
+                           Feed, FeedAgain, FeedWrongHash, FeedFull, Hit, Cut, CutBare, Pickup, Collect, BornParked, EatSeen,
+                           FeedTurn, Carry, Evil, JoinEating, JoinOwnSave, Many };
 // The words of the DevDrillMarker lane (tag kErie). The host's word to the client names an Erie by its element id
 // (kData set). Control words are below kData.
 inline constexpr uint32_t kEnded = 1;   // either peer: it said its verdict, the other stops
@@ -48,8 +52,16 @@ void Invalid(const char* fmt, ...);
 void Fail(const char* fmt, ...);
 void Pass(const char* why);
 bool Heard(uint32_t word);     // the other peer's word arrived
+bool DataWord(uint32_t n, uint32_t& out);   // the value of the other peer's n-th data word (kData set), once it arrived
 uint32_t NamedEid();           // the element id of the host's first name word, 0 before it arrives
 void Say(coop::net::Session& s, uint32_t word);   // this peer's word to the other
+bool Captured();               // the host: the save the joiner is sent has been cut
+void NoteCaptured(int slot);
+// How far apart two yaws stand, degrees.
+inline float YawOff(float a, float b) { return std::fabs(std::remainder(a - b, 360.f)); }
+// A signed number as a data word's value, and back.
+inline uint32_t Signed(int v) { return (static_cast<uint32_t>(v) + 0x40000000u) & ~kData; }
+inline int Unsigned(uint32_t v) { return static_cast<int>(v) - 0x40000000; }
 
 // The step's clock: a wait that ends on no event says INVALID once its bound passes.
 struct Wait {
@@ -70,10 +82,25 @@ bool HostMayStart(coop::net::Session& s);   // the host's world settled and the 
 bool ClientMayStart();                      // this client's world announced and no join in progress
 void* PropClass(const wchar_t* cls);   // a prop class, loaded from its asset when it is not yet
 void* LayProp(const wchar_t* cls);     // a prop of it laid ahead of the local player; null when it could not be
+void* LayPropAt(const wchar_t* cls, float ahead, float aside);   // the same at that place from the player, cm
+void* ObjectOf(void* obj, const wchar_t* property);   // an object property's value, null when the class has none
+float FloatOf(void* obj, const wchar_t* property);    // a float property's value, -1 when the class has none
+bool BoolOf(void* obj, const wchar_t* property);      // a bool property's value, false when the class has none
+bool Eating(void* erie);                              // the living Erie's `state` says it eats
 void* LayDrag();   // an Erie's drag laid ahead of the local player, its own tick stopped; null when it could not be
 // HOST: a cheese into the host's hand and the Erie's own playerUsedOn with the host's player; `eaten` says whether the
 // cheese ended inside the call. Null when the call was made, else why the drill could not make it.
 const char* HostFeeds(void* erie, bool& eaten);
+
+// What a living Erie shows of a meal, sampled each tick (erie_drill_meal.cpp).
+struct Meal {
+    bool played = false;    // its montage has played the eat section
+    bool playing = false;   // a montage plays on it now
+    bool food = false;      // food stood in its hand while the meal played
+    bool effect = false;    // the happy effect stood on its spawnEmote
+    float at = 0.f;         // where the playing montage stands, its own seconds
+    void Sample(void* erie);
+};
 
 void LookHostTick(coop::net::Session& s);
 void LookClientTick(coop::net::Session& s);
@@ -89,5 +116,20 @@ void WalkClientTick(coop::net::Session& s);
 void ActsHostTick(coop::net::Session& s);
 void ActsClientTick(coop::net::Session& s);
 void ActsOnDisconnect();
+void BornHostTick(coop::net::Session& s);
+void BornClientTick(coop::net::Session& s);
+void MealHostTick(coop::net::Session& s);
+void MealClientTick(coop::net::Session& s);
+void TurnHostTick(coop::net::Session& s);
+void TurnClientTick(coop::net::Session& s);
+void TurnOnDisconnect();
+void CarryHostTick(coop::net::Session& s);
+void CarryClientTick(coop::net::Session& s);
+void EvilHostTick(coop::net::Session& s);
+void EvilClientTick(coop::net::Session& s);
+void SaveHostTick(coop::net::Session& s);
+void SaveClientTick(coop::net::Session& s);
+void ManyHostTick(coop::net::Session& s);
+void ManyClientTick(coop::net::Session& s);
 
 }  // namespace coop::dev::erie_drill::detail

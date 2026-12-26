@@ -59,6 +59,8 @@ uint32_t g_heldDropped = 0;
 std::unordered_set<void*> g_tagSaid;  // classes whose lists differ, each said once
 
 bool g_inApply = false;  // [dev] a show is being played now
+uint32_t g_flatPlayed = 0;    // [dev] the sounds with no place played on this guest, and the newest of them
+void* g_lastFlat = nullptr;
 LookObserver g_lookObserver = nullptr;  // [dev] the drill's
 std::unordered_map<uint32_t, uint32_t> g_received;  // [dev] eid -> shows come, while the drill is on
 std::unordered_map<uint32_t, uint32_t> g_refused;   // [dev] eid -> shows refused, while the drill is on
@@ -303,6 +305,8 @@ void Apply(void* mirror, const N::CreatureShowPayload& p) {
         CP::ReadSound(sound, duration, looping);
         if (looping) return Refuse(Miss::Looping, p);
         ue_wrap::engine::PlaySound2D(mirror, sound, p.volume, p.pitch, 0.f, true);
+        ++g_flatPlayed;
+        g_lastFlat = sound;
         ran = true;
         break;
     }
@@ -479,6 +483,11 @@ uint32_t Missed(uint32_t eid) {
 bool Holds(uint32_t eid) { return g_held.count(eid) || g_heldLooks.count(eid); }
 
 bool InApply() { return g_inApply; }
+
+uint32_t FlatPlayed(void*& lastSound) {
+    lastSound = g_lastFlat;
+    return g_flatPlayed;
+}
 
 uint32_t Received(uint32_t eid) {
     const auto it = g_received.find(eid);

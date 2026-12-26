@@ -32,7 +32,7 @@ namespace DM = coop::dev::drill_marker;
 namespace {
 
 coop::net::Session* g_session = nullptr;
-bool g_ended = false, g_started = false, g_isHost = false;
+bool g_ended = false, g_started = false, g_isHost = false, g_captured = false;
 uint32_t g_markBase = 0;
 
 char Who() { return coop::roster::LocalIsHost() ? 'H' : 'C'; }
@@ -63,7 +63,10 @@ Arm CurrentArm() {
              : v == "alone" ? Arm::Alone : v == "measure" ? Arm::Measure : v == "walk" ? Arm::Walk : v == "feed" ? Arm::Feed
              : v == "feed-again" ? Arm::FeedAgain : v == "feed-wrong-hash" ? Arm::FeedWrongHash
              : v == "feed-full" ? Arm::FeedFull : v == "hit" ? Arm::Hit : v == "cut" ? Arm::Cut
-             : v == "cut-bare" ? Arm::CutBare : v == "pickup" ? Arm::Pickup : v == "collect" ? Arm::Collect : Arm::Off;
+             : v == "cut-bare" ? Arm::CutBare : v == "pickup" ? Arm::Pickup : v == "collect" ? Arm::Collect
+             : v == "born-parked" ? Arm::BornParked : v == "eat-seen" ? Arm::EatSeen : v == "feed-turn" ? Arm::FeedTurn
+             : v == "carry" ? Arm::Carry : v == "evil" ? Arm::Evil : v == "join-eating" ? Arm::JoinEating
+             : v == "join-own-save" ? Arm::JoinOwnSave : v == "many" ? Arm::Many : Arm::Off;
     }();
     return arm;
 }
@@ -102,16 +105,27 @@ bool Heard(uint32_t word) {
     return false;
 }
 
+bool DataWord(uint32_t n, uint32_t& out) {
+    for (uint32_t k = 0; k < MarkersSince(); ++k) {
+        if (!(MarkerToken(k) & kData)) continue;
+        if (n-- > 0) continue;
+        out = MarkerToken(k) & ~kData;
+        return true;
+    }
+    return false;
+}
+
 uint32_t NamedEid() {
-    for (uint32_t k = 0; k < MarkersSince(); ++k)
-        if (MarkerToken(k) & kData) return MarkerToken(k) & ~kData;
-    return 0;
+    uint32_t eid = 0;
+    return DataWord(0, eid) ? eid : 0;
 }
 
 void Say(coop::net::Session& s, uint32_t word) {
     if (g_isHost) DM::SendToSlot(s, kSlot, DM::Tag::kErie, word);
     else DM::Send(s, DM::Tag::kErie, word);
 }
+
+bool Captured() { return g_captured; }
 
 void Wait::Start() { at = ::GetTickCount64(); }
 
@@ -157,8 +171,20 @@ void Tick(coop::net::Session* session) {
     case Arm::CutBare:
     case Arm::Pickup:
     case Arm::Collect:    return g_isHost ? ActsHostTick(s) : ActsClientTick(s);
+    case Arm::BornParked: return g_isHost ? BornHostTick(s) : BornClientTick(s);
+    case Arm::EatSeen:
+    case Arm::JoinEating: return g_isHost ? MealHostTick(s) : MealClientTick(s);
+    case Arm::FeedTurn:   return g_isHost ? TurnHostTick(s) : TurnClientTick(s);
+    case Arm::Carry:      return g_isHost ? CarryHostTick(s) : CarryClientTick(s);
+    case Arm::Evil:       return g_isHost ? EvilHostTick(s) : EvilClientTick(s);
+    case Arm::JoinOwnSave: return g_isHost ? SaveHostTick(s) : SaveClientTick(s);
+    case Arm::Many:       return g_isHost ? ManyHostTick(s) : ManyClientTick(s);
     case Arm::Off:        return;
     }
+}
+
+void NoteCaptured(int slot) {
+    if (slot == kSlot) g_captured = true;
 }
 
 }  // namespace coop::dev::erie_drill::detail
@@ -167,11 +193,16 @@ namespace coop::dev::erie_drill {
 
 void Tick(coop::net::Session* session) { detail::Tick(session); }
 
+void NoteCaptured(int peerSlot) {
+    if (detail::On()) detail::NoteCaptured(peerSlot);
+}
+
 // Each arm is one life: a session's end starts none over (the leave arm's host judges after its last guest is gone).
 void OnDisconnect() {
     if (!detail::On()) return;
     detail::MeasureOnDisconnect();
     detail::ActsOnDisconnect();
+    detail::TurnOnDisconnect();
 }
 
 }  // namespace coop::dev::erie_drill

@@ -19,6 +19,7 @@
 #include "coop/element/npc.h"
 #include "coop/creatures/kerfur_entity.h"  // scope A: GetOriginOffEidForEid -- carry the off->active retire eid
 #include "coop/creatures/npc_world_enum.h" // DrainPendingExSpawns (EX_CallMath catch)
+#include "coop/dev/erie_red.h"             // [dev] the Erie drill's red arms
 #include "coop/dev/kerfur_census.h"        // [dev] kerfur_census=1: periodic HOST census (5-vs-6 measurement)
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -196,7 +197,8 @@ void TickPoseStream() {
         // copy turns it and a mirror never does.
         float bodyYaw = 0.f;
         if (ue_wrap::puppet::ReadKerfurBodyYaw(actor, bodyYaw) ||
-            (el->MeshTurns() && ue_wrap::creature_body::ReadMeshYaw(actor, bodyYaw))) {
+            (el->MeshTurns() && !coop::dev::erie_red::Is(coop::dev::erie_red::Red::NoMeshTurn) &&
+             ue_wrap::creature_body::ReadMeshYaw(actor, bodyYaw))) {
             snap.bodyYaw = ue_wrap::NormalizeAxis(bodyYaw);
             snap.stateBits |= coop::net::kEntityPoseBitHasBodyYaw;
             static bool s_loggedBody = false;

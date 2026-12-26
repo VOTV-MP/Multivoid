@@ -20,6 +20,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/world_instances.h"
 
@@ -31,12 +32,15 @@ namespace R  = ue_wrap::reflection;
 
 namespace {
 
-// An actor of `cls` spawned ahead of the local player.
-void* LayAhead(void* cls) {
+constexpr uint8_t kStateEating = 2;   // eriePlushLive_C's `state` while it eats
+
+// An actor of `cls` spawned at that place from the local player, cm along the world's X and Y.
+void* LayAt(void* cls, float ahead, float aside) {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
     if (!cls || !me || !E::TryGetActorLocation(me, at)) return nullptr;
-    at.X += kAheadCm;
+    at.X += ahead;
+    at.Y += aside;
     return E::SpawnActor(cls, at);
 }
 
@@ -87,12 +91,37 @@ void* PropClass(const wchar_t* cls) {
     return CR::ResolveClass(cls, ue_wrap::prop::PropFamily(), CR::Load::Immediate).cls;
 }
 
-void* LayProp(const wchar_t* cls) { return LayAhead(PropClass(cls)); }
+void* LayProp(const wchar_t* cls) { return LayAt(PropClass(cls), kAheadCm, 0.f); }
+
+void* LayPropAt(const wchar_t* cls, float ahead, float aside) { return LayAt(PropClass(cls), ahead, aside); }
+
+void* ObjectOf(void* obj, const wchar_t* property) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), property) : -1;
+    return off < 0 ? nullptr : *reinterpret_cast<void**>(static_cast<uint8_t*>(obj) + off);
+}
+
+float FloatOf(void* obj, const wchar_t* property) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), property) : -1;
+    return off < 0 ? -1.f : *reinterpret_cast<float*>(static_cast<uint8_t*>(obj) + off);
+}
+
+bool BoolOf(void* obj, const wchar_t* property) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), property, off, mask)) return false;
+    return (static_cast<uint8_t*>(obj)[off] & mask) != 0;
+}
+
+bool Eating(void* erie) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(erie), L"state");
+    return off >= 0 && static_cast<uint8_t*>(erie)[off] == kStateEating;
+}
 
 // A drag's own tick turns it into a live Erie on the ground or wall it meets (erieDrag_C ReceiveTick); stopped, it stays
 // the drag the arms lay.
 void* LayDrag() {
-    void* const drag = LayAhead(ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/misc/erieDrag.erieDrag_C"));
+    void* const drag =
+        LayAt(ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/misc/erieDrag.erieDrag_C"), kAheadCm, 0.f);
     return drag && E::SetActorTickEnabled(drag, false) ? drag : nullptr;
 }
 

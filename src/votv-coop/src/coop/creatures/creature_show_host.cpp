@@ -14,6 +14,7 @@
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/creatures/npc_sync.h"  // OnHostNpcSpawnSent
 #include "coop/creatures/npc_world_enum.h"  // BirthWaits
+#include "coop/dev/erie_red.h"  // [dev] the Erie drill's red arms
 #include "coop/dev/show_red.h"  // [dev] the drill's red arms
 #include "coop/element/registry.h"
 #include "coop/net/intent_bucket.h"
@@ -445,7 +446,7 @@ void OnCall(int verb, void* context, void* caller, const uint8_t* parms) {
     if (verb == kEmitterAt || verb == kEmitterOn) {
         act.op = N::kCreatureShowEffectAt;
         if (verb == kEmitterOn) {
-            if (!RelativeOnComponent(parms)) return;
+            if (coop::dev::erie_red::Is(coop::dev::erie_red::Red::NoAttached) || !RelativeOnComponent(parms)) return;
             act.op = N::kCreatureShowEffectOn;
             act.component = owner;
         }
@@ -455,7 +456,9 @@ void OnCall(int verb, void* context, void* caller, const uint8_t* parms) {
         std::memcpy(act.scale, &scale, sizeof(act.scale));
     } else if (verb == kPlayFlat) {
         const B::Family* const family = B::ParkedFamilyOf(R::ClassOf(creature));
-        if (!family || !family->flatForAll || !PlaysOnce(act.asset)) return;
+        if (!family || !family->flatForAll || coop::dev::erie_red::Is(coop::dev::erie_red::Red::NoFlat) ||
+            !PlaysOnce(act.asset))
+            return;
         act.op = N::kCreatureShowSoundFlat;
         act.volume = H::ReadParam<float>(parms, at[kVolume], 1.f);
         act.pitch = H::ReadParam<float>(parms, at[kPitch], 1.f);

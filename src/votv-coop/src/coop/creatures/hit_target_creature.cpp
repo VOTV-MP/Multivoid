@@ -2,10 +2,9 @@
 
 #include "coop/creatures/hit_target_creature.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"   // the Erie drill's red
 #include "coop/creatures/creature_show_host.h"  // ScopedSwing
 #include "coop/creatures/npc_mirror_brain.h"
+#include "coop/dev/erie_red.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -67,8 +66,7 @@ ActOfSwing g_actOfSwing = nullptr;
 
 // [dev] The Erie drill's red: the claim passes a living Erie by.
 bool PassedByRed(void* creature) {
-    static const bool red = coop::config::ResolveEnum(::coop::config_registry::rows::erie_red) == "noclaim";
-    if (!red) return false;
+    if (!coop::dev::erie_red::Is(coop::dev::erie_red::Red::NoClaim)) return false;
     void* erie = ue_wrap::object_index::ClassByName(P::name::NpcClass_ErieLive);
     return erie && R::IsDescendantOfAny(R::ClassOf(creature), &erie, 1);
 }

@@ -13,7 +13,9 @@ CFG_FLAG(erie_birth_unlisted, "erie_birth_unlisted", "dev", false, "VOTVCOOP_ERI
 CFG_FLAG(erie_walk_off, "erie_walk_off", "dev", false, "VOTVCOOP_ERIE_WALK_OFF",
     "Developer red arm of the Erie drill's saved arm (the HOST): never set. The walk that enrols the standing creatures "
     "leaves the living Eries out, so the joiner gets none and the drill must say FAIL.")
-CFG_ENUM(erie_red, "erie_red", "dev", "off", "off|noask|noclaim|swingboth|nospend|nohash|notool|collect", "VOTVCOOP_ERIE_RED",
+CFG_ENUM(erie_red, "erie_red", "dev", "off",
+    "off|noask|noclaim|swingboth|nospend|nohash|notool|collect|latemark|noattached|noserve|nopropmesh|noflat|nomeshturn",
+    "VOTVCOOP_ERIE_RED",
     "Developer red arms of the Erie drill: never set; each removes one half, and its arm must say FAIL. "
     "'noask' (the CLIENT, feed, cut): a feed or a cut on the Erie mirror is cancelled and asks nothing. "
     "'noclaim' (the CLIENT, hit): the hit lane's claim passes the Erie mirror by, so a swing at it sends no intent. "
@@ -21,10 +23,17 @@ CFG_ENUM(erie_red, "erie_red", "dev", "off", "off|noask|noclaim|swingboth|nospen
     "'nospend' (the HOST, feed-again): a hold already spent feeds again. "
     "'nohash' (the HOST, feed-wrong-hash): the held item is not compared with the hash the ask names. "
     "'notool' (the HOST, cut-bare): a cut needs no knife. "
-    "'collect' (the CLIENT, pickup, collect): the pick-up and the drag's collect run on the client's mirror.")
+    "'collect' (the CLIENT, pickup, collect): the pick-up and the drag's collect run on the client's mirror. "
+    "'latemark' (the CLIENT, born-parked): a mirrored Erie is marked after its finish, so its begin play runs; FAIL on rep. "
+    "'noattached' (the HOST, eat-seen): an attached effect is not sent; FAIL, no happy effect on spawnEmote. "
+    "'noserve' (the HOST, feed-turn): a feed turns the Erie to the host's own player; FAIL on the yaw off the guest. "
+    "'nopropmesh' (the HOST, carry): a mesh said by a row name is not sent; FAIL, nothing in the hand. "
+    "'noflat' (the HOST, evil): a sound with no place is not sent; FAIL, the laugh played 0 times. "
+    "'nomeshturn' (the HOST, walk): the mesh's yaw is not streamed; FAIL, the copy's mesh faces off the host's.")
 CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
     "off|mirror|join|join-drag|saved|guest-hold|plush-birth|leave|alone|measure|walk|feed|feed-again|feed-wrong-hash|feed-full|"
-    "hit|cut|cut-bare|pickup|collect", "VOTVCOOP_ERIE_DRILL",
+    "hit|cut|cut-bare|pickup|collect|born-parked|eat-seen|feed-turn|carry|evil|join-eating|join-own-save|many",
+    "VOTVCOOP_ERIE_DRILL",
     "Drill (the HOST and the client, the same value; alone: the host, no client): the living Erie is the host's. Each "
     "verdict is 'rig: VERDICT erie PASS|FAIL|INVALID'; a bound passing says INVALID. "
     "mirror: the host lays a hold, whose begin play mints a living Erie; PASS when it stands on slot 1 as its one living "
@@ -39,13 +48,20 @@ CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
     "alone: no client ever; the host's hold becomes an Erie that eats the host's cheese. "
     "measure: whether a copy built from a record of class and name alone stands in slot 1's hand, and whether a press "
     "reaches the mirrored drag; 'MEASURE' lines, then PASS. "
-    "walk: the host's Erie walks 5 m by its own graph; PASS when the client's copy covered the way and its animation walked. "
+    "walk: the host's Erie walks 5 m by its own graph; PASS when the client's copy covered the way, its animation walked, it "
+    "played no montage and had no controller, and its mesh faces as the host's. "
     "feed: the client's cheese is eaten by the host's Erie with one use spent, and its own cheese ends. "
     "feed-again: a second ask for one hold is refused by the spend. feed-wrong-hash: an ask naming another item is refused. "
     "feed-full: a feed while the Erie eats spends nothing, and the same cheese is taken after. "
     "hit: the client's swing with a crowbar ends the host's Erie through one hit intent. cut: its knife's press ends it "
     "through one cut and no intent. cut-bare: an empty hand cuts nothing. "
     "pickup, collect: the pick-up of the Erie and the collect of its drag are refused on the client's mirror. "
+    "born-parked: five of the host's Eries stand as mirrors born parked. eat-seen: the client sees the host's meal. "
+    "feed-turn: after the client's feed from a side, the Erie faces the client. carry: the thing the host's Erie steals "
+    "shows in the copy's hand and goes at the throw. evil: the client hears the laugh once as the evil one stands. "
+    "join-eating: the joiner sees the host's meal from its middle. join-own-save: the joiner's own save bears neither of "
+    "its two Eries. many: fifty Eries, a MEASURE line a second on each side for thirty seconds, then PASS. "
     "Reds: mirror_brain_red=eriePlushLive_C (mirror: the client), erie_rows_off (guest-hold: with births_red guest), "
     "erie_birth_unlisted (plush-birth: the host), births_red=brings (join, join-drag: the joiner), "
-    "erie_walk_off (saved: the host), and erie_red (see its row).")
+    "erie_walk_off (saved: the host), show_drill_red=states (join-eating: the host), births_red=brings (join-own-save: the "
+    "joiner), mirror_brain_red=eriePlushLive_C (walk: the client), and erie_red (see its row).")

@@ -25,12 +25,20 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/erie_drill.cpp
     src/coop/dev/erie_drill_acts.cpp
     src/coop/dev/erie_drill_birth.cpp
+    src/coop/dev/erie_drill_born.cpp
+    src/coop/dev/erie_drill_carry.cpp
     src/coop/dev/erie_drill_client.cpp
+    src/coop/dev/erie_drill_evil.cpp
     src/coop/dev/erie_drill_host.cpp
+    src/coop/dev/erie_drill_many.cpp
+    src/coop/dev/erie_drill_meal.cpp
     src/coop/dev/erie_drill_measure.cpp
+    src/coop/dev/erie_drill_save.cpp
     src/coop/dev/erie_drill_stay.cpp
+    src/coop/dev/erie_drill_turn.cpp
     src/coop/dev/erie_drill_walk.cpp
     src/coop/dev/erie_drill_world.cpp
+    src/coop/dev/erie_red.cpp
     src/coop/dev/drill_creature_stage.cpp
     src/coop/dev/show_drill_judge.cpp
     src/coop/dev/show_drill_host.cpp

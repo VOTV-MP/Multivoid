@@ -52,5 +52,8 @@ bool Holds(uint32_t eid);
 // calls from the host's. Received: how many CreatureShows for `eid` have come to this guest while the drill is on.
 bool InApply();
 uint32_t Received(uint32_t eid);
+// [dev] The sounds with no place (PlaySound2D) played on this guest since the process began; `lastSound` the newest's
+// asset, null when none played.
+uint32_t FlatPlayed(void*& lastSound);
 
 }  // namespace coop::creature_show_copy
