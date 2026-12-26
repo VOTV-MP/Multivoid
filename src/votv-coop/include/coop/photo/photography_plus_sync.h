@@ -41,4 +41,7 @@ struct Counts {
 };
 Counts Read();
 
+// [dev] A drill wrote a value as this player's own mod would: its call is this mod's, which the watch passes over.
+void DevNoteWrite();
+
 }  // namespace coop::photography_plus_sync

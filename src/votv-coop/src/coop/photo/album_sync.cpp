@@ -81,6 +81,8 @@ JoinCut g_cuts[N::kMaxPeers];
 coop::blob_chunks::Assembler g_assembler;
 uint32_t g_seq = 1;
 Counts   g_counts;
+bool     g_noOwnNumbers = false;  // [dev] the drill's red
+bool     g_holdArrivals = false;  // [dev]
 
 bool IsHost() { return g_session && g_session->role() == N::Role::Host; }
 bool Sharing() { return g_session && g_session->running() && g_session->connected(); }
@@ -192,7 +194,7 @@ void PadToOwnNumber() {
     if (own < 0 || own >= g_step || !Known() || !PA::Ready()) return;
     const int32_t count = PA::Count();
     const int32_t pad = ((own - count % g_step) + g_step) % g_step;
-    if (count < 0 || pad == 0) return;
+    if (count < 0 || pad == 0 || g_noOwnNumbers) return;
     if (!PA::PadTo(count + pad)) return;
     Resee(-1);
     ue_wrap::photography_plus::NoteAlbumEnd(count + pad - 1);
@@ -362,7 +364,7 @@ void Tick() {
         g_nextScan = now + kScanEvery;
         Scan();
     }
-    if (now >= g_holdUntil && PA::Ready()) {
+    if (now >= g_holdUntil && !g_holdArrivals && PA::Ready()) {
         if (!g_clearing.empty()) {
             ClearListed(g_clearing);
             g_clearing.clear();
@@ -474,6 +476,14 @@ void OnDisconnect() {
     g_pageStale = false;
 }
 
-Counts Read() { return g_counts; }
+Counts Read() {
+    Counts c = g_counts;
+    c.step = g_step;
+    return c;
+}
+
+void DevCameraIsAsked() { PadToOwnNumber(); }
+void DevSetNoOwnNumbers(bool on) { g_noOwnNumbers = on; }
+void DevHoldArrivals(bool on) { g_holdArrivals = on; }
 
 }  // namespace coop::album_sync

@@ -379,4 +379,6 @@ Counts Read() {
     return c;
 }
 
+void DevNoteWrite() { g_dirty = true; }
+
 }  // namespace coop::photography_plus_sync
