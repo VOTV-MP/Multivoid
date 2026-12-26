@@ -57,7 +57,7 @@ Errors Measure(void* controller) {
         const bool moved = seen.frame + 1 == g_frame && std::hypot(at.X - seen.at.X, at.Y - seen.at.Y) > kMovedPx;
         seen = {g_frame, at};
         // A plate held at an edge is not meant to be at its head.
-        if (!moved || plate.heldX != at.X || plate.heldY != at.Y) continue;
+        if (!moved || std::fabs(plate.heldX - at.X) > 1.f || std::fabs(plate.heldY - at.Y) > 1.f) continue;
         errors.Add(std::hypot(plate.writtenX - at.X, plate.writtenY - at.Y));
     }
     return errors;
