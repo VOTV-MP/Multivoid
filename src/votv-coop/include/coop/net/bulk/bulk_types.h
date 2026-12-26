@@ -25,7 +25,7 @@ namespace coop::net::bulk {
 
 using TypeId = uint8_t;
 // The registry is a fixed array indexed by the wire's type byte: a byte at or past this is unregistered.
-inline constexpr size_t kMaxTypes = 8;
+inline constexpr size_t kMaxTypes = 16;
 
 using Bytes = std::vector<uint8_t>;
 using BytesPtr = std::shared_ptr<const Bytes>;

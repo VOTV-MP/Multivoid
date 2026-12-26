@@ -15,7 +15,8 @@ This gate holds, over the mod's source:
   5. the target's table has an entry for its key -- present or recorded absent for a class row, a
      signature set for an any-class row, and for a run-time class row with no class an entry on at
      least one class (the census keys it on the class its site resolves) -- so a release never ships a
-     row the census cannot judge.
+     row the census cannot judge. A row whose feature begins with `mod.` is another mod's function, which
+     the census leaves out: it needs no entry.
 
   python .github/ci/fact_rows_gate.py           # PASS/FAIL over the tree
   python .github/ci/fact_rows_gate.py --drill   # the gate must fail each planted fault
@@ -67,8 +68,8 @@ def check(files, table_text):
                 faults.append("%s: a %s row names no class" % (where, mode))
             if len(re.findall(r"\b%s\b" % re.escape(ident), text)) < 2:
                 faults.append("%s: row %s is declared and never used" % (where, ident))
-            if table_text is None:
-                continue
+            if table_text is None or feature.startswith("mod."):
+                continue  # another mod's function: the game's table has no word on it
             fname = fn[2:-1].lower()
             if mode == "AnyClass":
                 if fname not in anys:
@@ -113,6 +114,10 @@ def drill():
         if not check(files, table):
             print("drill: the gate PASSED a planted fault: %s" % name)
             bad += 1
+    foreign = 'UE_FACT_FN(kRowM, "mod.other", L"Other_C", L"m", Declared);\nvoid Z() { Use(kRowM); }\n'
+    if check({"x/a.cpp": foreign}, good_table):
+        print("drill: the gate FAILED another mod's row")
+        bad += 1
     clean = base + 'UE_FACT_FN(kRowR, "lane", nullptr, L"f", RuntimeClass);\nvoid Y() { Use(kRowR); }\n'
     if check({"x/a.cpp": clean}, good_table):
         print("drill: the gate FAILED a clean row")

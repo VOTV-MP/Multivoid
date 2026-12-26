@@ -680,6 +680,8 @@ void Run() {
     g_red = Lower(coop::config::ResolveString(::coop::config_registry::rows::fingerprint_census_red));
     g_rows.clear();
     for (const F::Function* row = F::First(); row; row = row->Next()) {
+        // A row of another mod's function ("mod.<name>"): the game's reference has no word on it.
+        if (std::strncmp(row->Feature(), "mod.", 4) == 0) continue;
         RowState s;
         s.row = row;
         s.dev = std::strncmp(row->Feature(), "dev.", 4) == 0;

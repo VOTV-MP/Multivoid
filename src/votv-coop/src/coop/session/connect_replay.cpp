@@ -3,6 +3,7 @@
 
 #include "coop/session/subsystems.h"
 
+#include "coop/photo/album_sync.h"
 #include "coop/world/balance_sync.h"
 #include "coop/interactables/comp_sync.h"
 #include "coop/interactables/console_state_sync.h"
@@ -212,6 +213,7 @@ void ConnectReplayForSlot(int slot) {
     coop::meadow_db_sync::QueueConnectBroadcastForSlot(slot);  // the seedDelta(h) join seed (blob-instant snapshot vs live)
     coop::signal_sync::QueueConnectBroadcastForSlot(slot);  // the join-window saved-signal seed, both signs
     coop::email_sync::QueueConnectBroadcastForSlot(slot);  // the join-window email seed, both signs
+    coop::album_sync::QueueConnectBroadcastForSlot(slot);  // the album's numbering, and the pictures taken or deleted in the join window
     coop::signal_catch_sync::QueueConnectBroadcastForSlot(slot);  // the in-flight catch replay (the identity half) and the kind-2 state seed
     coop::laptop_power::QueueConnectBroadcastForSlot(slot);  // the PC's power level, behind the wall power
     coop::laptop_tab::QueueConnectBroadcastForSlot(slot);  // the tab the PC's user is on

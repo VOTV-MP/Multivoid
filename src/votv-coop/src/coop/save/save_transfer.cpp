@@ -20,6 +20,7 @@
 #include "coop/interactables/meadow_db_sync.h"  // the join-seed multiset snapshot at the blob instant
 #include "coop/interactables/download_arm_sync.h"  // the armed state at the capture
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
+#include "coop/photo/album_sync.h"
 #include "coop/world/email_sync.h"           // the seed snapshot capture and cancel
 #include "coop/net/bulk/bulk_send.h"     // the host's stream
 #include "coop/net/session.h"
@@ -536,6 +537,7 @@ void CancelForSlot(int peerSlot) {
     coop::meadow_db_sync::CancelJoinSnapshot(peerSlot);  // drop the seed baseline and the pending masks
     coop::signal_sync::CancelJoinSnapshot(peerSlot);
     coop::email_sync::CancelJoinSnapshot(peerSlot);
+    coop::album_sync::CancelJoinSnapshot(peerSlot);
     coop::download_arm_sync::CancelJoinSnapshot(peerSlot);
     coop::join_window_baseline::ClearForSlot(peerSlot);  // the unconsumed baseline and its late flush
 }
