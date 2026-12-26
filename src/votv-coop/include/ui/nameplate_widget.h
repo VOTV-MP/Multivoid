@@ -8,7 +8,8 @@
 // a slot stops after three in a row until the style or the world changes), built again, two a tick, when a style row or the plate
 // size row changes to another value (the old plate draws until then), written only where a value changed (the position when its whole
 // pixel changed, the distance scale in steps), collapsed when it has nothing to show, and dropped with the world it was built in,
-// which the world identity announces. GAME THREAD only.
+// which the world identity announces. The screen's edges hold the plate by its body; a chat bubble holds itself, moved sideways
+// or under the body, and never moves the plate. GAME THREAD only.
 
 #pragma once
 

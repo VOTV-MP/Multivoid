@@ -217,19 +217,23 @@ bool Build(Composed& c, void* tree, void* parent, const PS::PlateSpec& spec, flo
     c.scale = scale;
     const U::FontFace face = spec.nameFace == PS::Face::Terminal ? U::FontFace::Terminal : U::FontFace::Ui;
 
+    void* const outer = NS::Spawn(P::name::VerticalBoxClass, tree);
     void* const border = spec.backdrop ? NS::Spawn(L"Border", tree) : nullptr;
     void* const vbox = NS::Spawn(P::name::VerticalBoxClass, tree);
-    if (!vbox || (spec.backdrop && !border)) return false;
+    if (!outer || !vbox || (spec.backdrop && !border)) return false;
     if (border) {
         const FLinearColor box{0.f, 0.f, 0.f, 0.25f};   // the game's own floating label's box
         if (!U::CallOneValue(border, L"Border", L"SetBrushColor", &box, sizeof(box)) || !U::SetContent(border, vbox)) return false;
         U::SetSlotPaddingLive(NS::SlotOf(vbox), kBoxPadX * scale, kBoxPadY * scale, kBoxPadX * scale, kBoxPadY * scale);
         c.backdrop = border;
     }
-    c.root = border ? border : vbox;
+    c.body = border ? border : vbox;
+    c.root = outer;
 
-    // The chat bubble is the first child, so it grows upward from the plate's bottom-centre pivot.
-    if (spec.bubble && !ui::nameplate_bubble::Attach(c.bubble, tree, vbox, scale)) return false;
+    // The chat bubble is the outer box's first child, so it grows upward from the plate's bottom-centre pivot and the box never
+    // surrounds it; the body, under it, holds every other line and keeps its own width.
+    if (spec.bubble && !ui::nameplate_bubble::Attach(c.bubble, tree, outer, scale)) return false;
+    if (!NS::AddVFill(outer, c.body, 0.f, NS::kCenter, NS::kFill)) return false;
 
     const PS::Place place = PS::EffectivePlace(spec);
     const bool inRow = place == PS::Place::Stats;

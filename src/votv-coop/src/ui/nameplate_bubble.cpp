@@ -118,11 +118,18 @@ bool Build(State& s, std::string_view line, bool plain) {
 }
 
 // ---- the tick ----------------------------------------------------------------------------------------------------------
+// The one writer of the holder's translation: the hold, and the pop-in's drop on top of it.
+void WriteTranslation(const State& s) {
+    U::SetRenderTranslation(s.holder, FVector2D{s.hold.X, s.dropPx + s.hold.Y});
+}
+
 void Hide(State& s) {
     if (s.vis == kCollapsed) return;
     E::SetWidgetVisibility(s.holder, kCollapsed);
     s.vis = kCollapsed;
     s.layoutDirty = true;
+    s.hold = FVector2D{};
+    s.dropPx = 1e9f;   // the next show writes the translation afresh
 }
 
 }  // namespace
@@ -150,6 +157,7 @@ void Update(State& s, const coop::nameplate::Plate& pl) {
     CE::BrushTable();   // takes the next step toward the emote table while a line is up
     const uint32_t rev = CE::BrushRevision();
     if (!s.built || s.emoteRev != rev || s.plain != plain || s.line != pl.bubble) {
+        if (s.line != pl.bubble) s.appeared = true;
         s.built = true;
         s.emoteRev = rev;
         s.plain = plain;
@@ -173,6 +181,7 @@ void Update(State& s, const coop::nameplate::Plate& pl) {
         E::SetWidgetVisibility(s.holder, kVisible);
         s.vis = kVisible;
         s.layoutDirty = true;
+        s.appeared = true;
     }
     if (std::fabs(popScale - s.scale) > 0.002f) {
         s.scale = popScale;
@@ -181,7 +190,7 @@ void Update(State& s, const coop::nameplate::Plate& pl) {
     const float drop = enterDrop - exitLift;   // down is positive
     if (std::fabs(drop - s.dropPx) > 0.05f) {
         s.dropPx = drop;
-        U::SetRenderTranslation(s.holder, FVector2D{0.f, drop});
+        WriteTranslation(s);
     }
     if (std::fabs(opacity - s.opacity) > 0.01f) {
         s.opacity = opacity;
@@ -193,6 +202,16 @@ void Update(State& s, const coop::nameplate::Plate& pl) {
     if (popT >= 1.f && CE::BrushTable() != CE::BrushState::Idle) Publish(s, pl.slot, false);
 
     ui::chat_line::RunEffects(s.content, kBasePx * s.pref, g_budget);
+}
+
+bool Shown(const State& s) { return s.holder && s.vis == kVisible; }
+
+float Gap(const State& s) { return kGapPx * s.pref; }
+
+void Hold(State& s, const FVector2D& offset) {
+    if (!Shown(s) || (offset.X == s.hold.X && offset.Y == s.hold.Y)) return;
+    s.hold = offset;
+    WriteTranslation(s);
 }
 
 void ArmProbe(int slot, std::string_view line) {

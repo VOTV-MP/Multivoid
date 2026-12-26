@@ -394,7 +394,8 @@ borrows the HUD's own pieces: its terminal face, its stat icons and its text sha
   assets, loaded by path where the HUD is not resident (the main menu, for the settings preview). The voice icon is ours
   (`ui/voice_icons`), 22 units: a green microphone while the player is heard near, an amber walkie-talkie on the radio, and
   a struck-through white microphone when they are muted or have voice off. The voice lines draw the same three.
-- **Box.** The optional backdrop pads the plate 6 units across and 2 down, in black at 25%.
+- **Box.** The optional backdrop pads the plate's lines 6 units across and 2 down, in black at 25%; the chat bubble stands
+  outside it.
 - **Place and size.** The plate stands on a whole window pixel (and a quarter past it) and its distance scale moves in steps of
   1/24, held until the asked scale is 0.6 of a step away. Slate rounds each vertex by itself, so a plate at a fraction of a pixel
   would let the name, the away mark and the numbers twitch against each other `[?]`.
@@ -402,7 +403,9 @@ borrows the HUD's own pieces: its terminal face, its stat icons and its text sha
   under the hunger and sleep row (`under_stats`, which is `below` with both off). `stats` puts it first in that row, as a
   heart and the number drawn like its neighbours, in the health colour; only a number (or a number when hurt) can stand there,
   and sticks and the bar, too wide for the row, stay under the name. A collapsed health (hurt at full health) takes its gap
-  with it, so the rest of the row stays centred. The chat bubble stays the topmost thing.
+  with it, so the rest of the row stays centred. The chat bubble stays the topmost thing while it fits over the lines.
+- **The bubble holds itself.** A chat bubble never moves the plate: the screen's edges hold the plate by its lines alone, and the
+  bubble is painted sideways by its own overhang, or under the lines when it does not fit over them `[?]`.
 - **The heart is ours.** The game has no heart picture that takes a tint (its one is a shaded chat emoji), so the plate draws a
   12 by 12 white mask on the grid of `icon_hunger` and `icon_stamina`, built from rows of text in the code and tinted with the
   health colour, so it follows the colour option and the hurt flash with the number.
