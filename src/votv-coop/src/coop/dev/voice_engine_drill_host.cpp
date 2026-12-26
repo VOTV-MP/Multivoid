@@ -62,12 +62,12 @@ enum class Phase : int {
     RetOut, RetSettle, RetIn,
     MuteAwait, MuteWatch, MuteHeard,
     SwitchApplied, SwitchAwait, SwitchWatch,
-    Camcorder,
+    Camcorder, EchoTail,
 };
 const char* PhaseName(Phase p) {
     static const char* const names[] = {"Wait", "Plan", "Stage", "Baseline", "Await", "RefOpen", "RefCollect", "RefClose", "FarWalk", "FarAwait",
                                         "FarWatch", "RetOut", "RetSettle", "RetIn", "MuteAwait", "MuteWatch", "MuteHeard", "SwitchApplied",
-                                        "SwitchAwait", "SwitchWatch", "Camcorder"};
+                                        "SwitchAwait", "SwitchWatch", "Camcorder", "EchoTail"};
     return names[static_cast<int>(p)];
 }
 
@@ -140,6 +140,7 @@ void Restore() {
     g.rangeSet = g.throughSet = false;
     RadioRestore();
     IndoorRestore();
+    EchoRestore();
     if (g.analysing) {
         if (void* const player = coop::players::Registry::Get().Local()) E::StopMasterAnalysis(player);
         g.analysing = false;
@@ -181,6 +182,7 @@ void HostTick(coop::net::Session& session) {
             Invalid("the master submix's spectral analysis did not start");
             return;
         }
+        if (ArmOf() == Arm::Echo && !EchoBegin(player)) return;
         Info("arm %s: the speaker is slot %d, range %.0f cm, reading the master mix at %.0f Hz", ArmName(), kSpeakerSlot, g.range, ToneHz());
         Go(Phase::Plan, now);
         return;
@@ -288,6 +290,8 @@ void HostTick(coop::net::Session& session) {
         if (ArmOf() == Arm::Return) {
             WalkStart(g.plan.out);
             Go(Phase::RetOut, now);
+        } else if (ArmOf() == Arm::Echo) {
+            Go(Phase::EchoTail, now);
         } else {
             Go(Phase::RefClose, now);
         }
@@ -473,6 +477,12 @@ void HostTick(coop::net::Session& session) {
         }
         return;
     }
+
+    case Phase::EchoTail:
+        if (EchoStep(player, have, m, g.ref, readAt) != Echo::Again) return;
+        g.spurtId = st.spurtsOpened + 1;   // the next spurt lets the effect settle, the one after it is measured
+        Go(Phase::RefOpen, now);
+        return;
 
     case Phase::Camcorder: {
         const bool opened = AdoptNewSpurt(st);

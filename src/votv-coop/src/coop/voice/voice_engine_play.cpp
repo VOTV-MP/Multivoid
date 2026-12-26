@@ -52,6 +52,7 @@ bool FloorOff() { static const bool v = coop::config::ResolveFlag(::coop::config
 bool RadioIgnoresMute() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_radio_ignores_mute); return v; }
 bool ClassOff() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_class_off); return v; }
 bool ClassUi() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_class_ui); return v; }
+bool ReverbOn() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_reverb_on); return v; }
 bool GainOff()  { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_gain_off);  return v; }
 
 struct Voice {
@@ -199,6 +200,9 @@ bool OpenSpurt(const Playback& playback, int slot, double now, bool radio) {
             ES::AttenuationOverride cfg;
             cfg.attenuate = false;
             cfg.spatialize = true;
+            // No reverb: the game's outdoor one returns a sound after 0.3 s at half its strength, and its rooms have theirs, so the voice
+            // of a player at your side came back as an echo. The radio (2D) has none either.
+            cfg.reverbSend = ReverbOn();
             cfg.falloffCm = playback.DistanceCm() > 0.f ? playback.DistanceCm() : DefaultRangeCm();
             const bool set = ES::SetAudioComponentAttenuationOverride(comp, cfg, nullptr);
             ES::AudioComponentStop(comp);

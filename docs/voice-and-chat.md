@@ -167,6 +167,8 @@ the engine's default, which the game all but silences indoors: a radio voice bes
 the KPP gate, and reads all of it in this class. No slider of the game sets that class, so voices follow the voice settings
 alone, as they do with `voice.through_game` off; under `cl_ui` the interface slider would silence them
 `[V]` (`voice_engine_drill=radio_indoor`, reds `voice_class_off`, `voice_class_ui`).
+A proximity voice is not fed to the place's reverb: the game's outdoor one returns a sound 0.3 s later, and a player at your
+side was heard with an echo `[V]` (`voice_engine_drill=echo`, red `voice_reverb_on`).
 
 With the rule off the key still opens the voice, and what it sends is a normal voice: it carries as far as the voice range,
 with no radio sound, and `You` stands for `You (radio)`. The speaker stops marking its frames, and the host clears the mark

@@ -44,8 +44,11 @@ CFG_FLAG(voice_class_off, "voice_class_off", "dev", false, "VOTVCOOP_VOICE_CLASS
 CFG_FLAG(voice_class_ui, "voice_class_ui", "dev", false, "VOTVCOOP_VOICE_CLASS_UI",
     "Developer red arm of the voice engine drill (the listener's peer, the host): never set. A voice wave goes in the game's cl_ui sound "
     "class, whose volume is the player's interface slider; the drill's radio_indoor arm must say FAIL.")
+CFG_FLAG(voice_reverb_on, "voice_reverb_on", "dev", false, "VOTVCOOP_VOICE_REVERB_ON",
+    "Developer red arm of the voice engine drill (the listener's peer, the host): never set. A proximity voice is fed to the place's "
+    "reverb, as the engine does by default; the drill's echo arm must say FAIL.")
 CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
-    "off|near|latency|far|return|mute|switch|camcorder|radio_indoor|radio|radio_far|radio_jam|jam_ends|jam_proximity|host_radio", "VOTVCOOP_VOICE_ENGINE_DRILL",
+    "off|near|latency|far|return|mute|switch|camcorder|radio_indoor|echo|radio|radio_far|radio_jam|jam_ends|jam_proximity|host_radio", "VOTVCOOP_VOICE_ENGINE_DRILL",
     "Drill (BOTH peers, default off; mp.py smoke --clients 2 on a fresh game): voices played by the engine's own audio. The first client "
     "speaks a test tone in spurts through the real capture and send path (its voice.test_tone, voice.mode=activation and the "
     "voice_engine_tone_* rows: 3000 Hz, 2000 ms on, 1000 ms off), the second client mutes its microphone, and the host listens: it reads "
@@ -59,7 +62,8 @@ CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
     "master mix silent while the speaker is heard talking. camcorder -- the host records with the game's camcorder while the speaker "
     "speaks: PASS when the camcorder's wav holds the tone. radio_indoor -- (the speaker's voice_radio_hold on) the host reads the radio at "
     "the KPP gate, then beside the base's bed with the game's interface volume at zero: PASS when the bed's level is at least half the gate's (reds: "
-    "voice_class_off, voice_class_ui). The radio arms (the speaker's peer: voice.test_tone, voice.mode=ptt, the tone "
+    "voice_class_off, voice_class_ui). echo -- in range, what the mix still holds just after the voice stops, first with the game's "
+    "no-reverb effect on, then with its outdoor one: PASS when the second is at most 2% of the voice (red: voice_reverb_on). The radio arms (the speaker's peer: voice.test_tone, voice.mode=ptt, the tone "
     "at voice_engine_tone_hz 3000; the listener the host, but in host_radio): each is a burst of exactly 50 frames after the listener's "
     "`voice-drill: go`, judged by the frames counted from it, by mode, at the stop marker or the first wrong frame. radio -- the burst "
     "plays as radio, 50 frames in one 2D spurt, none positional, and with the engine voice a second burst, the speaker muted for me, plays "
