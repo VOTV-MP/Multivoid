@@ -540,3 +540,11 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   thing, and the host refused the take because its copy stood still under that very hold. The request found that and let a client's
   hold count as moving it. Kept: that. Done otherwise: only the hold of the player who asks counts, as a second player could
   otherwise take what the first one pulls; and its drill now has two guests, and a host alone.
+- **A killer wisp that took the wrong player** ([#490](https://github.com/VOTV-MP/Multivoid/pull/490)): the host picks whom a wisp hunts, but the pick was only written down, which
+  starts no walk, and the wisp's own question whether it can reach its prey always asks about the host. So a wisp sent after a
+  guest wandered, and killed the host beside it. Kept: both findings and their cures, the walk begun after each pick and the
+  question answered no while the prey is a guest. Added: a victim is left alone until it has died, lives again and its
+  protection is over, and the wisp goes when its hunt is over.
+- **A death nobody else was told of** ([#398](https://github.com/VOTV-MP/Multivoid/pull/398)): some of the game's ways to die leave the health as it was, so the other players'
+  games took the dead for living. Kept: the finding. Done otherwise: no new sign crosses, a dead player's health is sent as 0. The
+  same request found that a Bad Sun's death left its black game-over screen standing after the revive. Kept: that the revive takes it down.

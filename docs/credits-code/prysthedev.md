@@ -24,3 +24,6 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   is no number, and an action log that grew without an end.
 - **Lookups by class** ([#456](https://github.com/VOTV-MP/Multivoid/pull/456)): twenty-one of them walked every object of the game; they read the mod's own
   index, and the finders built on that idea ended a stall of some 60 ms when a prop is let go.
+- **Sounds and fonts held by a bare pointer** ([#455](https://github.com/VOTV-MP/Multivoid/pull/455)): a sound or font found once was kept for good, though the game may free it. They are
+  held by their place in the game's object list now, and checked before use. Kept: that, and one table for the sounds. Left out: the
+  five-second wait before a missing sound is looked for again, since that search is cheap by now.
