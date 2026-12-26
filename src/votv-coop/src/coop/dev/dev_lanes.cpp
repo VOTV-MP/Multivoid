@@ -31,6 +31,7 @@
 #include "coop/dev/clump_probe.h"  // [dev] a garbage clump's birth and launch
 #include "coop/dev/clump_drill.h"  // [dev] the clump birth drill
 #include "coop/dev/cremator_probe.h"  // [dev] the cremator's own burn on the local player
+#include "coop/dev/photo_drill.h"  // [dev] the shared album and the Photography Plus progress
 #include "coop/dev/drone_call_drill.h"  // [dev] a client's console press flies the host's drone
 #include "coop/dev/dronesack_drill.h"  // [dev] a crate dropped onto the drone sack, both peers told
 #include "coop/dev/atv_health_drill.h"  // [dev] the ATV lane's table judged on the ATV the host spawns (trap: the world's)
@@ -388,6 +389,7 @@ void EndSession() {
     coop::dev::hook_retrieve_drill::OnDisconnect();  // [dev] the cups and the hook belong to one session
     coop::dev::nametag_drill::OnDisconnect();  // [dev] the cup and the item belong to one session
     coop::dev::hand_record_drill::OnDisconnect();  // [dev] the steps and the marks belong to one session
+    coop::dev::photo_drill::OnDisconnect();  // [dev] the photo drill starts over
     coop::dev::drone_call_drill::OnDisconnect();  // [dev] the console, the legs and the host's watch belong to one world
     coop::dev::dronesack_drill::OnDisconnect();  // [dev] the sack, the crate and the records belong to one session
     coop::dev::container_writer_probe::OnDisconnect();  // [dev] the readings belong to one world
@@ -619,6 +621,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::hook_retrieve_drill::Tick(&session);  // [dev] the hook retrieve drill (a latched bool read when off)
     coop::dev::nametag_drill::Tick(&session);  // [dev] the nametag drill (a latched read when off)
     coop::dev::drone_call_drill::Tick(&session);  // [dev] the drone console drill (a single bool read when off)
+    coop::dev::photo_drill::Tick(&session);  // [dev] the photo drill (a latched enum read when off)
     coop::dev::dronesack_drill::Tick(&session);  // [dev] the drone sack drill (a single bool read when off)
     coop::dev::server_upgrade_drill::Tick(&session);  // [dev] the server upgrade drill (a single bool read when off)
     coop::dev::server_drill::Tick(&session);  // [dev] the server break drill (two short string compares when off)

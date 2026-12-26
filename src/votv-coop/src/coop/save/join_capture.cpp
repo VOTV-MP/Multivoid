@@ -14,6 +14,7 @@
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
 #include "coop/items/hook_retrieve.h"  // the hooks' ends kept from the cut on
 #include "coop/object_content/content.h"  // the picture revisions standing at the cut
+#include "coop/photo/album_sync.h"
 #include "coop/save/join_window_baseline.h"  // the capture instant's baselines and their flush
 #include "coop/world/email_sync.h"  // the seed snapshot capture and cancel
 #include "coop/world/ground_hose_sync.h"  // the hoses standing at the cut
@@ -36,6 +37,7 @@ void TakeAtCut(int peerSlot) {
     // The signal and email seeds capture at the same instant.
     coop::signal_sync::CaptureJoinSnapshot(peerSlot);
     coop::email_sync::CaptureJoinSnapshot(peerSlot);
+    coop::album_sync::CaptureJoinSnapshot(peerSlot);  // the laptop's photographs this blob holds
     coop::download_arm_sync::CaptureJoinSnapshot(peerSlot);
     coop::ground_hose_sync::CaptureJoinKeys(peerSlot);  // the garden hoses this blob holds, for the join's gones
     coop::object_content::CaptureJoinSnapshot(peerSlot);  // the boards' revisions this blob holds, for what the joiner is owed

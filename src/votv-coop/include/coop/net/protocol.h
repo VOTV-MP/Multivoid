@@ -1892,6 +1892,22 @@ enum class ReliableKind : uint16_t {
     // refused. The host runs its own function and the parts it moves cross on the driven-prop stream. Queued per sender
     // at a bounded rate. Never relayed; not pre-world. Late join: none, a request is an act. PcPartsResetIntentPayload.
     PcPartsResetIntent = 630,
+    // HOST->ALL: the shared photo album (coop/photo/album_sync): the numbering step every peer's own photographs follow, and
+    // the numbers of the pictures a player deleted. The pictures themselves cross on the bulk transfer's Album type. Not
+    // relayed; not pre-world. Late join: the step, and what changed since the joiner's save was cut. BlobChunkPayload:
+    // [u8 op 1 layout | 2 deleted] then u8 step, or u16 count and that many u32 numbers.
+    AlbumState = 640,
+    // CLIENT->HOST: the numbers of the pictures this client's player deleted from the album. Never relayed: the host deletes
+    // its own and its AlbumState tells the others. Late join: none, an ask is an act. BlobChunkPayload, op 2 as above.
+    AlbumAsk = 641,
+    // HOST->ALL: the progress of the Photography Plus mod as the host holds it (coop/photo/photography_plus_sync), the named
+    // values that changed. Not relayed; not pre-world. Late join: every shared value. BlobChunkPayload, the rows of
+    // coop/photo/photo_progress_wire.
+    PhotoProgressState = 642,
+    // CLIENT->HOST: what this client's player did to that progress (a photograph recorded, a page bought), as changes, never
+    // totals. Never relayed: the host judges each row, applies it to its own and its PhotoProgressState answers. Late join:
+    // none. BlobChunkPayload, the rows of coop/photo/photo_progress_wire.
+    PhotoProgressAsk = 643,
 };
 
 #pragma pack(push, 1)
