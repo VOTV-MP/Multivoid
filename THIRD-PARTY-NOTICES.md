@@ -23,6 +23,10 @@ MIT text):
   and remain the property of their respective owners. They were untracked until
   2026-09-01 and are now committed, so this clause covers the REPOSITORY and not
   only the release archive.
+- `assets/paks/walkie.pak` is an exception to the clause above. Its model is
+  "Walkie talkie" by Poly by Google (https://poly.pizza/m/aYdn7ZZaYqa), licensed
+  under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Changed here:
+  scaled, a lamp added, the texture reduced and a switched-off variant made.
 
 ## Contents
 

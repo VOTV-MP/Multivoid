@@ -16,6 +16,10 @@ namespace coop::dev::drill_hand {
 
 bool TakeIntoHandNow(const wchar_t* item, const wchar_t* cls, const float* fuel, const wchar_t* key) {
     void* p = coop::players::Registry::Get().Local();
+    // An item held already is put away first: its end blanks the hold slot, the one just written included.
+    if (p && cls && !ue_wrap::inventory::ReadHeldItemName().empty() &&
+        !(ue_wrap::inventory::WriteHeldItem(L"None", nullptr) && ue_wrap::engine::CallMainPlayerUpdateHold(p)))
+        return false;
     return p && ue_wrap::inventory::WriteHeldItem(item, cls, fuel, key) && ue_wrap::engine::CallMainPlayerUpdateHold(p);
 }
 

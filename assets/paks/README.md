@@ -1,4 +1,4 @@
-# assets/paks: the starter-skin paks
+# assets/paks: the starter-skin paks and the walkie-talkie
 
 The release zip's `pak\` route is filled from here by `.github/ci/package.ps1` (included
 automatically when the directory is non-empty). The contents are committed; see Tracking below
@@ -8,6 +8,10 @@ randomly to a new identity:
 ```
 scientists.pak     (walter_v1sc + sci_v1sc + rvi_scientist_v1sc + luther_v1sc)
 ```
+
+Beside it `walkie.pak` holds the two meshes of the walkie-talkie, switched on and off, with their textures and material
+instances (`coop/items/walkie_item`); they are static meshes, which the skin list passes over. Where the model comes from
+is in `THIRD-PARTY-NOTICES.md`.
 
 The mod lists the skins the game's asset list holds under `/Game/Mods/VOTVCoop` and never keys on a pak's
 file name, since assets resolve by their internal paths; the one place the name `scientists.pak` is read is the

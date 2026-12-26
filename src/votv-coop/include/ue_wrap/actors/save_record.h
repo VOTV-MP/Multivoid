@@ -149,6 +149,9 @@ void WriteFNameField(void* dst, const std::wstring& leaf);
 // The key of the live Fstruct_save at `base` (empty for None), read without the rest of the record.
 std::wstring ReadRecordKeyAt(const void* base);
 
+// Whether the live Fstruct_save at `base` is of the prop row `name` (its names[0][0]), compared without making a string.
+bool RecordNameIs(const void* base, const reflection::FName& name);
+
 // One float or int of the live record at `base`, at floats[outer][first] or ints[outer][first], written into the array's own
 // buffer: no allocation, and the record's other fields stay as they are. False, having written nothing, when the group or the
 // element is not there.

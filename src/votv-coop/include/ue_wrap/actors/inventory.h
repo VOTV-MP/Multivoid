@@ -130,6 +130,13 @@ bool ZeroEmptyEquipment(void* saveSlot);
 // Game thread.
 bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const float* fuel = nullptr, const wchar_t* key = nullptr);
 
+// The hand's whole record, the live save slot's first hold slot, read and written back; a record with no name and no class
+// writes the game's own blank. The game's hand follows at its next updateHold, which destroys the item held before, and that
+// item's end blanks the slot again: a caller that changes an item empties the hand first and writes the new record after. False
+// when the slot cannot be reached. Game thread.
+bool ReadHeldRecord(EquipRecord& out);
+bool WriteHeldRecord(const EquipRecord& rec);
+
 // The item name in the live save slot's first hold slot, the hand: the name the player's updateHold
 // keys the game's item tables by (list_props, list_weapons). Empty when the hand holds nothing or the
 // slot cannot be read. Game thread.
@@ -141,5 +148,9 @@ std::wstring ReadHeldItemName();
 // or its hold slot cannot be reached, and for a write when the save object has no `hold_def`. Game thread.
 bool ReadHold(EquipRecord& out);
 bool WriteHold(const EquipRecord& r);
+
+// Whether the player holds or carries an item of the prop row `name`: the hand's hold slot, then the live personal store.
+// Reads names as numbers, so it may run several times a second. False before the world is up. Game thread.
+bool HasItem(const reflection::FName& name);
 
 }  // namespace ue_wrap::inventory

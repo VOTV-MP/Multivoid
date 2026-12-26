@@ -24,6 +24,8 @@
 #include "coop/dev/solo_trip_drill.h"
 #include "coop/dev/picture_drill_line.h"
 #include "coop/dev/voice_lines_drill.h"
+#include "coop/dev/walkie_drill.h"
+#include "coop/dev/walkie_pair_drill.h"
 #include "coop/dev/hurt_tint_drill.h"
 #include "coop/dev/ping_drill.h"
 #include "coop/dev/voice_key_drill.h"
@@ -65,6 +67,7 @@
 #include "coop/dev/world_singleton_parity.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
+#include "coop/items/walkie_item.h"
 #include "coop/player/death_revive.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/revive_protection.h"
@@ -289,6 +292,8 @@ void TickFrameTail() {
     coop::dev::voice_lines_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the voice lines own tick (a no-op when off)
     coop::dev::hurt_tint_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the puppets' own drive (a no-op when off)
     coop::dev::ping_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the marks' own tick (a no-op when off)
+    coop::dev::walkie_pair_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
+    coop::dev::walkie_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::voice_key_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::noise_drill::Tick();   // [dev] the microphone's noise drill, no session needed (a no-op when off)
     coop::dev::ping_perf::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
@@ -296,6 +301,7 @@ void TickFrameTail() {
     // The prop key index's watches' names, driven to resolve (the install itself is harness::Start's first
     // game-thread task); a latched read after that.
     coop::prop_key_index::Install();
+    coop::walkie_item::Install();   // our item's rows and its switch; a latched read once both are in
     // The host intent's watches (lib_C::loadLevel, the slot screen's version panel) and its world edges, once the script gate is
     // installed: before any Play, since a hosted Play is armed at the menu with no session; a latched read after that.
     coop::host_intent::Install();
