@@ -1,20 +1,21 @@
 // coop/building/building_inert.h -- a client's own building acts are cancelled until the host performs them for it.
-// The host decides what a wall, poster or nail is, and every client copy is a record of it (building_apply). On a client during
-// a session, the Blueprint bodies that would change or make a piece are cancelled at the script gate, before they run: the
-// wall's damage, its fix (which leaves `isFine` true, so a wallfixer spends nothing), the wet wall's drying tick, the unfinished
-// wall's brick overlap and its buildWall, the poster's take, change and put, the wallbuilder's press and its addWall (which
-// clears the tool's `editing`), the held nail's press, tryGetNail (the nailgun's and the hammer's one nail source, which answers
-// `success` false), and the loop of a cheat wallfixer. building_apply's own calls pass. A player's act is answered with one
-// hint, "Building is done by the host for now.", at most once per 10 s of world time; the passive bodies (damage, wet tick,
-// overlap) cancel in silence. building_nail cancels a nail's own bodies by the same rule, ClientMustCancel.
+// The host decides what a wall, poster, rug or nail is; a client copy is a record of it (building_apply). On a client during a
+// session, the Blueprint bodies that would change or make a piece are cancelled at the script gate, before they run: the wall's
+// damage, its fix (`isFine` left true, so a wallfixer spends nothing), the wet wall's drying tick, the unfinished wall's brick
+// overlap and buildWall, the poster's take, change and put, the wallbuilder's press and addWall (which clears the tool's
+// `editing`), the held nail's press, tryGetNail (the nailgun's and hammer's one nail source, answering `success` false) and a
+// cheat wallfixer's loop. building_apply's own calls pass. A player's act is answered with one hint, "Building is done by the
+// host for now.", once per 10 s of world time at most; the passive bodies (damage, wet tick, overlap) cancel in silence.
+// building_nail cancels a nail's own bodies and building_inert_rug a rug's and a rug roll's, by the same ClientMustCancel.
 // Stated limits until P3a (an act on an existing piece) and P3b (a placement), each asked of the host: a client cannot place,
 // dismantle, fix, damage, nail or take any building piece; a normal wallfixer still repairs a grime crack (the grime lane's);
 // the wallbuilder's pivot and text widget stay shown after a cancelled release, until its right click.
-// MTA predicts a change on the client and corrects it by the server's word
-// (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723); the game's own body would diverge here, so
-// it is cancelled. Game thread.
+// MTA predicts a change on the client and corrects it by the server's word (reference/mtasa-blue/Client/mods/deathmatch/logic/
+// CPacketHandler.cpp:2723); the game's own body would diverge here, so it is cancelled. Game thread.
 
 #pragma once
+
+#include "ue_wrap/core/script_gate.h"
 
 #include <cstdint>
 
@@ -37,6 +38,14 @@ void InstallWatches();
 // and asks the host. A swing at a nail is claimed at the nail's own addDamage, where the gate runs every matching PRE: the nail's
 // cancel row answers beside the claim's, and the claim's job is the send. The rows still cancel every other route.
 bool ClientMustCancel();
+
+// The action of an actionOptionIndex call when it is the take (7) or the picker (4), the two a client may not run on a
+// poster or a rug; 0 for any other, or when the call's parameter cannot be read. Game thread.
+uint8_t TakeOrPickerAction(const ue_wrap::script_gate::Call& call);
+
+// The one hint for a player's act this side cancelled, at most once per 10 s of world time; `row` names the act on the log
+// line. Game thread.
+void AskHint(const char* row);
 
 // [dev] The rows this lane added for a client's own tools, for the building state drill: how many cancels each answered, and
 // how many hints it asked for (before the 10 s display gate).

@@ -46,7 +46,7 @@ void Tick();
 enum class Read : uint8_t { Hit, Miss, Pending };
 
 // The family of keyed actors a holder belongs to. Prop is the index's own: a prop_C and the trash pile, each
-// with its key field. Building is a lane registered with RegisterLane: the nail, wall, unfinished wall and poster,
+// with its key field. Building is a lane registered with RegisterLane: the nail, wall, unfinished wall, poster and rug,
 // which keep their key in actor_save's field. Resolve and Find read the Prop lane; ResolveIn and FindIn read the
 // lane named; AnotherHolder reads every lane.
 // Count is the number of lanes, never a lane itself.

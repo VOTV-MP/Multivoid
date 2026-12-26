@@ -145,7 +145,7 @@ void ConnectReplayForSlot(int slot) {
         coop::join_window_baseline::SendDivergenceDeletes(slot);
         coop::hook_retrieve::SendJoinGone(slot);  // and the hooks that ended since its save was cut: its copy goes too
         coop::dingus_sync::SendJoinFound(slot);  // and every dingus found this session: a copy bound later is marked at its bind
-        coop::building_join::SendJoinGone(slot);  // and the walls, nails and posters the same way (read from the world, before the rows below are made)
+        coop::building_join::SendJoinGone(slot);  // and the walls, nails, posters and rugs the same way (read from the world, before the rows below are made)
         coop::prop_nametag::SendJoinTags(slot);  // and every tag put on this session, ahead of the snapshot's props: a copy its save loaded takes it, one the snapshot births waits for it
     }
     // Every dish code, sent here and held by the join gate until the snapshot completes, so a set that goes whole lands
@@ -226,7 +226,7 @@ void ConnectReplayForSlot(int slot) {
     coop::voice_chat::ReplayPeerStatesToSlot(slot);  // voice mute/disabled states -> joiner
     coop::window_sync::QueueConnectBroadcastForSlot(slot);  // base-window clean (adopt=1)
     coop::npc_world_enum::RegisterExistingWorldNpcs(slot);  // pre-existing/level-load NPCs (the save's kerfur) -> the peers already in; the joiner (slot) is skipped, its connect broadcast below sends it and it adopts its twin
-    coop::building_enrol::EnrolLivePieces();  // the level's and the save's walls, nails and posters get rows (after the join's deletes above, which read the world, never rows)
+    coop::building_enrol::EnrolLivePieces();  // the level's and the save's walls, nails, posters and rugs get rows (after the join's deletes above, which read the world, never rows)
     coop::building_snapshot::SendPiecesToSlot(slot);  // and every piece with a row goes to the joiner, then the replay's end: held behind the prop snapshot's spawns
     coop::npc_sync::QueueConnectBroadcastForSlot(slot);  // existing NPCs -> joiner
     coop::kerfur_dress_sync::SendJoin(slot);  // and every Omega's outfit, dressed or not: its copies are told by eid first, and a copy not bound yet holds the word

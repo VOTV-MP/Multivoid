@@ -21,8 +21,8 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 
-// The four lineages the census reads, each a base class: a piece is any instance of a class that walks to one.
-constexpr const wchar_t* kBases[] = {L"nail_C", L"customWall_C", L"customWall_unfinished_C", L"poster_C"};
+// The five lineages the census reads, each a base class: a piece is any instance of a class that walks to one.
+constexpr const wchar_t* kBases[] = {L"nail_C", L"customWall_C", L"customWall_unfinished_C", L"poster_C", L"rug_C"};
 constexpr int            kBaseCount = static_cast<int>(sizeof(kBases) / sizeof(kBases[0]));
 
 struct Walk {

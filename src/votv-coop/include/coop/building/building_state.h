@@ -1,4 +1,4 @@
-// coop/building/building_state.h -- the host's walls, posters and nails, born, changed and ended on every client
+// coop/building/building_state.h -- the host's walls, posters, rugs and nails, born, changed and ended on every client
 // (ReliableKind::BuildingState): each op's wire body, its encoder, and the receive edge that bounds it.
 // Every op is one blob of coop/net/blob_chunks, so one eid's ops arrive in the order sent: {u8 op, u32 eid} and, for a
 // birth and a state, u8 damagedSinceLoad, little-endian; then by op:
@@ -72,17 +72,21 @@ struct Decoded {
     NailMark                        nailMark;         // nailmark
 };
 
-// Whether `name` is one of the fourteen wall, poster and nail classes: customWall_C, customWall_unfinished_C,
-// customWall_wetConcrete_C, customWall_rad_C, poster_C, poster_c_C, poster_treehouse_C, nail_C, nail_ax_C,
-// nail_ax_super_C, nail_ball_C, nail_long_C, nail_super_C, nail_pin_C.
+// Whether `name` is one of the sixteen wall, poster, rug and nail classes: customWall_C, customWall_unfinished_C,
+// customWall_wetConcrete_C, customWall_rad_C, poster_C, poster_c_C, poster_treehouse_C, rug_C, rug_c_C, nail_C,
+// nail_ax_C, nail_ax_super_C, nail_ball_C, nail_long_C, nail_super_C, nail_pin_C.
 bool IsFamilyName(const std::wstring& name);
 // Whether two class names are one: the engine keeps one spelling per name whatever the case it was asked in, so poster_C reads
 // back as poster_c where the level's posters registered that spelling first (the drill's poster arm logs it). Case-blind,
 // the whole length (a name with a NUL inside is not the name before it). The drill's red poster_case_off compares letter for
 // letter.
 bool SameClassName(const std::wstring& a, const wchar_t* b);
-inline constexpr size_t kFamilyCount = 14;
+inline constexpr size_t kFamilyCount = 16;
 const wchar_t* FamilyName(size_t index);  // the names above, in order; null past kFamilyCount
+
+// The laid rug's classes: rug_C and the custom picture's rug_c_C. The plain one may read back as rug_c (SameClassName).
+inline constexpr const wchar_t* kRugClasses[2] = {L"rug_C", L"rug_c_C"};
+bool IsRugName(const std::wstring& name);
 
 // Whether `name` is one of the seven nail classes (kNailClasses, the family's last seven names): a record of one carries the
 // nail's suffix.
@@ -117,13 +121,15 @@ bool EncodeMark(uint32_t eid, const Mark& mark, std::vector<uint8_t>& out);
 bool EncodeNailMark(const NailMark& mark, std::vector<uint8_t>& out);
 
 // The receive edge's judge on a whole op, before any field is used: the op is one of the five, the eid is in the host's
-// element range, a class is exactly one of the fourteen, a key is one a piece can carry, a birth's header key and class
+// element range, a class is exactly one of the sixteen, a key is one a piece can carry, a birth's header key and class
 // equal its record's, the record's transform is finite with its location within kMaxCoord and its scale components in
 // (0, 100] (a sanity bound: the measured walls are 2/0.2/1, the posters and the nails 1), every float of the record is
 // finite and a wall's health is not negative, the record has no signal rows, and no byte is left over. A nail's record
 // holds exactly the four groups its getData writes (two end names, three flags, two pin locations, two pin rotations) and
 // is followed by a suffix whose element ids are 0 or in the host's range and whose numbers are finite and in the world; a
-// suffix after any other class, or a nail without one, is refused. The sender, and the marks only while the drill is on,
+// suffix after any other class, or a nail without one, is refused. A rug's record holds exactly the ints {type, skin} and
+// the strings {an empty group, {name, file name}}, each text at most 255 units with no control character, and no other
+// group. The sender, and the marks only while the drill is on,
 // are judged by OnChunk. False, and `why` naming the first bound missed; otherwise `out` is the op.
 bool Decode(const std::vector<uint8_t>& blob, Decoded& out, const char*& why);
 

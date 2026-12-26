@@ -35,7 +35,7 @@ Start the game: a **Join a game** button appears in the main menu. Manual instal
 - **One shared world:** physics props, trash, creatures and NPCs, world events and weather, doors, lights, terminals, sleep, damage, food, the ATV.
 - **The signal work, together:** the dish, ping, downloads, decoding, the playback deck, drives, the laptop and the signal database.
 
-Known limit: clients cannot build yet; only the host places, fixes or takes walls, posters and nails.
+Known limit: clients cannot build yet; only the host places, fixes or takes walls, posters, rugs and nails.
 
 ## Bug reports
 

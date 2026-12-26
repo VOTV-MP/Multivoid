@@ -228,6 +228,7 @@
 #include "coop/session/player_handshake.h"  // TickSkinConverge
 #include "coop/net/session.h"
 #include "coop/building/building_adopt.h"  // a joiner's copies of the host's pieces
+#include "coop/building/building_inert_rug.h"  // a client's own rug and roll acts, cancelled
 #include "coop/building/building_join.h"  // and the pieces the host lost since its save was cut
 #include "coop/building/building_lifecycle.h"  // the building lane's session
 #include "coop/world/shared_births.h"  // a guest's game bears no shared birth of its own
@@ -368,7 +369,8 @@ void Install(coop::net::Session& session) {
     coop::roach_sync::Install(&session);  // roach infestation: host paged snapshots, client ordinal apply + consumption intents
     coop::owner_entity_sync::Install(&session);  // owner-entity lane: eyer per-peer owned + cross-peer display mirrors
     coop::hook_sync::Install(&session);  // hook lane: owner-phase stream + mirrors, and the ReceiveTick park they depend on
-    coop::building_lifecycle::Install(&session);  // the walls, nails and posters: the host's rows, a joiner's adoption
+    coop::building_lifecycle::Install(&session);  // the walls, nails, posters and rugs: the host's rows, a joiner's adoption
+    coop::building_inert_rug::InstallWatches();  // a client's own lay, take-up and picker of a rug
     coop::inventory_pickup_sync::Install(&session);  // inventory-collect blip (PlaySound2D pre hook)
     coop::chat_rich::RunSelftest();  // the chat line parser on malformed and over-long text (un-gated, pure)
     coop::chat_sync::Install(&session);  // T-chat (the ui/chat/chat_bar send path)

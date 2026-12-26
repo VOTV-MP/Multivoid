@@ -250,7 +250,7 @@ bool Tick(coop::net::Session& session) {
                 UE_LOGI("net_pump: post-purge tracked-key drain evicted %zu dead element-less keyed entr(ies)", keyDrained);
             const size_t added = coop::prop_element_tracker::ReSeedKnownKeyedProps();
             UE_LOGI("net_pump: world-change re-seed added %zu live keyed prop(s) (snapshot-completeness)", added);
-            coop::building_enrol::EnrolLivePieces();  // the new world's walls, nails and posters (the host's; a no-op elsewhere)
+            coop::building_enrol::EnrolLivePieces();  // the new world's walls, nails, posters and rugs (the host's; a no-op elsewhere)
             // A GC-churned save native re-creates unbound at its save position (its family cursor
             // was already consumed), so it is re-bound by position right here, on the
             // purge-surviving key the host shipped, rather than 30 s later at the divergence sweep,
@@ -277,7 +277,7 @@ bool Tick(coop::net::Session& session) {
             // branches, so a mass travel's first scan takes the episode path.
             const size_t added = coop::prop_element_tracker::ReSeedKnownKeyedProps();
             UE_LOGI("net_pump: world changed without a mass purge -- re-seeded (%zu new keyed)", added);
-            coop::building_enrol::EnrolLivePieces();  // the new world's walls, nails and posters (the host's; a no-op elsewhere)
+            coop::building_enrol::EnrolLivePieces();  // the new world's walls, nails, posters and rugs (the host's; a no-op elsewhere)
             if (added > 0) retriggerReadySlots();
             maybeReAnnounce();  // only if the UWorld actually swapped; the owner compares
         }

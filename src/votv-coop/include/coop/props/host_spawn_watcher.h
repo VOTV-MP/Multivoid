@@ -36,8 +36,8 @@ void Install(coop::net::Session* session);
 // RegisterFamily). Host-side express; game thread (net-pump tick).
 void DrainPendingSpawns(coop::net::Session* session);
 
-// A family of actors that are not Aprop_C and still owe the peers their births (the building lane's walls, posters and
-// nails). `isClass` says whether a class is the family's; `onBirth` is called at the finish of a spawn of such an
+// A family of actors that are not Aprop_C and still owe the peers their births (the building lane's walls, posters, rugs
+// and nails). `isClass` says whether a class is the family's; `onBirth` is called at the finish of a spawn of such an
 // actor, host only, before the prop filter would drop it, and only queues (the actor's own body has not finished);
 // `onDrain` is called once per pump tick on the host, after the tick's prop queue, so a prop first expressed in that
 // tick has its element id and a tick with no prop birth still drains the family. The family keeps its own queues and

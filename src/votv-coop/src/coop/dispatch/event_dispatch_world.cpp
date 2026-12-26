@@ -8,7 +8,7 @@
 #include "coop/element/registry.h"
 
 #include "coop/building/building_snapshot.h"  // the host's building pieces, to a joiner
-#include "coop/building/building_state.h"     // the host's walls and posters, born, changed and ended
+#include "coop/building/building_state.h"     // the host's walls, posters and rugs, born, changed and ended
 #include "coop/comms/chat_sync.h"
 #include "coop/comms/mute_notice.h"
 #include "coop/commands/command_sync.h"
@@ -562,7 +562,7 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         break;
     }
     case net::ReliableKind::BuildingSnapshot: {
-        // The host's walls, nails and posters, to a joining client at its connect replay. Exact length and op here;
+        // The host's walls, nails, posters and rugs, to a joining client at its connect replay. Exact length and op here;
         // the sender, the ranges and the class are judged on the game thread (coop/building/building_snapshot).
         net::BuildingSnapshotPayload p{};
         if (msg.payloadLen != sizeof(p)) {

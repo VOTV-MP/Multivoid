@@ -191,9 +191,10 @@ the transfer line and nothing of the 256 MB. A kept file that is gone or damaged
 
 - A player who has not said yes to the host's custom content, or whose store of 32 pictures is full of pictures pieces show,
   keeps the piece's own material [?].
-- A poster on a wall (`poster_C`) is a building piece: its picker is cancelled on a client by the building lane, and on
-  0.9.0n its class reads `poster_c`, which the building family does not match, so its record does not reach the clients.
-- A rug laid on the floor (`rug_C`, `rug_c_C`) is no piece any lane carries yet, so its picture is not either.
+- A poster on a wall (`poster_C`) and a rug laid on the floor (`rug_C`, `rug_c_C`) are building pieces: a client's picker
+  is cancelled by the building lane, and the host's choice reaches every client in the piece's record. A file name the
+  picture lane cannot carry (not printable ASCII, or too long) still crosses in the record, and the client shows the
+  built-in picture [?].
 
 ### Drill
 

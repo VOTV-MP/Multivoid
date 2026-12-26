@@ -617,7 +617,7 @@ void RegisterLane(Lane lane, bool (*isClass)(void* cls), uint64_t (*epoch)()) {
 }
 
 void Install() {
-    // The building pieces are the one lane beside the props: the four roots resolve through the piece test, and its
+    // The building pieces are the one lane beside the props: the five roots resolve through the piece test, and its
     // epoch tells the index when a root first published.
     RegisterLane(Lane::Building, &ue_wrap::prop::IsClassBuildPiece, &ue_wrap::prop::PieceRootsEpoch);
     if (g_installed) {

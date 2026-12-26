@@ -92,7 +92,7 @@ long long MsSinceQuiesced();
 // Session teardown: clear the episode, the probe session and the latch. Game thread.
 void Reset();
 
-// How many building pieces (nail, wall, unfinished wall, poster) the most recent load-tail scan counted unsettled,
+// How many building pieces (nail, wall, unfinished wall, poster, rug) the most recent load-tail scan counted unsettled,
 // a piece being settled once its actor_save key reads; -1 before a scan of the open session or after a scan the purge
 // skipped. At a stability latch it is the last scan's, which the world-ready announce follows; at the ceiling's it is
 // whatever the last scan counted, so a reader asks QuiescedByStability first. Game thread.

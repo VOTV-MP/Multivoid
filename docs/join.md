@@ -187,7 +187,7 @@ On the ready announce the host runs the replay for that slot, in this order
    with the nail's drop suppressed. The host's pieces themselves follow in the replay's
    state step: one `piece` op each, the joiner binds its own copy by key (the one nearest the
    host's place when copies share the key, each copy at most once) and the op `end`
-   closes the list `[?]`. For a wall, poster or nail each `piece` is followed by its `BuildingState` state op (the record, whether the wall was damaged since it loaded, and a nail's suffix: the host ids of its ends and attachment); a nail copy links when both its ends are bound here, before the `end`; a copy the joiner has no match for is built from it once the replay has settled and the join's load tail has quiesced `[?]`.
+   closes the list `[?]`. For a wall, poster, rug or nail each `piece` is followed by its `BuildingState` state op (the record, whether the wall was damaged since it loaded, and a nail's suffix: the host ids of its ends and attachment); a nail copy links when both its ends are bound here, before the `end`; a copy the joiner has no match for is built from it once the replay has settled and the join's load tail has quiesced `[?]`.
 2. **The snapshot bracket.** A begin marker, one spawn per live keyed prop, an end marker. On the
    client an existing actor is adopted by key, a missing one is created, and a transform that
    differs converges to the host's. A prop whose class keeps save state of its own has its record
@@ -501,8 +501,8 @@ and it is the reason the relay's own silence stays.
 | `JoinPhaseNote` | host to one client | once a second while the host is working a phase of this join, or its link is delivering the bracket (`Draining`, `done` = KiB delivered): which phase, and how far in |
 | `SnapshotBegin`, `PropSpawn`, `PropSnapPos`, `PropDestroy`, `SnapshotComplete` | host to one client | the bracket; a `PropSnapPos` carries the host's drive context for its prop, and the client drops one older than a drive END still on its copy `[?]` |
 | `EventSnapshot` | host to one client | one per in-flight event |
-| `BuildingSnapshot` | host to one client | the host's walls, nails and posters: one `piece` op each (element id, key, found-with key, class, where it stands), a `gone` op (key, where the copy stood) for a piece the joiner's save held that the host lost, and an `end` op last |
-| `BuildingState` | host to every ready client | one chunked blob per op: a wall, poster or nail born (id, key, class, record, and a nail's suffix), its record changed (the record, whether the wall took damage since it loaded, and a nail's suffix), destroyed (id); the join sends the changed-record op after each `BuildingSnapshot` piece |
+| `BuildingSnapshot` | host to one client | the host's walls, nails, posters and rugs: one `piece` op each (element id, key, found-with key, class, where it stands), a `gone` op (key, where the copy stood) for a piece the joiner's save held that the host lost, and an `end` op last |
+| `BuildingState` | host to every ready client | one chunked blob per op: a wall, poster, rug or nail born (id, key, class, record, and a nail's suffix), its record changed (the record, whether the wall took damage since it loaded, and a nail's suffix), destroyed (id); the join sends the changed-record op after each `BuildingSnapshot` piece |
 | `ChatLine` | host to one client | the retained chat record, one line each |
 | `WorldSaved` | host to all | the host saved its world or tried to: saved, an event was running, or written with the event state unreadable ("may not have taken"); the host's count of its attempts this session |
 

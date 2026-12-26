@@ -5,7 +5,7 @@
 //   PropMirrors() -> MirrorManager<Prop>        chipPiles, trash, kerfur OFF-props, grabbables
 //   NpcMirrors()  -> MirrorManager<Npc>         kerfur NPC form, zombies, ariral, wisps, AI chars
 //   WaMirrors()   -> MirrorManager<WorldActor>  UFOs, ships, jellyfish (allowlisted event actors)
-//   BuildingMirrors() -> MirrorManager<Building>  nails, walls, unfinished walls, posters
+//   BuildingMirrors() -> MirrorManager<Building>  nails, walls, unfinished walls, posters, rugs
 //
 // (Player is NOT here -- it has its own coop::players::Registry. Kerfur is a host-only logical
 // id record with no manager; its rendered form is a Prop or Npc mirror above.)

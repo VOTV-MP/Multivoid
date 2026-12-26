@@ -25,7 +25,7 @@ void TakeAtCut(int peerSlot) {
     coop::dev::pile_orphan_drill::NoteCaptured(peerSlot);  // [dev] the host loses a pile and a clump after the cut (a latched bool read when off)
     coop::hook_retrieve::CaptureJoinHooks(peerSlot);  // the hooks that end from here are kept for the join's removes
     coop::dev::host_keep_drill::NoteCaptured(peerSlot);  // [dev] the host takes a hook down after the cut (a latched read when off)
-    coop::building_join::CaptureJoinPieces(peerSlot);  // the walls, nails and posters this blob holds, for the join's removes
+    coop::building_join::CaptureJoinPieces(peerSlot);  // the walls, nails, posters and rugs this blob holds, for the join's removes
     coop::dev::building_join_drill::NoteCaptured(peerSlot);  // [dev] the host loses a poster after the cut, on the rejoin (a latched bool read when off)
     coop::dev::building_state_drill::NoteCaptured(peerSlot);  // [dev] the host builds and damages a wall after the cut, on the rejoin (a latched read when off)
     coop::dev::craft_drill::NoteCaptured(peerSlot);  // [dev] the host crafts a second recipe after the cut, on the rejoin (a latched enum read when off)

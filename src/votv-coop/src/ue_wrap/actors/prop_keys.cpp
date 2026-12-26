@@ -42,11 +42,12 @@ inline void* ActorSaveCls() {
     return c;
 }
 
-// The four building-piece roots, each a one-name class_ready group made on the game thread at the first ask: a group's
+// The five building-piece roots, each a one-name class_ready group made on the game thread at the first ask: a group's
 // ready publishes the root and its gone withdraws it, so a root that is not loaded yet is published when it loads and a class
 // the index unlists, which may come back at the same address, is never read freed ("not a piece" until published again).
 // Another thread reads the published pointers only.
-constexpr const wchar_t* kPieceRootNames[] = {L"nail_C", L"customWall_C", L"customWall_unfinished_C", L"poster_C"};
+constexpr const wchar_t* kPieceRootNames[] = {L"nail_C", L"customWall_C", L"customWall_unfinished_C", L"poster_C",
+                                              L"rug_C"};
 constexpr int kPieceRootCount = static_cast<int>(sizeof(kPieceRootNames) / sizeof(kPieceRootNames[0]));
 std::atomic<void*> g_pieceRoot[kPieceRootCount];
 std::atomic<bool>  g_pieceKeyRead{true};

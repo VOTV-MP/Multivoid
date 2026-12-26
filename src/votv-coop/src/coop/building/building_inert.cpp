@@ -133,12 +133,8 @@ SG::Verdict OnFixPre(const SG::Call& c) {
     return SG::Verdict::Cancel;
 }
 
-R::ParamOffset g_actionOff{L"action"};
 SG::Verdict OnPosterActionPre(const SG::Call& c) {
-    const int32_t off = g_actionOff.Of(c.function);
-    if (off < 0 || !c.locals) return SG::Verdict::Run;
-    const uint8_t action = c.locals[off];
-    if (action != kActionTake && action != kActionPicker) return SG::Verdict::Run;
+    if (TakeOrPickerAction(c) == 0) return SG::Verdict::Run;
     return ActVerdict("poster_C::actionOptionIndex");
 }
 
@@ -236,6 +232,16 @@ namespace dev {
 uint32_t Cancelled(Act a) { return g_cancelled[static_cast<size_t>(a)]; }
 uint32_t HintRequested(Act a) { return g_requested[static_cast<size_t>(a)]; }
 }  // namespace dev
+
+uint8_t TakeOrPickerAction(const SG::Call& c) {
+    static R::ParamOffset sActionOff{L"action"};
+    const int32_t off = sActionOff.Of(c.function);
+    if (off < 0 || !c.locals) return 0;
+    const uint8_t action = c.locals[off];
+    return action == kActionTake || action == kActionPicker ? action : 0;
+}
+
+void AskHint(const char* row) { RequestHint(row, nullptr); }
 
 bool ClientMustCancel() {
     if (!coop::building_lifecycle::ActiveSession(coop::net::Role::Client)) return false;

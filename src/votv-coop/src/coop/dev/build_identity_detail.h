@@ -17,8 +17,8 @@ struct Piece {
     bool         persistent = false;
 };
 
-// Every live nail, wall, unfinished wall and poster of the current world: any instance of a class that walks to one
-// of the four roots, resolved here by name, so the walk does not stand on the test under judgement. Game thread.
+// Every live nail, wall, unfinished wall, poster and rug of the current world: any instance of a class that walks to one
+// of the five roots, resolved here by name, so the walk does not stand on the test under judgement. Game thread.
 void CollectPieces(std::vector<Piece>& out);
 
 // What the level-placed pieces came to: how many customWall_C and poster_C, and their census text, the tokens

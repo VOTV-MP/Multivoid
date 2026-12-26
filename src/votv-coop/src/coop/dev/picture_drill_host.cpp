@@ -116,8 +116,8 @@ std::vector<Spec> SpecsOf(Arm cur) {
     case Arm::Cross:
         return {{Arm::Frame, 0, L::PicsH}, {Arm::Frame, 1, L::PicsS}, {Arm::Frame, 2, L::PicsV}, {Arm::Frame, 3, L::PicsT},
                 {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}, {Arm::Flag, -1, L::Flags},
-                // The wall poster only: the wall rug (rug_c_C) is not in the building family (building_state.cpp:28-33), so a client may
-                // hold no copy of it at all; whether it should is a question for the lane, not for this arm.
+                // The wall poster only: a laid rug (rug_c_C) is a building piece like it, and its crossing is the building state
+                // drill's rug arm, not this one's.
                 {Arm::Poster, -1, L::Posters, true}};
     case Arm::Join: return {{Arm::Frame, 0, L::PicsH}, {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}};
     // forged: the far frame the request names and a second one painted with picture 1, so the picture the request asks for is a real

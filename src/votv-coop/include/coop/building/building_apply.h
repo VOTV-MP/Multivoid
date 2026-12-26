@@ -1,4 +1,4 @@
-// coop/building/building_apply.h -- a client builds and updates its copies of the host's walls, posters and nails.
+// coop/building/building_apply.h -- a client builds and updates its copies of the host's walls, posters, rugs and nails.
 //
 // An op of the host's (building_state: birth, state, destroy) names a piece by its element id. A piece with a bound copy
 // takes its record at once through the actor's own loadData, resolved up the class chain (a wet wall, a radioactive wall

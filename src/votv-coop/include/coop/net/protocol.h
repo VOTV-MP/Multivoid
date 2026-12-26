@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 408;
+inline constexpr uint16_t kProtocolVersion = 409;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1670,8 +1670,8 @@ enum class ReliableKind : uint16_t {
     // sound is a one-shot. SoundAtPayload.
     SoundAt = 282,
 
-    // Host to one joining client, at its connect replay (coop/building/building_snapshot): the walls, nails and
-    // posters the host holds, each named by its save key, and the pieces its save held that the host has lost
+    // Host to one joining client, at its connect replay (coop/building/building_snapshot): the walls, nails, posters and
+    // rugs the host holds, each named by its save key, and the pieces its save held that the host has lost
     // since. op 0 piece: one the host holds now, with its element id, the key it carries, the key it was found with
     // (the same unless the host made it unique) and its class; the joiner binds its own copy of it to that id. op 1
     // gone: the joiner's save held a piece under this key that the host no longer holds; the joiner destroys its
@@ -1680,7 +1680,7 @@ enum class ReliableKind : uint16_t {
     BuildingSnapshot = 300,
 
     // Host to every ready client (and to a joiner behind its join gate), as chunked blobs (coop/net/blob_chunks), one
-    // op per blob (coop/building/building_state): a wall, poster or nail is born (op 1: its element id, key, class and
+    // op per blob (coop/building/building_state): a wall, poster, rug or nail is born (op 1: its element id, key, class and
     // record, the record carrying the transform), its record changes (op 2, the record again), or it is destroyed
     // (op 3); a join sends op 2 after each piece of BuildingSnapshot, which carries the identity; ops 4 and 5 are dev
     // marks the building state drill sends and a peer accepts only while that drill is on. A birth and a state carry
@@ -4212,7 +4212,7 @@ static_assert(sizeof(BuildingSnapshotPayload) <= 256 - 20 - 8,
               "BuildingSnapshotPayload must fit in one reliable datagram");
 
 // BuildingState: the op byte at the head of each blob (the layout of every op is in coop/building/building_state.h).
-inline constexpr uint8_t kBuildingStateBirth    = 1;  // a wall, poster or nail is born: identity and record
+inline constexpr uint8_t kBuildingStateBirth    = 1;  // a wall, poster, rug or nail is born: identity and record
 inline constexpr uint8_t kBuildingStateState    = 2;  // its record changed, or the join's copy of it
 inline constexpr uint8_t kBuildingStateDestroy  = 3;  // it ended
 inline constexpr uint8_t kBuildingStateMark     = 4;  // [dev] the building state drill's expected state

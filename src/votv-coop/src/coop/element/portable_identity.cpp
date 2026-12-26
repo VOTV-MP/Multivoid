@@ -72,7 +72,7 @@ std::wstring PortableIdentity(void* actor) {
                 // Two different things land here and the log must not hide either: an actor whose
                 // Key really is None, and an actor of a class `ue_wrap::prop::GetInteractableKey`
                 // cannot read AT ALL. That reader covers the Aprop_C lineage, trashBitsPile,
-                // chipPile/clump and the four building pieces (nail, walls, poster: the one
+                // chipPile/clump and the five building pieces (nail, walls, poster, rug: the one
                 // actor_save lineage it reads), and returns FName{0,0} for everything else, which
                 // `ToString` renders as the string "None", byte identical to a genuinely keyless
                 // actor (prop.cpp:250-266); `AtriggerBase_C` is outside it. The other actor_save
