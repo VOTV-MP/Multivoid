@@ -4,8 +4,8 @@
 // walker moves the copy follows it (the drive stream), within kFollowTolCm. (3) is absent, see the .h. (4) A client's gaze: the
 // client is walker B's target, its camera on the copy stops the host's walker, and when it looks away the walker moves again within
 // the Blueprint's own timer_saw bound plus a margin, the host's view turned away throughout (its own look holds the walker too).
-// Then steps_b: (6) B's hit lands on the client, (5) the client leaves, (7) it comes back and is told B's state, (8) the ticker's
-// statue route crosses.
+// Then (9, coop/dev/mannequin_walker_viewers) any player's gaze stops B: an observer's, then the host's. Then steps_b: (6) B's
+// hit lands on the client, (5) the client leaves, (7) it comes back and is told B's state, (8) the ticker's statue route crosses.
 // THE TWO WALKERS. A walker KEEPS its target until it is lost (coop/creatures/walker_target.h), so the first player in range is the
 // one taken. Walker A: the client waits at the KPP gate, out of its range, the host walks in, and the host's arrival opens the window
 // while the walker is still far. Walker B is born while the host stands at the KPP gate, out of every spawn point's range, and the
@@ -22,12 +22,14 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/walker_brain.h"
+#include "coop/creatures/walker_gaze.h"
 #include "coop/creatures/walker_state_client.h"
 #include "coop/creatures/walker_target.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/mannequin_drill.h"
 #include "coop/dev/mannequin_walker_geometry.h"
 #include "coop/dev/mannequin_walker_steps_b.h"
+#include "coop/dev/mannequin_walker_viewers.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/net_pump.h"
@@ -435,6 +437,9 @@ bool HostPhaseB(void* a, void*& b, std::string& keyB, int& clientFails) {
     OnGameThread([&] { AC::Destroy(a); });
     const FVector kpp{P::name::kKPPSpawnX, P::name::kKPPSpawnY, P::name::kKPPSpawnZ};
     if (!WalkTo(kpp, kKppReachCm, "the host back to the KPP gate")) return Invalid("the host's walk back to the KPP gate did not arrive");
+    // The observer joins beside the host wherever the host stands, the bed anchor included: it goes to the KPP gate too before B is
+    // born, so it is never in B's range (viewers::RunObserver).
+    if (!PS::Await("gaze_observer_ready", 240)) return false;
     float hostCm = 0.f;
     if (!SpawnOne(b, keyB, hostCm)) return false;
     if (hostCm <= kRangeCm + kOutOfRangeMarginCm)
@@ -501,7 +506,9 @@ bool HostPhaseB(void* a, void*& b, std::string& keyB, int& clientFails) {
     char what[200];
     std::snprintf(what, sizeof(what), "the host's walker moves again within %d s of its target looking away", kReleaseBoundS);
     if (!Check(goes, "4", what)) return Fail("4", what);
-    return steps_b::HostB(b, keyB, clientFails);
+    // Step 9 is staged only now: the client stops at its first sight of the copy, which can be at the edge of the walker's range,
+    // and a host placed beside it while B is frozen there is taken as B's target. Released, B walks toward the client first.
+    return viewers::Host(b, keyB) && steps_b::HostB(b, keyB, clientFails);
 }
 
 // ---- the client ----
@@ -639,6 +646,7 @@ bool ClientBody() {
     }
     PS::Mark("client_close");
     if (!PS::Await("aim", 240)) return false;
+    OnGameThread([] { coop::walker_gaze::ArmNoLevelRed(); });   // the no_level red counts from this sight on
     // The bed anchor can stand inside the house, and a copy behind a wall is not rendered: the client closes in until it is seen.
     float cm = -1.f;
     bool  lastSeen = false;
@@ -664,7 +672,7 @@ bool ClientBody() {
     }, false);
     if (!away) return Invalid("walker B's copy stayed in this client's view when turned away");
     PS::Mark("away");
-    return steps_b::ClientB(keyB);
+    return viewers::Client(keyB) && steps_b::ClientB(keyB);
 }
 
 // The client's first life ends in steps_b::ClientB, which leaves the session for the rig's rejoin (the rig kills this process); the
@@ -692,14 +700,15 @@ void RunHost() {
 bool Armed() {
     static const bool armed = Is("walker") || Is("no_row") || Is("no_brain_gate") || Is("no_drive_claim") ||
                               Is("no_gaze_route") || Is("no_level") || Is("no_loss") || Is("no_delivery") ||
-                              Is("no_join_state");
+                              Is("no_join_state") || Is("no_other_viewer");
     return armed;
 }
 
 DWORD WINAPI Thread(LPVOID /*arg*/) {
-    // The drill is the host's and slot 1's. A third peer (mp.py --observer, there so that slot 1's leave is not the session's
-    // last and the host runs the slot's own leave) takes no part: it would join after the marks it needs and say INVALID, or
-    // write a client's marks (measured: a third peer did write them). It knows its slot only once joined, so it waits for that before peer_signal.
+    // Slot 1 is the hunted client, which leaves and rejoins; slot 2 is step 9's observer (mp.py --observer, there too so that
+    // slot 1's leave is not the session's last and the host runs the slot's own leave). Any other client takes no part: it would
+    // write a client's marks. A client knows its slot only once joined, so it waits for that before peer_signal.
+    bool observer = false;
     if (harness::autotest::IsClientRole()) {
         uint8_t slot = coop::players::kPeerIdUnknown;
         for (int i = 0; i < kSlotBoundS * 10; ++i) {
@@ -707,14 +716,16 @@ DWORD WINAPI Thread(LPVOID /*arg*/) {
             if (slot != coop::players::kPeerIdUnknown) break;
             ::Sleep(100);
         }
-        if (slot != kClientSlot) {
-            UE_LOGI("mannequin-drill: this client is slot %d, not the drill's slot %d -- it takes no part", static_cast<int>(slot),
-                    static_cast<int>(kClientSlot));
+        observer = slot == kObserverSlot;
+        if (slot != kClientSlot && !observer) {
+            UE_LOGI("mannequin-drill: this client is slot %d, neither the drill's slot %d nor %d -- it takes no part",
+                    static_cast<int>(slot), static_cast<int>(kClientSlot), static_cast<int>(kObserverSlot));
             return 0;
         }
     }
     if (!PS::Begin(kTag)) return 0;
     if (!harness::autotest::IsClientRole()) RunHost();
+    else if (observer) viewers::RunObserver();
     else if (steps_b::IsRejoinedLife()) steps_b::RunRejoin();
     else RunClient();
     return 0;

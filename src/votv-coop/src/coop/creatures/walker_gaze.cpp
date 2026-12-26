@@ -44,6 +44,7 @@ Watched               g_rows[kRows];
 size_t                g_count = 0;
 bool                  g_fullSaid = false;
 bool                  g_installAsked = false;  // the subscription is asked for once: a full table stays full, said once
+bool                  g_noLevelArmed = false;  // [dev] ArmNoLevelRed
 coop::net::Session*   g_session = nullptr;
 ue_wrap::CachedObjRef g_controller;  // player 0's controller, held across frames
 
@@ -91,10 +92,11 @@ bool Send(const coop::net::WireKey& key, bool seen) {
     return true;
 }
 
-// The mannequin drill's red: a "seen" is never taken back, so the host keeps it and the drill's release step must FAIL.
+// The mannequin drill's red: once armed, a "seen" is never taken back, so the host keeps it and the drill's release step must
+// FAIL.
 bool RedNoLevel() {
     static const bool s_red = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_level";
-    return s_red;
+    return s_red && g_noLevelArmed;
 }
 
 // A row's end: a "seen" the host holds is taken back first.
@@ -185,7 +187,10 @@ void Tick() {
     }
 }
 
+void ArmNoLevelRed() { g_noLevelArmed = true; }
+
 void OnDisconnect() {
+    g_noLevelArmed = false;
     for (Watched& r : g_rows) r = Watched{};
     g_count = 0;
     g_fullSaid = false;

@@ -110,7 +110,8 @@ bool HostHit(void* b) {
 }
 
 bool ClientHit(const std::string& keyB) {
-    if (!PS::Await("hit_go", 120)) return false;
+    // This client is done with step 9 while the host still has its later legs, two walks among them, before the hit.
+    if (!PS::Await("hit_go", 2 * kWalkWaitS + 120)) return false;
     // The view stays away from the copy and the client stands: the walker walks to it, and its hit is the event waited on.
     const uint32_t before = coop::player_hit::AppliedWalkerCount();
     uint32_t hits = before;

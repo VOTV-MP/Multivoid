@@ -1,8 +1,8 @@
 // coop/dev/mannequin_walker_steps_b.h -- [dev] the walker drill's second increment: steps 6, 5 and 7 (numbered as in mannequin_walker_drill.h; step 3 is absent).
 //
-// The drill (coop/dev/mannequin_walker_drill) runs steps 1, 2 and 4 on walker A and walker B; these continue it, in the order they
-// run (there is no step 3: see mannequin_walker_drill.h):
-//   6 HIT   (walker B, the client its target, after step 4's release) the host angers B with its own fireDamage (only an angry walker
+// The drill (coop/dev/mannequin_walker_drill) runs steps 1, 2 and 4 on walker A and walker B, then step 9
+// (coop/dev/mannequin_walker_viewers); these continue it, in the order they run (there is no step 3: see mannequin_walker_drill.h):
+//   6 HIT   (walker B, the client its target, after step 9) the host angers B with its own fireDamage (only an angry walker
 //           hits); the client keeps its view away and stands, B reaches it and hits, and the client counts a walker hit delivered to
 //           it and a fall of its health, then leaves at once. Red: no_delivery.
 //   5 LOSS  (B alive and still hunting the client, or INVALID) the client leaves the session (network first, as a quit does) and prints

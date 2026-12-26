@@ -27,6 +27,10 @@ void Install(coop::net::Session& session);
 // that changed. Returns on one comparison while there is no copy. Game thread.
 void Tick();
 
+// [dev] The mannequin drill's no_level red holds back this client's taking back of a "seen" from this call on, so that only the
+// drill's step 4 sight is kept (an earlier sight on the way in would freeze the walker before the step). Game thread.
+void ArmNoLevelRed();
+
 // The session ended: nothing is held and nothing is sent. Game thread.
 void OnDisconnect();
 

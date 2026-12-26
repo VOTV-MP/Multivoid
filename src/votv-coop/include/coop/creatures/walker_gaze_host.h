@@ -48,6 +48,9 @@ void Install(coop::net::Session& session);
 // kWalkerGazeReachCm of the walker. A bit ends with its walker and at the slot's leave.
 void OnSeen(const coop::net::WalkerSeenPayload& p, uint8_t senderSlot);
 
+// [dev], for the walker drill: the stored word of `slot` for `walker`, false for a walker with no entry. Game thread.
+bool SeenBy(void* walker, uint8_t slot);
+
 // A peer left: its bit is cleared in every entry, so the slot's next player starts unseen. Game thread.
 void OnPeerLeft(uint8_t slot);
 

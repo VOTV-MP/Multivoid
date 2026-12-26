@@ -21,9 +21,10 @@
 
 namespace coop::dev::mannequin_walker_drill {
 
-// The drill's name on its `rig: VERDICT` line, and the client's slot on the host.
+// The drill's name on its `rig: VERDICT` line, the client's slot on the host, and the observer's (step 9).
 inline constexpr const char* kTag = "mannequin";
 inline constexpr uint8_t     kClientSlot = 1;
+inline constexpr uint8_t     kObserverSlot = 2;
 
 // The other peer's puppet, from its ready edge to a pose.
 inline constexpr int kPuppetBoundS = 60;

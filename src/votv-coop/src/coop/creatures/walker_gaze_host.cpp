@@ -144,12 +144,16 @@ bool Locate(void* actor, ue_wrap::FVector& out) {
 // Whether a guest's look holds the walker of `e` at this read: some slot says "seen", its player lives and its body stands within
 // reach of the walker.
 bool SeenByAGuest(const Entry& e) {
+    // The mannequin drill's red: only the hunted player's look counts, so the drill's observer cannot stop the walker.
+    static const bool s_redTargetOnly =
+        coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_other_viewer";
     if (e.seen.None()) return false;
     ue_wrap::FVector to{};
     if (!Locate(e.actor, to)) return false;
     for (int s = 0; s < PL::kMaxPeers; ++s) {
         if (!e.seen.Has(s)) continue;
         const uint8_t slot = static_cast<uint8_t>(s);
+        if (s_redTargetOnly && slot != WT::TargetOf(e.actor)) continue;
         if (PL::Registry::Get().LifeOf(slot) != PL::PuppetLife::Alive) continue;
         ue_wrap::FVector from{};
         void* const      body = WT::ClientBody(slot);
@@ -358,6 +362,11 @@ void OnSeen(const coop::net::WalkerSeenPayload& p, uint8_t senderSlot) {
     else e->seen.Clear(senderSlot);
     LogLevel(senderSlot, p.seen != 0, p.key);
     Rearm();
+}
+
+bool SeenBy(void* walker, uint8_t slot) {
+    const Entry* e = Find(walker);
+    return e && e->seen.Has(slot);
 }
 
 void OnPeerLeft(uint8_t slot) {
