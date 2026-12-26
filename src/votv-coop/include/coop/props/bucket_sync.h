@@ -97,7 +97,8 @@ namespace dev {   // called only from src/coop/dev/ and the red sites; compiled 
 //   Exact     the host sends rows for the plain bucket class alone (bucket_sync)
 //   Alc       a client copy's deleteAlc is not refused (bucket_pin)
 //   Judge     a family's own check on the host is skipped (prop_act_bucket*)
-enum class Red : uint8_t { Off, Apply, Pin, Tick, Ctick, Gate, Snapshot, Exact, Alc, Judge };
+//   Fill      water a client's carried bucket takes is not asked of the host (bucket_sync)
+enum class Red : uint8_t { Off, Apply, Pin, Tick, Ctick, Gate, Snapshot, Exact, Alc, Judge, Fill };
 Red RedOf();
 
 // The seq the host's last MarkDirty of the element's row will carry (0 for none), the seq of the last row applied to the client's

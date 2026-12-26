@@ -701,7 +701,7 @@ void FillAnswered(uint32_t eid, float level) {
 }  // namespace
 
 bool NoteLocalFill(void* copy) {
-    if (!detail::IsClient() || !copy) return false;
+    if (!detail::IsClient() || !copy || dev::RedOf() == dev::Red::Fill) return false;
     const uint32_t eid = detail::EidOf(copy);
     if (!eid) return false;
     const N::BucketRow* const row = detail::HostRow(eid);
@@ -959,6 +959,7 @@ Red RedOf() {
         if (v == "exact") return Red::Exact;
         if (v == "alc") return Red::Alc;
         if (v == "judge") return Red::Judge;
+        if (v == "fill") return Red::Fill;
         return Red::Off;
     }();
     return red;
