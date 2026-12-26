@@ -198,7 +198,11 @@ void JudgeDenial(const std::string& arm) {
 void RunHost() {
     if (!disc_drill::HostWorldUp()) return;
     // The fixture: the row the module writes starts empty, as on a fresh save, and the group can pay.
-    OnGameThread([] { UP::WriteLevel(kTriangleIndex, 0); ue_wrap::economy::WritePoints(kBalance); });
+    OnGameThread([] {
+        UP::WriteLevel(kTriangleIndex, 0);
+        int32_t points = 0;   // through the game's own body, which the balance lane watches
+        if (ue_wrap::economy::ReadPoints(&points)) ue_wrap::economy::AddPoints(kBalance - points);
+    });
     if (!PS::WaitFor("the fixture written", 15, [] { return Points() == kBalance && Level(kTriangleIndex) == 0; })) return;
     if (!Await("client_ready", 480)) return;
     Mark("host_ready");

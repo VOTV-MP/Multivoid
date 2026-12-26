@@ -374,7 +374,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::copy_lock::OnDisconnect();
     coop::prop_park::OnDisconnect();  // after both receivers gave their props back: the holds a park still has
     coop::rider_hold::OnDisconnect();  // last: any movement still held ticks again
-    coop::balance_sync::OnDisconnect();  // reset the balance broadcast dedup
+    coop::balance_sync::OnDisconnect();  // drop what the balance lane owes
     coop::spill_sync::OnDisconnect(edge);
     coop::ground_hose_sync::OnDisconnect();
     // Last, after every element drain: the client's transfer state, its received identity map (whose binds resolve

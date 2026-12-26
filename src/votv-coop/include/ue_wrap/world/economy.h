@@ -18,10 +18,9 @@ namespace ue_wrap::economy {
 // own addPoints is a forwarder into it, which is what AddPoints() below dispatches. (The one
 // writer that bypasses it is saveSlot::reset_points, which zeroes the balance outright.)
 //
-// No hook can observe an earning as it happens: every blueprint call site of lib_C::addPoints
-// dispatches EX_LocalVirtualFunction, below ProcessEvent. That is what rules out INTERCEPTING
-// an earning -- vetoing or rewriting it at the moment it is credited -- so the shared balance
-// is kept host-authoritative by polling and mirroring instead, in coop/balance_sync.
+// Every blueprint call site of lib_C::addPoints dispatches EX_LocalVirtualFunction, below
+// ProcessEvent, so a ProcessEvent hook never sees an earning; the script gate does. The shared
+// balance is host-authoritative and mirrored in coop/balance_sync, which watches the body there.
 
 // The live UsaveSlot_C* (gamemode.saveSlot), or nullptr while unresolvable.
 // Exposed for sibling ue_wrap accessors of OTHER saveSlot fields (daily_task) so the

@@ -8,7 +8,7 @@
 // and how many creatures guests hold (DecidePointAsk), the target against the session, and an event against OpenToPlayers
 // (only a Safe event outside the story is a player's). The host's own act (slot 0) is judged only for shape. Nothing is
 // sent here; the writes ride the existing lanes (the prop lane expresses a spawned prop, the creature lane a creature, the
-// balance poll mirrors a credit, the event watch broadcasts a fire). Game thread, on the host or in a solo game.
+// balance lane mirrors a credit, the event watch broadcasts a fire). Game thread, on the host or in a solo game.
 
 #pragma once
 

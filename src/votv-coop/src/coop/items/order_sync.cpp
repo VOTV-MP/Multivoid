@@ -247,9 +247,9 @@ void Refuse(net::Session* s, uint8_t slot, uint32_t orderId, net::OrderRefusedRe
     p.orderId = orderId;
     p.reason  = static_cast<uint8_t>(reason);
     s->SendReliableToSlot(slot, net::ReliableKind::OrderRefused, &p, sizeof(p));
-    // The refusal moved NOTHING on the host, so the change-polled BalanceSync broadcast can never
-    // fire -- and the client already debited itself through an EX_LocalVirtualFunction we cannot
-    // suppress. Its balance is corrected by saying so directly.
+    // The refusal moved NOTHING on the host, so no BalanceSync broadcast can fire -- and the client
+    // already debited itself through an EX_LocalVirtualFunction we cannot suppress. Its balance is
+    // corrected by saying so directly.
     coop::balance_sync::SendCurrentToSlot(static_cast<int>(slot));
 }
 
@@ -314,8 +314,8 @@ bool ResolveOne(net::Session* s, uint8_t slot, Pending& pe) {
     }
     // Charge AFTER the goods are confirmed queued, and synchronously: a debit posted to a later frame would
     // let a second order in this same drain pass price against a balance that has not moved yet.
-    // The host's next balance poll broadcasts the new value to everyone, so no direct send is needed
-    // on the success path.
+    // This AddPoints is what the balance lane watches, so it tells everyone the new value and no direct
+    // send is needed on the success path.
     if (!E::AddPoints(-static_cast<int32_t>(total)))
         UE_LOGE("order_sync: order committed but AddPoints(%lld) FAILED -- the group got goods it "
                 "was not charged for", static_cast<long long>(-total));

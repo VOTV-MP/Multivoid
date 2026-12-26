@@ -1,11 +1,11 @@
 // coop/world/balance_sync.h -- shared host-authoritative credit balance (saveSlot.Points).
 //
-// The HOST owns the canonical balance. It POLLS Points each game-thread tick -- catching every
-// writer: shop orders, signal-disk sells, task rewards, the host's cheat points -- and broadcasts
-// BalanceSync on CHANGE, and to a joining client on its connect edge, so every peer MIRRORS the
-// host's balance. The CLIENT writes the host's absolute value directly, with no AddPoints
-// side-effects -- the MTA server-economy shape. SetSession, Tick and the connect edge run on the
-// net-pump game thread, and a received value is stashed for Tick to write.
+// The HOST owns the canonical balance. It watches lib_C::addPoints at the script gate -- the one
+// writer in a world: shop orders, signal-disk sells, task rewards, the host's cheat points -- and
+// broadcasts BalanceSync once that body has run or a world has begun with a save's points, and to
+// a joining client on its connect edge, so every peer MIRRORS the host's balance. The CLIENT writes the host's absolute value directly, with
+// no AddPoints side-effects -- the MTA server-economy shape. SetSession, Tick and the connect edge
+// run on the net-pump game thread, and a received value is stashed for Tick to write.
 //
 // THE WIRE IS ONE-WAY, HOST TO CLIENT. A client-to-host BalanceDelta request lane once existed and
 // the host applied it through AddPoints with NO value bound, so any peer could set the shared
@@ -24,15 +24,15 @@ namespace coop::balance_sync {
 
 void SetSession(coop::net::Session* session);
 
-// Per-tick (net_pump game thread): on the HOST, poll Points + broadcast BalanceSync on
-// change, retrying if no peer accepts the send; on a CLIENT, retry applying the latest
-// pending host balance until the saveSlot resolves (a connect-edge sync can arrive before
-// the gamemode loads). No-op when not connected.
+// Per-tick (net_pump game thread): on the HOST, broadcast BalanceSync if the balance is owed
+// (above), retrying if no peer accepts it; on a CLIENT, retry applying the latest pending host
+// balance until the saveSlot resolves (a connect-edge sync can arrive before the gamemode loads).
+// No-op when not connected.
 void Tick();
 
-// HOST: send the current balance to ONE slot, right now. Two callers, one reason -- the
-// change-polled broadcast in Tick() fires only when the host's Points MOVES, so anything that needs
-// a specific peer to converge while the value is STATIC has to say so directly:
+// HOST: send the current balance to ONE slot, right now. Two callers, one reason -- the broadcast in
+// Tick() fires only when the host's balance is owed (above), so anything that needs a specific peer to
+// converge while the value is STATIC has to say so directly:
 //   * the connect edge, since a joiner's balance would otherwise stay wrong until the host next
 //     spent or earned something;
 //   * an order REFUSAL, because the host's balance does not move when it refuses, yet the client
@@ -49,7 +49,7 @@ void SendCurrentToSlot(int slot);
 // the value, and Tick retries the write until the saveSlot resolves.
 void ApplyFromHost(int32_t total);
 
-// Reset the broadcast dedup on session teardown (so a reconnect re-broadcasts).
+// Drop what is owed on session teardown (a joiner is told by its connect edge).
 void OnDisconnect();
 
 }  // namespace coop::balance_sync

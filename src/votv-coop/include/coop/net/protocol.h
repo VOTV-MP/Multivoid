@@ -233,8 +233,8 @@ enum class ReliableKind : uint16_t {
     // PlayerHitPayload.
     PlayerHit = 20,
 
-    // Host to all: the shared balance, absolute. The host polls its own points and sends on change
-    // and on a connect edge; a client writes the value directly. BalancePayload. Value 24 was the
+    // Host to all: the shared balance, absolute. The host sends when its addPoints has run,
+    // when its world begins and on a connect edge; a client writes the value directly. BalancePayload. Value 24 was the
     // client-to-host delta and stays retired: no client authors the economy.
     BalanceSync = 23,
 
@@ -868,7 +868,7 @@ enum class ReliableKind : uint16_t {
     // panel does not own is refused with the host's balance and levels sent back to the sender.
     // Nothing about a purchase is taken from the sender. A sender's presses run no faster than a
     // bounded rate from a bounded queue. The host charges and writes, then republishes
-    // UpgradeLevels; the money moves on the balance lane that already polls it.
+    // UpgradeLevels; the money moves on the balance lane, which watches the charge.
     // Late join: nothing to replay, since a purchase the host has not run changed nothing.
     // UpgradeIntentPayload.
     UpgradeIntent = 147,

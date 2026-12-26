@@ -12,8 +12,9 @@ drone described in [devices.md](devices.md).
 
 ### The balance
 
-The host owns the balance. It polls the points field every tick, which catches every writer, and
-broadcasts the absolute value on change and to a joiner; a client writes the host's value directly.
+The host owns the balance. It watches the game's `addPoints` body at the script gate, the one writer
+in a world, and broadcasts the absolute value once that body has run, when its world begins
+and to a joiner; a client writes the host's value directly.
 If no peer accepts a broadcast into its stream or backlog, the next tick retries the current value.
 The wire is one-way. A client-to-host balance delta once existed with no bound, so any peer could
 set the group's money to anything; it was retired whole rather than clamped

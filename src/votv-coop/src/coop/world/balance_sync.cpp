@@ -4,8 +4,11 @@
 
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "ue_wrap/world/economy.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/economy.h"
 
 #include <atomic>
 #include <cstdint>
@@ -14,13 +17,33 @@ namespace coop::balance_sync {
 namespace {
 
 namespace E  = ue_wrap::economy;
+namespace sg = ue_wrap::script_gate;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// Host broadcast dedup -- game-thread only (Tick host branch). Sentinel via a separate
-// flag so any int32 Points value (including 0 / negative) is a legitimate balance.
-bool    g_haveSent = false;
-int32_t g_lastSent = 0;
+// lib_C::addPoints is the only writer of saveSlot.points in a world, and writes it inside its own body;
+// saveSlot::reset_points runs in the menu's reset window alone.
+constexpr int kPointsTag = 0x42414C4E;  // 'BALN'
+UE_FACT_FN(kRowAddPoints, "balance_sync", L"lib_C", L"addPoints", Declared);
+bool g_watched = false;
+bool g_watchRefusedSaid = false;
+bool g_listening = false;
+
+bool g_due = false;  // game thread: the host's balance may have moved and no peer has been told
+
+void OnPointsPost(const sg::Call&) { g_due = true; }
+
+// A world begun with a save brings the save's points, which no addPoints wrote.
+void OnGameplayWorld() noexcept { g_due = true; }
+
+void Watch() {
+    if (!g_listening) g_listening = ue_wrap::world_identity::AddGameplayListener(&OnGameplayWorld);
+    if (g_watched) return;
+    g_watched = sg::WatchName(kRowAddPoints, kPointsTag, nullptr, &OnPointsPost);
+    if (g_watched || g_watchRefusedSaid) return;
+    g_watchRefusedSaid = true;
+    UE_LOGE("balance_sync: the watch on lib_C::addPoints was refused -- this host tells nobody its balance");
+}
 
 // Client mirror: the latest host balance to apply, RETRIED each tick until the saveSlot
 // resolves -- a connect-edge BalanceSync can arrive before the client's gamemode/saveSlot
@@ -34,21 +57,21 @@ std::atomic<bool>    g_havePending{false};
 
 void SetSession(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    Watch();
 }
 
 void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected()) return;
     if (s->role() == coop::net::Role::Host) {
-        // HOST: poll the canonical balance; broadcast on change (dedup).
+        // HOST: tell the balance once addPoints has run or a world has begun.
+        if (!g_due) return;
         int32_t points = 0;
-        if (!E::ReadPoints(&points)) return;  // not resolved yet (booting / at menu)
-        if (g_haveSent && points == g_lastSent) return;  // unchanged -> no broadcast
+        if (!E::ReadPoints(&points)) return;  // not resolved yet (booting / at menu): stays due
         coop::net::BalancePayload p{points};
-        // Keep retrying if no peer accepted the broadcast into its stream or backlog.
+        // Stays due while no peer accepted the broadcast into its stream or backlog.
         if (!s->SendReliable(coop::net::ReliableKind::BalanceSync, &p, sizeof(p))) return;
-        g_haveSent = true;
-        g_lastSent = points;
+        g_due = false;
         UE_LOGI("balance_sync: host Points -> %d, broadcast BalanceSync to all", points);
     } else {
         // CLIENT: retry the latest pending mirror until WritePoints succeeds (the
@@ -72,7 +95,8 @@ void SendCurrentToSlot(int slot) {
     if (!s || s->role() != coop::net::Role::Host) return;
     int32_t points = 0;
     if (!E::ReadPoints(&points)) {
-        UE_LOGW("balance_sync: direct send to slot %d -- Points not resolved yet (no replay)", slot);
+        UE_LOGW("balance_sync: direct send to slot %d -- Points not resolved yet", slot);
+        g_due = true;  // Tick tells every peer once they read
         return;
     }
     coop::net::BalancePayload p{points};
@@ -89,8 +113,7 @@ void ApplyFromHost(int32_t total) {
 }
 
 void OnDisconnect() {
-    g_haveSent = false;
-    g_lastSent = 0;
+    g_due = false;
     g_havePending.store(false, std::memory_order_release);
 }
 
