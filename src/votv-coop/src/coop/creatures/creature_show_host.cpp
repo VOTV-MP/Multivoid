@@ -454,7 +454,8 @@ void OnCall(int verb, void* context, void* caller, const uint8_t* parms) {
         std::memcpy(act.turn, &turn, sizeof(act.turn));
         std::memcpy(act.scale, &scale, sizeof(act.scale));
     } else if (verb == kPlayFlat) {
-        if (!PlaysOnce(act.asset)) return;
+        const B::Family* const family = B::ParkedFamilyOf(R::ClassOf(creature));
+        if (!family || !family->flatForAll || !PlaysOnce(act.asset)) return;
         act.op = N::kCreatureShowSoundFlat;
         act.volume = H::ReadParam<float>(parms, at[kVolume], 1.f);
         act.pitch = H::ReadParam<float>(parms, at[kPitch], 1.f);

@@ -83,6 +83,10 @@ struct Family {
     // The class's graph turns its mesh apart from the actor, so the host streams the mesh's world yaw and the copy's
     // mesh takes it (kEntityPoseBitHasBodyYaw); an element of the class keeps this word from its bind.
     bool           meshTurns = false;
+    // The class's sound with no place (PlaySound2D) is heard by everyone, so the host sends it. False elsewhere: in the
+    // other parked classes that sound belongs to the one player touched (eyer's bite, krampus's stab, the slap of the
+    // antibreather and the follower, a wisp's teleport and pain), and sent, every guest would hear another's hurt.
+    bool           flatForAll = false;
 };
 
 // What the refused BeginPlay would have shown, set up on the mirror `actor` by its family's row, in its order: the

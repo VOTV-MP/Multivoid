@@ -259,9 +259,10 @@ constexpr int32_t kArirGunStealer[] = {
     1262, 1290, 1318, 1346, 1374,
 };
 
-// The living Erie (its evil and good forms have no graph of their own). stealTimeline's update alone: it sets the
-// animation's `carrying` and moves the stolen thing to the hand, on the copy's own timeline that `isCarrying` starts.
-// Everything else it does is the host's: the walking, the emotes, the splat, the stealing, its death.
+// The living Erie. Its evil and good forms have a small graph each (begin play calls the parent's; a one-second timer
+// writes `rep`, which only refused entries read). stealTimeline's update alone runs on a copy: it sets the animation's
+// `carrying` and moves the stolen thing to the hand, on the copy's own timeline that `isCarrying` starts. Everything
+// else it does is the host's: the walking, the emotes, the splat, the stealing, its death.
 constexpr int32_t kErie[] = {23212};
 
 // The entries a lane replays on a mirror with a ScopedEntryPass, each in the graph of its row. geomOcta_C
@@ -459,7 +460,7 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), nullptr, 0, &SetUpFossilhound,
      false, nullptr, false, kHoundLooks, std::size(kHoundLooks), kHoundMesh, ue_wrap::fossilhound::kAnimClass, true},
     {P::name::NpcClass_ErieLive, &kRowErie, kErie, std::size(kErie), nullptr, 0, &SetUpErie, false, nullptr, false,
-     kErieLooks, std::size(kErieLooks), {}, kErieAnimClass, true},
+     kErieLooks, std::size(kErieLooks), {}, kErieAnimClass, true, true},
     {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), kGeomOctaReplayed,
      std::size(kGeomOctaReplayed), nullptr, true, nullptr, true},
     {P::name::NpcClass_WispW, &kRowWispW, kWispW, std::size(kWispW), kWispWReplayed, std::size(kWispWReplayed), nullptr,
