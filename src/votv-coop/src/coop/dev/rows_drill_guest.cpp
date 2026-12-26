@@ -344,10 +344,17 @@ std::string Run(int n, const std::string& text) {
     if (!followed.empty()) return followed;
     const std::string thieving = ThiefGuest(n, verb, args);
     if (!thieving.empty()) return thieving;
+    const std::string hunted = FurHuntGuest(n, verb, args);
+    if (!hunted.empty()) return hunted;
+    const std::string graved = FurGraveGuest(n, verb, args);
+    if (!graved.empty()) return graved;
     return "INVALID no such command: " + text;
 }
 
-bool Joined() { return ST::GuestReady() && coop::npc_adoption::GhostSweepDone(); }
+bool Joined() {
+    FurGraveNoteLoad();
+    return ST::GuestReady() && coop::npc_adoption::GhostSweepDone();
+}
 
 // What a joiner must have of the four creatures that stood before it joined: empty once all of it holds.
 std::string Missing() {

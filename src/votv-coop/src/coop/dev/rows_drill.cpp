@@ -1,7 +1,9 @@
 // coop/dev/rows_drill.cpp -- see coop/dev/rows_drill.h. The thread and the role; the host's steps are
 // rows_drill_host.cpp's, the guest's and the third peer's rows_drill_guest.cpp's, the follower step's two halves
 // rows_drill_rob.cpp's and rows_drill_follow.cpp's, the gun-thief step's rows_drill_gunthief.cpp's and
-// rows_drill_gunthief_guest.cpp's, what they share rows_drill_reads.cpp's.
+// rows_drill_gunthief_guest.cpp's, the murder kerfur's hunt rows_drill_fur_hunt.cpp's and
+// rows_drill_fur_hunt_guest.cpp's, its grave's rows_drill_fur_grave.cpp's and rows_drill_fur_grave_guest.cpp's (what
+// the kerfur's steps share is rows_drill_fur.cpp's), what they all share rows_drill_reads.cpp's.
 
 #include "coop/dev/rows_drill.h"
 

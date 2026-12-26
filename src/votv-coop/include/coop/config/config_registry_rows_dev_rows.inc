@@ -10,8 +10,14 @@ CFG_STRING(rows_drill, "rows_drill", "dev", "", "VOTVCOOP_ROWS_DRILL", false,
     "with --rejoin --rejoin-marker 'rows: the follower stands for the rejoin'; "
     "join is the joiner's arm, three players: it needs --clients 2 --rejoin "
     "--rejoin-role client2 --rejoin-marker 'rows: the join arm stands'. gunthief, not part of on, judges the Ariral "
-    "that steals the gun; rows_drill_gunthief names how far it goes. The host says "
-    "`rig: VERDICT rows PASS|FAIL|INVALID`. Read by coop/dev/rows_drill.h.")
+    "that steals the gun; rows_drill_gunthief names how far it goes. furhunt, not part of on, judges the murder "
+    "kerfur dug out of its grave beside one guest: one brain, its hits, its hunt, the guest's axe, its shapes and "
+    "spike, its event, and the guest who leaves and joins again (--rejoin --rejoin-marker 'rows: the murder kerfur "
+    "stands for the rejoin'). furalone, not part of on, is its arm with no guest, one peer. furgrave, "
+    "furgravejoin and furgravelost, not part of on, judge the kerfur's grave: the guest's copy, its shovel and rake, "
+    "asks no client sends and the dug-through grave's end; the joiner's step; and a grave that ends while a guest "
+    "loads (the last two need --rejoin --rejoin-marker 'rows: the murder kerfur's grave stands for the rejoin'). The "
+    "host says `rig: VERDICT rows PASS|FAIL|INVALID`. Read by coop/dev/rows_drill.h.")
 CFG_ENUM(rows_drill_gunthief, "rows_drill_gunthief", "dev", "all", "own|take|hand|follow|slap|all|keep|held|alone",
     "VOTVCOOP_ROWS_DRILL_GUNTHIEF",
     "The last part of the rows drill's gunthief step to run (HOST): own (the guest's game bears no thief of its own), "

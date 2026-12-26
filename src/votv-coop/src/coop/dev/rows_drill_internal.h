@@ -145,4 +145,16 @@ std::string ThiefGuest(int n, const std::string& verb, std::istringstream& args)
 bool GunThiefHost();   // the host's step, off the game thread
 bool GunThiefAlone();  // the config names its arm with no guest
 
+// ---- the murder kerfur's steps (rows_drill_fur_*.cpp) ----
+
+bool FurHuntHost();   // the host's hunt, off the game thread
+bool FurAloneHost();  // the arm with no guest
+// The guest's turn of the hunt, command `n`: its answer, or empty when `verb` is not one of its.
+std::string FurHuntGuest(int n, const std::string& verb, std::istringstream& args);
+bool FurGraveHost();      // the grave dug by both
+bool FurGraveJoinHost();  // the grave a joiner is sent
+bool FurGraveLostHost();  // the grave that ends while a joiner loads
+std::string FurGraveGuest(int n, const std::string& verb, std::istringstream& args);
+void FurGraveNoteLoad();  // the guest, while it joins: the graves its world holds. Game thread
+
 }  // namespace coop::dev::rows_drill::detail

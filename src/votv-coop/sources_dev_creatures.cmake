@@ -55,6 +55,11 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/rows_drill_gunthief_guest.cpp
     src/coop/dev/rows_drill_gunthief_places.cpp
     src/coop/dev/rows_drill_host.cpp
+    src/coop/dev/rows_drill_fur.cpp
+    src/coop/dev/rows_drill_fur_hunt.cpp
+    src/coop/dev/rows_drill_fur_hunt_guest.cpp
+    src/coop/dev/rows_drill_fur_grave.cpp
+    src/coop/dev/rows_drill_fur_grave_guest.cpp
     src/coop/dev/rows_drill_reads.cpp
     src/coop/dev/rows_drill_rob.cpp
     src/coop/dev/end_drill.cpp
