@@ -152,8 +152,8 @@ bool Playback::SlotGain(int slot, bool positional, float& gain) const {
         const float dx = ch.posX.load(std::memory_order_relaxed) - listenerX_.load(std::memory_order_relaxed);
         const float dy = ch.posY.load(std::memory_order_relaxed) - listenerY_.load(std::memory_order_relaxed);
         const float dz = ch.posZ.load(std::memory_order_relaxed) - listenerZ_.load(std::memory_order_relaxed);
-        g = DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), distanceCm_.load(std::memory_order_relaxed),
-                         ch.whispering.load(std::memory_order_relaxed)) *
+        g = DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), dz, distanceCm_.load(std::memory_order_relaxed),
+                         ch.whispering.load(std::memory_order_relaxed), Walls()) *
             WallGain(ch.obstruction.load(std::memory_order_relaxed));
     }
     gain = g * masterVolume_.load(std::memory_order_relaxed) * ch.volume.load(std::memory_order_relaxed);
@@ -413,6 +413,7 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
     const float master = masterVolume_.load(std::memory_order_relaxed);
     // The session's range (0 = unlimited), read once per block; never resolved here.
     const float range = distanceCm_.load(std::memory_order_relaxed);
+    const bool walls = Walls();
 
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
         Channel& ch = channels_[slot];
@@ -439,7 +440,7 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
             const float dz = ch.posZ.load(std::memory_order_relaxed) - lz;
             const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
             const float obstruction = ch.obstruction.load(std::memory_order_relaxed);
-            const float g = DistanceGain(dist, range, ch.whispering.load(std::memory_order_relaxed)) * WallGain(obstruction);
+            const float g = DistanceGain(dist, dz, range, ch.whispering.load(std::memory_order_relaxed), walls) * WallGain(obstruction);
             PanGains(dx, dy, dz, yawRad, gainL, gainR);
             gainL *= g;
             gainR *= g;

@@ -126,8 +126,8 @@ engine, with our distance gain as the component's volume. The game's video camer
 master mix, so with this on it records other players' voices `[?]`. Off, a playback callback of
 ours mixes the slots to the output device chosen in Settings > Multiplayer: Voice chat, with the same distance gain
 and a stereo pan of its own; the camera does not hear that. Both ways use one gain function
-(`coop/voice/voice_gain`): full loudness within 1.5 metres, then a fall that is steep near and slow far, down to nothing at the range.
-Within the same 1.5 metres the side a voice comes from fades out. Whispering halves the radius. The listener is the camera, where the engine
+(`coop/voice/voice_gain`): linear distance attenuation and a vertical fade; with the walls rule on the fade by height is left out.
+Within 1.5 metres the side a voice comes from fades out. Whispering halves the radius. The listener is the camera, where the engine
 hears the game's sounds from, and the speaker is the puppet's head; both are read at every tick a voice is heard. The voice range is the host's
 setting (`voice.distance_cm`, in centimetres: `/set` or Settings > Multiplayer: Voice chat,
 or the host's multivoid.ini); 0 is unlimited,

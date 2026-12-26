@@ -79,6 +79,8 @@ bool  HeardOnRadio(int slot);
 bool  TalkKeyHeldWithoutMicrophone();
 // The applied voice range (cm; 0 = unlimited): the session's, not a Resolve.
 float RangeCm();
+// voice.walls as applied: the session's, not a Resolve.
+bool  Walls();
 // voice.through_game as applied: voices play through the game's sound.
 bool  ThroughGame();
 

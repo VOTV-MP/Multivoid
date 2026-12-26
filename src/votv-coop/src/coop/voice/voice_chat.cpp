@@ -55,7 +55,6 @@ bool g_started = false;  // devices opened this session
 // frequent line in a client log.
 bool g_installed = false;
 bool g_loopback = false;
-bool g_walls = true;       // voice.walls, as its row last said
 uint32_t g_sendSeq = 0;
 
 // Display-only per-slot wire state (VoiceState).
@@ -152,7 +151,7 @@ void StartDevices() {
     cc.gainDb = CFG::ResolveFloat(coop::config_registry::rows::voice_mic_gain_db);
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
     cc.noiseSuppression = CFG::ResolveFlag(coop::config_registry::rows::voice_noise_suppression);
-    g_walls = CFG::ResolveFlag(coop::config_registry::rows::voice_walls);
+    g_playback.SetWalls(CFG::ResolveFlag(coop::config_registry::rows::voice_walls));
     cc.testTone = CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone);
     cc.toneHz = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_hz));
     cc.toneOnMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_on_ms));
@@ -233,7 +232,7 @@ void PlaceVoices(const bool (&speaks)[coop::net::kMaxPeers], uint8_t localSlot) 
     g_playback.SetListener(ear.X, ear.Y, ear.Z, yaw);
     if (g_loopback && localSlot != coop::players::kPeerIdUnknown) g_playback.SetSpeaker(localSlot, ear.X, ear.Y, ear.Z, true);
 
-    const bool walls = g_walls;
+    const bool walls = g_playback.Walls();
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
         if (!heard[slot]) continue;
         coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(slot));
@@ -250,7 +249,7 @@ void PlaceVoices(const bool (&speaks)[coop::net::kMaxPeers], uint8_t localSlot) 
         const float range = g_playback.DistanceCm();
         // No wall is asked about for a voice that has no distance either (an unlimited range, the radio) or is out of reach.
         if (!walls || !coop::voice::HasReach(range, whispering) || g_playback.IsOnRadio(slot) ||
-            coop::voice::DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), range, whispering) <= 0.f) {
+            coop::voice::DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), dz, range, whispering, walls) <= 0.f) {
             g_playback.SetObstruction(slot, 0.f);
             coop::voice::walls::Reset(slot);
             continue;
@@ -310,7 +309,8 @@ void OnVoiceRangeRowChanged() {
     const float cm = CFG::ResolveFloat(coop::config_registry::rows::voice_distance_cm);
     g_playback.SetDistanceCm(cm);
     if (cm > 0.0f)
-        UE_LOGI("voice_chat: range %.0f cm", cm);
+        UE_LOGI("voice_chat: range %.0f cm (vertical fade %.0f cm)", cm,
+                cm * coop::voice::kVerticalFadeRatio);
     else
         UE_LOGI("voice_chat: range unlimited (whisper %.0f cm)",
                 coop::voice::DefaultRangeCm() * 0.5f);
@@ -322,8 +322,9 @@ void OnVoiceNoiseRowChanged() {
 
 // Walls muffle voices: the host's in a session, like the range.
 void OnVoiceWallsRowChanged() {
-    g_walls = CFG::ResolveFlag(coop::config_registry::rows::voice_walls);
-    UE_LOGI("voice_chat: walls %s voices", g_walls ? "muffle" : "do not muffle");
+    const bool walls = CFG::ResolveFlag(coop::config_registry::rows::voice_walls);
+    g_playback.SetWalls(walls);
+    UE_LOGI("voice_chat: walls %s voices", walls ? "muffle" : "do not muffle");
 }
 
 // The server rule voice.radio_reach_all, applied at both ends this process has: its capture stops marking, and a host's relay
@@ -581,6 +582,7 @@ bool TalkKeyHeldWithoutMicrophone() {
     return g_started && !g_captureOk && !g_capture.ActivationMode() && g_capture.TalkKeyHeld();
 }
 float RangeCm() { return g_playback.DistanceCm(); }
+bool Walls() { return g_playback.Walls(); }
 bool ThroughGame() { return g_playback.ThroughGame(); }
 bool Muted() { return g_capture.Muted(); }
 void SetMuted(bool m) { g_capture.SetMuted(m); }

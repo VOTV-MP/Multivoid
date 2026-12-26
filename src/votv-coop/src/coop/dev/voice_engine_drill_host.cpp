@@ -78,7 +78,7 @@ struct State {
     Plan plan;
     double range = 0;
     std::vector<double> baselineReads, refReads, farReads;
-    double baseline = 0, ref = 0, refDist = 0;
+    double baseline = 0, ref = 0, refDist = 0, refDz = 0;
     uint32_t spurtId = 0, retSpurt = 0, engineOpened = 0;
     bool prevOpen = false, adopted = false, talkingSeen = false;
     double closedAtMs = 0, clockMs = 0;
@@ -106,11 +106,11 @@ double ThresholdNear() {
 double SilentBelow() { return (std::max)(kThresholdFactor * g.baseline, kSilentShare * g.ref); }
 
 // The host-to-speaker distance and the speaker's height over the host; false when a location did not read.
-bool Distance(void* player, void* emitter, double& dist) {
+bool Distance(void* player, void* emitter, double& dist, double& dz) {
     ue_wrap::FVector a{}, b{};
     if (!E::TryGetActorLocation(player, a) || !E::TryGetActorLocation(emitter, b)) return false;
     const double dx = b.X - a.X, dy = b.Y - a.Y;
-    const double dz = static_cast<double>(b.Z) - a.Z;
+    dz = static_cast<double>(b.Z) - a.Z;
     dist = std::sqrt(dx * dx + dy * dy + dz * dz);
     return true;
 }
@@ -203,8 +203,8 @@ void HostTick(coop::net::Session& session) {
     float magnitude = 0.f;
     const bool have = E::ReadMasterMagnitude(player, ToneHz(), magnitude);
     const double m = magnitude, readAt = NowMs();
-    double dist = 0;
-    if (!Distance(player, emitter, dist)) return;
+    double dist = 0, dz = 0;
+    if (!Distance(player, emitter, dist, dz)) return;
 
     switch (g.phase) {
     case Phase::Wait:
@@ -280,6 +280,7 @@ void HostTick(coop::net::Session& session) {
         }
         g.ref = Median(g.refReads);
         g.refDist = dist;
+        g.refDz = dz;
         if (g.ref <= (std::max)(kThresholdFactor * g.baseline, kThresholdFloor)) {
             if (nearArm) Fail("the speaker in range reads %.3g with %llu frames appended, not over 4x the baseline %.3g", g.ref,
                               static_cast<unsigned long long>(st.spurtFrames), g.baseline);
@@ -388,8 +389,9 @@ void HostTick(coop::net::Session& session) {
         Go(Phase::RetIn, now);
         return;
     case Phase::RetIn: {
-        const double gRef = coop::voice::DistanceGain(static_cast<float>(g.refDist), static_cast<float>(g.range), false);
-        const double gNow = coop::voice::DistanceGain(static_cast<float>(dist), static_cast<float>(g.range), false);
+        const bool walls = VC::Walls();
+        const double gRef = coop::voice::DistanceGain(static_cast<float>(g.refDist), static_cast<float>(g.refDz), static_cast<float>(g.range), false, walls);
+        const double gNow = coop::voice::DistanceGain(static_cast<float>(dist), static_cast<float>(dz), static_cast<float>(g.range), false, walls);
         if (gRef <= 0.0) {
             Invalid("our gain at the reference distance %.0f cm is zero", g.refDist);
             return;

@@ -10,7 +10,6 @@ namespace {
 
 constexpr float kPi = 3.14159265358979f;
 constexpr float kRateHz = 48000.0f;
-constexpr float kRolloff = 0.35f;       // of the inverse-distance law: the open air's own (1) leaves too little past a few metres
 constexpr float kFarEarShare = 0.35f;   // what the far ear keeps of a voice straight to one side
 constexpr float kOpenHz = 18000.0f;     // a cutoff here takes nothing a voice has
 constexpr float kOneWallHz = 900.0f;
@@ -28,18 +27,14 @@ float Along(float obstruction, float clear, float one, float many) {
 
 }  // namespace
 
-float DistanceGain(float dist, float rangeCm, bool whispering) {
+float DistanceGain(float dist, float dz, float rangeCm, bool whispering, bool walls) {
     if (!HasReach(rangeCm, whispering)) return 1.0f;
     const float base = rangeCm > 0.0f ? rangeCm : DefaultRangeCm();
-    const float reach = whispering ? base * 0.5f : base;
-    if (!(dist < reach)) return 0.0f;
-    // A range so short that the near field would fill it keeps the near field to a quarter of it.
-    const float nearCm = std::min(kNearFieldCm, reach * 0.25f);
-    if (dist <= nearCm) return 1.0f;
-    const float past = dist - nearCm;
-    const float x = past / (reach - nearCm);
-    const float window = 1.0f - x * x;
-    return nearCm / (nearCm + kRolloff * past) * window * window;
+    const float maxDist = whispering ? base * 0.5f : base;
+    const float att = std::clamp(1.0f - dist / maxDist, 0.0f, 1.0f);
+    if (walls) return att;
+    const float vfade = std::max(0.0f, 1.0f - std::fabs(dz) / (base * kVerticalFadeRatio));
+    return att * vfade;
 }
 
 void PanGains(float dx, float dy, float dz, float yawRad, float& left, float& right) {

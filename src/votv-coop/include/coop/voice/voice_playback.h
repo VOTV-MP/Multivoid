@@ -6,8 +6,9 @@
 // the decoder, dupes dropped, ~100 ms of prebuffer (5 frames) before a ring channel plays again after silence, the distance gain of
 // voice_gain.h with its pan and walls, talking = decoded <250 ms.
 // Threading: OnFrame, TickDecode, SetListener, SetSpeaker, SlotGain and SetThroughGame are GAME THREAD; the miniaudio callback touches
-// only the PCM rings (SPSC), the position atomics, the range atomic (distanceCm_) and the row's default (DefaultRangeCm(), a constant
-// read), and makes no engine access. No allocation after Start beyond the lazily created per-slot opus decoders.
+// only the PCM rings (SPSC), the position atomics, the range and walls atomics (distanceCm_, walls_) and the row's default
+// (DefaultRangeCm(), a constant read), and makes no engine access. No allocation after Start beyond the lazily created per-slot
+// opus decoders.
 
 #pragma once
 
@@ -94,6 +95,9 @@ public:
     // the row's subscriber; the mixer thread reads it.
     void SetDistanceCm(float cm) { distanceCm_.store(cm, std::memory_order_relaxed); }
     float DistanceCm() const { return distanceCm_.load(std::memory_order_relaxed); }
+    // Whether walls muffle voices: the session's voice.walls, applied live by the row's subscriber; the mixer thread reads it.
+    void SetWalls(bool on) { walls_.store(on, std::memory_order_relaxed); }
+    bool Walls() const { return walls_.load(std::memory_order_relaxed); }
     void SetSlotVolume(int slot, float v);
     float SlotVolume(int slot) const;
 
@@ -152,6 +156,7 @@ private:
     std::atomic<float> listenerX_{0}, listenerY_{0}, listenerZ_{0}, listenerYaw_{0};
     std::atomic<float> masterVolume_{1.0f};
     std::atomic<float> distanceCm_{4800.0f};
+    std::atomic<bool> walls_{true};
     int jitterThreshold_ = 3;
     int prebufferFrames_ = 5;
 
