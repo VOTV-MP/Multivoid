@@ -2,6 +2,9 @@
 
 #include "coop/interactables/sat_console_table.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+
 #include <cwctype>
 
 namespace coop::sat_console_table {
@@ -23,14 +26,25 @@ const wchar_t* const kHostCommands[] = {
 // The debug rows that rest on the shared world: the events' list and their scrape, the two deletes,
 // the drone sack's respawn, the moon, the reputation, the game rules, and the two flags a lightning
 // strike's world effects read, ligh_env (its environment damage) and ligh_exp (its explosion, which
-// pushes, burns and damages). The others -- help, the meta log, the strike's flash, light and particles
-// on this machine, the PC screen on the viewport, the damage notifications -- are the typist's.
+// pushes, burns and damages).
 const wchar_t* const kHostDebugRows[] = {
     L"events", L"del.wg", L"del.murderfur", L"scrape", L"moonphase", L"moontype", L"rep", L"rules",
     L"respawn_sack", L"ligh_env", L"ligh_exp",
 };
 
-// The commands among those that spawn on every call; the others that spawn stop at one live (a dingus,
+// The commands whose effect or answer is the typist's machine's: its compass, its log and its scrolling, its desk's radar and
+// sounds.
+const wchar_t* const kOwnCommands[] = {
+    L"sv.target", L"scr", L"rd.filter", L"snd.toggle", L"clr", L"pos.target", L"rd.clearTrack",
+};
+
+// The debug rows that are the typist's: the meta log and its file, the strike's flash, light and particles on its screen,
+// the PC screen on the viewport, the damage notifications.
+const wchar_t* const kOwnDebugRows[] = {
+    L"metalog_exp", L"metalog_out", L"ligh_flash", L"ligh_light", L"ligh_particle", L"enable_pc_ui", L"dmg_notif",
+};
+
+// The commands of kHostCommands that spawn on every call; the others that spawn stop at one live (a dingus,
 // the llama's soul, the madness) or need something to spawn from (the ejected disc).
 const wchar_t* const kSpawnEveryCall[] = {L"sauce.get", L"gooseworx.rufus", L"gooseworx.thiccfus"};
 
@@ -57,14 +71,23 @@ void Split(const std::wstring& line, std::wstring& command, std::wstring& arg) {
     arg = space == std::wstring::npos ? line : line.substr(space + 1);
 }
 
+// [dev] The print drill's red: a line that only prints runs where it was typed, as before.
+bool PrintsHere() {
+    static const bool s_red = coop::config::ResolveFlag(coop::config_registry::rows::sat_print_off);
+    return s_red;
+}
+
 }  // namespace
 
 Runs Classify(const std::wstring& line) {
     std::wstring command, arg;
     Split(line, command, arg);
     if (Listed(command, kHostCommands)) return Runs::OnHost;
-    if (EqualsNoCase(command, L"debug") && Listed(arg, kHostDebugRows)) return Runs::OnHost;
-    return Runs::Here;
+    const bool debug = EqualsNoCase(command, L"debug");
+    if (debug && Listed(arg, kHostDebugRows)) return Runs::OnHost;
+    if (Listed(command, kOwnCommands) || (debug && Listed(arg, kOwnDebugRows))) return Runs::Here;
+    // What is left only prints: `debug help`, a joke's answer, the "err" of a line no command names. Its console prints it.
+    return PrintsHere() ? Runs::Here : Runs::OnHost;
 }
 
 bool SpawnsEveryCall(const std::wstring& line) {

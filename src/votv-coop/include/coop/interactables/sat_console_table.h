@@ -1,7 +1,8 @@
 // coop/interactables/sat_console_table.h -- which machine runs a line typed at the SAT console.
 // A command whose effect or answer rests on the shared world runs on the host; one whose effect is
 // the typist's own -- its compass, its terminal, its desk's presentation, its machine -- runs where it
-// was typed, as does an unknown command's "err". The line is split as enterCommand splits it: the
+// was typed. A line that only prints (`debug help`, a joke, the "err" of an unknown command) runs on the
+// host too, on its console's terminal, so everyone at that console reads it. The line is split as enterCommand splits it: the
 // command is everything before the first space (the whole line when there is none, or when the
 // space leads), a `debug` row is named by the rest, and every name compares without case, as the
 // game's switches do. Both ends read the same table: the typist to decide what it sends, the host to

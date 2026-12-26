@@ -52,6 +52,7 @@
 #include "coop/dev/notebook_drill.h"  // [dev] a notebook's page is written at one peer's editor and read on the others
 #include "coop/dev/camera_state_drill.h"  // [dev] a security camera's two bits are the host's: the camera drill's acceptance arms
 #include "coop/dev/sat_console_drill.h"  // [dev] a client's SAT console commands run on the host
+#include "coop/dev/sat_print_drill.h"  // [dev] what a SAT console prints is read by everyone at it
 #include "coop/dev/calib_drill.h"  // [dev] a dish's precision is the host's; a player's verb reaches it
 #include "coop/dev/desk_crossing_drill.h"  // [dev] the desk's detection needle crosses on the host alone
 #include "coop/dev/desk_ping_drill.h"      // [dev] a client's ping is rolled on the host
@@ -275,6 +276,7 @@ void EndSession() {
     coop::dev::sleepingbag_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::notebook_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::camera_state_drill::OnDisconnect();  // [dev] a rejoin's client reads the camera again
+    coop::dev::sat_print_drill::OnDisconnect();  // [dev] a rejoin's peers run the drill again
     coop::dev::sat_console_drill::OnDisconnect();  // [dev] the steps and the host's counts belong to one session
     coop::dev::calib_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::drive_drill::OnDisconnect();  // [dev] the same for the drive drill

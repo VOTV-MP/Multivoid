@@ -311,7 +311,8 @@ The game gives a machine one SAT console terminal, the widget every SAT console 
 shows; a panel points it at its dish, or at ROOT, and records itself as the panel last used. In coop
 each console is its own terminal. A line typed at a console whose command rests on the shared world
 -- a dish's calibration, a floppy's export or eject, a gift box, a server's or a tower's state, the
-debug and joke commands that spawn or destroy things -- is refused where it was typed, the host's
+debug and joke commands that spawn or destroy things -- or that only prints, as `debug help` and the
+"err" of a line no command names do, is refused where it was typed, the host's
 own player included, and run on the host with the terminal's context: its dish or ROOT, its name,
 and the panel last used, which names the console. The host keeps a terminal of the game's own class
 for each console, never shown, and runs every line typed at that console there, so a command happens
@@ -338,8 +339,8 @@ A line runs only once its console's terminal is idle and set to the dish, name a
 carried; a busy console answers it busy, and a dish or a named panel the host cannot resolve, or an
 init that fails, answers it err rather than running it against another context. A line is never
 re-run on its own, since a command such as an eject has an effect in the world. A line whose effect
-is the typist's own -- its compass, its terminal, the desk's radar filter and sounds on its machine
--- runs where it was typed, and shows on that typist's screen alone
+is the typist's own -- its compass, its log's clearing and scrolling, the desk's radar filter and
+sounds on its machine -- runs where it was typed, and shows on that typist's screen alone
 (`coop/interactables/sat_console_sync`, the command table in `coop/interactables/sat_console_table`).
 
 ### Upgrades
