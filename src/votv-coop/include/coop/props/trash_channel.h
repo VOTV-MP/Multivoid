@@ -153,10 +153,15 @@ bool IsCarrying(coop::element::ElementId E);
 // reads the pile once the pile is placed, and is dropped if the pile is gone by then.
 bool HasPendingSettle(coop::element::ElementId E);
 
+// Cache the session and subscribe to Prop elements' ends of play: a carried clump destroyed mid-carry
+// closes its carry, with a destroy to the peers unless the destroy seam already told them. Idempotent.
+// Game thread.
+void Install(coop::net::Session* session);
+
 // Host, per gameplay tick: expire birth certificates, count down the land settles and commit a
-// settled land, and terminate any carry the normal path would leave open -- a clump destroyed
-// mid-carry closes with a destroy, one left lying un-held closes silently and stays
-// world-tracked. `localHeldActor` excludes the local player's own held clump from that rest test.
+// settled land, and close any carry the normal path would leave open on a clump left lying un-held: it
+// closes silently and stays world-tracked. `localHeldActor` excludes the local player's own held clump
+// from that rest test.
 void TickCarry(coop::net::Session& s, void* localHeldActor);
 
 // Drop E's latch and settle: its entity is gone, so the latch can never close on a land.

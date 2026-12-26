@@ -9,7 +9,9 @@
 
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/element/registry.h"    // EidForActor (birth prune) + Get(eid) (carry termination)
+#include "coop/element/death_seam.h"  // a carried clump's end of play
+#include "coop/element/mirror_managers.h"  // PropMirrors: whether an ended clump's element is still registered
+#include "coop/element/registry.h"    // EidForActor (birth prune) + Get(eid) (the ended and resting clumps)
 #include "coop/player/puppet_carry_drive.h"  // OnTakenOver: a taker ends a client's carry drive
 #include "coop/props/pile_look.h"
 #include "coop/props/remote_prop.h"   // RegisterPropMirror (the single rebind entry point)
@@ -19,6 +21,7 @@
 #include "ue_wrap/core/reflection.h"  // ClassNameOf / InternalIndexOf / IsLiveByIndex
 #include "ue_wrap/core/types.h"       // FVector / FRotator / NormalizeAxis
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -28,6 +31,9 @@ namespace coop::trash_channel {
 namespace {
 
 namespace R = ue_wrap::reflection;
+
+// The session the end-of-play handler sends through: cached by Install, it lives for the process.
+std::atomic<coop::net::Session*> g_session{nullptr};
 
 // The per-eid sync-time context. The host is the authority (the bump writes it through the
 // convert); a client is a pure mirror (the inbound adopt writes it). Both game thread only,
@@ -70,10 +76,10 @@ std::unordered_map<void*, ClumpBirth> g_clumpBirths;
 constexpr uint32_t kClumpBirthTtlTicks = 60;  // ~1s; the grab's clump enters the hand within a few frames
 
 // The carry latch and the land settle, host side; see trash_channel.h for the model. Presence
-// in the map is carrying; the dead and rest tick counts drive the guaranteed-termination pass.
+// in the map is carrying; the rest tick count drives the guaranteed-termination pass, and a
+// clump's end of play closes its lane (OnPropEnd).
 struct CarryLane {
     uint32_t lastTick  = 0;  // last activity (diagnostic)
-    int      deadTicks = 0;  // consecutive ticks the Registry actor for this eid read dead
     int      restTicks = 0;  // ticks the clump lay free (un-held) below the rest speed, counted in steps of 3
     bool     isClump   = false;  // the lane's actor was a garbage clump when the lane opened
     bool     bornRow   = false;  // opened by a birth or census row (OpenPushedCarry's why is not "push")
@@ -204,7 +210,47 @@ void OpenCarry(coop::net::Session& s, coop::element::ElementId E, void* actor, c
     UE_LOGI("[TRASH-CH] HOST carry OPEN eid=%u -- churn re-pile/re-grab suppressed until the land", eid);
 }
 
+// A Prop element's end of play, handed out by the death seam's drain: a carried clump that ended with no
+// land -- consumed, or destroyed with no re-pile rebind -- closes its carry here. A settle in flight owns
+// its own closure (the commit in TickCarry). The drain comes after the frame's spawns, so a re-pile or a
+// re-grab has already moved the element onto its new actor.
+void OnPropEnd(const coop::element::death_seam::Death& death) {
+    const uint32_t eid = static_cast<uint32_t>(death.eid);
+    const auto it = g_carry.find(eid);
+    if (it == g_carry.end()) return;   // nearly every prop has none
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
+    if (g_settle.find(eid) != g_settle.end()) return;
+    coop::element::Element* e = coop::element::Registry::Get().Get(death.eid);
+    void* const now = LiveActorOf(death.eid);
+    if (now && (now != death.actor || e->GetInternalIdx() != death.actorIndex)) return;   // the entity lives on
+    // With the element gone, the destroy seam has already told every peer.
+    const bool tell = s->connected() && coop::element::PropMirrors().Get(death.eid) != nullptr;
+    const bool bornRow = it->second.bornRow;
+    g_carry.erase(it);   // no settle to drop with it: this is ForgetEid's whole work here
+    ClearHeldBy(eid);
+    if (tell) {
+        coop::net::PropDestroyPayload dp{};
+        dp.key.len   = 0;
+        dp.elementId = eid;
+        s->SendPropDestroy(dp);
+    }
+    // A birth or census row's clump the game consumes is a normal end; a carried one dying unexpectedly is not.
+    const char* const told = tell ? "PropDestroy(eid) sent" : "no PropDestroy from the channel";
+    if (bornRow)
+        UE_LOGI("[TRASH-CH] HOST carry eid=%u born clump ENDED with no re-pile -- lane CLOSED, %s", eid, told);
+    else
+        UE_LOGW("[TRASH-CH] HOST carry eid=%u actor ENDED with no re-pile -- lane CLOSED, %s", eid, told);
+}
+
 }  // namespace
+
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    static bool s_endsHeard = false;
+    if (!s_endsHeard)
+        s_endsHeard = coop::element::death_seam::Subscribe(coop::element::ElementType::Prop, &OnPropEnd);
+}
 
 void OnHostConvert(coop::net::Session& s, coop::element::ElementId E, uint8_t kind, void* newActor,
                    const ue_wrap::FVector& loc, const ue_wrap::FRotator& rot, uint8_t chipType,
@@ -316,8 +362,8 @@ void NoteClumpBorn(void* clump, coop::element::ElementId E, uint8_t chipType) {
     // the destroy seam treated the morph-husk death as element death (the keyed-prop unmark took
     // the row into the deleter, flushed after the held-edge rebind, so the row was gone), and a
     // destroy broadcast raced ahead of the to-clump: the client's mirror died, the carry lane
-    // dead-closed, and the host's kinematic clump froze mid-air. The re-pile direction already
-    // migrates at its thunk; this makes the grab symmetric.
+    // closed as for a dead clump, and the host's kinematic clump froze mid-air. The re-pile
+    // direction already migrates at its thunk; this makes the grab symmetric.
     RebindE(E, clump);
     UE_LOGI("[PILE] HOST clump BORN %p from pile eid=%u variant=%u (BeginDeferred thunk -- the "
             "deterministic grab certificate; identity MIGRATED to the clump at birth; held-edge "
@@ -514,43 +560,19 @@ void TickCarry(coop::net::Session& s, void* localHeldActor) {
     // holder's hand empty; ground within about 41 degrees of level; the body hit not simulating --
     // so a thrown clump whose thrower's hand is busy at the land, or one whose roll ends before it
     // arms or with no such hit after, lies as a clump for good and no to-pile ever closes the lane.
-    // A settle in flight owns its own closure (the commit above), so those are skipped.
-    constexpr int   kDeadCloseTicks = 30;   // ~0.5s grace: a morph rebinds the row the SAME tick
+    // A clump that ends is OnPropEnd's. A settle in flight owns its own closure (the commit above), so
+    // those are skipped.
     constexpr int   kRestCloseTicks = 45;   // ~0.75s of stillness = the clump has landed for good
     constexpr float kRestSpeedSq    = 25.f; // (5 cm/s)^2
     for (auto it = g_carry.begin(); it != g_carry.end(); ) {
         const uint32_t eid = it->first;
         CarryLane& lane = it->second;
-        if (g_settle.find(eid) != g_settle.end()) { lane.deadTicks = lane.restTicks = 0; ++it; continue; }
+        if (g_settle.find(eid) != g_settle.end()) { lane.restTicks = 0; ++it; continue; }
         coop::element::Element* e = coop::element::Registry::Get().Get(
             static_cast<coop::element::ElementId>(eid));
         void* a = e ? e->GetActor() : nullptr;
-        const bool live = a && R::IsLiveByIndex(a, e->GetInternalIdx());
-        if (!live) {
-            lane.restTicks = 0;
-            if (++lane.deadTicks >= kDeadCloseTicks) {
-                // The clump was consumed, destroyed with no re-pile rebind. Close the lane and
-                // broadcast a destroy for the eid so every peer drains its row: positive evidence,
-                // never a silent wedge.
-                // A birth or census row's clump the game consumes is a normal end; a carried one dying unexpectedly is not.
-                if (lane.bornRow)
-                    UE_LOGI("[TRASH-CH] HOST carry eid=%u born clump DIED with no re-pile -- lane CLOSED + "
-                            "PropDestroy(eid) broadcast (consumed clump; peers drain the row)", eid);
-                else
-                    UE_LOGW("[TRASH-CH] HOST carry eid=%u actor DIED with no re-pile -- lane CLOSED + "
-                            "PropDestroy(eid) broadcast (consumed clump; peers drain the row)", eid);
-                coop::net::PropDestroyPayload dp{};
-                dp.key.len   = 0;
-                dp.elementId = eid;
-                s.SendPropDestroy(dp);
-                ClearHeldBy(eid);
-                it = g_carry.erase(it);
-                continue;
-            }
-            ++it;
-            continue;
-        }
-        lane.deadTicks = 0;
+        // Nothing is read off an actor that is not live; its end of play closes the lane.
+        if (!a || !R::IsLiveByIndex(a, e->GetInternalIdx())) { lane.restTicks = 0; ++it; continue; }
         // Rest detection: only a clump lying free counts, not the local player's held clump (a
         // still hold has no velocity) and not a puppet-held one. A hold ends at the let-go, so a
         // thrown clump is free here from the throw on.

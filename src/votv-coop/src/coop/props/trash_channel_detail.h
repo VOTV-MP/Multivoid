@@ -21,8 +21,8 @@ namespace coop::trash_channel {
 // Is `eid` currently held by ANY peer's puppet (a client-initiated grab)?
 bool HeldByAny(uint32_t eid);
 
-// Drop `eid`'s HELD_BY record if present (land commit / dead-close / rest-close
-// end the hold; the eid becomes re-grabbable). Idempotent.
+// Drop `eid`'s HELD_BY record if present (a land commit, or a carry closed by its clump's end
+// ends the hold; the eid becomes re-grabbable). Idempotent.
 void ClearHeldBy(uint32_t eid);
 
 // The host's hand or a broom took `eid` out of a client's carry: drop the hold and tell that

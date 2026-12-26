@@ -428,7 +428,7 @@ void OnHolderGone(coop::net::Session& s, coop::element::ElementId E) {
         LetGo(eid, puppet, ca);
     } else {
         // No clump to let go of. The lane stays: a settle in flight commits the land, and a clump
-        // that died with none is the carry termination's to report.
+        // that died with none is reported by its end of play (trash_channel's OnPropEnd).
         g_heldBy.erase(held);
     }
 }

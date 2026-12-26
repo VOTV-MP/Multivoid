@@ -316,6 +316,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
 void Install(coop::net::Session& session) {
     coop::grab_observer::Install();
     coop::prop_lifecycle::Install(&session);
+    coop::trash_channel::Install(&session);  // a carried clump's end
     coop::npc_sync::Install(&session);
     coop::world_actor_sync::Install(&session);  // non-Character event-actor mirror (its births are shared_births')
     coop::piramid_sync::Install(&session);  // piramid event choreography lane (the brain and reached-check watches by name at the script gate)
@@ -733,7 +734,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     coop::dev::dev_lanes::TickInventory(session);  // [dev] the live store readout and the pickup drill, each in its perf bucket
     if (isHost) { PP::Scope _s{PP::Bucket::TrashWatch};
       { coop::dev::clump_drill::CostScope _cost;  // [dev] the clump drill times the two calls below (a latched read when it is off)
-      coop::trash_channel::TickCarry(session, coop::local_streams::LastHeldActor());  // birth-cert prune + land-settle commit + guaranteed carry termination (dead/rest lanes close)
+      coop::trash_channel::TickCarry(session, coop::local_streams::LastHeldActor());  // birth-cert prune + land-settle commit + the close of a rested clump's lane
       coop::trash_roll::Tick(session, coop::players::Registry::Get().Local());  // open the clumps a broom stroke made or pushed + publish their roll (AFTER TickCarry so the latch is current; reads the local hand live)
       }
       coop::puppet_carry_drive::Tick(session); }  // drive each puppet-held clump to its hand + publish the host-auth carry/flight pose batch (AFTER TickCarry so the latch is current)

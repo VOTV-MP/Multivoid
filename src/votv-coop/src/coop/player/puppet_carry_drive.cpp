@@ -124,10 +124,11 @@ void Tick(coop::net::Session& s) {
     for (auto it = g_held.begin(); it != g_held.end(); ) {
         const coop::element::ElementId E = static_cast<coop::element::ElementId>(it->eid);
         // Guard 1 (FIRST): the carry latch closed (TickCarry ran BEFORE this in TickGameplay) = the
-        // land's commit, or the let-go clump came to rest as a clump. Either way nothing is left to
-        // stream, and nothing to release.
+        // land's commit, the let-go clump came to rest as a clump, or the clump ended with no land
+        // (trash_channel closes the carry, and its hold, at the end of play). In each case nothing is
+        // left to stream, and nothing to release.
         if (!coop::trash_channel::IsCarrying(E)) {
-            UE_LOGI("[PUPPET-DRIVE] eid=%u slot=%u -- carry latch closed (landed, or at rest) -> drive OFF", it->eid, it->slot);
+            UE_LOGI("[PUPPET-DRIVE] eid=%u slot=%u -- carry latch closed (landed, at rest, or ended) -> drive OFF", it->eid, it->slot);
             it = g_held.erase(it);
             continue;
         }
