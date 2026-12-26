@@ -42,8 +42,12 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 // The occupant of `slot` left: its hold and protection are forgotten, so a new guest in it starts clean. Game thread.
 void OnPeerLeft(uint8_t slot);
 
-// [dev] The next pick takes `slot` when it is a candidate, in place of the roll (wisp_hunt_drill). Game thread.
+// [dev] For wisp_hunt_drill. The next pick takes `slot` when it is a candidate, in place of the roll; no pick takes the
+// slot of DevNeverPick. The reds leave the reach question unanswered, leave a pick unwalked (the walk under way stopped),
+// or ignore the hold and the protection of a victim. A session's end clears all of them. Game thread.
 void DevPickFirst(uint8_t slot);
+void DevNeverPick(uint8_t slot);
+void DevSetReds(bool noAnswer, bool noWalk, bool noHold);
 
 // HOST: a killer wisp holds the guest in `slot`: its grab was relayed there and the wisp is not yet despawned. Game
 // thread.

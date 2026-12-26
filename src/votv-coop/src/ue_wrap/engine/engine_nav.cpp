@@ -64,6 +64,15 @@ bool ReadMoveStatus(void* pawn, uint8_t* out) {
     return true;
 }
 
+bool StopPawnMove(void* pawn) {
+    void* controller = GetController(pawn);
+    if (!controller || !R::IsLive(controller)) return false;
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(controller), L"StopMovement");
+    if (!fn) return false;
+    ParamFrame pf(fn);  // no params
+    return pf.valid() && Call(controller, pf);
+}
+
 bool ProjectToNav(void* worldContext, const FVector& point, const FVector& extent, FVector* out) {
     EnsureNav();
     if (!g_navCdo || !g_project || !worldContext || !out) return false;

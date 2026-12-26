@@ -1,11 +1,13 @@
-// coop/dev/wisp_hunt_drill.h -- [dev] the killer wisp's hunt of a client (the wisp_hunt_drill row, on the host and slot 1).
-//   HOST -- once slot 1 lives in the world: a killerwisp_C on the nearest NavMesh point 9 m (else 7 m) from slot 1 that
-//           sees it, its first pick slot 1, the host standing beside slot 1 where it joined. Each second: the wisp's
-//           place, its distances and its flags, tagged [WHUNT].
-// `rig: VERDICT wisphunt`: PASS when the lane took slot 1 within a minute, the host was neither grabbed nor hurt before
-// that, and the wisp was gone 10 s after. FAIL names what was not so; a stage that could not be set is INVALID.
-//   SLOT 1 -- `rig: VERDICT wisphunt-prey`: PASS when its own game died, FAIL when it did not in its first 90 s.
-// Reds: wisp_move_off (the wisp does not come), wisp_answer_off (it grabs the host).
+// coop/dev/wisp_hunt_drill.h -- [dev] the killer wisp's hunt (the wisp_hunt_drill row, the same value on every peer). The
+// HOST makes the wisps and judges; slot 1 stands. Every peer cancels the kwispDeath achievement.
+//   hunt        a wisp takes slot 1 once; slot 1 dies and lives, the wisp is gone, the host neither grabbed nor hurt
+//   move_off    red: without the lane's walk the wisp does not come
+//   answer_off  red: without the answer about the host, the host who stands beside slot 1 is grabbed
+//   host        the pick is the host: the graph kills him and asks kwispDeath, and the wisp goes when he lives again
+//   two         two wisps: one relay until slot 1 has lived again and its protection is over
+//   hold_off    red: with no hold on the victim, the second wisp relays too
+//   alone       a host with no guest: the graph's own kill, nothing answered and nothing cancelled by the lane
+// `rig: VERDICT wisphunt PASS|FAIL|INVALID`, decided by events; a bound of 90 s on a wait only says INVALID.
 
 #pragma once
 

@@ -8,25 +8,35 @@
 #include "coop/dev/director/routes.h"
 #include "coop/dev/spawn_npc.h"
 #include "coop/net/session.h"
+#include "coop/player/death_revive.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
+#include "coop/player/revive_protection.h"
+#include "coop/props/prop_snapshot.h"
+#include "coop/save/join_window_baseline.h"
+#include "coop/session/host_world_settle.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/actors/wisp.h"
+#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
-#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/world/profile.h"
 
-#include <chrono>
+#include <windows.h>
+
 #include <cmath>
 #include <cstdint>
+#include <string>
 
 namespace coop::dev::wisp_hunt_drill {
 namespace {
@@ -37,56 +47,153 @@ namespace R = ue_wrap::reflection;
 namespace RV = coop::rig_verdict;
 namespace V = ue_wrap::vitals;
 namespace W = ue_wrap::wisp;
+namespace WA = coop::wisp_attack_sync;
+namespace sg = ue_wrap::script_gate;
 using coop::players::PuppetLife;
 
-constexpr const char* kTag = "wisphunt";
-constexpr const char* kPreyTag = "wisphunt-prey";
-constexpr uint8_t kPrey = 1;
-constexpr uint64_t kStandMs = 10000;   // slot 1 in the world this long before the wisp
-constexpr uint64_t kHuntMs = 60000;    // the wisp is 9 m away and sees it
-constexpr uint64_t kGoneMs = 10000;    // after the grab, which is 3.5 s
-constexpr uint64_t kPreyMs = 90000;    // slot 1 in its world: the stand and the hunt above, and some
+UE_FACT_FN(kRowAward, "wisp_hunt_drill", L"save_main_C", L"progressAchievement", Declared);
 
-enum class Step : uint8_t { Await, Hunt, Grabbed, Over };
+constexpr const char* kTag = "wisphunt";
+constexpr int kTagAward = 0x57484154;                            // 'WHAT'
+constexpr const wchar_t* kNoSuchAchievement = L"wisp_hunt_none";  // the game has no row of this name
+constexpr uint8_t kPrey = 1;
+constexpr uint64_t kBoundMs = 90000;     // a wait that ends on no event says INVALID after this
+constexpr uint32_t kComingScans = 15;    // the graph's own seconds after the pick
+constexpr float kNearerCm = 100.f;       // a wisp that comes is this much nearer by then
+constexpr float kBesideCm = 500.f;       // answer_off: the host this close to slot 1
+constexpr uint64_t kEdgeMs = 500;        // the lane reads a life a little before this drill does
+
+enum class Arm : uint8_t { Off, Hunt, MoveOff, AnswerOff, HoldOff, Host, Alone, Two };
+enum class Step : uint8_t { Await, Running, Over };
+
+Arm CurrentArm() {
+    static const Arm arm = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::wisp_hunt_drill);
+        return v == "hunt"         ? Arm::Hunt
+               : v == "move_off"   ? Arm::MoveOff
+               : v == "answer_off" ? Arm::AnswerOff
+               : v == "hold_off"   ? Arm::HoldOff
+               : v == "host"       ? Arm::Host
+               : v == "alone"      ? Arm::Alone
+               : v == "two"        ? Arm::Two
+                                   : Arm::Off;
+    }();
+    return arm;
+}
+
+// Whether the host is the one the graph hunts in this arm.
+bool HostIsPrey() { return CurrentArm() == Arm::Host || CurrentArm() == Arm::Alone; }
+bool TwoWisps() { return CurrentArm() == Arm::Two || CurrentArm() == Arm::HoldOff; }
+
+struct Wisp {
+    void* actor = nullptr;
+    int32_t idx = -1;
+    bool Live() const { return actor && R::IsLiveByIndex(actor, idx); }
+};
 
 struct Run {
     Step step = Step::Await;
-    uint64_t since = 0, nextSay = 0;
-    void* wisp = nullptr;
-    int32_t idx = -1;
-    uint32_t grabs = 0;   // the lane's count when the wisp came
-    float hostHp = 0.f, path = 0.f;
-    ue_wrap::FVector last{};
-    bool grabbed = false, hurt = false;
+    uint64_t since = 0, nextSay = 0, aliveAt = 0;  // the last awaited event; the hunted one's return from death
+    Wisp wisps[2];
+    WA::Counters base{};                // the lane's counts when the wisps came
+    uint32_t awardsBase = 0, relays = 0, scansAtPick = 0;
+    float hostHp = 0.f, distAtPick = 0.f;
+    int aliveTicks = 0;
+    bool picked = false, comingJudged = false, died = false, killed = false;
 };
 Run g_run;
 
-uint64_t NowMs() {
-    return static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+bool g_watchTried = false, g_watched = false, g_proven = false;
+uint32_t g_awards = 0, g_seenCalls = 0;
+
+uint64_t NowMs() { return ::GetTickCount64(); }
+void Event() { g_run.since = NowMs(); }
+
+void End(RV::Outcome outcome, const char* what) {
+    RV::Say(kTag, outcome, "%s", what);
+    g_run.step = Step::Over;
+}
+void Pass(const char* what) { End(RV::Outcome::Pass, what); }
+void Fail(const char* what) { End(RV::Outcome::Fail, what); }
+void Invalid(const char* what) { End(RV::Outcome::Invalid, what); }
+
+// Every wisp death this run causes is cancelled and counted: a rig game plays on the real profile.
+sg::Verdict OnAward(const sg::Call& c) {
+    static R::ParamOffset s_achievement(L"achievement");
+    ++g_seenCalls;
+    const int32_t off = c.function && c.locals ? s_achievement.Of(c.function) : -1;
+    if (off < 0 || !R::NameEquals(*reinterpret_cast<const R::FName*>(c.locals + off), L"kwispDeath")) return sg::Verdict::Run;
+    ++g_awards;
+    UE_LOGI("[WHUNT] achievement kwispDeath cancelled (#%u)", g_awards);
+    return sg::Verdict::Cancel;
 }
 
-void Go(Step step) {
-    g_run.step = step;
-    g_run.since = NowMs();
+bool WatchAward() {
+    if (!g_watchTried) {
+        if (!sg::IsInstalled()) return false;
+        g_watchTried = true;
+        g_watched = sg::WatchName(kRowAward, kTagAward, &OnAward, nullptr);
+        if (!g_watched) Invalid("the watch on progressAchievement was refused");
+    }
+    return g_watched;
 }
 
-// Whether a wisp was made that sees slot 1.
-bool Stage(void* host, void* prey) {
+// Proven on the call route the mod uses: a name the game has no row for does nothing, and the watch counts it.
+bool ProveWatch() {
+    if (g_proven) return true;
+    if (!sg::IsEnabled() || !sg::NameWatchLive(kRowAward, kTagAward)) return false;
+    const uint32_t before = g_seenCalls;
+    g_proven = ue_wrap::profile::ProgressAchievement(kNoSuchAchievement, false) && g_seenCalls > before;
+    return g_proven;
+}
+
+// As the dead body drill's: the slot is in the world and its join is over.
+bool PastJoin(coop::net::Session& s, int slot) {
+    return s.IsSlotWorldReady(slot) && coop::prop_snapshot::IsBracketClosed(slot) &&
+           !coop::join_window_baseline::IsLateWindowOpen(slot);
+}
+
+// Whether the arm's players stand ready for the wisp.
+bool Ready(coop::net::Session& session, void* host) {
+    if (HostIsPrey()) {
+        bool invinc = true;
+        if (coop::death_revive::ArmReadyAfterPawnMs() < 0 || !E::ReadMainPlayerStartInvinc(host, invinc) || invinc)
+            return false;
+    }
+    if (CurrentArm() == Arm::Alone) return true;
+    if (!PastJoin(session, kPrey) || coop::players::Registry::Get().LifeOf(kPrey) != PuppetLife::Alive) return false;
+    const coop::RemotePlayer& puppet = coop::puppet_drive::Puppet(kPrey);
+    if (puppet.IsRagdollDisplayed()) return false;
+    if (CurrentArm() != Arm::AnswerOff) return true;
+    ue_wrap::FVector a{}, b{};
+    return E::TryGetActorLocation(host, a) && E::TryGetActorLocation(puppet.GetActor(), b) &&
+           std::hypot(a.X - b.X, a.Y - b.Y) <= kBesideCm;
+}
+
+// Whether the arm's wisps were made where they see the hunted one.
+bool Stage(void* host, void* hunted) {
     ue_wrap::FVector at{};
-    if (!E::TryGetActorLocation(prey, at) || !V::Read(V::Field::Health, &g_run.hostHp)) return false;
+    if (!E::TryGetActorLocation(hunted, at) || !V::Read(V::Field::Health, &g_run.hostHp)) return false;
     CR::ResolveClass(L"killerwisp_C", CR::AnyFamily(), CR::Load::Immediate);
+    const Arm arm = CurrentArm();
+    if (arm != Arm::Alone) WA::DevPickFirst(HostIsPrey() ? coop::players::kPeerIdHost : kPrey);
+    if (TwoWisps()) WA::DevNeverPick(coop::players::kPeerIdHost);
+    WA::DevSetReds(arm == Arm::AnswerOff, arm == Arm::MoveOff, arm == Arm::HoldOff);
+    const int wanted = TwoWisps() ? 2 : 1;
+    int made = 0;
+    g_run.base = WA::Read();
+    g_run.awardsBase = g_awards;
     for (const float ring : {900.f, 700.f}) {
         for (const ue_wrap::FVector& p : coop::director::ReachableStandpoints(host, at, ring, 12, 100.f)) {
             const ue_wrap::FVector born{p.X, p.Y, p.Z + 60.f};
             if (ue_wrap::trace::LineBlockedStatDyn(host, born, at) != 0) continue;
-            coop::wisp_attack_sync::DevPickFirst(kPrey);
-            g_run.wisp = coop::dev::spawn_npc::SpawnAt(L"killerwisp_C", born);
-            if (!g_run.wisp || !E::TryGetActorLocation(g_run.wisp, g_run.last)) return false;
-            g_run.idx = R::InternalIndexOf(g_run.wisp);
-            UE_LOGI("[WHUNT] a killer wisp %.0f cm from slot 1, %.0f from the host (health %.1f)",
-                    W::DistanceTo(g_run.wisp, prey), W::DistanceTo(g_run.wisp, host), g_run.hostHp);
-            return true;
+            Wisp& w = g_run.wisps[made];
+            w.actor = coop::dev::spawn_npc::SpawnAt(L"killerwisp_C", born);
+            if (!w.actor) return false;
+            w.idx = R::InternalIndexOf(w.actor);
+            UE_LOGI("[WHUNT] a killer wisp %.0f cm from the hunted one, %.0f from the host (health %.1f)",
+                    W::DistanceTo(w.actor, hunted), W::DistanceTo(w.actor, host), g_run.hostHp);
+            if (++made == wanted) return true;
         }
     }
     return false;
@@ -98,98 +205,185 @@ const char* Aim(void* target, void* host) {
     return coop::players::Registry::Get().IsPuppet(target) ? "a client" : "other";
 }
 
-void Judge(bool killed, bool gone) {
-    const bool spared = !g_run.grabbed && !g_run.hurt;
-    RV::Say(kTag, killed && spared && gone ? RV::Outcome::Pass : RV::Outcome::Fail,
-            "slot 1 %s, the host %s, the wisp %s; it walked %.0f cm", killed ? "taken" : "NEVER reached",
-            spared ? "spared" : g_run.grabbed ? "GRABBED" : "HURT",
-            !killed ? "had no kill to go after" : gone ? "gone 10 s after" : "STILL there 10 s after",
-            static_cast<double>(g_run.path));
-    Go(Step::Over);
+// True once, when the wisp has had its pick for the graph's own fifteen seconds and is no nearer.
+bool DoesNotCome(const W::State& st, void* wisp, void* prey, uint32_t scans) {
+    if (!g_run.picked) {
+        if (!prey || st.target != prey) return false;
+        g_run.picked = true;
+        g_run.distAtPick = W::DistanceTo(wisp, prey);
+        g_run.scansAtPick = scans;
+        Event();
+        return false;
+    }
+    if (g_run.comingJudged || g_run.relays || scans - g_run.scansAtPick < kComingScans) return false;
+    g_run.comingJudged = true;
+    const float now = W::DistanceTo(wisp, prey);
+    UE_LOGI("[WHUNT] %u scans after the pick: to slot 1 %.0f cm, %.0f at the pick", kComingScans, now, g_run.distAtPick);
+    return g_run.distAtPick - now < kNearerCm;
+}
+
+struct Seen {
+    bool live = false, grabbed = false, hurt = false, again = false;  // the first wisp; the host; the hunted one is back
+    W::State st{};
+};
+
+// The arm's own PASS and FAIL, at the event that decides them.
+void Judge(const Seen& s, void* prey) {
+    const WA::Counters c = WA::Read();
+    const uint32_t reach = c.reachAnswers - g_run.base.reachAnswers;
+    const uint32_t scans = c.scanCancels - g_run.base.scanCancels;
+    const bool asked = g_awards != g_run.awardsBase;
+    switch (CurrentArm()) {
+    case Arm::Hunt:
+        if (s.grabbed) Fail("hunt: the graph grabbed the host");
+        else if (s.hurt) Fail("hunt: the host's health went down");
+        else if (g_run.relays > 1) Fail("hunt: slot 1 was relayed twice");
+        else if (s.live && DoesNotCome(s.st, g_run.wisps[0].actor, prey, c.scanCancels)) Fail("hunt: the wisp does not come");
+        else if (!s.again) return;
+        else if (s.live) Fail("hunt: slot 1 lives again and the wisp is still there");
+        else if (g_run.relays != 1) Fail("hunt: slot 1 died and lived without the lane's grab");
+        else if (!reach) Fail("hunt: the reach question was never answered");
+        else Pass("hunt: slot 1 was taken once, died and lives, the wisp is gone and the host was spared");
+        return;
+    case Arm::MoveOff:
+        if (g_run.relays) Pass("move_off: the wisp came without the lane's walk");
+        else if (s.live && DoesNotCome(s.st, g_run.wisps[0].actor, prey, c.scanCancels)) Fail("move_off: the wisp does not come");
+        return;
+    case Arm::AnswerOff:
+        if (s.grabbed) Fail("answer_off: the graph grabbed the host");
+        else if (s.hurt) Fail("answer_off: the host's health went down");
+        else if (s.again && g_run.relays) Pass("answer_off: the host was spared without the answer");
+        return;
+    case Arm::Two:
+        if (s.grabbed) Fail("two: the graph grabbed the host");
+        else if (g_run.relays > 1 &&
+                 (!g_run.aliveAt || NowMs() - g_run.aliveAt + kEdgeMs < coop::revive_protection::kReviveWindowMs))
+            Fail("two: a second relay before slot 1 lived again and its protection was over");
+        else if (!g_run.aliveAt || NowMs() - g_run.aliveAt < coop::revive_protection::kReviveWindowMs) return;
+        else if (!g_run.relays) Fail("two: slot 1 died and lived without the lane's grab");
+        else Pass("two: one relay until slot 1 lived again and its protection was over");
+        return;
+    case Arm::HoldOff:
+        if (g_run.relays > 1) Fail("hold_off: a second relay");
+        return;
+    case Arm::Host:
+        if (s.st.killed) g_run.killed = true;
+        if (g_run.relays) Fail("host: slot 1 was relayed");
+        else if (!s.live && !asked) Fail("host: the wisp was gone before kwispDeath was asked");
+        else if (!s.again) return;
+        else if (s.live) {
+            if (++g_run.aliveTicks > 2) Fail("host: the host lives again and the wisp is still there two ticks later");
+        } else if (!g_run.killed) Fail("host: the host died and lived without the graph's kill");
+        else Pass("host: the graph killed the host, asked kwispDeath, and the wisp went when he lived again");
+        return;
+    case Arm::Alone:
+        if (s.st.killed) g_run.killed = true;
+        if (reach || scans) Fail("alone: the lane answered or cancelled something with no guest");
+        else if (!s.again) return;
+        else if (g_run.killed && asked) Pass("alone: the graph killed the host, asked kwispDeath, and he lives again");
+        else Fail("alone: the host lived again without the graph's kill and its kwispDeath");
+        return;
+    case Arm::Off: return;
+    }
+}
+
+void Running(void* host) {
+    auto& reg = coop::players::Registry::Get();
+    const PuppetLife life = reg.LifeOf(kPrey);
+    void* const prey = life == PuppetLife::None ? nullptr : coop::puppet_drive::Puppet(kPrey).GetActor();
+    const uint64_t now = NowMs();
+    const uint32_t relays = WA::Read().grabsRelayed - g_run.base.grabsRelayed;
+    if (relays != g_run.relays) {
+        g_run.relays = relays;
+        Event();
+        UE_LOGI("[WHUNT] relay #%u to slot 1", relays);
+    }
+
+    Seen s;
+    for (const Wisp& w : g_run.wisps) {
+        W::State st;
+        if (!w.Live() || !W::ReadState(w.actor, st)) continue;
+        if (st.grab) s.grabbed = true;  // the graph's own grab is of the host alone
+        if (&w == &g_run.wisps[0]) {
+            s.live = true;
+            s.st = st;
+        }
+    }
+    float hp = g_run.hostHp;
+    V::Read(V::Field::Health, &hp);
+    s.hurt = hp < g_run.hostHp - 1.f;
+
+    bool ragdoll = false, hostDead = false;
+    const bool hostRead = E::ReadMainPlayerRagdollState(host, ragdoll, hostDead);
+    const bool dead = HostIsPrey() ? hostRead && hostDead : life == PuppetLife::Dead;
+    const bool alive = HostIsPrey() ? hostRead && !hostDead && hp > 0.f : life == PuppetLife::Alive;
+    if (dead && !g_run.died) {
+        g_run.died = true;
+        Event();
+        UE_LOGI("[WHUNT] the hunted one is dead");
+    }
+    s.again = g_run.died && alive;
+    if (s.again && !g_run.aliveAt) {
+        g_run.aliveAt = now;
+        Event();
+        UE_LOGI("[WHUNT] the hunted one lives again");
+    }
+
+    const Wisp& first = g_run.wisps[0];
+    if (s.live && now >= g_run.nextSay) {
+        g_run.nextSay = now + 1000;
+        UE_LOGI("[WHUNT] to slot 1 %.0f cm, to the host %.0f, target %s, try=%d grab=%d killed=%d",
+                prey ? W::DistanceTo(first.actor, prey) : -1.f, W::DistanceTo(first.actor, host), Aim(s.st.target, host),
+                s.st.tryGrab ? 1 : 0, s.st.grab ? 1 : 0, s.st.killed ? 1 : 0);
+    }
+
+    Judge(s, prey);
+    if (g_run.step == Step::Running && now - g_run.since > kBoundMs) {
+        Invalid(g_run.aliveAt ? "the hunted one lives again and nothing more came in 90 s"
+                : g_run.died  ? "the hunted one never lived again"
+                              : "the hunted one was not taken in 90 s");
+    }
 }
 
 void HostTick(coop::net::Session& session) {
-    auto& reg = coop::players::Registry::Get();
-    void* const host = reg.Local();
-    const PuppetLife life = reg.LifeOf(kPrey);
-    void* const prey = life == PuppetLife::None ? nullptr : coop::puppet_drive::Puppet(kPrey).GetActor();
+    if (!coop::host_world_settle::Settled()) return;
+    void* const host = coop::players::Registry::Get().Local();
     if (!host) return;
-    const uint64_t now = NowMs();
-    if (g_run.step == Step::Await) {
-        if (!session.IsSlotWorldReady(kPrey) || !prey || life != PuppetLife::Alive) {
-            g_run.since = 0;
-            return;
-        }
-        if (!g_run.since) g_run.since = now;
-        if (now - g_run.since < kStandMs) return;
-        if (Stage(host, prey)) {
-            g_run.grabs = static_cast<uint32_t>(coop::wisp_attack_sync::Read().grabsRelayed);
-            Go(Step::Hunt);
-        } else {
-            RV::Say(kTag, RV::Outcome::Invalid, "no NavMesh point about slot 1 sees it, or no wisp was made there");
-            Go(Step::Over);
-        }
+    if (!g_run.since) Event();
+    if (g_run.step == Step::Running) {
+        Running(host);
         return;
     }
-
-    const bool live = R::IsLiveByIndex(g_run.wisp, g_run.idx);
-    W::State st;
-    ue_wrap::FVector at{};
-    if (live && W::ReadState(g_run.wisp, st) && E::TryGetActorLocation(g_run.wisp, at)) {
-        g_run.path += std::hypot(at.X - g_run.last.X, at.Y - g_run.last.Y);   // the plane: the lift is no walk
-        g_run.last = at;
+    if (!ProveWatch() || !Ready(session, host)) {
+        if (NowMs() - g_run.since > kBoundMs) Invalid("the stage was not ready: the watch, the host or slot 1");
+        return;
     }
-    if (live && now >= g_run.nextSay) {
-        g_run.nextSay = now + 1000;
-        UE_LOGI("[WHUNT] the wisp walked %.0f cm, to slot 1 %.0f, to the host %.0f, target %s, try=%d grab=%d",
-                g_run.path, prey ? W::DistanceTo(g_run.wisp, prey) : -1.f,
-                W::DistanceTo(g_run.wisp, host), Aim(st.target, host), st.tryGrab ? 1 : 0, st.grab ? 1 : 0);
+    void* const hunted = HostIsPrey() ? host : coop::puppet_drive::Puppet(kPrey).GetActor();
+    if (!Stage(host, hunted)) {
+        Invalid("no NavMesh point sees the hunted one, or no wisp was made there");
+        return;
     }
-
-    switch (g_run.step) {
-    case Step::Hunt: {
-        float hp = g_run.hostHp;
-        V::Read(V::Field::Health, &hp);
-        if (st.grab) g_run.grabbed = true;   // the graph's own grab is of the host alone
-        if (hp < g_run.hostHp - 1.f) g_run.hurt = true;
-        if (coop::wisp_attack_sync::Read().grabsRelayed != g_run.grabs) {
-            UE_LOGI("[WHUNT] slot 1 was taken %.1f s after the wisp came", static_cast<double>(now - g_run.since) / 1000.0);
-            Go(Step::Grabbed);
-        } else if (now - g_run.since >= kHuntMs) {
-            Judge(false, false);
-        }
-        break;
-    }
-    case Step::Grabbed:
-        if (now - g_run.since >= kGoneMs) Judge(true, !live);
-        break;
-    default: break;
-    }
-}
-
-// SLOT 1: its own game's death.
-void PreyTick(void* local) {
-    if (!local || !coop::net_pump::IsWorldSettled()) return;
-    if (!g_run.since) g_run.since = NowMs();
-    bool ragdoll = false, dead = false;
-    if (E::ReadMainPlayerRagdollState(local, ragdoll, dead) && dead) {
-        RV::Say(kPreyTag, RV::Outcome::Pass, "slot 1 died %.1f s into its world",
-                static_cast<double>(NowMs() - g_run.since) / 1000.0);
-        Go(Step::Over);
-    } else if (NowMs() - g_run.since >= kPreyMs) {
-        RV::Say(kPreyTag, RV::Outcome::Fail, "slot 1 did NOT die");
-        Go(Step::Over);
-    }
+    g_run.step = Step::Running;
+    Event();
 }
 
 }  // namespace
 
 void Tick(coop::net::Session* session) {
-    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::wisp_hunt_drill);
-    if (!on || !session || g_run.step == Step::Over || !session->connected()) return;
-    auto& reg = coop::players::Registry::Get();
-    if (session->role() == coop::net::Role::Host) HostTick(*session);
-    else if (reg.LocalPeerId() == kPrey) PreyTick(reg.Local());
+    if (CurrentArm() == Arm::Off || !session || g_run.step == Step::Over) return;
+    const bool alone = CurrentArm() == Arm::Alone;
+    if (!alone && !session->connected()) return;
+    if (!WatchAward()) return;
+    if (session->role() != coop::net::Role::Host) {
+        // A guest only keeps its own profile clean.
+        if (coop::net_pump::IsWorldSettled()) ProveWatch();
+        return;
+    }
+    if (alone && session->connected()) {
+        Invalid("alone: a peer is connected");
+        return;
+    }
+    HostTick(*session);
 }
 
 void OnDisconnect() { g_run = Run{}; }

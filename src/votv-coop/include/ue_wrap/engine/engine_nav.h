@@ -31,6 +31,10 @@ void AddMovementInput(void* pawn, const FVector& worldDir, float scale, bool for
 // function does not resolve or dispatch. Game thread.
 bool ReadMoveStatus(void* pawn, uint8_t* out);
 
+// AController::StopMovement on the controller that drives `pawn`: the move under way ends where the pawn is. False when
+// the pawn has no controller or the function does not resolve or dispatch. Game thread.
+bool StopPawnMove(void* pawn);
+
 // The limits a walking character moves under, from its CharacterMovement: the lowest floor normal
 // Z it stands on (WalkableFloorZ) and the highest step it climbs. False when a read fails.
 struct WalkLimits {

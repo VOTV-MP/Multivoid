@@ -2,8 +2,6 @@
 
 #include "coop/creatures/wisp_attack_sync.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
@@ -28,6 +26,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/engine/engine_nav.h"
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/actors/wisp.h"
 
@@ -121,16 +120,11 @@ uint64_t NowMs() {
         duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
 }
 
-// [dev] The wisp_hunt_drill's reds: the graph asks about player 0 as it does alone; a written target is not walked to.
-bool AnswerOff() {
-    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::wisp_answer_off);
-    return off;
-}
-bool MoveOff() {
-    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::wisp_move_off);
-    return off;
-}
-int g_firstPick = -1;  // [dev] the slot the next pick takes when it is a candidate, -1 for the roll
+// [dev] The wisp_hunt_drill's stage: the slot the next pick takes when it is a candidate (-1 for the roll), a slot no pick
+// takes (-1 for none), and its reds: the reach question left unanswered, a pick not walked to, no hold on a victim.
+int g_firstPick = -1;
+int g_neverPick = -1;
+bool g_redAnswer = false, g_redWalk = false, g_redHold = false;
 
 bool HostRole() {
     auto* s = g_session.load(std::memory_order_acquire);
@@ -155,10 +149,10 @@ bool SlotAlive(uint8_t slot) {
 // Whether slot `slot` can be hunted: alive, and not held or protected. The host's own protection is its game's revive
 // window; a client is hunted only with a world to die in.
 bool Huntable(uint8_t slot) {
-    if (slot >= coop::players::kMaxPeers || !SlotAlive(slot)) return false;
+    if (slot >= coop::players::kMaxPeers || slot == g_neverPick || !SlotAlive(slot)) return false;
     if (slot == coop::players::kPeerIdHost) return !coop::revive_protection::Active();
     auto* s = g_session.load(std::memory_order_acquire);
-    return s && s->IsSlotWorldReady(slot) && g_hold[slot] == Hold::None && NowMs() >= g_protectedUntil[slot];
+    return s && s->IsSlotWorldReady(slot) && (g_redHold || (g_hold[slot] == Hold::None && NowMs() >= g_protectedUntil[slot]));
 }
 
 // Whether `wisp`'s graph may not take the host now. A wisp in its grab window may not, whoever is connected: the last guest
@@ -180,7 +174,7 @@ bool HostNotItsPrey(void* wisp) {
 // stood near. Then the answer is no: the graph never captures, and this lane closes on the client itself. With no guest
 // nothing is answered, but for a wisp that still holds a guest who left.
 sg::Verdict OnCanReachPre(const sg::Call& call) {
-    if (!call.object || !call.locals || !HostRole() || AnswerOff() || !HostNotItsPrey(call.object)) return sg::Verdict::Run;
+    if (!call.object || !call.locals || !HostRole() || g_redAnswer || !HostNotItsPrey(call.object)) return sg::Verdict::Run;
     static void* sFn = nullptr;
     static int32_t sRetOff = -1;
     if (call.function != sFn) {
@@ -196,7 +190,7 @@ sg::Verdict OnCanReachPre(const sg::Call& call) {
 
 // HOST: the scan's whole work is the target and the walk to it, which this lane owns while it holds a pick.
 sg::Verdict OnScanPre(const sg::Call& call) {
-    if (!call.object || !IsHost() || MoveOff()) return sg::Verdict::Run;
+    if (!call.object || !IsHost()) return sg::Verdict::Run;
     for (const auto& [eid, a] : g_aggro)
         if (a.wisp == call.object) {
             ++g_counts.scanCancels;
@@ -415,7 +409,9 @@ void Tick() {
                 Aggro& a = g_aggro.find(eid)->second;
                 if (st.target != a.actor) {
                     ue_wrap::wisp::WriteTarget(actor, a.actor);
-                    if (!MoveOff()) {
+                    if (g_redWalk) {
+                        E::StopPawnMove(actor);  // [dev red] nor the walk it was already on
+                    } else {
                         ue_wrap::wisp::MoveToTarget(actor);
                         ++g_counts.walks;
                     }
@@ -506,7 +502,8 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     // A host whose last guest left lives on, and a wisp still holding that guest goes at its deadline.
     if (edge == coop::subsystems::DisconnectEdge::SessionEnd) g_grabWindows.clear();
     for (uint8_t slot = 0; slot < coop::players::kMaxPeers; ++slot) ForgetHold(slot);
-    g_firstPick = -1;
+    g_firstPick = g_neverPick = -1;
+    g_redAnswer = g_redWalk = g_redHold = false;
 }
 
 void OnPeerLeft(uint8_t slot) {
@@ -514,6 +511,12 @@ void OnPeerLeft(uint8_t slot) {
 }
 
 void DevPickFirst(uint8_t slot) { g_firstPick = slot; }
+void DevNeverPick(uint8_t slot) { g_neverPick = slot; }
+void DevSetReds(bool noAnswer, bool noWalk, bool noHold) {
+    g_redAnswer = noAnswer;
+    g_redWalk = noWalk;
+    g_redHold = noHold;
+}
 
 bool HoldsSlot(uint8_t slot) {
     for (const GrabWindow& w : g_grabWindows)
