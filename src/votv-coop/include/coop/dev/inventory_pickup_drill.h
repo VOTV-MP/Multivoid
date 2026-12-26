@@ -1,18 +1,14 @@
-// coop/dev/inventory_pickup_drill.h -- dev-only: a CLIENT pockets loose props through the game's
-// own pickup verb, once (env VOTVCOOP_INV_PICKUP_DRILL=1, off by default).
+// coop/dev/inventory_pickup_drill.h -- dev-only: a guest pockets three things, leaves and comes back with them (env
+// VOTVCOOP_INV_PICKUP_DRILL=1 on both peers, off by default; verdict tag `pickup`).
 //
-// The per-player profile is only proven by an item that is the client's ALONE: a joiner carrying
-// nothing looks the same whether the profile works or the slot was merely emptied. The client
-// pockets a plain item, a drive holding a signal and a disc holding data (a record's payload
-// SHAPE survives a rejoin whether or not its VALUES do; with live_store_readout=1 the readout's
-// `values` lines under one key in both lives are the comparison), sets food and sleep to numbers
-// no fresh life has, and walks by the bot director to a NavMesh-reachable point, so the items,
-// the vitals and the pose all have something to return. The pickup moves nobody:
-// mainPlayer::putObjectInventory2 has no reach test. The host's half seeds such a drive and disc
-// and, with VOTVCOOP_INV_PICKUP_DRILL_SAVE=1, saves when a joiner's world comes up, the only
-// moment a host writes profiles to disk (`quick` alternates a quicksave with a plain save).
-// Nothing waits on a clock: `CLIENT LIFE DONE`, `HOST SAVES DONE` and coop/session/rig_ready.h's
-// lines are what a rig waits on. Both peers census the wanted classes' keys: one back is a dupe.
+// The HOST spawns a crowbar, a drive holding a signal and a disc holding data beside itself and names their keys in the lobby
+// chat. The CLIENT walks to each and pockets it, sets food 37 and sleep 61, walks off and prints `CLIENT LIFE DONE`. The host
+// keeps what the arriving profile carries and prints `HOST HOLDS LIFE 1` (the rig's --rejoin-marker). The rejoined client must
+// carry the three with the same contents, food and sleep, and none of them may also stand in a world.
+// With VOTVCOOP_INV_PICKUP_DRILL_SAVE=1 the host also saves when a joiner's world comes up, the only moment a host writes
+// profiles to disk (`quick` alternates a quicksave with a plain save), and prints `HOST SAVES DONE`.
+// Red: VOTVCOOP_INV_PICKUP_DRILL_RED=swap on both peers -- the host expects the drive's contents in the disc, so the run must
+// FAIL `the disc came back with other contents`. Nothing waits on a clock: a bound only says INVALID.
 
 #pragma once
 
@@ -20,9 +16,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::inventory_pickup_drill {
 
-// Fire once with the env set, on readiness: the host seeds once its player stands and its object
-// index holds the world, then says so in the lobby chat; a client pockets once its join is over and
-// that line is in its feed. Game thread.
+// One step a tick with the env set, each on readiness or on the other peer's line. Game thread.
 void Tick(coop::net::Session* session);
 
 }  // namespace coop::dev::inventory_pickup_drill

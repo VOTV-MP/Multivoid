@@ -3,7 +3,7 @@
 // Every game function is found on the class that declares it and called through ProcessEvent with the parameters
 // placed by their reflected order (a parameter's name is an FName whose casing varies; its position does not). The
 // static library calls run on their class default objects, as the tree's other static calls do (GameplayStatics in
-// coop/dev/inventory_pickup_drill.cpp).
+// coop/dev/inventory_pickup_drill_client.cpp).
 
 #include "ue_wrap/actors/whiteboard.h"
 
