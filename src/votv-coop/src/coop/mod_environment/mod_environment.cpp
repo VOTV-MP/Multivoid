@@ -162,7 +162,7 @@ bool HoldsPak(const fs::path& dir) {
 
 // Foreign Blueprint mods: the paks under Content\Paks\LogicMods that are not ours. A hand install leaves a foreign pak at the
 // top level; a mod manager gives every package its own LogicMods\<Team>-<Name>\ folder, so both depths are listed and a
-// folder is one mod. skin_registry.cpp reads the same directory on the same assumption.
+// folder is one mod. A pak is counted by where it lies, whatever it holds.
 void CountPaks(const Roots& roots, const std::vector<std::wstring>& folders, std::vector<OtherMod>& out) {
     std::error_code ec;
     for (fs::directory_iterator it(fs::path(roots.logicPaks), ec), end; !ec && it != end; it.increment(ec)) {

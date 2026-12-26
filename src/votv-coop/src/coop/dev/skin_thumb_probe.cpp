@@ -1,8 +1,8 @@
 // coop/dev/skin_thumb_probe.cpp -- see coop/dev/skin_thumb_probe.h for WHY.
 //
-// One state machine on the session tick: the world, the catalog (all), then the bake of ui/skin_thumbs run to its end for the
-// names asked, and the verdict read from the files. A wait ends on the event it waits for (the registry has answered for every
-// name, the bake has no skin left to do); a time bound says INVALID only.
+// One state machine on the session tick: the world, then the bake of ui/skin_thumbs run to its end for the names asked (all
+// and list: every skin of the catalog), and the verdict read from the files. A wait ends on the event it waits for (the bake
+// has no skin left to do); a time bound says INVALID only.
 
 #include "coop/dev/skin_thumb_probe.h"
 
@@ -53,7 +53,6 @@ constexpr const char* kOneSkins[] = {"kerfur_omega", "kerfur_maid"};
 // What `menu` asks for: the stock body and the same two builtin skins, none of which needs a pak.
 constexpr const char* kMenuSkins[] = {"dr_kel", "kerfur_omega", "kerfur_maid"};
 constexpr uint64_t kWorldBoundMs = 180000;      // from the first tick to a host's world with its player
-constexpr uint64_t kCatalogBoundMs = 60000;     // from the scan to the engine's answer for every skin name
 constexpr uint64_t kBakeStallMs = 120000;       // without one more picture done (the mannequin never stood, or never wore a skin)
 constexpr uint64_t kMenuStallMs = 20000;        // the same, at the main menu (a picture takes tens of ms; a long bound outlasts the run)
 constexpr int kMenuSettleTicks = 120;           // frames the main menu's widget stands before the arm starts (the nameplate arm's)
@@ -83,12 +82,11 @@ bool InPausedGame() { return CurMode() == Mode::Paused || CurMode() == Mode::Pau
 // (its entry is Failed); only a mannequin that never stands waits for this bound, and the menu's is the shorter.
 uint64_t StallBoundMs() { return CurMode() == Mode::Menu ? kMenuStallMs : kBakeStallMs; }
 
-enum class Step { World, Catalog, Pausing, Baking, List, Done };
+enum class Step { World, Pausing, Baking, List, Done };
 
 Step g_step = Step::World;
 uint64_t g_stepMs = 0;
 uint64_t g_tick = 0;
-std::vector<std::string> g_names;          // every name the catalog offers (all), asked of the engine
 std::vector<std::string> g_queue;          // the skins to draw, in turn
 size_t g_pending = 0;                      // how many of them the bake still has to do, as last seen
 int g_pictures = 0;                        // how many files were read back whole
@@ -151,10 +149,12 @@ void StepWorld(coop::net::Session& session, uint64_t now) {
         Go(Step::Baking);
         return;
     }
-    // The catalog is read on the game thread, as the Profile section does; the engine's answers are asked for in StepCatalog.
-    for (const coop::skins::SkinEntry& e : coop::skins::Entries()) g_names.push_back(e.name);
-    coop::skins::RequestUsabilityScan(g_names);
-    Go(Step::Catalog);
+    // The catalog is read on the game thread, as the Profile section does.
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries()) g_queue.push_back(e.name);
+    UE_LOGW("[SKIN-THUMB] catalog: %zu skins listed", g_queue.size());
+    ST::Request(g_queue);
+    g_pending = ST::Pending();
+    Go(Step::Baking);
 }
 
 // Pauses the game and waits until nothing takes the pause away; the skins are asked for only then.
@@ -167,25 +167,6 @@ void StepPausing(uint64_t now) {
         return;
     }
     if (++held < kPauseHeldTicks) return;
-    ST::Request(g_queue);
-    g_pending = ST::Pending();
-    Go(Step::Baking);
-}
-
-void StepCatalog(uint64_t now) {
-    coop::skins::ResolvePending(2);
-    for (const std::string& n : g_names) {
-        if (coop::skins::UsabilityOf(n) == coop::skins::Usable::Unknown) {
-            if (now - g_stepMs > kCatalogBoundMs)
-                Say(RV::Outcome::Invalid, "the engine did not answer for '%s' within %llu s", n.c_str(),
-                    static_cast<unsigned long long>(kCatalogBoundMs / 1000));
-            return;
-        }
-    }
-    for (const std::string& n : g_names)
-        if (coop::skins::UsabilityOf(n) == coop::skins::Usable::Yes) g_queue.push_back(n);
-    UE_LOGW("[SKIN-THUMB] catalog: %zu skins offered, %zu usable", g_names.size(), g_queue.size());
-    if (g_queue.empty()) { Say(RV::Outcome::Invalid, "no usable skin"); return; }
     ST::Request(g_queue);
     g_pending = ST::Pending();
     Go(Step::Baking);
@@ -328,7 +309,6 @@ void Tick(coop::net::Session& session) {
     ++g_tick;
     switch (g_step) {
     case Step::World: StepWorld(session, now); return;
-    case Step::Catalog: StepCatalog(now); return;
     case Step::Pausing: StepPausing(now); return;
     case Step::Baking: StepBaking(now); return;
     case Step::List: StepList(now); return;

@@ -9,9 +9,9 @@ randomly to a new identity:
 scientists.pak     (walter_v1sc + sci_v1sc + rvi_scientist_v1sc + luther_v1sc)
 ```
 
-The bundle-to-members mapping lives in `skin_registry.cpp` (`kSkinBundles`); the loader itself
-never keys on the pak filename, since assets resolve by their internal
-`/Game/Mods/VOTVCoop/<name>` paths. Rebuild the bundle from the four single-skin paks with repak
+The mod lists the skins the game's asset list holds under `/Game/Mods/VOTVCoop` and never keys on a pak's
+file name, since assets resolve by their internal paths; the one place the name `scientists.pak` is read is the
+starter roll of a new identity (`skin_registry.cpp`). Rebuild the bundle from the four single-skin paks with repak
 (UE4 pak V11, mount `../../../`, Zlib):
 
 ```

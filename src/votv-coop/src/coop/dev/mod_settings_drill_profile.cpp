@@ -105,7 +105,7 @@ const char* PressName(Press p) {
 const char* StepWaits(Step s, Press p) {
     switch (s) {
     case Step::WaitReady: return "the main menu, its settings screen and the watches to be up";
-    case Step::WaitBake:  return "every usable skin's picture to be baked";
+    case Step::WaitBake:  return "every listed skin's picture to be baked";
     case Step::Shot:      return "the Profile section to be scrolled into view and held for its picture";
     case Step::Aim:       return "the target to be laid out inside its view and the posted pointer to be on it";
     case Step::Down:      return "the button-down message to be posted";
@@ -148,7 +148,7 @@ std::string              g_applied;             // the skin Apply was given
 std::string              g_heldPak;             // the pak held at the start; empty when the skin held is shipped
 std::string              g_backupPick;          // the backup skin it picks while a pak is held
 std::string              g_colourSet;           // the name colour row after Apply took the typed preset
-std::vector<std::string> g_usable;              // the usable skins the bake was judged on
+std::vector<std::string> g_listed;              // the listed skins the bake was judged on
 MS::Counts               g_before;
 uint32_t                 g_skinWritesAtApply = 0;
 
@@ -159,7 +159,6 @@ uint64_t    g_stepMs = 0;
 uint64_t    g_holdUntil = 0;
 uint64_t    g_progressMs = 0;          // the bake's last progress
 size_t      g_lastPending = SIZE_MAX;
-size_t      g_lastUnknown = SIZE_MAX;
 PC::Aim     g_aim;
 bool        g_scrolled = false;
 bool        g_classChecked = false;
@@ -263,50 +262,28 @@ bool Fired(uint32_t now, uint32_t before, const char* button) {
 
 }  // namespace
 
-std::vector<std::string> UsableSkins() {
+std::vector<std::string> ListedSkins() {
     std::vector<std::string> out;
-    for (const coop::skins::SkinEntry& e : coop::skins::Entries())
-        if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Yes) out.push_back(e.name);
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries()) out.push_back(e.name);
     return out;
 }
 
 namespace {
 
-// What the engine has said of the catalog's skins, and how many the baker has been asked about (any state but Unknown).
-struct Verdicts {
-    size_t unknown = 0, yes = 0, no = 0, asked = 0;
-};
-
-Verdicts CountVerdicts() {
-    Verdicts v;
-    for (const coop::skins::SkinEntry& e : coop::skins::Entries()) {
-        switch (coop::skins::UsabilityOf(e.name)) {
-        case coop::skins::Usable::Unknown: ++v.unknown; break;
-        case coop::skins::Usable::Yes:     ++v.yes; break;
-        case coop::skins::Usable::No:      ++v.no; break;
-        }
-        if (ST::StateOf(e.name) != ST::State::Unknown) ++v.asked;
-    }
-    return v;
-}
-
-// The bake's stall, said with what could cause it: whether the section reads as on screen (the only time it asks for verdicts and
-// pictures), the verdict counts, and how many names the baker was ever asked about.
-void SayBakeCause(const char* what, const Verdicts& v, size_t pending) {
-    FinishF(RV::Outcome::Invalid,
-            "%s: the section reads %s on screen; verdicts Unknown %zu, Yes %zu, No %zu; "
-            "the baker was %s (%zu names asked, %zu pictures pending)",
-            what, MS::ProfileShown() ? "as" : "as NOT", v.unknown, v.yes, v.no,
-            v.asked ? "asked with a non-empty list" : "NEVER asked", v.asked, pending);
-}
-
-// The catalog's verdicts are in, every usable skin's picture is Ready or Failed and nothing is queued. False while it is not.
-bool BakeSettled() {
+// The bake's stall, said with what could cause it: whether the section reads as on screen (the only time it asks for
+// pictures), and how many of the listed names the baker was ever asked about.
+void SayBakeCause(const char* what, size_t pending) {
+    size_t asked = 0;
     for (const coop::skins::SkinEntry& e : coop::skins::Entries())
-        if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Unknown) return false;
-    const std::vector<std::string> usable = UsableSkins();
-    if (usable.empty()) return false;
-    for (const std::string& n : usable) {
+        if (ST::StateOf(e.name) != ST::State::Unknown) ++asked;
+    FinishF(RV::Outcome::Invalid,
+            "%s: the section reads %s on screen; the baker was %s (%zu names asked, %zu pictures pending)", what,
+            MS::ProfileShown() ? "as" : "as NOT", asked ? "asked with a non-empty list" : "NEVER asked", asked, pending);
+}
+
+// Every listed skin's picture is Ready or Failed and nothing is queued. False while it is not.
+bool BakeSettled() {
+    for (const std::string& n : ListedSkins()) {
         const ST::State st = ST::StateOf(n);
         if (st != ST::State::Ready && st != ST::State::Failed) return false;
     }
@@ -565,27 +542,21 @@ void Tick() {
     }
 
     case Step::WaitBake: {
-        // Progress is a picture finished or a verdict given: the stall bound runs from the last, so a long catalog is not cut short and
-        // a stuck one is. When every verdict is in and none is Yes, nothing left can change the bake: said at once.
+        // Progress is a picture finished: the stall bound runs from the last, so a long catalog is not cut short and a stuck
+        // one is.
         const size_t pending = ST::Pending();
-        const Verdicts v = CountVerdicts();
-        if (v.unknown == 0 && v.yes == 0) {
-            SayBakeCause("no skin of the catalog is usable", v, pending);
-            return;
-        }
         // A picture that failed is no picture the section will ever show: the verdict is known at the first.
-        for (const std::string& n : UsableSkins()) {
+        for (const std::string& n : ListedSkins()) {
             if (ST::StateOf(n) != ST::State::Failed) continue;
-            FinishF(RV::Outcome::Fail, "the picture of the usable skin %s failed to bake: %s", n.c_str(), ST::WhyOf(n));
+            FinishF(RV::Outcome::Fail, "the picture of the listed skin %s failed to bake: %s", n.c_str(), ST::WhyOf(n));
             return;
         }
-        if (pending != g_lastPending || v.unknown != g_lastUnknown) {
+        if (pending != g_lastPending) {
             g_lastPending = pending;
-            g_lastUnknown = v.unknown;
             g_progressMs = ::GetTickCount64();
         }
         if (::GetTickCount64() - g_progressMs > kBakeStallMs) {
-            SayBakeCause("the bake stalled", v, pending);
+            SayBakeCause("the bake stalled", pending);
             return;
         }
         if (BakeSettled()) JudgeBake();

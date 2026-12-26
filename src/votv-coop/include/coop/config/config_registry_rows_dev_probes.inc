@@ -109,7 +109,7 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "each key, the game's input mappings never changed, our rows are listed after the game's gen and the script-gate hold "
     "was given back; ends on 'rig: VERDICT mod-settings-binds'. binds_pause (in a gameplay world): the same legs from the "
     "pause menu, ending on the Binds screen's Back, Binds again and a posted Escape, and judges that the hold was given "
-    "back once the pause menu has closed. profile (solo, at the main menu): presses Settings, waits until every usable skin's "
+    "back once the pause menu has closed. profile (solo, at the main menu): presses Settings, waits until every listed skin's "
     "picture is baked and checks each file, opens the Profile section's skin list with a posted click and picks another skin, picks "
     "the name colour combo's Default, presses Apply and judges that the local body wears the skin, the ini holds it and the name "
     "colour row reads the colour, then picks a skin again and presses Back and judges that nothing was written; ends on 'rig: "

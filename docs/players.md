@@ -199,8 +199,10 @@ skin unchanged; only the mesh and one texture parameter swap. Three sources
 (`coop/player/skin_registry`): the stock body; the game's own kerfur-robot bodies, loaded by
 asset path, with the variant's effect rig rebuilt on the player body, the face screen, the glow
 and the particles, and for the maid her dress, a second mesh over the body and posed by it
-(`coop/player/skin_effects`, `ue_wrap/engine/engine_pose_follower`); and converter paks under the game's mod pak
-folder, where a single-skin pak's file stem is the skin's name. The starter bundle carries four
+(`coop/player/skin_effects`, `ue_wrap/engine/engine_pose_follower`); and pak skins, listed from the game's own
+asset registry: a skeletal mesh directly under `/Game/Mods/VOTVCoop` whose package name is the skin's name, with a
+texture in the package `tex_<name>`. A pak's file name means nothing, and one pak may hold several skins. The list
+is read once in a game's run. The starter bundle carries four
 scientists, and a new identity rolls one of them at random. The local first-person body wears the
 same skin as the puppet and is re-applied across pawn generations (`coop/player/local_body`).
 Where a pak cannot be worn, its player shows their backup, by design, and nothing is downloaded
@@ -492,7 +494,6 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | After a revive the player can drift horizontally from where it woke, metres over seconds; the cause is unmeasured | `[V]` `harness/autotest/death_state_probe.cpp` reads the position back |
 | Damage a puppet takes on another machine is dropped by design; only the victim's own contacts count | `[V]` `coop/player/player_damage` |
 | A puppet's gravity gun component shoots for no one: its tick read this machine's player, so each other player added a shot and a recharge of its own | `[V]` `coop/player/puppet_gravgun` (on the fork's build: two clicks in one recharge shot twice with two others joined, once after); the drill is `coop/dev/puppet_gravgun_drill` (its rig proof is owed `[?]`) |
-| A third-party bundle pak cannot be discovered: bundle membership is a fixed table | `[V]` `coop/player/skin_registry` |
 
 ## Code map
 

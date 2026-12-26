@@ -1,6 +1,6 @@
 // coop/dev/skin_thumb_probe.h -- WHAT DOES A PICTURE OF A SKIN COST, DRAWN FROM THE SKIN ITSELF? (a measure, before a design)
 // Row `skin_thumb_probe`: `one` is the skin the local player wears with kerfur_omega and kerfur_maid; `all` every skin the
-// registry offers and the engine can load; `list` is `all` and then the kit's picture list (ui/native_screen_picture_list)
+// registry lists; `list` is `all` and then the kit's picture list (ui/native_screen_picture_list)
 // opened with a row per skin, shot (`rig: SHOT-READY skin_thumb_list`). Those run on a host in a world. `menu` bakes dr_kel,
 // kerfur_omega and kerfur_maid at the MAIN MENU (the menu widget live, 120 frames settled) to learn whether the mannequin and
 // the capture work in the menu world, and says why when they do not.
@@ -19,7 +19,7 @@ namespace coop::dev::skin_thumb_probe {
 //   [SKIN-THUMB] <name> bytes=<n> size=<w>x<h> lum=<0-255> alpha=<0-255>
 // `rig: VERDICT skin-thumb PASS|FAIL|INVALID`: PASS when every file decodes and every head looked out of its picture; FAIL at
 // once on the first picture that could not be made (with the reason skin_thumbs gives) or whose head did not;
-// INVALID when the world, the menu or the catalog never comes up, or the bake stalls (a bound; the line names what the preview
+// INVALID when the world or the menu never comes up, or the bake stalls (a bound; the line names what the preview
 // says is in the way). A PASS is followed by `rig: SHOT-READY`.
 // DEV-ONLY, default off; it DELETES and WRITES the picture folder.
 

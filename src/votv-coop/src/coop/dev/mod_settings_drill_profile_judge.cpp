@@ -34,21 +34,21 @@ namespace calls = ui::mod_settings::calls;
 
 }  // namespace
 
-// The bake's end, judged: each usable skin's picture file exists.
+// The bake's end, judged: each listed skin's picture file exists.
 void JudgeBake() {
-    g_usable = UsableSkins();
-    for (const std::string& n : g_usable) {
+    g_listed = ListedSkins();
+    for (const std::string& n : g_listed) {
         std::error_code ec;
         if (ST::StateOf(n) != ST::State::Ready || !std::filesystem::exists(ST::PathOf(n), ec)) {
-            FinishF(RV::Outcome::Fail, "the picture of the usable skin %s was not baked: its file is missing", n.c_str());
+            FinishF(RV::Outcome::Fail, "the picture of the listed skin %s was not baked: its file is missing", n.c_str());
             return;
         }
     }
-    if (g_usable.size() < 2) {
-        FinishF(RV::Outcome::Invalid, "the catalog offers %zu usable skin: a pick needs two", g_usable.size());
+    if (g_listed.size() < 2) {
+        FinishF(RV::Outcome::Invalid, "the catalog lists %zu skin: a pick needs two", g_listed.size());
         return;
     }
-    UE_LOGI("%s: profile: the %zu usable skins each have their picture file", kTag, g_usable.size());
+    UE_LOGI("%s: profile: the %zu listed skins each have their picture file", kTag, g_listed.size());
     g_shotScrolled = false;
     Go(Step::Shot);
 }
@@ -277,7 +277,7 @@ void JudgeBack() {
         : "; with a pak held the backup skin's list offered shipped skins alone and Apply wrote the pick beside the pak";
     Finish(RV::Outcome::Pass, (std::string(
            "the Profile area folded and opened again by its header and the section followed by the area's event; "
-           "the skin pictures of every usable skin were baked and kept; the skin list opened under the row with a posted click and a "
+           "the skin pictures of every listed skin were baked and kept; the skin list opened under the row with a posted click and a "
            "pick staged; a name colour preset staged its exact row; Apply made the local body wear the skin and the ini hold it, set "
            "the name colour and left the game's settings as they were; a typed preset selected its combo row and Apply wrote it; an "
            "invalid colour was refused at Apply; Reset kept the skin and the colour; Back after another pick and a typed colour "

@@ -2,7 +2,7 @@
 //
 // Every player carries a body-SKIN choice (docs/players.md). A skin name resolves to a converter
 // pak's cooked assets:
-//   mesh    /Game/Mods/VOTVCoop/<name>.kerfurOmega_KelSkin
+//   mesh    /Game/Mods/VOTVCoop/<name>.<the mesh's object name, from coop/player/skin_registry>
 //   texture /Game/Mods/VOTVCoop/tex_<name>.tex_<name>
 // Every converter pak splices into the kerfurOmega_KelSkin template on the anthro
 // kerfurOmegaV1_Skeleton, so the local AnimBP drives any skin one-to-one: only the SkeletalMesh,
@@ -21,9 +21,10 @@ bool IsNativeSkin(const std::string& name);
 // The cooked USkeletalMesh for `name`, lazily loaded from the auto-mounted pak. Per-name cache with
 // GUObjectArray-slot liveness revalidation: a level-change GC can collect a pak asset, so a cached
 // hit is IsLiveByIndex-checked and re-loaded when stale -- a plain IsLive would miss the
-// recycled-address case, since it dereferences the maybe-freed object itself. Null when the pak or
-// asset is missing. A miss is kept for a few seconds, so a missing pak is not asked of the disk per
-// puppet or per tick, and every caller inside them hears the same null (ForgetMisses ends it at once).
+// recycled-address case, since it dereferences the maybe-freed object itself. Null for a name the
+// installed list does not hold, which costs no load, and when the asset does not load. Such a miss is
+// kept for a few seconds, so it is not asked of the disk per puppet or per tick, and every caller
+// inside them hears the same null (ForgetMisses ends it at once).
 void* GetSkinMesh(const std::string& name);
 
 // The skin's atlas texture (tex_<name> package), same cache discipline. Null
@@ -42,8 +43,8 @@ void* GetSkinTexture(const std::string& name);
 // the pak skin load, a kept miss answering as the last probe did. Game thread (it may load).
 bool CanWearSkin(const std::string& name);
 
-// The next question about a name that missed asks the disk again: a rescan of the installed skins
-// and a player's own pick say so. A loaded asset is left as it is.
+// The next question about a name that missed asks the disk again: a new world and a player's own pick
+// say so. A loaded asset is left as it is.
 void ForgetMisses();
 
 // THE apply path -- local pawn, fresh puppet and mid-session change all route here. Writes BOTH

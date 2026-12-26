@@ -194,7 +194,7 @@ void OpenList(Picker& p) {
         rows.push_back({o.label, ST::TextureFor(o.token)});
     }
     if (rows.empty()) {
-        UE_LOGW("%s: the skin list has no usable skin to show yet", kTag);
+        UE_LOGW("%s: the skin list has no skin to show", kTag);
         return;
     }
     p.rowHasPicture.assign(rows.size(), false);
@@ -230,7 +230,6 @@ bool g_screenUp = false;                  // the settings screen is the page of 
 bool g_pauseScreen = false;               // ... and that menu is the pause menu
 bool g_expanded = false;                  // the Profile area is open
 bool g_expansionBound = false;            // the area's OnExpansionChanged is bound for this screen (the drill reads it)
-size_t g_requested = 0;                   // how many usable skins the last request carried
 
 // Where OnExpansionChanged carries the area's new state (the area is at +0): the layout widget_click checks before it binds.
 constexpr size_t kExpansionStateAt = 8;
@@ -242,27 +241,11 @@ void OnExpansion(void* area, void* params) {
 // The surface that shows the pictures is on screen: the settings screen is up on our page and the Profile area is open.
 bool EvaluateShown() { return ScreenUp() && PageShown() == Page::Ours && g_expanded; }
 
-// Every usable skin asked of the baker; asked again when the engine settles one more.
-void RequestUsable() {
-    size_t usable = 0;
-    for (const coop::skins::SkinEntry& e : coop::skins::Entries())
-        if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Yes) ++usable;
-    if (usable == g_requested) return;
-    g_requested = usable;
-    std::vector<std::string> names;
-    names.reserve(usable);
-    for (const coop::skins::SkinEntry& e : coop::skins::Entries())
-        if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Yes) names.push_back(e.name);
-    ST::Request(names);
-}
-
-// The section just came on screen: the catalog is scanned again (a pak may have been added) and its names handed to the engine's
-// verdicts.
+// The section just came on screen: the baker is asked for the pictures of the catalog's skins; it knows which it has.
 void OnShown() {
     std::vector<std::string> names;
-    for (const coop::skins::SkinEntry& e : coop::skins::Entries(true)) names.push_back(e.name);
-    coop::skins::RequestUsabilityScan(std::move(names));
-    g_requested = SIZE_MAX;
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries()) names.push_back(e.name);
+    ST::Request(names);
 }
 
 }  // namespace
@@ -306,8 +289,7 @@ coop::config::SetResult BackupWrite(const std::string& token) {
 }
 
 void OptionsSkin(std::vector<Option>& out) {
-    for (const coop::skins::SkinEntry& e : coop::skins::Entries())
-        if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Yes) out.push_back({e.name, LabelOf(e.name)});
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries()) out.push_back({e.name, LabelOf(e.name)});
 }
 
 void OptionsBackupSkin(std::vector<Option>& out) {
@@ -516,18 +498,13 @@ void OnUnmade() {
 }
 
 // One step of what the Profile section needs each frame: the preview mannequin and the thumbnails' world-change take (every
-// world, sections or not), then, while the Profile section is on screen, the skin verdicts and the bake of the pictures, and the
-// open lists' picks.
+// world, sections or not), then, while the Profile section is on screen, the bake of the pictures and the open lists' picks.
 void Tick() {
     SP::Tick();
     const bool shown = EvaluateShown();
     if (shown && !g_shown) OnShown();
     if (!shown && g_shown) ST::Hidden();
     g_shown = shown;
-    if (shown) {
-        coop::skins::ResolvePending(2);
-        RequestUsable();
-    }
     ST::Tick(shown);
     for (Picker* const p : g_pickers) {
         if (!shown) {

@@ -85,7 +85,7 @@ bool RunSelftest() {
         for (const coop::skins::ShippedSkin& s : coop::skins::ShippedSkins()) {
             const std::string name = s.name;
             const std::string label = Of(name);
-            if (s.bundle) {
+            if (!s.builtinPath && name != coop::skins::kNativeSkinName) {
                 expect(label == name, name + " comes from a pak and keeps its own name");
                 continue;
             }

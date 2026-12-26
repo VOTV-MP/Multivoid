@@ -39,7 +39,7 @@ extern std::string              g_applied;             // the skin Apply was giv
 extern std::string              g_heldPak;             // the pak held at the start; empty when the skin held is shipped
 extern std::string              g_backupPick;          // the backup skin it picks while a pak is held
 extern std::string              g_colourSet;           // the name colour row after Apply took the typed preset
-extern std::vector<std::string> g_usable;              // the usable skins the bake was judged on
+extern std::vector<std::string> g_listed;              // the listed skins the bake was judged on
 extern ui::mod_settings::Counts g_before;              // the section's event counts when the press began
 extern uint32_t                 g_skinWritesAtApply;   // the count of skin writes Apply left
 
@@ -48,8 +48,8 @@ void Go(Step s);
 void Finish(coop::rig_verdict::Outcome o, const char* what);
 void FinishF(coop::rig_verdict::Outcome o, const char* fmt, ...);
 
-// The skins the catalog offers and the engine can wear, in the catalog's order.
-std::vector<std::string> UsableSkins();
+// The names of the skins the catalog lists, in its order.
+std::vector<std::string> ListedSkins();
 
 // The backup skin row's legs. JudgeBackupRow holds the row's widget to the skin row's value: it stands for a pak and is
 // collapsed for a shipped skin. Each bool is false while its leg is not over or has decided the verdict.

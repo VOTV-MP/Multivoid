@@ -2,8 +2,8 @@
 //
 // A picture is a 128x128 portrait of the preview mannequin (coop/player/skin_preview) wearing the skin and looking straight out
 // of it, shot by ue_wrap/engine/scene_capture (ShootPortrait) and stored as a PNG in <mod data>/skin_thumbs/. The file's name carries the bake's
-// version and the stamp of the pak that provides the skin (skins::PakStamp), so a skin whose pak changed, or a bake that
-// changed, finds no file and is baked again; the file a skin no longer matches is deleted when it is. Presentation only: no
+// version and the stamp of every pak under LogicMods and its folders (skins::PakStamp), so a changed pak, or a bake
+// that changed, finds no file and is baked again; a skin's earlier files are deleted when it is. Presentation only: no
 // gameplay or wire state. Game thread only.
 //
 // The bake takes the mannequin, which stands only in a gameplay world, and costs a fraction of a frame a skin, one skin a
@@ -28,7 +28,7 @@ enum class State : unsigned char {
 };
 
 // Adds each name whose picture file is missing or stale to the bake queue; a name already known keeps its state while its
-// file name is the same. Names are usable skins (a name that is not a valid skin name is skipped).
+// file name is the same. Names are the catalog's skins (a name that is not a valid skin name is skipped).
 void Request(const std::vector<std::string>& names);
 
 // One step of the bake: at most one picture shot per call. `shown` is whether a surface that shows pictures is on screen;

@@ -46,6 +46,7 @@ bool RunSelftest() {
         }
         expect(ShippedSkins().size() == std::size(kPins), "a shipped row without a pin");
         expect(ShippedNumber("") == 0 && ShippedNumber("hl_einstein_v1sc") == 0, "a name that is not shipped");
+        expect(ShippedNumber("Walter_V1SC") == 27, "a shipped name compares without case");
         expect(ShippedName(0) == nullptr, "number 0");
         expect(ShippedName(static_cast<uint8_t>(std::size(kPins) + 1)) == nullptr, "the next number not yet given");
         expect(ShippedName(255) == nullptr, "number 255");

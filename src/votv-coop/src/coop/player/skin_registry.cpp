@@ -2,26 +2,36 @@
 
 #include "coop/player/skin_registry.h"
 
-#include "coop/player/client_model.h"   // the only authority on "does this mesh exist"
-#include "ue_wrap/core/hot_path_guard.h"  // UE_ASSERT_GAME_THREAD -- LoadObject is not free-thread
-
-#include "ue_wrap/core/paths.h"  // ExeDir -- the pak folder is derived from the install dir
+#include "ue_wrap/core/asset_registry.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/paths.h"  // ExeDir -- the pak folder is derived from the install dir
+#include "ue_wrap/core/reflection.h"
 
-#include <map>
-#include <utility>
-#include <algorithm>  // std::find -- the cross-subdir stem dedupe
-#include <cwctype>
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <cwchar>
 #include <filesystem>
+#include <iterator>
 #include <random>   // PickRandomStarterSkin -- one roll per NEW identity (boot path)
+#include <utility>
 
 namespace coop::skins {
 
 namespace {
 namespace fs = std::filesystem;
+namespace R  = ue_wrap::reflection;
+namespace AR = ue_wrap::asset_registry;
 
-std::vector<SkinEntry> g_entries;
-bool g_scanned = false;
+// The folder every converter pak cooks its packages into.
+constexpr const wchar_t* kSkinRoot = L"/Game/Mods/VOTVCoop";
+// An asset list that cannot be read is asked again no sooner than this, so that it never costs a scan a tick.
+constexpr std::chrono::seconds kAskAgainAfter{30};
+
+std::vector<SkinEntry> g_list;  // the whole catalog, written once, when the registry has answered
+bool g_listed = false;
+uint64_t g_pakStamp = 0;        // StampOfPaks as the list was read
 
 // The shipped skins, by number. APPEND ONLY: a number never moves and is never reused.
 
@@ -39,83 +49,161 @@ bool g_scanned = false;
 // kerfurOmega_KelSkin is deliberately absent: dr_kel already provides that look through the
 // pristine native mesh.
 constexpr ShippedSkin kShipped[] = {
-    {  1, kNativeSkinName,       nullptr, nullptr },
-    {  2, "kerfur_omega",        L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1.kerfurOmegaV1", nullptr },
-    {  3, "kerfur_omega_h",      L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_h.kerfurOmegaV1_h", nullptr },
-    {  4, "kerfur_omega_m",      L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_m.kerfurOmegaV1_m", nullptr },
-    {  5, "kerfur_omega_nc",     L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_nc.kerfurOmegaV1_nc", nullptr },
+    {  1, kNativeSkinName,       nullptr },
+    {  2, "kerfur_omega",        L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1.kerfurOmegaV1" },
+    {  3, "kerfur_omega_h",      L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_h.kerfurOmegaV1_h" },
+    {  4, "kerfur_omega_m",      L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_m.kerfurOmegaV1_m" },
+    {  5, "kerfur_omega_nc",     L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1_nc.kerfurOmegaV1_nc" },
     // The omega body; its dress is a second mesh over it (coop/player/skin_effects).
-    {  6, "kerfur_maid",         L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1.kerfurOmegaV1", nullptr },
-    {  7, "kerfur_ariral",       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_ariralSkin.kerfurOmega_ariralSkin",
-       nullptr },
+    {  6, "kerfur_maid",         L"/Game/meshes/kerfurAnthro/sk/kerfurOmegaV1.kerfurOmegaV1" },
+    {  7, "kerfur_ariral",       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_ariralSkin.kerfurOmega_ariralSkin" },
     {  8, "kerfur_ariral_suit",
-       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_ariralSuitSkin.kerfurOmega_ariralSuitSkin", nullptr },
-    {  9, "kerfur_keljoy",       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_keljoySkin.kerfurOmega_keljoySkin",
-       nullptr },
+       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_ariralSuitSkin.kerfurOmega_ariralSuitSkin" },
+    {  9, "kerfur_keljoy",       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_keljoySkin.kerfurOmega_keljoySkin" },
     { 10, "kerfur_mannequin",
-       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_mannequinSkin.kerfurOmega_mannequinSkin", nullptr },
-    { 11, "skerfuro",            L"/Game/meshes/kerfurAnthro/sk/skerfuro.skerfuro", nullptr },
-    { 12, "scrappy_keith",       L"/Game/meshes/kerfurAnthro/sk/ScrappyKeith.ScrappyKeith", nullptr },
+       L"/Game/meshes/kerfurAnthro/sk/kerfurOmega_mannequinSkin.kerfurOmega_mannequinSkin" },
+    { 11, "skerfuro",            L"/Game/meshes/kerfurAnthro/sk/skerfuro.skerfuro" },
+    { 12, "scrappy_keith",       L"/Game/meshes/kerfurAnthro/sk/ScrappyKeith.ScrappyKeith" },
     { 13, "kerfur_antibreather",
-       L"/Game/meshes/antibreather/kerfurOmega_antibreatherSkin.kerfurOmega_antibreatherSkin", nullptr },
-    { 14, "kerfur_argplush",     L"/Game/meshes/arg/oskin/kerfurOmega_argplushSkin.kerfurOmega_argplushSkin",
-       nullptr },
-    { 15, "kerfur_alien",        L"/Game/meshes/ayyLmaoFigure/kerfurOmega_alienSkin.kerfurOmega_alienSkin",
-       nullptr },
-    { 16, "kerfur_fleshly",      L"/Game/meshes/bonerman/kerfurOmega_fleshlySkin.kerfurOmega_fleshlySkin",
-       nullptr },
-    { 17, "kerfur_skeleton",     L"/Game/meshes/bonerman/kerfurOmega_skeletonSkin.kerfurOmega_skeletonSkin",
-       nullptr },
+       L"/Game/meshes/antibreather/kerfurOmega_antibreatherSkin.kerfurOmega_antibreatherSkin" },
+    { 14, "kerfur_argplush",     L"/Game/meshes/arg/oskin/kerfurOmega_argplushSkin.kerfurOmega_argplushSkin" },
+    { 15, "kerfur_alien",        L"/Game/meshes/ayyLmaoFigure/kerfurOmega_alienSkin.kerfurOmega_alienSkin" },
+    { 16, "kerfur_fleshly",      L"/Game/meshes/bonerman/kerfurOmega_fleshlySkin.kerfurOmega_fleshlySkin" },
+    { 17, "kerfur_skeleton",     L"/Game/meshes/bonerman/kerfurOmega_skeletonSkin.kerfurOmega_skeletonSkin" },
     { 18, "kerfur_vargskeleton",
-       L"/Game/meshes/bonerman/kerfurOmega_vargskeletonSkin.kerfurOmega_vargskeletonSkin", nullptr },
-    { 19, "kerfur_maxwell",      L"/Game/meshes/dingus/kerfurOmega_maxwellskin.kerfurOmega_maxwellskin",
-       nullptr },
-    { 20, "kerfur_erie",         L"/Game/meshes/eriePlush/kerfurOmega_erieSkin.kerfurOmega_erieSkin", nullptr },
-    { 21, "kerfur_erie_v4",      L"/Game/meshes/eriev4/kerfurOmega_erieV4Skin.kerfurOmega_erieV4Skin", nullptr },
-    { 22, "kerfur_igetis",       L"/Game/meshes/igetis/kerfurOmega_igetisSkin.kerfurOmega_igetisSkin", nullptr },
-    { 23, "kerfur_monique",      L"/Game/meshes/kerfurAnthro/kerfurOmega_moniqueSkin.kerfurOmega_moniqueSkin",
-       nullptr },
-    { 24, "kerfur_krampus",      L"/Game/meshes/krampus/kerfurOmega_krampusSkin.kerfurOmega_krampusSkin",
-       nullptr },
-    { 25, "kerfur_mynet",        L"/Game/meshes/mynetSkin/kerfurOmega_mynetSkin.kerfurOmega_mynetSkin", nullptr },
-    { 26, "kerfur_furfur",       L"/Game/meshes/wendussy/kerfurOmega_furfurSkin.kerfurOmega_furfurSkin",
-       nullptr },
-    // The four starter scientists ship as one bundle, scientists.pak. UE mounts every pak under
-    // LogicMods and assets resolve by their internal package paths, so all the registry needs from a
-    // bundle is which skin names its presence vouches for. The bundle stem itself is never offered.
-    { 27, "walter_v1sc",         nullptr, "scientists" },
-    { 28, "sci_v1sc",            nullptr, "scientists" },
-    { 29, "rvi_scientist_v1sc",  nullptr, "scientists" },
-    { 30, "luther_v1sc",         nullptr, "scientists" },
+       L"/Game/meshes/bonerman/kerfurOmega_vargskeletonSkin.kerfurOmega_vargskeletonSkin" },
+    { 19, "kerfur_maxwell",      L"/Game/meshes/dingus/kerfurOmega_maxwellskin.kerfurOmega_maxwellskin" },
+    { 20, "kerfur_erie",         L"/Game/meshes/eriePlush/kerfurOmega_erieSkin.kerfurOmega_erieSkin" },
+    { 21, "kerfur_erie_v4",      L"/Game/meshes/eriev4/kerfurOmega_erieV4Skin.kerfurOmega_erieV4Skin" },
+    { 22, "kerfur_igetis",       L"/Game/meshes/igetis/kerfurOmega_igetisSkin.kerfurOmega_igetisSkin" },
+    { 23, "kerfur_monique",      L"/Game/meshes/kerfurAnthro/kerfurOmega_moniqueSkin.kerfurOmega_moniqueSkin" },
+    { 24, "kerfur_krampus",      L"/Game/meshes/krampus/kerfurOmega_krampusSkin.kerfurOmega_krampusSkin" },
+    { 25, "kerfur_mynet",        L"/Game/meshes/mynetSkin/kerfurOmega_mynetSkin.kerfurOmega_mynetSkin" },
+    { 26, "kerfur_furfur",       L"/Game/meshes/wendussy/kerfurOmega_furfurSkin.kerfurOmega_furfurSkin" },
+    // The four starter scientists ship in scientists.pak.
+    { 27, "walter_v1sc",         nullptr },
+    { 28, "sci_v1sc",            nullptr },
+    { 29, "rvi_scientist_v1sc",  nullptr },
+    { 30, "luther_v1sc",         nullptr },
 };
+
+// Names compare without case, as the engine's names do.
+bool SameName(const std::string& a, const std::string& b) { return ::_stricmp(a.c_str(), b.c_str()) == 0; }
 
 const ShippedSkin* FindShipped(const std::string& name) {
     for (const ShippedSkin& s : kShipped)
-        if (name == s.name) return &s;
+        if (::_stricmp(name.c_str(), s.name) == 0) return &s;
     return nullptr;
 }
 
-bool IsBundleStem(const std::string& stem) {
-    for (const ShippedSkin& s : kShipped)
-        if (s.bundle && stem == s.bundle) return true;
-    return false;
-}
-
-// The pak in `dirW` that provides `skin`: its own <skin>.pak, or the bundle pak listing it; empty when the directory has none.
-fs::path PakProvidingSkin(const std::wstring& dirW, const char* skin) {
+// Where a skin's pak can lie: <game>/VotV/Content/Paks/LogicMods and every folder under it, the whole tree being
+// mounted at startup. The top level comes first; the mod's own folder, multivoid/, and a mod manager's per-package
+// folders (LogicMods\<Author>-<Name>\) are under it.
+std::vector<std::wstring> PakDirs() {
+    const std::wstring base = ue_wrap::paths::ExeDir();  // <game>/VotV/Binaries/Win64
+    if (base.empty()) return {};
     std::error_code ec;
-    fs::path own = fs::path(dirW) / skin;
-    own += L".pak";
-    if (fs::is_regular_file(own, ec)) return own;
-    if (const ShippedSkin* s = FindShipped(skin); s && s->bundle) {
-        fs::path bp = fs::path(dirW) / s->bundle;
-        bp += L".pak";
-        if (fs::is_regular_file(bp, ec)) return bp;
+    const fs::path logic = fs::path(base).parent_path().parent_path() / L"Content" / L"Paks" / L"LogicMods";
+    if (!fs::is_directory(logic, ec)) return {};
+    std::vector<std::wstring> dirs{logic.wstring()};
+    for (fs::recursive_directory_iterator it(logic, fs::directory_options::skip_permission_denied, ec), end;
+         !ec && it != end; it.increment(ec)) {
+        std::error_code entry;
+        if (it->is_directory(entry)) dirs.push_back(it->path().wstring());
     }
-    return {};
+    return dirs;
 }
 
-bool DirProvidesSkin(const std::wstring& dirW, const char* skin) { return !PakProvidingSkin(dirW, skin).empty(); }
+// One number over every .pak under LogicMods and its folders: its file name, size and write time. A sum, so the order
+// the folders are walked in does not matter.
+uint64_t StampOfPaks() {
+    constexpr uint64_t kOffset = 0xcbf29ce484222325ull, kPrime = 0x100000001b3ull;  // FNV-1a
+    uint64_t sum = kOffset;  // so that a pak skin's stamp is not the 0 of a skin with no pak
+    for (const std::wstring& dir : PakDirs()) {
+        std::error_code ec;
+        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+            const fs::path& p = it->path();
+            if (::_wcsicmp(p.extension().c_str(), L".pak") != 0) continue;
+            uint64_t h = kOffset;
+            for (wchar_t c : p.filename().wstring()) h = (h ^ static_cast<uint64_t>(c)) * kPrime;
+            std::error_code entry;
+            h = (h ^ static_cast<uint64_t>(fs::file_size(p, entry))) * kPrime;
+            h = (h ^ static_cast<uint64_t>(fs::last_write_time(p, entry).time_since_epoch().count())) * kPrime;
+            sum += h;
+        }
+    }
+    return sum;
+}
+
+// dr_kel and the builtin skins, in number order: what the catalog holds before the registry has answered. Its own
+// list, so a caller walking it is not disturbed when a later call reads the whole one.
+const std::vector<SkinEntry>& GameSkins() {
+    static const std::vector<SkinEntry> kSkins = [] {
+        std::vector<SkinEntry> v;
+        for (const ShippedSkin& s : kShipped)
+            if (s.builtinPath || SameName(s.name, kNativeSkinName)) v.push_back({s.name, {}});
+        return v;
+    }();
+    return kSkins;
+}
+
+// The pak skins the registry lists under the root, the shipped ones by number and the rest by name. False when the
+// registry cannot be read. A mesh that is no skin is said with its reason and left out.
+bool ReadPakSkins(std::vector<SkinEntry>& out) {
+    const size_t prefix = std::wcslen(kSkinRoot) + 1;  // the root and its slash: what stands before a package's leaf
+    struct Mesh {
+        std::wstring leaf, object;  // the package's leaf and the mesh's object name
+        int count;                  // how many skeletal meshes that package holds
+    };
+    std::vector<Mesh> meshes;
+    std::vector<std::wstring> textures;  // the leaves of the packages that hold a texture of their own name
+    const int rows = AR::Visit(kSkinRoot, false, [&](const AR::Row& row) {
+        const bool mesh = R::NameEquals(row.cls, L"SkeletalMesh");
+        if (!mesh && !R::NameEquals(row.cls, L"Texture2D")) return;
+        const std::wstring package = R::ToString(row.package);
+        if (package.size() <= prefix) return;
+        const std::wstring leaf = package.substr(prefix);
+        if (!mesh) {
+            if (::_wcsicmp(R::ToString(row.asset).c_str(), leaf.c_str()) == 0) textures.push_back(leaf);
+            return;
+        }
+        const auto same = std::find_if(meshes.begin(), meshes.end(), [&](const Mesh& m) {
+            return ::_wcsicmp(m.leaf.c_str(), leaf.c_str()) == 0;
+        });
+        if (same != meshes.end()) ++same->count;
+        else meshes.push_back({leaf, R::ToString(row.asset), 1});
+    });
+    if (rows < 0) return false;
+
+    for (Mesh& m : meshes) {
+        std::string name;
+        for (wchar_t c : m.leaf) name.push_back(c <= 0x7F ? static_cast<char>(c) : '?');  // '?' is in no skin name
+        const std::wstring texture = L"tex_" + m.leaf;
+        const char* why = nullptr;
+        if (!IsValidSkinName(name))
+            why = "its package name is not a skin name ([A-Za-z0-9_-], up to 48 characters)";
+        else if (SameName(name, kNativeSkinName) || BuiltinSkinPath(name))
+            why = "it carries the name of one of the game's own skins";
+        else if (m.count > 1)
+            why = "its package holds more than one skeletal mesh";
+        else if (std::none_of(textures.begin(), textures.end(), [&](const std::wstring& t) {
+                     return ::_wcsicmp(t.c_str(), texture.c_str()) == 0;
+                 }))
+            why = "there is no texture tex_<its name> in a package of that name";
+        if (why) {
+            UE_LOGW("skin_registry: '%ls' under %ls is not listed: %s", m.leaf.c_str(), kSkinRoot, why);
+            continue;
+        }
+        out.push_back({std::move(name), std::move(m.object)});
+    }
+    std::sort(out.begin(), out.end(), [](const SkinEntry& a, const SkinEntry& b) {
+        const uint8_t na = ShippedNumber(a.name), nb = ShippedNumber(b.name);
+        if (na && nb) return na < nb;
+        if (na || nb) return na != 0;
+        return ::_stricmp(a.name.c_str(), b.name.c_str()) < 0;
+    });
+    return true;
+}
 
 }  // namespace
 
@@ -167,209 +255,77 @@ const wchar_t* BuiltinSkinPath(const std::string& name) {
     return s ? s->builtinPath : nullptr;
 }
 
-std::vector<std::wstring> PakDirs();  // defined below (the LogicMods subdir scan)
-
 std::string PickRandomStarterSkin() {
     // The curated starter set a NEW peer rolls from: exactly these four scientists, picked at
-    // random. Names are pak stems, and a name qualifies only when its pak is present, so a fresh
-    // install without the bundle still boots with a loadable body. The other scientist skins are
+    // random, when the pak that carries them is installed. The other scientist skins are
     // installable like any other pak; they are simply not in the roll.
     static constexpr const char* kStarterSkins[] = {
         "walter_v1sc", "sci_v1sc", "rvi_scientist_v1sc", "luther_v1sc",
     };
-    std::vector<const char*> present;
-    const std::vector<std::wstring> dirs = PakDirs();
-    for (const char* s : kStarterSkins) {
-        for (const std::wstring& dirW : dirs) {
-            if (DirProvidesSkin(dirW, s)) { present.push_back(s); break; }
-        }
-    }
-    if (present.empty()) {
-        // The stock body, because reaching here means no starter pak is installed. The retired
-        // kDefaultSkinName was itself a pak skin, so naming it here handed a fresh identity a skin
-        // that by construction could not resolve either. dr_kel needs no pak.
+    bool installed = false;
+    std::error_code ec;
+    for (const std::wstring& dirW : PakDirs())
+        installed = installed || fs::is_regular_file(fs::path(dirW) / L"scientists.pak", ec);
+    if (!installed) {
+        // The stock body needs no pak.
         UE_LOGI("skin_registry: no starter-list pak present -- new identity falls back to "
                 "the stock body '%s'", kNativeSkinName);
         return kNativeSkinName;
     }
     std::mt19937 rng{std::random_device{}()};
-    const char* pick = present[rng() % present.size()];
-    UE_LOGI("skin_registry: new identity rolled starter skin '%s' (%zu of %zu list skins provided by installed paks)",
-            pick, present.size(), std::size(kStarterSkins));
+    const char* pick = kStarterSkins[rng() % std::size(kStarterSkins)];
+    UE_LOGI("skin_registry: new identity rolled starter skin '%s'", pick);
     return pick;
 }
 
-std::vector<std::wstring> PakDirs() {
-    // ExeDir is <game>/VotV/Binaries/Win64. Model paks auto-mount from ANY subdirectory of
-    // <game>/VotV/Content/Paks/LogicMods, since UE mounts the whole tree at startup, so the scan
-    // covers every LogicMods SUBDIRECTORY rather than multivoid/ alone: r2modman's shimloader
-    // VFS-maps each package's pak dir to LogicMods\<Author>-<Name>\, landing skin paks in a
-    // subdir we cannot name in advance. The TOP LEVEL is deliberately excluded -- foreign UE4SS
-    // blueprint mods live there (DebugMod.pak), and listing those would offer unloadable
-    // garbage. multivoid/ sorts first, by the manual-lane convention and dev deploys, so its
-    // entries win the dedupe.
-    //
-    // coop/mod_environment/mod_environment.cpp reads this SAME directory for the opposite question, "what is
-    // here that is NOT ours". Keep the two in agreement: foreign blueprint paks sit at the top
-    // level on the manual lane and one level down on the managed one.
-    const std::wstring base = ue_wrap::paths::ExeDir();
-    if (base.empty()) return {};
-    std::error_code ec;
-    fs::path logic = fs::path(base).parent_path().parent_path()
-                     / L"Content" / L"Paks" / L"LogicMods";
-    if (!fs::is_directory(logic, ec)) return {};
-    std::vector<std::wstring> dirs;
-    fs::path multivoid = logic / L"multivoid";
-    if (fs::is_directory(multivoid, ec)) dirs.push_back(multivoid.wstring());
-    for (fs::directory_iterator it(logic, ec), end; !ec && it != end; it.increment(ec)) {
-        const fs::directory_entry& de = *it;
-        if (!de.is_directory(ec)) continue;
-        if (de.path() == multivoid) continue;
-        dirs.push_back(de.path().wstring());
+const std::vector<SkinEntry>& Entries() {
+    UE_ASSERT_GAME_THREAD("skins::Entries");
+    if (g_listed) return g_list;
+    using Clock = std::chrono::steady_clock;
+    const auto us = [](Clock::duration d) {
+        return static_cast<long long>(std::chrono::duration_cast<std::chrono::microseconds>(d).count());
+    };
+    const Clock::time_point start = Clock::now();
+    static Clock::time_point s_askAgain{};
+    if (start < s_askAgain) return GameSkins();
+    s_askAgain = start + kAskAgainAfter;
+    const bool scanned = AR::Scan(kSkinRoot);
+    const Clock::time_point read = Clock::now();
+    std::vector<SkinEntry> paks;
+    if (!scanned || !ReadPakSkins(paks)) {
+        static bool s_said = false;
+        if (!s_said)
+            UE_LOGW("skin_registry: the game's asset list cannot be read -- only dr_kel and the game's own bodies are "
+                    "listed, and it is asked again no sooner than %lld s later",
+                    static_cast<long long>(kAskAgainAfter.count()));
+        s_said = true;
+        return GameSkins();
     }
-    return dirs;
+    const Clock::time_point done = Clock::now();
+    g_list = GameSkins();
+    g_list.insert(g_list.end(), paks.begin(), paks.end());
+    g_pakStamp = StampOfPaks();
+    g_listed = true;
+    UE_LOGI("skin_registry: %zu skin(s): %zu of the game, %zu from paks (scan %lld us, read %lld us)", g_list.size(),
+            GameSkins().size(), paks.size(), us(read - start), us(done - read));
+    return g_list;
 }
 
-namespace {
-// The write time and the size of the pak that provides `name` in `dirs`, mixed: either changing changes the stamp. 0 for the stock
-// body, a builtin, a name no pak provides, and a pak that cannot be read.
-uint64_t StampOnDisk(const std::vector<std::wstring>& dirs, const std::string& name) {
-    if (name == kNativeSkinName || BuiltinSkinPath(name) || !IsValidSkinName(name)) return 0;
-    std::error_code ec;
-    for (const std::wstring& dirW : dirs) {
-        const fs::path pak = PakProvidingSkin(dirW, name.c_str());
-        if (pak.empty()) continue;
-        const auto written = fs::last_write_time(pak, ec);
-        const uintmax_t size = fs::file_size(pak, ec);
-        if (ec) return 0;
-        return static_cast<uint64_t>(written.time_since_epoch().count()) ^ (static_cast<uint64_t>(size) * 0x9E3779B97F4A7C15ull);
-    }
-    return 0;
+bool Listed() {
+    UE_ASSERT_GAME_THREAD("skins::Listed");
+    return g_listed;
 }
-}  // namespace
 
-const std::vector<SkinEntry>& Entries(bool rescan) {
-    if (g_scanned && !rescan) return g_entries;
-    g_scanned = true;
-    g_entries.clear();
-    g_entries.push_back({kNativeSkinName});  // the stock body is always offered
-
-    const std::vector<std::wstring> dirs = PakDirs();
-
-    // Builtin kerfur skins: always offered (game assets, no pak).
-    std::error_code ec;
-    for (const ShippedSkin& s : kShipped)
-        if (s.builtinPath) g_entries.push_back({s.name});
-
-    if (dirs.empty()) {
-        UE_LOGW("skin_registry: no LogicMods pak subdirectory found -- dr_kel + builtins only");
-        return g_entries;
-    }
-    // First dir wins a stem collision (multivoid/ sorts first -- the dev/manual
-    // lane's copy beats a managed duplicate of the same model).
-    std::vector<std::string> seen;
-    for (const std::wstring& dirW : dirs) {
-        for (fs::directory_iterator it(dirW, ec), end; !ec && it != end; it.increment(ec)) {
-            const fs::directory_entry& de = *it;
-            std::error_code entryEc;
-            if (!de.is_regular_file(entryEc)) continue;
-            const fs::path& p = de.path();
-            std::wstring ext = p.extension().wstring();
-            for (wchar_t& c : ext) c = static_cast<wchar_t>(::towlower(c));
-            if (ext != L".pak") continue;
-            const std::wstring stemW = p.stem().wstring();
-            std::string stem;
-            stem.reserve(stemW.size());
-            bool ascii = true;
-            for (wchar_t c : stemW) {
-                if (c > 0x7F) { ascii = false; break; }
-                stem.push_back(static_cast<char>(c));
-            }
-            if (!ascii || !IsValidSkinName(stem)) {
-                UE_LOGW("skin_registry: pak '%ls' has a non-portable stem -- skipped (allowed: "
-                        "[A-Za-z0-9_-], <=48 chars)", p.filename().c_str());
-                continue;
-            }
-            if (stem == kNativeSkinName || BuiltinSkinPath(stem)) {
-                UE_LOGW("skin_registry: pak '%ls' shadows a builtin skin name -- skipped "
-                        "(rename the pak)", p.filename().c_str());
-                continue;
-            }
-            // A bundle pak contributes its MEMBER skins, never its own stem.
-            if (IsBundleStem(stem)) {
-                for (const ShippedSkin& s : kShipped) {
-                    if (!s.bundle || stem != s.bundle) continue;
-                    std::string member(s.name);
-                    if (std::find(seen.begin(), seen.end(), member) != seen.end())
-                        continue;
-                    seen.push_back(member);
-                    g_entries.push_back({std::move(member)});
-                }
-                continue;
-            }
-            if (std::find(seen.begin(), seen.end(), stem) != seen.end()) continue;
-            seen.push_back(stem);
-            g_entries.push_back({std::move(stem)});
-        }
-    }
-    for (SkinEntry& e : g_entries) e.stamp = StampOnDisk(dirs, e.name);
-    UE_LOGI("skin_registry: %zu skin(s) catalogued (incl. dr_kel) across %zu LogicMods subdir(s)",
-            g_entries.size(), dirs.size());
-    return g_entries;
+const SkinEntry* FindEntry(const std::string& name) {
+    for (const SkinEntry& e : Entries())
+        if (SameName(e.name, name)) return &e;
+    return nullptr;
 }
 
 uint64_t PakStamp(const std::string& name) {
     UE_ASSERT_GAME_THREAD("skins::PakStamp");
-    for (const SkinEntry& e : Entries())
-        if (e.name == name) return e.stamp;
-    return 0;
-}
-
-// --- usability: names in by value, verdicts out through a store of their own -------------
-// NOTHING SHARED WITH `g_entries`: a rescan `clear()`s and reallocates it, so a verdict kept
-// on `SkinEntry` would be written through a vector that moves.
-// The game thread's alone (the Profile section's tick and the dev probe's), so a scan and an answer never overlap.
-std::vector<std::string>            g_pendingNames;   // asked, not yet answered
-std::map<std::string, Usable>       g_verdicts;
-
-void RequestUsabilityScan(std::vector<std::string> names) {
-    UE_ASSERT_GAME_THREAD("skins::RequestUsabilityScan");
-    g_pendingNames = std::move(names);
-    g_verdicts.clear();   // a rescan re-asks: the paks on disk may have changed
-    coop::client_model::ForgetMisses();
-}
-
-Usable UsabilityOf(const std::string& name) {
-    UE_ASSERT_GAME_THREAD("skins::UsabilityOf");
-    const auto it = g_verdicts.find(name);
-    return it == g_verdicts.end() ? Usable::Unknown : it->second;
-}
-
-void ResolvePending(int budget) {
-    UE_ASSERT_GAME_THREAD("skins::ResolvePending (LoadObject)");
-    while (budget > 0) {
-        if (g_pendingNames.empty()) break;
-        std::string name = std::move(g_pendingNames.back());
-        g_pendingNames.pop_back();
-        // The stock body, because reaching here means no starter pak is installed. The retired
-        // kDefaultSkinName was itself a pak skin, so naming it here handed a fresh identity a skin
-        // that by construction could not resolve either. dr_kel needs no pak.
-        if (name.empty() || name == kNativeSkinName || BuiltinSkinPath(name)) {
-            g_verdicts[std::move(name)] = Usable::Yes;
-            continue;   // deliberately NOT charged against `budget`
-        }
-        --budget;
-        // WEARABLE, not merely present. `GetSkinMesh` alone is a WEAKER predicate than the
-        // apply: a pak carrying a mesh but no `tex_<name>` passes it and then fails to
-        // apply, which would show the skin in the picker and refuse it on click. One
-        // predicate for the gate, the picker and the fallback.
-        const bool ok = coop::client_model::CanWearSkin(name);
-        if (!ok)
-            UE_LOGI("skin_registry: '%s' is listed by a pak but cannot be worn here -- hidden "
-                    "from the picker (another mod's pak, or a skin pak for a different game "
-                    "version)", name.c_str());
-        g_verdicts[std::move(name)] = ok ? Usable::Yes : Usable::No;
-    }
+    const SkinEntry* const e = FindEntry(name);
+    return e && !e->meshObject.empty() ? g_pakStamp : 0;
 }
 
 }  // namespace coop::skins
