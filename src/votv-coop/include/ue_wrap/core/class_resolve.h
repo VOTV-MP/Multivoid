@@ -3,8 +3,8 @@
 // The game loads Blueprint classes lazily, so which classes a peer holds depends on what its save and its play
 // touched. A receive site that looked a wire class name up in the object index dropped the spawn of any class this
 // peer had not loaded. ResolveClass answers from the object index; for a class it does not hold, it finds the
-// class's Blueprint in the engine's asset registry (the game's index of every cooked asset, reached by reflection:
-// AssetRegistryHelpers::GetAssetRegistry, then GetAssetsByPath over /Game) and loads `<package>.<asset>_C` through
+// class's Blueprint in the engine's asset registry (the game's index of every cooked asset, read through
+// ue_wrap/core/asset_registry over /Game) and loads `<package>.<asset>_C` through
 // asset_load, which returns the generated class itself. The name -> asset map is ours: RE-UE4SS's LoadAsset
 // (LuaMod.cpp, 3214-3259) verifies a caller-given object path in the same registry and loads it; it does not look
 // a name up. The load goes through the game's RyRuntime plugin (asset_load); without it the resolver says so once

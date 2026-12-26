@@ -2,9 +2,9 @@
 //
 // A save names the level it opens on, and a name the game does not ship must be refused with its reason, not opened: an
 // `open` of a missing map fails inside the engine's travel and the boot would wait out its cap. The answer comes from the
-// engine's own asset registry (the game's index of every cooked asset, reached by reflection as ue_wrap/core/class_resolve
-// reaches it: AssetRegistryHelpers::GetAssetRegistry, then GetAssetsByPath over /Game), keeping the assets of the class
-// World. The registry is the cooked list for the whole process, so it is walked once and the map names kept. Engine read
+// engine's own asset registry (the game's index of every cooked asset, read through ue_wrap/core/asset_registry over
+// /Game), keeping the assets of the class World. The registry is the cooked list for the whole process, so it is walked
+// once and the map names kept. Engine read
 // only: no gameplay or co-op state. Game thread.
 
 #pragma once
