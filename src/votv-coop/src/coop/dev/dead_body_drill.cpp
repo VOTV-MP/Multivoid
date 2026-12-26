@@ -8,6 +8,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/body_trace_probe.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/net/session.h"
 #include "coop/player/death_revive.h"
@@ -364,10 +365,20 @@ void VictimBound() {
 
 // ---- A VIEWER ----------------------------------------------------------------------------------
 
-// The head of the body slot 1's puppet shows here: the falling one while a fall is displayed, else its skin's.
+// The body slot 1's puppet shows here: the falling one while a fall is displayed, else its skin's.
+void* ShownMesh(const coop::RemotePlayer& puppet) {
+    void* const flop = puppet.FlopComponent();
+    return flop ? flop : ue_wrap::puppet::GetSkeletalMeshComponent(puppet.GetActor());
+}
+
+// On the green arm's host: what a sight line meets at slot 1's body in this pose.
+void SayTraces(const char* pose, const coop::RemotePlayer& puppet) {
+    if (g_isHost && CurrentArm() == Arm::Green)
+        coop::dev::body_trace_probe::Say(pose, puppet.GetActor(), ShownMesh(puppet), PL::Registry::Get().Local());
+}
+
 bool HeadOf(const coop::RemotePlayer& puppet, ue_wrap::FVector& out) {
-    void* mesh = puppet.FlopComponent();
-    if (!mesh) mesh = ue_wrap::puppet::GetSkeletalMeshComponent(puppet.GetActor());
+    void* const mesh = ShownMesh(puppet);
     return mesh && ue_wrap::reflection::IsLive(mesh) && E::GetBoneWorldLocationByName(mesh, L"head", out);
 }
 
@@ -406,6 +417,7 @@ void DownLeg(const coop::RemotePlayer& puppet, PL::PuppetLife life, bool read, c
         HeadOf(puppet, head) && head.Z < g_stoodZ) {
         g_sawDown = true;
         UE_LOGI("[DEAD-BODY] slot %d is shown down here, and alive", kVictim);
+        SayTraces("lying alive", puppet);
         if (g_isHost) HostSaw(Stage::Down, 0);
         else Send(kSawDown);
         return;
@@ -477,6 +489,7 @@ void ViewerTick() {
             return;
         UE_LOGI("[DEAD-BODY] slot %d lies here: the head is %.0f cm from the middle", kVictim,
                 static_cast<double>(head.Z - (g_stood ? g_stoodZ : body.Z)));
+        SayTraces("lying dead", puppet);
         g_view = View::Rising;
         g_since = ::GetTickCount64();
         if (lateGuest) Send(kSawDead);
@@ -531,6 +544,11 @@ void HostGather() {
         SayDie();
         return;
     }
+    const coop::RemotePlayer& puppet = coop::puppet_drive::Puppet(kVictim);
+    void* const local = PL::Registry::Get().Local();
+    SayTraces("standing", puppet);
+    coop::dev::body_trace_probe::Say("the host's own, standing", local, ue_wrap::puppet::GetSkeletalMeshComponent(local),
+                                     puppet.GetActor());
     HostNext(Stage::Down);
     Tell(kVictim, kDown);
 }
