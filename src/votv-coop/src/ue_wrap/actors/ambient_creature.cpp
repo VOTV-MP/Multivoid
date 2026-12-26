@@ -3,6 +3,7 @@
 #include "ue_wrap/actors/ambient_creature.h"
 
 #include "ue_wrap/actors/save_record.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
@@ -398,14 +399,15 @@ bool DigGrave(void* grave) { return component_calls::CallParamlessNamed(grave, L
 
 bool HoleSpot(const FVector& point, FVector& at, FRotator& rot) {
     void* ctx = engine::GetWorldContext();
-    static void* sGrass = nullptr;
-    if (!sGrass || !R::IsLive(sGrass)) sGrass = R::FindObject(L"grass", L"PhysicalMaterial");
-    if (!ctx || !sGrass) return false;
+    static CachedObjRef sGrass;
+    if (!sGrass.Alive()) sGrass.Set(R::FindObject(L"grass", L"PhysicalMaterial"));
+    void* const grass = sGrass.Get();
+    if (!ctx || !grass) return false;
     const uint8_t kStatic = 0;
     trace::Hit hit;
     if (!trace::LineHitForObjects(ctx, {point.X, point.Y, point.Z + 1000.f}, {point.X, point.Y, point.Z - 1000.f}, &kStatic, 1,
                                   nullptr, 0, &hit) ||
-        !hit.blocked || hit.physMaterial != sGrass)
+        !hit.blocked || hit.physMaterial != grass)
         return false;
     at = hit.point;
     const FVector& n = hit.normal;

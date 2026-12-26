@@ -5,6 +5,7 @@
 #include "ue_wrap/devices/window_canvas.h"
 
 #include "ue_wrap/actors/whiteboard.h"   // FlushRenderThread: the engine-wide flush ReadPicture takes
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/gc_pin.h"
@@ -64,7 +65,7 @@ int32_t g_playingByte   = -1;
 uint8_t g_playingMask   = 0;
 bool    g_drawSigChecked = false;
 bool    g_drawSigOk      = false;
-void*   g_splotchMat    = nullptr;  // mat_cleanBrush_glassDirt, the window's own dirt material
+CachedObjRef g_splotchMat;        // mat_cleanBrush_glassDirt, the window's own dirt material
 
 ue_wrap::GcPin g_brush;  // our brush MaterialInstanceDynamic (outer = transient package)
 
@@ -129,9 +130,8 @@ void* EnsureBrush(void* worldContext) {
 
 // The window's own dirt material, the constant instance its `dirty` draws with.
 void* SplotchMaterial() {
-    if (g_splotchMat && R::IsLive(g_splotchMat)) return g_splotchMat;
-    g_splotchMat = R::FindObject(L"mat_cleanBrush_glassDirt", L"MaterialInstanceConstant");
-    return g_splotchMat;
+    if (!g_splotchMat.Alive()) g_splotchMat.Set(R::FindObject(L"mat_cleanBrush_glassDirt", L"MaterialInstanceConstant"));
+    return g_splotchMat.Get();
 }
 
 // K2_DrawMaterial is set up by name; refuse (once, loudly) if the engine's signature differs.
