@@ -108,7 +108,7 @@ void List::HandleScrolled(void* widget, void* params) {
 
 bool List::Build(void* column, void* barDonor, const Spec& spec) {
     Forget();
-    if (g_bindRefused || !spec.owner || spec.rowH <= 0.f || spec.listH <= 0.f) return false;
+    if (g_bindRefused || !spec.owner || spec.rowH <= 0.f || spec.listH <= 0.f || spec.headH < 0.f) return false;
     void* const listBox = NS::Spawn(L"SizeBox", column);
     void* const listOvl = listBox ? NS::Spawn(L"Overlay", listBox) : nullptr;
     void* const scroll = listOvl ? NS::SpawnScrollBox(listOvl, barDonor) : nullptr;
@@ -126,7 +126,8 @@ bool List::Build(void* column, void* barDonor, const Spec& spec) {
     U::AddChild(scroll, sizer);
 
     owner_ = spec.owner;
-    rowH_ = spec.rowH;
+    heights_.rowH = spec.rowH;
+    heights_.headH = spec.headH;
     listH_ = spec.listH;
     unpooled_ = spec.unpooled;
     ignoreScroll_ = spec.ignoreScroll;
@@ -136,7 +137,7 @@ bool List::Build(void* column, void* barDonor, const Spec& spec) {
     canvas_ = canvas;
     sized_ = 1.f;
     life_.Set(scroll);
-    base_ = static_cast<int>(std::ceil(listH_ / rowH_)) + 2;
+    base_ = static_cast<int>(std::ceil(listH_ / heights_.rowH)) + 2;
     entries_.reserve(static_cast<size_t>(unpooled_ ? 128 : base_));
     Live().push_back(this);
     if (!Grow(base_) || !Catch(scroll_, L"OnUserScrolled", &HandleScrolled)) {
@@ -153,7 +154,7 @@ bool List::Grow(int want) {
         if (!btn || !owner_->BuildEntry(LiveEntries(), btn)) return false;
         void* const slot = U::AddChild(canvas_, btn);
         if (!slot) return false;
-        // Stretched across the canvas, `rowH` high at an offset a bind sets: anchors (0,0)-(1,0).
+        // Stretched across the canvas, at the offset and height a bind sets: anchors (0,0)-(1,0).
         const float anchors[4] = {0.f, 0.f, 1.f, 0.f};
         if (!U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAnchors", anchors, sizeof(anchors))) return false;
         E::SetWidgetVisibility(btn, 1);
@@ -172,6 +173,7 @@ void List::Forget() {
     if (scroll_) WC::Unbind(scroll_);
     Unregister(this);
     entries_.clear();
+    heights_.heads.clear();
     owner_ = nullptr;
     overlay_ = scroll_ = sizer_ = canvas_ = hover_ = nullptr;
     life_.Reset();
@@ -184,13 +186,6 @@ void List::Forget() {
 // ---- the window ------------------------------------------------------------------------------------------------------
 
 int List::Window(int count) const { return unpooled_ ? std::max(1, count) : base_; }
-
-float List::MaxOffset(int count) const { return std::max(0.f, count * rowH_ - listH_); }
-
-// The first row of the window at `offset`; an offset past the end (an overscroll) is the end.
-int List::FirstAt(float offset, int count) const {
-    return std::max(0, static_cast<int>(std::floor(std::min(offset, MaxOffset(count)) / rowH_)));
-}
 
 void List::Collapse(Entry& e) {
     if (e.btn == hover_) hover_ = nullptr;
@@ -208,10 +203,15 @@ void List::BindEntry(int entry, int rank) {
     Entry& e = entries_[static_cast<size_t>(entry)];
     const bool newRow = e.rank != rank;   // it comes back from collapsed, or takes another row
     e.rank = rank;
-    if (e.placed != rank) {
+    const float top = heights_.Top(rank);
+    const float height = heights_.HeightOf(rank);
+    if (e.top != top || e.height != height) {
         void* const slot = NS::SlotOf(e.btn);
-        const float offsets[4] = {0.f, rank * rowH_, 0.f, rowH_};
-        if (slot && U::CallOneValue(slot, L"CanvasPanelSlot", L"SetOffsets", offsets, sizeof(offsets))) e.placed = rank;
+        const float offsets[4] = {0.f, top, 0.f, height};
+        if (slot && U::CallOneValue(slot, L"CanvasPanelSlot", L"SetOffsets", offsets, sizeof(offsets))) {
+            e.top = top;
+            e.height = height;
+        }
     }
     if (!e.shown) {
         E::SetWidgetVisibility(e.btn, 0);
@@ -245,22 +245,26 @@ void List::Refresh() {
         UE_LOGE("native_row_list: the unpooled list could not grow to %d entries", count);
         return;
     }
-    const float content = std::max(1.f, count * rowH_);
+    heights_.heads.clear();
+    if (heights_.headH > 0.f)
+        for (int rank = 0; rank < count; ++rank)
+            if (owner_->HasHead(rank)) heights_.heads.push_back(rank);
+    const float content = std::max(1.f, heights_.Whole(count));
     if (content != sized_ && U::SetSizeBoxHeight(sizer_, content)) sized_ = content;
     float offset = 0.f;
     U::ScrollOffset(scroll_, offset);
-    const float maxOffset = MaxOffset(count);
+    const float maxOffset = heights_.MaxOffset(count, listH_);
     if (offset > maxOffset || offset < 0.f) {
         offset = std::clamp(offset, 0.f, maxOffset);
         U::SetScrollOffset(scroll_, offset);
     }
-    first_ = FirstAt(offset, count);
+    first_ = heights_.FirstAt(offset, count, listH_);
     ApplyWindow(true);
 }
 
 void List::OnScrolled(float offset) {
     if (!life_.Alive()) return;
-    const int first = FirstAt(offset, owner_->Count());
+    const int first = heights_.FirstAt(offset, owner_->Count(), listH_);
     if (first == first_) return;
     first_ = first;
     ApplyWindow(false);
@@ -279,11 +283,12 @@ bool List::ScrollToRank(int rank) {
     const int count = owner_->Count();
     float offset = 0.f;
     if (rank < 0 || rank >= count || !U::ScrollOffset(scroll_, offset)) return false;
-    offset = std::clamp(offset, 0.f, MaxOffset(count));
-    const float top = rank * rowH_;
+    offset = std::clamp(offset, 0.f, heights_.MaxOffset(count, listH_));
+    const float top = heights_.Top(rank);
+    const float height = heights_.HeightOf(rank);
     float target = offset;
     if (top < offset) target = top;
-    else if (top + rowH_ > offset + listH_) target = top + rowH_ - listH_;
+    else if (top + height > offset + listH_) target = top + height - listH_;
     if (target != offset) {
         // Setting the offset raises no OnUserScrolled, so the window follows here.
         if (!U::SetScrollOffset(scroll_, target)) return false;

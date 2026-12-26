@@ -1,7 +1,8 @@
-// ui/native_row_list.h -- one windowed list of equal rows for the native screens. A ScrollBox holds one SizeBox of
-// `rows x rowH` over a CanvasPanel; on it stand the entries (the rows that fit the list plus 2), each a Button at
-// `rank x rowH`, so a thousand rows cost the widgets of a screenful. An entry is bound to the row it shows: the row of
-// rank r is entry r % entries, so a scroll step rebinds only the entries whose row changed.
+// ui/native_row_list.h -- one windowed list of rows for the native screens. A ScrollBox holds one SizeBox of the rows'
+// whole height over a CanvasPanel; on it stand the entries (the rows that fit the list plus 2), each a Button at its
+// row's place, so a thousand rows cost the widgets of a screenful. An entry is bound to the row it shows: the row of
+// rank r is entry r % entries, so a scroll step rebinds only the entries whose row changed. Rows are `rowH` high; a row
+// with a head (Owner::HasHead) is Spec::headH higher (ui/native_row_heights).
 //
 // The list owns the scroll box with the game's bar, the sizer, the canvas, the entries, their events, the hover, the
 // double click and the scroll position. Its owner builds an entry's widgets and says what a row holds and how it looks.
@@ -11,6 +12,7 @@
 #pragma once
 
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ui/native_row_heights.h"
 
 #include <cstdint>
 #include <string>
@@ -30,6 +32,9 @@ public:
     virtual void Paint(int entry, int rank, bool hovered) = 0;
     // The row's identity, asked at a click, so a double click survives a re-order. Empty: no double click.
     virtual std::string KeyOf(int rank) = 0;
+    // Whether the row has a head: its entry's button is Spec::headH higher, and the owner's widgets in it hold the head
+    // at the top. Asked of every row at each Refresh, and only by a list built with a head height.
+    virtual bool HasHead(int rank) { (void)rank; return false; }
     // The list touches nothing after this call, so the owner may Forget it here.
     virtual void OnClick(int rank, bool doubled) = 0;
 
@@ -40,6 +45,7 @@ protected:
 struct Spec {
     float  rowH = 0.f;
     float  listH = 0.f;       // the list's height: entries = ceil(listH / rowH) + 2
+    float  headH = 0.f;       // how much higher a row with a head is; 0: no row has one
     Owner* owner = nullptr;
     // [dev] The unpooled red arm: every row is given its own entry instead of the window's few, so the count of live
     // entries reads the rows', which is what a drill's structural check must catch.
@@ -69,8 +75,8 @@ public:
     void* Scroll() const { return life_.Get(); }
     void* Overlay() const { return life_.Alive() ? overlay_ : nullptr; }
 
-    // The rows' count or order changed: the sizer takes `count x rowH`, the scroll offset clamps, and every entry in the
-    // window is rebound.
+    // The rows' count, order or heads changed: the sizer takes the rows' whole height, the scroll offset clamps, and every
+    // entry in the window is rebound.
     void Refresh();
     // One row changed in place: rebinds the entry showing `rank`, if it is in the window.
     void RebindRank(int rank);
@@ -97,7 +103,8 @@ private:
     struct Entry {
         void* btn = nullptr;
         int   rank = -1;      // the row it shows, -1 while collapsed
-        int   placed = -1;    // the rank its canvas offsets were written for
+        float top = -1.f;     // the canvas offsets written for it: where it stands
+        float height = 0.f;   // ... and how high it is
         bool  shown = false;
     };
 
@@ -110,8 +117,6 @@ private:
 
     bool  Grow(int want);
     int   Window(int count) const;
-    float MaxOffset(int count) const;
-    int   FirstAt(float offset, int count) const;
     void  ApplyWindow(bool all);
     void  BindEntry(int entry, int rank);
     void  Collapse(Entry& e);
@@ -127,7 +132,7 @@ private:
     ue_wrap::CachedObjRef life_;      // the scroll box: a list whose widgets died answers no event
     std::vector<Entry>    entries_;
     void*                 hover_ = nullptr;   // the button under the pointer; its row is read from what it shows now
-    float                 rowH_ = 0.f;
+    native_row_heights::Heights heights_;     // its heads as the last Refresh read them
     float                 listH_ = 0.f;
     float                 sized_ = -1.f;      // the height last written to the sizer
     int                   base_ = 0;          // entries of the window

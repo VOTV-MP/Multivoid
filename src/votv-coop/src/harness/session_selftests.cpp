@@ -73,6 +73,7 @@
 #include "coop/skin_file/skin_file.h"
 #include "coop/skin_import/skin_import.h"
 #include "coop/world/explosion_recipe.h"
+#include "ui/native_row_heights.h"
 
 namespace harness::session_selftests {
 
@@ -270,6 +271,8 @@ void RunAll() {
     // And skin import: a title that names a path or a device, or a title written over the wrong bytes, shows only on the
     // one file that meets it.
     coop::skin_import::RunSelftest();
+    // And the places of a windowed list's rows: a row with a head is met only by the screen that has one.
+    ui::native_row_heights::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }
