@@ -3849,6 +3849,10 @@ msgstr "房主不允许使用移除工具"
 msgid "The host does not have that model."
 msgstr "房主没有那个模型。"
 
+#: src/coop/world/media_device_sync.cpp
+msgid "The host does not have that track."
+msgstr "房主没有这首曲目。"
+
 #: src/coop/props/printer_job_client.cpp
 msgid "The host does not know that printer."
 msgstr "房主那边找不到那台打印机。"
@@ -3935,9 +3939,17 @@ msgstr "房主一直没有为你准备好世界。"
 msgid "The host never sent your inventory."
 msgstr "房主一直没有发来你的库存。"
 
+#: src/coop/world/media_device_sync.cpp
+msgid "The host plays a custom track. Custom Content is off in your game."
+msgstr "房主正在播放自定义曲目，而你的游戏关闭了自定义内容。"
+
 #: src/coop/net/end_reason.cpp
 msgid "The host plays a different version of the game."
 msgstr "房主的游戏版本与你的不同。"
+
+#: src/coop/world/media_device_sync.cpp
+msgid "The host plays a track you do not have."
+msgstr "房主正在播放你没有的曲目。"
 
 #: src/coop/net/end_reason.cpp
 msgid "The host received a malformed packet."

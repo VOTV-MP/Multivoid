@@ -544,6 +544,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::kerfur_command_wire::OnPeerGone(static_cast<uint8_t>(slot));  // a kerfur command it had half sent
     coop::building_join::ClearJoinPieces(slot);  // the piece keys kept at its save cut
     coop::garbage_bin_sync::OnPeerGone(static_cast<uint8_t>(slot));  // a replay it was still owed
+    coop::media_device_sync::OnPeerLeft(slot);  // and a refused edit's answer
     coop::kerfur_command_answer::OnPeerGone(static_cast<uint8_t>(slot));  // a consumed-held answer it was owed
     coop::signal_sync::OnDisconnectSlot(slot);
     coop::email_sync::OnDisconnectSlot(slot);

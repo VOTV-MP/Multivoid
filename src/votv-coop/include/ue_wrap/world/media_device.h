@@ -43,10 +43,19 @@ bool Read(void* actor, State& out);
 enum class Apply : uint8_t { Done, Waiting, NoSuchTrack };
 
 // Move the device to `state`: a TV's channel and picture, the device's own openLink for another track, which finishes
-// later, then its time, play or pause and mode. NoSuchTrack when this peer cannot open it, and then it is paused: its
-// catalog has no such track, or its Custom Content rule is off, which openLink refuses with a hint on every call, so it is
-// never called then. `opened`, when given, is set when this call ran the device's openLink or changed a TV's channel.
+// later, then its time, play or pause and mode. NoSuchTrack when this peer cannot open it, and then its player is closed:
+// its catalog has no such track, or its Custom Content rule is off, which openLink refuses with a hint on every call, so it
+// is never called then. A state with no track leaves the player and `data` as they are (ClearTrack). `opened`, when given,
+// is set when this call ran the device's openLink or changed a TV's channel.
 Apply ApplyState(void* actor, const State& state, bool* opened = nullptr);
+
+// For a copy that follows a device with no track: its player is closed, as the game closes one it empties, and its `data`
+// names no track, as on a device that never had one. Nothing while a track of its own is opening.
+void ClearTrack(void* actor);
+
+// Whether this peer's Custom Content rule is on for `actor`'s world: off, no track opens here, so this tells the two causes of
+// Apply::NoSuchTrack apart.
+bool CustomContentOn(void* actor);
 
 // Whether the device has run its own BeginPlay: a radio always, a TV once its interface is set. ApplyState does nothing to a TV
 // before that (Apply::Waiting), and a caller that acts on a TV waits for it.

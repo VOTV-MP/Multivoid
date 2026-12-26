@@ -159,8 +159,7 @@ bool Powered(void* actor) {
 // The catalog row of `track` this peer can open, or null: not in its catalog, or its Custom Content rule is off.
 const uint8_t* FindRow(void* actor, uint64_t track) {
     const uint8_t* found = nullptr;
-    // The rule openLink tests, read without the hint its own test shows.
-    if (ue_wrap::votv_lib::CustomContent(actor, false)) ForEachRow(actor, [&](const uint8_t* row) {
+    if (CustomContentOn(actor)) ForEachRow(actor, [&](const uint8_t* row) {
         if (RowTrack(row) != track) return false;
         found = row;
         return true;
@@ -205,6 +204,9 @@ void ApplyPicture(void* actor, const State& state) {
 }
 
 }  // namespace
+
+// The rule openLink tests, read without the hint its own test shows.
+bool CustomContentOn(void* actor) { return ue_wrap::votv_lib::CustomContent(actor, false); }
 
 bool IsDeviceClass(void* cls) {
     if (!cls) return false;
@@ -314,7 +316,7 @@ Apply ApplyState(void* actor, const State& state, bool* opened) {
         if (kind == Kind::Tv && !Powered(actor)) return Apply::Waiting;  // its openLink does nothing until its cord is in
         const uint8_t* const found = FindRow(actor, state.track);
         if (!found) {
-            if (Query(player, L"IsPlaying", playing) && playing) Command(player, L"Pause");
+            if (HasOpenMedia(player)) component_calls::CallParamlessNamed(player, L"Close");
             return Apply::NoSuchTrack;
         }
         void* const open = R::FindDispatchFunctionCached(R::ClassOf(actor), L"openLink");
@@ -330,6 +332,18 @@ Apply ApplyState(void* actor, const State& state, bool* opened) {
     if (time - state.ticks > kSeekSlackTicks || state.ticks - time > kSeekSlackTicks) Seek(player, state.ticks);
     if (playing != state.playing) Command(player, state.playing ? L"Play" : L"Pause");
     return Apply::Done;
+}
+
+void ClearTrack(void* actor) {
+    if (KindOf(actor) == Kind::None || !Layout(actor)) return;
+    void* const player = Object(actor, g_player);
+    const int32_t data = g_data.Of(actor);
+    if (!player || data < 0) return;
+    auto* const row = static_cast<uint8_t*>(actor) + data;
+    bool preparing = false;
+    if (!RowTrack(row) || !Query(player, L"IsPreparing", preparing) || preparing) return;
+    if (HasOpenMedia(player)) component_calls::CallParamlessNamed(player, L"Close");
+    field_io::WriteFStringField(row, g_link, std::wstring());
 }
 
 bool IsOpen(void* actor) {

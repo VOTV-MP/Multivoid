@@ -3873,6 +3873,10 @@ msgstr "Хост не разрешает инструмент удаления"
 msgid "The host does not have that model."
 msgstr "У хоста нет этой модели."
 
+#: src/coop/world/media_device_sync.cpp
+msgid "The host does not have that track."
+msgstr "У хоста нет этого трека."
+
 #: src/coop/props/printer_job_client.cpp
 msgid "The host does not know that printer."
 msgstr "Хост не знает этот принтер."
@@ -3961,9 +3965,17 @@ msgstr "Хост так и не подготовил свой мир для ва
 msgid "The host never sent your inventory."
 msgstr "Хост так и не прислал ваш инвентарь."
 
+#: src/coop/world/media_device_sync.cpp
+msgid "The host plays a custom track. Custom Content is off in your game."
+msgstr "Хост включил свой трек, а у вас в игре выключен Custom Content."
+
 #: src/coop/net/end_reason.cpp
 msgid "The host plays a different version of the game."
 msgstr "Хост играет в другую версию игры."
+
+#: src/coop/world/media_device_sync.cpp
+msgid "The host plays a track you do not have."
+msgstr "Хост включил трек, которого у вас нет."
 
 #: src/coop/net/end_reason.cpp
 msgid "The host received a malformed packet."

@@ -2954,6 +2954,9 @@ msgstr "[[The host does not allow the remover]]"
 msgid "The host does not have that model."
 msgstr "[[The host does not have that model.]]"
 
+msgid "The host does not have that track."
+msgstr "[[The host does not have that track.]]"
+
 msgid "The host does not know that printer."
 msgstr "[[The host does not know that printer.]]"
 
@@ -3021,8 +3024,14 @@ msgstr "[[The host never finished preparing its world for you.]]"
 msgid "The host never sent your inventory."
 msgstr "[[The host never sent your inventory.]]"
 
+msgid "The host plays a custom track. Custom Content is off in your game."
+msgstr "[[The host plays a custom track. Custom Content is off in your game.]]"
+
 msgid "The host plays a different version of the game."
 msgstr "[[The host plays a different version of the game.]]"
+
+msgid "The host plays a track you do not have."
+msgstr "[[The host plays a track you do not have.]]"
 
 msgid "The host received a malformed packet."
 msgstr "[[The host received a malformed packet.]]"

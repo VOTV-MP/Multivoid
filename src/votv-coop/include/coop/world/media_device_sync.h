@@ -3,9 +3,12 @@
 //
 // Each device plays through its own media player, picks its own next track and starts when its own player presses, so
 // the host's is the state: it sends what it reads, and a client's copy is moved to it. A client whose player has the
-// device's interface open sends what its player changed. A track crosses as a hash, and a peer without it in its own
-// catalog, or with the Custom Content rule off, stays silent. The sound stays each peer's own. The shape follows Watchers
-// of the Void's radio lane.
+// device's interface open sends what its player changed; on a copy that cannot open the host's track, a change that picks
+// nothing names the host's track and play state. An edit naming a track the host cannot open is answered to that
+// client alone with the host's state, marked as a refusal, and the player is told; one that did not stand is answered
+// unmarked. A mark names no edit: one that arrives after a newer pick ends that pick's prediction too. A track crosses as a
+// hash, and a peer without it in its own catalog, or with the Custom Content rule off, stays silent and says why to a
+// player there. The sound stays each peer's own. The shape follows Watchers of the Void's radio lane.
 
 #pragma once
 
@@ -32,6 +35,9 @@ void OnState(int senderSlot, const coop::net::MediaDeviceStatePayload& p);
 // HOST: a joiner reached its ready edge. Every device goes out again, to that slot alone.
 void QueueConnectBroadcastForSlot(int slot);
 
+// HOST: a client left. The answers it is owed end with it.
+void OnPeerLeft(int slot);
+
 void OnDisconnect();
 
 // What the lane has decided, for the media device drill (harness/autotest/autotest_media), which ends each step on one of
@@ -46,12 +52,30 @@ void OnDisconnect();
 //   watching       CLIENT: times a device with the interface open was first read.
 //   unsettled      CLIENT: devices whose copy has not come to the state it holds.
 //   lastTrack      CLIENT: the track of the last state taken.
+//   answersSent    HOST: refused edits answered with the host's state.
+//   answersKept    HOST: answers a [dev red] (media_device_answer_off or media_device_send_off) kept back.
 struct Counters {
     uint32_t statesSent = 0, sendsRefused = 0, polls = 0, taken = 0, pending = 0, editsSent = 0, editsRefused = 0, watching = 0,
              unsettled = 0;
     uint64_t lastTrack = 0;
+    uint32_t answersSent = 0, answersKept = 0;
 };
 Counters Read();
+
+// What this client's lane holds for the device `key` names, for the drill: the host's state last taken, and what this player
+// was told about it. False when no state of the device has come. CLIENT, game thread.
+struct Held {
+    ue_wrap::media_device::State state;
+    bool settled = false;     // the copy has come to the state, or this peer cannot open it
+    uint32_t refusals = 0;    // refusals of this client's own edits taken
+    bool silentSaid = false;  // the silent line was said, and the copy has not played since
+};
+bool HeldFor(const std::wstring& key, Held& out);
+
+// The lines this lane says to a client, in the player's language: its refused pick, and a copy silent because the host
+// plays a track it cannot open (`contentOff`: because its own Custom Content rule is off).
+const char* RefusalLine();
+const char* SilentLine(bool contentOff);
 
 // The device a key names on this peer: a keyed radio or TV, or the radio of the ATV an `atv:<key>` names. Null when none.
 void* DeviceOf(const std::wstring& key);

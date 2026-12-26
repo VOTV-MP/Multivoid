@@ -3834,6 +3834,10 @@ msgstr ""
 msgid "The host does not have that model."
 msgstr ""
 
+#: src/coop/world/media_device_sync.cpp
+msgid "The host does not have that track."
+msgstr ""
+
 #: src/coop/props/printer_job_client.cpp
 msgid "The host does not know that printer."
 msgstr ""
@@ -3921,8 +3925,16 @@ msgstr ""
 msgid "The host never sent your inventory."
 msgstr ""
 
+#: src/coop/world/media_device_sync.cpp
+msgid "The host plays a custom track. Custom Content is off in your game."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The host plays a different version of the game."
+msgstr ""
+
+#: src/coop/world/media_device_sync.cpp
+msgid "The host plays a track you do not have."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

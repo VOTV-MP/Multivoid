@@ -1335,8 +1335,9 @@ enum class ReliableKind : uint16_t {
     AtvRequest = 239,
     // HOST->ALL: a placed radio's or TV's track, time, play state and mode, and a TV's channel and picture, on a change and
     // every few seconds while it plays. A track is a hash a peer looks up in its own catalog. CLIENT->HOST: what this
-    // client's player changed through its interface; never relayed, the host's next state answers. Not pre-world. Late
-    // join: every device again at the ready edge. MediaDeviceStatePayload.
+    // client's player changed through its interface; never relayed, the host's next state answers, and an edit the host
+    // refuses is answered to that client alone, marked `refused`. Not pre-world. Late join: every device again at the ready
+    // edge. MediaDeviceStatePayload.
     MediaDeviceState = 304,
 
     // CLIENT->HOST: this client pressed a coffee vending machine or a coffee maker (action 4), which its own copy
@@ -2713,7 +2714,8 @@ struct MediaDeviceStatePayload {
     int64_t  ticks;    // 8  -- the player's time, 100 ns
     uint8_t  playing;  // 1
     uint8_t  mode;     // 1  -- playmode, 0 to 3
-    uint8_t  _pad[2];  // 2  -- zero
+    uint8_t  refused;  // 1  -- 1 on the host's answer to the receiver's refused edit, else 0; a client never sets it
+    uint8_t  _pad;     // 1  -- zero
     int32_t  channel;     // 4  -- a TV's, -1 for none
     float    volume;      // 4  -- a TV's
     float    brightness;  // 4  -- a TV's
