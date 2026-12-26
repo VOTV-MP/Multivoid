@@ -551,6 +551,8 @@ set(VOTVCOOP_SOURCES
     src/coop/voice/voice_keys.cpp
     src/coop/voice/voice_engine_play.cpp
     src/coop/voice/voice_gain.cpp
+    src/coop/voice/echo_canceller.cpp
+    src/coop/voice/speaker_tap.cpp
     src/coop/voice/noise_suppressor.cpp
     src/coop/voice/noise_model.cpp
     src/coop/voice/voice_walls.cpp

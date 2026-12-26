@@ -136,6 +136,9 @@ MS_PICK(voice_mic_device, kVoice, L10N_MARK("Microphone"),
         L10N_MARK("The device your voice comes from."), OptionsMicrophones)
 MS_FLOAT(voice_mic_gain_db, kVoice, L10N_MARK("Microphone gain (dB)"),
          L10N_MARK("Makes you louder or quieter for the others."), -40.0, 24.0, 0)
+MS_CHECK(voice_echo_cancellation, kVoice, L10N_MARK("Echo cancellation"),
+         L10N_MARK("For those who play through speakers: keeps the other players' voices and the game's sounds out of your "
+                   "microphone, so nobody hears themselves back."))
 MS_CHECK(voice_noise_suppression, kVoice, L10N_MARK("Noise suppression"),
          L10N_MARK("For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."))
 MS_FLOAT(voice_threshold_db, kVoice, L10N_MARK("Voice activation threshold (dB)"),

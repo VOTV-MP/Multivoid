@@ -1371,6 +1371,9 @@ msgstr "[[Dream]]"
 msgid "Easter"
 msgstr "[[Easter]]"
 
+msgid "Echo cancellation"
+msgstr "[[Echo cancellation]]"
+
 msgid "Emails and signals"
 msgstr "[[Emails and signals]]"
 
@@ -1469,6 +1472,9 @@ msgstr "[[For the games you host. A change applies at once unless its descriptio
 
 msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
 msgstr "[[For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these.]]"
+
+msgid "For those who play through speakers: keeps the other players' voices and the game's sounds out of your microphone, so nobody hears themselves back."
+msgstr "[[For those who play through speakers: keeps the other players' voices and the game's sounds out of your microphone, so nobody hears themselves back.]]"
 
 msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Works in full from the next game you join or host."
 msgstr "[[For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Works in full from the next game you join or host.]]"

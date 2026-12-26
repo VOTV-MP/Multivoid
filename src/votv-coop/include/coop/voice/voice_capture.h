@@ -3,7 +3,7 @@
 // the mic thread, because miniaudio owns it and a 20 ms cadence loop of our own would only add
 // latency. The configuration is SVC's natives-unavailable one: push-to-talk or peak-dB threshold
 // activation (-50 dB default), plus manual gain with the 50-frame rolling-peak limiter.
-// Before all of it the noise suppressor takes the room out (coop/voice/noise_suppressor); AGC is not ported.
+// Before it: the speakers' echo (coop/voice/echo_canceller), then the room (coop/voice/noise_suppressor). No AGC.
 //
 // The audio constants are SVC's exactly: 48 kHz mono s16, 960-sample (20 ms) frames, opus VOIP
 // with inband FEC at 5% expected loss, and an encoder reset between talk bursts through the empty
@@ -17,7 +17,9 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "coop/voice/echo_canceller.h"
 #include "coop/voice/noise_suppressor.h"
+#include "coop/voice/speaker_tap.h"
 
 #include <atomic>
 #include <cstdint>
@@ -34,6 +36,8 @@ struct CaptureConfig {
     float       thresholdDb = -50.0f;    // activation-mode peak threshold
     float       gainDb = 0.0f;           // manual mic gain (-40..+24)
     std::string device;                  // capture device name substring ("" = system default)
+    bool        echoCancellation = true;  // voice.echo_cancellation (nor is a test tone's echo looked for)
+    std::string echoDevice;              // the output the echo comes from: a device name substring ("" = system default)
     bool        noiseSuppression = true;  // voice.noise_suppression (the sine of a test tone is never suppressed)
     bool        testTone = false;        // dev: a sine instead of a mic (no device opened)
     int         toneHz = 440;            // dev: the test tone's frequency
@@ -122,6 +126,7 @@ private:
     void ProcessFrame(const int16_t* samples, TestFrame* record = nullptr);  // one 960-sample frame through the state machine
     void LoadSuppressor(bool on);   // the embedded model, whatever `on` says; `on` is the setting's word
     void EmitStop();
+    void StopEcho();
     void PushFrame(const EncodedFrame& f);
 
     // Device-callback accumulation (callback delivers arbitrary counts).
@@ -162,6 +167,8 @@ private:
     std::atomic<float> thresholdDb_{-50.0f};
     std::atomic<bool>  radioReaches_{true};
 
+    EchoCanceller echo_;           // the device callback's, and the tap's, between Start and Stop
+    SpeakerTap    tap_;
     std::atomic<bool>  suppress_{true};
     NoiseSuppressor suppressor_;   // between Start and Stop the device callback's, in tone mode TickTone's
 

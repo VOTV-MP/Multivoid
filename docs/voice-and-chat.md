@@ -110,7 +110,10 @@ Voice multiplexes over the session, with no second port. The shape is Simple Voi
 ported: mono at 48 kilohertz in twenty-millisecond Opus frames with in-band correction for a
 few percent of loss, captured on the audio device's own callback, gated by push-to-talk on G by
 default or by a level threshold, with a gain and a rolling-peak limiter
-(`coop/voice/voice_capture`). Before the gain the noise suppressor takes the room out of the microphone
+(`coop/voice/voice_capture`). First the echo canceller takes out what the player's own speakers put into the microphone, the other
+players' voices and the game (`coop/voice/echo_canceller`, an adaptive filter of our own; `coop/voice/speaker_tap` hears the output
+device by WASAPI loopback, which Proton 11 gives as well), by the setting `voice.echo_cancellation`, on by default. It adds 30
+milliseconds, and leaves a voice in headphones as it came `[?]`. Before the gain the noise suppressor takes the room out of the microphone
 (`coop/voice/noise_suppressor`: RNNoise, a small recurrent network, and a gate on its voice probability; its weights are embedded in
 the DLL), by the setting `voice.noise_suppression`, on by default. It adds 20 milliseconds, and the level threshold opens only on a frame
 the network takes for a voice, so a key press does not open the microphone: `[V]` for made-up
@@ -310,6 +313,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | A detour longer than one bend is not looked for: a voice two corners away is heard through the walls | `[V]` `coop/voice/wall_paths` |
 | The voice goes to the game's output with the setting on: the output device picker applies only with it off | `[V]` `coop/voice/voice_playback` |
 | No automatic gain: the manual gain is what ships | `[V]` `coop/voice/voice_capture` |
+| For the first seconds of a session, and after the speakers or the microphone are moved, some of the echo is heard while the canceller learns the room | `[?]` `coop/voice/echo_canceller` |
 | Another person's voice in the room is a voice to the noise suppressor, and stays | `[?]` `coop/voice/noise_suppressor` |
 | A peer's own notices in the feed are that peer's alone; only the chat subsequence is identical across peers | `[V]` `coop/comms/chat_feed` |
 | A radio speaker is heard by radio or by proximity, never both at once; the newest frame's flag decides | `[V]` `coop/voice/voice_engine_play` |
@@ -324,7 +328,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_channels`, `coop/comms/chat_channels_file`, `coop/server_profile/chat_choice`, `coop/comms/chat_table`, `coop/comms/chat_circle`, `coop/comms/chat_resolve`, `coop/comms/chat_words`, `coop/comms/chat_tabs`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/mod_settings/mod_settings_chat`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_bar_label`, `ui/chat/chat_tab_strip`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat/chat_editor`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/echo_canceller`, `coop/voice/speaker_tap`, `coop/voice/noise_suppressor`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |

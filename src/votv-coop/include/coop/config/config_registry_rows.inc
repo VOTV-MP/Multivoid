@@ -532,6 +532,10 @@ CFG_FLOAT(voice_mic_gain_db, "voice.mic_gain_db", "voice", 0.0f, -60, 60, nullpt
 CFG_SCOPE(voice_mic_gain_db, Player)
 CFG_PLACE(voice_mic_gain_db, Settings)
 CFG_BOUND(voice_mic_gain_db, Node, "multivoid.mute")
+CFG_FLAG(voice_echo_cancellation, "voice.echo_cancellation", "voice", true, "VOTVCOOP_VOICE_ECHO_CANCELLATION",
+    "Take what your speakers play (the other players' voices, the game) out of the microphone before sending (on, the default).")
+CFG_SCOPE(voice_echo_cancellation, Machine)
+CFG_PLACE(voice_echo_cancellation, Settings)
 CFG_FLAG(voice_noise_suppression, "voice.noise_suppression", "voice", true, "VOTVCOOP_VOICE_NOISE_SUPPRESSION",
     "Take the noise of the room (fans, keys, hum) out of the microphone before sending (on, the default).")
 CFG_SCOPE(voice_noise_suppression, Player)

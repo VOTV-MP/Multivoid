@@ -1760,6 +1760,10 @@ msgid "Easter"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Echo cancellation"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr ""
 
@@ -1880,6 +1884,10 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For those who play through speakers: keeps the other players' voices and the game's sounds out of your microphone, so nobody hears themselves back."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

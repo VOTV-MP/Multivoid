@@ -156,6 +156,10 @@ void StartDevices() {
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
     cc.noiseSuppression = CFG::ResolveFlag(coop::config_registry::rows::voice_noise_suppression);
     g_playback.SetWalls(CFG::ResolveFlag(coop::config_registry::rows::voice_walls));
+    cc.echoCancellation = CFG::ResolveFlag(coop::config_registry::rows::voice_echo_cancellation);
+    // The voices come out of the chosen output only when the game does not play them (voice.through_game).
+    if (!CFG::ResolveFlag(coop::config_registry::rows::voice_through_game))
+        cc.echoDevice = CFG::ResolveString(coop::config_registry::rows::voice_output_device);
     cc.testTone = CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone);
     cc.toneHz = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_hz));
     cc.toneOnMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_on_ms));
@@ -340,7 +344,7 @@ void PlaceVoices(const bool (&speaks)[coop::net::kMaxPeers], uint8_t localSlot) 
 void RequestDevicesRestart() { g_restartRequested.store(true, std::memory_order_release); }
 
 // The row subscribers (game thread, through the config notifier). Each re-resolves its row.
-// The mode and the two device rows change what StartDevices reads, so they reopen the devices;
+// The mode, the echo cancellation and the two device rows change what StartDevices reads, so they reopen the devices;
 // outside a session no Tick runs and Install clears the flag, hence "in a session".
 void OnVoiceDeviceRowChanged() {
     UE_LOGI("voice_chat: a device row changed (mode=%s); the devices reopen at the next voice tick in a session",
@@ -358,6 +362,10 @@ void OnVoiceKeyRowChanged() {
 void OnVoiceThroughGameRowChanged() {
     UE_LOGI("voice_chat: voice.through_game changed; the output switches at the next voice tick in a session");
     g_throughGameChanged.store(true, std::memory_order_release);
+    // The voices then leave by another device, whose echo is another one: the canceller is opened on it.
+    if (CFG::ResolveFlag(coop::config_registry::rows::voice_echo_cancellation) &&
+        !CFG::ResolveString(coop::config_registry::rows::voice_output_device).empty())
+        RequestDevicesRestart();
 }
 
 // The three slider rows are applied here, to the capture's and the playback's atomics.
@@ -428,6 +436,7 @@ void SubscribeRows(coop::net::Session& session) {
     CFG::Subscribe(::coop::config_registry::rows::voice_mode, &OnVoiceDeviceRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_device, &OnVoiceDeviceRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_output_device, &OnVoiceDeviceRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_echo_cancellation, &OnVoiceDeviceRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_ptt_key, &OnVoiceKeyRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_radio_ptt_key, &OnVoiceKeyRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_whisper_key, &OnVoiceKeyRowChanged);

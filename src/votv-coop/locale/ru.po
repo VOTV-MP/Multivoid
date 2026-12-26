@@ -1782,6 +1782,10 @@ msgid "Easter"
 msgstr "Пасха"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Echo cancellation"
+msgstr "Эхоподавление"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr "Письма и сигналы"
 
@@ -1908,6 +1912,10 @@ msgstr "Для игр, которые вы открываете. Изменен�
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
 msgstr "Для игр, которые вы открываете. Название, пароль и видимость спрашиваются при запуске. Кнопка «Reset all» эти настройки не меняет."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For those who play through speakers: keeps the other players' voices and the game's sounds out of your microphone, so nobody hears themselves back."
+msgstr "Для тех, кто играет с колонками: голоса других игроков и звуки игры не попадают в ваш микрофон, и никто не слышит самого себя."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Works in full from the next game you join or host."
