@@ -32,6 +32,9 @@
 #include <cstdint>
 
 namespace ui::window_filter {
+
+coop::subscription::SubscriberList<> cameToFront{"window_filter::cameToFront"};
+
 namespace {
 
 std::atomic<bool> g_drillForeground{false};   // a drill's: a key does not ask for the foreground window
@@ -184,12 +187,24 @@ bool TakeCameraKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     return true;
 }
 
+// The window's activation: a click or a switch that brings it to the front is told once, until it has left the front.
+// Window procedure's thread.
+bool g_inFront = false;
+
+void NoteActivation(unsigned msg, uintptr_t wParam) {
+    if (msg != WM_ACTIVATE) return;
+    const bool front = LOWORD(wParam) != WA_INACTIVE;
+    if (front && !g_inFront) ue_wrap::game_thread::Post([] { cameToFront.Call(); });
+    g_inFront = front;
+}
+
 bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
     coop::dev::input_focus_probe::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);
     coop::voice_keys::OnWindowMessage(msg, wParam, lParam);   // before anything takes a message; it takes none
     ui::screenshot_key::OnWindowMessage(msg, wParam, lParam);   // so is this: a picture of a menu or a window of ours too
     if (msg == WM_SIZE) ue_wrap::game_thread::Post([] { ui::chat_lines::OnViewportResized(); });
+    NoteActivation(msg, wParam);
     if (TakeCaughtKey(msg, wParam, lParam) || ui::native_keys::OnWindowMessage(msg, wParam, lParam)) {
         result = 0;
         return true;

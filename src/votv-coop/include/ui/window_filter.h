@@ -1,7 +1,7 @@
 // ui/window_filter.h -- what Multivoid does with a message of the game's window before the game sees it: the one filter of
 // coop/input/game_window_proc, run on the window procedure's thread. True means the message is consumed. The order:
 //   0. the message diagnostics (coop/dev/input_focus_probe), then ui/native_pointer (a drill's posted pointer), the voice
-//      keys, the screenshot key (ui/screenshot_key) and the chat's lines (a new window size); none of them consumes;
+//      keys, the screenshot key (ui/screenshot_key), the chat's lines (a new size) and cameToFront; none of them consumes;
 //   1. the key a Bind click waits for (ui/event_binds), ahead of the modal keys, so Escape cancels the catch;
 //   2. ui/native_keys: a modal surface takes its keys whole, so one Escape or Enter never also fires something below;
 //   3. a key bound to a game event (ui/event_binds), while nothing of ours is up, the pause menu is closed and no text
@@ -16,12 +16,18 @@
 
 #pragma once
 
+#include "coop/subscription/subscriber_list.h"
+
 #include <string>
 
 namespace ui::window_filter {
 
 // Sets the filter. Once at boot, before the window is first subclassed.
 void Init();
+
+// The game's window came to the front: its own activation message said so, and said it had not been there. Called on the
+// game thread, from a posted task. Add at install.
+extern coop::subscription::SubscriberList<> cameToFront;
 
 // What keeps the key `vk` of ours from acting this moment, in words, or null when nothing does: the chat
 // bar, a dialog of ours, the pause menu, the window in the background, text the game owns, no session. The chat key and the
