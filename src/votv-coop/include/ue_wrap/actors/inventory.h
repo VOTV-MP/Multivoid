@@ -149,8 +149,27 @@ std::wstring ReadHeldItemName();
 bool ReadHold(EquipRecord& out);
 bool WriteHold(const EquipRecord& r);
 
-// Whether the player holds or carries an item of the prop row `name`: the hand's hold slot, then the live personal store.
-// Reads names as numbers, so it may run several times a second. False before the world is up. Game thread.
-bool HasItem(const reflection::FName& name);
+// Every item in the hand and the live personal store whose prop row is one of the `count` `names`, the hand's first: which name,
+// its key, and the float its own class keeps (floats[1][0]: a battery's energy, a tank's fuel), when its record has one. Names are
+// compared as numbers and nothing else of a record is read, so it may run several times a second. Empty before the world is up.
+// Game thread.
+struct NamedItem {
+    size_t       name = 0;
+    bool         held = false;
+    bool         hasCharge = false;
+    float        charge = 0.f;
+    std::wstring key;
+};
+std::vector<NamedItem> ItemsNamed(const reflection::FName* names, size_t count);
+
+// One float of the hand's record, written in place at floats[outer][first]. The actor in the hand keeps its own. Game thread.
+bool WriteHeldFloat(size_t outer, size_t first, float value);
+
+// The personal store's record of `key` written over whole, its place kept. False when no record has it. Game thread.
+bool ReplaceByKey(const std::wstring& key, const ue_wrap::save_record::SaveRecord& rec);
+
+// The personal store's item of `key` taken out and gone, through the game's own takeObj (the names, the volume and the mass
+// follow). False, nothing taken, when no record has it or the game refused. Game thread.
+bool TakeOutByKey(const std::wstring& key);
 
 }  // namespace ue_wrap::inventory

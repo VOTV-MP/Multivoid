@@ -1,5 +1,5 @@
 // coop/voice/walkie.h -- what the radio needs in the world while the server rule voice.radio_walkie is on: a walkie-talkie
-// switched on, in the hand or the inventory (coop/items/walkie_item), and a radio tower that stands and is not broken. With both,
+// switched on, in the hand or the inventory, with a charge in its battery (coop/items/walkie_item), and a radio tower that stands and is not broken. With both,
 // this player is on the air: what the microphone hears goes over the radio with no key, until the walkie-talkie is switched off.
 // Without either, the radio key carries as a normal voice, and another's radio is heard only as the voice it also is, near by.
 // Each player's own game judges its own walkie-talkie; the tower is the host's, whose relay takes the mark off every frame while
@@ -17,8 +17,9 @@ namespace coop::voice::walkie {
 void SetRule(bool needed);
 
 // Every pump tick of a session: reads the inventory and the tower, tells the player what changed for them, and says why the
-// radio key does nothing when it is pressed. True when Works or TowerWorks answers anew.
-bool Tick();
+// radio key does nothing when it is pressed. `speaking`: this player's microphone sends now, which on the air costs the battery
+// more. True when Works or TowerWorks answers anew.
+bool Tick(bool speaking);
 
 // The tower lets a radio through: it works, or the rule is off.
 bool TowerWorks();

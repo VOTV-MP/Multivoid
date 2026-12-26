@@ -24,6 +24,7 @@
 #include "coop/dev/solo_trip_drill.h"
 #include "coop/dev/picture_drill_line.h"
 #include "coop/dev/voice_lines_drill.h"
+#include "coop/dev/walkie_battery_drill.h"
 #include "coop/dev/walkie_drill.h"
 #include "coop/dev/walkie_pair_drill.h"
 #include "coop/dev/hurt_tint_drill.h"
@@ -293,6 +294,7 @@ void TickFrameTail() {
     coop::dev::hurt_tint_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the puppets' own drive (a no-op when off)
     coop::dev::ping_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the marks' own tick (a no-op when off)
     coop::dev::walkie_pair_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
+    coop::dev::walkie_battery_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::walkie_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::voice_key_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::noise_drill::Tick();   // [dev] the microphone's noise drill, no session needed (a no-op when off)

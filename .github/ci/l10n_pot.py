@@ -103,6 +103,7 @@ ALLOWLIST = [
     "src/coop/interactables/world_repair.cpp",
     "src/coop/items/player_profile_notices.cpp",
     "src/coop/items/walkie_item.cpp",
+    "src/coop/items/walkie_rows.cpp",
     "src/coop/mod_environment/mods_notice.cpp",
     "src/coop/net/end_reason.cpp",
     "src/coop/notice/hint_queue.cpp",

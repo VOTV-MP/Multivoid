@@ -156,6 +156,8 @@ bool RecordNameIs(const void* base, const reflection::FName& name);
 // buffer: no allocation, and the record's other fields stay as they are. False, having written nothing, when the group or the
 // element is not there.
 bool WriteFloatAt(void* base, size_t outer, size_t first, float value);
+// The float WriteFloatAt would write. False, `value` untouched, when the element is not there.
+bool ReadFloatAt(const void* base, size_t outer, size_t first, float& value);
 bool WriteIntAt(void* base, size_t outer, size_t first, int32_t value);
 
 // ---- The record codec ------------------------------------------------------------------------

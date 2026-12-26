@@ -33,6 +33,7 @@ bool g_read = false;          // this session has read the world once: the first
 bool g_tower = true;
 WI::Carried g_carried = WI::Carried::None;
 bool g_keyWas = false;
+bool g_heard = false;          // this player was on the air since the last read
 ULONGLONG g_next = 0;
 RadioField g_field;
 void* g_fieldTower = nullptr;  // whose place g_field holds: another world has another
@@ -79,6 +80,8 @@ void TellReach() {
 void SayWhyNot() {
     if (g_carried == WI::Carried::None)
         coop::hint_feed::Say(l10n::T("You need a walkie-talkie to talk on the radio. The shop sells one."), Kind::Refusal);
+    else if (g_carried == WI::Carried::Flat)
+        coop::hint_feed::Say(l10n::T("Your walkie-talkie has no charge. LMB with it in the hand changes the battery."), Kind::Refusal);
     else if (g_carried == WI::Carried::Off)
         coop::hint_feed::Say(l10n::T("Your walkie-talkie is switched off."), Kind::Refusal);
     else
@@ -104,15 +107,18 @@ RadioField Field() {
     return Needed() && !sNoField ? g_field : RadioField{};
 }
 
-bool Tick() {
+bool Tick(bool speaking) {
     const ULONGLONG now = ::GetTickCount64();
     const bool key = coop::voice_keys::Held(coop::voice_keys::Key::Radio);
     const bool pressed = key && !g_keyWas;
     g_keyWas = key;
+    g_heard = g_heard || (speaking && OnAir());
     if (now >= g_next || pressed) {
         g_next = now + kPollMs;
         const bool towerWas = g_tower;
         g_tower = ReadTower();
+        WI::Tick(Needed(), g_heard);
+        g_heard = false;
         g_carried = WI::LocalCarries();
         ReadField();
         TellReach();
@@ -137,6 +143,8 @@ void OnDisconnect() {
     g_tower = true;
     g_carried = WI::Carried::None;
     g_keyWas = false;
+    g_heard = false;
+    WI::OnDisconnect();
     g_next = 0;
     g_field = RadioField{};
     g_fieldTower = nullptr;

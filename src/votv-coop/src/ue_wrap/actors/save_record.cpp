@@ -196,6 +196,13 @@ uint8_t* GroupElement(void* base, int32_t groupOff, size_t outer, size_t first, 
 
 }  // namespace
 
+bool ReadFloatAt(const void* base, size_t outer, size_t first, float& value) {
+    const uint8_t* const at = GroupElement(const_cast<void*>(base), kSave_floats, outer, first, sizeof(float));
+    if (!at) return false;
+    std::memcpy(&value, at, sizeof(value));
+    return true;
+}
+
 bool WriteFloatAt(void* base, size_t outer, size_t first, float value) {
     uint8_t* const at = GroupElement(base, kSave_floats, outer, first, sizeof(float));
     if (!at) return false;

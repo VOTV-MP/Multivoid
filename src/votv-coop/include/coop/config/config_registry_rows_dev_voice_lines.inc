@@ -11,6 +11,13 @@ CFG_FLAG(walkie_drill, "walkie_drill", "dev", false, "VOTVCOOP_WALKIE_DRILL",
     "Drill (a host alone, in a world): a walkie-talkie is put in the hand, switched off and on by the hand's right button, "
     "and the radio tower is broken and repaired; after each step the item's mesh and what the radio answers are judged "
     "(coop/dev/walkie_drill).")
+CFG_ENUM(walkie_battery_drill, "walkie_battery_drill", "dev", "off", "off|on|red|red_spend|pair|pair_red", "VOTVCOOP_WALKIE_BATTERY_DRILL",
+    "Drill (a host alone, in a world; `rig: VERDICT walkie-battery PASS|FAIL|INVALID`): a walkie-talkie of an older save gets a full "
+    "battery; its battery goes out into the inventory and an accumulator in by the hand's left button, none lost and none doubled, "
+    "also with no room; the charge runs by the game's clock down to nothing, and it switches itself off (coop/dev/walkie_battery_drill). "
+    "red: a battery put in stays in the inventory too, so that step must FAIL. red_spend: the charge never runs, so its step must FAIL. "
+    "pair (BOTH peers): the client puts an accumulator of 37 percent in, switches the walkie-talkie on and throws it down, and the host "
+    "reads the charge in the client's hand and in the one on the ground. pair_red: the client's hand always has 100, so the host must FAIL.")
 CFG_ENUM(walkie_pair_drill, "walkie_pair_drill", "dev", "off", "off|on|red|red_range", "VOTVCOOP_WALKIE_PAIR_DRILL",
     "Drill (BOTH peers, coop/dev/walkie_pair_drill.h; voice.test_tone=1 and voice.mode=ptt): the host speaks through a walkie-talkie "
     "with no key held, and the client judges how it hears that from afar with no walkie-talkie, with one, with it off and on again, "

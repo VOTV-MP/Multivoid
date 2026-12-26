@@ -214,7 +214,7 @@ is still sent, and is dropped where it arrives. `[V]` for a client, in a jam (`j
 another level (`radio_away`); for the host `[?]`.
 
 While the server rule `voice.radio_walkie` is on, as it is by default, the radio needs two things in the world
-(`coop/voice/walkie`): a walkie-talkie switched on, in the hand or the inventory, and a radio tower that is neither broken nor
+(`coop/voice/walkie`): a walkie-talkie switched on, in the hand or the inventory, with a charge in its battery, and a radio tower that is neither broken nor
 stolen. With both the player is on the air: the microphone opens by its level with no key, whatever `voice.mode` says, and all of it
 goes over the radio until the walkie-talkie is switched off or the microphone muted. Without either, the radio key carries as a
 normal voice, and another's radio is heard only as the voice it also is, near by. A speaker within 10 m is heard as that voice even
@@ -233,12 +233,20 @@ lost a speaker within 30 m, not 10, is heard by the ear. A player on the air is 
 the fence are read from the world (`ue_wrap/devices/radio_tower`, `ue_wrap/world/border_fence`); a world without either has only
 the static of a player at the tower.
 
-The walkie-talkie is an item of ours (`coop/items/walkie_item`): two rows of the game's `list_props`, `walkie` switched on and
-`walkie_off` switched off, and the shop's row in `list_store`, written into the live tables at boot on every peer
-(`ue_wrap/engine/data_table::AddRow`, which proves the table's hash layout first and writes nothing when it does not hold).
-Both rows are the plain `prop_C`, so the switch is the item's name, and saves, drops, containers and the hand carry it as they
-carry any item. The right button in the hand swaps the two, in a session only. The meshes are `assets/paks/walkie.pak`; a game
-without that pak shows a cup.
+The walkie-talkie is an item of ours (`coop/items/walkie_item`): seven rows of the game's `list_props`, one for each state it can be
+in (`coop/items/walkie_rows`): on, off or open with a battery, the same with an accumulator, and empty. The shop's row in `list_store`
+sells the first. They are written into the live tables at boot on every peer (`ue_wrap/engine/data_table::AddRow`, which proves the
+table's hash layout first and writes nothing when it does not hold). All are the game's `prop_scubaTank_C`, a plain item whose record
+keeps one number, here the battery's charge in percent. So the state is the item's name and the charge its own field, and saves,
+drops, containers and the hand carry both as they carry any item. One of a save from before the batteries, a plain `prop_C`, gets a
+full battery when its player first carries it.
+
+The right button in the hand switches it on and off. The left button takes the battery out into the inventory with the charge it has
+left, or puts in the most charged one the player carries; an accumulator goes to the game's own charger. Both work in a session only.
+While it is on it spends 20 percent of a battery in a day of the game, and 60 while its player is heard, on the player's own machine,
+which writes the charge a percent at a time. The player is told at 20 percent, at 5 and when it is flat and switches itself off. The
+display shows a gauge, and looking at it shows the number. The meshes are `assets/paks/walkie.pak`; a game without that pak shows a scuba tank.
+`coop/dev/walkie_battery_drill` (a host alone) counts the batteries through a change, with room for them and without, and runs one flat.
 
 ### The mute
 

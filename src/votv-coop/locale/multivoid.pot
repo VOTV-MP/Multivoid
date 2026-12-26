@@ -1143,6 +1143,16 @@ msgstr ""
 msgid "Bar"
 msgstr ""
 
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Battery put in, %1$d%%. RMB switches the walkie-talkie on."
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Battery taken out, %1$d%% left in it"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Below name"
 msgstr ""
@@ -2183,6 +2193,13 @@ msgstr ""
 msgid "It starts raining."
 msgstr ""
 
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"It works on one battery or accumulator.\n"
+"\n"
+"LMB in the hand to put in the one with the most charge that you carry."
+msgstr ""
+
 #: src/ui/host_tools/host_tools_items.cpp
 msgid "Items"
 msgstr ""
@@ -2192,6 +2209,13 @@ msgid ""
 "Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
+msgstr ""
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Its battery bay is open.\n"
+"\n"
+"RMB in the hand to close it and switch it on, LMB to take the battery out."
 msgstr ""
 
 #: src/ui/host_tools/host_tools_creatures.cpp
@@ -2656,6 +2680,10 @@ msgstr ""
 
 #: src/ui/host_session_settings.cpp
 msgid "No port to open. Friends connect through the relay, so they never see your IP."
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid "No room in the inventory for the battery."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -3716,19 +3744,19 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-#: src/coop/items/walkie_item.cpp
+#: src/coop/items/walkie_rows.cpp
 msgid ""
-"Switched off: it neither sends nor hears.\n"
+"Switched off: it neither sends nor hears, and spends no charge.\n"
 "\n"
-"RMB in the hand to switch it on."
+"RMB in the hand to switch it on, LMB to take the battery out."
 msgstr ""
 
-#: src/coop/items/walkie_item.cpp
+#: src/coop/items/walkie_rows.cpp
 msgid ""
 "Switched on: everyone who has one switched on hears you, with no key to hold.\n"
-"It works while the radio tower does.\n"
+"It works while the radio tower does, on one battery or accumulator, which lasts for days.\n"
 "\n"
-"RMB in the hand to switch it off."
+"RMB in the hand to switch it off, LMB to take the battery out."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -4793,6 +4821,14 @@ msgstr ""
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr ""
 
+#: src/coop/items/walkie_item.cpp
+msgid "The walkie-talkie's battery is flat. LMB takes it out."
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid "The walkie-talkie's battery is flat: it switched itself off."
+msgstr ""
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "The world clock is not available yet"
 msgstr ""
@@ -4819,6 +4855,10 @@ msgstr ""
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "There is no .mdl file there."
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid "There is no battery in the walkie-talkie. LMB puts one in."
 msgstr ""
 
 #: src/ui/skins_screen/catalog_pane.cpp
@@ -5354,12 +5394,20 @@ msgstr ""
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr ""
 
-#: src/coop/items/walkie_item.cpp
+#: src/coop/items/walkie_rows.cpp
 msgid "Walkie-talkie"
 msgstr ""
 
-#: src/coop/items/walkie_item.cpp
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (no battery)"
+msgstr ""
+
+#: src/coop/items/walkie_rows.cpp
 msgid "Walkie-talkie (off)"
+msgstr ""
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (open)"
 msgstr ""
 
 #: src/coop/items/walkie_item.cpp
@@ -5367,7 +5415,13 @@ msgid "Walkie-talkie switched off"
 msgstr ""
 
 #: src/coop/items/walkie_item.cpp
-msgid "Walkie-talkie switched on"
+#, c-format
+msgid "Walkie-talkie switched on, battery %1$d%%"
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Walkie-talkie: %1$d%% of the battery left"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -5679,6 +5733,10 @@ msgstr ""
 msgid "You cannot draw on this board from here."
 msgstr ""
 
+#: src/coop/items/walkie_item.cpp
+msgid "You carry no charged battery for the walkie-talkie. The shop sells them."
+msgstr ""
+
 #: src/ui/world_rules_window.cpp
 msgid "You change these in Start game, before the world is loaded."
 msgstr ""
@@ -5958,6 +6016,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Your voice"
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie has no charge. LMB with it in the hand changes the battery."
 msgstr ""
 
 #: src/coop/voice/walkie.cpp

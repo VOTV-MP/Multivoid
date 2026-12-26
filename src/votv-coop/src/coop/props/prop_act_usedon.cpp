@@ -30,11 +30,13 @@
 
 #include "prop_act_kit.h"  // co-located private header: the families' ask and the gamemode's spawn of a row
 
+#include "coop/items/walkie_item.h"
 #include "coop/props/bucket_sync.h"
 
 #include "ue_wrap/actors/bucket.h"
 #include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/actors/miner.h"
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -212,6 +214,8 @@ sg::Verdict PreHandLmb(const sg::Call& c) {
     if (AskOff()) return sg::Verdict::Run;
     const uint8_t kind = IsClass(c.object, L"prop_flour_C") ? kFlour : IsClass(c.object, L"prop_scubaTank_C") ? kTank : 0;
     void* const local = coop::players::Registry::Get().Local();
+    // A walkie-talkie wears the tank's class (coop/items/walkie_rows); its left button is its own.
+    if (kind == kTank && coop::walkie_item::IsWalkieName(ue_wrap::prop::GetPropNameString(c.object).c_str())) return sg::Verdict::Run;
     if (!kind || !local || c.object != coop::hand_item::LocalHandActor()) return sg::Verdict::Run;
     void* target = nullptr;
     if (kind == kFlour) {

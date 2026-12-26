@@ -120,14 +120,21 @@ void Tick(coop::net::Session* session) {
     if (sDone) UE_LOGI("rig: VERDICT walkie-drill %s (%d failed)", g_failed ? "FAIL" : "PASS", g_failed);
 }
 
-bool PressHandRmb() {
+namespace {
+
+bool PressHand(const wchar_t* verb) {
     void* const hand = coop::hand_item::LocalHandActor();
     void* const player = coop::players::Registry::Get().Local();
-    void* const fn = hand && player ? R::FindDispatchFunctionCached(R::ClassOf(hand), L"playerHandUse_RMB") : nullptr;
+    void* const fn = hand && player ? R::FindDispatchFunctionCached(R::ClassOf(hand), verb) : nullptr;
     if (!fn) return false;
     ue_wrap::ParamFrame f(fn);
     f.Set<void*>(L"Player", player);
     return f.valid() && ue_wrap::Call(hand, f);
 }
+
+}  // namespace
+
+bool PressHandRmb() { return PressHand(L"playerHandUse_RMB"); }
+bool PressHandLmb() { return PressHand(L"playerHandUse_LMB"); }
 
 }  // namespace coop::dev::walkie_drill

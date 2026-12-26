@@ -9,9 +9,9 @@ randomly to a new identity:
 scientists.pak     (walter_v1sc + sci_v1sc + rvi_scientist_v1sc + luther_v1sc)
 ```
 
-Beside it `walkie.pak` holds the two meshes of the walkie-talkie, switched on and off, with their textures and material
-instances (`coop/items/walkie_item`); they are static meshes, which the skin list passes over. Where the model comes from
-is in `THIRD-PARTY-NOTICES.md`.
+Beside it `walkie.pak` holds the meshes of the walkie-talkie, switched on, switched off, empty and open with either battery, with
+their textures and material instances, a display for each level of the gauge among them (`coop/items/walkie_rows`); they are static
+meshes, which the skin list passes over. Where the model comes from is in `THIRD-PARTY-NOTICES.md`.
 
 The mod lists the skins the game's asset list holds under `/Game/Mods/VOTVCoop` and never keys on a pak's
 file name, since assets resolve by their internal paths; the one place the name `scientists.pak` is read is the

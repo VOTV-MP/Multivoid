@@ -467,7 +467,7 @@ void Install(coop::net::Session* session) {
     // The radios' jam is the host's session's, whether or not this host's own voice is on: it drops the others' radio frames.
     coop::voice::jam::Install(session);
     // So is the tower's state on a host, for the same reason.
-    if (coop::voice::walkie::Tick()) ApplyRadioReach();
+    if (coop::voice::walkie::Tick(g_started && g_capture.IsTransmitting())) ApplyRadioReach();
     g_playback.SetRadioField(coop::voice::walkie::Field());
     // Everything below is session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
