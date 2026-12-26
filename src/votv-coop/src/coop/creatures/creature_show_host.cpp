@@ -1,10 +1,9 @@
 // coop/creatures/creature_show_host.cpp -- see coop/creatures/creature_show_host.h.
-// A show is a native every Blueprint calls, so each has a pre hook whose first question is one word: is a shown run
-// open on this thread? Then whose it is, through the gate's scope marks. MTA sends a ped's animation at the server's
-// own call (reference/mtasa-blue/Server/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp:4492-4539) and gives a
-// joiner the running one with the element
-// (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CEntityAddPacket.cpp:953-960); here the call is the
-// Blueprint's, so it is taken at the native.
+// The hooks are creature_show_natives's: a call of one reaches here from inside a shown run, and whose show it is is told
+// through the gate's scope marks. MTA sends a ped's animation at the server's own call
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp:4492-4539) and gives a joiner the
+// running one with the element (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CEntityAddPacket.cpp:953-960);
+// here the call is the Blueprint's, so it is taken at the native.
 
 #include "coop/creatures/creature_show_host.h"
 
@@ -22,6 +21,7 @@
 #include "coop/net/session.h"
 #include "creature_look.h"  // Forget
 #include "creature_show_looks.h"
+#include "creature_show_natives.h"
 #include "npc_mirror_families.h"  // ParkedFamilyOf: ownStates, the looks
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -34,7 +34,6 @@
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_skel_physics.h"  // AttachedSpawnPlace
 #include "ue_wrap/engine/world_identity.h"
-#include "ue_wrap/facts/function_row.h"
 
 #include <cstring>
 #include <unordered_map>
@@ -51,60 +50,12 @@ namespace L  = coop::creature_show_looks;
 namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace H  = ue_wrap::ufunction_hook;
+namespace NV = coop::creature_show_natives;
 namespace CP = ue_wrap::creature_presenter;
 
-// ---- The natives ----
-
-UE_FACT_FN(kRowPlayAt, "creature_show_host", L"GameplayStatics", L"PlaySoundAtLocation", Declared);
-UE_FACT_FN(kRowSpawnSoundAt, "creature_show_host", L"GameplayStatics", L"SpawnSoundAtLocation", Declared);
-UE_FACT_FN(kRowEmitterAt, "creature_show_host", L"GameplayStatics", L"SpawnEmitterAtLocation", Declared);
-UE_FACT_FN(kRowMontage, "creature_show_host", L"PlayMontageCallbackProxy", L"CreateProxyObjectForPlayMontage",
-           Declared);
-UE_FACT_FN(kRowSoundOn, "creature_show_host", L"GameplayStatics", L"SpawnSoundAttached", Declared);
-UE_FACT_FN(kRowAudioPlay, "creature_show_host", L"AudioComponent", L"Play", Declared);
-UE_FACT_FN(kRowAudioSetSound, "creature_show_host", L"AudioComponent", L"SetSound", Declared);
-UE_FACT_FN(kRowAudioStop, "creature_show_host", L"AudioComponent", L"Stop", Declared);
-UE_FACT_FN(kRowActivate, "creature_show_host", L"ActorComponent", L"Activate", Declared);
-UE_FACT_FN(kRowDeactivate, "creature_show_host", L"ActorComponent", L"Deactivate", Declared);
-
-// The verbs from kAudioPlay on run on a component. The others name their owner in a parameter; kSoundOn's is its caller.
-enum Verb : int {
-    kPlayAt, kSpawnSoundAt, kEmitterAt, kMontage, kSoundOn, kAudioPlay, kAudioSetSound, kAudioStop, kActivate,
-    kDeactivate, kVerbs
-};
-
-enum Param : int {
-    kOwner, kAsset, kPlace, kTurn, kScale, kVolume, kPitch, kAtten, kPosition, kSection, kReset, kRule, kParams
-};
-
-struct Native {
-    const ue_wrap::facts::Function* row;
-    const wchar_t* param[kParams];
-};
-const Native kNative[kVerbs] = {
-    {&kRowPlayAt, {L"WorldContextObject", L"Sound", L"Location", nullptr, nullptr, L"VolumeMultiplier",
-                   L"PitchMultiplier", L"AttenuationSettings"}},
-    {&kRowSpawnSoundAt, {L"WorldContextObject", L"Sound", L"Location", nullptr, nullptr, L"VolumeMultiplier",
-                         L"PitchMultiplier", L"AttenuationSettings"}},
-    {&kRowEmitterAt, {L"WorldContextObject", L"EmitterTemplate", L"Location", L"Rotation", L"Scale"}},
-    {&kRowMontage, {L"InSkeletalMeshComponent", L"MontageToPlay", nullptr, nullptr, nullptr, nullptr, L"PlayRate",
-                    nullptr, L"StartingPosition", L"StartingSection"}},
-    {&kRowSoundOn, {L"AttachToComponent", L"Sound", L"Location", nullptr, nullptr, L"VolumeMultiplier",
-                    L"PitchMultiplier", L"AttenuationSettings", nullptr, nullptr, nullptr, L"LocationType"}},
-    {&kRowAudioPlay, {}},
-    {&kRowAudioSetSound, {}},
-    {&kRowAudioStop, {}},
-    {&kRowActivate, {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                     L"bReset"}},
-    {&kRowDeactivate, {}},
-};
-
-struct Installed {
-    void* fn = nullptr;
-    bool refused = false;
-    int32_t at[kParams] = {};
-};
-Installed g_hook[kVerbs];
+using NV::kEmitterAt, NV::kMontage, NV::kSoundOn, NV::kAudioPlay, NV::kAudioStop, NV::kActivate, NV::kDeactivate;
+using NV::kOwner, NV::kAsset, NV::kPlace, NV::kTurn, NV::kScale, NV::kVolume, NV::kPitch, NV::kAtten, NV::kPosition,
+    NV::kSection, NV::kReset, NV::kRule;
 
 // ---- What is kept ----
 
@@ -403,7 +354,7 @@ void OnComponentCall(int verb, void* component, const uint8_t* parms) {
     int depth = 0;
     void* const creature = ShownCreature(component, depth);
     if (!creature) return;
-    const bool reset = H::ReadParam<uint8_t>(parms, g_hook[verb].at[kReset], 0) != 0;
+    const bool reset = H::ReadParam<uint8_t>(parms, NV::ParamsOf(verb)[kReset], 0) != 0;
     if (verb == kActivate || verb == kDeactivate) {
         // Activation of any other class of component (movement, light, shape) is no show.
         if (CP::IsAudioComponent(component)) return NoteAudio(verb, creature, component, depth, reset);
@@ -427,13 +378,13 @@ bool PlaceAttached(Act& act, void* component, const uint8_t* parms, ue_wrap::FVe
     CP::ReadSound(act.asset, duration, act.looping);
     static uint32_t s_looping = 0;
     if (act.looping && s_looping++ == 0) UE_LOGW("creature_show: HOST a looping attached sound is not sent (said once)");
-    const uint8_t type = H::ReadParam<uint8_t>(parms, g_hook[kSoundOn].at[kRule], 0);
+    const uint8_t type = H::ReadParam<uint8_t>(parms, NV::ParamsOf(kSoundOn)[kRule], 0);
     return !s_red && !act.looping && ue_wrap::engine::AttachedSpawnPlace(component, type, place);
 }
 
 void OnCall(int verb, void* context, void* caller, const uint8_t* parms) {
     if (verb >= kAudioPlay) return OnComponentCall(verb, context, parms);
-    const int32_t* const at = g_hook[verb].at;
+    const int32_t* const at = NV::ParamsOf(verb);
     void* const owner = H::ReadParam<void*>(parms, at[kOwner], nullptr);
     int depth = 0;
     // A sound spawned on a component is its caller's show: a stolen thing is no part of the creature. A library's own
@@ -466,47 +417,6 @@ void OnCall(int verb, void* context, void* caller, const uint8_t* parms) {
         act.atten = H::ReadParam<void*>(parms, at[kAtten], nullptr);
     }
     Emit(creature, act);
-}
-
-template <int V>
-sg::Verdict Pre(void* context, void* sourceObject, const uint8_t* parms) {
-    if (sg::ChainBits() & g_shownBit) OnCall(V, context, sourceObject, parms);
-    return sg::Verdict::Run;
-}
-constexpr H::PreNativeCallback kPre[kVerbs] = {&Pre<0>, &Pre<1>, &Pre<2>, &Pre<3>, &Pre<4>,
-                                               &Pre<5>, &Pre<6>, &Pre<7>, &Pre<8>, &Pre<9>};
-
-// Install what is not in yet, disarmed; the number that are in.
-int InstallHooks() {
-    int in = 0;
-    for (int v = 0; v < kVerbs; ++v) {
-        Installed& hook = g_hook[v];
-        if (hook.fn) ++in;
-        if (hook.fn || hook.refused) continue;
-        const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(*kNative[v].row);
-        if (!fn) continue;
-        for (int p = 0; p < kParams; ++p) {
-            const wchar_t* const name = kNative[v].param[p];
-            hook.at[p] = name ? R::FindParamOffset(fn.Fn(), name) : -1;
-            if (name && hook.at[p] < 0)
-                UE_LOGW("creature_show: HOST %ls has no parameter %ls -- it reads as default", kNative[v].row->Name(),
-                        name);
-        }
-        if (!H::InstallPreHook(fn, kPre[v], /*armed=*/false)) {
-            hook.refused = true;
-            UE_LOGE("creature_show: HOST the pre hook on %ls was refused -- its shows are not sent",
-                    kNative[v].row->Name());
-            continue;
-        }
-        hook.fn = fn.Fn();
-        ++in;
-    }
-    return in;
-}
-
-void SetHooksArmed(bool armed) {
-    for (int v = 0; v < kVerbs; ++v)
-        if (g_hook[v].fn) H::SetArmed(g_hook[v].fn, kPre[v], armed);
 }
 
 // ---- Reading states ----
@@ -730,10 +640,10 @@ void Arm() {
     CP::IsAudioComponent(nullptr);
     CP::IsParticleComponent(nullptr);
     CP::IsMeshComponent(nullptr);
-    const int hooks = InstallHooks();
+    const int hooks = NV::Install(&OnCall, g_shownBit);
     g_armed = true;
-    SetHooksArmed(true);
-    UE_LOGI("creature_show: HOST armed -- %d of %d natives hooked", hooks, static_cast<int>(kVerbs));
+    NV::SetArmed(true);
+    UE_LOGI("creature_show: HOST armed -- %d of %d natives hooked", hooks, static_cast<int>(NV::kVerbs));
 }
 
 void Tick() {
@@ -759,7 +669,7 @@ void Tick() {
 void OnDisconnect() {
     if (g_armed) {
         g_armed = false;
-        SetHooksArmed(false);
+        NV::SetArmed(false);
         B::SetShowMarks(false);
         uint32_t dropped = 0;
         for (uint32_t n : g_dropped) dropped += n;

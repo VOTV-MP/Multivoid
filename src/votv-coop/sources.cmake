@@ -251,6 +251,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/creature_show_copy.cpp
     src/coop/creatures/creature_show_host.cpp
     src/coop/creatures/creature_show_looks.cpp
+    src/coop/creatures/creature_show_natives.cpp
     src/coop/creatures/creature_show_table.cpp
     src/coop/creatures/creature_show_wire.cpp
     src/coop/creatures/creature_hit.cpp
