@@ -124,6 +124,7 @@ bool Needed() { return g_rule && WI::Installed(); }
 bool TowerWorks() { return !Needed() || g_tower; }
 bool Works() { return !Needed() || (g_tower && g_carried == WI::Carried::On); }
 
+bool SwitchedOn() { return g_carried == WI::Carried::On; }
 bool OnAir() { return Needed() && Works(); }
 
 RadioField Field() {

@@ -1759,6 +1759,10 @@ msgstr "Сначала напрямую"
 msgid "Disconnected"
 msgstr "Соединение разорвано"
 
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Don't repeat my voice"
+msgstr "Не повторять мой голос"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show"
 msgstr "Не показывать"
@@ -1770,6 +1774,10 @@ msgstr "Не показывать пользовательский контен�
 #: src/coop/cheats/cheat_request.cpp
 msgid "Done."
 msgstr "Готово."
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Doubles"
+msgstr "Двойники"
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Download"
@@ -2956,8 +2964,20 @@ msgstr ""
 "Выкл.: найти её смогут только друзья, у которых есть ваш код для входа. Но чтобы код работал, в список серверов всё равно передаются ваш IP-адрес, название и версия игры и число играющих (но не то, кто играет). Если «Мастер-сервер и relay» выключены, в список серверов не передаётся ничего, но тогда нет и кода."
 
 #: include/coop/config/config_registry_rows.inc
+msgid "On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players."
+msgstr "Включено: изредка игрок может увидеть вдали друга, который на самом деле в другом месте. Проверить можно по рации. Только когда игроков двое или больше."
+
+#: include/coop/config/config_registry_rows.inc
 msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
 msgstr "Включено: радио работает только с включённой рацией и только пока работает радиовышка. Всё, что вы говорите, по клавише или с открытым микрофоном, тогда идёт в эфир. Рации продаются в магазине. Выключено: клавиша радио работает у всех."
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays."
+msgstr "Включено: в рации изредка слышно то, чего сейчас никто не говорит. Например, старая фраза друга: голоса хранятся только в памяти и только до конца игры. Выключено: ничего не хранится и не звучит."
+
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "On: what you say on the radio is never kept by the others and never played again."
+msgstr "Включено: другие игроки не хранят то, что вы говорите в рацию, и ваши слова больше никогда не прозвучат."
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -3815,6 +3835,10 @@ msgstr "Сюжетный"
 #: src/coop/dev/event_trigger.cpp
 msgid "Strange alien cries are heard from three directions far away."
 msgstr "Издалека с трёх сторон доносятся странные инопланетные крики."
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Strange things on the radio"
+msgstr "Странности в рации"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"

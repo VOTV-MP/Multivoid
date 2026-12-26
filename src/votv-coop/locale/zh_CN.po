@@ -1731,6 +1731,10 @@ msgstr "优先直连"
 msgid "Disconnected"
 msgstr "已断开连接"
 
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Don't repeat my voice"
+msgstr "不要重播我的声音"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show"
 msgstr "不显示"
@@ -1742,6 +1746,10 @@ msgstr "不显示自定义内容"
 #: src/coop/cheats/cheat_request.cpp
 msgid "Done."
 msgstr "完成。"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Doubles"
+msgstr "替身"
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Download"
@@ -2926,8 +2934,20 @@ msgstr ""
 "关闭：只有拿到你加入码的好友才能找到它。为了让加入码可用，你的游戏仍会向服务器列表登记你的 IP、游戏名称、版本和玩家人数（不含谁在玩）。主服务器和中继关闭时不登记任何内容，也就没有加入码。"
 
 #: include/coop/config/config_registry_rows.inc
+msgid "On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players."
+msgstr "开启：玩家偶尔会在远处看到其实身在别处的朋友。用对讲机可以确认。仅在两名或更多玩家时出现。"
+
+#: include/coop/config/config_registry_rows.inc
 msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
 msgstr "开启：只有带着已打开的对讲机，并且无线电塔正常工作时，无线电才能使用。此时你说的话（按键说话或开放麦克风）都会通过无线电发送。商店里出售对讲机。关闭：所有人都能使用无线电键。"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays."
+msgstr "开启：对讲机里偶尔会传来此刻没有人说的声音，例如朋友以前说过的一句话。语音只保存在内存中，游戏结束即清除。关闭：不保存，也不播放。"
+
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "On: what you say on the radio is never kept by the others and never played again."
+msgstr "开启：其他玩家不会保存你在对讲机里说的话，也不会再次播放。"
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -3785,6 +3805,10 @@ msgstr "故事"
 #: src/coop/dev/event_trigger.cpp
 msgid "Strange alien cries are heard from three directions far away."
 msgstr "从远处三个方向传来奇怪的外星叫声。"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Strange things on the radio"
+msgstr "对讲机里的怪事"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"

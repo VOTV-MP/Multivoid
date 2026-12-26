@@ -1734,6 +1734,10 @@ msgstr ""
 msgid "Disconnected"
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Don't repeat my voice"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show"
 msgstr ""
@@ -1744,6 +1748,10 @@ msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "Done."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Doubles"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -2908,7 +2916,19 @@ msgid ""
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
+msgid "On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
 msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "On: what you say on the radio is never kept by the others and never played again."
 msgstr ""
 
 #: src/coop/comms/chat_words.cpp
@@ -3763,6 +3783,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Strange alien cries are heard from three directions far away."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Strange things on the radio"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

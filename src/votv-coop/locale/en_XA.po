@@ -1357,6 +1357,9 @@ msgstr "[[Direct first]]"
 msgid "Disconnected"
 msgstr "[[Disconnected]]"
 
+msgid "Don't repeat my voice"
+msgstr "[[Don't repeat my voice]]"
+
 msgid "Don't show"
 msgstr "[[Don't show]]"
 
@@ -1365,6 +1368,9 @@ msgstr "[[Don't show custom content]]"
 
 msgid "Done."
 msgstr "[[Done.]]"
+
+msgid "Doubles"
+msgstr "[[Doubles]]"
 
 msgid "Download"
 msgstr "[[Download]]"
@@ -2268,8 +2274,17 @@ msgstr ""
 "\n"
 "Off: only friends with your join code can find it. For the code to work, your game still registers your IP, the game's name and version, and how many are playing (not who) with the server list. With Master server and relay off nothing registers, and there is no code.]]"
 
+msgid "On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players."
+msgstr "[[On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players.]]"
+
 msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
 msgstr "[[On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone.]]"
+
+msgid "On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays."
+msgstr "[[On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays.]]"
+
+msgid "On: what you say on the radio is never kept by the others and never played again."
+msgstr "[[On: what you say on the radio is never kept by the others and never played again.]]"
 
 msgid "One for everyone"
 msgstr "[[One for everyone]]"
@@ -2918,6 +2933,9 @@ msgstr "[[Story]]"
 
 msgid "Strange alien cries are heard from three directions far away."
 msgstr "[[Strange alien cries are heard from three directions far away.]]"
+
+msgid "Strange things on the radio"
+msgstr "[[Strange things on the radio]]"
 
 msgid "Style"
 msgstr "[[Style]]"

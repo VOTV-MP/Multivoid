@@ -26,6 +26,10 @@
 
 namespace coop::voice {
 
+// The channel after the players': a voice on the radio that is nobody's now (coop/voice/radio_haunt). It has no place in the world.
+inline constexpr int kGhostSlot = coop::players::kMaxPeers;
+inline constexpr int kChannels = kGhostSlot + 1;
+
 struct PlaybackConfig {
     std::string device;          // output device name substring ("" = system default)
     float volume = 1.0f;         // master voice volume 0..3 (SVC range)
@@ -91,6 +95,13 @@ public:
     void SetRadioHeard(bool heard, bool nearAsVoice) { radioHeard_ = heard; nearAsVoice_ = nearAsVoice; }
     // What the way to the radio tower costs (coop/voice/radio_signal). Game thread.
     void SetRadioField(const RadioField& field) { radioField_ = field; }
+    // The ghost channel's loss, and its samples, 48 kHz mono, fed a frame ahead of the sound as a decoded voice is; its opus frames go
+    // through OnFrame. Game thread.
+    void SetGhostLoss(float loss) { channels_[kGhostSlot].loss.store(loss, std::memory_order_relaxed); }
+    void FeedGhost(const int16_t* samples, int count);
+    // While it is so, no radio voice has any static under it. Any thread.
+    void SetHushed(bool on) { hushed_.store(on, std::memory_order_relaxed); }
+    bool Hushed() const { return hushed_.load(std::memory_order_relaxed); }
     // What `slot`'s radio voice lost on its way: the worse of the speaker's place and the listener's, as of its newest frame. Any thread.
     float RadioLoss(int slot) const;
     // Whether `slot`'s voice is coming over the radio (its newest frame's flag, decoded < 250 ms ago, and the radio hears). Any thread.
@@ -169,7 +180,8 @@ private:
     bool OpenDevice();
     void CloseDevice();
 
-    Channel channels_[coop::players::kMaxPeers];
+    Channel channels_[kChannels];
+    std::atomic<bool> hushed_{false};
     std::string deviceName_;
     bool throughGame_ = false;
     // The frame's flags as this player hears them: without the radio's when it is heard as the plain voice.

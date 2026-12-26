@@ -38,6 +38,7 @@
 #include "coop/player/sleep_sync.h"
 #include "coop/world/sleep_events.h"
 #include "coop/session/rig_ready.h"
+#include "coop/voice/radio_peers.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/save/join_window_baseline.h"  // the connect edge's removes and position corrections
 #include "coop/interactables/interactable_sync.h"
@@ -226,6 +227,7 @@ void ConnectReplayForSlot(int slot) {
     coop::sleep_events::QueueConnectBroadcastForSlot(slot);  // the host's waiting dreamer, or none
     coop::comp_sync::QueueConnectBroadcastForSlot(slot);  // the refiner's seed (CompState + CompData)
     coop::voice_chat::ReplayPeerStatesToSlot(slot);  // voice mute/disabled states and the radios' jam -> joiner
+    coop::voice::radio_peers::SendJoin(slot);        // whose walkie-talkie is on -> joiner
     coop::window_sync::QueueConnectBroadcastForSlot(slot);  // base-window clean (adopt=1)
     coop::npc_world_enum::RegisterExistingWorldNpcs(slot);  // pre-existing/level-load NPCs (the save's kerfur) -> the peers already in; the joiner (slot) is skipped, its connect broadcast below sends it and it adopts its twin
     coop::building_enrol::EnrolLivePieces();  // the level's and the save's walls, nails, posters and rugs get rows (after the join's deletes above, which read the world, never rows)

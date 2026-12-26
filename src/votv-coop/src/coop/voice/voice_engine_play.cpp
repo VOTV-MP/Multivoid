@@ -74,7 +74,7 @@ struct Voice {
     uint64_t spurtFrames = 0;
     double firstFrameMs = 0;
 };
-Voice g_voices[coop::players::kMaxPeers];
+Voice g_voices[kChannels];
 
 // A component that has ended its spurt and plays out its backlog: the engine stops it when the wave has played everything appended
 // (SetStopSoundOnPlaybackFinish), and its auto-destroy ends it; the wave stays pinned until then.
@@ -252,7 +252,7 @@ bool OpenSpurt(const Playback& playback, int slot, double now, bool radio) {
 }  // namespace
 
 void Feed(const Playback& playback, int slot, const int16_t* samples, int count, uint8_t flags) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers || !samples || count <= 0) return;
+    if (slot < 0 || slot >= kChannels || !samples || count <= 0) return;
     Voice& v = g_voices[slot];
     const double now = NowMs();
     // The silence is read from the raw samples: the radio's static under a silent voice would otherwise hold its spurt open.
@@ -277,7 +277,8 @@ void Feed(const Playback& playback, int slot, const int16_t* samples, int count,
             float s = static_cast<float>(samples[at + i]) / 32768.0f;
             if (v.radio) {
                 float noise = 0.0f;
-                s = v.fx.Process(s, noise) + noise * kRadioStatic;
+                s = v.fx.Process(s, noise);
+                if (!playback.Hushed()) s += noise * kRadioStatic;
             }
             chunk[i] = s;
         }
@@ -293,13 +294,13 @@ void Feed(const Playback& playback, int slot, const int16_t* samples, int count,
 }
 
 void OnStop(int slot) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    if (slot < 0 || slot >= kChannels) return;
     EndSpurt(slot, true);
 }
 
 void Tick(const Playback& playback) {
     const double now = NowMs();
-    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+    for (int slot = 0; slot < kChannels; ++slot) {
         Voice& v = g_voices[slot];
         if (!v.open) continue;
         // No frame for 300 ms: checked here, after the drain, against the clock of the last frame DECODED, so a tick that was late
@@ -344,12 +345,12 @@ void Tick(const Playback& playback) {
 }
 
 void EndSlot(int slot) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    if (slot < 0 || slot >= kChannels) return;
     EndSpurt(slot, false);
 }
 
 void EndAll() {
-    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) EndSpurt(slot, false);
+    for (int slot = 0; slot < kChannels; ++slot) EndSpurt(slot, false);
     for (Drain& d : g_drains) {
         if (void* c = d.comp.Get()) {
             UE_LOGI("voice_engine: a component was cut short while playing out, %.0f ms after its spurt", NowMs() - d.endedAtMs);
@@ -362,7 +363,7 @@ void EndAll() {
 
 SlotStatus StatusOf(int slot) {
     SlotStatus s;
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return s;
+    if (slot < 0 || slot >= kChannels) return s;
     const Voice& v = g_voices[slot];
     s.open = v.open;
     s.attached = v.attached;

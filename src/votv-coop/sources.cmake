@@ -118,6 +118,7 @@ set(VOTVCOOP_SOURCES
     src/coop/dispatch/event_dispatch_container_act.cpp
     src/coop/dispatch/event_dispatch_cremator.cpp
     src/coop/dispatch/event_dispatch_cargo_lift.cpp
+    src/coop/dispatch/event_dispatch_radio.cpp
     src/coop/dispatch/event_dispatch_economy.cpp
     src/coop/dispatch/event_dispatch_entity.cpp
     src/coop/dispatch/event_dispatch_intent.cpp
@@ -314,6 +315,15 @@ set(VOTVCOOP_SOURCES
     src/ue_wrap/actors/food.cpp
     src/coop/interactables/desk_short_sync.cpp
     src/coop/interactables/cargo_lift.cpp
+    src/coop/player/slot_state.cpp
+    src/coop/player/far_double.cpp
+    src/coop/player/far_double_watch.cpp
+    src/coop/dispatch/event_dispatch_far_double.cpp
+    src/coop/voice/echo_store.cpp
+    src/coop/voice/haunt_sound.cpp
+    src/coop/voice/radio_haunt.cpp
+    src/coop/voice/radio_peers.cpp
+    src/coop/world/rare_roll.cpp
     src/ue_wrap/world/media_device.cpp
     src/coop/interactables/atv_riders.cpp
     src/coop/interactables/atv_rider_watch.cpp

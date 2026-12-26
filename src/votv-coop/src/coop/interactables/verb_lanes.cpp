@@ -8,6 +8,7 @@
 #include "coop/interactables/cord_sync.h"
 #include "coop/interactables/cremator_client_guard.h"
 #include "coop/interactables/cargo_lift.h"
+#include "coop/player/far_double.h"
 #include "coop/interactables/cremator_intent.h"
 #include "coop/interactables/cremator_state.h"
 #include "coop/interactables/desk_verb_intent.h"
@@ -64,6 +65,7 @@ void Tick(coop::net::Session& session) {
     { ue_wrap::ScopedWalkTimer _w{"sync:coffee"}; coop::coffee_intent::Tick(session); }  // HOST: run one queued coffee press a tick a client
     { ue_wrap::ScopedWalkTimer _w{"sync:cremator"}; coop::cremator_intent::Tick(session); }  // settle its gate; HOST: run one queued handle press a tick a client
     { ue_wrap::ScopedWalkTimer _w{"sync:cargo_lift"}; coop::cargo_lift::Tick(session); }  // HOST: run the queued lift presses
+    { ue_wrap::ScopedWalkTimer _w{"sync:far_double"}; coop::far_double::Tick(session); }  // a friend's double; HOST: its choice
 }
 
 void ConnectReplayForSlot(int slot) {
@@ -89,6 +91,7 @@ void OnDisconnect() {
     coop::coffee_state::OnDisconnect();    // the maker's own fill runs where it is made
     coop::cremator_state::OnDisconnect();  // the held wants go with the session
     coop::cremator_intent::OnDisconnect(); // a cremator's own press runs where it is made
+    coop::far_double::OnDisconnect();      // its body
     coop::cargo_lift::OnDisconnect();      // the cargo lift's held directions and counts
     coop::cremator_client_guard::OnDisconnect();  // the guard's counters
 }
