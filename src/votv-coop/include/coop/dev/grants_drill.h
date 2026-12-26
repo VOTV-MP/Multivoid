@@ -3,9 +3,9 @@
 // grants_drill_expect; env VOTVCOOP_GRANTS_DRILL, VOTVCOOP_GRANTS_DRILL_EXPECT; BOTH peers).
 //
 // What each arm expects, per peer:
-//   grant     the client holds the position readout alone; the host holds all nine
-//   none      the client holds none; the host holds all nine
-//   hostdeny  the client holds none; the host holds all but the position readout
+//   grant     the client holds the position readout and what is granted by default; the host holds every node
+//   none      the client holds what is granted by default alone; the host holds every node
+//   hostdeny  the client as in none; the host holds all but the position readout
 // The rig's permission fixtures (the host's server folder) make the arm true; the drill only reads.
 // A client judges once per session, when its grants for that session are in. The host judges when
 // its own are in and a client is paired (roster count >= 2), and again on each rising edge of that

@@ -45,15 +45,18 @@ Arm ExpectNow() {
     return expect;
 }
 
-// Whether `arm` expects this peer to hold the projected node `n`.
+// Whether `arm` expects this peer to hold the projected node `n`. The rig runs with net.cheats on; off, the host too
+// loses the nodes that setting covers.
 bool Expects(Arm arm, bool host, G::Projected n) {
     // The cheats rights follow the setting's default, which no arm changes: the host holds both, a client the Sandbox
     // menu in a Sandbox world alone.
     if (n == G::Projected::Cheats) return host;
     if (n == G::Projected::SandboxMenu) return host || ue_wrap::game_mode::ReadLocal() == ue_wrap::game_mode::kSandbox;
-    if (n == G::Projected::PlateHide) return true;  // granted by default, and no arm denies it
-    if (host) return !(arm == Arm::HostDeny && n == G::Projected::Hud);
-    return arm == Arm::Grant && n == G::Projected::Hud;
+    const bool hud = n == G::Projected::Hud;   // the one node the arms' files name
+    if (host) return !(arm == Arm::HostDeny && hud);
+    // A client holds the rest by each node's own default. A command's entry carries none and reads false: the commands
+    // of this table are moderation and the game's rules, which no player has unless given.
+    return (arm == Arm::Grant && hud) || G::kProjected[static_cast<size_t>(n)].defaultGranted;
 }
 
 // The serial last judged (0 = none), and whether the host saw a client on its last tick.
