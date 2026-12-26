@@ -9,8 +9,9 @@ CFG_FLAG(turn_on_drill, "turn_on_drill", "dev", false, "VOTVCOOP_TURN_ON_DRILL",
     "be gone. It sets the row off again, opens the Join by code window and presses its Turn on: the file must say on and the code "
     "boxes must be shown in the same window. Last it opens the Host this game window: its line must say services are off; after the "
     "press its line and button must follow and a host must no longer be refused, and its status box must hold its longest texts in "
-    "English and Russian. The file's own net.online_services and ui.language lines are put back before the verdict. No answer from "
-    "a master is needed.")
+    "English and Russian, the amber lines at their longest; a picture of each, then one of the server list with its line about "
+    "the profile. That line must be due, so run with net.nick PlayerNickname and no chosen colour or skin, else INVALID. The "
+    "file's own net.online_services and ui.language lines are put back before the verdict. No answer from a master is needed.")
 CFG_FLAG(turn_on_drill_held, "turn_on_drill_held", "dev", false, "VOTVCOOP_TURN_ON_DRILL_HELD",
     "With turn_on_drill: each press's write is answered as held for the run and not saved (the file is written all the same), so "
     "the Host window leg also demands that its line still ends with what the press said after the switch's change has repainted "
