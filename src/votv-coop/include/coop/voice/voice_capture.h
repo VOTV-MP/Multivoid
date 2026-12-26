@@ -89,6 +89,9 @@ public:
     void SetThresholdDb(float db) { thresholdDb_.store(db, std::memory_order_relaxed); }
     // The server rule voice.radio_reach_all: off, the radio key opens the voice and no frame is marked radio.
     void SetRadioReaches(bool all) { radioReaches_.store(all, std::memory_order_relaxed); }
+    // A walkie-talkie is on the air (coop/voice/walkie): the microphone opens by its level with no key, in push-to-talk too, and
+    // all it sends is marked radio.
+    void SetOnAir(bool on) { onAir_.store(on, std::memory_order_relaxed); }
     bool RadioReaches() const { return radioReaches_.load(std::memory_order_relaxed); }
     bool  ActivationMode() const { return cfg_.activationMode; }
 
@@ -143,6 +146,7 @@ private:
     std::atomic<float> gainDb_{0.0f};
     std::atomic<float> thresholdDb_{-50.0f};
     std::atomic<bool>  radioReaches_{true};
+    std::atomic<bool>  onAir_{false};
 
     CaptureConfig cfg_{};
     bool running_ = false;

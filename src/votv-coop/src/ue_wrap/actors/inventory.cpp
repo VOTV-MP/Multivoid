@@ -239,6 +239,27 @@ std::wstring ReadHeldItemName() {
     return name;
 }
 
+bool ReadHeldRecord(EquipRecord& out) {
+    void* const save = ResolveSaveSlot();
+    if (!save) return false;
+    const SR::Arr hd = SR::ReadArr(save, kOff_hold);
+    if (!hd.data || hd.num < 1) return false;
+    ReadEquipRecord(hd.data, out);
+    return true;
+}
+
+bool WriteHeldRecord(const EquipRecord& rec) {
+    void* const save = ResolveSaveSlot();
+    if (!save) return false;
+    const SR::Arr hd = SR::ReadArr(save, kOff_hold);
+    EquipRecord blank;
+    if (!hd.data || hd.num < 1 || !ReadGameBlank(save, g_offHoldDef, L"hold_def", blank)) return false;
+    auto* const slot = const_cast<uint8_t*>(hd.data);
+    std::memset(slot + kEquip_data, 0, SR::kSaveStride);
+    WriteEquipRecord(slot, rec, blank);
+    return true;
+}
+
 bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const float* fuel, const wchar_t* key) {
     void* save = ResolveSaveSlot();
     if (!save) return false;
@@ -336,6 +357,21 @@ bool ReadAll(PlayerInventory& out) {
 int32_t LivePersonalStoreCount() {
     SR::Arr contents{};
     return ValidatedPersonalSlot(contents) < 0 ? -1 : contents.num;
+}
+
+bool HasItem(const R::FName& name) {
+    void* const save = ResolveSaveSlot();
+    if (!save) return false;
+    const SR::Arr hold = SR::ReadArr(save, kOff_hold);
+    if (hold.data && hold.num > 0) {
+        const auto& held = *reinterpret_cast<const R::FName*>(hold.data + kEquip_propName);
+        if (held.ComparisonIndex == name.ComparisonIndex && held.Number == name.Number) return true;
+    }
+    SR::Arr contents{};
+    if (ValidatedPersonalSlot(contents) < 0) return false;
+    for (int32_t i = 0; i < contents.num; ++i)
+        if (SR::RecordNameIs(contents.data + static_cast<size_t>(i) * SR::kSaveStride, name)) return true;
+    return false;
 }
 
 bool ReadLivePersonalStore(LivePersonalStore& out) {

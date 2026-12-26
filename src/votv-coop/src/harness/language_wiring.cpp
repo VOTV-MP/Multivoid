@@ -2,6 +2,7 @@
 
 #include "harness/language_wiring.h"
 
+#include "coop/items/walkie_item.h"
 #include "coop/language/language_choice.h"
 #include "ui/browser_input_screens.h"
 #include "ui/chat/chat_lines.h"
@@ -28,6 +29,7 @@ void Install() {
     LC::OnChange(&ui::host_tools::spawn_menu_strip::OnLanguageChanged);
     LC::OnChange(&ui::chat_lines::OnLanguageChanged);
     LC::OnChange(&ui::voice_lines::OnLanguageChanged);
+    LC::OnChange(&coop::walkie_item::OnLanguageChanged);
 }
 
 }  // namespace harness::language_wiring

@@ -269,13 +269,15 @@ void Capture::ProcessFrame(const int16_t* samples) {
     const bool radioKey = keys.radio || (burstLeft > 0 && burst == Burst::Radio);
     // voice_radio_hold: in push-to-talk the key counts as held; in activation it only marks the frames activation already opened as
     // radio, and never opens the voice itself.
+    const bool onAir = onAir_.load(std::memory_order_relaxed);
+    const bool byLevel = cfg_.activationMode || onAir;
     const bool radioOpens = radioKey || (cfg_.radioHold && !cfg_.activationMode);
     // With the rule off the key still opens the voice, and what it sends is a normal voice (a whisper with the whisper key held).
-    const bool radioMarks = (RadioReaches() || cfg_.radioRuleIgnored) && (radioKey || cfg_.radioHold);
+    const bool radioMarks = (RadioReaches() || cfg_.radioRuleIgnored) && (radioKey || cfg_.radioHold || onAir);
     bool wantActive = false;
     if (!muted_.load(std::memory_order_relaxed) && foreground) {
-        if (cfg_.activationMode) {
-            wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld || radioOpens || burstLeft > 0;
+        if (byLevel) {
+            wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || keys.ptt || whisperHeld || radioOpens || burstLeft > 0;
         } else {
             wantActive = keys.ptt || whisperHeld || radioOpens || burstLeft > 0;
         }
@@ -284,7 +286,7 @@ void Capture::ProcessFrame(const int16_t* samples) {
     // microphone taking the voice back from it ends the radio's burst.
     if (wantActive) radioBurst_ = radioMarks;
     if (wantActive) {
-        releaseCountdown_ = cfg_.activationMode ? kVoiceDeactivationFrames : kPttReleaseFrames;
+        releaseCountdown_ = byLevel ? kVoiceDeactivationFrames : kPttReleaseFrames;
     } else if (releaseCountdown_ > 0) {
         --releaseCountdown_;
     }
@@ -305,6 +307,7 @@ void Capture::ProcessFrame(const int16_t* samples) {
     EncodedFrame f{};
     if (radioBurst_) {
         if (!cfg_.radioFlagOff) f.flags |= coop::net::kVoiceFlagRadio;
+        if (onAir && whisperHeld) f.flags |= coop::net::kVoiceFlagWhisper;   // for who hears it beside the speaker
     } else if (whisperHeld) {
         f.flags |= coop::net::kVoiceFlagWhisper;
     }

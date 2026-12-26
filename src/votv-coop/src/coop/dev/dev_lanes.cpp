@@ -91,6 +91,7 @@
 #include "coop/dev/pi1_selftest.h"  // [dev] the scope mark, the call site, the const-reference hook and the caller's locals
 #include "coop/dev/pi2_selftest.h"  // [dev] the call locals, the puppet-count listener, the puppet-body query
 #include "coop/dev/pi3_drill.h"  // [dev] a creature spawned at a still peer's puppet is not served as this machine's player
+#include "coop/dev/walkie_pair_drill.h"
 #include "coop/dev/wisp_drill.h"  // [dev] the coloured wisps' drill
 #include "coop/dev/births_drill.h"  // [dev] the creature births drill
 #include "coop/dev/show_census.h"  // [dev] the census of what creatures show
@@ -388,6 +389,7 @@ void EndSession() {
     coop::dev::hook_retrieve_drill::OnDisconnect();  // [dev] the cups and the hook belong to one session
     coop::dev::nametag_drill::OnDisconnect();  // [dev] the cup and the item belong to one session
     coop::dev::hand_record_drill::OnDisconnect();  // [dev] the steps and the marks belong to one session
+    coop::dev::walkie_pair_drill::OnDisconnect();  // [dev] the walkie-talkie pair drill starts over
     coop::dev::drone_call_drill::OnDisconnect();  // [dev] the console, the legs and the host's watch belong to one world
     coop::dev::dronesack_drill::OnDisconnect();  // [dev] the sack, the crate and the records belong to one session
     coop::dev::container_writer_probe::OnDisconnect();  // [dev] the readings belong to one world

@@ -2528,6 +2528,10 @@ msgstr ""
 "\n"
 "关闭：只有拿到你加入码的好友才能找到它。为了让加入码可用，你的游戏仍会向服务器列表登记你的地址、游戏名称、版本和当前人数（不含玩家名）。在线服务关闭时不登记任何内容，也就没有加入码。"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. Your voice then goes on the air with no key to hold. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr "开启：只有带着已打开的对讲机，并且无线电塔正常工作时，无线电才能使用。此时你的声音会直接发送，无需按键。商店里出售对讲机。关闭：所有人都能使用无线电键。"
+
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
 msgstr "所有人一个频道"
@@ -2824,6 +2828,10 @@ msgstr "按键说话"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让任何距离的所有人听到你，但事件进行时电台会受到干扰。如果房主关闭了“电台能让所有人听到”，声音就和普通说话一样。开放麦克风：只要你的音量高于语音激活阈值，别人就能听到你。按键在“设置”的“绑定”中查看。"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Radio needs a walkie-talkie"
+msgstr "无线电需要对讲机"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
@@ -3318,6 +3326,28 @@ msgstr "从远处三个方向传来奇怪的外星叫声。"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
 msgstr "样式"
+
+#: src/coop/items/walkie_item.cpp
+msgid ""
+"Switched off: it neither sends nor hears.\n"
+"\n"
+"RMB in the hand to switch it on."
+msgstr ""
+"已关闭：既不发送也不接收。\n"
+"\n"
+"拿在手中按右键打开。"
+
+#: src/coop/items/walkie_item.cpp
+msgid ""
+"Switched on: everyone who has one switched on hears you, with no key to hold.\n"
+"It works while the radio tower does.\n"
+"\n"
+"RMB in the hand to switch it off."
+msgstr ""
+"已打开：所有打开了对讲机的人都能听到你，无需按住按键。\n"
+"无线电塔工作时它才工作。\n"
+"\n"
+"拿在手中按右键关闭。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Switches the red sky on; run it again to switch it off."
@@ -3985,6 +4015,14 @@ msgstr "打印机已经在打印了。"
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "多人游戏中属性工具不能更改那个"
 
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower is down: walkie-talkies don't work."
+msgstr "无线电塔已停止工作：对讲机无法使用。"
+
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower works again: so do walkie-talkies."
+msgstr "无线电塔恢复工作，对讲机也可以用了。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The rain stops."
 msgstr "雨停了。"
@@ -4587,6 +4625,22 @@ msgstr "走到某个地点：金属门上传来敲击声，随后出现一颗外
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "走到楼上某处：一个通风口盖子弹开并砸落。"
 
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie"
+msgstr "对讲机"
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie (off)"
+msgstr "对讲机（已关闭）"
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie switched off"
+msgstr "对讲机已关闭"
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie switched on"
+msgstr "对讲机已打开"
+
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Weather"
 msgstr "天气"
@@ -4922,6 +4976,10 @@ msgstr "你可以在此游戏中使用作弊。按 %s。"
 msgid "You may: %s."
 msgstr "你可以：%s。"
 
+#: src/coop/voice/walkie.cpp
+msgid "You need a walkie-talkie to talk on the radio. The shop sells one."
+msgstr "用无线电通话需要对讲机，商店里有售。"
+
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "You see nobody within %1$d m. To reach everyone, start with %2$s"
@@ -5090,6 +5148,10 @@ msgstr "你在这块白板上的回合已结束。"
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Your voice"
 msgstr "你的语音"
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie is switched off."
+msgstr "你的对讲机已关闭。"
 
 #: src/coop/save/save_transfer.cpp
 #, c-format

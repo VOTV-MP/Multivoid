@@ -553,6 +553,13 @@ CFG_SCOPE(voice_radio_reach_all, Server)
 CFG_PLACE(voice_radio_reach_all, Settings)
 CFG_ROWFLAGS(voice_radio_reach_all, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(voice_radio_reach_all, L10N_MARK("Radio reaches everyone"))
+CFG_FLAG(voice_radio_walkie, "voice.radio_walkie", "voice", true, "VOTVCOOP_VOICE_RADIO_WALKIE",
+    L10N_MARK("On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. Your "
+              "voice then goes on the air with no key to hold. The shop sells walkie-talkies. Off: the radio key works for everyone."))
+CFG_SCOPE(voice_radio_walkie, Server)
+CFG_PLACE(voice_radio_walkie, Settings)
+CFG_ROWFLAGS(voice_radio_walkie, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(voice_radio_walkie, L10N_MARK("Radio needs a walkie-talkie"))
 CFG_FLAG(chat_joins, "chat.joins", "ui", true, nullptr,
     L10N_MARK("When other players connect, join and leave. Off: nobody in your game sees them, you included."))
 CFG_SCOPE(chat_joins, Server)
