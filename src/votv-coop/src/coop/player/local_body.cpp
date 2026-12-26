@@ -4,6 +4,7 @@
 
 #include "coop/notice/hint_feed.h"
 #include "coop/player/client_model.h"
+#include "coop/player/plate_lift.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/skin_registry.h"
 #include "coop/session/player_handshake.h"
@@ -212,6 +213,8 @@ void Tick() {
         g_native = mesh;
         g_nativeIdx = R::InternalIndexOf(mesh);
         UE_LOGI("local_body: native kel mesh captured (%p) for pawn %p", g_native, g_pawn);
+        // The one moment a body surely wears it: a nameplate's lift over another skin's head is counted from this one's.
+        coop::plate_lift::NoteNativeBody(Pup::GetMeshPlayerVisibleComponent(local));
     }
 
     // Asked each tick (BodySkin): the body moves to the pick once a probe finds it.

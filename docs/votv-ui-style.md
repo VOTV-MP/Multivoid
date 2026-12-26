@@ -398,7 +398,9 @@ borrows the HUD's own pieces: its terminal face, its stat icons and its text sha
   outside it.
 - **Place and size.** The plate stands on a whole window pixel (and a quarter past it) and its distance scale moves in steps of
   1/24, held until the asked scale is 0.6 of a step away. Slate rounds each vertex by itself, so a plate at a fraction of a pixel
-  would let the name, the away mark and the numbers twitch against each other `[?]`.
+  would let the name, the away mark and the numbers twitch against each other `[?]`. It stands 33 cm over the head of the game's
+  own body, and higher by what a worn skin takes over its head more than that body does, up to 90 cm; the sound of the voice
+  stays at the 33 cm point `[?]`.
 - **Health position.** The health element has its own line over the name (`above`), under it (`below`, every preset), or
   under the hunger and sleep row (`under_stats`, which is `below` with both off). `stats` puts it first in that row, as a
   heart and the number drawn like its neighbours, in the health colour; only a number (or a number when hurt) can stand there,

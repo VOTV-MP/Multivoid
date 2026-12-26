@@ -16,6 +16,7 @@
 #include "coop/player/players_registry.h"  // kPeerIdUnknown
 #include "coop/player/puppet_footsteps.h"
 #include "coop/player/peer_ragdoll.h"
+#include "coop/player/plate_lift.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/types.h"
 
@@ -27,18 +28,15 @@ namespace coop {
 
 class RemotePlayer {
 public:
-    // Spawn the puppet in the live world, placed by the local player. Needs gameplay loaded and the
-    // game thread; sets actor() on success. `skinName` is the body skin this peer announced: empty,
-    // "dr_kel" or an unresolvable pak gives the pristine kel baseline (local_body::NativeBodyMesh,
-    // not the local pawn's live mesh, which may itself be skin-swapped). A custom skin rides the
-    // same skeleton, so the local AnimClass drives it. A skin that lands after spawn is applied
-    // live by ApplySkin. `peerSlot` is the peer this puppet is, or kPeerIdUnknown for a puppet no
-    // session owns (the boot-time dev scenarios): a slot registers the puppet in players::Registry
-    // from inside the spawn, before its BeginPlay, so it answers IsPuppet from its first overlap;
-    // the caller unregisters it after Destroy. A slot out of range, or this machine's own slot, returns false
-    // before spawning.
-    // A failed spawn leaves actor() null; the slot's puppet pointer is cleared when the callback had
-    // registered it, and untouched when the spawn failed before the callback ran.
+    // Spawn the puppet in the live world, placed by the local player. Needs gameplay loaded and the game thread; sets actor()
+    // on success. `skinName` is the body skin this peer announced: empty, "dr_kel" or an unresolvable pak gives the pristine
+    // kel baseline (local_body::NativeBodyMesh, not the local pawn's live mesh, which may itself be skin-swapped). A custom
+    // skin rides the same skeleton, so the local AnimClass drives it. A skin that lands after spawn is applied live by
+    // ApplySkin. `peerSlot` is the peer this puppet is, or kPeerIdUnknown for a puppet no session owns (the boot-time dev
+    // scenarios): a slot registers the puppet in players::Registry from inside the spawn, before its BeginPlay, so it answers
+    // IsPuppet from its first overlap; the caller unregisters it after Destroy. A slot out of range, or this machine's own
+    // slot, returns false before spawning. A failed spawn leaves actor() null; the slot's puppet pointer is cleared when the
+    // callback had registered it, and untouched when the spawn failed before the callback ran.
     bool Spawn(const std::string& skinName = std::string(),
                uint8_t peerSlot = players::kPeerIdUnknown);
 
@@ -55,13 +53,11 @@ public:
     bool Crouched() const { return (curStateBits_ & coop::net::kStateBitCrouched) != 0; }  // by the last pose applied
     bool Away() const { return (curStateBits_ & coop::net::kStateBitAway) != 0; }  // by the last pose applied
 
-    // Receiver-side interpolation, two calls on the game thread. SetTargetPose on each new pose
-    // from the wire: computes the error from the current applied pose and opens a kInterpWindowMs
-    // window to walk toward it, or snaps when the error exceeds the snap threshold (a teleport) or
-    // on the first packet (the spawn placement is a placeholder). Tick every game-thread tick:
-    // advances the interpolation (dAlpha times the cached error per frame, frozen at alpha 1 until
-    // the next packet) and applies the pose to the engine. Speed is not interpolated; the AnimBP's
-    // locomotion blend smooths it.
+    // Receiver-side interpolation, two calls on the game thread. SetTargetPose on each new pose from the wire: computes the
+    // error from the current applied pose and opens a kInterpWindowMs window to walk toward it, or snaps when the error
+    // exceeds the snap threshold (a teleport) or on the first packet (the spawn placement is a placeholder). Tick every
+    // game-thread tick: advances the interpolation (dAlpha times the cached error per frame, frozen at alpha 1 until the next
+    // packet) and applies the pose to the engine. Speed is not interpolated; the AnimBP's locomotion blend smooths it.
     void SetTargetPose(const coop::net::PoseSnapshot& snap);
 
     void Tick();
@@ -94,20 +90,23 @@ public:
 
     uint64_t LastPoseMs() const { return lastPoseMs_; }  // the newest streamed pose, steady-clock ms; 0 = never
 
-    // The world point the nameplate and the voice speaker anchor to: the head bone of the mesh the peer is rendered by
-    // (the ragdoll body while ragdolled, the skin mesh otherwise), lifted above the skull, its height low-pass
-    // filtered (about 70 ms; teleports snap). False when the puppet or both bone and pivot cannot be read.
-    bool TryGetPlateAnchor(ue_wrap::FVector& out) const;
+    // The point above the head where the voice speaker stands, whatever skin is worn: the head bone of the mesh the peer
+    // is rendered by (the ragdoll body while ragdolled, the skin mesh otherwise), lifted above the skull, its height
+    // low-pass filtered (about 70 ms; teleports snap). False when the puppet or both bone and pivot cannot be read.
+    bool TryGetSpeakerAnchor(ue_wrap::FVector& out) const;
+
+    // The world point the nameplate anchors to: the speaker's point, raised by what the worn skin's head takes over Dr.
+    // Kel's (coop/player/plate_lift). `headPoint`, where asked, takes the speaker's point of the same bone read.
+    bool TryGetPlateAnchor(ue_wrap::FVector& out, ue_wrap::FVector* headPoint = nullptr) const;
 
     // The point this peer looks from, for a judge of a claim and the mirror of what they hold: the puppet's camera,
     // lowered while they crouch, else its head bone as it is (no lift, no filter). False when the puppet is not valid
     // or neither reads finite. Game thread.
     bool TryGetEyePosition(ue_wrap::FVector& out) const;
 
-    // The unit forward vector of the puppet's synced aim (curYaw_ plus curHeadYawDelta_,
-    // curPitch_), the convention DriveHeadLookAtWorld uses, so it points where the puppet looks.
-    // Positions a puppet-held item at the hand, since the puppet's own tick does not drive it. Game
-    // thread.
+    // The unit forward vector of the puppet's synced aim (curYaw_ plus curHeadYawDelta_, curPitch_), the convention
+    // DriveHeadLookAtWorld uses, so it points where the puppet looks. Positions a puppet-held item at the hand, since the
+    // puppet's own tick does not drive it. Game thread.
     ue_wrap::FVector GetSyncedAimDirection() const;
     // The same unit forward vector from the NEWEST streamed pose (the target the interpolation is heading to: the last
     // packet's yaw, headYawDelta and pitch), not the interpolated one, which trails it by the interpolation window.
@@ -270,6 +269,7 @@ private:
     // The skin applied to actor_ (ApplySkin no-ops on a repeat; reset with the actor in Destroy).
     // Empty is the native kel.
     std::string appliedSkin_;
+    coop::plate_lift::Worn plateWorn_{};   // what that skin measures for the plate's lift, read when it goes on
     // The streamed vitals fractions, full by default so a fresh puppet shows a full bar until the
     // first pose.
     float health_ = 1.f;

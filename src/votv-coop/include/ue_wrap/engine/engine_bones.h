@@ -1,5 +1,6 @@
-// ue_wrap/engine/engine_bones.h -- skeletal-mesh bone reads: world positions and rotations by
-// name, and the lowest bone, which is how a body is put on the ground. Engine-wrapper layer
+// ue_wrap/engine/engine_bones.h -- skeletal-mesh reads: bone world positions and rotations by
+// name, the lowest bone, which is how a body is put on the ground, and a mesh's heights in its
+// reference pose. Engine-wrapper layer
 // (principle 7): each call marshals one UFunction call or one reflected field access, with no
 // gameplay, network or coop state. Game thread unless a declaration says otherwise.
 // Implementation: src/ue_wrap/engine/engine_bones.cpp.
@@ -28,6 +29,16 @@ bool GetBoneWorldLocation(void* skelMeshComp, const reflection::FName& bone, FVe
 
 // World rotation of a bone or socket (GetSocketRotation); false if not found. Game thread.
 bool GetBoneWorldRotationByName(void* skelMeshComp, const wchar_t* boneName, FRotator& outRot);
+
+// The height of a bone in the mesh's reference pose, in the mesh's own units, whatever pose, place and turn the body has
+// now: the bone's place in the world (GetSocketTransform) and how it differs from its reference one
+// (GetDeltaTransformFromRefPose against a base that is no bone) are read back to back and solved for the reference one.
+// False when the mesh has no bone of that name, a read did not run or the numbers are unusable. Game thread.
+bool ReadBoneRefHeight(void* skinnedComponent, const wchar_t* boneName, float& z);
+
+// The top of a skeletal mesh asset's imported bounds (its reference pose), in the mesh's own units. False when the read did
+// not run. Game thread.
+bool ReadMeshBoundsTop(void* skeletalMesh, float& top);
 
 // One bone of the evaluated pose: world position and the parent's index in the same array (-1 =
 // root).

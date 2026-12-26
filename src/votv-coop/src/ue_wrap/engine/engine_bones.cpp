@@ -7,6 +7,8 @@
 // burst, the ragdoll spawn probe and the ragdoll acceptance arms.
 
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_bones.h"
+#include "ue_wrap/engine/engine_skel_physics.h"
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -15,6 +17,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -41,6 +44,12 @@ bool ResolveBoneFns() {
         if (!g_socketLocFn) g_socketLocFn = R::FindFunction(sc, P::name::GetSocketLocationFn);
     }
     return g_numBonesFn && g_boneNameFn && g_socketLocFn;
+}
+
+// `v` turned by the unit quaternion (x, y, z, w): v + w * u + q x u, with u = 2 q x v.
+FVector Turned(float x, float y, float z, float w, const FVector& v) {
+    const float ux = 2.f * (y * v.Z - z * v.Y), uy = 2.f * (z * v.X - x * v.Z), uz = 2.f * (x * v.Y - y * v.X);
+    return {v.X + w * ux + (y * uz - z * uy), v.Y + w * uy + (z * ux - x * uz), v.Z + w * uz + (x * uy - y * ux)};
 }
 
 // ---- bone-graph cache (CollectSkeletonBonePoints) ---------------------------------
@@ -177,6 +186,57 @@ bool GetBoneWorldLocation(void* skelMeshComp, const R::FName& bone, FVector& out
     if (!Call(skelMeshComp, lf)) return false;
     outLoc = lf.Get<FVector>(L"ReturnValue");
     return true;
+}
+
+bool ReadBoneRefHeight(void* comp, const wchar_t* boneName, float& z) {
+    static void* s_socketFn = nullptr, *s_deltaFn = nullptr, *s_indexFn = nullptr;
+    if (!s_socketFn) {
+        if (void* sc = R::FindClass(P::name::SceneComponentClass)) s_socketFn = R::FindFunction(sc, L"GetSocketTransform");
+    }
+    if (!s_deltaFn) {
+        if (void* sk = R::FindClass(P::name::SkinnedMeshComponentClass))
+            s_deltaFn = R::FindFunction(sk, L"GetDeltaTransformFromRefPose");
+    }
+    if (!s_indexFn) {
+        if (void* sk = R::FindClass(P::name::SkinnedMeshComponentClass)) s_indexFn = R::FindFunction(sk, L"GetBoneIndex");
+    }
+    R::FName bone{}, noBone{};
+    if (!comp || !s_socketFn || !s_deltaFn || !s_indexFn || !InternBoneName(boneName, bone) ||
+        !InternBoneName(L"multivoid_no_bone", noBone))
+        return false;
+    // A mesh without the bone would answer both reads below for the component itself.
+    ParamFrame xf(s_indexFn);
+    xf.SetRaw(L"BoneName", &bone, sizeof(bone));
+    if (!Call(comp, xf) || xf.Get<int32_t>(L"ReturnValue") < 0) return false;
+    ParamFrame sf(s_socketFn);   // TransformSpace stays 0, RTS_World
+    sf.SetRaw(L"InSocketName", &bone, sizeof(bone));
+    ParamFrame df(s_deltaFn);
+    df.SetRaw(L"BoneName", &bone, sizeof(bone));
+    df.SetRaw(L"BaseName", &noBone, sizeof(noBone));
+    if (!Call(comp, sf) || !Call(comp, df)) return false;
+    const FTransform world = sf.Get<FTransform>(L"ReturnValue"), delta = df.Get<FTransform>(L"ReturnValue");
+    if (std::fabs(delta.SX) < 1e-4f || std::fabs(delta.SY) < 1e-4f || std::fabs(delta.SZ) < 1e-4f) return false;
+    // The delta takes a point of the bone as it stands in the reference pose to its place in that pose's frame; the point it
+    // takes to the origin is where the reference bone's origin lies in the bone's own frame.
+    FVector at = Turned(-delta.RotX, -delta.RotY, -delta.RotZ, delta.RotW, {-delta.TX, -delta.TY, -delta.TZ});
+    at = {at.X / delta.SX * world.SX, at.Y / delta.SY * world.SY, at.Z / delta.SZ * world.SZ};
+    z = world.TZ + Turned(world.RotX, world.RotY, world.RotZ, world.RotW, at).Z;
+    return std::isfinite(z);
+}
+
+bool ReadMeshBoundsTop(void* skeletalMesh, float& top) {
+    static void* s_fn = nullptr;
+    if (!s_fn) {
+        if (void* cls = R::FindClass(L"SkeletalMesh")) s_fn = R::FindFunction(cls, L"GetImportedBounds");
+    }
+    if (!skeletalMesh || !s_fn) return false;
+    ParamFrame f(s_fn);
+    if (!Call(skeletalMesh, f)) return false;
+    struct { FVector origin, extent; float radius; } bounds{};   // FBoxSphereBounds
+    static_assert(sizeof(bounds) == 28);
+    if (!f.GetRaw(L"ReturnValue", &bounds, sizeof(bounds))) return false;
+    top = bounds.origin.Z + bounds.extent.Z;
+    return std::isfinite(top);
 }
 
 bool GetBoneWorldRotationByName(void* skelMeshComp, const wchar_t* boneName, FRotator& outRot) {

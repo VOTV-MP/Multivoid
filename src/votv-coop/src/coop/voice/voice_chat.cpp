@@ -384,7 +384,7 @@ void Tick() {
             coop::RemotePlayer* rp = reg.Puppet(static_cast<uint8_t>(slot));
             if (rp && rp->GetActor()) {
                 ue_wrap::FVector hp{};   // unread: the speaker keeps its last position
-                if (rp->TryGetPlateAnchor(hp)) g_playback.SetSpeaker(slot, hp.X, hp.Y, hp.Z, true);
+                if (rp->TryGetSpeakerAnchor(hp)) g_playback.SetSpeaker(slot, hp.X, hp.Y, hp.Z, true);
             } else {
                 g_playback.SetSpeaker(slot, 0, 0, 0, false);
             }

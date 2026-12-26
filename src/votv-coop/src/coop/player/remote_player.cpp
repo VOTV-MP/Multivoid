@@ -507,6 +507,7 @@ void RemotePlayer::Destroy() {
     dirty_ = false;
     bodyYaw_.Reset(0.f);    // clears the latch + dt clock; re-seeded at the next Spawn
     appliedSkin_.clear();        // the next Spawn re-applies from skin_shown
+    plateWorn_ = {};
     UE_LOGI("RemotePlayer::Destroy: puppet + nameplate gone");
 }
 
@@ -525,6 +526,7 @@ bool RemotePlayer::ApplySkin(const std::string& skinName) {
     void* nativeMesh = coop::local_body::NativeBodyMesh();
     if (!coop::client_model::ApplySkinToBody(actor_, skinName, nativeMesh)) return false;
     appliedSkin_ = skinName;
+    plateWorn_ = coop::plate_lift::Measure(Pup::GetSkeletalMeshComponent(actor_), skinName);
     ragdoll_.OnSkinChanged(actor_);
     return true;
 }
@@ -736,16 +738,15 @@ bool RemotePlayer::TryGetEyePosition(ue_wrap::FVector& out) const {
     return true;
 }
 
-bool RemotePlayer::TryGetPlateAnchor(ue_wrap::FVector& out) const {
+bool RemotePlayer::TryGetSpeakerAnchor(ue_wrap::FVector& out) const {
     out = {};
     if (!valid()) return false;
     // The anchor is the head bone (TryReadHeadBone; a bone-less mesh anchors at the component transform), lifted above
     // the skull. The per-frame anim jitter is smoothed below.
-    constexpr float kPlateLiftCm = 33.f;  // float the plate above the skull
     ue_wrap::FVector raw{};
     const bool haveBone = TryReadHeadBone(raw);
     if (haveBone) {
-        raw.Z += kPlateLiftCm;
+        raw.Z += coop::plate_lift::kBaseCm;
     } else {
         // The transient fallback (a dying component, the pre-first-anim tick): the actor pivot. With
         // neither readable there is no anchor.
@@ -770,6 +771,13 @@ bool RemotePlayer::TryGetPlateAnchor(ue_wrap::FVector& out) const {
     }
     headAnchorAtMs_ = now;
     out = {raw.X, raw.Y, headAnchorZ_};
+    return true;
+}
+
+bool RemotePlayer::TryGetPlateAnchor(ue_wrap::FVector& out, ue_wrap::FVector* headPoint) const {
+    if (!TryGetSpeakerAnchor(out)) return false;
+    if (headPoint) *headPoint = out;
+    out.Z += coop::plate_lift::LiftCm(plateWorn_) - coop::plate_lift::kBaseCm;
     return true;
 }
 

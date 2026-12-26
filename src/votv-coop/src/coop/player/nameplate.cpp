@@ -80,12 +80,14 @@ void Publish(const Snapshot& s) {
     g_snap = s;
 }
 
-// Where `p`'s plate is now: its anchor in `head`, the point projected, and what the distance alone makes of it. False,
-// with `pl` untouched, when the puppet gives no anchor.
+// Where `p`'s plate is now: its anchor projected, and what the distance to the head alone makes of it. `head` takes the point
+// over the head at the base lift, the one the distance and the occlusion are read to, however high the worn skin lifts the
+// plate. False, with `pl` untouched, when the puppet gives no anchor.
 bool PlaceOne(Plate& pl, const RemotePlayer& p, void* pc, const ue_wrap::FVector& viewer, ue_wrap::FVector& head) {
-    if (!p.TryGetPlateAnchor(head)) return false;
+    ue_wrap::FVector anchor{};
+    if (!p.TryGetPlateAnchor(anchor, &head)) return false;
     ue_wrap::FVector2D screen{};
-    const bool inFront = E::ProjectWorldToScreen(pc, head, screen, false);
+    const bool inFront = E::ProjectWorldToScreen(pc, anchor, screen, false);
     const float dx = head.X - viewer.X, dy = head.Y - viewer.Y, dz = head.Z - viewer.Z;
     const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
     pl.distCm = dist;

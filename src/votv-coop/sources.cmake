@@ -58,6 +58,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/nameplate.cpp
     src/coop/player/plate_style.cpp
     src/coop/player/plate_style_selftest.cpp
+    src/coop/player/plate_lift.cpp
     src/coop/player/nick_color.cpp
     src/coop/player/plate_right.cpp
     src/coop/player/nickname_arbiter.cpp
